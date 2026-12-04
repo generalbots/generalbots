@@ -1,7 +1,4 @@
 "use strict";
-/* Issue #2434 - statistical regression/variance/distribution functions and
- * text functions. Normal CDF uses a regularised incomplete gamma (machine
- * precision); NORM.INV bisects the CDF so the inverse is equally accurate. */
 (function () {
   var E = window.SheetFormulaErrors;
   var LANCZOS = [

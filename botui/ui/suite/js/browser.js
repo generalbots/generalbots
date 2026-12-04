@@ -1,6 +1,4 @@
 let currentSessionId = null;
-// #2095 — user-visible strings resolve through the shared catalogue
-// (window.gbT) with the authored English text as fallback.
 function gbt(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
@@ -57,7 +55,6 @@ async function toggleRecording() {
     const btn = document.getElementById('recordBtn');
     
     if (isRecording) {
-        // Stop recording
         try {
             await fetch(`/api/browser/session/${currentSessionId}/record/stop`, { method: 'POST', headers: _browserAuthHeaders({}) });
             isRecording = false;
@@ -67,7 +64,6 @@ async function toggleRecording() {
             console.error(e);
         }
     } else {
-        // Start recording
         try {
             await fetch(`/api/browser/session/${currentSessionId}/record/start`, { method: 'POST', headers: _browserAuthHeaders({}) });
             isRecording = true;
@@ -106,7 +102,6 @@ async function captureScreenshot() {
     if (!currentSessionId) return;
     try {
         await fetch(`/api/browser/session/${currentSessionId}/screenshot`, { headers: _browserAuthHeaders({}) });
-        // We'd render this to the gallery
         const gallery = document.getElementById('browserGallery');
         if (gallery) {
             gallery.innerHTML = '<div class="screenshot-thumb">' +
@@ -124,7 +119,6 @@ async function exportTest() {
         const resp = await fetch(`/api/browser/session/${currentSessionId}/record/export`, { headers: _browserAuthHeaders({}) });
         const data = await resp.json();
 
-        // Download test file
         const blob = new Blob([data.script], { type: 'text/javascript' });
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);

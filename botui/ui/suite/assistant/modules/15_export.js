@@ -1,13 +1,9 @@
 "use strict";
-/**
- * 15_export.js - Export conversation (Markdown) and print/PDF.
- */
 
 (function () {
     var A = window.GBAssistant;
     var I = window.GBIcon || function () { return ""; };
 
-    /** Export the current conversation as a Markdown file. */
     A.exportConversation = function () {
         var sessId = A.currentSessionId || A.sessionId;
         if (!sessId) { return; }
@@ -23,10 +19,8 @@
                     : (productName());
                 lines.push("**" + role + ":**");
                 lines.push("");
-                /* Keep code blocks intact, strip reasoning */
                 var content = (m.content || "").trim();
                 if (content) { lines.push(content); }
-                /* Attachments */
                 if (m.attachments && m.attachments.length) {
                     for (var a = 0; a < m.attachments.length; a++) {
                         var att = m.attachments[a];
@@ -46,12 +40,10 @@
         });
     };
 
-    /** Print / PDF via browser print dialog with a clean print stylesheet. */
     A.printConversation = function () {
         window.print();
     };
 
-    /* ---- helpers ---- */
     function conversationTitle() {
         if (A.sessions && A.currentSessionId) {
             var s = A.sessions.filter(function (x) { return x.id === A.currentSessionId; })[0];
@@ -64,8 +56,6 @@
         return (A.productConfig && A.productConfig.name) || "General Bots";
     }
 
-    /* GBShared.saveBlob uses the desktop shell's save_download (file name,
-       bytes, no url) when the shell is there and a browser download otherwise. */
     function triggerDownload(text, filename, mime) {
         if (window.GBShared && typeof window.GBShared.saveBlob === "function") {
             window.GBShared.saveBlob(new Blob([text], { type: mime }), filename).catch(function (e) {
@@ -81,7 +71,6 @@
         fallbackDownload(text, filename, mime);
     }
 
-    /** Add export/print buttons next to the titlebar title. */
     A.initExportActions = function () {
         var titleEl = document.getElementById("gbTitlebarTitle");
         if (!titleEl) { return; }

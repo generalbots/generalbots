@@ -1,5 +1,4 @@
 "use strict";
-/* Assistant parity: the free-model reminder above the chat composer. */
 (function () {
   function init() {
     var D = window.GBFreeDisclosure;

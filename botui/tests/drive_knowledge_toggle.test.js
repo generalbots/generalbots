@@ -1,10 +1,4 @@
 "use strict";
-/* #1813 — "Use all Drive files" Settings toggle.
- *
- * Zero-dependency unit tests (run: node tests/drive_knowledge_toggle.test.js).
- * The chat composer forwards `index_all_drive` from the same localStorage key;
- * this covers the Settings side: default on, persisted off/on, and the event
- * the desktop shell can react to. */
 
 const fs = require("fs");
 const path = require("path");
@@ -82,17 +76,14 @@ function loadModule(storage) {
   return { S: S, window: sandbox, checkbox: checkbox, events: events };
 }
 
-// 1. Default on when the key is absent.
 let loaded = loadModule(makeStorage());
 loaded.S.syncIndexAllDrive();
 assertEqual(loaded.checkbox.checked, true, "default is on when the key is absent");
 
-// 2. Explicit false from a previous session survives the reload.
 loaded = loadModule(makeStorage({ "gb-index-all-drive": "false" }));
 loaded.S.syncIndexAllDrive();
 assertEqual(loaded.checkbox.checked, false, "stored off survives a reload");
 
-// 3. Turning it on persists true and notifies the shell.
 loaded.checkbox.checked = true;
 loaded.window.toggleIndexAllDrive(loaded.checkbox);
 assertEqual(loaded.window.localStorage.getItem("gb-index-all-drive"), "true", "on is persisted");
@@ -100,7 +91,6 @@ assertEqual(loaded.events.length, 1, "one change event is fired");
 assertEqual(loaded.events[0].type, "gb-index-all-drive-changed", "event name");
 assertEqual(loaded.events[0].detail.enabled, true, "event says enabled");
 
-// 4. Turning it off persists false.
 loaded.checkbox.checked = false;
 loaded.window.toggleIndexAllDrive(loaded.checkbox);
 assertEqual(loaded.window.localStorage.getItem("gb-index-all-drive"), "false", "off is persisted");

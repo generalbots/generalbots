@@ -1,16 +1,9 @@
 "use strict";
 
-// Vibe multi-chat (#1282/#1283/#1285-fe) — namespace, DOM helpers and tab
-// persistence. Split from the former 22_multichat module for #1731.
-//
-// Each tab is an INDEPENDENT conversation: its own WebSocket session, its own
-// message container, its own streaming state. This file only defines the
-// shared namespace (window.GBMultiChat), element/token helpers and the
-// localStorage fallback; the pane pipeline lives in the sibling files.
 
 (function () {
   var MC = (window.GBMultiChat = {
-    tabs: {}, // tabId -> record
+    tabs: {},  
     activeId: null,
     seq: 0,
   });
@@ -49,7 +42,6 @@
     return d.innerHTML;
   }
 
-  /* ── Persistence (localStorage fallback, #1285 AC3) ── */
 
   function persist() {
     try {
@@ -64,7 +56,7 @@
         };
       });
       localStorage.setItem(STORAGE_KEY, JSON.stringify(rec));
-    } catch (e) { /* storage unavailable */ }
+    } catch (e) {   }
   }
 
   var persistTimer = null;
@@ -87,9 +79,6 @@
     ids.forEach(function (id) {
       var saved = rec.tabs[id];
       var tab = MC.ensureTab(id, saved.title || "Chat", saved.sessionId || null);
-      // The stock tab's conversation IS the stock DOM — never resurrect a
-      // persisted scrollback for it (pre-fix versions accumulated one
-      // greeting copy per window open here).
       if (tab.usesStockDom || id === "tab-default") {
         tab.scrollback = [];
       } else {
@@ -100,7 +89,6 @@
         MC.appendToContainer(tab.pane, m.sender === "user" ? "user" : "bot", m.content);
       });
     });
-    // Restore the last active tab (default: the first non-original tab).
     var target = rec.activeId && MC.tabs[rec.activeId] ? rec.activeId : null;
     if (!target) {
       var ids2 = Object.keys(MC.tabs);
@@ -109,7 +97,6 @@
     if (target) MC.switchTo(target);
     return true;
   }
-  /* ── Published for the sibling multichat modules ── */
 
   MC.q = q;
   MC.wrapper = wrapper;

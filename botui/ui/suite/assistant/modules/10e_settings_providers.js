@@ -1,15 +1,4 @@
 "use strict";
-/**
- * 10e_settings_providers.js - Settings > Modelo > "Servidor ou chave própria".
- *
- * A searchable list of model providers (logo, name, what it offers, Conectar).
- * Choosing one fills the endpoint by itself; the person only picks a model
- * and pastes the key. "Servidor da sua organização" keeps the free URL field.
- *
- * `url` is what is saved (the server picks its client from it: Anthropic and
- * Gemini have their own clients, the rest speak the OpenAI shape). `test` is
- * the OpenAI-compatible address the connection test posts to, when different.
- */
 (function () {
 var A = window.GBAssistant;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
@@ -114,7 +103,6 @@ en: {
 function pt() { return !!(A.locale && A.locale.startsWith("pt")); }
 function g(k) { var l = pt() ? L["pt-BR"] : L.en; return l[k] || L.en[k] || k; }
 
-/** An error code from the server in the person's words; never the raw code. */
 var CODES = { connection_refused:"eConn", request_failed:"eConn", timeout:"eTimeout", invalid_endpoint_url:"eUrl",
   endpoint_required:"eNoUrl", http_client_failed:"eClient", invalid_provider:"eProvider", admin_required:"eAdmin",
   endpoint_responded_but_no_choices:"eNoText" };
@@ -124,7 +112,6 @@ function reason(code) {
   if (/429$/.test(e)) { return g("e429"); } if (/_5\d\d$/.test(e)) { return g("e5xx"); }
   return g(CODES[e] || "eOther");
 }
-/** `tpl` with the reason in place of %e; a vault failure is a whole sentence of its own. */
 var WHOLE = { vault_write_failed:"eVaultWrite", vault_unavailable:"eVaultDown" };
 function failMsg(tpl, code) { return WHOLE[code] ? g(WHOLE[code]) : tpl.replace("%e", reason(code)); }
 function host(u) { try { return new URL(u).hostname; } catch (e) { return ""; } }
@@ -133,7 +120,6 @@ function logo(id, big) {
   if (svg) { return '<span class="gb-of-logo' + (big ? ' lg' : '') + '" aria-hidden="true">' + svg + '</span>'; }
   return '<span class="gb-of-logo dash' + (big ? ' lg' : '') + '" aria-hidden="true">//</span>';
 }
-/** The provider the saved configuration points at, if any. */
 function current() {
   var c = S().cfg;
   if (!c || c.mode !== "own_key") { return null; }
@@ -165,7 +151,6 @@ function renderList(el, filter) {
   });
 }
 
-/** Entry point: the providers on the left, the setup of the chosen one on the right. */
 function renderOwnKey(el) {
   var cur = current();
   chosen = cur ? cur.id : (chosen || P[0].id);
@@ -188,10 +173,7 @@ function renderSetup(root, id) {
   var cur = current();
   var same = cur && cur.id === id;
   var savedModel = same && c.model ? c.model : "";
-  /* A key for this provider is already in the vault: show it masked, and let
-   * Test and Save use it without typing it again. */
   var stored = !!(same && c.has_key);
-  /* Also check /api/llm/accounts for a stored key on this provider. */
   var acctKeyHint = "";
   if (!stored && p) {
     A.apiFetch("/api/llm/accounts").then(function (r) { return r.ok ? r.json() : {}; }).then(function (d) {
@@ -203,7 +185,6 @@ function renderSetup(root, id) {
         if (inp && !inp.value) { inp.placeholder = g("keyStoredPh").replace("%k", acctKeyHint); }
       }
     }).catch(function (e) {
-      // Best-effort key hint: the provider form still works without it.
       if (window.gbLogError) { window.gbLogError(e, "provider key hint"); }
     });
   }
@@ -285,7 +266,6 @@ function renderSetup(root, id) {
   });
 }
 
-/** Mounts "Models for this key" (10h) and returns its handle; a worded note when that module is absent. */
 function renderKeyModels(box, ctx) {
   if (!box) { return null; }
   if (A._keyModels && A._keyModels.mount) { return A._keyModels.mount(box, ctx); }
@@ -293,13 +273,11 @@ function renderKeyModels(box, ctx) {
   return null;
 }
 
-/** "Agente (ACP)" detail: 10g_settings_agents.js replaces this at load time. */
 function renderAcp(el) {
   el.innerHTML = '<p class="gb-set-hint">' + esc(g("soon")) + '</p>';
 }
 
 A._modelProviders = { render: renderOwnKey, renderAcp: renderAcp, renderKeyModels: renderKeyModels,
   list: P, t: g, reason: reason, failMsg: failMsg, esc: esc };
-/* 10g may load before this module; honour its pending ACP renderer either way. */
 if (A._acpRenderPending) { A._modelProviders.renderAcp = A._acpRenderPending; }
 })();

@@ -1,5 +1,3 @@
-/* Settings Module JavaScript */
-/* Settings module 01: storage keys, API endpoints and shared helpers. */
 (function (window) {
   "use strict";
   var S = (window.__GBSettingsMain = window.__GBSettingsMain || {});
@@ -38,9 +36,6 @@ var API_ENDPOINTS = {
 var organizationsData = [];
 
 function getAuthToken() {
-  // #3087 — the shell keeps its JWT in `gb-ws-token` (and exposes it through
-  // `getGBAccessToken`); reading only `gb-access-token` made this null, so the
-  // admin-only Settings sections stayed hidden for real admins.
   try {
     if (typeof window.getGBAccessToken === "function") {
       var fromShell = window.getGBAccessToken();
@@ -64,12 +59,6 @@ function apiUrl(endpoint) {
 }
 
 
-/* #1628 — settings must match the edition. A product profile that ships
-   billing/vibe-less (no_security, chat+drive) must not offer sections that
-   need services it does not have. #1675 — Integrations is NO LONGER hidden
-   in the slim/desktop edition: MCP server management ships there too
-   (Claude-Desktop-style Extensions panel), while the full provider catalog
-   window stays available through the section header. */
 
 function escapeHtml(text) {
   if (!text) return "";

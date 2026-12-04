@@ -1,7 +1,4 @@
 "use strict";
-/* Slides analytics (#2489) — layer 7a, console, per-deck report and Q&A
- * panels. All labels come from catalogues; every action mutates only the
- * deck-scoped local state and reports through a polite status region. */
 (function (window) {
   var A = window.GBSlidesAnalytics = window.GBSlidesAnalytics || {};
   var panels = A.panels = A.panels || {};

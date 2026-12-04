@@ -1,13 +1,3 @@
-/**
- * #2953 — offline proof that the Mail app cannot load an external asset.
- *
- * Run with: node botui/ui/suite/mail/tests/2953_mail_sanitize_test.js
- *
- * The hostile HTML corpus lives in modules/00_mail_sanitize.js and is executed
- * by `GBMailSanitize.selfTest()` (no DOM required). This runner also scans the
- * shipped Mail chrome for external stylesheet/font/pixel URLs and verifies the
- * sanitizer is loaded before the module that inserts signature HTML.
- */
 "use strict";
 
 var fs = require("fs");

@@ -1,7 +1,4 @@
 "use strict";
-/* Content controls (#2427): plain text, dropdown, date, checkbox and repeating
- * section. A control is a local inline element carrying data-* attributes; the
- * inspector edits those attributes. There is no DOCX w:sdt round-trip. */
 (function (window) {
   var NS = window.DocsForms;
   if (!NS) return;

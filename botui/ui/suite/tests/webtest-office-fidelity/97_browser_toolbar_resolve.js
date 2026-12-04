@@ -1,29 +1,3 @@
-/**
- * #2957 — offline regression guard for the Browser toolbar open path.
- *
- * The Chrome sweep captured (botserver.log, 2026-11-26T07:13:27Z):
- *
- *   ReferenceError: resolveTarget is not defined
- *     at Object.registerHelp (.../window-manager/07_status_c_events.js?v=133:12:14)
- *     at browser-inline.js:415:37     <- the hover-help loop on normal open
- *     at Array.forEach (<anonymous>)
- *     at browser-inline.js:413:11
- *     at browser-inline.js:438:3      <- IIFE boot
- *
- * browser-inline.js publishes hover help for every toolbar control during a
- * normal open. registerHelp resolved its target through a bare `resolveTarget`
- * binding: the helper lived only inside 07_status_b_render.js and was never
- * exported on window.__GBStatusInternal, so 07_status_c_events.js threw on the
- * first control. #2939 landed the export/import pair; this guard proves that
- * exact toolbar path now completes, and that removing the import reproduces
- * the original ReferenceError (mutation probe, non-vacuous).
- *
- * The second half of #2957 — GET /api/browser/vm/<id>/tabs 401 — was fixed by
- * #2967. This module VERIFIES that fix is still present; it does not re-fix it.
- *
- * No server, browser, cargo or i18n change is involved; the driver owns live
- * UAT, issue closure and deployment.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -45,9 +19,6 @@ function absent(text, needle, msg) {
   h.assert(text.indexOf(needle) === -1, (msg || "source must not contain") + " <" + needle + ">");
 }
 
-// ---------------------------------------------------------------------------
-// Static: the toolbar path really goes through the shared help contract.
-// ---------------------------------------------------------------------------
 h.staticTest("#2957 browser toolbar publishes hover help through GBStatus on open", function () {
   var text = src(BROWSER);
   h.assert(text.length > 12000, "non-vacuity: browser-inline.js is the shipped module, not a stub");
@@ -90,9 +61,6 @@ h.staticTest("#2957 the desktop shell loads status modules before the Browser fr
     "status a_core -> b_render -> c_events load in dependency order");
 });
 
-// ---------------------------------------------------------------------------
-// Static: verify (do not re-fix) the #2967 tabs-poller 401 gates.
-// ---------------------------------------------------------------------------
 h.staticTest("#2957 the #2967 VM tabs 401 fix is still present", function () {
   var app = src(VM_TABS);
   var desktop = src(DESKTOP_VM_TABS);
@@ -107,9 +75,6 @@ h.staticTest("#2957 the #2967 VM tabs 401 fix is still present", function () {
     "desktop twin drops unauthenticated tabs fetches");
 });
 
-// ---------------------------------------------------------------------------
-// Runtime: the real modules in a stubbed DOM; invoke the toolbar open path.
-// ---------------------------------------------------------------------------
 function element(id) {
   return {
     id: id,
@@ -146,7 +111,6 @@ function makeSandbox(eventsSource) {
     "browser-loading-indicator", "browser-page-info", "browser-security-info",
     "protocol-icon", "browser-search", "browser-search-input",
   ]).forEach(function (id) { nodes[id] = element(id); });
-  // The first tab's page must exist for updateTabs() at boot.
   var firstPage = element("browser-page-0");
   nodes["browser-viewport"].querySelector = function () { return firstPage; };
 
@@ -212,8 +176,6 @@ h.test("#2957 Browser toolbar open completes with no resolveTarget ReferenceErro
   h.assertEqual(typeof setup.sandbox.__GBStatusInternal.resolveTarget, "function",
     "the helper is exported before the Browser fragment runs");
 
-  // This is the exact line that threw in the sweep: browser-inline.js boot
-  // iterates the toolbar help list and calls GBStatus.registerHelp per control.
   h.vm.runInContext(src(BROWSER), setup.context, { filename: BROWSER });
 
   TOOLBAR_IDS.forEach(function (id) {

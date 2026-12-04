@@ -151,7 +151,6 @@
     stopHeartbeat();
   }
 
-  // Mount a button that opens the panel for a resolved resource.
   function mountButton(container, opts) {
     if (!container || !opts || typeof opts.resourceId !== "function") return null;
     build();
@@ -172,10 +171,6 @@
     return btn;
   }
 
-  // Bind a live unread-count badge to a button/container. Polls the unread
-  // endpoint and shows a red count pill; opening the panel (markRead) clears it.
-  /* Drop a bound badge: stop its poll timer and remove the element so the next
-   bindBadge starts clean (#3014). */
 function unbindBadge(container) {
     var bound = container.__gbcBadgeBound;
     if (bound && bound.parentNode) bound.parentNode.removeChild(bound);
@@ -189,9 +184,6 @@ function unbindBadge(container) {
 
 function bindBadge(container, opts) {
     if (!container || !opts || !opts.resourceType) return null;
-    // #3014 — a re-bind for a different document replaces the stale badge so
-    // the unread count follows the document the user actually opened, not the
-    // one the button was first bound to.
     var wanted = String(opts.resourceId);
     if (container.__gbcBadgeBound && container.__gbcBadgeResourceId !== wanted) {
       unbindBadge(container);
@@ -213,7 +205,6 @@ function bindBadge(container, opts) {
         badge.textContent = n > 99 ? "99+" : String(n);
         badge.style.display = n > 0 ? "inline-block" : "none";
       }).catch(function (err) {
-        /* Best-effort unread badge refresh. */
         console.debug("[gb-collab-comments] Badge refresh failed:", err);
       });
     }
@@ -224,8 +215,6 @@ function bindBadge(container, opts) {
     return badge;
   }
 
-  // In-app @mention notification: poll the mentions feed and announce new
-  // mentions via the screen-reader live region (no SMTP dependency).
   var lastMentionId = null;
   function pollMentions() {
     if (!window.GBCollabA11y) return;
@@ -244,7 +233,6 @@ function bindBadge(container, opts) {
         }
       })
       .catch(function (err) {
-        /* Best-effort mention polling. */
         console.debug("[gb-collab-comments] Mention poll failed:", err);
       });
   }

@@ -1,8 +1,4 @@
 "use strict";
-/* Slides presentation analytics and audience interaction (#2489) — layer 1.
- * DOM-free, deck-scoped localStorage state plus deterministic simulated event
- * fixtures. Every record is local: no server telemetry, live transport or
- * real multi-device sync is claimed anywhere in this layer. */
 (function (window) {
   var A = (window.GBSlidesAnalytics = window.GBSlidesAnalytics || {});
   var STORE = "gb-slides-analytics:";
@@ -139,8 +135,6 @@
     return "Africa";
   };
 
-  /* Deterministic fixture: 20 viewers, 23 opens (three revisits), per-slide
-   * enter/dwell/leave events and a fixed completion/drop-off distribution. */
   A.seed = function (state, count) {
     var total = Math.max(1, A.num(count, 20));
     var viewers = [];

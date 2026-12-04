@@ -1,5 +1,4 @@
 "use strict";
-/* Boot wiring for the navigation/find-replace/content-library feature (#2485). */
 
 (function () {
   var NS = window.DocsNav;

@@ -76,8 +76,6 @@ h.test("NOTEPAD: #2962 boot does not throw when controls are missing", function 
     gbT: function (k, f) { return f; },
   };
   sandbox.window = sandbox;
-  // The pre-fix code threw here: a detached root still had querySelector(),
-  // but its buttons were gone, so addEventListener hit null.
   h.loadScript("notepad/notepad.js", sandbox);
   h.assert(root.dataset.npInit !== "1",
     "an incomplete shell must stay uninitialized so a later boot can retry");

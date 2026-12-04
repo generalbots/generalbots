@@ -1,8 +1,5 @@
 "use strict";
-/* #2176 — generic record-shaped delta handler for Tier-3 apps.
-   Supports upsert_record, patch_field, delete_record, reorder, link. */
 (function(){
-  // Shared label for upsert and patch so edits refresh stale text.
   function label(fields){
     return fields ? (fields.title || fields.name || fields.summary || JSON.stringify(fields)) : "";
   }
@@ -28,7 +25,6 @@
   function registerSimple(appId, selector){
     if(!window.GBDocDelta) return;
     window.GBDocDelta.register(appId, function(payload){
-      // Land records in the open app window (#2176).
       var c=document.querySelector(selector);
       if(!c){ c=document.querySelector("#"+appId+"-list, ."+appId+"-list, [data-app='"+appId+"']"); }
       if(!c){

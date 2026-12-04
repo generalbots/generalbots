@@ -1,4 +1,3 @@
-/* Split from chat-send.js for #2305 (450-line limit). */
 function formatAttachSize(bytes) {
   if (bytes < 1024) return bytes + " B";
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
@@ -6,7 +5,6 @@ function formatAttachSize(bytes) {
 }
 
 function queueOfflineMessage(payload) {
-  // A terminal access state will never open a socket: do not queue or promise delivery.
   if (ChatState.botAccess === "auth_required" || ChatState.botAccess === "probe_error" || window.chatAccessTerminal) {
     if (typeof window.clearBlockedChatTurn === "function") window.clearBlockedChatTurn();
     if (typeof window.gbRestoreBlockedComposer === "function") window.gbRestoreBlockedComposer();
@@ -18,14 +16,11 @@ function queueOfflineMessage(payload) {
   notify((typeof gbT === "function") ? gbT("chat-reconnecting-queued", "Reconnecting — your message will be sent when the connection is back.") : "Reconnecting — your message will be sent when the connection is back.", "info");
   if (typeof updateConnectionStatus === "function") updateConnectionStatus("connecting");
   if (ChatState.reconnectAttempts >= ChatState.maxReconnectAttempts) {
-    // Reconnect budget was exhausted before the user tried to send: restart
-    // it so the queued message actually goes out.
     ChatState.reconnectAttempts = 0;
     if (typeof connectWebSocket === "function") connectWebSocket();
   }
 }
 
-// #2155 UI-REG-01b: recover dead/stuck socket after restore/resume.
 function ensureChatConnection() {
   if (typeof ChatState === "undefined") return;
   if (ChatState.botUnavailable || ChatState.botAccess === "auth_required") return;
@@ -47,8 +42,6 @@ function ensureChatConnection() {
 
 window.sendMessage = sendMessage;
 
-// #2360 — retry a failed turn using its original structured payload (text +
-// attachments) instead of re-reading rendered prose.
 window.gbResendChatPayload = function (originalPayload) {
   if (!originalPayload || typeof originalPayload !== "object") return;
   var payload = {};
@@ -63,7 +56,6 @@ window.gbResendChatPayload = function (originalPayload) {
   payload.user_id = ChatState.currentUserId;
   payload.client_id = ChatState.clientId;
   payload.timestamp = new Date().toISOString();
-  // #2361 — preserve the original message_id for idempotency on retries.
   if (!payload.message_id || typeof payload.message_id !== "string" || payload.message_id === "") {
     try {
       if (typeof crypto !== "undefined" && crypto && typeof crypto.randomUUID === "function") {
@@ -125,7 +117,6 @@ window.gbResendChatPayload = function (originalPayload) {
   }
 };
 
-// #1670 — the surface renderer submits forms and plan approvals here.
 window.ChatSend = window.ChatSend || {};
 window.ChatSend.sendStructured = function (detail) {
   detail = detail || {};
@@ -148,11 +139,6 @@ window.ChatSend.sendStructured = function (detail) {
   });
 };
 
-/* gbgov assistant parity (#2563): the send-busy guard.
- * Classic chat silently finalized the streaming bubble and sent the new turn,
- * so the previous answer vanished without explanation. The assistant shell
- * asks first: keep waiting, or stop the running turn and send now. Kept in the
- * already-loaded send bundle so no loader change is needed. */
 (function () {
   "use strict";
 
@@ -181,20 +167,14 @@ window.ChatSend.sendStructured = function (detail) {
   function busy() {
     var cs = window.ChatState;
     if (!cs) return false;
-    // A terminal access failure has no answer worth waiting for: let chat's
-    // own send path clear the stuck turn and show its failure notice.
     if (cs.botAccess === "auth_required" || cs.botAccess === "probe_error"
         || window.chatAccessTerminal === "auth" || window.chatAccessTerminal === "probe") return false;
     if (cs.isStreaming) return true;
-    // A stale pendingResponseAt with an idle turn is a stuck turn, not a busy
-    // one — chat's send path clears it. Only a live turn deserves the dialog.
     var state = window.GBTurn && typeof GBTurn.state === "function" ? GBTurn.state() : "idle";
     return ["queued", "thinking", "tool", "streaming", "progress"].indexOf(state) !== -1;
   }
   function stopTurn() {
     var cs = window.ChatState;
-    // Keep chat's normal cleanup: the streaming bubble would otherwise stay
-    // aria-hidden and collide with the bubble of the message being sent.
     if (cs && cs.isStreaming && typeof window.finalizeStreaming === "function") {
       window.finalizeStreaming();
     }
@@ -251,7 +231,6 @@ window.ChatSend.sendStructured = function (detail) {
     box.appendChild(head);
     box.appendChild(text);
     box.appendChild(bar);
-    // The answer may finish while the person is still deciding.
     var watch = setInterval(function () {
       if (!box.isConnected) { clearInterval(watch); return; }
       if (!busy()) close();

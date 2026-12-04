@@ -1,8 +1,6 @@
 (function () {
     "use strict";
 
-    // #2155 — convert mappable SVG into editable canvas elements for flowcharts.
-    // Falls back to the original SVG as background when fidelity would be lost.
     function importAsElements(svgText, opts) {
         opts = opts || {};
         var app = opts.app || window._canvasApp;

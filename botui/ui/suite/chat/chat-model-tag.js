@@ -1,5 +1,3 @@
-/* Names the model that wrote each answer (adapted from gbgov 03e_model_tag.js).
- * Wraps addMessage instead of editing the 326-line renderer. */
 "use strict";
 (function () {
   var KEY = "gb-answer-models";
@@ -25,7 +23,7 @@
       keys.slice(0, keys.length - MAX).forEach(function (k) { delete map[k]; });
     }
     try { localStorage.setItem(KEY, JSON.stringify(map)); }
-    catch (e) { /* storage blocked */ }
+    catch (e) {   }
   }
   function shortName(model) {
     var value = String(model || "");
@@ -62,7 +60,6 @@
     var chip = document.createElement("span");
     chip.className = "gb-chat-model-tag";
     chip.title = t("chat-model-written-by", "Answer written by") + " " + model;
-    /* Same provider mark as the assistant answer tag (05g / 03e). */
     var P = window.GBChatAssistantParity;
     var mark = P && typeof P.engineLogo === "function"
       ? P.engineLogo(model, shortName(model), "", "chip") : "";
@@ -133,9 +130,6 @@
   wrapProcessMessage();
 })();
 
-/* Provider marks shared with the model dock and the engineer status line.
- * Inline SVG (offline, theme-following). Source: @lobehub/icons-static-svg
- * 1.80.0 (MIT); Anthropic and NVIDIA from simple-icons (CC0). */
 window.GBChatAssistantParity = window.GBChatAssistantParity || {};
 (function (P) {
     var LOGOS = {
@@ -159,7 +153,6 @@ window.GBChatAssistantParity = window.GBChatAssistantParity || {};
         "nvidia": "<svg aria-hidden=\"true\" focusable=\"false\" fill=\"#76B900\" viewBox=\"0 0 24 24\" xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M8.948 8.798v-1.43a6.7 6.7 0 0 1 .424-.018c3.922-.124 6.493 3.374 6.493 3.374s-2.774 3.851-5.75 3.851c-.398 0-.787-.062-1.158-.185v-4.346c1.528.185 1.837.857 2.747 2.385l2.04-1.714s-1.492-1.952-4-1.952a6.016 6.016 0 0 0-.796.035m0-4.735v2.138l.424-.027c5.45-.185 9.01 4.47 9.01 4.47s-4.08 4.964-8.33 4.964c-.37 0-.733-.035-1.095-.097v1.325c.3.035.61.062.91.062 3.957 0 6.82-2.023 9.593-4.408.459.371 2.34 1.263 2.73 1.652-2.633 2.208-8.772 3.984-12.253 3.984-.335 0-.653-.018-.971-.053v1.864H24V4.063zm0 10.326v1.131c-3.657-.654-4.673-4.46-4.673-4.46s1.758-1.944 4.673-2.262v1.237H8.94c-1.528-.186-2.73 1.245-2.73 1.245s.68 2.412 2.739 3.11M2.456 10.9s2.164-3.197 6.5-3.533V6.201C4.153 6.59 0 10.653 0 10.653s2.35 6.802 8.948 7.42v-1.237c-4.84-.6-6.492-5.936-6.492-5.936z\"></path></svg>",
     };
 
-    /* Provider aliases seen in chat values (acct:<provider>/<model>, sub:<id>). */
     var ALIASES = {
         "google": "gemini", "google ai studio": "gemini", "google-gemini": "gemini",
         "claude": "anthropic", "claude-code": "anthropic", "claudecode": "anthropic",
@@ -171,7 +164,6 @@ window.GBChatAssistantParity = window.GBChatAssistantParity || {};
         "ollama": "", "llama.cpp": "", "local": ""
     };
 
-    /* Generic engine marks, drawn exactly like the assistant's 05g_engine_logo.js. */
     function iconSvg(path) {
         return '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" ' +
             'stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -193,7 +185,6 @@ window.GBChatAssistantParity = window.GBChatAssistantParity || {};
         } catch (e) { return false; }
     }
 
-    /** The free model is Kilo's NVIDIA one; mark it wherever it is shown. */
     function isFreeNvidia(value, label, allowMode) {
         var v = String(value || ""), text = String(label || "");
         if (/^(sub|acct|local):/.test(v)) return false;
@@ -220,7 +211,6 @@ window.GBChatAssistantParity = window.GBChatAssistantParity || {};
         return LOGOS[key] || "";
     }
 
-    /** Assistant-style mark: raw SVG when known, a generic chip as fallback. */
     function engineLogo(value, label, cls, fallback) {
         var svg = logoFor(value, label, true);
         if (!svg && fallback && ICONS[fallback]) svg = ICONS[fallback];
@@ -235,12 +225,6 @@ window.GBChatAssistantParity = window.GBChatAssistantParity || {};
     P.ICONS = ICONS;
 })(window.GBChatAssistantParity);
 
-/* gbgov assistant parity (#2563): actionable engine refusal cards.
- * The server sends `error_code` + `error_params` when an engine cannot fulfil
- * a turn. Classic chat only marked the bubble retryable, leaving a person with
- * a bare "Retry" and no way to clear the cause. This renders the sentence they
- * can act on plus Retry / Choose another model. Co-located with the model tag
- * because both wrap processMessage and both describe the answer's engine. */
 (function () {
   "use strict";
 
@@ -301,7 +285,7 @@ window.GBChatAssistantParity = window.GBChatAssistantParity || {};
     if (!select) return;
     if (typeof select.focus === "function") select.focus();
     if (typeof select.showPicker === "function") {
-      try { select.showPicker(); } catch (e) { /* older browsers: focus is enough */ }
+      try { select.showPicker(); } catch (e) {   }
     }
   }
   function retry() {
@@ -361,8 +345,6 @@ window.GBChatAssistantParity = window.GBChatAssistantParity || {};
   if (typeof original !== "function" || original.__gbEngineErrors) return;
   var wrapped = function (data) {
     if (!isErrorFrame(data)) return original.apply(this, arguments);
-    // A retry of the previous answer can carry the same error code: never let
-    // it end the live turn or render a second card for it.
     if (window.GBTurn && typeof GBTurn.stale === "function" && GBTurn.stale(data)) return;
     var cs = window.ChatState;
     if (cs && cs.isStreaming && typeof window.finalizeStreaming === "function") {
@@ -371,7 +353,6 @@ window.GBChatAssistantParity = window.GBChatAssistantParity || {};
     if (cs) {
       cs.isStreaming = false;
       cs.streamingMessageId = null;
-      // Reuse the bounded late-frame window: the error is a forced turn end.
       cs.cancelledAt = Date.now();
     }
     if (window.GBTurn && typeof GBTurn.complete === "function") {

@@ -1,12 +1,3 @@
-/**
- * #2511 labelled [STATIC] source assertions across the Office trio.
- *
- * These tests read shipped source only. They document exactly which required
- * translation features are NOT shipped, so no runtime PASS is fabricated for
- * missing behaviour. Real defects found while writing them are marked KNOWN
- * BUG; the one defect actually fixed (the untranslated modal) is guarded by a
- * REGRESSION test below instead.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -16,9 +7,6 @@ var assertEqual = h.assertEqual;
 var readFile = h.readFile;
 var fileExists = h.fileExists;
 
-// #2457 — strip // and /* */ comments before scanning for feature-claim tokens.
-// Honesty fixes add explanatory comments containing words like "accept"; a
-// comment is not a claim of shipped support and must not trip these guards.
 function stripComments(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/[^\n]*/g, "");
 }
@@ -155,7 +143,6 @@ test("REGRESSION #2511: translate modal resolves every user-facing string via gb
     src.indexOf(">Translate</button>") < 0 &&
     src.indexOf(">English</option>") < 0,
     "modal HTML must not emit raw user-facing literals");
-  // The values sent to the server stay full names; only display text is keyed.
   assert(src.indexOf('<option value="Portuguese">') >= 0,
     "option values must remain the server-facing language names (variant link still deferred)");
   var locales = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];

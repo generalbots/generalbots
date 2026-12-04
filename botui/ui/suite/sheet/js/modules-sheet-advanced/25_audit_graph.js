@@ -1,7 +1,4 @@
 "use strict";
-/* Sheet advanced module: 25_audit_graph — local-only formula dependency model (#2491).
-   Pure helpers: no DOM, no network, never mutates workbook state. The graph is
-   rebuilt from the cells already held in memory; it is NOT the server graph. */
 
 (function () {
   var MAX_RANGE_CELLS = 4000;
@@ -76,7 +73,6 @@
     return { sheetName: name, sheetIdx: index, row: row, col: col, ref: colName(col) + (row + 1) };
   }
 
-  // Mask quoted text so references inside string literals are not followed.
   function maskStrings(formula) {
     var out = text(formula).split("");
     var quoted = false;
@@ -153,8 +149,6 @@
     });
     if (!sheets.length) sheets.push({ index: 0, name: "", data: {} });
     var idx = Number.isInteger(currentIndex) ? Math.min(Math.max(currentIndex, 0), sheets.length - 1) : 0;
-    // The visible grid holds the freshest local values: fold a read-only copy
-    // over the persisted snapshot so edits made this session are audited too.
     var D = window.SheetDefaults;
     var inst = D && D.getActiveSheetInstance ? D.getActiveSheetInstance() : null;
     var grid = (inst && inst.grid) || window.SheetVirtualGrid || null;

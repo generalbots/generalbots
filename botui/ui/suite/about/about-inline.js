@@ -1,5 +1,3 @@
-// #2568 — full suite path: this fragment is HTMX-injected into / (desktop
-// shell), so CSSLoader's relative base would resolve /about.css → 404.
 CSSLoader.loadMultiple(['/suite/about/about.css']);
 
 async function loadAboutData() {
@@ -8,8 +6,6 @@ async function loadAboutData() {
         const response = await fetch('/api/product');
         const config = await response.json();
         
-        // Update version info — /api/product is the only source (#2103). When
-        // it is unreachable the page keeps "Unknown" instead of a stale number.
         const versionEl = document.getElementById('about-version');
         if (versionEl) versionEl.textContent = config.version || 'Unknown';
 
@@ -28,11 +24,9 @@ async function loadAboutData() {
             }
         }
         
-        // Update product name
         const nameEl = document.getElementById('about-product-name');
         if (nameEl) nameEl.textContent = config.name || 'General Bots';
         
-        // Populate compiled features
         const compiledContainer = document.getElementById('compiled-features');
         if (compiledContainer && config.compiled_features) {
             compiledContainer.innerHTML = config.compiled_features
@@ -41,7 +35,6 @@ async function loadAboutData() {
                 .join('');
         }
         
-        // Populate enabled apps
         const enabledContainer = document.getElementById('enabled-apps');
         if (enabledContainer && config.apps) {
             enabledContainer.innerHTML = config.apps
@@ -50,7 +43,6 @@ async function loadAboutData() {
                 .join('');
         }
         
-        // Calculate disabled features
         const disabledContainer = document.getElementById('disabled-features');
         if (disabledContainer && config.compiled_features && config.apps) {
             const compiled = new Set(config.compiled_features);
@@ -67,7 +59,6 @@ async function loadAboutData() {
             }
         }
         
-        // Update copyright
         const copyrightEl = document.getElementById('about-copyright');
         if (copyrightEl) {
             copyrightEl.textContent = config.copyright || t('about-copyright', '© 2026 General Bots. All rights reserved.');
@@ -81,8 +72,6 @@ async function loadAboutData() {
 loadAboutData();
 window.addEventListener('localeChanged', loadAboutData);
 
-// The dependency tree SVG is optional in a trimmed build; show a translated
-// fallback instead of an English literal baked into an inline handler.
 (function bindFeatureTreeFallback() {
     const img = document.getElementById('about-feature-tree');
     if (!img) return;
@@ -97,9 +86,6 @@ window.addEventListener('localeChanged', loadAboutData);
     });
 })();
 
-// #2978 — keep the signing disclosure in step with a locale switch. The
-// markup already carries data-i18n keys for the first paint; gbT() refreshes
-// the same nodes so the text cannot stay in the previous language.
 (function bindLicensingDisclosure() {
     var section = document.querySelector('.gb-license-disclosure');
     if (!section) return;

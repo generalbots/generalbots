@@ -1,7 +1,3 @@
-/**
- * Error semantics, preview settings persistence, deferred Rust/CI criteria
- * ([STATIC] only) and observed defects (KNOWN BUG, report-only).
- */
 "use strict";
 
 var h = require("./00_harness");

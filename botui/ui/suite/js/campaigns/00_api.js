@@ -1,8 +1,5 @@
 "use strict";
 
-// Suite auth token resolution (same order as the shared modules):
-// window.getGBAccessToken() first, then the storage keys the suite
-// login/SSO flows write, legacy gb_token last.
 function campaignsAccessToken() {
     try {
         if (typeof window.getGBAccessToken === 'function') {
@@ -26,9 +23,6 @@ function campaignsAccessToken() {
 window.campaignsAccessToken = campaignsAccessToken;
 
 function apiFetch(path, opts) {
-    // The suite's shared auth helper is the canonical source of the bearer
-    // header (it resolves the runtime accessor, both storage areas and the
-    // management token). The local accessor stays as the standalone fallback.
     var headers = { 'Content-Type': 'application/json' };
     if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === 'function') {
         headers = window.GBShared.auth.headers(headers);
@@ -44,9 +38,4 @@ function apiFetch(path, opts) {
     });
 }
 
-// #3186 — htmx injects the fragment's external scripts asynchronously, so the
-// inline bootstrap in campaigns.html can run before this file has executed.
-// The helper must therefore be published on `window`, which also settles the
-// contract the Campaigns-adjacent apps were told to reuse (#3100, #3095), and
-// `campaignsApi()` in the fragment waits for it instead of throwing.
 window.apiFetch = apiFetch;

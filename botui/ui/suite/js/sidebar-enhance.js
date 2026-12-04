@@ -1,25 +1,16 @@
 "use strict";
 
-// GB Sidebar Enhancements (#1161) — coordinator + shared helpers.
-//
-// Renders extra sections into the v17 sidebar rail around the elements
-// sidebar.js produces. Concrete renderers live in sidebar-sections.js
-// (pins/files/actions/user card) and sidebar-history.js
-// (grouped + searchable conversations). This file owns the shared state,
-// helpers, and boot sequence.
 
 (function () {
   if (window.GBSidebarEnhance) return;
 
   var PINS_KEY = "gb_pinned_apps";
-  // #1303 — default pinned set: Chat, Explorer (Vibe removed from pins).
   var DEFAULT_PINS = ["chat", "drive"];
 
   var state = {
     pinned: readPins(),
   };
 
-  // ── Shared helpers (exposed as window.GBSidebarBase) ─────────
 
   function tr(key, fallback) {
     if (window.i18n && typeof window.i18n.t === "function") {
@@ -30,8 +21,6 @@
   }
 
   function readPins() {
-    // An empty or missing store must fall back to the default pins —
-    // returning "[]" here leaves the left-bar pin strip empty on first run.
     try {
       var raw = localStorage.getItem(PINS_KEY);
       if (raw) {
@@ -86,7 +75,6 @@
     return token;
   }
 
-  // Kept local: uses the sidebar module's authToken() helper.
   function authHeaders() {
     var token = authToken();
     return token ? { Authorization: "Bearer " + token } : {};
@@ -121,7 +109,6 @@
     section: section,
   };
 
-  // ── Boot ─────────────────────────────────────────────────────
 
   function insertSections(content) {
     var nav = byId("sidebarAppsNav");
@@ -175,9 +162,6 @@
       });
     }
 
-    // Translations may arrive after this boot; refresh the labels and the
-    // generated chips when the catalogue becomes available or the user
-    // switches language.
     window.addEventListener("localeChanged", function () {
       refreshSectionLabels();
       if (window.GBSidebarSections) {
@@ -193,8 +177,6 @@
         }
     });
 
-    // #1596/#1614 — the product config resolves after boot, so re-render the
-    // app-derived surfaces once the real app set is known.
     document.addEventListener("gb-product-config", function () {
       if (window.GBSidebarSections) {
         window.GBSidebarSections.renderPins();
@@ -202,7 +184,6 @@
       }
     });
 
-    // Keep pins fresh when the pinned launcher gains an app.
     window.addEventListener("gb-launcher-pin-request", function (event) {
       var detail = event && event.detail;
       if (detail && detail.kind === "app" && detail.appId) {

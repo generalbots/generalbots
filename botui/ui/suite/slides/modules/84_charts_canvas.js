@@ -1,8 +1,4 @@
 "use strict";
-/* Slides chart canvas layer (#2486) — layer 7: materialize a chart definition
- * as an SVG chart inside a slide element and surface the local link badge.
- * The chart never claims to be a native PPTX chart part: it is SVG rendering
- * of the deck-scoped local definition. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var V = (C.canvas = C.canvas || {});

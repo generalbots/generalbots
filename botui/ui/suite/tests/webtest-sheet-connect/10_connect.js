@@ -1,8 +1,3 @@
-/**
- * Sheets connectivity — RUNTIME cases against the shipped pure helpers (#2492).
- * Core state, deterministic feed, parameter substitution and the query-step
- * chain (the four invariants named in the issue) are exercised directly.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -31,7 +26,6 @@ function targetWithConnector() {
   return target;
 }
 
-// ---------------------------------------------------------------- core: data
 test("core exports the three shipped vocabularies", function () {
   deep(C.CONNECTOR_TYPES, ["csv", "rest", "postgres", "mysql", "drive", "gsheet"]);
   deep(C.STEP_TYPES, ["select", "filter", "rename", "type", "unpivot", "group"]);
@@ -74,7 +68,6 @@ test("core oneOf and text clamp values", function () {
   equal(C.text(12345), "12345");
 });
 
-// ------------------------------------------------------------ core: normalize
 test("core normalize of null equals emptyState", function () {
   deep(C.normalize(null), C.emptyState());
   deep(C.normalize("bad"), C.emptyState());
@@ -156,7 +149,6 @@ test("core state survives corrupt storage by returning emptyState", function () 
   deep(C.state(), C.emptyState());
 });
 
-// ---------------------------------------------------------------- feed: hosts
 test("feed hostOf strips scheme, credentials, port and case", function () {
   equal(F.hostOf("https://data.example.com/feed"), "data.example.com");
   equal(F.hostOf("HTTPS://user:pw@Data.Example.COM:8443/a/b"), "data.example.com");
@@ -193,7 +185,6 @@ test("feed activeConnector resolves the workbook selection", function () {
   equal(F.activeConnector(state), null);
 });
 
-// ------------------------------------------------------- feed: param/definition
 test("feed parameter substitution replaces known tokens only", function () {
   var params = [
     { key: "region", value: "south" },
@@ -247,7 +238,6 @@ test("feed noCredentialScan passes vault refs and fails literal values", functio
   assert(/^workbook:/.test(result.findings[0]));
 });
 
-// -------------------------------------------------------- feed: refresh timing
 test("feed nextRefresh applies frequency and hour deterministically", function () {
   var daily = { hour: 6, frequency: "daily" };
   equal(F.nextRefresh("2026-03-10T10:30:00.000Z", daily), "2026-03-11T06:00:00.000Z");
@@ -311,7 +301,6 @@ test("feed refreshes are deterministic across identical workbooks", function () 
   deep(a.rows, b.rows);
 });
 
-// ----------------------------------------------------------------- steps: pure
 test("steps columnsList trims and caps the requested columns", function () {
   deep(S.columnsList(" date , region ,, amount "), ["date", "region", "amount"]);
   deep(S.columnsList(""), []);

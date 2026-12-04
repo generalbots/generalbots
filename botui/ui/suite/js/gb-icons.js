@@ -1,21 +1,3 @@
-/* GBIcons — one small, themeable SVG icon set for the whole suite (#1978, #3167).
- *
- * Every control icon in the suite comes from here. No emoji, no raster, no
- * icon font, no CDN sprite: each path is inline, `stroke="currentColor"`,
- * `fill="none"`, `viewBox 0 0 24 24`, `stroke-width 1.8` and `aria-hidden`, so
- * the icon follows `--id-accent` and the active theme for free.
- *
- * Three ways to use it, one source of paths:
- *
- *   GBIcons.html("trash")                 → '<svg …>…</svg>' (JS-built controls)
- *   GBIcons.html("trash", 18)             → same icon at 18 px
- *   <span data-icon="trash"></span>        → static HTML, hydrated by this file
- *   GBIcons.available                     → ['trash', 'volume', …]
- *
- * `hydrate()` turns every `[data-icon]` placeholder into the shared geometry,
- * so static fragments never paste a private copy of a path. Optional
- * `data-icon-size="18"` sets the pixel size (default 16).
- */
 "use strict";
 
 (function (window) {
@@ -358,8 +340,6 @@
   function html(name, size) {
     var body = PATHS[name];
     if (!body) {
-      // Unknown icon: draw nothing rather than leaking the icon name into the
-      // interface as text.
       return "";
     }
     var px = size || 15;
@@ -370,8 +350,6 @@
     );
   }
 
-  /* Turn every `[data-icon]` placeholder into the shared geometry. Static
-   * fragments declare the icon name; the path lives once, here. */
   function hydrate(root) {
     var scope = root && root.querySelectorAll ? root : document;
     var nodes = scope.querySelectorAll("[data-icon]:not([data-icon-ready])");
@@ -396,8 +374,6 @@
     else window.setTimeout(run, 16);
   }
 
-  /* Only re-scan when the inserted nodes can actually carry an icon slot, so a
-   * streaming chat or a ticking widget never pays for a full-document query. */
   function worthHydrating(records) {
     for (var i = 0; i < records.length; i++) {
       var added = records[i].addedNodes;

@@ -1,10 +1,7 @@
-/* Vibe Code dialog — split from vibe/vibe-dialog-code.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__code;
     var D = window.VibeDialogs;
-    // Reload the file list when the user selects a different project in the
-    // sidebar, so the editor always reflects the active project's workspace.
     document.addEventListener("gb:vibe-project", function () {
         M.state = { files: [], current: null, savedContent: null, dirty: false, expandedFolders: {} };
         M.loadFiles();
@@ -12,8 +9,6 @@
 
     document.addEventListener("keydown", function (e) {
         if ((e.ctrlKey || e.metaKey) && e.key === "s") {
-            // #1395 — Ctrl+S works whenever focus lives anywhere inside the
-            // code editor dialog (chip, tree, status bar), not only the editor.
             var dlg = document.querySelector("[id^=window-body-] .vibe-code-editor")
                 || document.getElementById("vibeMonacoHost")
                 || document.getElementById("vibeCodeFileList");

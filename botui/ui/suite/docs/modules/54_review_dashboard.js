@@ -1,9 +1,4 @@
 "use strict";
-/* Docs enterprise review workflow (#2425), review dashboard.
- *
- * Counts come straight from the pure model (computeDashboard) so the numbers
- * shown here are the same ones the offline harness verifies. Time in review
- * is elapsed wall-clock since the local review session started. */
 (function (window) {
   var NS = window.DocsReview;
   if (!NS) return;

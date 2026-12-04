@@ -1,4 +1,3 @@
-/* Drive Module v2.0 — 03 Utils */
 "use strict";
 
 function escapeHtml(str) {
@@ -12,15 +11,6 @@ function escapeHtml(str) {
 
 function escapeJs(str) {
     if (!str) return "";
-    // The value always lands inside a double-quoted HTML attribute that wraps
-    // a single-quoted JS string, so it must be valid for BOTH parsers
-    // (#GHSA-26vj-q3cj-hv5v). The old version only produced `\"`, which is
-    // JavaScript escaping: the HTML parser reads the backslash literally and
-    // ends the attribute at the quote, turning the rest into live attributes.
-    // The HTML parser decodes entities before the JS parser runs, so each
-    // character is escaped for the layer that sees it first:
-    //   apostrophe -> backslash + &#39;  (decodes to \' for the JS string)
-    //   quote      -> &quot;            (no JS escape needed in a '...' string)
     return String(str)
         .replace(/\\/g, "\\\\")
         .replace(/&/g, "&amp;")
@@ -31,8 +21,6 @@ function escapeJs(str) {
         .replace(/\r?\n/g, " ");
 }
 
-// Rows from search / cross-bucket listings carry their own data-bucket; the
-// context menu used the active browse bucket and 404'd on those hits.
 function driveBucketForPath(path) {
     try {
         var rows = document.querySelectorAll("[data-path]");
@@ -42,7 +30,7 @@ function driveBucketForPath(path) {
                 if (bucket) return bucket;
             }
         }
-    } catch (e) { /* fall through */ }
+    } catch (e) {   }
     return getEffectiveBucket();
 }
 
@@ -148,9 +136,6 @@ function readFileAsBase64(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
-            // Slice at the first comma instead of using split()[1]: an empty
-            // file yields "" there, and the old `|| reader.result` fallback
-            // then sent the whole data: URL as the file content.
             const result = String(reader.result || "");
             const comma = result.indexOf(",");
             resolve(comma === -1 ? result : result.slice(comma + 1));
@@ -160,8 +145,6 @@ function readFileAsBase64(file) {
     });
 }
 
-// #2510 — downscale/compress large photos client-side before upload so mobile
-// captures do not upload multi-megabyte originals by default.
 function compressImageForUpload(file, opts) {
     opts = opts || {};
     var maxBytes = opts.maxBytes || (2 * 1024 * 1024);
@@ -254,9 +237,6 @@ function getEffectiveBucket() {
     return undefined;
 }
 
-// ── Local backend helpers (#1801) ────────────────────────────────
-// Local rows carry a `local:<root>` bucket so folder navigation, preview and
-// download requests can all be routed to the same allowlisted local root.
 const LOCAL_BUCKET_PREFIX = "local:";
 
 function localBucket(root) {
@@ -268,12 +248,6 @@ function parseLocalBucket(bucket) {
     return bucket.slice(LOCAL_BUCKET_PREFIX.length) || "home";
 }
 
-// Single capability gate for every desktop-only Drive surface (Home, Connected
-// and Removable). It reads only the product config served by /api/product — no
-// host/port/URL heuristics and no per-bot visibility flag — so a cloud host
-// (even one serving a public bot) never advertises or calls those surfaces.
-// The config arrives asynchronously; surfaces re-apply the gate on
-// `gb-product-config` when they can be created before that event.
 function isDesktopLocal() {
     var product = window.productConfig || {};
     return product.no_security === true ||

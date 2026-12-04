@@ -1,4 +1,3 @@
-/* Drive Module v2.0 — 06 Render: grid/list, cards/rows */
 "use strict";
 
 function renderFiles(files) {
@@ -72,7 +71,6 @@ function renderFileRow(file) {
 function bindFileEvents() {
     var content = document.getElementById("drive-content") || document.getElementById("file-grid");
     if (!content) return;
-    // Use event delegation on the content container — single handler, no accumulation
     if (content._driveBound) return;
     content._driveBound = true;
     content.addEventListener("click", function(e) {
@@ -87,11 +85,7 @@ function bindFileEvents() {
         if (e.target.closest(".file-checkbox")) return;
         var path = item.dataset.path;
         var type = item.dataset.type;
-        // #1638 — a search hit can come from another bucket; switch to the
-        // hit's own bucket before navigating so the path resolves.
         var hitBucket = item.dataset.bucket || "";
-        // #1801 — local rows: folders navigate on the local backend, files
-        // open in the preview modal (the editor apps only speak OtterIO).
         if (parseLocalBucket(hitBucket)) {
             if (type === "folder") loadFiles(path, hitBucket);
             else previewFile(path, hitBucket);
@@ -99,9 +93,6 @@ function bindFileEvents() {
         }
         if (hitBucket && hitBucket !== getEffectiveBucket()) {
             currentBucket = hitBucket;
-            // The org-layout pointer is what getEffectiveBucket() prefers;
-            // leaving it on the previous org bucket made previews read the
-            // wrong bucket for a hit from another bucket (#1710).
             currentGborgBucket = hitBucket.indexOf(".gborg") > 0 ? hitBucket : null;
             currentGborgBranch = currentGborgBucket
                 ? hitBucket.replace(".gborg", "")
@@ -109,11 +100,6 @@ function bindFileEvents() {
             updateBucketSelector();
         }
         if (type === "folder") loadFiles(path, hitBucket || getEffectiveBucket());
-        // Media (mp4/jpg/png/...) has no app window to open — /api/files/open
-        // would route it to the docs viewer, which just renders nothing. Send
-        // it to the player/viewer instead. `openFile` is left untouched so the
-        // context-menu "Open" still reaches the real editors (photo editor,
-        // sheets, designer) per #1306.
         else if (isPreviewable(path)) previewFile(path, hitBucket || getEffectiveBucket());
         else openFile(path, hitBucket || getEffectiveBucket());
     });
@@ -211,12 +197,6 @@ function renderSharedList(rows) {
     bindSharedListEvents(el);
 }
 
-// #GHSA-26vj-q3cj-hv5v — the shared path belongs to the sharing user, so a
-// recipient must treat it as untrusted. Building an inline `onclick` from it
-// only JavaScript-escaped the value, and the HTML parser ended the attribute at
-// an embedded quote (`\"` is not an HTML escape) — the rest became live
-// attributes. The data now travels in `dataset` only and one delegated listener
-// resolves the click, so markup in the data can never become markup in the DOM.
 function bindSharedListEvents(el) {
     if (!el || el._driveSharesBound) return;
     el._driveSharesBound = true;

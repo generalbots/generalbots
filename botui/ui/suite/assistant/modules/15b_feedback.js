@@ -1,10 +1,4 @@
 "use strict";
-/**
- * 15b_feedback.js - Thumbs up/down feedback on assistant answers.
- *
- * Stored locally (localStorage) keyed by session + message index.
- * Restored when a conversation is reopened.
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -13,7 +7,6 @@
 
     function pt() { return A.locale && A.locale.startsWith("pt"); }
 
-    /* ---- localStorage wrapper ---- */
     function loadStore() {
         try {
             var raw = localStorage.getItem(STORE_KEY);
@@ -23,20 +16,18 @@
 
     function saveStore(store) {
         try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
-        catch (e) { /* quota */ }
+        catch (e) {   }
     }
 
     function feedbackKey(sessId, idx) {
         return sessId + ":" + idx;
     }
 
-    /** Get the stored feedback for a message: {vote:"up"|"down", comment?} or null. */
     A.getFeedback = function (sessId, idx) {
         var store = loadStore();
         return store[feedbackKey(sessId, idx)] || null;
     };
 
-    /** Set feedback for a message. vote = "up" | "down" | null (clear). */
     A.setFeedback = function (sessId, idx, vote, comment) {
         var store = loadStore();
         var key = feedbackKey(sessId, idx);
@@ -65,8 +56,6 @@
         b.setAttribute("aria-pressed", on ? "true" : "false");
     }
 
-    /** Add the thumbs to the answer's action row, after Copy and Regenerate,
-     *  so every action shares one row. The comment box opens under the row. */
     A.addFeedbackButtons = function (el, bar) {
         var sessId = A.currentSessionId || A.sessionId || "";
         var idx = el.dataset.messageIndex;

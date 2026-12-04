@@ -1,9 +1,4 @@
 "use strict";
-/* Docs KB citation rendering (#2499).
- *
- * Renders permission-filtered retrieval results as accessible citation chips.
- * Every visible label comes from an existing i18n catalogue key via docsT();
- * document/file/heading values are supplied by the backend as data. */
 (function (window) {
   function label(key, fallback, params) {
     return typeof docsT === "function" ? docsT(key, fallback, params) : fallback;
@@ -45,8 +40,6 @@
     return isFinite(page) && page > 0 ? page : 0;
   }
 
-  /* The retrieval layer ships one bounded snippet with every result. Accept
-   * the common field names so the source panel works across producers. */
   function quoteOf(citation) {
     if (!citation) return "";
     var candidates = [
@@ -69,8 +62,6 @@
 
   function clauseText(citation) {
     var source = citation.source || {};
-    // A page-kind locator already is the page number; the page label below
-    // renders it, so it must not be repeated as the clause (#2499).
     if (source.kind !== "page" && source.locator != null && String(source.locator) !== "") {
       return String(source.locator);
     }
@@ -78,7 +69,6 @@
     return path && path.length ? String(path[path.length - 1]) : "";
   }
 
-  // Chip text: file · version · clause, pN — every word from an existing key.
   function citationLabel(citation) {
     if (!citation) return "";
     var parts = [];

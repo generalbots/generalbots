@@ -1,8 +1,5 @@
 "use strict";
 
-// GB Clock app (suite/clock): world time, stopwatch with laps and a
-// countdown timer. Stopwatch/timer use timestamp math so they remain
-// accurate when the tab is throttled or backgrounded.
 
 window.GBClockApp = window.GBClockApp || {};
 
@@ -41,20 +38,15 @@ window.GBClockApp = window.GBClockApp || {};
     return n < 0 ? "-" + s : s;
   }
 
-  // ── World time ───────────────────────────────────────────────
 
   function fillTimezones(select) {
     if (!select) return;
     var zones = FALLBACK_ZONES;
     try {
       if (Intl.supportedValuesOf) zones = Intl.supportedValuesOf("timeZone");
-    } catch (e) { /* keep fallback list */ }
+    } catch (e) {   }
     var guess = "";
     try { guess = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { window.gbLogError ? gbLogError(e, "fillTimezones") : console.error("fillTimezones", e); }
-    // #1950/#1981 — a system zone such as Etc/UTC, Asia/Calcutta or a fixed
-    // offset is not always in `supportedValuesOf`, and the old code then fell
-    // back to the first alphabetical option (Africa/Abidjan), so the clock
-    // showed the wrong time. Offer the real zone first instead.
     if (guess && zones.indexOf(guess) === -1) zones = [guess].concat(zones);
     select.innerHTML = "";
     zones.forEach(function (zone) {
@@ -67,10 +59,6 @@ window.GBClockApp = window.GBClockApp || {};
     if (guess) select.value = guess;
   }
 
-  // #2261 (CLOCK-01) — offset of `zone` from UTC, in minutes. An empty zone
-  // means the reader's own zone. `shortOffset` renders UTC as a bare "GMT",
-  // which the old regex rejected, so UTC and any zero-offset zone produced no
-  // difference at all.
   function zoneOffsetMinutes(zone, at) {
     if (!zone) return -at.getTimezoneOffset();
     try {
@@ -83,7 +71,7 @@ window.GBClockApp = window.GBClockApp || {};
           if (parsed !== null) return parsed;
         }
       }
-    } catch (e) { /* not every runtime supports shortOffset: use wall clock */ }
+    } catch (e) {   }
     try {
       var fields = {};
       new Intl.DateTimeFormat("en-US", {
@@ -117,9 +105,6 @@ window.GBClockApp = window.GBClockApp || {};
     return "GMT" + (minutes < 0 ? "-" : "+") + Math.floor(abs / 60) + (mm ? ":" + pad(mm) : "");
   }
 
-  /// "GMT-3 · +0h vs local" — offset of the shown zone plus its distance from
-  /// the reader's zone. "0h" and negative values are real answers, so the label
-  /// is always produced (the old code required `zone !== localTz`).
   function timezoneDiff(zone, at) {
     var zoneMin = zoneOffsetMinutes(zone, at);
     if (zoneMin === null) return "";
@@ -167,9 +152,6 @@ window.GBClockApp = window.GBClockApp || {};
     if (state.clockTimer || document.hidden) return;
     tickClock();
     state.clockTimer = setInterval(tickClock, 1000);
-    // Register the visibility hook once: the old code added another listener
-    // every time the tab came back, so N window switches left N listeners and
-    // N intervals racing on the same display.
     if (!state.visibilityBound) {
       state.visibilityBound = true;
       document.addEventListener("visibilitychange", function () {
@@ -183,8 +165,6 @@ window.GBClockApp = window.GBClockApp || {};
     }
   }
 
-  /// Stops every timer. Called by the desktop when the app window closes, so a
-  /// closed clock no longer ticks (and no longer keeps a listener alive).
   app.destroy = function () {
     clearInterval(state.clockTimer);
     state.clockTimer = null;
@@ -197,7 +177,6 @@ window.GBClockApp = window.GBClockApp || {};
     pauseTimer();
   };
 
-  // ── Stopwatch ────────────────────────────────────────────────
 
   function formatStopwatch(ms) {
     var minutes = Math.floor(ms / 60000);
@@ -267,7 +246,6 @@ window.GBClockApp = window.GBClockApp || {};
     lapsEl.insertBefore(li, lapsEl.firstChild);
   }
 
-  // ── Timer ────────────────────────────────────────────────────
 
   function beep(times) {
     try {
@@ -287,7 +265,7 @@ window.GBClockApp = window.GBClockApp || {};
         osc.start(ctx.currentTime + i * 0.22);
         osc.stop(ctx.currentTime + i * 0.22 + 0.12);
       }
-    } catch (e) { /* audio unavailable: visual flash only */ }
+    } catch (e) {   }
   }
 
   function readTimerInputs() {
@@ -320,7 +298,6 @@ window.GBClockApp = window.GBClockApp || {};
       pauseTimer();
       beep(3);
     }
-    // Render after pause so the finished state (flash) is reflected.
     renderTimer(remaining);
   }
 
@@ -359,7 +336,6 @@ window.GBClockApp = window.GBClockApp || {};
     renderTimer(state.tRemainingMs);
   }
 
-  // ── Tabs and wiring ──────────────────────────────────────────
 
   function renderTabs(box) {
     box.querySelectorAll(".gb-clock-tab").forEach(function (tab) {
@@ -370,8 +346,6 @@ window.GBClockApp = window.GBClockApp || {};
     box.querySelector("#gb-clock-timer").hidden = state.tab !== "timer";
   }
 
-  /// Testable surface: the offset/diff helpers are pure and are exercised by
-  /// `botui/tests/clock_timezone_diff.test.js`.
   app.zoneOffsetMinutes = zoneOffsetMinutes;
   app.timezoneDiff = timezoneDiff;
 

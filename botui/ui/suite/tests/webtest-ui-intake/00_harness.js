@@ -1,15 +1,3 @@
-/**
- * Mobile native-intake offline static audit (#2510): counters, file access,
- * assertion helpers and the report. No browser, no server, no production write.
- *
- * Kinds reported here:
- *   [OBSERVE]           mechanical observation of the shipped source text
- *   [BASELINE-OBSERVE]  characterization lock of today's observed state
- *                       (a regression detector — NOT a baseline/ratchet file)
- *   [STATIC]            source-only assertion; never a runtime PASS claim
- *   KNOWN BUG           observed defect with file:line, reported, not patched
- *   GAP                 criterion not shippable/provable offline; never PASS
- */
 "use strict";
 
 var fs = require("fs");
@@ -45,7 +33,6 @@ function localeFile(locale, relative) {
   return read(path.join(REPO_ROOT, "botlib", "locales", locale, relative));
 }
 
-/* ---------------------------------------------------------------- counters */
 var PASS = 0;
 var FAIL = 0;
 var RESULTS = [];
@@ -83,7 +70,6 @@ function lineOf(text, index) {
   return text.slice(0, index).split("\n").length;
 }
 
-/* ------------------------------------------------------------------ report */
 var gbLog = globalThis.gbLog || { debug: function (line) { process.stdout.write(line + "\n"); } };
 function note(line) { gbLog.debug("    " + line); }
 function finish() {

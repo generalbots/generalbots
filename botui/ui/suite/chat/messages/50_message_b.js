@@ -1,13 +1,8 @@
-/* Split from 50_message.js for #2305 (450-line limit): addMessage and tail helpers. */
 function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
   var messages = ChatState.appendTarget || document.getElementById("messages");
   if (!messages) return;
   var liveMessages = document.getElementById("messages");
   if (sender === "bot") {
-    // #2098 — an empty bot frame (thinking/status, tool boundary) must not
-    // hide the progress element. Only visible content advances the turn; the
-    // turn itself is closed by the completion frame in processMessage. History
-    // replay renders bubbles too, so it never steers the live turn.
     var hasVisibleAnswer = (content && content.trim() !== "") ||
       (reasoning && reasoning.trim() !== "");
     if (hasVisibleAnswer && !ChatState.suppressPersist) {
@@ -16,14 +11,8 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
       else if (typeof hideThinkingIndicator === "function") hideThinkingIndicator();
     }
   }
-  // Capture the user's position BEFORE the new bubble changes scrollHeight.
-  // Measuring after the append made a long reply look like "user scrolled up"
-  // and it never followed the newest message.
   var wasNearBottom = liveMessages &&
     (liveMessages.scrollHeight - liveMessages.scrollTop - liveMessages.clientHeight) < 140;
-  // Do not re-persist messages that are being replayed from history: it
-  // doubled the stored transcript on every reload (three identical greetings).
-  // Streaming chunks are a live preview; the final answer is persisted once.
   var isStreamingChunk = msgId && String(msgId).indexOf("streaming-") === 0;
   if (content && sender && !ChatState.suppressPersist && !isStreamingChunk) {
     persistLocalMessage(sender, content);
@@ -32,17 +21,11 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
   var div = document.createElement("div");
   div.className = "message " + sender;
   if (msgId) div.id = msgId;
-  // #2349 — every bubble is addressable. Ids used to be dropped at this
-  // boundary (all call sites passed null), so no message could be targeted for
-  // delete/edit/feedback or scoped auditing. Server ids are kept when present;
-  // otherwise the bubble gets a stable local id.
   var addressableId = msgId ||
     ("msg-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8));
   div.dataset.messageId = String(addressableId);
   div.dataset.role = sender;
   if (typeof content === "string") div.dataset.originalContent = content;
-  // #2360 — structured failure signal only (never prose-matched): callers may
-  // mark a bot turn explicitly retryable via meta or data attributes.
   var retryable = !!(meta && (
     meta.retryable || meta.error || meta.failed || meta.isError || meta.is_error ||
     meta.status === "error" || meta.status === "failed" ||
@@ -51,9 +34,6 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
   if (!retryable && meta && typeof meta === "object" && meta.dataset && meta.dataset.gbRetryable === "1") retryable = true;
   if (retryable) div.dataset.gbRetryable = "1";
   hideChatEmptyState();
-  // Hover timestamp. Replayed history keeps its own stored time; live turns
-  // are stamped now. Server history currently carries no timestamp, so those
-  // bubbles simply omit the hover label rather than inventing one.
   var messageTs = null;
   if (typeof timestamp === "number") {
     messageTs = timestamp;
@@ -75,16 +55,10 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
   }
   var userAttachmentName = null;
   if (sender === "user") {
-    // A new user turn always allows the next completion through, even if it
-    // repeats the previous answer verbatim.
     ChatState.lastCompletedTurn = null;
-    // #2360 — store the structured turn payload for retry (attachments/text).
     if (ChatState && ChatState.lastUserTurnPayload) {
       div._gbRetryPayload = ChatState.lastUserTurnPayload;
     }
-    // #1641 — persisted user turns carry a trailing `📎 name`. Show it once,
-    // as a chip, instead of printing the marker twice (the text plus the
-    // restored chip used to duplicate the same filename).
     var shownContent = content || "";
     var attachmentMatch = shownContent.match(/(?:^|\n)📎\s+([^\n]+)\s*$/);
     if (attachmentMatch) {
@@ -96,8 +70,6 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
       processedContent + "</div></div>";
     collapseUserMessageIfNeeded(div, shownContent);
     if (userAttachmentName) {
-      // Several files in one turn were joined as `📎 a.pdf, b.png`; show one
-      // chip per file so each one can be previewed on its own.
       var attachmentNames = userAttachmentName.split(/,\s+/).filter(Boolean);
       attachmentNames.forEach(function (singleName, index) {
         var restored = document.createElement("div");
@@ -138,12 +110,8 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
     enrichMentionIds(div);
   } else {
     var thinkingHtml = renderThinkingSection(reasoning);
-    // Extract the app from the raw text FIRST: the stripper removes the very
-    // tool-call JSON that carries the infographic HTML on history replay.
     var embeddedApp = extractEmbeddedApp(content);
     content = stripToolCallJson(stripClientPlan(content));
-    // #1693 — when a fenced drawing is present, the live preview owns it: the
-    // body text is rendered without the fence so the SVG is not shown twice.
     var livePreview = (sender === "bot" && window.GBLiveArtifact)
       ? window.GBLiveArtifact.lastBlock(content)
       : null;
@@ -161,9 +129,6 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
       if (!ChatState.suppressPersist) stickToBottom(1400);
       return;
     }
-    // #1693 — a fenced/complex drawing must not take the document path: it
-    // would dump the fence itself into the artifact iframe ("```svg" printed
-    // above the picture) and skip the live preview. The preview owns it.
     if (!livePreview && looksLikeHtmlDocument(content)) {
       div.innerHTML = '<div class="message-content bot-message">' + thinkingHtml + renderToolExecHeader(toolExecMeta) + "</div>";
       div.querySelector(".message-content").appendChild(renderInlineArtifact(content));
@@ -173,8 +138,6 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
       return;
     }
     var parsed;
-    // Maths goes to KaTeX through plain-text slots: the sanitizer below must
-    // never see (and strip) the rendered MathML.
     var mathSlots = null;
     if (typeof marked !== "undefined" && marked.parse) {
       var math = window.GBChatMath ? GBChatMath.extract(cleanContent) : null;
@@ -184,8 +147,6 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
       var hasHtmlTags = /<\/?[a-zA-Z][^>]*>|<!--|-->/i.test(cleanContent);
       parsed = hasHtmlTags ? cleanContent : escapeHtml(cleanContent);
     }
-    // #2354 — model output is untrusted; sanitize before any transform adds
-    // trusted markup (deep-link buttons carry an onclick by design).
     parsed = GBSanitize.html(parsed);
     parsed = convertNumberedLists(parsed);
     parsed = renderInlineMarkdown(parsed);
@@ -200,19 +161,15 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
 
   messages.appendChild(div);
   if (window.GBChatVirtual && typeof window.GBChatVirtual.onAfterAppend === "function") {
-    try { window.GBChatVirtual.onAfterAppend(div); } catch (e) { /* virtualization best-effort */ }
+    try { window.GBChatVirtual.onAfterAppend(div); } catch (e) {   }
   }
   if (sender === "bot" && window.GBLiveArtifact) {
     window.GBLiveArtifact.render(div, content);
   }
-  // Merge before polish (#2008): polishOutputBlocks moves the tool output into
-  // a details card, which made mergeWorkspaceOutput fail to find the `<pre>`
-  // and left a second "workspace run" card behind.
   var mergedOutput = typeof mergeWorkspaceOutput === "function" &&
     mergeWorkspaceOutput(div);
   if (!mergedOutput && sender !== "user") polishOutputBlocks(div);
 
-  // BBSIA-CHAT-02 (#1582): VM-generated files become attachment cards.
   if (
     sender === "bot" &&
     div.isConnected &&
@@ -221,7 +178,6 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
   ) {
     hydrateVmAttachments(div);
   }
-  // #2167 hard invariant: never leave a clickable vmfile: anchor on screen.
   if (sender === "bot" && typeof enforceNoVmFileLinks === "function") {
     enforceNoVmFileLinks(div);
   }
@@ -233,19 +189,11 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
       if (tool.status) ChatCodeUX.appendCard(tool);
     });
   }
-  // ChatCodeUX wraps numbers in code blocks after the hydration call above and
-  // splits `[file](vmfile:…)` across text nodes. Re-run hydration once the
-  // render stack settles so the run card gets its file cards (#2151).
   if (sender === "bot") {
     setTimeout(function () {
       if (div.isConnected && typeof hydrateVmAttachments === "function") hydrateVmAttachments(div);
     }, 500);
   }
-  // #2360 — retry must come from an explicit failure signal, never from
-  // matching model prose (fragile under i18n and false-positives on any answer
-  // that happens to contain those words). Structured retry rendering is wired
-  // where a frame/message is explicitly marked retryable (e.g. data-error /
-  // meta.retryable); absent that signal we intentionally show no retry here.
   if (sender === "bot") {
     var isRetryable = !!(div.dataset && div.dataset.gbRetryable === "1");
     if (isRetryable) {
@@ -272,9 +220,6 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
           window.gbResendChatPayload(payload);
           return;
         }
-        // #2360 — fallback only when structured payload is unavailable
-        // (e.g. history replay). Strip attachment markers so we never resend
-        // scraped "📎 ..." placeholders as message content.
         var text = "";
         if (sourceUser && sourceUser.dataset && typeof sourceUser.dataset.originalContent === "string") {
           text = sourceUser.dataset.originalContent.trim();
@@ -308,11 +253,6 @@ function addMessage(sender, content, msgId, reasoning, timestamp, meta) {
     }
   }
 
-  // #2163 — adding a *user* message used to force the viewport to the bottom
-  // even when the reader had scrolled up, which is what made Enter feel like a
-  // jump. Follow the live edge only when the reader is already there; otherwise
-  // leave the scroll alone and let the jump-to-bottom button advertise the new
-  // message. `undefined` (first message of a session) counts as at-bottom.
   attachMessageActions(div, sender, content);
 
   if (ChatState.isUserAtBottom !== false && !ChatState.suppressPersist) {

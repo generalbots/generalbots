@@ -1,30 +1,4 @@
 "use strict";
-/* DocsAdvanced — Word-beating features for the docs app.
- * Features:
- *   - Track Changes: toggles a mode where edits are diffed and shown as inserts/deletes
- *   - Comments: click-to-add threaded comments anchored to text
- *   - Footnotes/Endnotes: superscript markers linked to notes panel
- *   - Citations: BibTeX-style citation insert from a built-in CSL database
- *   - Headers/Footers: first-page-different, page numbers, total pages
- *   - Equation Editor: MathLite-backed LaTeX insertion
- *   - Word count / reading time
- *   - Outline auto-generation from H1/H2/H3
- *   - Find & replace (literal + regex)
- *   - Document statistics
- *
- * Public: window.DocsAdvanced
- *   init(article, options)              — bind to a contenteditable article
- *   setTrackChanges(on)
- *   addComment(text, anchor)
- *   listComments()
- *   insertFootnote(text)
- *   insertCitation(key, page)
- *   insertEquation(latex)
- *   buildToc()
- *   findAndReplace(query, replacement, opts)
- *   getStats()
- *   getHeaderFooter() / setHeaderFooter(text, opts)
- */
 
 (function (window) {
   const FN_KEY = "gb-docs-footnotes";

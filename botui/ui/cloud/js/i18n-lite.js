@@ -1,22 +1,3 @@
-/*
- * General Bots — i18n loader for the login (5000) and cloud (4000) surfaces
- * (#2090).
- *
- * These pages do not load the suite bundle (`/suite/js/i18n.js` assumes the
- * desktop shell and is not served by the login/cloud routers), so this file
- * shares the same API contract with a smaller footprint:
- *
- *   GET /api/i18n/:locale   -> { locale, translations: { key: value } }
- *   GET /api/i18n/locales   -> { locales: [...], default: "en" }
- *
- * It is served from `cloud/js/` on purpose: the login router serves `/js/*`
- * from `login/js` and falls back to `cloud/js`, so one copy covers both
- * surfaces.
- *
- * Supported attributes: data-i18n, data-i18n-html, data-i18n-placeholder,
- * data-i18n-title, data-i18n-aria-label, data-i18n-value and
- * data-i18n-document-title (on <html>).
- */
 (function () {
   "use strict";
 
@@ -84,7 +65,6 @@
         JSON.stringify({ data: data, timestamp: Date.now() })
       );
     } catch (e) {
-      /* private mode / quota — translation still works in memory */
     }
   }
 
@@ -166,7 +146,6 @@
       ["data-i18n-title", "title"],
       ["data-i18n-aria-label", "aria-label"],
       ["data-i18n-value", "value"],
-      // <optgroup label> and <option label> carry visible text in an attribute.
       ["data-i18n-label", "label"]
     ];
     map.forEach(function (pair) {
@@ -208,7 +187,6 @@
     try {
       window.dispatchEvent(new CustomEvent("localeChanged", { detail: { locale: locale } }));
     } catch (e) {
-      /* CustomEvent unavailable */
     }
   }
 
@@ -217,7 +195,6 @@
     try {
       localStorage.setItem(STORAGE_KEY, target);
     } catch (e) {
-      /* storage unavailable — the switch still applies to this page */
     }
     return load(target).then(function () {
       applyDocumentLocale(currentLocale);
@@ -289,7 +266,6 @@
         }
       })
       .catch(function () {
-        /* offline — the bundled list stays authoritative */
       })
       .then(function () {
         return load(detectLocale());
@@ -326,7 +302,6 @@
     formatCurrency: formatCurrency
   };
 
-  // Same short alias the suite uses, so shared snippets keep working.
   window.gbT = tOr;
 
   init();

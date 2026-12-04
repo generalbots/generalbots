@@ -1,14 +1,8 @@
 "use strict";
 
-// GB Widget Renderer (#1160): DOM construction for desktop widgets.
-// Kept separate from widget-registry.js so neither file exceeds the
-// project line budget. The renderer is pure: it receives an instance and a
-// small API object and builds/starts the element tree.
 
 (function () {
   if (window.GBWidgetRenderer) return;
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -54,8 +48,6 @@
         clone.setAttribute(a.name, a.value);
       });
       clone.textContent = s.textContent;
-      // Dynamically inserted scripts are async by default; force
-      // insertion-order execution so partial dependencies hold.
       if (clone.hasAttribute("src")) clone.async = false;
       container.appendChild(clone);
     });
@@ -188,8 +180,6 @@
       function onMove(ev) {
         var x = Math.max(0, originX + ev.clientX - startX);
         var y = Math.max(0, originY + ev.clientY - startY);
-        // Keep the header reachable: clamp to the workspace so widgets can
-        // never be dragged out of view.
         var maxX = host ? Math.max(0, host.clientWidth - 60) : 4000;
         var maxY = host ? Math.max(0, host.clientHeight - 40) : 4000;
         el.style.left = Math.min(x, maxX) + "px";
@@ -238,9 +228,6 @@
   }
 
   var API = {
-    // Builds the widget element for an instance. api may provide:
-    // onRefresh(id), onWindow(id), onPin(id), onRemove(id), onFocus(id),
-    // persistPos(id,x,y), persistSize(id,w,h).
     mount: function (inst, api) {
       var api = api || {};
       var el = document.createElement("div");

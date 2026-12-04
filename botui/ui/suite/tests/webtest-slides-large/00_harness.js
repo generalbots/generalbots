@@ -1,10 +1,3 @@
-/**
- * Core harness for #2529 slides large .pptx static audit.
- *
- * Mirrors webtest-docs-large/00_harness.js: ordered modules, counters,
- * assertions, a shared-vm loader and a report. A local logger is used because
- * the browser-side gbLog global is absent in a bare Node process.
- */
 "use strict";
 
 var fs = require("fs");
@@ -54,7 +47,6 @@ function deepEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Load several ordered scripts into ONE shared vm context. */
 function loadModules(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {
@@ -63,7 +55,6 @@ function loadModules(relPaths, sandbox) {
   return context;
 }
 
-/** Record an informational line (findings/deferred scope) without counting it. */
 function note(text) {
   RESULTS.push({ name: "[NOTE] " + text, status: "NOTE" });
 }

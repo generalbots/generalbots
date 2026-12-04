@@ -1,7 +1,4 @@
 "use strict";
-/* Slides chart editor (#2486) — layer 6a: dialog composition, type picker,
- * data grid and styling panel. Every control mutates a working copy; only Save
- * commits to deck-scoped localStorage. All labels come from catalogues. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var E = (C.editor = C.editor || {});
@@ -29,8 +26,6 @@
     ["currency", "slides-charts-format-currency", "Currency"]
   ];
 
-  /* The chart style layer reads a resolved theme view, so previews and saved
-   * charts follow the active identity accent (#3169). */
   E.theme = function () {
     var M = window.GBSlidesMasters;
     if (!M || !M.state || !M.state.themes) return null;

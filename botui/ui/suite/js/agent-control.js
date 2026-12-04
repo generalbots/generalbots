@@ -1,11 +1,4 @@
 "use strict";
-/* Agent Control (#1176): desktop-wide permission layer for agent actions.
-   Every app an agent wants to drive is gated by the user's consent, stored
-   per-app in localStorage. Consent states:
-     "allow"  — the agent may act in this app without asking
-     "deny"   — the agent may never act in this app
-     "ask"    — prompt the user every time (default)
-   The settings panel (AgentControl.showPanel) renders the full matrix. */
 
 const AgentControl = (() => {
   const STORAGE_KEY = "gb.agent.consent";
@@ -23,7 +16,6 @@ const AgentControl = (() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(consent));
     } catch (_e) {
-      /* storage full or blocked — non-fatal */
     }
   }
 
@@ -56,9 +48,6 @@ const AgentControl = (() => {
     ];
   }
 
-  /* Ask the user once for a specific app+action. resolve(true) allows and
-     remembers; resolve(false) denies for this call only. Rendered as a
-     floating tool window (VB6-style), never a modal or native dialog. */
   function ask(appId, action, reason, resolve) {
     const app = (window.APPS_REGISTRY || []).find((a) => a.id === appId);
     const title =
@@ -105,7 +94,6 @@ const AgentControl = (() => {
         return;
       }
     }
-    // Isolated fallback: small floating panel, still not a native modal.
     const host = document.createElement("div");
     host.id = "gbAgentAskHost";
     host.innerHTML = html;
@@ -117,8 +105,6 @@ const AgentControl = (() => {
     wireAsk();
   }
 
-  /* Gate an agent action: runs fn only when the user's consent allows it.
-     When consent is "ask", prompts first in a floating tool window. */
   function gate(appId, action, reason, fn) {
     const state = permission(appId, action);
     if (state === "deny") {
@@ -143,7 +129,6 @@ const AgentControl = (() => {
     }
   }
 
-  /* Renders the per-app consent matrix in a floating settings window. */
   function showPanel() {
     const apps = knownApps();
     const consent = loadConsent();
@@ -227,7 +212,6 @@ const AgentControl = (() => {
       showPanel: showPanel,
       DEFAULT_ACTIONS: DEFAULT_ACTIONS,
     };
-    // Global shortcut for app HTMLs: window.AgentControl.gate('drive','write',…)
     window.addEventListener("gb-agent-control-panel", function () {
       showPanel();
     });

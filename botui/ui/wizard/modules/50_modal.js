@@ -1,4 +1,3 @@
-/* First-run wizard — reset confirmation modal. */
 (function () {
   "use strict";
 

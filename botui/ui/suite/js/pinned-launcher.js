@@ -1,11 +1,5 @@
 "use strict";
 
-// GB Pinned Launcher (#1160): taskbar chips for pinned apps, widgets and web
-// pages, plus context menus (Pin / Unpin / Open windowed / Open isolated)
-// on start-menu tiles, dock items and launcher chips.
-//
-// Persistence: localStorage["gb-pinned-launcher"] as
-//   [{ kind: "app"|"widget"|"web", appId?, id?, title?, url? }, …]
 
 (function () {
   if (window.GBPinnedLauncher) return;
@@ -18,8 +12,6 @@
     try {
       var parsed = gbStoreGet(STORAGE_KEY, []);
       if (!Array.isArray(parsed)) return [];
-      // #1632 item 6 — a previous build allowed Vibe to be pinned; drop it on
-      // load so the taskbar never renders a chip the launcher no longer owns.
       return parsed.filter(function (item) {
         if (!item || item.kind !== "app") return true;
         var id = String(item.appId || "");
@@ -50,8 +42,6 @@
     return null;
   }
 
-  // #1312/#1632 — Vibe is reached from its own launcher entry, never pinned
-  // as a taskbar chip; its toolwindows are views, not apps either.
   function isPinnable(app) {
     return (
       app &&
@@ -81,8 +71,6 @@
   }
 
   function titleFor(item) {
-    // App chips resolve through the catalogue every render: a title stored at
-    // pin time would freeze the language the user pinned in (#2089).
     if (item.kind === "app") {
       var app = findApp(item.appId);
       if (app) {
@@ -93,7 +81,6 @@
     return item.appId || item.id || "Pinned";
   }
 
-  // ── Render ───────────────────────────────────────────────────
 
   function ensureStrip() {
     if (strip) return strip;
@@ -107,8 +94,6 @@
   }
 
   function render() {
-    // #1436 — with nothing pinned the strip must not exist at all: an empty
-    // bordered box on the taskbar reads as a broken blank card.
     if (!items.length) {
       if (strip) strip.remove();
       strip = null;
@@ -157,7 +142,6 @@
     }
   }
 
-  // ── Menu helpers ─────────────────────────────────────────────
 
   function closeMenus() {
     var menus = document.querySelectorAll(".gb-launcher-menu");
@@ -222,7 +206,6 @@
     buildMenu(entries, x, y);
   }
 
-  // ── Persistence + pin API ────────────────────────────────────
 
   function findByItem(item) {
     return items.find(function (i) {
@@ -258,7 +241,7 @@
 
   function pinApp(appId) {
     var app = findApp(appId);
-    if (!isPinnable(app)) return false; // #1312 — toolwindows not pinnable
+    if (!isPinnable(app)) return false;  
     return add({
       kind: "app",
       appId: appId,
@@ -289,7 +272,6 @@
     return !!findByItem(apiItem);
   }
 
-  // ── Delegated context menus (start menu + dock) ──────────────
 
   function bindGlobalMenus() {
     document.addEventListener("contextmenu", function (e) {
@@ -370,7 +352,6 @@
     buildMenu(entries, x, y);
   }
 
-  // ── Integration with widget registry ─────────────────────────
 
   function listenForPins() {
     window.addEventListener("gb-launcher-pin-request", function (e) {
@@ -389,7 +370,6 @@
     init: function () {
       bindGlobalMenus();
       listenForPins();
-      // Wait for the taskbar to exist (WindowManager creates it lazily).
       var attempt = 0;
       var timer = setInterval(function () {
         attempt++;

@@ -1,13 +1,9 @@
 "use strict";
-/* Mail merge (#2427): a small CSV parser, column-to-field mapping, bounded
- * record navigation and a combined local preview. No Drive/CRM/sheet source,
- * no per-record DOCX/PDF generation and no server job are implemented. */
 (function (window) {
   var NS = window.DocsForms;
   if (!NS) return;
   var M = (NS.merge = NS.merge || {});
 
-  /* RFC-4180-ish: quoted cells, "" escapes, CRLF/LF, trailing newline. */
   M.parseCSV = function (text) {
     var source = String(text == null ? "" : text).replace(/\r\n?/g, "\n");
     var headers = [];

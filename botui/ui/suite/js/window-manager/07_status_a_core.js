@@ -1,35 +1,3 @@
-/* WindowManager — shared live status bar contract (7/9). Issue #1849.
- *
- * Every app window owns one footer status bar (added in #725). This module
- * turns that footer into the single, event-driven status contract:
- *
- *   GBStatus.set("browser", { state:"running", text:"Loading…",
- *                             progress:{ value:42, max:100 },
- *                             metrics:[{ label:"Tabs", value:3 }] });
- *   GBStatus.clear("browser");
- *   GBStatus.registerHelp(control, "browser-url-help", "Enter a URL");
- *   GBStatus.forApp("browser").set({ ... });
- *
- * Apps may also publish `new CustomEvent("gb:status:browser", { detail })`
- * (or a generic `gb:status` event with `detail.appId`) and the window manager
- * re-renders the footer. Apps never write the footer DOM directly.
- *
- * Payload (all fields optional):
- *   state      ready | loading | busy | running | paused | saving | success |
- *              warn | error | offline | connected | idle
- *   text       primary text (auto-localised default per state)
- *   detail     extended hover-help text (defaults to the app description)
- *   progress   number 0..100 or { value, max, indeterminate, label }
- *   metrics    [{ label, value, title, key, state }] (or string values)
- *   selection  number | string | { count, text, title }
- *   connection string | boolean | { state, text, title }
- *   busy       convenience flag; mirrors state busy/ready when state is absent
- *   helpKey    optional i18n key used for the primary slot hover help
- *
- * Renderer contract: state LED + primary text, determinate/indeterminate
- * progress, metrics, selection and connection slots. All slots have hover
- * help (data-tooltip + title) and the primary slot is an aria-live region.
- */
 (function (window) {
   "use strict";
   var WM = window.__GBWindowManager;
@@ -63,8 +31,6 @@
     online: "connected",
   };
 
-  // appId -> normalized payload. Survives window close/reopen so an app can
-  // publish status before its window exists (or while it is reloading).
   var store = Object.create(null);
   var listeners = Object.create(null);
   var helpTexts = Object.create(null);
@@ -77,7 +43,6 @@
         if (value && value !== key) return value;
       }
     } catch (e) {
-      /* i18n not loaded yet — use the authored fallback */
     }
     if (fallback != null && fallback !== "") return fallback;
     return I18N_FALLBACK[key] || key;
@@ -239,13 +204,10 @@
       ? patch.text != null && String(patch.text) !== ""
       : !!(store[id] && store[id].customText);
     if (hasOwnText) {
-      // A custom primary text must not be re-resolved from a generic key.
       next.helpKey = patch.helpKey || "";
     } else if (patch.helpKey) {
       next.helpKey = patch.helpKey;
     }
-    // Changing state without supplying text falls back to that state's
-    // localised default instead of leaving the previous label.
     if (patch.state !== undefined && !hasOwnText) {
       next.text = "";
       next.customText = false;
@@ -309,7 +271,6 @@
   }
 
 
-  // Internals for split module (#2305).
   var _I = window.__GBStatusInternal = window.__GBStatusInternal || {};
   _I.WM = WM; _I.WindowManager = WindowManager; _I.I18N_FALLBACK = I18N_FALLBACK; _I.STATE_ALIASES = STATE_ALIASES;
   _I.store = store; _I.listeners = listeners; _I.helpTexts = helpTexts;

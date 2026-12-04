@@ -1,22 +1,3 @@
-/**
- * [STATIC] deterministic guards for the #2499 "edit leaves a stale KB point"
- * regression. Every case reads real shipped Rust source as text and FAILS if a
- * contract is removed: no runtime claim, no server, no browser, no cargo.
- *
- * Covered contracts:
- *   (a) `project_to_kb` evicts `{doc_id}.html` points via `remove_from_kb`
- *       BEFORE it rebuilds and inserts the new points (call ordering in source)
- *   (b) `remove_from_kb` removes with the same `{doc_id}.html` prefix used when
- *       projecting; a busy lock is logged and both helpers stay infallible
- *       (plain `pub fn`, no Result) so an edit never fails a successful save
- *   (c) the `editing_document_replaces_indexed_points` regression test exists,
- *       is wired into the crate, and asserts old-term absence + new-term
- *       presence after a second projection of the same document id
- *
- * All assertions are literal source substrings. Deleting the eviction call,
- * changing the removal prefix, or dropping either half of the regression test
- * makes the matching case FAIL. No user-facing string is introduced here.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -29,7 +10,6 @@ var REMOVE_FN = "pub fn remove_from_kb(&self, doc_id: &str) {";
 var REINDEX_FN = "pub async fn reindex_persisted_documents(&self) -> usize {";
 var PREFIX = 'format!("{doc_id}.html")';
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(
     h.readRepo(relPath).indexOf(needle) !== -1,
@@ -37,7 +17,6 @@ function contains(relPath, needle, msg) {
   );
 }
 
-/** Return the exact source span between two markers (exclusive of the end). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -47,7 +26,6 @@ function between(relPath, startMarker, endMarker) {
   return src.slice(start, end);
 }
 
-/** Assert `before` occurs strictly earlier than `after` inside a source span. */
 function ordered(span, before, after, msg) {
   var first = span.indexOf(before);
   var second = span.indexOf(after);
@@ -56,8 +34,6 @@ function ordered(span, before, after, msg) {
     "> in <" + span.slice(0, 140) + ">");
 }
 
-// (a) An edit is a second projection of the same doc id. The stale chunks must
-//     be dropped first, then the replacement points built and inserted.
 h.staticTest("project_to_kb evicts doc_id.html points before reindexing an edit", function () {
   var body = between(DOC_STATE, PROJECT_FN, REMOVE_FN);
 
@@ -77,8 +53,6 @@ h.staticTest("project_to_kb evicts doc_id.html points before reindexing an edit"
     "eviction must happen before the replacement source reference is created");
 });
 
-// (b) The eviction and the projection address the same source prefix, and the
-//     busy-lock path is a logged skip rather than an error that fails a save.
 h.staticTest("Removal uses the same source prefix and never fails a save", function () {
   var removeBody = between(DOC_STATE, REMOVE_FN, REINDEX_FN);
   var projectBody = between(DOC_STATE, PROJECT_FN, REMOVE_FN);
@@ -95,8 +69,6 @@ h.staticTest("Removal uses the same source prefix and never fails a save", funct
   h.assert(removeBody.indexOf('Err(_) => log::warn!("botdocs: KB index busy; removal for {doc_id} skipped"),') !== -1,
     "a busy lock is a logged skip, not a propagated error :: <" + removeBody + ">");
 
-  // Both helpers return unit: literal signatures carry no `-> Result<...>`, so
-  // a projection/eviction failure can never surface as an HTTP error.
   contains(DOC_STATE, REMOVE_FN, "remove_from_kb stays infallible (plain pub fn)");
   contains(DOC_STATE, PROJECT_FN, "project_to_kb stays infallible (plain pub fn)");
   h.assert(projectBody.indexOf('log::warn!("botdocs: KB index projection for document {doc_id} failed: {e}")') !== -1,
@@ -110,8 +82,6 @@ h.staticTest("Removal uses the same source prefix and never fails a save", funct
   });
 });
 
-// (c) The fix is pinned by a pure regression test that replays the same doc id
-//     with revised content and checks both the removal and the replacement.
 h.staticTest("Regression test asserts old-term absence and new-term presence after an edit", function () {
   var entry = "fn editing_document_replaces_indexed_points() {";
   var src = h.readRepo(KB_TESTS);

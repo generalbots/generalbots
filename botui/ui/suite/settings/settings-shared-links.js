@@ -1,11 +1,3 @@
-/* #1863 — Settings → Shared Links.
- *
- * The panel answers one question: who can actually reach a public file link?
- * It renders the three reachability tiers, the URL this installation currently
- * composes, and the configuration each tier needs. No request is made outside
- * the local host; the only server call is the existing /api/system/os endpoint
- * used to turn the machine hostname into a LAN address.
- */
 (function (window) {
   "use strict";
 
@@ -15,8 +7,6 @@
   var DOMAIN_URL_ID = "shared-links-domain-url";
   var FREE_URL_ID = "shared-links-free-url";
   var RELAY_HOST_ID = "shared-links-relay-host";
-  // #1969 — the relay is fixed; the Network panel publishes the authoritative
-  // value (from /api/product) as window.GB_PEER_RELAY.
   var RELAY_HOST_FALLBACK = "peer.generalbots.org";
 
   var loading = false;
@@ -84,8 +74,6 @@
     if (isLoopbackHost(host)) {
       return apiOrigin();
     }
-    // The panel was opened from another device; loopback still names the
-    // machine that runs the server, which is what the app can hand out.
     return "http://127.0.0.1:" + currentPort();
   }
 
@@ -274,7 +262,6 @@
   }
 
   function copyFallback(text, done) {
-    // Clipboard access can be denied; leaving the value selectable is safe.
     gbCopyText(text).then(function (copied) {
       if (copied) done();
     });
@@ -324,8 +311,6 @@
       bind(section);
       section.__gbSharedLinksBound = true;
     }
-    // A deep link can open the settings fragment before this partial arrives;
-    // activate the section now that it exists.
     if (window.location.hash === "#shared-links" &&
         typeof window.showSection === "function") {
       var nav = document.querySelector('.settings-nav a[href="#shared-links"]');
@@ -351,10 +336,6 @@
     } catch (e) { window.gbLogError ? gbLogError(e, "wireMasterSwitch") : console.error("wireMasterSwitch", e); }
     button.addEventListener("click", function () {
       var chosen = select.value === "p2p" ? "p2p" : "offline";
-      // #1865 — one implementation for both switches: Settings → Network owns
-      // the API call that stops or starts the peer surfaces and persists the
-      // choice. Offline also removes this panel (no address to share), so the
-      // user is sent back to Profile after the gate flips.
       var applied = (window.GBNetworkMode && typeof window.GBNetworkMode.apply === "function")
         ? window.GBNetworkMode.apply(chosen)
         : Promise.resolve(null);
@@ -396,9 +377,6 @@
     }
   });
 
-  // #1877 — the section stays hidden until the edition pass confirms shell
-  // mode. Refresh on that transition so the panel opens with real values
-  // instead of the static placeholder URLs.
   window.addEventListener("gb-shell-mode-changed", function (e) {
     if (e && e.detail && e.detail.shell) {
       refresh(true);

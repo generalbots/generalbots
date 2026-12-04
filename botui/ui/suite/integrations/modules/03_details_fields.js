@@ -2,9 +2,6 @@
 
 (function (namespace) {
     function t(key, fallback, params) {
-        // #2339 — forward interpolation params (e.g. { $ms }) to gbT; the
-        // two-arg wrapper dropped them, leaving placeholders/values blank in
-        // last-test diagnostics and source labels.
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
 
@@ -111,9 +108,6 @@
         }).join("") + '</ul>';
     }
 
-    // #1854: the catalog ships auth.setup_steps as an ordered credential
-    // walkthrough. Render it as a numbered list so every provider shows a
-    // concrete 1-2-3 path instead of one prose paragraph.
     function renderSetupSteps(value, fallback) {
         var items = collectGuidance(value, []);
         if (!items.length && fallback) {
@@ -160,9 +154,6 @@
         return "is-source-" + String(namespace.sourceKind(kind)).replace(/:/g, "-");
     }
 
-    /* #2346 — provenance block for the detail panel. Fourth wall stays intact:
-       the label and explanation explain what the source means instead of
-       pretending every catalog entry is first-party. */
     function renderProviderSourceSection(provider) {
         var kind = namespace.sourceKind(provider.source);
         return '<section class="integrations-detail-section integrations-source-section">' +
@@ -394,7 +385,6 @@
             form.reset();
         }
         if (secretsOnly) {
-            // Keep non-secret values and validation state consistent after clearing secrets.
             clearFieldErrors(form);
         }
     }

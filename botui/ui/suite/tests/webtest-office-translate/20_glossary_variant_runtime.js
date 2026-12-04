@@ -1,12 +1,3 @@
-/**
- * #2511 RUNTIME verification of shipped docs language helpers that are the
- * only translation-adjacent glossary/variable/variant code in the trio.
- *
- * 25_lang_core, 27_lang_style, 23_quickparts, 25b_lang_data and
- * 29_lang_readability are read from disk and executed in a vm sandbox. These
- * helpers are LOCAL/browser-only; the [STATIC] module records what is missing
- * for enterprise translation (org termbase, linked variants, review, TM).
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -15,7 +6,6 @@ var assert = h.assert;
 var assertEqual = h.assertEqual;
 var makeLangFixture = h.makeLangFixture;
 
-// ── glossary / termbase (local instance) ─────────────────────────────
 
 test("RUNTIME #2511: glossary term is normalised, persisted and de-duplicated", function () {
   var f = makeLangFixture();
@@ -67,7 +57,6 @@ test("RUNTIME #2511: glossary terms are fed into the local spellcheck known-word
   assert(ns.knownWords().approved === true, "approved translation words must be known too");
 });
 
-// ── variable handling (quick parts) ──────────────────────────────────
 
 test("RUNTIME #2511: quick-part variables are discovered uniquely and in document order", function () {
   var f = makeLangFixture();
@@ -89,7 +78,6 @@ test("RUNTIME #2511: quick-part variable fill replaces known names and preserves
   assertEqual(qp.fillQuickPartVariables(content, {}), content, "empty values must leave all placeholders intact");
 });
 
-// ── language variant state (single selected language, not linked versions) ──
 
 test("RUNTIME #2511: language state defaults to en and setLanguage persists per document", function () {
   var f = makeLangFixture();

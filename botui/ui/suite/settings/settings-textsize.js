@@ -1,11 +1,5 @@
 "use strict";
 
-// Settings → Appearance → Text size (#2568). Same choice the assistant shell
-// offers: it reads/writes the shared `gb-text-size` key and the same
-// --id-text-* variables the canonical manager (suite/identity/textsize.js)
-// applies, so a size picked in either shell carries over. The manager itself
-// is not loaded here: /suite/identity/* is not served to the settings page
-// (403), so this module owns the small amount of logic the control needs.
 (function () {
   var KEY = "gb-text-size";
   var PX = { small: 14, default: 16, large: 18, xlarge: 20 };
@@ -27,12 +21,10 @@
       var value = localStorage.getItem(KEY);
       if (value && PX[value] !== undefined) return value;
     } catch (e) {
-      /* private mode */
     }
     return "default";
   }
 
-  // Must match applySize() in suite/identity/textsize.js.
   function applySize(name) {
     if (!PX[name]) name = "default";
     var px = PX[name];
@@ -51,7 +43,6 @@
     try {
       localStorage.setItem(KEY, name);
     } catch (e) {
-      /* private mode: the choice still applies to this page */
     }
     applySize(name);
   }
@@ -86,7 +77,6 @@
     render();
   }
 
-  // The Appearance panel arrives through HTMX (01 → 02 → 03), after first paint.
   document.body.addEventListener("htmx:afterSwap", render);
   window.loadTextSizePanel = render;
 })();

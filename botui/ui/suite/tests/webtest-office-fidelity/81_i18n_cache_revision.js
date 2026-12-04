@@ -1,24 +1,3 @@
-/**
- * #2923 / #2935-smoke — static guard for the i18n catalogue cache revision.
- *
- * The browser smoke still showed status-sending / chat-slow-hint missing after
- * all eight .ftl catalogues were updated: botserver loads catalogues at boot,
- * and the browser kept `gb-i18n-cache-<locale>-<productVersion>` in localStorage.
- * A catalogue-only edit does not change the product version, so that
- * version-keyed entry stayed stale. The fix adds an explicit catalogue revision
- * to getCacheKey so those entries are discarded exactly once after the edit.
- *
- * Probes (all source-only; no browser/server/cargo/network/locale change):
- *  (a) getCacheKey pins locale + version + catalogue revision segments;
- *  (b) the revision constant is declared once with the reason comment;
- *  (c) the version-keyed boot path and the #2921 dev-invalidation survive;
- *  (d) no new user-facing literal (nor gbT inline fallback) was added;
- *  (e) the fidelity runner requires this guard.
- *
- * GB_I18N_PROBE_ROOT may point at a /tmp tree holding a mutated copy of
- * i18n.js. Removing the revision suffix from getCacheKey must fail (a).
- * The driver owns issue closure and live browser UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -99,11 +78,6 @@ h.staticTest("#2923/#2935-smoke version-keyed boot and #2921 dev invalidation su
     "clearCache still sweeps every revisioned cache key shape");
 });
 
-// Pre-fix set of sentence-like string literals in i18n.js. Every entry is a
-// technical log/debug (i18n:, [gb-i18n], "use strict") or the existing HTTP
-// status message — none is user-facing UI copy. If a future change legitimately
-// edits log text, update this baseline deliberately; adding a new English or
-// localized UI literal must FAIL this guard.
 var PINNED_SENTENCE_LITERALS = [
   " (English fallback has no entry either)",
   "HTTP ${response.status}",
@@ -149,8 +123,6 @@ h.staticTest("#2923/#2935-smoke no new user-facing literal or gbT fallback was a
     "sentence-like literals differ from the pinned baseline:\n  actual:   " +
     JSON.stringify(actual) + "\n  expected: " + JSON.stringify(expected));
 
-  // The only gbT( text in the module is the #2921 comment, never a call with an
-  // inline English fallback. Strip line comments, then require zero calls.
   var code = src.replace(/\/\/.*/g, "");
   h.assertEqual(countIn(code, "gbT("), 0, "no inline gbT() fallback call may be added");
 

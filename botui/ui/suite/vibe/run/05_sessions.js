@@ -1,6 +1,4 @@
-/* Vibe Run Dock — split from vibe/vibe-run.js for #1731 */
 
-    /* ------------------------------------------------- sessions */
 
     function loadSessions() {
         var list = q("vibeSessionsList");
@@ -68,12 +66,7 @@
         });
     }
 
-    /* ------------------------------------------------- runs list */
 
-    // Editing a generated `.bas` belongs to the AutoTask items list (Tasks
-    // app), where every created automation is a row — not here. A run is an
-    // execution, not an item; its row action pointed at the bot's FIRST .bas,
-    // which was ambiguous and duplicated the AutoTask surface.
 
     function loadRuns() {
         api("/api/vibe/runs?limit=8").then(function (data) {
@@ -85,8 +78,6 @@
                 return;
             }
             list.innerHTML = runs.map(function (r) {
-                // #2541 — reconciled runs carry a failed state but the real
-                // reason is the restart; show the honest, localized status.
                 var chip = vibeStaleChip(vibeStaleReason(r)) || r.state;
                 return '<div class="vibe-run-item" style="cursor:pointer" data-run="' + vibeRunEsc(r.run_id) + '">' +
                     '<span class="vibe-chip ' + chipState(r.state) + '">' + vibeRunEsc(chip) + "</span>" +
@@ -99,11 +90,6 @@
                     runFocus(el.getAttribute("data-run"));
                 });
             });
-            // #1408 — announce runs that finish during this page session (a
-            // chat-originated run is not polled by the dock when a different
-            // run is focused, so the runs list is the reliable signal). Only
-            // transitions INTO completed count — pre-existing history does not
-            // re-target the Browser.
             runs.forEach(function (r) {
                 var rid = String(r.run_id);
                 var st = String(r.state || "").toLowerCase();
@@ -123,7 +109,6 @@
         });
     }
 
-    /* ------------------------------------------------- teams */
 
     function startTeamPolling() {
         if (state.teamTimer) clearInterval(state.teamTimer);
@@ -164,7 +149,6 @@
         });
     }
 
-    /* ------------------------------------------------- progress events (WS) */
 
     function onProgress(eventData, raw) {
         if (!eventData) return;
@@ -172,16 +156,11 @@
         var evRunId = eventData.run_id;
         if (evRunId && state.runId && String(evRunId) !== String(state.runId)) return;
 
-        // Report the run's outcome back into the Chat window — the chat only
-        // says "Vibe agent started ..." when routing a mention, so without
-        // this the user never learns the agent finished or what it did.
         if ((step === "completed" || step === "failed" || step === "cancelled") && evRunId) {
             var detail = eventData.message || "";
             var runCfg = (state.run && (state.run.config || state.run)) || {};
             var wasDeploy = runCfg.pipeline_mode === "deploy" || /publish|deploy/i.test(detail);
             if (step === "completed" && (runCfg.project_id || runCfg.project_name)) {
-                // Clickable completion deeplink (shared with the poll path,
-                // which is guarded per run — whichever fires first wins).
                 showDoneDeeplink(runCfg, wasDeploy, evRunId);
             } else {
                 var note;
@@ -198,9 +177,6 @@
                     vibeSafeMsg("system", note);
                 }
             }
-            // #deploy — a finished deploy IS production: open the published
-            // app in a NEW tab. window.open from a WS callback is popup-blocked
-            // unless we open about:blank first and navigate afterwards.
             if (step === "completed" && wasDeploy) {
                 openProdTab(
                     runCfg.project_name || (state.run && state.run.project_name) || "",

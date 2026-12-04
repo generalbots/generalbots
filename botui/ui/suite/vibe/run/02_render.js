@@ -1,6 +1,4 @@
-/* Vibe Run Dock — split from vibe/vibe-run.js for #1731 */
 
-    /* ------------------------------------------------- repatriation */
 
     function syncRunDock() {
         var dock = q("vibeRunDockState");
@@ -33,23 +31,14 @@
             stateEl.textContent = staleChip || state.run.state;
             stateEl.className = "vibe-chip " + chipState(state.run.state);
         }
-        // Terminal states freeze the phase and the run-dock ribbon so the
-        // dock never lingers on "PLANNING"/"ACTIVE" after completion — and
-        // the elapsed clock stops at the real duration.
         if (["completed", "failed", "cancelled"].indexOf(String(state.run.state)) !== -1) {
             state.phase = defaultPhase(state.run.state);
             freezeElapsed();
-            // #1309 — terminal state is also a status-bar outcome, so the bar
-            // never keeps spinning on a stale RUNNING text.
             var outcomeIcon = state.run.state === "completed" ? "\u2705 "
                 : state.run.state === "failed" ? "\u274C " : "\u23F9 ";
             updateRibbonStatus(outcomeIcon + (staleChip || String(state.run.state).toUpperCase()),
                 state.run.state === "completed" ? "ok" : "error");
         } else {
-            // #1309 — narrate run progress on the Vibe status bar (mirrors
-            // vibeRibbonStatus every 800ms) until the run completes: phase,
-            // progress percent and tool-call count, e.g.
-            // "ACTING · 45% · 12 tool calls".
             var pct = Math.max(2, Math.min(100, Math.round(state.progress)));
             var bits = [String(state.phase || defaultPhase(state.run.state)).toUpperCase()];
             if (state.progress > 0) bits.push(pct + "%");
@@ -64,8 +53,6 @@
         var fill = q("vibeRunProgress");
         if (fill) fill.style.width = Math.max(2, Math.min(100, state.progress)) + "%";
         if (staleReason) {
-            // #2541 — a restart/expiry is a truthful, localized status, not a
-            // raw backend error string painted into the run card.
             setText("vibeRunOutcome", "\u26A0 " + vibeStaleLabel(staleReason));
         } else if (state.run.error) {
             setText("vibeRunOutcome", "❌ " + state.run.error);
@@ -129,7 +116,6 @@
         }).join("");
     }
 
-    /* ------------------------------------------------- sources */
 
     function renderSources() {
         api("/api/vibe/run/" + state.runId + "/grounding").then(function (data) {

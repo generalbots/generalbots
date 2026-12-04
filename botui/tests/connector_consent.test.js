@@ -1,10 +1,4 @@
 "use strict";
-/* GB7-18 (#1569) — the consent cell must show exactly what a connection shares
- * and who can use it. Zero-dependency test
- * (run: node tests/connector_consent.test.js)
- *
- * Loads the real integrations state + render modules and drives sharedCell,
- * the function behind the "Shared" column that sits next to Revoke. */
 
 const fs = require("fs");
 const path = require("path");
@@ -46,18 +40,15 @@ for (const file of ["01_state.js", "02_render.js"]) {
 }
 const api = window.GBIntegrationsCatalog;
 
-// 1. Granted scopes and visibility are both shown.
 let html = api.sharedCell({ granted_scopes: ["gmail.readonly", "files.metadata.read"], visibility: "private" });
 check(html.indexOf("gmail.readonly") !== -1, "the granted scope is shown");
 check(html.indexOf("files.metadata.read") !== -1, "every granted scope is shown");
 check(html.indexOf("only you") !== -1, "private visibility is stated");
 check(html.indexOf("<button") === -1, "the cell renders no hidden action of its own");
 
-// 2. A branch-visible connection is labelled as such.
 html = api.sharedCell({ granted_scopes: ["Files.Read"], visibility: "branch" });
 check(html.indexOf("branch workspace") !== -1, "branch visibility is stated");
 
-// 3. Long scope lists stay readable and are complete in the tooltip.
 html = api.sharedCell({
   granted_scopes: ["a.read", "b.read", "c.read", "d.read", "e.read"],
   visibility: "private",
@@ -67,13 +58,11 @@ check(html.indexOf("+2") !== -1, "the overflow count is shown");
 check(html.indexOf("Scopes: a.read, b.read, c.read, d.read, e.read") !== -1,
   "the tooltip carries the complete scope list");
 
-// 4. A connection that reported no scopes says so instead of implying full access.
 html = api.sharedCell({ granted_scopes: [], visibility: "" });
 check(html.indexOf("No scopes recorded") !== -1, "missing scopes are stated honestly");
 check(html.indexOf("Scopes:") === -1 || html.indexOf("No scopes recorded") !== -1,
   "an empty list never looks like a grant");
 
-// 5. Rows always offer revoke next to the shared description.
 function fakeRoot() {
   const nodes = {};
   return {

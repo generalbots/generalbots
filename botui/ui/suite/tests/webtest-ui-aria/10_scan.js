@@ -1,15 +1,3 @@
-/**
- * Suite UI a11y static audit — scanner (#2331).
- * Run with: node botui/ui/suite/tests/webtest-ui-aria.js
- *
- * The patterns below are deliberately written from character classes and
- * token boundaries: this file is itself scanned by the i18n gate, so it never
- * embeds a literal attribute assignment with a key inside it.
- *
- * Every number is an OBSERVED static token count. A declaration may live in a
- * comment or a template string; a write may be announced by a helper in a
- * different file. These are proxies, not runtime/AX-tree proof.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -24,17 +12,6 @@ var RX = {
   writeBracket: /\[\s*["'](?:textContent|innerText|innerHTML)["']\s*\]\s*\+?=/g,
 };
 
-/*
- * Measurement semantics (what each OBSERVED number actually means):
- * - ariaLiveDeclarations counts literal polite/assertive/off values only;
- *   computed values (for example a ternary) are not resolvable statically.
- * - dataI18nAttrs counts quoted attribute values with a simple key token;
- *   concatenated keys are intentionally not inferred.
- * - gbTCalls counts calls whose first argument is a literal key token;
- *   variable or template keys are not inferred.
- * - writesOutsideRegionFiles is a file-level upper bound: a write can still be
- *   announced by a helper loaded in another file (GBToasts, collab-a11y).
- */
 
 function count(text, rx) {
   rx.lastIndex = 0;

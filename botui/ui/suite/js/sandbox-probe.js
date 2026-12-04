@@ -1,7 +1,4 @@
 "use strict";
-/* #2500 — prove the web process cannot read the host stack via file://.
- * A page served over http(s) must be refused a file:// fetch; if one succeeds
- * the WebView sandbox is not isolating the process. */
 (function (window, document) {
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;

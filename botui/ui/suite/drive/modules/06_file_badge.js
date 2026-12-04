@@ -1,9 +1,3 @@
-/* Drive parity with the gbgov assistant shell: compact file-type badge.
- *
- * A short format label (PDF, DOC, XLS, JPG, MD) next to the name makes the
- * file type visible at a glance in both grid and list views. Extension labels
- * are format names, not translatable copy. No new server call is involved.
- */
 "use strict";
 
 var DRIVE_BADGE_LABEL = {
@@ -49,8 +43,6 @@ function driveDecorateFileBadges() {
     }
 }
 
-// Decorate after every ordinary listing render. The grouped conversation and
-// attachment views insert their own badges, so they are left untouched.
 if (typeof renderFiles === "function") {
     var driveBaseRenderFiles = renderFiles;
     renderFiles = function (files) {

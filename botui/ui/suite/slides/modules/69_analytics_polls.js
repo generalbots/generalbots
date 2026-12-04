@@ -1,7 +1,4 @@
 "use strict";
-/* Slides polls (#2489) — layer 4, DOM-free local poll model. Draft/live/closed
- * transitions, simulated responses, aggregate results and CSV export. The
- * "live" transport is local state only, never a real network channel. */
 (function (window) {
   var A = window.GBSlidesAnalytics = window.GBSlidesAnalytics || {};
   var P = A.polls = A.polls || {};

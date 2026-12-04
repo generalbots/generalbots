@@ -1,16 +1,4 @@
 "use strict";
-/**
- * 08c_consent_vm_bar.js - "Permitir tudo" bar and waiting conversations.
- *
- * - A slim bar above the composer of the conversation that holds an
- *   "allow all" grant (row in /api/consent/permissions with action_class
- *   "vm_all" and app_id "vm:<agent>:<thread>"): "Permissão total: <agente>
- *   · Revogar" (DELETE /api/consent/permissions/<id>).
- * - Every conversation with a card still waiting gets "Aguardando sua
- *   permissão" in its sidebar row. After a reload, when the shell opens on
- *   an empty conversation and another one has a card waiting, that one is
- *   opened so the card can be answered.
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -24,7 +12,6 @@
 
     function activeThread() { return String(A.currentSessionId || A.sessionId || ""); }
 
-    /* ---- "Permitir tudo" bar ---- */
     var grantsFor = null;
     var grants = [];
 
@@ -81,7 +68,7 @@
             grantsFor = thread;
             grants = liveAllGrants(rows, thread);
             renderBar();
-        }).catch(function () { /* the bar stays as it was */ });
+        }).catch(function () {   });
     }
 
     function revoke(id, btn) {
@@ -104,7 +91,6 @@
         if (decision === "allow_all") { refresh(true); }
     };
 
-    /* ---- Conversations with a card waiting ---- */
     function markRows() {
         var waiting = A.pendingConsentThreads ? A.pendingConsentThreads() : {};
         var labels = {
@@ -134,8 +120,6 @@
         return !!empty && empty.style.display !== "none" && (!msgs || !msgs.children.length);
     }
 
-    /* Once per page: a conversation with a card waiting is reopened when the
-       shell starts on an empty one. */
     var checked = false;
     function firstCheck() {
         if (checked || !A.reviveConsentCards) { return; }

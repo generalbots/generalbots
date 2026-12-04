@@ -1,16 +1,4 @@
 "use strict";
-/* Docs read-only state (#2253).
- *
- * A document opened through a share link is a view, not an editing session:
- * the token is the only credential, and the server never accepts a write for
- * it. The app must say so, otherwise the reader types into a contenteditable
- * that silently fails to save.
- *
- * Public API:
- *   docsIsReadOnly()           — is this window in read-only mode?
- *   docsApplyReadOnly(reason)  — switch the window to read-only and show it
- *   refreshDocsShareState()    — mark the Share control when a link is active
- */
 
 var DOCS_READONLY_CLASS = "docs-readonly";
 
@@ -38,12 +26,6 @@ function docsReadOnlyBadge() {
   return badge;
 }
 
-/**
- * Switches the window to read-only.
- *
- * `reason` is `shared-link` for a token view; it is kept on the app element so
- * a debugging session can tell a link view from any future read-only grant.
- */
 function docsApplyReadOnly(reason) {
   var host = document.getElementById("docs-app");
   if (!host) return;
@@ -63,8 +45,6 @@ function docsApplyReadOnly(reason) {
     title.setAttribute("aria-readonly", "true");
   }
 
-  // Editing controls do not apply to a reader: disable them instead of
-  // leaving buttons that fail silently.
   Array.prototype.forEach.call(
     document.querySelectorAll(
       ".docs-toolbar button, .docs-toolbar select, .docs-toolbar input"
@@ -78,22 +58,14 @@ function docsApplyReadOnly(reason) {
   if (typeof setSaveStatus === "function") {
     setSaveStatus(docsT("docs-readonly-status", "Read-only — shared link"), false);
   }
-  // The sidebar lists the reader's own documents; a link view has none.
   var files = document.getElementById("sidebar-files");
   if (files) files.innerHTML = "";
 }
 
-/**
- * Reflects "a read-only link is active" on the Share control, so the toolbar
- * answers the same question the dialog does (UAT DOC-10, criterion 3).
- */
 function refreshDocsShareState() {
   var btn = document.getElementById("shareBtn");
   if (!btn || docsIsReadOnly()) return;
   if (!window.GBCollabShare || typeof window.GBCollabShare.links !== "function") return;
-  // #3011 — the active window's article, not the first one in the DOM: the
-  // desktop can host several Docs windows, and the Share control must answer
-  // for the document the user is looking at (#3010).
   var article = typeof docsActiveArticle === "function"
     ? docsActiveArticle()
     : document.querySelector("#docs-content article");
@@ -114,18 +86,6 @@ function refreshDocsShareState() {
   });
 }
 
-/* #2452 criterion 1 — optional expiry on a Docs share link.
- *
- * The share dialog itself is the shared GBCollabShare component (owned by the
- * shell, not by Docs), so this Docs adapter extends that dialog rather than
- * duplicating it. The chosen instant is sent as `expires_at` (RFC3339) and,
- * for the current API which predates that field, as `expires_in_hours`.
- * Leaving the input empty keeps the original no-expiry behaviour.
- *
- * There is no docs-share-specific expiry key in the catalogs. The two keys
- * below are existing generic "optional expiration" strings present in all
- * eight locales; no new user-facing literal is introduced.
- */
 var DOCS_EXPIRY_LABEL_KEY = "admin-roles-expiration-optional";
 var DOCS_EXPIRY_LABEL_FALLBACK = "Expiration (Optional)";
 var DOCS_EXPIRY_HINT_KEY = "admin-roles-expiration-help";
@@ -146,7 +106,6 @@ function docsShareExpiryError(message) {
   el.style.display = message ? "block" : "none";
 }
 
-/** RFC3339 instant from the input, or "" when empty/unparseable. */
 function docsShareExpiryIso() {
   var input = docsShareExpiryInput();
   var raw = input && input.value ? String(input.value).trim() : "";
@@ -165,9 +124,6 @@ function docsInstallShareExpiry() {
   var originalFetch = window.fetch;
   var current = null;
 
-  // Capture phase runs before the dialog's own create-link listener, so an
-  // invalid date can stop the request entirely instead of minting a link
-  // without the expiry the user asked for.
   function onShareClick(event) {
     var target = event.target;
     if (!current || current.resourceType !== "docs") return;
@@ -198,8 +154,6 @@ function docsInstallShareExpiry() {
     docsShareExpiryPending = iso;
   }
 
-  // The shared dialog owns `api()` and the POST body; this wrapper only adds
-  // the expiry to that one request and consumes the one-shot value at once.
   function linkFetch(input, init) {
     var url = typeof input === "string" ? input : ((input && input.url) || "");
     var isLinkPost = !!(init && init.method === "POST" && url.indexOf("/api/collab/links") !== -1);

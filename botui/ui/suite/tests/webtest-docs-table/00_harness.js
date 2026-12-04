@@ -1,14 +1,3 @@
-/**
- * Offline harness for #2482 docs rich-table helper verification.
- * Run with: node botui/ui/suite/tests/webtest-docs-table.js
- *
- * Mirrors webtest-docs-find/00_harness.js (ordered modules, counters,
- * assertions, vm loader, report) and adds a deliberately small fake DOM:
- * elements are plain objects with childNodes/parentNode/attributes, and
- * outerHTML assignment is parsed back into a fresh fake tree. The REAL
- * shipped docs/modules/33*_tables* modules are loaded into a vm sandbox;
- * no production code is copied or modified here.
- */
 "use strict";
 
 var fs = require("fs");
@@ -54,7 +43,6 @@ function loadScript(relPath, sandbox) {
   return context;
 }
 
-/* ---- minimal DOM doubles -------------------------------------------- */
 
 function attributes(tagText) {
   var out = [];
@@ -185,7 +173,6 @@ function element(tagName, initialAttrs) {
   return el;
 }
 
-/** Parse a serialized <table> back into a fresh fake tree (outerHTML double). */
 function parseTableHtml(html) {
   var tableMatch = /^<table([^>]*)>([\s\S]*)<\/table>$/.exec(String(html));
   if (!tableMatch) return null;
@@ -252,10 +239,6 @@ function makeSelection(ranges) {
   };
 }
 
-/**
- * Load both real table modules into one vm context with stubbed browser
- * globals. opts.execCommand === false forces the outerHTML fallback path.
- */
 function tableEnvironment(opts) {
   var options = opts || {};
   var events = { saves: 0, writes: [], formats: [], refreshes: [] };

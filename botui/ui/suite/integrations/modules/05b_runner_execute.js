@@ -1,9 +1,5 @@
 "use strict";
 
-// Action runner execution flow (#939/#2352): run an action against the live
-// provider, prefill the automation form from a run, and the delegated
-// click/submit handlers. Split out of 05_runner.js so every module stays
-// under the 450-line limit; behaviour is unchanged.
 
 (function (namespace) {
     var RUN_DELEGATED = false;
@@ -110,7 +106,6 @@
         if (actionSelect) {
             actionSelect.value = actionKey;
             if (!actionSelect.value) {
-                // best effort: match by suffix or label
                 for (var i = 0; i < actionSelect.options.length; i += 1) {
                     if (actionSelect.options[i].value === actionKey) { actionSelect.selectedIndex = i; break; }
                 }

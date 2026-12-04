@@ -1,12 +1,4 @@
 "use strict";
-/* Settings > Agent runtime (#gbgov parity, port of 10k_settings_agent_runtime.js).
- *
- * Reads the existing /api/product status (no new endpoint) and, in the desktop
- * application only, drives the Tauri bridge for install/cancel/remove/update.
- * Polls every 1.5 s ONLY while installing; a failed, paused or stalled state
- * ends the poll and shows why it stopped, with a retry action. The card is
- * also stopped when the panel is removed from the document.
- */
 (function () {
   var T = window.GBSettingsAgentRuntimeText || {};
   var t = T.t || function (key, fallback) { return fallback; };
@@ -97,11 +89,8 @@
     return localPaused && state !== "installing" && state !== "ready" ? "paused" : state;
   }
 
-  /* An attempt that is no longer running: show why it stopped and how to retry. */
   var STOPPED = { broken: true, failed: true, paused: true, stalled: true };
 
-  /* Backend detail first, then a localized clause, then the mapped error.
-     Never show a raw state or a bare error code to the user. */
   function stoppedReason(state, err) {
     if (err && err.detail) return String(err.detail);
     if (typeof T.reason === "function") {
@@ -273,7 +262,7 @@
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(T.text.itText()).then(function () {
             button.textContent = T.text.copied();
-          }).catch(function () { /* read-only clipboard */ });
+          }).catch(function () {   });
         }
         return;
       }
@@ -365,7 +354,7 @@
   var previousHook = window.GBSettingsOnSection;
   window.GBSettingsOnSection = function (section) {
     if (typeof previousHook === "function") {
-      try { previousHook(section); } catch (error) { /* optional hook */ }
+      try { previousHook(section); } catch (error) {   }
     }
     if (section === "agent-runtime") load();
   };

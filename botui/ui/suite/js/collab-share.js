@@ -1,18 +1,5 @@
 "use strict";
-/* GBCollabShare — shared sharing dialog for Docs, Slides, Drive, …
- *
- * Backed by the generic REST API at /api/collab/permissions and
- * /api/collab/links. Replaces the previous per-app Share stubs with a real
- * access-control dialog: add people (viewer/commenter/editor), remove access,
- * share a public link with a role, and transfer ownership.
- *
- * Public API (window.GBCollabShare):
- *   open({ resourceType, resourceId, title })  — open the dialog
- *   close()                                     — close it
- */
 (function (window) {
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -105,15 +92,6 @@
       });
   }
 
-  /**
-   * #1977 — is a shared link actually reachable?
-   *
-   * A link built from `window.location.origin` only works when the origin is
-   * reachable by the people opening it: either this installation is served on
-   * its own domain (`GB_PUBLIC_BASE_URL` / `public_base_url` in /api/product),
-   * or P2P is enabled so a peer address exists. On localhost with neither, the
-   * old dialog silently produced unusable `http://localhost:...` links.
-   */
   function sharingConfig() {
     var cfg = window.productConfig || {};
     var ownDomain = String(
@@ -122,14 +100,12 @@
     var p2p = false;
     try {
       p2p = localStorage.getItem("gb_peer_network_mode") === "p2p";
-    } catch (_) { /* storage blocked: treat as disabled */ }
+    } catch (_) {   }
     var peer = cfg.peer || {};
     if (peer.enabled === true) p2p = true;
     var relay = (peer && peer.relay) || window.GB_PEER_RELAY || "";
     var host = String(window.location.hostname || "").toLowerCase();
     var loopback = host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
-    // Non-loopback hosts are already reachable by name/IP, so their origin is a
-    // usable base without extra configuration.
     var linkBase = ownDomain || (loopback ? "" : window.location.origin);
     return {
       ownDomain: ownDomain,
@@ -268,14 +244,6 @@
         var list = document.getElementById("gbs-links");
         var linkBase = sharingConfig().linkBase;
         list.innerHTML = links.map(function (l) {
-          // #1977 — compose from the configured base, not an origin that may
-          // resolve to localhost for everyone but this machine.
-          // #2253 — a link opens the read-only viewer, not the editor shell:
-          // an anonymous reader has no session, so `/suite/docs/editor.html`
-          // would answer a login redirect instead of the document.
-          // #3059 — the viewer is per resource type: a Slides token resolves
-          // only through `/api/slides/shared/:token`, so sending it to the docs
-          // viewer answered "no longer available".
           var viewer = state.resourceType === "slides"
             ? "/suite/slides/shared.html?link="
             : "/suite/docs/shared.html?link=";
@@ -399,12 +367,6 @@
     if (overlay) overlay.classList.remove("gbs-open");
   }
 
-  /**
-   * #2253 — active links for a resource, for callers that need the shared
-   * state without opening the dialog (the Docs toolbar shows it). A caller
-   * without a session (a reader on a share link) gets an empty list instead of
-   * an error: they cannot see links, and the app must keep rendering.
-   */
   function links(resourceType, resourceId) {
     return api(
       "/api/collab/links?resource_type=" + encodeURIComponent(resourceType) +

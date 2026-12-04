@@ -410,9 +410,6 @@ function syncLabel(status) {
     return 'Saved';
 }
 
-// #2315 — state used to be thrown away here (`if (!syncStatus) return;` in a
-// function whose only job was to change that element). Now the chip is
-// mounted, labelled and announced.
 function updateSyncStatus(status) {
     if (!syncStatus) return;
     syncStatus.setAttribute('data-state', status);

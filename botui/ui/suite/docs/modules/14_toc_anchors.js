@@ -1,20 +1,4 @@
 "use strict";
-/* DOC-04 (#2252) — real in-document anchors for the Docs table of contents.
- *
- * The server TOC/outline panels list headings but link to `#pos-<offset>`,
- * an id that exists nowhere in the document, so a click could only be faked by
- * guessing the nearest `<hN>` from an HTML character offset. Headings also had
- * no id, which is why the exported PDF carried no internal destinations.
- *
- * This module:
- *   1. gives every heading a stable `sec-<slug>` id when a document is
- *      rendered/loaded (ids are saved with the content, so the PDF exporter
- *      can turn them into destinations);
- *   2. rewrites the sidebar TOC/outline entries to those real anchors and
- *      scrolls `#docs-content` to the heading element on click;
- *   3. can insert an in-document TOC block whose entries are anchor links
- *      (that block is what the PDF export renders as clickable TOC lines).
- */
 
 (function () {
   function activeArticle() {
@@ -44,8 +28,6 @@
     scheduleSave(article.dataset ? article.dataset.docId : null, article.innerHTML);
   }
 
-  /* Stable ids: derived from the heading text, so the same document produces
-     the same anchors after a reload (the id is also persisted in the HTML). */
   function assignHeadingIds(article) {
     var list = headingsOf(article);
     if (!list.length) return list;
@@ -72,8 +54,6 @@
     return list;
   }
 
-  /* `#docs-content` is the editor scroll container; the article itself only
-     scrolls on very old shells, so walk up to the first scrollable ancestor. */
   function scrollHostFor(element) {
     var node = element.parentElement;
     while (node && node !== document.body && node !== document.documentElement) {
@@ -116,9 +96,6 @@
     return true;
   }
 
-  /* Resolves a sidebar entry to a heading element: by real anchor id first,
-     then by the entry's ordinal position (the server emits TOC/outline items
-     in document order), which is exact even for `#pos-<offset>` links. */
   function resolveHeading(link) {
     var article = activeArticle();
     if (!article) return null;
@@ -156,8 +133,6 @@
     Array.prototype.forEach.call(article.querySelectorAll("[data-gb-toc]"), function (node) {
       node.remove();
     });
-    // One top-level <p> per entry: the PDF block parser turns each paragraph
-    // into its own line, so every TOC entry becomes a link annotation (#2252).
     var fragment = document.createDocumentFragment();
     var title = document.createElement("p");
     title.className = "gb-doc-toc-title";
@@ -210,7 +185,6 @@
     header.appendChild(button);
   }
 
-  /* Points every sidebar entry at the heading element it describes. */
   function enhancePanels() {
     var panel = document.getElementById("docs-panel-body");
     if (!panel) return;
@@ -230,9 +204,6 @@
     if (toc.id === "toc-panel") addInsertButton(toc);
   }
 
-  /* The TOC/outline fragments are built from the content the caller posts; the
-     toolbar buttons post only `{"id":"current"}`, so the panel used to render
-     "no headings". Post the live document HTML with the request (#2252). */
   function requestPath(detail) {
     if (detail && detail.path) return detail.path;
     var elt = detail && detail.elt;

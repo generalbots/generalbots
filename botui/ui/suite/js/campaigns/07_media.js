@@ -95,7 +95,6 @@ window.CampStudio.media = {
   },
 
   regenerate(url) {
-    // #2297 — themed modal input; the variable no longer shadows the global.
     var self = this;
     GBModal.prompt("New prompt for this image (regenerate)?", "", function (instruction) {
     if (!instruction) return;

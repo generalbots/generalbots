@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets print, reporting and scheduled delivery (#2438) — dashboard canvas.
- * Widgets point at existing named ranges/charts by name; nothing is executed
- * against the workbook and the canvas is a local, print-friendly preview. */
 
 (function () {
   var C = window.SheetReportingCore;

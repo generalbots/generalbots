@@ -1,7 +1,3 @@
-/**
- * webtest_gb7 — feature files, content, BBSIA, artifacts, sharing, trash, memory, connectors
- * Split from webtest_gb7.js for #1731; keeps the original test order.
- */
 "use strict";
 
 const {
@@ -15,9 +11,6 @@ const {
   featureFiles,
 } = require("./00_harness");
 
-// ═══════════════════════════════════════════════════════════════════
-// GB7 FEATURE FILES EXIST
-// ═══════════════════════════════════════════════════════════════════
 
 featureFiles.forEach(function (f) {
   test("FILE: " + f + " exists", function () {
@@ -25,9 +18,6 @@ featureFiles.forEach(function (f) {
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// GB7 FEATURE CONTENT CHECKS
-// ═══════════════════════════════════════════════════════════════════
 
 test("GB7-01: No-security mode flag reference", function () {
   var src = readFile("chat/chat-init.js");
@@ -50,8 +40,6 @@ test("GB7-19: Computer use with consent", function () {
   var src = readFile("chat/modules/60_computer_use.js");
   assert(src.indexOf("GBBrowserUse") !== -1, "GBBrowserUse not found");
   assert(src.indexOf("needs_consent") !== -1, "needs_consent not found");
-  // #1644 — approval is recorded server-side and the page is read by the
-  // server (the cross-origin iframe cannot); the fake screenshot is gone.
   assert(src.indexOf("/approve") !== -1, "server approval not requested");
   assert(src.indexOf("/execute") !== -1, "server execution not requested");
   assert(src.indexOf("case \"screenshot\"") === -1, "fake screenshot still present");
@@ -61,8 +49,6 @@ test("GB7-20: Terminal use with blocked patterns", function () {
   var src = readFile("chat/modules/61_terminal_use.js");
   assert(src.indexOf("BLOCKED_PATTERNS") !== -1, "BLOCKED_PATTERNS not found");
   assert(src.indexOf("/api/terminal/exec") !== -1, "exec endpoint not found");
-  // #1645 — execution is bound to a server-side approval, and the durable
-  // audit trail is reachable from the tray.
   assert(src.indexOf("/approve") !== -1, "approval record not requested");
   assert(src.indexOf("action_id") !== -1, "action id not sent");
   assert(src.indexOf("/api/terminal/audit") !== -1, "audit endpoint not used");
@@ -125,13 +111,10 @@ test("GB7-27: Accessibility — skip-nav, ARIA, keyboard shortcuts", function ()
 test("GB7-18: Connector consent modal", function () {
   var src = readFile("drive/modules/11_external.js");
   assert(src.indexOf("showConnectorConsent") !== -1, "showConnectorConsent not found");
-  // #1643 — the modal now renders the server-declared scopes, not a static list.
   assert(src.indexOf("requested_scopes") !== -1, "server scopes not used");
 });
 
 test("GB7-11: Drive preview (markdown/CSV/JSON)", function () {
-  // #2105 — the preview moved out of 08_modals.js into a parser, a renderer
-  // set and the shared shell; the assertions follow the code.
   var src = readFile("drive/modules/08_preview.js") +
     readFile("drive/modules/08_preview_render.js") +
     readFile("drive/modules/08_preview_parse.js");
@@ -141,9 +124,6 @@ test("GB7-11: Drive preview (markdown/CSV/JSON)", function () {
   assert(src.indexOf("marked") !== -1, "markdown preview not found");
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// BBSIA META 10 REVIEW FINDINGS
-// ═══════════════════════════════════════════════════════════════════
 
 test("BBSIA-01: drive/02_api.js — no admin self-assignment for public bot", function () {
   var src = readFile("drive/modules/02_api.js");
@@ -189,9 +169,6 @@ test("BBSIA-07: 98_actions.js loaded in drive.html", function () {
   assert(loader.indexOf("98_actions.js") !== -1, "98_actions.js not loaded by the drive module loader");
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// ARTIFACTS (GB7-09 / #1636)
-// ═══════════════════════════════════════════════════════════════════
 
 test("GB7-09: artifact detector covers prose and markdown, not only fenced code", function () {
   var src = readFile("chat/chat-artifacts.js");
@@ -209,9 +186,6 @@ test("GB7-09: markdown artifacts render as documents and save under the title", 
   assert(src.indexOf("window.GBArtifacts.slug(title)") !== -1, "title-derived filename not found");
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// SHARE AND EXPORT (GB7-13 / #1639)
-// ═══════════════════════════════════════════════════════════════════
 
 test("GB7-13: share modal sends a visible expiry", function () {
   var src = readFile("drive/modules/08_modals.js");
@@ -229,9 +203,6 @@ test("GB7-13: recipient sharing and archive export are wired", function () {
   assert(actions.indexOf("exportPaths") !== -1, "export helper not found");
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// TRASH AND VERSIONS (GB7-14 / #1640)
-// ═══════════════════════════════════════════════════════════════════
 
 test("GB7-14: user deletes move to Trash, not hard delete", function () {
   var src = readFile("drive/modules/98_actions.js");
@@ -247,9 +218,6 @@ test("GB7-14: Trash shows how long is left before purge", function () {
   assert(src.indexOf("purge due") !== -1, "expired state not shown");
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// MEMORY (GB7-16 / #1642)
-// ═══════════════════════════════════════════════════════════════════
 
 test("GB7-16: Settings memory reads and writes the server API", function () {
   var settings = readFile("settings/index.html");
@@ -260,9 +228,6 @@ test("GB7-16: Settings memory reads and writes the server API", function () {
   assert(chat.indexOf("user_memory:") === -1, "dead user_memory payload still sent");
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// CONNECTOR CONSENT (GB7-18 / #1643)
-// ═══════════════════════════════════════════════════════════════════
 
 test("GB7-18: consent renders the server's requested scopes", function () {
   var src = readFile("drive/modules/11_external.js");

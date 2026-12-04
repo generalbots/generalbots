@@ -1,5 +1,4 @@
 "use strict";
-/* sheet boot — toolbar, collaboration, auth and startup */
 
 (function () {
   var D = window.SheetDefaults;
@@ -12,7 +11,6 @@
     return typeof window.gbT === "function" ? (window.gbT(key, fallback) || fallback) : fallback;
   }
 
-  // Existing role=status / aria-live=polite region on the grid (03a_grid_a11y.js).
   function announce(grid, message) {
     if (grid && typeof grid.announce === "function") {
       grid.announce(message, true);
@@ -53,10 +51,6 @@
     return document.querySelectorAll(sel);
   }
 
-  // Toolbar format button handlers
-  /* Formats the selected cell with a payload that can carry either a `style`
-     object or a `format` string, then mirrors it in the local cell cache so the
-     grid repaints immediately (#2184). */
   function formatSelectedRange(payload, gridOrCtx) {
     var inst = activeInstance(gridOrCtx);
     var grid = activeGrid(gridOrCtx || inst);
@@ -217,8 +211,6 @@
           : (cellData && cellData.value != null ? String(cellData.value) : "");
         SheetAPI.updateCell(ref, val, inst || g).then(function (res) {
           if (res && res.ok === false) {
-            // #2435 criterion 6 — the grid kept the old value on refusal;
-            // leaving the rejected value in the bar would desync the two.
             formulaInput.value = oldBarValue;
             var message = res.error || tr("status-error", "Error");
             if (window.sheetNotify) window.sheetNotify(message, true);
@@ -227,8 +219,6 @@
           }
           if (res && res.success) {
             g.lastRenderedRange = null;
-            // #2459 — formula-bar edits recalculate dependents server-side;
-            // signal completion after the range response is rendered.
             if (g.requestRange) g.requestRange(D.markSheetRecalc);
             if (typeof g.onCellValueChanged === "function") {
               g.onCellValueChanged(g.selectedRow, g.selectedCol, val);
@@ -246,9 +236,6 @@
     }
   }
   window.initToolbar = initToolbar;
-  // #3050 — a workbook loads after boot, so the collab transport connected at
-  // boot with the placeholder id "current". The sidebar calls this hook after a
-  // load so presence and cursors are scoped to the real workbook.
   window.__gbSheetInitCollab = initCollab;
 
   window.addEventListener("resize", function () {
@@ -260,8 +247,6 @@
     if (!window.GBCollab) return;
     var inst = activeInstance(scopeBody);
     var gridFn = function () { return activeGrid(inst || scopeBody); };
-    // Avoid reconnecting global collab transport per window in a way that breaks
-    // existing single-connection behavior; still scope doc id and DOM targets.
     window.GBCollab.connect({
       app: "sheet",
       docId: D.currentSheetId(inst),
@@ -297,8 +282,6 @@
           msg.col = pl.col !== undefined ? pl.col : msg.col;
           msg.content = pl.value !== undefined ? pl.value : msg.content;
         }
-        // #2447 — the server broadcasts the cell value under `value`; older
-        // peers used `content`. Accept either so a co-edited cell renders.
         if (msg.content === undefined || msg.content === null) {
           msg.content = msg.value !== undefined ? msg.value : msg.content;
         }
@@ -353,7 +336,6 @@
     initCollab(myBody || inst);
     initToolbar(myBody || inst);
 
-    // Prefer per-window boot promise/data to avoid cross-window hijack.
     var bootPromise = (inst && inst.bootPromise) || (myData && myData.boot) || window.__SHEET_BOOT || Promise.resolve();
     bootPromise.then(function () {
       var host = myBody ? myBody.querySelector('#sheet-content') : (inst && inst.body ? inst.body.querySelector('#sheet-content') : document.getElementById("sheet-content"));
@@ -366,7 +348,6 @@
       }
       if (host) {
         var grid = (inst && inst.grid) || activeGrid(inst);
-        // Ensure this window has its own grid instance.
         if (!inst || !inst.grid || grid === window.SheetVirtualGrid && (window.__SHEET_ACTIVE_WINDOW_ID__ && winId && window.__SHEET_ACTIVE_WINDOW_ID__ !== winId)) {
           if (D.createVirtualGrid) {
             grid = D.createVirtualGrid();
@@ -379,11 +360,6 @@
         }
         if (!grid) return;
         if (inst && D.setActiveSheetInstance) D.setActiveSheetInstance(inst);
-        // #3052 — a window that boots with the placeholder id ("current") or no
-        // id at all must not read a range yet: a deep link into a shared
-        // workbook arrives moments later, and the late reply for the
-        // placeholder painted another workbook over it. The load re-inits the
-        // grid with the real id, which reads the range normally.
         var bootId = (inst && inst.loadedSheet && inst.loadedSheet.id) ||
           (inst && inst.sheetId) || (myData && myData.loadedSheet && myData.loadedSheet.id) || "";
         var realBoot = D.isRealSheetId ? D.isRealSheetId(bootId) : (bootId && bootId !== "current" && bootId !== "loading");
@@ -416,9 +392,6 @@
         }
         if (window.SheetAdvanced && window.SheetAdvanced.init) {
           var sid = (host.dataset.sheetId || (inst && inst.sheetId) || (loaded && loaded.id) || window.__SHEET_INITIAL_ID || "current");
-          // #3052 — never hand the placeholder to the modules: SheetAdvanced
-          // stores it in __SHEET_INITIAL_ID, and a late boot that did that made
-          // every id-less reader resolve "current".
           var adv = window.SheetAdvanced.init(host, D.isRealSheetId && D.isRealSheetId(sid) ? { sheetId: sid } : {});
           if (adv) {
             if (inst) inst.advanced = adv; else window.SheetAdvancedInstance = adv;

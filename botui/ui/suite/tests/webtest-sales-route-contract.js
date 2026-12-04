@@ -1,32 +1,8 @@
-/**
- * Offline audit for #2540 — the retired funnel prefix tombstone reachability.
- * Run with: node botui/ui/suite/tests/webtest-sales-route-contract.js
- *
- * An unauthenticated probe of the retired funnel endpoint gets 401, not the
- * 410 tombstone. That is expected: a global auth middleware wraps the whole
- * app, and the retired prefix is deliberately NOT in the anonymous allowlist.
- * The 410 is for the endpoint's real callers, which authenticate. This test
- * proves the whole chain from shipped source, without a running server:
- *
- *   [STATIC]   1. all seven retired paths are mounted as 410 tombstones with a
- *                 canonical /api/crm/* hint;
- *              2. RBAC does not default-deny the prefix before the tombstone
- *                 runs (the exact regression that would hide the 410);
- *              3. auth is applied globally but the prefix is not anonymous;
- *              4. no first-party suite UI calls the retired prefix.
- *   [LIVE-GATE] a rebuilt binary + authenticated browser must still confirm
- *               the runtime 410 body. This test never claims that PASS.
- *
- * NOTE: the retired prefix is assembled from fragments on purpose. Writing it
- * literally here would make this file a first-party reference and break
- * criterion 1 of scripts/check_sales_route_contract.py.
- */
 "use strict";
 
 var fs = require("fs");
 var path = require("path");
 
-// The retired prefix, split so this test file is not itself a first-party ref.
 var RETIRED = "/api/" + "sales";
 var RETIRED_GLOB = RETIRED + "/**";
 var CANONICAL_PREFIX = "/api/crm/";
@@ -91,9 +67,6 @@ var rbacTypes = read(RBAC_TYPES);
 var publicRoutes = read(PUBLIC_ROUTES);
 var serverLayers = read(SERVER_LAYERS);
 
-// ---------------------------------------------------------------------------
-// [STATIC] 1. Every retired path is a 410 tombstone with a canonical hint.
-// ---------------------------------------------------------------------------
 test("tombstone handler answers 410 Gone with a canonical hint", function () {
   assert(tombstone.includes("StatusCode::GONE"), "no StatusCode::GONE in routes_sales.rs");
   assert(tombstone.includes("\"status\": 410"), "no 410 status field in gone body");
@@ -122,9 +95,6 @@ test("all seven retired paths are mounted as tombstones", function () {
   assert(new Set(mounted).size === 7, "duplicate retired paths in routes_sales.rs");
 });
 
-// ---------------------------------------------------------------------------
-// [STATIC] 2. RBAC must not hide the hint behind a 403.
-// ---------------------------------------------------------------------------
 test("RBAC keeps the retired prefix permitted so callers reach 410", function () {
   assert(rbacTypes.includes("default_deny: true"),
     "RBAC default_deny changed — this guard needs re-checking");
@@ -136,9 +106,6 @@ test("RBAC keeps the retired prefix permitted so callers reach 410", function ()
     "the #2540 rationale comment for the retired prefix was lost");
 });
 
-// ---------------------------------------------------------------------------
-// [STATIC] 3. Auth is global; the retired prefix is intentionally not public.
-// ---------------------------------------------------------------------------
 test("auth middleware wraps the whole app (401 for unauthenticated probes)", function () {
   assert(serverLayers.includes("auth_middleware_with_providers"),
     "global auth middleware no longer applied in server_layers.rs");
@@ -149,9 +116,6 @@ test("retired prefix is not in the anonymous allowlist (401 is by design)", func
     "retired prefix was made anonymous — that would weaken auth");
 });
 
-// ---------------------------------------------------------------------------
-// [STATIC] 4. No first-party UI calls the retired prefix.
-// ---------------------------------------------------------------------------
 test("no first-party suite UI references the retired prefix", function () {
   var hits = [];
   walk(BOTUI_UI).forEach(function (file) {
@@ -162,9 +126,6 @@ test("no first-party suite UI references the retired prefix", function () {
   assert(hits.length === 0, "first-party references: " + hits.join(", "));
 });
 
-// ---------------------------------------------------------------------------
-// [LIVE-GATE] Deliberately NOT claimed here.
-// ---------------------------------------------------------------------------
 console.log("[LIVE-GATE] rebuilt binary + authenticated browser must confirm:");
 console.log("  GET " + RETIRED + "/funnel with a valid bearer token -> 410 + canonical " +
   CANONICAL_PREFIX + "pipeline");

@@ -1,7 +1,3 @@
-/**
- * Slides review tools (#2433) — deck-wide find/replace and sections.
- * Every RUNTIME case drives the real shipped DOM handlers in the shared sandbox.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -73,7 +69,6 @@ function dialogInput() {
   return doc.querySelector(".slides-tools-dialog-body input[type=\"text\"]");
 }
 
-// ── find / replace ──────────────────────────────────────────────────────
 test("[RUNTIME] find() is case-sensitive when asked and case-insensitive by default", function () {
   h.resetUndo();
   h.clearStorage();
@@ -156,15 +151,12 @@ test("[STATIC] find/replace reads only local slide and note refs", function () {
   });
 });
 
-// ── sections ────────────────────────────────────────────────────────────
 test("[RUNTIME] sections default to one local section and reappear on reopen", function () {
   h.resetUndo();
   h.clearStorage();
   deck([{ type: "title", text: "a", id: "t0" }]);
   h.S.open();
   equal(doc.querySelectorAll(".slides-section-row").length, 1, "default row");
-  // Shipped behaviour: 23_sections.js:11-17 derives the default section on
-  // read only; it is persisted on the first mutating action.
   equal(O.load("sections", []).length, 0, "default is derived, not eagerly saved");
   O.closePanels();
   h.S.open();

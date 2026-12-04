@@ -1,7 +1,4 @@
 "use strict";
-/* Docs language tools — readability metrics and document report (#2484).
- * English Flesch reading ease is an estimate; other languages still get word,
- * sentence and suggestion counts. */
 
 (function () {
   var NS = window.DocsLang;

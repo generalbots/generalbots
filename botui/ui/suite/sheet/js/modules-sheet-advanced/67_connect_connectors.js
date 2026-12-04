@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets data connectivity (#2492) - connector gallery and host allowlist.
- * window.SheetConnectConnectors. Credential fields accept ONLY a vault://
- * reference; no secret value is ever read into state or shown in the UI. */
 
 (function () {
   var C = window.SheetConnectCore;

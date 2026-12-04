@@ -1,11 +1,4 @@
 "use strict";
-/* Docs equation editor (#2483) — bounded, local LaTeX → MathML converter.
- *
- * No CDN, no external library, no network fetch. The parser is deliberately
- * small: it covers the constructs offered by the symbol palette and templates
- * plus common authoring shorthand. Every recursive step is bounded by depth
- * and node budgets, all text is escaped, and failures degrade to <mtext>
- * instead of throwing. */
 (function (window) {
   var NS = (window.DocsEquations = window.DocsEquations || {});
   var LIMITS = { input: 2000, depth: 12, nodes: 400 };

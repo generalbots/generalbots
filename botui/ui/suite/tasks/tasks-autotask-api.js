@@ -1,13 +1,4 @@
 "use strict";
-/**
- * AutoTask items list (reform #1505).
- *
- * Every created automation is a row of `auto_tasks`; this renders those rows
- * in the Tasks app with a ✏️ action that opens the `.bas` the item produced
- * (the file lives in the bot's repository — edit → Source Control commit →
- * the git-pull monitor compiles it). A row without a resolved source shows
- * the reason instead of a dead button.
- */
 (function () {
   var TOKEN = null;
 
@@ -83,9 +74,6 @@
       });
   }
 
-  /// Row action: resolve the item's `.bas` + owning project and open it in
-  /// the suite editor's project mode (commit via Source Control → monitor
-  /// compiles). One request resolves everything the editor needs.
   function editItemSource(itemId) {
     fetch("/api/autotask/items/" + encodeURIComponent(itemId) + "/source", { headers: authHeaders() })
       .then(function (r) { return r.json(); })
@@ -120,8 +108,6 @@
       });
   }
 
-  // Refresh when the app mounts and whenever a task-created event fires
-  // (create-and-execute records the row after the sources are committed).
   document.addEventListener("DOMContentLoaded", function () {
     loadItems();
     document.addEventListener("taskCreated", function () {

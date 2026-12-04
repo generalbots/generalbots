@@ -1,27 +1,14 @@
-/* Drive Module v2.0 — 05 Files (tabs): path builders and tab loaders. */
 "use strict";
 
-// Split from 05_files.js for #1731 (450-line limit). Mechanical split:
-// same functions, globals and load order.
 
-// ── Tab Path Builders ────────────────────────────────────────────
 function buildPathBranchDrive() {
     if (currentGborgBranch) {
-        // If bucket is .gborg, files are nested inside the branch's .gbai
-        // workspace under the BOT's own directory. That directory equals the
-        // branch name only when the bot is its branch's namesake; a twin such
-        // as `cristo-test`, or `oppbot` in branch `opportunity-oppbot`, keeps
-        // its own `{bot}.gbdrive` inside the branch workspace.
         if (currentBucket && currentBucket.indexOf('.gborg') > 0) {
             var botName = window.__INITIAL_BOT_NAME__ || currentGborgBranch;
             return currentGborgBranch + ".gbai/" + botName + ".gbdrive";
         }
         return currentGborgBranch + ".gbdrive";
     }
-    // Standalone layout: the bucket IS the bot's {bot}.gbai and its Drive
-    // sits at {bot}.gbdrive. Without this the Drive tab fell back to
-    // scope=user with an empty path and rendered "This folder is empty"
-    // for every standalone bot (beiner in production).
     if (currentBucket && currentBucket.indexOf('.gbai') > 0) {
         return currentBucket.replace('.gbai', '.gbdrive');
     }
@@ -61,7 +48,6 @@ function buildPathRoot() {
     return "";
 }
 
-// ── Tab Loaders ───────────────────────────────────────────────────
 async function loadBranchDriveTab() {
     if (!currentBucket) await discoverBuckets();
     var path = buildPathBranchDrive();
@@ -117,16 +103,11 @@ async function loadMyFilesTab() {
     }
 }
 
-// ── Home tab (#1801): the desktop user's real home folder. The server keeps
-// every path inside an allowlisted root, hides dotfiles and skips symlinks
-// that escape it. Read-only in this slice: browse, preview and download.
 async function loadHomeTab() {
     currentBackend = "local";
     currentLocalRoot = "home";
     currentScope = "user";
     currentPath = "";
-    // Local rows use a synthetic bucket; clear the org pointers so the
-    // breadcrumb and effective-bucket helpers do not mix the two backends.
     currentGborgBucket = null;
     currentGborgBranch = null;
     currentBucket = localBucket(currentLocalRoot);
@@ -145,8 +126,6 @@ async function loadRootTab() {
     }
 }
 
-// ── Desktop tab (#1154): the user's Desktop folder on Drive, where
-// per-user shortcuts (.gbdesktop.json) and dropped files live.
 async function loadDesktopTab() {
     var path = buildPathDesktop();
     if (!currentBucket) await discoverBuckets();

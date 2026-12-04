@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets enterprise controls (#2437) — protection semantics and local
- * toolbar enforcement. Preview only: the password hash is not a security
- * control and no server protection is implied. */
 
 (function () {
   var C = window.SheetControls;

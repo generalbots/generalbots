@@ -1,4 +1,3 @@
-/* HR app — module 3/6: payroll, benefits, training and report tables (split from hr/hr.js for #1731) */
 
 (function (app) {
 'use strict';

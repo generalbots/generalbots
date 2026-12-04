@@ -201,10 +201,6 @@
             return d.innerHTML;
         }
 
-        // #2628 — every bot/WS string handed to innerHTML is untrusted. Run it
-        // through the shared GBSanitize (same engine as the suite chat) before
-        // it reaches the DOM. Fall back to text escaping if the sanitizer did
-        // not load, so no raw markup can ever be injected.
         function safeHtml(s) {
             const raw = s == null ? "" : String(s);
             if (window.GBSanitize && typeof window.GBSanitize.html === "function") {

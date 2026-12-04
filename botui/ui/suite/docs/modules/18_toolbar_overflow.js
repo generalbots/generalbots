@@ -1,7 +1,4 @@
 "use strict";
-/* #2290 — toolbar overflow affordance for Docs.
- * Trailing chevron appears when a toolbar row overflows and exposes hidden
- * commands in a popover menu (mouse reachable in <=2 interactions). */
 (function () {
   function isFullyVisible(container, el) {
     var c = container.getBoundingClientRect(), r = el.getBoundingClientRect();

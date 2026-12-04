@@ -1,7 +1,4 @@
 "use strict";
-/* Slides object model — local-only render + pointer layer (#2430). Objects use
- * .sl-om-* classes, never .sl-element, so the existing server-persisting
- * SlideCanvas bindings are never triggered. All writes go through OM/Ops. */
 
 (function () {
   var OM = window.GBSlidesOM;
@@ -14,8 +11,6 @@
     return (window.SlideCanvas && window.SlideCanvas.canvas) ||
       (typeof document !== "undefined" && document.getElementById("slide-canvas")) || null;
   }
-  /* Resolve a stored colour: literal hex passes through, a `token:` reference
-   * is read from the active identity at paint time (#3169). */
   function paint(value, fallbackKey) {
     var T = window.GBIdentityTokens;
     if (!T || typeof T.resolve !== "function") return value || "";

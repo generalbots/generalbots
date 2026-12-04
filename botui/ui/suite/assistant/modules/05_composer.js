@@ -1,12 +1,8 @@
 "use strict";
-/**
- * 05_composer.js - Composer, send, file attach, model picker, suggestions.
- */
 
 (function () {
     var A = window.GBAssistant;
 
-    /* ---- Greeting ---- */
     A.renderGreeting = function () {
         var el = document.getElementById("gbGreeting");
         if (!el) { return; }
@@ -20,9 +16,7 @@
         el.textContent = greeting;
     };
 
-    /* Model picker lives in 05b_model_picker.js */
 
-    /* ---- Suggestions (max 3, removable, persisted dismissals) ---- */
     var dismissedKey = "gb-dismissed-suggestions";
 
     function getDismissed() {
@@ -32,10 +26,9 @@
         } catch (e) { return {}; }
     }
     function setDismissed(map) {
-        try { localStorage.setItem(dismissedKey, JSON.stringify(map)); } catch (e) { /* */ }
+        try { localStorage.setItem(dismissedKey, JSON.stringify(map)); } catch (e) {   }
     }
 
-    /* Session-level dismissals (cleared on new conversation) */
     var sessionDismissed = {};
 
     A.clearSessionDismissals = function () { sessionDismissed = {}; };
@@ -43,8 +36,6 @@
     A.onSuggestions = function (suggestions) {
         A.suggestions = suggestions;
         renderSuggestions("gbSuggestionsEmpty", suggestions);
-        /* Dock suggestions belong to the empty state; hide once conversation
-           has at least one message. They reappear on new conversation. */
         if (!A.hasUserSent) {
             renderSuggestions("gbSuggestionsDock", suggestions);
         }
@@ -82,7 +73,6 @@
         label.textContent = text;
         chip.appendChild(label);
 
-        /* Remove (x) control */
         var rm = document.createElement("span");
         rm.className = "gb-suggestion-remove";
         rm.setAttribute("role", "button");
@@ -91,7 +81,6 @@
         rm.addEventListener("click", function (e) {
             e.stopPropagation();
             sessionDismissed[text] = true;
-            /* Also persist per-bot */
             var dismissed = getDismissed();
             var botKey = A.botName || "default";
             if (!dismissed[botKey]) { dismissed[botKey] = []; }
@@ -115,28 +104,21 @@
                         msgType = 6;
                         sendText = actionData.tool || text;
                     }
-                } catch (e) { /* parse error, send as text */ }
+                } catch (e) {   }
             }
             doSend(sendText, msgType);
         });
         return chip;
     }
 
-    /* ---- Send ---- */
-    /* Attachments travel inside the socket message as base64. The server
-       takes 50 MB per file (68 MiB of base64) and 96 MiB per message, so the
-       files of one message stay under 70 MB together; above that the message
-       would be dropped and the chat would stay silent. */
     var MAX_ATTACH_BYTES = 50 * 1024 * 1024;
     var MAX_ATTACH_TOTAL = 70 * 1024 * 1024;
 
-    /* The same path as the send button, for a card that sends a request again. */
     A.sendFromComposer = function (text) { doSend(text); };
     function doSend(text, messageType) {
         text = (text || "").trim();
         var files = A.pendingFiles.slice();
         if (!text && files.length === 0) { return; }
-        /* Not while streaming (the message would be lost): 05g asks first. */
         if (A.isStreaming) {
             if (typeof A.onSendWhileBusy === "function") {
                 A.onSendWhileBusy(function () { doSend(text, messageType); });
@@ -169,9 +151,6 @@
                 "Empty file: ") + empty.map(function (f) { return f.name; }).join(", "));
             return;
         }
-        /* The guard checks whether the destination needs consent BEFORE we
-           clear the composer. On decline nothing happens: the person's text
-           and attachment chips stay exactly as they were. */
         function proceed() {
             A.renderUserMessage(text, files);
             A.showThinking();
@@ -191,8 +170,6 @@
         }
     }
 
-    /* A message that could not leave (connection closed) must not keep the
-       wait on screen. */
     function sendNow(text, files, messageType) {
         if (!A.sendMessage(text, files, messageType)) { A.hideThinking(); }
     }
@@ -204,7 +181,6 @@
             (function (file) {
                 var reader = new FileReader();
                 reader.onload = function () {
-                    /* The shape the server reads: name + content_base64. */
                     encoded.push({
                         name: file.name,
                         content_base64: String(reader.result).split(",")[1] || "",
@@ -239,7 +215,6 @@
         el.style.height = Math.min(el.scrollHeight, 200) + "px";
     }
 
-    /* ---- File attachment ---- */
     function isDuplicate(file) {
         for (var i = 0; i < A.pendingFiles.length; i++) {
             if (A.pendingFiles[i].name === file.name &&
@@ -329,7 +304,6 @@
         });
     }
 
-    /* ---- Bind events ---- */
     A.initComposer = function () {
         var inputEmpty = document.getElementById("gbInputEmpty");
         var sendEmpty = document.getElementById("gbSendEmpty");
@@ -358,7 +332,6 @@
         if (fileDock) { fileDock.addEventListener("change", function () { handleFileSelect(fileDock); }); }
         if (stopBtn) { stopBtn.addEventListener("click", function () { A.cancelGeneration(); }); }
 
-        /* Drag-and-drop onto the docked composer */
         var composerInner = document.querySelector(".gb-composer-inner");
         if (composerInner) {
             ["dragenter","dragover","dragleave","drop"].forEach(function (ev) {
@@ -377,14 +350,10 @@
             });
         }
 
-        /* Full-area drag-and-drop: conversation area and empty state
-           both accept file drops, forwarding them to the composer. A
-           semi-transparent overlay appears so the person sees the target. */
         setupAreaDrop(document.getElementById("gbConversation"));
         setupAreaDrop(document.getElementById("gbEmptyState"));
         setupAreaDrop(document.getElementById("gbChatView"));
 
-        /* Paste images/files + long text → attachment conversion */
         var PASTE_TEXT_THRESHOLD = 4000;
         document.addEventListener("paste", function (e) {
             var items = e.clipboardData && e.clipboardData.items;
@@ -397,14 +366,12 @@
                 }
             }
             if (hasFile) { renderFileChips(); return; }
-            /* Long text paste: convert to a text-file chip. */
             var text = e.clipboardData.getData("text/plain");
             if (text && text.length > PASTE_TEXT_THRESHOLD) {
                 e.preventDefault();
                 var blob = new Blob([text], { type: "text/plain" });
                 var name = A.t("attach.pasted-text", "texto-colado") + ".txt";
                 var file = new File([blob], name, { type: "text/plain" });
-                /* The attachment card shows the real length of what was pasted. */
                 A.pastedChars = A.pastedChars || {};
                 A.pastedChars[name + "|" + file.size] = text.length;
                 A.pendingFiles.push(file);

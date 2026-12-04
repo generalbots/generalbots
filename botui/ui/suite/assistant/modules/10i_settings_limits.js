@@ -1,7 +1,4 @@
 "use strict";
-/* Settings > Limites: the four engine types and what each one reports.
- * Also the shared reader of /api/llm/limits used by the chat's usage drawer
- * (17_usage.js): A.llmLimits(), A.limitBars(), A.currentLimitEngine(). */
 
 (function () {
     var A = window.GBAssistant;
@@ -26,8 +23,6 @@
         return response.json();
     }
 
-    /* ---- /api/llm/limits: cached a minute; `fresh` skips the cache and
-       `refresh` asks the server to re-read engines that allow it ---- */
     var cache = null, asked = 0, pending = null, pendingRefresh = false;
     A.llmLimits = function (fresh, refresh) {
         if (pending && (pendingRefresh || !refresh)) { return pending; }
@@ -53,7 +48,6 @@
         }
         return null;
     }
-    /** The highest used share among the engine's windows, or null without data. */
     A.limitTightest = function (engine) {
         var best = null;
         ((engine && engine.windows) || []).forEach(function (w) {
@@ -86,8 +80,6 @@
         if (lim) { return tr("LIMITE ", "LIMIT ") + counts(w.limit); }
         return "";
     }
-    /** One bar per window that reports a share or a status: [{label, pct, color, value, reset}];
-        `pct` is null for a window that only says its status. */
     A.limitBars = function (engine) {
         return ((engine && engine.windows) || []).map(function (w) {
             var p = pctOf(w), said = A.limitStatusText ? A.limitStatusText(w.status) : "";
@@ -105,7 +97,6 @@
             : gbFormatDate(d, { locale: A.locale, day: "2-digit", month: "2-digit" }) + " " + hhmm(d)) : "";
         return [src, at].filter(Boolean).join(" · ");
     };
-    /** The engine entry for the chat's current engine, or null when the server has none. */
     A.currentLimitEngine = function (value, local) {
         var list = (cache && cache.engines) || [];
         function find(kind, test) { return list.filter(function (e) { return e.kind === kind && (!test || test(e)); })[0] || null; }
@@ -137,7 +128,6 @@
         return String(name || "").replace(/\b(NVIDIA|GeForce|AMD|Radeon|Intel\(R\)|Intel|Laptop|GPU|Graphics)\b/gi, "").replace(/\s+/g, " ").trim();
     }
     function note(text) { return '<p class="gb-lim-note">' + esc(text) + '</p>'; }
-    /* One block per engine: who it is, where the numbers came from, its bars. */
     function engineBlock(e) {
         var svg = (A._providerLogos || {})[LOGO[e.provider] || e.provider];
         var mark = svg ? '<span class="gb-lim-ini gb-lim-logo">' + svg + '</span>'

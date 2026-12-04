@@ -1,20 +1,4 @@
 "use strict";
-/* docs boot — binds the JSON document API to the server-rendered fragments.
- *
- * The editor shell in docs.html is an HTMX surface, but /api/docs/* speaks
- * JSON. Without this bridge the sidebar dumped the raw list JSON and the
- * document view requested a fragment route that no longer exists.
- *
- * Flow:
- *   GET  /api/docs/list              -> document metadata[]
- *   POST /suite/docs/fragments/doc-list  -> sidebar HTML
- *   GET  /api/docs/load?id=<id>      -> full document
- *   POST /suite/docs/fragments/view  -> editor HTML (article[contenteditable])
- *
- * The app is normally injected into the desktop shell, where DOMContentLoaded
- * has already fired, so start() also runs immediately when the document is
- * ready.
- */
 (function () {
   function status(text, isError) {
     if (typeof setSaveStatus === "function") setSaveStatus(text, isError);
@@ -42,10 +26,6 @@
     return id;
   }
 
-  // A successful save (autosave via docsRefreshSidebar, or a title blur) is
-  // the point where the minted id actually exists in Drive. Clear the transient
-  // blank flag and let the collab watcher open its single socket for that id.
-  // No-op for a real Drive doc, which never carried the flag.
   function markActiveDocPersisted() {
     if (typeof docsClearBlankDocUnsaved !== "function") return;
     var article = activeArticle();
@@ -57,9 +37,6 @@
     if (window.htmx && typeof htmx.process === "function") htmx.process(host);
   }
 
-  // The fragment routes (/suite/docs/fragments/*) are proxied to botserver,
-  // which rejects a token-less call with 401/403 — so the docs app could never
-  // list or open a document. Same header the other docs calls already send.
   function docsAccessToken() {
     var token = "";
     try {
@@ -101,8 +78,6 @@
     });
   }
 
-  /* #GHSA-pg7j-pqpj-87m3 — view-fragment decode + allowlist lives in
-   * docs-view-html.js; the fallback fails closed (no body inserted). */
   function viewHtml() {
     var helper = window.DocsViewHtml;
     if (helper && typeof helper.decodeFragment === "function") return helper;
@@ -126,9 +101,6 @@
         return response.text();
       })
       .catch(function () {
-        // The fragment route is server-rendered; when it is unavailable (403,
-        // offline desktop build) the app still has to be editable instead of
-        // showing an empty window.
         host.innerHTML = localViewHtml(doc);
         bindLocalView(host);
         return null;
@@ -139,16 +111,9 @@
           processHtmx(host);
         }
         if (typeof attachEditorHandlers === "function") attachEditorHandlers(host);
-        // Tag the rendered article with the semantic fill target so a UI-hint
-        // plan can write into an already-open document too (#2184).
         if (typeof ensureDocArticle === "function") ensureDocArticle();
-        // #2252 — a server-rendered view arrives after this script start();
-        // give its headings ids so the TOC panel can link to them.
         if (typeof docsAssignHeadingIds === "function") docsAssignHeadingIds(activeArticle());
         setTitle(doc.title || "Untitled Document");
-        // #2253 — the toolbar answers the same question the Share dialog does:
-        // is a read-only link active for this document? A reader on a link is
-        // already read-only and never asks.
         if (typeof refreshDocsShareState === "function") refreshDocsShareState();
         var stats = document.getElementById("doc-stats");
         if (stats) {
@@ -198,8 +163,6 @@
       });
   }
 
-  /* Local renderers — the same shapes the fragments produce, built in the
-   * browser so Docs works when /suite/docs/fragments/* is unavailable. */
   function escapeHtml(value) {
     return String(value === null || value === undefined ? "" : value)
       .replace(/&/g, "&amp;")
@@ -271,8 +234,6 @@
         if (!response.ok) throw new Error("http " + response.status);
         status("All changes saved", false);
         markActiveDocPersisted();
-        // #3014 — a renamed document must show its new name in the sidebar
-        // without a full reload; the card was rendered from the old title.
         if (typeof window.docsRefreshSidebar === "function") {
           try { window.docsRefreshSidebar(); } catch (e) {
             window.gbLogError ? gbLogError(e, "docsRefreshSidebar") : console.error("docsRefreshSidebar", e);
@@ -284,21 +245,16 @@
       });
   }
 
-  /* #2184 — empty editor surface used when a plan drives this window. */
   function startBlank() {
     var host = document.getElementById("docs-content");
     if (!host) return;
     host.innerHTML = "";
     var article = typeof ensureDocArticle === "function" ? ensureDocArticle() : null;
-    // docsEnsureArticleDocId() flags a freshly minted id as unsaved, so the
-    // collab watcher stays offline until the first save persists this doc.
     if (article && typeof docsEnsureArticleDocId === "function") docsEnsureArticleDocId(article);
     setTitle(window.docsT ? docsT("docs-untitled", "Untitled Document") : "Untitled Document");
   }
 
   function docsRefreshSidebar() {
-    // The only production caller is the autosave success hook (02_save.js),
-    // so reaching here means the current doc id was just persisted to Drive.
     markActiveDocPersisted();
     return json("/api/docs/list")
       .then(renderSidebar)
@@ -308,9 +264,6 @@
   }
   window.docsRefreshSidebar = docsRefreshSidebar;
 
-  /* #2253 — a share link is a read-only view. The token is the only
-   * credential, so the document is resolved by the server from the token, never
-   * from `?id=` in the URL (a reader must not be able to swap in another id). */
   function openSharedLink(token) {
     var host = document.getElementById("docs-content");
     if (host) host.innerHTML = "";
@@ -345,38 +298,21 @@
 
   function start() {
     if (!document.getElementById("docs-content")) return;
-    // A deep link has no query string of its own (the shell URL stays
-    // /suite/desktop.html) and passes the file through __gbAppParams__. Without
-    // this guard start() loaded/created a blank document in parallel with the
-    // Drive open and the last fetch won, so a chat attachment opened a blank
-    // Docs (#1711).
     var deepLink = window.__gbAppParams__ || {};
     var params = new URLSearchParams(window.location.search);
-    // #2253 — a share link opens the document read-only. Checked before every
-    // other branch: the link must never fall through to the "most recent
-    // document" path, which would show a different document.
     var linkToken = params.get("link") || deepLink.link;
     if (linkToken) {
       openSharedLink(linkToken);
       return;
     }
-    // #2184 — a UI-hint plan opens Docs expecting an EMPTY surface to draw in
-    // (blank: true). Loading the most recent document here would fill the
-    // wrong one and the plan's fill would land on a stale doc.
     if (params.get("blank") === "true" || deepLink.blank === true) {
       startBlank();
       return;
     }
     if (params.get("file") || deepLink.file) return;
-    // #2184 — the same race applies to a VM/agent-workspace file
-    // (?vmConvId=&vmPath=): 99_init renders it, then this start() loaded the
-    // most recent Drive document on top and the last write won, so "Open in
-    // app" showed an unrelated document instead of the generated file.
     if (params.get("vmConvId") || params.get("vmPath") || deepLink.vmConvId || deepLink.vmPath) {
       return;
     }
-    // Deep links may carry the document id in shell params (__gbAppParams__)
-    // instead of the page URL. Honor it so app://docs?id=<id> opens that doc.
     var wanted = params.get("id") || deepLink.id || "";
     json("/api/docs/list")
       .then(function (items) {
@@ -385,16 +321,11 @@
             return json("/api/docs/load?id=" + encodeURIComponent(wanted))
               .then(renderView)
               .catch(function () {
-                // Unknown/unloadable id: do not silently open another document.
                 startBlank();
                 setTitle(window.docsT ? docsT("docs-untitled", "Untitled Document") : "Untitled Document");
                 status(docsT ? docsT("docs-not-found", "Document not found") : "Document not found", true);
               });
           }
-          // Launcher/default open: start a new document instead of silently
-          // loading the most recently updated one (which would arm autosave on
-          // someone else's draft). Existing documents remain available in the
-          // sidebar.
           if (items.length) {
             startBlank();
             return;
@@ -415,17 +346,11 @@
     true
   );
 
-  // A window that is already open (re-targeted by a plan) must also clear
-  // itself when the caller asks for a blank surface.
   document.addEventListener("gb:deep-link", function (event) {
     var params = (event && event.detail && event.detail.params) || {};
     if (params.blank === true) startBlank();
   });
 
-  // The sidebar cards open a saved document through HTMX (hx-get
-  // "/suite/docs/fragments/view-by-id" -> #docs-content). The body arrives
-  // entity-escaped; decode and allowlist it BEFORE insertion so every
-  // afterSwap consumer (editor, TOC, page guides) sees inert, real markup.
   document.addEventListener("htmx:beforeSwap", function (event) {
     var detail = event && event.detail;
     if (!detail || !detail.target || detail.target.id !== "docs-content") return;

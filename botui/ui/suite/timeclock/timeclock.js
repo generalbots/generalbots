@@ -59,8 +59,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
             }
         }
         if (z && !z.textContent) {
-            // #2404 — the clock is the payroll surface: name the timezone and
-            // the UTC offset instead of showing an ambiguous local time.
             var tz = "UTC";
             var offsetMin = -now.getTimezoneOffset();
             try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { tz = "UTC"; }
@@ -119,8 +117,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("timeclock");
         Array.prototype.forEach.call(form.elements, function(el) {
             if (el.name && !el.disabled) data[el.name] = el.value;
         });
-        // #2404 — stamp the request with the client's zone/offset so the server
-        // can resolve the real instant instead of trusting a bare local date.
         data.client_timezone = (function() {
             try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; }
         })();

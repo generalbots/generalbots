@@ -1,10 +1,3 @@
-/**
- * Sheet accessibility checker — offline test harness (#2493).
- * Run with: node botui/ui/suite/tests/webtest-sheet-a11y.js
- *
- * Shared harness: counters, assertions, VM module loading and report.
- * Mirrors webtest-gb7/00_harness.js but is self-contained for plain Node.
- */
 "use strict";
 
 var fs = require("fs");
@@ -37,9 +30,6 @@ function readFile(relPath) {
   return fs.readFileSync(path.join(SUITE_DIR, relPath), "utf8");
 }
 
-// The checker is an IIFE that only touches `window` at load time (it assigns
-// window.SheetA11yChecker). `document` and gbT are referenced lazily by the
-// render path, which these DOM-free helper tests never call.
 function loadChecker() {
   var source = readFile(CHECKER_REL);
   var sandbox = { window: {}, document: {}, console: { warn: function () {} } };

@@ -1,4 +1,3 @@
-/* Admin modals — export to window (kept last so every handler exists). */
 (function (window) {
   "use strict";
   var A = window.__GBAdminModals;
@@ -94,17 +93,13 @@
   var editAccount = A.editAccount;
   var syncAccount = A.syncAccount;
 
-// EXPORT TO WINDOW
-// =============================================================================
 
-// Accounts
 window.showSmtpModal = showSmtpModal;
 window.closeSmtpModal = closeSmtpModal;
 window.testSmtpConnection = testSmtpConnection;
 window.connectAccount = connectAccount;
 window.disconnectAccount = disconnectAccount;
 
-// Admin Dashboard
 window.showInviteMemberModal = showInviteMemberModal;
 window.closeInviteMemberModal = closeInviteMemberModal;
 window.showBulkInviteModal = showBulkInviteModal;
@@ -114,7 +109,6 @@ window.sendBulkInvitations = sendBulkInvitations;
 window.resendInvitation = resendInvitation;
 window.cancelInvitation = cancelInvitation;
 
-// Billing Dashboard
 window.updateBillingPeriod = updateBillingPeriod;
 window.exportBillingReport = exportBillingReport;
 window.toggleBreakdownView = toggleBreakdownView;
@@ -125,7 +119,6 @@ window.configureAlerts = configureAlerts;
 window.closeAlertsConfig = closeAlertsConfig;
 window.saveAlertSettings = saveAlertSettings;
 
-// Billing
 window.showUpgradeModal = showUpgradeModal;
 window.closeUpgradeModal = closeUpgradeModal;
 window.showCancelModal = showCancelModal;
@@ -141,7 +134,6 @@ window.selectPlan = selectPlan;
 window.confirmUpgrade = confirmUpgrade;
 window.confirmCancellation = confirmCancellation;
 
-// Compliance Dashboard
 window.updateFramework = updateFramework;
 window.generateComplianceReport = generateComplianceReport;
 window.startAuditPrep = startAuditPrep;
@@ -152,7 +144,6 @@ window.uploadEvidence = uploadEvidence;
 window.filterLogs = filterLogs;
 window.exportAuditLog = exportAuditLog;
 
-// Groups
 window.closeDetailPanel = closeDetailPanel;
 window.openDetailPanel = openDetailPanel;
 window.createGroup = createGroup;
@@ -160,7 +151,6 @@ window.closeCreateGroup = closeCreateGroup;
 window.saveGroup = saveGroup;
 window.deleteGroup = deleteGroup;
 
-// Role Management
 window.selectRole = selectRole;
 window.assignSelected = assignSelected;
 window.assignAll = assignAll;
@@ -175,26 +165,22 @@ window.assignUsersToRole = assignUsersToRole;
 window.assignGroupsToRole = assignGroupsToRole;
 window.filterRoles = filterRoles;
 
-// Billing Admin
 window.downloadInvoice = downloadInvoice;
 window.dismissAlert = dismissAlert;
 window.viewEvidence = viewEvidence;
 
-// Operations Dashboard
 window.toggleAutoRefresh = toggleAutoRefresh;
 window.showAlertConfig = showAlertConfig;
 window.closeAlertConfig = closeAlertConfig;
 window.showTraceDetail = showTraceDetail;
 window.refreshHealth = refreshHealth;
 
-// Onboarding
 window.nextStep = nextStep;
 window.prevStep = prevStep;
 window.skipPayment = skipPayment;
 window.removeLogo = removeLogo;
 window.previewLogo = previewLogo;
 
-// Account Management
 window.editAccount = editAccount;
 window.syncAccount = syncAccount;
 })(window);

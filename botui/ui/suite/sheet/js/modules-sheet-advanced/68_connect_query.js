@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets data connectivity (#2492) - ordered query steps with per-step preview.
- * window.SheetConnectQuery. Steps are stored as a reproducible JSON definition
- * in the workbook-scoped local state; nothing is sent to a server. */
 
 (function () {
   var C = window.SheetConnectCore;

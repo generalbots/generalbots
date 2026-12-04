@@ -1,7 +1,3 @@
-/**
- * Parse -> evaluate -> format round-trip invariants (#2572).
- * Every assertion below executes the shipped IIFEs loaded by 00_harness.js.
- */
 "use strict";
 
 var h = require("./00_harness");

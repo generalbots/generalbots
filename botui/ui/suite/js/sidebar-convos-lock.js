@@ -1,16 +1,10 @@
-/* #1682 — locked conversations: sidebar actions split from sidebar-convos.js
-   to keep both modules inside the repository size limit. Loaded right after
-   the main module; shares its namespace and helpers. */
 "use strict";
 
 (function (mod) {
-  // #2095 — user-visible strings come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
 
-  /// Reports a failure without a blocking native alert.
   function report(title, message) {
     if (window.GBToasts && typeof window.GBToasts.show === "function") {
       window.GBToasts.show(title, message, "error");
@@ -19,19 +13,13 @@
     }
   }
 
-  /// In-app PIN prompt. Native window.prompt shows the PIN in plain text and
-  /// is blocked inside sandboxed webviews, so the lock flow uses a masked
-  /// modal with inline validation instead.
   mod.promptPin = function (title, submitLabel) {
     return new Promise(function (resolve) {
-      // Only one PIN dialog at a time; a second trigger must not stack modals.
       [...document.querySelectorAll(".gb-pin-overlay")].forEach(function (el) {
         el.remove();
       });
       var overlay = document.createElement("div");
       overlay.className = "modal-overlay gb-pin-overlay";
-      // Fully self-contained styling: the chat route does not load the
-      // suite-wide components.css, so the dialog must not depend on it.
       overlay.style.cssText =
         "position:fixed;inset:0;display:flex;align-items:center;justify-content:center;" +
         "padding:16px;background:rgba(0,0,0,.7);z-index:var(--z-system);" +
@@ -105,12 +93,8 @@
         overlay.classList.add("show");
         overlay.style.opacity = "1";
         overlay.style.visibility = "visible";
-        // Force the visibility transition to apply before focusing: a
-        // visibility:hidden element cannot take focus.
         void overlay.offsetHeight;
         input.focus();
-        // Some shell focus managers reclaim focus right after the frame;
-        // restore it once if the dialog is still open.
         setTimeout(function () {
           if (overlay.isConnected && document.activeElement !== input) input.focus();
         }, 80);
@@ -118,8 +102,6 @@
     });
   };
 
-  /// Locks the conversation behind a 4-8 digit PIN (#1682). The item
-  /// disappears from history; it is only reachable from "Locked".
   mod.lockConversation = function (sessionId) {
     if (!sessionId) return;
     mod.promptPin("Set a 4-8 digit PIN for this conversation", "Lock").then(function (pin) {
@@ -139,9 +121,6 @@
     });
   };
 
-  /// Lists locked conversations (ids and dates only — no titles) and opens one
-  /// after the PIN is verified. The grant is short-lived; the conversation
-  /// stays locked in storage.
   mod.showLocked = function () {
     var list = document.getElementById("chatConversations");
     if (!list) return;
@@ -177,8 +156,6 @@
           item.className = "chat-sidebar-conv-item locked";
           item.setAttribute("data-session-id", session.session_id);
           item.innerHTML =
-            // #3007 — same primary-action button as the history rows so the
-            // locked list is reachable and operable from the keyboard.
             '<button type="button" class="chat-sidebar-conv-info chat-sidebar-conv-open">' +
             '<span class="chat-sidebar-conv-name">' +
             '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" ' +
@@ -199,7 +176,6 @@
       });
   };
 
-  /// Verifies the PIN, stores the short-lived grant and opens the chat tab.
   mod.unlockConversation = function (sessionId) {
     if (!sessionId) return;
     mod.promptPin("Enter the conversation PIN", "Unlock").then(function (pin) {
@@ -218,8 +194,6 @@
           if (data && data.unlock_token) {
             sessionStorage.setItem("gb-unlock:" + sessionId, data.unlock_token);
           }
-          // #2241 — unlocking must return the conversation to the main
-          // conversations list (not leave it in the locked view).
           mod.loadHistory();
           mod.openConversation(sessionId);
         })

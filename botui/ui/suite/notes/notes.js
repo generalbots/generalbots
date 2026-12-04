@@ -1,14 +1,4 @@
 "use strict";
-/* Sticky Notes (#1154, #3038): colorful notes persisted on the server.
- *
- * Notes used to live only in `localStorage['gb-sticky-notes']`, so a colleague
- * could never see one. The board now reads and writes `/api/notes`: the owner's
- * notes plus every note shared with the caller through a collab grant. The
- * localStorage copy stays as an offline cache and as the fallback when the API
- * is unreachable.
- *
- * Roles: owner/editor may edit; viewer/commenter see the note read-only.
- */
 
 (function () {
   if (window.GBNotes) return;
@@ -70,7 +60,6 @@
         render();
       })
       .catch(function (err) {
-        // Offline or unauthenticated: keep the local board usable.
         serverMode = false;
         window.gbLog && window.gbLog.warn ? window.gbLog.warn("notes: server sync failed: " + err) : null;
         render();

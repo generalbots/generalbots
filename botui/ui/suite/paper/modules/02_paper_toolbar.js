@@ -1,10 +1,8 @@
-/* Paper app — module 2/2: toolbar, panel and modal bindings (split from paper/paper-boot.js for #1731) */
 
 (function (app) {
     app.bindToolbar = function (ctx) {
         const { editor, sidebar, aiPanel, slashMenu, hideSlashMenu, executeSlashCommand, insertTodo, insertTable, insertImage } = ctx;
 
-        // Toolbar commands
         document.querySelectorAll("[data-cmd]").forEach((btn) => {
             btn.addEventListener("click", function () {
                 const cmd = this.dataset.cmd;
@@ -43,8 +41,6 @@
                         insertTodo();
                         break;
                     case "link":
-                        // #2315 — themed dialog; native prompt() is blocked in
-                        // the desktop shell and made linking a silent no-op.
                         GBModal.prompt("Link URL", "", "Insert link", function (url) {
                             if (!url) return;
                             const safe = String(url).trim();
@@ -78,7 +74,6 @@
             });
         });
 
-        // Heading select
         document
             .getElementById("heading-select")
             .addEventListener("change", function () {
@@ -91,14 +86,12 @@
                 editor.focus();
             });
 
-        // Toggle sidebar
         document
             .getElementById("toggle-sidebar")
             .addEventListener("click", function () {
                 sidebar.classList.toggle("collapsed");
             });
 
-        // AI Panel
         document
             .getElementById("ai-assist-btn")
             .addEventListener("click", function () {
@@ -114,7 +107,6 @@
                 aiPanel.classList.add("hidden");
             });
 
-        // Export modal
         document
             .getElementById("export-btn")
             .addEventListener("click", function () {
@@ -129,7 +121,6 @@
             });
         });
 
-        // Click outside modal to close
         document.querySelectorAll(".modal").forEach((modal) => {
             modal.addEventListener("click", function (e) {
                 if (e.target === this) {
@@ -138,21 +129,18 @@
             });
         });
 
-        // Click outside slash menu to close
         document.addEventListener("click", function (e) {
             if (!slashMenu.contains(e.target) && !editor.contains(e.target)) {
                 hideSlashMenu();
             }
         });
 
-        // Slash menu item click
         slashMenu.querySelectorAll(".slash-item").forEach((item) => {
             item.addEventListener("click", function () {
                 executeSlashCommand(this.dataset.cmd);
             });
         });
 
-        // Tone buttons
         document.querySelectorAll(".tone-btn").forEach((btn) => {
             btn.addEventListener("click", function () {
                 document
@@ -179,7 +167,6 @@
             });
         });
 
-        // AI response actions
         document
             .getElementById("copy-ai-response")
             ?.addEventListener("click", function () {

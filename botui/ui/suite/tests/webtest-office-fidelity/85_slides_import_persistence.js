@@ -1,16 +1,3 @@
-/**
- * #2927 — the Slides import must persist the sanitized deck and return the
- * shared security notice, on every success path.
- *
- * Offline static proof only: pins the real import handler, the shared notice
- * builder and the deterministic persistence tests. No server, browser, cargo
- * or locale edit. The driver owns live UAT and issue closure.
- *
- * GB_SLIDES_IMPORT_PROBE_ROOT points at a /tmp tree holding mutated copies
- * named import.rs / import_notice.rs / import_persistence_tests.rs, so a
- * mutation probe can prove the guard fails when the storage call, the notice
- * or the deterministic test is removed.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -56,7 +43,6 @@ h.staticTest("#2927 the import handler funnels every success path through one st
   h.assert(src.split("\n").length < 450, "import.rs must stay under 450 lines");
   var flat = compact(src);
 
-  // The persistence seam is the ONLY place that writes a deck during import.
   var persist = span(src, "async fn persist_import", "pub async fn handle_import_presentation");
   h.assert(persist.length > 600, "persist_import must be a substantial function, got " + persist.length);
   contains(persist, "save_presentation_to_drive(drive, user_id, presentation)",
@@ -76,8 +62,6 @@ h.staticTest("#2927 the import handler funnels every success path through one st
     "both new-deck and re-open paths must return through persist_import");
   contains(handler, "strip_executable_parts(&bytes)", "macros are stripped before the gate");
   contains(handler, "validate_upload(", "the shared gate still runs before parsing");
-  // #2927 — the redundant second inspection also performed a second malware
-  // scan; validate_upload already applies the same gate exactly once.
   absent(handler, "audit_hostile_upload(", "the payload must not be scanned twice");
   contains(handler, "notices.push(crate::import_notice::macro_notice(",
     "a stripped package must build a machine-readable notice");

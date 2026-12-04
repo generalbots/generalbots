@@ -1,11 +1,8 @@
-/* Vibe Code dialog — split from vibe/vibe-dialog-code.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__code;
     var D = window.VibeDialogs;
-    /* ------------------------------------------------- Monaco */
 
-    // Language per file extension (Monaco registered language ids).
     function langFor(name) {
         var ext = String(name).split(".").pop().toLowerCase();
         var map = {
@@ -24,7 +21,6 @@
     function loadMonaco(cb) {
         if (window.monaco) { cb(); return; }
         if (document.getElementById("vibe-monaco-script")) {
-            // Already loading; poll until ready.
             var tries = 0;
             var t = setInterval(function () {
                 tries++;
@@ -56,15 +52,10 @@
         } else {
             M.textarea.value = content == null ? "" : String(content);
         }
-        // #1395 — reset the dirty baseline whenever a file (re)loads.
         M.state.savedContent = M.getValue();
         M.setDirty(false);
     }
 
-    // #1395 — dirty-state guard: unsaved edits show ● in the file chip and
-    // block silent overwrite when switching files or closing the dialog.
-    // #1395 — status line doubles as error surface; errors get a distinct
-    // class and stay visible until the next action replaces them.
     function setStatus(msg, isError) {
         var status = document.getElementById("vibeCodeStatusMsg");
         if (!status) return;
@@ -116,7 +107,6 @@
             tabSize: 4,
         });
         if (M.textarea.value) M.monacoInstance.setValue(M.textarea.value);
-        // #1395 — mark the chip dirty as soon as the user edits.
         var markDirty = function () { M.setDirty(true); };
         if (M.monacoInstance) {
             M.monacoInstance.onDidChangeModelContent(markDirty);

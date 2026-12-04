@@ -1,16 +1,3 @@
-/**
- * Offline verification for the shared gb-doc-delta record renderer.
- * Run with: node botui/ui/suite/tests/webtest-delta-records.js
- *
- * Loads the REAL shipped botui/ui/suite/js/delta-records.js verbatim in a Node
- * vm with a minimal DOM stub. The row label is derived from stored fields;
- * patch_field must recompute it so a patched non-title field (price, qty,
- * status) is not left stale on screen while the model already holds the value.
- * No production logic is reimplemented here.
- *
- * Regression: patch_field on a JSON-labelled row used to update dataset.fields
- * only, leaving textContent stale — the visible cell contradicted the model.
- */
 "use strict";
 
 var fs = require("fs");

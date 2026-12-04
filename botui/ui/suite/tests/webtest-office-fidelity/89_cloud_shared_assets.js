@@ -1,23 +1,3 @@
-/**
- * #2942 — deterministic static guard for the three shared assets that UIs
- * request from the cloud origin (port 4000): the palette CSS, the mandatory
- * DESIGN-SYSTEM identity tokens and the PWA manifest. Both ship in `botui/ui/` and the suite router (:3000) already
- * serves them, but the cloud router had no static route. Both requests fell
- * through to `serve_cloud_fallback`, which returned a 404 with an empty
- * Content-Type; with the global `nosniff` header Chrome refused the stylesheet
- * ("strict MIME checking is enabled") and could not parse the manifest.
- *
- * This guard pins both halves of the fix at the source level:
- *   (1) the cloud router registers three LITERAL routes, without adding broad
- *       static nests or weakening the login/signup redirects;
- *   (2) the MIME types are pinned in an allowlist and consumed by a handler
- *       that reads botui/ui (disk or embedded Assets), never the proxy.
- *
- * Non-vacuity: mutating either the MIME map or the manifest route in
- * `cloud.rs`/`mod.rs` makes a case below FAIL (see the /tmp mutation probe the
- * driver runs). No server, browser, cargo or i18n change is involved; the
- * driver owns live curl UAT, issue closure and CI deployment.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -35,7 +15,6 @@ function absent(src, needle, msg) {
   h.assert(src.indexOf(needle) === -1, (msg || "source must not contain") + " <" + needle + ">");
 }
 
-/** Ignore formatting so a rustfmt re-wrap cannot break a route assertion. */
 function compact(src) {
   return src.replace(/\s+/g, "");
 }
@@ -44,7 +23,6 @@ function countIn(src, needle) {
   return src.split(needle).length - 1;
 }
 
-/** Verbatim brace-balanced body of a named Rust fn/impl, from its signature. */
 function functionBody(src, signature) {
   var start = src.indexOf(signature);
   h.assert(start !== -1, "missing signature <" + signature + ">");
@@ -66,8 +44,6 @@ h.staticTest("#2942 cloud router registers palette CSS, identity tokens and PWA 
   h.assert(ui.length > 8000, "non-vacuity: mod.rs is the shipped router module, not a stub");
   var body = compact(functionBody(ui, "pub fn configure_cloud_router() -> Router"));
 
-  // The three exact routes. These must survive rustfmt and are the manifest-route
-  // half of the mutation probe.
   contains(body, '.route("/suite/css/palette-tokens.css",get(serve_cloud_shared_asset)',
     "the palette CSS must be a literal cloud route");
   contains(body, '.route("/suite/css/identity-tokens.css",get(serve_cloud_shared_asset)',
@@ -77,8 +53,6 @@ h.staticTest("#2942 cloud router registers palette CSS, identity tokens and PWA 
   h.assertEqual(countIn(body, "get(serve_cloud_shared_asset)"), 3,
     "exactly three shared-asset routes may be registered on the cloud origin");
 
-  // No route weakening: login/signup stay redirect-only and the cloud-page
-  // fallback that serves static cloud HTML/JS/CSS is untouched.
   contains(body, '.route("/cloud/login",get(redirect_to_login))', "login redirect must be unchanged");
   contains(body, '.route("/cloud/signup",get(redirect_to_signup))', "signup redirect must be unchanged");
   contains(body, '.fallback(get(serve_cloud_fallback))', "cloud page fallback must be unchanged");
@@ -86,7 +60,6 @@ h.staticTest("#2942 cloud router registers palette CSS, identity tokens and PWA 
   absent(body, '.route("/login"', "login must never be served locally on port 4000");
   absent(body, '.route("/signup"', "signup must never be served locally on port 4000");
 
-  // No broad static serving was smuggled in alongside the two literal routes.
   absent(body, "nest_service", "cloud router must not gain broad ServeDir nests");
   absent(body, "ServeDir", "cloud router must not gain a wildcard static service");
   h.assertEqual(countIn(body, '.route("/suite/css/'), 2,
@@ -97,7 +70,6 @@ h.staticTest("#2942 MIME types are pinned in an allowlist and consumed by the ha
   var src = h.readRepo(CLOUD);
   h.assert(src.length > 10000, "non-vacuity: cloud.rs is the shipped cloud handler module");
 
-  // The MIME-map half of the mutation probe: both exact tuple lines.
   contains(src, 'const CLOUD_SHARED_ASSETS: &[(&str, &str)] = &[',
     "the shared-asset allowlist must exist");
   contains(src, '("suite/css/palette-tokens.css", "text/css"),',

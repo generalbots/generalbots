@@ -1,22 +1,3 @@
-/**
- * Offline guards for #3185 (guided tour must follow the foreground app) and
- * #3187 (Drive "Open selected" inline onclick threw SyntaxError).
- *
- * #3185 — a Chat tour used to run while Drive/Integrations was in front, and
- * the waiter of the app the user actually opened was dropped at
- * `attemptWaiter` (bare `return`). The engine now (a) resolves every step
- * target inside the owning app's window body only, (b) never falls back to a
- * document-wide selector, (c) reschedules waiters it cannot fulfil yet and
- * (d) defers to the app that owns the foreground window.
- *
- * #3187 — drive.html:223 carried a doubled backslash (`\\'`) inside an inline
- * onclick, so the attribute never compiled. The action moved to a listener in
- * drive/modules/07_events.js (`openSelectedFile`).
- *
- * GB_TOUR_PROBE_ROOT points at a /tmp tree with mutated copies of tour.js /
- * drive.html / 07_events.js so a mutation probe can prove the guards fail when
- * a fix is reverted. No browser, server, cargo or CDN is involved.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -42,14 +23,12 @@ function contains(src, needle, msg) {
 function absent(src, needle, msg) {
   h.assert(src.indexOf(needle) === -1, (msg || "source must not contain") + " <" + needle + ">");
 }
-/** Drop // comment lines so prose cannot satisfy or fail a code check. */
 function codeOnly(src) {
   return src.split("\n").filter(function (line) {
     return line.trim().indexOf("//") !== 0;
   }).join("\n");
 }
 
-// ---------------------------------------------------------------- mini DOM
 function MiniElement(tag) {
   this.tagName = String(tag).toUpperCase();
   this.id = "";
@@ -178,7 +157,6 @@ function buildDocument() {
   return { doc: doc, root: root, body: body, head: head, index: index, register: register };
 }
 
-/** window-chat (front) + window-drive, each with its own body and app root. */
 function buildShell() {
   var dom = buildDocument();
   var doc = dom.doc;
@@ -202,8 +180,6 @@ function buildShell() {
   driveApp.attrs["data-gb-app"] = "drive";
   var driveNav = dom.register(driveApp.appendChild(new MiniElement("aside")));
   driveNav.attrs["data-tour"] = "drive.nav";
-  // A node that only exists inside the Drive window: the old document-wide
-  // fallback is what let a Chat tour spotlight it.
   var driveOnly = dom.register(driveBody.appendChild(new MiniElement("section")));
   driveOnly.attrs["data-tour"] = "drive.tabs";
 
@@ -246,7 +222,6 @@ function fakeClock() {
   };
 }
 
-/** Load the real tour.js core against the fake shell, with overlay stubs. */
 function loadEngine(shell) {
   var clock = fakeClock();
   var store = {};
@@ -307,7 +282,6 @@ function defineTours(T) {
   T.define("integrations", { version: 1, root: "[data-integrations-app]", steps: [{ target: '[data-tour="integrations.header"]' }] });
 }
 
-// ------------------------------------------------------- #3185 static guards
 h.staticTest("#3185 tour resolves a step target only inside the owning app's window body", function () {
   var src = codeOnly(readSrc(TOUR));
   contains(src, 'document.getElementById("window-body-" + appId)',
@@ -335,7 +309,6 @@ h.staticTest("#3185 attemptWaiter reschedules instead of dropping the waiter", f
     "the engine must follow foreground app changes");
 });
 
-// ------------------------------------------------------- #3187 static guards
 h.staticTest("#3187 Drive open-selected button has no inline handler and no doubled backslash", function () {
   var src = readSrc(DRIVE_HTML);
   absent(src, "DriveModule.selectedFiles||[]);if(sel.length)", "the broken inline handler is still present");
@@ -355,7 +328,6 @@ h.staticTest("#3187 the open-selected action is bound with a listener", function
     "the action must be exported on DriveModule");
 });
 
-// ------------------------------------------------------ #3185 runtime checks
 h.test("#3185 a prompt is only raised for the app in front", function () {
   var shell = buildShell();
   var engine = loadEngine(shell);

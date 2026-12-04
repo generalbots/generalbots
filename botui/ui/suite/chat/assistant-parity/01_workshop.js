@@ -1,10 +1,4 @@
 "use strict";
-/**
- * 01_workshop.js — chat-side port of the gbgov assistant "Assistant workshop".
- * Mounts one button in chat's existing header toolbar and opens a dialog with
- * the setup dashboard, the two-question chooser, the four-mode comparison and
- * a hardware verdict. Chat's DOM, renderer and native model picker stay intact.
- */
 (function () {
   var P = window.GBChatAssistantParity = window.GBChatAssistantParity || {};
   function T(key, fallback) { return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback; }
@@ -17,7 +11,7 @@
       if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
         return window.GBShared.auth.headers();
       }
-    } catch (error) { /* fall through to the chat token */ }
+    } catch (error) {   }
     try {
       var token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
         (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
@@ -63,7 +57,6 @@
     load().then(function (data) { if (root && root.isConnected) render(root, data); });
   }
 
-  /* Icons are shapes only — no user-facing words. */
   var ICONS = {
     wrench: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
     local: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>',
@@ -177,7 +170,6 @@
       ocr: ocr, web: web, photos: photo, needs: cell("yes", "chat-parity-need-free", "Nothing") };
   }
 
-  /* ---- The four blocks ---- */
   function dashboard(data) {
     var cfg = data.cfg || {}, mode = cfg.mode || "", where = mode ? pairText(MODE_TEXT[mode] || MODE_TEXT.free) : "";
     var html = '<section class="gb-parity-section gb-parity-dash"><div class="gb-parity-dash-main"><div><span class="gb-parity-kicker">' +
@@ -248,7 +240,6 @@
     return html;
   }
 
-  /* ---- Guide behaviour ---- */
   function bindGuide(root, data) {
     var box = root && root.querySelector(".gb-parity-guide-body");
     if (!box) return;
@@ -342,15 +333,10 @@
     });
   }
 
-  /* ---- Styles: scoped to gb-parity-* so chat's own look is untouched ---- */
   var STYLE_ID = "gb-parity-workshop-styles";
   function ensureStyles() {
     if (document.getElementById(STYLE_ID)) return;
     var css = [
-      /* The button sits in chat's header toolbar beside .gb-chat-header-btn, but it
-         opens the workshop, so it is the one tinted control there: an accent-soft
-         tile that inverts to solid accent on hover, keeping the shared 28px hit
-         area, radius, motion and focus ring (#3060 tab polish). */
       '.gb-parity-workshop-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:1px solid var(--id-accent-soft);border-radius:var(--id-radius-sm);background:var(--id-accent-soft);color:var(--id-accent-text);cursor:pointer;box-shadow:inset 0 1px 0 color-mix(in srgb, var(--id-surface-solid) 50%, transparent);transition:background var(--id-dur-fast) var(--id-ease),color var(--id-dur-fast) var(--id-ease),border-color var(--id-dur-fast) var(--id-ease),box-shadow var(--id-dur-fast) var(--id-ease)}.gb-parity-workshop-btn:hover{background:var(--id-accent);border-color:var(--id-accent);color:var(--id-on-accent);box-shadow:var(--id-shadow-btn-pri)}.gb-parity-workshop-btn:active{background:var(--id-accent);border-color:var(--id-accent);color:var(--id-on-accent);box-shadow:none}.gb-parity-workshop-btn:focus-visible{outline:none;box-shadow:var(--id-focus)}.gb-parity-workshop-btn svg{display:block}',
       '.gb-parity-workshop{position:fixed;inset:0;z-index:var(--z-top);display:flex;align-items:center;justify-content:center}.gb-parity-backdrop{position:absolute;inset:0;background:color-mix(in srgb, var(--id-paper) 45%, transparent)}.gb-parity-panel{position:relative;width:calc(100% - 32px);max-width:960px;max-height:88vh;overflow:auto;padding:20px 22px;border-radius: var(--id-radius-control);background:var(--id-surface-solid);color:var(--id-ink);box-shadow:0 18px 60px color-mix(in srgb, var(--id-overlay) 28%, transparent)}',
       '.gb-parity-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:8px}.gb-parity-title{margin:0;font-size:var(--id-text-2xl);font-weight:600}.gb-parity-lead{margin:2px 0 0;font-size:var(--id-text-sm);color:var(--id-muted)}.gb-parity-close{flex:none;width:30px;height:30px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:inherit;font-size: var(--id-text-2xl);line-height:1;cursor:pointer}.gb-parity-close:hover{background:var(--id-accent-soft)}',
@@ -374,7 +360,6 @@
     (document.head || document.documentElement).appendChild(style);
   }
 
-  /* ---- Dialog lifecycle ---- */
   var dialog = null, escapeHandler = null, lastTrigger = null;
   function close() {
     if (!dialog) return;
@@ -427,15 +412,10 @@
   function mount() {
     var host = document.getElementById("chatHeaderActions");
     if (!host || host.querySelector(".gb-parity-workshop-btn")) return;
-    /* The styles used to be installed only when the dialog opened, so until the
-       first click the header showed an unstyled default button. Install them
-       with the button itself. */
     ensureStyles();
     var label = T("chat-parity-workshop", "Assistant workshop"), button = document.createElement("button");
     button.type = "button";
     button.className = "gb-parity-workshop-btn";
-    /* data-i18n rewrites textContent, which would wipe the icon: translate the
-       title and the accessible name instead, and keep the label in both. */
     button.setAttribute("data-i18n-title", "chat-parity-workshop");
     button.setAttribute("data-i18n-aria-label", "chat-parity-workshop");
     button.title = label;

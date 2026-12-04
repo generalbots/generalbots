@@ -1,8 +1,4 @@
-/* Dashboards app — split from dashboards/dashboards.js for #1731 */
 
-  // =============================================================================
-  // WIDGETS
-  // =============================================================================
 
   function showAddWidgetModal() {
     const modal = document.getElementById("addWidgetModal");
@@ -33,7 +29,6 @@
       );
     });
 
-    // Show/hide configuration section
     const configSection = document.getElementById("widget-config-section");
     if (configSection) {
       configSection.style.display = state.selectedWidgetType ? "block" : "none";
@@ -117,8 +112,6 @@
       showNotification("Widget not found", "error");
       return;
     }
-    // Reuse the suite edit modal when present; otherwise fall back to an
-    // inline prompt-driven flow so editing always works from this module.
     const modal = document.getElementById("editWidgetModal");
     if (modal) {
       document.getElementById("editWidgetId").value = widget.id;

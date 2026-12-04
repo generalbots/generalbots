@@ -1,6 +1,4 @@
 "use strict";
-/* Sheet advanced module: 25a_audit_reports — local-only trace / cycle / error /
-   formula-text / dependency-map reports built on the 25_audit_graph model. */
 (function () {
   var I = window.__SheetAuditGraphInternals;
   var asObject = I.asObject;

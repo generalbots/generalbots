@@ -1,26 +1,3 @@
-/**
- * #2448 criterion 4 follow-up — deterministic static coverage for the LIVE
- * agent-batch undo endpoint that consumes the typed undo data model.
- *
- * Cases (literal source assertions, no execution):
- *   (a) POST /api/collab/undo is mounted and its typed body carries ONLY a
- *       batch id — no caller-supplied user, bot or session;
- *   (b) verified_scope derives user/bot/session exclusively from the verified
- *       AuthenticatedUser and validates before storage;
- *   (c) undo_plan_for consumes once (UndoStore::consume) and returns the LIFO
- *       before-state plan (UndoBatch::revert_plan); a named before version is
- *       restored only through the existing restore_version handler with the
- *       same server-side identity;
- *   (d) deterministic tests cover cross-session denial, double undo and the
- *       before-not-after rule, and the chat card carries the explicit batch id.
- *
- * NON-VACUITY: every case first proves the real files, functions, route and
- * test bodies ship with non-empty extracted spans; scoped absence checks are
- * restricted to those spans. Removing the route, widening the body, deriving
- * scope from a header, skipping consume/revert_plan, bypassing restore_version
- * or deleting any of the three tests makes the matching case FAIL. No server,
- * browser, cargo, network or user-facing string is involved.
- */
 "use strict";
 
 var h = require("./00_harness");

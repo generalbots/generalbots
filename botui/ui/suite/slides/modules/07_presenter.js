@@ -1,19 +1,4 @@
 "use strict";
-/* slides presenter module — laser pointer, live Q&A, remote control.
- *
- * The slides WebSocket (botslides collaboration layer) now carries:
- *   laser              — pointer position (normalised x/y over the canvas)
- *   question           — an attendee asks a question
- *   question_upvote    — +1 on a question
- *   question_answered  — presenter marks a question resolved
- *   presenter_take / presenter_assign / presenter_release — presenter role
- *   remote_nav         — presenter/co-presenter drives everyone's slide
- *
- * Public API (window.SlidesPresenter):
- *   laser(msg), remoteNav(msg), question(msg), presenter(msg)
- *   toggleLaser(), toggleQa(), takePresenter(), releasePresenter()
- *   submitQuestion(text), upvote(id), markAnswered(id)
- */
 (function (window) {
   var CSS_ID = "gb-slides-presenter-css";
   var laserActive = false;
@@ -95,7 +80,6 @@
     document.head.appendChild(style);
   }
 
-  /* ---- Laser pointer ---- */
   function ensureLaserDot() {
     if (laserDot && laserDot.parentNode) return laserDot;
     laserDot = document.createElement("div");
@@ -131,8 +115,6 @@
     if (laserFrame) return;
     laserFrame = window.requestAnimationFrame(function () {
       laserFrame = null;
-      // The protocol nests payload under `data` (the receiver, the Q&A store
-      // and the WS handler read msg.data); top-level fields were ignored.
       send("laser", {
         data: {
           slide_index: parseInt((cv.dataset.slideId) || "0", 10) || 0,
@@ -155,7 +137,6 @@
     announce(laserActive ? "Laser pointer on" : "Laser pointer off");
   }
 
-  /* ---- Q&A ---- */
   function ensurePanel() {
     ensureCss();
     if (panel && panel.parentNode) return panel;
@@ -279,7 +260,6 @@
     announce((msg.user_name || "An attendee") + " asked a question");
   }
 
-  /* ---- Presenter / remote control ---- */
   function presenterBadge() {
     var b = document.getElementById("presenterBadge");
     if (!b) return;
@@ -301,8 +281,6 @@
   }
 
   function presenter(msg) {
-    // presenter_take / assign / release broadcast so every peer can render the
-    // presenter badge. The message's user is the actor, not necessarily self.
     if (!msg) return;
     if (msg.msg_type === "presenter_release") {
       state.isPresenter = false;

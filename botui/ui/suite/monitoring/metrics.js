@@ -1,4 +1,3 @@
-/* Metrics page JavaScript */
 
 function updateMetricsRange(range) {
     localStorage.setItem('metrics-time-range', range);
@@ -6,7 +5,6 @@ function updateMetricsRange(range) {
 }
 
 function refreshMetrics() {
-    // Refresh all metric components
     htmx.trigger('.key-metrics', 'refresh');
     htmx.trigger('#requests-chart', 'refresh');
     htmx.trigger('#latency-chart', 'refresh');
@@ -15,9 +13,7 @@ function refreshMetrics() {
 }
 
 function updateChartType(chart, type) {
-    // This would update the chart visualization type
     gbLog.debug(`Updating ${chart} chart to ${type} type`);
-    // Implementation depends on charting library
 }
 
 function filterMetrics(query) {
@@ -43,9 +39,7 @@ function filterByCategory(category) {
     });
 }
 
-// Initialize on page load
 (function(){ var __cb = function() {
-    // Restore time range preference
     const savedRange = localStorage.getItem('metrics-time-range');
     if (savedRange) {
         const select = document.getElementById('metrics-time-range');

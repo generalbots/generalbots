@@ -1,18 +1,10 @@
 "use strict";
-/**
- * 06b_drive_shell.js - Drive shell rendering, upload, folder creation.
- * Split from 06a_drive_actions.js to stay under 450 lines each.
- * Reads shared state from window.GBDrive (set by 06_drive.js).
- */
 (function () {
     var A = window.GBAssistant;
     var D = window.GBDrive;
     if (!D) { console.error("[drive] 06_drive.js not loaded"); return; }
     var esc = D.esc;
 
-    /* ================================================================
-       Shell: header, breadcrumb, toolbar, column headers, list area
-       ================================================================ */
     var P = D.PATHS = {
         folder: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",
         clip: "M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48",
@@ -20,7 +12,6 @@
         shield: "M12 2 4 6v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6z",
         sort: "m6 15 6-6 6 6"
     };
-    /* Inline 24-unit stroke icon; `inner` is a path string or ready SVG markup. */
     D.svg = function (inner, size, stroke, cap) {
         var body = inner.charAt(0) === "<" ? inner : '<path d="' + inner + '"/>';
         return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' +
@@ -197,9 +188,6 @@
         }
     };
 
-    /* ================================================================
-       Upload
-       ================================================================ */
     function readFileAsBase64(file) {
         return new Promise(function (resolve, reject) {
             var reader = new FileReader();
@@ -213,8 +201,6 @@
         });
     }
 
-    /* /api/files/write takes the file as base64 inside a JSON body of at
-       most 100 MiB (server upload policy, Drive class): 75 MB of file. */
     var DRIVE_BODY_MAX = 100 * 1024 * 1024;
     D.MAX_UPLOAD_MB = 75;
 
@@ -230,8 +216,6 @@
 
     D.uploadFiles = function (files) {
         if (!files || !files.length) return;
-        /* A file the page will not send is listed in the same failure toast
-           as a file the server refused, each with its reason. */
         var failures = [];
         var ok = [];
         for (var fi = 0; fi < files.length; fi++) {
@@ -249,7 +233,6 @@
             showUploadFailures(toast, 0, total, failures);
             return;
         }
-        /* Track which names already exist so the toast can say "replaced". */
         var existingNames = {};
         for (var ei = 0; ei < D.files.length; ei++) {
             existingNames[(D.files[ei].name || "").toLowerCase()] = true;
@@ -315,8 +298,6 @@
         if (label) label.textContent = text || "";
         if (detail) detail.textContent = current + " / " + total;
     }
-    /* A failed upload keeps the server's whole reason (already in the page
-       language when the server localizes it), one line per file, wrapped. */
     function showUploadFailures(toast, done, total, failures) {
         if (!toast) return;
         updateUploadToast(toast, done, total, A.t("drive.upload-failed-title", "Envio não concluído"));
@@ -340,7 +321,6 @@
     }
     function removeToast() { var el = document.getElementById("gbDrvUploadToast"); if (el) el.remove(); }
 
-    /* ---- Create folder (inline field) ---- */
     D.createFolderPrompt = function () {
         var toolbar = document.getElementById("gbDrvToolbar");
         if (!toolbar || toolbar.querySelector(".gb-drv-inline-input")) return;
@@ -371,7 +351,6 @@
                 input.focus();
                 return;
             }
-            /* Check for duplicate name */
             var exists = D.files.some(function (f) {
                 return (f.name || "").toLowerCase() === val.toLowerCase();
             });

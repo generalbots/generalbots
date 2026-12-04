@@ -1,4 +1,3 @@
-/* Guided tour engine — prompt, spotlight, callout and keyboard (2/3). */
 (function (window, document) {
   "use strict";
 
@@ -112,8 +111,6 @@
         skipPrompt();
       }
     });
-    // #3184 — the layer is click-through (tour.css); only the card is a hit
-    // target, so the prompt never blocks the desktop shell underneath.
     document.body.appendChild(overlay);
     R.layer = { root: overlay, callout: null, spotlight: null };
     bindGlobalListeners();
@@ -130,8 +127,6 @@
     options = options || {};
     var def = T.definitions[appId];
     if (!def || !def.steps || !def.steps.length) return false;
-    // #3185 — a tour may only run inside its own app's DOM (the window body of
-    // <appId>), never against whatever node the selector happens to match.
     var root = options.root || T.appRoot(appId);
     if (!root) return false;
 
@@ -252,7 +247,6 @@
       try {
         target.scrollIntoView();
       } catch (ignore) {
-        /* detached target; positioning keeps the last rect */
       }
     }
   }
@@ -351,7 +345,6 @@
       try {
         R.lastFocused.focus({ preventScroll: true });
       } catch (e) {
-        /* the previous element may no longer be focusable */
       }
     }
     R.lastFocused = null;

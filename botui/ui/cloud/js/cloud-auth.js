@@ -1,7 +1,5 @@
 const API_BASE = '/api/cloud';
 
-// #2812 — hand the token over in the URL fragment with a one-time, expiring
-// state cookie. A query string is recorded by proxies, logs and Referers.
 function gbHandoff(dest, token, email, name) {
   var state = (typeof crypto !== 'undefined' && crypto.getRandomValues)
     ? Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(12)), function (x) { return ('0' + x.toString(16)).slice(-2); }).join('')
@@ -17,7 +15,6 @@ function gbHandoff(dest, token, email, name) {
   return u.href;
 }
 
-// ── Login ──
 async function handleLogin(e) {
   e.preventDefault();
   const btn   = document.getElementById('login-btn');
@@ -41,7 +38,6 @@ async function handleLogin(e) {
       errEl.style.display = 'block';
       return;
     }
-    // Persist session
     localStorage.setItem('management_token', data.token);
     localStorage.setItem('management_email', data.email || email);
     localStorage.setItem('management_name',  data.name  || '');
@@ -55,10 +51,8 @@ async function handleLogin(e) {
   }
 }
 
-// Legacy alias kept for signup.html compatibility
 async function doLogin(e) { return handleLogin(e); }
 
-// ── Signup ──
 async function handleSignup(e) {
   e.preventDefault();
   const btn   = document.getElementById('signup-btn');
@@ -85,8 +79,6 @@ async function handleSignup(e) {
       errEl.style.display = 'block';
       return;
     }
-    // Handler returns: { status, account: { email, name }, org_id, branch_id, bot_id,
-    //                    bucket, subscription_id, plan, trial_days, token }
     const token = data.token;
     const emailOut = data.account?.email || email;
     localStorage.setItem('management_token', token);
@@ -96,7 +88,6 @@ async function handleSignup(e) {
     localStorage.setItem('management_bot_id', data.bot_id || '');
     localStorage.setItem('management_bot_name', botName);
     localStorage.setItem('management_plan', data.plan || 'free');
-    // Private Server: redirect to Store VPS calculator instead of Dashboard
     const dest = plan === 'private-cloud' ? '/store' : '/dashboard';
     window.location.href = gbHandoff(CLOUD_CONFIG.baseUrl + dest, token, emailOut, data.account?.name || name);
   } catch (err) {
@@ -110,9 +101,7 @@ async function handleSignup(e) {
 
 async function doSignup(e) { return handleSignup(e); }
 
-// ── Plan selector visual highlight + private server toggle ──
 document.addEventListener('DOMContentLoaded', function() {
-  // Use ?plan= query param to pre-select a plan
   var params = new URLSearchParams(window.location.search);
   var presetPlan = params.get('plan');
   if (presetPlan) {
@@ -133,13 +122,11 @@ document.addEventListener('DOMContentLoaded', function() {
       el.classList.add('selected');
       var isPrivate = el.querySelector('input[name="plan"]')?.value === 'private-cloud';
       if (infoEl) infoEl.style.display = isPrivate ? 'block' : 'none';
-      // All plans use "Create Account" — private redirects to store after signup
       if (btn) btn.textContent = gbT('cloud-create-account', 'Create Account');
     });
   });
 });
 
-// ── Token helpers ──
 function getToken() {
   return localStorage.getItem('management_token');
 }

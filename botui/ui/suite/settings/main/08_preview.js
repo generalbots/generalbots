@@ -1,4 +1,3 @@
-/* Settings module 08: preview simplifying and section routing. */
 (function (window) {
   "use strict";
   var S = window.__GBSettingsMain;
@@ -16,8 +15,6 @@ window.showSection = function (sectionId, navElement) {
   if (navElement) navElement.classList.add("active");
   history.replaceState(null, "", "#" + sectionId);
 };
-// Guard the global assignment so a missing S.showToast cannot clobber a toast
-// already installed by another Settings surface module.
 if (typeof showToast === "function") window.showToast = showToast;
 window.previewAvatar = function (input) {
   if (input.files && input.files[0]) {
@@ -56,11 +53,9 @@ function syncPreviewToggle() {
 }
 window.addEventListener("gb-preview-changed", syncPreviewToggle);
 
-// Switch from the windowed suite back to the chat-first assistant shell.
-// The product default is unchanged; this is only this browser's choice.
 function openAssistantShell() {
   try { localStorage.setItem("gb-shell-override", "assistant"); }
-  catch (e) { /* storage disabled: the destination URL still applies */ }
+  catch (e) {   }
   window.location.replace("/suite/assistant/assistant.html");
 }
 function bindShellSwitch() {
@@ -73,9 +68,6 @@ document.addEventListener("htmx:load", bindShellSwitch);
 document.addEventListener("htmx:afterSwap", bindShellSwitch);
 bindShellSwitch();
 
-// #1545/#1813: Drive-as-KB setting, persisted locally and sent by the chat
-// client as `index_all_drive`. Default is on; only an explicit "false" disables
-// it, matching chat-send.js.
 window.toggleIndexAllDrive = function (el) {
   var enabled = !!el.checked;
   try {
@@ -102,16 +94,10 @@ function syncIndexAllDrive() {
   }
 }
 
-// BBSIA #1541 / #1882 / #1889: the tree is shaped by settings/nav-registry.js
-// in ONE pass. Depth (essential/advanced) lives on the node, RBAC decides
-// administration before preview does, and edition comes from the product file.
-// The hard-coded PREVIEW_ESSENTIAL_NAV / PREVIEW_HIDDEN_SECTIONS arrays are
-// gone: adding or moving a section is a registry edit.
 function applyPreviewSimplifying() {
   if (window.GBNavRegistry) {
     window.GBNavRegistry.applyNavVisibility();
   }
-  // Sections follow their nav item so the registry drives both surfaces.
   document.querySelectorAll(".settings-section").forEach(function (section) {
     var id = String(section.id || "");
     if (!/-section$/.test(id)) { return; }
@@ -129,7 +115,6 @@ function applyPreviewSimplifying() {
   }
 }
 window.addEventListener("gb-preview-changed", applyPreviewSimplifying);
-// HTMX swaps bring partials whose nav nodes must be shaped by the same pass.
 document.addEventListener("htmx:load", applyPreviewSimplifying);
 document.addEventListener("htmx:afterSwap", applyPreviewSimplifying);
 document.addEventListener("htmx:load", syncPreviewToggle);

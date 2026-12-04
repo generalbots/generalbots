@@ -1,13 +1,3 @@
-/**
- * 04_blocks.js - assistant-style activity blocks inside the classic chat app.
- *
- * Chat re-dispatches every WebSocket frame on `document` as
- * `CustomEvent("gb-ws-frame", { detail: data })` (20_tabs.js, 61_terminal_use.js).
- * This module listens for those frames and mirrors the assistant's activity
- * cards into a dedicated stack. It NEVER touches #messages, .message rows or
- * any other part of chat's message DOM: the stack is appended to
- * #chatContentWrapper as a sibling of the transcript.
- */
 (function () {
 "use strict";
 
@@ -18,7 +8,6 @@ var DISMISS_MS = 9000;
 var mounted = false;
 var stackEl = null;
 
-/* i18n keys (all user-facing strings go through gbT; English is the fallback) */
 var K = {
   thinking: "assistant-parity-block-thinking",
   attachment_read: "assistant-parity-block-attachment-read",
@@ -85,9 +74,8 @@ var ALIASES = {
   permissionrequest: "permission", info: "notice", warning: "notice",
   failed: "error", exception: "error"
 };
-/* ---------- helpers ---------- */
 function tr(key, fallback) {
-  try { if (typeof window.gbT === "function") return window.gbT(key, fallback); } catch (e) { /* unavailable */ }
+  try { if (typeof window.gbT === "function") return window.gbT(key, fallback); } catch (e) {   }
   return fallback;
 }
 function label(which) { return tr(K[which] || which, F[which] || which); }
@@ -144,11 +132,10 @@ function authHeaders(extra) {
       (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
       sessionStorage.getItem("gb-access-token") || "";
     if (token) h.Authorization = "Bearer " + token;
-  } catch (e) { /* anonymous */ }
+  } catch (e) {   }
   return h;
 }
 
-/* ---------- frame parsing ---------- */
 
 function pack(type, data, id, status) {
   return { type: type, data: asObject(data) || {}, id: id ? String(id) : "", status: status || "" };
@@ -185,7 +172,6 @@ function extractFrame(detail) {
   return pack(type, data, id, firstTruthy(obj.status, data.status));
 }
 
-/* ---------- card construction (DOM only; model data never hits innerHTML) ---------- */
 
 function addRow(body, key, value) {
   if (value === undefined || value === null || value === "") return;
@@ -337,7 +323,6 @@ function buildCard(type, data, id, status) {
   return el;
 }
 
-/* ---------- consent resolution ---------- */
 
 function resolveConsent(el, requestId, decision) {
   var buttons = el.querySelectorAll(".gb-parity-block-btn");
@@ -360,7 +345,6 @@ function resolveConsent(el, requestId, decision) {
   } catch (e) { setStatus(el, "failed"); }
 }
 
-/* ---------- stack lifecycle ---------- */
 
 function ensureStack() {
   var host = document.getElementById("chatContentWrapper");
@@ -391,7 +375,6 @@ function trimStack(stack) {
   }
 }
 
-/* ---------- public API ---------- */
 
 function render(type, data, id, status) {
   var stack = ensureStack();
@@ -435,7 +418,7 @@ function onFrame(event) {
   var info;
   try { info = extractFrame(event && event.detail); } catch (e) { info = null; }
   if (!info) return;
-  try { render(info.type, info.data, info.id, info.status); } catch (e) { /* never break the socket */ }
+  try { render(info.type, info.data, info.id, info.status); } catch (e) {   }
 }
 
 function mount() {

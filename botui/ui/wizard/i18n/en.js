@@ -1,4 +1,3 @@
-/* Setup wizard dictionary — English (fallback for every locale). */
 window.GBWizardLocales = window.GBWizardLocales || {};
 window.GBWizardLocales["en"] = {
   "wizard.title": "Set up General Bots",

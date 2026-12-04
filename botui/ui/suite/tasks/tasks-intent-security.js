@@ -1,18 +1,7 @@
-/* =============================================================================
-   TASKS — QUICK-INTENT RESULT SECURITY (#2838)
-   Shared, guarded helper for escaping result text and validating app URLs.
-   Loaded before tasks-state.js / tasks-scoped-state.js.
-   ============================================================================= */
 
-// =============================================================================
-// QUICK-INTENT RESULT SECURITY
-// =============================================================================
-// Guarded singleton so both the full and scoped tasks shells can load this file
-// more than once (HTMX swaps) without redeclaring globals.
 
 if (typeof TasksIntentSecurity === "undefined") {
   var TasksIntentSecurity = {
-    // Escapes text before it is placed inside an innerHTML template.
     escapeHtml: function (value) {
       if (value === null || value === undefined) return "";
       return String(value)
@@ -23,8 +12,6 @@ if (typeof TasksIntentSecurity === "undefined") {
         .replace(/'/g, "&#39;");
     },
 
-    // Returns a normalized absolute http(s) URL, or null for any other scheme.
-    // Using URL() also neutralizes obfuscated schemes (e.g. "java\tscript:").
     safeHttpUrl: function (value) {
       if (value === null || value === undefined) return null;
       const raw = String(value).trim();
@@ -47,15 +34,12 @@ if (typeof TasksIntentSecurity === "undefined") {
       return parsed.href;
     },
 
-    // i18n lookup with an English fallback (never hardcode user-facing strings).
     t: function (key, fallback) {
       return typeof window !== "undefined" && window.gbT
         ? window.gbT(key, fallback)
         : fallback;
     },
 
-    // Renders the completed/success or error quick-intent card. All response
-    // text is escaped; the link href is validated and set via setAttribute.
     renderResult: function (resultDiv, response) {
       if (!resultDiv) return;
       const S = TasksIntentSecurity;
@@ -112,8 +96,6 @@ if (typeof TasksIntentSecurity === "undefined") {
       resultDiv.appendChild(card);
     },
 
-    // Console-invocable self-test: TasksIntentSecurity.selfTest()
-    // Verifies escaping, scheme rejection and DOM guard-clean rendering.
     selfTest: function () {
       const S = TasksIntentSecurity;
       const results = [];

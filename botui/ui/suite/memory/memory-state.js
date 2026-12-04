@@ -1,4 +1,3 @@
-/* Memory app — part 1: state, API, filters, grid rendering, CRUD */
 "use strict";
 
 const MemState = {

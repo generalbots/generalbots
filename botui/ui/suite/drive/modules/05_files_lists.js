@@ -1,8 +1,5 @@
-/* Drive Module v2.0 — 05 Files (lists): starred and shared listings. */
 "use strict";
 
-// Split from 05_files.js for #1731. Loaded right after the core file;
-// every function here is a global like the rest of the Drive modules.
 
 function driveSkeleton(host) {
     if (host && window.gbStates) window.gbStates.skeleton(host, "list");

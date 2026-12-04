@@ -1,7 +1,4 @@
 "use strict";
-/* Slides object model — boot wiring (#2430). One toolbar entry opens the local
- * editor; keyboard shortcuts are scoped to the editor so they never steal the
- * existing SlidesUndo / outline shortcuts used elsewhere in the app. */
 
 (function () {
   var OM = window.GBSlidesOM;

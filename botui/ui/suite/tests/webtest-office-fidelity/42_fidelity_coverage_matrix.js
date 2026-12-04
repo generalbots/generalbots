@@ -1,20 +1,3 @@
-/**
- * #2457 — static coverage for the SHIPPED offline fidelity-lab building blocks:
- * the three-format round-trip corpus, the generated coverage matrix, the
- * structural comparator and the importer fuzz entrypoint.
- *
- * All assertions are literal substrings of repo source or file-size checks.
- * Nothing is executed, no server, no browser, no cargo, no network.
- *
- * NON-VACUITY: every case first proves the artifact ships (format-specific
- * builders/parts, a results-derived status expression, a libfuzzer target,
- * non-empty on-disk fixtures/seeds). Removing any one format builder, the
- * results-derived matrix, the fuzz target or a seed makes a case FAIL.
- * The claims are deliberately narrow: the licensed 100+ file corpus, the
- * visual diff dashboard, the 24h run and the four-browser smoke matrix are
- * NOT shipped. The last criterion is characterised with h.knownBug from the
- * documented "Not implemented" state, never asserted as a PASS.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -33,14 +16,12 @@ var FUZZ_STABLE = "bottest/tests/fuzz_regressions.rs";
 var SEED_DIR = "fuzz/corpus/office_import";
 var BOOK = "botbook/src/07-user-interface/apps/office-fidelity.md";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   var src = h.readRepo(relPath);
   h.assert(src.indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function span(src, startMarker, endMarker, msg) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, (msg || "missing start marker") + " <" + startMarker + ">");
@@ -50,19 +31,16 @@ function span(src, startMarker, endMarker, msg) {
   return src.slice(start, end);
 }
 
-/** Size of a shipped binary/text artifact, in bytes. */
 function sizeOf(relPath) {
   return h.fs.statSync(h.path.join(h.REPO_DIR, relPath)).size;
 }
 
 h.staticTest("#2457 offline round-trip corpus ships DOCX/PPTX/XLSX fixtures and a deterministic generator (not the licensed 100+ corpus)", function () {
-  // Non-vacuity: three real, non-empty on-disk fixtures — one per format.
   ["Alex_Rivera_Resume_Futuristic.docx", "Rice_and_Beans_Nutrition.pptx",
     "Painel_Financeiro_Completo.xlsx"].forEach(function (name) {
       h.assert(sizeOf(FIXTURES + name) > 1000, name + " must be a non-empty fixture");
     });
 
-  // The Python comparator's corpus generator has one builder per format.
   contains(SYNTH, 'ORIGINAL_SPECS: dict[str, tuple[str, dict[str, int]]] = {',
     "feature-tagged original specs ship");
   contains(SYNTH, '"doc_a.docx": ("docx", {', "DOCX spec is shipped");
@@ -81,7 +59,6 @@ h.staticTest("#2457 offline round-trip corpus ships DOCX/PPTX/XLSX fixtures and 
   h.assert(synth.indexOf("zipfile.ZIP_STORED") !== -1, "builders emit deterministic stored ZIPs");
   contains(SYNTH, "def write_corpus(", "corpus writer is shipped");
 
-  // The Rust round-trip contract drives DOCX/PPTX fixtures + an XLSX module.
   contains(CONTRACT, 'pub const PPTX_FIXTURE: &str = "Rice_and_Beans_Nutrition.pptx";',
     "PPTX round-trip fixture is pinned");
   contains(CONTRACT, 'pub const DOCX_FIXTURE: &str = "Alex_Rivera_Resume_Futuristic.docx";',
@@ -89,7 +66,6 @@ h.staticTest("#2457 offline round-trip corpus ships DOCX/PPTX/XLSX fixtures and 
   contains(CONTRACT, '#[path = "office_fidelity/xlsx.rs"]', "XLSX round-trip module is pinned");
   contains(CONTRACT, "pub fn part_hashes(", "per-part comparison is shipped");
 
-  // The JS harness carries its own deterministic three-format corpus.
   var corpus = h.readRepo(CORPUS);
   h.assert(corpus.indexOf("function docParts()") !== -1 &&
     corpus.indexOf("function pptParts()") !== -1 &&
@@ -102,7 +78,6 @@ h.staticTest("#2457 offline round-trip corpus ships DOCX/PPTX/XLSX fixtures and 
 });
 
 h.staticTest("#2457 fidelity comparator and results-derived coverage matrix ship as offline test tooling (no published dashboard claimed)", function () {
-  // Non-vacuity: the comparator renders per-feature differences and a score.
   contains(README, "OOXML round-trip feature comparator (#2457)", "comparator is shipped");
   ["| DOCX | paragraphs, tables,", "| PPTX | slides, shapes, tables,",
     "| XLSX | sheets, rows, cells,"].forEach(function (row) {
@@ -113,7 +88,6 @@ h.staticTest("#2457 fidelity comparator and results-derived coverage matrix ship
   contains(REPORT, '"| Path | Feature | Type | Original | Round-tripped | Score | Status |"',
     "per-feature diff table ships");
 
-  // The test-only matrix is DERIVED from recorded results, not hand-written.
   contains(MATRIX, "function buildMatrix(results)", "matrix builder ships");
   contains(MATRIX, "features.FEATURES[kind]", "matrix iterates the fixed feature schema");
   contains(MATRIX,
@@ -124,8 +98,6 @@ h.staticTest("#2457 fidelity comparator and results-derived coverage matrix ship
   contains(HARNESS, '"FEATURE COVERAGE MATRIX (derived from PASS/DEGRADED/FAIL results)"',
     "matrix header declares evidence derivation");
 
-  // Non-vacuity: the matrix source must be substantial, and other statuses
-  // besides "supported" must remain reachable in its expressions.
   h.assert(h.readRepo(MATRIX).length > 1000, "matrix module must be non-trivial");
   ["bucket.fail", "bucket.degraded", "bucket.pass"].forEach(function (token) {
     h.assert(h.readRepo(MATRIX).indexOf(token) !== -1, "matrix must account for " + token);
@@ -133,7 +105,6 @@ h.staticTest("#2457 fidelity comparator and results-derived coverage matrix ship
 });
 
 h.staticTest("#2457 importer fuzz entrypoint, seeded corpus and PR fallback ship (nightly/deep run still out of scope)", function () {
-  // Non-vacuity: a real libfuzzer target calls the shipped importer.
   contains(FUZZ_TARGET, "#![no_main]", "libfuzzer binary is shipped");
   contains(FUZZ_TARGET, "fuzz_target!(|data: &[u8]| {", "fuzz entrypoint is shipped");
   contains(FUZZ_TARGET, "botsheet::storage::import::import_spreadsheet_bytes(data, name",
@@ -144,7 +115,6 @@ h.staticTest("#2457 importer fuzz entrypoint, seeded corpus and PR fallback ship
   contains(FUZZ_CARGO, 'libfuzzer-sys = "0.4"', "libfuzzer dependency is shipped");
   contains(FUZZ_CARGO, "cargo-fuzz = true", "detached fuzz package is shipped");
 
-  // Seeds on disk, plus the deterministic per-PR fallback.
   var seeds = h.fs.readdirSync(h.path.join(h.REPO_DIR, SEED_DIR)).filter(function (name) {
     return h.fs.statSync(h.path.join(h.REPO_DIR, SEED_DIR, name)).size > 0;
   });
@@ -156,10 +126,6 @@ h.staticTest("#2457 importer fuzz entrypoint, seeded corpus and PR fallback ship
     "fail-closed importer property is documented");
 });
 
-// Criterion 6 is genuinely absent: there is no shipped cross-browser smoke
-// matrix. The fn below ASSERTS the degraded shape; a fix that removes the
-// "Not implemented" row or the harness gap note turns this into a FAIL,
-// forcing an honest update instead of a silent PASS.
 h.knownBug("#2457 four-browser smoke matrix is absent and documented as such", function () {
   var book = h.readRepo(BOOK);
   contains(BOOK,
@@ -168,7 +134,6 @@ h.knownBug("#2457 four-browser smoke matrix is absent and documented as such", f
   contains(BOOK, "**That lab does not exist yet.**", "book must not claim the QA lab exists");
   contains(MATRIX, "four-browser smoke matrix", "harness must disclose the same gap");
 
-  // No browser-project config ships inside the office harness itself.
   h.assert(!h.fileExistsRepo("playwright.config.js") &&
     !h.fileExistsRepo("playwright.config.ts"), "no repo-root playwright project config");
   var scanned = 0;

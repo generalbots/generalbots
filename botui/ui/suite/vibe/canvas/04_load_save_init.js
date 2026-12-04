@@ -1,4 +1,3 @@
-/* Vibe Canvas — split from vibe/vibe-canvas.js for #1731 */
 (function () {
     "use strict";
     var V = window.VibeDesign;
@@ -23,9 +22,6 @@
             { method: "POST", body: JSON.stringify({ path: "project.draw", content: JSON.stringify(content, null, 2) }) });
     }
 
-    // Draw the architecture FROM the project itself: fetch the real
-    // workspace file list and lay out the runtime zones (Web / App / API /
-    // Data) using actual module names, then persist it to project.draw.
     function zoneFor(path) {
         var p = String(path || "/").toLowerCase();
         if (p.indexOf("api") !== -1 || p.indexOf("service") !== -1) return "API";
@@ -117,7 +113,6 @@
             }).catch(function (error) { V.setStatus("Local changes only: " + error.message); });
         };
 
-        // Prefer the persistent, exportable file at the workspace root.
         if (!pid) { fallbackCanvases(); return; }
         readProjectDraw(pid).then(function (parsed) {
             V.applyContent(parsed);
@@ -141,8 +136,6 @@
         V.setStatus("Saving…");
         request.then(function (data) {
             if (data.canvas) canvasId = data.canvas.canvas_id;
-            // Mirror the design to project.draw at the root of the workspace
-            // so the architecture travels with the project files (#1191).
             var pid = V.projectId();
             if (!pid) { V.setStatus("Saved"); return; }
             writeProjectDraw(pid, content)
@@ -152,8 +145,6 @@
     }
 
     function init() {
-        // Bind EVERY design surface (parked panel + standalone app window):
-        // the visible one receives the pointer events that matter.
         document.querySelectorAll("#vibeDesignSurface").forEach(function (surface) {
             if (!surface || surface.dataset.ready === "1") return;
             surface.dataset.ready = "1";

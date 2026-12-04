@@ -2,7 +2,6 @@
 if (window.GBAppLifecycle) GBAppLifecycle.begin("retail");
 var state={branches:[],stock:[],promos:[],suppliers:[],topProducts:[],currentTab:'dashboard',currentBranch:'all',editingBranchId:null,editingPromoId:null};
 
-// #2521 — the shared skeleton is js/gb-app-kit.js; this app keeps no copy of it.
 var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
 function showFeedback(msg,type){ return kit.showFeedback('retail', msg, type); }

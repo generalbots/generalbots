@@ -33,10 +33,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
         if (panel) panel.classList.add('active');
     }
 
-    // #3080 — one score definition shared with /api/compliance/report: the
-    // mean of the per-check scores. The old passed/total ratio showed a number
-    // that could not match the report (failure signal: "score disagrees with
-    // the Checks tab").
     function overallScore() {
         if (checks.length === 0) return 0;
         var total = 0;
@@ -134,8 +130,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
             return;
         }
         tbody.innerHTML = checks.map(function(c) {
-            // The API names the control in control_id/control_name; the old
-            // renderer read id/name and printed blanks (#3080).
             var controlId = c.control_id || c.id || '';
             var controlName = c.control_name || c.name || '';
             var score = (c.score == null) ? '—' : Math.round(Number(c.score)) + '%';
@@ -238,8 +232,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
     }
 
     async function loadChecks() {
-        // #3080 — the report aggregates up to SCORE_SAMPLE_LIMIT (200) rows;
-        // request the same window so both scores cover one set of checks.
         var data = await apiCall('/api/compliance/checks?limit=200');
         if (data) { checks = Array.isArray(data) ? data : []; updateStats(); renderChecks(); }
     }
@@ -264,7 +256,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
     }
 
     function createFramework() {
-        // #2297 — themed modal input instead of the blocking native prompt.
         GBModal.prompt('Framework name (LGPD, GDPR, SOC 2, ISO 27001, PCI-DSS or custom):', async function (name) {
         if (!name) return;
         GBModal.prompt('Version (default 1.0.0):', '1.0.0', async function (enteredVersion) {
@@ -413,12 +404,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
         if (el) el.classList.remove('visible');
     }
 
-    // #2017 — "Run Compliance Scan" used to call a route that the current
-    // server does register (`POST /api/compliance/scan`) but the current app
-    // never called: the header button only re-fetched the lists, so the scan
-    // could not be triggered from the live UI (the legacy `/suite/tools/*`
-    // pages that did post it were deleted in 48b4797be). Run the scan, then
-    // refresh every list it changes.
     async function runScan() {
         var data = await apiCall('/api/compliance/scan', {
             method: 'POST',

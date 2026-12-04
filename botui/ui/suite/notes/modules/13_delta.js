@@ -1,8 +1,4 @@
 "use strict";
-/* #2225 — gb-doc-delta for notes.
-   The board keeps its notes in localStorage (`gb-sticky-notes`), so streamed
-   ops must go through window.GBNotes: building detached cards here would
-   disappear on the next render and never reach the persisted board. */
 (function () {
   var keyByOpId = {};
 
@@ -15,8 +11,6 @@
 
   function resolveKey(opId) {
     if (Object.prototype.hasOwnProperty.call(keyByOpId, opId)) return keyByOpId[opId];
-    // Ops may address a note by its position or timestamp instead of the id
-    // this renderer handed out on add_note.
     var direct = Number(opId);
     return isNaN(direct) ? null : direct;
   }
@@ -65,7 +59,6 @@
         return;
       }
       if (op.op === "clear") {
-        // A new stream starts a new id space; user notes are never wiped.
         keyByOpId = {};
       }
     });

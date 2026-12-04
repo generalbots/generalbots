@@ -1,16 +1,3 @@
-/**
- * Suite UI a11y static audit — WCAG 2.2 AA source-level checks (#2454).
- * Run with: node botui/ui/suite/tests/webtest-ui-aria.js
- *
- * Deterministic OFFLINE proxies for criteria the issue calls out: focus
- * visibility (2.4.7/2.4.11), target size (2.5.8), accessible names/roles/states
- * (4.1.2), polite status announcements (4.1.3) and i18n key parity across all
- * eight locale catalogs (3.1.1 / AGENTS.md i18n rule).
- *
- * These are source-level checks only: computed contrast, the live AX tree and
- * axe-core results still need a browser (see the AT-SPOTCHECK documented gap).
- * No key is created here; the checks assert keys already shipped in botlib.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -19,7 +6,6 @@ function has(text, needle, msg) {
   h.assert(text.indexOf(needle) !== -1, msg);
 }
 
-/** Parse FTL message identifiers from "key = value" lines; ignore # comments. */
 function ftlKeys(text) {
   var out = {};
   text.split(/\r?\n/).forEach(function (line) {

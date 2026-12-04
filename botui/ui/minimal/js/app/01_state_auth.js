@@ -28,7 +28,6 @@
         let sendBtn = document.getElementById("sendBtn");
         let voiceBtn = document.getElementById("voiceBtn");
 
-        // Debug element initialization
         console.log("Element initialization:");
         console.log("messagesDiv:", messagesDiv);
         console.log("input:", input);
@@ -68,7 +67,6 @@
         }
 
         function updateThemeButton() {
-            // Theme button removed for non-logged users
         }
 
         function applyTheme() {
@@ -298,11 +296,7 @@
                     if (r.bot_id) {
                         currentBotId = r.bot_id;
                     }
-                    // BOT_RESPONSE type is used for both regular streaming content and special event messages
-                    // Event messages have JSON-encoded content with 'event' and 'data' properties
-                    // Regular messages have plain text content that should be displayed directly
                     if (r.message_type === MessageType.BOT_RESPONSE) {
-                        // Check if content looks like JSON (starts with { or [)
                         const contentTrimmed = r.content.trim();
                         if (
                             contentTrimmed.startsWith("{") ||
@@ -311,18 +305,15 @@
                             try {
                                 const d = JSON.parse(r.content);
                                 if (d.event && d.data) {
-                                    // This is an event message
                                     handleEvent(d.event, d.data);
                                     return;
                                 }
                             } catch (parseErr) {
-                                // Not a valid event message, treat as regular content
                                 console.debug(
                                     "Content is not an event message, processing as regular message",
                                 );
                             }
                         }
-                        // Process as regular message content
                         processMessageContent(r);
                         return;
                     }

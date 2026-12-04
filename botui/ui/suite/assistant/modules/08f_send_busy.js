@@ -1,17 +1,4 @@
 "use strict";
-/**
- * 08f_send_busy.js - Sending while the assistant is still answering.
- *
- * A message sent during a turn would be lost, so the composer used to drop
- * Enter with only a screen-reader notice. Now the person always sees why
- * and chooses, in the shell's confirm style above the composer:
- * - a permission card waits ("Salvar no Drive", a Virtual Machine request):
- *   sending cancels the turn, the server withdraws the open request, then
- *   the message goes;
- * - the answer is still being written: wait, or stop it and send.
- * At the end of a turn with cards open, the pending list is read again so a
- * request the server withdrew does not stay marked in the sidebar.
- */
 (function () {
     var A = window.GBAssistant;
     function t(pt, en) { return A.locale && A.locale.indexOf("pt") === 0 ? pt : en; }
@@ -60,7 +47,6 @@
             done();
             focusComposer();
         });
-        /* The answer finished meanwhile: nothing to choose any more. */
         var watch = setInterval(function () {
             if (!box.isConnected) { clearInterval(watch); return; }
             if (!A.isStreaming && !opts.card) { done(); }
@@ -79,7 +65,6 @@
         (first || card).focus();
     }
 
-    /* Called by doSend (05_composer.js) instead of dropping the message. */
     A.onSendWhileBusy = function (send) {
         var card = A.openConsentCard && A.openConsentCard();
         if (card) {

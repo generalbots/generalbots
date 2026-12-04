@@ -1,12 +1,3 @@
-/**
- * [UAT:CANVAS-07] "Turn this screenshot into an editable wireframe" (attach PNG)
- * Steps exercised: (1) the screenshot is loaded as the non-interactive
- * background layer and real tools draw editable wireframe shapes over it;
- * (2) selecting and dragging a shape moves only that shape — the background
- * image and the other shapes stay put — and the exported SVG keeps both.
- * Drives real canvas modules 01 (pointer/selection), 04 (backgroundLayerSvg,
- * composeSvg/exportSvg) with the shared canvas stub.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -26,7 +17,6 @@ h.test("[UAT:CANVAS-07] overlay editable wireframe shapes on a screenshot and mo
   var bg = ctx.doc.getElementById("canvas-bg-svg");
   bg.innerHTML = shot;
 
-  // Step 1 - screenshot is the background; real tools draw shapes over it.
   var layer = app.backgroundLayerSvg();
   h.assert(layer.indexOf("#94a3b8") !== -1 && layer.indexOf("screenshot") !== -1,
     "screenshot was not loaded as the background layer: " + layer);
@@ -43,7 +33,6 @@ h.test("[UAT:CANVAS-07] overlay editable wireframe shapes on a screenshot and mo
     "editable wireframe shapes are missing from the composed picture");
   h.assert(composed.indexOf("screenshot") !== -1, "background text was dropped from the export");
 
-  // Step 2 - dragging one shape leaves the background and its sibling untouched.
   var header = rects[0];
   var card = rects[1];
   var otherBefore = { x: header.x, y: header.y };

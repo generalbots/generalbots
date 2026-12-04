@@ -1,7 +1,3 @@
-/**
- * Slides review tools (#2433) — shared foundation + outline view.
- * All RUNTIME cases drive the real exported helpers / real DOM handlers.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -48,7 +44,6 @@ function rows() {
   return doc.querySelectorAll(".slides-outline-row");
 }
 
-// ── shared namespace ───────────────────────────────────────────────────
 test("[RUNTIME] all eight shipped IIFEs expose their namespaces in one sandbox", function () {
   ["V", "F", "S", "N", "A", "P", "R"].forEach(function (name) {
     assert(h[name] && typeof h[name] === "object", name + " namespace missing");
@@ -241,7 +236,6 @@ test("[STATIC] shared foundation writes locally and never calls a server endpoin
   });
 });
 
-// ── outline view ────────────────────────────────────────────────────────
 test("[RUNTIME] outline view derives a title/bullet tree from the rendered deck", function () {
   h.resetUndo();
   h.clearStorage();
@@ -310,9 +304,6 @@ test("[RUNTIME] move up/down reorders rows (icon path ships no undo entry)", fun
   var moved = rows().map(function (row) { return row.getAttribute("data-id"); });
   equal(moved[0], before[1], "row moved down");
   equal(moved[1], before[0], "neighbour shifted up");
-  // Shipped behaviour: 21_outline_view.js:159-164 never calls O.pushUndo for
-  // the icon/keyboard path (drag/drop at :209 does). Reported as a real bug;
-  // this assertion records the observable state, it does not excuse it.
   equal(h.stackState().undo, true, "no undo entry pushed by icon reorder");
   O.undo();
   equal(rows().map(function (row) { return row.getAttribute("data-id"); }).join("|"),

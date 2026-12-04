@@ -1,15 +1,10 @@
-/* Goals app — module 5/6: objective/key-result CRUD (split from goals/goals.js for #1731) */
 
 (function (app) {
   "use strict";
 
   const { state, showNotification, loadObjectives, closeGoalsPanel } = app;
 
-  // =============================================================================
-  // CRUD OPERATIONS
-  // =============================================================================
 
-  // #2032/#2297 — modal answers via callback; without it, cancel (no data loss).
   function t(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
   }
@@ -60,8 +55,6 @@
       }
       return;
     }
-    // The app ships the HTMX fragment, not a <dialog>: load it into the modal
-    // container so the create flow always has a real form (#2032).
     const host = document.getElementById("goals-modal");
     if (host && window.htmx && typeof window.htmx.ajax === "function") {
       window.htmx.ajax("GET", "/api/ui/goals/new-objective", {
@@ -89,7 +82,6 @@
         modal.classList.remove("open");
       }
     }
-    // The HTMX fragment is swapped into #goals-modal, not into the dialog.
     const host = document.getElementById("goals-modal");
     if (host) {
       host.innerHTML = "";

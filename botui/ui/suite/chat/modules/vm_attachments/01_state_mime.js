@@ -1,10 +1,5 @@
 "use strict";
 
-// BBSIA-CHAT-02 (#1582): render VM files as chat attachments with preview and
-// download buttons. Bot replies reference generated files as
-// [name](vmfile:CONVERSATION_ID/output/name) (agent system prompt). When the
-// model omits the links, the conversation output/ folder is listed as a
-// fallback so attachments still reach the user.
 
 var VmAttachments = {
   conversationId: null,
@@ -34,8 +29,6 @@ function vmAttachmentsRequest(url) {
 }
 
 function vmActiveConversationId() {
-  // Always refresh: the active conversation switches to the current chat
-  // session on the first message, so a cached id would list the wrong folder.
   return vmAttachmentsRequest("/api/agent/vm/status")
     .then(function (data) {
       if (data && data.has_vm && data.active_conversation_id) {
@@ -102,10 +95,6 @@ function vmFilePreviewable(path) {
   );
 }
 
-// #1672 — preview kinds: image renders as <img>, pdf/html as a sandboxed
-// iframe, office renders inline through the server conversion endpoint
-// (`preview=1`, sanitized script-free HTML with sheet/slide sections), with
-// the window preview kept as a secondary action.
 function vmInlineKind(path) {
   var mime = vmFileMimeType(path);
   if (mime.indexOf("image/") === 0) return "image";
@@ -120,9 +109,6 @@ function vmInlineKind(path) {
   ) {
     return "text";
   }
-  // The server-side OOXML converter only handles docx/xlsx/pptx. Legacy
-  // .doc/.xls/.ppt and ODF/RTF returned HTTP 415 inside the iframe, so they
-  // take the honest "no inline preview" path (Download/Open still work).
   var extension = String(path || "").split(".").pop().toLowerCase();
   if (extension === "docx" || extension === "xlsx" || extension === "pptx") {
     return "office";
@@ -139,13 +125,11 @@ function vmFileIcon(path) {
   return "FILE";
 }
 
-// Content-type badge label for an attachment (short, uppercase extension).
 function vmContentTypeBadge(path) {
   var ext = String(path || "").split(".").pop().toUpperCase();
   return ext && ext !== String(path || "").toUpperCase() ? ext : "FILE";
 }
 
-// Minor descriptive text for an attachment (rendered in italic).
 function vmAttachmentDescription(path) {
   var mime = vmFileMimeType(path);
   if (mime.indexOf("image/") === 0) return "Image file";
@@ -176,19 +160,14 @@ function vmSplitTarget(target) {
   return { conversationId: head, path: rest };
 }
 
-// #1711 — the app that can edit an Office artifact produced in chat.
 function vmOfficeAppFor(path) {
   var ext = String(path || "").split(".").pop().toLowerCase();
-  // Only formats the editors can actually open: the docs converter reads
-  // docx (not legacy .doc/ODF/RTF) and slides imports pptx (not OLE .ppt).
   if (ext === "docx") return "docs";
   if (["xlsx", "xls", "ods", "csv"].indexOf(ext) !== -1) return "sheet";
   if (ext === "pptx") return "slides";
   return null;
 }
 
-// drive_bridge::save_object returns "bucket/key"; split it for the app
-// deep link ({file, bucket}).
 function vmSplitDrivePath(savedPath) {
   var value = String(savedPath || "");
   var slash = value.indexOf("/");
@@ -207,8 +186,6 @@ function vmOpenInOfficeApp(path, savedPath) {
     throw new Error("desktop shell unavailable");
   }
   window.WindowManager.openDeepLink(app, { file: target.key, bucket: target.bucket });
-  // #2169/#2171 — side-by-side: chat on the left, document on the right.
-  // Snap after a short tick so the deep-linked window has been created.
   setTimeout(function () {
     try {
       if (window.WindowManager && typeof window.WindowManager.snapWindow === "function") {
@@ -217,16 +194,12 @@ function vmOpenInOfficeApp(path, savedPath) {
         }
         window.WindowManager.snapWindow(app, "right");
       }
-      // #2171 — return focus to the chat composer.
       var input = document.querySelector("#chat-app textarea, .chat-input textarea, #messageInput");
       if (input && typeof input.focus === "function") input.focus({ preventScroll: true });
     } catch (e) { window.gbLogError ? gbLogError(e, "setTimeout") : console.error("setTimeout", e); }
   }, 120);
 }
 
-// #2184 — open a VM (agent workspace) office file directly in its editor
-// without requiring a prior publish to Drive. The docs/sheet/slides editors
-// gain a VM mode that fetches the converted preview from the agent VM.
 function vmOpenInOfficeAppVm(path, convId, vmPath) {
   var app = vmOfficeAppFor(path);
   if (!app) throw new Error("this file has no editor app");
@@ -250,9 +223,6 @@ function vmOpenInOfficeAppVm(path, convId, vmPath) {
     } catch (e) { window.gbLogError ? gbLogError(e, "setTimeout") : console.error("setTimeout", e); }
   }, 120);
 }
-/* The Save-to-Drive actions call /api/agent/drive/save, which botserver only
-   registers with the agent-vm feature. Without this guard the button rendered
-   in every build and failed with HTTP 404. */
 function vmAgentDriveEnabled() {
   var cfg = window.productConfig;
   if (!cfg || !Array.isArray(cfg.compiled_features)) return false;

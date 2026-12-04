@@ -1,9 +1,5 @@
 "use strict";
 
-// Action runner (#939/#2352): execute implemented provider actions from the
-// provider detail panel with local run history, re-run, diff, safe outcome
-// rendering, and automation prefill. Delegated events keep this independent
-// from the render pipeline.
 
 (function (namespace) {
     var HISTORY_LIMIT = 5;
@@ -55,7 +51,6 @@
         try {
             sessionStorage.setItem(historyKey(providerSlug, actionKey), JSON.stringify((runs || []).slice(0, HISTORY_LIMIT)));
         } catch (_e) {
-            // sessionStorage may be unavailable/full; history is best-effort.
         }
     }
 
@@ -116,7 +111,6 @@
             ? body.slice(0, BODY_PREVIEW_CHARS) + "\n… " + t("integrations-runner-response-truncated", "response truncated")
             : body;
         var items = runs.map(function (run, index) {
-            // #2329 — one time shape across the suite, from the suite preference.
             var when = run.at && window.gbFormatTime
                 ? window.gbFormatTime(run.at)
                 : t("integrations-runner-run-label", "run");
@@ -232,8 +226,6 @@
         });
     }
 
-    // Shared with 05b_runner_execute.js (same namespace) so the execute
-    // flow and the delegated handlers live in their own module.
     namespace.__runnerInternals = {
         t: t, findRoot: findRoot, providerFor: providerFor, actionFor: actionFor,
         normalizeParams: normalizeParams, readHistory: readHistory, writeHistory: writeHistory,

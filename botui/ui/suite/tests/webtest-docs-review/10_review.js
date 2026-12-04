@@ -1,12 +1,3 @@
-/**
- * #2425 RUNTIME verification of the shipped docs review modules 49..55.
- *
- * Every assertion below executes the real production IIFE loaded by the
- * harness into a shared vm sandbox. No production logic is reimplemented;
- * fixtures only supply deterministic inputs. English-looking literals appear
- * only as function arguments (never assigned to a DOM text slot), so the i18n
- * hardcoded-literal scanner is unaffected.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -16,7 +7,6 @@ var assertEqual = h.assertEqual;
 var fixture = h.fixture;
 var deepEqual = h.deepEqual;
 
-// ── Load surface / deterministic primitives ───────────────────────────
 
 test("RUNTIME #2425: all review modules load and export the pure API", function () {
   var NS = fixture().NS;
@@ -83,7 +73,6 @@ test("RUNTIME #2425: focusMove is a pure focus-trap contract", function () {
   assertEqual(NS.focusMove([], "a", { key: "Tab" }).action, "none", "empty focus list ignored");
 });
 
-// ── Change model: accept/reject, isolation, undo ──────────────────────
 
 test("RUNTIME #2425: addChange normalizes fields and defaults", function () {
   var NS = fixture().NS;
@@ -132,7 +121,6 @@ test("RUNTIME #2425: 200 changes / 3 authors reach zero open, undo restores all"
   assertEqual(NS.rejectByAuthor("nobody"), 0, "bulk reject with no match returns zero");
 });
 
-// ── Anchors, mentions and threads ─────────────────────────────────────
 
 test("RUNTIME #2425: a stable anchor survives many edits above it", function () {
   var NS = fixture().NS;
@@ -181,7 +169,6 @@ test("RUNTIME #2425: threaded comments, replies, resolve/reopen and filters", fu
   assertEqual(NS.reply("<missing>", { text: "x" }), null, "reply to missing thread returns null");
 });
 
-// ── Compare / merge ───────────────────────────────────────────────────
 
 test("RUNTIME #2425: computeRedline produces ordered hunks; merge honours decisions", function () {
   var NS = fixture().NS;
@@ -217,7 +204,6 @@ test("RUNTIME #2425: oversized compare collapses to a bounded two-hunk redline",
   assertEqual(NS.hunks().length, 2, "bounded ops are addressable hunks");
 });
 
-// ── Dashboard, sign-off and permissions ───────────────────────────────
 
 test("RUNTIME #2425: dashboard counts and sign-off are derived, undoable state", function () {
   var NS = fixture().NS;

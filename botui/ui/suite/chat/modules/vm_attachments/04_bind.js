@@ -1,9 +1,6 @@
 "use strict";
 
-// VM file attachments — Drive save, saved report and attachment card event binding.
-// Split out of the former 70_vm_attachments module for #1731; globals unchanged.
 
-// #1584 — publish output/ to Drive under the conversation folder.
 function vmSaveToDrive(conversationId, files) {
   if (!vmAgentDriveEnabled()) {
     var unavailable = new Error(
@@ -50,10 +47,6 @@ function vmReportSaved(data) {
   return message;
 }
 
-// #1834 — Open an office output in its built-in editor. Publishing to Drive
-// needs the agent VM; when the binary does not ship it (or the product has no
-// such app), fall back to the server-rendered Office preview so the button is
-// never a dead end.
 function vmOpenAttachment(conversationId, path) {
   var fileName = String(path || "").split("/").pop() || "file";
   var app = vmOfficeAppFor(fileName);
@@ -90,12 +83,8 @@ function vmBindAttachment(card) {
   };
   var nameLink = card.querySelector(".gb-attachment-name");
   var fileName = String(path || "").split("/").pop() || "file";
-  // Files a browser renders natively open in a new tab. Office documents go
-  // through the server-side converter (`preview=1`) so the tab shows readable
-  // HTML instead of downloading a binary. Anything else keeps a download.
   var inlineViewable = /\.(png|jpe?g|gif|webp|svg|bmp|ico|pdf|txt|md|markdown|csv|tsv|json|xml|ya?ml|log|html?|mp3|wav|ogg|m4a|mp4|webm|mov)$/i.test(fileName);
   var officeDoc = /\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf)$/i.test(fileName);
-  // Downloads always need the raw file, never the sanitized preview HTML.
   var rawUrlFor = function () {
     return resolve().then(function (convId) {
       if (!convId) throw new Error("No active VM");
@@ -121,14 +110,8 @@ function vmBindAttachment(card) {
       return url;
     });
   };
-  // Point the link as soon as the conversation is known, so the file name is
-  // a working hyperlink before the user clicks anything.
   urlFor().catch(function () {
-    /* resolved again on click */
   });
-  // A generated HTML infographic should land on the chat surface, not hide
-  // behind a Preview button. Auto-open only when this card belongs to the
-  // newest bot message, so history stays quiet.
   if (/\.html?$/i.test(fileName)) {
     var message = card.closest(".message");
     var botMessages = document.querySelectorAll("#messages .message.bot");
@@ -144,8 +127,6 @@ function vmBindAttachment(card) {
   }
   if (nameLink) {
     nameLink.addEventListener("click", function (e) {
-      // Always handle in JS so auth is sent via header/cookie without putting
-      // bearer tokens in URLs (history/logs).
       e.preventDefault();
       urlFor()
         .then(function (url) {
@@ -165,7 +146,6 @@ function vmBindAttachment(card) {
   var preview = card.querySelector(".gb-attachment-preview");
   var saveBtn = card.querySelector(".gb-attachment-save");
   if (saveBtn) {
-    // #2047 — "Save" is a target menu (internal Drive + external drives).
     saveBtn.title = gbT("chat-save-to-general-bots-drive-or-a-connected-extern", "Save to General Bots Drive or a connected external drive");
     saveBtn.addEventListener("click", function (e) {
       e.preventDefault();
@@ -192,8 +172,6 @@ function vmBindAttachment(card) {
               vmReportSaved(data);
             })
             .catch(function (err) {
-              // #2184 — Drive save failed (ownership/permissions): open the
-              // editor straight from the agent VM instead of dead-ending.
               vmOpenInOfficeAppVm(fileName, convId, "output/" + fileName);
             });
         })

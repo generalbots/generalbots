@@ -1,14 +1,5 @@
 "use strict";
 
-/**
- * Documents tab controller (#2507). Load order matters: this module runs
- * after analytics-ops.js so the existing tab switcher can be wrapped without
- * losing the Operations 60 s refresh timer.
- *
- * The date range is the dashboard's existing #timeRange selector; scope
- * selectors are local to the Documents tab. The API is intentionally absent
- * from this build — a 404 renders the explicit "no data available" state.
- */
 (function () {
     var ns = window.AnalyticsDocs;
     if (!ns) return;

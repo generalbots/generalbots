@@ -1,5 +1,4 @@
 "use strict";
-/* Spellcheck / review flow — lists corrections, accepts per word, single-step undo. */
 
 var spellcheckCorrections = [];
 
@@ -19,9 +18,6 @@ function openSpellcheck() {
   if (!host) return;
   var st = window.gbT || function (_, fb) { return fb; };
 
-  // Privacy first (#2484): the local checker is the default. The document text
-  // below is only sent to the LLM endpoint when privacy mode was explicitly
-  // disabled. Fail closed when the local namespace is missing.
   var lang = window.DocsLang;
   if (!lang || typeof lang.isPrivacyMode !== "function" || typeof lang.open !== "function") {
     GBModal.alert(st("docs-lang-privacy-blocked", "Local language tools are unavailable, so nothing was sent."));

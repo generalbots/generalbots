@@ -1,12 +1,9 @@
-/* Vibe Schema dialog — split from vibe/vibe-dialog-db.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__db = D.__db || {};
     var D = window.VibeDialogs;
     M.state = { tables: [], table: null, page: 1, pageSize: 100, cols: [], rows: [], pk: null, env: "production" };
 
-    // Same resolution order as the Terminal pane: in-memory selection first,
-    // then the persisted one so the dialog still works right after a reload.
     function projectId() {
         return (typeof window.currentProjectId !== "undefined" && window.currentProjectId) ||
             (function () {
@@ -14,9 +11,6 @@
             })() || "";
     }
 
-    // Requests tagged with the selected environment AND the selected project
-    // so the backend connects to that project's matching database
-    // (production default, `dev` = `_dev` twin).
     function apiEnv(path, options) {
         options = options || {};
         options.headers = options.headers || {};
@@ -26,7 +20,6 @@
         return D.api(path, options);
     }
 
-    // Human-readable label of the database this dialog is pointed at.
     function dbName() {
         var pid = M.projectId();
         if (!pid) return "no project selected";

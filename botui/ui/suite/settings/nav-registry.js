@@ -1,19 +1,3 @@
-/* #1889 — declarative settings navigation registry.
- *
- * One table describes every settings node. The tree is then shaped in a
- * SINGLE pass from three orthogonal inputs:
- *
- *   - edition: cloud | desktop | os  (from the explicit `edition` key in the
- *     product file, mirrored by /api/product — never inferred from
- *     no_security);
- *   - depth:   essential | advanced  (advanced requires Preview mode ON);
- *   - scope:   personal | admin      (RBAC decides before preview does).
- *
- * Adding, hiding or renaming a section is a change to this table. The legacy
- * patchers in main/02_edition.js and main/08_preview.js are thin adapters over
- * `applyNavVisibility()` so the same rules drive the CSS classes the rest of
- * the app already relies on.
- */
 (function (window) {
   "use strict";
 
@@ -31,7 +15,6 @@
     { id: "shared-links", group: "workspace", depth: "essential", editions: ["os"], scope: "personal", control: "shell", requires: "p2p" },
     { id: "integrations", group: "workspace", depth: "essential", editions: ALL, scope: "personal" },
     { id: "ai-accounts", group: "workspace", depth: "advanced", editions: ALL, scope: "personal" },
-    // gbgov parity: the same agent-runtime card the standalone Assistant shows.
     { id: "agent-runtime", group: "workspace", depth: "essential", editions: ALL, scope: "personal" },
     { id: "on-device-ai", group: "workspace", depth: "essential", editions: ALL, scope: "admin" },
     { id: "vibe", group: "workspace", depth: "advanced", editions: ["cloud", "desktop", "os"], scope: "personal" },
@@ -60,7 +43,6 @@
     { id: "updates", group: "system", depth: "essential", editions: ["desktop", "os"], scope: "personal", control: "shell" },
     { id: "system", group: "system", depth: "essential", editions: ALL, scope: "personal" },
     { id: "about", group: "system", depth: "essential", editions: ALL, scope: "personal" },
-    // gbgov parity: local third-party notices, available in every edition.
     { id: "licenses", group: "system", depth: "essential", editions: ALL, scope: "personal" },
     { id: "versions", group: "system", depth: "essential", editions: ALL, scope: "personal" }
   ];
@@ -72,8 +54,6 @@
     return window.productConfig || {};
   }
 
-  /** Explicit edition from the product file; the fallback keeps older builds
-   *  working until their `.product` file gains `edition=`. */
   function edition() {
     var declared = String(config().edition || "").toLowerCase();
     if (declared === "cloud" || declared === "desktop" || declared === "os") {
@@ -88,9 +68,6 @@
     return "cloud";
   }
 
-  /** #1865 — Offline is a hard gate, so settings that only exist when the
-   *  desktop can be reached must disappear with it. The master switch writes
-   *  the same key from Settings → Network. */
   function peerMode() {
     try {
       return (window.localStorage && window.localStorage.getItem("gb_peer_network_mode")) || "offline";
@@ -113,11 +90,10 @@
       }
       if (user.is_admin === true) { return true; }
       if (localStorage.getItem("management_is_admin") === "true") { return true; }
-    } catch (e) { /* unauthenticated: treated as non-admin */ }
+    } catch (e) {   }
     return false;
   }
 
-  /** Whether a node is reachable in the current deployment. */
   function isVisible(id, options) {
     var node = BY_ID[id];
     if (!node) { return true; }
@@ -131,8 +107,6 @@
     if (node.scope === "admin" && !(opts.isAdmin === undefined ? isAdmin() : opts.isAdmin)) {
       return false;
     }
-    // RBAC decides administration before preview does (#1882): an admin keeps
-    // the admin nodes with Preview OFF.
     if (node.scope === "admin") { return true; }
     if (node.depth === "advanced" && !(opts.preview === undefined ? previewOn() : opts.preview)) {
       return false;
@@ -140,7 +114,6 @@
     return true;
   }
 
-  /** Single pass over the tree. Idempotent: HTMX swaps just call it again. */
   function applyNavVisibility() {
     var current = edition();
     var admin = isAdmin();
@@ -158,8 +131,6 @@
       item.setAttribute("data-gb-visible", visible ? "true" : "false");
       if (visible && BY_ID[id].scope === "admin") { anyVisibleInGroup.admin = true; }
     });
-    // Dividers follow their group: the Administration divider is shown only
-    // when at least one admin node survived RBAC (#1882).
     nav.querySelectorAll(".nav-divider").forEach(function (divider) {
       var label = (divider.textContent || "").trim().toLowerCase();
       if (label.indexOf("administration") !== -1) {

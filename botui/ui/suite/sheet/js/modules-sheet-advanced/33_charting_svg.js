@@ -1,6 +1,4 @@
 "use strict";
-/* Advanced charting — shared SVG primitives (#2490). All strings are numbers,
- * escaped translations or colours; no user-facing literal is authored here. */
 
 (function () {
   function esc(value) {

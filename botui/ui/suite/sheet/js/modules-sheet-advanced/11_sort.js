@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 11_sort — column-header sort menu wired to /api/sheet/sort */
 
 (function () {
   let menu = null;
@@ -192,8 +191,6 @@
       ? window.SheetCore.filterColumns()
       : new Set();
     for (let c = cols.start; c < cols.end; c++) {
-      // Only table/autofilter columns get a sort handle, and only when the
-      // column is wide enough to carry the icon without covering its label.
       if (!tableCols.has(c)) continue;
       const baseX = window.SheetCore && window.SheetCore.colX ? window.SheetCore.colX(c) : 0;
       const w = window.SheetCore && window.SheetCore.colWidth ? window.SheetCore.colWidth(c) : 96;

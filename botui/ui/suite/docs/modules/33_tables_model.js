@@ -1,15 +1,4 @@
 "use strict";
-/* Docs rich table model (#2482).
- *
- * Tables are edited as a rectangular grid of *placements*. A placement is one
- * real <th>/<td> sitting at (row, col) with a rowSpan/colSpan; the cells it
- * covers are derived, never stored twice. Structural operations edit the
- * placement list and re-lay-out the grid, so the emitted HTML always has
- * balanced thead/tbody/tr/th/td, valid scope and consistent spans.
- *
- * Everything lives in window.DocsTables. All DOM changes go through
- * replaceTable(), which replaces the table with one gbFormat("insertHTML") call
- * (a single native undo step) plus a fallback for stubs/older engines. */
 (function (window) {
   var NS = (window.DocsTables = window.DocsTables || {});
   var STYLE_CLASSES = [
@@ -58,7 +47,6 @@
   function uid() { seq += 1; return "dt" + Date.now().toString(36) + seq; }
   NS.uid = uid;
 
-  /* ---- small DOM helpers that also work on the offline harness stubs ---- */
   function children(el) {
     var out = [];
     if (!el || !el.childNodes) return out;
@@ -143,7 +131,6 @@
   NS.toggleClass = toggleClass;
   NS.STYLE_CLASSES = STYLE_CLASSES;
 
-  /* ---- grid model ---- */
   function blankRef(sectionTag) {
     return {
       tag: sectionTag === "thead" ? "th" : "td",
@@ -259,8 +246,6 @@
     return null;
   }
 
-  /* Serialize the model into a fresh <table> element. The caller commits it
-   * with replaceTable(); no partial DOM mutations ever reach the article. */
   function modelToTable(model) {
     var table = document.createElement("table");
     applyAttrs(table, attrList(model.table, []));
@@ -300,5 +285,4 @@
   }
   NS.modelToTable = modelToTable;
 
-  /* Selection, caret and commit helpers live in 33b_tables_commit.js. */
 })(window);

@@ -1,7 +1,3 @@
-/**
- * webtest_video test cases TC08-TC15 (backup, privacy, settings, update, apps)
- * Split from webtest_video.js for #1731; keeps the original test order.
- */
 "use strict";
 
 const {

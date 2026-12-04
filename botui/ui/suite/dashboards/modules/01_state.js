@@ -1,14 +1,7 @@
-/* Dashboards app — split from dashboards/dashboards.js for #1731 */
 
-/* =============================================================================
-   DASHBOARDS MODULE - Business Intelligence Dashboards
-   ============================================================================= */
 "use strict";
 
 
-  // =============================================================================
-  // STATE
-  // =============================================================================
 
   const state = {
     dashboards: [],
@@ -23,9 +16,6 @@
     },
   };
 
-  // =============================================================================
-  // INITIALIZATION
-  // =============================================================================
 
   function init() {
     loadDashboards();
@@ -35,7 +25,6 @@
   }
 
   function bindEvents() {
-    // Search input
     const searchInput = document.getElementById("dashboard-search");
     if (searchInput) {
       searchInput.addEventListener("input", (e) => {
@@ -44,7 +33,6 @@
       });
     }
 
-    // Category filter
     const categorySelect = document.getElementById("category-filter");
     if (categorySelect) {
       categorySelect.addEventListener("change", (e) => {
@@ -53,7 +41,6 @@
       });
     }
 
-    // Dashboard card clicks
     document.addEventListener("click", (e) => {
       const card = e.target.closest(".dashboard-card");
       if (card && !e.target.closest("button")) {

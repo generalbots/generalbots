@@ -1,7 +1,4 @@
 "use strict";
-/* Sheet grid accessibility (#2493): ARIA grid semantics, a polite live region
-   and a virtualised row-proxy layer. Loaded after 03_grid_render.js; every
-   method here is installed on the shared VirtualGrid prototype object. */
 
 (function () {
   var D = window.SheetDefaults;
@@ -16,7 +13,6 @@
   function numberText(n) {
     if (n == null || isNaN(Number(n))) return String(n == null ? "" : n);
     try {
-      // #2329 — announce numbers in the suite locale, not the browser's.
       if (window.gbFormatNumber) {
         return window.gbFormatNumber(Number(n), { maximumFractionDigits: 2 });
       }
@@ -58,8 +54,6 @@
     this.root.setAttribute("aria-rowcount", String(this.totalRows || 1));
     this.root.setAttribute("aria-colcount", String(this.totalCols || 1));
     this.root.setAttribute("aria-readonly", this.isReadOnly() ? "true" : "false");
-    // Focusing the container forwards to the active cell, keeping a single
-    // useful tab stop while preserving the roving-cell focus model.
     this.root.tabIndex = 0;
     var self = this;
     this.root.addEventListener("focus", function () {
@@ -72,14 +66,6 @@
     if (this.headerRow) this.headerRow.setAttribute("role", "row");
     if (this.bodyInner) this.bodyInner.setAttribute("role", "presentation");
 
-    // (#2435) Host the polite status region on document.body, never on the
-    // grid root. VirtualGrid.init() rebuilds this.root on every (re-)init while
-    // reusing the grid object, so a live region appended to an old root ended
-    // up disconnected once that root was replaced — announce() then wrote the
-    // guardrail error into a detached node no screen reader announced. A
-    // body-level node is always connected; keying it per window keeps repeated
-    // init idempotent (no duplicate regions) and lets a fresh grid object
-    // repoint to the existing node.
     var liveId = "gb-sheet-a11y-live-" + (this.windowId || "main");
     var existingLive = document.getElementById(liveId);
     if (existingLive) {
@@ -148,14 +134,9 @@
   VirtualGrid.announce = function (text, immediate) {
     if (!text || !this.a11yLive) return;
     var live = this.a11yLive;
-    // (#2435) Defensive re-host: if a stale root change ever detaches the
-    // region, move it back to the connected document body before writing so
-    // the message lands in a live role=status node and is actually announced.
     if (!live.isConnected && document.body) document.body.appendChild(live);
     if (this.a11yAnnounceTimer) clearTimeout(this.a11yAnnounceTimer);
     var write = function () {
-      // Identical consecutive messages are not re-announced by most screen
-      // readers; a trailing zero-width space alternates the string safely.
       var suffix = live.textContent === text ? "\u200b" : "";
       live.textContent = text + suffix;
     };
@@ -180,8 +161,6 @@
     node.setAttribute("aria-colindex", String(col + 1));
     node.setAttribute("aria-readonly", this.isReadOnly() ? "true" : "false");
     node.setAttribute("aria-label", this.cellLabel(row, col, cellData));
-    // The active cell is always part of the selection, even when no explicit
-    // range has been set by the advanced selection module (#2493).
     var isActive = row === this.selectedRow && col === this.selectedCol;
     var sel = window.SheetAdvanced && window.SheetAdvanced.getSelection
       ? window.SheetAdvanced.getSelection() : null;
@@ -232,8 +211,6 @@
       }));
   };
 
-  // silent=true refreshes ARIA state on a plain cursor move without replacing
-  // the per-cell announcement made by onCellFocusA11y.
   VirtualGrid.updateSelectionA11y = function (silent) {
     if (!this.bodyInner) return;
     var self = this;
@@ -313,8 +290,6 @@
     var row = parseInt(cell.dataset.row, 10);
     var col = parseInt(cell.dataset.col, 10);
     if (isNaN(row) || isNaN(col) || this.editingCell === cell) return;
-    // Plain arrow moves never emit gb-sheet-selection, so a stale range would
-    // otherwise keep reporting aria-selected=true after the cursor moved.
     this.updateSelectionA11y(true);
     var data = this.cells.get(row + "," + col);
     var message = this.cellLabel(row, col, data);
@@ -329,7 +304,6 @@
     }));
   };
 
-  // Keep the prototype copy used by per-window grids (#2270) in sync.
   for (var k in VirtualGrid) {
     if (typeof VirtualGrid[k] === "function") D.GridProto[k] = VirtualGrid[k];
   }

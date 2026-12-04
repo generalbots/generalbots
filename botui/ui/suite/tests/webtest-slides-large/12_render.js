@@ -1,11 +1,3 @@
-/**
- * #2529 render scope -- [BASELINE-OBSERVE].
- *
- * The presentation view is ALREADY single-slide; the thumbnail rail and the
- * sorter panel still render every slide server-side into one fragment. Both
- * facts are locked so neither a false "full deck render" claim nor a silent
- * regression of the already-windowed view can pass unnoticed.
- */
 "use strict";
 
 var h = require("./00_harness");

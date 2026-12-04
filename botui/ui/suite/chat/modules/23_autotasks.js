@@ -1,25 +1,9 @@
 "use strict";
 
-/**
- * Conversation autotasks (#1613) — long-running work owned by a conversation.
- *
- * A conversation may own cron entries and persistent systemd services in the
- * user's agent workspace. The backend mirrors each one in
- * `conversation_autotasks`; this module surfaces that state:
- *
- *   - a green dot on the conversation tab while a job is active;
- *   - a distinct (deeper, pulsing) green for persistent systemd services;
- *   - a status line under the tab strip with the schedule and a cancel action.
- *
- * It is additive: when the endpoint is unavailable (older server, no agent
- * workspace) the module stays silent and never blocks the chat.
- */
 
 (function () {
   if (window.GBAutotasks) return;
 
-  // #2933 — hidden tabs and overlapping refreshes do no layout work; a
-  // 60 s cadence is plenty for a background-job indicator.
   var POLL_MS = 60000;
   var AT = (window.GBAutotasks = {
     state: { bySession: {}, timer: null, lastError: null, refreshing: false },
@@ -35,8 +19,6 @@
     );
   }
 
-  /* #2943 — no session, no authenticated request: an unauthenticated tab must
-   * not issue the guaranteed-401 autotasks poll at boot. */
   function hasSession() {
     try {
       return !!(typeof window.getGBAccessToken === "function" && window.getGBAccessToken());
@@ -165,7 +147,6 @@
       apply(sessionId, await response.json());
       AT.state.lastError = null;
     } catch (error) {
-      // Silent by design: the indicator must never break the conversation.
       AT.state.lastError = error && error.message ? error.message : "unavailable";
     }
   }
@@ -227,18 +208,12 @@
     stop(button.getAttribute("data-autotask-id"));
   });
 
-  // Tab switches and new sessions change which conversation is visible.
-  // The real events are gb-tab-focused / gb-chat-session-changed (dispatched
-  // on window by 20_tabs.js and chat-session.js); the previous names never
-  // fired, so the background-job poller never started.
   window.addEventListener("gb-tab-focused", poll);
   window.addEventListener("gb-chat-session-changed", poll);
   window.addEventListener("gb-chat-ready", function () {
     poll();
     start();
   });
-  // The chat partial can be inserted after DOMContentLoaded, so also boot
-  // immediately when the document is already parsed.
   function bootAutotasks() {
     setTimeout(poll, 1500);
     start();

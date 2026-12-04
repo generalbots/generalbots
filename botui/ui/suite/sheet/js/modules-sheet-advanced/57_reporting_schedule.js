@@ -1,8 +1,4 @@
 "use strict";
-/* Sheets print, reporting and scheduled delivery (#2438) — report policy
- * editor. Policies and next-run calculations are local previews only: this
- * module never registers a cron job, exports a file, sends a message or
- * writes an audit entry. */
 
 (function () {
   var C = window.SheetReportingCore;

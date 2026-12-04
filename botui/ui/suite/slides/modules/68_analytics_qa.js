@@ -1,7 +1,4 @@
 "use strict";
-/* Slides audience Q&A (#2489) — layer 3, DOM-free moderation model. Questions
- * live in the deck-scoped local state; an explicit policy decides whether the
- * submitter is attributable or anonymous. Nothing leaves the browser. */
 (function (window) {
   var A = window.GBSlidesAnalytics = window.GBSlidesAnalytics || {};
   var QA = A.qa = A.qa || {};

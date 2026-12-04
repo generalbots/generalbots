@@ -1,4 +1,3 @@
-/* Split from quicknote-editor.js for #2417 (450-line limit). */
 function clearNote() {
     const message = window.gbT ? window.gbT("paper-clear-confirm", "Clear every note in this document?") : "Clear every note in this document?";
     const wipe = () => {
@@ -7,8 +6,6 @@ function clearNote() {
         saveNote();
     };
     if (!noteContent.innerText.trim()) { wipe(); return; }
-    // #2315 — destructive bulk action through the themed danger dialog, so it
-    // works in the desktop shell and reads as dangerous.
     GBModal.confirm(message, "Clear notes", wipe);
 }
 

@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets enterprise controls (#2437) — external-link host allowlist and
- * fail-closed local state. Credential handling through Vault is deferred; this
- * preview stores no secrets and never fetches a remote URL. */
 
 (function () {
   var C = window.SheetControls;
@@ -51,7 +48,6 @@
     return { ok: true, host: host, approved: approved };
   }
 
-  /* Removing a host from the allowlist revokes every link that used it. */
   function refreshState() {
     var changed = 0;
     C.mutate(function (state) {

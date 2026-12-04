@@ -1,7 +1,4 @@
 "use strict";
-/* One reusable focus-trapped dialog shell for all forms surfaces (#2427).
- * Esc closes, Tab wraps in both directions, focus returns to the opener and a
- * role=status / aria-live=polite region announces local results. */
 (function (window) {
   var NS = window.DocsForms;
   if (!NS) return;

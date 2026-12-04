@@ -1,7 +1,4 @@
 "use strict";
-/* Docs table keyboard navigation + init (#2482). Tab/Shift+Tab and arrow keys
- * move between cells of the innermost table only, so a nested table never
- * hijacks the outer table's caret. Ctrl+Alt+T opens the contextual toolbar. */
 (function (window) {
   var NS = (window.DocsTables = window.DocsTables || {});
   var UI = (window.DocsTablesUI = window.DocsTablesUI || {});

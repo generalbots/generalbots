@@ -1,11 +1,7 @@
-/* Settings module 02: edition-aware section visibility. */
 (function (window) {
   "use strict";
   var S = window.__GBSettingsMain;
 
-// #1889 — the product file declares the deployment edition. The explicit
-// value always wins over the flag soup below (no_security used to imply three
-// different editions at once).
 function declaredEdition(config) {
   var value = config && typeof config.edition === "string"
     ? config.edition.toLowerCase()
@@ -30,17 +26,12 @@ function isDesktopEdition(config) {
   if (window.GBTAURI || window.__TAURI_INTERNALS__) { return true; }
   if (!config) { return false; }
   if (config.desktop === true || config.desktop_local === true || config.is_desktop === true) { return true; }
-  // Desktop-local product config ships with no_security; treat as desktop edition.
   if (config.no_security === true) { return true; }
   return false;
 }
 
 function isSlimEdition(config) {
   if (!config) { return false; }
-  // #3087 — a cloud deployment whose app list happens to be chat+drive was
-  // classified as the slim desktop profile, and the slim branch then hid every
-  // admin-only section (Model, On-device AI, Users, Bots, DNS). The declared
-  // edition wins; only desktop/os are slim.
   var declared = declaredEdition(config);
   if (declared) { return declared !== "cloud"; }
   if (config.no_security === true) { return true; }
@@ -51,9 +42,6 @@ function isSlimEdition(config) {
     apps.indexOf("vibe") === -1;
 }
 
-// #1852 — shell mode is the Tauri desktop app, the desktop-local build or the
-// General Bots OS kiosk image. Only there do host-level settings make sense;
-// a normal browser/cloud deployment must never show the Operating System panel.
 function isShellMode(config) {
   var declared = declaredEdition(config);
   if (declared) { return declared !== "cloud"; }
@@ -69,11 +57,6 @@ function isShellMode(config) {
     config.no_security === true;
 }
 
-// #1887 — one security story per deployment. A no-security / single-user OS
-// install has no directory: password, 2FA and session listings are absent and
-// a single "Local data" card takes their place. Directory-backed clouds keep
-// the session/device lists and let settings-actions.js hide the local password
-// card once an issuer is known.
 function applySecurityStory(config) {
   var noSecurity = !!(config && config.no_security === true) || currentEdition(config) === "os";
   var password = document.getElementById("security-password-card");
@@ -110,9 +93,6 @@ function applyShellModeVisibility(config) {
       node.setAttribute("hidden", "");
     }
   });
-  // #1877 — panels that only make sense in shell mode (OS, Shared Links)
-  // lazy-load their data. They are revealed after productConfig arrives, so
-  // announce the transition and let each panel refresh itself.
   window.dispatchEvent(new CustomEvent("gb-shell-mode-changed", { detail: { shell: shell } }));
   if (shell) { return; }
   var active = document.querySelector(".settings-section.active");
@@ -129,15 +109,11 @@ function hideSettingsSection(id) {
   if (nav) { nav.style.display = "none"; }
 }
 
-// #1865 — Offline is a hard gate: with no listener and no identity there is
-// nothing to share, so the Shared Links panel does not exist. The nav registry
-// hides the entry; this also hides the panel itself in case a deep link or a
-// restored hash opened it.
 function applyNetworkModeVisibility() {
   var offline = true;
   try {
     offline = ((window.localStorage && window.localStorage.getItem("gb_peer_network_mode")) || "offline") !== "p2p";
-  } catch (e) { /* storage unavailable: stay offline */ }
+  } catch (e) {   }
   var section = document.getElementById("shared-links-section");
   if (section) { section.style.display = offline ? "none" : ""; }
   var nav = document.querySelector('.settings-nav a[href="#shared-links"]');
@@ -160,18 +136,14 @@ function hideSettingControl(control) {
 }
 
 function applyDesktopEditionVisibility() {
-  // #1838: DNS Management does not apply to the desktop edition.
   hideSettingsSection("dns");
   var dnsModal = document.getElementById("register-dns-modal");
   if (dnsModal) { dnsModal.style.display = "none"; }
 
-  // #1837: Billing does not make sense in the desktop edition.
   hideSettingsSection("billing");
 
-  // #1815: remove Marketing/news opt-in from desktop notifications.
   hideSettingControl(document.querySelector('input[name="email_marketing"]'));
 
-  // #1837: reformulate Privacy for desktop (local, single-user context).
   var privacy = document.getElementById("privacy-section");
   if (privacy) {
     var subtitle = privacy.querySelector(".section-header .subtitle");
@@ -213,9 +185,6 @@ function applyEditionVisibility(config) {
   if (!isSlimEdition(config)) { return; }
   ["billing", "vibe"].forEach(hideSettingsSection);
   document.querySelectorAll('[data-admin-only="true"]').forEach(function (node) {
-    // #1852 — the Operating System panel is admin-gated too, but it must stay
-    // reachable in the slim desktop-local profile. Its shell-mode switch owns
-    // visibility; RBAC hides it again for non-admin users.
     if (node.getAttribute("data-shell-only") === "true") { return; }
     node.style.display = "none";
   });
@@ -235,7 +204,6 @@ function initEditionVisibility() {
       applyEditionVisibility(window.productConfig);
       return true;
     }
-    // Desktop shell may be detectable before productConfig loads.
     if (window.GBTAURI || window.__TAURI_INTERNALS__) {
       resolvedDesktop = true;
       applyDesktopEditionVisibility();
@@ -258,10 +226,8 @@ function initEditionVisibility() {
       if (run() || tries > 40) { clearInterval(timer); }
     }, 100);
   }
-  // Settings sections load via HTMX partials; reapply when content arrives.
   document.body.addEventListener("htmx:afterSwap", reapply);
   document.body.addEventListener("htmx:load", reapply);
-  // #1865 — flipping the master switch immediately adds or removes the panel.
   window.addEventListener("gb-network-mode-changed", function () {
     applyNetworkModeVisibility();
     if (window.GBNavRegistry) { window.GBNavRegistry.applyNavVisibility(); }

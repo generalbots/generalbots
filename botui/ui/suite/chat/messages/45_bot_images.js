@@ -1,10 +1,5 @@
 "use strict";
 
-// #2147 — a bot image that cannot load must never stay on screen as a broken
-// picture. The front-page captures are served by a token link (30 days) and the
-// durable copy lives in Drive, so a failed load is a real possibility; degrade
-// it to the alt text plus an actionable link instead of an empty box.
-// Loaded after messages/40_artifact.js and before messages/50_message.js.
 (function () {
   function degrade(img) {
     if (!img || img.getAttribute("data-gb-img-fallback") === "done") return;
@@ -28,7 +23,6 @@
     if (img.parentNode) img.parentNode.replaceChild(note, img);
   }
 
-  // `error` does not bubble, but the capture phase sees it for every image.
   document.addEventListener(
     "error",
     function (event) {
@@ -40,8 +34,6 @@
     true
   );
 
-  // Images restored from history never fire `error` again: an already-complete
-  // image with no intrinsic width failed while the bubble was being built.
   window.GBGuardBotImages = function (root) {
     if (!root || !root.querySelectorAll) return;
     var images = root.querySelectorAll("img");

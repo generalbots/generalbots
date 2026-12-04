@@ -1,21 +1,6 @@
 "use strict";
-/**
- * 11_icons.js - Phosphor icon system (regular weight, MIT).
- *
- * One coherent set for the whole shell. Icons are inline SVG paths stored
- * in a lookup table; no font, no CDN, no sprite file to fetch.
- *
- * Usage: GBIcon("paperclip")        -> 16px SVG string
- *        GBIcon("folder", 20)       -> 20px SVG string
- *        GBIcon("brain", 24, "cls") -> 24px with extra class
- *
- * The subset below is copied from @phosphor-icons/core 2.1.1 (MIT).
- * Full licence: assistant/icons/LICENSE-phosphor.txt
- */
 (function () {
-    /* Each entry is the <path d="..."/> content for a 256x256 viewBox. */
     var P = {
-        /* -- navigation & chrome -- */
         "appearance": '<circle cx="128" cy="128" r="96" stroke="currentColor" stroke-width="16"/><path d="M128 32a96 96 0 0 1 0 192z" fill="currentColor"/>',
         "sidebar": '<rect x="32" y="40" width="192" height="176" rx="16" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><line x1="96" y1="40" x2="96" y2="216" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"/>',
         "plus": '<line x1="40" y1="128" x2="216" y2="128" stroke="currentColor" stroke-width="16" stroke-linecap="round"/><line x1="128" y1="40" x2="128" y2="216" stroke="currentColor" stroke-width="16" stroke-linecap="round"/>',
@@ -27,20 +12,17 @@
         "minus": '<line x1="40" y1="128" x2="216" y2="128" stroke="currentColor" stroke-width="16" stroke-linecap="round"/>',
         "square": '<rect x="48" y="48" width="160" height="160" rx="8" fill="none" stroke="currentColor" stroke-width="16" stroke-linejoin="round"/>',
         "x": '<line x1="200" y1="56" x2="56" y2="200" stroke="currentColor" stroke-width="16" stroke-linecap="round"/><line x1="200" y1="200" x2="56" y2="56" stroke="currentColor" stroke-width="16" stroke-linecap="round"/>',
-        /* -- composer & files -- */
         "paperclip": '<path d="M67.25,132.33l88.77-88.77a48,48,0,0,1,67.88,67.88L115.57,219.77a32,32,0,0,1-45.25-45.26L166.54,78.29a16,16,0,0,1,22.63,22.62L100.4,189.68" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
         "paper-plane-right": '<path d="M221.42,123.67,56.53,35A8,8,0,0,0,45.24,47.17L76.81,128,45.24,208.83A8,8,0,0,0,56.53,221L221.42,132.33A8,8,0,0,0,221.42,123.67Z" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><line x1="76.81" y1="128" x2="136" y2="128" stroke="currentColor" stroke-width="16" stroke-linecap="round"/>',
         "stop-circle": '<circle cx="128" cy="128" r="96" fill="none" stroke="currentColor" stroke-width="16"/><rect x="96" y="96" width="64" height="64" rx="8" fill="none" stroke="currentColor" stroke-width="16"/>',
         "file": '<path d="M200,224H56a8,8,0,0,1-8-8V40a8,8,0,0,1,8-8h96l56,56V216A8,8,0,0,1,200,224Z" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><polyline points="152 32 152 88 208 88" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
         "image": '<rect x="32" y="48" width="192" height="160" rx="8" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><circle cx="100" cy="116" r="20" fill="none" stroke="currentColor" stroke-width="16"/><path d="M224,160.7l-46.34-46.35a8,8,0,0,0-11.32,0l-92,92" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
         "x-circle": '<circle cx="128" cy="128" r="96" fill="none" stroke="currentColor" stroke-width="16"/><line x1="160" y1="96" x2="96" y2="160" stroke="currentColor" stroke-width="16" stroke-linecap="round"/><line x1="96" y1="96" x2="160" y2="160" stroke="currentColor" stroke-width="16" stroke-linecap="round"/>',
-        /* -- chat actions -- */
         "copy": '<polyline points="216 184 216 40 72 40" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><rect x="40" y="72" width="144" height="144" rx="8" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
         "arrows-clockwise": '<polyline points="176 104 224 104 224 56" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M65.77,65.77a88,88,0,0,1,124.46,0L224,104" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><polyline points="80 152 32 152 32 200" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M190.23,190.23a88,88,0,0,1-124.46,0L32,152" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
         "caret-down": '<polyline points="208 96 128 176 48 96" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
         "caret-right": '<polyline points="96 48 176 128 96 208" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
         "caret-left": '<polyline points="160 208 80 128 160 48" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
-        /* -- blocks -- */
         "brain": '<path d="M128,40V216" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round"/><path d="M88,48a40,40,0,0,0-40,40v0a40,40,0,0,0,12.73,29.27" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M168,48a40,40,0,0,1,40,40v0a40,40,0,0,1-12.73,29.27" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M60.73,117.27A40,40,0,0,0,40,148v8a40,40,0,0,0,40,40h8" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M195.27,117.27A40,40,0,0,1,216,148v8a40,40,0,0,1-40,40h-8" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
         "shield-check": '<path d="M40,114.79V56a8,8,0,0,1,8-8H208a8,8,0,0,1,8,8v58.77c0,84.18-71.31,112.07-84.56,116.44a7.54,7.54,0,0,1-4.88,0C113.31,226.86,40,199,40,114.79Z" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><polyline points="88 136 112 160 168 104" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
         "warning-circle": '<circle cx="128" cy="128" r="96" fill="none" stroke="currentColor" stroke-width="16"/><line x1="128" y1="80" x2="128" y2="136" stroke="currentColor" stroke-width="16" stroke-linecap="round"/><circle cx="128" cy="172" r="12" fill="currentColor"/>',
@@ -61,13 +43,6 @@
         "pencil": '<line x1="96" y1="216" x2="216" y2="216" stroke="currentColor" stroke-width="16" stroke-linecap="round"/><path d="M188,56l12,12" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/><path d="M68,188,192.3,63.7a16,16,0,0,1,22.6,0h0a16,16,0,0,1,0,22.6L90.58,210.62A16,16,0,0,1,79.26,216H48V184.74A16,16,0,0,1,52.69,173.4" fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>',
     };
 
-    /**
-     * Render a Phosphor icon as an inline SVG string.
-     * @param {string} name - Icon name from the table above
-     * @param {number} [size=16] - px dimension
-     * @param {string} [cls=""] - extra CSS class
-     * @returns {string} SVG markup
-     */
     window.GBIcon = function (name, size, cls) {
         size = size || 16;
         cls = cls ? "gb-icon " + cls : "gb-icon";

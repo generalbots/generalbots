@@ -1,10 +1,5 @@
 "use strict";
 
-// "Manage apps" panel for the desktop left rail. The rail only draws the apps
-// the user left ON, so a hidden app needs a discoverable way back: this compact
-// checklist lists EVERY app the rail may show (preview rules included), with an
-// ON/OFF switch per row. State lives in js/launcher-apps-prefs.js
-// (localStorage["gb_launcher_disabled_apps"]); APPS_REGISTRY is never modified.
 
 window.GBLauncherAppsManage = window.GBLauncherAppsManage || {};
 
@@ -28,8 +23,6 @@ window.GBLauncherAppsManage = window.GBLauncherAppsManage || {};
     return host ? host.querySelector("." + PANEL_CLASS) : null;
   }
 
-  // Same set the rail draws from (before the user's ON/OFF filter), so an app
-  // that is currently hidden is still listed here and can be turned back on.
   function railApps() {
     if (window.GBSidebarApps && typeof window.GBSidebarApps.railApps === "function") {
       return window.GBSidebarApps.railApps();
@@ -167,21 +160,16 @@ window.GBLauncherAppsManage = window.GBLauncherAppsManage || {};
     else mod.render(host);
   };
 
-  // Turning an app on/off elsewhere (a rail tile's hide action) must keep an
-  // open panel truthful, and vice versa.
   window.addEventListener("gb-launcher-apps-changed", function () {
     sync(panelOf(hostOf()));
   });
 
-  // Escape closes the panel; it is a transient popover, not a dialog.
   document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     var host = hostOf();
     if (panelOf(host)) mod.close(host);
   });
 
-  // The rail is re-rendered on locale change; re-open the panel so the user
-  // does not lose the list mid-edit.
   window.addEventListener("localeChanged", function () {
     if (mod.open && hostOf()) mod.render(hostOf());
   });

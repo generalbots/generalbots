@@ -1,15 +1,3 @@
-/*
- * General Bots — compact language switcher for the login (5000) and cloud
- * (4000) surfaces (#2090).
- *
- * Mount points are declared in markup so a page never hardcodes the widget:
- *
- *   <span data-i18n-switcher></span>
- *
- * The widget lists the supported locales by their native name, persists the
- * choice (localStorage `gb-locale`, written by i18n-lite.js) and re-renders the
- * page in place — no reload, no navigation.
- */
 (function () {
   "use strict";
 
@@ -66,8 +54,6 @@
       if (api && api.setLocale) api.setLocale(select.value);
     });
 
-    // Keep the control in sync when the locale changes from another surface
-    // (settings page in the same tab, another widget instance).
     window.addEventListener("localeChanged", function (event) {
       var locale = event && event.detail && event.detail.locale;
       if (locale && select.value !== locale) select.value = locale;
@@ -78,9 +64,6 @@
   }
 
   function mountAll() {
-    // Pages that do not declare a mount point get the switcher in the cloud
-    // top bar automatically (every .mgmt-* page has one), so adding the widget
-    // never requires touching markup twice.
     if (!document.querySelector("[data-i18n-switcher]")) {
       var actions = document.querySelector(".mgmt-topbar-actions");
       if (actions) {

@@ -1,7 +1,5 @@
-/* Chat send path: composer payload, privacy gate and offline queue entry. */
 "use strict";
 
-// #1691 — advertise real surfaces + preview; keep a visible wait/retry hint so 503 storms never look dead.
 function clearChatPending() {
   ChatState.pendingResponseAt = null;
   if (ChatState.responseWatchdog) { clearTimeout(ChatState.responseWatchdog); ChatState.responseWatchdog = null; }
@@ -9,10 +7,8 @@ function clearChatPending() {
   if (typeof setChatStatus === "function") setChatStatus("");
 }
 window.clearChatPending = clearChatPending;
-// A private bot or a failed probe dials no socket: clear the stuck turn so the composer stays usable.
 function clearBlockedChatTurn() { if (window.GBTurn && GBTurn.forceHide) GBTurn.forceHide(); if (typeof clearChatPending === "function") clearChatPending(); }
 window.clearBlockedChatTurn = clearBlockedChatTurn;
-// #2244 — on tab focus, drop a stale "Waiting for the model…" status.
 (function () {
   function clearStale() {
     if (ChatState && ChatState.pendingResponseAt) return;
@@ -24,7 +20,6 @@ window.clearBlockedChatTurn = clearBlockedChatTurn;
   if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("focus", clearStale);
 })();
 
-// A terminal probe can strand a composed message after the composer was cleared.
 function gbRestoreBlockedComposer() { var i = document.getElementById("messageInput"), p = ChatState.lastUserTurnPayload; if (!i || !p || !p.content || i.value) return false; i.value = p.content; if (Array.isArray(ChatState.offlineQueue)) ChatState.offlineQueue = ChatState.offlineQueue.filter(function (q) { return q !== p; }); ChatState.lastUserTurnPayload = null; return true; }
 window.gbRestoreBlockedComposer = gbRestoreBlockedComposer;
 
@@ -35,12 +30,10 @@ function armChatPending(text) {
   var slowAfter = (window.GBTurn && GBTurn.SLOW_AFTER_MS) || 12000;
   ChatState.responseWatchdog = setTimeout(function () {
     if (!ChatState.pendingResponseAt) return;
-    // #2098 — keep the SAME progress element; the status bar alone looked frozen.
     if (window.GBTurn && GBTurn.slow()) return;
     if (ChatState.isStreaming) return;
     if (typeof setChatStatus === "function") setChatStatus("Waiting for the model… the provider may be busy.");
   }, slowAfter);
-  // #2244 — no terminal frame must leave the pending turn stuck forever.
   if (ChatState.pendingHardTimeout) clearTimeout(ChatState.pendingHardTimeout);
   ChatState.pendingHardTimeout = setTimeout(function () {
     if (!ChatState.pendingResponseAt) return;
@@ -81,8 +74,6 @@ function sendMessage(messageContent, extra) {
 
   if (!content && !files.length) return;
 
-  // A private bot or a failed probe never dials a socket: fail fast instead of
-  // painting "Sending…" and queueing with only a console warning.
   var blocked = (ChatState.botAccess === "auth_required" || window.chatAccessTerminal === "auth") ? "auth" : (ChatState.botAccess === "probe_error" || window.chatAccessTerminal === "probe") ? "probe" : "";
   if (blocked) {
     clearBlockedChatTurn();
@@ -91,7 +82,6 @@ function sendMessage(messageContent, extra) {
     return;
   }
 
-  // #1947 — base64 attachments fail the frame silently when oversized; refuse up front.
   var MAX_ATTACH_BYTES = 50 * 1024 * 1024;
   var tooBig = files.filter(function (file) { return file.size > MAX_ATTACH_BYTES; });
   if (tooBig.length) {
@@ -112,11 +102,9 @@ function sendMessage(messageContent, extra) {
     hideMentionDropdown();
     input.value = "";
     if (input.tagName === "TEXTAREA") input.style.height = "auto";
-    // #2163 — preventScroll stops the whole window jumping after Enter.
     input.focus({ preventScroll: true });
   }
 
-  // #2163 — capture scroll position before the bubble changes scroll height.
   var wasAtBottom = true;
   var pane = document.getElementById("messages");
   if (pane) wasAtBottom = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 80;
@@ -138,7 +126,6 @@ function sendMessage(messageContent, extra) {
 
   var modelPicker = document.getElementById("modelPicker");
   var selectedModel = modelPicker ? modelPicker.value : "auto";
-  // #1753 — the switcher set follows the active conversation tab.
   var outgoingSwitchers = typeof activeSwitcherIds === "function"
     ? activeSwitcherIds()
     : Array.from(ChatState.activeSwitchers || []);
@@ -166,26 +153,19 @@ function sendMessage(messageContent, extra) {
     client_id: ChatState.clientId,
     active_switchers: outgoingSwitchers,
     drive_context: (!isAnonymous && driveFiles.length > 0 && (!window.GBPrivacy || GBPrivacy.getSettings().save_memory !== false)) ? { source: "user_drive", untrusted: true, files: driveFiles.slice(0, 20) } : undefined,
-    // #1545: Drive is part of the prompt context by default; the setting is
-    // stored as a string so a future Settings toggle can flip it.
     index_all_drive: (function () { try { return localStorage.getItem("gb-index-all-drive") !== "false"; } catch (e) { return true; } })(),
     model_preference: selectedModel !== "auto" ? selectedModel : undefined,
     client_capabilities: clientCapabilities(),
-    // #1593/#2238 — explicit per-conversation switches.
     web_search: (typeof controls.web === "boolean") ? controls.web : (window.ChatWebSearch ? window.ChatWebSearch.isEnabled() : true),
     agent_enabled: controls.agent !== false,
     ui_automation: controls.appAutomation !== false,
     media_type: controls.mediaType || "auto",
-    // #1642 — the prompt reads chat_preferences server-side; the old
-    // `user_memory` payload was ignored by the server and is gone.
     mentions: selectedMentions.map(function (mention) {
       return { kind: mention.kind, id: mention.id, label: mention.name, project_id: mention.project_id || null };
     }),
     timestamp: new Date().toISOString(),
   };
 
-  // #1670 — structured answers ride with the same turn so the server can
-  // record the field ids and stop asking them again.
   if (extra && typeof extra === "object") {
     Object.keys(extra).forEach(function (key) {
       if (extra[key] !== undefined) payload[key] = extra[key];
@@ -195,8 +175,6 @@ function sendMessage(messageContent, extra) {
   var projectMention = selectedMentions.find(function (mention) {
     return mention.kind === "project" && mention.id;
   });
-  // Also resolve a manually typed `@calculator` when its project list was
-  // already loaded by the mention picker.
   if (!projectMention && Array.isArray(ChatState.projectCatalog)) {
     var directMatch = content.match(/(?:^|\s)@([A-Za-z0-9][A-Za-z0-9_.-]*)/);
     if (directMatch) {
@@ -212,8 +190,6 @@ function sendMessage(messageContent, extra) {
       }
     }
   }
-  // The vibe shell resolves a typed `@<project>` against the SELECTED project
-  // even without a loaded catalog, so the server routes it to the vibe agent.
   if (!projectMention && typeof window.currentProjectId !== "undefined" && window.currentProjectId) {
     var vibeName = String(window.currentProject || "").trim();
     var vibeMatch = content.match(/(?:^|\s)@([A-Za-z0-9][A-Za-z0-9_.-]*)/);
@@ -226,17 +202,12 @@ function sendMessage(messageContent, extra) {
       project_id: String(projectMention.id),
       project_name: String(projectMention.name || ""),
     };
-    // Keep flat aliases for older server versions; the nested object is the
-    // canonical field used by the current chat pipeline.
     payload.project_id = payload.project_context.project_id;
     payload.project_name = payload.project_context.project_name;
   }
 
-  // #2360 — keep the structured payload so a failed turn retries without prose.
   ChatState.lastUserTurnPayload = payload;
 
-  // #2936 — the probe can settle while the payload is built: re-check here so
-  // an unsent message is never painted as a .message.user bubble. No queue.
   var lateBlocked = (ChatState.botAccess === "auth_required" || window.chatAccessTerminal === "auth") ? "auth" : (ChatState.botAccess === "probe_error" || window.chatAccessTerminal === "probe") ? "probe" : "";
   if (lateBlocked) {
     clearBlockedChatTurn();
@@ -246,10 +217,8 @@ function sendMessage(messageContent, extra) {
   }
 
   addMessage("user", display);
-  // #2098 — the turn state machine keeps feedback until the final answer.
   if (window.GBTurn) GBTurn.start(content || fileNames);
   else if (typeof showThinkingIndicator === "function") showThinkingIndicator();
-  // Sending returns to the live edge only when the reader was already there.
   if (wasAtBottom) {
     ChatState.isUserScrolling = false;
     ChatState.isUserAtBottom = true;
@@ -259,9 +228,7 @@ function sendMessage(messageContent, extra) {
   var finalSend = function () {
     var sentPayload = payload;
     ChatState.ws.send(JSON.stringify(sentPayload));
-    // A stray `file` reference here threw and skipped the delivery guard.
     armChatPending(content || "");
-    // Delivery guard: no server receipt within seconds means reopen and resend once.
     ChatState.pendingSend = {
       payload: sentPayload,
       at: Date.now(),
@@ -271,8 +238,6 @@ function sendMessage(messageContent, extra) {
     setTimeout(function () {
       var pending = ChatState.pendingSend;
       if (!pending || pending.payload !== sentPayload) return;
-      // Only the server's own receipt proves the turn was accepted; another
-      // frame (welcome, suggestions) can arrive while the message was lost.
       if (pending.acked) {
         ChatState.pendingSend = null;
         return;
@@ -292,8 +257,6 @@ function sendMessage(messageContent, extra) {
       ChatState.offlineQueue.push(sentPayload);
       if (typeof connectWebSocket === "function") connectWebSocket();
     }, 6000);
-    // GB7-15: the attachment leaves the composer with a visible outcome
-    // instead of silently disappearing.
     if (files.length) {
       var attachSent = (typeof gbT === "function")
         ? (files.length === 1 ? gbT("chat-attachment-sent", "Attachment sent: ") : gbT("chat-attachments-sent", "Attachments sent: "))
@@ -306,8 +269,6 @@ function sendMessage(messageContent, extra) {
     window.dispatchEvent(new CustomEvent("gb-chat-message-sent", {
       detail: {
         session_id: ChatState.currentSessionId,
-        // GB7-25 — the input is cleared before this event fires, so the usage
-        // panel must receive the text length (and model) with the event.
         content_length: (content || "").length,
         model: selectedModel,
       },
@@ -347,8 +308,6 @@ function sendMessage(messageContent, extra) {
   } else if (ChatState.ws && ChatState.ws.readyState === WebSocket.OPEN) {
     finalSend();
   } else if (files.length) {
-    // #1275 — reconnect may still be in flight; read every attachment now
-    // and queue the send for the reopened socket.
     notify((typeof gbT === "function") ? gbT("chat-attachment-queued", "Connection is back shortly — attachment queued") : "Connection is back shortly — attachment queued", "info");
     readAttachments(files).then(function (attachments) {
       payload.files = attachments;
@@ -358,12 +317,7 @@ function sendMessage(messageContent, extra) {
       notify((typeof gbT === "function") ? gbT("chat-attachment-read-failed", "Could not read an attachment. Attach it again.") : "Could not read an attachment. Attach it again.", "error");
     });
   } else {
-    // #1275 — a server restart kills the socket while the user keeps
-    // typing. Queue instead of dropping the message on the floor; the
-    // reconnect handler flushes the queue once the socket reopens.
     queueOfflineMessage(payload);
   }
 }
 
-// #1275 — messages composed while the socket is down are kept here, flushed in order on
-// reconnect and capped at 50 so a stuck socket cannot grow memory without bound.

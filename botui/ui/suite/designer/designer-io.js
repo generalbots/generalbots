@@ -190,7 +190,6 @@ function exportToBas() {
 }
 
 function newDesign() {
-  // #2297 — themed confirm; clearDesign holds the clearing itself.
   if (state.nodes.size > 0) {
     GBModal.confirm('Clear current design? Unsaved changes will be lost.', clearDesign);
     return;

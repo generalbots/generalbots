@@ -1,16 +1,3 @@
-/**
- * Sheet conditional formatting (#2260) — offline test harness.
- * Run with: node botui/ui/suite/tests/webtest-sheet-conditional.js
- *
- * The two shipped advanced-sheet IIFEs (02_conditional.js and
- * 07_conditional_render.js) are read verbatim and executed in ONE shared Node
- * `vm` context with stubbed window/document/localStorage/sessionStorage/gbT/
- * fixed clock/uid/fetch/timers. No production logic is reimplemented: every
- * namespace exercised below is the real one the browser builds. DOM sentinels
- * are code-like tokens so the i18n hardcoded-literal scanner has nothing to
- * report. Backend-deferred/missing-orchestration aspects are covered only by
- * labelled [STATIC] source assertions in 12_conditional_static.js.
- */
 "use strict";
 
 var fs = require("fs");
@@ -40,8 +27,6 @@ function record(name, status, error) {
   RESULTS.push({ name: name, status: status, error: error || null });
 }
 
-/* Every case file calls test(); async functions (returned promises) are
- * collected and awaited by finish() before the report is printed. */
 function test(name, fn) {
   try {
     var result = fn();
@@ -112,7 +97,6 @@ function makeFixedDate(fixedNow) {
   return FixedDate;
 }
 
-/* DOMStringMap semantics: dataset assignments are coerced to strings. */
 function makeDataset() {
   return new Proxy({}, {
     set: function (target, key, value) {
@@ -122,8 +106,6 @@ function makeDataset() {
   });
 }
 
-/* Node double: enough of the element API for the shipped renderer to create
- * validation/comment markers and to locate grid cells by data-row/data-col. */
 function makeNode(tag) {
   var node = {
     tagName: String(tag || "<node>").toUpperCase(),
@@ -191,7 +173,6 @@ function makeDoc() {
   };
 }
 
-/* A visibleRowRange end is EXCLUSIVE: rows 0 .. end-1 are rendered. */
 function makeGrid(rows, cols, visibleEnd) {
   var g = {
     cells: new Map(),

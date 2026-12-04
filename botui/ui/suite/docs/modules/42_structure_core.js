@@ -1,16 +1,4 @@
 "use strict";
-/* Docs long-document structure (#2426), core namespace.
- *
- * A local-only authoring layer: numbering definitions, cross-reference fields,
- * captions and the Document Structure dialog. The server has no schema for
- * these objects yet, so configuration lives in localStorage and the structured
- * data lives in data attributes on the document itself. Nothing here invents a
- * page number or a citation lookup result.
- *
- * Every document write goes through commitArticle()/commitNode(): the changes
- * are prepared on a clone and committed with one gbFormat("insertHTML") call so
- * each edit is a single native undo step and neighbouring markup is untouched.
- */
 (function (window) {
   var NS = (window.DocsStructure = window.DocsStructure || {});
   var LEVELS = 6;
@@ -121,7 +109,6 @@
 
   function ownerDoc(a) { return (a && a.ownerDocument) || document; }
 
-  /* Commit a whole-article mutation as one undoable insertion. */
   NS.commitArticle = function (mutate) {
     var a = article();
     if (!a || typeof a.cloneNode !== "function") return false;
@@ -159,7 +146,6 @@
   }
   NS.firstNode = firstNode;
 
-  /* Commit one field/caption at the caret (or replace one node) in one step. */
   NS.commitNode = function (html, target) {
     var a = article();
     if (!a || typeof a.cloneNode !== "function") return false;

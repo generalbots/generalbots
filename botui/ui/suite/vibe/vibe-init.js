@@ -22,7 +22,6 @@ callAutotask(text);
 }
 
 function vibeQuickSubmit(text) {
-    // The runner chat form is gone — a submitted prompt IS a run.
     if (!text || !text.trim()) return;
     if (
         typeof window.VibeRun !== "undefined" &&
@@ -38,8 +37,6 @@ function vibeQuickSubmit(text) {
 }
 
 function setupPipelineTabs() {
-// The ribbon is wired by vibe-pipeline.js (tab → command-group switching).
-// Kept as a no-op entry point for backward compatibility.
 }
 
 function setupSidebarCollapse() {
@@ -69,8 +66,6 @@ function setupWorkspaceAccordions() {
 }
 
 function setupSidebarActions() {
-    // "+ Create a New Project" opens the real New Project modal (the old
-    // handler created a DOM-only fake workspace — removed 2026-08-14).
     var wsBtn = document.getElementById("createWorkspaceBtn");
     if (wsBtn) {
         wsBtn.addEventListener("click", function () {
@@ -86,11 +81,8 @@ function initVibe() {
     setupSidebarActions();
 
     var form = document.getElementById("vibeChatForm");
-    if (form) form.addEventListener("submit", handleVibeSubmit); // legacy guard — the form was removed with the runner chat
+    if (form) form.addEventListener("submit", handleVibeSubmit);  
 
-    // Make floating panels (chat, run dock, graph, metrics) draggable and
-    // resizable. The run dock arrives via HTMX after load, so wire again on
-    // swap; vibeWireWindowPanels() is idempotent (per-element data guard).
     if (typeof vibeWireWindowPanels === "function") vibeWireWindowPanels();
     if (window.htmx) {
         document.body.addEventListener("htmx:afterSwap", function () {

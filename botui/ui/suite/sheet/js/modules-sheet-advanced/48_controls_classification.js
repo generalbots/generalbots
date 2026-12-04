@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets enterprise controls (#2437) — classification banner, export watermark
- * preview and a local export gate. No file is actually exported and no real
- * watermark is embedded in any server-generated document. */
 
 (function () {
   var C = window.SheetControls;

@@ -1,8 +1,3 @@
-/**
- * RUNTIME assertions for the shipped charting type + overlay IIFEs (#2490).
- * Every part string below was produced by executing 34a/34b/34c/35/36 in the
- * vm sandbox built in 00_harness.js. No renderer is reimplemented here.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -43,7 +38,6 @@ function finiteOnly(parts, label) {
   assert(parts.join("").indexOf("NaN") === -1, label + ": NaN leaked into SVG");
 }
 
-// ── registration, executed via the shipped IIFEs ────────────────────────
 test("all twelve advanced chart types are registered by shipped code", function () {
   ["waterfall", "histogram", "pareto", "box", "heatmap", "treemap", "sunburst",
     "combo", "stacked-column", "clustered-column", "stacked-bar", "clustered-bar"].forEach(function (name) {
@@ -65,7 +59,6 @@ test("public register() adds a chart type to the live registry", function () {
   assert(e.charting.isAdvanced(named) === true, "isAdvanced missed registered type");
 });
 
-// ── waterfall (34a) ──────────────────────────────────────────────────────
 function waterfallCtx() {
   return e.ctxFor(e.seriesDef([{ label: "delta", data: [10, -4, 6] }], ["Q1", "Q2", "Q3"]));
 }
@@ -94,7 +87,6 @@ test("waterfall keeps all-negative deltas finite", function () {
   finiteOnly(parts, "waterfall/negative");
 });
 
-// ── histogram (34a) ──────────────────────────────────────────────────────
 function histogramCtx(bins, values) {
   var def = e.seriesDef([{ label: "v", data: values || [1, 2, 3, 4, 5] }], ["1", "2", "3", "4", "5"]);
   if (bins != null) def.options.bins = bins;
@@ -125,7 +117,6 @@ test("histogram with no values produces no marks", function () {
   deep(e.renderers.histogram(e.ctxFor(e.seriesDef([{ label: "v", data: [] }], []))), []);
 });
 
-// ── Pareto (34a) ─────────────────────────────────────────────────────────
 function paretoCtx(values) {
   return e.ctxFor(e.seriesDef([{ label: "defects", data: values || [3, 9, 2] }], ["A", "B", "C"]));
 }
@@ -156,7 +147,6 @@ test("Pareto handles all-zero values without division-by-zero artefacts", functi
   equal(circles(parts).length, 3);
 });
 
-// ── box plot (34a) ───────────────────────────────────────────────────────
 function boxCtx() {
   return e.ctxFor(e.seriesDef([{ label: "s", data: [1, 2, 3, 4, 5, 100] }], ["g"]));
 }
@@ -173,7 +163,6 @@ test("box plot tolerates an empty series without NaN", function () {
   assert(parts.length > 0, "no axes emitted");
 });
 
-// ── analysis overlays (35) ───────────────────────────────────────────────
 function overlayCtx(analysis, options, data) {
   var def = e.seriesDef([{ label: "s", data: data || [1, 3, 5, 7] }], ["a", "b", "c", "d"], options);
   if (analysis) def.analysis = analysis;

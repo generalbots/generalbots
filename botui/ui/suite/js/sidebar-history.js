@@ -1,9 +1,5 @@
 "use strict";
 
-// GB Sidebar History (#1161) — grouped + searchable conversation history.
-// Groups sidebar.js conversation items into Today / Yesterday /
-// Previous 7 Days / Older, and filters them by a text search. Depends on
-// `window.GBSidebarBase` (sidebar-enhance.js). Load after sidebar-sections.js.
 
 (function () {
   if (window.GBSidebarHistory) return;
@@ -16,14 +12,10 @@
     return window.GBSidebarBase.byId(id);
   }
 
-  // #2095 — user-visible labels come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
 
-  // One entry per time bucket: `id` is internal (grouping/signature), `key`
-  // and `label` are the catalogue key and its English fallback.
   var BUCKETS = [
     { id: "today", key: "sidebar-bucket-today", label: "Today" },
     { id: "yesterday", key: "sidebar-bucket-yesterday", label: "Yesterday" },
@@ -47,11 +39,6 @@
     return "older";
   }
 
-  // Regrouping rewrites the host DOM (innerHTML wipe + re-append), which
-  // would re-trigger our own MutationObserver in an infinite loop. The
-  // observer is therefore disconnected while group() runs, and all
-  // regroups — including direct calls — go through the debounced
-  // scheduleGroup so bursts coalesce into a single pass.
   function observeHost() {
     var host = byId("chatConversations");
     if (!host || !mo) return;
@@ -79,7 +66,6 @@
     search.className = "gb-conv-search";
     search.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
-      // #3007 — the field is named from the catalogue, not only by placeholder.
       '<input type="search" id="gbConvSearch" placeholder="' + t("sidebar-conv-search", "Find a conversation…") + '"' +
       ' aria-label="' + t("sidebar-conv-search", "Find a conversation…") + '" autocomplete="off">';
     host.parentNode.insertBefore(search, host);
@@ -99,14 +85,9 @@
       host.querySelectorAll(".chat-sidebar-conv-item")
     );
     if (!items.length) {
-      // renderHistory owns the empty state ("No conversations yet") — leave
-      // it in place; just reset the grouping signature.
       host._gbLastSig = "";
       return;
     }
-    // Stash the flat list once; re-stash whenever a fresh render replaced
-    // the DOM nodes — the previous stash is detached and must never be
-    // re-inserted, otherwise the history list freezes on the first fetch.
     var source = host._gbItems || items;
     var stale = source.length && source.some(function (item) {
       return !host.contains(item);
@@ -115,9 +96,6 @@
       host._gbItems = items;
       source = items;
     }
-    // Bucket timestamps: prefer the real ISO timestamp carried on the item
-    // (data-ts, set by sidebar-convos.js) so a re-render still buckets by
-    // the original updated_at instead of the relative label ("2h", …).
     source.forEach(function (item) {
       if (item._gbTs === undefined) {
         var raw = item.getAttribute && item.getAttribute("data-ts");
@@ -137,17 +115,12 @@
       var bucket = item._gbTs ? timeBucket(item._gbTs) : "older";
       groups[bucket].push(item);
     });
-    // Commit only when the grouping actually changed. Rebuilding the same
-    // list mutates the DOM and re-triggers the MutationObserver below,
-    // which would call group() again forever (each commit → new mutation).
     var sig = signature(groups);
     if (sig === host._gbLastSig) {
       applyFilter(host);
       return;
     }
     host._gbLastSig = sig;
-    // Preserve children that are not conversation items or group labels
-    // (e.g. the "Locked conversations" toggle) across regrouping.
     var extras = Array.prototype.slice.call(host.children).filter(function (el) {
       return !el.classList.contains("chat-sidebar-conv-item") &&
              !el.classList.contains("gb-conv-group-title");
@@ -169,8 +142,6 @@
     applyFilter(host);
   }
 
-  // Lightweight signature of the current grouping (bucket + item order), used
-  // to skip pointless DOM rebuilds that would feed the MutationObserver.
   function signature(groups) {
     var parts = [];
     BUCKETS.forEach(function (bucket) {
@@ -219,8 +190,6 @@
     }
   }
 
-  // A language switch relabels the buckets without touching the items, so the
-  // grouping signature is dropped to force one regroup.
   window.addEventListener("localeChanged", function () {
     var host = byId("chatConversations");
     if (host) host._gbLastSig = undefined;

@@ -1,17 +1,3 @@
-/**
- * titlebar.js - Custom window titlebar for the undecorated desktop window.
- *
- * Standalone: no dependency on the assistant shell scripts, i18n or identity.
- * Included in both assistant.html and login.html.
- *
- * Contract with the Tauri shell:
- *   - Drag region: elements with data-tauri-drag-region (buttons must NOT have it)
- *   - Window calls: window.GBTAURI.window.getCurrentWindow().minimize() etc.
- *   - When __TAURI__ / __TAURI_INTERNALS__ is absent: no window buttons rendered.
- *
- * Test flag: ?titlebar=1 forces the window buttons visible (for headless tests
- * without Tauri); the buttons click but the calls are no-ops.
- */
 (function () {
     "use strict";
 
@@ -19,13 +5,13 @@
     var FORCE = false;
     try {
         FORCE = new URLSearchParams(window.location.search).get("titlebar") === "1";
-    } catch (e) { /* search unavailable */ }
+    } catch (e) {   }
     var SHOW_CONTROLS = IS_TAURI || FORCE;
 
     var lang = "en";
     try {
         lang = (navigator.language || "en").toLowerCase().startsWith("pt") ? "pt" : "en";
-    } catch (e) { /* */ }
+    } catch (e) {   }
 
     var L = {
         pt: { min: "Minimizar", max: "Maximizar", restore: "Restaurar", close: "Fechar", toggle: "Barra lateral" },
@@ -33,13 +19,11 @@
     };
     var t = L[lang] || L.en;
 
-    /* ---- Build the titlebar ---- */
     function build() {
         var bar = document.createElement("div");
         bar.className = "gb-titlebar" + (isDark() ? " gb-titlebar--dark" : "");
         bar.setAttribute("data-tauri-drag-region", "");
 
-        /* Left */
         var left = document.createElement("div");
         left.className = "gb-titlebar-left";
         left.setAttribute("data-tauri-drag-region", "");
@@ -69,14 +53,12 @@
 
         bar.appendChild(left);
 
-        /* Centre: conversation title */
         var title = document.createElement("span");
         title.className = "gb-titlebar-title";
         title.id = "gbTitlebarTitle";
         title.setAttribute("data-tauri-drag-region", "");
         bar.appendChild(title);
 
-        /* Right: window controls (only in Tauri or forced) */
         var controls = document.createElement("div");
         controls.className = "gb-titlebar-controls";
         if (!SHOW_CONTROLS) { controls.hidden = true; }
@@ -90,13 +72,10 @@
 
         bar.appendChild(controls);
 
-        /* Insert at the very top of body */
         document.body.insertBefore(bar, document.body.firstChild);
 
-        /* Listen for maximize state changes to toggle icon */
         if (IS_TAURI) { watchMaximized(controls); }
 
-        /* Expose the title setter for the assistant shell */
         window.gbSetTitlebarTitle = function (text) {
             title.textContent = text || "";
         };
@@ -120,8 +99,8 @@
             var call = action === "minimize" ? win.minimize() :
                 action === "maximize" ? win.toggleMaximize() :
                 action === "close" ? win.close() : null;
-            if (call && typeof call.catch === "function") { call.catch(function () { /* permission refused */ }); }
-        } catch (e) { /* permission refused or API unavailable */ }
+            if (call && typeof call.catch === "function") { call.catch(function () {   }); }
+        } catch (e) {   }
     }
 
     function watchMaximized(controls) {
@@ -136,15 +115,14 @@
                     maxBtn.innerHTML = m ? restoreIcon : maxIcon;
                     maxBtn.title = m ? t.restore : t.max;
                     maxBtn.setAttribute("aria-label", m ? t.restore : t.max);
-                }, function () { /* permission refused: keep the maximise icon */ });
-            } catch (e) { /* */ }
+                }, function () {   });
+            } catch (e) {   }
         }
         window.addEventListener("resize", update);
         update();
     }
 
     function isDark() {
-        /* login.html has a dark bg; detect by body bg or class */
         var bg = getComputedStyle(document.body).backgroundColor || "";
         if (/rgba?\((\d+)/.test(bg)) {
             var r = parseInt(RegExp.$1, 10);
@@ -153,7 +131,6 @@
         return document.body.classList.contains("dark") || document.body.dataset.theme === "dark";
     }
 
-    /* Boot: run as soon as body is available */
     if (document.body) {
         build();
     } else {

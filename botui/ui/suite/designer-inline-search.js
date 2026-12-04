@@ -68,7 +68,6 @@
             var bucket = GBDesignerState.driveSource ? GBDesignerState.driveSource.bucket : null;
 
             if (!bucket) {
-                // #2297 — themed modal input; the native prompt blocks the shell.
                 bucket = await new Promise(function (resolve) {
                     GBModal.prompt('Enter bot bucket name (e.g., mybot.gbai):', function (value) {
                         resolve(value || null);
@@ -150,7 +149,6 @@
         }
 
         function restoreVersion(versionId) {
-            // #2297 — themed confirm; the restore itself runs in the callback.
             GBModal.confirm('Restore this version? Current unsaved changes will be lost.', async function () {
             var filename = document.getElementById('current-filename').value;
             var path = GBDesignerState.driveSource ? GBDesignerState.driveSource.path : filename;
@@ -181,13 +179,6 @@
             });
         }
 
-        // Bootstrap — this is the last `designer-inline` part, so every function
-        // `initDesigner` depends on (initKeyboardShortcuts in p2, initContextMenu
-        // and updateStatusBar in p3, …) is defined before it runs. Starting the
-        // designer from p1 threw "initKeyboardShortcuts is not defined" on HTMX
-        // injection because p2/p3 had not been evaluated yet (#1342).
-        // #2956 — call the published initializer, never a bare identifier: a
-        // failed earlier evaluation used to surface "initDesigner is not defined".
         function gbDesignerBoot() {
             if (typeof window.initDesigner === 'function') window.initDesigner();
         }

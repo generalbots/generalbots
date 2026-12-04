@@ -1,9 +1,4 @@
 "use strict";
-/* Sheets data connectivity and refresh (#2492) - local-only core.
- * Namespace: window.SheetConnectCore. All state is workbook-scoped localStorage
- * under gb-sheet-connect:<sheetId>. The feed, refresh and Vault resolution are
- * SIMULATED in this browser: no network fetch, no cron, no Vault call and no
- * server persistence. This module only owns state, validation and the dialog. */
 
 (function () {
   var CONNECTOR_TYPES = ["csv", "rest", "postgres", "mysql", "drive", "gsheet"];

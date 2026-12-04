@@ -1,6 +1,4 @@
-/* Dialog Designer — split from suite/designer.js for #1731 */
 
-// Drag and Drop from Toolbox
 function initDragAndDrop() {
     const toolboxItems = document.querySelectorAll('.toolbox-item');
     const canvas = document.getElementById('canvas-inner');
@@ -32,12 +30,10 @@ function initDragAndDrop() {
     });
 }
 
-// Canvas Interaction
 function initCanvasInteraction() {
     const canvas = document.getElementById('canvas');
     const container = document.getElementById('canvas-container');
 
-    // Pan with middle mouse or space+drag
     let isPanning = false;
     let panStart = { x: 0, y: 0 };
 
@@ -62,7 +58,6 @@ function initCanvasInteraction() {
         canvas.style.cursor = 'default';
     });
 
-    // Zoom with scroll
     container.addEventListener('wheel', (e) => {
         e.preventDefault();
         const delta = e.deltaY > 0 ? -0.1 : 0.1;
@@ -82,12 +77,10 @@ function updateZoomDisplay() {
     document.getElementById('zoom-value').textContent = Math.round(state.zoom * 100) + '%';
 }
 
-// Grid snapping
 function snapToGrid(value, gridSize = 20) {
     return Math.round(value / gridSize) * gridSize;
 }
 
-// Create Node
 function createNode(type, x, y) {
     const template = nodeTemplates[type];
     if (!template) return;
@@ -101,7 +94,6 @@ function createNode(type, x, y) {
         fields: {}
     };
 
-    // Initialize field values
     template.fields.forEach(field => {
         node.fields[field.name] = field.default;
     });

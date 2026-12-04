@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets data connectivity (#2492) - ordered, reproducible query steps.
- * window.SheetConnectSteps. Each step receives and returns a table with a
- * parallel lineage matrix so every output cell keeps its step + source field. */
 
 (function () {
   var C = window.SheetConnectCore;

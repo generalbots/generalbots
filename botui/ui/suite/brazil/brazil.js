@@ -50,7 +50,6 @@
             activateTab(next, true);
         }
     });
-    // ensure initial tabindex state
     (function init() {
         var tabs = getTabs();
         if (!tabs.length) return;

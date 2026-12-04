@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 09_validation_editor — dropdown editor for list-validated cells */
 
 (function () {
   let current = null;
@@ -18,7 +17,6 @@
     return typeof window.gbT === "function" ? (window.gbT(key, fallback) || fallback) : fallback;
   }
 
-  // Existing role=status / aria-live=polite region on the grid (03a_grid_a11y.js).
   function announce(grid, message) {
     if (grid && typeof grid.announce === "function") {
       grid.announce(message, true);
@@ -93,8 +91,6 @@
       if (!req || typeof req.then !== "function") return;
       req.then(function (res) {
         if (!res || res.ok !== false) return;
-        // Guardrail refused the write: roll the optimistic display back and
-        // make the server's message visible instead of failing silently.
         if (before) g.cells.set(key, before);
         else g.cells.delete(key);
         if (node.isConnected) node.textContent = oldText;

@@ -1,7 +1,3 @@
-/* Chat memory — persists user facts across conversations (GB7-16).
- * Stores key-value pairs in localStorage keyed by bot name.
- * The server can send a "memory_update" message to store facts, and
- * the client injects remembered facts into outgoing payloads. */
 "use strict";
 
 (function () {
@@ -22,9 +18,6 @@
     try { localStorage.setItem(storageKey(), JSON.stringify(mem)); } catch (e) { window.gbLogError ? gbLogError(e, "saveMemory") : console.error("saveMemory", e); }
   }
 
-  // GB7-16 — the server is the durable copy: localStorage keeps the fast path,
-  // but every write is also persisted so a new session (or another device)
-  // starts with the same preferences.
   function authToken() {
     if (typeof window.getChatAccessToken === "function") return window.getChatAccessToken() || "";
     if (window.GBSecurity && window.GBSecurity.getToken) return window.GBSecurity.getToken() || "";
@@ -38,7 +31,7 @@
       method: "PUT",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
       body: JSON.stringify({ key: key, value: value }),
-    }).catch(function () { /* offline: the local copy stays authoritative */ });
+    }).catch(function () {   });
   }
 
   function deleteOnServer(key) {
@@ -47,7 +40,7 @@
     fetch("/api/user/memory/" + encodeURIComponent(key), {
       method: "DELETE",
       headers: { Authorization: "Bearer " + token },
-    }).catch(function () { /* offline */ });
+    }).catch(function () {   });
   }
 
   async function syncFromServer() {
@@ -66,7 +59,7 @@
       });
       saveMemory(mem);
       document.dispatchEvent(new CustomEvent("gb-memory-synced"));
-    } catch (e) { /* offline: local memory still works */ }
+    } catch (e) {   }
   }
 
   function remember(key, value) {

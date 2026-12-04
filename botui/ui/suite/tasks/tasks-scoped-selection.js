@@ -4,7 +4,6 @@ function renderManifestProgress(
   retryCount = 0,
   forceStore = false
 ) {
-  // Normalize task IDs for comparison (both to lowercase string)
   const normalizedTaskId = String(taskId).toLowerCase().trim();
   const normalizedSelectedId = TasksState.selectedTaskId
     ? String(TasksState.selectedTaskId).toLowerCase().trim()
@@ -26,10 +25,8 @@ function renderManifestProgress(
     retryCount,
   );
 
-  // Always store the manifest for this task (use normalized ID for consistent lookup)
   pendingManifestUpdates.set(normalizedTaskId, manifest);
 
-  // Only render UI if this is the selected task (use normalized comparison)
   if (normalizedSelectedId !== normalizedTaskId) {
     gbLog.debug(
       "[Manifest] Storing manifest but not rendering - not selected task",
@@ -41,7 +38,6 @@ function renderManifestProgress(
     return;
   }
 
-  // Try multiple selectors to find the progress log element
   let progressLog = document.getElementById(`progress-log-${taskId}`);
   gbLog.debug(
     "[MANIFEST] Looking for progress-log-" + taskId + ", found:",
@@ -60,7 +56,6 @@ function renderManifestProgress(
       "[MANIFEST] No progress log element found, retry:",
       retryCount,
     );
-    // If task is selected but element not yet loaded, retry after a delay
     if (retryCount < 5) {
       pendingManifestUpdates.set(normalizedTaskId, manifest);
       setTimeout(
@@ -79,7 +74,6 @@ function renderManifestProgress(
     return;
   }
 
-  // Clear pending update (use normalized ID)
   pendingManifestUpdates.delete(normalizedTaskId);
 
   if (!manifest || !manifest.sections) {
@@ -99,11 +93,8 @@ function renderManifestProgress(
     progressLog?.id || progressLog?.className,
   );
 
-  // Update STATUS section if exists
   updateStatusSection(manifest);
 
-  // Check if tree exists - if not, create it; if yes, update incrementally
-  // Clear any "progress-empty" placeholder first
   const emptyPlaceholder = progressLog.querySelector(".progress-empty");
   if (emptyPlaceholder) {
     gbLog.debug("[Manifest] Removing progress-empty placeholder");
@@ -113,7 +104,6 @@ function renderManifestProgress(
   let tree = progressLog.querySelector(".taskmd-tree");
   gbLog.debug("[Manifest] Existing tree found:", !!tree);
 
-  // Check if we need to rebuild the tree (structure changed significantly)
   let shouldRebuild = !tree;
   if (tree && manifest.sections) {
     const existingSections = tree.querySelectorAll(".tree-section");
@@ -131,7 +121,6 @@ function renderManifestProgress(
       return sum + count;
     }, 0);
 
-    // Check if section names match (IDs may change but names should be stable)
     const existingNames = new Set(
       Array.from(existingSections).map(
         (el) => el.querySelector(".tree-name")?.textContent,
@@ -142,11 +131,6 @@ function renderManifestProgress(
       existingNames.size === newNames.size &&
       [...existingNames].every((n) => newNames.has(n));
 
-    // Rebuild if:
-    // - section count changed
-    // - children appeared where there were none
-    // - items appeared where there were none
-    // - section names don't match (structure completely different)
     if (
       existingSections.length !== manifest.sections.length ||
       (existingChildren.length === 0 && newChildCount > 0) ||
@@ -176,7 +160,6 @@ function renderManifestProgress(
 
   try {
     if (shouldRebuild) {
-      // Full rebuild - create the tree structure from scratch
       gbLog.debug("[Manifest] === REBUILDING TREE FROM SCRATCH ===");
       const treeHTML = buildProgressTreeHTML(manifest, totalSteps);
       gbLog.debug(
@@ -188,7 +171,6 @@ function renderManifestProgress(
         manifest.sections.filter((s) => s.children?.length > 0).length,
       );
       progressLog.innerHTML = treeHTML;
-      // Auto-expand all sections and children for visibility
       progressLog
         .querySelectorAll(".tree-section, .tree-child")
         .forEach((el) => {
@@ -206,14 +188,11 @@ function renderManifestProgress(
         itemCount,
         "items",
       );
-      // Auto-scroll to running item
       scrollToRunningItem(progressLog);
     } else {
-      // Incremental update - only update what changed (no flicker)
       gbLog.debug("[Manifest] Updating tree in place");
       updateProgressTreeInPlace(tree, manifest, totalSteps);
       gbLog.debug("[Manifest] Tree updated successfully");
-      // Auto-scroll to running item
       scrollToRunningItem(progressLog);
     }
   } catch (treeError) {
@@ -225,15 +204,12 @@ function renderManifestProgress(
     );
   }
 
-  // Update terminal stats
   updateTerminalStats(taskId, manifest);
 }
 
-// Auto-scroll progress log to show the currently running item
 function scrollToRunningItem(progressLog) {
   if (!progressLog) return;
 
-  // Find the running item (highest priority) or running section
   const runningItem = progressLog.querySelector(".tree-item.running");
   const runningSection = progressLog.querySelector(".tree-section.running");
   const runningChild = progressLog.querySelector(".tree-child.running");
@@ -241,7 +217,6 @@ function scrollToRunningItem(progressLog) {
   const targetElement = runningItem || runningChild || runningSection;
 
   if (targetElement) {
-    // Scroll the target into view within the progress log container
     targetElement.scrollIntoView({
       behavior: "smooth",
       block: "center",
@@ -250,12 +225,10 @@ function scrollToRunningItem(progressLog) {
   }
 }
 
-// Update STATUS section from task_progress messages
 function updateStatusFromProgress(message, step) {
   const statusContent = document.getElementById("window-tasks").querySelector(".taskmd-status-content");
   if (!statusContent) return;
 
-  // Update current action text
   const actionText = statusContent.querySelector(
     ".status-current .status-text",
   );
@@ -263,7 +236,6 @@ function updateStatusFromProgress(message, step) {
     actionText.textContent = message;
   }
 
-  // Update the status dot to show activity
   const statusDot = statusContent.querySelector(".status-dot");
   if (statusDot) {
     statusDot.classList.add("active");
@@ -274,7 +246,6 @@ function updateStatusSection(manifest) {
   const statusContent = document.getElementById("window-tasks").querySelector(".taskmd-status-content");
   if (!statusContent) return;
 
-  // Update current action text only if changed
   const actionText = statusContent.querySelector(
     ".status-current .status-text",
   );
@@ -286,12 +257,10 @@ function updateStatusSection(manifest) {
     actionText.textContent = currentAction;
   }
 
-  // Update runtime text only
   const runtimeEl = statusContent.querySelector(".status-main .status-time");
   const runtime =
     manifest.status?.runtime_display || manifest.runtime || "Not started";
   if (runtimeEl) {
-    // Only update text content, preserve indicator
     const indicator = runtimeEl.querySelector(".status-indicator");
     if (!indicator) {
       runtimeEl.innerHTML = `Runtime: ${runtime} <span class="status-indicator"></span>`;
@@ -300,7 +269,6 @@ function updateStatusSection(manifest) {
     }
   }
 
-  // Update estimated text only
   const estimatedEl = statusContent.querySelector(
     ".status-current .status-time",
   );

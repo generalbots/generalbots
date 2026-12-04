@@ -76,7 +76,6 @@ function gbConfirm(message, title) {
         window.GBModal.confirm(String(message), t, () => resolve(true), () => resolve(false));
         return;
       } catch (e) {
-        /* fall through */
       }
     }
     const overlay = document.createElement("div");
@@ -99,7 +98,7 @@ function gbConfirm(message, title) {
 function gbAlert(message, title) {
   const t = title || "Notice";
   if (window.GBModal && typeof window.GBModal.alert === "function") {
-    try { window.GBModal.alert(String(message), t); return; } catch (e) { /* fallback */ }
+    try { window.GBModal.alert(String(message), t); return; } catch (e) {   }
   }
   if (window.GBToasts && typeof window.GBToasts.show === "function") {
     window.GBToasts.show(t, String(message), "info");
@@ -116,7 +115,7 @@ function gbPrompt(message, defaultValue, title) {
       try {
         window.GBModal.prompt(String(message), d, t, (v) => resolve(v == null ? null : String(v)));
         return;
-      } catch (e) { /* fallback */ }
+      } catch (e) {   }
     }
     const overlay = document.createElement("div");
     overlay.style.cssText = "position:fixed;inset:0;z-index:var(--z-system);display:flex;align-items:center;justify-content:center;background:color-mix(in srgb, var(--id-ink) 45%, transparent)";
@@ -140,9 +139,6 @@ function gbPrompt(message, defaultValue, title) {
   });
 }
 
-// =============================================================================
-// UTILITY FUNCTIONS
-// =============================================================================
 
 function debounce(func, wait) {
   let timeout;
@@ -182,9 +178,6 @@ function formatTime(seconds) {
   return `${hours}h ${mins}m`;
 }
 
-// =============================================================================
-// GLOBAL STYLES FOR TOAST ANIMATIONS
-// =============================================================================
 
 if (typeof taskStyleElement === "undefined") {
   var taskStyleElement = document.createElement("style");
@@ -236,9 +229,6 @@ if (typeof taskStyleElement === "undefined") {
   document.head.appendChild(taskStyleElement);
 }
 
-// =============================================================================
-// GOALS, PENDING INFO, SCHEDULERS, MONITORS
-// =============================================================================
 
 function getTasksRoot() {
   return document.querySelector(".tasks-app") || document.body || document;
@@ -278,4 +268,3 @@ function renderTaskDetailFallback(title, rows) {
     '</div>';
 }
 
-// Select a goal and show its details

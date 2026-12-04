@@ -75,7 +75,6 @@ const botCoderTerminal = {
         return 'term-' + Date.now() + '-' + Math.random().toString(36).slice(2, 11);
     },
 
-    // Auth token used for API + WS upgrades.
     token: function() {
         return (
             localStorage.getItem('gb-access-token') ||
@@ -86,8 +85,6 @@ const botCoderTerminal = {
         );
     },
 
-    // #1841 — turn the backend's capability categories into instructions the
-    // user can act on. The raw payload stays in the console for support.
     errorMessage: function(data, status) {
         var code = (data && (data.error || data.code)) || '';
         var detail = data && (data.message || data.error);
@@ -118,9 +115,6 @@ const botCoderTerminal = {
         return detail || ('HTTP ' + status);
     },
 
-    // The product endpoint reports the combined terminal + agent-VM
-    // capability. Skip the request entirely when the build cannot host a
-    // workspace shell.
     capabilityMessage: function() {
         var cfg = window.productConfig;
         if (cfg && cfg.terminal_available === false) {
@@ -129,8 +123,6 @@ const botCoderTerminal = {
         return '';
     },
 
-    // Collect the signed-in user's VM containers across their Vibe
-    // projects (never the botserver host). Prefers a running dev VM.
     async resolveUserVm() {
         const headers = { 'Content-Type': 'application/json' };
         const tok = this.token();
@@ -161,9 +153,6 @@ const botCoderTerminal = {
         }
     },
 
-    // The chat workspace container is the primary target: it holds the
-    // conversation folders the agent just wrote to. Only fall back to a Vibe
-    // project VM when the user has no agent workspace yet.
     async resolveAgentVm() {
         const headers = {};
         const tok = this.token();
@@ -178,9 +167,6 @@ const botCoderTerminal = {
         }
     },
 
-    // Open a session inside the user's VM. If no VM exists yet the terminal
-    // refuses to open a botserver host shell (safety: never expose the
-    // server filesystem) and prints instructions instead.
     connect: function() {
         var unavailable = this.capabilityMessage();
         if (unavailable) {
@@ -237,9 +223,6 @@ const botCoderTerminal = {
             }
             this.sessionId = data.id;
             const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            // #2729 — the unguessable per-session capability returned by
-            // /api/terminal/create is the WS credential. #2703 — never add
-            // the JWT to the URL: query strings land in proxy/access logs.
             const wsUrl = protocol + '//' + window.location.host + '/api/terminal/ws?id=' +
                 encodeURIComponent(data.id) + '&capability=' + encodeURIComponent(data.capability || '');
             this.ws = new WebSocket(wsUrl);

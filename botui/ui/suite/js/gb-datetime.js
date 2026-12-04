@@ -1,12 +1,4 @@
 "use strict";
-/*
- * Shared date/time formatting driven by the locale preferences saved in
- * Settings -> Language (localStorage keys `gb-date-format` / `gb-time-format`).
- *
- * The Settings app writes the preferences and the desktop taskbar clock reads
- * them, so a format change is reflected in the clock at the bottom right
- * instead of being stored and ignored (#1339).
- */
 (function () {
     var DEFAULT_TIME_FORMAT = "24h";
 
@@ -18,9 +10,6 @@
         }
     }
 
-    /* Locale-aware default. The long-standing MM/DD/YYYY default made a
-       Portuguese UI print 11/04/2026 for 4 November. Settings can still
-       override the value explicitly. */
     function defaultDateFormat() {
         var locale = "";
         try {
@@ -61,10 +50,6 @@
         return value instanceof Date ? value : new Date(value);
     }
 
-    /* #2329 — the suite-wide formatters, available even on pages that load
-       this file without the desktop shell (the quicknote window, the settings
-       deep link). gb-shared.js defines the same three; whichever loads first
-       wins and both read the Settings -> Language preference. */
     if (!window.gbFormatDate) {
         window.gbFormatDate = function (value) {
             var date = toDate(value);
@@ -99,7 +84,6 @@
         formatDateTime: function (date) {
             return formatDate(date, this.dateFormat()) + " " + formatTime(date, this.timeFormat());
         },
-        /* Current time/date as an object, ready to paint into the clock. */
         now: function () {
             var date = new Date();
             return {

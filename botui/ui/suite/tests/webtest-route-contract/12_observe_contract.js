@@ -1,11 +1,3 @@
-/**
- * [BASELINE-OBSERVE] document-vs-router contract facts and duplicate families.
- *
- * Keys are canonical method + path (`:id`, `{id}` and `*id` normalised). A
- * documented route is an `ApiEndpoint` in the auto inventory; a registration is
- * a static `.route(...)` call. Nested routers add their prefix at mount time,
- * so a static "missing" result is a finding, not proof of a runtime 404.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -74,7 +66,6 @@ function familyCount(facts, prefix) {
   return { documented: documented, registered: registered };
 }
 
-// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): DELETE /api/tasks/{id} is now documented without a static registration (9 -> 10). Characterization, not a target.
 test("[BASELINE-OBSERVE] 10 documented entries have no static registration", function () {
   equal(FACTS.missing.length, 10, "documented-without-registration count");
   var sorted = FACTS.missing.slice().sort();
@@ -122,8 +113,6 @@ test("[BASELINE-OBSERVE] 16 duplicate method+path groups, 5 of them documented",
   );
 });
 
-// Re-locked for the reviewed #2537 segment-preview change: one new /api/crm route.
-// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): CRM registrations 94 -> 100 (+6); documented counts and the retired sales tombstone are unchanged. Characterization, not a target.
 test("[BASELINE-OBSERVE] /api/\u0073ales is undocumented with 70 registrations; /api/crm has 60/100", function () {
   var sales = familyCount(FACTS, "/api/" + "sales");
   var crm = familyCount(FACTS, "/api/crm");

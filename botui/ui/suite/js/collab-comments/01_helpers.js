@@ -1,24 +1,5 @@
-/* GBCollabComments — shared threaded-comments panel for every collaboration app
- * (drive, sheet, docs, tasks, calendar, slides, plan...). Backed by the generic
- * REST API at /api/collab/* (threaded comments, @mentions, emoji reactions,
- * presence). This file is app-agnostic: it ships its own styles and only needs
- * a resource_type + resource_id to address a document, cell, task or event.
- *
- * Public API (window.GBCollabComments):
- *   open({ resourceType, resourceId, title, notify })  — open the panel
- *   close()                                            — close + stop heartbeat
- *   post()                                             — submit the composer
- *   mountButton(container, { resourceType, resourceId, label, notify })
- *                                                      — inject a button that opens
- *                                                        the panel for a resource
- *
- * Auth: reads the JWT from localStorage/sessionStorage (gb-access-token) and
- * sends it as a Bearer header. All endpoints are authenticated server-side.
- */
 (function (window, document) {
   "use strict";
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -36,10 +17,6 @@
     if (document.getElementById(CSS_ID)) return;
     var css = [
       "#gb-comments-panel{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:92vw;",
-      // #3052 — a fullscreened app window is pinned at --z-blocker (3000); a
-      // drawer at the same layer lost the tie by DOM order and its composer
-      // became unclickable. --z-top is the documented layer above a blocker
-      // (the command palette already uses it for the same reason).
       "background:#0f172a;border-left:1px solid #334155;z-index:var(--z-top);display:flex;flex-direction:column;",
       "box-shadow:-8px 0 24px rgba(0,0,0,.4);transform:translateX(100%);transition:transform .2s ease;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}",
       "#gb-comments-panel.gbc-open{transform:translateX(0);}",
@@ -96,10 +73,6 @@
     } catch (_) { return ""; }
   }
 
-  /* #2943 — the one scheduler for every poller that calls an authenticated
-   * endpoint. The session check lives here, never in an endpoint caller:
-   * with no token no timer is armed, so an unauthenticated tab issues zero
-   * guaranteed-401 requests. A single localized sign-in hint covers the tab. */
   var pollHintShown = false;
 
   function hasSession() {
@@ -158,9 +131,6 @@
     }).join("");
   }
 
-  // When the panel aggregates child resources (includeChildren), surface the
-  // anchor (e.g. cell A1) of a comment whose resource is nested under the
-  // panel's resource, so users can tell where each comment belongs.
   function anchorBadge(comment) {
     if (!state.includeChildren || !comment.resource_type || comment.resource_type === state.resourceType) return "";
     var suffix = comment.resource_id || "";

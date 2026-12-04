@@ -1,10 +1,4 @@
-/* Player — Drive media list and its filter/search (split from
-   modules/01_player_media.js for the 450-line rule). Loaded right after it;
-   classic scripts share globals, so the playback helpers above stay usable. */
 
-    // #1953 — the sidebar used to load `/api/files/list` through HTMX, but that
-    // endpoint answers JSON, so the player injected raw JSON (or nothing) and
-    // looked broken. List the user's Drive media here and render it ourselves.
     let mediaCache = [];
     let mediaQuery = "";
     let playerBlobUrl = null;
@@ -199,7 +193,6 @@
             hideAllPlayers();
             revokePlayerBlobUrl();
             playerBlobUrl = URL.createObjectURL(new Blob([bytes]));
-            // keep in sync with shared tracker so hideAllPlayers()/switches revoke it
             if (typeof activeBlobUrl !== "undefined") activeBlobUrl = playerBlobUrl;
             currentFile = { path: entry.path, type: entry.kind, name: entry.name };
             var nameEl = document.getElementById("file-name");
@@ -226,11 +219,7 @@
 
     window.filterFiles = filterFiles;
     window.loadMediaList = loadMediaList;
-    // Playlists (and deep links) open a file by path; keeping this on `window`
-    // is also how the JSON guard in openMedia is exercised.
     window.loadFile = loadFile;
-    // The desktop injects app HTML after the page has loaded, so listening for
-    // DOMContentLoaded alone would never fire there.
     if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", loadMediaList);
     } else {

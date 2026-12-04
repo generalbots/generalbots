@@ -1,9 +1,4 @@
 "use strict";
-/* Sheet advanced module: 90_validation_manager — in-app data-validation rule
-   manager (define / list / remove rules, highlight invalid grid cells).
-   Loaded last; plain IIFE, no CDN. With no sheet app present the module is a
-   no-op (only passive listeners). HTMX-safe: every DOM lookup is lazy, so a
-   re-targeted window or replaced grid is re-discovered on demand. */
 (function () {
   var APP_SEL = '[data-gb-app="sheets"], #sheet-app';
   var PANEL_ID = "gb-dv-manager", LAUNCHER_ID = "gb-dv-launcher";
@@ -25,7 +20,7 @@
   }
   function notify(msg, isError) {
     if (typeof window.sheetNotify === "function") { window.sheetNotify(msg, !!isError); return; }
-    try { console[isError ? "error" : "log"](msg); } catch (e) { /* best effort */ }
+    try { console[isError ? "error" : "log"](msg); } catch (e) {   }
   }
   function grid() {
     return (window.SheetCore && typeof window.SheetCore.getGrid === "function")
@@ -180,9 +175,6 @@
   function hookGrid() {
     var g = grid();
     if (!g || !g.bodyInner) return;
-    // An HTMX re-target can swap the grid's bodyInner while keeping the same
-    // grid object. Re-hook when EITHER changes, otherwise the new cell layer
-    // never receives the delegated pointerdown listener (#2474 UAT).
     if (state.grid === g && state.bodyInner === g.bodyInner && g.bodyInner.__gbDvBound) return;
     state.grid = g;
     state.bodyInner = g.bodyInner;

@@ -1,23 +1,3 @@
-/**
- * #2933 follow-up — deterministic static coverage for the chat boot handlers
- * that still exceeded the 100 ms forced-reflow budget: the 182 ms
- * requestIdleCallback handler in messages/10_scroll.js and the 116 ms setTimeout
- * handler in chat-init_a.js.
- *
- * Cases (all literal source assertions, no execution, no browser):
- *   (a) the marker rebuild captures every geometry/label read before its
- *       write-only phase; no layout read survives below the phase boundary;
- *   (b) the idle/timer handlers themselves read no layout, and every focus()
- *       call is confined to one coalesced idle pass;
- *   (c) scroll, resize, mutation and init work is coalesced into one rAF/idle
- *       pass per burst instead of running per event;
- *   (d) non-vacuity: small shipped modules, preserved APIs and guard-pinned
- *       literals from guards 68/74.
- *
- * Reverting the batching, reintroducing a layout read in a boot callback, or
- * un-coalescing a listener flips the matching case to FAIL. No server, browser,
- * cargo or network. The driver owns issue closure and the live Chrome UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -62,7 +42,6 @@ function noLayout(text, label) {
 }
 function countIn(src, needle) { return src.split(needle).length - 1; }
 
-// (a) The 182 ms marker rebuild: one read phase, then a write-only phase.
 h.staticTest("chat marker rebuild batches every DOM read before its write phase", function () {
   var src = h.readRepo(SCROLL);
   var rebuild = span(src, "function gbRefreshScrollbarMarkers() {",
@@ -82,12 +61,10 @@ h.staticTest("chat marker rebuild batches every DOM read before its write phase"
   contains(writePart, "overlay.innerHTML = \"\";", "the overlay is cleared in the write phase");
   contains(writePart, "overlay.appendChild(marker);", "markers are appended in the write phase");
 
-  // innerText forces layout; labels come from textContent captured in the read phase.
   var labelFn = span(src, "function gbMarkerLabel(message) {", "// Marker jumps are user-initiated");
   absent(labelFn, "innerText", "marker labels never read innerText");
   contains(labelFn, "body.textContent", "marker labels use textContent");
 
-  // Live geometry is read only in a user-initiated jump, never during boot.
   var jump = span(src, "function gbMarkerJump(messages, target, top, live) {",
     "/* #2933 — marker rebuild");
   contains(jump, "messages.getBoundingClientRect();", "jump reads container geometry on click");
@@ -96,7 +73,6 @@ h.staticTest("chat marker rebuild batches every DOM read before its write phase"
     "marker clicks delegate to the out-of-band jump helper");
 });
 
-// (b) The idle/timer handlers read no layout; focus lives in one idle pass.
 h.staticTest("chat idle and timer handlers never read layout; focus is coalesced", function () {
   var src = h.readRepo(SCROLL);
   var idle = span(src, "window.gbIdle = function (fn) {", "function scheduleScrollbarMarkers() {");
@@ -131,7 +107,6 @@ h.staticTest("chat idle and timer handlers never read layout; focus is coalesced
   absent(tail, ".focus(", "no inline focus in the refocus timer");
 });
 
-// (c) One rAF/idle pass per burst for markers, live edge, scroll and focus.
 h.staticTest("chat scroll, resize, mutation and init work coalesces into one pass", function () {
   var src = h.readRepo(SCROLL);
   var sync = span(src, "function scheduleMarkerSync() {", "/* #2933 — idle scheduler");
@@ -170,7 +145,6 @@ h.staticTest("chat scroll, resize, mutation and init work coalesces into one pas
   contains(b, "gbScheduleComposerFocus();", "idle refocus reuses the shared focus pass");
 });
 
-// (d) Non-vacuity: small modules, preserved APIs and guard 68/74 literals.
 h.staticTest("incremental chat boot keeps shipped modules, APIs and pinned literals", function () {
   OWNED.forEach(function (path) {
     var src = h.readRepo(path);

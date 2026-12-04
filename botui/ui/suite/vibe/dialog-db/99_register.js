@@ -1,4 +1,3 @@
-/* Vibe Schema dialog — split from vibe/vibe-dialog-db.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__db;
@@ -22,8 +21,6 @@
             M.state = { tables: [], table: null, page: 1, pageSize: 100, cols: [], rows: [], pk: null, env: "production" };
         },
     });
-    // #1408 — a finished Vibe agent run may have changed the schema/data;
-    // reload it when the Database pane is open.
     document.addEventListener('gb:vibe-app-refresh', function () {
         M.loadSchema(false);
     });

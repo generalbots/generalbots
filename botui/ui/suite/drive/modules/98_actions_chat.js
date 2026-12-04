@@ -1,16 +1,3 @@
-/* Drive → "Use in chat" (#2568).
- *
- * The assistant's Drive has a context-menu action that sends a file straight
- * into the conversation; the classic Drive only offered the reverse direction
- * (the chat composer's Drive picker). This module closes that gap: download the
- * file as a Blob, then hand it to the chat composer's existing file input so
- * the normal send path (multi-file payload, staging, preview) is unchanged.
- *
- * The chat app lives in the same desktop document, so when it is already open
- * the composer input is right there. Otherwise the chat deep link is opened and
- * the input is waited for, with a bounded wait so a closed chat never leaves a
- * hanging promise.
- */
 "use strict";
 
 var USE_IN_CHAT_WAIT_MS = 12000;
@@ -67,10 +54,6 @@ function waitForChatComposer(files, deadline) {
     setTimeout(function () { waitForChatComposer(files, deadline); }, USE_IN_CHAT_POLL_MS);
 }
 
-// The chat composer only paints its "📎 name" chip from a `change` listener
-// bound when the chat app boots. Opened lazily from here, that listener can be
-// bound to an earlier instance, so fill the chip when it is still empty — the
-// input itself always carries the file for the send path.
 function revealChatFileChip(files) {
     var chip = document.getElementById("fileChip");
     if (!chip || chip.style.display !== "none" || chip.textContent.trim()) return;
@@ -108,7 +91,6 @@ async function useInChat(path, bucket) {
         try {
             window.openDeepLink("chat");
         } catch (e) {
-            /* the chat may already be the active app */
         }
     }
 

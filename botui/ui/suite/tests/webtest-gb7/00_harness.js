@@ -1,10 +1,3 @@
-/**
- * GB7 Web Automation Test Suite
- * Tests all GB7 features and BBSIA review fixes.
- * Run with: node botui/ui/suite/tests/webtest_gb7.js
- *
- * Shared harness; the tests live in ordered modules under ./webtest-gb7/ (#1731).
- */
 "use strict";
 
 var fs = require("fs");
@@ -50,8 +43,6 @@ function assert(condition, msg) {
 function readFile(relPath) {
   var full = path.join(SUITE_DIR, relPath);
   if (fs.existsSync(full)) return fs.readFileSync(full, "utf8");
-  // #1731 split several chat files into ordered _a/_b modules; older cases
-  // still name the pre-split path. Concatenate the parts so they keep working.
   var ext = path.extname(relPath);
   var stem = relPath.slice(0, relPath.length - ext.length);
   var parts = ["a", "b", "c"].map(function (suffix) {
@@ -66,7 +57,6 @@ function readFile(relPath) {
 function fileExists(relPath) {
   var full = path.join(SUITE_DIR, relPath);
   if (fs.existsSync(full)) return true;
-  // #1731 split chat modules: accept the _a/_b parts as the same source.
   var ext = path.extname(relPath);
   var stem = relPath.slice(0, relPath.length - ext.length);
   return ["a", "b", "c"].some(function (suffix) {

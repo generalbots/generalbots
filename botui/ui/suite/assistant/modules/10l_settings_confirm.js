@@ -1,14 +1,9 @@
 "use strict";
-/**
- * 10l_settings_confirm.js - in-page confirmation banner/dialog and error-code
- * sentences. Split from 10_settings_model.js to stay under the 450-line limit.
- */
 (function () {
 var A = window.GBAssistant;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function t(key){return A._modelShared && A._modelShared.t ? A._modelShared.t(key) : key;}
 
-/* ---- In-page confirm: a banner at the top of the detail tray, or a dialog ---- */
 function inlineConfirm(text, onYes) {
   var A2 = window.GBAssistant;
   var yesLabel = A2 && A2.t ? A2.t("assistant.confirm-continue", "Continue") : "OK";
@@ -45,7 +40,6 @@ function inlineConfirm(text, onYes) {
   overlay.querySelector('[data-act="yes"]').addEventListener("click", function () { close(); onYes(); });
 }
 
-/* Server error code -> sentence. Unknown codes keep the code in brackets. */
 var ERR = { engine_too_old:"errEngineOld", not_enough_memory:"errMemory", runtime_start_failed:"errStart",
   vault_not_enabled:"errVault", vault_write_failed:"errVault", model_not_downloaded:"errNotDownloaded",
   admin_required:"errAdmin", engine_install_failed:"errEngineInstall", engine_integrity_failed:"errEngineDamaged" };

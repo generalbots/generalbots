@@ -1,4 +1,3 @@
-/* Vibe Canvas — split from vibe/vibe-canvas.js for #1731 */
 
 function vibeGoHome() {
 var stepsContainer = document.getElementById("vibeSteps");
@@ -24,8 +23,6 @@ if (emptyState) emptyState.style.display = "none";
 
 nodeIdCounter++;
 meta = meta || {};
-// Only real values are shown — the previous Math.random() estimates
-// fabricated file/time/token counts (removed 2026-08-14).
 var fileCount = meta.estimated_files || meta.files || null;
 var time = meta.estimated_time || meta.time || null;
 var tokens = meta.estimated_tokens || meta.tokens || null;

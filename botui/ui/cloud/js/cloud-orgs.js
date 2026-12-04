@@ -26,7 +26,6 @@ const RES_ITEMS = {
 };
 
 
-// ── Org list ──
 async function loadOrgs() {
   const token = requireAuth();
   try {
@@ -34,7 +33,6 @@ async function loadOrgs() {
     if (!res.ok) { return renderOrgs(); }
     const data = await res.json();
     orgs = data.organizations || [];
-    // Fetch workspace counts per org
     for (const o of orgs) {
       try {
         const wr = await cloudFetch(API + '/organizations/' + o.id + '/workspaces', );
@@ -52,7 +50,7 @@ async function loadOrgs() {
         }
       } catch (_) { o.wsCount = 0; o.resCount = 0; }
     }
-  } catch (_) { /* API unavailable */ }
+  } catch (_) {   }
   renderOrgs();
 }
 
@@ -75,7 +73,6 @@ function renderOrgs() {
   `).join('');
 }
 
-// ── Create org ──
 function showCreateOrg() { document.getElementById('create-org-modal').classList.add('open'); document.getElementById('org-name-input').focus(); }
 function hideCreateOrg() { document.getElementById('create-org-modal').classList.remove('open'); }
 
@@ -97,7 +94,6 @@ async function createOrg() {
   await loadOrgs();
 }
 
-// ── Edit org ──
 function showEditOrg(orgId, name) {
   document.getElementById('edit-org-modal').classList.add('open');
   document.getElementById('edit-org-name-input').value = name;
@@ -121,7 +117,6 @@ async function updateOrg() {
   if (!res.ok) { const d = await res.json(); return gbAlert(d.detail || gbT('cloud-orgs-update-failed', 'Failed to update')); }
   hideEditOrg();
   await loadOrgs();
-  // Re-show detail with updated data
   if (currentOrgId === orgId) showOrgDetail(orgId);
 }
 
@@ -136,7 +131,6 @@ async function deleteOrg(orgId, name) {
   await loadOrgs();
 }
 
-// ── Org detail ──
 async function showOrgDetail(orgId) {
   currentOrgId = orgId;
   const org = orgs.find(o => o.id === orgId) || { name: 'Organization', plan: 'free' };
@@ -155,7 +149,6 @@ async function showOrgDetail(orgId) {
   document.getElementById('org-detail-view').style.display = 'block';
   document.getElementById('page-content').style.display = 'none';
 
-  // store org_id for create workspace
   document.getElementById('ws-list').setAttribute('data-org-id', orgId);
   const bcOrg = document.getElementById('org-breadcrumb-name');
   if (bcOrg) bcOrg.textContent = esc(org.name) + '.gborg';
@@ -183,7 +176,6 @@ async function loadWorkspaces(orgId) {
       el.innerHTML = '<div class="mgmt-empty"><div class="mgmt-empty-icon">📂</div><div>' + escapeHtml(gbT('cloud-orgs-no-workspaces', 'No workspaces in this organization.')) + '<br><button class="btn btn-primary btn-sm" onclick="showCreateWorkspace()" style="margin-top:.75rem">' + escapeHtml(gbT('cloud-orgs-create-first-workspace', 'Create your first workspace')) + '</button></div></div>';
       return;
     }
-    // Fetch resource counts per workspace
     for (const ws of wss) {
       try {
         const rr = await cloudFetch(API + '/organizations/' + orgId + '/workspaces/' + ws.id + '/resources', );
@@ -211,7 +203,6 @@ async function loadWorkspaces(orgId) {
   }
 }
 
-// ── Create workspace ──
 function showCreateWorkspace() { document.getElementById('create-ws-modal').classList.add('open'); document.getElementById('ws-name-input').focus(); }
 function hideCreateWorkspace() { document.getElementById('create-ws-modal').classList.remove('open'); }
 
@@ -235,7 +226,6 @@ async function createWorkspace() {
   await loadWorkspaces(currentOrgId);
 }
 
-// ── Workspace detail / resources ──
 async function showWsDetail(wsId, wsName) {
   currentWsId = wsId;
   const titleEl = document.getElementById('ws-detail-title');
@@ -247,10 +237,9 @@ async function showWsDetail(wsId, wsName) {
   if (bcName) bcName.textContent = wsName + '.gbai';
   const delBtn = document.getElementById('delete-ws-btn');
   if (delBtn) delBtn.onclick = () => deleteWorkspace(wsId);
-  // Open the modal first so a slow/failed resources fetch never blocks the UI
   const modal = document.getElementById('ws-detail-modal');
   if (modal) modal.classList.add('open');
-  try { await loadResources(wsId); } catch (_) { /* resources render separately */ }
+  try { await loadResources(wsId); } catch (_) {   }
 }
 
 function hideWsDetail() { document.getElementById('ws-detail-modal').classList.remove('open'); currentWsId = null; }
@@ -304,7 +293,6 @@ async function deleteWorkspace(wsId) {
   await loadWorkspaces(currentOrgId);
 }
 
-// ── Assign resource ──
 function showAssignResource() {
   document.getElementById('assign-res-modal').classList.add('open');
   updateResourceItems();
@@ -336,7 +324,6 @@ async function confirmAssignResource() {
 function esc(s) { if (!s) return ''; const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 function jesc(s) { if (!s) return ''; return esc(s).replace(/'/g,"\\'").replace(/"/g,'&quot;'); }
 
-// ── Init ──
 document.addEventListener('DOMContentLoaded', () => {
   const email = localStorage.getItem('management_email') || '';
   const emailEl = document.getElementById('sidebar-email');

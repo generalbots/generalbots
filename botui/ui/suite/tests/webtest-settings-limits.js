@@ -1,14 +1,3 @@
-/**
- * Offline static guard for the Settings "Usage & limits" port (from gbgov's
- * 00_engine_names.js + 10k_limits_refresh.js / 10i_settings_limits.js).
- *
- * Run with: node botui/ui/suite/tests/webtest-settings-limits.js
- *
- * Loads the two shipped modules in a VM sandbox (no browser, no HTTP) and
- * checks the shared engine vocabulary and the pure limit helpers. Then scans
- * the wiring in index.html and proves every i18n key used by the port exists
- * in all eight locale catalogs. No runtime PASS is fabricated.
- */
 "use strict";
 
 var fs = require("fs");
@@ -29,8 +18,6 @@ function check(name, condition, detail) {
 function read(rel) { return fs.readFileSync(rel, "utf8"); }
 function lines(rel) { return read(rel).split(/\r?\n/).length; }
 
-/* A gbT stub that records keys and returns the English fallback (or the key
-   when no fallback is given) so pure helpers are deterministic. */
 function gbT(keys) {
   return function (key, fallback) {
     keys.push(key);
@@ -89,7 +76,6 @@ if (L) {
   check("kind map has four engines", JSON.stringify(Object.keys(L.KIND).sort()) === JSON.stringify(["acp", "free", "local", "own_key"]));
 }
 
-/* Wiring in index.html and the partial. */
 var index = read(path.join(SETTINGS, "index.html"));
 check("index loads engine vocabulary", index.indexOf("/suite/settings/settings-engine-names.js") >= 0);
 check("index loads limits module", index.indexOf("/suite/settings/settings-limits.js") >= 0);
@@ -101,7 +87,6 @@ check("partial owns limits-section", partial.indexOf('id="limits-section"') >= 0
 var model = read(path.join(SETTINGS, "settings-model.js"));
 check("model panel delegates to shared vocabulary", model.indexOf("GBSettingsEngineNames") >= 0 && model.indexOf('names.engineName(id, "detail")') >= 0);
 
-/* File size gate (450 lines) and no panics / CDN in the new files. */
 ["settings-engine-names.js", "settings-limits.js", "settings-limits.css", "partials/17_limits.html"].forEach(function (rel) {
   var file = path.join(SETTINGS, rel);
   check("under 450 lines: " + rel, lines(file) < 450, String(lines(file)));
@@ -109,7 +94,6 @@ check("model panel delegates to shared vocabulary", model.indexOf("GBSettingsEng
   check("no CDN link: " + rel, !/(https?:)?\/\/(cdn|unpkg|jsdelivr)/i.test(src));
 });
 
-/* Every i18n key used by the port must exist in all eight catalogs. */
 var used = {};
 function collect(src) {
   var re = /["']((?:(?:lim|eng|mdl)-[a-z0-9-]+|settings-limits))["']/g;

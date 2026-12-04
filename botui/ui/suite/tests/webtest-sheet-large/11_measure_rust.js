@@ -1,11 +1,3 @@
-/**
- * [BASELINE-OBSERVE] characterizations of the shipped botserver XLSX path.
- *
- * Facts here are read from source only. No timing, RSS, transfer size or HTTP
- * status is measured: those need a running server and belong to a browser/CI
- * gate. A few observations contradict the issue's 2025 code snapshot; those
- * are recorded with h.finding() and never patched here.
- */
 "use strict";
 
 var h = require("./00_harness");

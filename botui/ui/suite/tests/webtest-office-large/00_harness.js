@@ -1,15 +1,3 @@
-/**
- * Core harness for the #2534 offline Office large-file readiness audit.
- *
- * Reads shipped source only. Records three outcome classes:
- *   PASS - a capability is present and its evidence anchor was found in source.
- *   GAP  - a capability is missing; an explicit anchor documents the absence.
- *   FAIL - a probe itself could not be verified (stale anchor / broken probe).
- *
- * A GAP is a determinate, honest finding and does NOT fail the run. A FAIL means
- * the audit's own assumptions broke and must be fixed. No server, browser,
- * cargo, RSS/timing or byte measurement is fabricated here.
- */
 "use strict";
 
 var fs = require("fs");
@@ -46,11 +34,6 @@ function src(relPath) {
   return SRC_CACHE[relPath];
 }
 
-/**
- * Return a concrete file:line reference for the first line matching `pattern`.
- * Throws when the anchor is gone so a stale GAP/PASS is surfaced as FAIL rather
- * than silently reported. `pattern` is a regular-expression source string.
- */
 function findLine(relPath, pattern) {
   var text = src(relPath);
   assert(text.length > 0, "evidence file missing: " + relPath);
@@ -68,7 +51,6 @@ function ref(evidence) {
   return evidence.file + ":" + evidence.line;
 }
 
-/** Count lines in `relPath` matching `pattern` (0 expected for absence claims). */
 function countLines(relPath, pattern) {
   var text = src(relPath);
   if (!text) return 0;
@@ -83,10 +65,6 @@ function record(kind, name, detail) {
   else FAIL += 1;
 }
 
-/**
- * Register one matrix cell. `verify` must assert any anchors it relies on;
- * the matrix cell is recorded only after verification succeeds.
- */
 function matrixCell(app, capability, status, verify, evidence, note) {
   try {
     verify();
@@ -105,7 +83,6 @@ function matrixCell(app, capability, status, verify, evidence, note) {
   record(status, app + " / " + capability, (evidence ? ref(evidence) + " - " : "") + (note || ""));
 }
 
-/** Deterministic vm context; ordered shipped IIFEs run verbatim. */
 function loadModules(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {

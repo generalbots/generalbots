@@ -1,5 +1,4 @@
 "use strict";
-/* #2175 — progressive row streaming for database app. */
 (function () {
   function apply(payload) {
     var tbody = document.querySelector("#db-results tbody, .db-grid tbody, table.results tbody");

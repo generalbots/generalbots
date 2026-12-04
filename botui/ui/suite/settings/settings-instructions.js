@@ -1,9 +1,5 @@
 "use strict";
 
-// Settings → Custom instructions (#2568). Per-user instructions injected into
-// the system prompt; the same text the assistant shell edits, through
-// GET/PUT /api/settings/custom-instructions. Not admin-gated: every user owns
-// their own instructions, so the API scopes them by the authenticated user.
 (function () {
   var MAX = 1500;
   var state = { data: { about: "", response: "", enabled: true }, busy: false };
@@ -161,7 +157,6 @@
       try {
         previousHook(section);
       } catch (e) {
-        /* an earlier hook is optional */
       }
     }
     if (section === "instructions") window.loadInstructionsPanel();

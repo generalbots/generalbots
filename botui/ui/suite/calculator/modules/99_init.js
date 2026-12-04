@@ -1,7 +1,5 @@
 "use strict";
 
-// Calculator app bootstrap (suite/calculator). The window manager re-runs
-// this script on every open, so init is idempotent per DOM.
 
 (function (app) {
   function init() {

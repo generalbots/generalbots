@@ -1,9 +1,3 @@
-/**
- * Core harness for the #2515 mobile-office offline suite.
- *
- * Ordered modules, counters, assertions, shared-vm loader and report. A local
- * logger is used because the browser-side gbLog global is absent in Node.
- */
 "use strict";
 
 var fs = require("fs");
@@ -61,7 +55,6 @@ function sourceLacks(relPath, pattern, msg) {
   assert(!new RegExp(pattern).test(readFile(relPath)), msg || relPath + " must not contain " + pattern);
 }
 
-/** Load several ordered scripts into ONE fresh vm context. */
 function loadModules(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {

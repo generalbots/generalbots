@@ -1,19 +1,9 @@
 "use strict";
-/**
- * 06_drive.js - Native Drive file browser: state, API, shell, rendering.
- *
- * Split partner: 06a_drive_actions.js (upload, rename, delete, download,
- * preview, search, create-folder, context menu).
- *
- * Scope: user's own file space (scope "user"). The person never sees the
- * local Windows file system or the assistant's package files.
- */
 (function () {
     var A = window.GBAssistant;
     var I = window.GBIcon || function () { return ""; };
     var API = "/api/files";
 
-    /* ---- Shared Drive state (exposed to 06a via window.GBDrive) ---- */
     var D = window.GBDrive = {
         bucket: "", path: "", scope: "user",
         files: [], sort: { col: "name", asc: true },
@@ -21,7 +11,6 @@
         ctxEl: null, dragCount: 0, API: API
     };
 
-    /* ---- Helpers (shared) ---- */
     D.esc = function (s) {
         return String(s == null ? "" : s)
             .replace(/&/g, "&amp;").replace(/</g, "&lt;")
@@ -29,7 +18,6 @@
     };
     var esc = D.esc;
 
-    /* Non-blocking toast (replaces native alert) */
     D.showToast = function (msg, type) {
         var el = document.getElementById("gbDrvToast");
         if (el) el.remove();
@@ -65,10 +53,7 @@
         return name.split(".").pop().toLowerCase();
     };
 
-    /* ---- JSON request via A.apiFetch ---- */
     D.req = function (path, opts) {
-        /* Add a 10 s abort timeout so the UI does not hang when storage is
-           unreachable and the server takes a long time to respond. */
         var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
         var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 10000) : null;
         if (ctrl) {
@@ -82,7 +67,6 @@
                     var msg = (body && (body.message || body.error)) || "HTTP " + r.status;
                     var err = new Error(msg);
                     err.status = r.status;
-                    /* Detect storage-down from common server error patterns */
                     if (r.status >= 500 ||
                         (msg && (msg.indexOf("onnect") >= 0 ||
                                  msg.indexOf("storage") >= 0 ||
@@ -99,9 +83,6 @@
             });
         }).catch(function (e) {
             if (timer) clearTimeout(timer);
-            /* Network failures (fetch itself throws) or abort: storage likely
-               down. Wrap in a new Error because native errors (AbortError)
-               have a read-only message property. */
             if (!e.status) {
                 var wrapped = new Error(A.t("drive.storage-unavailable",
                     "O armazenamento está indisponível no momento."));
@@ -112,7 +93,6 @@
         });
     };
 
-    /* ---- Sort ---- */
     D.sortFiles = function (files) {
         var col = D.sort.col;
         var asc = D.sort.asc;
@@ -179,9 +159,6 @@
         });
     };
 
-    /* ================================================================
-       Navigate / refresh
-       ================================================================ */
     D.navigateTo = function (path) {
         D.path = path || "";
         D.selected = null;
@@ -213,9 +190,6 @@
             });
     };
 
-    /* ================================================================
-       View switching
-       ================================================================ */
     A.switchView = function (view) {
         A.currentView = view;
         document.body.dataset.screen = view;
@@ -241,9 +215,6 @@
         if (view === "settings" && typeof A.renderSettings === "function") A.renderSettings();
     };
 
-    /* ================================================================
-       Load Drive (first time)
-       ================================================================ */
     function loadDrive() {
         var container = document.getElementById("gbDriveContainer");
         if (!container) return;
@@ -254,9 +225,6 @@
 
     D.inboxMode = false;
 
-    /* ================================================================
-       Breadcrumb
-       ================================================================ */
     D.renderBreadcrumb = function () {
         var el = document.getElementById("gbDrvBreadcrumb");
         if (!el) return;
@@ -283,22 +251,17 @@
         };
     };
 
-    /* ================================================================
-       File list rendering
-       ================================================================ */
     D.renderFileList = function () {
         var list = document.getElementById("gbDrvList");
         if (!list) return;
         D.renderBreadcrumb();
 
-        /* Detect whether any file has a usable date */
         var hasAnyDate = false;
         for (var d = 0; d < D.files.length; d++) {
             if (D.files[d].modified) { hasAnyDate = true; break; }
         }
         D.hasDateColumn = hasAnyDate;
 
-        /* Toggle date column visibility */
         var header = document.getElementById("gbDrvColHeader");
         var container = document.getElementById("gbDriveContainer");
         if (container) {
@@ -306,7 +269,6 @@
             container.classList.toggle("gb-drv-empty", D.files.length === 0);
         }
 
-        /* Update column headers */
         if (header) {
             var btns = header.querySelectorAll("[data-col]");
             for (var j = 0; j < btns.length; j++) {
@@ -388,7 +350,6 @@
         }
     };
 
-    /* Context menu close (shared with 06a) */
     D.closeCtx = function (restoreFocus) {
         if (!D.ctxEl) return;
         if (D.ctxTrigger) {
@@ -400,9 +361,6 @@
         D.ctxTrigger = null;
     };
 
-    /* ================================================================
-       Navigation bindings
-       ================================================================ */
     A.initNavigation = function () {
         var navItems = document.querySelectorAll(".gb-nav-item[data-view]");
         for (var i = 0; i < navItems.length; i++) {

@@ -1,5 +1,3 @@
-/* General Bots content script — module 3/5: input handling, grammar and auto-reply
-   Split from botplugin/content.js for #1731. Loaded third by manifest.json. */
 (function () {
   "use strict";
 

@@ -1,12 +1,4 @@
 "use strict";
-/**
- * 12a_block_kinds.js - One renderer per activity kind.
- *
- * Shapes come from botserver pipeline/activity.rs. `file_generated` and
- * `task_scheduled` have no server event yet: they render when an event with
- * that kind arrives (summary: name, size, drive_path, detail / name, when,
- * does, where) and are otherwise unused.
- */
 (function () {
 var A = window.GBAssistant;
 var B = A._blk;
@@ -37,9 +29,6 @@ A.blockThinking = function (evOrElapsed, reasoning) {
         bodyHtml: reason ? '<div class="gb-block-prose">' + esc(reason) + '</div>' : "" });
 };
 
-/* How much of an attachment was read. A pasted text: the length the shell
-   pasted. The server's count stops at READ_COUNT_CAP, so an untruncated
-   read at the cap is the whole text, not a cut one. */
 var READ_COUNT_CAP = 12000;
 function readText(s, name) {
     var size = s.size || s.size_bytes || 0;
@@ -62,8 +51,6 @@ A.blockAttachmentRead = function (ev) {
     }
     var noText = ev.status === "completed" && !s.chars_read && !s.seen_by_model;
     var name = s.name || s.file || "";
-    /* An image that did not go to the model as a picture and had no text the
-       recognizer could read: the engine does not see images. */
     var image = /^image\//i.test(s.type || s.content_type || "") || /\.(png|jpe?g|gif|webp|bmp|tiff?)$/i.test(name);
     var noTextNote = image
         ? t("Este motor não vê imagens e o texto da imagem não pôde ser lido",
@@ -108,8 +95,6 @@ A.blockDriveSearch = function (ev) {
         status: B.mapStatus(ev.status), activityId: ev.id, bodyHtml: items.length ? fileRows(items) : "" });
 };
 
-/* A file read from the Drive by the assistant (not an attachment). The
-   server sends the command name today; name, size and lines when present. */
 A.blockDriveRead = function (ev) {
     var s = sum(ev);
     var name = s.name || s.path || s.file || "";
@@ -177,7 +162,6 @@ A.blockError = function (ev) {
     return el;
 };
 
-/* A file the assistant produced (workspace or Drive). No server event yet. */
 A.blockFileGenerated = function (ev) {
     var s = sum(ev);
     var name = s.name || s.file || "";
@@ -199,7 +183,6 @@ A.blockFileGenerated = function (ev) {
     return el;
 };
 
-/* A recurring task the assistant set up. No server event yet. */
 A.blockTaskScheduled = function (ev) {
     var s = sum(ev);
     return block({ kind: "schedule", icon: "clock", title: t("Tarefa agendada", "Scheduled task"),
@@ -209,7 +192,6 @@ A.blockTaskScheduled = function (ev) {
             (s.where ? row(t("Onde", "Where"), s.where) : "") });
 };
 
-/* Unknown kind: generic step block */
 A.blockGeneric = function (ev) {
     var s = sum(ev);
     return block({ kind: "generic", icon: "info", title: ev.kind || t("Etapa", "Step"),

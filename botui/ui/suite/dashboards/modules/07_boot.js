@@ -1,8 +1,4 @@
-/* Dashboards app — split from dashboards/dashboards.js for #1731 */
 
-  // =============================================================================
-  // UTILITIES
-  // =============================================================================
 
   function dashEscapeHtml(value) {
     if (window.GBShared && window.GBShared.html) return window.GBShared.html.escape(value);
@@ -52,15 +48,10 @@
     setTimeout(function () { notification.remove(); }, 3000);
   }
 
-  // =============================================================================
-  // EXPORT TO WINDOW
-  // =============================================================================
 
-  // Create Dashboard Modal
   window.showCreateDashboardModal = showCreateDashboardModal;
   window.closeCreateDashboardModal = closeCreateDashboardModal;
 
-  // Dashboard Viewer
   window.openDashboard = openDashboard;
   window.closeDashboardViewer = closeDashboardViewer;
   window.refreshDashboard = refreshDashboard;
@@ -71,22 +62,17 @@
   window.duplicateDashboard = duplicateDashboard;
   window.deleteDashboard = deleteDashboard;
 
-  // Data Sources
   window.showAddDataSourceModal = showAddDataSourceModal;
   window.closeAddDataSourceModal = closeAddDataSourceModal;
   window.testDataSourceConnection = testDataSourceConnection;
   window.removeDataSource = removeDataSource;
 
-  // Widgets
   window.showAddWidgetModal = showAddWidgetModal;
   window.closeAddWidgetModal = closeAddWidgetModal;
   window.selectWidgetType = selectWidgetType;
   window.editWidget = editWidget;
   window.removeWidget = removeWidget;
 
-  // =============================================================================
-  // INITIALIZE
-  // =============================================================================
 
   if (document.readyState === "loading") {
     (function(){ var __cb = init; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

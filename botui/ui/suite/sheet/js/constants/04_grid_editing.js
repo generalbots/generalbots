@@ -1,5 +1,4 @@
 "use strict";
-/* sheet grid editing — selection, keyboard, cell writes and formatting */
 
 (function () {
   var D = window.SheetDefaults;
@@ -15,7 +14,6 @@
     return typeof window.gbT === "function" ? (window.gbT(key, fallback) || fallback) : fallback;
   }
 
-  // Existing role=status / aria-live=polite region on the grid (03a_grid_a11y.js).
   function announce(grid, message) {
     if (grid && typeof grid.announce === "function") {
       grid.announce(message, true);
@@ -81,14 +79,11 @@
     positionSelectionOverlay.call(this, row, col);
     updateFormulaBar(this);
     if (!preventScroll) this.ensureVisible(row, col);
-    // Focus the cell element so keyboard events reach it
     var cellEl = this.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
     if (cellEl) cellEl.focus({preventScroll: true});
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
       window.GBCollab.sendCursor(row, col);
     }
-    // #3050 — when the grid loses focus, clear the remote cursor instead of
-    // leaving it painted on the collaborator's screen forever.
     if (this.bodyInner && (this.__blurWiredFor !== this.bodyInner)) {
       this.__blurWiredFor = this.bodyInner;
       var grid = this;
@@ -125,7 +120,6 @@
     if (cell.dataset.formula) {
       cell.textContent = cell.dataset.formula;
     }
-    // Focus and place cursor at end
     var range = document.createRange();
     var sel = window.getSelection();
     range.selectNodeContents(cell);
@@ -138,7 +132,6 @@
   VirtualGrid.onCellBlur = function (e) {
     var self = this;
     var cell = e.target;
-    // Only process if this cell was being edited
     if (self.editingCell !== cell) return;
     self.editingCell = null;
     cell.contentEditable = "false";
@@ -162,8 +155,6 @@
     D.SheetAPI.updateCell(ref, val, self.instance || self).then(function (res) {
       if (res && res.success) {
         self.lastRenderedRange = null;
-        // #2459 — the edit's dependents are recalculated server-side and arrive
-        // in the range response; mark completion once they are on screen.
         self.requestRange(D.markSheetRecalc);
         if (typeof self.onCellValueChanged === "function") {
           var dstRow = parseInt(cell.dataset.row, 10);
@@ -172,8 +163,6 @@
         }
         return;
       }
-      // A rejected edit used to stay on screen as if saved. Restore the
-      // previous text and say so in the toast and the a11y live region.
       cell.textContent = origVal;
       const message = (res && res.error) || tr("status-error", "Error");
       if (window.sheetNotify) window.sheetNotify(message, true);
@@ -189,8 +178,6 @@
     }
   };
 
-  // The complete keyboard map lives in 04a_grid_keyboard.js (loaded next) so
-  // this file stays focused on writes/selection and under the 450-line limit.
   VirtualGrid.onCellKeyDown = function (e) {
     if (typeof this.handleGridKeyDown === "function") {
       return this.handleGridKeyDown(e, this);
@@ -222,15 +209,12 @@
     sel.addRange(range);
   };
 
-  // Format the currently selected cell with given style properties
   VirtualGrid.formatSelectedCell = function (styleProps) {
     var row = this.selectedRow;
     var col = this.selectedCol;
     if (row == null || col == null) return Promise.resolve(null);
     var self = this;
     var inst = self.instance || (D.getActiveSheetInstance && D.getActiveSheetInstance());
-    // #2155 SHEET-09 — apply the style to the WHOLE selection, not just the
-    // anchor cell, so "bold + 16pt across A1:E1" styles every covered cell.
     var startRow = row;
     var startCol = col;
     var endRow = row;
@@ -244,7 +228,7 @@
         endRow = Math.max(typeof sel.endRow === "number" ? sel.endRow : row, row);
         endCol = Math.max(typeof sel.endCol === "number" ? sel.endCol : col, col);
       }
-    } catch (e) { /* selection is optional; fall back to the anchor cell */ }
+    } catch (e) {   }
     var spanRows = Math.max(endRow - startRow + 1, 1);
     var spanCols = Math.max(endCol - startCol + 1, 1);
     return fetch("/api/sheet/format", {
@@ -260,8 +244,6 @@
         style: styleProps
       })
     }).then(function (r) { return r.json(); }).then(function () {
-      // Update local cell data and re-render every covered cell so a range
-      // format shows immediately instead of only on the anchor cell.
       for (var r2 = startRow; r2 <= endRow; r2++) {
         for (var c2 = startCol; c2 <= endCol; c2++) {
           var key = r2 + "," + c2;
@@ -277,7 +259,6 @@
     }).catch(function () { return null; });
   };
 
-  // sync proto for per-window instances (#2270)
   var D2 = window.SheetDefaults;
   for (var _k4 in VirtualGrid) {
     if (typeof VirtualGrid[_k4] === "function") D2.GridProto[_k4] = VirtualGrid[_k4];

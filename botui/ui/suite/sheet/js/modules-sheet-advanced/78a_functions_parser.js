@@ -1,7 +1,4 @@
 "use strict";
-/* Issue #2434 - tokenizer and recursive-descent parser for local formulas.
- * The parser never throws: malformed input becomes a #VALUE! node so a broken
- * formula cannot take down the preview. */
 (function () {
   var ERROR_RE = /^#(DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!)/;
   var CELL_RE = /^\$?[A-Za-z]{1,3}\$?[1-9][0-9]*$/;
@@ -149,8 +146,6 @@
     return left;
   };
 
-  /* Excel precedence: a sign binds to the value before ^ and ^ is evaluated
-   * left to right, so -2^2 = 4 and 2^3^2 = 64. */
   Parser.prototype.power = function () {
     var left = this.signed();
     while (this.peekOp("^")) {

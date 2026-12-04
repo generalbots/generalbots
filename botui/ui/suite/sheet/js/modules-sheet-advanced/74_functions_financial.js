@@ -1,8 +1,4 @@
 "use strict";
-/* Issue #2434 - financial function family for the local Sheets preview.
- * Rates match Excel to ~1e-9 on the standard vectors in the offline harness.
- * Every function receives raw evaluated arguments and returns a number or an
- * Excel error value. */
 (function () {
   var E = window.SheetFormulaErrors;
   var TOL = 1e-11;

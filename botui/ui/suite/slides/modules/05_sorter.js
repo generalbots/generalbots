@@ -1,12 +1,4 @@
 "use strict";
-/* slides sorter — reorder slides and persist the new order (#1748).
- *
- * The panel is loaded into #slides-modal-container by the toolbar. Items keep
- * their original index in `data-index`; the visual order is the DOM order, so
- * saving walks `.sl-sorter-item` and posts that list as `slide_order`.
- * The server used to render a static hx-vals `order` string, which the typed
- * API (ReorderSlidesRequest) ignored — the request must be JSON.
- */
 (function () {
   var dragItem = null;
 
@@ -87,7 +79,6 @@
       });
   }
 
-  // Up/down buttons (fallback/reliable path) and Save.
   document.addEventListener("click", function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
@@ -107,7 +98,6 @@
     }
   });
 
-  // HTML5 drag reordering; the DOM order is the source of truth.
   document.addEventListener("dragstart", function (event) {
     var item = event.target.closest ? event.target.closest(".sl-sorter-item") : null;
     if (!item || !item.closest("#slide-sorter-panel")) return;
@@ -144,7 +134,6 @@
     if (root) syncLabels(root);
   });
 
-  // The fragment is swapped in after page load; label the initial order.
   document.addEventListener("htmx:afterSwap", function () {
     var root = panel();
     if (root) syncLabels(root);

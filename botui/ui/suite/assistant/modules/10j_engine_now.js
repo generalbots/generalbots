@@ -1,12 +1,4 @@
 "use strict";
-/**
- * 10j_engine_now.js - The engine the chat sends the next message to, the one
- * the composer's model button names (A.selectedModel, else A.defaultModel):
- * its kind, where the text goes, the privacy level and what it can do in this
- * version. Settings > Modelo draws "Motor em uso" from it (10c) and redraws
- * that card in place whenever the choice changes: on the page, in the
- * composer's menu or through the engine confirm's "Continuar".
- */
 (function () {
 var A = window.GBAssistant;
 function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
@@ -15,7 +7,6 @@ function S() { return A._modelShared || {}; }
 function st(key, fallback) { return S().t ? S().t(key) : fallback; }
 function isWindows() { return /Windows/i.test(navigator.userAgent || ""); }
 
-/* Hosts whose models receive pictures (botllm::media_parts::sees_images). */
 var SEEING = ["anthropic.com", "openai.com", "x.ai", "googleapis.com"];
 function sees(host) {
   var h = String(host || "").toLowerCase().replace(/:\d+$/, "");
@@ -29,7 +20,6 @@ function scopeOf(host) {
   return "external";
 }
 
-/* /api/llm/accounts names the host of each key; read once, again on demand. */
 var accountHosts = null, hostsAsked = false;
 function loadHosts() {
   hostsAsked = true;
@@ -39,7 +29,6 @@ function loadHosts() {
   }).catch(function () { accountHosts = accountHosts || {}; }).then(redraw);
 }
 
-/** The engine in use: {value, name, kind, dest, host, scope, level, agent}. */
 function describe(cfg) {
   var value = A.selectedModel || A.defaultModel || (cfg && cfg.model) || "";
   var name = (A.shortModelName ? A.shortModelName(value) : value) || "—";
@@ -64,7 +53,6 @@ function describe(cfg) {
   return { value: value, name: name.replace(/\.gguf$/i, ""), kind: mode, dest: mode === "local" ? "" : host, host: host, scope: scope, level: level };
 }
 
-/** The privacy sentence of an engine, already escaped. */
 function privacy(info) {
   if (info.scope === "machine") { return esc(st("privLocal", tr("Suas conversas ficam neste computador. Nada é enviado para fora.", "Your conversations stay on this computer. Nothing is sent outside."))); }
   if (info.scope === "network") { return esc(st("privNet", "%h").replace("%h", info.host)); }
@@ -76,7 +64,6 @@ function privacy(info) {
   return info.kind || info.host ? '<span class="gb-set-external-warn">' + esc(text) + '</span>' : '';
 }
 
-/** What the engine does in this version: [kind ("yes"|"part"|"no"), label, reason]. */
 function caps(info) {
   var k = info.kind, acp = k === "acp", local = k === "local";
   var eyes = acp || ((k === "own_key" || k === "free") && sees(info.host));
@@ -101,7 +88,6 @@ function caps(info) {
   return out;
 }
 
-/* ---- Live redraw of Settings > Modelo ---- */
 var drawn = "";
 function panel() { return document.querySelector('#gbSetPanel[data-section="model"]'); }
 function redraw() {

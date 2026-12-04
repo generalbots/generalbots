@@ -1,22 +1,3 @@
-/**
- * [STATIC] deterministic coverage for the #2435 recalc budget guard and the
- * recalc duration metric hook. Every case reads real shipped Rust source as
- * text and FAILS if a contract regresses: no runtime claim, no server, no
- * browser, no cargo.
- *
- * Covered contracts:
- *   (a) both the single-cell edit and the paste paths preflight the cascade
- *       BEFORE any cell is mutated, and an over-budget refusal is an HTTP 400
- *       with a fixed, actionable message
- *   (b) the estimate is priced from WorkbookTier::classify +
- *       MemoryBudget::for_tier and refuses work that exceeds the tier budget
- *   (c) successful recalcs record a real measured duration through
- *       record_office_recalc_optional with app="sheet" and no PII labels
- *   (d) pure unit tests pin refusal, within-budget and saturation behaviour
- *
- * Assertions are literal source substrings: removing any hook or test makes
- * the matching case FAIL. No user-facing UI string is introduced by this file.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -27,7 +8,6 @@ var BUDGET = "botserver/crates/botsheet/src/scale/budget.rs";
 var SCALE_TESTS = "botserver/crates/botsheet/src/scale/tests.rs";
 var COLLECT = "botserver/crates/botcore/src/shared/analytics/collect.rs";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(
     h.readRepo(relPath).indexOf(needle) !== -1,
@@ -35,7 +15,6 @@ function contains(relPath, needle, msg) {
   );
 }
 
-/** Return the exact source span between two markers (exclusive of the end). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -45,7 +24,6 @@ function between(relPath, startMarker, endMarker) {
   return src.slice(start, end);
 }
 
-/** Assert `before` occurs strictly earlier than `after` inside a source span. */
 function ordered(span, before, after, msg) {
   var first = span.indexOf(before);
   var second = span.indexOf(after);
@@ -54,8 +32,6 @@ function ordered(span, before, after, msg) {
     "> in <" + span.slice(0, 120) + ">");
 }
 
-// (a) Both mutating handlers price the cascade before writing any cell. The
-//     guard maps an estimate failure to a fixed HTTP 400 JSON body.
 h.staticTest("Sheet edit and paste preflight the cascade before mutating; refusal is HTTP 400", function () {
   var edit = between(CELL_OPS, "pub async fn handle_update_cell(", "sheet.updated_at = Utc::now();");
   ordered(edit,
@@ -88,7 +64,6 @@ h.staticTest("Sheet edit and paste preflight the cascade before mutating; refusa
     "paste reuses the same preflight helper, not a private copy");
 });
 
-// (b) The price comes from the tier model, not an arbitrary constant.
 h.staticTest("Recalc estimate is priced from the workbook tier budget and refuses over-budget work", function () {
   var guard = between(CELL_OPS, "pub(crate) fn guard_recalc_budget(", "/// Count formulas reachable");
   h.assert(guard.indexOf("let budget = MemoryBudget::for_tier(WorkbookTier::classify(cells, total_formulas));") !== -1,
@@ -114,8 +89,6 @@ h.staticTest("Recalc estimate is priced from the workbook tier budget and refuse
     "preflight delegates to the budget guard :: <" + preflight + ">");
 });
 
-// (c) A successful recalc records a genuinely measured duration under a
-//     sanitized, PII-free label; (d) pure tests pin the scale primitives.
 h.staticTest("Successful recalcs record measured, PII-safe duration with refusal/budget tests", function () {
   [
     { path: CELL_OPS, start: "pub async fn handle_update_cell(", kind: "edit" },

@@ -1,9 +1,4 @@
 "use strict";
-/* MathLite — minimal local LaTeX → MathML/HTML converter
- * Supports: \frac, \sqrt, ^{}, _{}, \sum, \int, \prod, Greek letters, operators, parentheses
- * Output: inline HTML with semantic <span> tags (no MathML dependency)
- * For rendering to canvas, use MathLite.toText() or MathLite.toHTML().
- */
 (function (window) {
   const GREEK = {
     ALPHA: "α", BETA: "β", GAMMA: "γ", DELTA: "δ", EPSILON: "ε", ZETA: "ζ",

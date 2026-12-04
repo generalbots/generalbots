@@ -1,6 +1,4 @@
-/* Dialog Designer — split from suite/designer.js for #1731 */
 
-// Context Menu
 function initContextMenu() {
     const canvas = document.getElementById('canvas');
     const contextMenu = document.getElementById('context-menu');
@@ -30,7 +28,6 @@ function hideContextMenu() {
     }
 }
 
-// Context Menu Actions
 function duplicateNode() {
     if (!state.selectedNode) return;
     const node = state.nodes.get(state.selectedNode);
@@ -47,7 +44,6 @@ function duplicateNode() {
     hideContextMenu();
 }
 
-// Status Bar
 function updateStatusBar() {
     const nodeCount = document.getElementById('node-count');
     const connCount = document.getElementById('connection-count');
@@ -55,7 +51,6 @@ function updateStatusBar() {
     if (connCount) connCount.textContent = state.connections.length + ' connections';
 }
 
-// Zoom Controls
 function zoomIn() {
     state.zoom = Math.min(state.zoom + 0.1, 2);
     updateCanvasTransform();
@@ -68,7 +63,6 @@ function zoomOut() {
     updateZoomDisplay();
 }
 
-// Modal Management
 function showModal(id) {
     const modal = document.getElementById(id);
     if (modal) {

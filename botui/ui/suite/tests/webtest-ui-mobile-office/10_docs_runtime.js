@@ -1,10 +1,3 @@
-/**
- * RUNTIME assertions for the REAL docs/modules/19_mobile.js IIFE (#2515).
- *
- * Each test executes shipped code in a fresh fixture. Nothing here reimplements
- * the drawer, tap-to-caret or revealCaret logic; fixtures only feed events and
- * observe the resulting classes, attributes, focus calls and scroll offsets.
- */
 "use strict";
 
 var h = require("./00_harness");

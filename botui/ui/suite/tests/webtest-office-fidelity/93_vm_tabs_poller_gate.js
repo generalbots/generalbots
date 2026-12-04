@@ -1,26 +1,3 @@
-/**
- * #2967 — deterministic static guard for the VM tabs 401 flood fix.
- *
- * A signed-in admin sweep saw 203 GET /api/browser/vm/<vm>/tabs -> 401 events
- * across ~20 apps. The Browser app's tab-strip module armed a raw setInterval
- * that survived `gb-window-close`: closing the window detached the app root but
- * left the timer alive, so every subsequently opened app kept polling. The
- * poller also fell back to "default" when /api/agent/vm/status reported no VM,
- * and pre-attached a stale storage token that the central fetch interceptor
- * deliberately refuses to overwrite — a guaranteed 401.
- *
- * The fix has three halves, all pinned here:
- *   (1) owning-app gate — every poll re-checks the Browser root is connected;
- *   (2) Agent-VM gate — no VM / no session means no timer and no request;
- *   (3) canonical token — window.getGBAccessToken() is the only credential.
- * Both shipped VM tab modules (Browser app + desktop headless page) are covered.
- *
- * Non-vacuity: GB_VM_TABS_PROBE_ROOT may point at a /tmp tree holding a mutated
- * copy of vm-tabs.js (raw setInterval restored) — the owning-app case then FAILS.
- *
- * No server, browser, cargo or i18n change is involved; the driver owns live
- * UAT, issue closure and CI deployment.
- */
 "use strict";
 
 var h = require("./00_harness");

@@ -1,5 +1,4 @@
 "use strict";
-/* Sheets structured data (#2436) — public entry points and boot wiring. */
 
 (function () {
   const S = window.SheetStructured;

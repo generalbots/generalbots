@@ -1,12 +1,9 @@
 "use strict";
-/* Issue #2503 — boot the Events app against the real event API, falling back
- * to the in-page simulation only when the server cannot be reached. */
 (function (window) {
   "use strict";
   var NS = window.GBEvents;
   if (!NS || !NS.contract) return;
   var contract = NS.contract;
-  // Metadata-only example payload shown next to every catalog event name.
   var EXAMPLE_PAYLOAD = "evt_01J8Z3KQ2M · doc_456 · metadata only (no body)";
 
   function tr(key, fallback, params) {
@@ -64,8 +61,6 @@
     renderCounts();
   }
 
-  /* Real path: the DLQ list came from GET /api/events/dead-letters and the
-   * native queue is the authenticated /ws/events socket. */
   function useLive(letters) {
     markSource("live");
     NS.delivery = new NS.api.ApiDelivery();
@@ -77,8 +72,6 @@
     bindApp();
   }
 
-  /* Offline path: keep the original in-page mirror so the app still works
-   * with no server (the desktop shell before botserver is ready). */
   function useSimulation() {
     markSource("simulation");
     NS.queue = new contract.NativeQueue();
@@ -93,16 +86,11 @@
   }
 
   function adminKnown() {
-    // auth-service sets this class only after its isAdmin() verdict; a bare
-    // GBAuth object with unresolved roles would still issue a 403 request.
     return document.body.classList.contains("is-admin");
   }
 
   function init() {
     if (!document.getElementById("events-app")) return;
-    // The DLQ / replay API and the native events socket are admin-only. A
-    // non-admin turn would get a 403 on every app open (browser console error),
-    // so keep the documented in-page mirror until an admin identity resolves.
     if (!adminKnown() || !window.GBAuth.isAdmin()) {
       useSimulation();
       return;
@@ -123,8 +111,6 @@
     }
   }
 
-  // An admin may sign in after the shell has already fallen back to the
-  // mirror; retry the real surface only when an admin identity arrives.
   window.addEventListener("gb:auth:login", function () {
     if (document.getElementById("events-app") && adminKnown() && window.GBAuth.isAdmin()) init();
   });

@@ -1,15 +1,4 @@
 "use strict";
-/* ExportImport module 04: DOCX (HTML→.doc fallback), PPTX (minimal OOXML), Markdown
- *
- * DOCX: full Office Open XML is complex. We use a pragmatic two-mode approach:
- *   1. .doc (Word 97-2003) — saves as HTML with .doc extension. Word opens it.
- *   2. .docx (OOXML) — uses the same minimal stored-zip from XLSX module.
- *
- * PPTX: minimal OOXML zip. Tables and charts supplied as structured slide data
- * are written as native DrawingML (p:graphicFrame/a:tbl and real chart parts).
- * Flat text is never dressed up as a table/chart — that silent degradation
- * (#2457) is what the server exporter already stopped doing.
- */
 (function (window) {
   const EI = window.ExportImportCSV;
   const EIX = window.ExportImportXLSX;
@@ -18,7 +7,6 @@
   function download(filename, mime, data) { return EI.download(filename, mime, data); }
   function escapeXml(s) { return EIX.escapeXml(s); }
 
-  // ---- shared primitives (local only, no CDN) -------------------------
   const EMU_PER_PX = 9525;
   const MAX_ROWS = 50, MAX_COLS = 20, MAX_CELL_CHARS = 1000;
   const MAX_SERIES = 8, MAX_POINTS = 100, MAX_TEXT = 200, MAX_VALUE = 1e12;
@@ -27,9 +15,6 @@
     '<a:lnT w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:lnT>' +
     '<a:lnB w="6350"><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:lnB>';
 
-  // #2457 — a skipped table/chart is a real degradation, not a silent one.
-  // Track the drop in the same path that logs it and expose the result to
-  // callers (Blob fields + lossReport()) so an export UI can say so.
   let lastLoss = { degraded: false, dropped: 0 };
   function noteLoss(type) {
     lastLoss.degraded = true;
@@ -62,7 +47,6 @@
     return (element.content && element.content[key]) || element[key] || null;
   }
 
-  // ---- native table writer --------------------------------------------
   function cellOf(row, col, data) {
     const raw = Array.isArray(data.cells) && data.cells[row] && data.cells[row][col];
     const cell = raw && typeof raw === "object" ? raw : { content: raw };
@@ -132,7 +116,6 @@
       '</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
   }
 
-  // ---- native chart writer --------------------------------------------
   function chartPartXml(data, title) {
     const labels = Array.isArray(data.labels) ? data.labels : [];
     const datasets = Array.isArray(data.datasets) ? data.datasets : [];
@@ -206,7 +189,6 @@
       '<c:chart r:id="' + relId + '"/></a:graphicData></a:graphic></p:graphicFrame>';
   }
 
-  // ---- slide assembly -------------------------------------------------
   function textShapeXml(text, id, sz, bold, x, y, cx, cy) {
     const paragraphs = String(text == null ? "" : text).split("\n").map(line =>
       '<a:p><a:r><a:rPr lang="en-US" sz="' + sz + '"' + (bold ? ' b="1"' : "") +
@@ -241,8 +223,6 @@
         if (dataOf(element, "chart_data")) shapes += chartFrameXml(element, id++, charts, index);
         else noteLoss("chart");
       }
-      // No native writer for other element types: their text is not invented
-      // as a fake table/chart (#2457).
     });
     return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
       '<p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" ' +
@@ -254,7 +234,6 @@
       '<a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>' + shapes + '</p:spTree></p:cSld></p:sld>';
   }
 
-  // ---- DOCX / DOC ------------------------------------------------------
   function exportDOC(elem, opts) {
     if (opts && opts.format === "docx") return exportDOCX(elem, opts);
     const html = "<!DOCTYPE html><html><head><meta charset='utf-8'></head><body>" + elem.outerHTML + "</body></html>";
@@ -297,7 +276,6 @@
     return blob;
   }
 
-  // ---- PPTX ------------------------------------------------------------
   function exportPPTX(slides, opts) {
     const arr = Array.isArray(slides) ? slides : Array.from(slides || []);
     const charts = [];
@@ -365,14 +343,11 @@
     const zip = EIX.makeZipStored(files);
     const blob = new Blob([zip], { type: PPTX_MIME });
     download((opts && opts.filename) || "export.pptx", PPTX_MIME, blob);
-    // Additive fields: callers still receive the same Blob, but can now report
-    // a degraded export instead of silently shipping flattened structure.
     blob.gbDegraded = lastLoss.degraded;
     blob.gbDropped = lastLoss.dropped;
     return blob;
   }
 
-  // ---- Markdown --------------------------------------------------------
   function exportMarkdown(elem, opts) {
     function walk(node, depth) {
       if (node.nodeType === 3) return node.textContent;

@@ -1,9 +1,4 @@
 "use strict";
-/* Docs layout preview (#2424), shared focus-trapped dialog shell.
- *
- * Escape closes, Tab is trapped and focus is restored to the invoking element.
- * Content is built with createElement + textContent only: no innerHTML for
- * content and no native alert/confirm/prompt. */
 (function (window) {
   var NS = window.DocsLayout;
   if (!NS) return;

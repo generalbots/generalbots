@@ -1,7 +1,4 @@
 "use strict";
-/* Sheet advanced module: 29_audit_overlay — view-only trace arrows and
-   show-formulas layer for the local-only formula auditor (#2491). Never writes
-   to the workbook; it only swaps rendered text and adds a decorative SVG. */
 
 (function () {
   var MAX_ARROWS = 60;

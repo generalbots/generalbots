@@ -1,8 +1,3 @@
-/**
- * Ingest preview and column mapping (#2494). DOM rendering, selection,
- * confirmation gating and mapping persistence are executed against the real
- * shipped modules using the harness DOM double.
- */
 "use strict";
 
 var h = require("./00_harness");

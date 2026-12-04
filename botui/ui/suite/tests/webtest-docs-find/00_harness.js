@@ -1,11 +1,3 @@
-/**
- * Offline harness for #2485 docs find/replace helper verification.
- * Run with: node botui/ui/suite/tests/webtest-docs-find.js
- *
- * Mirrors webtest-gb7/00_harness.js structure (ordered modules, counters,
- * assertions, file helpers, report). A local logger is defined because the
- * browser-side gbLog global is not present in a bare Node process.
- */
 "use strict";
 
 var fs = require("fs");

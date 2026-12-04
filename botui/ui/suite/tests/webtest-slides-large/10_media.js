@@ -1,10 +1,3 @@
-/**
- * #2529 media storage characterisation -- [BASELINE-OBSERVE].
- *
- * Every assertion executes shipped-source scans and locks the OBSERVED state.
- * A change to any of these facts is a regression in the measured baseline and
- * must be acknowledged by updating this harness, not by editing a guard.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -28,7 +21,6 @@ test("[BASELINE-OBSERVE] #2529: the media import path uploads nothing and stores
   ["upload", "put_object", "media_url", "object_ref", "source_path: Some"].forEach(function (marker) {
     assert(!s.has(src, marker), "import.rs has no " + marker + " marker");
   });
-  // The only "Drive" mention is a comment; there is no Drive call in the path.
   var driveMentions = s.count(src, "Drive");
   assert(driveMentions <= 1, "no Drive write calls in import.rs (comments only)");
 });

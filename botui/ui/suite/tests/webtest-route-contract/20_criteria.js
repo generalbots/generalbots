@@ -1,9 +1,3 @@
-/**
- * [STATIC] acceptance-criteria observations. A test here PASSES when it has
- * honestly located the shipped evidence or labelled the gap; it never claims a
- * runtime, browser or LLM result. [DEFERRED] criteria need a real Router, a
- * server and CI, which this read-only Node process deliberately does not build.
- */
 "use strict";
 
 var h = require("./00_harness");

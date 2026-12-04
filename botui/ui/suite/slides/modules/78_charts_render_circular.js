@@ -1,7 +1,4 @@
 "use strict";
-/* Slides chart SVG geometry (#2486) — layer 3b: pie and donut. Both derive a
- * wedge path from the same data model; the donut adds an inner-radius arc so
- * its geometry is observably distinct from the pie. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var G = (C.geom = C.geom || {});

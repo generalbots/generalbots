@@ -1,10 +1,4 @@
 "use strict";
-/* Docs long-document structure (#2426), Document Structure dialog panels.
- *
- * Numbering levels, caption insertion, cross-reference insertion, field editing
- * and the update actions. Option text is translated from the docs-structure
- * catalog; document-derived option labels are content, not authored UI strings.
- */
 (function (window) {
   var NS = window.DocsStructure;
   if (!NS) return;

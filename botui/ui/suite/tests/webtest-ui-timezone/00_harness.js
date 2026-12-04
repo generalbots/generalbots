@@ -1,10 +1,3 @@
-/**
- * Shared harness for the offline timezone audit (#2389).
- *
- * Read-only. Rust sources are scanned, never compiled here; the only executed
- * code is the shipped suite JS loaded verbatim into a Node vm with stubbed
- * host globals. No production file is edited and no guard/baseline is written.
- */
 "use strict";
 
 var fs = require("fs");
@@ -67,7 +60,6 @@ function repoExists(rel) {
   return fs.existsSync(path.join(REPO_ROOT, rel));
 }
 
-/** Count regex matches without relying on a shared lastIndex. */
 function count(text, re) {
   var pattern = new RegExp(re.source, re.global ? re.flags : re.flags + "g");
   var matches = text.match(pattern);
@@ -79,7 +71,6 @@ var SKIP_DIRS = {
   "botserver-stack": true, work: true, ".opencode": true,
 };
 
-/** Walk *.rs below an absolute root, skipping build/vendor directories. */
 function walkRs(absRoot) {
   var out = [];
   function visit(dir) {
@@ -103,10 +94,6 @@ function walkRs(absRoot) {
   return out;
 }
 
-/**
- * Count LINES containing needle, matching the issue's `grep -rn ... | wc -l`
- * methodology (multiple matches on one line count once).
- */
 function countInTree(absRoot, needle) {
   return walkRs(absRoot).reduce(function (sum, file) {
     var flags = needle.flags.replace(/g/g, "");
@@ -117,7 +104,6 @@ function countInTree(absRoot, needle) {
   }, 0);
 }
 
-/** Read a JS array literal of quoted strings: `var NAME = [ ... ];`. */
 function readStringArray(text, name) {
   var decl = new RegExp("(?:var|let|const)\\s+" + name + "\\s*=\\s*\\[([^\\]]*)\\]");
   var match = decl.exec(text);
@@ -126,7 +112,6 @@ function readStringArray(text, name) {
   return literals.map(function (item) { return item.slice(1, -1); });
 }
 
-/** Extract one top-level function by name using brace matching (verbatim). */
 function extractFunction(text, name) {
   var start = text.indexOf("function " + name + "(");
   if (start < 0) return null;
@@ -143,10 +128,6 @@ function extractFunction(text, name) {
   return null;
 }
 
-/**
- * Load the REAL shipped clock.js into a vm. document.readyState=loading keeps
- * its boot IIFE from touching the DOM; only the pure exported helpers are used.
- */
 function makeClockEngine() {
   var source = suiteFile("clock/clock.js");
   var sandbox = {
@@ -171,7 +152,6 @@ function makeClockEngine() {
   return { app: sandbox.window.GBClockApp, sandbox: sandbox, context: context };
 }
 
-/** Execute the REAL settings timezoneList() helper, extracted verbatim. */
 function makeSettingsListEngine() {
   var source = suiteFile("settings/settings-actions.js");
   var fn = extractFunction(source, "timezoneList");
@@ -185,7 +165,6 @@ function makeSettingsListEngine() {
   };
 }
 
-/** Register an acceptance criterion the static audit cannot prove shipped. */
 function gap(id, statement, reason) {
   GAPS.push({ id: id, statement: statement, reason: reason });
   test("[STATIC] documented gap " + id, function () {
@@ -195,7 +174,6 @@ function gap(id, statement, reason) {
   });
 }
 
-/** Report a real defect with file:line evidence; never patched by this harness. */
 function bug(id, statement, evidence) {
   BUGS.push({ id: id, statement: statement, evidence: evidence });
   test("[KNOWN BUG] reported " + id, function () {
@@ -210,7 +188,6 @@ function setMetrics(observed) {
   METRICS = observed;
 }
 
-/** Add runtime measurements to the existing metrics object without replacing it. */
 function updateMetrics(patch) {
   assert(METRICS, "setMetrics must run before updateMetrics");
   Object.keys(patch).forEach(function (key) { METRICS[key] = patch[key]; });

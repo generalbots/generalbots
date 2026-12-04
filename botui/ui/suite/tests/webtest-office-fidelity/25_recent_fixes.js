@@ -1,20 +1,7 @@
-/**
- * [STATIC] deterministic guards for the #2457 fixes that landed after the
- * original office-fidelity harness. Every case reads real shipped source as
- * text and FAILS if the fix regresses: no runtime claim, no server, no browser.
- *
- * Covered fixes:
- *   - PPTX export writes native a:tbl / c:chart parts (never a flattened image)
- *   - Docs translate surfaces backend failure instead of pretending success
- *   - Docs nav renders real search snippets + click-to-navigation handlers
- *   - i18n: a representative docs-nav key exists in all 8 locale catalogs
- *   - No CDN links in the changed suite JS modules
- */
 "use strict";
 
 var h = require("./00_harness");
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   var src = h.readRepo(relPath);
   h.assert(src.indexOf(needle) !== -1,
@@ -30,11 +17,6 @@ var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 var I18N_KEY = "docs-nav-no-results";
 var I18N_FILE = "docs-nav.ftl";
 
-// 1. Native table/chart writers. The exporter dispatches table/chart elements to
-//    dedicated writers; those emit OOXML shapes/parts, not a flattened image.
-//    (The agent-side rate-limit error is surfaced by the backend as
-//    result:"unavailable"/error and handled by the translate case below — there
-//    is no literal PROMOTION_MODEL_LIMIT_REACHED token in the shipped JS.)
 h.staticTest("PPTX export writes native table/chart XML, not a flattened image [pptx:tables] [pptx:charts]", function () {
   contains(PPTX_EXPORT, "table::table_shape_xml(element, id)", "native table writer dispatch");
   contains(PPTX_EXPORT, "chart::chart_frame_xml(element, id, charts)", "native chart writer dispatch");
@@ -45,10 +27,6 @@ h.staticTest("PPTX export writes native table/chart XML, not a flattened image [
   contains(PPTX_EXPORT, "ppt/charts/", "chart part written into the package");
 });
 
-// 2. Translate honesty: the backend returns HTTP 200 with result:"unavailable"
-//    + error on LLM failure/rate-limit. The UI must reject that and show an
-//    explicit failure status — never the "Translated to X" success banner over
-//    an unchanged document.
 h.staticTest("Docs translate surfaces LLM failure instead of faking success", function () {
   contains(DOCS_TRANSLATE, 'j.result === "unavailable" || j.error', "backend failure detected");
   contains(DOCS_TRANSLATE, 'j.result === "success"', "only genuine success accepted");
@@ -60,8 +38,6 @@ h.staticTest("Docs translate surfaces LLM failure instead of faking success", fu
     "failure status must be set before any success status");
 });
 
-// 3. Search snippets + click nav: result rows show a context snippet and carry
-//    a match index that resolveJump() turns into a real scroll target.
 h.staticTest("Docs nav renders real search snippets and click-to-navigation", function () {
   contains(DOCS_NAV, "function renderResults(section)", "search results renderer");
   contains(DOCS_NAV, "blockText.slice(0, 120)", "context snippet from matched block text");
@@ -72,8 +48,6 @@ h.staticTest("Docs nav renders real search snippets and click-to-navigation", fu
   contains(DOCS_NAV, "searchMatches[matchIndex]", "match index resolved to a target node");
 });
 
-// 4. i18n: the representative key used by the search-snippet fix above must be
-//    defined in every shipped locale catalog, not just en.
 h.staticTest("i18n: representative docs-nav key exists in all 8 locale catalogs", function () {
   contains(DOCS_NAV, '"' + I18N_KEY + '"', "key used by shipped JS");
   LOCALES.forEach(function (loc) {
@@ -81,7 +55,6 @@ h.staticTest("i18n: representative docs-nav key exists in all 8 locale catalogs"
   });
 });
 
-// 5. Local assets only: the changed suite modules must not reference a CDN.
 h.staticTest("No CDN links in the changed suite JS modules", function () {
   var forbidden = [/\bhttps?:\/\//i, /\b(?:cdn|unpkg|jsdelivr|cdnjs)\b/i];
   [DOCS_TRANSLATE, DOCS_NAV].forEach(function (relPath) {

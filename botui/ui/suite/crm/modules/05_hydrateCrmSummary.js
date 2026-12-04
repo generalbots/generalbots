@@ -1,10 +1,4 @@
 "use strict";
-/* #3081 — the four CRM pipeline summary cards render from the single
- * aggregate GET /api/crm/stats, so the visible dashboard reports exactly the
- * numbers that endpoint does (the UAT compares that payload across users). The
- * server-rendered HTMX fragments stay as the no-JS path; this module only
- * overwrites a card when the API answers and leaves the placeholder (never a
- * zero) when it cannot. Plain script, no build, no CDN, existing i18n only. */
 (function () {
     var ENDPOINT = "/api/crm/stats";
     var CARDS = [
@@ -71,8 +65,6 @@
             })
             .then(render)
             .catch(function (error) {
-                // Keep the server fragment / placeholder: an unavailable number
-                // must never be drawn as zero.
                 if (window.gbLogError) window.gbLogError(error, "crm summary hydrate");
             });
     }
@@ -90,8 +82,6 @@
         boot();
     }
 
-    // The shell may resolve the token after the app is mounted; re-hydrate on
-    // sign-in and whenever the CRM pane is re-targeted into the desktop.
     window.addEventListener("gb:auth:login", hydrate);
     document.addEventListener("htmx:afterSwap", function (event) {
         var target = event.detail && event.detail.target;

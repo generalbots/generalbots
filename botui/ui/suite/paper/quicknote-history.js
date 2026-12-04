@@ -59,7 +59,6 @@ function loadSettings() {
         try {
             settings = JSON.parse(saved) || settings;
         } catch (e) {
-            /* keep defaults */
         }
 
         const autosave = document.getElementById('setting-autosave');

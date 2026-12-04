@@ -1,6 +1,4 @@
 "use strict";
-/* Sheets enterprise controls (#2437) — cell-level local audit trail viewer.
- * Entries are browser-only preview records; no server audit log is written. */
 
 (function () {
   var C = window.SheetControls;

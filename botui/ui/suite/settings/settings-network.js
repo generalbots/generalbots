@@ -1,19 +1,8 @@
-/* #1865 — Settings → Network.
- *
- * Reads/writes the network mode (Offline or P2P) and mirrors it into
- * localStorage key "gb_peer_network_mode". The switch is a hard gate: it calls
- * POST /api/peer/{enable,disable}, which stops or starts every peer surface and
- * persists GB_NETWORK_MODE in the stack .env so the choice survives a restart.
- * The relay is managed automatically.
- */
 (function (window) {
   "use strict";
 
   var STORAGE_KEY = "gb_peer_network_mode";
 
-  /* #1969 — peer and home-site resolution always goes through one fixed
-   * relay. The backend publishes it in `/api/product`; the constant below is
-   * only the fallback for a build that predates the manifest field. */
   var DEFAULT_RELAY = "peer.generalbots.org";
 
   function renderRelay(host) {
@@ -35,7 +24,6 @@
         }
       })
       .catch(function (err) {
-        /* Best-effort network status fetch; UI can retry later. */
         console.debug("[gb-settings] Network status fetch failed:", err);
       });
   }
@@ -71,9 +59,6 @@
     }
   }
 
-  /* #1865 — flip the backend gate, not just a browser preference. Resolves
-   * with the server's `enabled` value, or null when the call failed so the
-   * caller can say the switch did not apply. */
   function postMode(mode) {
     var headers = { "Content-Type": "application/json" };
     var value = token();
@@ -91,9 +76,6 @@
     });
   }
 
-  /* One entry point for both switches (Settings → Network and Settings →
-   * Shared Links), so the UI state, the runtime gate and the nav visibility
-   * never disagree. */
   function applyMode(chosen) {
     var mode = chosen === "p2p" ? "p2p" : "offline";
     saveMode(mode);

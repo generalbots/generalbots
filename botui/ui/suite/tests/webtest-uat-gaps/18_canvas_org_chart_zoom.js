@@ -1,12 +1,3 @@
-/**
- * [UAT:CANVAS-06] "Gere um organograma da minha equipe de 12 pessoas"
- * Steps exercised: (1) a three-level tree of 12 named nodes (1 root, 3
- * managers, 8 reports) with 11 connectors is drawn with the real tools;
- * (2) zoomIn reaches 200%+ with a live zoom label and the names remain
- * selectable vector text (sharp), then resetZoom restores 100%.
- * Drives real canvas modules 01 (pointer tools), 03 (zoom/resetZoom) and
- * 04 (exportSvg) with the shared canvas stub.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -24,7 +15,6 @@ h.test("[UAT:CANVAS-06] draw a three-level org chart of 12 people and zoom past 
   });
   var app = ctx.app;
 
-  // Step 1 - three levels: root, managers, reports, connected by lines.
   var nodes = [{ x: 52, y: 5, w: 16, h: 12 }];
   [6, 52, 98].forEach(function (x) { nodes.push({ x: x, y: 45, w: 16, h: 12 }); });
   [0, 14, 28, 42, 56, 70, 84, 98].forEach(function (x) {
@@ -70,7 +60,6 @@ h.test("[UAT:CANVAS-06] draw a three-level org chart of 12 people and zoom past 
   h.assert(texts.length === 12 && texts[0].text === "CEO" && texts[11].text === "Hugo",
     "not all 12 people are labelled: " + JSON.stringify(texts.map(function (t) { return t.text; })));
 
-  // Step 2 - zoom past 200%; names stay vector text, then reset to 100%.
   var label = ctx.doc.getElementById("zoom-level");
   for (var z = 0; z < 4; z++) app.zoomIn();
   h.assert(app.zoom >= 2, "zoom did not reach 200%: " + app.zoom);

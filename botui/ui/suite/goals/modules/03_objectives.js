@@ -1,25 +1,16 @@
-/* Goals app — module 3/6: objectives list and details (split from goals/goals.js for #1731) */
 
 (function (app) {
   "use strict";
 
   const { state, escapeHtml, formatDate, humanizeText, openGoalsPanel } = app;
 
-  // =============================================================================
-  // OBJECTIVES
-  // =============================================================================
 
   async function loadObjectives() {
     try {
       const response = await fetch("/api/goals/objectives");
       if (response.ok) {
         const data = await response.json();
-        // #1323 — the API returns a bare array (Json<Vec<Objective>>); accept
-        // both the array and the wrapped { objectives: [...] } shape so the
-        // list never silently renders empty.
         state.objectives = Array.isArray(data) ? data : (data.objectives || []);
-        // The app hides its views until at least one objective exists; the old
-        // HTMX:afterSwap hook never fired because the list is JSON-driven.
         const appEl = document.querySelector(".goals-app");
         if (appEl) appEl.classList.toggle("has-objectives", state.objectives.length > 0);
         renderObjectives();

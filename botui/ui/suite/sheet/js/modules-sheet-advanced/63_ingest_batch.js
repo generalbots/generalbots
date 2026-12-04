@@ -1,6 +1,4 @@
 "use strict";
-/* Sheets ingest (#2494) — batch file list with independent per-file statuses.
- * One failed file never aborts the others. All transitions are simulated. */
 
 (function () {
   var C = window.SheetIngestCore;

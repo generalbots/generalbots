@@ -182,8 +182,6 @@
         return;
       }
     }
-    // #3189 — `pending-fill-form` is not htmx-managed, so its submit, success
-    // and failure paths live in tasks-pending-fill.js; no branch here.
 
     var pathInfo = evt.detail.pathInfo || {};
     var requestPath = pathInfo.requestPath || "";

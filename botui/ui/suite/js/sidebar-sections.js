@@ -1,14 +1,8 @@
 "use strict";
 
-// GB Sidebar Sections (#1161) — concrete section renderers for the sidebar
-// enhancements. Depends on `window.GBSidebarBase` (helpers in
-// sidebar-enhance.js). Load order: sidebar-enhance.js → sidebar-sections.js
-// → sidebar-history.js.
 
 (function () {
   if (window.GBSidebarSections) return;
-  // #2095 — user-visible strings come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
@@ -25,17 +19,12 @@
       : fallback;
   }
 
-  // #1596/#1614 — a surface may only show an app the product profile enables
-  // (and the binary compiles). `isAppEnabled` lives in base.js and returns
-  // true while the product config is still loading, so an early render is
-  // corrected by the `gb-product-config` listener in sidebar-enhance.js.
   function isAppAvailable(id) {
     if (!id) return true;
     if (typeof window.isAppEnabled !== "function") return true;
     return window.isAppEnabled(id);
   }
 
-  // ── 1. Pinned apps bar ───────────────────────────────────────
 
   function renderPins() {
     var host = base().byId("gbSidePins");
@@ -55,8 +44,6 @@
       item.title = app.title;
       item.innerHTML = '<span class="gb-side-pin-icon">' + base().iconOf(app) + "</span>";
       item.addEventListener("click", function () {
-        // #1302 — clicking a pinned app OPENS it (launch behavior kept);
-        // removal lives in the per-pin context menu and the Add-pin picker.
         if (window.openDeepLink) window.openDeepLink(id, {});
       });
       item.addEventListener("contextmenu", function (e) {
@@ -76,8 +63,6 @@
     var plus = document.createElement("div");
     plus.className = "gb-side-pin gb-side-pin-plus";
     plus.innerHTML = '<span class="gb-side-pin-icon">+</span>';
-    // #1302 — the + button opens a pin picker instead of the Start Menu:
-    // users clicked it expecting to ADD a pin, not to launch an app.
     plus.title = t("sidebar-add-pin", "Add pin");
     plus.addEventListener("click", function (e) {
       e.stopPropagation();
@@ -87,15 +72,10 @@
     host.appendChild(strip);
   }
 
-  // #1302 — picker listing every registered app not yet pinned. Choosing an
-  // entry PINS it (left-click never launches from this panel anymore).
   function openPinPicker(anchor, x, y) {
     closeExistingMenus();
     var state = base().state;
     var reg = window.APPS_REGISTRY || [];
-    // #1312 — Vibe toolwindows (knowledge graph, metrics, members, deploy,
-    // db, metering) are accessory windows owned by the Vibe toolbar; they
-    // are not user-pinnable apps.
     reg = reg.filter(function (a) { return !a.toolwindow && String(a.id).indexOf("vibe-") !== 0; });
     reg = reg.filter(function (a) { return isAppAvailable(a.id); });
     var menu = document.createElement("div");
@@ -188,7 +168,6 @@
     });
   }
 
-  // ── 4. Quick files ───────────────────────────────────────────
 
   function renderQuickFiles() {
     var host = base().byId("gbQuickFiles");
@@ -251,15 +230,10 @@
     return glyph;
   }
 
-  // ── 5. Quick actions ─────────────────────────────────────────
 
   function renderActions() {
     var host = base().byId("gbQuickActions");
     if (!host) return;
-    // #1596 — every shortcut declares the app it launches; the filter below
-    // drops it when the product profile does not enable that app, so a
-    // removed app can never reappear through a hardcoded list. Settings is a
-    // core surface (always enabled) and declares no app.
     var actions = [
       {
         label: tr("chat-new-conversation", "New conversation"),
@@ -269,7 +243,6 @@
         },
       },
       {
-        // #1303 — Explorer replaces Terminal in the quick actions.
         label: tr("sidebar-explorer", "Explorer"),
         app: "drive",
         run: function () {
@@ -291,9 +264,6 @@
       return window.isAppEnabled(action.app);
     });
     host.innerHTML = "";
-    // Chips belong in the wrapping row the stylesheet expects; appending them
-    // straight to the column host stretched each button to the rail width and
-    // centred the label like plain text.
     var row = document.createElement("div");
     row.className = "gb-side-actions";
     host.appendChild(row);
@@ -306,7 +276,6 @@
     });
   }
 
-  // ── Public surface ───────────────────────────────────────────
 
   window.GBSidebarSections = {
     renderPins: renderPins,

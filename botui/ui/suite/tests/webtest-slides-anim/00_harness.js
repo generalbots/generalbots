@@ -1,13 +1,3 @@
-/**
- * Slides animation/transition timeline — offline test harness (#2431).
- * Run with: node botui/ui/suite/tests/webtest-slides-anim.js
- *
- * Shared counters, assertions, a vm loader for the six REAL shipped modules and
- * a minimal DOM/window stub. The modules are plain IIFEs; loading them into one
- * context in slides.html order lets them resolve each other's namespaces the
- * same way the browser does. No production module is edited or re-implemented.
- * Mirrors webtest-slides-diagram/00_harness.js.
- */
 "use strict";
 
 var fs = require("fs");
@@ -16,7 +6,6 @@ var vm = require("vm");
 
 var SUITE_DIR = path.resolve(__dirname, "..", "..");
 
-// Exact load order from slides.html (14 → 15 → 16b → 16c → 16 → 17).
 var MODULE_RELS = [
   "slides/modules/14_anim_state.js",
   "slides/modules/15_anim_engine.js",
@@ -51,9 +40,6 @@ function readFile(relPath) {
   return fs.readFileSync(path.join(SUITE_DIR, relPath), "utf8");
 }
 
-/* Small DOM node double. It implements only the surface the shipped modules
- * actually touch: attributes, dataset, class/text, children, listeners and a
- * style object that behaves like a CSSStyleDeclaration when `style` is set. */
 function makeNode(tag, ns) {
   var node = {
     tagName: tag,
@@ -124,14 +110,10 @@ function findNode(root, predicate) {
   return null;
 }
 
-/* One fresh sandbox per call: state is captured at module load time, so tests
- * that mutate the deck ask for a new env instead of trying to reset it. */
 function loadModules(opts) {
   var settings = opts || {};
   var storage = {};
   var body = makeNode("body");
-  // Monotonic, per-sandbox value: freshEffect() ids stay reproducible across
-  // fresh sandboxes but remain unique within one authored timeline.
   var randomTick = 0;
   var windowStub = {
     gbT: settings.gbT || function (key, fallback) { return fallback; },

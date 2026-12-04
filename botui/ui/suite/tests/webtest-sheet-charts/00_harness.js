@@ -1,12 +1,3 @@
-/**
- * Sheet charting helpers — offline test harness (#2490).
- * Run with: node botui/ui/suite/tests/webtest-sheet-charts.js
- *
- * The shipped charting modules are loaded unchanged into a vm sandbox with
- * stubbed window/document/sessionStorage/gbT/gbFormatNumber. Only the pure,
- * DOM-free helpers are exercised; renderers are called with hand-built ctx
- * objects and never touch a real DOM.
- */
 "use strict";
 
 var fs = require("fs");
@@ -54,9 +45,6 @@ function readFile(relPath) {
   return fs.readFileSync(path.join(SUITE_DIR, relPath), "utf8");
 }
 
-// Load the real modules in dependency order. 34b/34c grab the registry object
-// at load time, so it must exist before they run. The palette is a genuine
-// shipped, DOM-free dependency of both variant modules.
 function loadModules() {
   var sandbox = {
     window: {},
@@ -79,7 +67,6 @@ function loadModules() {
   run(HIERARCHY_REL);
   run(VARIANTS_REL);
 
-  // Cross-realm Map must be constructed inside the vm for `instanceof Map`.
   vm.runInContext("window.__makeMap = function (pairs) { return new Map(pairs); };", context);
 
   return {

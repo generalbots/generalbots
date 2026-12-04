@@ -1,13 +1,5 @@
 "use strict";
 
-/**
- * Payload validation and privacy-safe display model (#2507).
- *
- * Nothing here creates numbers: a section with malformed or missing rows is
- * simply empty and renders the explicit "no data available" state. Counts
- * below the threshold are replaced by a marker in the display model itself,
- * so the renderer and the CSV export can only ever see suppressed values.
- */
 (function () {
     var ns = window.AnalyticsDocs;
     if (!ns) return;
@@ -105,11 +97,6 @@
         };
     }
 
-    /**
-     * Builds the exact strings shown in the DOM. A low cell suppresses every
-     * sensitive cell in its row and column, so no hidden number can be
-     * recovered by subtracting visible values from a total.
-     */
     ns.buildDisplay = function (model) {
         var format = formatter();
         var marker = ns.suppressedMarker();

@@ -57,8 +57,6 @@
         var state = namespace.getState(root);
         var health = query(root, "[data-catalog-health]");
         var healthText = query(root, "[data-catalog-health-text]");
-        // #2954 — a render can be invoked after the window (and its catalog
-        // health slots) was removed. Fail closed instead of dereferencing null.
         if (!health || !healthText) return;
         health.classList.remove("is-ready", "is-error");
         if (state.catalogStatus === "ready") {
@@ -164,12 +162,9 @@
         '</div>';
     }
 
-    /* Shared with the Data Sources tab (07_sources.js) — one definition, no copies. */
     namespace.stateView = stateView;
     namespace.query = query;
     namespace.skeletonCards = skeletonCards;
-    // Exposed for the consent test: the "Shared" cell is the consent contract
-    // (which scopes, and who else can use the connection).
     namespace.sharedCell = sharedCell;
 
     function statusFilterLabel(value) {
@@ -193,8 +188,6 @@
         categoryList.setAttribute("aria-busy", "false");
         categoryPanel.setAttribute("aria-labelledby", query(root, '[data-category][aria-selected="true"]').id);
         query(root, "[data-explore-notice]").innerHTML = firstUseNotice(state);
-        // #2100 — the count names the active filter, so an empty pane is never
-        // mistaken for an empty catalog.
         query(root, "[data-result-status]").textContent = filtered.length + " of " + state.providers.length +
             " providers · " + activeCategory.label + " · " + statusFilterLabel(state.statusFilter);
         catalog.setAttribute("aria-busy", "false");
@@ -255,10 +248,6 @@
         namespace.renderCatalogHealth(root);
     };
 
-    /* #2100 — last line of defence: if the app's own initialization throws
-       (a stale cached module, a missing fragment node, an unexpected payload)
-       the pane used to stay blank with no explanation. Say what happened and
-       offer a retry instead. */
     namespace.renderCatalogUnavailable = function (root, failure) {
         var catalog = query(root, "[data-catalog-view]");
         var categories = query(root, "[data-category-filters]");
@@ -347,8 +336,6 @@
         view.innerHTML = '<div class="integrations-skeleton-grid" aria-hidden="true">' + skeletonCards(3) + '</div>';
     };
 
-    // #2345 — the actionable/accessible result cell lives in its own module
-    // (02a) to keep this file under 450 lines; inject the module-local helpers.
     function testCell(row) {
         return namespace.buildTestCell(row, {
             statusBadge: statusBadge,
@@ -358,8 +345,6 @@
         });
     }
 
-    // GB7-18 — the consent view: what the connection may read or do, and who
-    // else can use it. Empty scopes are shown honestly instead of hidden.
     function sharedCell(row) {
         var scopes = Array.isArray(row.granted_scopes) ? row.granted_scopes : [];
         var visibility = row.visibility === "branch" ? "branch workspace" : row.visibility === "private" ? "only you" : "";
@@ -414,9 +399,6 @@
             '<p class="integrations-readonly-note">Credentials stay in the server-side vault; this inventory only shows sanitized metadata.</p>';
     };
 
-    // #1616 — a failed status request is NOT a connection state. The card must
-    // say the status is unavailable and offer a retry, never imply that the
-    // user's accounts are disconnected or that the service reported an error.
     namespace.renderConnectedUnavailable = function (root) {
         var view = query(root, "[data-connected-view]");
         query(root, "[data-connected-status]").textContent = "Status unavailable";
@@ -436,9 +418,6 @@
         view.innerHTML = stateView("!", "Status unavailable", copy, "retry-connected", "Check again", true);
     };
 
-    /* #2100 — the context endpoint documents a no-workspace answer
-       (`bot_id: null` + `reason: "no_active_bot"`). That is not a failure:
-       say so, and keep Explore usable. */
     namespace.renderConnectedNoContext = function (root) {
         var view = query(root, "[data-connected-view]");
         query(root, "[data-connected-status]").textContent = "No active bot/workspace context";

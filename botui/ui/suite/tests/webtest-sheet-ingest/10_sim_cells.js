@@ -1,7 +1,3 @@
-/**
- * Ingest core, simulation and cell/provenance logic (#2494).
- * Every non-STATIC test executes the real shipped modules in the vm sandbox.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -141,14 +137,11 @@ test("isUnreadable respects the explicit flag, not intentional blanks (regressio
   g.reset();
   g.seed();
   var parse = C.state().parses.stmt;
-  // Only an explicit provenance flag marks an OCR failure; a high-confidence
-  // blank (e.g. the debit cell of a credit-only row) is intentional.
   equal(C.isUnreadable(C.cellAt(parse, 4, 2)), true);
   equal(C.cellAt(parse, 4, 2).unreadable, true);
   equal(C.cellAt(parse, 1, 2).unreadable, false);
   equal(C.isUnreadable(C.cellAt(parse, 1, 2)), false);
   equal(C.cellAt(parse, 1, 2).confidence, 0.96);
-  // High-confidence intentional blanks are no longer listed for review.
   assert(!g.review.reviewableCells(parse, "stmt").some(function (item) {
     return item.row === 1 && item.col === 2;
   }));
@@ -245,8 +238,6 @@ test("runningBalance flags a blocked row even when all its amounts are blank (re
   var parse = state.parses.stmt;
   equal(C.isDataRow(parse, 4), true);
   equal(C.formulaBlocked(state, "stmt", 4, 2), true);
-  // The unreadable charge has no numeric cells, but it must still surface as
-  // blocked rather than vanish from the running-balance check.
   var result = C.runningBalance(state, "stmt");
   assert(result.rows.some(function (item) { return item.row === 4 && item.blocked === true; }));
   equal(result.blocked, 3);

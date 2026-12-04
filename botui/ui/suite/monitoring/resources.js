@@ -1,4 +1,3 @@
-/* Resources page JavaScript */
 
 function refreshDiskInfo() {
     htmx.trigger('#disk-partitions', 'refresh');
@@ -12,7 +11,6 @@ function sortProcesses(sortBy) {
     });
 }
 
-// Color-code usage based on percentage
 function updateUsageColors() {
     document.querySelectorAll('.card-value').forEach(el => {
         const value = parseInt(el.textContent);
@@ -41,14 +39,12 @@ function updateUsageColors() {
     });
 }
 
-// Run on HTMX swap for resources
 document.body.addEventListener('htmx:afterSwap', function(evt) {
     if (evt.target.closest('.resources-container')) {
         updateUsageColors();
     }
 });
 
-// Initialize on page load
 (function(){ var __cb = function() {
     updateUsageColors();
 }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

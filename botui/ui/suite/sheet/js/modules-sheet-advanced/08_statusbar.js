@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 08_statusbar — live SUM/AVG/COUNT + range ref status bar */
 
 (function () {
   let bar = null;
@@ -35,7 +34,6 @@
     if (bar && bar.isConnected) return bar;
     const h = host();
     if (!h) return null;
-    // avoid duplicating in same host
     var existing = h.querySelector('.ss-status-bar');
     if (existing) { bar = existing; return bar; }
     bar = document.createElement("div");

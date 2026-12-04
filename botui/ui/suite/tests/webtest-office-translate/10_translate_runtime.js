@@ -1,10 +1,3 @@
-/**
- * #2511 RUNTIME verification of the REAL shipped docs translation module.
- *
- * botui/ui/suite/docs/modules/17_translate.js is read from disk and executed in
- * a vm sandbox with inert DOM/window stubs and a captured fetch. Every assertion
- * below observes an actual call or mutation made by that shipped code.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -145,7 +138,6 @@ test("RUNTIME #2511: translate modal wires language select, apply button and clo
   assertEqual(f.modalHost.innerHTML, "", "closeTranslateModal must clear the host");
 });
 
-// ── KNOWN BUGS: observed shipped behaviour, reported but never patched ──
 
 test("KNOWN BUG #2511: plain-text server output erases all source formatting (asserted, not fixed)", async function () {
   var original = "<h1>Contrato</h1><p>As partes <strong>concordam</strong>.</p>";

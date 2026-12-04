@@ -1,7 +1,4 @@
 "use strict";
-/* Docs rich table UI (#2482): contextual toolbar, accessible dialogs and a
- * polite status region. Labels are translated through DocsTables.tr and also
- * tagged with data-i18n* so the suite locale switcher keeps them in sync. */
 (function (window) {
   var NS = (window.DocsTables = window.DocsTables || {});
   var UI = (window.DocsTablesUI = window.DocsTablesUI || {});
@@ -148,7 +145,7 @@
       var top = rect.top > 60 ? rect.top - 42 : rect.bottom + 6;
       toolbar.style.left = left + "px";
       toolbar.style.top = top + "px";
-    } catch (error) { /* offscreen or detached table */ }
+    } catch (error) {   }
   }
 
   function onClick(event) {
@@ -199,7 +196,6 @@
     if (open) UI.refresh();
   };
 
-  /* Shared by 35b_tables_dialogs.js. */
   UI.el = el;
   UI.makeButton = button;
   UI.label = label;

@@ -1,4 +1,3 @@
-/* Setup wizard dictionary — Español. */
 window.GBWizardLocales = window.GBWizardLocales || {};
 window.GBWizardLocales["es"] = {
   "wizard.title": "Configurar General Bots",

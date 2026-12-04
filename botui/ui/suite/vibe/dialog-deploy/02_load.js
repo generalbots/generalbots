@@ -1,4 +1,3 @@
-/* Vibe Deploy dialog — split from vibe/vibe-dialog-deploy.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__deploy;

@@ -1,13 +1,3 @@
-/**
- * #2484 offline verification of the pure window.DocsLang helpers.
- *
- * The four target modules are IIFEs; every access to document/window happens
- * inside function bodies, so they load in a vm sandbox with stubbed window,
- * document and gbT. The shipped core module is loaded only to supply the real
- * namespace, state and dictionary accessors that spellcheck/report read.
- * RUNTIME tests call the real exports. STATIC tests are labelled explicitly
- * and cover only properties that cannot be observed through those exports.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -25,7 +15,6 @@ var SOURCES = [
   "docs/modules/29_lang_readability.js",
 ];
 
-/** Fresh sandbox per test: real modules, in-memory storage, inert DOM/gbT. */
 function fixture() {
   var windowStub = {
     gbT: function (key, fallback) { return fallback; },
@@ -46,7 +35,6 @@ function fixture() {
   return { NS: windowStub.DocsLang, window: windowStub, document: documentStub };
 }
 
-// ── Load / export surface ────────────────────────────────────────────
 
 test("RUNTIME #2484: shipped modules load with stubbed DOM and export the pure helpers", function () {
   var ns = fixture().NS;
@@ -61,7 +49,6 @@ test("RUNTIME #2484: shipped modules load with stubbed DOM and export the pure h
   assert(ns.DOMAIN_TERMS && typeof ns.DOMAIN_TERMS === "object", "DOMAIN_TERMS must be exported");
 });
 
-// ── wordTokens ───────────────────────────────────────────────────────
 
 test("RUNTIME #2484: wordTokens splits on boundaries and reports exact offsets", function () {
   var ns = fixture().NS;
@@ -84,7 +71,6 @@ test("RUNTIME #2484: wordTokens keeps accented Latin text and intra-word marks",
     "accents, internal hyphen and apostrophe must stay inside a word");
 });
 
-// ── Levenshtein distance (exported as editDistance) ─────────────────
 
 test("RUNTIME #2484: editDistance is symmetric, zero for equals and counts substitutions", function () {
   var ns = fixture().NS;
@@ -100,7 +86,6 @@ test("RUNTIME #2484: editDistance compares case-insensitively", function () {
   assert(ns.editDistance("Cat", "cat") === 0, "casing must not change distance");
 });
 
-// ── matchCase ────────────────────────────────────────────────────────
 
 test("RUNTIME #2484: matchCase preserves casing of identical lower/title/upper forms", function () {
   var ns = fixture().NS;
@@ -115,7 +100,6 @@ test("RUNTIME #2484: matchCase capitalizes only a capitalized source", function 
   assert(ns.matchCase("word", "word") === "word", "lowercase source must leave the candidate alone");
 });
 
-// ── suggestionsFor ───────────────────────────────────────────────────
 
 test("RUNTIME #2484: suggestionsFor ranks by edit distance within the limit", function () {
   var ns = fixture().NS;
@@ -134,12 +118,9 @@ test("RUNTIME #2484: suggestionsFor excludes the exact word and honours the limi
   assert(got.indexOf("cat") < 0, "the queried word must never be suggested");
 });
 
-// ── checkSpelling and its state inputs ──────────────────────────────
 
 test("[UAT:DOC-09] RUNTIME #2484: checkSpelling flags misspelled words with ranges and suggestion fields", function () {
   var ns = fixture().NS;
-  // Build the fixture from the shipped dictionary so a CORE edit cannot turn a
-  // "known" fixture word into a second false-positive issue.
   var known = ns.BASE_WORDS.filter(function (word) { return /^[a-z]{3,}$/.test(word); });
   var unknown = "zzqxwv";
   var text = known[0] + " " + known[1] + " " + unknown + " " + known[2];
@@ -196,7 +177,6 @@ test("RUNTIME #2484: ignoreAll persists a custom word and clears it from spellin
   assert(Array.isArray(stored) && stored.indexOf(word) >= 0, "custom word must be persisted locally");
 });
 
-// ── thesaurus ────────────────────────────────────────────────────────
 
 test("RUNTIME #2484: thesaurusLookup returns synonyms for a known word and a defensive copy", function () {
   var ns = fixture().NS;
@@ -223,7 +203,6 @@ test("RUNTIME #2484: thesaurusSetResults applies source casing to the result sta
   assert(result[0].charAt(0) === result[0].charAt(0).toUpperCase(), "capitalized source must capitalize results");
 });
 
-// ── autoformatText ───────────────────────────────────────────────────
 
 test("RUNTIME #2484: autoformatText converts straight quotes and -- to an em dash", function () {
   var ns = fixture().NS;
@@ -252,7 +231,6 @@ test("RUNTIME #2484: autoformatText leaves already-correct text untouched", func
   assert(result.text === source, "already-correct text must come back byte-for-byte");
 });
 
-// ── readability ──────────────────────────────────────────────────────
 
 test("RUNTIME #2484: countSyllables handles empty and simple words", function () {
   var ns = fixture().NS;
@@ -294,7 +272,6 @@ test("RUNTIME #2484: languageName maps every catalog code and echoes unknown cod
   assert(ns.languageName("zzq") === "zzq", "unknown code must be echoed");
 });
 
-// ── reference data ───────────────────────────────────────────────────
 
 test("RUNTIME #2484: the eight-language catalog has a key and English label per entry", function () {
   var ns = fixture().NS;
@@ -313,7 +290,6 @@ test("RUNTIME #2484: the eight-language catalog has a key and English label per 
   });
 });
 
-// ── explicitly labelled static guards ───────────────────────────────
 
 test("STATIC #2484: pure language modules contain no network or CDN references", function () {
   SOURCES.forEach(function (relPath) {
@@ -344,7 +320,6 @@ test("STATIC #2484: the four target modules are IIFEs bound to window.DocsLang",
   });
 });
 
-// ── regressions for the two provable segmentation/punctuation bugs ───
 
 test("RUNTIME #2484: wordTokens excludes multiplication and division symbols", function () {
   var ns = fixture().NS;

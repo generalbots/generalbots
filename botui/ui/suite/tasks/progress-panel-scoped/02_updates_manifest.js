@@ -1,6 +1,5 @@
 Object.assign(ProgressPanel, {
   renderTerminal() {
-    // Support both formats: terminal_output (direct) and terminal.lines (web JSON)
     const terminalLines =
       this.manifest?.terminal_output || this.manifest?.terminal?.lines || [];
 
@@ -165,7 +164,6 @@ Object.assign(ProgressPanel, {
 
   destroy() {
     this.stopRuntimeCounter();
-    // Unregister from singleton instead of closing our own connection
     if (
       this._boundHandler &&
       typeof unregisterTaskProgressHandler === "function"
@@ -174,7 +172,6 @@ Object.assign(ProgressPanel, {
       this._boundHandler = null;
       gbLog.debug("[ProgressPanel] Unregistered from singleton WebSocket");
     }
-    // Don't close the singleton connection - other components may be using it
     this.wsConnection = null;
   },
 });

@@ -1,8 +1,5 @@
 "use strict";
 
-// #3093 / #3100 — the sandbox backend selector: what each backend isolates,
-// which layer decides, and the per-session override. Every status write lands
-// in a polite live region and every string goes through gbT.
 
 (function sandboxBackendsInit() {
   var host = document.getElementById("sandbox-backends-card");

@@ -1,8 +1,4 @@
 "use strict";
-/**
- * 03a_stream.js - Streaming, thinking indicator, scroll management.
- * Split from 03_render.js to stay under 450 lines each.
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -11,9 +7,6 @@
     var pendingStreamFrame = null;
     var userScrolledUp = false;
 
-    /* ================================================================
-       Scroll management
-       ================================================================ */
     function getConv() { return document.getElementById("gbConversation"); }
 
     function isNearBottom() {
@@ -58,18 +51,12 @@
         }
     };
 
-    /* ================================================================
-       Thinking indicator (live, with elapsed seconds)
-       ================================================================ */
     var thinkingTimer = null;
     var thinkingStartTime = 0;
     var thinkingWatchdog = null;
     var THINKING_TIMEOUT_S = 90;
     var thinkingObserver = null;
 
-    /* The indicator is always the last item of the conversation: a reasoning,
-       run or permission card added while it shows moves above it. The card
-       moves, not the indicator: moving the indicator restarted its pulse. */
     function keepThinkingLast() {
         var el = document.getElementById("gbThinking");
         if (!el || !el.parentNode || !el.nextElementSibling) { return; }
@@ -101,9 +88,6 @@
                 if (elapsedEl) { elapsedEl.textContent = secs + " s"; }
             }, 1000);
         }
-        // Safety watchdog: if no server frame arrives within the timeout,
-        // replace the indicator with a timeout error card (#2562). Every
-        // call (the server's keep-alive frames included) starts it again.
         keepThinkingLast();
         if (document.getElementById("gbThinking")) {
             if (thinkingWatchdog) { clearTimeout(thinkingWatchdog); }
@@ -135,9 +119,6 @@
 
     A.resetThinkingTimer = function () { thinkingStartTime = 0; A._thoughtSeconds = 0; };
 
-    /* ================================================================
-       Streaming
-       ================================================================ */
     A.startStream = function () {
         A.showConversation();
         A.hideThinking();
@@ -158,7 +139,6 @@
 
     A.appendStream = function (chunk, reasoning) {
         if (!A.streamingEl) { return; }
-        /* The thinking ends when the answer starts: keep how long it took. */
         if (chunk && !A.streamingContent && A.streamingReasoning) { A._thoughtSeconds = A.thinkingElapsed(); }
         if (chunk) { A.streamingContent += chunk; }
         if (reasoning) { A.streamingReasoning += reasoning; }
@@ -176,8 +156,6 @@
         renderStreamContent();
     };
 
-    /* The heading and the reasoning card stay; only the answer text after
-       them is redrawn on each frame. */
     function renderStreamContent() {
         var host = A.streamingEl;
         if (!host) { return; }
@@ -214,15 +192,10 @@
     A._finalizeStreaming = finalizeStreaming;
 
     A.endStream = function () {
-        /* When cancelled with partial content, keep the text on screen
-           by promoting the streaming element to a normal assistant
-           message.  We do a final render, strip the streaming markers,
-           and add the action toolbar, so the partial behaves like any
-           other assistant message. */
         var partial = A.streamingContent || "";
         var partialR = A.streamingReasoning || "";
         if (partial && A.streamingEl) {
-            renderStreamContent(); /* flush the last frame */
+            renderStreamContent();  
             A.streamingEl.classList.remove("gb-streaming");
             A.streamingEl.removeAttribute("aria-busy");
             A.streamingEl.dataset.originalContent = partial;
@@ -245,9 +218,6 @@
         if (stopBtn) { stopBtn.style.display = show ? "" : "none"; }
     }
 
-    /* ================================================================
-       Show/hide empty vs conversation
-       ================================================================ */
     A.showConversation = function () {
         var empty = document.getElementById("gbEmptyState");
         var conv = document.getElementById("gbConversation");
@@ -275,8 +245,6 @@
         A.hideThinking();
         A.hasUserSent = false;
         A.greetingReceived = false;
-        // Clear streaming leftovers so a suggestions-only frame from the new
-        // session does not pick up the previous conversation's last answer.
         A.streamingContent = "";
         A.streamingReasoning = "";
         A._greetingBuffer = "";

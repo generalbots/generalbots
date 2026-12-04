@@ -1,4 +1,3 @@
-/* WindowManager — start menu, filtering and launcher (5/9). */
 (function (window) {
   "use strict";
   var WM = window.__GBWindowManager;
@@ -9,7 +8,6 @@
   var isCoreAppId = WM.isCoreAppId;
 
   WM.defineMethods(WindowManager.prototype, {
-  /* ─── START MENU ─── */
   toggleStartMenu() {
     if (this.startMenuOpen) {
       this.closeStartMenu();
@@ -37,9 +35,6 @@
     document.body.classList.add("start-menu-open");
     this.startMenuOpen = true;
 
-    // #1632 item 1 — anchor the launcher to its trigger (the Start button)
-    // and clamp it to the viewport instead of relying on the overlay's
-    // centering, which pushed the menu off-screen in short windows.
     const startBtn = document.getElementById("startBtn");
     if (startBtn) {
       const anchorRect = startBtn.getBoundingClientRect();
@@ -69,9 +64,6 @@
     const previewSwitch = menu.querySelector("#startMenuPreviewSwitch");
     if (previewSwitch) {
       previewSwitch.addEventListener("change", () => {
-        // Persisting calls refreshAppsCatalog(), which re-dispatches
-        // `gb-apps-catalog-loaded`; _refreshStartMenuBody() runs from that
-        // event so the menu is not rebuilt twice.
         if (window.GBPreviewMode) window.GBPreviewMode.set(previewSwitch.checked);
         else this._refreshStartMenuBody();
       });
@@ -97,8 +89,6 @@
     if (!body) return;
     const input = document.getElementById("startMenuSearchInput");
     const query = input ? input.value : "";
-    // Rebuild the generated menu body so category/recent lists reflect the
-    // current preview/compiled/catalog state, then restore the filter.
     const full = this._buildStartMenuHTML();
     const tmp = document.createElement("div");
     tmp.innerHTML = full;
@@ -124,7 +114,6 @@
     const recent = this.getRecentApps();
     const categories = ["ai", "business", "office", "dev", "system"];
 
-    // Filter apps by product config if available
     const enabledApps = window.productConfig && window.productConfig.apps
       ? new Set(window.productConfig.apps
           .map(function (a) { return a.toLowerCase(); })
@@ -144,8 +133,6 @@
     if (recent.length > 0) {
       html += `<div class="start-menu-recent"><div class="start-menu-section-title">${tr('start-menu-recent', 'Recent')}</div><div class="start-menu-grid">`;
       recent.forEach(function (app) {
-        // APPS_REGISTRY is the rebuilt catalog view (#1811); allow apps it
-        // surfaces (including preview apps when preview mode is on).
         var inRegistry = (window.APPS_REGISTRY || APPS_REGISTRY).some(function (a) { return a.id === app.id; });
         if (!enabledApps || enabledApps.has(app.id) || inRegistry || (app.launcher_visibility === "always")) {
           html += this._appTileHTML(app);
@@ -156,24 +143,13 @@
 
     categories.forEach(function (cat) {
       var apps = (window.APPS_REGISTRY || APPS_REGISTRY).filter(function (a) {
-        // #1312 — Vibe toolwindows open from the Vibe toolbar only.
-        // #1386c — only apps pinned for the launcher are listed.
         return !a.toolwindow && String(a.id).indexOf("vibe-") !== 0 &&
           (a.launcher_default !== false || a.preview) && a.category === cat;
       });
       if (enabledApps) {
         apps = apps.filter(function (a) {
-          // #1289/#1291 — dynamic catalog tiles (user bots `bot-*`,
-          // vibe-published apps `vibeapp-*`) never appear in the static
-          // product `apps=` list; their presence in the catalog already IS
-          // the server's visibility decision, so exempt them here.
-          // Core surfaces show even when not listed in `apps=`; every other
-          // app follows the registry launcher split (#2097) with `.product`
-          // able to enable one explicitly (#1811). Preview apps surfaced by
-          // the rebuilt registry are allowed when preview mode is on.
           if (a.id.startsWith("bot-") || a.id.startsWith("vibeapp-") || isCoreAppId(a.id)) return true;
           if (a.launcher_visibility === "always") return true;
-          // Preview apps only survive when Preview mode is on (#2097).
           if (a.preview && !(window.GBPreviewMode && window.GBPreviewMode.isOn())) return false;
           if (a.preview) return true;
           return enabledApps.has(a.id);
@@ -201,8 +177,6 @@
   _appTileHTML(app) {
     const iconColor = app.color || "#88ccff";
     const label = window.gbAppTitle ? window.gbAppTitle(app) : app.title;
-    // #2479 — surface provision requirements instead of launching a pane
-    // that can never load a component on this image.
     if (app.unavailable_reason) {
       const reason = String(app.unavailable_reason).replace(/"/g, "&quot;").replace(/</g, "&lt;");
       return `<div class="start-menu-app is-unavailable" data-app-id="${app.id}" aria-disabled="true" title="${reason}">
@@ -257,21 +231,14 @@
 
   launchFromMenu(id, title, hxGet) {
     this.closeStartMenu();
-    // #1289/#1291 — catalog tiles may carry deep-link params (chat bot
-    // binding, vibe app URL). Route through openDeepLink so the params
-    // reach the app window (__gbAppParams__ + gb:deep-link retarget).
     const app = (window.APPS_REGISTRY || APPS_REGISTRY).find((a) => a.id === id);
     if (app && app.deep_link_params && Object.keys(app.deep_link_params).length) {
       this.openDeepLink(id, app.deep_link_params);
       return;
     }
     const existed = this.getWindow(id) !== null;
-    // The Vibe workbench keeps the glass chrome but no status bar.
     this.open(id, title, "", {
       noMaximize: id === "vibe" });
-    // Never re-inject into an existing window: the app HTML declares
-    // top-level consts (e.g. drive's API_BASE) and re-running it throws
-    // "Identifier ... has already been declared".
     if (existed) return;
     const sep = hxGet.indexOf("?") === -1 ? "?" : "&";
     fetch(hxGet + sep + "_=" + Date.now()).then((r) => r.text()).then((html) => {
@@ -283,21 +250,13 @@
     });
   },
 
-  // Deep-link: open an app window contextualized with query params. The app
-  // HTML receives the params both as URL query args and via
-  // window.__gbAppParams__ so it can select/filter the referenced record.
-  // Only available in the desktop shell (web channel).
   });
 
-  // Rebuild the launcher while it is open so a language switch applies
-  // immediately (the menu is generated, not part of the translated DOM).
   window.addEventListener("localeChanged", function () {
     var wm = window.WindowManager;
     if (!wm || !wm.startMenuOpen) return;
     var current = document.getElementById("startMenuSearchInput");
     var query = current ? current.value : "";
-    // Reopen instead of replacing innerHTML: the search input's listener is
-    // attached in openStartMenu, so a raw rewrite would leave it dead.
     wm.closeStartMenu();
     wm.openStartMenu();
     var input = document.getElementById("startMenuSearchInput");

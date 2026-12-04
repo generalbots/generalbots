@@ -1,8 +1,4 @@
 "use strict";
-/* Slides animation/transition playback engine (#2431).
- * Frame application is deterministic (inline styles) so final states are
- * always reachable; Web Animations is an optional enhancement only. Every
- * effect is wrapped in try/catch — one broken animation never blocks the deck. */
 
 (function (window) {
   var A = window.SlidesAnimation;
@@ -22,8 +18,6 @@
   }
   function t(key, fallback, params) { return A.saT(key, fallback, params); }
 
-  /* Resolve relative start modes into absolute times. Click starts a new
-   * group; `with` shares the previous start; `after` follows the end. */
   function timeline(list) {
     var out = [];
     var groupEnd = 0;
@@ -93,8 +87,6 @@
     return { x: x * 100, y: y * 100 };
   }
 
-  /* Returns the inline-style patch for one effect at progress p (0..1).
-   * `final` forces the settled state; `initial` forces the pre-animation state. */
   function patchFor(fx, p, mode) {
     var cat = fx.category || "entrance";
     var id = fx.effect || "";
@@ -161,7 +153,7 @@
       } catch (e) {
         failedIds.push(it.effect.id);
         console.warn("[gb-slides-anim] effect failed", it.effect.id, e);
-        try { resetEl(element); } catch (inner) { /* element may be detached */ }
+        try { resetEl(element); } catch (inner) {   }
       }
     }
     return failedIds;
@@ -182,12 +174,11 @@
       try {
         var kids = el.querySelectorAll("p,li,.sl-para");
         for (var k = 0; k < kids.length; k++) kids[k].style.opacity = "1";
-      } catch (e) { /* detached */ }
+      } catch (e) {   }
     }
   }
   function stop() {
     playing = false;
-    // Best-effort: cancel is a no-op if the frame already fired.
     if (raf !== null && window.cancelAnimationFrame) { try { window.cancelAnimationFrame(raf); } catch (e) {} raf = null; }
   }
   function seek(time, list) {
@@ -229,8 +220,6 @@
     });
   }
 
-  /* Slide transition — enhancement only; failure is a silent no-op so it can
-   * never stop a slide change. Non-blocking (does not preventDefault). */
   function playTransition(target, cfg) {
     if (!target || A.reduced()) return;
     var conf = cfg || A.defaultTransition();

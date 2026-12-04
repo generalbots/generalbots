@@ -1,12 +1,3 @@
-/**
- * Shipped-source inventory and scan helpers for #2529.
- *
- * Only shipped sources are read:
- *   - botui/ui/suite/slides/modules/*.js  (tests/ and sibling apps excluded)
- *   - botslides save/export Rust          (import, handlers, routes, storage,
- *                                          fragments, upload policy)
- * No file is written back: this is a measurement harness, not a patcher.
- */
 "use strict";
 
 var h = require("./00_harness");

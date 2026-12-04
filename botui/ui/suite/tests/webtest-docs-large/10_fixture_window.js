@@ -1,7 +1,3 @@
-/**
- * RUNTIME #2533: fixture generation + windowed reads/mount.
- * Every assertion executes the shipped modules 84..86; no logic is copied.
- */
 "use strict";
 
 var h = require("./00_harness");

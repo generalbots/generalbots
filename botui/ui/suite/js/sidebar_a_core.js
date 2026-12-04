@@ -1,15 +1,7 @@
 "use strict";
 
-// GB Sidebar (v17) — Claude/zo.computer style navigation rail.
-// Top: brand, bot selector combo (all bots of the current branch), principal
-// app links (Chat, Browser, Terminal, Drive). Below: conversation history for
-// the selected bot. Bottom: user profile menu (moved from the taskbar).
 
 (function () {
-  // Path segments that are suite routes/apps — never treated as bot names
-  // when deriving the active bot from location.pathname.
-  // #2095 — user-visible strings come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
@@ -47,7 +39,6 @@
       (app.icon || "") + "</svg>";
   }
 
-  // ── Auth helpers (same slots as chat-init.js) ──
   function authToken() {
     if (window.getGBAccessToken) {
       var t = window.getGBAccessToken();
@@ -62,7 +53,6 @@
     }
   }
 
-  // Kept local: uses the sidebar module's authToken() helper.
   function authHeaders() {
     var h = {};
     var token = authToken();
@@ -70,17 +60,11 @@
     return h;
   }
 
-  // ── Active bot resolution ────────────────────────────────────────
-  // Priority: explicit deep-link param > URL path /{bot} > stored
-  // selection > server-injected default. The stored selection is kept in
-  // sync so a reload of "/" reopens the last selected workspace bot.
   function isKnownAppRoute(seg) {
     var registry = window.APPS_REGISTRY || [];
     for (var i = 0; i < registry.length; i++) {
       if (registry[i].id === seg) return true;
     }
-    // #2153 — the registry is assigned by 07_* modules on some shells; the
-    // static fallback still knows the principal app ids at boot.
     return !!FALLBACK_APPS[seg];
   }
 
@@ -90,10 +74,6 @@
       if (!seg || /\.(js|css|html|json|svg|png)$/.test(seg)) return "";
       if (ROUTE_SEGMENTS.indexOf(seg) !== -1) return "";
       if (isKnownAppRoute(seg)) return "";
-      // The server injects the bot it resolved for this URL (#2153). App
-      // routes (/slides, /drive, /docs) inject the default bot, so a segment
-      // that differs from it is an app route, not a bot name — this holds
-      // even when the app registry has not finished loading.
       var serverBot = window.__INITIAL_BOT_NAME__ || "";
       if (serverBot && seg !== serverBot) return "";
       return seg;
@@ -105,10 +85,6 @@
   function storedBot() {
     try {
       var name = localStorage.getItem("gb_selected_bot") || "";
-      // A route segment can be persisted as a bot by an older build (for
-      // example /wizard/index.html) or by a boot that resolved /slides before
-      // the app registry was assigned (#2153). Never open a socket for it: the
-      // server closes the upgrade and the chat stays on "Connecting…" forever.
       if (name && (ROUTE_SEGMENTS.indexOf(name) !== -1 || isKnownAppRoute(name))) {
         localStorage.removeItem("gb_selected_bot");
         return "";
@@ -129,9 +105,6 @@
   function GBResolveActiveBot() {
     var pathBot = botFromPath();
     var active = pathBot || storedBot() || window.__INITIAL_BOT_NAME__ || "default";
-    // Persist a path bot only once the app registry exists: before that an
-    // app route (/slides) is indistinguishable from a bot and would be stored
-    // as the selection for every other tab (#2153).
     var registryReady = !!(window.APPS_REGISTRY && window.APPS_REGISTRY.length);
     if (pathBot && registryReady && pathBot !== storedBot()) saveStoredBot(pathBot);
     window.__SELECTED_BOT_NAME__ = active;
@@ -139,16 +112,12 @@
   }
   window.GBResolveActiveBot = GBResolveActiveBot;
 
-  // ── Principal app links ──
-  // Delegates to the unified apps panel (js/sidebar-apps.js): every
-  // APPS_REGISTRY app in one grid with an ON/OFF switch and filter.
   function renderApps() {
     if (window.GBSidebarApps) {
       window.GBSidebarApps.render();
     }
   }
 
-  // ── Conversations (delegated to js/sidebar-convos.js) ────────────
   function loadHistory() {
     if (window.GBSidebarConvos) window.GBSidebarConvos.loadHistory();
   }
@@ -165,9 +134,6 @@
     }
   }
 
-  // #1876 — bring the chat window to the front, restoring it when minimized.
-  // The windows live in the desktop shell's WindowManager; outside it (standalone
-  // chat page) the function is a no-op.
   function focusChatWindow() {
     var wm = window.WindowManager;
     if (!wm || typeof wm.getWindow !== "function") return false;
@@ -189,17 +155,8 @@
   window.GBFocusChatWindow = focusChatWindow;
 
   function newConversation() {
-    // #2222 — mirror the capture-phase guard in multichat/06_events.js: do
-    // not create a parallel tab until the chat surfaces are ready, otherwise
-    // the stock surface is not parked and two conversations stack.
     if (window.GBMultiChat && window.GBMultiChat.blocked) return;
-    // #1876 — a new conversation is a chat action: the chat window must be
-    // restored when minimized and raised above the other windows first.
     focusChatWindow();
-    // A new conversation is a new TAB in the same chat window. Mounting a
-    // parallel tab costs no reload, keeps the strip visible, and the user can
-    // switch back with one click. The reload is only the fallback for a chat
-    // that is not mounted (no #messageInput — deeper app pages).
     var chatMounted = !!document.getElementById("messageInput");
     if (chatMounted && window.GBMultiChat && typeof window.GBMultiChat.newChatTab === "function") {
       if (window.GBMultiChat.newChatTab()) {
@@ -213,7 +170,6 @@
     window.location.reload();
   }
 
-  // ── User profile block (moved from the taskbar tray) ─────────────
   function getActiveUsername() {
     try {
       var token = authToken();
@@ -233,9 +189,6 @@
   function openSettingsWindow() {
     var m2 = document.getElementById("user-menu");
     if (m2) m2.remove();
-    // #1294 — the avatar/menu entry must open the USER settings, not the
-    // org-settings page. Route through the unified Settings app (#1295):
-    // RBAC hides admin sections, so non-admins get their profile page only.
     if (window.openDeepLink) {
       window.openDeepLink("settings", {});
       return;
@@ -275,9 +228,6 @@
     settingsBtn.addEventListener("click", openSettingsWindow);
     menu.appendChild(settingsBtn);
 
-    // Billing lives here too (it used to come from the second, duplicate user
-    // menu in sidebar-sections.js — see #1983). Only offered when the product
-    // actually ships the app, so the item never does nothing.
     var hasBilling = (window.APPS_REGISTRY || []).some(function (a) {
       return a && a.id === "billing";
     });
@@ -390,12 +340,6 @@
     }
   }
 
-  // #2968 — identity is session-scoped, but the desktop shell calls
-  // updateLoginButton() after EVERY htmx:afterRequest. Without a guard this
-  // re-issues GET /api/auth/me on every fragment swap (187 calls in a CRM/Mail
-  // sweep) and trips IMP-07's 10 req/s auth rate limit. Single-flight per auth
-  // token: the first caller in a session issues the one fetch, every later
-  // caller reuses the in-flight promise and its terminal result.
   var identityCache = Object.create(null);
 
   function clearIdentityCache() {
@@ -420,7 +364,6 @@
   }
   window.updateLoginButton = refreshUser;
 
-  // Export internal hooks for split module (sidebar_b_events.js).
   window.__GBSidebarFns = {
     renderApps: renderApps,
     loadHistory: loadHistory,

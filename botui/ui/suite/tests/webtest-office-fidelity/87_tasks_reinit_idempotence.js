@@ -1,24 +1,3 @@
-/**
- * #2940 — Tasks app reopened in the same tab threw
- *   SyntaxError: Identifier 'tasksWindow' has already been declared
- *   ReferenceError: setupEventListeners is not defined
- *
- * tasks.html is injected through HTMX, so its classic scripts are evaluated
- * again for every window instance. This guard pins the three properties that
- * make those re-evaluations safe:
- *   1. no top-level const/let redeclaration — shared state lives on the
- *      guarded window.TasksRuntime namespace and is reached through
- *      getTasksWindow();
- *   2. setupEventListeners is defined and published by the same script that
- *      owns it, and the cross-module caller waits for that publication;
- *   3. every listener registration is guarded by tasksBindOnce so a second
- *      initialization neither throws nor stacks duplicate handlers.
- *
- * Set GB_TASKS_REINIT_PROBE_ROOT to a /tmp directory holding mutated copies of
- * tasks-scoped-state.js / tasks-scoped-progress.js / tasks.html (matched by
- * basename) to prove each assertion fails when the fix is reverted. No server,
- * browser, cargo or commit is involved; the driver owns issue closure.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -43,7 +22,6 @@ function read(rel) {
   return h.readRepo(rel);
 }
 
-/** Prose must never satisfy (or spoil) a code pin. */
 function codeOnly(src) {
   return src.replace(/\/\*[\s\S]*?\*\//g, "")
     .split("\n").filter(function (line) { return line.trim().indexOf("//") !== 0; })

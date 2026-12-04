@@ -1,16 +1,4 @@
 "use strict";
-/* GBCollabSocket — the shared socket hygiene the collaboration transport
- * needs (#3012).
- *
- * A reconnect used to leave the previous socket open. The zombie kept
- * dispatching frames, so a remote edit was applied twice by every client
- * that had reconnected. This module owns the one decision — replace a
- * still-open socket before its successor opens — so `collab.js` stays under
- * the file-size ceiling and the rule is stated once.
- *
- * Public API (window.GBCollabSocket):
- *   closeIfOpen(socket) — close a connecting/open socket; ignore anything else
- */
 (function (window) {
   var CONNECTING = 0;
   var OPEN = 1;
@@ -21,23 +9,12 @@
     try {
       socket.close();
     } catch (_) {
-      /* best effort: the socket is being replaced, so a close failure here
-         costs nothing the successor would not already pay for */
     }
   }
 
   window.GBCollabSocket = { closeIfOpen: closeIfOpen };
 })(window);
 
-/* GBCollabRender — the pure DOM helpers the collaboration client renders with
- * (#2926), moved out of `collab.js` so that module stays under the 450-line
- * ceiling. Loaded before `collab.js` on every page that uses GBCollab, so the
- * module is ready when the client aliases it. None of these reach into the
- * client's closure state, so the move is behaviour-preserving.
- *
- * Public API (window.GBCollabRender):
- *   pickColor, el, avatar, escapeHtml, renderAvatars, renderTypingIndicator, tr
- */
 (function (window) {
   function pickColor(seed) {
     const palette = [
@@ -113,14 +90,9 @@
     container.dataset.userCount = String(users.length);
   }
 
-  // The suite loads window.i18n with t(key); a missing key falls back to the
-  // English default supplied here. #2926 uses window.gbT for the status text.
   function tr(key, fallback, vars) {
     var text = fallback;
     if (window.i18n && typeof window.i18n.t === "function") {
-      // #3012 — pass the variables to the catalogue: Fluent placeholders are
-      // written `{ $name }`, which a caller-side `{name}` split never matched,
-      // so the typing line rendered the raw placeholder.
       var value = window.i18n.t(key, vars);
       if (value && value !== key) text = value;
     }
@@ -135,7 +107,6 @@
     container.innerHTML = "";
     if (!users || !users.length) return;
     const names = users.slice(0, 3).map(function (u) { return escapeHtml(u.user_name || u.name); });
-    // #2029 — the indicator was hardcoded Portuguese next to English chrome.
     const text = names.length === 1
       ? tr("collab-typing-one", "{name} is typing…", { name: names[0] })
       : names.length === 2

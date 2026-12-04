@@ -1,4 +1,3 @@
-// Tab switching
 document.querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", function () {
         document
@@ -15,7 +14,6 @@ document.querySelectorAll(".tab").forEach((tab) => {
     });
 });
 
-// Load settings
 async function loadSettings() {
     const defaults = {
         serverUrl: "https://api.generalbots.com",
@@ -79,7 +77,6 @@ async function loadSettings() {
         document.getElementById("shortcut").value = items.shortcut;
     });
 
-    // Check auth status
     chrome.runtime.sendMessage(
         { action: "getAuthStatus" },
         (response) => {

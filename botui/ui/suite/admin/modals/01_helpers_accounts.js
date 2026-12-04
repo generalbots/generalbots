@@ -1,7 +1,5 @@
-/* Admin modals — modal helpers and accounts */
 (function (window) {
   "use strict";
-  // #2093 — translated admin message with an authored English fallback.
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (value !== fallback || !params) return value;
@@ -12,9 +10,6 @@
   var A = (window.__GBAdminModals = window.__GBAdminModals || {});
 
 
-// =============================================================================
-// MODAL HELPERS
-// =============================================================================
 
 function showModal(modalId) {
   const modal = document.getElementById(modalId);
@@ -53,9 +48,6 @@ function showNotification(message, type) {
   }
 }
 
-// =============================================================================
-// ACCOUNTS.HTML FUNCTIONS
-// =============================================================================
 
 function showSmtpModal() {
   showModal("smtp-modal");
@@ -98,7 +90,6 @@ function testSmtpConnection() {
 
 function connectAccount(provider) {
   showNotification(`Connecting to ${provider}...`, "info");
-  // OAuth flow would redirect to provider
   window.location.href = `/api/auth/oauth/${provider}?redirect=/admin/accounts`;
 }
 
@@ -125,7 +116,6 @@ function disconnectAccount(provider) {
   showNotification("Confirmation dialog unavailable", "error");
 }
 
-// =============================================================================
 
   A.showModal = showModal;
   A.hideModal = hideModal;

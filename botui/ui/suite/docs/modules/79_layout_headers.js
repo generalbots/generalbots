@@ -1,9 +1,4 @@
 "use strict";
-/* Docs layout preview (#2424), per-section headers/footers and fields.
- *
- * First/even/odd variants, page X of Y, date, title, author and watermark are
- * resolved against the COMPUTED page number and computed total — no stored
- * page counter is involved. */
 (function (window) {
   var NS = window.DocsLayout;
   if (!NS) return;

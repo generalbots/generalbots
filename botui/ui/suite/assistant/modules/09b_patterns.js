@@ -1,10 +1,4 @@
 "use strict";
-/**
- * 09b_patterns.js - Chat background pattern data and logic.
- * Split from 09_settings.js to stay under the 450-line limit.
- * Exposes A._patterns, A._getCurrentPattern, A._setCurrentPattern,
- * A._applyPattern, A._applyPatternCSS, A.bootPattern on GBAssistant.
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -23,7 +17,6 @@
         { id: "weave", css: "background:radial-gradient(circle,transparent 20%,var(--id-paper) 20%,var(--id-paper) 80%,transparent 80%,transparent),radial-gradient(circle,transparent 20%,var(--id-paper) 20%,var(--id-paper) 80%,transparent 80%,transparent) 15px 15px,linear-gradient(var(--id-accent) 1.2px,transparent 1.2px) 0 -0.6px,linear-gradient(90deg,var(--id-accent) 1.2px,var(--id-paper) 1.2px) -0.6px 0;background-size:30px 30px,30px 30px,15px 15px,15px 15px;" },
         { id: "mosaic", css: "background-image:repeating-linear-gradient(0deg,transparent,transparent 11px,var(--id-accent) 11px,var(--id-accent) 12px,transparent 12px,transparent 23px,var(--id-accent) 23px,var(--id-accent) 24px),repeating-linear-gradient(90deg,transparent,transparent 11px,var(--id-accent) 11px,var(--id-accent) 12px,transparent 12px,transparent 23px,var(--id-accent) 23px,var(--id-accent) 24px),radial-gradient(circle at 12px 12px,var(--id-accent) 0.96px,transparent 1.46px),radial-gradient(circle at 0px 0px,var(--id-accent) 0.72px,transparent 1.22px),radial-gradient(circle at 24px 0px,var(--id-accent) 0.72px,transparent 1.22px),radial-gradient(circle at 0px 24px,var(--id-accent) 0.72px,transparent 1.22px),radial-gradient(circle at 24px 24px,var(--id-accent) 0.72px,transparent 1.22px);background-size:24px 24px;background-color:var(--id-paper);" },
     ];
-    /* "image" = the shipped pattern.png (dot composition) */
     PATTERNS.splice(1, 0, { id: "image", css: "__IMAGE__" });
 
     var MANTIS_PATTERNS = [
@@ -38,14 +31,14 @@
 
     function getCurrentPattern() {
         var stored;
-        try { stored = localStorage.getItem("gb-chat-pattern"); } catch (e) { /* storage unavailable */ }
+        try { stored = localStorage.getItem("gb-chat-pattern"); } catch (e) {   }
         if (mantis) {
             return MANTIS_PATTERNS.some(function (pattern) { return pattern.id === stored; }) ? stored : "dots";
         }
         return stored || "image";
     }
     function setCurrentPattern(id) {
-        try { localStorage.setItem("gb-chat-pattern", id); } catch (e) { /* */ }
+        try { localStorage.setItem("gb-chat-pattern", id); } catch (e) {   }
     }
 
     function applyPattern(id) {
@@ -86,7 +79,6 @@
             ' right: auto; bottom: auto; width: calc(100% / var(--gb-pat-scale, 1)); height: calc(100% / var(--gb-pat-scale, 1)); transform: scale(var(--gb-pat-scale, 1)); transform-origin: 0 0; }';
     }
 
-    /* ---- Sliders: pattern opacity and scale, frost layer (percent values) ---- */
     var SLIDERS = {
         strength: { store: "gb-pat-strength", min: 20, max: 300, step: 5, def: 100, key: "settings.bg-opacity", en: "Opacity" },
         scale:    { store: "gb-pat-scale", min: 50, max: 300, step: 5, def: 100, key: "settings.bg-scale", en: "Scale" },
@@ -94,7 +86,7 @@
     };
     function getSlider(name) {
         var cfg = SLIDERS[name], v = NaN;
-        try { v = parseInt(localStorage.getItem(cfg.store), 10); } catch (e) { /* */ }
+        try { v = parseInt(localStorage.getItem(cfg.store), 10); } catch (e) {   }
         return isNaN(v) ? cfg.def : Math.min(cfg.max, Math.max(cfg.min, v));
     }
     function applySliders() {
@@ -109,7 +101,6 @@
         main.style.setProperty("--gb-pat-strength", String(getSlider("strength") / 100));
         main.style.setProperty("--gb-pat-scale", String(scale / 100));
         main.style.setProperty("--gb-frost", String(frost / 100));
-        /* The shipped image keeps its exact default framing until the scale is changed. */
         main.classList.toggle("gb-pat-scaled", scale !== 100);
         var layer = document.getElementById("gbFrost");
         if (!layer && frost > 0) {
@@ -129,7 +120,7 @@
     A._bindSliders = function (panel) {
         function set(input, value) {
             var name = input.getAttribute("data-slider");
-            try { localStorage.setItem(SLIDERS[name].store, String(value)); } catch (e) { /* */ }
+            try { localStorage.setItem(SLIDERS[name].store, String(value)); } catch (e) {   }
             input.value = value;
             var out = panel.querySelector('output[for="' + input.id + '"]');
             if (out) { out.textContent = value + "%"; }
@@ -153,7 +144,6 @@
         applySliders();
     };
 
-    /* Expose for 09_settings.js */
     A._patterns = PATTERNS;
     A._getCurrentPattern = getCurrentPattern;
     A._setCurrentPattern = setCurrentPattern;
@@ -173,12 +163,12 @@
     }
 
     function saveAccent(hex) {
-        try { localStorage.setItem("gb-accent", hex); } catch (e) { /* storage unavailable */ }
+        try { localStorage.setItem("gb-accent", hex); } catch (e) {   }
         if (A.apiFetch) {
             A.apiFetch("/api/appearance", {
                 method: "PUT",
                 body: JSON.stringify({ accent: hex })
-            }).catch(function () { /* The device preference is already saved. */ });
+            }).catch(function () {   });
         }
     }
 
@@ -192,8 +182,6 @@
     }
     var RESET_ICON = '<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>';
 
-    /* App zoom (identity/zoom.js): the value follows the slider while it moves
-       and the page rescales when it is released, so the thumb stays under the pointer. */
     function zoomRow(label) {
         var z = window.GBZoom, reset = A.t("settings.slider-reset", "Default");
         return '<div class="gb-ap-sec gb-ap-zoom"><label class="gb-ap-label" for="gbAppearanceZoom">' + label + '</label>' +
@@ -296,7 +284,7 @@
         hueInput.addEventListener("input", function () {
             var accent = identity.apply(identity.fromHue(Number(hueInput.value))).accent;
             showAccent(accent);
-            try { localStorage.setItem("gb-accent", accent); } catch (e) { /* storage unavailable */ }
+            try { localStorage.setItem("gb-accent", accent); } catch (e) {   }
         });
         hueInput.addEventListener("change", function () {
             saveAccent(root.style.getPropertyValue("--id-accent"));

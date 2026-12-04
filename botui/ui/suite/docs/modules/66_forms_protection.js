@@ -1,8 +1,4 @@
 "use strict";
-/* Document protection preview (#2427): a visible banner and local edit gating
- * that allows only form controls and comment regions while enabled. The
- * password is never persisted — only a "set" marker is kept locally. No
- * server-enforced permission is implied. */
 (function (window) {
   var NS = window.DocsForms;
   if (!NS) return;
@@ -40,7 +36,6 @@
     return true;
   };
 
-  /* Pure gating contract for the offline harness. */
   P.shouldBlock = function (enabled, context) {
     var info = context || {};
     return enabled === true && !(info.isForm === true || info.isComment === true);

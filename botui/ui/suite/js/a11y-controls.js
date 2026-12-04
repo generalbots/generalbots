@@ -1,8 +1,4 @@
 "use strict";
-/* #2469 — suite-side accessibility controls. These mirror the image's AT-SPI
- * packages (orca/squeekboard) in the web shell so the settings, lock screen and
- * tray are operable with touch or keyboard alone. All state persists in
- * localStorage, surviving a page reload / shell restart. */
 (function (window, document) {
   var KEY = "gb-a11y-settings";
   var IDS = {
@@ -20,7 +16,7 @@
     catch (e) { return {}; }
   }
   function save(state) {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {   }
   }
   function apply(state) {
     Object.keys(IDS).forEach(function (k) {

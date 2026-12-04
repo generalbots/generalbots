@@ -1,10 +1,3 @@
-/* UI orchestrator — toolbar menus and downloads (2b/3). Issue #2037.
- *
- * `menu` walks a label path (Download → PDF) because one click cannot open a
- * submenu; `download` presses an export control and proves an artefact
- * appeared instead of trusting the click. Kept in its own module so
- * 02_steps_a.js/02_steps_b.js stay under the size limit (#2305).
- */
 (function (window, document) {
   "use strict";
   var N = document.__gb_mod_ui_orchestrator;
@@ -67,14 +60,9 @@
   function stepDownload(step) {
     var label = step.label || "Download";
     var before = document.querySelectorAll('a[download], a[href^="blob:"]').length;
-    // Exporters create the download anchor, click it and remove it in the same
-    // tick, so a count taken after the click always reads zero. Watch the tree
-    // for the transient node instead.
     var sawAnchor = false;
     var observer = null;
     if (window.MutationObserver && document.body) {
-      // Read the mutation records, not the live DOM: append+click+remove happen
-      // in one task, so the callback only ever sees the anchor already gone.
       observer = new MutationObserver(function (records) {
         for (var i = 0; i < records.length; i++) {
           var added = records[i].addedNodes || [];

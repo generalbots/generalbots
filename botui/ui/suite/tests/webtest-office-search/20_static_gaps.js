@@ -1,11 +1,3 @@
-/**
- * #2505 labelled [STATIC] source assertions and KNOWN BUG characterisations.
- *
- * STATIC checks read shipped source/catalogs only: they document criteria the
- * issue asks for that are NOT shipped and never produce a runtime PASS. The
- * KNOWN BUGs execute shipped code (i18n fallback) or pair source facts with an
- * executed observation; the fixes belong to production, not to this harness.
- */
 "use strict";
 
 var h = require("./00_harness");

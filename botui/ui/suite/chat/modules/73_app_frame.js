@@ -1,10 +1,3 @@
-/**
- * Inline MCP Apps frame (#1676).
- *
- * An app is untrusted HTML. It renders in an opaque iframe (Mode A: scripts
- * allowed, no same-origin), speaks JSON-RPC over postMessage and is unloaded
- * when scrolled away. Only this module may create the frame.
- */
 (function () {
     "use strict";
 
@@ -74,11 +67,6 @@
         return { card: card, body: body, status: status, poster: poster, payload: payload };
     }
 
-    // #2028 — a sandbox URL built from the server's own loopback
-    // (`http://127.0.0.1:8081`) is unreachable from a browser that is not on
-    // that host: the frame stayed blank and the probe showed "App could not be
-    // reached". Treat that combination as "no URL" and use the inline document
-    // the server now always ships.
     function parseUrl(value) {
         try {
             return new URL(value, window.location.href);
@@ -87,11 +75,6 @@
         }
     }
 
-    // #2107 — the desktop webview's page origin is a *custom scheme*
-    // (`tauri://localhost`), not a loopback HTTP page. Its hostname happens to
-    // read `localhost`, so a hostname-only test called the page itself loopback
-    // and refused the inline document, leaving the card on an unreachable
-    // `http://127.0.0.1:8081` URL. An asset page is never a loopback page.
     function desktopAssetOrigin(value) {
         var url = parseUrl(value);
         if (!url) return false;
@@ -102,8 +85,6 @@
         return url.hostname === "tauri.localhost" || url.hostname === "asset.localhost";
     }
 
-    // Only an http(s) URL with a loopback hostname is a loopback URL: the
-    // scheme matters as much as the host (#2107).
     function loopbackHost(value) {
         var url = parseUrl(value);
         if (!url) return false;
@@ -113,8 +94,6 @@
             host === "[::1]" || host === "0.0.0.0";
     }
 
-    // The origin the desktop shell already uses for its own /api/* calls
-    // (#2085): the sidecar, never the page's asset origin.
     function serverOrigin() {
         var configured = typeof window.__GB_SERVER_ORIGIN__ === "string" ? window.__GB_SERVER_ORIGIN__ : "";
         return (configured || "http://127.0.0.1:8080").replace(/\/+$/, "");
@@ -130,19 +109,14 @@
         if (!payload || !payload.url) return false;
         if (!loopbackHost(payload.url)) return false;
         var page = pageHref || window.location.href;
-        // #2107 — on the desktop asset origin the inline document is the only
-        // source that needs no loopback fetch.
         if (desktopAssetOrigin(page)) return !!payload.html_base64;
         return !loopbackHost(page);
     }
 
-    // Resource the frame must load; null means "use the inline document".
     function frameSource(payload, pageHref) {
         if (!payload || !payload.url) return null;
         var page = pageHref || window.location.href;
         if (preferInline(payload, page)) return null;
-        // #2107 — a loopback sandbox URL is served by the same botserver the
-        // shell talks to, so point it at that origin instead of port 8081.
         if (desktopAssetOrigin(page) && loopbackHost(payload.url)) {
             return rewriteToServerOrigin(payload.url);
         }
@@ -178,10 +152,6 @@
         frame.setAttribute("referrerpolicy", "no-referrer");
         frame.dataset.origin = frameOrigin(source);
         frame.src = source;
-        // #1896 — an unbound or dead sandbox listener produces a frame that
-        // loads blank without firing an error event, which is exactly the
-        // silent empty window the issue reports. Probe the resource and turn a
-        // network failure into an explicit status and toast.
         if (payload.url && !host.blobUrl) {
             fetch(source, { mode: "no-cors", credentials: "omit" }).catch(function () {
                 var text = "App could not be reached";
@@ -197,8 +167,6 @@
         frame.addEventListener("load", function () {
             host.status.textContent = gbT("chat-starting", "Starting…");
             sendInitialize(host);
-            // Most generated apps do not implement the JSON-RPC handshake;
-            // "Starting…" must not be the permanent label of a working app.
             setTimeout(function () {
                 if (host.status.textContent === "Starting…") {
                     host.status.textContent = gbT("chat-running", "Running");
@@ -365,8 +333,6 @@
             mountFrame(host);
         });
         host.card.querySelector(".gb-app-btn:nth-of-type(2)").addEventListener("click", function () {
-            // #2099 — expand into the shared modal layer so an MCP app is not
-            // clamped to the transcript column either.
             var expandBtn = host.card.querySelector(".gb-app-btn:nth-of-type(2)");
             if (window.GBArtifactOverlay) {
                 window.GBArtifactOverlay.toggle(host.card, expandBtn, {
@@ -391,14 +357,9 @@
             host.observer = new IntersectionObserver(function (entries) {
                 entries.forEach(function (entry) {
                     if (entry.isIntersecting) {
-                        // A freshly appended card starts below the fold and was
-                        // unloaded before the transcript scrolled; it must come
-                        // back when it enters the viewport, not wait for a click.
                         if (!host.stopped && !host.frame) mountFrame(host);
                         return;
                     }
-                    // Do not unload in the first seconds: the card is appended
-                    // before the chat scrolls to the new message.
                     if (host.frame && Date.now() - (host.mountedAt || 0) > 2500) {
                         unloadFrame(host);
                     }
@@ -414,10 +375,6 @@
 
     window.AppFrame = {
         render: render,
-        // Exposed for the #2028 / #2107 regression tests: given a frame payload
-        // and the page URL, say whether the inline document must be used
-        // instead of the server's loopback sandbox URL, and which URL the frame
-        // ends up loading.
         prefersInline: preferInline,
         frameSource: frameSource,
         loopbackHost: loopbackHost,

@@ -1,6 +1,3 @@
-/* Assistant parity: Drive file actions inside chat's existing Drive picker.
- * The picker (chat-drive-picker.js) intentionally exposes only open(); this
- * module wraps it and decorates its rows without replacing any picker code. */
 "use strict";
 (function () {
   var P = (window.GBChatAssistantParity = window.GBChatAssistantParity || {});

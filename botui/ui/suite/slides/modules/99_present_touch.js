@@ -1,15 +1,4 @@
 "use strict";
-/* #2461 — touch present mode for phones/tablets.
- *
- * The desktop presenter flow only requests fullscreen and takes a WebSocket
- * presenter role: there is no on-screen deck and no touch navigation. This
- * module adds a self-contained fullscreen presentation surface that reuses the
- * local delivery API (GBSlidesDelivery) for slide count/navigation, clones the
- * live slide canvas into a fitted stage and advances on tap/swipe.
- *
- * It is loaded only by the Slides app and stays inert on desktop pointers
- * until the Presenter View "Iniciar" control or F5 is activated.
- */
 (function (window, document) {
   var D = window.GBSlidesDelivery;
   if (!D) return;
@@ -50,7 +39,6 @@
       clone.style.height = "540px";
       clone.style.transformOrigin = "top left";
       clone.style.pointerEvents = "none";
-      // Fit the fixed 960x540 slide into the available stage box.
       var box = stage.getBoundingClientRect();
       var scale = box.width > 0 && box.height > 0
         ? Math.min(box.width / 960, box.height / 540) : 1;
@@ -67,7 +55,6 @@
     if (next === index) return;
     index = next;
     D.jump(index);
-    // Navigation swaps the underlying canvas through HTMX; re-clone afterwards.
     window.setTimeout(render, RERENDER_MS);
   }
 
@@ -103,9 +90,6 @@
       "var(--id-accent)", "var(--id-on-accent)"));
     overlay.appendChild(nav);
 
-    // Tap the left third to go back, the right third to advance. A horizontal
-    // swipe of >=48px advances/back regardless of where it starts. Taps on the
-    // nav buttons are stopped by their own handlers.
     var sx = 0, sy = 0, moved = false;
     overlay.addEventListener("pointerdown", function (e) {
       if (e.target.closest && e.target.closest("button")) return;
@@ -134,14 +118,14 @@
     overlay.style.display = "flex";
     render();
     if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(function () { /* best effort */ });
+      document.documentElement.requestFullscreen().catch(function () {   });
     }
   }
 
   function close() {
     if (overlay) overlay.style.display = "none";
     if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(function () { /* best effort */ });
+      document.exitFullscreen().catch(function () {   });
     }
   }
 

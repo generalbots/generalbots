@@ -1,16 +1,4 @@
 "use strict";
-/**
- * 18_file_panel.js - A file the assistant made, opened beside the
- * conversation.
- *
- * Answers link generated files as `vmfile:<conversation>/output/<name>`.
- * A click opens this panel instead of a dead browser link: name, type and
- * size; a preview for PDF (the webview's own viewer), images, text,
- * Markdown and CSV; office packages show the server's rendering when the
- * workspace can make one, otherwise a plain choice to download or open with
- * the computer's program. "Baixar" and "Salvar no Drive" (while no Drive
- * copy exists) are always at hand. Sources: 18a_file_store.js.
- */
 (function () {
     var A = window.GBAssistant;
     var F = A.files;
@@ -209,8 +197,6 @@
         }
     }
 
-    /* src: { kind:"vm", conversationId, path, name } or
-            { kind:"drive", path, name, size, folder } */
     F.open = function (src, from) {
         close();
         opener = from || document.activeElement;
@@ -262,7 +248,6 @@
         return panel;
     };
 
-    /* Every generated-file link, in any answer, opens the panel. */
     document.addEventListener("click", function (e) {
         var link = e.target.closest && e.target.closest('a[href^="vmfile:"]');
         if (!link) { return; }
@@ -271,7 +256,6 @@
         F.open(F.parseLink(link.getAttribute("href")), link);
     }, true);
 
-    /* An answer that links a file re-reads its run's header (12b). */
     var pending = 0;
     function watch() {
         var msgs = document.getElementById("gbMessages");

@@ -1,21 +1,3 @@
-/**
- * #2448 — deterministic static coverage for the newly gated admin
- * track-changes HTTP endpoint:
- *   (a) handle_accept_reject_all calls resolve_admin BEFORE
- *       load_document_from_drive, and consumes only the server-derived DocUser
- *       id (no request-supplied role, identity or header);
- *   (b) a non-admin or unresolved role is refused with the typed
- *       docs_acl_denied 403 and a stable reason token, never the document id,
- *       body or caller PII — and the catalog-level gate stays in lockstep;
- *   (c) three deterministic unit tests ship, including near-miss admin group
- *       names and an unresolved-role fail-closed case.
- *
- * All assertions are literal substrings of production source. Nothing is
- * executed: no server, no browser, no cargo, no network. NON-VACUITY: each case
- * first proves the real handler / denial builder / test module ships and that
- * the extracted span is non-empty, then asserts exact substrings and strict
- * ordering, so deleting the gate or moving it after the load FAILs.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -28,18 +10,15 @@ var LIST_ALL = "pub async fn handle_list_track_changes(";
 var GATE_CALL = "match AdminAccess::from_resolved(resolve_admin(&state, user.id())) {";
 var LOAD_CALL = "let mut doc = match load_document_from_drive(&state, &user_id, &req.doc_id).await {";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(h.readRepo(relPath).indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Count exact, literal occurrences of a needle in a file or span. */
 function countIn(src, needle) {
   return src.split(needle).length - 1;
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function between(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -50,19 +29,16 @@ function between(src, startMarker, endMarker) {
   return span;
 }
 
-/** Literal substring assertion on an already-read source span. */
 function spanHas(span, needle, msg) {
   h.assert(span.indexOf(needle) !== -1,
     (msg || "span must contain") + " <" + needle + "> :: " + span.slice(0, 200));
 }
 
-/** Assert a token is absent from a span (the non-disclosure assertion). */
 function spanLacks(span, needle, msg) {
   h.assert(span.indexOf(needle) === -1,
     (msg || "span must lack") + " found <" + needle + "> :: " + span.slice(0, 200));
 }
 
-/** Assert `before` occurs strictly earlier than `after` inside a source span. */
 function ordered(span, before, after, msg) {
   var b = span.indexOf(before);
   var a = span.indexOf(after);
@@ -71,7 +47,6 @@ function ordered(span, before, after, msg) {
     "> in <" + span.slice(0, 160) + ">");
 }
 
-/** Every marker must be present, in strict order. */
 function sequence(span, markers, msg) {
   var last = -1;
   markers.forEach(function (marker) {
@@ -82,23 +57,17 @@ function sequence(span, markers, msg) {
   });
 }
 
-// (a) Authorize before the document lookup, using only the verified DocUser id.
 h.staticTest("#2448 track-changes accept-all resolves admin before the drive load and uses only the server-derived DocUser id", function () {
   var src = h.readRepo(TRACK);
 
-  // Non-vacuity: the handler, the gate call and the loader call really ship.
   contains(TRACK, ACCEPT_ALL, "accept-all handler is shipped");
   contains(TRACK, GATE_CALL, "admin gate call is shipped");
   contains(TRACK, LOAD_CALL, "document loader call is shipped");
   contains(TRACK, "principal id the auth middleware derived, not a client-supplied value",
     "the id source is documented as server-derived");
 
-  // Scope tightly to accept-all so the ungated sibling handlers cannot satisfy
-  // or invalidate any assertion here.
   var handler = between(src, ACCEPT_ALL, LIST_ALL);
 
-  // The verified principal is the only identity input to the decision and the
-  // subsequent load: DocUser in the signature, user.id() at both sites.
   spanHas(handler, "    user: DocUser,", "handler takes the authenticated DocUser");
   spanHas(handler, GATE_CALL, "admin is resolved from the server-side DocUser id");
   spanHas(handler, "let user_id = user.id().to_string();",
@@ -107,8 +76,6 @@ h.staticTest("#2448 track-changes accept-all resolves admin before the drive loa
   h.assertEqual(countIn(handler, "resolve_admin(&state, user.id())"), 1,
     "exactly one admin resolution runs in the accept-all handler");
 
-  // The only request-body fields consumed are the document id and the accept
-  // flag — no client-supplied role, identity or header reaches the decision.
   spanHas(handler, "&req.doc_id", "request supplies only the target document id");
   spanHas(handler, "req.accept", "request supplies only the accept flag");
   h.assertEqual(countIn(handler, "req."), 2,
@@ -118,8 +85,6 @@ h.staticTest("#2448 track-changes accept-all resolves admin before the drive loa
     spanLacks(handler, token, "gated handler must not consume <" + token + ">");
   });
 
-  // Both denial branches return before any document bytes are read. Removing
-  // the gate, or moving it after the load, breaks these ordering assertions.
   sequence(handler, [
     GATE_CALL,
     "AdminAccess::Allowed => {}",
@@ -135,11 +100,9 @@ h.staticTest("#2448 track-changes accept-all resolves admin before the drive loa
     "unresolved role must deny before any drive load");
 });
 
-// (b) Typed, stable, non-sensitive refusal — no document data or PII.
 h.staticTest("#2448 track-changes admin refusal is a typed docs_acl_denied 403 with stable reasons and no document data", function () {
   var src = h.readRepo(TRACK);
 
-  // Non-vacuity: the shared denial builder ships.
   contains(TRACK, "fn admin_denial(", "typed denial builder is shipped");
   var denial = between(src, "fn admin_denial(", "pub async fn handle_enable_track_changes(");
 
@@ -151,13 +114,11 @@ h.staticTest("#2448 track-changes admin refusal is a typed docs_acl_denied 403 w
   h.assertEqual(countIn(denial, '"code":'), 1, "denial body has exactly one code field");
   h.assertEqual(countIn(denial, '"reason":'), 1, "denial body has exactly one reason field");
 
-  // No document id/content/identity can appear in the refusal body.
   ["doc_id", "user_id", "content", "body", "owner", "email", "display_name",
     "format!", "log_and_sanitize", "e.to_string()"].forEach(function (token) {
     spanLacks(denial, token, "denial must not leak <" + token + ">");
   });
 
-  // The two failure classes use fixed, stable reason tokens from the handler.
   var handler = between(src, ACCEPT_ALL, LIST_ALL);
   spanHas(handler, "AdminAccess::NonAdmin", "non-admin branch is present");
   spanHas(handler, 'admin_denial("insufficient-role")', "non-admin reason is stable");
@@ -170,9 +131,6 @@ h.staticTest("#2448 track-changes admin refusal is a typed docs_acl_denied 403 w
   ordered(handler, "AdminAccess::Unresolved", 'admin_denial("no-identity")',
     "unresolved role must map to the no-identity denial");
 
-  // The catalog-level gate on the chat path stays in lockstep with this HTTP
-  // gate: the verb remains admin_only and uses the same fail-closed decision
-  // table with fixed, non-sensitive messages (never a command or DB detail).
   contains(AUTH, "pub(super) fn authorize_admin_command(", "catalog admin gate is shipped");
   contains(AUTH, '"docs.track_changes.accept_all",', "track-changes verb stays admin_only in the catalog");
   var decision = between(h.readRepo(AUTH), "pub(super) fn authorize_admin_command(",
@@ -190,11 +148,9 @@ h.staticTest("#2448 track-changes admin refusal is a typed docs_acl_denied 403 w
     "fixed unresolved-role message");
 });
 
-// (c) Three deterministic unit tests: near misses, typed denial, fail-closed.
 h.staticTest("#2448 three deterministic track-changes admin-gate tests ship, including near-miss names and unresolved-role fail-closed", function () {
   var src = h.readRepo(TRACK);
 
-  // Non-vacuity: the compiled test module and its three tests really ship.
   contains(TRACK, "#[cfg(test)]", "test module is compiled in");
   contains(TRACK, "mod admin_gate_tests {", "admin gate test module is shipped");
   var tests = src.slice(src.indexOf("#[cfg(test)]"));
@@ -214,7 +170,6 @@ h.staticTest("#2448 three deterministic track-changes admin-gate tests ship, inc
   spanHas(near, '"near-miss name \'{name}\' must not grant admin"',
     "near-miss assertion is non-vacuous");
 
-  // Full-string, case-insensitive matching is what keeps the near misses out.
   var names = between(src, "const ADMIN_GROUP_NAMES: &[&str] = &[",
     "#[derive(Debug, Clone, Copy, PartialEq, Eq)]");
   ["\"admin\"", "\"administrator\"", "\"superadmin\"", "\"super_admin\"",

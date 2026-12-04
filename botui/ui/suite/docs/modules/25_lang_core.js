@@ -1,9 +1,4 @@
 "use strict";
-/* Docs language tools core (#2484).
- *
- * Local-first namespace shared by the language modules below. All checks run
- * in the browser: no document text is ever sent to a server. A single-step
- * undo snapshot makes every accepted suggestion reviewable and reversible. */
 
 (function () {
   var NS = (window.DocsLang = window.DocsLang || {});
@@ -27,9 +22,6 @@
   };
   NS.state = state;
 
-  /* #GHSA-pg7j-pqpj-87m3 — the undo snapshot restores a document body; it
-   * always goes back through the shared Docs allowlist (inert text when the
-   * sanitizer is unavailable). Safe formatting survives unchanged. */
   function sanitizeSnapshot(html) {
     if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
     return String(html === null || html === undefined ? "" : html)
@@ -134,8 +126,6 @@
   }
   NS.setLanguage = setLanguage;
 
-  // Privacy mode is ON unless AI assistance was explicitly enabled. The
-  // legacy network spellcheck reads this before it sends any document text.
   function isPrivacyMode() {
     return state.aiOptIn !== true;
   }
@@ -243,7 +233,6 @@
   }
   NS.save = save;
 
-  // Map a global plain-text offset onto the article's visible text nodes.
   function locate(root, offset) {
     var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null, false);
     var remaining = Math.max(0, offset);
@@ -260,7 +249,6 @@
   }
   NS.locate = locate;
 
-  // Replace [start,end) across text nodes without touching element structure.
   function replaceRange(root, start, end, replacement) {
     if (!root || end < start) return false;
     var a = locate(root, start);
@@ -284,8 +272,6 @@
   }
   NS.validResult = validResult;
 
-  // Apply one reviewable change on a clone first; only touch the live article
-  // after the resulting markup passes the shared schema guard.
   function applyChange(item) {
     var article = getArticle();
     if (!article || !item) return false;

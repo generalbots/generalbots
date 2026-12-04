@@ -42,7 +42,6 @@ async function loadInvoicesAndBalance(token, email) {
     const data = await res.json();
     const invoices = data.invoices || [];
 
-    // Calcular o saldo somando faturas do tipo INV-TOPUP que foram pagas
     let balance = 0.0;
     const topupInvoices = invoices.filter(inv => inv.number.startsWith('INV-TOPUP') && inv.status === 'paid');
     
@@ -53,7 +52,6 @@ async function loadInvoicesAndBalance(token, email) {
     currentBalance = balance;
     document.getElementById('current-balance').textContent = `$${currentBalance.toFixed(2)}`;
 
-    // Render top-up history
     const tbody = document.getElementById('topup-history-tbody');
     if (tbody) {
       if (topupInvoices.length === 0) {
@@ -74,14 +72,12 @@ async function loadInvoicesAndBalance(token, email) {
   }
 }
 
-// Set top-up amount when clicking quick buttons
 function selectQuickAmount(amount) {
   const input = document.getElementById('topup-custom-amount');
   if (input) {
     input.value = amount.toFixed(2);
   }
   
-  // Update button visual style
   document.querySelectorAll('.amount-btn').forEach(btn => {
     const btnAmt = parseFloat(btn.dataset.amount);
     if (btnAmt === amount) {
@@ -92,7 +88,6 @@ function selectQuickAmount(amount) {
   });
 }
 
-// Submeter recarga de saldo
 async function executeTopup() {
   const token = requireAuth();
   const orgId = document.getElementById('topup-org').value;
@@ -143,7 +138,6 @@ async function executeTopup() {
     const data = await res.json();
     showToast(gbT('cloud-offers-success', '✅ Top-up of {amount} completed successfully!', { amount: '$' + amount.toFixed(2) }));
     
-    // Atualizar UI
     if (amountInput) amountInput.value = '';
     document.querySelectorAll('.amount-btn').forEach(b => b.classList.remove('active'));
     
@@ -159,7 +153,6 @@ async function executeTopup() {
   }
 }
 
-// Save promo code to clipboard / localStorage for user convenience
 function copyPromoCode(code, elementId) {
   navigator.clipboard.writeText(code).then(() => {
     showToast(gbT('cloud-offers-code-copied', '📋 Code "{code}" copied to clipboard!', { code: code }));

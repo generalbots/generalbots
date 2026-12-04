@@ -1,14 +1,5 @@
 "use strict";
 
-/**
- * Workspace tabs (#1168-fe) — model, rendering and persistence.
- * Tab shape: {id, kind: "chat"|"history"|"app", title, pinned, sessionId?, botId?, faviconGlyph?}
- * Local store: localStorage "gb.tabs.v1" as {tabs:[...], updated_at}.
- * Server mirror: GET/PUT /api/user/workspace/tabs (Bearer JWT), merged
- * last-writer-wins by the locally tracked updated_at field.
- * Feature flag OFF by default; activates on "+" click, history-in-new-tab,
- * ?tabs=1, or when a restored workspace holds more than the default tab.
- */
 
 window.GBTabs = {
   STORAGE_KEY: "gb.tabs.v1",
@@ -42,7 +33,6 @@ function tabText(key, fallback) {
     }
   }
 
-  // Kept local: uses the tabs module's session-scoped token() helper.
   function authHeaders(extra) {
     var h = extra || {};
     var t = token();
@@ -88,7 +78,7 @@ function tabText(key, fallback) {
         GBTabs.STORAGE_KEY,
         JSON.stringify({ tabs: tabs, updated_at: new Date().toISOString() })
       );
-    } catch (e) { /* storage unavailable */ }
+    } catch (e) {   }
   }
 
   GBTabs.readLocal = readLocal;
@@ -129,18 +119,13 @@ function tabText(key, fallback) {
     if (opts.sessionId) tab.sessionId = opts.sessionId;
     if (opts.botId) tab.botId = opts.botId;
     if (opts.faviconGlyph) tab.faviconGlyph = opts.faviconGlyph;
-    // A brand-new tab has no session yet (its socket mints one after the
-    // upgrade). Mark it so the conversation prune (chat/modules/22) cannot
-    // delete it between create and first use — the prune used to drop every
-    // fresh tab on the very strip render that was supposed to show it.
     tab.fresh = Date.now();
-    // Enforce the strip cap: drop the OLDEST unpinned tab when full.
     if (GBTabs.state.tabs.length >= 10) {
       var dropIdx = -1;
       for (var i = 0; i < GBTabs.state.tabs.length; i++) {
         if (!GBTabs.state.tabs[i].pinned) { dropIdx = i; break; }
       }
-      if (dropIdx === -1) dropIdx = 1; // all pinned: drop the second (oldest non-default)
+      if (dropIdx === -1) dropIdx = 1;  
       var dropped = GBTabs.state.tabs.splice(dropIdx, 1)[0];
       delete GBTabs.unread[dropped.id];
     }
@@ -151,9 +136,6 @@ function tabText(key, fallback) {
     return tab;
   };
 
-  // Five tabs fit comfortably; narrow windows keep three. The active tab is
-  // always among them, and the rest live in the "…" menu instead of forcing
-  // the strip to scroll horizontally.
   function visibleTabs() {
     var tabs = GBTabs.state.tabs;
     var limit = window.innerWidth < 760 ? 3 : 5;
@@ -182,12 +164,7 @@ function tabText(key, fallback) {
       strip = document.createElement("div");
       strip.id = "gbTabStrip";
       strip.className = "gb-tab-strip";
-      // The tablist role belongs to the element whose children are the tabs.
-      // New-tab and overflow controls are buttons, which a tablist may not
-      // contain, so they live beside the inner list (#1680).
       strip.setAttribute("aria-label", tabText("tab-strip", "Conversations"));
-      // Tabs were pointer-only <div>s: keyboard and screen-reader users could
-      // not reach them. Arrow keys move, Enter/Space activates, Delete closes.
       strip.addEventListener("keydown", function (event) {
         var tabEl = event.target.closest(".gb-tab");
         if (!tabEl) return;
@@ -257,15 +234,6 @@ function tabText(key, fallback) {
     }
   };
 
-  /**
-   * WS multiplexing hooks (#1168). Intercepts every socket assigned to
-   * ChatState.ws without editing chat-websocket.js:
-   * - outgoing frames gain tabId (+ session_id of the focused tab) only when
-   *   tabs mode is enabled AND the active tab carries a sessionId — a single
-   *   default tab keeps the legacy payload untouched;
-   * - incoming frames are re-dispatched as document event "gb-ws-frame" and
-   *   frames tagged with a foreign tabId raise that tab's unread dot.
-   */
   function attach(ws) {
     if (!ws || ws.__gbTabsHooked) return;
     ws.__gbTabsHooked = true;
@@ -281,7 +249,7 @@ function tabText(key, fallback) {
             data = JSON.stringify(obj);
           }
         }
-      } catch (e) { /* non-JSON frames pass through untouched */ }
+      } catch (e) {   }
       return origSend(data);
     };
     ws.addEventListener("message", function (event) {
@@ -289,7 +257,7 @@ function tabText(key, fallback) {
       try { data = JSON.parse(event.data); } catch (e) { return; }
       try {
         document.dispatchEvent(new CustomEvent("gb-ws-frame", { detail: data }));
-      } catch (e) { /* listener errors must not break the socket */ }
+      } catch (e) {   }
       if (data && data.tabId && GBTabs.state.enabled &&
           data.tabId !== GBTabs.state.activeTabId) {
         GBTabs.markUnread(data.tabId);
@@ -311,6 +279,5 @@ function tabText(key, fallback) {
     }
   })();
 
-  // Shared with 20_tabs_render.js (same split for #1731).
   GBTabs.visibleTabs = visibleTabs;
 })();

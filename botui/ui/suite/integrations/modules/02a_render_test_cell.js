@@ -1,12 +1,6 @@
 "use strict";
-/* #2345 — actionable, accessible test-result cell. Kept separate so
-   02_render.js stays under the 450-line limit; the date/status formatters are
-   injected because they are module-local to the render file. */
 (function (namespace) {
     function t(key, fallback, params) {
-        // #2339 — forward interpolation params (e.g. { $ms }) to gbT; the
-        // two-arg wrapper dropped them, leaving placeholders/values blank in
-        // last-test diagnostics and source labels.
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
 
@@ -52,9 +46,6 @@
         var rotateLabel = t("integrations-rotate-renew", "Rotate / renew");
         var id = namespace.escapeHtml(row.id);
         var slug = namespace.escapeHtml(row.provider_slug);
-        // The rotation endpoint exists (POST .../rotate). When the dialog helper
-        // is unavailable, expose an explicit disabled state with an explanatory
-        // title instead of a dead button — never invent a new endpoint.
         var rotateButton = typeof namespace.openRotateConnection === "function"
             ? '<button class="integrations-button integrations-button-subtle integrations-test-action" type="button" data-action="rotate-connection" data-connection-id="' + id + '" data-provider-slug="' + slug + '">' + namespace.escapeHtml(rotateLabel) + '</button>'
             : '<button class="integrations-button integrations-button-subtle integrations-test-action" type="button" disabled title="' + namespace.escapeHtml(t("integrations-rotate-unavailable", "Credential rotation is unavailable in this build.")) + '">' + namespace.escapeHtml(rotateLabel) + '</button>';

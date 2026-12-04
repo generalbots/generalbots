@@ -1,15 +1,6 @@
-/* Usage and cost transparency (GB7-25).
- * Tracks message counts, token estimates, and storage usage locally.
- * Shows a usage panel accessible from the sidebar.
- *
- * Privacy: local tracking is OFF by default. The user must set
- * localStorage "gb_usage_stats_enabled" to "true" (e.g. via the
- * privacy-controls panel) before any data is recorded. */
 "use strict";
 
 (function () {
-  // #2095 — user-visible strings come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
@@ -36,9 +27,6 @@
     var stats = loadStats();
     var today = getToday();
     if (!stats[today]) stats[today] = { messages_sent: 0, messages_received: 0, tokens_estimated: 0 };
-    // GB7-25 — a streamed reply arrives in several frames; counting each frame
-    // doubled the numbers. A message id is counted once, and the caller only
-    // reports complete frames.
     if (messageId) {
       var seen = stats[today].seen || [];
       if (seen.indexOf(messageId) !== -1) return;
@@ -52,9 +40,6 @@
     }
     var tokens = Math.ceil((contentLength || 0) / 4);
     stats[today].tokens_estimated += tokens;
-    // GB7-25 — no cost is derived locally: a hardcoded price list produced
-    // numbers that could not be reconciled with billing. The server reports
-    // cost only when the deployment publishes real prices.
     saveStats(stats);
   }
 
@@ -235,7 +220,6 @@
     });
     var host = modal.querySelector("[data-usage-box]");
     if (host) host.setAttribute("data-usage-box", "");
-    // Render below the fixed header into the body container.
     var bodyHost = modal.querySelector("[data-usage-body]");
     if (bodyHost) bodyHost.setAttribute("data-usage-box", "");
     var headerBox = modal.querySelector("[data-usage-box]:not([data-usage-body])");
@@ -265,8 +249,6 @@
     var input = document.getElementById("messageInput");
     var picker = document.getElementById("modelPicker");
     var model = detail.model || (picker ? picker.value || "auto" : "auto");
-    // GB7-25 — the composer clears the input before dispatching, so prefer the
-    // length carried by the event and fall back to the field only when absent.
     var length = typeof detail.content_length === "number"
       ? detail.content_length
       : (input ? (input.value || "").length : 0);

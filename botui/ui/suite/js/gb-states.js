@@ -1,39 +1,3 @@
-/**
- * gb-states.js — shared loading / empty / error states for data-dependent
- * regions of the suite (#2328).
- *
- * A blank region is ambiguous: the user cannot tell "still loading" from
- * "broken" from "nothing here yet". This module gives every list, grid, table
- * and panel the same three states, reusing the suite's existing component
- * classes (`.skeleton`, `.skeleton-text`, `.skeleton-card`, `.empty-state`,
- * `.gb-empty`) — it declares no styles of its own.
- *
- * Two ways to use it:
- *
- * 1. Declarative (HTMX regions) — opt in on the container that receives the
- *    fragment. The hooks below then take care of the whole lifecycle:
- *
- *      <tbody id="deals" hx-get="/api/ui/crm/deals" hx-trigger="load"
- *             hx-swap="innerHTML"
- *             data-gb-states="table"
- *             data-gb-empty-icon="🤝"
- *             data-gb-empty-title="crm-deals-empty-title"
- *             data-gb-empty-title-fallback="No deals yet"
- *             data-gb-empty-desc="crm-deals-empty-desc"
- *             data-gb-empty-desc-fallback="Deals you create appear here."
- *             data-gb-empty-action="crm-deals-empty-action"
- *             data-gb-empty-action-fallback="New deal"
- *             data-gb-empty-action-href="#new-deal">
- *
- * 2. Imperative (JS-built lists) — call the renderers directly:
- *
- *      gbStates.skeleton(host, "list");
- *      gbStates.empty(host, { titleKey: "x", titleFallback: "…" });
- *      gbStates.error(host, { retry: function () { load(); } });
- *      gbStates.clear(host);
- *
- * Every user-facing string goes through gbT(key, fallback).
- */
 (function () {
   "use strict";
 
@@ -79,8 +43,6 @@
     host.removeAttribute("aria-busy");
   }
 
-  /* A table body cannot hold a block element: mount the state inside the
-   * single cell that spans the row, so the markup stays valid. */
   function mount(host, node) {
     var tag = host.tagName ? host.tagName.toUpperCase() : "";
     if (tag === "TBODY" || tag === "THEAD") {
@@ -105,7 +67,6 @@
     return node;
   }
 
-  /* ---------------------------------------------------------------- skeleton */
 
   function skeleton(host, shape) {
     if (!host) return null;
@@ -140,7 +101,6 @@
     return wrap;
   }
 
-  /* ------------------------------------------------------------------- empty */
 
   function actionNode(spec) {
     var label = t(spec.actionKey, spec.actionFallback);
@@ -172,8 +132,6 @@
     }
 
     if (spec.icon) {
-      // #3167 — the empty-state mark is an inline SVG from the shared icon set,
-      // never an emoji glyph. An unknown name renders nothing.
       var markup = window.GBIcons ? window.GBIcons.html(spec.icon, 32) : "";
       if (markup) {
         var icon = el("span", "empty-state-icon");
@@ -236,7 +194,6 @@
     return panel(host, "error", spec || {});
   }
 
-  /* -------------------------------------------------- declarative attributes */
 
   function specFrom(host) {
     return {

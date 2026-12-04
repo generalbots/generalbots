@@ -1,8 +1,3 @@
-/**
- * Confidence gate (#2509), proved by EXECUTING the shipped 59b ingest-cells
- * IIFE. Nothing here claims that an OCR engine produced the confidence values:
- * they come from the shipped deterministic fixture (59a_ingest_sim.js).
- */
 "use strict";
 
 var h = require("./00_harness");

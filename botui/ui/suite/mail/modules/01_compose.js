@@ -1,4 +1,3 @@
-/* Mail app — split from mail/mail.js for #1731 */
 
 "use strict";
 
@@ -154,11 +153,6 @@
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Accounts, OAuth2 hand-off and JSON compose submission.
-  // The compose form is injected by mail-templates.js, so submission is handled
-  // with a delegated listener (capture phase) that also stops any htmx binding.
-  // ---------------------------------------------------------------------------
 
   function mailT(key, fallback, params) {
     return typeof window.gbT === "function"
@@ -186,10 +180,6 @@
     return mailStoredToken("gb-access-token");
   }
 
-  // /api/auth/login returns an opaque botserver token (gb_a…) as the access
-  // token and a Zitadel JWT as session_token; lock-screen.js keeps the latter
-  // in gb-ws-token. Stalwart's Zitadel introspection needs the JWT, so the
-  // OAuth hand-off prefers it. It is only sent to the same-origin oauth route.
   function mailAccessToken() {
     var jwt = mailStoredToken("gb-ws-token");
     if (jwt.indexOf("eyJ") === 0) return jwt;
@@ -199,7 +189,6 @@
   function mailAuthHeaders(token) {
     var headers = { "Content-Type": "application/json" };
     if (token) headers["Authorization"] = "Bearer " + token;
-    // The send error is authored by the API in the user's language.
     var locale = window.gbI18n && typeof window.gbI18n.getLocale === "function"
       ? window.gbI18n.getLocale()
       : "";
@@ -294,8 +283,6 @@
     })[0];
     if (!isOAuth2Account(account)) return Promise.resolve(true);
     if (!token) return Promise.resolve(false);
-    // The suite token goes to the same-origin API only. It is never logged,
-    // rendered in the UI or included in a notification.
     return fetch("/api/email/accounts/" + encodeURIComponent(accountId) + "/oauth", {
       method: "POST",
       headers: mailAuthHeaders(token),
@@ -315,7 +302,6 @@
 
   function notifySendFailure(detail) {
     var reason = String(detail || "").trim();
-    // The API answers the cause as plain text (missing setting, unreachable relay).
     if (!reason) {
       reason = mailT("gb-state-error-desc", "The request failed. Check your connection and try again.");
     }
@@ -324,7 +310,6 @@
     }), "error");
   }
 
-  // #3075 — attachments travel as standard base64 in the send payload.
   function fileToBase64(file) {
     return new Promise(function (resolve, reject) {
       var reader = new FileReader();
@@ -373,8 +358,6 @@
       body: hiddenBody ? hiddenBody.value || "" : "",
       is_html: true,
     };
-    // The API parses cc/bcc as mail addresses; an empty string is not an
-    // address and makes /api/email/send answer 500. Send them only if present.
     var cc = (form.querySelector('input[name="cc"]') || {}).value || "";
     var bcc = (form.querySelector('input[name="bcc"]') || {}).value || "";
     if (cc.trim()) payload.cc = cc.trim();
@@ -382,8 +365,6 @@
     if (scheduled && scheduled.value) payload.scheduled_at = scheduled.value;
     var thread = document.getElementById("compose-in-reply-to");
     if (thread && thread.value.trim()) payload.in_reply_to = thread.value.trim();
-    // The JWT is reserved for the same-origin OAuth exchange; the opaque suite
-    // token authenticates the account list and send calls.
     var oauthToken = mailAccessToken();
     var suiteToken = mailSuiteToken();
 
@@ -409,8 +390,6 @@
           body: JSON.stringify(payload),
         }).then(function (response) {
           if (response.ok) return { ok: true, detail: "" };
-          // Keep the API's explanation (missing smtp_server, unreachable
-          // relay); a proxy/HTML error page is not a usable explanation.
           return response.text().then(function (text) {
             var detail = String(text || "").trim();
             if (detail.length > 400 || detail.indexOf("<") !== -1) detail = "";

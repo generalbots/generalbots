@@ -1,4 +1,3 @@
-/* Setup wizard dictionary — Italian (fallback for every locale). */
 window.GBWizardLocales = window.GBWizardLocales || {};
 window.GBWizardLocales["it"] = {
   "wizard.title": "Configuri General Bots",

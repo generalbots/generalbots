@@ -1,15 +1,3 @@
-/**
- * #2452 — deterministic static coverage for the just-shipped shared-link view
- * IP audit hook (`record_shared_view_with_ip` fed from `ConnectInfo`).
- *
- * All assertions are literal substrings of production source. Nothing is
- * executed: no server, no browser, no cargo, no network. NON-VACUITY: each case
- * first proves the real artifacts ship (function/constant markers) and extracts
- * a non-empty source span between literal markers; ordering and absence checks
- * are strict. The cases FAIL if the hook is reverted to the old
- * `record_shared_view` call or if the address is sourced from any request
- * header instead of the accepted socket.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -23,18 +11,15 @@ var IP_ASSIGN = "let ip = client_ip(Some(&addr));";
 var CONNECT = "ConnectInfo(addr): ConnectInfo<SocketAddr>,";
 var TEST_IP_DECL = "const TEST_IP: &str = \"203.0.113.7\";";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(src, needle, msg) {
   h.assert(src.indexOf(needle) !== -1, (msg || "source must contain") + " <" + needle + ">");
 }
 
-/** Absence assertion — a forbidden token must not appear in the given span. */
 function absent(src, needle, msg) {
   h.assert(src.indexOf(needle) === -1,
     (msg || "source must not contain") + " <" + needle + "> :: " + src.slice(0, 200));
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function span(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -44,7 +29,6 @@ function span(src, startMarker, endMarker) {
   return src.slice(start, end);
 }
 
-/** Assert `before` occurs strictly earlier than `after` inside a source span. */
 function ordered(src, before, after, msg) {
   var b = src.indexOf(before);
   var a = src.indexOf(after);
@@ -52,7 +36,6 @@ function ordered(src, before, after, msg) {
     (msg || "ordering regressed") + " :: <" + before + "> before <" + after + ">");
 }
 
-/** Count exact, literal occurrences of a needle in a source string. */
 function countIn(src, needle) {
   return src.split(needle).length - 1;
 }
@@ -60,13 +43,11 @@ function countIn(src, needle) {
 h.staticTest("#2452 shared-link client IP comes only from ConnectInfo, never a request header", function () {
   var src = h.readRepo(SHARED);
 
-  // Non-vacuity: extractor, socket type, handler and IP helper all ship.
   contains(src, "use axum::extract::{ConnectInfo, Path, State};", "ConnectInfo extractor is imported");
   contains(src, "use std::net::SocketAddr;", "SocketAddr type is imported");
   contains(src, "pub async fn handle_shared_document(", "shared-link handler is shipped");
   contains(h.readRepo(GATES), "fn client_ip(", "client_ip helper is shipped");
 
-  // client_ip accepts only the peer socket and keeps the IP, never the port.
   var helper = h.readRepo(GATES);
   helper = helper.slice(helper.indexOf("fn client_ip("));
   contains(helper, "fn client_ip(addr: Option<&SocketAddr>) -> Option<String> {",
@@ -78,7 +59,6 @@ h.staticTest("#2452 shared-link client IP comes only from ConnectInfo, never a r
       absent(helper, forbidden, "client_ip must not read request headers");
     });
 
-  // The handler takes ConnectInfo and derives the IP from that socket alone.
   var handler = span(src, "pub async fn handle_shared_document(", "async fn load_link(");
   contains(handler, CONNECT, "handler receives the peer address from ConnectInfo");
   contains(handler, IP_ASSIGN, "handler derives the audit IP from the connected socket");
@@ -93,14 +73,12 @@ h.staticTest("#2452 IP-aware view hook runs after load, before response; viewer 
   var gates = h.readRepo(GATES);
   var audit = h.readRepo(AUDIT);
 
-  // Non-vacuity: handler, role gate, body gate, not_found and audit hook ship.
   contains(src, "pub async fn handle_shared_document(", "shared-link handler is shipped");
   contains(gates, "fn role_allows_source(", "role capability gate is shipped");
   contains(gates, "fn body_for_link<'a>(", "body gate is shipped");
   contains(gates, "fn not_found()", "generic not_found helper is shipped");
   contains(audit, "pub fn record_shared_view_with_ip(", "IP-aware view recorder ships");
 
-  // Fail-closed gates remain, independent of the audit hook.
   var roles = span(gates, "fn role_allows_source(", "/// The single decision for releasing source bytes");
   contains(roles, "\"viewer\" | \"commenter\" | \"editor\" | \"owner\"",
     "the source-capable role set is an explicit allow-list");
@@ -115,8 +93,6 @@ h.staticTest("#2452 IP-aware view hook runs after load, before response; viewer 
   contains(nf, "StatusCode::NOT_FOUND", "not_found returns 404");
   contains(nf, "\"Link not found\"", "not_found uses the generic message");
 
-  // The IP-aware view hook is recorded only after a successful document load,
-  // from the socket address, and strictly before the JSON response.
   var handler = span(src, "pub async fn handle_shared_document(", "async fn load_link(");
   contains(handler, IP_ASSIGN, "socket IP is captured in the handler");
   contains(handler, HOOK, "IP-aware view hook is present with ip.as_deref()");
@@ -129,8 +105,6 @@ h.staticTest("#2452 IP-aware view hook runs after load, before response; viewer 
     "expired link is rejected before any audit");
   absent(handler, "record_shared_view(", "the old non-IP view hook must not be used");
 
-  // The recorder builds an anonymous view event and binds the IP as nullable
-  // text; the legacy wrapper only forwards None for older callers.
   var recorder = span(audit, "pub fn record_shared_view_with_ip(",
     "/// Call only after the export bytes have actually been produced.");
   contains(recorder, "AccessAuditEvent::shared_view(resource_id).with_ip(ip)",

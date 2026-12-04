@@ -1,8 +1,4 @@
 "use strict";
-/* Docs language tools — basic grammar and house-style rules (#2484).
- *
- * Rules surface reviewable suggestions; they never rewrite the document on
- * their own. Passive voice is guidance only (no safe automatic rewrite). */
 
 (function () {
   var NS = window.DocsLang;

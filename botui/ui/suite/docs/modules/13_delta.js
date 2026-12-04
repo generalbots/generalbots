@@ -1,5 +1,4 @@
 "use strict";
-/* #2172 — apply gb-doc-delta/v1 ops live while the VM generates. */
 (function () {
   function ensureEditor() {
     return document.getElementById("doc-content") || document.querySelector(".docs-editor");
@@ -7,9 +6,6 @@
   function esc(s) {
     return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
-  /* #GHSA-pg7j-pqpj-87m3 — collab ops arrive over the socket. Every block is
-   * rendered through the shared Docs allowlist; if it is missing the markup is
-   * inserted as inert text. */
   function sanitize(html) {
     if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
     return String(html === null || html === undefined ? "" : html)

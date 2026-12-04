@@ -3,7 +3,6 @@
             var fileName = '';
             var fnEl = document.getElementById('editor-filename');
             if (fnEl) fileName = fnEl.textContent || fnEl.innerText || '';
-            // Skip Monaco for CSV files — use CSV table editor instead
             if (fileName.toLowerCase().endsWith('.csv') || window.__CSV_ACTIVE) return;
             const container = document.getElementById('monaco-editor');
             if (!container) return;
@@ -52,7 +51,6 @@
             });
             
             window.__MONACO_INIT_COMPLETE = true;
-            // Apply magic code hook using Monaco
             window.applyMagicCode = function() {
                 if (window.magicImprovedCode && window.monacoEditorInstance) {
                     window.monacoEditorInstance.setValue(window.magicImprovedCode);

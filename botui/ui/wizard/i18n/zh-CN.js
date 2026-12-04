@@ -1,4 +1,3 @@
-/* Setup wizard dictionary — 简体中文. */
 window.GBWizardLocales = window.GBWizardLocales || {};
 window.GBWizardLocales["zh-CN"] = {
   "wizard.title": "设置 General Bots",

@@ -1,13 +1,10 @@
 "use strict";
-/* Unified navigation pane (#2485): headings tree (drag to reorder), pages,
- * search results, comments and bookmarks in one surface. Clicking any entry
- * jumps to its target and highlights it. */
 
 (function () {
   var NS = window.DocsNav;
   if (!NS) return;
   var tr = NS.tr;
-  var searchMatches = []; // #2457 — search result rows jump to the matched text node.
+  var searchMatches = [];  
 
   function host() {
     return document.getElementById("docs-nav-pane");
@@ -81,13 +78,9 @@
 
   function resolveJump(row) {
     var article = NS.getArticle();
-    // #2457 — search rows carry the match index. Jump to the matched text node
-    // itself; the old path used `list[-1]` (no headingIndex) -> undefined, so
-    // search results were dead rows.
     var matchIndex = parseInt(row.getAttribute("data-nav-match"), 10);
     if (!isNaN(matchIndex) && searchMatches[matchIndex]) {
       var match = searchMatches[matchIndex];
-      // Return an Element (text nodes have no scrollIntoView/flash support).
       var target = (match.node && match.node.parentElement) || match.block;
       return target;
     }
@@ -181,8 +174,6 @@
   }
 
   function renderResults(section) {
-    // #2457 — clear stale matches on every render so a prior query's rows
-    // can never jump to the wrong text after an empty/no-results render.
     searchMatches = [];
     var query = NS.currentQuery || "";
     if (!query) {
@@ -197,8 +188,6 @@
     searchMatches = matches.slice(0, 200);
     var html = [];
     searchMatches.forEach(function (match, i) {
-      // #2457 — show a real context snippet (and scope) rather than the raw
-      // `body:/footnotes:` internal scope path the UAT flagged.
       var blockText = (match.block && match.block.textContent || "").replace(/\s+/g, " ").trim();
       var snippet = blockText.slice(0, 120) || String(match.text || "").slice(0, 90);
       var label = (match.scope ? "[" + match.scope + "] " : "") + snippet;

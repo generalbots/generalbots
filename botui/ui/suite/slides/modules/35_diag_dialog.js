@@ -1,4 +1,3 @@
-/* slides diagrams — accessible local editor dialog (deterministic, no server writes). */
 "use strict";
 
 (function () {

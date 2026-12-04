@@ -1,7 +1,4 @@
 "use strict";
-/* Slides deck-wide find/replace (#2433): searches rendered slide text (titles,
- * text, table cells, chart titles) and locally stored notes. Per-match review
- * jumps to its slide; replace-all is one undoable action on local slide state. */
 (function () {
   var O = window.GBSlidesOutline;
   var state = { matches: [], find: "", replace: "", cases: false, whole: false };

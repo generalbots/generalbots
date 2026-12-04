@@ -1,13 +1,9 @@
-/* Vibe Deploy dialog — split from vibe/vibe-dialog-deploy.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__deploy;
     var D = window.VibeDialogs;
     function probeEnv() {
         if (!M.state.projectId) return;
-        // Probe the project's deployed environment (production for a
-        // published app) instead of hardcoding "development" — the project
-        // registry stores the env per project (e.g. calculator → production).
         var proj = M.state.projects.find(function (x) { return x.id === M.state.projectId; });
         var env = (proj && (proj.environment || proj.env)) || "production";
         var grid = document.getElementById("vibeDeployMain");
@@ -20,7 +16,6 @@
             var url = probe && probe.url;
             var html = "";
             if (url) {
-                // The whole point of deploy: a clickable link to the running app.
                 html += '<div class="vibe-card" style="margin-bottom:10px;padding:12px;border:1px solid var(--id-accent,#84d669);">' +
                     '<div style="font-size: var(--id-text-xs);color:var(--text-muted);margin-bottom:6px;">🚀 OPEN YOUR APP</div>' +
                     '<a href="' + D.esc(url) + '" target="_blank" rel="noopener noreferrer" style="font-size: var(--id-text-sm);font-weight:700;color:var(--id-accent-text,#84d669);text-decoration:none;">' +
@@ -38,11 +33,6 @@
         });
     }
 
-    // Every website/python project keeps TWO websites: the working copy at
-    // {slug}-test.{domain} (where in-flight changes land) and the public page
-    // at {slug}.{domain}. Promote copies the tested release — the exact
-    // payload that was served and verified as the test site — onto the public
-    // slug, so nobody has to edit the live page directly.
     function promoteSite() {
         if (!M.state.projectId) return;
         var grid = document.getElementById("vibeDeployMain");
@@ -106,9 +96,6 @@
         if (!M.state.projectId) return;
         var proj = M.state.projects.find(function (x) { return x.id === M.state.projectId; });
         var projName = proj ? proj.name : "project";
-        // #1267 — keep the name on the dialog state: the async poller and
-        // tab-opener below run after this function returned and previously
-        // referenced the function-local `projName` (ReferenceError).
         M.state.projectName = projName;
         var grid = document.getElementById("vibeDeployMain");
         if (grid) grid.innerHTML = '<div class="vibe-empty" role="status" aria-live="polite">Launching deploy pipeline (fully automated)...</div>';
@@ -129,9 +116,6 @@
                         D.esc(projName) + "</b> — approve stages in the Run Dock.</div>";
                 }
                 setTimeout(M.loadHistory, 8000);
-                // Auto-open the deployed app in a new tab once the pipeline
-                // finishes: poll the run, then open the production URL
-                // (https://{app}.{platform-domain}) in a fresh tab.
                 M.waitDeployFinished(data.run_id, 0);
             } else {
                 if (grid) grid.innerHTML = '<div class="vibe-empty" role="alert" aria-live="assertive">Deploy start failed: ' + D.esc((data && data.error) || "unknown") + "</div>";

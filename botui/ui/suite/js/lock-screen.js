@@ -1,7 +1,4 @@
 "use strict";
-/* Lock screen (#1158, hardened in #2446): a real session lock, not a cosmetic
- * div. Unlocking calls POST /api/auth/login. Only explicit lock signals
- * (gb-lock, gb-suspend, logind Lock) re-lock; resume does not. */
 (function () {
   if (window.LockScreen) return;
 
@@ -16,17 +13,11 @@
   var pendingUnlock = false, overlayEl = null, locked = false, lastReason = "manual";
   var pendingShell = null;
 
-  // #2933 — visibilitychange did 1 s+ of synchronous overlay construction.
-  // Handlers only capture a flag; every DOM/storage step runs on idle.
   function deferIdle(fn) {
     if (typeof window.requestIdleCallback === "function") return window.requestIdleCallback(fn, { timeout: 1000 });
     return window.setTimeout(fn, 1);
   }
 
-  // #2933 — a single idle callback that built styles + markup + labels + focus
-  // cost 177-282 ms. Construction is now a queue of tiny steps: one idle task
-  // performs exactly one step, so no chunk parses markup AND writes styles AND
-  // localizes labels. The queue is coalesced — bursts schedule only one task.
   var overlayChunks = [], overlayChunkQueued = false;
   function drainOverlayChunks() {
     overlayChunkQueued = false;
@@ -42,7 +33,7 @@
   }
 
   function logErr(error, context) {
-    if (window.gbLogError) { try { window.gbLogError(error, context); return; } catch { /* console below */ } }
+    if (window.gbLogError) { try { window.gbLogError(error, context); return; } catch {   } }
     if (window.console && console.error) console.error(context, error);
   }
   function t(key, fallback) {
@@ -86,8 +77,6 @@
   }
   function getState() { return get(STATE_KEY, "session"); }
   function setState(value) { put(STATE_KEY, value, "session"); }
-  // #2933 — the overlay is a permanent DOM node; lock state is a boolean, not
-  // the presence of a freshly built element.
   function isLocked() { return locked; }
 
   function audit(event) {
@@ -120,12 +109,7 @@
     if (document.getElementById("gb-lock-style")) return;
     var style = document.createElement("style");
     style.id = "gb-lock-style";
-    // #2933 — no body-wide visibility rule: invalidating every descendant's
-    // style on each lock was the 2 s forced reflow. The opaque fixed backdrop
-    // in chrome.css already covers the shell; only the node's own flag flips.
     style.textContent = [
-      // #3190 — the hidden guard is a fallback: chrome.css carries the static
-      // rule, and ensureStyles() now runs before the node is appended.
       "#gb-lock-screen[hidden]{display:none!important;pointer-events:none!important}",
       ".gb-lock-screen{cursor:default!important}.gb-lock-widget{max-width:380px;width:calc(100% - 40px)}",
       ".gb-lock-reason{font-size:var(--text-xs,12px);color:#94a3b8;margin-top:10px}", ".gb-lock-form{margin-top:28px;display:flex;flex-direction:column;gap:12px;text-align:left}",
@@ -142,7 +126,7 @@
   function focusPassword() {
     if (!locked) return;
     var field = document.getElementById("gbLockPassword");
-    if (field) { try { field.focus(); } catch { /* hidden webview */ } }
+    if (field) { try { field.focus(); } catch {   } }
   }
   function tick() {
     var timeEl = document.getElementById("gbLockTime"), dateEl = document.getElementById("gbLockDate");
@@ -190,7 +174,6 @@
   }
   function wireOverlay(overlay) {
     var form = document.getElementById("gbLockForm"), signout = document.getElementById("gbLockSignout");
-    // The backdrop is never an unlock gesture (#2446).
     overlay.addEventListener("click", function (event) { if (event.target === overlay) focusPassword(); });
     overlay.addEventListener("keydown", function (event) {
       if (event.key === "Tab") trapFocus(event, overlay);
@@ -199,20 +182,11 @@
     if (form) form.addEventListener("submit", function (event) { event.preventDefault(); attemptUnlock(); });
     if (signout) signout.addEventListener("click", signOut);
   }
-  // #2933 — one-time construction, split across tiny idle chunks. The shell
-  // is a single empty node here (no markup parse, no style injection); styles,
-  // markup, listener wiring and label localization each run in their own task.
-  // The dialog stays in the DOM (hidden) so lock/unlock are a `hidden` flip.
   function ensureOverlay() {
     if (overlayEl && overlayEl.isConnected) return overlayEl;
     if (!document.body) return null;
     var existing = document.getElementById("gb-lock-screen");
     if (existing) { ensureStyles(); overlayEl = existing; wireOverlay(existing); return existing; }
-    // #3190 — the hidden guard must be in the document BEFORE the node paints.
-    // Deferring ensureStyles() through the idle chunk queue left a
-    // full-viewport, pointer-events:auto overlay on screen (swallowing every
-    // click) for 6-508 ms on 76% of cold loads. The static chrome.css rule is
-    // the primary guard; this call removes the ordering dependency entirely.
     ensureStyles();
     var overlay = document.createElement("div");
     overlay.id = "gb-lock-screen";
@@ -220,7 +194,6 @@
     overlay.hidden = true;
     document.body.appendChild(overlay);
     overlayEl = overlay;
-    // One step per idle task — never one callback doing all four jobs.
     queueOverlayChunk(function () {
       pendingShell = overlay;
       buildOverlay(lastReason);
@@ -275,14 +248,12 @@
         method: "POST", headers: { "Content-Type": "application/json" },
         credentials: "same-origin", body: JSON.stringify({ email: email, password: password })
       });
-      var body = {}; try { body = await response.json(); } catch { /* non-JSON error body */ }
+      var body = {}; try { body = await response.json(); } catch {   }
       if (response.ok && body && body.access_token) {
-        // Only a verified credential from the login endpoint reaches here.
         jsonPut(ATTEMPT_KEY, { count: 0, until: 0 }, "session"); var local = area("local"), session = area("session");
         try {
           if (local) local.setItem(TOKEN_KEY, body.access_token);
           if (session) session.setItem(TOKEN_KEY, body.access_token);
-          // Collaboration WebSockets need the JWT, not the opaque REST token.
           var wsToken = body.session_token || body.token || "";
           if (wsToken.indexOf("eyJ") === 0) {
             if (local) local.setItem("gb-ws-token", wsToken);
@@ -336,8 +307,6 @@
       document.addEventListener("keydown", blockWhileLocked, true);
       window.addEventListener("beforeunload", onBeforeUnload);
       watchTamper(); armIdle();
-      // #2933 — focus() forces a synchronous layout of the whole shell; move
-      // it to idle so the lock task itself only flips one attribute.
       deferIdle(focusPassword);
     } else {
       overlay.hidden = true;
@@ -351,10 +320,6 @@
   }
   function unlock() { if (locked) setLocked(false); }
 
-  // Web installs authenticate centrally on login.generalbots.org. The local
-  // lock widget is only for packaged/desktop builds, where GB_LOGIN_URL still
-  // points at this origin's /suite/login.html. Never show a second login form
-  // when a central login host is configured.
   function centralLoginUrl() {
     var raw = window.GB_LOGIN_URL || "";
     if (!raw) return "";
@@ -394,7 +359,6 @@
       if (!locked) return;
       var overlay = document.getElementById("gb-lock-screen");
       if (!overlay || overlay.hidden || !overlay.isConnected) {
-        // Deleting the node or hiding it cannot dismiss a session lock.
         audit("tamper:rebuild");
         if (overlay) overlay.remove();
         overlayEl = null;
@@ -405,10 +369,6 @@
     });
     observer.observe(document.body, { childList: true, attributes: true, attributeFilter: ["id", "hidden"] });
   }
-  // Resume does not re-lock: the old path called lock("resume") inline and
-  // built the whole overlay in the event (1072 ms violation). The deferred
-  // callback now only flips the node's flag — construction happened once in
-  // ensureOverlay() and is never on this path (even inside the idle callback).
   function onVisibilityChange() {
     var hidden = document.hidden;
     deferIdle(function () {
@@ -424,7 +384,6 @@
       tauri.event.listen(name, function () { lock(name); }).catch(function (error) { logErr(error, "lock:listen"); });
     });
     ["gb-unlock", "org.freedesktop.login1.Unlock"].forEach(function (name) {
-      // logind Unlock means "session active again", not "user authenticated".
       tauri.event.listen(name, function () { audit("logind:unlock-signal"); }).catch(function (error) { logErr(error, "lock:listen"); });
     });
   }
@@ -439,13 +398,9 @@
       document.addEventListener(name, resetIdle, { passive: true });
     });
     armIdle();
-    // #2933 — boot schedules the shell only; styles, markup, wiring and label
-    // refresh each run in their own tiny idle task from ensureOverlay(). No
-    // visibility change or later lock builds layout on its own path.
     deferIdle(function () {
       ensureOverlay();
     });
-    // A locked state survives a webview reload: re-arm before content is read.
     if (getState() === "locked") lock("restore");
   }
   window.LockScreen = { init: init, lock: lock, unlockWithCredential: attemptUnlock,

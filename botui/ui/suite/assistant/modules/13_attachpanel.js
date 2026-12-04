@@ -1,13 +1,4 @@
 "use strict";
-/**
- * 13_attachpanel.js - Side panel for attachment preview.
- *
- * Handles: images (lightbox), text/code/CSV/JSON (inline viewer),
- * PDF/DOCX (server-rendered preview via /api/chat/attachments/preview),
- * other types (metadata + download).
- * Sources: in-memory File blobs for the current session; Drive download
- * for history items; server preview endpoint for binary docs.
- */
 (function () {
 var A = window.GBAssistant;
 var I = window.GBIcon || function () { return ""; };
@@ -18,13 +9,11 @@ function esc(s) {
         .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-/* ---- File blob cache (keyed by message index + filename) ---- */
 var blobCache = {};
 
 A.cacheFileBlob = function (key, file) { blobCache[key] = file; };
 A.getCachedBlob = function (key) { return blobCache[key] || null; };
 
-/* ---- Extension helpers ---- */
 function ext(name) { return (name || "").split(".").pop().toLowerCase(); }
 function isImage(name) { return "jpg jpeg png gif webp bmp svg ico".split(" ").indexOf(ext(name)) >= 0; }
 function isText(name) { return "txt md csv json js ts py rs html css xml yaml toml sh bas log".split(" ").indexOf(ext(name)) >= 0; }
@@ -32,10 +21,8 @@ function isPdf(name) { return ext(name) === "pdf"; }
 function isDocx(name) { return "docx xlsx pptx".split(" ").indexOf(ext(name)) >= 0; }
 function isCode(name) { return "js ts py rs html css xml yaml toml sh bas json".split(" ").indexOf(ext(name)) >= 0; }
 function isCsv(name) { return ext(name) === "csv"; }
-/** True when the server preview endpoint can render this type. */
 function hasServerPreview(name) { return isPdf(name) || isDocx(name); }
 
-/* ---- Make attachment cards clickable ---- */
 A.makeAttachClickable = function (card, fileOrInfo, opts) {
     opts = opts || {};
     card.style.cursor = "pointer";
@@ -53,7 +40,6 @@ A.makeAttachClickable = function (card, fileOrInfo, opts) {
     });
 };
 
-/* ---- Panel ---- */
 var panelEl = null;
 
 function openAttachPanel(fileOrInfo, opts) {
@@ -99,14 +85,10 @@ function closePanel() {
 }
 A.closeAttachPanel = closePanel;
 
-/* ---- Content loaders ---- */
 function loadContent(body, fileOrInfo, opts) {
     var name = fileOrInfo.name || (typeof fileOrInfo === "string" ? fileOrInfo : "");
 
-    /* In-memory File blob */
     if (fileOrInfo instanceof File) {
-        /* For PDF/DOCX blobs we cannot render them in WebView2;
-           use the server preview endpoint if the file is from inbox. */
         if (hasServerPreview(name) && opts.drivePath) {
             loadServerPreview(body, name, fileOrInfo, opts);
             return;
@@ -115,7 +97,6 @@ function loadContent(body, fileOrInfo, opts) {
         return;
     }
 
-    /* Cached blob */
     if (opts.cacheKey) {
         var cached = A.getCachedBlob(opts.cacheKey);
         if (cached) {
@@ -128,7 +109,6 @@ function loadContent(body, fileOrInfo, opts) {
         }
     }
 
-    /* Drive path: for PDF/DOCX use the server preview; for others download blob */
     if (opts.drivePath) {
         if (hasServerPreview(name)) {
             loadServerPreview(body, name, fileOrInfo, opts);
@@ -142,13 +122,9 @@ function loadContent(body, fileOrInfo, opts) {
         return;
     }
 
-    /* Fallback: show metadata */
     showMeta(body, name, fileOrInfo, opts);
 }
 
-/** Server-rendered preview for PDF, DOCX, XLSX, PPTX.
- *  Uses GET /api/chat/attachments/preview?bot=&name= which returns
- *  rendered HTML for office formats and raw bytes for PDF. */
 function loadServerPreview(body, name, fileOrInfo, opts) {
     var drivePath = opts.drivePath || "";
     var inboxName = drivePath.indexOf("inbox/") === 0
@@ -171,13 +147,11 @@ function loadServerPreview(body, name, fileOrInfo, opts) {
                 renderDocPreview(body, name, html, fileOrInfo, opts);
             });
         }
-        /* PDF raw bytes: try to show in iframe, with text fallback */
         if (ct.indexOf("pdf") >= 0) {
             return r.blob().then(function (blob) {
                 renderPdfPreview(body, name, blob, fileOrInfo, opts);
             });
         }
-        /* Image or other inline content */
         return r.blob().then(function (blob) {
             loadFromBlob(body, blob, name, opts);
         });
@@ -188,7 +162,6 @@ function loadServerPreview(body, name, fileOrInfo, opts) {
     });
 }
 
-/** Renders server-generated HTML preview (DOCX/XLSX) in a sandboxed iframe. */
 function renderDocPreview(body, name, html, fileOrInfo, opts) {
     var size = (fileOrInfo && (fileOrInfo.size || fileOrInfo.size_bytes)) || 0;
     var type = (fileOrInfo && (fileOrInfo.type || fileOrInfo.content_type)) || "";
@@ -207,7 +180,6 @@ function renderDocPreview(body, name, html, fileOrInfo, opts) {
     }
 }
 
-/** Renders a PDF preview: attempt iframe, fall back to text extraction message. */
 function renderPdfPreview(body, name, blob, fileOrInfo, opts) {
     var size = (fileOrInfo && (fileOrInfo.size || fileOrInfo.size_bytes)) || 0;
     var metaHtml = '<div class="gb-attach-panel-doc-meta">' +
@@ -220,20 +192,16 @@ function renderPdfPreview(body, name, blob, fileOrInfo, opts) {
     body.innerHTML = metaHtml +
         '<iframe class="gb-attach-panel-pdf" src="' + pdfUrl + '#toolbar=0"></iframe>' +
         downloadBar(name, opts);
-    /* If the iframe fails to load (WebView2 limitation), show a notice */
     var frame = body.querySelector("iframe");
     if (frame) {
         frame.addEventListener("load", function () {
             try {
-                /* If the iframe loaded but is about:blank, it failed */
                 if (frame.contentDocument && !frame.contentDocument.body.innerHTML) {
                     showPdfFallback(body, name, pdfUrl, fileOrInfo, opts);
                 }
             } catch (e) {
-                /* Cross-origin: PDF loaded successfully in the viewer */
             }
         });
-        /* Timeout fallback: if after 2s the frame is still empty */
         setTimeout(function () {
             try {
                 if (frame.contentDocument &&
@@ -241,7 +209,7 @@ function renderPdfPreview(body, name, blob, fileOrInfo, opts) {
                     !frame.contentDocument.body.innerHTML) {
                     showPdfFallback(body, name, pdfUrl, fileOrInfo, opts);
                 }
-            } catch (e) { /* cross-origin = loaded */ }
+            } catch (e) {   }
         }, 2000);
     }
 }
@@ -262,7 +230,6 @@ function showPdfFallback(body, name, pdfUrl, fileOrInfo, opts) {
     bindDownloadButtons(body, name, opts);
 }
 
-/** Download bar shown at the bottom of document previews. */
 function downloadBar(name, opts) {
     return '<div class="gb-attach-panel-actions">' +
         '<button class="gb-attach-panel-download" data-download-name="' + esc(name) + '">' +
@@ -283,9 +250,6 @@ function bindDownloadButtons(body, name, opts) {
 function downloadAttachment(name, opts) {
     var drivePath = (opts && opts.drivePath) || "";
     if (!drivePath) { return; }
-    /* Inbox files: use the preview endpoint with download=1 to get the
-       original bytes for any file type (the plain preview returns 415
-       for types it cannot render). */
     var isInbox = drivePath.indexOf("inbox/") >= 0;
     var fetchP;
     if (isInbox) {
@@ -386,7 +350,6 @@ function showMeta(body, name, fileOrInfo, opts) {
 
 function fmtBytes(b) { return A.fmtBytes(b || 0); }
 
-/* ---- Drive fetch ---- */
 function fetchFromDrive(path, cb) {
     A.apiFetch("/api/files/download", {
         method: "POST",
@@ -399,7 +362,6 @@ function fetchFromDrive(path, cb) {
     }).catch(function () { cb(null); });
 }
 
-/* ---- Lightbox (images) ---- */
 var lightboxEl = null;
 function openLightbox(fileOrInfo, opts) {
     closeLightbox();

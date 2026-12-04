@@ -1,30 +1,18 @@
-/* =============================================================================
-   TASKS APP JAVASCRIPT
-   Automated Intelligent Task Management Interface
-   ============================================================================= */
 
-// =============================================================================
-// STATE MANAGEMENT
-// =============================================================================
 
-// Prevent duplicate declaration when script is reloaded via HTMX
 if (typeof TasksState === "undefined") {
   var TasksState = {
-    selectedTaskId: null, // No task selected initially
+    selectedTaskId: null,  
     currentFilter: "complete",
     tasks: [],
     wsConnection: null,
     agentLogPaused: false,
-    selectedItemType: "task", // task, goal, pending, scheduler, monitor
-    loadingTaskId: null, // Prevent multiple simultaneous loads
-    editingTaskId: null, // Task currently open in the edit modal
+    selectedItemType: "task",  
+    loadingTaskId: null,  
+    editingTaskId: null,  
   };
 }
 
-// #2940 — HTMX re-evaluates these classic scripts each time the Tasks window
-// is recreated. Keep cross-script state on a guarded namespace: a top-level
-// const/let would throw "Identifier 'tasksWindow' has already been declared"
-// on the second evaluation.
 if (!window.TasksRuntime) {
   window.TasksRuntime = {
     windowEl: null,
@@ -40,8 +28,6 @@ function getTasksWindow() {
   return window.TasksRuntime.windowEl;
 }
 
-// Bind once per element and purpose so re-initialisation cannot stack
-// duplicate listeners on the same DOM node.
 function tasksBindOnce(el, key) {
   if (!el) return false;
   var seen = window.TasksRuntime.bound.get(el);
@@ -54,9 +40,6 @@ function tasksBindOnce(el, key) {
   return true;
 }
 
-// #2934 — the only registered stats route returns an HTMX HTML fragment
-// (botserver/crates/bottasks/src/lib.rs:55), not JSON. Parse the fragment so
-// the filter pills render real numbers without a fetch/parse failure.
 function parseTaskStatsFragment(html) {
   var stats = {};
   if (typeof DOMParser === "undefined" || typeof html !== "string") return stats;
@@ -84,15 +67,8 @@ function parseTaskStatsFragment(html) {
 }
 window.parseTaskStatsFragment = parseTaskStatsFragment;
 
-// Quick-intent result escaping/URL validation lives in the shared helper
-// tasks-intent-security.js (loaded before this file).
 
-// =============================================================================
-// INITIALIZATION
-// =============================================================================
 
-// #2940 — HTMX can evaluate script tags after the first timer fires. Wait for
-// the listener module to register before calling across script boundaries.
 function scheduleTasksInit() {
   var rt = window.TasksRuntime;
   var w = getTasksWindow();
@@ -117,7 +93,6 @@ function scheduleTasksInit() {
 setTimeout(scheduleTasksInit, 100);
 
 function initTasksApp() {
-  // Only init WebSocket if not already connected
   if (!TasksState.wsConnection || TasksState.wsConnection.readyState !== WebSocket.OPEN) {
     initWebSocket();
   } else {
@@ -132,12 +107,10 @@ function initTasksApp() {
   gbLog.debug("[Tasks] Initialized");
 }
 
-// Helper to find pending manifest by normalized ID
 function findPendingManifest(taskId) {
   if (!taskId) return null;
   const normalizedId = String(taskId).toLowerCase().trim();
 
-  // Lookup using normalized ID (all storage now uses normalized keys)
   if (pendingManifestUpdates.has(normalizedId)) {
     return {
       key: normalizedId,
@@ -148,7 +121,6 @@ function findPendingManifest(taskId) {
 }
 
 function setupHtmxListeners() {
-  // Listen for HTMX content swaps to apply pending manifest updates
 var tasksWindow = getTasksWindow();
 if (tasksWindow && tasksBindOnce(tasksWindow, "detail-afterSwap")) {
   tasksWindow.addEventListener("htmx:afterSwap", function (evt) {
@@ -159,7 +131,6 @@ if (tasksWindow && tasksBindOnce(tasksWindow, "detail-afterSwap")) {
         target.closest("#task-detail-content"))
     ) {
       gbLog.debug("[HTMX] Task detail content loaded, checking for pending manifest updates", "\n  selectedTaskId:", TasksState.selectedTaskId, "\n  pending keys:", Array.from(pendingManifestUpdates.keys()));
-      // Check if there's a pending manifest update for the selected task
       const pending = findPendingManifest(TasksState.selectedTaskId);
       if (pending) {
         gbLog.debug("[HTMX] Applying pending manifest for task:", TasksState.selectedTaskId, "from key:", pending.key);
@@ -211,29 +182,22 @@ if (tasksWindow && tasksBindOnce(tasksWindow, "intent-afterRequest")) {
       try {
         const response = JSON.parse(e.detail.xhr.responseText);
 
-        // Handle async task creation (status 202 Accepted)
         if (response.status === "running" && response.task_id) {
-          // Clear input immediately
           document.getElementById("quick-intent-input").value = "";
 
-          // Select the task to show progress in detail panel
           setTimeout(() => {
             selectTask(response.task_id);
           }, 500);
 
-          // Clear result div - progress is shown in floating panel
           resultDiv.innerHTML = "";
 
-          // Trigger task list refresh to show new task
           htmx.trigger(document.body, "taskCreated");
 
-          // Start polling for task status
           startTaskPolling(response.task_id);
 
           return;
         }
 
-        // Handle completed task (legacy sync response)
         if (response.success) {
           TasksIntentSecurity.renderResult(resultDiv, response);
 
@@ -258,7 +222,6 @@ if (tasksWindow && tasksBindOnce(tasksWindow, "intent-afterRequest")) {
   }, 100);
 }
 
-  // Save intent text before submit for progress display
   if (input && tasksBindOnce(input, "intent-input")) {
     input.addEventListener("input", function () {
       input.setAttribute("data-last-intent", input.value);
@@ -266,19 +229,17 @@ if (tasksWindow && tasksBindOnce(tasksWindow, "intent-afterRequest")) {
   }
 }
 
-// Task polling for async task creation
 if (typeof activePollingTaskId === "undefined") {
   var activePollingTaskId = null;
   var pollingInterval = null;
 }
 
 function startTaskPolling(taskId) {
-  // Stop any existing polling
   stopTaskPolling();
 
   activePollingTaskId = taskId;
   let pollCount = 0;
-  const maxPolls = 180; // 3 minutes at 1 second intervals
+  const maxPolls = 180;  
 
   gbLog.debug(`[POLL] Starting polling for task ${taskId}`);
 
@@ -306,31 +267,28 @@ function startTaskPolling(taskId) {
       const task = await response.json();
       gbLog.debug(`[POLL] Task ${taskId} status: ${task.status}, progress: ${task.progress || 0}%`);
 
-      // Update progress
       const currentStep = task.current_step || 0;
       const totalSteps = task.total_steps || 100;
       const message = task.status || "Processing...";
       updateFloatingProgressBar(currentStep, totalSteps, message, "poll", null, null);
 
-      // Check if task is complete
-      // Update the task card in-place without refreshing entire list
       updateTaskCardFromPoll(taskId, task);
 
       if (task.status === "completed" || task.status === "complete") {
         stopTaskPolling();
         completeFloatingProgress(task);
-        updateFilterCounts(); // Just update counts, not full list
+        updateFilterCounts();  
         showToast("Task completed successfully!", "success");
       } else if (task.status === "failed" || task.status === "error") {
         stopTaskPolling();
         errorFloatingProgress(task.error || "Task failed");
-        updateFilterCounts(); // Just update counts, not full list
+        updateFilterCounts();  
         showToast(task.error || "Task failed", "error");
       }
     } catch (err) {
       console.error(`[POLL] Error polling task ${taskId}:`, err);
     }
-  }, 1000); // Poll every 1 second
+  }, 1000);  
 }
 
 function stopTaskPolling() {
@@ -341,33 +299,23 @@ function stopTaskPolling() {
   activePollingTaskId = null;
 }
 
-// =============================================================================
-// WEBSOCKET CONNECTION
-// =============================================================================
 
-// Global singleton WebSocket - shared across all task views
-// This ensures only ONE WebSocket connection exists for task progress
 if (typeof window._taskProgressWsConnection === "undefined") {
   window._taskProgressWsConnection = null;
   window._taskProgressWsHandlers = new Set();
 }
 
 function initWebSocket() {
-  // Use global singleton to prevent multiple connections
-  // Check if global connection already exists and is open/connecting
   if (window._taskProgressWsConnection) {
     const state = window._taskProgressWsConnection.readyState;
     if (state === WebSocket.OPEN || state === WebSocket.CONNECTING) {
       gbLog.debug("[Tasks WS] Global WebSocket already connected/connecting, reusing");
-      // Just update local reference
       TasksState.wsConnection = window._taskProgressWsConnection;
       return;
     }
   }
 
   const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-  // The progress stream authenticates the subscriber (GHSA-cgrm): the session
-  // token lives in storage, not in a cookie the proxy could forward.
   const gbToken =
     window.localStorage.getItem("gb-access-token") ||
     window.sessionStorage.getItem("gb-access-token") ||
@@ -394,7 +342,6 @@ function initWebSocket() {
         gbLog.debug("[Tasks WS] Parsed message:", data.type, data);
         handleWebSocketMessage(data);
 
-        // Also forward to any registered handlers (e.g., ProgressPanel)
         window._taskProgressWsHandlers.forEach((handler) => {
           try {
             handler(data);
@@ -422,13 +369,11 @@ function initWebSocket() {
   }
 }
 
-// Register a handler to receive WebSocket messages (for ProgressPanel etc.)
 function registerTaskProgressHandler(handler) {
   window._taskProgressWsHandlers.add(handler);
   gbLog.debug("[Tasks WS] Registered handler, total:", window._taskProgressWsHandlers.size);
 }
 
-// Unregister a handler
 function unregisterTaskProgressHandler(handler) {
   window._taskProgressWsHandlers.delete(handler);
   gbLog.debug(

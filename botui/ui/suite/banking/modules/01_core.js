@@ -1,4 +1,3 @@
-/* Banking app — module 1/5: state, tabs and API core (split from banking/banking.js for #1731) */
 
 if (window.GBAppLifecycle) GBAppLifecycle.begin("banking");
 (function (app) {
@@ -50,8 +49,6 @@ Object.assign(app, {
         else if (view === 'reports') this.loadReports();
     },
 
-    // chat-init purges the legacy `gb_token` key, so reading only that sent
-    // `Bearer null` and every call 401'd (#2964/#2959). Canonical first.
     authToken() {
         if (typeof window.getGBAccessToken === 'function') return window.getGBAccessToken() || null;
         if (window.GBAppKit && window.GBAppKit.getAuthToken) return window.GBAppKit.getAuthToken();

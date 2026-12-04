@@ -1,5 +1,4 @@
 "use strict";
-/* SheetAdvanced module 03: charts + freeze + autofilter + protection + export/import + helpers */
 (function (window) {
   const P = window.SheetAdvancedProto;
   const H = window.SheetAdvancedHelpers;

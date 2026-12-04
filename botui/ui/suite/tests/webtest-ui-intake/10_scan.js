@@ -1,11 +1,3 @@
-/**
- * Read-only scanner for the shipped mobile-intake surface (#2510).
- *
- * Every number in `metrics` is derived from the files on disk at run time.
- * The [BASELINE-OBSERVE] module locks these numbers; it never writes a file.
- * The i18n dimension walks real catalog keys per locale — no gbT key is
- * concatenated and no data-i18n literal is emitted by this harness.
- */
 "use strict";
 
 var fs = require("fs");

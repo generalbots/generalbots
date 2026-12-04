@@ -1,13 +1,3 @@
-/* #3077 — the create form for the two billable documents.
- *
- * A quote is raised from a deal, and so is the order that gets invoiced. One
- * form serves both: it offers the pipeline, carries the deal/contact/account
- * ids into the created document, and lets the API inherit amount, currency and
- * tax from the deal or the catalog product. Before this file the orders table
- * was read-only, so the only way to obtain an order was an API call.
- *
- * The tab owns the lists and the approval; this module owns creation and asks
- * the tab to reload through `onCreated`, so neither file carries both jobs. */
 "use strict";
 (function () {
     var dealsById = {};
@@ -19,8 +9,6 @@
         return window.gbT ? window.gbT(key, fallback) : fallback;
     }
 
-    // `authHeaders` merges an object; JSON bodies need the explicit header
-    // (#3077 — a bare `true` produced a 415 the dialog never showed).
     function headers(json) {
         var extra = json ? { 'Content-Type': 'application/json' } : {};
         return window.authHeaders ? window.authHeaders(extra) : extra;
@@ -87,7 +75,7 @@
                     deal.appendChild(option(d.id, d.name || d.title || d.id));
                 });
             })
-            .catch(function () { /* the select keeps "No deal" */ });
+            .catch(function () {   });
     }
 
     function productOptions(product, unitPrices) {
@@ -102,7 +90,7 @@
                         (p.price != null ? ' — ' + p.price : '')));
                 });
             })
-            .catch(function () { /* the select keeps "No catalog product" */ });
+            .catch(function () {   });
     }
 
     function submit(form, body, error) {
@@ -245,8 +233,6 @@
         return form;
     }
 
-    /* The form is shown next to the table it creates rows for (quotes first,
-       orders second), so an order is never minted under the quotes heading. */
     function show(kind) {
         var view = document.getElementById('crm-quotes-view');
         var form = refs.form;

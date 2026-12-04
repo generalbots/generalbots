@@ -1,26 +1,3 @@
-/**
- * Deterministic static coverage for the shipped Docs collaboration lifecycle
- * fix (#doc-collab-doc-id). `99_init.js` calls initCollab() before any article
- * exists, so the old "connect once at startup with the title/"current" id"
- * strategy either sent an invalid hello or stayed attached to the first
- * document forever. The fix turns initCollab() into an install-once watcher:
- *
- *   (a) renderedDocId() accepts ONLY the editable article's data-doc-id — it
- *       rejects empty, "current" and non UUID/slug ids, never reads #docTitle,
- *       never polls, and the single WS hello carries that derived id;
- *   (b) a MutationObserver on document.documentElement filtered to
- *       data-doc-id drives a debounced sync that connects ONCE and re-targets
- *       an already-open socket via gb.disconnect() + gb._scheduleReconnect() —
- *       never a second connect();
- *   (c) three idempotence guards (docsCollabReady, id equality, syncScheduled)
- *       and a single observer installation survive repeated docsInit() runs.
- *
- * All assertions are literal substrings of production source. Nothing is
- * executed: no server, no browser, no cargo, no network. NON-VACUITY: each
- * case first proves the real artifacts ship and the extracted spans are
- * non-empty, then asserts exact substrings, strict ordering and negative
- * guards, so restoring the poll/title fallback or a second connect() FAILs.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -41,18 +18,15 @@ var MUTATIONS_END = "  sync();";
 var OBSERVER_START = "new MutationObserver(onMutations).observe(document.documentElement, {";
 var OBSERVER_END = "});";
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(h.readRepo(relPath).indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Count exact, literal occurrences of a needle in a source string. */
 function countIn(src, needle) {
   return src.split(needle).length - 1;
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function between(src, startMarker, endMarker) {
   var start = src.indexOf(startMarker);
   h.assert(start !== -1, "missing start marker <" + startMarker + ">");
@@ -63,19 +37,16 @@ function between(src, startMarker, endMarker) {
   return span;
 }
 
-/** Literal substring assertion on an already-read source span. */
 function spanHas(span, needle, msg) {
   h.assert(span.indexOf(needle) !== -1,
     (msg || "span must contain") + " <" + needle + "> :: " + span.slice(0, 200));
 }
 
-/** Literal substring must be absent from an already-read source span. */
 function spanLacks(span, needle, msg) {
   h.assert(span.indexOf(needle) === -1,
     (msg || "span must not contain") + " <" + needle + "> :: " + span.slice(0, 200));
 }
 
-/** Every marker must be present, in strict order. */
 function sequence(span, markers, msg) {
   var last = -1;
   markers.forEach(function (marker) {
@@ -86,13 +57,9 @@ function sequence(span, markers, msg) {
   });
 }
 
-// (a) Only the editable article's real data-doc-id may go on the wire. The
-// title/"current" fallback and any polling loop must be gone, and the single
-// WS hello must carry the id renderedDocId() derived from the article.
 h.staticTest("#doc-collab-doc-id renderedDocId accepts only the article data-doc-id (no title, no 'current', no poll) and the one WS hello uses it", function () {
   var src = h.readRepo(COLLAB);
 
-  // Non-vacuity: the watcher, the id extractor and the connection all ship.
   contains(COLLAB, INIT_START, "initCollab is shipped");
   contains(COLLAB, EXTRACT_START, "renderedDocId is shipped");
   contains(COLLAB, "gb.connect(opts);", "a collab connection is shipped");
@@ -117,8 +84,6 @@ h.staticTest("#doc-collab-doc-id renderedDocId accepts only the article data-doc
     "return id;"
   ], "valid-id extraction: query article, read data-doc-id, reject placeholders, return id");
 
-  // Regression guards: the title fallback, the literal 'current' as a value
-  // and any polling fallback must not return anywhere in the module.
   spanLacks(extraction, 'getElementById("docTitle")', "title input is not an id fallback");
   spanLacks(extraction, "return \"current\"", "'current' is never returned as an id");
   h.assertEqual(countIn(src, 'getElementById("docTitle")'), 0,
@@ -126,8 +91,6 @@ h.staticTest("#doc-collab-doc-id renderedDocId accepts only the article data-doc
   h.assertEqual(countIn(src, "setInterval"), 0, "no polling fallback exists in the collab module");
   h.assertEqual(countIn(src, "docId: docId,"), 0, "the old title/placeholder hello is gone");
 
-  // The hello is built from the derived id: id = renderedDocId() -> opts.docId
-  // -> gb.connect(opts), in that order, with exactly one connect call.
   var syncBody = between(src, SYNC_START, SYNC_END);
   spanHas(syncBody, "var id = renderedDocId();", "sync derives the id from renderedDocId");
   spanHas(syncBody, "opts.docId = id;", "hello options carry the derived article id");
@@ -138,14 +101,9 @@ h.staticTest("#doc-collab-doc-id renderedDocId accepts only the article data-doc
   h.assertEqual(countIn(src, "window.GBCollab.connect("), 0, "no startup-time connect remains");
 });
 
-// (b) The observer on document.documentElement (attributeFilter data-doc-id)
-// drives a debounced sync that connects once, then re-targets by mutating the
-// singleton's id/url and calling disconnect + _scheduleReconnect — never a
-// second connect().
 h.staticTest("#doc-collab-doc-id MutationObserver re-targets one socket via disconnect + _scheduleReconnect, never a second connect", function () {
   var src = h.readRepo(COLLAB);
 
-  // Non-vacuity: the mutation handler and the observer installation ship.
   contains(COLLAB, MUTATIONS_START, "onMutations handler is shipped");
   contains(COLLAB, OBSERVER_START, "documentElement MutationObserver is shipped");
 
@@ -176,8 +134,6 @@ h.staticTest("#doc-collab-doc-id MutationObserver re-targets one socket via disc
   sequence(syncBody, ["gb.docId = id;", "gb.url = collabUrl(id);", "gb.disconnect();", "gb._scheduleReconnect();"],
     "re-target order: id, url, disconnect, schedule reconnect");
 
-  // The re-target code performs no connect() of its own — only the one call
-  // inside the connect-once branch above.
   var wireOps = between(src, "if (gb.opts) gb.opts.docId = id;", SYNC_END);
   h.assertEqual(countIn(wireOps, "gb.connect("), 0,
     "re-target never calls connect() a second time");
@@ -186,14 +142,9 @@ h.staticTest("#doc-collab-doc-id MutationObserver re-targets one socket via disc
     "singleton reconnect is referenced (comment + re-target call)");
 });
 
-// (c) Repeated docsInit() runs cannot install a second watcher or reopen a
-// socket: docsCollabReady (install once), id equality (same-doc no-op) and
-// syncScheduled (debounce) all guard. 99_init.js calls initCollab() before the
-// article exists, which is the lifecycle this fix handles.
 h.staticTest("#doc-collab-doc-id install-once + id-equality + syncScheduled idempotence guard repeated docsInit runs", function () {
   var src = h.readRepo(COLLAB);
 
-  // Non-vacuity: all three guard variables and the observer ship.
   contains(COLLAB, "var docsCollabReady = false;", "install-once flag ships");
   contains(COLLAB, "var currentDocId = \"\";", "id-equality state ships");
   contains(COLLAB, "var syncScheduled = false;", "debounce flag ships");
@@ -226,8 +177,6 @@ h.staticTest("#doc-collab-doc-id install-once + id-equality + syncScheduled idem
   h.assertEqual(countIn(src, "var currentDocId ="), 1, "one active-id state variable");
   h.assertEqual(countIn(src, "var syncScheduled ="), 1, "one debounce flag");
 
-  // Root cause non-vacuity: docsInit really runs and calls initCollab() before
-  // ensureDocArticle()/loadDriveFileIntoEditor() create the article.
   contains(INIT, "function docsInit() {", "docsInit is shipped");
   contains(INIT, "docsInit();", "docsInit is actually invoked on a loaded page");
   contains(INIT, 'window.addEventListener("DOMContentLoaded", docsInit);',

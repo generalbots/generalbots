@@ -1,10 +1,4 @@
 "use strict";
-/* Docs structured document model (#2423), one-way projections + paste.
- *
- * HTML and Markdown here are READ-ONLY previews generated FROM the schema,
- * never a source of truth. The strings are rendered into <pre> nodes with
- * textContent, so this module never writes innerHTML. There is no DOCX/ODT
- * round-trip, HTML-body migration or server validation in this slice. */
 (function (window) {
   var NS = window.DocsModel;
   if (!NS) return;
@@ -83,7 +77,6 @@
 
   NS.toJson = function (doc) { return JSON.stringify(doc || NS.getDoc(), null, 2); };
 
-  /* ---- paste normalisation: plain/structured text -> typed blocks -------- */
   function normalizePaste(text) {
     var lines = String(text == null ? "" : text).replace(/\r\n?/g, "\n").split("\n");
     var blocks = [], buffer = [];
@@ -105,7 +98,6 @@
   }
   NS.normalizePaste = normalizePaste;
 
-  /* ---- accessibility + selection summary -------------------------------- */
   function a11ySummary(doc) {
     var headings = 0, spans = 0, marks = 0, tables = 0;
     (doc.blocks || []).forEach(function (block) {

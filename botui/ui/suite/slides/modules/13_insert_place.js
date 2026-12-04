@@ -1,8 +1,4 @@
 "use strict";
-/* Slides Insert hub — placement through the existing Slides JSON APIs (#2428).
- * Nothing here adds a server endpoint: every object goes through element/add,
- * layouts through slide/add. Image alt/fit are applied client-side and cached
- * locally because the element API has no fields for them yet. */
 
 var SlidesInsertPlace = {
   pendingImages: {},
@@ -57,7 +53,7 @@ SlidesInsertPlace.post = function (path, payload) {
       window.localStorage.getItem("gb-access-token") ||
       window.sessionStorage.getItem("gb-access-token");
     if (token) headers.Authorization = "Bearer " + token;
-  } catch (e) { /* storage disabled */ }
+  } catch (e) {   }
   return fetch(path, {
     method: "POST",
     headers: headers,
@@ -150,7 +146,7 @@ SlidesInsertPlace.rememberImage = function (id, alt, fit) {
   var all = {};
   try { all = gbStoreGet(this.imageStoreKey, {}) || {}; } catch (e) { all = {}; }
   all[id] = { alt: alt || "", fit: fit || "contain" };
-  try { window.localStorage.setItem(this.imageStoreKey, JSON.stringify(all)); } catch (e) { /* storage disabled */ }
+  try { window.localStorage.setItem(this.imageStoreKey, JSON.stringify(all)); } catch (e) {   }
 };
 
 SlidesInsertPlace.applyImageExtras = function () {
@@ -209,9 +205,9 @@ SlidesInsertPlace.resolveDrive = function (path) {
     var token = (typeof getGBAccessToken === "function" && getGBAccessToken()) ||
       window.localStorage.getItem("gb-access-token") || "";
     if (token) headers.Authorization = "Bearer " + token;
-  } catch (e) { /* storage disabled */ }
+  } catch (e) {   }
   var scope = "user";
-  try { scope = window.sessionStorage.getItem("drive-scope") || "user"; } catch (e) { /* storage disabled */ }
+  try { scope = window.sessionStorage.getItem("drive-scope") || "user"; } catch (e) {   }
   return fetch("/api/files/share-link", {
     method: "POST",
     headers: headers,

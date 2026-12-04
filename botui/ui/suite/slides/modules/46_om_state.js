@@ -1,8 +1,4 @@
 "use strict";
-/* Slides canvas object model — local-only state, selection, geometry and undo
- * (#2430). Follows the diagrams/outline pattern: deck-scoped localStorage, one
- * full-state checkpoint per mutation, nothing written to the server. This file
- * is DOM-free so the logic can be exercised by an offline harness. */
 
 (function () {
   var STORE = "slides:object-model:v1:";
@@ -88,7 +84,7 @@
     save: function () {
       try {
         window.localStorage.setItem(STORE + this.deckId(), JSON.stringify(this.state));
-      } catch (e) { /* storage may be disabled */ }
+      } catch (e) {   }
       this.emit("change");
     },
     on: function (name, fn) {
@@ -114,7 +110,6 @@
       return s;
     },
 
-    /* ---- checkpoints: one undo step per operation ----------------------- */
     checkpoint: function (label) {
       this.init();
       this.undoStack.push({ label: label || "", snapshot: clone(this.state) });
@@ -168,7 +163,6 @@
       };
     },
 
-    /* ---- selection ------------------------------------------------------ */
     clearSelection: function () { this.selection = []; this.emit("selection", []); },
     setSelection: function (ids) {
       this.selection = (ids || []).slice();
@@ -201,7 +195,6 @@
       }).filter(Boolean);
     },
 
-    /* ---- hierarchy + geometry ------------------------------------------ */
     groupOf: function (obj) { return obj && obj.groupId ? obj.groupId : (obj && obj.parentId) || null; },
     childObjects: function (s, groupId) {
       return (s.objects || []).filter(function (o) {
@@ -257,8 +250,6 @@
       return this.union((ids || []).map(function (id) { return self.rect(s, id); }));
     },
 
-    /* Move a set of top-level nodes (a group moves all of its descendants).
-     * Connectors are recomputed afterwards so both endpoints follow. */
     move: function (s, ids, dx, dy) {
       var self = this;
       (ids || []).forEach(function (id) {
@@ -302,7 +293,6 @@
       });
     },
 
-    /* ---- slide size ----------------------------------------------------- */
     rescale: function (s, from, to) {
       var sx = num(to.w, 960) / Math.max(1, num(from.w, 960));
       var sy = num(to.h, 540) / Math.max(1, num(from.h, 540));

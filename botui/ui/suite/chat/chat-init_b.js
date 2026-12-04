@@ -1,4 +1,3 @@
-/* Split from chat-init.js for #2305 (450-line limit). */
 function installComposerFocusAfterLayoutChange() {
   if (window.__gbComposerFocusBound) return;
   window.__gbComposerFocusBound = true;
@@ -16,13 +15,12 @@ function installComposerFocusAfterLayoutChange() {
     refocusComposerAfterLayoutChange();
   });
 }
-// #2933 — one live-edge pass per frame for resize + mutation bursts.
 var gbLiveEdgeQueued = false;
 function gbPinLiveEdge() {
   gbLiveEdgeQueued = false;
   var box = document.getElementById("messages");
   if (!box || ChatState.suppressPersist || !ChatState.isUserAtBottom) return;
-  var bottom = box.scrollHeight; // batch the read before the write
+  var bottom = box.scrollHeight;  
   box.scrollTop = bottom;
 }
 function gbScheduleLiveEdge() {
@@ -30,13 +28,12 @@ function gbScheduleLiveEdge() {
   gbLiveEdgeQueued = true;
   requestAnimationFrame(gbPinLiveEdge);
 }
-// #2933 — one geometry pass per frame; the scroll listener never reads layout.
 var gbScrollFrameQueued = false;
 function gbOnScrollFrame() {
   gbScrollFrameQueued = false;
   var box = document.getElementById("messages");
   if (!box) return;
-  var dist = box.scrollHeight - box.scrollTop - box.clientHeight; // batched reads
+  var dist = box.scrollHeight - box.scrollTop - box.clientHeight;  
   var pending = !!(ChatState && (ChatState.pendingResponseAt || ChatState.isStreaming));
   var threshold = ChatState.isUserAtBottom ? (pending ? 400 : 120) : 40;
   ChatState.isUserAtBottom = dist < threshold;
@@ -55,9 +52,6 @@ if (form) {
 form.onsubmit = function (e) { e.preventDefault(); sendMessage(); return false; };
 }
 if (input) {
-// BBSIA: grow the composer with its content, never past 180px (#2516).
-// On a phone the cap is min(180, visibleHeight * 0.3): visualViewport height
-// comes from modules/mobile_viewport.js (falling back to innerHeight).
 var composerMax = function () {
   var fixed = 180;
   var visible = window.GBChatVisibleHeight ? window.GBChatVisibleHeight() : window.innerHeight;
@@ -73,7 +67,6 @@ var autoGrow = function () {
 };
 input.addEventListener("input", autoGrow);
 input.addEventListener("gb-chat-viewport", autoGrow);
-// Only attach mention handlers if they exist
 var mentionInputHandler = window.handleMentionInput;
 var mentionKeydownHandler = window.handleMentionKeydown;
 if (mentionInputHandler) {
@@ -115,8 +108,6 @@ scrollBtn.addEventListener("click", function () { scrollToBottom(true); ChatStat
 }
 var messagesEl = document.getElementById("messages");
 if (messagesEl) {
-// Async layout shifts the viewport; one coalesced frame pin per burst.
-// A real user scroll away produces a larger distance than streaming growth.
 if (window.ResizeObserver) {
   var liveEdgeObserver = new ResizeObserver(gbScheduleLiveEdge);
   liveEdgeObserver.observe(messagesEl);
@@ -141,8 +132,6 @@ hideMention();
 });
 }
 function initChat() {
-  // #1753/#2285 — per-instance guard: coalesce duplicate boot requests into
-  // one queued re-run so two sockets never bind to the same chat instance.
   var root = document.getElementById("chat-app") || document.body;
   if (root.__gbInitChatBusy) {
     root.__gbInitChatQueued = true;
@@ -181,7 +170,6 @@ function initChat() {
   proceedWithChatInit();
   autoFocusInput();
   installComposerFocusAfterLayoutChange();
-  // #2228 — after a period of inactivity, return focus to the composer.
   (function installIdleRefocus() {
     if (window.__gbIdleRefocusBound) return;
     window.__gbIdleRefocusBound = true;
@@ -209,13 +197,11 @@ function showChatApp() {
   }
 }
 window.showChatApp = showChatApp;
-// Wait for DOM to be ready before initializing
 if (typeof document !== 'undefined') {
 if (document.readyState === 'loading') {
 (function(){ var __cb = function() {
 setupEventHandlers();
 initChat();
-// #2349 card is decoration; #2933 paint on idle.
 window.gbIdle(function(){ if (typeof renderChatEmptyState === "function") renderChatEmptyState(); });
 }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); }
 })();

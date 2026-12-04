@@ -1,12 +1,3 @@
-/**
- * Static self-test for the gbgov -> classic-chat parity ports (#2563).
- * Run with: node botui/ui/suite/tests/webtest-chat-parity-gaps.js
- *
- * No browser, no server, no cargo, no network: only literal substrings of the
- * shipped chat sources and the eight Fluent catalogues are inspected. The
- * assertions are non-vacuous — removing any of the three guards, their i18n
- * keys or the all-locale catalog entries makes this file fail.
- */
 "use strict";
 
 var assert = require("assert");
@@ -39,14 +30,12 @@ function contains(source, needle, message) {
   assert(source.indexOf(needle) !== -1, message + ": <" + needle + ">");
 }
 
-// Non-vacuity: the three shipped files stay below the 450-line hard limit.
 [["chat-send_b.js", SEND], ["chat-model-tag.js", MODEL], ["chat-websocket_b.js", SOCKET],
  ["chat-turn-state.js", TURN]].forEach(function (entry) {
   var lines = entry[1].split(/\r?\n/).length;
   assert(lines < 450, entry[0] + " is " + lines + " lines (limit 450)");
 });
 
-// 1. Busy-send guard: wraps the real send function, asks, then stops and sends.
 contains(SEND, "window.sendMessage = guarded", "busy guard installs on the real send path");
 contains(SEND, "__gbBusySendGuard", "busy guard is installed only once");
 contains(SEND, "if (!busy()) return original.apply(this, arguments)", "unbusy sends pass through");
@@ -57,7 +46,6 @@ contains(SEND, 'setAttribute("role", "alertdialog")', "busy prompt is an accessi
 assert(/head\.textContent = t\(/.test(SEND) && /text\.textContent = t\(/.test(SEND),
   "busy prompt text goes through gbT, never a bare literal");
 
-// 2. Engine refusals: every server code has an actionable, localized message.
 contains(MODEL, "__gbEngineErrors", "engine error wrapper is installed only once");
 contains(MODEL, "window.processMessage = wrapped", "engine errors intercept the frame dispatcher");
 contains(MODEL, "!data.error_code || !CODES[data.error_code]", "unknown codes are ignored");
@@ -74,7 +62,6 @@ contains(MODEL, "gb-parity-model-btn", "choose-another-model opens chat's real m
   contains(MODEL, code + ": [", "code " + code + " is actionable");
 });
 
-// 3. Cancellation: the turn stamps a bounded window; late frames are dropped.
 contains(TURN, "current.cancelledAt = Date.now()", "turn state stamps the cancel window");
 assert(TURN.split("current.cancelledAt = Date.now()").length - 1 === 2,
   "both cancel() and forceHide() stamp the window");
@@ -84,7 +71,6 @@ contains(SOCKET, "Date.now() - Number(cs.cancelledAt) > WINDOW_MS", "window is b
 contains(SOCKET, "GBTurn.active()", "a new turn is never suppressed");
 contains(SOCKET, 'window.addEventListener("gb-chat-message-sent"', "next send clears the marker");
 
-// 4. Every new user-facing key is actually used by JS and catalogued in all 8 locales.
 var sources = SEND + MODEL + SOCKET;
 KEYS.forEach(function (key) {
   assert(sources.indexOf('"' + key + '"') !== -1, key + " is used by chat JS");

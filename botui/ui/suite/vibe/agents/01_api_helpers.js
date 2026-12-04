@@ -1,16 +1,4 @@
-/* Vibe Agents sidebar — split from vibe/vibe-agents.js for #1731 */
 
-/**
- * Vibe sidebar — real data (2026-08-14 cleanup).
- *
- * The previous implementation simulated a "vibe farm": hardcoded Vibe #1-#4
- * agent cards (EVOLVED/BRED/WILD badges), DOM-only workspace items and
- * drag-and-drop assignment. None of it had a backend, so it was removed.
- *
- * The sidebar now lists real projects from /api/vibe/projects. Selecting a
- * project dispatches `gb:vibe-project` (Members + dialogs react), and
- * "+ Create a New Project" opens the real New Project modal.
- */
 "use strict";
 
 function authHeaders(extra) {

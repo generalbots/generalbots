@@ -1,11 +1,3 @@
-/**
- * [BASELINE-OBSERVE] characterizations for #2544.
- *
- * These assert the numbers the shipped tree ACTUALLY has today so any change
- * to the test surface is surfaced for review. They are observations, not a
- * ratchet: no baseline file is read or written. When production legitimately
- * adds a test or a crate, these exact values must be updated in the same PR.
- */
 "use strict";
 
 var h = require("./00_harness");

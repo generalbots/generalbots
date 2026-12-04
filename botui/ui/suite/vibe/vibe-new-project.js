@@ -1,14 +1,3 @@
-/**
- * Vibe New-Project dialog (#767) — exactly 3 kinds (Bot / Website / Custom)
- * and an env tier (small/medium/large). Environment, deploy trigger and hooks
- * were removed (2026-08-27): a project is created in development (Run tests
- * dev) and published to production via the toolbar Deploy button — there is
- * no staging and no external hooks.
- * #1382 — Create closes the window immediately, reports progress in the
- * Vibe status bar and auto-fires Run when creation finishes. No VM is
- * raised at creation time: Run picks the runtime (website → proxy site,
- * apps/bot → dev VM), so nothing is provisioned while the dialog is up.
- */
 (function () {
     "use strict";
 
@@ -18,35 +7,18 @@
         { id: "apps", name: "Apps", sub: "Runtime app (node/python) + runner", project_type: "apps" }
     ];
     var TIERS = ["small", "medium", "large"];
-    // #1271 — Source control mode. "Internal": the project lives on the
-    // platform's own source control (Forgejo/ALM) — the VM syncs from it and
-    // Deploy snapshots a per-deploy branch promoting dev→prod by runtime.
-    // "GitHub URL": clone from an external GitHub repository (the clone URL
-    // is required), so the agent edits a checkout of the caller's repo.
     var SOURCE_CONTROLS = [
         { id: "internal", name: "Internal", sub: "Platform source control (Forgejo), per-deploy branches + dev→prod" },
         { id: "github", name: "GitHub URL", sub: "Clone an external GitHub repository into the workspace" },
-        // #1951 — clone the external repository, then push it into internal
-        // Git (ALM) and keep that as origin, so the project is versioned here.
         { id: "import", name: "Import", sub: "Import an existing repository into internal Git and start work" }
     ];
     var FRAMEWORKS = {
-        // Web is htmx-only: the website template ships as an htmx page, so the
-        // framework picker offers nothing else (html/css are htmx's building
-        // blocks, not standalone templates).
         website: ["htmx"],
-        // Runtime apps are node or python — the two runtimes the dev VM and
-        // the prod Deploy actually launch as an always-on service. htmx/html
-        // belong only to the Website kind (Caddy/static), not to an apps app.
         apps: ["node", "python"]
     };
 
-    // name kept in state so Kind/Tier re-renders do not discard the user's
-    // typed value (fixes #821). desc is the LLM scaffold prompt (#1312).
     var state = { kind: 0, tier: 0, source: 0, name: "", desc: "", cloneUrl: "" };
 
-    // A project is created in development; production is reached only via the
-    // toolbar Deploy button (pipeline_mode=deploy). No staging, no env picker.
     var CREATE_ENV = "development";
 
     function esc(s) {
@@ -74,9 +46,6 @@
         }).join("");
     }
 
-    // Source-control picker: Internal (platform Forgejo/ALM) vs GitHub URL
-    // (clone an external repo). Uses the same option-row markup as TIERS for
-    // visual consistency.
     function sourceHtml() {
         return SOURCE_CONTROLS.map(function (s, i) {
             return '<label class="vibe-np-opt' + (i === state.source ? " active" : "") + '" title="' +
@@ -87,7 +56,6 @@
         }).join("");
     }
 
-    // GitHub mode needs a clone URL; shown only when that source is selected.
     function cloneUrlHtml() {
         var current = SOURCE_CONTROLS[state.source];
         if (!current || (current.id !== "github" && current.id !== "import")) {
@@ -163,15 +131,12 @@
                 state.cloneUrl = this.value;
             });
         }
-        // Persist the typed name in state so re-renders (Kind/Tier/Env
-        // changes) do not discard it (fixes #821).
         var nameInput = document.getElementById("vnpName");
         if (nameInput) {
             nameInput.addEventListener("input", function () {
                 state.name = this.value;
             });
         }
-        // Persist the description so Kind/Tier re-renders keep it (#1312).
         var descInput = document.getElementById("vnpDesc");
         if (descInput) {
             descInput.addEventListener("input", function () {
@@ -190,12 +155,6 @@
         });
     }
 
-    // #1382 — the dialog is fire-and-forget: Create closes the window
-    // immediately and every subsequent step (seed, auto-Run) reports its
-    // progress to the Vibe status bar (the #vibeRibbonStatus element the
-    // shell mirrors into #window-vibe .window-statusbar-status). No VM is
-    // provisioned here — Run decides the runtime (website → proxy site,
-    // apps/bot → dev VM).
     function npStatus(text, kind) {
         var el = document.getElementById("vibeRibbonStatus");
         if (el) {
@@ -242,19 +201,12 @@
             framework: frameworkEl ? frameworkEl.value : null,
             source_control: source.id === "internal" ? "git" : source.id,
             clone_url: cloneUrl || null,
-            // #1312 — the description is the LLM scaffold prompt: the AI
-            // generates the starter files from it instead of a hardcoded
-            // template.
             description: (state.desc || "").trim() || null,
             payload: {
                 env_tier: tier,
                 creator: "vibe-new"
             }
         };
-        // #1382 — close the window THE MOMENT Create is clicked (the server
-        // scaffold can take tens of seconds; the dialog must never block on
-        // it). Progress reports to the Vibe status bar; failures surface
-        // there and in the Runner Log since the dialog is already gone.
         var intent = (state.desc || "").trim()
             || "Scaffold, implement and verify the " + kind.name + " project '" + name + "'";
         state.name = "";
@@ -277,15 +229,8 @@
             }
             var project = data.project;
             npStatus("PROJECT " + name.toUpperCase() + " CREATED — SEEDING…", "running");
-            // Bind the new project as the active one BEFORE the auto-Run so
-            // the run edits/scaffolds the right workspace.
             if (typeof currentProject !== "undefined") currentProject = name;
             if (typeof currentProjectId !== "undefined") currentProjectId = project.id;
-            // Seed project.draw at the ROOT of the project workspace so the
-            // Canvas app opens a ready architecture diagram on first click
-            // (no generation round-trip needed). The canvas app reads and
-            // edits exactly this file (project root /project.draw). Fire and
-            // forget — the run must not wait on a cosmetic seed.
             seedProjectDraw(project.id, name, kind.project_type || kind.id);
             document.dispatchEvent(new CustomEvent("gb:vibe-project", {
                 detail: { project: name, id: project.id }
@@ -296,9 +241,6 @@
             if (typeof vibeAddMsg === "function") {
                 vibeAddMsg("system", "Project '" + name + "' (" + kind.name + ", " + tier + ") created.");
             }
-            // #1382 — when creation finishes, Run fires automatically: the
-            // agent scaffolds the starter code from the description (or a
-            // generic intent when none was given) and verifies it.
             npStatus("STARTING RUN FOR " + name.toUpperCase() + "…", "running");
             if (window.VibeRun && typeof window.VibeRun.start === "function") {
                 window.VibeRun.start(intent).then(function () {
@@ -317,9 +259,6 @@
         }
     }
 
-    // Seed a baseline project.draw (vibe-design v2 format, matching the
-    // canvas app's loader) into the project workspace root at creation so
-    // the Canvas button opens a rendered architecture immediately.
     function seedProjectDraw(pid, name, projectType) {
         var draw = {
             kind: "vibe-design",
@@ -343,8 +282,6 @@
         });
     }
 
-    // Minimal green/blue zone diagram matching the canvas app's "generated"
-    // field shape — the canvas renders it as the starting architecture.
     function buildSeedSvg(name, projectType) {
         var title = String(name || "project");
         var kind = String(projectType || "website");
@@ -376,8 +313,6 @@
     function open() {
         var el = document.getElementById("vibeNewProjectModal");
         if (!el) return;
-        // Floating tool window (VB6-style); falls back to in-window display
-        // when the desktop shell is absent (isolated run).
         if (window.VibeWindows) window.VibeWindows.openNewProject();
         var wm = window.WindowManager;
         if (wm && !/[?&]isolated=1/.test(window.location.search)) {

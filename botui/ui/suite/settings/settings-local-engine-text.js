@@ -1,8 +1,5 @@
 "use strict";
 
-// Settings → On-device AI: the words and numbers the local engine card prints
-// (#3087). Kept apart from the job controller so each file stays small; every
-// user-facing string comes from the catalogue through gbT.
 (function () {
   function t(key, fallback, params) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -22,7 +19,6 @@
     return Math.floor(total / 3600) + "h " + Math.floor((total % 3600) / 60) + "m";
   }
 
-  // The failure codes the install/update job and a refused start report.
   var CODES = {
     engine_in_use: ["settings-engine-fail-in-use", "The engine in use could not be stopped for the swap. Close other programs that use the local model and try again."],
     engine_download_failed: ["settings-engine-fail-download", "The new engine download failed. The previous engine is still installed."],
@@ -40,8 +36,6 @@
     );
   }
 
-  // The mapped sentence plus the reason the last attempt reported (the same
-  // text the server logged: the attempt label and a short cause).
   function failureText(job) {
     var text = errorText(job && job.code);
     var reason = job && job.attempt_reason ? String(job.attempt_reason) : "";

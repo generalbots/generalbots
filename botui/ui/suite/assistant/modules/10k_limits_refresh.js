@@ -1,7 +1,4 @@
 "use strict";
-/* Limits: the "Atualizar" button shared by the usage drawer (17_usage.js)
- * and Settings > Limites (10i_settings_limits.js), and what each engine can
- * report, said plainly when it reports nothing. */
 
 (function () {
     var A = window.GBAssistant;
@@ -11,13 +8,11 @@
         ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 3v5h5"/>' +
         '<path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 21v-5h-5"/></svg>';
 
-    /** "Atualizado às HH:MM" for the last read, or "" before any. */
     A.limitsCheckedText = function () {
         var at = A.cachedLimits && A.cachedLimits() && A.cachedLimits().at;
         return at ? tr("Atualizado às ", "Updated at ") + hhmm(new Date(at)) : "";
     };
 
-    /** A refresh control: button + status line. `onDone(data)` repaints. */
     A.limitsRefreshControl = function (onDone) {
         var wrap = document.createElement("div");
         wrap.className = "gb-lim-refresh";
@@ -51,10 +46,8 @@
 
     var STATUS = { allowed: ["Dentro do limite", "Within the limit"], allowed_warning: ["Perto do limite", "Close to the limit"],
         rejected: ["Cota esgotada", "Quota used up"] };
-    /** The words for a window that reports a status and no share. */
     A.limitStatusText = function (status) { var s = STATUS[status]; return s ? tr(s[0], s[1]) : ""; };
 
-    /* What each subscription engine can tell, and where else to look. */
     var SILENT = {
         "codex-cli": ["O Codex ainda não informou a cota. Toque em Atualizar para ler agora, ou envie uma mensagem com o Codex.",
             "Codex has not reported its quota yet. Tap Refresh to read it now, or send a message with Codex."],
@@ -71,7 +64,6 @@
         headers: ["Informado a cada resposta", "Reported with each answer"],
         none: ["Só avisa quando a cota acaba", "Only says so when the quota runs out"]
     };
-    /** The plain sentence for an engine with no data, or "". */
     A.limitSilentText = function (engine) {
         var s = engine && SILENT[engine.provider];
         if (s) { return tr(s[0], s[1]); }
@@ -81,13 +73,11 @@
         }
         return "";
     };
-    /** How the engine reports, for the small caption under its name. */
     A.limitHowText = function (engine) {
         if (engine && engine.source === "codex-service") { return ""; }
         var h = engine && HOW[engine.reports || (engine.kind === "api_key" || engine.kind === "free" ? "headers" : "")];
         return h ? tr(h[0], h[1]) : "";
     };
-    /** A note when the refresh could not re-read this engine. */
     A.limitRefreshNote = function (engine) {
         return engine && engine.refresh_failed ? tr("Não foi possível ler agora; mostrando o último valor conhecido.",
             "Could not read it now; showing the last known value.") : "";

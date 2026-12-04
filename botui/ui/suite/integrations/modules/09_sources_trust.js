@@ -1,8 +1,5 @@
 "use strict";
 
-/* #2339 — per-source trust summary: approval/change posture and the last
-   successful or failed sync, rendered above the source view. No secret values
-   are read. */
 (function (namespace) {
     function t(key, fallback, params) {
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -51,9 +48,6 @@
         node.textContent = lines.join(" · ");
     };
 
-    /* #2339 — a confirmed remove path for MCP servers, using the existing
-       DELETE /api/sources/mcp/:name route. The server name is escaped because
-       the floating confirm renders its message as HTML. */
     namespace.removeMcpServer = async function (root, name) {
         var safeName = namespace.escapeHtml(String(name || ""));
         var message = t("integrations-source-remove-confirm",
@@ -66,7 +60,6 @@
                     function () { resolve(true); }, function () { resolve(false); });
                 return;
             }
-            // #2297 — no themed modal: keep the server unchanged.
             resolve(false);
         });
         if (!confirmed) {

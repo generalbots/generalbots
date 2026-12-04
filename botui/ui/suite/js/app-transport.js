@@ -1,14 +1,4 @@
 "use strict";
-/* #2337 — transport classification of every app in the active .product.
- *
- * htmx-first        server returns HTML fragments; no app-owned request loop.
- * hybrid            HTMX for the primary surface, JS for a stateful subsystem.
- * stateful-exception WebSocket, canvas or a local runtime owns the surface;
- *                    errors and loading are reported through gbStates/GBToasts.
- *
- * This is machine-readable project state, not UI copy: it has no user-facing
- * strings and therefore needs no locale catalog keys.
- */
 (function (window) {
   var classifications = {
     "chat": "stateful-exception",

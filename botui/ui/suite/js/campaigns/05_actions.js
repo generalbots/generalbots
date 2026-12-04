@@ -108,7 +108,6 @@ window.CampStudio.actions = {
   },
 
   run(id) {
-    // #2297 — the shared modal replaces the blocking native confirm.
     GBModal.confirm("Run this campaign now?", function () { this.runConfirmed(id); }.bind(this));
   },
 
@@ -183,8 +182,6 @@ window.CampStudio.actions = {
       if (!resp.ok) throw new Error(data.error || ("Publish failed: " + resp.status));
       if (status) status.style.display = "none";
       this.closePublish();
-      // #3078 — report every counter the server sent back. A channel that only
-      // skipped recipients (no consent, no provider) must never read as sent.
       var totals = { sent: 0, failed: 0, skipped: 0 };
       Object.keys(data.channels || {}).forEach(function (name) {
         var row = data.channels[name] || {};
@@ -213,8 +210,6 @@ window.CampStudio.actions = {
     }
   },
 
-  // #3073 — draft approval gate. A draft is requested by its author and
-  // decided by another user; the server refuses a send until it is approved.
   async requestApproval(id) {
     try {
       await window.CampStudio.api.approval(decodeURIComponent(id), "request");
@@ -247,7 +242,6 @@ window.CampStudio.actions = {
   },
 };
 
-// Backwards-compatible globals used by older inline handlers and desktop.html.
 window.CampaignsAPI = window.CampStudio.api;
 window.loadCampaigns = function () { window.CampStudio.monitor.load(); };
 window.showCampaignModal = function (id) { window.CampStudio.actions.showModal(id); };

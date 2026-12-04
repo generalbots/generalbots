@@ -173,7 +173,6 @@
                     });
             }
 
-            // Periodic refresh (every 30 seconds if WebSocket not connected)
             var __pollQueue = function () {
                 if (currentAttendantStatus === "online") {
                     if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -187,14 +186,12 @@
                 setInterval(__pollQueue, 30000);
             }
 
-            // Send status updates via WebSocket
             function sendWebSocketMessage(data) {
                 if (ws && ws.readyState === WebSocket.OPEN) {
                     ws.send(JSON.stringify(data));
                 }
             }
 
-            // Send typing indicator
             function sendTypingIndicator() {
                 if (currentSessionId) {
                     sendWebSocketMessage({
@@ -204,7 +201,6 @@
                 }
             }
 
-            // Mark messages as read
             function markAsRead(sessionId) {
                 sendWebSocketMessage({
                     type: "read",

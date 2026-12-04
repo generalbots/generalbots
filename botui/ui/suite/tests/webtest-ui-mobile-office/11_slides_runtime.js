@@ -1,11 +1,3 @@
-/**
- * RUNTIME assertions for the REAL slides/modules/99_mobile.js IIFE (#2515).
- *
- * The drawer DOM is built by the shipped code itself. Fit-to-width maths and
- * the two-finger pan/pinch guards are exercised by dispatching pointer events
- * into the sandbox and reading canvas zoom, scroll offsets and synthetic
- * window events. No production logic is reimplemented here.
- */
 "use strict";
 
 var h = require("./00_harness");

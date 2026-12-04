@@ -1,23 +1,5 @@
 "use strict";
-/* GBCollabActivity — shared audit-trail panel for every collaboration app.
- *
- * Backed by the generic REST API at /api/activity. It renders a timeline of
- * who did what (edit/comment/share/resolve/…) on a resource, newest first,
- * with "Load more" cursor pagination. Apps only need a resource_type +
- * resource_id to address a document, deck, sheet or task.
- *
- * Public API (window.GBCollabActivity):
- *   open({ resourceType, resourceId, title })  — open the panel
- *   close()                                    — close it
- *   record({ resourceType, resourceId, action, payload })  — POST an event
- *      (used by autosave/share/restore hooks to write the audit trail)
- *
- * Auth: reads the JWT from localStorage/sessionStorage (gb-access-token) and
- * sends it as a Bearer header; every endpoint is authenticated server-side.
- */
 (function (window) {
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }

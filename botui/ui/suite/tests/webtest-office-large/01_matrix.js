@@ -1,8 +1,3 @@
-/**
- * Data-driven matrix definition for the #2534 readiness audit.
- * Every (app x capability) pair must be registered by a probe module; the
- * report cross-checks that the matrix is complete.
- */
 "use strict";
 
 var CAPABILITIES = [
@@ -19,7 +14,6 @@ var APPS = [
   { id: "Slides", largeModules: "botui/ui/suite/slides/modules" }
 ];
 
-/** Absence patterns used by GAP probes; presence patterns by PASS probes. */
 var PATTERNS = {
   windowedRead: "windowed|/load\\?|range=|start_row|blocksInRange|visibleRange",
   progressCancel: "AbortController|progress-?bar|aria-valuenow|cancelImport|abortImport|abort-controller",
@@ -34,7 +28,6 @@ module.exports = {
   APPS: APPS,
   PATTERNS: PATTERNS,
 
-  /** Scan every shipped JS file of an app for `pattern`; return match count. */
   scanAppJs: function (H, appId, pattern) {
     var root = null;
     APPS.some(function (app) {

@@ -1,9 +1,3 @@
-// #1340 — the Vibe route is entered with the JWT in the URL (`#vibe?token=…`,
-// carried by the login redirect). Until that token was read here, the first
-// calls after landing — creating a Site/Website project and raising its dev VM
-// — went out without an Authorization header, and the API answered
-// `missing_token`. Resolve it from the URL as a last resort and persist it so
-// later navigations and embedded previews keep the session.
 function vibeUrlToken() {
     try {
         var raw = (window.location.hash || "") + "&" + (window.location.search || "");
@@ -26,8 +20,6 @@ function vibeAccessToken() {
     if (stored) return stored;
     var fromUrl = vibeUrlToken();
     if (fromUrl) {
-        // Persist only when no stored token was available, so a refreshed token
-        // is never replaced by an older one still carried in the URL.
         try {
             localStorage.setItem("gb-access-token", fromUrl);
         } catch (e) { window.gbLogError ? gbLogError(e, "vibeAccessToken") : console.error("vibeAccessToken", e); }
@@ -50,15 +42,6 @@ return d.innerHTML;
 }
 
 function vibeAddMsg(role, text) {
-// The in-runner chat overlay was removed: the runner surfaces status in the
-// RUNNER LOG (Run Dock) and conversations happen in the Chat app. Same API,
-// new target — callers (vibe-run.js, vibe-websocket.js, autotask) keep
-// working unchanged.
-// User/bot chat messages are NOT shown in the Run Dock anymore — only
-// system/status lines belong there. Bot responses still stream into a
-// hidden mirror element (#vibeChatMirror, display:none) so internal
-// consumers (canvas LLM architecture parsing) can read them without
-// rendering a chat window inside the run dock.
 var isChat = role === "user" || role === "bot";
 var box = isChat ? vibeChatMirrorEl() : document.getElementById("vibeRunnerLogList");
 if (!box) return null;
@@ -94,9 +77,6 @@ if (el) el.id = vibeStreamId;
 return el;
 }
 
-// Hidden mirror for chat/bot content that must be readable internally
-// (e.g. canvas LLM architecture parsing) without being displayed in the
-// Run Dock. Created lazily so the run dock stays chat-free.
 function vibeChatMirrorEl() {
     var el = document.getElementById("vibeChatMirror");
     if (!el) {
@@ -136,13 +116,8 @@ vibeStreamContent = "";
 vibeStreaming = false;
 }
 
-/* ----------------------------------------------------------------
- * Floating Vibe windows — drag (header) + resize (corner grip).
- * Applies to the chat overlay, run dock, graph panel and metrics
- * panel so every panel is movable/resizable like a desktop window.
- * ---------------------------------------------------------------- */
 function vibeMakeWindowDraggable(el, handleSel) {
-    if (!el || el.dataset.vibeDrag) return; // already wired
+    if (!el || el.dataset.vibeDrag) return;  
     el.dataset.vibeDrag = "1";
     var handle = handleSel ? el.querySelector(handleSel) : el;
     if (!handle) handle = el;
@@ -150,14 +125,11 @@ function vibeMakeWindowDraggable(el, handleSel) {
     var startX = 0, startY = 0, origLeft = 0, origTop = 0, dragging = false, moved = false;
     handle.addEventListener("pointerdown", function (e) {
         if (e.button !== 0) return;
-        // Ignore drags that begin on buttons/inputs/links inside the header.
         if (e.target.closest("button,input,select,a,textarea")) return;
         dragging = true;
         moved = false;
         startX = e.clientX;
         startY = e.clientY;
-        // Switch to explicit left/top coordinates (panels start at
-        // bottom/right anchored); keep the current position.
         var rect = el.getBoundingClientRect();
         origLeft = rect.left;
         origTop = rect.top;
@@ -179,8 +151,6 @@ function vibeMakeWindowDraggable(el, handleSel) {
     document.addEventListener("pointerup", function () {
         dragging = false;
     });
-    // Suppress the click (e.g. the run dock's collapse toggle) after an
-    // actual drag — a drag must not toggle the panel.
     handle.addEventListener("click", function (e) {
         if (moved) {
             e.preventDefault();
@@ -191,7 +161,7 @@ function vibeMakeWindowDraggable(el, handleSel) {
 }
 
 function vibeMakeWindowResizable(el, minW, minH) {
-    if (!el || el.dataset.vibeResize) return; // already wired
+    if (!el || el.dataset.vibeResize) return;  
     el.dataset.vibeResize = "1";
     minW = minW || 240;
     minH = minH || 160;
@@ -223,10 +193,6 @@ function vibeMakeWindowResizable(el, minW, minH) {
     });
 }
 
-// Panels living inside a floating tool window are dragged/resized by the
-// WindowManager (VB6-style tool windows) — skip them here to avoid fighting
-// the window chrome. Only panels still inside the main vibe window get the
-// legacy in-window drag/resize wiring.
 function isRelocated(el) {
     if (!el) return true;
     if (el.classList && el.classList.contains("vibe-tool-relocated")) return true;
@@ -239,7 +205,6 @@ function isRelocated(el) {
 }
 
 function vibeWireWindowPanels() {
-    // The chat overlay is gone — only panels that still exist get wired.
     if (!isRelocated(document.getElementById("vibeRunDock"))) {
         vibeMakeWindowDraggable(document.getElementById("vibeRunDock"), ".vibe-rd-handle");
         vibeMakeWindowResizable(document.getElementById("vibeRunDock"), 260, 200);
@@ -255,6 +220,4 @@ function vibeWireWindowPanels() {
 }
 
 function setVibeStatus(status) {
-// The WS status dot/badge lived in the removed chat overlay; status now
-// surfaces in the ribbon. Kept as a safe no-op for legacy callers.
 }

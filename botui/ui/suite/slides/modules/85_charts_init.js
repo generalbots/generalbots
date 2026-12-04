@@ -1,7 +1,4 @@
 "use strict";
-/* Slides chart authoring (#2486) — layer 8: toolbar entry point and boot.
- * Adds a single local-only "Charts" button; existing chart insertion via the
- * catalog is left untouched. No server calls, no browser restart required. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var bound = false;
@@ -18,7 +15,6 @@
     return 0;
   };
 
-  /* Re-paint charts when the identity changes in Settings › Appearance. */
   function watchIdentity() {
     var tokens = window.GBIdentityTokens;
     if (!tokens || typeof tokens.watch !== "function" || C.identityWatched) return;

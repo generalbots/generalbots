@@ -1,8 +1,3 @@
-/**
- * Panel shell, watch list, overlay and boot wiring (#2491).
- * Every assertion executes the shipped 27 / 28 / 28a / 29 / 30 IIFEs against
- * DOM doubles. No production code is reimplemented and no workbook is mutated.
- */
 "use strict";
 
 var h = require("./00_harness");

@@ -1,10 +1,5 @@
 "use strict";
 
-/**
- * DOM renderer for the Documents tab (#2507). All API-derived strings are
- * assigned with textContent; no document content or identity is ever injected
- * as markup.
- */
 (function () {
     var ns = window.AnalyticsDocs;
     if (!ns) return;

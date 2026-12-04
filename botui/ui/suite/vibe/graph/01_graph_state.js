@@ -1,16 +1,4 @@
-/* Vibe Knowledge Graph — split from vibe/vibe-graph.js for #1731 */
 
-/**
- * Vibe Knowledge Graph visualization (Issues #522, #806, #1191)
- * Displays the knowledge graph from /api/vibe/graph/{use_case} on an
- * interactive Canvas with PAN + ZOOM, CLICK-for-details on every node and a
- * guaranteed non-empty baseline: when a project has no runs yet, the graph is
- * seeded from the runtime capabilities so it always explains something useful.
- *
- * Guard against double-declaration: the desktop window manager re-injects
- * this script every time the Vibe app opens (HTMX body swap), so window-
- * singleton assignment keeps one instance; init() re-binds from fresh DOM.
- */
 Object.assign((window.VibeGraph = window.VibeGraph || {}), {
     canvas: null,
     ctx: null,
@@ -20,7 +8,6 @@ Object.assign((window.VibeGraph = window.VibeGraph || {}), {
     isDragging: false,
     dragNode: null,
     useCase: 'software_development',
-    // Pan/zoom viewport: screen = world * k + offset
     view: { x: 0, y: 0, k: 1 },
     panning: null,
     selectedId: null,
@@ -56,9 +43,6 @@ Object.assign((window.VibeGraph = window.VibeGraph || {}), {
         }
     },
 
-    /* Context rail: the graph is more useful when it also shows WHAT the
-       user asked (key points), the TODO plan and the project's AGENTS.md
-       directives — the same context the agent works from. */
     loadContext: function () {
         const rail = document.getElementById('vibeGraphContext');
         if (!rail) return;
@@ -137,7 +121,6 @@ Object.assign((window.VibeGraph = window.VibeGraph || {}), {
         this.canvas.addEventListener('mousemove', (e) => this.onMouseMove(e));
         window.addEventListener('mouseup', () => { this.isDragging = false; this.dragNode = null; this.panning = null; });
         this.canvas.addEventListener('dblclick', (e) => this.onDoubleClick(e));
-        // Wheel = zoom anchored at cursor (world point under cursor stays put).
         this.canvas.addEventListener('wheel', (e) => {
             e.preventDefault();
             const rect = this.canvas.getBoundingClientRect();
@@ -151,7 +134,6 @@ Object.assign((window.VibeGraph = window.VibeGraph || {}), {
         this.resize();
     },
 
-    // Small in-canvas control strip: zoom in/out, fit, reload.
     buildChrome: function () {
         const parent = this.canvas && this.canvas.parentElement;
         if (!parent || parent.querySelector('.vg-chrome')) return;

@@ -1,10 +1,4 @@
 "use strict";
-/* Docs enterprise review workflow (#2425), focus-trapped dialogs + workspace.
- *
- * One reusable dialog shell provides Esc-to-close, Tab focus wrap and focus
- * restore, backed by the pure NS.focusMove contract. The reply/compare/
- * dashboard/permission surfaces are tabs inside the review workspace so a
- * reviewer never needs a native browser input dialog or a second window. */
 (function (window) {
   var NS = window.DocsReview;
   if (!NS) return;
@@ -112,7 +106,6 @@
     return shell.close;
   };
 
-  /* ---- change list ------------------------------------------------------ */
   function changeCard(change, refresh) {
     var card = el("div", "gb-review-change gb-review-change-" + change.type);
     card.setAttribute("data-review-change-card", change.id);
@@ -217,7 +210,6 @@
   }
   NS.renderChanges = renderChanges;
 
-  /* ---- workspace -------------------------------------------------------- */
   var TABS = [
     ["changes", "docs-review-changes", "Changes", "renderChanges", "docs-review-changes"],
     ["comments", "docs-review-comments", "Comments", "renderCommentPanel", "docs-review-comments"],

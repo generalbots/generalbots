@@ -1,12 +1,4 @@
 "use strict";
-/* Wizard i18n regression test (#1625).
- *
- * Loads the real dictionary files with a minimal window shim and asserts that
- * every locale defines every English key. A missing key would silently fall
- * back to English in the UI, which is exactly the regression this guards.
- *
- * run: node tests/wizard_i18n.test.js
- */
 
 const fs = require("fs");
 const path = require("path");

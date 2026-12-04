@@ -1,12 +1,3 @@
-/**
- * #2425 RUNTIME DOM smoke + clearly-labelled STATIC source assertions.
- *
- * Runtime checks here execute the shipped render/boot IIFEs against the
- * harness FakeNode DOM. STATIC checks cover only private wiring or behaviour
- * the shipped modules explicitly defer to the backend (403 enforcement,
- * DOCX w:ins/w:del, colour PDF export, @mention notifications, native prompt
- * removal); they read source text and never fabricate a runtime outcome.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -17,7 +8,6 @@ var fixture = h.fixture;
 var byClass = h.byClass;
 var readFile = h.readFile;
 
-// ── More runtime: view modes, proposal gate, DOM renders ───────────────
 
 test("RUNTIME #2425: mode/type labels, view-mode class and proposal gate", function () {
   var fx = fixture();
@@ -197,7 +187,6 @@ test("RUNTIME #2425: complementary server-history module exports undo/redo handl
   assertEqual(typeof history.redo, "function", "redo handle exported");
 });
 
-// ── STATIC source assertions (private wiring / explicitly deferred only) ──
 
 var S_STATE = "docs/modules/49_review_state.js";
 var S_MODEL = "docs/modules/50_review_model.js";

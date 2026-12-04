@@ -1,9 +1,3 @@
-/**
- * #2485 RUNTIME verification of the shipped NAV IIFEs (19, 20, 22, 23, 24).
- * Every assertion below executes the real production code loaded by the
- * harness. Fixtures only supply deterministic inputs; no production helper is
- * reimplemented. DOM sentinels are code-like tokens, never user-facing text.
- */
 "use strict";
 
 var h = require("./00_harness");

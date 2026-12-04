@@ -1,9 +1,4 @@
 "use strict";
-/* ExportImport module 03: PNG (canvas), SVG (raw)
- *
- * For grid: rasterize via foreignObject → SVG → image → canvas → PNG.
- * For SVG: serialize live SVG elements to file.
- */
 (function (window) {
   const EI = window.ExportImportCSV;
   function download(filename, mime, data) { return EI.download(filename, mime, data); }

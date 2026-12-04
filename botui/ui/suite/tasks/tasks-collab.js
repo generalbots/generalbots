@@ -1,23 +1,9 @@
 "use strict";
-/* Tasks collab wiring — mounts a "Comments" button on the task detail panel
- * and opens the shared threaded-comments panel (GBCollabComments) anchored to
- * the selected task. resource_type = "task", resource_id = task id.
- *
- * #3036 — the panel also mounts the share dialog (GBCollabShare) so the collab
- * grant gate is satisfiable in-app: the server fails closed on
- * GET/POST /api/collab/comments (403 error-collab-owner-only, no silent empty
- * thread), and the share flow bootstraps ownership (ensure_owner) plus grants
- * a colleague by e-mail — after which both owner and collaborator read and
- * post on the same thread. */
 (function (window) {
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback. App-prefixed
-  // name mirrors the docsT helper (#2091).
   function tasksT(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
 
-  // Always the live selection, never a cached/placeholder id.
   function selectedTaskId() {
     return window.TasksState && window.TasksState.selectedTaskId;
   }
@@ -62,8 +48,6 @@
     });
     panel.insertBefore(btn, panel.firstChild);
 
-    // #3036 — grant a colleague access from the same panel. Without this the
-    // collab comment gate could only be satisfied through a raw API call.
     if (window.GBCollabShare) {
       var share = document.createElement("button");
       share.type = "button";
@@ -85,7 +69,6 @@
     }
   }
 
-  // The detail panel may be present at init, or arrive later via HTMX.
   function tryMount() {
     if (document.getElementById("task-detail-panel")) mount();
   }
@@ -94,7 +77,6 @@
   } else {
     tryMount();
   }
-  // Retry a few times in case the tasks app is injected later.
   var attempts = 0;
   var retry = setInterval(function () {
     attempts++;

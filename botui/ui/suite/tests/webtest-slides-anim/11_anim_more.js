@@ -1,8 +1,3 @@
-/**
- * Slides animation/transition timeline — engine, transitions and STATIC tests (#2431).
- * Continuation of 10_anim.js: runtime checks exercise the REAL exported helpers
- * in a vm sandbox; DOM-only helpers are covered by labelled STATIC assertions.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -20,7 +15,6 @@ function effect(id, elementId, extra) {
   return result;
 }
 
-/* Canvas stub: elementFor() resolves effects through canvas.querySelector. */
 function stage(env, ids) {
   var elements = {};
   ids.forEach(function (id) {
@@ -48,7 +42,6 @@ function paragraphsOn(node, count) {
   return kids;
 }
 
-// ── Engine observable effects ─────────────────────────────────────────
 test("seek applies initial, progress and final states on real stub elements", function () {
   var env = h.loadModules();
   var nodes = stage(env, ["enter", "exit"]);
@@ -90,8 +83,6 @@ test("a broken effect is reported while other effects still reach their state", 
   var env = h.loadModules();
   var nodes = stage(env, ["bad", "good"]);
   nodes.bad.setAttribute("style", "opacity: 1;");
-  // The engine resets inline styles before every frame; keep the injected
-  // failure on the live style object across that reset.
   var setAttribute = nodes.bad.setAttribute;
   nodes.bad.setAttribute = function (key, value) {
     return key === "style" ? undefined : setAttribute.call(this, key, value);
@@ -123,7 +114,6 @@ test("revealAll shows every paragraph of a build effect immediately", function (
   assert(kids.every(function (kid) { return kid.style.opacity === "1"; }), "build did not reveal all levels");
 });
 
-// ── Preview and reduce motion ─────────────────────────────────────────
 test("reduced play skips the frame loop and settles final states immediately", function () {
   var env = h.loadModules();
   var nodes = stage(env, ["x"]);
@@ -162,7 +152,6 @@ test("reduce-motion flag and media query are both honoured and serialized", func
   assert(env.A.reduced() === false, "deck flag did not disable reduced motion");
 });
 
-// ── Transitions ───────────────────────────────────────────────────────
 test("default transition is well-formed and supports per-slide override", function () {
   var env = h.loadModules();
   var api = env.A;
@@ -201,7 +190,6 @@ test("[UAT:SLIDE-07] playTransition never throws and is a no-op when reduced or 
     { type: "fade", duration: 100 });
 });
 
-// ── Determinism ───────────────────────────────────────────────────────
 test("identical authoring sequences serialize to identical deck JSON", function () {
   function build(env) {
     var api = env.A;
@@ -221,7 +209,6 @@ test("identical authoring sequences serialize to identical deck JSON", function 
   assert(parsed.reduceMotion === true, "reduce flag missing from serialized deck");
 });
 
-// ── STATIC source assertions (DOM-only helpers, never executed) ──────
 test("STATIC: motion editor snaps points to guides and clamps to the canvas", function () {
   var source = gb.source("slides/modules/16b_anim_motion.js");
   assert(source.indexOf("var GUIDE = 0.25") >= 0, "guide step missing");

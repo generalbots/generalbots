@@ -1,7 +1,5 @@
 "use strict";
 
-// Calculator app state, keypads and storage (suite/calculator).
-// Rendering lives in 02_render.js, interaction in 03_events.js.
 
 window.GBCalc = window.GBCalc || {};
 
@@ -21,8 +19,6 @@ window.GBCalc = window.GBCalc || {};
     lastResult: null,
   };
 
-  // value is appended to the expression verbatim; label is what the user
-  // sees; cls styles the key.
   function k(value, label, cls) {
     return { value: value, label: label || value, cls: cls || "" };
   }

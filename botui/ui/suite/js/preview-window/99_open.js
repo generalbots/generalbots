@@ -79,8 +79,6 @@
       .then(function (bytes) {
         var name = String(state.path).split("/").pop() || "file";
         var writeHeaders = authHeaders ? authHeaders({ "Content-Type": "application/json" }) : { "Content-Type": "application/json" };
-        // The user-scope default bucket (`user-<id>`) may not exist; ask the
-        // drive API for a bucket this caller can actually write to.
         return fetch("/api/files/buckets", { headers: headers, credentials: "same-origin" })
           .then(function (r) { return r.ok ? r.json() : []; })
           .catch(function () { return []; })
@@ -138,7 +136,6 @@
         var absolute = url.indexOf("http") === 0 ? url : window.location.origin + url;
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(absolute).catch(function (err) {
-            /* Best-effort clipboard copy; share link is still shown in status/toast. */
             console.debug("[gb-preview] Share link copy failed:", err);
           });
         }
@@ -229,9 +226,6 @@
 
   function readParams() {
     var params = (window.__gbAppParams__ || {});
-    // Do not clear: the window manager may pass params again on re-target.
-    // "Preview the last generated file" carries no conversation/path, so fall
-    // back to the newest attachment chat rendered and the live session (#2216).
     var last = window.__gbLastArtifact || {};
     var session = (window.ChatState &&
       (window.ChatState.sessionId || window.ChatState.conversationId)) || "";

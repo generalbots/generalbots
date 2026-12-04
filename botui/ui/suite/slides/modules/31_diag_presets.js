@@ -1,6 +1,4 @@
 "use strict";
-/* Slides diagram authoring — deterministic preset auto-layout (#2488).
- * Pure geometry: every reflow is reproducible from nodes + preset id. */
 
 var SD_PRESETS = [
   { id: "process", key: "slides-diagrams-preset-process", fallback: "Process", count: 5 },

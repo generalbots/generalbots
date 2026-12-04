@@ -1,14 +1,4 @@
 "use strict";
-/**
- * 08d_consent_vm_wait.js - While a Virtual Machine card waits in the open
- * conversation.
- *
- * - No "Pensando…" row for the turn that waits: its run already says
- *   "Aguardando sua permissão".
- * - A new message starts a new turn and the server then withdraws the open
- *   request, so sending asks first, in the shell's confirm style above the
- *   composer. "Voltar ao pedido" keeps the text and moves focus to the card.
- */
 (function () {
     var A = window.GBAssistant;
 
@@ -17,7 +7,6 @@
         return card && card.dataset.blocking === "1" ? card : null;
     }
 
-    /* The card belongs to the current turn: no message of the person after it. */
     function waitingInTurn() {
         var card = waitingCard();
         if (!card) { return null; }
@@ -38,7 +27,6 @@
         if (baseShown) { return baseShown.apply(this, arguments); }
     };
 
-    /* ---- Sending while the card waits ---- */
     function focusComposer() {
         var composer = A.visibleComposer();
         var input = composer && composer.querySelector("textarea");
@@ -108,7 +96,6 @@
         confirmSend(card, next);
     };
 
-    /* The card was answered or withdrawn meanwhile: the question is moot. */
     var basePending = A.onConsentPendingChanged;
     A.onConsentPendingChanged = function () {
         if (basePending) { basePending.apply(this, arguments); }

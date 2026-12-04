@@ -1,11 +1,3 @@
-/**
- * Minimal DOM for the mobile-chat vm sandbox (05).
- *
- * Implements exactly the surface the four shipped chat modules touch: node
- * identity/connection, classes, data-* attributes, a cssText-capable style,
- * class/id/attribute selectors, listener dispatch, flex-gap geometry and
- * scrollTop. It is a stub, not a browser: no layout engine, no reflow timing.
- */
 "use strict";
 
 var vm = require("vm");

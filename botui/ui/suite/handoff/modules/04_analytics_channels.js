@@ -1,4 +1,3 @@
-/* Handoff app — module 4/5: analytics, channels and CSAT cards (split from handoff/handoff.js for #1731) */
 
 (function (app) {
 'use strict';

@@ -1,4 +1,3 @@
-/* Model tier picker: persistence, labels, account groups and honest disabled state (#1549/#1637). */
 "use strict";
 
 (function () {
@@ -41,8 +40,6 @@
   function apply(select, tiers) {
     var models = {};
     tiers.forEach(function (tier) { if (tier.model) models[tier.model] = true; });
-    // With a single configured model the tiers cannot trade cost against
-    // quality; disable them and say so instead of offering a fake choice.
     var singleModel = Object.keys(models).length <= 1;
     select.dataset.singleModel = singleModel ? "1" : "0";
     select.title = singleModel
@@ -52,9 +49,6 @@
       var isAlt = tier.id !== "auto";
       var option = select.querySelector('option[value="' + tier.id + '"]');
       if (!option) return;
-      // Never leak a raw model id into the picker: the test suite (TS-01)
-      // requires plain-language cost/speed/fit labels. Prefer the localized
-      // catalogue; the API label is the fallback for an unknown tier.
       var apiLabel = tier.label + (tier.tradeoff ? " · " + tier.tradeoff : "");
       option.textContent = tr("chat-model-" + tier.id, apiLabel);
       option.title = tier.inherits_default
@@ -81,7 +75,6 @@
       var saved = localStorage.getItem(MODEL_KEY);
       if (saved && findOption(select, saved)) select.value = saved;
     } catch (e) {
-      /* storage may be disabled */
     }
   }
 
@@ -99,7 +92,6 @@
         if (data && Array.isArray(data.tiers)) apply(select, data.tiers);
       })
       .catch(function () {
-        /* keep the static honest labels when the endpoint is unavailable */
       });
   }
 
@@ -212,9 +204,6 @@
   function hydrateAccounts() {
     var select = picker();
     if (!select) return;
-    // Provider accounts are an admin surface. Requesting it for a normal user
-    // produces a browser-console 403 on every chat open; skip it until an
-    // admin identity is known (gb:auth:login re-runs this hydration).
     if (!document.body.classList.contains("is-admin")) return;
     fetch("/api/llm/accounts", { cache: "no-store", headers: authHeaders() })
       .then(function (response) {
@@ -232,9 +221,6 @@
       });
   }
 
-  /* Subscription agents connected in Settings > AI accounts: picking one
-     answers the turn through its own agent VM (`sub:<provider>`), leaving
-     the bot's default model untouched. Mirrors the assistant model menu. */
   function hydrateAgents() {
     var select = picker();
     if (!select) return;
@@ -275,7 +261,6 @@
       try {
         localStorage.setItem(MODEL_KEY, select.value);
       } catch (e) {
-        /* storage may be disabled */
       }
     });
   }

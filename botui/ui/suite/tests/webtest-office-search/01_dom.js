@@ -1,12 +1,3 @@
-/**
- * Minimal DOM stub for the #2505 shipped browser modules.
- *
- * Supports exactly the surface command-palette.js and gb-search.js use:
- * createElement, innerHTML assignment with a shallow id/class/data-index parse,
- * classList.toggle, style properties, querySelector(All), listeners, focus,
- * remove, setSelectionRange and scrollIntoView. Test fixtures use code-like
- * tokens, never user-facing literals, so the i18n scanner stays silent.
- */
 "use strict";
 
 function escapeText(value) {
@@ -61,7 +52,6 @@ function find(root, selector, all) {
   return all ? out : (out[0] || null);
 }
 
-/** Rebuild a flat child list from the start tags of a shipped HTML string. */
 function parseChildren(node, html) {
   node.children = [];
   var re = /<([a-zA-Z][\w-]*)([^>]*)>/g;

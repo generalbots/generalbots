@@ -43,7 +43,6 @@ h.test("NOTES: one listener per control (New Note button)", function () {
 
 h.test("NOTES: hostile input as text", function () {
   var src = h.readFile("notes/notes.js");
-  // notes renders note content via textContent/escaping patterns in modern implementation
   h.assert(src.indexOf("textContent") !== -1 || src.indexOf("escape") !== -1 || src.indexOf("innerText") !== -1,
     "notes should render user content as text");
 });

@@ -1,4 +1,3 @@
-/* Vibe Knowledge Graph — split from vibe/vibe-graph.js for #1731 */
 
 Object.assign(window.VibeGraph, {
     loadGraph: async function (useCase) {
@@ -13,9 +12,6 @@ Object.assign(window.VibeGraph, {
             this.seeded = false;
             let rawNodes = (data.success && data.graph && data.graph.nodes) || [];
             let rawEdges = (data.success && data.graph && data.graph.edges) || [];
-            // Never-empty guarantee: seed the baseline from runtime
-            // capabilities when the backend has only sparse data (fresh
-            // project without runs) so the graph always shows structure.
             const meaningful = rawNodes.filter(n => n.node_type !== 'use_case');
             if (meaningful.length === 0 && (this.capabilities || []).length) {
                 const ucId = 'uc:' + useCase;
@@ -103,8 +99,6 @@ Object.assign(window.VibeGraph, {
                 node.height = 54;
             });
         });
-        // Two-phase: size by content first, then place per lane column so
-        // boxes do not overlap horizontally at any zoom level.
         const margin = 120;
         const usable = Math.max(240, this.canvas.width - margin * 2);
         const activeLanes = lanes.filter(type => this.nodes.some(n => n.node_type === type));
@@ -121,7 +115,6 @@ Object.assign(window.VibeGraph, {
         });
     },
 
-    // Fit all nodes into the visible canvas (reset & center the viewport).
     fitView: function (initial) {
         if (!this.canvas || !this.nodes.length) {
             this.view = { x: initial ? this.canvas.width * 0.1 : this.view.x, y: this.view.y, k: initial ? 1 : this.view.k };

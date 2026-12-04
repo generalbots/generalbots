@@ -1,34 +1,3 @@
-/**
- * [KNOWN BUG] #2452 — source-backed guards for the two gaps that BLOCKED the
- * browser UAT of ownership transfer on v7.1.2 (2026-11-24):
- *
- *   (a) POST /api/collab/permissions/transfer deletes the old owner's row,
- *       inserts the new owner's row and appends a `transfer` collab_activity,
- *       but it never moves the document bytes. Docs storage is keyed by the
- *       verified user namespace (`users/{owner}/docs/...`), and the comments /
- *       versions live in the sidecar under that same namespace. The ACL and the
- *       audit row survive, but the new owner's namespace has no copy of the
- *       document, so the transfer cannot be verified end-to-end in a browser.
- *   (b) There is no browser-reachable second real user in local dev:
- *       `/api/directory` and `/api/users` map to the admin-only settings app
- *       and `admin.users.list` is catalogued as admin_only; the cloud dev login
- *       accepts only the ONE identity in `admin-credentials.json` (the Zitadel
- *       v2 sessions API is absent here), and the login page hardcodes
- *       `admin@localhost`/`dev`. Imported Zitadel users therefore cannot
- *       authenticate through the dev login path, so there is nobody to become
- *       the new owner and log in as during the UAT.
- *
- * NON-VACUITY: each case first proves the shipped source exists and carries its
- * real function names, SQL statements, route prefixes, namespace helpers and
- * catalog flags, and asserts the scans covered many non-trivial files/bytes.
- * The gap assertions are then SCOPED absence checks over those exact sources,
- * so a missing, empty, truncated or garbled file cannot satisfy a case. Every
- * case flips to FAIL the moment a real fix lands: a document-copy path inside
- * the transfer handler / collab routes, or a browser-reachable second-user dev
- * login or non-admin user-list route. At that point this knownBug must be
- * removed and replaced by a runtime browser test.
- * No user-facing string, no server, no browser, no cargo, no network.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -52,13 +21,11 @@ var RBAC_PUBLIC = "botserver/crates/botsecurity-auth/src/rbac_middleware/routes_
 var DEV_LOGIN_DIRS = ["botserver/crates/botcloud/src", "botui/ui/login"];
 var SKIP_DIRS = ["vendor", "node_modules", "target", "tests", "webtest-office-fidelity"];
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   h.assert(h.readRepo(relPath).indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Exact, non-empty source span between two literal markers (end exclusive). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -70,7 +37,6 @@ function between(relPath, startMarker, endMarker) {
   return span;
 }
 
-/** Assert every token is absent from a span (the documented defect). */
 function absent(span, tokens, what) {
   tokens.forEach(function (token) {
     h.assert(span.indexOf(token) === -1,
@@ -78,10 +44,6 @@ function absent(span, tokens, what) {
   });
 }
 
-/**
- * Case-insensitive literal scan for fix tokens over repo-relative directories.
- * Test dirs are skipped so this module's own literals cannot make the scan hit.
- */
 function scanSources(relDirs, extensions, tokens) {
   var lowerTokens = tokens.map(function (token) { return token.toLowerCase(); });
   var stats = { files: 0, bytes: 0 };
@@ -113,7 +75,6 @@ function scanSources(relDirs, extensions, tokens) {
   return { stats: stats, hits: hits };
 }
 
-/** Non-vacuity first, then the documented absence of a fix. */
 function assertAbsent(scan, what, minFiles, minBytes) {
   h.assert(scan.stats.files > minFiles,
     "non-vacuity: " + what + " scan covered only " + scan.stats.files + " files");
@@ -123,10 +84,7 @@ function assertAbsent(scan, what, minFiles, minBytes) {
     what + " must still be absent; found: " + scan.hits.slice(0, 6).join(" | "));
 }
 
-// (a) The transfer route changes the ACL and the audit row only; no code path
-//     copies the namespace-keyed document (and its sidecar) to the new owner.
 h.knownBug("#2452 BLOCKED: ownership transfer is metadata-only — no document bytes move between user namespaces", function () {
-  // The handler moved from permissions.rs to transfer.rs (re-exported by mod.rs).
   contains(TRANSFER, "pub async fn transfer_ownership(", "transfer handler ships");
   contains(TRANSFER, "DELETE FROM resource_permissions", "old owner ACL row is removed");
   contains(TRANSFER, "INSERT INTO resource_permissions", "new owner ACL row is inserted");
@@ -150,8 +108,6 @@ h.knownBug("#2452 BLOCKED: ownership transfer is metadata-only — no document b
     handler.indexOf("record_activity(") !== -1 && handler.indexOf('"transfer"') !== -1,
     "non-vacuity: transfer span must still update the ACL and audit row");
 
-  // A real fix would copy/copy-on-write the .html + .meta.json/.docx sidecar
-  // into the new owner's namespace (get_user_docs_path / put_object / copy).
   absent(handler, [
     "get_user_docs_path", "save_document_to_drive", "load_document_from_drive",
     "put_object", "copy_object", "copyObjects", "copyObject", "namespace",
@@ -166,8 +122,6 @@ h.knownBug("#2452 BLOCKED: ownership transfer is metadata-only — no document b
   assertAbsent(scan, "a collab-route document migration path", 5, 20000);
 });
 
-// (b) The user-list surfaces are admin-gated and the dev login has exactly one
-//     credential, so no second real identity can be reached from a browser.
 h.knownBug("#2452 BLOCKED: no browser-reachable second real user in local dev (admin-only user list, single admin-credential dev login)", function () {
   contains(LOGIN, "pub(crate) async fn handle_login(", "cloud login handler ships");
   contains(LOGIN, "/v2/sessions", "Zitadel v2 password verification ships");

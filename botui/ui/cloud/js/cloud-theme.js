@@ -22,11 +22,9 @@
     applyTheme(theme);
   }
 
-  // Apply stored theme immediately to prevent flash
   applyTheme(getStoredTheme());
 
   document.addEventListener('DOMContentLoaded', function() {
-    // Re-apply to sync toggle buttons after DOM is ready
     applyTheme(getStoredTheme());
 
     document.querySelectorAll('.theme-toggle button').forEach(function(btn) {
@@ -36,6 +34,5 @@
     });
   });
 
-  // Public API
   window.gbTheme = { set: setTheme, get: getStoredTheme };
 })();

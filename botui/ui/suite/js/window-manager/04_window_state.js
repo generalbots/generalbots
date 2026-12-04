@@ -1,4 +1,3 @@
-/* WindowManager — focus, close, sizing and drag/resize (4/9). */
 (function (window) {
   "use strict";
   var WM = window.__GBWindowManager;
@@ -22,8 +21,6 @@
 
     const obj = this.openWindows.find((w) => w.id === id);
     if (obj) document.title = `${obj.title} - General Bots`;
-    // #2410 — maximize/fullscreen toggles end in focus(); keep the resize
-    // grip visibility in step with the new state.
     if (el) this._syncResizeGrip(el);
     this._updateDockActive();
     document.dispatchEvent(new CustomEvent("gb-window-focus", { detail: obj || { id } }));
@@ -40,28 +37,18 @@
   },
 
   close(id) {
-    // Remember an explicit close of the Vibe workbench (localStorage) so
-    // the auto-open on load (desktop.html ?app=vibe / ?vibe=) does not
-    // fight the user: close the bar once, reload keeps it closed; opening
-    // it again clears the flag so the next reload restores it.
     if (id === "vibe" && this.getWindow(id)) {
       try {
         localStorage.setItem("gb.vibe.closed", "1");
       } catch (e) {
-        /* storage may be disabled — the close still works for the session */
       }
     }
-    // Close owned tool windows first. This gives an IDE workbench a real
-    // parent/child lifecycle: closing Vibe cannot leave a Browser, dialog,
-    // terminal or run dock orphaned behind it.
     const children = this.openWindows
       .filter((w) => w.ownerId === id)
       .map((w) => w.id);
     children.forEach((childId) => this.close(childId));
 
     const el = document.getElementById(`window-${id}`);
-    // #2104 — a closed window must not leave the desktop (or the OS window,
-    // in the desktop shell) stuck in fullscreen.
     if (el && typeof this.exitFullscreen === "function" && this.isFullscreen(id)) {
       this.exitFullscreen(id);
     }
@@ -94,8 +81,6 @@
     if (!obj) return;
     const el = document.getElementById(`window-${id}`);
     if (!el) return;
-    // #2104 — minimizing leaves fullscreen first: a hidden window that still
-    // owns the screen would be unreachable.
     if (typeof this.isFullscreen === "function" && this.isFullscreen(id)) {
       this.exitFullscreen(id);
     }
@@ -143,8 +128,6 @@
     this.focus(id);
   },
 
-  /// Remember the maximized state per app so a reopened window keeps the
-  /// user's choice across reloads. Chat defaults to maximized on first use.
   _baseAppId(id) {
     return String(id || "").split("-")[0];
   },
@@ -164,7 +147,6 @@
       prefs[base] = Object.assign({}, prefs[base], { maximized: !!maximized });
       localStorage.setItem("gb.window.prefs.v1", JSON.stringify(prefs));
     } catch (e) {
-      /* storage may be disabled; the toggle still works for the session */
     }
   },
 
@@ -174,13 +156,10 @@
     const base = this._baseAppId(id);
     const prefs = this._windowPreferences();
     const known = prefs[base] && typeof prefs[base].maximized === "boolean";
-    // First-ever open: the conversation surface fills the workspace.
     const wantMax = known ? prefs[base].maximized : base === "chat";
     if (wantMax) this.toggleMaximize(id);
   },
 
-  // #2410 — a drag/resize that actually moved must not also fire the app's
-  // own click handlers on release (e.g. opening a file after moving it).
   _suppressGestureClick() {
     const block = (e) => {
       e.preventDefault();
@@ -196,8 +175,6 @@
     document.addEventListener("dblclick", block, true);
   },
 
-  // Show the real grip only where resizing is allowed. Called on every clamp
-  // so a rotate/keyboard change updates the affordance with the geometry.
   _syncResizeGrip(el) {
     const grip = el.querySelector(":scope > .window-resize-grip");
     if (!grip) return;
@@ -239,9 +216,7 @@
       if (e.target.closest(".window-dot") || e.target.closest("button") || e.target.closest(".window-resize-grip")) return;
       const id = el.id.replace("window-", "");
       this.focus(id);
-      // #2410 — coarse phones are pinned sheets, never free-dragged.
       if (this._isSheetMode()) return;
-      // #2104 — a fullscreen window owns the screen: no drag, no restore.
       if (this.isFullscreen && this.isFullscreen(id)) return;
       const wd = this.openWindows.find((w) => w.id === id);
       if (wd && wd.isMaximized && !wd.noMaximize) this.toggleMaximize(id);
@@ -255,8 +230,6 @@
       previousUserSelect = document.body.style.userSelect;
       document.body.style.userSelect = "none";
       try { header.setPointerCapture(e.pointerId); } catch (_e) { window.gbLogError ? gbLogError(_e, "onDown") : console.error("onDown", _e); }
-      // Registered on document: captured pointer events target the header but
-      // still bubble here, so synthetic streams without capture also work.
       document.addEventListener("pointermove", onMove);
       document.addEventListener("pointerup", onUp);
       document.addEventListener("pointercancel", onUp);
@@ -277,21 +250,16 @@
       endDrag();
     };
 
-    // touch-action:none belongs to this drag handle ONLY; the window body
-    // keeps its own scrolling on touch devices.
     header.style.touchAction = "none";
     header.addEventListener("pointerdown", onDown);
     header.addEventListener("dblclick", (e) => {
       if (e.target.closest(".window-dot") || e.target.closest("button")) return;
       if (this._isSheetMode()) return;
       const id = el.id.replace("window-", "");
-      // #2104 — double-click must not maximize (and so shrink) a fullscreen
-      // window; Escape/F11 leave fullscreen instead.
       if (this.isFullscreen && this.isFullscreen(id)) return;
       const wd = this.openWindows.find((w) => w.id === id);
       if (wd && !wd.noMaximize) this.toggleMaximize(id);
     });
-    // Focus on pointer interaction without preventing app click handlers.
     el.addEventListener("pointerdown", (e) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
       this.focus(el.id.replace("window-", ""));
@@ -299,17 +267,11 @@
   },
 
   _makeResizable(el) {
-    // Fixed popup windows (e.g. Vibe New Project / Members) are NOT
-    // resizable (product spec): no resize handle and no window scrollbar —
-    // all fields are visible at once.
     if (el.classList.contains("window-popup")) {
       el.style.resize = "none";
       el.style.overflow = "hidden";
       return;
     }
-    // #2410 — the browser-native CSS resizer is unreachable on touch and has
-    // no accessible grip. A real >=44px bottom-right grip owns resize for
-    // both pointer types; only the inner .window-body scrolls (no outer bar).
     el.style.resize = "none";
     el.style.overflow = "hidden";
     let grip = el.querySelector(":scope > .window-resize-grip");
@@ -396,7 +358,6 @@
       document.addEventListener("pointercancel", onResizeUp);
     });
 
-    // Keyboard equivalent: arrows resize in 16px steps (Shift = 48px).
     grip.addEventListener("keydown", (e) => {
       if (!canResize()) return;
       const step = e.shiftKey ? 48 : 16;

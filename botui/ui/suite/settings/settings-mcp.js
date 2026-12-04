@@ -1,14 +1,5 @@
 "use strict";
 
-/* #1675 — MCP management embedded in Settings (desktop parity with Claude
-   Desktop's Extensions panel). Every call targets the SAME endpoints the
-   Integrations app uses — no parallel store, no new routes:
-     GET  /api/sources/mcp                  JSON  MCP server catalog
-     POST /api/sources/mcp/:name/enable     JSON  enable a server
-     POST /api/sources/mcp/:name/disable    JSON  disable a server
-     GET  /api/sources/mcp/:name/ui/:index  JSON  preview payload (base64 HTML)
-   The list also reports hash-drifted ("pin_changed") UI resources so the user
-   can be asked for re-consent from Settings, not only from chat. */
 
 (function (ns) {
   var endpoints = {
@@ -134,8 +125,6 @@
       });
   }
 
-  /// Sandboxed HTML preview shared by external UI resources and the built-in
-  /// `ui://generated/*` server: opaque iframe, strict CSP, no host access.
   function openHtmlPreview(html, label) {
     var blob = new Blob(["<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; base-uri 'none'; form-action 'none'\">" + html], { type: "text/html" });
     var objectUrl = URL.createObjectURL(blob);
@@ -169,9 +158,6 @@
     close.focus();
   }
 
-  /// The built-in MCP server (#1676) publishes generated apps as
-  /// `ui://generated/{hash}` resources. Discovery lists them next to external
-  /// servers so the same signed, sandboxed frame renders any MCP app.
   function loadGeneratedApps() {
     var list = document.getElementById("settings-mcp-list");
     if (!list) { return; }
@@ -230,7 +216,6 @@
         });
       })
       .catch(function () {
-        // A build without the built-in MCP server simply lists no apps.
       });
   }
 
@@ -255,9 +240,6 @@
       return;
     }
     list.innerHTML = servers.map(serverRow).join("");
-    // #1884 — the Integrations app owns the MCP catalog. Where it can be
-    // opened (cloud, desktop) Settings renders read-only status; only the OS
-    // edition, which has no window manager to open the app, keeps the editor.
     if (!embeddedEdition()) {
       list.querySelectorAll(".settings-mcp-toggle, .settings-mcp-preview").forEach(function (node) {
         node.remove();

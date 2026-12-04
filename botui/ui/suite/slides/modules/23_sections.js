@@ -1,8 +1,4 @@
 "use strict";
-/* Slides sections (#2433): local-only create/rename/reorder/collapse, section
- * navigation and thumbnail grouping. Sections are metadata in localStorage;
- * round-tripping them into PPTX/p:timing needs a server compile gate and is not
- * attempted here. */
 (function () {
   var O = window.GBSlidesOutline;
   var STORE = "sections";

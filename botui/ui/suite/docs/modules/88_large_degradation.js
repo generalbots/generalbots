@@ -1,9 +1,4 @@
 "use strict";
-/* Docs large .docx load path (#2533), slow-device degradation.
- *
- * Above a content-size threshold the local preview opens read-only with a
- * clear banner and an explicit "enable editing anyway" action; below it,
- * editing is enabled. This is local UI gating only — no real device profiling. */
 (function (window) {
   var NS = window.DocsLarge;
   if (!NS) return;

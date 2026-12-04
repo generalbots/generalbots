@@ -1,16 +1,3 @@
-/*
- * gb-shared.js — single implementation of the frontend primitives every app
- * used to duplicate (issue #1740).
- *
- * Loaded before app scripts (`/suite/js/gb-shared.js` from the suite shell,
- * `/cloud/js/gb-shared.js` from the cloud pages). Pages that do not load this
- * file keep a local delegate whose fallback keeps them working standalone.
- *
- * Storage keys are intentionally unchanged: `gb-access-token` (canonical,
- * localStorage then sessionStorage) plus the documented legacy fallbacks
- * `token`, `id_token` and `management_token`. Token precedence matches the
- * implementations this kit replaces; do not reorder without checking callers.
- */
 (function () {
   "use strict";
 
@@ -24,8 +11,6 @@
     "'": "&#39;"
   };
 
-  // Escapes & < > " ' and preserves 0 / false (the `if (!value)` guards that
-  // used to swallow them are gone on purpose).
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
       return HTML_ESCAPES[ch];
@@ -48,9 +33,6 @@
     }
   }
 
-  // options.legacy     -> token, id_token before gb-access-token (vibe apps)
-  // options.management -> management_token between local and session storage
-  //                       (tasks autotask API)
   function token(options) {
     var opts = options || {};
     var found = runtimeToken();
@@ -135,9 +117,6 @@
     try { return new Intl.NumberFormat(loc, o).format(n); } catch (e) { return String(n); }
   }
 
-  // #2301 — a caught failure has to leave a trace. Cloud pages used empty
-  // `catch (e) { window.gbLogError ? gbLogError(e, "gbFormatNumber") : console.error("gbFormatNumber", e); }` blocks too; this logs once per context per 30 s and posts
-  // to the client error endpoint when the page is signed in.
   var reportedAt = {};
   var REPORT_WINDOW_MS = 30000;
 
@@ -180,12 +159,6 @@
     return error;
   }
 
-  // ---------------------------------------------------------------------
-  // #2297 — in-page dialogs. Native alert()/confirm()/prompt() block the whole
-  // tab, ignore the app's theme and language, and are indistinguishable from a
-  // hostile popup. One overlay replaces all three. `alert` stays
-  // fire-and-forget; `confirm`/`prompt` return Promises, so callers await them.
-  // ---------------------------------------------------------------------
   var DIALOG_CSS_ID = "gb-dialog-css";
   var DIALOG_ID = "gb-dialog";
 
@@ -326,14 +299,10 @@
   window.gbFormatTime = window.gbFormatTime || gbFormatTime;
   window.gbFormatDateTime = window.gbFormatDateTime || gbFormatDateTime;
   window.gbFormatNumber = window.gbFormatNumber || gbFormatNumber;
-  // #2297 — shared in-page dialogs for every cloud page.
   window.gbAlert = window.gbAlert || gbAlert;
   window.gbConfirm = window.gbConfirm || gbConfirm;
   window.gbPrompt = window.gbPrompt || gbPrompt;
   window.gbLogError = window.gbLogError || gbLogError;
-  // auth-service.js owns the rest of window.GBAuth; only add our two helpers.
   window.GBAuth = Object.assign(window.GBAuth || {}, auth);
-  // Legacy global used by few remaining call sites; a page-local declaration
-  // still hoists over this and wins, which is the pre-existing behaviour.
   if (typeof window.escapeHtml !== "function") window.escapeHtml = escapeHtml;
 })();

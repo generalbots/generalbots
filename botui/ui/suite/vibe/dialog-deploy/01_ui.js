@@ -1,4 +1,3 @@
-/* Vibe Deploy dialog — split from vibe/vibe-dialog-deploy.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__deploy = D.__deploy || {};
@@ -65,7 +64,6 @@
         grid.innerHTML = '<div class="vibe-empty">Pick a project. Deploy runs the intents→build→test→' +
             "publish pipeline (fully automated) on the backend.</div>";
 
-        // ── App Security (access policy per bound domain) ──
         var secBox = D.el("div", "vibe-card");
         secBox.style.margin = "12px 0 0";
         var secHead = D.el("div", "vibe-dialog-title");

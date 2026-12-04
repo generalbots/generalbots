@@ -1,6 +1,4 @@
 "use strict";
-/* Sheet advanced module: 28a_audit_sections2 — watch, errors, cycles, formula
-   text and dependency map panels for the local-only auditor (#2491). */
 
 (function () {
   var S = window.SheetAuditSections || (window.SheetAuditSections = {});
@@ -94,9 +92,6 @@
   S.updateWatch = function () {
     var UI = window.SheetAuditUI;
     if (!UI || !UI.getWatch().length) return;
-    // Rebuild from the persisted snapshot plus the freshest grid cells before
-    // rendering. getGraph()/getSnapshot() only rebuild when the cache is null,
-    // so without this the watch shows values from the last explicit refresh.
     UI.refreshGraph();
     renderWatchList({
       graph: UI.getGraph(),

@@ -1,8 +1,4 @@
-/* Editor app — module 1/3: save notification, magic panel and shared escapeHtml (split from editor-inline-panels.js for #1731) */
-// Minimal JS for notification display (could be replaced with htmx extension)
 
-    // #2093 — translated text with an authored English fallback so a missing
-    // catalogue entry never leaks a raw key into the editor UI.
     function t(key, fallback, params) {
         return window.gbT ? window.gbT(key, fallback, params) : fallback;
     }
@@ -19,17 +15,13 @@
                 setTimeout(() => notification.classList.remove('show'), 3000);
             }
 
-            // Mark as dirty on edit
             document.getElementById('text-editor')?.addEventListener('input', function() {
                 document.getElementById('dirty-indicator').style.display = 'inline-block';
             });
 
-            // Keyboard shortcuts
             document.addEventListener('keydown', function(e) {
                 if ((e.ctrlKey || e.metaKey) && e.key === 's') {
                     e.preventDefault();
-                    // #2282 — pass the focused element so Save resolves THIS
-                    // editor window's file context when several are open.
                     saveEditorFile(e.target);
                 }
             });

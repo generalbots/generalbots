@@ -1,8 +1,4 @@
 "use strict";
-/* Built-in template gallery (#2427). The picker searches localized names and
- * previews the same placeholder content that apply() inserts into the local
- * editor. Templates are client-side samples only: no org library, versioning or
- * propagation is implemented. */
 (function (window) {
   var NS = window.DocsForms;
   if (!NS) return;
@@ -51,7 +47,6 @@
     });
   };
 
-  /* Pure: returns the placeholder HTML inserted by apply(). */
   T.buildHtml = function (template) {
     if (!template || !template.blocks || !template.blocks.length) return "<p><br></p>";
     var out = [];
@@ -76,10 +71,6 @@
     NS.state.selectedTemplate = template ? template.id : "";
     NS.controls.syncFromDom(host);
     NS.persist();
-    // #3019 — the inserted template is a real document edit: persist the body
-    // through the same autosave the editor uses. Only the forms state was
-    // persisted before, so the stored document silently kept the old body and
-    // the editor reported "All changes saved".
     var docId = typeof resolveDocsSaveId === "function"
       ? resolveDocsSaveId(host.dataset ? host.dataset.docId : "")
       : "";

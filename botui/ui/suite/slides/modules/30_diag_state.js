@@ -1,7 +1,4 @@
 "use strict";
-/* Slides diagram authoring — local-only state, storage and one-step undo (#2488).
- * Authored diagrams live in deck-scoped localStorage. Nothing is written to the
- * server: the element model / PPTX connector export needs a Rust compile gate. */
 
 function sdT(key, fallback, params) {
   return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -81,7 +78,7 @@ var GBSlidesDiagrams = {
   save: function () {
     try {
       window.localStorage.setItem(SD_STORE_PREFIX + this.deckId(), JSON.stringify(this.state));
-    } catch (e) { /* storage may be disabled */ }
+    } catch (e) {   }
     this.emit("saved");
   },
 
@@ -112,7 +109,6 @@ var GBSlidesDiagrams = {
     return found;
   },
 
-  /* Snapshot the whole local state before a mutation: one step per operation. */
   checkpoint: function () {
     this.init();
     this.undoStack.push(sdClone(this.state));

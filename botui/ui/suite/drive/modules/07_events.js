@@ -1,4 +1,3 @@
-/* Drive Module v2.0 — 07 Events: bindings, navigation, shortcuts */
 "use strict";
 
 function bindTopTabs() {
@@ -10,8 +9,6 @@ function bindTopTabs() {
             sessionStorage.setItem("drive-tab", currentTab);
             selectedFiles.clear();
             currentPath = "";
-            // #1801 — leaving the Home tab must restore OtterIO discovery; the
-            // `local:home` bucket is not a real S3 bucket.
             if (parseLocalBucket(currentBucket)) {
                 currentBucket = "";
                 currentGborgBucket = null;
@@ -63,12 +60,10 @@ function bindTopTabs() {
         });
     });
     var savedTab = sessionStorage.getItem("drive-tab") || TAB_MYFILES;
-    // Older sessions may remember a tab that no longer exists.
     if (["branchdrive", "bots", "root", "desktop", "external"].indexOf(savedTab) !== -1) {
         savedTab = TAB_MYFILES;
         sessionStorage.setItem("drive-tab", savedTab);
     }
-    // Home only exists in the desktop edition.
     if (savedTab === TAB_HOME && !isDesktopLocal()) {
         savedTab = TAB_MYFILES;
         sessionStorage.setItem("drive-tab", savedTab);
@@ -137,8 +132,6 @@ function bindUploadButton() {
     var cameraInput = document.getElementById("camera-input");
     if (cameraInput) cameraInput.addEventListener("change", handleCameraInputChange);
 
-    // #1751 — folder picker is a separate input (never webkitdirectory on
-    // #file-input) so flat file selection still uploads as before.
     var folderBtn = document.getElementById("upload-folder-btn");
     var toolbarFolderBtn = document.getElementById("toolbar-folder-btn");
     var folderInput = document.getElementById("folder-input");
@@ -156,9 +149,6 @@ function bindUploadButton() {
     }
 }
 
-// #3187 — "Open selected" was an inline onclick whose quote escaping was
-// doubled (`\\'`), so the attribute never compiled and the button threw
-// SyntaxError. The action now lives here and the button only carries an id.
 function openSelectedFile() {
     const selected = Array.from(selectedFiles || []);
     if (!selected.length) return;
@@ -238,15 +228,11 @@ function bindDragAndDrop() {
         container.classList.remove("drag-active");
         var overlay = document.getElementById("drop-overlay");
         if (overlay) overlay.classList.remove("visible");
-        // #1751 — walk DataTransferItem entries so dropped directories keep
-        // their tree instead of arriving as an empty flat file list.
         handleDroppedTransfer(e.dataTransfer);
     });
 }
 
 function bindContextMenu() {
-    // #2419 — right-click stays the desktop path; touch gets a long-press
-    // shortcut and a visible "..." button (the discoverable path on iOS).
     let lastGestureOpen = 0;
 
     function openFileMenu(event, path) {
@@ -268,8 +254,6 @@ function bindContextMenu() {
     document.addEventListener("click", function(e) {
         const menu = document.getElementById("context-menu");
         if (menu && !menu.contains(e.target)) {
-            // A touch long-press is followed by a synthetic click; do not let
-            // the outside-dismiss handler close the menu we just opened.
             if (Date.now() - lastGestureOpen < 700) return;
             menu.classList.add("hidden");
             menu.style.display = "none";
@@ -294,7 +278,6 @@ function bindContextMenu() {
             btn.className = "file-card-more";
             btn.setAttribute("aria-label", window.gbT ? window.gbT("label-more", "More") : "More");
             btn.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
-            // Inline geometry: css/ is owned by another agent in this batch.
             btn.style.cssText = "position:absolute;top:4px;right:4px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border:0;border-radius: var(--id-radius-sm);background:var(--surface,color-mix(in srgb, var(--id-paper) 45%, transparent));color:inherit;cursor:pointer;z-index:2";
             btn.addEventListener("click", function(e) {
                 e.preventDefault();

@@ -1,7 +1,4 @@
 "use strict";
-/* Slides notes workspace (#2433): per-slide local notes list, search and rich
- * text editing through the existing Notes modal. Notes are local-only metadata;
- * the server notes endpoint is not reimplemented here. */
 (function () {
   var O = window.GBSlidesOutline;
   var STORE = "notes";

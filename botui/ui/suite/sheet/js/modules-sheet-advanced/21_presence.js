@@ -1,24 +1,9 @@
 "use strict";
-/* Sheet advanced module: 21_presence — remote collaborator cursors + typing.
- *
- * The shell (sheet.js) already sends `cursor` / `typing_start` over the
- * GBCollab WebSocket, but never rendered what other users were doing. This
- * module draws colored cell outlines with name tags for every remote cursor
- * and a small "is typing…" pill, all inside the virtual grid's scrollable
- * body so they pan with the sheet like Google Sheets.
- *
- * Public API (window.SheetPresence):
- *   cursor(msg)      — place/update a remote cursor from a collab message
- *   typing(msg)      — show a "typing" pill for a user
- *   clearTyping(id)  — hide the typing pill for a user
- *   sync(users)      — drop cursors/typing for users no longer present
- *   clearAll()       — remove every overlay
- */
 (function () {
   const DEFAULT_ROW_HEIGHT = 24;
   let layer = null;
-  const cursors = new Map(); // userId -> { el }
-  const typing = new Map();  // userId -> { el }
+  const cursors = new Map();  
+  const typing = new Map();   
 
   function grid() {
     if (window.SheetVirtualGrid) return window.SheetVirtualGrid;
@@ -52,8 +37,6 @@
   function ensureLayer() {
     const g = grid();
     if (!g || !g.bodyInner) return null;
-    // The grid is rebuilt on every loadSheet/newSheet; if our cached layer is
-    // no longer inside the current bodyInner, discard it and start fresh.
     if (layer && layer.parentNode === g.bodyInner) return layer;
     cursors.clear();
     typing.clear();
@@ -124,7 +107,6 @@
     typing.delete(userId);
   }
 
-  // A collab message may carry A1 coordinates directly or a `position` index.
   function resolveCell(msg) {
     if (msg.row !== undefined && msg.col !== undefined) {
       return { row: msg.row, col: msg.col };
@@ -142,14 +124,11 @@
       if (!msg) return;
       const cell = resolveCell(msg);
       if (!cell) {
-        // #3050 — a blur sends a cursor frame without a row/col; the peer must
-        // drop the overlay instead of leaving a stale highlight on screen.
         removeCursor(msg.user_id);
         return;
       }
       const name = msg.user_name || msg.userId || "User";
       const color = msg.user_color || "var(--id-accent)";
-      // textContent is used below, so the name is safe without escaping.
       placeCursor(msg.user_id, name, color, cell.row, cell.col);
     },
 
@@ -164,7 +143,6 @@
 
     clearTyping: clearTyping,
 
-    // Remove overlays for users that are no longer in the presence list.
     sync: function (users) {
       const active = new Set((users || []).map(function (u) { return u.user_id; }));
       cursors.forEach(function (_, id) { if (!active.has(id)) removeCursor(id); });

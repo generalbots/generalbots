@@ -1,4 +1,3 @@
-/* WindowManager — app registry, preview gating and catalog (1/9). */
 (function (window) {
   "use strict";
   if (typeof window.WindowManager !== "undefined" || window.__GBWindowManager) return;
@@ -7,16 +6,9 @@ const APPS_REGISTRY = [
   { id: "settings", title: "Settings", category: "system", color: "#64748b", hxGet: "/suite/settings/index.html", icon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
   { id: "about", title: "About", category: "system", color: "#64748b", hxGet: "/suite/about/about.html", icon: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>' },
   { id: "vibe", title: "Vibe", category: "ai", color: "#84d669", hxGet: "/suite/partials/vibe.html", icon: '<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>' },
-  // #1546 — the Vibe sub-surfaces (Knowledge Graph, Vibe Metrics, Project
-  // Members, Vibe Deploy, Vibe Database, Compute Metering) are NOT apps.
-  // They are toolwindow views inside the Vibe window (vibe-windows.js /
-  // vibe-dialogs.js); no standalone registry entry ships here so they can
-  // never leak into a launcher (start menu, sidebar rail, palette).
   { id: "crm", title: "CRM", category: "business", color: "#3b82f6", hxGet: "/suite/crm/crm.html", icon: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
   { id: "campaigns", title: "Campaigns", category: "business", color: "#f59e0b", hxGet: "/suite/campaigns/campaigns.html", icon: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>' },
-  // #2503 — Office event stream, delivery ledger and native automations.
   { id: "events", title: "Events", category: "business", color: "#0ea5e9", hxGet: "/suite/events/events.html", icon: '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>' },
-  // #2501 — approval routing, SLA, delegation, e-signature and records.
   { id: "approvals", title: "Approvals", category: "office", color: "#f59e0b", hxGet: "/suite/approvals/approvals.html", icon: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>' },
   { id: "analytics", title: "Analytics", category: "business", color: "#0ea5e9", hxGet: "/suite/analytics/analytics.html", icon: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>' },
   { id: "attendant", title: "Attendant", category: "business", color: "#22c55e", hxGet: "/suite/attendant/index.html", icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><circle cx="9" cy="10" r="1"/><circle cx="12" cy="10" r="1"/><circle cx="15" cy="10" r="1"/>' },
@@ -27,8 +19,6 @@ const APPS_REGISTRY = [
   { id: "chat", title: "Chat", category: "ai", color: "#84d669", hxGet: "/suite/partials/chat.html?v=89", icon: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>' },
   { id: "terminal", title: "Terminal", category: "dev", color: "#64748b", hxGet: "/suite/partials/terminal.html", icon: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
   { id: "preview", title: "Preview", category: "tools", color: "#0ea5e9", hxGet: "/suite/partials/preview.html", width: 780, height: 640, icon: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>' },
-  // #1886 — the embedded registry must resolve the Memory app too; without
-  // this entry the offline/desktop fallback could not open it.
   { id: "memory", title: "Memory", category: "ai", color: "#8b5cf6", hxGet: "/suite/memory/memory.html", icon: '<path d="M12 2a7 7 0 0 0-7 7c0 2 1 3 2 4v3a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2v-3c1-1 2-2 2-4a7 7 0 0 0-7-7z"/><line x1="9" y1="21" x2="15" y2="21"/>' },
   { id: "drive", title: "Explorer", category: "system", color: "#f59e0b", hxGet: "/suite/drive/drive.html", icon: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
   { id: "editor", title: "Editor", category: "dev", color: "#3b82f6", hxGet: "/suite/editor.html", icon: '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>' },
@@ -86,16 +76,8 @@ const APPS_REGISTRY = [
   { id: "workspace", title: "Workspaces", category: "system", color: "#64748b", hxGet: "/suite/workspace/workspace.html", icon: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>' },
   { id: "monitoring", title: "Monitoring", category: "system", color: "#ef4444", hxGet: "/suite/monitoring/monitoring.html", icon: '<polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>' },
 ];
-// Preview mode (#1348). Applications the registry marks `preview` (7.0 list,
-// #2097) are withheld from every launcher — the start menu, the apps menu and
-// the sidebar all read APPS_REGISTRY — until the user turns the Preview switch
-// on. The preference is per browser, like the other sidebar switches.
 var PREVIEW_KEY = "gb-preview-mode";
 var PREVIEW_ALL_KEY = "gb-preview-all";
-// #2569 — the assistant shell's Preview action opens the classic windowed
-// suite with every app available. `?preview=all` (or the tab-scoped flag it
-// seeds) is the only way to bypass a product profile's hidden_apps list; the
-// normal Preview switch keeps honouring the profile.
 function readPreviewAllFlag() {
   var fromUrl = false;
   try {
@@ -104,7 +86,7 @@ function readPreviewAllFlag() {
     fromUrl = /[?&]preview=all(?:[&#]|$)/.test(window.location.search || "");
   }
   var fromSession = false;
-  try { fromSession = sessionStorage.getItem(PREVIEW_ALL_KEY) === "1"; } catch (e) { /* */ }
+  try { fromSession = sessionStorage.getItem(PREVIEW_ALL_KEY) === "1"; } catch (e) {   }
   return fromUrl || fromSession;
 }
 var GBPreviewMode = {
@@ -119,11 +101,10 @@ var GBPreviewMode = {
     try {
       localStorage.setItem(PREVIEW_KEY, on ? "1" : "0");
     } catch (e) {
-      /* storage unavailable — the switch still applies to this page */
     }
     if (!on) {
       WM.previewAll = false;
-      try { sessionStorage.removeItem(PREVIEW_ALL_KEY); } catch (e) { /* */ }
+      try { sessionStorage.removeItem(PREVIEW_ALL_KEY); } catch (e) {   }
     }
     refreshAppsCatalog();
     window.dispatchEvent(new CustomEvent("gb-preview-changed", { detail: { preview: !!on } }));
@@ -131,37 +112,23 @@ var GBPreviewMode = {
 };
 WM.previewAll = readPreviewAllFlag();
 if (WM.previewAll) {
-  try { sessionStorage.setItem(PREVIEW_ALL_KEY, "1"); } catch (e) { /* */ }
-  try { localStorage.setItem(PREVIEW_KEY, "1"); } catch (e) { /* */ }
+  try { sessionStorage.setItem(PREVIEW_ALL_KEY, "1"); } catch (e) {   }
+  try { localStorage.setItem(PREVIEW_KEY, "1"); } catch (e) {   }
 }
-// State the rebuild reads: the embedded list (offline fallback), the
-// authoritative catalog once it answers, and the preview identifiers the
-// product file declares.
 var embeddedApps = APPS_REGISTRY.slice();
 var AUTH_GATED_IDS = ["drive", "terminal", "editor", "browser", "integrations", "admin"];
 var anonymousGate = true;
 var catalogApps = null;
 var catalogLoaded = false;
 var productPreviewIds = {};
-// #1841 — Terminal needs both the PTY routes and the agent VM. The product
-// endpoint reports the combined capability; null means "not loaded yet".
 var productTerminalAvailable = null;
-// Apps explicitly listed in `.product`'s `apps=` line. They stay visible
-// even when they are not part of the always-on core set (weather, notes,
-// calculator …), because the product owner enabled them on purpose.
 var productAppIds = {};
-// #1811 / #2097 — only core surfaces are hardcoded here. Everything else is
-// classified by the app registry (`launcher_visibility`), which the catalog
-// endpoint mirrors. `.product` can still enable or hide an app per deployment.
-// Mirrors `CORE_APPS` in botserver/src/apps/mod.rs.
 var CORE_APP_IDS = ["about", "auth", "settings"];
 function isCoreAppId(id) {
   return CORE_APP_IDS.indexOf(id) !== -1;
 }
 function isPreviewId(id) {
   if (isCoreAppId(id)) return false;
-  // #2097 — the catalog carries the registry's `launcher_visibility`; it is
-  // authoritative and needs no list on this side.
   if (catalogApps) {
     for (var i = 0; i < catalogApps.length; i++) {
       if (catalogApps[i].id !== id) continue;
@@ -170,12 +137,9 @@ function isPreviewId(id) {
       if (catalogApps[i].preview) return true;
     }
   }
-  // Offline fallback: the public product endpoint mirrors the same split.
   if (productPreviewIds[id]) return true;
   return false;
 }
-// The catalog speaks its own shape (`url`, `enabled`, `compiled`); the
-// embedded list is already in registry shape.
 function toRegistryApp(a) {
   if (a.hxGet !== undefined) return a;
   return {
@@ -186,18 +150,10 @@ function toRegistryApp(a) {
     hxGet: a.url,
     description: a.description,
     icon: a.icon,
-    // #1386c — launcher visibility flag; surfaces that list apps to open
-    // (start menu, sidebar rail) honour it, programmatic openers do not.
     launcher_default: a.launcher_default !== false,
-    // Catalog entries carry the authoritative enabled/preview/hidden flags
-    // from the product file; the embedded fallback has no such fields.
     enabled: a.enabled !== false,
     hidden: a.hidden === true,
-    // #1289/#1291 — bot and vibe-app tiles deep-link their window (chat bot
-    // binding, browser URL); launchFromMenu passes them to openDeepLink.
     deep_link_params: a.deep_link_params || null,
-    // #2097 — the registry declares the launcher split; launchers read this
-    // flag instead of keeping their own always/preview id lists.
     launcher_visibility: a.launcher_visibility || null,
   };
 }
@@ -213,10 +169,6 @@ function rebuildAppsRegistry() {
     if (!previewAll && typeof window.isAppHidden === "function" && window.isAppHidden(a.id)) return;
     var preview = !!a.preview || isPreviewId(a.id);
     var core = isCoreAppId(a.id);
-    // A preview application is surfaced only while Preview mode is on. Core
-    // surfaces are the only hardcoded exception; everything else follows the
-    // product profile. `?preview=all` deliberately bypasses the profile so
-    // the assistant shell's Preview action can offer the full suite.
     if (preview && !previewOn && !core && !previewAll) return;
     if (!preview && a.hxGet === undefined && a.enabled === false && !previewAll) return;
     var app = toRegistryApp(a);
@@ -225,29 +177,14 @@ function rebuildAppsRegistry() {
     merged.push(app);
     known[app.id] = true;
   });
-  // Embedded-only tiles (the true offline fallback, e.g. Calculator) survive
-  // a catalog load — but never a preview app the switch is holding back, nor
-  // a hidden app. Core surfaces (#1811) surface even when the catalog has
-  // loaded but omits them (e.g. before the backend catalog catches up).
-  // #1429 — Vibe sub-surface toolwindows (`vibe-*`) are views inside the
-  // single Vibe app, not catalog ids: they survive the catalog load so
-  // Vibe's toolbar and deep links keep resolving them (they stay out of
-  // every launcher via the toolwindow / `vibe-` prefix filters).
   embeddedApps.forEach(function (a) {
     if (known[a.id]) return;
     if (!previewAll && typeof window.isAppHidden === "function" && window.isAppHidden(a.id)) return;
-    // A catalog entry marked `compiled: false` is authoritative even for the
-    // always-on list: re-adding it put Terminal in builds that do not ship
-    // the terminal routes (#1841).
     if (catalogLoaded && catalogApps) {
       for (var c = 0; c < catalogApps.length; c++) {
         if (catalogApps[c].id === a.id && catalogApps[c].compiled === false) return;
       }
     }
-    // Keep embedded apps when the catalog omits them but the product explicitly
-    // enables/previews them, so shipped tiles still resolve (e.g. integrations).
-    // If product config hasn't loaded yet we can't confirm exclusion — keep the
-    // embedded tile so it remains resolvable; a later rebuild will filter it.
     var productKnown = !!(window.productConfig && (window.productConfig.apps || window.productConfig.preview_apps));
     if (!previewAll && catalogLoaded && !isCoreAppId(a.id) && String(a.id).indexOf("vibe") !== 0 &&
         !(productKnown ? (productAppIds[a.id] === true || !!productPreviewIds[a.id]) : true)) return;
@@ -257,15 +194,9 @@ function rebuildAppsRegistry() {
     merged.push(a);
     known[a.id] = true;
   });
-  // The product result also wins over the embedded fallback when the catalog
-  // endpoint is unavailable: never offer Terminal in a build that reports it
-  // as unavailable.
   if (productTerminalAvailable === false) {
     merged = merged.filter(function (app) { return app.id !== "terminal"; });
   }
-  // #1544: Drive belongs to authenticated users. Anonymous visitors keep
-  // chat but must not see the Drive entry point (the API is also guarded
-  // server-side). The no-security desktop build is exempt.
   var noSecurityBuild = !!(window.productConfig && window.productConfig.no_security === true);
   var authenticated = false;
   try {
@@ -275,9 +206,6 @@ function rebuildAppsRegistry() {
       sessionStorage.getItem("gb-access-token")
     );
   } catch (e) { window.gbLogError ? gbLogError(e, "rebuildAppsRegistry") : console.error("rebuildAppsRegistry", e); }
-  // Authenticated suite sessions may use cookie/session flows without exposing
-  // a token in gb-access-token/GBSecurity; keep privileged apps when an active
-  // non-public user session is present so the desktop can open them.
   if (!authenticated && !noSecurityBuild) {
     try {
       if (window.__BOT_IS_PUBLIC__ !== true) {
@@ -289,18 +217,10 @@ function rebuildAppsRegistry() {
       }
     } catch (e) { window.gbLogError ? gbLogError(e, "rebuildAppsRegistry") : console.error("rebuildAppsRegistry", e); }
   }
-  // Anonymous visitors get the conversation only; the APIs already answer 401.
   anonymousGate = !authenticated && !noSecurityBuild;
   if (anonymousGate) merged = merged.filter(function (app) { return AUTH_GATED_IDS.indexOf(app.id) === -1; });
-  // #1539/#1540: enforce the core set even before the server catalog loads
-  // (the embedded fallback otherwise kept every app visible).
   if (!previewOn) {
-    // Keep the always-on core, every app the product owner enabled, and
-    // catalog entries the backend marked enabled. The old core-only filter
-    // hid product-enabled apps such as Weather until Preview mode was on.
     merged = merged.filter(function (app) {
-      // Preview apps never survive the preview-off pass via `enabled`
-      // (#2097); only core surfaces and explicitly product-enabled apps do.
       if (typeof window.isPreviewId === "function" && window.isPreviewId(app.id)) return false;
       return isCoreAppId(app.id) ||
         productAppIds[app.id] === true ||
@@ -318,10 +238,6 @@ function rebuildAppsRegistry() {
 function refreshAppsCatalog() {
   rebuildAppsRegistry();
 }
-// #2097 — the catalog (`launcher_visibility`) is authoritative; the public
-// product endpoint carries the same split in `preview_apps`/`apps`, so the
-// switch still holds preview applications back when the authenticated catalog
-// cannot answer (anonymous desktop): the embedded registry is all there is.
 (function loadProductPreviewList() {
   fetch("/api/product")
     .then(function (r) { return r.ok ? r.json() : null; })
@@ -344,12 +260,8 @@ function refreshAppsCatalog() {
       }
       rebuildAppsRegistry();
     })
-    .catch(function () { /* embedded list stays authoritative */ });
+    .catch(function () {   });
 })();
-// Load the authoritative catalog from the backend and MERGE it with the
-// embedded registry: backend entries win on id conflicts, while
-// embedded-only apps (true offline fallback, e.g. Calculator) survive a
-// catalog load. Launchers read window.APPS_REGISTRY.
 (function loadAppsCatalog() {
   fetch("/api/apps/catalog")
     .then(function (r) { if (!r.ok) throw new Error("catalog unavailable"); return r.json(); })
@@ -359,7 +271,7 @@ function refreshAppsCatalog() {
       catalogLoaded = true;
       rebuildAppsRegistry();
     })
-    .catch(function () { /* keep embedded fallback */ });
+    .catch(function () {   });
 })();
 const CATEGORY_LABELS = {
   ai: "AI & Assistants",

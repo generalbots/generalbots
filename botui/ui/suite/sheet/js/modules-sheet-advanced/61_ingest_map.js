@@ -1,6 +1,4 @@
 "use strict";
-/* Sheets ingest (#2494) — column mapping, bank-statement profile detection and
- * the running-balance check. All outputs are local preview observations. */
 
 (function () {
   var C = window.SheetIngestCore;

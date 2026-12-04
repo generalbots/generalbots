@@ -9,5 +9,5 @@
         el.textContent = JSON.stringify(data);
         document.head.appendChild(el);
       }
-    } catch(e) { /* JSON-LD not critical */ }
+    } catch(e) {   }
   })();

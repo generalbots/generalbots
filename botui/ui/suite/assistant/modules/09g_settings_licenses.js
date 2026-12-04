@@ -1,11 +1,6 @@
 "use strict";
 function gt(key, en) { return window.gbT ? window.gbT(key, en) : en; }
 
-/* Settings > Sobre: the "Licenças de terceiros" card. It shows the NOTICE and
- * the component record that also ship in the install folder (`licenses\`).
- * The suite serves byte-identical copies from /suite/about/licenses/, kept in
- * step by scripts/check_third_party_licenses.py. Nothing is fetched from the
- * internet. */
 
 (function () {
     var A = window.GBAssistant;

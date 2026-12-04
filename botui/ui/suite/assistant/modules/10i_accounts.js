@@ -1,19 +1,9 @@
 "use strict";
-/**
- * 10i_accounts.js - Provider accounts bridge.
- *
- * Reads /api/llm/accounts through the standard authenticated apiFetch helper.
- * The endpoint is not shipped by every backend yet, so a 404/500 leaves an
- * empty account list and the rest of the assistant keeps working unchanged.
- */
 (function () {
     var A = window.GBAssistant;
 
     A.accounts = [];
 
-    /* /api/llm/accounts returns {id, name, enabled:[string]}; the chat model
-       menu expects {id, name, models:[{model, value}]}. Normalize here so a
-       backend without the grouped /api/chat/models field still renders. */
     function normalize(accounts) {
         return (accounts || []).map(function (a) {
             var id = a.id || a.provider || "";
@@ -32,8 +22,6 @@
         }).filter(function (a) { return a.id && a.models.length; });
     }
 
-    /* The list is admin-only: after a 401/403 the shell stops asking, so a
-       normal user's console stays clean. */
     var refused = false;
     A.refreshAccounts = async function () {
         if (refused) { return A.accounts; }
@@ -45,8 +33,6 @@
                 return A.accounts;
             }
             var data = await r.json();
-            /* Settings > Modelo is where the models are switched on; what it
-               saved is the whole truth, also when it switched them all off. */
             A.accounts = normalize(data.accounts);
             return A.accounts;
         } catch (e) {
@@ -55,7 +41,6 @@
         }
     };
 
-    /** Resolve a saved model preference to the connected account that owns it. */
     A.accountForPreference = function (pref) {
         if (!pref) { return null; }
         var value = String(pref);
@@ -67,9 +52,6 @@
         return hit || null;
     };
 
-    /* A provider-backed model may arrive as "acct:<provider>/<model>".
-       main's 05b helper predates that form, so strip the prefix here without
-       replacing the function other modules captured at load time. */
     if (typeof A.shortModelName === "function" && !A._acctPrefixHandled) {
         var baseShort = A.shortModelName;
         A.shortModelName = function (model) {
@@ -79,8 +61,5 @@
         A._acctPrefixHandled = true;
     }
 
-    /* Best effort on boot: settings can read A.accounts as soon as it opens. */
-    // Provider accounts are an admin-only surface; calling it for a normal
-    // user produces a browser-console 403 on every chat open.
     if (document.body.classList.contains("is-admin")) A.refreshAccounts();
 })();

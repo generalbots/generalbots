@@ -1,14 +1,4 @@
 "use strict";
-/* Slides advanced module: 06_comments — element-anchored threaded comments.
- *
- * Reaches sheet parity: users can comment on a specific canvas element
- * (right-click → "Comment…"), and the toolbar Comments button aggregates every
- * element comment into the deck-level panel via include_children.
- *
- * Element comments are addressed as resourceType "slides:element" with
- * resourceId "{presentationId}:{elementId}", so the shared /api/collab/*
- * backend groups them under the deck (resourceType "slides").
- */
 (function () {
   var menu = null;
 

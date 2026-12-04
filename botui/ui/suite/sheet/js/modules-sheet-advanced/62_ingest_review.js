@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets ingest (#2494) — correction overrides, provenance log and the local
- * sheet preview with number/date formats and computed running-balance formulas.
- * Nothing here writes to the workbook or to a server. */
 
 (function () {
   var C = window.SheetIngestCore;

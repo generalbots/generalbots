@@ -1,5 +1,3 @@
-/* Chat session helpers: file attachment chip, session info, bot switching.
- * Split out of chat-init.js so every chat script stays under 450 lines. */
 "use strict";
 
 
@@ -10,8 +8,6 @@
   if (!fileBtn || !fileInput || !chip) return;
 
   var MAX_FILE_SIZE = 25 * 1024 * 1024;
-  // One turn can carry PDF + PNG (+ more): the server stages every entry of
-  // the `files` array. The chip lists them; the limit is per file.
   fileInput.multiple = true;
 
   function showFileChip(files) {
@@ -35,10 +31,6 @@
     chip.title = list.map(function (f) { return f.name; }).join("\n");
   }
 
-  // The <label> wraps #messageFile, so the browser already forwards its click
-  // to the input. Calling click() again here re-entered this same handler from
-  // the input's bubbled event; Chrome suppressed that second request and the
-  // picker never opened, which made the attach button look dead (#1691).
   fileBtn.addEventListener("click", function (e) {
     if (e.target === fileInput) return;
     e.preventDefault();
@@ -111,9 +103,6 @@ window.getChatSessionInfo = function () {
   };
 };
 
-// Seamless bot switch (sidebar combo): re-authenticates for the new bot and
-// swaps the live session context in place — no page/app reload, the window
-// stays exactly where it is.
 window.ChatSwitchBot = function (botName) {
   if (!botName) return Promise.resolve();
   var headers = {};
@@ -130,8 +119,6 @@ window.ChatSwitchBot = function (botName) {
   return fetch("/api/auth?bot_name=" + encodeURIComponent(botName), { headers: headers })
     .then(function (r) { return r.json(); })
     .then(function (auth) {
-      // Drop the previous socket silently — connectWebSocket() opens a fresh
-      // one bound to the new bot/session pair.
       try {
         if (ChatState.ws) {
           ChatState.ws.onclose = null;
@@ -150,7 +137,6 @@ window.ChatSwitchBot = function (botName) {
         localStorage.setItem("gb_chat_" + botName, JSON.stringify({ user_id: auth.user_id }));
       } catch (e) { window.gbLogError ? gbLogError(e, "ChatSwitchBot") : console.error("ChatSwitchBot", e); }
 
-      // Swap the conversation view in place (not a reload).
       hideThinkingIndicator();
       if (window.GBChatVirtual && typeof window.GBChatVirtual.clear === "function") {
         try { window.GBChatVirtual.clear(); } catch (e) { window.gbLogError ? gbLogError(e, "ChatSwitchBot") : console.error("ChatSwitchBot", e); }
@@ -160,7 +146,6 @@ window.ChatSwitchBot = function (botName) {
       var sugg = document.getElementById("suggestions");
       if (sugg) sugg.innerHTML = "";
 
-      // Re-apply the new bot's theme/colors without touching the shell.
       if (typeof loadBotConfig === "function") loadBotConfig();
 
       connectWebSocket();
@@ -174,8 +159,6 @@ window.ChatSwitchBot = function (botName) {
     });
 };
 
-  // Sidebar deep-link payload (?session=… or __gbAppParams__.session) —
-  // reopening an existing conversation from the desktop sidebar.
   function readRequestedSession() {
     try {
       if (window.__gbAppParams__ && window.__gbAppParams__.session) {
@@ -189,10 +172,6 @@ window.ChatSwitchBot = function (botName) {
     }
   }
 
-  // #1289 — launcher bot tiles deep-link the Chat window to a specific bot
-  // (catalog entries carry deep_link_params { bot: slug }). The param wins
-  // over the stored/path-derived bot ONLY inside this chat window instance,
-  // letting the desktop host several bot chats side by side.
   function readRequestedBot() {
     try {
       if (window.__gbAppParams__ && window.__gbAppParams__.bot) {
@@ -206,8 +185,6 @@ window.ChatSwitchBot = function (botName) {
     }
   }
 
-  // Replays a stored conversation into #messages before the WebSocket opens,
-  // so the user sees prior turns when opening a conversation from history.
   function restoreLocalHistory() {
     if (typeof loadLocalHistory !== "function") return;
     var local = loadLocalHistory();
@@ -256,9 +233,6 @@ window.ChatSwitchBot = function (botName) {
     var targetPane = pane || document.getElementById("messages");
     var fragment = null;
     var previousTarget = ChatState.appendTarget;
-    // #2229 — batch-append history turns into a DocumentFragment so the browser
-    // performs one insertion/reflow per page instead of one per message. The
-    // live transcript path is unchanged (appendTarget stays null there).
     if (targetPane && typeof document.createDocumentFragment === "function") {
       fragment = document.createDocumentFragment();
       ChatState.appendTarget = fragment;
@@ -266,15 +240,11 @@ window.ChatSwitchBot = function (botName) {
     try {
       (messages || []).forEach(function (m) {
         var role = m.role === "user" ? "user" : "bot";
-        // The pipeline can persist the same assistant turn twice; do not
-        // replay both bubbles into the conversation.
         if (role === "bot" && previousRole === "bot" && previousContent === m.content) {
           return;
         }
         previousRole = role;
         previousContent = m.content;
-        // Server history does not expose timestamps yet; pass one through when
-        // a future payload includes it, otherwise the bubble omits the label.
         addMessage(role, m.content, m.id || m.message_id || null, null, m.ts || m.timestamp || m.created_at || m.time);
       });
     } finally {
@@ -282,9 +252,6 @@ window.ChatSwitchBot = function (botName) {
     }
     if (fragment && targetPane) {
       targetPane.appendChild(fragment);
-      // The fragment is detached while addMessage runs, so the per-message
-      // hydration there sees `isConnected === false`. Once the batch is in the
-      // DOM, convert the replayed `vmfile:` links into attachment cards (#2151).
       setTimeout(function () {
         if (typeof hydrateVmAttachments !== "function" || !targetPane.isConnected) return;
         var bots = targetPane.querySelectorAll(".message.bot");
@@ -332,8 +299,6 @@ window.ChatSwitchBot = function (botName) {
           removeShowMoreControl();
           return;
         }
-        // Render older messages into a temporary container, then move them
-        // to the top of the real pane so scroll position can be restored.
         var realPane = document.getElementById("messages");
         if (realPane) realPane.id = "gbMessagesLive";
         var tempPane = document.createElement("div");
@@ -353,7 +318,6 @@ window.ChatSwitchBot = function (botName) {
         if (pane) {
           pane.scrollTop = pane.scrollHeight - prevHeight + prevTop;
         }
-        // #2229 — older messages were prepended; rebuild virtualizer order/heights.
         if (window.GBChatVirtual && typeof window.GBChatVirtual.clear === "function") {
           try {
             window.GBChatVirtual.clear();
@@ -390,8 +354,6 @@ window.ChatSwitchBot = function (botName) {
           return;
         }
         var pane = document.getElementById("messages");
-        // A reply can land while the history request is in flight; never wipe
-        // turns the reader already sees unless this is an explicit open.
         if (!replace && pane && pane.childElementCount > 0) return;
         if (replace && window.GBChatVirtual && typeof window.GBChatVirtual.clear === "function") {
           try { window.GBChatVirtual.clear(); } catch (e) { window.gbLogError ? gbLogError(e, "loadSessionHistory") : console.error("loadSessionHistory", e); }

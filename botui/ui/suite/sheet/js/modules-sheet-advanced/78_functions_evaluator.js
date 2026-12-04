@@ -1,7 +1,4 @@
 "use strict";
-/* Issue #2434 - local-only evaluator. Composes the pure function modules with
- * the parser, resolves locale aliases and implements iterative recalculation
- * for circular references. No network call and no workbook write. */
 (function () {
   var E = window.SheetFormulaErrors;
   var P = window.SheetFunctionsParser;
@@ -33,9 +30,6 @@
     TEXTJOIN: S.TEXTJOIN, CONCAT: S.CONCAT, NUMBERVALUE: S.NUMBERVALUE,
   };
 
-  /* These functions decide themselves which argument errors are consumed, so
-   * the evaluator must not short-circuit them. IF also needs its unused branch
-   * to stay unevaluated. */
   var LAZY = { IF: true, IFERROR: true, IFNA: true, ISERROR: true, ISNA: true };
 
   function settingsOf(options) {

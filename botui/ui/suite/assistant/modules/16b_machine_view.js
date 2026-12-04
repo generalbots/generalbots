@@ -1,9 +1,4 @@
 "use strict";
-/**
- * 16b_machine_view.js - Agent machine page: the section list and the one
- * section on screen (heading, live values, controls). State and requests
- * live in 16_machine.js (A.machine), the rail rows in 16c_machine_nav.js.
- */
 (function () {
     var A = window.GBAssistant;
     var M = A.machine;
@@ -14,8 +9,6 @@
         full: "subFull", unavailable: "subUnavailable", loading: "subLoading", restoring: "subProvisioning",
         starting: "subStarting", service_restarting: "subServiceRestarting", service_failed: "subServiceFailed"
     };
-    /* One rail row each. A "live" section keeps the 5 s poll going while it
-       is on screen; the others refresh once when they open. */
     M.SECTIONS = [
         {id: "overview", title: "secA", head: "title", lead: "lead", live: true, icon: "M3 4h18v12H3zM8 20h8M12 16v4"},
         {id: "usage", title: "secB", head: "headB", live: true, icon: "M22 12h-4l-3 9L9 3l-3 9H2"},
@@ -185,7 +178,6 @@
         }
     };
 
-    /* The line under the heading: what the section's numbers refer to. */
     function meta(id, model) {
         var metrics = model.resources || {}, snaps = model.snapshots;
         if (id === "overview" && metrics.image) return t("image") + ": " + metrics.image;
@@ -194,7 +186,6 @@
         return "";
     }
 
-    /* The poll redraws every 5 s: a focused control keeps its focus. */
     function focusedIndex(root) {
         var active = document.activeElement;
         return active && root.contains(active) ? Array.prototype.indexOf.call(root.querySelectorAll("button"), active) : -1;

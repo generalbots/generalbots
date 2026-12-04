@@ -1,21 +1,3 @@
-/**
- * [STATIC] deterministic coverage for the #2452 share-link expiry fix.
- *
- * Every case reads real shipped source as text and FAILS if any part of the
- * guard disappears: no runtime claim, no server, no browser, no cargo. Each
- * case first proves the surrounding function/route/DTO exists (non-vacuity),
- * then asserts literal substrings and their ordering, so a truncated, empty or
- * garbled file can never satisfy a case by accident.
- *
- * Covered:
- *   (a) LinkBody.expires_at — RFC3339 parse, future validation, preference over
- *       expires_in_hours, and storage/return of the computed deadline.
- *   (b) Redemption — link_is_expired() checked before owner resolution and
- *       document load, returning the same generic 404 as an unknown token.
- *   (c) Docs adapter — datetime-local input, invalid/past validation with
- *       existing i18n keys, and expiry sent only when the user set it.
- *   (d) The two pure unit tests for the expired / still-redeemable boundary.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -28,20 +10,17 @@ var DOCS_READONLY = "botui/ui/suite/docs/modules/15_readonly.js";
 
 var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
-/** Literal substring assertion — no regex metacharacter escaping needed. */
 function contains(relPath, needle, msg) {
   var src = h.readRepo(relPath);
   h.assert(src.indexOf(needle) !== -1,
     (msg || "source must contain") + " <" + needle + "> in " + relPath);
 }
 
-/** Literal substring assertion on an already-read source span. */
 function spanHas(span, needle, msg) {
   h.assert(span.indexOf(needle) !== -1,
     (msg || "span must contain") + " <" + needle + "> :: " + span.slice(0, 200));
 }
 
-/** Exact source span between two markers (exclusive of the end marker). */
 function between(relPath, startMarker, endMarker) {
   var src = h.readRepo(relPath);
   var start = src.indexOf(startMarker);
@@ -53,7 +32,6 @@ function between(relPath, startMarker, endMarker) {
   return span;
 }
 
-/** Every marker must be present, in this strict order (guards control flow). */
 function ordered(span, markers, what) {
   var last = -1;
   markers.forEach(function (marker) {
@@ -64,7 +42,6 @@ function ordered(span, markers, what) {
   });
 }
 
-/** Count literal occurrences (used to require both reject sites). */
 function occurrences(src, needle) {
   var count = 0;
   var at = src.indexOf(needle);
@@ -75,7 +52,6 @@ function occurrences(src, needle) {
   return count;
 }
 
-/** Assert every token is absent from a span. */
 function absent(span, tokens, what) {
   tokens.forEach(function (token) {
     h.assert(span.indexOf(token) === -1,
@@ -83,9 +59,6 @@ function absent(span, tokens, what) {
   });
 }
 
-// (a) LinkBody accepts an explicit RFC3339 deadline. create_link parses it,
-//     rejects malformed/past values with the shared validation error, and uses
-//     the legacy hours field only when expires_at was not supplied.
 h.staticTest("#2452 explicit expires_at is parsed, validated future and preferred over expires_in_hours", function () {
   contains(LINK_DTO, "pub struct LinkBody {", "LinkBody is shipped");
   contains(LINK_DTO, "pub expires_at: Option<String>,", "LinkBody accepts an explicit deadline");
@@ -116,9 +89,6 @@ h.staticTest("#2452 explicit expires_at is parsed, validated future and preferre
     "deadline is returned to the caller");
 });
 
-// (b) Redemption refuses an expired link through the SAME generic 404 used for
-//     an unknown/wrong-type token, before any owner lookup or document load,
-//     so the caller gets no existence hint and no document body.
 h.staticTest("#2452 expired links return the generic 404 before owner/document load with no existence hint", function () {
   contains(SHARED_GATES, "fn link_is_expired(", "pure expiry helper is shipped");
   contains(SHARED_GATES, "expires_at.is_some_and(|deadline| now >= deadline)",
@@ -135,10 +105,6 @@ h.staticTest("#2452 expired links return the generic 404 before owner/document l
     "crate::access_audit::record_shared_view_with_ip(&state, &link.resource_id, ip.as_deref());"
   ], "redemption order");
 
-  // #2452 — the audited IP is socket-derived only: the route takes ConnectInfo,
-  // client_ip(Some(&addr)) resolves it and the IP-aware hook consumes it. A
-  // header- or body-supplied value (X-Forwarded-For, HeaderMap, ...) is refused
-  // by the presence and absence assertions together.
   ordered(handler, [
     "ConnectInfo(addr): ConnectInfo<SocketAddr>,",
     "let ip = client_ip(Some(&addr));",
@@ -170,9 +136,6 @@ h.staticTest("#2452 expired links return the generic 404 before owner/document l
     "existence hint in the generic 404 body");
 });
 
-// (c) The Docs adapter injects an optional datetime-local expiry into the
-//     shared dialog: empty means permanent, invalid/past values are stopped
-//     before the POST, and the two fields are added only for a chosen instant.
 h.staticTest("#2452 Docs UI sends expiry only when set and validates invalid/past dates with existing i18n keys", function () {
   contains(DOCS_READONLY, 'input.type = "datetime-local";', "datetime-local input is shipped");
   contains(DOCS_READONLY, 'input.id = "gbs-docs-expiry";', "expiry input is installed in the dialog");
@@ -208,7 +171,6 @@ h.staticTest("#2452 Docs UI sends expiry only when set and validates invalid/pas
   ], "linkFetch expiry injection");
   spanHas(fetch, "if (body && body.resource_type === \"docs\")", "only Docs links get the expiry");
 
-  // Non-vacuity: all four keys are pre-existing catalog entries in all 8 locales.
   [["errors.ftl", "error-validation-date-future"],
    ["errors.ftl", "error-invalid-value"],
    ["ui-admin.ftl", "admin-roles-expiration-optional"],
@@ -220,8 +182,6 @@ h.staticTest("#2452 Docs UI sends expiry only when set and validates invalid/pas
   });
 });
 
-// (d) The pure expiry decision is unit-tested at both boundaries: past and
-//     exactly-now are expired; a future deadline and an open-ended link are not.
 h.staticTest("#2452 both expiry unit tests cover the past/boundary and future/open-ended cases", function () {
   contains(SHARED_LINK, "mod tests {", "unit test module is shipped");
   contains(SHARED_LINK,
@@ -250,9 +210,6 @@ h.staticTest("#2452 both expiry unit tests cover the past/boundary and future/op
   h.assert(occurrences(src, "#[test]") >= 10,
     "expiry, role and socket-IP tests must all be annotated #[test]");
 
-  // The #2452 role/body refactor added fail-closed source tests next to the
-  // expiry ones. Their non-vacuity marker is a real secret embedded in SOURCE,
-  // so an always-empty or always-full gate cannot satisfy the role guard.
   ["fn download_disabled_viewer_link_releases_no_source() {",
    "fn owner_and_higher_role_links_still_release_the_source() {",
    "fn bad_token_and_expired_link_fail_closed_without_body_bytes() {"].forEach(function (marker) {
@@ -263,10 +220,6 @@ h.staticTest("#2452 both expiry unit tests cover the past/boundary and future/op
   h.assert(src.indexOf('for role in ["commenter", "editor", "owner", "EDITOR"]') !== -1,
     "source-capable roles must be exercised by the source-gating test");
 
-  // #2452 — three deterministic tests pin the shipped shared-view IP behaviour:
-  // the IP comes from a connected socket (and drops the port), a missing socket
-  // stays None, and the IP-aware event stays anonymous/content-free. Removing
-  // any one of them, or changing a test to use a caller-supplied IP, fails here.
   ["fn view_ip_comes_from_the_connected_socket() {",
    "fn missing_socket_address_stays_none() {",
    "fn view_event_with_ip_stays_anonymous_and_content_free() {"].forEach(function (marker) {

@@ -1,15 +1,9 @@
 "use strict";
-/* Issue #2503 — client mirror of botevents::office (the Rust contract).
- * Semantics intentionally match NativeDispatcher / WebhookDispatcher:
- * push-based native fan-out, an idempotency ledger and a dead-letter queue.
- * No HTTP is used and there is no polling timer anywhere in this app. */
 (function (window) {
   "use strict";
   var NS = (window.GBEvents = window.GBEvents || {});
 
   var SCHEMA_VERSION = 1;
-  // The issue text uses the singular alias; the Rust taxonomy publishes the
-  // plural wire name. Both resolve to one canonical name here.
   var ALIASES = { "sheet.exported": "sheets.exported" };
   var EVENT_NAMES = [
     "doc.created", "doc.updated", "doc.commented", "doc.review_requested",
@@ -22,11 +16,6 @@
   ];
 
   function tr(key, fallback, params) {
-    // Params are substituted centrally by the shared i18n helper: window.gbT
-    // is tOr(), which substitutes into both the catalogue value (via t()) and
-    // the authored fallback on a catalogue miss (i18n.js tOr, #2503/#2548).
-    // A second local pass here would be redundant and weaker (exact {name}
-    // only, plus a double-substitution hazard), so delegate directly.
     return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   }
   function canonical(type) {
@@ -53,13 +42,10 @@
       actor_id: overrides.actor_id || "usr_789",
       occurred_at: nowIso(),
       tags: overrides.tags || ["finance"],
-      // Privacy default: IDs and metadata only — never a document body.
       metadata: overrides.metadata || { title: "Quarterly report" }
     };
   }
 
-  /* Native queue — mirrors botevents::office::NativeDispatcher. Delivery is
-   * synchronous (push). `pollCount` exists only to prove it stays zero. */
   function NativeQueue() {
     this.queue = [];
     this.listeners = [];
@@ -105,9 +91,6 @@
     return this.queue.length;
   };
 
-  /* Webhook replay engine — mirrors the ledger/DLQ part of WebhookDispatcher.
-   * `replay` returns an idempotent receipt on a duplicate key, so a key can
-   * never produce a second delivery. */
   function DeliveryEngine() {
     this.ledger = new Map();
     this.dlq = new Map();

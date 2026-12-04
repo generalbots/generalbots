@@ -12,8 +12,6 @@ const DB = {
         this._ensureInsertButton();
     },
 
-    // #2307 — the legacy partial never shipped an "Insert" opener, so the
-    // showInsertDialog() handler was unreachable. Create the button at runtime.
     _ensureInsertButton: function () {
         if (document.getElementById('dbInsertBtn')) return;
         var host = document.querySelector('.botcoder-db-main > div') ||
@@ -69,8 +67,6 @@ const DB = {
         sidebar.classList.toggle('collapsed');
     },
 
-    // The legacy partial has no tab panels; drive them by data attribute so
-    // hosts that do ship tabs keep working without hard-coded ids.
     switchTab: function (tab) {
         this.activeTab = tab;
         document.querySelectorAll('.db-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
@@ -217,8 +213,6 @@ const DB = {
         }
     },
 
-    // #2307 — the host partial does not ship a structure container; create one
-    // on demand instead of reading a permanently-null id.
     _ensureStructurePanel: function () {
         const existing = document.getElementById('dbStructure');
         if (existing) return existing;

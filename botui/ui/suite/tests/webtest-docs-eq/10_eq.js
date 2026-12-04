@@ -1,14 +1,3 @@
-/**
- * #2483 offline verification of docs/modules/38_equations_latex.js.
- *
- * The shipped module is an IIFE bound to window.DocsEquations. Nothing touches
- * document at load time, so the REAL file is executed in a vm sandbox with a
- * stub window; exported pure helpers (esc, latexToMathml, isBalanced, describe,
- * mathWrap, LIMITS, PALETTE, TEMPLATES) are exercised as genuine runtime calls.
- * The three internal helpers (parseCommand, parseMatrix, budget) are not
- * exported, so their guards are covered transitively plus clearly-labelled
- * STATIC source assertions. No production file is modified here.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -19,7 +8,6 @@ var loadScript = h.loadScript;
 
 var SOURCE = "docs/modules/38_equations_latex.js";
 
-/** Load a fresh instance of the real shipped module. */
 function fixture(options) {
   var opts = options || {};
   var context = loadScript(SOURCE, {
@@ -41,7 +29,6 @@ function sourceLine(src, needle) {
   return { number: -1, text: "" };
 }
 
-// ── Load / export surface ─────────────────────────────────────────────
 
 test("RUNTIME #2483: real module loads in a DOM-free sandbox and exports its pure API", function () {
   var f = fixture();
@@ -52,7 +39,6 @@ test("RUNTIME #2483: real module loads in a DOM-free sandbox and exports its pur
   assert(f.NS.PALETTE.length > 0 && f.NS.TEMPLATES.length > 0, "palette/templates must be non-empty");
 });
 
-// ── esc (XSS-safe escaping) ───────────────────────────────────────────
 
 test("RUNTIME #2483: esc escapes every HTML-significant character", function () {
   var f = fixture();
@@ -64,7 +50,6 @@ test("RUNTIME #2483: esc coerces null/undefined to an empty string", function ()
   assert(f.NS.esc(null) === "" && f.NS.esc(undefined) === "", "null/undefined must become empty text");
 });
 
-// ── Converter structure ───────────────────────────────────────────────
 
 test("RUNTIME #2483: x^2 produces an msup structure", function () {
   var out = fixture().NS.latexToMathml("x^2");
@@ -145,7 +130,6 @@ test("RUNTIME #2483: unknown commands degrade to mi instead of throwing", functi
   assert(out.indexOf("<mi>foobar</mi>") >= 0, "unknown command must degrade to an mi node");
 });
 
-// ── isBalanced ────────────────────────────────────────────────────────
 
 test("RUNTIME #2483: isBalanced accepts matched braces and environments", function () {
   var NS = fixture().NS;
@@ -170,7 +154,6 @@ test("RUNTIME #2483: isBalanced ignores escaped literal braces and matches envir
     "properly nested environments must stay balanced");
 });
 
-// ── describe ──────────────────────────────────────────────────────────
 
 test("RUNTIME #2483: describe is deterministic, non-empty and formula-specific", function () {
   var NS = fixture().NS;
@@ -182,7 +165,6 @@ test("RUNTIME #2483: describe is deterministic, non-empty and formula-specific",
   assert(NS.describe("y^3") !== a, "different formulas must produce different labels");
 });
 
-// ── mathWrap / display vs inline ──────────────────────────────────────
 
 test("RUNTIME #2483: mathWrap switches the display attribute and escapes labels", function () {
   var NS = fixture().NS;
@@ -207,7 +189,6 @@ test("RUNTIME #2483: latexToMathml display flag changes the wrapper only", funct
     "only the display attribute may differ between the two modes");
 });
 
-// ── budget / bounded input ────────────────────────────────────────────
 
 test("RUNTIME #2483: declared budgets are the documented caps", function () {
   var L = fixture().NS.LIMITS;
@@ -231,7 +212,6 @@ test("RUNTIME #2483: input and node caps bound oversized formulas", function () 
   assert(count(out, "<mi>") <= 400, "node budget must cap emitted nodes at 400");
 });
 
-// ── STATIC coverage for the three non-exported helpers ────────────────
 
 test("STATIC #2483: parseCommand, parseMatrix and budget are internal helpers", function () {
   var src = readFile(SOURCE);

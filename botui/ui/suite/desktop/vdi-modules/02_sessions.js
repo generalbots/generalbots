@@ -17,8 +17,6 @@ var MAX_SESSIONS = 3;
 
     async function startSession(host, port, protocol, password) {
         protocol = protocol || "vnc";
-        // The backend only accepts registered (UUID) sessions — quick connect
-        // must register via POST /connect first, then proxy through the returned id.
         var sessionId;
         var payload = { name: "Desktop", host: host, port: port, protocol: protocol, auth_type: "none" };
         if (password) {
@@ -258,7 +256,7 @@ var MAX_SESSIONS = 3;
                         toast("Connection error: " + msg.error, "error");
                         disconnectSession(sessionId);
                     }
-                } catch (e) { /* ignore */ }
+                } catch (e) {   }
                 return;
             }
 
@@ -298,10 +296,10 @@ var MAX_SESSIONS = 3;
         var session = activeSessions.get(sessionId);
         if (session) {
             if (session.adapter) {
-                try { session.adapter.disconnect(); } catch (e) { /* ignore */ }
+                try { session.adapter.disconnect(); } catch (e) {   }
             }
             if (session.ws) {
-                try { session.ws.close(); } catch (e) { /* ignore */ }
+                try { session.ws.close(); } catch (e) {   }
             }
             activeSessions.delete(sessionId);
 

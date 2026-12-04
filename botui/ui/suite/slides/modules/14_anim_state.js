@@ -1,8 +1,4 @@
 "use strict";
-/* Slides animation/transition timeline — state, catalogs and local store (#2431).
- * Plain script, loaded after 01_state.js. All visible strings use saT().
- * Authored data lives in localStorage and is explicitly labelled local-only:
- * no server endpoint is claimed until the backend compile gate lands. */
 
 function saT(key, fallback, params) {
   return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
@@ -29,7 +25,6 @@ function saT(key, fallback, params) {
     return cv ? Array.prototype.slice.call(cv.querySelectorAll(".sl-element")) : [];
   }
 
-  /* Effect library — descriptors keep id/category/fallback keyed for i18n. */
   var EFFECTS = [
     { id: "fade", cat: "entrance", key: "slides-anim-fx-fade", fallback: "Fade" },
     { id: "fly", cat: "entrance", key: "slides-anim-fx-fly", fallback: "Fly in" },
@@ -115,7 +110,7 @@ function saT(key, fallback, params) {
   var state = load();
 
   function save() {
-    try { window.localStorage.setItem(STORE_PREFIX + deckId(), JSON.stringify(state)); } catch (e) { /* storage may be disabled */ }
+    try { window.localStorage.setItem(STORE_PREFIX + deckId(), JSON.stringify(state)); } catch (e) {   }
     emit("saved");
   }
   function slideData(idx, create) {

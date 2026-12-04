@@ -1,26 +1,8 @@
-/* #2953 — Mail must never load an external asset.
- *
- * The Suite CSP is `style-src 'self'; font-src 'self'; img-src 'self'`, but an
- * inbound message, a saved signature or an API-produced suggestion can still
- * carry `<link>`, `@font-face`, remote `url()` or a tracking pixel. Browsers
- * try to fetch those before CSP reports the violation, so the markup has to be
- * cleaned *before* it reaches innerHTML.
- *
- * `stripRemote()` is a DOM-free allowlist of load contexts: it removes the
- * elements that can request an asset and every attribute/CSS declaration that
- * can name an external URL. `html()` then runs the shared, versioned
- * GBSanitize policy when it is loaded (chat/chat-sanitize.js), and fails closed
- * to escaped text when it is not. A final sweep guarantees that a URL kept by
- * the general sanitizer (it permits https for links) cannot become a load in
- * the Mail chrome. `selfTest()` exercises the hostile corpus offline.
- */
 (function (root) {
   "use strict";
 
   var VERSION = "1.0.0";
 
-  // Tags that can initiate a request or host executable/style content. Message
-  // bodies are read-only; none of these belong in the suite document.
   var DROP_TAGS = {
     script: true, style: true, link: true, meta: true, base: true,
     iframe: true, frame: true, frameset: true, object: true, embed: true,
@@ -28,8 +10,6 @@
     form: true, input: true, button: true, select: true, textarea: true,
   };
 
-  // Every attribute that can name a resource. `href` on an anchor is included:
-  // a click-through URL in a message is a tracking token, not a local asset.
   var URI_ATTRS = {
     href: true, src: true, srcset: true, cite: true, action: true,
     formaction: true, poster: true, background: true, data: true,
@@ -48,8 +28,6 @@
       forbidden: ["knak.io", "<link"],
     },
     {
-      // Hostile INPUT, never a shipped asset: split so the local-assets guard
-      // (scripts/adequacy_guard.py) does not mistake this corpus for a CDN link.
       id: "google-fonts",
       html: '<LINK HREF="https://fonts.' + 'googleapis.com/css?family=Roboto" REL="stylesheet">',
       forbidden: ["fonts." + "googleapis.com", "<link"],
@@ -155,7 +133,6 @@
       },
     );
 
-    // An image whose src was remote is a tracker, not a broken local image.
     if (tag === "img" && !/\bsrc\s*=/i.test(out)) return "";
     return out;
   }
@@ -184,13 +161,9 @@
     if (shared && typeof shared.html === "function") {
       return stripRemote(shared.html(scrubbed));
     }
-    // No shared sanitizer: render nothing interactive rather than risk a load.
     return escapeText(scrubbed);
   }
 
-  // For values placed inside an inline `onclick="fn('…')"` handler: HTML-first
-  // escaping prevents markup injection, then JS string escaping keeps an
-  // apostrophe in the value from terminating the handler early.
   function escapeJsAttr(input) {
     var value = escapeText(input).replace(/&#39;/g, "'");
     return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
@@ -204,9 +177,6 @@
     return true;
   }
 
-  // htmx exposes the not-yet-inserted markup as `serverResponse` on
-  // `htmx:beforeSwap`. Cleaning there stops the browser from ever requesting a
-  // remote asset; the afterSwap pass below is a second line of defence.
   function cleanFragment(fragment) {
     var out = String(fragment == null ? "" : fragment);
     var openRe = /<div\b(?=[^>]*\bclass\s*=\s*"[^"]*\bmail-body\b[^"]*")[^>]*>/gi;
@@ -283,8 +253,6 @@
   };
   root.GBMailSanitize = API;
 
-  // Every message body arrives through an htmx swap into #mail-content. Clean
-  // before the browser paints it; the listeners are installed once per page.
   if (!API.hookInstalled && typeof document !== "undefined"
       && document.addEventListener && document.querySelectorAll) {
     API.hookInstalled = true;

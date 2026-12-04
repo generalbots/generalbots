@@ -1,5 +1,4 @@
 "use strict";
-/* Docs structured document model (#2423), focus-trapped inspector dialog. */
 (function (window) {
   var NS = window.DocsModel;
   if (!NS) return;

@@ -1,6 +1,3 @@
-/* Slides object model — media ops, canvas/dialog boot wiring and source gates.
- * RUNTIME checks execute shipped bodies; STATIC checks are labelled and only
- * inspect shipped source for DOM-only/backend-deferred behaviour. */
 "use strict";
 
 var h = require("./00_harness");
@@ -30,7 +27,6 @@ function buttonFor(key) {
   return e.document.body.querySelector("[data-i18n='" + key + "']");
 }
 
-// ── Media operations (pure, shared checkpoint) ───────────────────────
 test("RUNTIME: smartGuides snaps to nearby edges and honours its threshold", function () {
   h.reset();
   seed([shape("fixed", 100, 100, 100, 100), shape("moving", 201, 190, 60, 60)]);
@@ -139,7 +135,6 @@ test("RUNTIME: setSlideSize keeps normalized crop rectangles intact (regression 
   equal(crop.original.w, 75, "crop original geometry must rescale with the slide");
 });
 
-// ── Canvas render + boot wiring ──────────────────────────────────────
 test("RUNTIME: canvas renders local-only layers, selection, connectors and guides", function () {
   h.reset();
   var s = seed([shape("a", 10, 20, 100, 50, { z: 2 }), shape("child", 300, 20, 50, 50, { groupId: "g" })],
@@ -206,7 +201,6 @@ test("RUNTIME: rubber-band selection traverses top-level objects by rect overlap
   equal(OM.selection.join(","), "a,b", "rubber band selected the wrong nodes");
 });
 
-// ── Dialog + init wiring ─────────────────────────────────────────────
 test("RUNTIME: dialog opens with a11y roles, polite status and no native prompts", function () {
   h.reset();
   e.Dialog.open();
@@ -270,7 +264,6 @@ test("RUNTIME: toolbar click and dialog-scoped undo/redo/select-all shortcuts", 
   equal(OM.slide(0).objects.length, 1, "shortcut leaked outside the open dialog");
 });
 
-// ── STATIC source assertions (DOM-only / backend-deferred behaviour) ─
 test("STATIC: pure OM modules are DOM-free and mutate only through checkpoints", function () {
   ["slides/modules/46_om_state.js", "slides/modules/47_om_ops.js",
     "slides/modules/47_om_ops_media.js"].forEach(function (rel) {

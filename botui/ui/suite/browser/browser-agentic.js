@@ -1,6 +1,3 @@
-/* Agentic browser (#1175/#1182): browsing memory with site chips and cited
-   answers, plus the browser-driver contract console. Loaded by browser.html
-   after the main GBBrowser IIFE. */
 (function () {
     'use strict';
     if (window.GBAppLifecycle) GBAppLifecycle.begin('browser');
@@ -34,7 +31,6 @@
         });
     }
 
-    /* ---------- Memory tab (site chips + cited answers) ---------- */
 
     function renderMemory() {
         const domain = currentDomain();
@@ -122,7 +118,6 @@
         });
     }
 
-    /* ---------- Driver tab (#1182) ---------- */
 
     function renderDriver() {
         const body = $('browser-agentic-body');
@@ -152,7 +147,6 @@
                 driverRunId = d.run.run_id;
                 driverSteps = d.run.plan || [];
                 renderPlan(d.run);
-                // Kick off the first step: navigate to the contract target.
                 GBBrowser.go(url);
             });
         });

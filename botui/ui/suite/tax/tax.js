@@ -24,13 +24,6 @@ function activateTab(name) {
   return true;
 }
 
-/**
- * Deep link -> tab. The app opens on NF-e unconditionally, so "open the tax app
- * and show the NFS-e documents" landed on the wrong tab: the plan can only
- * click, and a click on a tab that is already the default is a no-op the user
- * still sees as the wrong filter (#2194). Accepts the tab id and the names the
- * chat uses (nfs-e, nota de serviço, ct-e, sped).
- */
 function tabFromDeepLink() {
   const p = window.__gbAppParams__ || {};
   const raw = String(p.tab || p.view || p.filter || p.document || '').toLowerCase();

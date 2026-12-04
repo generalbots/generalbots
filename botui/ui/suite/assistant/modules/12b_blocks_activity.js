@@ -1,8 +1,4 @@
 "use strict";
-/**
- * 12b_blocks_activity.js - Attachment cards (composer and history) and the
- * answer toolbar. Split from 12_blocks.js.
- */
 (function () {
 var A = window.GBAssistant;
 var B = A._blk;
@@ -38,19 +34,16 @@ A.attachCard = function (file, opts) {
     }
     card.insertAdjacentHTML("beforeend", html);
     if (opts.onRemove) { var rm = card.querySelector(".gb-attach-remove"); if (rm) { rm.addEventListener("click", opts.onRemove); } }
-    /* Auto-detect drivePath from history attachment objects. */
     if (!opts.drivePath && file && typeof file === "object" && !(file instanceof File)) {
         var dp = file.drive_path || file.drivePath || (file.name ? "inbox/" + file.name : "");
         if (dp) { opts = Object.assign({}, opts, { drivePath: dp }); }
     }
-    /* Make clickable for preview (unless removable = composer) */
     if (typeof A.makeAttachClickable === "function" && !opts.removable) {
         A.makeAttachClickable(card, file, opts);
     }
     return card;
 };
 
-/* ---- Answer toolbar ---- */
 A.addMsgToolbar = function (el, content, retryable) {
     var tb = document.createElement("div");
     tb.className = "gb-msg-toolbar";

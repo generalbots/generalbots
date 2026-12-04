@@ -1,10 +1,3 @@
-/* #1843 — shared container/VM tab strip for the desktop Browser surface.
- *
- * Personal tabs stay local to the canvas app. Tabs opened inside the user's
- * agent VM are listed from the server, shared by every conversation and
- * badged green. Selecting one hands its session id back to browser.js, which
- * already streams the CDP frames over /api/browser/session/:id/stream.
- */
 "use strict";
 
 (function () {
@@ -20,8 +13,6 @@
     const list = document.getElementById('vm-tabstrip-list');
     const hint = document.getElementById('vm-tabstrip-hint');
 
-    // #2967 — the canonical accessor is the only session authority. A stale
-    // storage token would pin a chat-only credential and 401 every poll.
     function hasSession() {
         try {
             return typeof window.getGBAccessToken === 'function' && !!window.getGBAccessToken();
@@ -44,8 +35,6 @@
             vmEnabled = true;
             return Promise.resolve(String(explicit));
         }
-        // #2967 — no session: no status call. No agent VM: no tab surface, so
-        // return null instead of falling back to "default" and polling forever.
         if (!hasSession()) return Promise.resolve(null);
         return fetch('/api/agent/vm/status', { headers: authHeaders() })
             .then(function (r) { return r.ok ? r.json() : null; })
@@ -59,7 +48,6 @@
             .catch(function () { return null; });
     }
 
-    // #2967 — never fetch once the owning Browser surface is gone or hidden.
     function vmAppActive() {
         return !!(strip && strip.isConnected && !document.hidden);
     }
@@ -93,8 +81,6 @@
 
     function render() {
         if (!strip || !list) return;
-        // Keep the strip visible even when empty so the VM surface is
-        // discoverable and the user can open the first tab.
         strip.style.display = 'flex';
         list.textContent = '';
         const activeId = callbacks.getSessionId ? callbacks.getSessionId() : null;
@@ -148,7 +134,7 @@
             method: 'POST',
             headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
             body: JSON.stringify({ conversation_id: conversationId })
-        }).catch(function () { /* the stream works without an attach record */ })
+        }).catch(function () {   })
             .then(function () {
                 if (callbacks.onAttach) callbacks.onAttach(tab.id, tab.title);
             });
@@ -214,7 +200,6 @@
         });
     }
 
-    // #2967 — the window manager emits this when the Browser window closes.
     document.addEventListener('gb-window-close', function (event) {
         var id = event && event.detail && event.detail.id;
         if (id === 'browser' || (typeof id === 'string' && id.indexOf('browser-') === 0)) stopPolling();

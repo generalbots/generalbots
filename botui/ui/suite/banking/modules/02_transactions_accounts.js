@@ -1,9 +1,7 @@
-/* Banking app — module 2/5: transactions, stats and accounts (split from banking/banking.js for #1731) */
 
 (function (app) {
 'use strict';
 Object.assign(app, {
-    // ---------------- Transactions ----------------
     async loadTransactions() {
         try {
             const data = await this.api('/api/banking/transactions');
@@ -76,7 +74,6 @@ Object.assign(app, {
         `).join('');
     },
 
-    // ---------------- Stats (header cards) ----------------
     async loadStats() {
         try {
             const s = await this.api('/api/banking/stats');
@@ -86,10 +83,9 @@ Object.assign(app, {
             set('stat-net', this.fmtBRL(s.net));
             set('stat-pending', s.pending);
             set('stat-match-rate', (s.match_rate || 0).toFixed(1) + '%');
-        } catch (e) { /* stats non-critical */ }
+        } catch (e) {   }
     },
 
-    // ---------------- Accounts ----------------
     async loadAccounts() {
         try {
             this.state.accounts = await this.api('/api/banking/accounts');

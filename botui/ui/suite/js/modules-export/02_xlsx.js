@@ -1,20 +1,4 @@
 "use strict";
-/* ExportImport module 02: XLSX (minimal, SpreadsheetML 2003 / Office Open XML stub)
- *
- * Produces an .xlsx file (OOXML zip with workbook.xml, sheet1.xml, [Content_Types].xml, _rels).
- * Uses a tiny store-only ZIP writer (no compression, "stored" method) — every byte of the
- * resulting file is uncompressed. This is ~5x larger than deflate but works in all browsers
- * without external libraries.
- *
- * Structure:
- *   [Content_Types].xml
- *   _rels/.rels
- *   xl/_rels/workbook.xml.rels
- *   xl/workbook.xml
- *   xl/worksheets/sheet1.xml
- *   xl/sharedStrings.xml
- *   xl/styles.xml
- */
 (function (window) {
   const EI = window.ExportImportCSV;
   function download(filename, mime, data) { return EI.download(filename, mime, data); }
@@ -187,10 +171,6 @@
       cdv.setUint32(42, offset, true);
       central.set(nameBytes, 46);
       centralParts.push(central);
-      // The local file header AND its data are written before the next entry:
-      // omitting data.length made every central-directory offset (and the
-      // central directory itself) point into the middle of a file, so standard
-      // ZIP readers rejected generated XLSX/DOCX/PPTX packages.
       offset += local.length + data.length;
     });
 

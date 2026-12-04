@@ -1,14 +1,5 @@
 "use strict";
 
-/* Line-level diff for a learned skill (#3099).
-
-   Sibling of settings-skills.js and settings-skills-learned.js, loaded by the
-   review panel before it first renders. It mirrors
-   `botsources::skills_learning::diff::line_diff`: the same LCS walk over the
-   two line lists, the same kind names (context / added / removed) and the same
-   wholesale-replacement fallback for an oversized document, so what the reviewer
-   reads in the card is the diff the backend would compute for the same pair of
-   documents. */
 
 (function (ns) {
   var shared = ns && ns.shared;
@@ -16,9 +7,6 @@
   var t = shared.t;
   var MAX_DIFF_LINES = 400;
 
-  /// LCS line diff: unchanged lines are context, the rest is added or removed.
-  /// A pathological body degrades to a wholesale replacement instead of a
-  /// quadratic table.
   function of(oldText, newText) {
     var oldLines = String(oldText).split("\n");
     var newLines = String(newText).split("\n");
@@ -84,8 +72,6 @@
     });
   }
 
-  /// One span per line, marked with the kind the stylesheet tints. A long diff
-  /// is capped and the remainder is reported as a count.
   function markup(lines) {
     var text = lines
       .slice(0, MAX_DIFF_LINES)

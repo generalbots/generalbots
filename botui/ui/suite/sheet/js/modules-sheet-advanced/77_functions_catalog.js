@@ -1,7 +1,4 @@
 "use strict";
-/* Issue #2434 - function registry, help metadata, examples and locale aliases.
- * `badge` records whether a function exists in the Rust engine ("native") or
- * is only emulated by this local preview ("local"). */
 (function () {
   function entry(name, category, signature, args, helpKey, example, expected, badge) {
     return {

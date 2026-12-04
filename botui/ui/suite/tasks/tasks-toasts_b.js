@@ -1,4 +1,3 @@
-/* Split from tasks-toasts.js for #2305 (450-line limit). */
 window.selectGoal = function (goalId) {
   if (typeof TasksState !== "undefined" && TasksState) TasksState.selectedItemType = "goal";
   window.selectedTaskId = goalId;
@@ -58,7 +57,6 @@ window.selectGoal = function (goalId) {
     })
     .then(function (goal) { apply(normalizeGoal(goal)); })
     .catch(function () {
-      // The live backend exposes objectives under /api/goals/objectives/:id.
       fetch("/api/goals/objectives/" + encodeURIComponent(goalId))
         .then(function (response) {
           if (!response.ok) throw new Error("objective endpoint unavailable");
@@ -69,7 +67,6 @@ window.selectGoal = function (goalId) {
     });
 };
 
-// Select a pending info item
 window.selectPendingInfo = function (pendingId) {
   if (typeof TasksState !== "undefined" && TasksState) TasksState.selectedItemType = "pending";
   window.selectedTaskId = pendingId;
@@ -120,7 +117,6 @@ window.selectPendingInfo = function (pendingId) {
     .catch(function (err) { console.error("Failed to load pending info:", err); });
 };
 
-// Select a scheduler
 window.selectScheduler = function (schedulerName) {
   if (typeof TasksState !== "undefined" && TasksState) TasksState.selectedItemType = "scheduler";
   window.selectedTaskId = schedulerName;
@@ -172,7 +168,6 @@ window.selectScheduler = function (schedulerName) {
     .catch(function (err) { console.error("Failed to load scheduler:", err); });
 };
 
-// Select a monitor
 window.selectMonitor = function (monitorName) {
   if (typeof TasksState !== "undefined" && TasksState) TasksState.selectedItemType = "monitor";
   window.selectedTaskId = monitorName;
@@ -227,7 +222,6 @@ window.selectMonitor = function (monitorName) {
     .catch(function (err) { console.error("Failed to load monitor:", err); });
 };
 
-// Hide all detail sections
 function hideAllDetailSections() {
   var ids = [
     "goal-progress-section",
@@ -241,11 +235,7 @@ function hideAllDetailSections() {
   });
 }
 
-// #3189 — the pending-fill form is not htmx-managed (`htmx:afterRequest` can
-// never fire for it), so its submit/key handling and success path now live in
-// tasks-pending-fill.js (`window.submitPendingFill`).
 
-// Update counts for new filters
 function updateFilterCounts() {
   fetch("/api/ui/tasks/stats")
     .then((response) => {
@@ -286,13 +276,9 @@ function updateFilterCounts() {
     .catch((e) => console.warn("Failed to load task stats:", e));
 }
 
-// Call updateFilterCounts on load
 (function(){ var __cb = updateFilterCounts; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
 document.body.addEventListener("taskCreated", updateFilterCounts);
 
-// =============================================================================
-// MODAL FUNCTIONS
-// =============================================================================
 
 function showNewIntentModal() {
   var modal = document.getElementById("new-intent-modal");
@@ -334,14 +320,10 @@ function closeDecisionModal() {
   }
 }
 
-// #2307 — detail-panel helpers. gbT keeps every user-facing label localised;
-// the fallbacks are only used when the catalog has not been bundled yet.
 function tDetail(key, fallback) {
   return window.gbT ? window.gbT(key, fallback) : fallback;
 }
 
-// #2307 — authored label map: every user-facing label in the detail handlers
-// resolves through the catalogue; unknown text is returned unchanged.
 var DETAIL_LABEL_KEYS = {
   "Goal": "tasks-detail-type-goal",
   "Pending": "tasks-detail-status-pending",
@@ -391,9 +373,6 @@ function renderGoalDetailFailure(goalId) {
   }
 }
 
-// #2307 — the detail sections are rendered by window.selectGoal() etc. Wire
-// any card that carries the matching data-* attribute so a click actually
-// opens the panel instead of leaving the handlers orphaned.
 (function installDetailSelection() {
   document.addEventListener("click", function (event) {
     var el = event.target && event.target.closest

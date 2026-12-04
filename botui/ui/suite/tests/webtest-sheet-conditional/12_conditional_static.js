@@ -1,9 +1,3 @@
-/**
- * Sheet conditional formatting (#2260) — labelled STATIC source assertions.
- * These never claim runtime PASS for behaviour the shipped code does not
- * implement: they document the backend-deferred application path, the
- * missing cash-flow orchestration and where the rendering hooks live.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -48,8 +42,6 @@ test("[STATIC] these IIFEs expose only rule-add; edit/remove stays backend-defer
   assert(/applyRule:\s*applyRule/.test(condSrc));
   assert(!/function\s+(?:removeRule|deleteRule|editRule|updateRule|clearRules)/i.test(both));
   assert(!/method:\s*"(?:DELETE|PUT|PATCH)"/.test(condSrc));
-  // Re-running a quick action appends another rule via the backend; neither
-  // shipped module dedupes or replaces an existing rule.
 });
 
 test("[STATIC] no 12-month cash-flow / forecast generator exists in the shipped modules", function () {
@@ -81,6 +73,4 @@ test("[STATIC] renderer re-evaluates styles on each grid render (edit-time hook)
 test("[STATIC] backend 'positive' maps to >=0 while the frontend primitive uses >0", function () {
   assert(/>=\s*0|>=0/.test(cfSrc));
   assert(/condition:\s*">"\s*\+\s*value/.test(condSrc));
-  // Documented inconsistency: zero is green in the backend mapping but not
-  // in highlightGreaterThan(0). Kept as a static note, not a runtime claim.
 });

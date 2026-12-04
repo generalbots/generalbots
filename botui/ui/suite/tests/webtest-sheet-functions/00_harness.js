@@ -1,11 +1,3 @@
-/**
- * Sheet functions engine — offline test harness (#2434).
- * Run with: node botui/ui/suite/tests/webtest-sheet-functions.js
- *
- * Loads the eight REAL shipped IIFE modules into one vm sandbox with stubbed
- * window/document/gbT. Pure helpers are reached through their genuine exported
- * namespaces; nothing is reimplemented here. Mirrors webtest-sheet-a11y/00_harness.js.
- */
 "use strict";
 
 var fs = require("fs");
@@ -68,10 +60,6 @@ function sourceLacks(fileName, pattern, msg) {
   assert(!new RegExp(pattern).test(source(fileName)), msg);
 }
 
-/**
- * One fresh engine per suite run. The settings object is mutable so date-system
- * and separator tests can patch it and restore it without reloading modules.
- */
 function loadEngine() {
   var state = {
     dateSystem: "1900",
@@ -98,8 +86,6 @@ function loadEngine() {
     vm.runInContext(source(fileName), context, { filename: fileName });
   });
   var w = sandbox.window;
-  /* Dates must be created inside the VM realm: the shipped date helper uses
-   * `value instanceof Date`, which is false for a host-realm Date object. */
   function makeDate(year, monthIndex, day) {
     return vm.runInContext(
       "new Date(Date.UTC(" + year + "," + monthIndex + "," + day + "))", context);

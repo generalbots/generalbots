@@ -1,10 +1,3 @@
-/**
- * Mobile chat offline harness (#2516): vm sandbox, stubs and reporting.
- *
- * Creates a fresh, deterministic realm for each scenario. Timers, the clock,
- * animation frames and DOM events are host-controlled so shipped code can be
- * stepped deterministically. The DOM model itself lives in 05_dom.js.
- */
 "use strict";
 
 var fs = require("fs");
@@ -31,7 +24,6 @@ function repoFile(rel) {
   return fs.readFileSync(path.join(REPO_ROOT, rel), "utf8");
 }
 
-/* ---------------------------------------------------------------- counters */
 var PASS = 0;
 var FAIL = 0;
 var RESULTS = [];
@@ -63,7 +55,6 @@ function sourceLacks(file, pattern, message) {
   assert(!new RegExp(pattern).test(readFile(file)), message || file + " still has " + pattern);
 }
 
-/* ------------------------------------------------------------------ engine */
 function createEngine() {
   var store = {};
   var events = [];
@@ -163,8 +154,6 @@ function createEngine() {
     configurable: true,
   });
 
-  /* Fixed-clock helpers used by stream/persist; identity render helpers keep
-   * shipped streaming code on its plain-text branch. */
   sandbox.gbT = function (key, fallback) {
     return fallback === undefined ? key : fallback;
   };
@@ -263,7 +252,6 @@ function createEngine() {
   };
 
   var context = vm.createContext(sandbox);
-  /* Fixed clock inside the vm realm so any shipped Date.now() is deterministic. */
   vm.runInContext("Date.now = function () { return __gbNow; };", context);
 
   var engine = {
@@ -298,7 +286,6 @@ function createEngine() {
   return engine;
 }
 
-/* ------------------------------------------------------------------ report */
 var gbLog = globalThis.gbLog || { debug: function (line) { process.stdout.write(line + "\n"); } };
 function note(line) { gbLog.debug("    " + line); }
 function finish() {

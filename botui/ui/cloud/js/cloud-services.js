@@ -35,7 +35,6 @@ function fmtDate(value) {
 }
 
 async function loadServices(token) {
-  // Resolve the current plan for the included-services summary
   try {
     const orgRes = await cloudFetch(`${API_BASE}/organizations`, {
       headers: { 'Authorization': `Bearer ${token}` },
@@ -53,7 +52,6 @@ async function loadServices(token) {
       headers: { 'Authorization': `Bearer ${token}` },
     });
     if (!res.ok) {
-      // Anonymous: show the empty state (CTA banner invites sign-in)
       renderServices([]);
       return;
     }
@@ -164,7 +162,6 @@ async function cancelService(id) {
 function requireAuth() {
   const token = localStorage.getItem('management_token');
   if (!token) {
-    // Anonymous browsing allowed — the CTA banner invites sign-in
     return null;
   }
   return token;
@@ -176,7 +173,6 @@ function doLogout() {
   window.location.href = '/';
 }
 
-/* escapeHtml comes from /cloud/js/gb-shared.js (loaded by the cloud pages). */
 
 function showError(msg) {
   document.getElementById('services-list').innerHTML = '<div class="saas-loading" style="color:var(--id-danger)">' + escapeHtml(msg) + '</div>';

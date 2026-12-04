@@ -1,13 +1,6 @@
 "use strict";
-/* Workspace Tabs (#1168): persistent, renamable, browser-style tabs on top
-   of the desktop. Each tab remembers which app windows belong to it; the
-   desktop shows one tab's windows at a time (mission-control style), and
-   the whole layout survives reloads via localStorage. Double-click a tab
-   to rename it (floating input, no modal). */
 
 const WorkspaceTabs = (() => {
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -25,7 +18,6 @@ const WorkspaceTabs = (() => {
       const parsed = gbStoreGet(STORAGE_KEY, null);
       if (parsed && Array.isArray(parsed.tabs) && parsed.tabs.length) return parsed;
     } catch (e) {
-      /* fall through to default */
     }
     return {
       tabs: [{ id: "ws-" + Date.now(), name: T("wstabs-default-main", "Main"), windows: [] }],
@@ -37,7 +29,6 @@ const WorkspaceTabs = (() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
-      /* storage full/blocked — non-fatal */
     }
   }
 
@@ -158,7 +149,6 @@ const WorkspaceTabs = (() => {
       const tab = e.target.closest(".gb-ws-tab");
       if (tab) renameTab(state, parseInt(tab.dataset.i, 10));
     });
-    // Remember which tab new windows belong to, then keep the active set.
     const wm = window.WindowManager;
     if (wm && wm._origOpen && !wm.__wsTabsHooked) {
       wm.__wsTabsHooked = true;
@@ -189,7 +179,6 @@ const WorkspaceTabs = (() => {
     window.__gbWsTabsStarted = true;
     const state = load();
     bind(state);
-    // Debounced: capture window changes into the active tab.
     const capture = () => {
       const tab = state.tabs[state.active];
       if (tab) {
@@ -197,10 +186,6 @@ const WorkspaceTabs = (() => {
         save(state);
       }
     };
-    // Window membership is captured by the wm.open/close hooks above;
-    // these events are a belt-and-suspenders for windows created by other
-    // launchers. No MutationObserver — subtree observation on <body> is the
-    // performance trap that froze the desktop earlier.
     window.addEventListener("gb-window-opened", capture);
     window.addEventListener("gb-window-close", capture);
     showTab(state);

@@ -1,15 +1,3 @@
-/**
- * Offline harness for #2426 docs long-document structure helper verification.
- * Run with: node botui/ui/suite/tests/webtest-docs-structure.js
- *
- * Mirrors webtest-docs-find/00_harness.js structure (ordered modules, counters,
- * assertions, vm loader, report) and adds a compact fake DOM. The four shipped
- * structure modules (42-45) are IIFEs bound onto window.DocsStructure; all of
- * their DOM access lives inside functions, so they load in a vm sandbox with a
- * stubbed window/document/gbT. Pure helpers are called directly; DOM-bound
- * helpers are exercised against the fake DOM and observed through the real
- * data attributes / label nodes they write.
- */
 "use strict";
 
 var fs = require("fs");
@@ -55,7 +43,6 @@ function loadScript(relPath, sandbox) {
   return context;
 }
 
-// ── Compact fake DOM (only the surface used by modules 42-45) ─────────
 
 function matches(node, selector) {
   selector = selector.trim();
@@ -182,7 +169,6 @@ var STRUCTURE_MODULES = [
   "docs/modules/45_structure_captions.js",
 ];
 
-/** Load the four real shipped modules, in order, into one shared sandbox. */
 function loadStructure(options) {
   var opts = options || {};
   var dom = createDom();

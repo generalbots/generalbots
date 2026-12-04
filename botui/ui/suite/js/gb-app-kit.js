@@ -1,6 +1,4 @@
 "use strict";
-/* Shared app skeleton helpers for suite mini-apps (o365/kyc/retail/biometry).
- * Extracted to remove duplicated inline helpers (#2521). Behavior-preserving. */
 (function (global) {
   if (global.GBAppKit) return;
 
@@ -58,8 +56,6 @@
     return null;
   }
 
-  // Raw-response sibling of apiCall: same auth header, no JSON parsing, so a
-  // blob download or a binary response never needs its own Bearer logic.
   async function apiRaw(url, options) {
     var opts = options ? Object.assign({}, options) : {};
     var headers = Object.assign({}, (options && options.headers) || {});
@@ -109,8 +105,6 @@
       opts.headers = headers;
       var r = await fetch(url, opts);
       if (!r.ok) throw new Error("HTTP " + r.status);
-      // #2955 — never name this `t`: it shadows the module-level i18n helper
-      // and turns every error path below into `TypeError: t is not a function`.
       var body = await r.text();
       return body ? JSON.parse(body) : null;
     } catch (e) {

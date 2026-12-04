@@ -1,5 +1,3 @@
-/* General Bots content script — module 1/5: state, settings and helpers
-   Split from botplugin/content.js for #1731. Loaded first by manifest.json. */
 (function () {
   "use strict";
 

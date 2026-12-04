@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets ingest (#2494) — local privacy/retention policy editor. This is a
- * preview of a policy: it never uploads, processes in a tenant or deletes a
- * real original, and "Remove OCR text" only clears local preview text. */
 
 (function () {
   var C = window.SheetIngestCore;

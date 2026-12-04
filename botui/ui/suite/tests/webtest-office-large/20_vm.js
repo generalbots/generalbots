@@ -1,9 +1,3 @@
-/**
- * Executes the shipped Docs large-file preview modules verbatim in a stubbed
- * Node vm. These are RUNTIME PASS results for logic that IS present. They do
- * not measure time/RSS/bytes and do not claim a real DOCX import — the fixture
- * only accounts size by block count, exactly as the shipped source states.
- */
 "use strict";
 
 var H = require("./00_harness");

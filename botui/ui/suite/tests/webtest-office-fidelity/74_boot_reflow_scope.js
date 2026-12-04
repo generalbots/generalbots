@@ -1,25 +1,3 @@
-/**
- * #2933 follow-up — deterministic static coverage for the boot reflow scope bug.
- *
- * Live UAT confirmed the 50 ms theme timer fix, but boot still exceeded the
- * 100 ms forced-reflow budget and reported an Uncaught ReferenceError:
- * `deferIdle is not defined` at the boot-chrome initializer. The helper was
- * declared inside the DOMContentLoaded handler and called at module scope, so
- * widget/pinned-launcher/shortcuts/virtual-desktop init never ran.
- *
- * Cases (all literal source assertions, no execution, no browser):
- *   (a) deferIdle is declared ONCE at module scope, exported, and still sits
- *       inside guard 68's larger literal span (no guard literal is disturbed);
- *   (b) read-batch-before-write in the status update and clock tick;
- *   (c) chrome init, clock paint, status strip, conversation header and the
- *       duplicate Settings htmx refresh share an idle/rAF coalescing pass;
- *   (d) the three boot interval handlers never do DOM work inline;
- *   (e) non-vacuity: small shipped modules, preserved APIs and pinned literals.
- *
- * Reverting the scope fix, reintroducing read-after-write, or moving DOM work
- * back into an interval handler flips the matching case to FAIL. No server,
- * browser, cargo or network. The driver owns issue closure and Chrome UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -60,9 +38,6 @@ function ordered(spanText, markers, msg) {
 }
 function countIn(src, needle) { return src.split(needle).length - 1; }
 
-// (a) The ReferenceError root cause: one module-scope declaration, exported,
-// with the local DOMContentLoaded-scoped copy gone. Guard 68's larger span
-// (which ends at "Listen for auth state changes") is left intact.
 h.staticTest("#2933 deferIdle is declared once at module scope and exported, not trapped in DOMContentLoaded", function () {
   var src = h.readRepo(AUTH);
   var helper = "var deferIdle = function (fn) {";
@@ -84,8 +59,6 @@ h.staticTest("#2933 deferIdle is declared once at module scope and exported, not
   h.assertEqual(countIn(src, "deferIdle(function () {"), 1, "one idle chrome initializer");
 });
 
-// (b) Every DOM read is captured before the first write. The clock tick does
-// no inline text paint at all — its write lives in the deferred paintClock().
 h.staticTest("#2933 status update and clock tick batch all reads before any write", function () {
   var status = h.readRepo(STATUS);
   var update = span(status, "  function update() {", "  var scheduled = false;");
@@ -111,8 +84,6 @@ h.staticTest("#2933 status update and clock tick batch all reads before any writ
   contains(paint, "if (timeEl) timeEl.textContent = formatted.time;", "paint writes in the idle callback");
 });
 
-// (c) One coalescing scheduler is shared by boot chrome, the clock, the chat
-// status strip, the conversation header and the Settings htmx refresh.
 h.staticTest("#2933 boot chrome, clock, chat status/header and Settings refresh coalesce onto one idle/rAF pass", function () {
   var auth = h.readRepo(AUTH);
   contains(auth, "window.gbDeferIdle = deferIdle;", "shell exports the shared idle scheduler");
@@ -152,7 +123,6 @@ h.staticTest("#2933 boot chrome, clock, chat status/header and Settings refresh 
     "no direct afterSwap re-render remains");
 });
 
-// (d) The three boot interval handlers only flip a flag and schedule work.
 h.staticTest("#2933 boot interval handlers never do DOM work inline", function () {
   var status = h.readRepo(STATUS);
   var tick = span(status, "function scheduleUpdate() {", "function bind() {");
@@ -178,7 +148,6 @@ h.staticTest("#2933 boot interval handlers never do DOM work inline", function (
   contains(clock, "setInterval(renderClock, 1000);", "clock cadence preserved");
 });
 
-// (e) Non-vacuity: small shipped modules, APIs and guard-pinned literals survive.
 h.staticTest("#2933 non-vacuity: owned modules stay small, shipped and API-stable", function () {
   OWNED.forEach(function (path) {
     var src = h.readRepo(path);

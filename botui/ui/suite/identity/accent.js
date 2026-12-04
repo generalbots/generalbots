@@ -1,9 +1,6 @@
-/* Identity accent engine — derives a full token set from one hex colour.
- * Plain script, no modules. Exposes window.GBIdentity. */
 (function () {
   "use strict";
 
-  /* ---- colour-space helpers ---- */
 
   function hexToRgb(hex) {
     hex = hex.replace("#", "");
@@ -63,7 +60,6 @@
     return rgbToHex(rgb[0], rgb[1], rgb[2]);
   }
 
-  /* ---- WCAG 2 contrast ---- */
 
   function relLum(r, g, b) {
     return 0.2126 * srgbToLin(r) + 0.7152 * srgbToLin(g) + 0.0722 * srgbToLin(b);
@@ -83,7 +79,6 @@
     return { ratio: Math.round(r * 100) / 100, aa: r >= 4.5, aaLarge: r >= 3 };
   }
 
-  /* ---- derivation ---- */
 
   var INK = "#2C2C2C";
   var DARK_PAPER = "#1c1c28";
@@ -100,24 +95,19 @@
     var oklch = rgbToOklch(rgb[0], rgb[1], rgb[2]);
     var L = oklch.L, C = oklch.C, H = oklch.H;
 
-    /* accent — boost lightness slightly for visibility on dark surfaces */
     var accentL = Math.min(L + 0.05, 0.82);
     var accentC = C * 1.05;
     var accent = oklchToHex(accentL, accentC, H);
 
-    /* hover — lighter on dark */
     var hoverL = accentL + 0.06;
     var hover = oklchToHex(hoverL, accentC * 0.95, H - 2);
 
-    /* light — a muted tint */
     var lightL = L * 0.55 + 0.2;
     var lightC = C * 0.5;
     var light = oklchToHex(lightL, lightC, H + 10);
 
-    /* paper — the dark background (fixed, not accent-derived in dark) */
     var paper = DARK_PAPER;
 
-    /* text — lighten until contrast >= 4.5:1 on dark paper */
     var paperLum = relLumHex(paper);
     var textL = L + 0.15;
     var textC = C * 0.7;
@@ -138,7 +128,6 @@
     var soft = "rgb(" + r8 + " " + g8 + " " + b8 + " / .15)";
     var glow = "rgb(" + r8 + " " + g8 + " " + b8 + " / .3)";
 
-    /* on-accent — white or dark ink, whichever has more contrast */
     var accentRgb = hexToRgb(accent);
     var accentLum = relLum(accentRgb[0], accentRgb[1], accentRgb[2]);
     var crWhite = contrastRatio(1, accentLum);
@@ -160,7 +149,6 @@
   function derive(hex) {
     hex = hex.replace(/\s/g, "");
     if (hex.charAt(0) !== "#") { hex = "#" + hex; }
-    /* Reference orange: return the design-system literals exactly. */
     if (hex.toUpperCase() === "#F28C28") {
       return {
         accent: "#F28C28", accentHover: "#D4751C", accentLight: "#FDB96A",
@@ -172,25 +160,19 @@
     var oklch = rgbToOklch(rgb[0], rgb[1], rgb[2]);
     var L = oklch.L, C = oklch.C, H = oklch.H;
 
-    /* hover — darker, slightly desaturated */
     var hoverL = L - 0.078;
     var hoverC = C * 0.93;
     var hover = oklchToHex(hoverL, hoverC, H - 2);
 
-    /* light — lighter tint, reduced chroma, hue shifts warm */
     var lightL = L + 0.099;
     var lightC = C * 0.77;
     var light = oklchToHex(lightL, lightC, H + 10);
 
-    /* paper — very high L, very low C, same hue region */
     var paperL = 0.983;
     var paperC = Math.min(C * 0.07, 0.012);
     var paperH = H + 4.5;
     var paper = oklchToHex(paperL, paperC, paperH);
 
-    /* text — darken in OKLCH until contrast >= 4.5:1 on derived paper.
-       Shift hue cooler and reduce chroma to match the reference pattern
-       (e.g. #F28C28 H=59 -> text #B45309 H=49). */
     var paperLum = relLumHex(paper);
     var textL = L;
     var textC = C * 0.90;
@@ -205,14 +187,12 @@
       textHex = candidate;
     }
 
-    /* soft & glow — use original sRGB values */
     var r8 = Math.round(rgb[0] * 255);
     var g8 = Math.round(rgb[1] * 255);
     var b8 = Math.round(rgb[2] * 255);
     var soft = "rgb(" + r8 + " " + g8 + " " + b8 + " / .1)";
     var glow = "rgb(" + r8 + " " + g8 + " " + b8 + " / .26)";
 
-    /* on-accent — ink or white, whichever has more contrast */
     var accentLum = relLum(rgb[0], rgb[1], rgb[2]);
     var crWhite = contrastRatio(1, accentLum);
     var crInk = contrastRatio(relLumHex(INK), accentLum);
@@ -230,10 +210,7 @@
     };
   }
 
-  /* ---- apply to document ---- */
 
-  /* The accent last applied, wherever it came from (the person's choice or
-     the product's default), so a theme change can derive it again. */
   var applied = null;
 
   function apply(hex) {
@@ -249,19 +226,15 @@
     s.setProperty("--id-accent-glow", d.accentGlow);
     s.setProperty("--id-on-accent", d.onAccent);
     s.setProperty("--id-paper", d.paper);
-    /* Paper band at 88% opacity for the conversation column overlay */
     var pRgb = hexToRgb(d.paper);
     var pr = Math.round(pRgb[0] * 255), pg = Math.round(pRgb[1] * 255), pb = Math.round(pRgb[2] * 255);
     s.setProperty("--id-paper-band", "rgba(" + pr + "," + pg + "," + pb + ",.88)");
-    /* Raw triplet for rgba(var(--id-accent-rgb), a) overlays (Drive drop).
-       Keep it in sync with the applied accent, not with the CSS default. */
     var aRgb = hexToRgb(d.accent);
     s.setProperty("--id-accent-rgb", Math.round(aRgb[0] * 255) + "," +
       Math.round(aRgb[1] * 255) + "," + Math.round(aRgb[2] * 255));
     return d;
   }
 
-  /* ---- presets ---- */
 
   var presets = [
     { hex: "#F28C28", en: "Orange", pt: "Laranja" },
@@ -307,7 +280,6 @@
     var legacy = presets.findIndex(function (preset) { return preset.hex === value; });
     if (legacy !== -1) { return mantisColors[legacy]; }
     if (mantisColors.includes(value)) { return value; }
-    // Preserve colors generated by the hue control despite hex rounding.
     var color = rgbToOklch.apply(null, hexToRgb(value));
     return Math.abs(color.L - 0.799) < 0.002 && color.C <= 0.152 ? value : fromHue(color.H);
   }
@@ -318,9 +290,6 @@
     var textSurface = dark ? "#111111" : paper;
     var lightness = color.L;
     var accentText = hex;
-    // Same rule as the Mantis prototype (gb-shell.js inkFor): step L by 0.01
-    // until 4.6:1 on the paper (#FAFAFA) or the dark surface, chroma capped
-    // at 0.2.
     var textBackground = dark ? textSurface : paper;
     var guard = 0;
     while (contrastRatio(relLumHex(accentText), relLumHex(textBackground)) < 4.6 && guard++ < 90) {
@@ -339,7 +308,6 @@
     };
   }
 
-  /* ---- validate ---- */
 
   function validate(hex) {
     var dark = isDark();
@@ -368,7 +336,7 @@
   };
   if (mantis) {
     var stored = null;
-    try { stored = localStorage.getItem("gb-accent"); } catch (e) { /* storage unavailable */ }
+    try { stored = localStorage.getItem("gb-accent"); } catch (e) {   }
     apply(stored);
   }
 })();

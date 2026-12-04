@@ -23,8 +23,6 @@ function notify(message, type) {
     }
     return;
   }
-  // The suite/desktop shell does not load GBAlerts; without this fallback
-  // every disconnect / delivery / upload message was silently dropped.
   if (window.GBToasts && typeof window.GBToasts.show === "function") {
     window.GBToasts.show("Chat", friendly, type === "error" ? "error" : "info");
     return;
@@ -36,8 +34,6 @@ function notify(message, type) {
   console.info(friendly);
 }
 
-// #1701 — steering feedback. The chat route has no global showToast and not
-// every shell build exposes GBAlerts; GBToasts is the shared component.
 function notifySteering(message) {
   if (typeof window.showToast === "function") {
     window.showToast(message, "info");
@@ -62,8 +58,6 @@ function updateConnectionStatus(status) {
       label = tr("chat-online", "Connected");
       if (statusText) statusText.textContent = label;
       if (statusEl) statusEl.style.display = "none";
-      // #2155 UI-REG-01c: announce the transition so gb-sr-live does not
-      // keep "Connecting…" after the socket is online.
       if (window.GBAppLifecycle) {
         GBAppLifecycle.setState(null, label);
       } else {
@@ -115,12 +109,9 @@ function tr(key, fallback) {
   return fallback;
 }
 
-// A private bot's 401 is hidden by the browser WS API; probe first for a real error.
-// Retry handlers reset ChatState.botAccess, so remember a terminal result separately.
 var chatAccessTerminal = "";
 function probeBotAccess(done) {
   if (window.__BOT_IS_PUBLIC__) { ChatState.botAccess = "allowed"; done("allowed"); return; }
-  // Cache only resolved states. Probe errors stay retryable.
   if (ChatState.botAccess === "allowed" || ChatState.botAccess === "auth_required") {
     done(ChatState.botAccess);
     return;
@@ -146,7 +137,6 @@ function probeBotAccess(done) {
       done(ChatState.botAccess);
     })
     .catch(function (err) {
-      // Fail closed at the SOURCE: connectWebSocket may drop this callback via seq.
       ChatState.botAccess = "probe_error";
       chatAccessTerminal = "probe";
       if (typeof window.clearBlockedChatTurn === "function") window.clearBlockedChatTurn();
@@ -159,7 +149,6 @@ function probeBotAccess(done) {
 function chatPrivateSigninMessage() { return (typeof gbT === "function") ? gbT("chat-bot-private-signin", "This bot is private — sign in to continue") : "This bot is private — sign in to continue"; }
 
 function showAuthRequired(botName) {
-  // A late probe can deny access after a message started a turn: clear it.
   if (typeof window.clearBlockedChatTurn === "function") window.clearBlockedChatTurn();
   var statusEl = document.getElementById("connectionStatus");
   if (statusEl) {
@@ -240,7 +229,6 @@ function showProbeError(botName) {
   console.warn("[WS] bot access probe failed for '" + botName + "'; WebSocket not attempted");
 }
 
-// #2153 — an unknown bot left "Connecting…" forever; recover inside the desktop shell.
 function recoverFromUnavailableBot() {
   var fallbackBot = window.__INITIAL_BOT_NAME__ || "default";
   try { localStorage.removeItem("gb_selected_bot"); } catch (e) { window.gbLogError ? gbLogError(e, "recoverFromUnavailableBot") : console.error("recoverFromUnavailableBot", e); }
@@ -258,7 +246,6 @@ function recoverFromUnavailableBot() {
 
 function showBotUnavailable(botName) {
   var missingBot = botName || ChatState.botUnavailableFor || ChatState.currentBotName || "default";
-  // Scope the latch to the bot it refers to so a different bot is not affected.
   ChatState.botUnavailable = true;
   ChatState.botUnavailableFor = missingBot;
   var message = 'Bot "' + missingBot + '" was not found';
@@ -291,10 +278,6 @@ function showBotUnavailable(botName) {
   console.warn("[WS] bot '" + missingBot + "' does not exist; no socket dialled");
 }
 
-// One dial at a time: several boot modules call connectWebSocket() while the
-// first probe is still in flight, and each late callback used to dial another
-// socket. The loser stayed open as an orphan while ChatState.ws pointed at a
-// dead one, so the composer kept writing into a closed socket.
 var chatDialSeq = 0;
 var CHAT_CONNECT_TIMEOUT_MS = 12000;
 

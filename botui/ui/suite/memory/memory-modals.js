@@ -1,4 +1,3 @@
-/* Memory app — part 2: import/export, report modal, wiring */
 "use strict";
 
 function memCloseModals() {

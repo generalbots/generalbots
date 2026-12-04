@@ -13,23 +13,19 @@ document.addEventListener('DOMContentLoaded', async () => {
   const calc = params.get('calc') === '1';
 
   if (!calc) {
-    // Read category from path: /store/gpu → cat = gpu
     const pathParts = window.location.pathname.split('/').filter(Boolean);
     const cat = pathParts.length > 1 ? pathParts[pathParts.length - 1] : params.get('cat');
 
-    // Machines has its own dedicated page
     if (cat === 'machines') {
       window.location.replace('/machines');
       return;
     }
 
-    // 3D printing has its own dedicated page
     if (cat === 'print3d') {
       window.location.replace('/print3d');
       return;
     }
 
-    // Update topbar label if category selected
     const catLabels = {
       compute: 'Virtual Machines',
       gpu: 'GPU Computing',

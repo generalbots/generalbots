@@ -40,10 +40,6 @@
             return;
           }
         }
-        // #1386c — apps pruned from the desktop registry (Editor, Terminal,
-        // Database, …) are Vibe workbench panes, but they still open as real
-        // windows via openDeepLink (it falls back to /suite/partials/<id>.html).
-        // Try that before declaring the app unavailable.
         if (window.WindowManager && typeof window.WindowManager.openDeepLink === "function") {
           try {
             window.WindowManager.openDeepLink(appId, {}, { ownerId: "chat" });
@@ -75,17 +71,9 @@
 
   function stepOpen(step, plan) {
     var appId = step.app || plan.app || "chat";
-    // #2184 — when the plan is going to write into this app, ask for an EMPTY
-    // surface (params.blank) instead of the app's default landing state (Docs
-    // otherwise reopens the most recent document and the fill lands on the
-    // wrong one). The app reads it from __gbAppParams__.
     var willWrite = !!(plan && Array.isArray(plan.steps) && plan.steps.some(function (s) {
       return s && (s.op === "fill" || s.op === "cell");
     }));
-    // A plan open step may carry the app's own landing params (tax `tab`,
-    // drive `path`, docs `file_id`). They used to be dropped: the step only
-    // reached openDeepLink when the plan was about to WRITE, so "open the tax
-    // app on the NFS-e tab" opened the default tab (#2194).
     var stepParams = (step.params && typeof step.params === "object") ? step.params : {};
     var hasParams = Object.keys(stepParams).length > 0;
     if ((willWrite || hasParams) && step.blank !== false &&
@@ -94,10 +82,6 @@
       window.WindowManager.openDeepLink(appId, params, { ownerId: "chat" });
       S.currentApp = appId;
       reportStep("Opened " + appId + " (blank)", "done");
-      // Wait for the WRITE TARGET, not just any control: toolbar selects and
-      // buttons appear with the window shell, before the app's editor (and its
-      // [data-gb-field] surface) exists, so a fill could race the boot and
-      // report "field not found" (#2184).
       return waitFor(function () {
         var win = document.getElementById("window-body-" + appId);
         return win && win.querySelector("[data-gb-field], article[contenteditable], textarea[contenteditable]");
@@ -121,8 +105,6 @@
         var appWin = document.getElementById("window-" + appId);
         return appWin && appWin.querySelector("input, select, textarea, button");
       }, STEP_TIMEOUT_MS).then(function () {
-        // waitMs resolves undefined; a step must resolve true or the chain
-        // counts it as a failure even though the window opened.
         return waitMs(600).then(function () { return true; });
       });
     });
@@ -158,10 +140,6 @@
   function stepFill(step) {
     var el = findField(step.field || "");
     if (!el) {
-      // Single-field apps (Notes' sticky note, small panels) have no label the
-      // plan can name: the whole surface is one editable area. Filling that is
-      // what the user asked for, so use it instead of failing the plan with
-      // "Field not found" (#2188 NOTES-1).
       var scopeEl = fieldScope();
       var editables = Array.prototype.slice.call(
         scopeEl.querySelectorAll(
@@ -189,9 +167,6 @@
     return new Promise(function (resolve) {
       moveCursorTo(rect, function () {
         try { el.focus(); } catch (e) { window.gbLogError ? gbLogError(e, "moveCursorTo") : console.error("moveCursorTo", e); }
-        // #2184 — document apps expose a structured fill hook: a single hint
-        // step draws a whole document (headings, bullets, paragraphs) instead
-        // of dumping the value as one blob of text.
         if (typeof el.__gbFill === "function") {
           try {
             el.__gbFill(value);
@@ -215,9 +190,6 @@
           }, 300);
           return;
         }
-        // #2204 — a numeric input rejects the intermediate states the typing
-        // animation produces ("19." is not a valid number, so the browser
-        // discards it and "19.99" lands as "99"). Assign once instead.
         if (isNumericField(el)) {
           el.value = value;
           el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -253,9 +225,6 @@
     });
   }
 
-  // A field the browser validates as a number: assigning one character at a
-  // time drops the decimal separator ("19." is invalid and reads back empty),
-  // truncating the value. Such fields are filled in a single assignment.
   function isNumericField(el) {
     var type = (el.type || "").toLowerCase();
     if (type === "number" || type === "range") return true;
@@ -285,10 +254,6 @@
   function stepSelect(step) {
     var el = findField(step.field || "");
     if (!el || el.tagName !== "SELECT") {
-      // Section pickers in real apps are anchors/buttons (Settings nav,
-      // tabs, chips), not <select>s. The LLM legitimately plans
-      // `select "Profile"`, so fall back to clicking the match instead of
-      // failing the whole plan with "Select not found" (#2219).
       var wanted = step.value || step.field || "";
       var clickable = findClickable(wanted) ||
         (step.field && step.value ? findClickable(step.field) : null);
@@ -297,7 +262,7 @@
         var label = step.field || wanted;
         return new Promise(function (resolve) {
           moveCursorTo(targetRect, function () {
-            try { clickable.click(); } catch (e) { /* detached */ }
+            try { clickable.click(); } catch (e) {   }
             reportStep("Selected '" + label + "'", "done");
             setTimeout(function () {
               S.focusRing.style.display = "none";
@@ -344,9 +309,6 @@
     var scope = fieldScope();
     var form = scope.querySelector("form");
     if (!form) {
-      // Weather, calculator and other panel apps run their action from a
-      // plain button instead of a <form>. Click the app-scoped action button
-      // rather than falling back to the chat form in the rest of the page.
       if (scope !== document) {
         var buttons = Array.prototype.slice.call(
           scope.querySelectorAll("button, input[type=button], input[type=submit]")

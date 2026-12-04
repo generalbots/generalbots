@@ -1,8 +1,4 @@
 "use strict";
-/* Control Center (#1158, #1433): quick-settings panel from the taskbar tray.
-   Only functional controls ship: theme toggle, agent permissions, lock and
-   power. Dead controls (DND with no listener, brightness/volume sliders that
-   drive nothing in a browser tab) were removed per the #1433 audit. */
 
 const ControlCenter = (() => {
   let initialized = false;
@@ -84,8 +80,6 @@ const ControlCenter = (() => {
     }
     const power = panel.querySelector("#ccPower");
     if (power) {
-      // #2444 — Power opens the power menu (lock/sign out/suspend/restart/shut
-      // down) instead of a bare sign-out redirect.
       power.addEventListener("click", () => {
         close();
         if (window.PowerMenu) window.PowerMenu.open();
@@ -101,8 +95,6 @@ const ControlCenter = (() => {
   return { init, open, close, toggle, isOpen };
 })();
 
-// #1433 — the tray button checks window.ControlCenter; the bare const above
-// is module-scoped and would leave the handler silently dead.
 window.ControlCenter = ControlCenter;
 
 window.ControlCenter = ControlCenter;

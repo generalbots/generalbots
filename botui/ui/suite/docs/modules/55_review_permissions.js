@@ -1,10 +1,4 @@
 "use strict";
-/* Docs enterprise review workflow (#2425), permission preview.
- *
- * A role/capability matrix so a reviewer can see what each role WOULD be able
- * to do. This is a preview only: server-side enforcement on every review
- * endpoint is explicitly deferred, and the dialog says so in translated text.
- * `can()` is a pure function shared with the matrix and the offline harness. */
 (function (window) {
   var NS = window.DocsReview;
   if (!NS) return;

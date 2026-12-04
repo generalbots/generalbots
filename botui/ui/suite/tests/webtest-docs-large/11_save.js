@@ -1,7 +1,3 @@
-/**
- * RUNTIME #2533: incremental save queue, ETag/If-Match, 2 MB ceiling.
- * All state transitions execute shipped module 87; no logic is copied.
- */
 "use strict";
 
 var h = require("./00_harness");

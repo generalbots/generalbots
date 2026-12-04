@@ -1,7 +1,4 @@
 "use strict";
-/* Slides accessibility panel (#2433): lists images/charts/tables without a text
- * alternative, jump-to-slide, mark decorative, local alt descriptions and a
- * text/background contrast warning. Descriptions are local-only metadata. */
 (function () {
   var O = window.GBSlidesOutline;
   var ALT = "a11y-alt";
@@ -170,8 +167,6 @@
     row.appendChild(title);
     row.appendChild(O.el("span", "slides-a11y-slide",
       O.t("slides-outline-untitled", "Slide {n}", { n: item.slideIndex + 1 }), "slides-outline-untitled"));
-    /* Inline alt-text field: type a description and press Enter or Save. Kept
-     * alongside the richer Describe dialog so reviewers can choose either path. */
     var inline = document.createElement("input");
     inline.type = "text";
     inline.className = "slides-a11y-inline";

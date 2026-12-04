@@ -1,8 +1,4 @@
 "use strict";
-/* Sheets ingest (#2494) — deterministic, in-browser SIMULATED parse results.
- * No document bytes are read. The fixture includes three pages, a repeated
- * header, a subtotal, a merged marker, low-confidence cells and one unreadable
- * cell so the review workflow is exercised without a parser or OCR engine. */
 
 (function () {
   function area(x, y, w, h) {

@@ -1,10 +1,4 @@
 "use strict";
-/* Docs structured document model (#2423), versioned schema + validator.
- *
- * The document is a JSON projection: blocks carry stable ids, inline spans
- * carry stable ids and typed marks, and comments anchor to a block id (never to
- * an HTML string). Every constructor here is pure so the validator and the
- * stable-id contract can be proven in an offline DOM-stub harness. */
 (function (window) {
   var NS = window.DocsModel;
   if (!NS) return;
@@ -45,7 +39,6 @@
     return NS.state.doc;
   };
 
-  /* ---- readers (never expose the live document for mutation) ------------- */
   NS.getDoc = function () { return clone(NS.ensureDoc()); };
   NS.findBlockIndex = function (doc, id) {
     var blocks = doc && doc.blocks ? doc.blocks : [];
@@ -61,7 +54,6 @@
     return block.spans.map(function (span) { return span.text; }).join("");
   };
 
-  /* ---- selection model: block id + inline offset ------------------------- */
   NS.selectionAnchor = function (blockId, offset) {
     return { blockId: blockId || null, offset: Math.max(0, Number(offset) || 0) };
   };
@@ -70,7 +62,6 @@
     return NS.state.selection;
   };
 
-  /* ---- schema validation ------------------------------------------------- */
   function validate(doc) {
     var errors = [];
     if (!doc || typeof doc !== "object" || Array.isArray(doc)) {

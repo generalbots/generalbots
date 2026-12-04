@@ -1,11 +1,4 @@
 "use strict";
-/**
- * 03g_engine_errors.js - Engine refusal cards shown in the chat.
- *
- * The server sends `error_code` + `error_params` on the error frame when an
- * engine cannot fulfil a request. This module renders a sentence the person
- * can act on and, where possible, a button that takes them to the right place.
- */
 (function () {
     var A = window.GBAssistant;
     function pt() { return !!(A.locale && A.locale.startsWith("pt")); }
@@ -15,11 +8,7 @@
         return s.replace(/\{(\w+)\}/g, function (m, k) { return params[k] !== undefined ? params[k] : m; });
     }
 
-    /* ---- A spent subscription plan (agent_limit_reached) ---- */
 
-    /* When the plan comes back, in the person's own clock and language:
-       "às 19:15", "amanhã às 19:15", "na quinta-feira às 19:15". "" when
-       the server did not know it. */
     function whenBack(iso) {
         var at = iso ? new Date(iso) : null;
         if (!at || isNaN(at.getTime()) || at.getTime() <= Date.now()) { return ""; }
@@ -47,8 +36,6 @@
         return el;
     }
 
-    /* The agent's own words; only https addresses become links, opened in
-       the person's browser like every other external link of the shell. */
     function linkify(el, text) {
         var re = /https:\/\/[^\s<>"'()\[\]{}]+/g, last = 0, m;
         while ((m = re.exec(text))) {
@@ -85,7 +72,6 @@
         }
     }
 
-    /* ---- Error definitions ---- */
     var ERRORS = {
         agent_not_linked: {
             pt: "Sua conta do {label} não está conectada. Conecte em Configurações › Modelo › Agente por assinatura.",
@@ -144,8 +130,6 @@
         limits_view:      ["Ver limites", "See limits"]
     };
 
-    /* The first matching control that is on screen (the composer's, not a
-       hidden copy on another view). */
     function visible(selector) {
         var all = document.querySelectorAll(selector);
         for (var i = 0; i < all.length; i++) {
@@ -172,8 +156,6 @@
         } else if (action === "settings_model") {
             if (typeof A.openSettings === "function") { A.openSettings("model"); }
         } else if (action === "model_menu" || action === "pick_model") {
-            /* After this click has finished bubbling: the menu closes on any
-               click outside it, and this one started on the card. */
             setTimeout(function () {
                 var picker = visible(".gb-model-btn");
                 if (picker) { picker.click(); }
@@ -193,9 +175,6 @@
         }
     }
 
-    /* An error frame with error_code arriving without is_complete (e.g. on
-       a streaming frame) would enter the streaming path and lose its card.
-       Promote it to complete so onBotMessage renders through the error path. */
     var origOnBot = A.onBotMessage;
     if (typeof origOnBot === "function") {
         A.onBotMessage = function (data) {
@@ -207,11 +186,6 @@
         };
     }
 
-    /**
-     * A.renderEngineError(code, params)
-     * Returns true if the code was handled; false to fall through to the
-     * existing renderErrorCode path.
-     */
     A.renderEngineError = function (code, params) {
         var def = ERRORS[code];
         if (!def) { return false; }
@@ -237,7 +211,6 @@
         var bar = document.createElement("div");
         bar.className = "gb-error-actions";
 
-        /* Retry (not offered when only the person can clear the cause) */
         if (!def.noRetry) {
             var retryBtn = document.createElement("button");
             retryBtn.className = "gb-btn-retry";
@@ -246,7 +219,6 @@
             bar.appendChild(retryBtn);
         }
 
-        /* Action buttons */
         (def.actions || (def.action ? [def.action] : [])).forEach(function (action) {
             var actionLabel = ACTION_LABELS[action];
             var actionBtn = document.createElement("button");
@@ -262,13 +234,11 @@
         msgs.appendChild(el);
         if (!A.isUserScrolledUp()) { A.scrollToBottom(true); }
 
-        /* Refresh model data for codes that may have made the menu stale. */
         if (def.refresh && typeof A.loadModels === "function") {
             A.loadModels().then(function () {
                 if (typeof A.renderModelPickers === "function") { A.renderModelPickers(); }
             });
         }
-        /* A spent plan: show the exhausted window in the engine panel. */
         if (def.limits && typeof A.llmLimits === "function") {
             A.llmLimits(true).then(function () {
                 if (typeof A.syncEngineUsage === "function") { A.syncEngineUsage(); }

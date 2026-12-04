@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets enterprise controls (#2437) — unlocked input ranges: mark ranges,
- * validate entered values against simple local rules and highlight them for
- * reviewers. All state stays in this browser. */
 
 (function () {
   var C = window.SheetControls;

@@ -1,18 +1,3 @@
-/**
- * [UAT:DOC-05] deterministic static carrier for the "open my last document"
- * code path. UAT.md DOC-05 ("Open my last document about the Q3 report")
- * requires: (1) the document is found/named, (2) it opens in a Docs card with
- * its saved content, (3) no duplicate card is created while it loads. The
- * live, LLM-free re-run is recorded in issue #2031: a seeded doc created via
- * POST /api/docs/new, listed in the Docs sidebar, opened by id, with exactly
- * one Docs window before and after the open.
- *
- * These are [STATIC] source-contract tests: they prove the shipped
- * list -> open-by-id -> saved content -> single-window path exists and is
- * wired. They do NOT claim a browser run or a chat answer. DOC-05 step 1
- * (the bot naming the document from a chat phrase) stays a browser-only gate
- * because it needs the LLM.
- */
 "use strict";
 
 var h = require("./00_harness");

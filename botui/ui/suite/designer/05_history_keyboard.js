@@ -1,6 +1,4 @@
-/* Dialog Designer — split from suite/designer.js for #1731 */
 
-// History (Undo/Redo)
 function saveToHistory() {
     const snapshot = {
         nodes: Array.from(state.nodes.entries()).map(([id, node]) => ({...node})),
@@ -26,25 +24,21 @@ function redo() {
 }
 
 function restoreSnapshot(snapshot) {
-    // Clear canvas
     const canvasInner = document.getElementById('canvas-inner');
     if (canvasInner) canvasInner.innerHTML = '';
     state.nodes.clear();
     state.connections = [];
 
-    // Restore nodes
     snapshot.nodes.forEach(node => {
         state.nodes.set(node.id, {...node});
         renderNode(node);
     });
 
-    // Restore connections
     state.connections = [...snapshot.connections];
     updateConnections();
     updateStatusBar();
 }
 
-// Keyboard Shortcuts
 function initKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey) {
@@ -104,7 +98,6 @@ function deleteSelectedNode() {
     const nodeEl = document.getElementById(state.selectedNode);
     if (nodeEl) nodeEl.remove();
 
-    // Remove connections
     state.connections = state.connections.filter(
         conn => conn.from !== state.selectedNode && conn.to !== state.selectedNode
     );

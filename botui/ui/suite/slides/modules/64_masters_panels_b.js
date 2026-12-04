@@ -1,6 +1,4 @@
 "use strict";
-/* Slides masters (#2429) — layer 3c: layout editor, brand kit with lock
- * rules, and the local versioned template library. */
 (function (window) {
   var M = (window.GBSlidesMasters = window.GBSlidesMasters || {});
   var t = M.tr;

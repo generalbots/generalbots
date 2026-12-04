@@ -1,5 +1,4 @@
 "use strict";
-/* Issue #2503 — browser-visible admin replay surface. */
 (function (window) {
   "use strict";
   var NS = window.GBEvents;
@@ -65,8 +64,6 @@
   function keyToReplay() {
     var letters = NS.delivery.list();
     if (letters.length) return letters[0].idempotency_key;
-    // After a replay the DLQ entry is gone, but the ledger keeps the key —
-    // a second click must resolve to the same key to prove exactly-once.
     if (NS.delivery.lastKey) return NS.delivery.lastKey;
     var ledger = NS.delivery.ledger;
     if (ledger && typeof ledger.keys === "function") {
@@ -85,8 +82,6 @@
         message({ status: "not_found", key: key, count: 0 });
         return;
       }
-      // The live adapter calls the HTTP API (a promise); the offline fallback
-      // is synchronous. Promise.resolve normalises both paths.
       Promise.resolve(NS.delivery.replay(key)).then(function (result) {
         message(result);
         updateCount(key);

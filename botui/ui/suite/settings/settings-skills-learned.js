@@ -1,21 +1,5 @@
 "use strict";
 
-/* Learned skills: agent-authored badge, review and accept (#3099).
-
-   Sibling of settings-skills.js, loaded by it. The shared helpers (translations,
-   requests, escaping, the loaded learned map) come from window.GBSettingsSkills,
-   so this module adds the review surface and nothing else:
-
-   - provenance(skill)      — the badge, the version and the originating run id.
-   - reviewButton(skill)    — opens the review panel for one learned skill.
-   - mount(list)            — delegated clicks and the gb:deep-link focus.
-
-   The review shows the stored SKILL.md side by side with what the reviewer is
-   about to store, as a line-level diff (the same LCS shape the backend's
-   `botsources::skills_learning::diff` produces), and then Accept, Disable or
-   Delete. Accept goes through POST /api/sources/skills/proposals/accept, the
-   only write path that keeps the agent-authored markers and fails on a version
-   that does not follow the stored one or a procedure under three steps. */
 
 (function (ns) {
   var shared = ns.shared;
@@ -23,17 +7,11 @@
   var t = shared.t;
   var state = shared.state;
   var base = shared.base;
-  /// The diff engine is a sibling module, loaded before the first panel renders.
-  /// It is read at call time: the module arrives after this one, so a cached
-  /// reference would still be the empty placeholder.
   function diff() {
     return ns.diff || {};
   }
 
-  /* ——— row extras ——————————————————————————————————————————————— */
 
-  /// The agent-authored badge plus the run the skill came from. Both are
-  /// user-visible provenance: a reader must see that the agent wrote this.
   function provenance(skill) {
     if (!skill.agent_authored) return "";
     return (
@@ -59,7 +37,6 @@
     );
   }
 
-  /* ——— review panel ————————————————————————————————————————————— */
 
   function panelMarkup(skill) {
     var stored = skill.markdown || "";
@@ -136,8 +113,6 @@
     var stored = state.learned[id];
     var list = document.getElementById("settings-skills-list");
     if (!stored || !list) return;
-    // The panel renders the diff, so it waits for the engine: it is loaded on
-    // mount and re-opens the waiting panel when it arrives.
     if (!ns.diff) {
       state.openId = id;
       loadDiffModule();
@@ -175,16 +150,12 @@
     });
   }
 
-  /* ——— diff ——————————————————————————————————————————————————— */
 
   function cssEscape(value) {
     return String(value).replace(/"/g, '\\"');
   }
 
-  /* ——— accept ————————————————————————————————————————————————— */
 
-  /// Numbered instruction lines in the document: the procedure length the
-  /// accept endpoint enforces (three steps or more).
   function countSteps(markdown) {
     var count = 0;
     String(markdown)
@@ -215,10 +186,6 @@
     return markdown;
   }
 
-  /// Stores the reviewed document as the next version. The endpoint refuses a
-  /// document that lost the agent-authored markers, a version that does not
-  /// follow the stored one, or a procedure under three steps — the card reports
-  /// exactly that message, so nothing is silently overwritten.
   function accept(id) {
     var stored = state.learned[id];
     if (!stored) return;
@@ -226,8 +193,6 @@
     var draft = host
       ? host.querySelector('[data-draft="' + cssEscape(id) + '"]')
       : null;
-    // The reviewer's draft is what gets stored; without one the stored
-    // document is re-accepted unchanged.
     var reviewed =
       draft && String(draft.value).trim()
         ? String(draft.value)
@@ -284,10 +249,7 @@
       });
   }
 
-  /* ——— mount: clicks and deep links ————————————————————————————— */
 
-  /// Scoped styles for the review surface, injected once. Every value comes
-  /// from the `--id-*` identity tokens: no ad-hoc color, radius or shadow.
   function injectStyles() {
     if (document.getElementById("settings-skills-learned-styles")) return;
     var style = document.createElement("style");
@@ -326,8 +288,6 @@
     document.head.appendChild(style);
   }
 
-  /// The app partial is fetched with the deep-link query string, so a focused
-  /// skill also arrives through `window.location.search`.
   function focusFromUrl(skills) {
     if (!skills || state.webFocusDone) return;
     var focused = "";
@@ -341,8 +301,6 @@
     focus(focused, skills);
   }
 
-  /// Focuses one skill: the row is outlined with the focus token and a learned
-  /// skill opens its review panel, so the reviewer lands on the diff.
   function focus(id, skills) {
     var selector = '[data-skill-row="' + cssEscape(id) + '"]';
     var row = document.querySelector(selector);
@@ -362,8 +320,6 @@
     return String(value).replace(/"/g, '\\"');
   }
 
-  /// Loads the diff sibling once. A panel opened before it arrives renders the
-  /// stored document unchanged; the input handler recomputes on the first edit.
   function loadDiffModule() {
     if (ns.diff || window.__GB_SETTINGS_SKILLS_DIFF_LOADING__) return;
     window.__GB_SETTINGS_SKILLS_DIFF_LOADING__ = true;
@@ -371,7 +327,6 @@
     script.src = "/suite/settings/settings-skills-diff.js";
     script.onload = function () {
       window.__GB_SETTINGS_SKILLS_DIFF_LOADING__ = false;
-      // A panel that was waiting for the engine renders now.
       if (state.openId) open(state.openId);
     };
     script.onerror = function () {
@@ -388,9 +343,6 @@
     list.dataset.learnedBound = "1";
     list.addEventListener("click", function (event) {
       var target = event.target;
-      // The review trigger is the row button; the review panel itself carries
-      // the same class, so a click inside the panel must not re-open it (that
-      // would discard the draft and swallow Accept, Disable and Delete).
       var review = target.closest("button.settings-skill-review");
       if (review) {
         open(review.getAttribute("data-skill"));
@@ -406,7 +358,6 @@
         accept(acceptButton.getAttribute("data-skill"));
       }
     });
-    // A deep link may focus one skill: app://settings?section=integrations&skill_id=…
     document.addEventListener("gb:deep-link", function (event) {
       var detail = (event && event.detail) || {};
       if (detail.appId !== "settings") return;

@@ -1,8 +1,4 @@
 "use strict";
-/* Docs language tools — thesaurus substitutions and local autoformat (#2484).
- *
- * Autoformat produces a list of changes that goes through the same reviewable,
- * single-undo path as every other suggestion. Nothing is edited silently. */
 
 (function () {
   var NS = window.DocsLang;
@@ -28,8 +24,6 @@
   }
   NS.thesaurusSetResults = setResults;
 
-  /* Scan the text once and record non-overlapping character ranges. The output
-   * text is derived from the ranges so the harness can assert both at once. */
   function autoformatText(text, options) {
     var source = String(text == null ? "" : text);
     var opts = options || {};
@@ -126,8 +120,6 @@
   }
   NS.autoformatArticle = autoformatArticle;
 
-  // Opt-in as-you-type hook: only runs when the privacy panel toggle is on,
-  // only at the caret's text node, and never across element boundaries.
   function maybeAutoformatAtCaret() {
     if (!NS.state.autoformat) return 0;
     var selection = window.getSelection && window.getSelection();

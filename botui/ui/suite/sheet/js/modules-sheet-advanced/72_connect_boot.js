@@ -1,6 +1,4 @@
 "use strict";
-/* Sheets data connectivity (#2492) - tab shell, toolbar wiring and public
- * facade. window.SheetConnect. Opening the dialog never contacts the server. */
 
 (function () {
   var C = window.SheetConnectCore;

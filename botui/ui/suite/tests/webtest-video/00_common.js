@@ -1,13 +1,3 @@
-/**
- * GB7 + BBSIA Web Automation — Playwright Video Evidence Suite
- *
- * Each test shows visual overlays: title → steps → result, with pauses
- * so the recorded video has meaningful content.
- *
- * Usage:  node botui/ui/suite/tests/webtest_video.js
- *
- * Split from webtest_video.js for #1731: module 0/4 keeps the shared setup.
- */
 "use strict";
 
 const http = require("http");
@@ -58,9 +48,6 @@ function startServer() {
 
 const HARNESS = `http://localhost:${PORT}/suite/tests/test-harness.html`;
 
-// ═══════════════════════════════════════════════════════════════════
-// Visual overlay helpers (injected into each page)
-// ═══════════════════════════════════════════════════════════════════
 
 const OVERLAY_CSS = `
   #_ov{position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -117,7 +104,7 @@ function showResult(pass, detail) {
   return `var r=document.getElementById('_res');r.className='result show ${cls}';r.textContent='${txt}';document.getElementById('_det').textContent='${safeDetail}';`;
 }
 
-const W = 400; // ms pause per visual step
+const W = 400;  
 
 async function loadHarness(page) {
   await page.goto(HARNESS, { waitUntil: "load", timeout: 15000 });

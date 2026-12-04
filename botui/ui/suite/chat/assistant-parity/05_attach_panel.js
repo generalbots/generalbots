@@ -1,16 +1,6 @@
-/* Assistant parity — generic attachment preview panel inside classic chat.
- *
- * Chat already has two *specific* preview surfaces: the artifact overlay
- * (GBArtifactOverlay + .gb-inline-artifact / .gb-live-artifact) and the VM
- * attachment cards (.gb-attachment, bound by modules/vm_attachments). Those
- * own their clicks. This module only adds the assistant's generic panel for
- * attachment chips that chat does not already handle (a[href], [data-file],
- * [data-name], *.attach* / *.file*).
- */
 "use strict";
 (function () {
   var P = window.GBChatAssistantParity = window.GBChatAssistantParity || {};
-  // Local wrapper keeps gbT() call sites literal while tolerating a late load.
   function gbT(key, fallback) {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
   }
@@ -21,10 +11,9 @@
     return node;
   }
   var genCounter = 0;
-  var state = null; // { gen, item, nodes, controller, objectUrls }
+  var state = null;  
   var mountListening = false;
 
-  /* ------------------------------------------------------------- helpers */
   function ext(name) {
     var parts = String(name || "").split(".");
     return parts.length > 1 ? parts.pop().toLowerCase() : "";
@@ -72,7 +61,6 @@
       return "";
     }
   }
-  // Same auth pattern as chat-drive-picker.js: Bearer header, never in the URL.
   function authHeaders(extra) {
     var base = extra || {};
     var value = token();
@@ -86,7 +74,6 @@
       encodeURIComponent(botName()) + "&name=" + encodeURIComponent(inboxName);
     return download ? url + "&download=1" : url;
   }
-  // Aborted on close; gen check drops responses from a previous panel.
   function guardedFetch(url, options, gen) {
     if (!alive(gen)) return Promise.reject(new Error("closed"));
     var opts = options || {};
@@ -99,7 +86,6 @@
     });
   }
 
-  /* ------------------------------------------------------- panel lifecycle */
   function onKeyDown(event) {
     if (!state) return;
     if (event.key === "Escape" || event.key === "Esc") {
@@ -113,10 +99,10 @@
     var done = state;
     state = null;
     if (done.controller) {
-      try { done.controller.abort(); } catch (e) { /* already aborted */ }
+      try { done.controller.abort(); } catch (e) {   }
     }
     done.objectUrls.forEach(function (url) {
-      try { URL.revokeObjectURL(url); } catch (e) { /* already revoked */ }
+      try { URL.revokeObjectURL(url); } catch (e) {   }
     });
     if (done.nodes.overlay.parentNode) {
       done.nodes.overlay.parentNode.removeChild(done.nodes.overlay);
@@ -165,7 +151,6 @@
     return { overlay: overlay, body: body, status: status, download: download };
   }
 
-  /* --------------------------------------------------------- render helpers */
   function metaBar(body, item) {
     var bar = el("div", "gb-parity-attach-panel-meta");
     bar.appendChild(el("span", "gb-parity-attach-panel-meta-name", item.name));
@@ -196,7 +181,7 @@
   function showDocHtml(body, item, html) {
     metaBar(body, item);
     var frame = el("iframe", "gb-parity-attach-panel-frame");
-    frame.setAttribute("sandbox", "allow-same-origin"); // never allow-scripts
+    frame.setAttribute("sandbox", "allow-same-origin");  
     frame.setAttribute("referrerpolicy", "no-referrer");
     frame.setAttribute("title", item.name);
     frame.srcdoc = html;
@@ -219,7 +204,6 @@
     body.appendChild(el("div", "gb-parity-attach-panel-note", note));
   }
 
-  /* ---------------------------------------------------------- content load */
   function load(item, gen) {
     var body = state.nodes.body;
     var name = item.name;
@@ -315,8 +299,6 @@
       .then(function () { if (alive(gen)) setStatus(""); });
   }
 
-  /* ------------------------------------------------------ chip delegation */
-  // Anything chat already owns must be left to chat's own handlers.
   var CHAT_OWNED =
     ".gb-artifact-overlay, .gb-inline-artifact, .gb-attachment-inline," +
     ".gb-live-artifact, .gb-user-preview, .gb-attachment," +

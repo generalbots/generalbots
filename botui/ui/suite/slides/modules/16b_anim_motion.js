@@ -1,7 +1,4 @@
 "use strict";
-/* Slides animation — motion path endpoint editor with guide snapping (#2431).
- * Loaded before 16_anim_timeline.js. Returns a DOM node; no visible literal
- * strings are authored here except through saT(). */
 
 (function (window) {
   var A = window.SlidesAnimation;
@@ -19,7 +16,6 @@
     for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) n.setAttribute(k, attrs[k]);
     return n;
   }
-  /* Colours come from the active identity (SVG attributes cannot read var()). */
   function token(name, fallback) {
     var T = window.GBIdentityTokens;
     var value = T && typeof T.color === "function" ? T.color(name) : "";
@@ -28,7 +24,6 @@
   function clamp(v) { return Math.max(0, Math.min(1, v)); }
   function snap(v, on) { return on ? Math.round(v / GUIDE) * GUIDE : Math.round(v * 100) / 100; }
 
-  /* fx.path = { x1, y1, cx, cy, x2, y2 }, all normalised 0..1. */
   function editor(fx, onChange) {
     var wrap = node("div", "sl-anim-motion");
     var svg = svgEl("svg", { viewBox: "0 0 100 100", class: "sl-anim-motion-canvas", role: "img" });

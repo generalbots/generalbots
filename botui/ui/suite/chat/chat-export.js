@@ -1,10 +1,4 @@
 "use strict";
-/**
- * Chat — conversation export (Markdown download) and print / save-as-PDF.
- *
- * The transcript on screen is the source: exporting reads `#messages` so what
- * is saved is exactly what the person read, including replayed history.
- */
 
 (function () {
   function t(key, fallback) {
@@ -31,8 +25,6 @@
   }
 
   function messageText(bubble) {
-    // Prefer the stored source: it keeps the original markdown (fences,
-    // tables, emphasis) that the rendered DOM has already flattened.
     var raw = bubble.dataset ? bubble.dataset.originalContent : "";
     if (typeof raw === "string" && raw.trim()) {
       return raw.replace(/(?:^|\n)📎\s+[^\n]+$/gm, "").trim();
@@ -86,7 +78,7 @@
     link.click();
     link.remove();
     setTimeout(function () {
-      try { URL.revokeObjectURL(url); } catch (error) { /* already gone */ }
+      try { URL.revokeObjectURL(url); } catch (error) {   }
     }, 200);
   }
 

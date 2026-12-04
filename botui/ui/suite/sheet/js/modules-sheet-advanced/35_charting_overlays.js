@@ -1,5 +1,4 @@
 "use strict";
-/* Advanced charting — analysis overlays drawn over cartesian charts (#2490). */
 
 (function () {
   const S = window.SheetChartingSvg;

@@ -1,12 +1,3 @@
-/**
- * Sheet formula round-trip offline harness (#2572).
- *
- * Loads the nine REAL shipped function IIFEs into ONE Node vm sandbox with
- * stubbed window/document/gbT/localStorage and a fixed clock + sheet uid.
- * Nothing is reimplemented: every RUNTIME assertion calls code exported by the
- * production modules. Deferred Rust/CI criteria are labelled [STATIC] source
- * assertions; observed defects are labelled KNOWN BUG and never patched here.
- */
 "use strict";
 
 var fs = require("fs");
@@ -19,8 +10,6 @@ var MODULES_REL = "sheet/js/modules-sheet-advanced/";
 var FIXED_SHEET_ID = "sheet-2572-fixed";
 var FIXED_NOW = Date.UTC(2026, 0, 15, 12, 0, 0);
 
-/* Dependency order: 73 defines the error taxonomy used by 76a, 78 composes
- * every namespace, 79 is the settings module the evaluator reads at call time. */
 var ORDER = [
   "73_functions_errors.js",
   "74_functions_financial.js",
@@ -84,8 +73,6 @@ function createEngine() {
   sandbox.window.localStorage = sandbox.localStorage;
 
   var context = vm.createContext(sandbox);
-  /* Fixed clock inside the vm realm: no shipped module reads wall time, but a
-   * patched Date.now keeps any future addition deterministic and host-safe. */
   vm.runInContext("Date.now = function () { return " + FIXED_NOW + "; };", context);
   ORDER.forEach(function (fileName) {
     vm.runInContext(source(fileName), context, { filename: fileName });

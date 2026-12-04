@@ -11,7 +11,6 @@
       var originalSetHeader = XMLHttpRequest.prototype.setRequestHeader;
 
       XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
-        // Do not let explicit credentials reach a third-party origin.
         var sensitive = ["authorization", "x-session-id", "x-csrf-token"];
         if (this._gbUrl && !self.isSameOrigin(this._gbUrl) &&
             sensitive.indexOf(String(name).toLowerCase()) !== -1) {
@@ -33,12 +32,8 @@
         var token = self.getToken();
         var sessionId = self.getSessionId();
         var headers = xhr._gbHeaders || {};
-        // Never send credentials to a third-party origin.
         var sameOrigin = self.isSameOrigin(xhr._gbUrl);
 
-        // Never duplicate an Authorization header already attached by the
-        // htmx:configRequest interceptor ("Bearer A, Bearer A" breaks server
-        // token parsing and silently downgrades requests to anonymous).
         if (sameOrigin && token && !this._gbSkipAuth && !headers["authorization"]) {
           try {
             this.setRequestHeader("Authorization", "Bearer " + token);
@@ -65,10 +60,6 @@
     initAuthEventHandlers: function () {
       var self = this;
 
-      // True when the current document IS a login page. The login host
-      // serves "/login" (not "/auth/"), so both must be checked — without
-      // this, expiry handlers bounce login?expired=1&redirect=<itself>
-      // against themselves and build a self-nesting redirect loop.
       self.isOnAuthPage = function () {
         return (
           window.location.pathname === "/login" ||
@@ -106,26 +97,13 @@
         );
       });
 
-      // Debounce guard: ~10 API calls fire during boot and each 401
-      // dispatches gb:auth:expired separately.  Without a gate every
-      // handler registers its own timer + promise callback; when the
-      // promise resolves ALL fire simultaneously, each calling
-      // clearTokens() + window.location.href → page freeze.
       var _expiredDebounce = false;
 
       window.addEventListener("gb:auth:expired", function (event) {
-        // Never redirect away from the login page itself: re-entering
-        // login?expired=1&redirect=<login url> nests the loop.
         if (self.isOnAuthPage()) {
           return;
         }
 
-        // Check if current bot is public - if so, skip redirect.
-        // If the bot is private (false), the desktop.html
-        // DOMContentLoaded handler already verified the user is
-        // authenticated or redirected them.  We never redirect
-        // away from a private bot's desktop — stale tokens just
-        // mean the user sees empty grids, not a loop.
         if (window.__BOT_IS_PUBLIC__ === true) {
           gbLog.debug("[GBSecurity] Bot is public, skipping auth redirect");
           return;
@@ -135,16 +113,12 @@
           return;
         }
 
-        // Debounce: only queue ONE redirect decision, regardless of how
-        // many 401s arrived.  The bot-public check resolves once; we
-        // act exactly once on its outcome.
         if (_expiredDebounce) {
           gbLog.debug("[GBSecurity] Expired event already queued, dropping duplicate");
           return;
         }
         _expiredDebounce = true;
 
-        // If public status not yet known, wait for checkBotPublicStatus
         if (window.__BOT_IS_PUBLIC__ === undefined &&
             window.__checkBotPublicStatusPromise) {
           gbLog.debug(
@@ -214,19 +188,11 @@
 
   window.GBSecurity = GBSecurity;
 
-  // Global accessor for backwards compatibility with legacy modules
-  // that read gb-access-token from localStorage/sessionStorage directly.
-  // Priority: GBSecurity closure → sessionStorage → localStorage.
   window.getGBAccessToken = function () {
     var t = window.GBSecurity && window.GBSecurity.getToken();
     if (t) return t;
-    // Fresh SSO credentials and chat ?token= captures always win over
-    // older session copies.
     t = localStorage.getItem("gb-access-token");
     if (t) return t;
-    // The login flow stores the JWT under `token` (and sometimes `id_token`
-    // or `gb_token`); the vibe/chat sub-windows read through this accessor,
-    // so those keys must be honored or every sub-window API 401s.
     t = localStorage.getItem("token") || localStorage.getItem("id_token") || localStorage.getItem("gb_token");
     if (t) return t;
     t = localStorage.getItem("management_token");
@@ -234,13 +200,6 @@
     return sessionStorage.getItem("gb-access-token") || sessionStorage.getItem("token") || null;
   };
 
-  // Normalize the JWT into the legacy gb-access-token key on every page
-  // load. Many suite apps (Drive, collab, Settings, shared Terminal/Browser,
-  // automations, memory, …) read only localStorage["gb-access-token"] and
-  // would otherwise 401 their APIs even though the session is valid — the
-  // login flow stores the token under `token`/`id_token` and GBSecurity
-  // keeps it in its closure/sessionStorage. Mirroring once here makes every
-  // legacy reader work without touching each app.
   (function normalizeLegacyToken() {
     if (localStorage.getItem("gb-access-token")) return;
     var t =
@@ -255,7 +214,6 @@
       try {
         localStorage.setItem("gb-access-token", t);
       } catch (e) {
-        /* storage may be disabled */
       }
     }
   })();
@@ -268,13 +226,6 @@
     return localStorage.getItem("gb-refresh-token") || null;
   };
 
-  // Cross-tab logout synchronization.
-  //
-  // The `storage` event fires ONLY in OTHER tabs when this tab writes to
-  // localStorage. The tab performing logout writes `gb-logout-signal`
-  // (a timestamp) and then navigates to /login itself. Every other tab
-  // hears the event and redirects to the login page, ensuring a logout in
-  // one tab logs everyone out.
   var LOGOUT_SIGNAL_KEY = "gb-logout-signal";
   var redirectingToLogin = false;
 
@@ -293,7 +244,6 @@
     }
   });
 
-  // Broadcast a logout signal so other tabs close their sessions.
   GBSecurity.broadcastLogout = function () {
     try {
       localStorage.setItem(LOGOUT_SIGNAL_KEY, String(Date.now()));

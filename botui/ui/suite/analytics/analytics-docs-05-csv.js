@@ -1,11 +1,5 @@
 "use strict";
 
-/**
- * CSV export (#2507). The export is generated from `ns.lastDisplay`, the very
- * same display model the tables render, so suppressed cells stay suppressed.
- * Labels are neutralised before quoting to prevent spreadsheet formula
- * injection (=, +, -, @, tab and carriage return as the first character).
- */
 (function () {
     var ns = window.AnalyticsDocs;
     if (!ns) return;

@@ -1,5 +1,4 @@
 "use strict";
-/* Assistant shell dictionary -- English (fallback). */
 window.GBAssistantLocales = window.GBAssistantLocales || {};
 window.GBAssistantLocales["en"] = {
     "assistant.new-chat":         "New chat",
@@ -275,7 +274,6 @@ window.GBAssistantLocales["en"] = {
     "settings.preview.windowed-open": "Open windowed suite"
 
     ,
-    // Keys added for the parity shell (#2440 sweep)
     "assistant-loading": "Loading…",
     "cancel": "Cancel",
     "download-failed": "Download failed",

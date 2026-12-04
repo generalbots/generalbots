@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets print, reporting and scheduled delivery (#2438) — print areas and
- * page setup. Pure logic (validation + pagination) is exported for offline
- * tests; rendering only builds local DOM and never calls a server. */
 
 (function () {
   var C = window.SheetReportingCore;
@@ -107,8 +104,6 @@
     return out.length ? out : [{ start: start, end: end, manual: false }];
   }
 
-  /* Deterministic page math shared by the preview. This approximates a
-   * paginated layout; it is not a PDF engine and makes no parity guarantee. */
   function paginate(area, setup) {
     var s = C.normalizeSetup(setup);
     var parsed = C.parseRange(area && area.range ? area.range : area);

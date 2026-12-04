@@ -1,8 +1,4 @@
 "use strict";
-/* Sheets data connectivity (#2492) - cell lineage and the no-credential
- * self-check. window.SheetConnectLineage. The lineage matrix is captured when
- * a local snapshot is refreshed; clicking a cell resolves step + source field.
- * The self-check scans only the local definition and a mock export. */
 
 (function () {
   var C = window.SheetConnectCore;

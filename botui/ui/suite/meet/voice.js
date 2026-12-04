@@ -1,4 +1,3 @@
-/* Voice + Telephony Console (#1184) — LiveKit voice sessions and trunk provisioning. */
 (function () {
     'use strict';
     if (window.GBAppLifecycle) GBAppLifecycle.begin('meet');

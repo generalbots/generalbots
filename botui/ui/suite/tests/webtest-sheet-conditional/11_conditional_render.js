@@ -1,8 +1,3 @@
-/**
- * Sheet conditional formatting (#2260) — renderer runtime cases.
- * All tests below execute the real shipped 07_conditional_render.js IIFE; the
- * producer payloads in the "full chain" test come from the real 02 module.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -38,7 +33,6 @@ function bg(node) {
   return node ? node.style.backgroundColor : undefined;
 }
 
-// ── exported surface ─────────────────────────────────────────────────────
 test("07 module exports apply/wire and attaches hooks to SheetCore", function () {
   equal(typeof R.apply, "function");
   equal(typeof R.wire, "function");
@@ -49,7 +43,6 @@ test("07 module exports apply/wire and attaches hooks to SheetCore", function ()
     "load-time wire() must be scheduled on a zero-delay timer");
 });
 
-// ── negative red / positive green ────────────────────────────────────────
 test("a <0 rule paints only negative cells red", function () {
   var g = env.makeGrid(1, 4, 1);
   [-100, 0, 250, -7].forEach(function (v, c) { g.set(0, c, v); });
@@ -120,7 +113,6 @@ test("full chain: 02 producer payloads render as red/green through 07", function
   });
 });
 
-// ── range and visibility ─────────────────────────────────────────────────
 test("rules respect declared row and column bounds", function () {
   var g = env.makeGrid(6, 8, 6);
   for (var r = 0; r < 6; r++) for (var c = 0; c < 8; c++) g.set(r, c, 1);
@@ -139,7 +131,7 @@ test("rules respect declared row and column bounds", function () {
 });
 
 test("rules are clamped to the visible row window (visible.end is exclusive)", function () {
-  var g = env.makeGrid(6, 1, 3); // only rows 0..2 are visible
+  var g = env.makeGrid(6, 1, 3);  
   for (var r = 0; r < 6; r++) g.set(r, 0, 1);
   env.setGrid(g);
   env.setSheet(sheetWith([rule({
@@ -153,7 +145,6 @@ test("rules are clamped to the visible row window (visible.end is exclusive)", f
   equal(bg(g.node(5, 0)), undefined);
 });
 
-// ── condition evaluation ─────────────────────────────────────────────────
 test("numeric comparison operators evaluate correctly", function () {
   var g = env.makeGrid(1, 6, 1);
   var cases = [
@@ -240,7 +231,6 @@ test("[KNOWN BUG] a 'a:b' condition (highlightBetween output) matches no cell", 
   equal(bg(g.node(0, 1)), GREEN.background, "'between:1:5' is the recognised form");
 });
 
-// ── validation & markers ─────────────────────────────────────────────────
 test("validateEdit enforces all validation types and uses the localized fallback", function () {
   env.setSheet(sheetWith([], {
     "0,0": { validation_type: "number", error_message: "<numErr>" },
@@ -281,7 +271,6 @@ test("[REGRESSION] validation/comment markers render with no conditional rules (
   env.setGrid(g);
   env.setSheet(sheetWith([], { "0,0": { validation_type: "number" } }));
   R.apply();
-  // The marker pass runs even when no conditional rules are defined.
   assert(g.node(0, 0).querySelector(".ss-validation-dot"), "validation dot missing");
   assert(g.node(0, 1).querySelector(".ss-comment-marker"), "comment marker missing");
 });
@@ -292,8 +281,6 @@ test("validation and comment markers are added once and carry cell metadata", fu
   g.set(0, 1, "2", { has_comment: true, note: "<note>" });
   g.set(0, 2, "3");
   env.setGrid(g);
-  // A harmless always-false rule gets past the early return so the marker
-  // pass actually executes.
   env.setSheet(sheetWith(
     [rule({ condition: "text:contains:<never>", style: RED })],
     { "0,0": { validation_type: "number" } }
@@ -314,7 +301,6 @@ test("validation and comment markers are added once and carry cell metadata", fu
   equal(n1.querySelectorAll(".ss-comment-marker").length, 1);
 });
 
-// ── determinism & wiring ─────────────────────────────────────────────────
 test("render output is deterministic across repeated applications", function () {
   var g = env.makeGrid(2, 3, 2);
   for (var r = 0; r < 2; r++) {

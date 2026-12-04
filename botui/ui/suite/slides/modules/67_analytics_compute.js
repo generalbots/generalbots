@@ -1,7 +1,4 @@
 "use strict";
-/* Slides analytics (#2489) — layer 2, pure DOM-free computation over the
- * simulated event stream. No network, no persistence, no user-facing literals:
- * every label arrives through the locale catalogues via A.tr(). */
 (function (window) {
   var A = window.GBSlidesAnalytics = window.GBSlidesAnalytics || {};
 
@@ -46,8 +43,6 @@
         exits: exits
       });
     }
-    /* Reaching the final slide is completion, not a drop-off: only earlier
-     * slides are candidates so the report points at a real attention loss. */
     var dropOffSlide = 0;
     var dropOffCount = 0;
     perSlide.slice(0, -1).forEach(function (row) {

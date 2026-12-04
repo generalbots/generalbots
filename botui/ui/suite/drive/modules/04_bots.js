@@ -1,4 +1,3 @@
-/* Drive Module v2.0 — 04 Bots: show .gbot config folders */
 "use strict";
 
 async function loadBotConfigs() {
@@ -57,7 +56,6 @@ async function loadBotConfigs() {
     }
 }
 
-// Tab loader for the Bots tab (07_events/99_init dispatch calls this).
 async function loadBotsTab() {
     await loadBotConfigs();
 }

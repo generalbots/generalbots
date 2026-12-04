@@ -1,6 +1,4 @@
 "use strict";
-/* Concierge app (#1157): goal input that plans via /api/agent/plan and
-   executes steps through the shared AgentExecutor. */
 
 (function () {
   if (window.GBConcierge) return;
@@ -64,7 +62,6 @@
         }
         renderHistory();
         if (window.AgentExecutor && steps.length) {
-          // #2297 — themed confirm only; apps open in the callback.
           var message = (typeof window.gbT === "function" ? window.gbT("concierge-open-apps", "Open { $count } app(s) suggested by the plan?", { count: steps.length }) : "Open { $count } app(s) suggested by the plan?").replace("{ $count }", String(steps.length));
           function openSteps() {
             steps.forEach(function (s, i) {
@@ -77,7 +74,6 @@
           if (window.GBModal && typeof window.GBModal.confirm === "function") {
             window.GBModal.confirm(message, function () { openSteps(); });
           } else {
-            // No native dialogs: honour the explicit Run click directly.
             openSteps();
           }
         }

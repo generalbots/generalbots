@@ -1,7 +1,3 @@
-/**
- * Ingest review, batch, retention policy and boot (#2494), plus labelled
- * [STATIC] assertions for deliberately backend-deferred behaviour.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -108,8 +104,6 @@ test("creating a preview persists formatted local rows with balance formulas", f
 test("blocked cells carry no derived formula (regression #2494)", function () {
   g.reset();
   g.seed();
-  // A blocked cell has a blank value because its source is unconfirmed; a
-  // formula computed from that unconfirmed data must not be emitted either.
   var preview = g.review.buildPreview(C.state(), "stmt");
   var blockedBalance = preview.rows[5].cells[4];
   equal(blockedBalance.label, "E9");
@@ -248,7 +242,6 @@ test("toggle, relocalize and the toolbar button work without a server", function
   g.boot.close();
 });
 
-// ── STATIC source assertions: backend-deferred, never runtime PASS ─────────
 test("[STATIC] the nine modules contain no network, parser or OCR engine", function () {
   h.SOURCES.forEach(function (rel) {
     var src = source(rel);

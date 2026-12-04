@@ -1,6 +1,4 @@
 "use strict";
-/* #2453 — Wi-Fi scan/join/saved-network UI and tray state. Gated OS API; DOM
- * events let the web shell simulate NetworkManager results and captive portals. */
 (function (window, document) {
   function t(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
   function id(x) { return document.getElementById(x); }
@@ -23,11 +21,11 @@
       password: pwd && pwd.value ? pwd.value : null,
       hidden: !!(hidden && hidden.checked) }).then(function (body) {
       document.dispatchEvent(new CustomEvent("gb:wifi-change", { detail: { action: "join", ok: !!body.ok, ssid: ssid.value } }));
-    }).catch(function () { /* web mode */ });
+    }).catch(function () {   });
   }
   function scan() {
     fetch("/api/os/network/wifi", { headers: headers(), credentials: "same-origin" })
-      .then(function (r) { return r.json(); }).then(render).catch(function () { /* web mode */ });
+      .then(function (r) { return r.json(); }).then(render).catch(function () {   });
   }
   function render(data) {
     var list = id("osWifiNetworks"), details = id("osWifiDetails");

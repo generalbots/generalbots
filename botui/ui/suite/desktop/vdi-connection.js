@@ -1,16 +1,3 @@
-/* VDI companion module (#1313).
- *
- * vdi.js owns the VDI window: connection list, quick connect, saved
- * connections and the noVNC session lifecycle. It publishes that surface on
- * window.VDI.
- *
- * This file used to re-implement the same handlers while calling symbols that
- * live inside vdi.js's IIFE (`loadConnections`, `CONNECTIONS`,
- * `renderConnections`, `toast`). Each call threw a ReferenceError, which
- * aborted initialisation — so every VDI control (including Quick Connect to a
- * VNC host) appeared dead. It is now a thin adapter over window.VDI, kept for
- * the callers and markup that still reference the old entry points.
- */
 (function () {
     'use strict';
 
@@ -26,11 +13,8 @@
     }
 
     function deleteSavedConnection(id) {
-        // #2297 — themed confirm instead of the blocking native dialog.
         GBModal.confirm('Delete this connection?', async function () {
         var host = api();
-        // Prefer the owner module's implementation (it keeps its internal list
-        // and re-renders); only fall back to the endpoint when absent.
         if (host && typeof host.deleteSaved === 'function' && host.deleteSaved !== deleteSavedConnection) {
             host.deleteSaved(id);
             return;
@@ -89,8 +73,6 @@
     }
 
     function init() {
-        // vdi.js binds the window controls on its own load; only wire the
-        // fallbacks when it is not present, so the two never double-bind.
         var host = api();
         if (!(host && typeof host.connectQuick === 'function')) {
             var btnConnect = document.getElementById('btn-quick-connect');
@@ -119,7 +101,6 @@
         if (host && typeof host.loadConnections === 'function') host.loadConnections();
     }
 
-    // Merge into the namespace vdi.js already created instead of replacing it.
     var ns = api() || {};
     ns.connectionInit = init;
     ns.deleteSaved = ns.deleteSaved || deleteSavedConnection;

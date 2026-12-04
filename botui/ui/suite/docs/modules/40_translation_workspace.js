@@ -1,9 +1,5 @@
 "use strict";
 
-// #3096 / #3100 — the translation workspace: language detection, glossary
-// upload, segmented drafts, one-segment edits, approval and version history.
-// Every status write lands in the polite live region and every string goes
-// through gbT. No schema is echoed back to the caller.
 
 (function translationWorkspaceInit() {
   var host = document.getElementById("docs-translation-workspace");

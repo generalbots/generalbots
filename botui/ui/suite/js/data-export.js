@@ -1,12 +1,6 @@
-/* Data export and backup (GB7-24).
- * Collects all user data from localStorage, chat history, drive
- * metadata, and settings into a JSON bundle the user can download.
- * Also supports importing a backup to restore state. */
 "use strict";
 
 (function () {
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -85,10 +79,6 @@
     }
   }
 
-  // GB7-24 — importing arbitrary JSON into localStorage is the riskiest part
-  // of the backup feature: a crafted file could overwrite the session token or
-  // exhaust storage. The bundle is validated against an explicit allowlist
-  // before anything is written, and credentials are never restored.
   var BUNDLE_VERSION = 1;
   var TOP_LEVEL_KEYS = ["export_version", "exported_at", "app_version", "settings", "chat_history", "chat_memory", "local_storage"];
   var STORAGE_KEY_PATTERN = /^gb[_.-][a-z0-9_.:-]+$/i;
@@ -190,7 +180,6 @@
       return;
     }
     var when = clean.exported_at || T("dataexport-unknown-date", "unknown date");
-    // #2297 — themed confirm; restoreNow does the write.
     GBModal.confirm(T("dataexport-restore-confirm",
       "This will restore " + keys.length + " setting(s) from the backup of " + when +
       ". Credentials and session tokens are never imported. Continue?",
@@ -201,7 +190,6 @@
         localStorage.setItem(key, clean.values[key]);
         count++;
       } catch (e) {
-        // Storage full or disabled: keep restoring the remaining keys.
       }
     });
 
@@ -244,8 +232,6 @@
     exportAll: exportAllData,
     importBackup: importBackup,
     showDialog: showExportDialog,
-    // GB7-24 — exposed so the validation contract can be tested without
-    // driving a file picker; the importer is its only production caller.
     validateBackup: sanitizeBackup,
   };
 })();

@@ -1,9 +1,3 @@
-/* Drive Module v2.0 — 12 Offline Sync (core): IndexedDB cache, queued
- * uploads and the online/offline indicator.
- *
- * Split from 12_offline_sync.js for #1731. The local-folder mirror lives in
- * 12_offline_sync_folder.js and shares this module state through
- * window.DriveOfflineSync (created at the end of this file). */
 "use strict";
 
 (function () {
@@ -49,7 +43,6 @@
         tx.onerror = function () { resolve(); };
       });
     }).catch(function (err) {
-      /* Best-effort offline cache write; online drive remains the source of truth. */
       console.debug("[gb-drive] Offline cache write failed:", err);
     });
   }
@@ -63,7 +56,6 @@
         req.onerror = function () { resolve(null); };
       });
     }).catch(function (err) {
-      /* Best-effort offline cache read; online drive remains the source of truth. */
       console.debug("[gb-drive] Offline cache read failed:", err);
       return null;
     });
@@ -78,7 +70,6 @@
         tx.onerror = function () { resolve(); };
       });
     }).catch(function (err) {
-      /* Best-effort offline queue write; upload may require manual retry. */
       console.debug("[gb-drive] Offline queue write failed:", err);
     });
   }
@@ -103,7 +94,6 @@
         tx.onerror = function () { resolve(); };
       });
     }).catch(function (err) {
-      /* Best-effort offline queue cleanup. */
       console.debug("[gb-drive] Offline queue cleanup failed:", err);
     });
   }
@@ -185,7 +175,6 @@
     syncPendingUploads: syncPendingUploads,
     getStatus: function () { return Object.assign({}, syncState); },
     getSyncFolder: function () { return syncState.folder; },
-    // Shared with 12_offline_sync_folder.js (same split); not public API.
     _openDB: openDB,
     _STORE_HANDLES: STORE_HANDLES,
     _getPendingUploads: getPendingUploads,

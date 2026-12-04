@@ -1,16 +1,4 @@
 "use strict";
-/* Shell execution mode contract (#2422, offline groundwork slice).
- *
- * Three measured modes, one codebase:
- *   - desktop: viewport >= 1025px (any pointer) — window manager, byte-identical
- *   - tablet:  768-1024px, or coarse pointer with room (>=768 and <1025)
- *   - compact: < 768px — one pane, drawer/back-stack oriented shell
- *
- * Hard rule: no fork. Desktop-local and web share this file. At >=1025px this
- * module must never execute a compact code path; it only publishes the detected
- * mode as data attributes/classes and a CustomEvent for consumers that gate
- * their own behavior.
- */
 const GBShellMode = (() => {
   const BREAKPOINTS = Object.freeze({
     compactMax: 767,
@@ -46,8 +34,6 @@ const GBShellMode = (() => {
     if (width < BREAKPOINTS.tabletMin) {
       return "compact";
     }
-    // 768-1024px: tablet by viewport. Coarse pointer with room (<1025, >=768)
-    // also resolves to tablet; coarse pointers below tabletMin remain compact.
     if (width <= BREAKPOINTS.tabletMax || isCoarsePointer()) {
       return "tablet";
     }
@@ -82,7 +68,6 @@ const GBShellMode = (() => {
           })
         );
       } catch (_e) {
-        // Non-fatal: event dispatch must not break shell bootstrap.
       }
     }
     return mode;
@@ -134,7 +119,6 @@ const GBShellMode = (() => {
         coarseMql.addListener(onViewportChange);
       }
     } catch (_e) {
-      // matchMedia listener registration is best-effort.
     }
 
     return currentMode;

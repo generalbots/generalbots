@@ -1,10 +1,5 @@
 "use strict";
 
-/**
- * Documents tab markup (#2507). Only static, authored strings are injected —
- * API values never enter this template. Every visible label is a catalogue
- * key; the renderer fills the table bodies with text nodes.
- */
 (function () {
     var ns = window.AnalyticsDocs;
     var slot = document.getElementById("analyticsDocsSlot");
@@ -79,8 +74,6 @@
 
     slot.outerHTML = html.join("");
 
-    // The app is an HTMX fragment and may be injected after i18n has already
-    // translated the original page, so translate the new subtree explicitly.
     var root = document.getElementById("analytics-documents");
     if (root && window.i18n && typeof window.i18n.translateElement === "function") {
         if (root.matches(TRANSLATABLE)) window.i18n.translateElement(root);

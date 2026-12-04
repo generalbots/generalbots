@@ -2,7 +2,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("o365");
 (function(){
 var state={sharepointSites:[],calendarEvents:[],onedriveFiles:[],teams:[],currentTab:'sharepoint',currentFolder:'root',folderStack:[{id:'root',name:'Root'}]};
 
-// #2521 — the shared skeleton is js/gb-app-kit.js; this app keeps no copy of it.
 var kit = window.GBAppKit;
 function escapeHtml(value){ return kit.escapeHtml(value); }
 function showFeedback(msg,type){ return kit.showFeedback('o365', msg, type); }
@@ -216,7 +215,6 @@ async function connectAccount(){
 }
 
 function disconnectAccount(){
-    // #2297 — themed confirm instead of the blocking native dialog.
     GBModal.confirm('Disconnect o365 account?', async function(){
     var data=await apiCall('/api/o365/disconnect',{method:'POST'});
     if(!data) return;

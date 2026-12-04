@@ -1,14 +1,3 @@
-/**
- * Shared harness for the offline static audit of issue #2528.
- *
- * This harness reads files only. It never imports production JS except through
- * an explicit vm sandbox in 30_vm.js, never writes a baseline/ratchet file and
- * never claims a runtime, network, RSS or browser measurement it cannot make.
- *
- * The source set is the shipped Sheet UI (botui/ui/suite/sheet/**) and the
- * botserver spreadsheet crates (botsheet, botsheet-core) plus the shared upload
- * policy and server layer registrations. tests/ and target/ are excluded.
- */
 "use strict";
 
 var fs = require("fs");
@@ -60,7 +49,6 @@ function equal(actual, expected, label) {
   );
 }
 
-/** Record an observed deviation from the issue text without changing code. */
 function finding(name, detail) {
   FINDINGS.push({ name: name, detail: detail });
 }
@@ -73,7 +61,6 @@ function readRepo(relPath) {
   return fs.readFileSync(path.join(REPO_DIR, relPath), "utf8");
 }
 
-/** Cached source read; returns "" when the path is absent. */
 function src(relPath) {
   if (!Object.prototype.hasOwnProperty.call(SRC_CACHE, relPath)) {
     SRC_CACHE[relPath] = exists(relPath) ? readRepo(relPath) : "";
@@ -81,7 +68,6 @@ function src(relPath) {
   return SRC_CACHE[relPath];
 }
 
-/** Cached, sorted, recursive file list. Skips build/vendor/test trees. */
 function walk(relRoot, suffix) {
   var cacheKey = relRoot + "|" + suffix;
   if (Object.prototype.hasOwnProperty.call(FILE_CACHE, cacheKey)) {
@@ -128,15 +114,13 @@ function countMatches(text, regex) {
   return matches ? matches.length : 0;
 }
 
-/** Files in `files` whose content matches `regex`. */
 function filesMatching(files, regex) {
   return files.filter(function (rel) {
-    regex.lastIndex = 0; // global regexes keep state across .test() calls
+    regex.lastIndex = 0;  
     return regex.test(src(rel));
   });
 }
 
-/** Fail unless `rel` contains every needle (each checked as a literal string). */
 function containsAll(rel, needles, label) {
   var text = src(rel);
   assert(text.length > 0, "missing source file: " + rel);
@@ -148,7 +132,6 @@ function containsAll(rel, needles, label) {
   });
 }
 
-/** Fail if `rel` contains any needle. Used for honest gap characterizations. */
 function containsNone(rel, needles, label) {
   var text = src(rel);
   needles.forEach(function (needle) {
@@ -159,7 +142,6 @@ function containsNone(rel, needles, label) {
   });
 }
 
-/** Load ordered shipped IIFEs verbatim into one vm context. */
 function loadModules(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {

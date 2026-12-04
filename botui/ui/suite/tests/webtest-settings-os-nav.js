@@ -1,13 +1,3 @@
-/**
- * Settings nav-registry guard — issue #2466.
- *
- * Run with: node botui/ui/suite/tests/webtest-settings-os-nav.js
- *
- * Loads the shipped nav-registry.js in a VM sandbox (no browser needed) and
- * asserts that the eight OS appliance nodes are declared with the OS edition,
- * shell control and admin scope, and are visible only in the OS edition.
- * This is the checked-in guard the #2466 acceptance criteria ask for.
- */
 "use strict";
 
 var fs = require("fs");

@@ -1,15 +1,3 @@
-/**
- * #2459 criterion 3 — slow exports show progress and can be cancelled.
- *
- * Offline proof only: static pins on the two shipped Docs export sources plus
- * a stubbed-DOM vm run of the real export menu IIFE (fast path paints nothing,
- * slow path paints a polite live region with Cancel, Cancel aborts and restores
- * idle). No server, browser, cargo or locale edit. The driver owns live UAT.
- *
- * GB_EXPORT_PROGRESS_PROBE_ROOT points at a /tmp tree holding mutated copies
- * named 02b_export.js / docs-export-helpers.js, so a mutation probe can prove
- * the guard fails when Cancel or progress is removed.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -118,7 +106,6 @@ h.staticTest("non-vacuity: small files, local assets only, guard wired", functio
     "this guard must be required by the fidelity runner");
 });
 
-/** Minimal real-DOM-shaped sandbox for the shipped export menu IIFE. */
 function makeEl(tag, id) {
   var el = {
     tagName: tag || "div", id: id || "", children: [], style: {}, dataset: {},

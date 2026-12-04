@@ -1,4 +1,3 @@
-/* First-run wizard — subscription account linking on the Finish step (#1655). */
 (function () {
   "use strict";
 
@@ -7,11 +6,9 @@
   var state = App.state, draft = App.draft;
   var accountTimers = {};
 
-  /* Forwarders resolve the functions defined in sibling modules at call time. */
 
   function ensureAdmin() { return App.ensureAdmin(); }
 
-  /* ---------------- subscription account on Finish (#1655) ---------------- */
 
   function accountLabel(status) {
     switch (status) {
@@ -82,9 +79,6 @@
   }
 
   function bindFinishAccount() {
-    /* Subscription agents are connected after setup, in the app's Settings >
-       Modelo > Agente por assinatura. The wizard never does in-wizard sign-in
-       for this edition. */
     var provider = draft.model.mode;
     if (provider !== "claude-code" && provider !== "chatgpt-plan") { return; }
     ensureAdmin();

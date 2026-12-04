@@ -1,17 +1,9 @@
 "use strict";
-/* Weather (#1154): current conditions + 7-day week forecast via the free
-   Open-Meteo API (no key). Falls back to local estimates when offline.
-   #1438 — every render path is guarded against undefined values (the city
-   label once rendered the literal "undefined"), the saved city is restored
-   before first paint, and the forecast is an old-school cellphone week list. */
 
 (function () {
   if (window.GBWeather) return;
 
   const CACHE_KEY = "gb-weather-cache";
-  // #1311 — the chosen city is persisted for the user: locally for instant
-  // restore and in the user profile (settings → Profile, `location` field) so
-  // it follows the account across browsers/devices.
   const CITY_KEY = "gb-weather-city";
   const FALLBACK = [
     { city: "São Paulo", temp: 24, desc: "Partly cloudy", emoji: "⛅", humidity: 65, wind: 12 },
@@ -28,8 +20,6 @@
     return typeof v === "string" && v ? v : (fallback || "");
   }
 
-  // Coerces any cache/API payload into a well-formed record so no render path
-  // can ever format `undefined` (old cache schemas, partial API responses).
   function normalize(data) {
     if (!data || typeof data !== "object") data = {};
     const daily = Array.isArray(data.daily)
@@ -68,8 +58,6 @@
       record.updated = Date.now();
       localStorage.setItem(CACHE_KEY, JSON.stringify(record));
     } catch (e) {
-      // Deliberate best-effort: a full/blocked localStorage only costs the
-      // offline fallback, so this never becomes a user-facing error.
       debugLog("could not cache the forecast", e);
     }
   }
@@ -92,14 +80,11 @@
     try {
       localStorage.setItem(CITY_KEY, safeStr(city));
     } catch (e) {
-      // Best-effort: the profile copy below still remembers the city.
       debugLog("could not store the chosen city", e);
     }
     persistCityToProfile(safeStr(city));
   }
 
-  // Best-effort: mirrors the city into the user profile so other devices see
-  // it. The endpoint expects form data and renders HTML; failures are ignored.
   function persistCityToProfile(city) {
     try {
       if (!window.GBSecurity || typeof window.GBSecurity.getToken !== "function") return;
@@ -121,8 +106,6 @@
     }
   }
 
-  // Restores a previously saved city from the user profile when this browser
-  // has no local copy yet.
   function restoreCityFromProfile(done) {
     try {
       if (!window.GBSecurity || typeof window.GBSecurity.getToken !== "function") {
@@ -195,10 +178,6 @@
       .then(function (wx) { return mapForecast(wx, cityLabel); });
   }
 
-  // #1691 — prefer the botserver proxy: it reaches Open-Meteo on networks
-  // where the browser picks an unreachable IPv6 geocoding host, and it keeps
-  // the app working behind CORS/CSP restrictions. Direct Open-Meteo remains a
-  // fallback when the API is unavailable.
   function fetchForecastProxy(params) {
     var query = Object.keys(params).map(function (key) {
       return encodeURIComponent(key) + "=" + encodeURIComponent(params[key]);
@@ -211,8 +190,6 @@
       .then(function (wx) { return mapForecast(wx, wx.city || params.city || "My location"); });
   }
 
-  // A slow geolocation failure used to overwrite a city the user had just
-  // searched. Every explicit search invalidates the pending auto-discovery.
   let discoverGeneration = 0;
 
   function search(city) {
@@ -245,11 +222,7 @@
       });
   }
 
-  // #1341 — a user with no saved city previously saw an empty panel. Use the
-  // device location first, otherwise ask for a city — never render "undefined".
   function requestDefaultCity() {
-    // An explicit search or an automation already chose a city; a late
-    // geolocation failure must never replace it with the empty prompt.
     if (discoverGeneration > 0) return;
     const current = document.getElementById("weatherCurrent");
     if (!navigator.geolocation) {
@@ -295,8 +268,6 @@
       try {
         input.focus();
       } catch (e) {
-        // The input may be detached while the window closes; focusing is
-        // cosmetic, so the prompt stays usable either way.
         debugLog("could not focus the city input", e);
       }
     }
@@ -321,8 +292,6 @@
       });
   }
 
-  // View layer lives in weather-render.js (both files stay well under 450
-  // lines). These delegates keep the call sites below readable.
   function render(data) {
     GBWeatherRender.render(normalize(data));
   }
@@ -350,10 +319,6 @@
     GBWeatherRender.render(cached);
   }
 
-  // #1311 — the desktop injects this file into a window body, so the script
-  // runs AFTER the page's own DOMContentLoaded: listening for it left the
-  // search box permanently dead. Initialise immediately, and fall back to the
-  // event only when opened as a standalone document.
   function boot() {
     const input = document.getElementById("weatherCity");
     if (!input || input.dataset.gbWeatherBound === "1") return;
@@ -367,8 +332,6 @@
     if (btn) btn.addEventListener("click", doSearch);
     input.addEventListener("keydown", function (e) { if (e.key === "Enter") doSearch(); });
 
-    // Restore before first paint: an existing local city always wins for the
-    // label even when the cached forecast is rendered instantly.
     const cached = readCache();
     const saved = readCity();
     if (saved) {
@@ -400,7 +363,5 @@
     boot();
   }
 
-  // `savedCity` is exposed so the desktop weather widget renders the user's
-  // chosen city instead of its own hardcoded default (#1341).
   window.GBWeather = { search: search, boot: boot, savedCity: readCity };
 })();

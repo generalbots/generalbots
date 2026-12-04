@@ -1,9 +1,3 @@
-/**
- * [UAT:NOTE-02] "Add a sticky note: call the accountant on Friday"
- * Steps exercised: (1) the note is created with the exact phrase text;
- * (2) it is still visible after closing and reopening the app.
- * Uses the real notes/notes.js add/render/patch code against a localStorage stub.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -21,7 +15,6 @@ h.test("[UAT:NOTE-02] add a note and see it again after reopening", function () 
   var app = sandbox.GBNotes;
   h.assert(app && typeof app.add === "function", "GBNotes.add not exported");
 
-  // Step 1 — the phrase becomes one note with exactly that text.
   var key = app.add("call the accountant on Friday");
   var saved = JSON.parse(store.data["gb-sticky-notes"]);
   h.assert(saved.length === 1, "expected exactly one note, got " + saved.length);
@@ -34,7 +27,6 @@ h.test("[UAT:NOTE-02] add a note and see it again after reopening", function () 
     "counter did not update after add",
   );
 
-  // Step 2 — a fresh app instance (close + reopen) restores it from storage.
   var reopened = env.makeStore(JSON.parse(JSON.stringify(store.data)));
   var doc2 = h.makeDocument({
     readyState: "complete",

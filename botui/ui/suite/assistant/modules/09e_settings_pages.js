@@ -1,5 +1,4 @@
 "use strict";
-/* Settings > Idioma and Settings > Atalhos de teclado. */
 
 (function () {
     var A = window.GBAssistant;
@@ -19,7 +18,7 @@
             button.onclick = function () {
                 var code = button.dataset.lang;
                 A.locale = code;
-                try { localStorage.setItem("gb-locale", code); } catch (e) { /* storage unavailable */ }
+                try { localStorage.setItem("gb-locale", code); } catch (e) {   }
                 if (typeof A.translatePage === "function") { A.translatePage(); }
                 if (typeof A.renderStatus === "function") { A.renderStatus(); }
                 if (typeof A.renderGreeting === "function") { A.renderGreeting(); }

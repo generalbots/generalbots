@@ -1,4 +1,3 @@
-/* First-run wizard — provisioning, component progress and host prerequisites. */
 (function () {
   "use strict";
 
@@ -13,13 +12,8 @@
   function say(text) { return App.say(text); }
   function persistDraft() { return App.persistDraft(); }
 
-  /* Components the provisioner has actually announced via progress events.
-     The static context.components list includes every component the shell
-     knows about, but the provisioner only runs a subset; this tracks which
-     ones really run, in the order they were announced. */
   var announcedPlan = [];
 
-  /* -- install step binding ------------------------------------------- */
 
   function bindInstall() {
     var start = document.getElementById("startSetupBtn");
@@ -87,9 +81,6 @@
     syncInstallActions();
   }
 
-  /* The footer offers only what applies now: Start before a run, Cancel
-     while one runs, nothing once it ended (success moves on; a failure has
-     its own Retry and log actions). */
   function syncInstallActions() {
     var p = state.provisioning;
     var start = document.getElementById("startSetupBtn");
@@ -101,7 +92,6 @@
     }
   }
 
-  /* -- toggle details (show/hide live output column) ------------------ */
 
   var detailsOpen = false;
 
@@ -121,14 +111,12 @@
   function bindToggleDetails() {
     var toggle = document.getElementById("toggleInstallDetails");
     if (!toggle) { return; }
-    /* Details closed by default; a first-time user sees only the step list. */
     setDetailsOpen(false);
     toggle.addEventListener("click", function () {
       setDetailsOpen(!detailsOpen);
     });
   }
 
-  /* -- host prerequisites --------------------------------------------- */
 
   function hostLocked() { return window.GBWizardHost.locked(state); }
   function syncStartButton() { window.GBWizardHost.syncStartButton(state); }
@@ -141,7 +129,6 @@
     window.GBWizardHost.check(state, autoStart, startProvisioning, say);
   }
 
-  /* -- component template and rendering ------------------------------- */
 
   function componentTemplate(component) {
     return '<div class="install-step-item" data-comp="' + esc(component.id) + '">' +
@@ -199,7 +186,6 @@
     if (fill) { fill.style.width = percent + "%"; }
     var stepCount = document.getElementById("installStepCount");
     if (stepCount) {
-      /* Nothing announced yet: no "0 of 0" while the provisioner starts. */
       stepCount.textContent = planned.length ? t("install.steps-of", { ready: ready, total: planned.length }) : t("install.waiting");
     }
     if (status) {
@@ -224,8 +210,6 @@
       entry = { id: event.id, state: "pending", message: "", elapsed_ms: 0 };
       state.provisioning.components.push(entry);
     }
-    /* A failed row keeps its cross until a retry starts a new run; a
-       finished row keeps its tick unless a run reports it running again. */
     if (!state.provisioning.running && entry.state === "failed" &&
         (event.state === "starting" || event.state === "pending")) { return; }
     if (entry.state === "ready" && event.state === "pending") { return; }
@@ -234,9 +218,6 @@
     entry.message = event.message || "";
     entry.elapsed_ms = event.elapsed_ms || 0;
     if (changed) {
-      /* #2441 — the log used to print the internal id and the raw state. A row
-         that is fetching its files now says so in the user's language, and it
-         says whether the files come from the install medium or a download. */
       var line = "[" + event.id + "] " + event.state + " — " + (event.message || event.state);
       if (event.state === "starting") {
         var name = App.componentName({ id: event.id });
@@ -248,7 +229,6 @@
       if (logLines.length > 200) { logLines.splice(0, logLines.length - 200); }
     }
     App.rowTimer.note(event.id, event.state, event.elapsed_ms);
-    /* Add newly announced components to the plan and DOM dynamically. */
     if (event.id !== "__done__" && !announcedPlan.some(function (c) { return c.id === event.id; })) {
       var spec = null;
       (state.context.components || []).forEach(function (c) { if (c.id === event.id) { spec = c; } });
@@ -292,7 +272,6 @@
     if (count) { count.textContent = logLines.length + " " + t("install.lines"); }
   }
 
-  /* -- provisioning lifecycle ----------------------------------------- */
 
   function setProvisionUi(running) {
     syncInstallActions();
@@ -304,9 +283,6 @@
     renderHostCheck();
   }
 
-  /* A first run starts from empty rows and clocks. A retry after a failure
-     keeps the rows that finished (time and tick) and sets the others back
-     to pending; re-rendering the step while a run is in progress keeps them. */
   function beginRun() {
     var retry = !!state.provisioning.failed && announcedPlan.length > 0;
     state.provisioning.running = true;
@@ -345,8 +321,6 @@
     if (state.step === 7) { goTo(8); }
   }
 
-  /* Until the shell reports this run as started, its status is the previous
-     run's snapshot: a retry would otherwise read the old failure back. */
   var shellRunSeen = false;
   function pollStatus() {
     B.status().then(function (s) {
@@ -402,9 +376,6 @@
       text: t("nav.reset-text", { path: state.context.stack_path }),
       confirmLabel: t("nav.reset-confirm"),
       onConfirm: function () {
-        // #2689 — the typed folder name used to be the whole "confirmation".
-        // The native dialog now mints a single-use receipt bound to this window;
-        // without it the backend refuses to touch the stack.
         B.requestResetStackConfirmation().then(function (token) {
           return B.resetStack(token);
         }).then(function () {

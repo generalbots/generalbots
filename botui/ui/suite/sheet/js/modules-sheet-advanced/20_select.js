@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 20_select — row/column/whole-sheet selection via header clicks */
 
 (function () {
   function grid() {
@@ -11,10 +10,6 @@
     return !!(t && t.classList && t.classList.contains("ss-row-header"));
   }
 
-  // A header `click` that fires immediately (<400ms) after a drag-resize is
-  // the residue of the resize itself — not a user selection. Ignore it so
-  // resizing does not select the whole row/column and scroll to the far
-  // corner (~1M index).
   function wasJustResized() {
     return !!(window.__GB_SHEET_RESIZED_AT && (Date.now() - window.__GB_SHEET_RESIZED_AT) < 400);
   }
@@ -84,14 +79,12 @@
     const h = e.target;
     if (!g || !g.headerRow || !h || h.tagName !== "DIV") return;
     if (h.classList && (h.classList.contains("ss-sort-head") || h.classList.contains("ss-filter-head"))) return;
-    // Column header cells contain only the letter(s) as textContent
     const text = h.textContent || "";
     if (!/^[A-Z]+$/.test(text)) return;
     const col = colIdx(text);
     if (col < 0 || col >= g.totalCols) return;
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) {
-      // Multi-range selection: Ctrl+click on a header adds that column (#786).
       if (window.SheetAdvanced && window.SheetAdvanced.addRange) {
         window.SheetAdvanced.addRange(0, col, g.totalRows - 1, col);
       }
@@ -105,13 +98,10 @@
     if (wasJustResized()) return;
     const g = grid();
     const t = e.target;
-    // Only the row-number gutter is a row selector — plain data cells must NOT
-    // select a whole row, even though they also carry a `data-row` attribute.
     if (!isRowHeader(t)) return;
     const row = parseInt(t.dataset.row, 10);
     if (isNaN(row)) return;
     if (e.ctrlKey || e.metaKey) {
-      // Multi-range selection: Ctrl+click on a header adds that row (#786).
       if (window.SheetAdvanced && window.SheetAdvanced.addRange) {
         window.SheetAdvanced.addRange(row, 0, row, g.totalCols - 1);
       }

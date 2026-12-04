@@ -1,12 +1,5 @@
 "use strict";
 
-// GB Desktop Shortcuts (#1188): drag a file from the Drive app onto the
-// desktop to create a <name>.shortcut icon. Each user gets an isolated
-// desktop (store keyed by the signed-in identity). Double-click opens the
-// target file's folder in Drive; right-click offers Open / Remove.
-//
-// Storage: localStorage["gb-desktop-icons:<userKey>"] as
-//   [{ id, kind:"shortcut", name, path, bucket, x, y }, …]
 
 window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
 
@@ -25,7 +18,7 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
         );
         if (payload && payload.sub) return String(payload.sub);
       }
-    } catch (e) { /* fall through */ }
+    } catch (e) {   }
     return "local";
   }
 
@@ -46,7 +39,6 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
     try {
       localStorage.setItem(storeKey(), JSON.stringify(items));
     } catch (e) { window.gbLogError ? gbLogError(e, "writeItems") : console.error("writeItems", e); }
-    // Stamp + push-through so other devices converge (#1159).
     var latest = readItems();
     if (mod.syncToDrive) {
       latest.forEach(function (i) { if (!i.updatedAt) i.updatedAt = Date.now(); });
@@ -70,7 +62,6 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
     return stem + "-" + n + ".shortcut";
   }
 
-  // ── Rendering ────────────────────────────────────────────────
 
   function fileGlyph(name) {
     var ext = (name.match(/\.([a-z0-9]+)\.shortcut$/i) || [])[1] || "";
@@ -134,7 +125,6 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
     renderAll();
   }
 
-  // ── Context menu ─────────────────────────────────────────────
 
   function closeMenus() {
     document.querySelectorAll(".gb-dicon-menu").forEach(function (m) { m.remove(); });
@@ -163,7 +153,6 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
     }, 0);
   }
 
-  // ── Drag & drop ──────────────────────────────────────────────
 
   function makeDraggable(el, item) {
     el.draggable = true;
@@ -198,8 +187,6 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
       var r = Math.round((i.y - grid.originY) / grid.cellH);
       (taken[c] = taken[c] || {})[r] = true;
     });
-    // Also avoid cells covered by desktop widgets so shortcuts stay
-    // clickable underneath nothing.
     if (layer && layer.parentElement) {
       layer.parentElement.querySelectorAll(".gb-widget").forEach(function (w) {
         var wr = w.getBoundingClientRect();
@@ -219,7 +206,6 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
     for (; rr < 40; rr++) {
       if (!(taken[col] && taken[col][rr])) break;
     }
-    // Column full: walk columns rightwards until a free cell exists.
     while (taken[col] && taken[col][rr]) {
       col++;
       rr = Math.max(0, row);
@@ -265,12 +251,10 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
     if (node) node.classList.add("selected");
   }
 
-  // ── Cross-device sync (#1159): Desktop/.gbdesktop.json in user Drive ──
 
   var SYNC_PATH = "Desktop/.gbdesktop.json";
   var syncTimer = null;
 
-  // Kept local: always sends Content-Type and skips the runtime token source.
   function authHeaders() {
     var h = { "Content-Type": "application/json" };
     try {
@@ -306,15 +290,12 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
           content: JSON.stringify(readItems()),
         }),
       }).catch(function (err) {
-        /* Best-effort desktop shortcuts persistence. */
         console.debug("[gb-desktop-shortcuts] Persist failed:", err);
       });
     }, 1500);
   };
 
   mod.syncFromDrive = function () {
-    // The desktop manifest is optional. Check the folder first so a fresh
-    // account does not generate an expected-but-noisy 404 from /read.
     return fetch("/api/files/list?scope=user&path=" + encodeURIComponent("Desktop"), {
       method: "GET",
       headers: authHeaders(),
@@ -342,7 +323,6 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
       .catch(function () { return false; });
   };
 
-  // ── Init ─────────────────────────────────────────────────────
 
   mod.init = function (workspaceEl) {
     if (layer) return;
@@ -354,7 +334,6 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
     layer.className = "gb-desktop-icons";
     host.insertBefore(layer, host.firstChild);
 
-    // Accept drops from the Drive app (and moves of our own icons).
     host.addEventListener("dragover", function (e) {
       if (e.dataTransfer.types.indexOf("application/x-gb-drive-file") !== -1 ||
           e.dataTransfer.types.indexOf("application/x-gb-desktop-icon") !== -1) {
@@ -366,7 +345,6 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
     });
     host.addEventListener("drop", handleDrop);
 
-    // Deselect when clicking empty desktop.
     host.addEventListener("click", function (e) {
       if (e.target === host || e.target === layer) {
         layer.querySelectorAll(".gb-desktop-icon.selected")
@@ -374,13 +352,9 @@ window.GBDesktopShortcuts = window.GBDesktopShortcuts || {};
       }
     });
 
-    // Per-user isolation: reload the layer when auth identity changes.
     window.addEventListener("gb:auth:login", renderAll);
     window.addEventListener("gb:auth:logout", renderAll);
 
     renderAll();
-    // Do not probe Drive during desktop boot. Drive may be unavailable in
-    // local/offline mode; local shortcuts remain functional and are synced
-    // after a user changes one.
   };
 })(window.GBDesktopShortcuts);

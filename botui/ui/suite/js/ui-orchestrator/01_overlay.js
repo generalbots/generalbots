@@ -1,12 +1,3 @@
-/**
- * GBUiOrchestrator — Agentic UI driver.
- *
- * Executes validated UI plans (message_type 9) with visible animation:
- * ghost cursor, focus rings, typing effects, click pulses, and a step
- * checklist in the chat window. Generic across all suite apps: fields are
- * resolved by data-gb-field attribute, label text, placeholder or name —
- * never by hardcoded IDs.
- */
 (function (window, document) {
   "use strict";
   if (window.GBUiOrchestrator) return;
@@ -17,9 +8,6 @@
   var STEP_TIMEOUT_MS = 8000;
   var TYPE_DELAY_MS = 45;
 
-  /* ------------------------------------------------------------
-     Animation primitives
-     ------------------------------------------------------------ */
 
   function ensureOverlay() {
     if (ghostCursor) return;
@@ -89,9 +77,6 @@
     setTimeout(function () { el.style.boxShadow = original; }, 1200);
   }
 
-  /* ------------------------------------------------------------
-     DOM resolution (generic across all apps)
-     ------------------------------------------------------------ */
 
   function normalize(text) {
     return (text || "").toLowerCase().replace(/\s+/g, " ").trim();
@@ -102,8 +87,6 @@
     var t = normalize(target);
     var label = normalize(el.getAttribute("data-gb-field"));
     if (label && (label === t || label.indexOf(t) !== -1)) return true;
-    // Locale-independent automation alias: visible labels/aria-labels may be
-    // translated, but chat-driven UI plans use one stable English field name.
     var alias = normalize(el.getAttribute("data-gb-field-alias"));
     if (alias && (alias === t || alias.indexOf(t) !== -1)) return true;
     var aria = normalize(el.getAttribute("aria-label"));
@@ -185,10 +168,6 @@
   };
 
   function clickableText(el) {
-    // Whitespace-only textContent (newlines from an SVG icon) is truthy, so the
-    // || chain stopped there and every icon-only button — title="Merge Cells",
-    // no aria-label, only an <svg> child — became invisible to findClickable
-    // (#2155: "Click 'Merge cells' — element not found").
     var text = normalize(el.textContent || "");
     if (text) return text;
     var value = normalize(el.value || "");
@@ -245,9 +224,6 @@
     return t.length > 0 && t.length < 120 ? t : null;
   }
 
-  /* ------------------------------------------------------------
-     Step execution
-     ------------------------------------------------------------ */
 
   function reportStep(text, status) {
     var evt = new CustomEvent("gb:ui-step", {

@@ -1,18 +1,10 @@
 "use strict";
-/**
- * 06a_drive_actions.js - Drive file actions: context menu, rename,
- * download, delete, preview, search.
- * Shell rendering, upload and folder creation in 06b_drive_shell.js.
- *
- * Reads shared state from window.GBDrive (set by 06_drive.js).
- */
 (function () {
     var A = window.GBAssistant;
     var D = window.GBDrive;
     if (!D) { console.error("[drive] 06_drive.js not loaded"); return; }
     var esc = D.esc;
 
-    /* ---- Context menu ---- */
     D.showCtxMenu = function (evt, path, name, isDir, opts) {
         var trigger = evt.currentTarget;
         if (D.ctxTrigger === trigger) { D.closeCtx(true); return; }
@@ -25,7 +17,6 @@
 
         var pt = document.documentElement.lang.toLowerCase().startsWith("pt");
         var items = [];
-        /* "Usar numa conversa" action: attach this file to the chat composer */
         if (!isDir && !opts.noUseInChat) {
             items.push({ label: pt ? "Usar numa conversa" : "Use in a conversation", icon: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", action: "use-in-chat" });
         }
@@ -47,10 +38,8 @@
         D.ctxEl.innerHTML = html;
         document.body.appendChild(D.ctxEl);
 
-        /* Client coordinates are divided by the app zoom: left/top are CSS pixels. */
         var zoom = window.GBZoom ? window.GBZoom.factor() : 1;
         var anchor = trigger.getBoundingClientRect();
-        /* The menu hangs 2px past the trigger's right edge, 32px below its top. */
         var x = anchor.right / zoom + 2;
         var y = anchor.top / zoom + 32;
         var w = D.ctxEl.offsetWidth;
@@ -79,7 +68,6 @@
         D.ctxEl.querySelector("button").focus();
     };
 
-    /* ---- Inline rename ---- */
     function startRename(path, oldName) {
         var row = document.querySelector('.gb-drv-row[data-path="' + CSS.escape(path) + '"]');
         if (!row) return;
@@ -103,7 +91,6 @@
                 nameCell.textContent = original;
                 return;
             }
-            /* Check for duplicate name */
             var exists = D.files.some(function (f) {
                 return f.path !== path && (f.name || "").toLowerCase() === val.toLowerCase();
             });
@@ -148,7 +135,6 @@
           });
     }
 
-    /* ---- Download ---- */
     function downloadFile(path, name) {
         A.apiFetch(D.API + "/download-binary", {
             method: "POST",
@@ -176,7 +162,6 @@
         });
     }
 
-    /* ---- Delete (inline confirmation) ---- */
     function confirmDelete(path, name) {
         var row = document.querySelector('.gb-drv-row[data-path="' + CSS.escape(path) + '"]');
         if (!row) return;
@@ -229,10 +214,7 @@
         if (cancelBtn) cancelBtn.focus();
     }
 
-    /* ---- Preview (reuses 13_attachpanel.js) ---- */
     D.previewFile = function (path, name) {
-        /* Inbox files use the attachment preview endpoint which knows
-           the bot's Drive layout. Regular files use download-inline. */
         var isInbox = D.inboxMode || (path && path.indexOf("inbox/") >= 0);
         if (isInbox && typeof A.makeAttachClickable === "function") {
             if (typeof A.closeAttachPanel === "function") A.closeAttachPanel();
@@ -272,18 +254,9 @@
         });
     };
 
-    /* ---- Use file in conversation (item 4) ---- */
     function useFileInChat(path, name) {
         var MAX_ATTACH = 50 * 1024 * 1024;
         D.showToast(A.t("drive.fetching", "Carregando arquivo..."));
-        /* Inbox files live in the bot's Drive layout (resolved by the server
-           via bot_drive_location). The generic /api/files/download-binary with
-           scope "bot" does NOT resolve that layout, so inbox downloads must
-           use the preview endpoint that does (/api/chat/attachments/preview).
-           For binary types (PDF, images) it returns raw bytes; for text/office
-           types it returns HTML, but the blob still works as a chat attachment
-           since the server re-reads the inbox copy on send. User-scope files
-           use the standard download-binary endpoint. */
         var isInbox = D.inboxMode || (path && path.indexOf("inbox/") >= 0);
         var fetchPromise;
         if (isInbox) {
@@ -319,11 +292,9 @@
             try { file = new File([blob], name, { type: blob.type }); }
             catch (e) { file = blob; file.name = name; file.size = blob.size; }
             A.pendingFiles.push(file);
-            /* Switch to chat and trigger chip rendering */
             A.switchView("chat");
             useFileInChat._renderChips();
             D.showToast(A.t("drive.attached", "Arquivo anexado à conversa"));
-            /* Focus the input */
             var inp = document.getElementById("gbInputDock") || document.getElementById("gbInputEmpty");
             if (inp) inp.focus();
         }).catch(function (e) {
@@ -352,7 +323,6 @@
     };
     D.useFileInChat = useFileInChat;
 
-    /* ---- Inbox files (chat attachments from conversation history) ---- */
     D.collectInboxFiles = function () {
         return A.apiFetch("/api/chat/history/sessions?limit=50&bot_name=" +
             encodeURIComponent(A.botName || "default"))
@@ -397,7 +367,6 @@
         });
     };
 
-    /* ---- Search ---- */
     D.searchFiles = function (query) {
         D.searching = true;
         var request = D.listRequest = (D.listRequest || 0) + 1;

@@ -1,17 +1,3 @@
-/**
- * Slides table & media authoring — offline test harness (#2487).
- * Run with: node botui/ui/suite/tests/webtest-slides-table.js
- *
- * Self-contained plain-Node harness mirroring webtest-sheet-a11y/00_harness.js.
- * The real shipped modules are evaluated in a vm sandbox with stubbed
- * window/document/gbT and a fake host; no production file is modified.
- *
- * Two modules hide their helpers inside an IIFE. To reach those genuine
- * function bodies (not copies) the harness appends ONE export statement to an
- * in-memory copy of the source. 10_table.js proves that removing that single
- * statement reproduces the shipped source byte-for-byte, so no production
- * logic is fabricated or rewritten.
- */
 "use strict";
 
 var fs = require("fs");
@@ -60,7 +46,6 @@ function silentConsole() {
   return { log: function () {}, warn: function () {}, error: function () {} };
 }
 
-/* Append a single export line inside the IIFE; never touch a function body. */
 function instrument(source, marker, exportStatement) {
   if (source.split(marker).length !== 2) throw new Error("instrumentation marker is not unique");
   if (source.indexOf(exportStatement) !== -1) throw new Error("export already present in shipped source");
@@ -71,7 +56,6 @@ function stripInstrumentation(instrumented, marker, exportStatement) {
   return instrumented.replace(exportStatement + "\n  " + marker, marker);
 }
 
-/* Minimal DOM node with the operations the bulk helpers actually call. */
 function fakeNode(attrs) {
   var node = {
     attrs: attrs || {},
@@ -136,8 +120,6 @@ function fakeDocument() {
   };
 }
 
-/* The 41_stm_table_model.js module only binds window.SlidesTableMedia on load;
- * DOM is referenced lazily by tableRender() which these tests never call. */
 function loadTableModel() {
   var source = readFile(MODEL_REL);
   var sandbox = { window: {}, document: {}, console: silentConsole() };
@@ -145,8 +127,6 @@ function loadTableModel() {
   return { stm: sandbox.window.SlidesTableMedia, source: source };
 }
 
-/* The 42 editor binds document listeners at load unless readyState is
- * "loading"; the stub keeps bind() dormant while exposing the real functions. */
 function loadEditor(modelStm) {
   var source = readFile(EDITOR_REL);
   var instrumented = instrument(source, EDITOR_MARKER, EDITOR_EXPORT);
@@ -170,7 +150,6 @@ function loadEditor(modelStm) {
   };
 }
 
-/* Fake outline host: O.slides() is derived from the rail, as soSlides() does. */
 function makeOutlineHost(indices) {
   var rail = fakeNode();
   var thumbs = (indices || [0, 1, 2]).map(function (index) {

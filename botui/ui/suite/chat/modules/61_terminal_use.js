@@ -1,5 +1,3 @@
-/* Computer Use — consent-gated terminal actions (GB7-20): the backend runs
- * approved commands in a sandboxed shell and returns stdout/stderr. */
 "use strict";
 
 (function () {
@@ -55,7 +53,6 @@
 
     cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("clock", 16) : "") + '</span> <span data-i18n="chat-str-recording-approval"></span></div>';
 
-    // #1645 — approval is a server-side consent record bound to the action id.
     try {
       await postJson("/api/computer/actions/" + encodeURIComponent(action.action_id) + "/approve", {
         action_id: action.action_id,
@@ -78,7 +75,6 @@
       session_id: (ChatState && ChatState.currentSessionId) || "",
     })
       .then(function (response) {
-        // The executor returns the recorded action: {status, result:{...}}.
         var result = response.result || response;
         if (result.status === "failed" || result.status === "error") {
           cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</span> <span>' +
@@ -97,7 +93,6 @@
         outcomeDiv.innerHTML = '<span aria-hidden="true">' + statusIcon + '</span> <span>Exit code: ' + exitCode + '</span>';
         cardEl.appendChild(outcomeDiv);
         if (output.trim()) cardEl.appendChild(renderTerminalOutput(output.substring(0, 5000)));
-        // #1677 — let the user continue the run's shell interactively.
         var takeoverRow = document.createElement("div");
         takeoverRow.className = "gb-takeover-row";
         var takeoverBtn = document.createElement("button");
@@ -126,7 +121,6 @@
   }
 
   function sendTerminalResult(actionId, result) {
-    // The card shows the outcome; clear the model watchdog now.
     if (typeof clearChatPending === "function") clearChatPending();
     if (typeof hideThinkingIndicator === "function") hideThinkingIndicator();
     if (actionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(actionId)) {
@@ -139,7 +133,7 @@
           ? { "Content-Type": "application/json", Authorization: "Bearer " + token }
           : { "Content-Type": "application/json" },
         body: JSON.stringify(result),
-      }).catch(function () { /* the chat frame below is the fallback */ });
+      }).catch(function () {   });
     }
     if (ChatState && ChatState.ws && ChatState.ws.readyState === WebSocket.OPEN) {
       ChatState.ws.send(JSON.stringify({
@@ -208,14 +202,11 @@
 
     body.appendChild(card);
     pane.appendChild(wrap);
-    // The turn is now waiting for the user's decision, not for the model.
     if (typeof clearChatPending === "function") clearChatPending();
     if (typeof hideThinkingIndicator === "function") hideThinkingIndicator();
     if (typeof scrollToBottom === "function") scrollToBottom(true);
   });
 
-  // Replay the server-side action queue as ws frames. Hidden/in-flight polls
-  // skip; the slow cadence avoids forced layout per consent card.
   var POLL_MS = 10000, polling = false;
   function pollPendingTerminal() {
     if (document.hidden || polling) return;
@@ -223,10 +214,6 @@
     if (!pc || pc.agent_backend_unavailable) return;
     var sid = window.ChatState && ChatState.currentSessionId;
     if (!sid) return;
-    // #2945 — use the canonical admin accessor (SSO/localStorage token), not
-    // the chat-only one. The central fetch interceptor will not overwrite an
-    // Authorization header pre-set with a stale chat token, which 401s on the
-    // desktop shell even though the session gate passed.
     var token = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || "";
     polling = true;
     fetch("/api/computer/actions/pending?kind=terminal&session_id=" + encodeURIComponent(sid), {
@@ -244,11 +231,9 @@
           }));
         });
       })
-      .catch(function () { /* offline: nothing to collect */ })
+      .catch(function () {   })
       .then(function () { polling = false; });
   }
-  // #2943 — arm through the shared session gate; it owns the one sign-in hint
-  // and arms nothing without a token. The helper loads lazily on chat tabs.
   var armed = false;
   function armPendingPoll() {
     var s = window.GBCollabPollScheduler;
@@ -266,7 +251,6 @@
   }
   armPendingPoll();
 
-  // #1645 — taskbar entry point for the last 50 commands.
   function ensureAuditButton() {
     if (document.getElementById("gbTerminalAuditBtn")) return;
     var host = document.querySelector(".taskbar-tray");

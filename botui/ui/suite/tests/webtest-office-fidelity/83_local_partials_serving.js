@@ -1,18 +1,3 @@
-/**
- * #2935 criterion 3 (fix half) — offline, deterministic guard that the ten
- * Settings partials are served from botui's own `ui/` tree instead of being
- * proxied to botserver's `BOTUI_PATH`. Guard 77 still pins the route
- * registration and the packaging chain; this guard pins the NEW behaviour at
- * the point where it was lost: `proxy_api` must consult the local static
- * helper *before* it builds a backend URL, while `/api/*` and `/ws` must stay
- * proxied exactly as before.
- *
- * Non-vacuity: every case is a targeted mutation of `local_static.rs` or
- * `proxy.rs` — drop `partials` from the allowlist, move the local call below
- * the backend URL, widen the allowlist to `/api` or `/ws`, drop a rejection
- * case, or remove the runner registration. No browser, server, cargo, network
- * or commit. The driver owns issue closure and host re-UAT after CI deploy.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -31,7 +16,6 @@ function notContains(src, needle, msg) {
   h.assert(src.indexOf(needle) === -1, (msg || "source must not contain") + " <" + needle + ">");
 }
 
-/** Drop `//` and `//!` comment lines so prose cannot satisfy or fail a code check. */
 function codeOnly(src) {
   return src
     .split("\n")
@@ -43,7 +27,6 @@ function countIn(src, needle) {
   return src.split(needle).length - 1;
 }
 
-/** Extract the quoted members of `const NAME: &[&str] = &[ ... ];`. */
 function arrayMembers(src, name) {
   var marker = "const " + name + ": &[&str] = &[";
   var start = src.indexOf(marker);
@@ -66,7 +49,6 @@ function arrayMembers(src, name) {
   return members;
 }
 
-/** Verbatim body of a named Rust function (brace-balanced from its signature). */
 function functionBody(src, signature) {
   var start = src.indexOf(signature);
   h.assert(start !== -1, "missing function <" + signature + ">");
@@ -83,8 +65,6 @@ function functionBody(src, signature) {
   h.assert(false, "unbalanced body for <" + signature + ">");
 }
 
-// (1) The local helper is wired into the proxy and wins before any backend URL
-// is built. This is the single point where the old BOTUI_PATH dependency lived.
 h.staticTest("#2935 proxy_api serves local suite assets before building a backend URL", function () {
   var local = h.readRepo(LOCAL);
   var proxy = h.readRepo(PROXY);
@@ -102,7 +82,6 @@ h.staticTest("#2935 proxy_api serves local suite assets before building a backen
   h.assert(proxy.indexOf("return local;") > atCall && proxy.indexOf("return local;") < atBackend,
     "a local hit must return immediately, before any proxy request is made");
 
-  // The proxy's own contract is unchanged for everything else.
   contains(proxy, "pub async fn proxy_api(", "proxy_api still exists");
   var apiRouter = functionBody(ui, "fn create_api_router() -> Router<AppState>");
   var wsRouter = functionBody(ui, "fn create_ws_router() -> Router<AppState>");
@@ -116,8 +95,6 @@ h.staticTest("#2935 proxy_api serves local suite assets before building a backen
     "the historical partial route registrations still exist in both branches");
 });
 
-// (2) The allowlist is narrow: only the four static-suffix suite segments,
-// never /api, /ws or /cloud. Mutations that widen it are caught here.
 h.staticTest("#2935 local serving is restricted to static suite suffixes, never /api or /ws", function () {
   var local = h.readRepo(LOCAL);
   var segments = arrayMembers(local, "LOCAL_SEGMENTS");
@@ -138,17 +115,12 @@ h.staticTest("#2935 local serving is restricted to static suite suffixes, never 
   contains(gate, "Method::GET", "only GET requests are eligible");
   contains(gate, "Method::HEAD", "HEAD requests are eligible");
   contains(gate, 'strip_prefix("/suite/")', "the path must be under /suite/");
-  // #2471 — the top-level /suite/partials/<file> nest is also served locally;
-  // the predicate resolves `kind` from either the second or the first segment,
-  // then enforces the same allowlist. See 99_monitoring_partials_route.js.
   contains(gate, "(_, Some(segment)) if LOCAL_SEGMENTS.contains(&segment)",
     "the segment allowlist must be enforced on the nested shape");
   contains(gate, "is_safe_relative_path(rest)", "traversal must be rejected before any file lookup");
   contains(gate, "STATIC_SUFFIXES.iter().any", "a static extension must be required");
 });
 
-// (3) Local serving really reads botui's ui/ tree (ServeDir / embedded Assets)
-// and never reaches for botserver's BOTUI_PATH or its HTTP client.
 h.staticTest("#2935 local helper reads botui/ui directly via ServeDir or embedded Assets", function () {
   var local = h.readRepo(LOCAL);
   contains(local, "ServeDir::new(root)", "dev builds serve through ServeDir");
@@ -165,8 +137,6 @@ h.staticTest("#2935 local helper reads botui/ui directly via ServeDir or embedde
   notContains(code, "proxy_api", "the local helper must not re-enter the proxy");
 });
 
-// (4) Non-vacuity of the classifier: its own unit tests must explicitly pin
-// the proxied surfaces so a future widening of the allowlist is visible.
 h.staticTest("#2935 local classifier unit tests pin /api, /ws and /cloud as proxied", function () {
   var local = h.readRepo(LOCAL);
   var body = functionBody(local, "fn api_ws_cloud_and_writes_are_never_locally_served()");
@@ -182,7 +152,6 @@ h.staticTest("#2935 local classifier unit tests pin /api, /ws and /cloud as prox
   contains(disk, "is_none()", "a local miss must fall through to the backend");
 });
 
-// (5) Guard hygiene: registered in the harness and under the file-size cap.
 h.staticTest("#2935 local-serving guard is registered in the harness and stays focused", function () {
   var src = h.readRepo(GUARD);
   h.assert(src.length > 4000, "guard must be a non-trivial assertion set");

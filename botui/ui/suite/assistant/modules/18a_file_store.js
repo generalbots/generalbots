@@ -1,24 +1,4 @@
 "use strict";
-/**
- * 18a_file_store.js - Where the files the assistant made live, and what can
- * be done with them.
- *
- * Two places hold them:
- * - the conversation's workspace on the Virtual Machine, read through
- *   GET /api/agent/vm/file?conversation_id=&path=output/<name>&raw=1 (bytes)
- *   or &preview=1 (office packages rendered as script-free HTML);
- * - the Drive copy, `<bot>.gbdrive/conversations/<folder>/<name>`, listed by
- *   GET /api/agent/drive/conversations (each folder with its conversation id,
- *   title and files) and read with GET /api/agent/drive/file?path=<relative
- *   to .gbdrive>&raw=1 or &preview=1. A server without those endpoints (404)
- *   is read the older way: GET /api/files/list?scope=bot&path= and
- *   POST /api/files/download-binary, with the folder matched to a
- *   conversation by its name (title slug, or `<slug>-<first 8 characters of
- *   the conversation id>`).
- *
- * Saving to Drive is POST /api/agent/drive/save { conversation_id, files }.
- * The panel (18_file_panel.js) and the Drive tab (06d) both use this.
- */
 (function () {
     var A = window.GBAssistant;
     var F = A.files = A.files || {};
@@ -64,11 +44,9 @@
         return e;
     }
 
-    /* `vmfile:<conversation>/output/<name>`; a link without a conversation
-       (`vmfile:output/<name>`) belongs to the open one. */
     F.parseLink = function (href) {
         var value = String(href || "").replace(/^vmfile:/i, "");
-        try { value = decodeURIComponent(value); } catch (e) { /* keep as sent */ }
+        try { value = decodeURIComponent(value); } catch (e) {   }
         var slash = value.indexOf("/");
         var head = slash === -1 ? "" : value.slice(0, slash);
         var local = !head || head === "output" || head === "program" || head === "data";
@@ -107,8 +85,6 @@
         });
     }
 
-    /* The bytes: the workspace first; when the Virtual Machine is off (409)
-       or no longer has it (404), the Drive copy. */
     F.fetchBlob = function (src) {
         if (src.kind === "drive") { return driveBlob(src); }
         return A.apiFetch(F.vmUrl(src, "raw")).then(function (r) {
@@ -122,8 +98,6 @@
         });
     };
 
-    /* Office packages preview from the workspace, or from a Drive copy the
-       server can render; the older Drive read has no preview. */
     function previewItem(src) { return src.kind === "drive" ? src : src.driveCopy; }
     F.canPreviewOffice = function (src) {
         var item = previewItem(src);
@@ -138,7 +112,6 @@
         });
     };
 
-    /* ---- Drive copies ---- */
     F.driveRoot = function () { return (A.botName || "default") + ".gbdrive/conversations"; };
 
     function list(path) {
@@ -148,8 +121,6 @@
         }).then(function (items) { return Array.isArray(items) ? items : []; });
     }
 
-    /* Same rule as the server's folder name: ASCII letters and digits kept,
-       separators folded into one dash, at most 60 characters. */
     F.slug = function (text) {
         var out = "";
         String(text || "").trim().split("").some(function (ch) {
@@ -160,8 +131,6 @@
         return out.replace(/^-+|-+$/g, "");
     };
 
-    /* Which conversation a folder belongs to: `<slug>-<id8>` and
-       `conversation-<id8>` name it exactly; a bare slug matches a title. */
     F.folderSession = function (folder) {
         var name = String(folder || "");
         var sessions = A.sessions || [];
@@ -189,7 +158,6 @@
     var cache = null;
     F.invalidateFolders = function () { cache = null; };
 
-    /* The server's own list; null when this server does not have it. */
     function serverFolders() {
         return A.apiFetch("/api/agent/drive/conversations").then(function (r) {
             if (r.status === 404 || r.status === 405) { return null; }
@@ -221,7 +189,6 @@
         });
     }
 
-    /* Every conversation folder with its files, read at most every 30 s. */
     F.conversationFolders = function (force) {
         if (!force && cache && Date.now() - cache.at < 30000) { return cache.promise; }
         var promise = serverFolders().then(function (groups) { return groups || listedFolders(); }).then(function (groups) {
@@ -235,9 +202,6 @@
         return promise;
     };
 
-    /* The Drive copy of a workspace file: same name, in this conversation's
-       folder when one is known, otherwise the only folder holding that name
-       whose conversation the server did not name. */
     F.findDriveCopy = function (src) {
         return F.conversationFolders().then(function (groups) {
             var holding = groups.map(function (g) {
@@ -272,7 +236,6 @@
         });
     };
 
-    /* ---- Leaving the app: the person's own Save dialog and programs ---- */
     function tauri() {
         var T = window.__TAURI_INTERNALS__;
         return T && typeof T.invoke === "function" ? T : null;
@@ -291,8 +254,6 @@
         return Promise.resolve(null);
     }
 
-    /* Resolves with the saved path (desktop), null when cancelled or in the
-       browser build. */
     F.saveBlob = function (blob, name) {
         var T = tauri();
         if (!T) { return anchorSave(blob, name); }
@@ -301,10 +262,6 @@
         });
     };
 
-    /* Opens the file with the program the computer uses for that type:
-       the desktop's open_download command when it has one (resolves with the
-       path it used, or true), otherwise a copy saved where the person
-       chooses and then opened. */
     F.openOutside = function (blob, name) {
         var T = tauri();
         if (!T) { return anchorSave(blob, name); }

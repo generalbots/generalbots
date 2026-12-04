@@ -1,7 +1,3 @@
-/**
- * RUNTIME #2533: pure focus/doc-id helpers, document-scoped persistence,
- * dialog shell, inspector render and delegated boot wiring (modules 84/90/91).
- */
 "use strict";
 
 var h = require("./00_harness");

@@ -1,15 +1,3 @@
-/**
- * Slides delivery mode — offline test harness (#2432).
- * Run with: node botui/ui/suite/tests/webtest-slides-delivery.js
- *
- * Shared harness: counters, assertions, VM module loading and report. Mirrors
- * webtest-slides-diagram/00_harness.js. The eight real shipped delivery IIFEs
- * are loaded into ONE sandbox so they share `window.GBSlidesDelivery` exactly
- * as they do in slides.html. Only genuine exported helpers are exercised;
- * DOM-bound navigation/status primitives are replaced with controllable stubs
- * so the shipped pure logic can be driven offline. DOM-only render paths are
- * covered by labelled STATIC source assertions in 10_delivery.js.
- */
 "use strict";
 
 var fs = require("fs");
@@ -158,8 +146,6 @@ function loadModules() {
   });
 
   var D = windowStub.GBSlidesDelivery;
-  // Deterministic ids and observable, DOM-free navigation/status primitives.
-  // The real logic of every tested helper remains the shipped implementation.
   D.uid = function (prefix) { uid += 1; return (prefix || "delivery") + "_" + uid; };
   D.slideCount = function () { return state.slideCount; };
   D.currentSlide = function () { return state.current; };

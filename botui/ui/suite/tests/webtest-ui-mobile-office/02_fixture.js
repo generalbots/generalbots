@@ -1,12 +1,3 @@
-/**
- * Deterministic sandbox factory for the #2515 shipped mobile IIFEs.
- *
- * Both real IIFEs are loaded UNMODIFIED into one vm context; each self-gates on
- * its own app root. Stubs cover window/document/gbT/localStorage/matchMedia/
- * visualViewport/PointerEvent/getComputedStyle plus a queueable timer clock,
- * a fixed Date.now and a deterministic uid. Fixtures only feed the shipped
- * code and observe what it does.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -70,7 +61,6 @@ function slidesApp(doc, opts) {
   return refs;
 }
 
-/** Build a fresh phone/desktop fixture and execute the shipped IIFEs in it. */
 function create(opts) {
   opts = opts || {};
   var apps = opts.apps || ["docs", "slides"];
@@ -79,8 +69,6 @@ function create(opts) {
   var refs = {};
   if (apps.indexOf("docs") >= 0) refs.docs = docsApp(doc);
   if (apps.indexOf("slides") >= 0) refs.slides = slidesApp(doc, opts);
-  /* Element fixtures are built with dom.el (no owner); link them now so the
-   * shipped focus() calls update document.activeElement as in a real DOM. */
   dom.walk(doc.body, function (node) { node._ownerDoc = doc; });
 
   var store = {};

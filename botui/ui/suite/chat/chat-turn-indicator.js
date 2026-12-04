@@ -1,14 +1,3 @@
-/* Chat turn progress element (#2098) — DOM and elapsed timer only.
- *
- * The state machine (chat-turn-state.js) decides WHEN the element is visible;
- * this module owns WHAT it looks like and where it lives. It is scoped to the
- * pane that owns the turn: the stock pane is #messages, a parallel conversation
- * tab renders into its own .chat-pane-messages. Querying the document globally
- * leaked tab A's spinner into tab B.
- *
- * Dependency-free on purpose: loaded by the chat partial and by the
- * zero-dependency DOM test (botui/tests/chat_turn_state.test.js).
- */
 var GBTurnIndicator = (function () {
   "use strict";
 
@@ -19,7 +8,7 @@ var GBTurnIndicator = (function () {
         var value = window.i18n.t(key);
         return value === key ? fallback : value;
       }
-    } catch (e) { /* i18n unavailable */ }
+    } catch (e) {   }
     return fallback;
   }
 
@@ -51,9 +40,6 @@ var GBTurnIndicator = (function () {
     return el;
   }
 
-  /* A provider that is slow (or queued behind a 429) leaves the turn on
-   * "Thinking…" with only a rising counter, which reads like a frozen UI.
-   * Past this many seconds the indicator says so and points at Stop. */
   var SLOW_AFTER_S = 30;
 
   function build() {
@@ -112,7 +98,6 @@ var GBTurnIndicator = (function () {
       el = build();
       box.appendChild(el);
     } else if (box.lastElementChild !== el) {
-      // Keep the indicator at the live edge, after any streamed content.
       box.appendChild(el);
     }
     turn.el = el;
@@ -174,9 +159,6 @@ var GBTurnIndicator = (function () {
     }
   }
 
-  /* The timer outlives the DOM node: a streaming turn hides the spinner but
-   * must still notice a provider that stalls mid-answer. `onStall` runs once
-   * the turn has seen no frame for `stallMs`. */
   function startTimer(turn, stallMs, onStall) {
     stopTimer(turn);
     turn.timer = setInterval(function () {
@@ -192,15 +174,11 @@ var GBTurnIndicator = (function () {
 
   function scroll() {
     try {
-      // #2163 — the send path already pinned the view and a reader who scrolled
-      // up must keep their place, so this only follows the live edge when the
-      // reader is already there. Instant, never smooth: a second animation on
-      // top of the send pin read as the chat jumping.
       var cs = window.ChatState || {};
       if (cs.isUserAtBottom === false) return;
       if (typeof window.scrollToBottom === "function") window.scrollToBottom(false);
       if (typeof window.scheduleScrollbarMarkers === "function") window.scheduleScrollbarMarkers();
-    } catch (e) { /* transcript not mounted */ }
+    } catch (e) {   }
   }
 
   return {

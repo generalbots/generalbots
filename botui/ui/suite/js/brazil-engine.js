@@ -1,18 +1,4 @@
 "use strict";
-/* BrazilEngine — Brazilian payroll, tax, banking primitives.
- *
- * Implements 2026 rules (approximations — always verify with current legislation):
- *   - INSS: progressive brackets (8%, 9%, 11%, 12%, 14%) up to ceiling
- *   - IRRF: progressive monthly brackets (exempt, 7.5%, 15%, 22.5%, 27.5%)
- *   - FGTS: 8% of gross salary (employer deposit)
- *   - 13th salary: INSS + IRRF separate
- *   - Férias: 1/3 constitucional
- *   - Vale-transporte: 6% discount optional
- *   - Pix: BR Code / EMV string generation (with CRC16-CCITT)
- *   - CPF/CNPJ: validate + format + generate (test data only)
- *
- * Public: window.BrazilEngine
- */
 (function (window) {
 
   const INSS_BRACKETS_2024 = [

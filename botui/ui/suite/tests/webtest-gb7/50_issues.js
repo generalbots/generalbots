@@ -1,7 +1,3 @@
-/**
- * webtest_gb7 — issue coverage, drive checks and size guards
- * Split from webtest_gb7.js for #1731; keeps the original test order.
- */
 "use strict";
 
 const {
@@ -12,9 +8,6 @@ const {
   memoryStorage,
 } = require("./00_harness");
 
-// ═══════════════════════════════════════════════════════════════════
-// ISSUE COVERAGE (one test per open issue)
-// ═══════════════════════════════════════════════════════════════════
 
 test("ISSUE #1632: stored Vibe pins are dropped by the launcher", function () {
   var storage = memoryStorage();
@@ -133,8 +126,6 @@ test("ISSUE #1650: the epic definition of done is recorded", function () {
 });
 
 test("ISSUE #2354: model output is sanitized before any bubble innerHTML", function () {
-  // Stored XSS: a KB document, email, web page or prompt injection can make the
-  // model emit markup; it must never reach innerHTML with handlers or scripts.
   var sanitize = readFile("chat/chat-sanitize.js");
   assert(sanitize.indexOf("window.GBSanitize") !== -1, "sanitizer missing");
   ["script", "iframe", "object", "embed", "form"].forEach(function (tag) {
@@ -143,7 +134,6 @@ test("ISSUE #2354: model output is sanitized before any bubble innerHTML", funct
   assert(sanitize.indexOf("javascript|vbscript|livescript") !== -1 ||
     sanitize.indexOf("javascript") !== -1, "javascript: URLs not blocked");
 
-  // #2743 — the completed-message sink lives in the _b split, not _a_helpers.
   var message = readFile("chat/messages/50_message_b.js");
   assert(message.indexOf("parsed = GBSanitize.html(parsed)") !== -1,
     "completed-message path is unsanitized");
@@ -151,16 +141,12 @@ test("ISSUE #2354: model output is sanitized before any bubble innerHTML", funct
   assert(stream.indexOf("parsed = GBSanitize.html(parsed)") !== -1,
     "streaming path is unsanitized");
 
-  // Executing model-authored <script> is never correct.
   assert(readFile("chat/chat-render.js").indexOf("reexecuteScripts") === -1,
     "script re-execution must be gone");
   assert(message.indexOf("new Function(") === -1, "message path builds functions");
 
-  // Load order: the sanitizer must exist before its consumers.
   var chat = readFile("partials/chat.html");
   assert(chat.indexOf("chat/chat-sanitize.js") !== -1, "sanitizer not loaded");
-  // #2743 — chat-artifacts.js is boot-budget deferred, not in chat.html, so it
-  // always loads after the synchronous sanitizer script.
   assert(readFile("js/boot-budget.js").indexOf("chat/chat-artifacts.js") !== -1,
     "chat-artifacts.js must be deferred after the sanitizer");
   assert(chat.indexOf("chat/chat-sanitize.js") < chat.indexOf("messages/50_message_b.js"),
@@ -192,7 +178,6 @@ test("DRIVE: tabs are simplified to My Files, Shared, Connected and Public", fun
   var tabs = (html.match(/data-tab="([a-z]+)"/g) || []).map(function (entry) {
     return entry.split('"')[1];
   });
-  // `home` is legacy markup kept hidden; the shipped tabs are the visible set.
   var visible = tabs.filter(function (tab) { return tab !== "home"; });
   assert(visible.join(",") === "myfiles,branchdrive,shared,external,public",
     "unexpected tabs: " + visible.join(","));

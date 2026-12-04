@@ -1,7 +1,4 @@
 "use strict";
-/* Slides animation — transitions gallery panel (#2431).
- * Duration/direction/easing/advance, apply-to-all and per-slide override.
- * All strings via saT(); no native dialogs; focus-trapped, Esc to close. */
 
 (function (window) {
   var A = window.SlidesAnimation;

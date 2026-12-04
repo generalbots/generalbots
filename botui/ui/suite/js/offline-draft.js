@@ -1,22 +1,4 @@
 "use strict";
-/* GBOfflineDraft — client-side offline draft persistence + reconnect flush.
- *
- * No ServiceWorker needed: the app shell is served by botui, and this helper
- * only preserves *content* so an edit made while offline is never lost.
- *
- * Public API (window.GBOfflineDraft):
- *   save(key, content) -> bool   — persist a draft (localStorage, size-guarded)
- *   load(key) -> {t, c} | null   — read a draft back
- *   clear(key)                   — drop a draft
- *   has(key) -> bool             — is there a draft for this key?
- *   isOnline() -> bool           — navigator.onLine
- *   onReconnect(cb)              — run cb once when the browser comes back online
- *   showBanner(text)             — show the fixed offline banner
- *   hideBanner()                 — hide it
- *
- * Writes are wrapped in try/catch and a 4 MiB guard so a full browser never
- * throws; every call is safe to use unconditionally.
- */
 (function (window) {
   var PREFIX = "gb-offline-draft:";
   var MAX_BYTES = 4 * 1024 * 1024;

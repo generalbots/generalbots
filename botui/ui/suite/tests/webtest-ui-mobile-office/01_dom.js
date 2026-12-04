@@ -1,13 +1,3 @@
-/**
- * Minimal DOM stub for the #2515 shipped mobile IIFEs.
- *
- * Supports exactly the surface docs/19_mobile.js and slides/99_mobile.js use:
- * createElement, id/class attributes, classList.toggle(name, force), style
- * properties, style.setProperty/getPropertyValue, insertBefore, appendChild,
- * querySelector(All) including the two descendant selectors used by Slides,
- * contains, focus(options), getBoundingClientRect and listener dispatch.
- * DOM sentinels in tests are code-like tokens, never user-facing literals.
- */
 "use strict";
 
 function walk(root, fn) {
@@ -40,7 +30,6 @@ function matchesSimple(node, selector) {
   return false;
 }
 
-/** querySelectorAll with comma-separated selector lists (CSS standard). */
 function queryAll(root, selector) {
   return String(selector || "").split(",").reduce(function (out, part) {
     find(root, part, true).forEach(function (node) {

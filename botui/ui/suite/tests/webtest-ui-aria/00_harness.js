@@ -1,11 +1,3 @@
-/**
- * Suite UI a11y static audit — shared harness (#2331).
- * Run with: node botui/ui/suite/tests/webtest-ui-aria.js
- *
- * Self-contained plain-Node harness: counters, deterministic source walk,
- * assertion helpers and a report that keeps OBSERVED facts separate from
- * characterization locks and documented (unmet) criteria.
- */
 "use strict";
 
 var fs = require("fs");
@@ -43,7 +35,6 @@ function readSource(relPath) {
   return fs.readFileSync(path.join(SUITE_ROOT, relPath), "utf8");
 }
 
-/** Read a file rooted at the repository root (locale catalogs live in botlib). */
 function readRepo(relPath) {
   return fs.readFileSync(path.join(REPO_ROOT, relPath), "utf8");
 }
@@ -80,11 +71,6 @@ function setMetrics(observed) {
   metrics = observed;
 }
 
-/**
- * Register an acceptance criterion the static audit cannot prove shipped.
- * The assertion below only locks the *registration* invariant, so the gate
- * stays honest (FAIL 0) while the report names the remaining browser/AT work.
- */
 function gap(id, statement, reason) {
   GAPS.push({ id: id, statement: statement, reason: reason });
   test("[STATIC] documented gap " + id, function () {

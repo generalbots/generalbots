@@ -52,7 +52,6 @@
             const resp = await fetch(API_BASE + '/connections');
             if (!resp.ok) throw new Error('Failed to load connections');
             const body = await resp.json();
-            // Handler returns { success, data: [...] } — accept a bare array too.
             connections = Array.isArray(body) ? body : (Array.isArray(body && body.data) ? body.data : []);
             renderConnections();
         } catch (e) {
@@ -249,7 +248,6 @@
     }
 
     function removeConnection(id) {
-        // #2297 — themed confirm instead of the blocking native dialog.
         GBModal.confirm('Remove this connection?', async function () {
             try {
                 await fetch(API_BASE + '/connections/' + id, { method: 'DELETE' });

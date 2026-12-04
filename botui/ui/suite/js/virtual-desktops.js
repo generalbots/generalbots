@@ -1,19 +1,9 @@
 "use strict";
 
-// GB Virtual Desktops (#1155): macOS-Spaces style desktops for the shell.
-// Windows stay open globally; each desktop records which windows are visible
-// so switching hides/shows the rest. A taskbar "Desktops" button opens a
-// mini strip; Ctrl+Shift+Arrow switches; Ctrl+Shift+1..9 jumps.
-//
-// Persistence (#1434): localStorage["gb-desktops"] = { desktops: [{id,name,windows}],
-// current } for instant restore, mirrored to the user profile
-// (PUT /api/user/desktops) so the session survives reloads/relogins.
 
 window.GBVirtualDesktops = window.GBVirtualDesktops || {};
 
 (function (mod) {
-  // #2095 — user-visible strings resolve through the shared catalogue
-  // (window.gbT) with the authored English text as fallback.
   function T(key, fallback, params) {
     return window.gbT ? window.gbT(key, fallback, params) : fallback;
   }
@@ -40,7 +30,7 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
         state.current = Math.min(raw.current || 0, state.desktops.length - 1);
         return;
       }
-    } catch (e) { /* fall through */ }
+    } catch (e) {   }
     state.desktops = [{ id: "desk-1", name: T("vdesk-default-name", "Desktop 1", { n: 1 }) }];
     state.current = 0;
   }
@@ -53,9 +43,6 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
     window.dispatchEvent(new CustomEvent("gb-desktops-changed", { detail: { desktops: state.desktops.slice(), current: state.current } }));
   }
 
-  // #1434 — mirrors the desktop state to the user profile (debounced) so the
-  // session is keyed per user and survives reloads/new devices. Best-effort:
-  // failures are ignored, the localStorage copy stays authoritative.
   function mirrorToProfile() {
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(function () {
@@ -75,15 +62,12 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
             current: state.current,
           }),
         }).catch(function (err) {
-          /* Best-effort virtual desktop persistence. */
           console.debug("[gb-virtual-desktops] Persist failed:", err);
         });
       } catch (e) { window.gbLogError ? gbLogError(e, "mirrorToProfile") : console.error("mirrorToProfile", e); }
     }, 1200);
   }
 
-  // #1434 — restores a previously saved desktop state from the user profile
-  // when this browser has no local copy yet (new device / after relogin).
   function restoreFromProfile(done) {
     try {
       if (!window.GBSecurity || typeof window.GBSecurity.getToken !== "function") {
@@ -141,12 +125,10 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
       var show = visibleOn(state.current, w.id) || w.id === "chat";
       el.style.display = show && !w.isMinimized ? "flex" : "none";
       if (!show && !w.isMinimized) {
-        // Keep the dock indicator accurate: hidden-by-desktop is not minimized.
         var dock = document.getElementById("dock-item-" + w.id);
         if (dock) dock.classList.remove("hidden-by-desktop");
       }
     });
-    // Keep the chat window pinned across desktops for continuity.
     window.dispatchEvent(new CustomEvent("gb-desktop-switched", { detail: { current: state.current } }));
   }
 
@@ -172,7 +154,6 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
 
   function removeDesktop(idx) {
     if (state.desktops.length <= 1) return;
-    // Move orphaned windows to the previous desktop.
     var removed = state.desktops[idx];
     var target = state.desktops[idx === 0 ? 1 : idx - 1];
     (removed.windows || []).forEach(function (id) {
@@ -190,7 +171,6 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
     persist();
   }
 
-  // ── Taskbar strip ────────────────────────────────────────────
 
   function toggleStrip(anchor) {
     if (strip) { closeStrip(); return; }
@@ -261,7 +241,6 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
     if (strip) { strip.remove(); strip = null; }
   }
 
-  // ── Keyboard ─────────────────────────────────────────────────
 
   function onKeyDown(e) {
     if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey) return;
@@ -273,11 +252,7 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
     }
   }
 
-  // ── Window tracking ──────────────────────────────────────────
 
-  // #1434 — force-new windows get a unique suffix (`chat-lx9abc-123`);
-  // restore maps them back to the base app so openDeepLink resolves the
-  // registry entry.
   function baseAppId(id) {
     var m = /^(.+?)-[0-9a-z]+-[0-9a-z]+$/.exec(id);
     return m ? m[1] : id;
@@ -286,11 +261,8 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
   function trackWindow(id, params) {
     var d = state.desktops[state.current];
     if (!d.windows) d.windows = [];
-    // A window opened while on desktop N belongs to N unless already placed.
     if (desktopForWindow(id) === -1 && d.windows.indexOf(id) === -1) {
       d.windows.push(id);
-      // #1434 — record the deep-link params so the session restore can
-      // reopen the window to WHERE it was (conversation, message, person).
       if (params && Object.keys(params).length) {
         state.windowParams = state.windowParams || {};
         state.windowParams[id] = { appId: baseAppId(id), params: params };
@@ -299,11 +271,7 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
     }
   }
 
-  // ── Session restore (#1434) ──────────────────────────────────
 
-  // Reopens the previous session's windows onto the active desktop via deep
-  // links, behind a "Restore session?" prompt (privacy-sensitive contexts
-  // can decline and start clean).
   function restoreSessionWindows() {
     var d = state.desktops[state.current];
     var ids = (d && d.windows) || [];
@@ -332,7 +300,6 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
     }
   }
 
-  // ── Init ─────────────────────────────────────────────────────
 
   mod.init = function () {
     if (mod.initialized) return;
@@ -340,23 +307,18 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
     read();
     persist();
 
-    // #1434 — a browser with no local desktop copy adopts the user's saved
-    // profile state (new device / after relogin) before the first paint.
     if (!state.desktops.length || (state.desktops.length === 1 && state.desktops[0].id === "desk-1")) {
       restoreFromProfile(function (restored) {
         if (restored) applyVisibility();
       });
     }
 
-    // Track window lifecycle via the WindowManager change event; the
-    // deep-link params snapshot rides along for the session restore (#1434).
     window.addEventListener("gb-window-changed", function (e) {
       if (e.detail && e.detail.action === "open") {
         trackWindow(e.detail.id, e.detail.params);
       }
     });
 
-    // #1434 — offer the previous session's windows back after a reload.
     if (state.desktops.length) {
       var cur = state.desktops[Math.min(state.current, state.desktops.length - 1)];
       if (cur && (cur.windows || []).length) {
@@ -364,8 +326,6 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
       }
     }
 
-    // Expose the toggle (backed by the taskbar tray button) and the rest of
-    // the public surface.
     mod.toggleStrip = toggleStrip;
     mod.switchTo = switchTo;
     mod.add = addDesktop;
@@ -375,8 +335,6 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
     document.addEventListener("keydown", onKeyDown);
     window.addEventListener("gb-window-changed", applyVisibility);
     window.addEventListener("gb-window-closed", function (e) {
-      // #1434 — a closed window leaves the desktop assignment (and the
-      // session restore list), so a reload never reopens closed windows.
       var id = e.detail && e.detail.id;
       if (!id) {
         applyVisibility();
@@ -401,8 +359,6 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
   };
 })(window.GBVirtualDesktops);
 
-// Friendly alias used by desktop.html, the tray button, and Mission Control:
-//   VirtualDesktops.init(workspace) · toggleSwitcher() · list() · activeId() · switchTo(id)
 window.VirtualDesktops = window.VirtualDesktops || (function () {
   function module() { return window.GBVirtualDesktops; }
   return {

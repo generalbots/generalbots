@@ -1,12 +1,3 @@
-/**
- * [UAT:CANVAS-01] "Gere um wireframe de site de restaurante em canvas"
- * Steps exercised: (2) the drawn blocks are selectable and movable through the
- * real pointer handlers; (3) PNG export rasterises the composed picture at 1x
- * and 2x and downloads both files.
- * Step 1 (the chat phrase producing the wireframe) is LLM-driven; the blocks
- * themselves are drawn here with the shipped canvas tools.
- * Drives the real canvas modules (01 pointer/selection, 04 doExport/composeSvg).
- */
 "use strict";
 
 var env = require("./00_env");
@@ -51,7 +42,6 @@ h.test("[UAT:CANVAS-01] move wireframe blocks and export PNG at 1x and 2x", func
   });
   var app = ctx.app;
 
-  // Three hero/menu/contact blocks plus their labels, all drawn with tools.
   app.setFillColor("#fff3c4");
   canvasStub.draw(ctx, "rectangle", [10, 5], [110, 25]);
   canvasStub.draw(ctx, "rectangle", [10, 30], [110, 55]);
@@ -74,7 +64,6 @@ h.test("[UAT:CANVAS-01] move wireframe blocks and export PNG at 1x and 2x", func
     "hero/menu/contact blocks were not laid out top to bottom",
   );
 
-  // Step 2 - select the hero block at a point clear of its label, then drag it.
   var startX = blocks[0].x;
   var startY = blocks[0].y;
   app.selectTool("select");
@@ -88,7 +77,6 @@ h.test("[UAT:CANVAS-01] move wireframe blocks and export PNG at 1x and 2x", func
   h.assert(blocks[0].x === startX + 10, "horizontal drag did not move the selected block");
   h.assert(blocks[0].y === startY + 8, "vertical drag did not move the selected block");
 
-  // Step 3 - export the same picture at 1x and at 2x.
   function exportAt(scale) {
     ctx.doc.getElementById("export-format").value = "png";
     ctx.doc.getElementById("export-scale").value = String(scale);

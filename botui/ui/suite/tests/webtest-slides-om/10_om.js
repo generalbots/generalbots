@@ -1,6 +1,3 @@
-/* Slides object model — runtime invariants against the real shipped IIFEs.
- * Every check calls a genuine production function in the shared vm sandbox;
- * the fake host is a stub, never a reimplementation of production logic. */
 "use strict";
 
 var h = require("./00_harness");
@@ -35,7 +32,6 @@ function positions(objects) {
   return objects.map(function (obj) { return Math.round(obj.x) + ":" + Math.round(obj.y); }).join(",");
 }
 
-// ── State, storage, checkpoints ───────────────────────────────────────
 test("RUNTIME: all seven shipped modules expose their real API in one sandbox", function () {
   h.reset();
   ["fresh", "load", "mutate", "undo", "redo", "descendants", "rect", "move", "rescale"].forEach(function (name) {
@@ -114,7 +110,6 @@ test("RUNTIME: empty undo/redo are safe and history is capped at 80", function (
   equal(OM.undoStack[0].label, "k1", "oldest checkpoint should be evicted");
 });
 
-// ── Selection + hierarchy ─────────────────────────────────────────────
 test("RUNTIME: multi-select add/toggle/clear and selectAll use top-level z order", function () {
   h.reset();
   seed([shape("a", 0, 0, 10, 10, { z: 3 }), shape("child", 0, 0, 10, 10, { z: 4, groupId: "g" }),
@@ -204,7 +199,6 @@ test("RUNTIME: rescale scales objects, crop, freeform points and guides", functi
   assert(s.size.id === "4:3", "slide size not replaced");
 });
 
-// ── Core operations ───────────────────────────────────────────────────
 test("RUNTIME: addShape/duplicate/nudge/delete share one-checkpoint undo", function () {
   h.reset();
   var id = Ops.addShape("text", 40, 60);

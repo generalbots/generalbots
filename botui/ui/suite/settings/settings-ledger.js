@@ -1,8 +1,5 @@
 "use strict";
 
-/* #1702 — the actions ledger: terminal and browser audit rows in one place.
-   Both trails are durable server tables (terminal_audit / browser_audit), so
-   this view is read-only: time, action, decision, outcome and screenshot. */
 
 (function (ns) {
   var state = { kind: "terminal", busy: false };

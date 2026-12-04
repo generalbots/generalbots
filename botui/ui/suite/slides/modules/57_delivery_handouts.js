@@ -1,7 +1,4 @@
 "use strict";
-/* Slides delivery mode (#2432) — handout layout preview. 1/2/4/6 slides per
- * page with a page-count preview. This is a layout preview only: no PDF export,
- * no note lines on a printed page and no server write are produced here. */
 (function (window) {
   var D = window.GBSlidesDelivery;
   var ALLOWED = [1, 2, 4, 6];

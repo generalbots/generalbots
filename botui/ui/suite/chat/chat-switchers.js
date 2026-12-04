@@ -1,14 +1,5 @@
-/* Chat response-format switchers.
- * #1753 — switcher state is PER TAB. Parallel conversations own their active
- * set and definitions, so a switch_context chip in one tab can never change
- * the `active_switchers` another tab sends. The stock tab keeps using
- * ChatState.activeSwitchers / ChatState.switcherDefinitions, so the
- * single-conversation behavior is unchanged. */
 "use strict";
 
-// Resolve the parallel tab a switcher action belongs to. `tabId` may name a
-// specific tab (background frame rendering); omitted means the active tab.
-// The stock tab (usesStockDom) resolves to null → ChatState globals.
 function mcSwitcherTab(tabId) {
   var MC = window.GBMultiChat;
   if (!MC || !MC.tabs) return null;
@@ -48,8 +39,6 @@ function switcherChipsContainer(tab) {
   if (tab) {
     return tab.pane ? tab.pane.querySelector(".switchers-chips") : null;
   }
-  // The stock strip always lives in the footer; querying it there keeps a
-  // parked/active parallel pane from being mistaken for the stock tab.
   return document.querySelector("footer .switchers-chips") ||
     document.getElementById("switcherChips");
 }
@@ -63,9 +52,6 @@ function switcherBoxContainer(tab) {
 }
 
 function switcherScopeVisible(tab) {
-  // A parallel tab's strip lives in its own pane: safe to reveal even while
-  // parked (a detached pane is invisible). Only the STOCK strip must stay
-  // hidden while a parallel pane owns the visible chat.
   if (tab) return true;
   var MC = window.GBMultiChat;
   if (!MC || !MC.tabs || !MC.activeId) return true;
@@ -125,11 +111,9 @@ function toggleSwitcher(switcherId, tabId) {
     active_switchers: Array.from(active),
     timestamp: new Date().toISOString(),
   };
-  // A parallel tab must toggle on its OWN socket/session — the stock socket
-  // belongs to the default conversation.
   if (tab) {
     if (tab.ws && tab.ws.readyState === WebSocket.OPEN) {
-      try { tab.ws.send(JSON.stringify(payload)); } catch (e) { /* reconnect flushes */ }
+      try { tab.ws.send(JSON.stringify(payload)); } catch (e) {   }
     }
     return;
   }

@@ -1,7 +1,4 @@
 "use strict";
-/* Slides delivery mode (#2432) — custom shows. A named subset of slides with
- * an explicit play order, stored locally. Playing a show walks that order and
- * returns to the original slide when the subset ends. */
 (function (window) {
   var D = window.GBSlidesDelivery;
   var active = null;

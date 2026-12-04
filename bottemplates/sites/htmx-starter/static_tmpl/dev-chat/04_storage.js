@@ -1,5 +1,3 @@
-/* Dev Chat Widget — module 4/4: user_data persistence and public API
-   Split from dev-chat.js for #1731. Loaded last by the dev-chat.js loader. */
 (function () {
     'use strict';
 
@@ -15,7 +13,6 @@
     const showFileChange = GB.showFileChange;
     const send = GB.send;
 
-    // user_data virtual table storage (one table for all)
     function saveToUserData() {
         const history = Array.from(messages.children).map(m => ({
             type: m.classList[1],
@@ -59,10 +56,8 @@
     GB.saveToUserData = saveToUserData;
     GB.clearUserData = clearUserData;
 
-    // Load history on init
     loadFromUserData();
 
-    // Expose API for external use
     window.gbDevChat = {
         open: () => { if (!state.isOpen) toggle(); },
         close: () => { if (state.isOpen) toggle(); },
@@ -71,6 +66,5 @@
         showFileChange
     };
 
-    // The parts registry is only needed while the modules above are loading.
     delete window.__gbDevChat;
 })();

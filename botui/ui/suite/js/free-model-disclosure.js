@@ -1,11 +1,4 @@
 "use strict";
-/* Free-model disclosure — shared parity module for Chat, Drive and Settings.
- *
- * The Assistant shell ships this as assistant/modules/10a_settings_model_disclosure.js
- * (text) plus composer/confirm rendering in 04b_status.js and 05d_engine_guard.js.
- * Classic surfaces get the same notice from this single module so the wording
- * and links cannot drift. All user-facing text comes from the i18n catalog.
- */
 (function () {
   if (window.GBFreeDisclosure) return;
 

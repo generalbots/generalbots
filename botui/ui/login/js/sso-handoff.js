@@ -1,16 +1,4 @@
 "use strict";
-/* #2812 — one-time, expiring SSO handoff helpers.
- *
- * A bearer token must never appear in a URL query string: query strings are
- * recorded by proxies, server logs and Referer headers and stay in history.
- * The token is handed over in the URL *fragment* (never transmitted to a
- * server) and paired with a short-lived, single-use state value kept in a
- * cookie shared by the login and cloud/suite subdomains. A replayed fragment
- * carries a state that was already consumed, so it is rejected client-side.
- *
- * Pure functions take injectable `_now`, `_doc`, `_cookie`, `_host` overrides
- * so the Node self-test runs without a browser.
- */
 var GB_SSO_KEY = "gb_sso_state";
 var GB_SSO_TTL_MS = 60000;
 var GB_SSO_SKEW_MS = 5000;
@@ -26,14 +14,10 @@ function gbSsoNonce() {
   return String(Date.now()) + "-" + String(Math.random()).slice(2) + "-" + String(Math.random()).slice(2);
 }
 
-// Cookies ignore ports, so a host-only cookie on localhost spans :5000/:4000.
-// In production the login and cloud hosts share an eTLD+1 (login. and cloud.
-// pragmatismo.com.br), addressed with a leading-dot domain cookie.
 function gbSsoDomain(host) {
   if (!host || host === "localhost" || host === "127.0.0.1" || host === "::1") return "";
   if (!/^[a-z0-9.-]+$/i.test(host)) return "";
   var labels = host.split(".");
-  // login.generalbots.org -> .generalbots.org (never the public suffix).
   if (labels.length > 2 && labels.every(function (l) { return /^[a-z0-9-]+$/i.test(l); })) {
     return "." + labels.slice(1).join(".");
   }
@@ -45,7 +29,7 @@ function gbSsoWrite(doc, host, secure, value, maxAge) {
   var domain = gbSsoDomain(host);
   if (domain) cookie += "; Domain=" + domain;
   if (secure) cookie += "; Secure";
-  try { doc.cookie = cookie; } catch (e) { /* storage disabled */ }
+  try { doc.cookie = cookie; } catch (e) {   }
 }
 
 function gbSsoRead(doc) {
@@ -55,7 +39,7 @@ function gbSsoRead(doc) {
       var p = parts[i].trim();
       if (p.indexOf(GB_SSO_KEY + "=") === 0) return p.slice(GB_SSO_KEY.length + 1);
     }
-  } catch (e) { /* storage disabled */ }
+  } catch (e) {   }
   return null;
 }
 
@@ -63,10 +47,6 @@ function gbSsoCreate(opts) {
   var o = opts || {};
   var state = gbSsoNonce();
   var ts = o._now ? o._now() : Date.now();
-  // Browser call sites pass only _host/_secure. Defaulting to the page's
-  // document is what actually writes the one-time state cookie; without it
-  // the receiver discards the token on arrival. Node self-tests inject a
-  // fake _doc and keep working without a DOM.
   var doc = o._doc || (typeof document !== "undefined" ? document : null);
   if (doc) {
     var secure = o._secure === true;
@@ -77,7 +57,6 @@ function gbSsoCreate(opts) {
   return { state: state, ts: ts };
 }
 
-// Pure validation — hostile inputs return false, never throw.
 function gbSsoValid(state, ts, cookieValue, now) {
   if (typeof state !== "string" || !state || !/^\d{10,15}$/.test(String(ts))) return false;
   var t = Number(ts);
@@ -88,7 +67,6 @@ function gbSsoValid(state, ts, cookieValue, now) {
   return parts.length === 2 && parts[0] === state && parts[1] === String(ts);
 }
 
-// One use only: the cookie is cleared whether or not the value matched.
 function gbSsoConsume(state, ts, opts) {
   var o = opts || {};
   var doc = o._doc;
@@ -99,7 +77,6 @@ function gbSsoConsume(state, ts, opts) {
   return ok;
 }
 
-// The identity travels in the fragment; the query is always cleared.
 function gbSsoDestination(dest, identity, handoff, origin) {
   var target = new URL(dest.href || dest, origin);
   target.search = "";
@@ -118,11 +95,10 @@ function gbSsoReadFragment(hash) {
   var out = {};
   try {
     new URLSearchParams(String(hash || "").replace(/^#/, "")).forEach(function (v, k) { out[k] = v; });
-  } catch (e) { /* malformed fragment */ }
+  } catch (e) {   }
   return out;
 }
 
-// Returns a canonical http(s) origin or null for hostile schemes/credentials.
 function gbSsoTrustedOrigin(value, base) {
   if (!value || typeof value !== "string") return null;
   try {
@@ -144,7 +120,6 @@ function gbSsoFakeDoc(seed) {
   };
 }
 
-// Browser console: __gbSsoSelfTest(). Node: tests/cloud_auth_redirect.test.js.
 function gbSsoSelfTest() {
   var now = 1700000000000;
   var results = [];

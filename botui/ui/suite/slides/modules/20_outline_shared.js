@@ -1,9 +1,4 @@
 "use strict";
-/* Slides review tools — shared local-only state, DOM deck model, accessible UI (#2433).
- * No server writes: every datum these tools own lives in localStorage, keyed by
- * deck id, and is labelled local-only in the UI. Slide text is read from the
- * rendered thumbnails/canvas (read-only) and replaced in place with one-step undo.
- */
 
 var SO_STORE_PREFIX = "slides-outline:";
 var soDialogSeq = 0;
@@ -54,9 +49,6 @@ function soSave(name, value) {
   } catch (error) { return false; }
 }
 
-/* The deck model is derived from the DOM: each thumbnail embeds a rendered
- * preview of one slide with all of its elements. The live canvas duplicates the
- * current slide, so both copies are tracked for read/write of text. */
 function soSlides() {
   var host = so$("#sidebar-thumbs");
   var thumbs = host ? so$$(".sl-thumb", host) : [];

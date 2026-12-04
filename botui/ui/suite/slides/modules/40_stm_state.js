@@ -1,8 +1,4 @@
 "use strict";
-/* Slides table & media authoring (#2487) — shared namespace, accessible dialogs
- * and deck-scoped local authoring state. Structured table editing and poster /
- * caption metadata are not representable by the current server model, so they
- * are kept locally and clearly labelled as such. */
 (function () {
   var STM = (window.SlidesTableMedia = window.SlidesTableMedia || {});
   var dialogSeq = 0;
@@ -77,7 +73,7 @@
     try {
       var token = window.localStorage.getItem("gb-access-token") || "";
       if (token) headers.Authorization = "Bearer " + token;
-    } catch (e) { /* storage disabled */ }
+    } catch (e) {   }
     return headers;
   };
   STM.postJson = function (path, payload) {
@@ -121,8 +117,6 @@
     );
   }
 
-  /* Accessible replacement for native dialogs: labelled modal, focus trap,
-   * Esc to close, focus restore and a polite status region. */
   STM.openDialog = function (options) {
     options = options || {};
     var previous = document.activeElement;
@@ -223,7 +217,6 @@
     return api;
   };
 
-  /* Accessible confirm(): no native window.confirm in the authoring UI. */
   STM.confirmDialog = function (titleKey, titleFallback, messageKey, messageFallback, onYes) {
     var dlg = STM.openDialog({
       titleKey: titleKey,
@@ -261,8 +254,6 @@
     return el ? el.dataset.id : "";
   };
 
-  /* Media ids are stable: derive one from the slide + source when the server
-   * has not returned an id yet (e.g. a freshly inserted local-only overlay). */
   STM.mediaId = function (src, id) {
     return id || "m_" + String(src || "").replace(/[^A-Za-z0-9]/g, "").slice(-40);
   };

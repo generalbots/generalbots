@@ -1,15 +1,6 @@
-/*
- * weather-render.js — the Weather widget's view layer (#2316).
- *
- * Kept separate from weather.js so both files stay well under the repo's
- * 450-line limit. The contract these functions implement: show current data,
- * or say honestly that there is none — never present cached data as fresh.
- */
 (function () {
   "use strict";
 
-  // #3167 — a weather condition is an icon slot: map the condition mark to a
-  // name in the shared set. Neither the glyph nor its colour is drawn by hand.
   var ICONS = {
     "\u2600": "sun", "\u26C5": "cloud", "\u2601": "cloud", "\uD83C\uDF24": "sun",
     "\uD83C\uDF25": "cloud", "\uD83C\uDF26": "rain", "\uD83C\uDF27": "rain",
@@ -31,8 +22,6 @@
       .replace(/"/g, "&quot;");
   }
 
-  // Old-school cellphone week list: one row per day with weekday, small icon
-  // and min/max temperatures. Compact and monochrome-friendly.
   function weekRows(daily) {
     var days = daily || [];
     if (!days.length) {
@@ -84,7 +73,6 @@
     return gbFormatTime(new Date(updatedAt), { hour: "2-digit", minute: "2-digit" });
   }
 
-  // Cached data stays on screen only with its age and a retry control.
   function renderStale(d, retry) {
     render(d);
     var current = document.getElementById("weatherCurrent");
@@ -102,7 +90,6 @@
     current.appendChild(notice);
   }
 
-  // Nothing cached: say so, and never invent a reading.
   function renderOffline(city) {
     var current = document.getElementById("weatherCurrent");
     if (!current) return;

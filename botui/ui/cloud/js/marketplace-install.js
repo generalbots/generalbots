@@ -1,4 +1,3 @@
-/* Skills Marketplace — part 2: detail drawer, install flow, wiring */
 "use strict";
 
 function mktLoginUrl() {

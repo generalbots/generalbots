@@ -1,10 +1,3 @@
-/**
- * #2533 STATIC source assertions + queue-depth label regression test.
- *
- * STATIC checks read shipped source only: they document what is local-only or
- * explicitly deferred to a compiler/backend. They never fabricate a runtime
- * PASS. The regression test executes shipped code and asserts fixed behaviour.
- */
 "use strict";
 
 var h = require("./00_harness");

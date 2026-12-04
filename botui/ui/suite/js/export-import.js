@@ -1,8 +1,4 @@
 "use strict";
-/* ExportImport — unified facade.
- * Each module is loaded as a separate <script> tag, and this facade exposes
- * a single window.ExportImport object that delegates to all submodules.
- */
 (function (window) {
   const EI = window.ExportImportCSV;
   const EIX = window.ExportImportXLSX;

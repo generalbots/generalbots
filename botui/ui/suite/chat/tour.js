@@ -1,4 +1,3 @@
-/* Chat app guided tour. */
 (function (window) {
   "use strict";
   if (!window.GBTour) return;

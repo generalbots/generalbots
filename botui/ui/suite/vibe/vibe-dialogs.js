@@ -1,10 +1,3 @@
-/**
- * Vibe Professional Dialogs (#806 rewrite) — shared framework.
- * Each dialog floats in its own VB6-style tool window (no full-screen
- * modals); content modules (vibe-dialog-db, vibe-dialog-git, etc.) register
- * builders via VibeDialogs.register. Falls back to the old in-window mask
- * when the desktop shell (WindowManager) is not present (isolated runs).
- */
 (function () {
     "use strict";
 
@@ -53,8 +46,6 @@
         return node;
     }
 
-    // Resolve the container element that will host the dialog content.
-    // Always a floating tool window (VB6-style) — never a modal mask.
     function resolveBody(name, title) {
         var wm = window.WindowManager;
         if (wm && wm.openToolWindowBody) {
@@ -71,9 +62,6 @@
     }
 
     function open(name, title) {
-        // Tear down and clear any previously open dialog before building the
-        // new one — otherwise switching dialogs (db → git → code) appends the
-        // new content on top of the stale body.
         var prev = registry[current];
         if (prev && prev.teardown) prev.teardown();
         current = null;
@@ -93,7 +81,6 @@
             }
             var wm = window.WindowManager;
             if (wm) {
-                // Set the window title after the body exists.
                 var wnd = wm.openWindows && wm.openWindows.find(function (w) { return w.id === TOOL_PREFIX + name; });
                 if (wnd) wnd.title = title || name;
                 var titleEl = document.getElementById("window-" + TOOL_PREFIX + name);
@@ -104,9 +91,6 @@
                 wm.focusWindow(TOOL_PREFIX + name);
             }
         } else {
-            // No window manager (isolated run): build into a temporary
-            // floating panel appended to the document body — still not a
-            // modal mask.
             var float = document.createElement("div");
             float.className = "vibe-dialog vibe-dialog-float";
             float.style.position = "fixed";
@@ -152,13 +136,10 @@
             wm.close(TOOL_PREFIX + name);
             return;
         }
-        // Isolated fallback: remove any floating dialog panel.
         var floats = document.querySelectorAll(".vibe-dialog-float");
         floats.forEach(function (f) { f.remove(); });
     }
 
-    // When the user closes a dialog via the window chrome ✕, tear down the
-    // registered builder so sockets/terminals are disposed, not leaked.
     document.addEventListener("gb-window-close", function (e) {
         var id = e.detail && e.detail.id;
         if (id && id.indexOf(TOOL_PREFIX) === 0) {
@@ -173,8 +154,6 @@
         registry[name] = builder;
     }
 
-    // Standalone specialist pages (#1189): render a dialog directly into a
-    // page-owned host element instead of a tool window.
     function openInPage(name, title, hostEl) {
         var prev = registry[current];
         if (prev && prev.teardown) prev.teardown();

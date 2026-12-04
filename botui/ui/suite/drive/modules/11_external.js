@@ -1,14 +1,10 @@
-/* Drive Module v2.0 — 11 External Drives */
 "use strict";
 
-// OneDrive and Google Drive accounts connected by this tenant. The listing is
-// mirrored server-side (metadata only); the bytes are streamed from the
-// provider on download, so a connected account never doubles our storage.
 
 const EXT_BASE = "/api/external-drives";
 
 let externalConnections = [];
-let externalProvider = null;   // provider currently being browsed, or null for the account list
+let externalProvider = null;    
 
 async function extApiRequest(endpoint, options = {}) {
     if (window.ApiClient) {
@@ -38,7 +34,6 @@ function extEscape(value) {
         .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 
-// Render the connection cards: one per provider, with its state and actions.
 function renderExternalConnections() {
     var content = extContent();
     if (!content) return;
@@ -48,8 +43,6 @@ function renderExternalConnections() {
     }
     var cards = externalConnections.map(function (p) {
         var actions;
-        // #2047 — a connected account that never consented to a write scope can
-        // still be browsed, but saving needs the consent flow again.
         var needsWriteGrant = p.connected && !p.can_write && p.configured;
         if (p.connected) {
             actions =
@@ -66,8 +59,6 @@ function renderExternalConnections() {
         }
         var lastSync = p.last_sync ? formatDate(p.last_sync) : "never";
         var error = p.last_error ? '<div class="storage-detail" style="color:var(--danger)">' + extEscape(p.last_error) + "</div>" : "";
-        // #1643 — the connected card lists the scopes actually granted and who
-        // can see the mirrored metadata, not a generic "connected" badge.
         var granted = Array.isArray(p.scopes) && p.scopes.length ? p.scopes : [];
         var scopeBlock = granted.length
             ? '<div class="storage-detail">Granted scopes: ' +
@@ -107,7 +98,6 @@ function renderExternalConnections() {
         "</div>";
 }
 
-// Render the mirrored listing of one connected provider.
 function renderExternalFiles(provider, payload) {
     var content = extContent();
     if (!content) return;
@@ -139,9 +129,6 @@ function renderExternalFiles(provider, payload) {
 }
 
 async function loadExternalTab() {
-    // #2925 — the Connected tab is a desktop-only surface: a cloud host has no
-    // OAuth connector routes, so never request them even if a stale saved tab
-    // or a programmatic tab switch reaches this loader.
     if (!isDesktopLocal()) return;
     var content = extContent();
     if (!content) return;
@@ -173,9 +160,6 @@ async function browseExternalProvider(providerId) {
     }
 }
 
-// #1643 — the consent screen renders the scopes the server will actually
-// request (`requested_scopes` + `scope_descriptions` from /connections), so the
-// copy cannot drift from the OAuth grant.
 function showConnectorConsent(providerId) {
     var provider = externalConnections.find(function (p) { return p.provider === providerId; }) || {};
     var name = provider.display_name || providerId;
@@ -251,7 +235,7 @@ async function disconnectExternalProvider(providerId) {
             try {
                 window.GBModal.confirm(gbT("drive-str-disconnect", "Disconnect ") + providerId + "? The mirrored listing and tokens are deleted." + shared, "Confirm", function () { resolve(true); }, function () { resolve(false); });
                 return;
-            } catch (e) { /* fall through */ }
+            } catch (e) {   }
         }
         resolve(false);
     });
@@ -295,8 +279,6 @@ async function downloadExternalFile(providerId, remoteId) {
     }
 }
 
-// One delegated listener for every action in the tab: the listing is rebuilt on
-// every render, so per-button wiring would have to be redone each time.
 function bindExternalEvents() {
     document.addEventListener("click", function (event) {
         var trigger = event.target.closest("[data-ext-action]");
@@ -317,8 +299,6 @@ function bindExternalEvents() {
     });
 }
 
-// The OAuth callback redirects to /drive?external=...; land on the tab it
-// refers to and clear the query so a reload does not replay it.
 function handleExternalCallbackParams() {
     var params = new URLSearchParams(window.location.search);
     var outcome = params.get("external");

@@ -1,14 +1,4 @@
 "use strict";
-/* Power menu (#2444): the appliance had no power button at all — the only
-   "power" affordance in the start menu was a sign-out redirect, and the
-   physical power key was logind's instant poweroff with no confirmation.
-   This module is the UI half; `POST /api/system/power` in botsettings is the
-   audited server half, and the image's `/usr/local/libexec/gb-power` helper
-   is the only process that actually suspends/reboots/powers off.
-
-   Nothing here is destructive without an explicit confirmation, and the menu
-   also opens from the Tauri `gb-power-menu` event, which is what a kiosk
-   close request becomes (#2450). */
 
 const PowerMenu = (() => {
   const PANEL_ID = "gb-power-menu";
@@ -26,8 +16,6 @@ const PowerMenu = (() => {
     { id: "shutdown", label: "power-menu-shutdown", fallback: "Shut down", icon: "M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0" }
   ];
 
-  /** Tauri events are the shell bridge already used by the power menu (#2450).
-   *  Emitting a named event is a no-op when no native listener is attached. */
   function emitShell(name) {
     try {
       var tauri = window.GBTAURI;
@@ -100,11 +88,8 @@ const PowerMenu = (() => {
     }, true);
   }
 
-  /** Asks before anything irreversible, then calls the audited endpoint. */
   async function run(action) {
     if (action === "lock") {
-      // Ask logind to lock the session as well; the webview overlay always
-      // requires the credential, even if no native listener exists (#2446).
       emitShell("gb-lock-request");
       if (window.LockScreen) window.LockScreen.lock("power-menu");
       return;
@@ -117,15 +102,11 @@ const PowerMenu = (() => {
       restart: "Restart this computer?",
       shutdown: "Shut down this computer?"
     }[action] || "Continue?";
-    // #2444 — destructive host actions need a deliberate, held confirmation,
-    // not a single accidental click. The confirm is themed (no native dialog).
     const ok = (action === "restart" || action === "shutdown")
       ? await askHold(t(confirmKey, fallbackConfirm))
       : await ask(t(confirmKey, fallbackConfirm));
     if (!ok) return;
 
-    // Suspend/resume, lid-open and session-switch must never reveal an
-    // unlocked desktop: lock first, then hand the action to /api/system/power.
     if (action === "suspend" || action === "restart" || action === "shutdown") {
       emitShell("gb-lock-request");
       if (window.LockScreen) window.LockScreen.lock("power-menu");
@@ -159,7 +140,6 @@ const PowerMenu = (() => {
         return;
       }
       if (action === "restart" || action === "shutdown") {
-        // #2450 — never leave a black tty after the webview goes away.
         document.dispatchEvent(new CustomEvent("gb:restarting", {
           detail: { message: t("power-menu-done", "Request accepted. The computer is shutting down now.") }
         }));
@@ -173,8 +153,6 @@ const PowerMenu = (() => {
     }
   }
 
-  /** #2444 — press-and-hold confirmation for restart/shut down. Resolves true
-   *  only after the button is held for HOLD_MS; releasing early cancels. */
   function askHold(message) {
     return new Promise(function (resolve) {
       var w = window.WindowManager;
@@ -228,8 +206,6 @@ const PowerMenu = (() => {
         window.GBModal.confirm(message, function () { resolve(true); }, function () { resolve(false); });
       });
     }
-    // #2297 — no native dialogs. An irreversible power action must never run
-    // without an explicit themed confirmation, so refuse when none exists.
     return Promise.resolve(false);
   }
 
@@ -245,12 +221,9 @@ const PowerMenu = (() => {
       window.GBAlerts.warning(t("power-menu-title", "Power"), message);
       return Promise.resolve();
     }
-    // #2297 — no native alert(); both in-app surfaces are absent, so there is
-    // nothing to render the message in.
     return Promise.resolve();
   }
 
-  /** Listens for the kiosk close request (#2450) once per page. */
   function init() {
     if (initialized || typeof window === "undefined") return;
     initialized = true;

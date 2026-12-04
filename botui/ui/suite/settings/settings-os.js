@@ -1,9 +1,3 @@
-/* #1852 — Operating System panel controller (shell mode only).
- *
- * Everything here is lazy: no request leaves the page until a shell-mode
- * session opens the panel. The backend repeats the gate (shell_mode + admin +
- * loopback), so hiding the UI is not the only protection.
- */
 (function (window) {
   "use strict";
 
@@ -191,9 +185,6 @@
     window.loadOsPanel(true);
   };
 
-  // #1874 — log files: location, size and a download of the whole file.
-  // #2102 — a missing file still shows its expected path ("not created yet")
-  // instead of an empty row, and journald-backed services say so.
   function renderLogFiles(files) {
     var container = byId("os-log-files");
     if (!container) { return; }
@@ -270,8 +261,6 @@
     });
   }
 
-  // #1879 — restart confirmation uses the app dialog, never window.prompt/
-  // confirm/alert. The typed service name stays the server-side proof.
   function performRestart(service, confirmation) {
     fetchJson("/api/system/os/services/restart", {
       method: "POST",
@@ -359,8 +348,6 @@
     bindPanel();
     maybeLoad();
   }
-  // The partial arrives through HTMX after this module is evaluated; rebind
-  // whenever a swap brings the panel markup in.
   document.addEventListener("htmx:load", bindPanel);
   document.addEventListener("htmx:afterSwap", bindPanel);
   window.addEventListener("hashchange", maybeLoad);

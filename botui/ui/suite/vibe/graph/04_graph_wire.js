@@ -1,4 +1,3 @@
-/* Vibe Knowledge Graph — split from vibe/vibe-graph.js for #1731 */
 
 Object.assign(window.VibeGraph, {
     esc: function (s) {

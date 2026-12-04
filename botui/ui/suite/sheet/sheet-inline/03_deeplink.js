@@ -1,6 +1,3 @@
-/* A deep link into an ALREADY-OPEN sheet window: the shell merges the params
-   into __gbAppParams__ and dispatches gb:deep-link, but the boot block above
-   ran long ago, so chat/Drive "Open" was ignored whenever Sheet was open. */
 (function () {
   if (window.__gbSheetDeepLinkBound) return;
   window.__gbSheetDeepLinkBound = true;
@@ -52,8 +49,6 @@
       if (nameInput && sheet.name) nameInput.value = sheet.name;
     }).catch(function (err) {
       console.error('Sheet deep-link load error:', err);
-      // #2269 — make a failed deep-link open visible instead of silently leaving
-      // the previous (or empty) state on screen.
       if (typeof sheetNotify === 'function') {
         sheetNotify('Could not open the spreadsheet from Drive (' + (err && err.message ? err.message : 'load failed') + ').', true);
       }

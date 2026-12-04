@@ -1,8 +1,4 @@
 "use strict";
-/* Docs layout preview (#2424), boot wiring.
- *
- * Delegated toolbar clicks only. No server calls, no innerHTML, no native
- * dialogs. Recomputes on boot from the document-scoped projection. */
 (function (window) {
   var NS = window.DocsLayout;
   if (!NS) return;

@@ -1,23 +1,3 @@
-/**
- * #2961 — offline guard for the Monitoring app's HTMX partial chain.
- *
- * The live sweep reported `GET /suite/monitoring/partials/01_live_view.html`
- * -> 404 on an authenticated admin open. The partial itself ships in this tree
- * and is served locally by the #2935 `local_static` short-circuit; the 404 is
- * therefore a deployment/static-root failure, not a missing source file.
- * This guard pins the three things that decide whether those URLs are 200:
- *
- *   (a) every partial URL referenced by the Monitoring HTML surface resolves
- *       to a shipped, non-trivial file (including the 01 -> 02 chain);
- *   (b) no stale/renamed URL or `?v=` cache-buster is introduced on a partial;
- *   (c) the local-first serving chain (botui `local_static` -> proxy route) is
- *       present, so a current build answers the partial from `ui/` instead of
- *       depending on the backend's BOTUI_PATH;
- *
- * Each case fails on a targeted mutation: delete/rename a partial, add a query
- * string, break the 01->02 chain, or remove the local-serving short-circuit.
- * No browser, server, cargo, network or commit. The driver owns host evidence.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -40,7 +20,6 @@ function contains(src, needle, msg) {
 }
 function countIn(src, needle) { return src.split(needle).length - 1; }
 
-/** Extract every absolute Monitoring partial hx-get, keeping any query string. */
 function partialRefs(src) {
   var marker = 'hx-get="' + PARTIAL_PREFIX;
   var refs = [];
@@ -56,7 +35,6 @@ function partialRefs(src) {
   return refs;
 }
 
-/** Recursively collect .html files under the Monitoring surface. */
 function htmlFiles(dir, out) {
   h.fs.readdirSync(dir).forEach(function (name) {
     var full = h.path.join(dir, name);
@@ -66,8 +44,6 @@ function htmlFiles(dir, out) {
   return out;
 }
 
-// (a) The 404'd partial and its chained successor ship as non-trivial HTML,
-// and the boot document issues exactly the expected absolute URL.
 h.staticTest("#2961 Monitoring partials 01_live_view and 02_grid_view ship as non-trivial HTML", function () {
   [BOOT_REF, CHAIN_REF].forEach(function (url) {
     var rel = PARTIAL_DIR + url.slice(PARTIAL_PREFIX.length);
@@ -84,14 +60,11 @@ h.staticTest("#2961 Monitoring partials 01_live_view and 02_grid_view ship as no
   h.assertEqual(bootRefs[0], BOOT_REF,
     "the boot partial URL must not be renamed or stale");
 
-  // The chain is what renders the grid view after the live view swaps in.
   var live = h.readRepo(PARTIAL_DIR + "01_live_view.html");
   h.assert(partialRefs(live).indexOf(CHAIN_REF) !== -1,
     "01_live_view.html must chain to 02_grid_view.html");
 });
 
-// (b) Every partial reference in the whole Monitoring surface resolves to a
-// shipped file, with no query string and no path escaping the partial dir.
 h.staticTest("#2961 every Monitoring partial reference resolves; no stale URL or ?v= query", function () {
   var files = htmlFiles(h.path.join(h.REPO_DIR, MON_DIR), []);
   h.assertGreater(files.length, 2, "the Monitoring surface must hold its HTML files");
@@ -113,8 +86,6 @@ h.staticTest("#2961 every Monitoring partial reference resolves; no stale URL or
     "the boot and chained partials must both be referenced somewhere in the surface");
 });
 
-// (c) A current build serves those partials from botui's own ui/ tree, so a
-// stale backend BOTUI_PATH cannot turn them into 404s (#2935 mechanism).
 h.staticTest("#2961 Monitoring partials are covered by the local-first serving chain", function () {
   var local = h.readRepo(LOCAL);
   contains(local, '"partials"', 'LOCAL_SEGMENTS must include the partials suffix');
@@ -135,7 +106,6 @@ h.staticTest("#2961 Monitoring partials are covered by the local-first serving c
     "the generic partials proxy route must exist in both embed and non-embed branches");
 });
 
-// (d) Non-vacuity: registered, substantial, scoped to #2961, under 450 lines.
 h.staticTest("#2961 guard is wired into the harness and stays a small focused static check", function () {
   var src = h.readRepo(GUARD);
   h.assert(src.length > 2500, "guard must be a non-trivial assertion set");

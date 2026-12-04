@@ -1,22 +1,3 @@
-/**
- * #2968 — regression guard for the /api/auth/me 429 storm in CRM and Mail.
- *
- * #2936 memoized the Settings "This workspace" card, but a second, global
- * caller survived: desktop.html loads sidebar_a_core.js (updateLoginButton =
- * refreshUser -> GET /api/auth/me) and desktop-inline/04_auth_fullscreen_a.js,
- * whose htmx:afterRequest listener re-ran updateLoginButton after EVERY swap.
- * A 30 s sweep of the two swap-heavy apps produced 187 auth/me calls and a
- * 429 storm (IMP-07 caps auth endpoints at 10 req/s).
- *
- * The fix has two halves:
- *   (1) the shell listener no longer re-evaluates auth on HTMX swaps — auth
- *       state changes are already handled by the explicit gb:auth:* events;
- *   (2) refreshUser() is single-flight per session token, so even a caller
- *       that still fires per swap issues at most one /api/auth/me fetch.
- *
- * Cases: two RUNTIME proofs (shipped sidebar IIFE in a stubbed vm) plus
- * STATIC source assertions. No browser, server, cargo or i18n change here.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -50,7 +31,6 @@ function ordered(src, before, after, msg) {
     (msg || "ordering regressed") + " :: <" + before + "> before <" + after + ">");
 }
 
-/** A minimal browser stub: only refreshUser()'s dependencies are needed. */
 function makeEnv(token, calls) {
   var store = { "gb-access-token": token || "" };
   var sandbox = {
@@ -100,7 +80,6 @@ function makeEnv(token, calls) {
   return { sandbox: sandbox, store: store };
 }
 
-// (1) The exact storm shape: 187 simulated swaps must yield one auth/me read.
 h.test("#2968 exactly one /api/auth/me fetch across 187 simulated HTMX swaps", function () {
   var calls = [];
   var env = makeEnv("session-token-abc", calls);
@@ -117,13 +96,12 @@ h.test("#2968 exactly one /api/auth/me fetch across 187 simulated HTMX swaps", f
     "the fetch must carry the session bearer token");
 });
 
-// (2) Single-flight means concurrent in-flight callers share the promise too.
 h.test("#2968 concurrent swaps share one in-flight promise, and a new session token re-fetches once", function () {
   var calls = [];
   var env = makeEnv("token-A", calls);
   env.sandbox.fetch = function (url, options) {
     calls.push({ url: url, options: options });
-    return new Promise(function () {}); // deliberately never settles
+    return new Promise(function () {});  
   };
   var ctx = h.loadModules(["js/sidebar_a_core.js"], env.sandbox);
   var refresh = ctx.window.__GBSidebarFns.refreshUser;
@@ -141,7 +119,6 @@ h.test("#2968 concurrent swaps share one in-flight promise, and a new session to
   h.assertEqual(calls.length, 2, "signed-out renders must never fetch auth/me");
 });
 
-// (3) The global shell listener must not re-evaluate auth on swaps.
 h.staticTest("#2968 the desktop htmx:afterRequest listener no longer calls updateLoginButton", function () {
   var src = h.readRepo(SHELL);
   h.assertEqual(countIn(src, 'document.body.addEventListener("htmx:afterRequest"'), 1,
@@ -161,7 +138,6 @@ h.staticTest("#2968 the desktop htmx:afterRequest listener no longer calls updat
     "the only auth/me re-evaluations are init plus the three auth events");
 });
 
-// (4) The sidebar fetch itself is guarded and bounded per session.
 h.staticTest("#2968 refreshUser is single-flight per token with an anonymous short circuit", function () {
   var src = h.readRepo(CORE);
   var lines = src.split("\n").length;
@@ -184,8 +160,6 @@ h.staticTest("#2968 refreshUser is single-flight per token with an anonymous sho
     "there must be exactly one raw auth/me fetch site in the sidebar");
 });
 
-// (5) Route contract preserved: all three GET endpoints and their memoized
-// Settings consumers still ship; no new i18n surface or user-facing literal.
 h.staticTest("#2968 route contract unchanged; no new i18n key or user-facing literal", function () {
   var core = h.readRepo(CORE);
   var shell = h.readRepo(SHELL);
@@ -197,8 +171,6 @@ h.staticTest("#2968 route contract unchanged; no new i18n key or user-facing lit
   contains(card, 'memoFetch("plan", "/api/user/billing/plan"', "billing plan route unchanged");
   var added = span(core, "// #2968 — identity is session-scoped", "var identityCache = Object.create(null);");
   contains(added, "Single-flight", "the session-scoped single-flight rationale is documented at the cache");
-  // No locale catalog was touched by this fix; the changed files carry no
-  // new data-i18n attribute and the run adds no gbT key.
   absent(span(core, "var identityCache = Object.create(null);", "function refreshUser() {"),
     "data-i18n", "the cache helper introduces no i18n attribute");
   contains(h.readRepo(RUNNER), 'require("./webtest-office-fidelity/94_auth_fetch_budget");',

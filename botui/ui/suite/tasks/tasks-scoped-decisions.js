@@ -1,9 +1,4 @@
 
-// #3035 — every task action is caller-scoped; send the signed-in user's JWT
-// so the server can resolve the right branch instead of returning
-// `missing_token` and blanking the edit fields. The shared auth helper already
-// resolves the token across the runtime accessor, both storage areas and the
-// management token, so this file no longer repeats that logic.
 function authHeaders(extra) {
   if (window.GBShared && window.GBShared.auth && typeof window.GBShared.auth.headers === "function") {
     return window.GBShared.auth.headers(extra);
@@ -12,15 +7,12 @@ function authHeaders(extra) {
 }
 
 function selectDecision(element, value) {
-  // Remove selected from all options
   document.getElementById("window-tasks").querySelectorAll(".decision-option").forEach((opt) => {
     opt.classList.remove("selected");
   }, 100);
 
-  // Add selected to clicked option
   element.classList.add("selected");
 
-  // Store selected value
   TasksState.selectedDecision = value;
 
   addAgentLog("info", `[DECISION] Selected: ${value}`);
@@ -39,7 +31,6 @@ function submitDecision() {
   addAgentLog("accent", `[AGENT] Applying decision: ${value}`);
   addAgentLog("info", `[TASK] Resuming task #${taskId}...`);
 
-  // In real app, send to API
   fetch(`/api/tasks/${taskId}/decide`, {
     method: "POST",
     headers: authHeaders({ "Content-Type": "application/json" }),
@@ -51,7 +42,6 @@ function submitDecision() {
         showToast("Decision applied successfully", "success");
         addAgentLog("success", `[OK] Decision applied, task resuming`);
 
-        // Hide decision section (in real app, would update via HTMX)
         const decisionSection = document.getElementById("window-tasks").querySelector(
           ".decision-required-section",
         );
@@ -67,7 +57,6 @@ function submitDecision() {
       }
     })
     .catch((error) => {
-      // For demo, simulate success
       showToast("Decision applied successfully", "success");
       addAgentLog("success", `[OK] Decision applied, task resuming`);
 
@@ -81,7 +70,6 @@ function submitDecision() {
         }, 500);
       }
 
-      // Update step status
       const activeStep = document.getElementById("window-tasks").querySelector(".step-item.active");
       if (activeStep) {
         activeStep.classList.remove("active");
@@ -106,9 +94,6 @@ function showDecisionRequired(decision) {
   showToast(`Decision required: ${decision.title}`, "warning");
 }
 
-// =============================================================================
-// PROGRESS LOG
-// =============================================================================
 
 function toggleProgressLog() {
   const stepList = document.getElementById("window-tasks").querySelector(".step-list");
@@ -147,9 +132,6 @@ function updateStepProgress(taskId, step) {
   }, 100);
 }
 
-// =============================================================================
-// AGENT ACTIVITY LOG
-// =============================================================================
 
 function addAgentLog(level, message) {
   if (TasksState.agentLogPaused) return;
@@ -167,10 +149,8 @@ function addAgentLog(level, message) {
         <span class="activity-message">${message}</span>
     `;
 
-  // Insert at the top
   log.insertBefore(line, log.firstChild);
 
-  // Limit log entries
   while (log.children.length > 100) {
     log.removeChild(log.lastChild);
   }
@@ -179,7 +159,7 @@ function addAgentLog(level, message) {
 function scrollAgentLogToBottom() {
   const log = document.getElementById("agent-log");
   if (log) {
-    log.scrollTop = 0; // Since newest is at top
+    log.scrollTop = 0;  
   }
 }
 
@@ -203,10 +183,6 @@ function toggleAgentLogPause() {
   );
 }
 
-// =============================================================================
-// =============================================================================
-// TASK EDIT MODAL (issue #878)
-// =============================================================================
 
 function editTask(taskId) {
   if (!taskId) return;
@@ -418,8 +394,6 @@ function isDoneStatus(status) {
 }
 
 function priorityToIndex(priority) {
-  // schema priority is an int (0 low .. 3 critical); legacy data may store
-  // text ('low'/'medium'/'high'/'urgent'). Normalize to a 0..3 index.
   if (typeof priority === "number" && !Number.isNaN(priority)) {
     return String(Math.max(0, Math.min(3, priority)));
   }
@@ -445,5 +419,3 @@ function toDatetimeLocal(iso) {
   );
 }
 
-// TASK ACTIONS
-// =============================================================================

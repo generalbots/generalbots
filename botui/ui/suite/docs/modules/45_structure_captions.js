@@ -1,12 +1,4 @@
 "use strict";
-/* Docs long-document structure (#2426), captions and generated lists.
- *
- * A caption is a non-editable <p data-gb-caption> whose kind, target id, number
- * and title are data attributes, so it survives re-serialisation and can be a
- * cross-reference target. Figure and table captions are numbered independently.
- * The generated Table of Figures / Table of Tables is built from cross-reference
- * fields, so one "update all" pass refreshes both lists and every reference.
- */
 (function (window) {
   var NS = window.DocsStructure;
   if (!NS) return;
@@ -78,7 +70,6 @@
     return id;
   };
 
-  /* Renumber captions per kind and refresh their rendered prefix. */
   NS.renumberCaptions = function (root) {
     var counters = { figure: 0, table: 0 };
     captions(root).forEach(function (node) {
@@ -127,8 +118,6 @@
     return true;
   };
 
-  /* Regenerate lists that are already in the document; called on the clone
-   * during the update-all pass so no second undo step is created. */
   NS.refreshListsIn = function (root) {
     KINDS.forEach(function (kind) {
       var old = root.querySelector

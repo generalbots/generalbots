@@ -1,14 +1,3 @@
-/**
- * Slides chart helpers — invariant tests (#2486).
- * Exercises the DOM-free helpers of the three SHIPPED modules loaded by
- * 00_harness.js; no production logic is modified or duplicated here.
- *
- * Two helpers (strArray in 75, patternMark in 76) are declared but NOT exported
- * on their namespaces. They are verified two honest ways: RUNTIME through the
- * exported consumer that calls them (normalize / patternDefs), and a clearly
- * labelled STATIC source assertion at the end of this file. No runtime result
- * is fabricated for a symbol that is not actually reachable.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -25,14 +14,12 @@ function js(value) {
   return JSON.stringify(value);
 }
 
-// ── API surface ────────────────────────────────────────────────────────
 test("chart namespace exposes state, style and link surfaces", function () {
   assert(typeof C.fresh === "function" && typeof C.num === "function", "state helpers missing");
   assert(C.style && typeof C.style.tokens === "function", "style surface missing");
   assert(C.link && typeof C.link.parseRange === "function", "link surface missing");
 });
 
-// ── State helpers (75_charts_state.js) ────────────────────────────────
 test("fresh() returns a deterministic version/charts/order shape", function () {
   var a = C.fresh();
   var b = C.fresh();
@@ -54,7 +41,6 @@ test("num() returns finite values and falls back for NaN/Infinity/junk", functio
 });
 
 test("num(null, fallback) is a finite zero (Number coercion, documented)", function () {
-  // Number(null) === 0: the code intentionally coerces, it does not fall back.
   var value = C.num(null, 9);
   assert(isFinite(value) && value === 0, "expected finite 0 for null, got " + value);
 });
@@ -142,7 +128,6 @@ test("list()/forSlide()/get() scope charts by slide", function () {
   assert(C.get("a") !== null && C.get("missing") === null, "get() lookup wrong");
 });
 
-// ── Style helpers (76_charts_style.js) ────────────────────────────────
 test("tokens(theme) returns a stable palette for a fixed theme", function () {
   var flat = { "color.accent1": "#111111", "font.major": "Georgia" };
   var theme = { flat: flat };
@@ -186,8 +171,6 @@ test("luminance() of white > black and deterministic", function () {
 
 test("contrast() and palette() fallbacks are deterministic", function () {
   assert(C.style.contrast("#000000", "#ffffff") >= 20, "black/white contrast too low");
-  // #3169 — the fallback is the identity accent ladder, never a fixed palette.
-  // Without a DOM there is no identity, so the honest result is an empty list.
   var fallback = C.style.palette({});
   assert(Array.isArray(fallback) && fallback.length === 0,
     "fallback palette should be the identity ladder (empty without a DOM): " + js(fallback));
@@ -248,7 +231,6 @@ test("patternMark geometry observable via patternDefs(): diagonal/cross/solid", 
     "patterns emitted when colour-blind-safe is off");
 });
 
-// ── Sheet linking helpers (80_charts_linking.js) ──────────────────────
 test("colIndex() maps A1 column letters deterministically", function () {
   assert(C.link.colIndex("A") === 1, "A must be 1");
   assert(C.link.colIndex("C") === 3, "C must be 3");
@@ -355,7 +337,6 @@ test("refreshOnOpen() refreshes only opted-in charts", function () {
   assert(js(C.link.refreshOnOpen(C.state)) === js(["c1"]), "wrong charts refreshed on open");
 });
 
-// ── Regression guards for locally reproducible crashes ────────────────
 test("palette() terminates when the default master theme has no accents", function () {
   var win = h.sandbox.window;
   var prior = win.GBSlidesMasters;
@@ -382,10 +363,6 @@ test("applyMatrix() ignores a malformed stored range (no null dereference)", fun
   assert(js(C.get("badlink")) === before, "chart mutated by invalid applyMatrix");
 });
 
-// ── STATIC source assertions (labelled; not runtime results) ──────────
-// These two helpers are private (no C.strArray / S.patternMark export), so the
-// runtime checks above exercise them through their exported consumers. The
-// source assertions below only record the declaration/consumption boundary.
 test("STATIC: strArray is declared and consumed by normalize", function () {
   var source = readFile("slides/modules/75_charts_state.js");
   assert(/function\s+strArray\s*\(/.test(source), "strArray declaration missing");

@@ -1,8 +1,4 @@
 "use strict";
-/* #2467 — OS first-run wizard. Runs before provisioning: locale + keyboard +
- * timezone (with typing test), network/offline check, account, provisioning
- * progress with resume/cancel, and model/provider choice with sizes. Re-enter
- * from Settings; every step has Back/Next so the flow never dead-ends. */
 (function (window, document) {
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
@@ -134,7 +130,7 @@
   }
   function finish() {
     document.dispatchEvent(new CustomEvent("gb:first-run-complete", { detail: state }));
-    try { localStorage.setItem("gb_first_run_done", "true"); } catch (e) { /* ignore */ }
+    try { localStorage.setItem("gb_first_run_done", "true"); } catch (e) {   }
     hide();
   }
   function show() {
@@ -156,7 +152,7 @@
     var cfg = window.productConfig || {};
     var os = String(cfg.edition || "").toLowerCase() === "os" || cfg.shell_mode === true;
     var done = false;
-    try { done = localStorage.getItem("gb_first_run_done") === "true"; } catch (e) { /* ignore */ }
+    try { done = localStorage.getItem("gb_first_run_done") === "true"; } catch (e) {   }
     if (os && !done) show();
   }
   if (document.readyState === "loading") {

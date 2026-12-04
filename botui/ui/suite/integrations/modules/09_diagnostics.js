@@ -1,8 +1,5 @@
 "use strict";
 
-/* #2339 — persistent, non-secret connection diagnostics. Every recorded value
-   is sanitized metadata (outcome, reason, time, latency, endpoint); no
-   credential material is ever read or stored here. */
 (function (namespace) {
     var STORAGE_KEY = "gb-integrations-test-diagnostics";
 
@@ -23,7 +20,6 @@
         try {
             sessionStorage.setItem(STORAGE_KEY, JSON.stringify(store));
         } catch (error) {
-            /* Diagnostics are best-effort; sessionStorage may be unavailable. */
         }
     }
 
@@ -39,8 +35,6 @@
         );
     };
 
-    /* Rehydrate the in-memory overlay before the first connected render so a
-       reload still shows the last test outcome, reason and latency. */
     var store = readStore();
     Object.keys(store).forEach(function (id) {
         namespace.testDetails[id] = Object.assign({}, namespace.testDetails[id], store[id]);

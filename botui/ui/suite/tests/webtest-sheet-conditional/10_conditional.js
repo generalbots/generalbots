@@ -1,8 +1,3 @@
-/**
- * Sheet conditional formatting (#2260) — rule model and producer cases.
- * All non-STATIC tests below are RUNTIME tests against the real shipped
- * 02_conditional.js IIFE loaded in the shared vm sandbox.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -21,7 +16,6 @@ function lastPayload() {
   return JSON.parse(call.init.body);
 }
 
-// ── exported API surface ─────────────────────────────────────────────────
 test("02 module exports the six conditional quick-action functions", function () {
   assert(C, "window.SheetConditional missing");
   ["applyRule", "highlightGreaterThan", "highlightLessThan", "highlightBetween",
@@ -30,7 +24,6 @@ test("02 module exports the six conditional quick-action functions", function ()
   });
 });
 
-// ── applyRule payload ────────────────────────────────────────────────────
 test("applyRule POSTs a selection-bounded payload to the conditional-format endpoint", function () {
   env.reset();
   env.setActiveIndex(2);
@@ -91,7 +84,6 @@ test("applyRule maps an unsuccessful response and a network error to documented 
   });
 });
 
-// ── quick-action colour rules ────────────────────────────────────────────
 test("highlightGreaterThan builds an upper-bound GREEN rule (>value)", function () {
   env.reset();
   env.setSelection(SEL);
@@ -147,7 +139,6 @@ test("highlightBetween emits a 'between:a:b' condition the renderer parses (regr
   equal(p.condition, "between:1:5");
   assert(p.condition.indexOf("between:") === 0,
     "highlightBetween must prefix its condition with 'between:'");
-  // Renderer recognises this form; see the between-rule test in 11_conditional_render.js.
 });
 
 test("identical inputs produce byte-identical fetch payloads under fixed host globals", function () {

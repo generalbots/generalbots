@@ -1,7 +1,4 @@
 "use strict";
-/* Sheet advanced modules — zero-dependency unit tests (run: node tests/sheet_modules.test.js)
- * Loads the IIFE modules in a minimal window/document/fetch shim and asserts on
- * the pure logic exposed through window.SheetCore / window.SheetClipboard. */
 
 const fs = require("fs");
 const path = require("path");
@@ -91,18 +88,14 @@ function loadModules() {
   return sandbox;
 }
 
-// --- Tests ---
 
 const env = loadModules();
 
-// 01_core colName / setRange
 assertEqual(env.window.SheetCore.colName(0), "A", "colName(0)=A");
 assertEqual(env.window.SheetCore.colName(25), "Z", "colName(25)=Z");
 assertEqual(env.window.SheetCore.colName(26), "AA", "colName(26)=AA");
 
-// 05_clipboard adjustFormula: $ anchors survive fill, relative shift by dc/dr
 env.window.SheetAdvanced.setRange(0, 0, 0, 0);
-// expose adjustFormula indirectly: not public; test via SheetClipboard internals through a fill on a stubbed grid
 const g = {
   cells: makeCellMap({
     "0,0": { value: "1", formula: null },
@@ -118,10 +111,9 @@ env.window.SheetVirtualGrid = g;
 env.window.SheetCore.setGrid(g);
 env.window.SheetAPI = { updateCell: function (ref, v) { return Promise.resolve({ success: true }); }, load: function () { return Promise.resolve(null); } };
 
-// computeFillCell via applyFill: source A1:A2 = 1,2 -> fill down extrapolates 3,4,5
 g.cells.set("1,0", { value: "2" });
-env.window.SheetAdvanced.setRange(0, 0, 1, 0); // A1:A2
-env.window.SheetCore.applyFill(4, 0).then(function () { // fill to A5
+env.window.SheetAdvanced.setRange(0, 0, 1, 0);  
+env.window.SheetCore.applyFill(4, 0).then(function () {  
   const a3 = g.cells.get("2,0");
   const a4 = g.cells.get("3,0");
   const a5 = g.cells.get("4,0");
@@ -131,7 +123,6 @@ env.window.SheetCore.applyFill(4, 0).then(function () { // fill to A5
   runClipboard();
 });
 
-// clipboard text build: selection A1:B2 with values
 function runClipboard() {
   g.cells = makeCellMap({
     "0,0": { value: "a", formula: null },
@@ -148,7 +139,6 @@ function runClipboard() {
   });
 }
 
-// validation eval: number rule rejects text, list rule accepts allowed
 function runValidation() {
   function validationValue(rule, v) {
     const sheet = { worksheets: [{ validations: { "0,0": rule } }] };
@@ -164,7 +154,6 @@ function runValidation() {
   runWidths();
 }
 
-// column-width math: colX sums widths; colWidth returns custom or default
 function runWidths() {
   const sheet = { worksheets: [{ column_widths: { "0": 120, "1": 80 }, row_heights: { "0": 30 }, validations: {} }] };
   env.window.__LOADED_SHEET = sheet;
@@ -194,12 +183,10 @@ function runWidths() {
   assertEqual(env.window.SheetCore.colWidth(2), 96, "colWidth(2) = 96 (default)");
   assertEqual(env.window.SheetCore.rowHeight(0), 30, "rowHeight(0) = 30 (custom)");
   assertEqual(env.window.SheetCore.rowHeight(1), 24, "rowHeight(1) = 24 (default)");
-  // colX: HEADER(48) + w0 + w1 = 248
   assertEqual(env.window.SheetCore.colX(2), 48 + 120 + 80, "colX(2) sums widths (248)");
   runFreeze();
 }
 
-// freeze state read from loaded sheet
 function runFreeze() {
   env.window.__LOADED_SHEET = { worksheets: [{ frozen_rows: 1, frozen_cols: 0, validations: {} }] };
   const f = env.window.SheetFreeze.getFrozen();
@@ -208,7 +195,6 @@ function runFreeze() {
   runFilters();
 }
 
-// filter matching: list values, numeric ranges, contains
 function runFilters() {
   const mf = env.window.SheetFilter.matchesFilter;
   assertTrue(mf("", null), "matchesFilter noop is safe");
@@ -227,7 +213,6 @@ function runFilters() {
   runFormulaFill();
 }
 
-// formula fill: relative refs shift with the fill direction; $ anchors stay
 function runFormulaFill() {
   env.window.SheetAPI = { updateCell: function (ref, v) { return Promise.resolve({ success: true }); }, load: function () { return Promise.resolve(null); } };
   const g2 = {
@@ -240,15 +225,13 @@ function runFormulaFill() {
   };
   env.window.SheetVirtualGrid = g2;
   env.window.SheetCore.setGrid(g2);
-  // put a formula in A1
   g2.cells.set("0,0", { value: "", formula: "=A2+B2" });
   g2.cells.set("1,0", { value: "1" });
   g2.cells.set("1,1", { value: "2" });
   env.window.SheetAdvanced.setRange(0, 0, 0, 0);
-  env.window.SheetCore.applyFill(0, 1).then(function () { // fill right to B1
+  env.window.SheetCore.applyFill(0, 1).then(function () {  
     const b1 = g2.cells.get("0,1");
     assertEqual(b1 && b1.formula, "=B2+C2", "fill right shifts relative refs A2->B2, B2->C2");
-    // fill down from A1 with $ anchors
     g2.cells.set("0,0", { value: "", formula: "=$A$2+B2" });
     g2.cells.set("1,0", { value: "1" });
     g2.cells.set("1,1", { value: "2" });
@@ -263,8 +246,6 @@ function runFormulaFill() {
   });
 }
 
-// paste: TSV from clipboard writes cell values starting at the selection anchor
-// i18n: t() returns loaded string or falls back to key
 function runPasteI18n() {
   env.window.SheetAPI = { updateCell: function () { return Promise.resolve({ success: true }); }, load: function () { return Promise.resolve(null); } };
   const g3 = {
@@ -291,7 +272,6 @@ function runPasteI18n() {
   });
 }
 
-// undo/redo: beforeBulk/recordBulk push an entry; undo restores, redo re-applies
 function runUndo() {
   const g4 = {
     cells: new Map([["0,0", { value: "old" }]]),
@@ -316,14 +296,12 @@ function runUndo() {
   runNotes();
 }
 
-// cell notes module exposes add/clear API
 function runNotes() {
   assertTrue(!!env.window.SheetNotes && typeof env.window.SheetNotes.addNote === "function", "SheetNotes.addNote exposed");
   assertTrue(typeof env.window.SheetNotes.clearNote === "function", "SheetNotes.clearNote exposed");
   runSelect();
 }
 
-// row/column selection sets a full range via SheetAdvanced.setRange
 function runSelect() {
   const g5 = {
     cells: new Map(),
@@ -350,7 +328,6 @@ function runSelect() {
   runCharts();
 }
 
-// chart SVG renderers emit valid svg + expected element
 function runCharts() {
   env.window.__LOADED_SHEET = { worksheets: [{ charts: [{ id: "c1", chart_type: "bar", title: "Sales", labels: ["A", "B"], datasets: [{ label: "S1", data: [1, 3], color: "#3b82f6" }] }], validations: {} }] };
   const C = env.window.SheetChartsRender;
@@ -359,7 +336,6 @@ function runCharts() {
   runMultiRange();
 }
 
-// 01_core multi-range selection (Ctrl+click): ranges accumulate, dedupe, expose
 function runMultiRange() {
   const SA = env.window.SheetAdvanced;
   assertTrue(typeof SA === "object" && SA !== null, "SheetAdvanced exposed");
@@ -379,7 +355,6 @@ function runMultiRange() {
   runWidthsResize();
 }
 
-// 14_widths drag-resize API: resize column/row updates local widths
 function runWidthsResize() {
   const W = env.window.SheetWidths;
   assertTrue(typeof W === "object" && W !== null, "SheetWidths exposed");
@@ -404,8 +379,6 @@ function runWidthsResize() {
   runVirtualCols();
 }
 
-// Virtualized columns (#786): visibleColRange returns only the window that
-// intersects the viewport at the current scrollLeft.
 function runVirtualCols() {
   const compute = env.window.SheetCore && env.window.SheetCore.computeVisibleColRange;
   assertTrue(typeof compute === "function", "computeVisibleColRange exposed");

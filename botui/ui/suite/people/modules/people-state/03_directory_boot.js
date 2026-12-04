@@ -12,8 +12,6 @@
             bindAdvancedSearch();
             bindSearch();
             loadContacts();
-            // Deep-link support: open the app contextualized to a person when the
-            // desktop shell opened us via app://people?person_id=...
             const params = window.__gbAppParams__ || {};
             if (params.person_id) {
                 openDeepLinkedContact(params.person_id);
@@ -34,9 +32,6 @@
                     loadContacts();
                 });
             }
-            // #3118 — "Clear" must reset the filters the export reads too, not
-            // only the visible inputs; the reset event fires before the values
-            // are emptied, hence the deferred reload.
             if (form) {
                 form.addEventListener("reset", () => {
                     state.filters.name = "";

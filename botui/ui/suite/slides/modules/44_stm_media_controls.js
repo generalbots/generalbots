@@ -1,7 +1,4 @@
 "use strict";
-/* Slides table & media authoring (#2487) — media overlay, trim/playback
- * controls, poster capture and present-mode preview. Playback flags persist via
- * the existing media/update API; poster, alt and caption metadata are local. */
 (function () {
   var STM = window.SlidesTableMedia = window.SlidesTableMedia || {};
   STM.slideMedia = [];
@@ -168,7 +165,7 @@
             node.muted = true;
             node.preload = "metadata";
             node.addEventListener("loadeddata", function () {
-              try { node.currentTime = Math.max(0, Number(trimStart.value) || 0); } catch (e) { /* seek unsupported */ }
+              try { node.currentTime = Math.max(0, Number(trimStart.value) || 0); } catch (e) {   }
             });
             node.addEventListener("seeked", function () {
               var data = STM.capturePoster(node);
@@ -311,7 +308,7 @@
         api.body.appendChild(note);
         if (flags.playOnClick !== false) {
           node.addEventListener("click", function () {
-            if (node.paused) node.play().catch(function () { /* autoplay blocked */ });
+            if (node.paused) node.play().catch(function () {   });
           });
         }
         api.addButton("slides-stm-captions-toggle", "Show captions", function () {

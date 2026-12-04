@@ -1,10 +1,4 @@
 "use strict";
-/* Clock timezone diff (#2261 CLOCK-01) — zero-dependency unit test.
- * Run: node tests/clock_timezone_diff.test.js
- * Loads ui/suite/clock/clock.js in a minimal window/document shim and asserts
- * the pure offset/diff helpers. The reader's zone is pinned with TZ so the
- * "vs local" numbers are deterministic; November 12 2026 has no DST in any
- * zone used below. */
 
 const fs = require("fs");
 const path = require("path");
@@ -13,7 +7,6 @@ const { spawnSync } = require("child_process");
 
 const WANTED = "America/Sao_Paulo";
 if (process.env.GB_CLOCK_LOCAL_TZ !== WANTED) {
-  // The default zone is fixed by the process environment, before any Intl use.
   const child = spawnSync(process.execPath, [__filename], {
     stdio: "inherit",
     env: Object.assign({}, process.env, { TZ: WANTED, GB_CLOCK_LOCAL_TZ: WANTED }),
@@ -73,13 +66,11 @@ const AT = new Date("2026-11-12T12:00:00Z");
 
 assertTrue(typeof app.timezoneDiff === "function", "timezoneDiff is exposed");
 
-// Same zone as the reader: the diff is zero and must still be printed.
 assertEqual(app.timezoneDiff("America/Sao_Paulo", AT), "GMT-3 · +0h vs local",
   "local zone shows GMT-3 and +0h");
 assertEqual(app.timezoneDiff("", AT), "GMT-3 · +0h vs local",
   "no zone selected behaves as local");
 
-// Ahead of the reader (positive diff).
 assertEqual(app.timezoneDiff("Asia/Tokyo", AT), "GMT+9 · +12h vs local",
   "Tokyo is twelve hours ahead of Sao Paulo");
 assertEqual(app.timezoneDiff("Europe/London", AT), "GMT+0 · +3h vs local",
@@ -89,7 +80,6 @@ assertEqual(app.timezoneDiff("Asia/Kolkata", AT), "GMT+5:30 · +8h 30m vs local"
 assertEqual(app.timezoneDiff("UTC", AT), "GMT+0 · +3h vs local",
   "UTC (bare GMT label) resolves to offset 0");
 
-// Behind the reader (negative diff): the sign must survive.
 assertEqual(app.timezoneDiff("America/Los_Angeles", AT), "GMT-8 · -5h vs local",
   "Los Angeles is five hours behind");
 

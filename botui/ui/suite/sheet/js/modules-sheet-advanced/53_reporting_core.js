@@ -1,8 +1,4 @@
 "use strict";
-/* Sheets print, reporting and scheduled delivery (#2438) — local-only shared
- * core. Namespace: window.SheetReportingCore. All state is workbook-scoped in
- * localStorage, explicitly labelled local only. This layer never generates a
- * real PDF, sends email/chat, schedules a job or writes to the workbook. */
 
 (function () {
   var dialogSeq = 0;
@@ -225,7 +221,6 @@
     if (region.classList) region.classList.toggle("ss-rpt-status-error", Boolean(isError));
   }
 
-  /* Focus-trapped dialog: Esc closes, Tab cycles, focus returns to opener. */
   function makeDialog(titleKey, titleFallback) {
     var restore = document.activeElement;
     var root = element("div", "ss-rpt-dialog");

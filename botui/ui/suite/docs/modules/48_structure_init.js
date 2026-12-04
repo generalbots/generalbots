@@ -1,10 +1,4 @@
 "use strict";
-/* Docs long-document structure (#2426), update-all pass and boot wiring.
- *
- * One pass renumbers headings, renumbers captions, regenerates any tables of
- * figures/tables already in the document and refreshes every cross-reference
- * field, all inside a single commitArticle() call (one undo step).
- */
 (function (window) {
   var NS = window.DocsStructure;
   if (!NS) return;

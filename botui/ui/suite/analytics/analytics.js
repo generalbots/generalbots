@@ -1,11 +1,6 @@
-/**
- * Analytics Module JavaScript
- * Dashboard functionality, AI chat, time range, and chart controls
- */
 
 if (window.GBAppLifecycle) GBAppLifecycle.begin("analytics");
 
-// Time range management
 let currentTimeRange = "24h";
 
 function updateTimeRange(range) {
@@ -14,13 +9,11 @@ function updateTimeRange(range) {
 }
 
 function refreshDashboard() {
-    // Trigger all HTMX elements to refresh
     document.querySelectorAll("[hx-get]").forEach((el) => {
         htmx.trigger(el, "load");
     });
 }
 
-// Analytics chat functionality
 function askAnalytics(question) {
     document.getElementById("analyticsQuery").value = question;
     sendAnalyticsQuery();
@@ -33,7 +26,6 @@ async function sendAnalyticsQuery() {
 
     const messagesContainer = document.getElementById("analyticsChatMessages");
 
-    // Add user message
     const userMessage = document.createElement("div");
     userMessage.className = "chat-message user";
     userMessage.innerHTML = `
@@ -47,13 +39,10 @@ async function sendAnalyticsQuery() {
     `;
     messagesContainer.appendChild(userMessage);
 
-    // Clear input
     input.value = "";
 
-    // Scroll to bottom
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
 
-    // Add loading indicator
     const loadingMessage = document.createElement("div");
     loadingMessage.className = "chat-message assistant";
     loadingMessage.id = "loading-message";
@@ -90,10 +79,8 @@ async function sendAnalyticsQuery() {
 
         const data = await response.json();
 
-        // Remove loading message
         document.getElementById("loading-message")?.remove();
 
-        // Add assistant response
         const assistantMessage = document.createElement("div");
         assistantMessage.className = "chat-message assistant";
         assistantMessage.innerHTML = `
@@ -169,13 +156,11 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-// Chart type switching
 document.querySelectorAll(".chart-btn").forEach((btn) => {
     btn.addEventListener("click", function () {
         const chart = this.dataset.chart;
         const type = this.dataset.type;
 
-        // Update active state
         this.parentElement
             .querySelectorAll(".chart-btn")
             .forEach((b) => b.classList.remove("active"));
@@ -185,14 +170,12 @@ document.querySelectorAll(".chart-btn").forEach((btn) => {
         if (container && window.htmx) {
             const base = (container.getAttribute("hx-get") || "").split("?")[0];
             const url = base + "?type=" + encodeURIComponent(type);
-            // Persist the selected type so the periodic auto-refresh keeps it.
             container.setAttribute("hx-get", url);
             htmx.ajax("GET", url, { target: "#" + chart + "Chart", swap: "innerHTML" });
         }
     });
 });
 
-// Initialize
 (function(){ var __cb = () => {
     gbLog.debug("Analytics Dashboard initialized");
 }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

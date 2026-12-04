@@ -13,8 +13,6 @@ function filterTemplates(view, btn) {
 
 function searchTemplates(q) { renderTemplates(q.toLowerCase()); }
 
-// #2016 — single place for the grid's non-card states (empty catalog, failed
-// load, no match) so the app never sits on "Loading templates...".
 function renderTemplateNotice(html) {
     var grid = document.getElementById('templatesList');
     if (!grid) return;
@@ -31,9 +29,6 @@ function renderTemplates(searchQuery) {
         filtered = filtered.filter(function(t) { return (t.name || '').toLowerCase().includes(searchQuery) || (t.body || '').toLowerCase().includes(searchQuery); });
     }
     if (filtered.length === 0) {
-        // #2016 — name the catalog. "Templates" also means the shipped app/bot
-        // starter templates (`bottemplates/` → `app_templates`, a different
-        // table and API), so an empty grid must say which one is empty.
         renderTemplateNotice(
             allTemplates.length === 0
                 ? 'No channel message templates yet. This app lists the message templates used by email, WhatsApp, social and bot channels. '
@@ -229,8 +224,6 @@ async function loadTemplates() {
             renderTemplates();
             return;
         }
-        // #2016 — never leave the app on "Loading templates...": an auth or
-        // server failure is a different state from "the catalog is empty".
         renderTemplateNotice('Could not load message templates (HTTP ' + resp.status + ').');
     } catch (e) {
         console.error('loadTemplates:', e);

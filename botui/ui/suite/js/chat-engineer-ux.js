@@ -1,8 +1,3 @@
-/* #2342 — Chat engineer-grade UX: a discoverable `/` command menu with
- * keyboard navigation, a visible help (`?`) affordance, a composer-level Stop
- * during an active turn, and richer per-message actions (Inspect, Copy as
- * Markdown). Lives in suite/js/ so the chat app's own UI LOC surface — already
- * at its exact budget ceiling — is not grown. All strings go through gbT. */
 "use strict";
 
 (function () {

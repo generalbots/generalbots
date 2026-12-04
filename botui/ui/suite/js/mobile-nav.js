@@ -1,15 +1,4 @@
 "use strict";
-/* Mobile navigation model (#2416).
-
-   Under 768px the shell used to delete the left rail with `display:none
-   !important`, so conversation history, the Apps rail and "New chat" were
-   unreachable — the toggle could not undo `!important`. This module turns the
-   rail into an off-canvas drawer with one persistent header button, a
-   backdrop, Escape/swipe-free dismissal, and a Back button that closes the
-   drawer instead of leaving the app.
-
-   The desktop window manager is untouched: above the breakpoint the button
-   and the backdrop are removed and the rail goes back to a normal column. */
 
 const MobileNav = (() => {
   const BREAKPOINT = 768;
@@ -118,7 +107,6 @@ const MobileNav = (() => {
 
     document.addEventListener("keydown", function (event) {
       if (event.key === "Escape" && isOpen()) {
-        // Let the popstate entry go away with the drawer.
         history.back();
       }
     });

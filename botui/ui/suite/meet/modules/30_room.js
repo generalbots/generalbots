@@ -1,4 +1,3 @@
-/* Meet — join/leave the room and the signaling socket dispatcher. */
 (function () {
     "use strict";
     var M = window.GBMeetInternal;
@@ -27,13 +26,8 @@
 
         var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
         var wsUrl = protocol + '//' + window.location.host + '/ws/meet/' + encodeURIComponent(roomId);
-        // #3046/#3048 — the guarded socket authenticates from the suite JWT,
-        // and a browser cannot set an Authorization header on a WebSocket
-        // upgrade; the server accepts the token as a query parameter.
         var meetToken = '';
         try {
-            // The shell migrates the token out of storage into GBSecurity's
-            // memory on boot, so a reloaded page has no localStorage copy.
             if (typeof window.getGBAccessToken === 'function') {
                 meetToken = window.getGBAccessToken() || '';
             }
@@ -67,8 +61,6 @@
 
             switch (msg.type) {
                 case 'user_joined':
-                    // The server sends this list only to the newcomer, so this
-                    // side is the single offerer; peers answer the offer.
                     createOffer(msg.participant_id);
                     break;
                     addChatMessage('System', msg.participant_name + ' joined the meeting');
@@ -159,10 +151,6 @@
         if (meetMain) meetMain.classList.add('hidden');
         if (meetHeader) meetHeader.classList.add('hidden');
         if (meetingRoom) meetingRoom.classList.remove('hidden');
-        // #3046/#3048 — the room UI is already in the DOM; joining must open
-        // the signaling socket for the code the user typed. Nothing called
-        // joinRoom() before, so the room was never actually connected and the
-        // in-meeting chat stayed local.
         var codeEl = document.getElementById('meeting-code');
         var nameEl = document.getElementById('user-name');
         var roomId = (window._meetState && window._meetState.pendingRoomId) ||

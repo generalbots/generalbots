@@ -1,19 +1,17 @@
-/* Vibe Source Control dialog — split from vibe/vibe-dialog-git.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__git = D.__git || {};
     var D = window.VibeDialogs;
     M.state = {
-        files: [],          // changed files from /api/git/status
-        tree: [],           // current tree entries (center pane)
+        files: [],           
+        tree: [],            
         branch: null,
-        path: "",           // current tree directory ("")
-        selected: null,     // file whose diff is open (null = tree view)
+        path: "",            
+        selected: null,      
         log: [],
-        staged: {},         // path -> bool
+        staged: {},          
     };
 
-    /* ── Status badges (GitHub letter + color) ──────────────────────────── */
     function badgeClass(letter) {
         switch (letter) {
             case "M": return "vibe-git-badge warn";
@@ -47,7 +45,6 @@
         return name;
     }
 
-    /* ── Toolbar ────────────────────────────────────────────────────────── */
     function toolbar() {
         var bar = D.el("div", "vibe-git-toolbar");
 
@@ -83,7 +80,6 @@
         return bar;
     }
 
-    /* ── Center: tree / diff ────────────────────────────────────────────── */
     function center() {
         var box = D.el("div", "vibe-git-center");
         var crumb = D.el("div", "vibe-git-breadcrumb");

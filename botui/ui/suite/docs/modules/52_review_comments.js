@@ -1,11 +1,4 @@
 "use strict";
-/* Docs enterprise review workflow (#2425), threaded range comments.
- *
- * Comments are anchored to a stable element id plus an offset inside that
- * element (never a bare document character index), so edits made above the
- * anchor cannot detach them. Replies, resolve/reopen and @mention chips are
- * local; no notification is sent (deferred). The reply composer is a
- * focus-trapped dialog — never a native browser input dialog. */
 (function (window) {
   var NS = window.DocsReview;
   if (!NS) return;
@@ -29,7 +22,6 @@
     return node;
   }
 
-  /* Render text with @name tokens as non-editable chips. */
   function richText(text) {
     var wrap = el("span", "gb-review-rich");
     String(text == null ? "" : text).split(/(@[\w.-]+)/g).forEach(function (token) {
@@ -46,7 +38,6 @@
   }
   NS.richText = richText;
 
-  /* Capture a stable anchor for the current selection inside the article. */
   function captureSelection() {
     var article = NS.getArticle();
     if (!article || !window.getSelection || !article.querySelector) return null;

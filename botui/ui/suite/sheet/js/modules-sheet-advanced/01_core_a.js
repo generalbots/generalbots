@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 01_core — selection core, shared state facade, wiring */
 
 (function () {
   const COL_WIDTH = 96;
@@ -32,7 +31,6 @@
   function currentSheetId() {
     var D = window.SheetDefaults;
     if (D && D.currentSheetId) return D.currentSheetId();
-    // Fallback: prefer workbook on screen (#2148, #2270)
     var inst = D && D.getActiveSheetInstance ? D.getActiveSheetInstance() : null;
     if (inst) {
       if (inst.loadedSheet && inst.loadedSheet.id) return inst.loadedSheet.id;
@@ -50,9 +48,6 @@
     return n - 1;
   }
 
-  // Columns covered by an autofilter or a table header. Excel shows the
-  // sort/filter dropdowns only for those; drawing them on every column
-  // cluttered narrow imported sheets with "⤨ ▾" glyphs over the data (#2152).
   function filterColumns() {
     const columns = new Set();
     const sheet = window.__LOADED_SHEET;
@@ -187,8 +182,6 @@
     return HEADER_WIDTH + idx * COL_WIDTH;
   }
 
-  // Cumulative row geometry (mirrors SheetCore.rowTop/rowHeight/rowAt), so
-  // resized rows shift every following row instead of overlapping.
   function rTop(idx) {
     if (window.SheetCore && window.SheetCore.rowTop) return window.SheetCore.rowTop(idx);
     return idx * ROW_HEIGHT;
@@ -204,17 +197,12 @@
 
   function cellFromEvent(e) {
     if (!grid || !grid.bodyInner) return null;
-    // #2419 — touch events carry coordinates on touches/changedTouches, not
-    // directly on the event. Normalise so the same hit-test serves mouse,
-    // pointer and touch drags.
     let p = e;
     if (e.changedTouches && e.changedTouches.length) p = e.changedTouches[0];
     else if (e.touches && e.touches.length) p = e.touches[0];
     const rect = grid.bodyInner.getBoundingClientRect();
     const xAbs = p.clientX - rect.left;
     const y = p.clientY - rect.top;
-    // Column hit-test via binary search over the virtualized grid (#786):
-    // colXOf(col) is a monotonically non-decreasing prefix.
     let lo = 0;
     let hi = grid.totalCols - 1;
     let col = 0;
@@ -257,9 +245,6 @@
       fillHandle.className = "ss-fill-handle";
       fillHandle.style.cssText = "position:absolute;width:9px;height:9px;background:var(--id-accent);border:1px solid var(--id-surface-solid);cursor:crosshair;z-index:14;display:none;";
       grid.bodyInner.appendChild(fillHandle);
-      // #2419 — pointer events cover mouse, touch and pen. One listener
-      // serves every input type; onFillStart de-duplicates synthesised
-      // touchstart/pointerdown pairs via the fillDragging guard.
       fillHandle.addEventListener("pointerdown", onFillStart);
       fillHandle.addEventListener("touchstart", onFillStart);
     }
@@ -273,8 +258,6 @@
     if (isNaN(r) || isNaN(c)) return;
     e.preventDefault();
     if (e.ctrlKey || e.metaKey) {
-      // Multi-range selection (#786, gap 12): Ctrl/Cmd+click toggles an
-      // additional range; the primary selection moves to the clicked cell.
       addMultiRange(r, c, r, c);
       setSelection(r, c, r, c);
       document.dispatchEvent(new CustomEvent("gb-sheet-multirange", { detail: multiRanges.slice(), bubbles: true }));
@@ -292,7 +275,6 @@
     dragging = true;
     document.addEventListener("mousemove", onDrag, true);
     document.addEventListener("mouseup", onDragEnd, true);
-    // #2419 — touch drags emit pointermove/pointerup, not mousemove/mouseup.
     document.addEventListener("pointermove", onDrag, true);
     document.addEventListener("pointerup", onDragEnd, true);
   }
@@ -327,8 +309,6 @@
     fillDragging = true;
     document.addEventListener("mousemove", onFillDrag, true);
     document.addEventListener("mouseup", onFillEnd, true);
-    // #2419 — pointer events carry clientX/clientY just like mouse events;
-    // listen for touch/pen drags too (onFillDrag/onFillEnd use cellFromEvent).
     document.addEventListener("pointermove", onFillDrag, true);
     document.addEventListener("pointerup", onFillEnd, true);
     document.addEventListener("touchmove", onFillDrag, true);
@@ -356,8 +336,6 @@
   }
 
   function onFillEnd(e) {
-    // Both mouseup and pointerup can fire for one mouse gesture; only the
-    // first one may apply the fill.
     if (!fillDragging) return;
     fillDragging = false;
     document.removeEventListener("mousemove", onFillDrag, true);
@@ -415,7 +393,6 @@
     }
   }
 
-  // Internals for split module (#2305).
   var _I = window.__SheetCore01 = window.__SheetCore01 || {};
   _I.grid = function () { return grid; };
   _I.getGrid = function () { return grid; };

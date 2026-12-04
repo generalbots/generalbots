@@ -1,9 +1,4 @@
 "use strict";
-/* Settings > Memória: what the assistant keeps about the person across
- * conversations. GET /api/user/memory lists it newest first, PUT adds
- * ({value}) or edits ({value, key}), DELETE /api/user/memory/:key removes one
- * and DELETE /api/user/memory removes all; /api/user/memory-settings switches
- * it on and off. Keys starting with "m-" are internal: only the value shows. */
 
 (function () {
     var A = window.GBAssistant;

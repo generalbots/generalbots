@@ -1,21 +1,15 @@
-/* Paper app — module 1/2: slash menu, editor commands and AI helpers (split from paper/paper-boot.js for #1731) */
 
 if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
 
 (function (app) {
-    // Shared editor elements, assigned by init() once the HTMX partial lands.
     let editor = null;
     let title = null;
     let slashMenu = null;
     let aiPanel = null;
     let sidebar = null;
 
-    // Slash command handling
     let slashPosition = null;
 
-    // The editor markup arrives via HTMX partials (03_canvas.html), so the
-    // element may not exist yet when this script runs. Poll briefly instead
-    // of throwing on a null element.
     function boot() {
         const editor = document.getElementById("editor-content");
         if (!editor) { setTimeout(boot, 100); return; }
@@ -37,11 +31,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             const text = range.startContainer.textContent || "";
             const cursorPos = range.startOffset;
 
-            // Check for slash command
             if (text[cursorPos - 1] === "/") {
                 showSlashMenu(range);
             } else if (slashMenu && !slashMenu.classList.contains("hidden")) {
-                // Filter slash menu based on input after /
                 const slashIndex = text.lastIndexOf("/");
                 if (slashIndex >= 0 && cursorPos > slashIndex) {
                     const filter = text
@@ -53,7 +45,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         });
 
         editor.addEventListener("keydown", function (e) {
-            // Handle slash menu navigation
             if (!slashMenu.classList.contains("hidden")) {
                 if (e.key === "Escape") {
                     hideSlashMenu();
@@ -72,7 +63,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 }
             }
 
-            // Keyboard shortcuts
             if (e.ctrlKey || e.metaKey) {
                 switch (e.key.toLowerCase()) {
                     case "b":
@@ -124,7 +114,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 if (matches && !firstVisible) firstVisible = item;
             });
 
-            // Select first visible
             items.forEach((item) => item.classList.remove("selected"));
             if (firstVisible) firstVisible.classList.add("selected");
         }
@@ -150,7 +139,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         function executeSlashCommand(cmd) {
             hideSlashMenu();
 
-            // Remove the slash character
             const selection = window.getSelection();
             const range = selection.getRangeAt(0);
             const text = range.startContainer.textContent;
@@ -166,7 +154,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
                 selection.addRange(range);
             }
 
-            // Execute command
             switch (cmd) {
                 case "h1":
                     gbFormat("formatBlock", "h1");
@@ -240,8 +227,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
         }
 
         function insertImage() {
-            // #2315 — prompt() is blocked in the desktop shell, so inserting an
-            // image was a silent no-op there. GBModal works in both contexts.
             GBModal.prompt("Image URL", "", "Insert image", function (url) {
                 if (!url) return;
                 const safe = String(url).replace(/"/g, "&quot;").trim();
@@ -321,7 +306,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("paper");
             insertImage: insertImage,
         });
 
-        // Initial word count
         updateWordCount();
     }
 

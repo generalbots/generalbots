@@ -1,8 +1,4 @@
 "use strict";
-/**
- * 04b_status.js - Status line rendering for the sidebar bottom.
- * Split from 04_sidebar.js to stay under the 450-line limit.
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -11,7 +7,6 @@
         var d = document.createElement("span"); d.textContent = s; return d.innerHTML;
     }
 
-    /** Match a destination host to a known account or provider catalogue name. */
     function providerDisplayName(host) {
         if (!host) { return ""; }
         var h = host.toLowerCase();
@@ -25,14 +20,11 @@
             try {
                 var pu = new URL(catalogue[ci].url);
                 if (h === pu.hostname || h.indexOf(pu.hostname) >= 0) { return catalogue[ci].name; }
-            } catch (e) { /* skip */ }
+            } catch (e) {   }
         }
         return "";
     }
 
-    /* ---- Status line ---- */
-    /* The free-model reminder follows the engine, whatever the status line
-       can say about the destination. */
     A.renderStatus = function () {
         renderStatusLine();
         renderFreeReminder();
@@ -58,13 +50,11 @@
             var meta = A._agentMeta ? A._agentMeta(provider) : null;
             var agentName = meta ? meta.name : provider;
             if (modelId && modelId !== "default") {
-                /* sub:<p>/<model>: "Agent name · model label" */
                 var sub = (A.subscriptions || []).filter(function (x) { return x.provider === provider; })[0];
                 var mObj = sub && (sub.models || []).filter(function (x) { return x.id === modelId; })[0];
                 var mLabel = typeof A.agentModelLabel === "function" && mObj ? A.agentModelLabel(mObj) : modelId;
                 label = agentName + " \xb7 " + mLabel;
             } else {
-                /* sub:<p>: "Agent name · agente por assinatura" */
                 label = agentName + " \xb7 " + A.engineName("acp", "detail").toLowerCase();
             }
         } else if (/^acct:/.test(active)) {

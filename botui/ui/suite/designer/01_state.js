@@ -1,11 +1,5 @@
-/* Dialog Designer — split from suite/designer.js for #1731 */
 
-/**
- * Designer Module JavaScript
- * Visual dialog builder with node-based workflow design
- */
 
-// Designer State
 const state = {
     nodes: new Map(),
     connections: [],
@@ -22,7 +16,6 @@ const state = {
     nextNodeId: 1
 };
 
-// Node Templates
 const nodeTemplates = {
     'TALK': {
         fields: [

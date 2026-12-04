@@ -1,7 +1,4 @@
 "use strict";
-/* Slides analytics (#2489) — layer 7b, polls, follow-along and export panels.
- * Poll "live" results and device re-sync are simulated in local state; the
- * panel never opens a socket or calls a server endpoint. */
 (function (window) {
   var A = window.GBSlidesAnalytics = window.GBSlidesAnalytics || {};
   var panels = A.panels = A.panels || {};

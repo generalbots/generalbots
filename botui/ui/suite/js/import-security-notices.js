@@ -1,14 +1,5 @@
 "use strict";
 
-/**
- * import-security-notices.js — issue #2522.
- *
- * Renders the machine-readable `security_notices` array returned by the Office
- * import endpoints (Docs, Sheets, Slides) into a single accessible status
- * region. Only catalogue keys that already ship in every locale are rendered;
- * unknown keys are dropped rather than shown as raw identifiers. Notice data
- * is never trusted as markup — every line is written with textContent.
- */
 (function (global) {
   var doc = global.document;
   if (!doc) return;
@@ -18,8 +9,6 @@
   var MAX_NOTICES = 8;
   var INSTALLED_FLAG = "__gbImportSecurityNoticesInstalled";
 
-  // Keys already present in botlib/locales/{en,pt-BR,es,fr,de,ja,ko,zh-CN}/ui-common.ftl.
-  // The authored English fallback is only used when the catalogue is missing.
   var MESSAGES = {
     "file-macros-removed": {
       key: "file-macros-removed",
@@ -42,8 +31,6 @@
         text = spec.fallback;
       }
     }
-    // gbT substitutes Fluent parameters, but keep a manual fallback for hosts
-    // where only the authored English string is available.
     return String(text)
       .replace("{ $count }", String(count))
       .replace("{$count}", String(count));
@@ -68,10 +55,6 @@
     return el;
   }
 
-  /**
-   * Writes notices into `target` (or the shared status region). Returns the
-   * number of lines actually written. Safe to call with any value.
-   */
   function render(notices, target) {
     if (!Array.isArray(notices) || notices.length === 0) return 0;
     var host = target || statusRegion();
@@ -92,7 +75,6 @@
 
   var installed = false;
 
-  /** Wraps fetch once so every Office import response is inspected. */
   function install() {
     if (installed || global[INSTALLED_FLAG] || typeof global.fetch !== "function") return;
     var previous = global.fetch;
@@ -108,11 +90,9 @@
                 render(data.security_notices);
               }
             }).catch(function () {
-              /* non-JSON body: nothing to announce */
             });
           }
         } catch (e) {
-          /* never alter the caller's response */
         }
         return response;
       });

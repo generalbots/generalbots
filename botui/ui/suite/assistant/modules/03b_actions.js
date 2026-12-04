@@ -1,14 +1,4 @@
 "use strict";
-/**
- * 03b_actions.js - Per-message action toolbars.
- *
- * Assistant messages: Copy (markdown source), Regenerate.
- * User messages: Copy, Edit (inline editor, resend from that point).
- *
- * #2562 — Regenerate and Edit truncate the server-side history so a reload
- * shows exactly what the person last saw: both drop from the user message
- * onward and send it again (Edit with the new text).
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -16,9 +6,6 @@
     function pt() { return A.locale && A.locale.startsWith("pt"); }
     function t(ptT, enT) { return pt() ? ptT : enT; }
 
-    /** Returns the visible message index (matching the history API response)
-     *  for truncation. Uses the data attribute set during history render,
-     *  or falls back to counting DOM siblings. */
     function msgIndex(el) {
         if (el.dataset && el.dataset.messageIndex != null) {
             return parseInt(el.dataset.messageIndex, 10);
@@ -30,13 +17,6 @@
         return -1;
     }
 
-    /* ================================================================
-       Regenerate (also the retry of an error card)
-       ================================================================ */
-    /** Asks again the question that `answerEl` answers. The stored history is
-     *  cut from that question onward and the question is sent once more, so
-     *  it is stored a single time and a reload shows what is on screen. On an
-     *  older answer the turns after it go too, as with Edit. */
     A.regenerateFrom = function (answerEl) {
         if (A.isStreaming || !answerEl) { return; }
         var userEl = answerEl.previousElementSibling;
@@ -49,8 +29,6 @@
         A.guardResend(function () {
             var idx = msgIndex(userEl);
             while (userEl.nextElementSibling) { userEl.nextElementSibling.remove(); }
-            /* Clear the dedup state: a regenerated response often has the same
-               content and must not be silently dropped (#2562). */
             A.lastCompletedContent = "";
             A.lastCompletedTime = 0;
             A.showThinking();
@@ -69,16 +47,10 @@
         }
     }
 
-    /* Every re-send (Regenerate, Edit, Tentar novamente) passes the same
-       checks as the composer: a waiting Virtual Machine card asks first
-       (08d), an external destination never accepted asks first (05e). The
-       check runs before anything on screen changes, so "Voltar ao pedido"
-       leaves the conversation as it was. */
     A.guardResend = function (go) {
         if (typeof A.preSendGuard === "function") { A.preSendGuard(go); } else { go(); }
     };
 
-    /* "Tentar novamente" on an error answer: send the last message again. */
     A.retryLast = function (errorEl) {
         var all = document.querySelectorAll("#gbMessages .gb-msg-user");
         var last = all.length ? all[all.length - 1] : null;
@@ -93,14 +65,10 @@
         });
     };
 
-    /* ================================================================
-       Assistant toolbar: Copy + Regenerate
-       ================================================================ */
     A.addAssistantToolbar = function (el, content, retryable) {
         var tb = document.createElement("div");
         tb.className = "gb-msg-toolbar";
 
-        /* Copy */
         if (content) {
             var cp = document.createElement("button");
             cp.type = "button";
@@ -117,13 +85,12 @@
                             lbl.textContent = t("Copiado", "Copied");
                             setTimeout(function () { lbl.textContent = t("Copiar", "Copy"); }, 1500);
                         }
-                    }).catch(function () { /* clipboard denied */ });
+                    }).catch(function () {   });
                 });
             })(content, cp);
             tb.appendChild(cp);
         }
 
-        /* Regenerate */
         var regen = document.createElement("button");
         regen.type = "button";
         regen.className = "gb-msg-toolbar-btn gb-regen-btn";
@@ -132,8 +99,6 @@
         regen.innerHTML = I("arrows-clockwise", 14) + '<span class="gb-toolbar-label">' +
             A.escapeHtml(t("Regenerar", "Regenerate")) + '</span>';
         regen.addEventListener("click", function () { A.regenerateFrom(el); });
-        /* On an older answer Regenerate also drops the turns after it, as
-           Edit does: the tooltip says so before the click. */
         function regenTitle() {
             var older = el.matches(":has(~ .gb-msg-user)");
             var label = older ? A.t("assistant-regenerate-older", "Regenerate from here: the messages after it leave the conversation")
@@ -147,20 +112,15 @@
 
         el.appendChild(tb);
 
-        /* Feedback (thumbs up/down) on the same row */
         if (typeof A.addFeedbackButtons === "function") {
             A.addFeedbackButtons(el, tb);
         }
     };
 
-    /* ================================================================
-       User toolbar: Copy + Edit
-       ================================================================ */
     A.addUserToolbar = function (el, content) {
         var tb = document.createElement("div");
         tb.className = "gb-msg-toolbar gb-msg-toolbar-user";
 
-        /* Copy */
         if (content) {
             var cp = document.createElement("button");
             cp.className = "gb-msg-toolbar-btn";
@@ -172,13 +132,12 @@
                     navigator.clipboard.writeText(txt).then(function () {
                         btn.title = t("Copiado", "Copied");
                         setTimeout(function () { btn.title = t("Copiar", "Copy"); }, 1500);
-                    }).catch(function () { /* clipboard denied */ });
+                    }).catch(function () {   });
                 });
             })(content, cp);
             tb.appendChild(cp);
         }
 
-        /* Edit */
         var ed = document.createElement("button");
         ed.className = "gb-msg-toolbar-btn";
         ed.title = t("Editar", "Edit");
@@ -195,9 +154,6 @@
         el.appendChild(tb);
     };
 
-    /* ================================================================
-       Inline edit
-       ================================================================ */
     function startEdit(msgEl) {
         if (msgEl.querySelector(".gb-edit-area")) { return; }
         var bubble = msgEl.querySelector(".gb-msg-user-bubble");
@@ -241,19 +197,14 @@
             A.guardResend(function () { resendEdited(edited); });
         }
         function resendEdited(edited) {
-            /* #2562 — truncate from this user message onward, then send
-               the edited text. This makes the reload match the screen. */
             var idx = msgIndex(msgEl);
             bubble.classList.remove("gb-editing");
             bubble.innerHTML = "";
             bubble.textContent = edited;
             msgEl.dataset.originalContent = edited;
-            /* Remove all messages after this one (including responses) */
             while (msgEl.nextElementSibling) {
                 msgEl.nextElementSibling.remove();
             }
-            /* Clear the dedup state: the re-sent text may generate the
-               same content and must not be silently dropped (#2562). */
             A.lastCompletedContent = "";
             A.lastCompletedTime = 0;
             A.showThinking();
@@ -272,7 +223,6 @@
         });
     }
 
-    /** Edit the last user message (called by Up arrow in an empty composer). */
     A.editLastMessage = function () {
         var msgs = document.getElementById("gbMessages");
         if (!msgs) { return; }

@@ -1,8 +1,4 @@
 "use strict";
-/* #2502 — an appliance page must not start a screencast without an explicit
- * user gesture. Wrap getDisplayMedia so it is refused unless the user has just
- * activated the in-app "Share screen" action, and keep the tray indicator
- * visible for the whole capture. */
 (function (window, document) {
   var armedAt = 0;
   var ARM_WINDOW_MS = 5000;

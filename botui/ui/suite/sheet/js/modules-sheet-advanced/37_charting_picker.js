@@ -1,5 +1,4 @@
 "use strict";
-/* Advanced charting — accessible chart-type picker with live preview (#2490). */
 
 (function () {
   const t = window.SheetCharting ? window.SheetCharting.t : function (key, fallback) { return fallback; };

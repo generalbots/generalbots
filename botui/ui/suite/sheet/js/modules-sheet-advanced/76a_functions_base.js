@@ -1,7 +1,4 @@
 "use strict";
-/* Issue #2434 - base functions needed for the locale aliases and the Excel
- * error semantics. These are native in botsheet-core; the JS copies here are
- * only used by the local preview. */
 (function () {
   var E = window.SheetFormulaErrors;
 

@@ -1,10 +1,3 @@
-/**
- * Slides presentation analytics — offline test harness (#2489).
- * Run with: node botui/ui/suite/tests/webtest-slides-analytics.js
- *
- * Shared harness: counters, assertions, VM module loading and report.
- * Mirrors webtest-sheet-a11y/00_harness.js but is self-contained for plain Node.
- */
 "use strict";
 
 var fs = require("fs");
@@ -13,8 +6,6 @@ var vm = require("vm");
 
 var SUITE_DIR = path.resolve(__dirname, "..", "..");
 
-// Load order matters: 66 defines the shared A namespace and base helpers that
-// 67/68/69 extend. All four are IIFEs binding window.GBSlidesAnalytics.
 var ANALYTICS_MODULES = [
   "slides/modules/66_analytics_state.js",
   "slides/modules/67_analytics_compute.js",
@@ -45,9 +36,6 @@ function readFile(relPath) {
   return fs.readFileSync(path.join(SUITE_DIR, relPath), "utf8");
 }
 
-// The four modules only read `window` at load time (they assign/extend
-// window.GBSlidesAnalytics). `document` is stubbed to prove no DOM is needed;
-// gbT is stubbed to return the caller's fallback so no locale catalog is read.
 function loadAnalytics() {
   var sandbox = { window: {}, document: {}, console: { warn: function () {} } };
   sandbox.window.gbT = function (key, fallback) { return fallback; };

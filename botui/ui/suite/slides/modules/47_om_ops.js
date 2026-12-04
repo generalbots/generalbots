@@ -1,7 +1,4 @@
 "use strict";
-/* Slides canvas object model — core mutations (#2430). Every public operation
- * wraps a single OM.mutate() checkpoint so multi-object, group and deck-level
- * changes undo in one step. Pure logic, no DOM: safe for the offline harness. */
 
 (function () {
   var OM = window.GBSlidesOM;

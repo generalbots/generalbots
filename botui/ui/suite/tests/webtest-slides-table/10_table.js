@@ -1,7 +1,3 @@
-/* Slides table & media — pure-helper invariant tests (#2487).
- * Every "runtime" check calls a genuine shipped function inside a vm sandbox.
- * IIFE-private helpers are reached through ONE appended export line, proved
- * source-identical below. Fake hosts are stubs only; no production logic is copied. */
 "use strict";
 
 var h = require("./00_harness");
@@ -31,7 +27,6 @@ function indicesOfRail(host) {
   return host.rail.children.map(function (t) { return t.getAttribute("data-index"); }).join(",");
 }
 
-// ── API surface + instrumentation honesty ────────────────────────────
 test("shipped model module exports the pure helper surface", function () {
   ["cloneTable", "tableExpandAll", "tableSetCell", "tableInsertRow", "tableDeleteRow",
     "tableInsertCol", "tableDeleteCol", "tableMerge", "tableSplit", "tableDefaults",
@@ -59,7 +54,6 @@ test("instrumentation differs from both shipped sources by one export line only"
     "bulk source altered beyond the appended export");
 });
 
-// ── Table model: addressing, clone, defaults ─────────────────────────
 test("cloneTable returns a deep-independent copy", function () {
   var original = mk(2, 2);
   var copy = STM.cloneTable(original);
@@ -96,7 +90,6 @@ test("tableSetCell is immutable and ignores out-of-range addresses", function ()
   assert(JSON.stringify(outside) === JSON.stringify(base), "out-of-range write changed the model");
 });
 
-// ── Table model: deterministic row/column mutations ──────────────────
 test("insert row above/below updates row count without changing columns", function () {
   var base = STM.tableSetCell(mk(3, 4), 1, 0, "keep");
   var above = STM.tableInsertRow(base, 1, false);
@@ -145,7 +138,6 @@ test("resize maps old cells to new coordinates without losing content", function
   assert(afterDelete.grid[1][1].text === "anchor", "content lost on inverse resize");
 });
 
-// ── Merge/split + export-facing serialisation helpers ────────────────
 test("merge writes spans and null placeholders, split resets them", function () {
   var merged = STM.tableMerge(STM.tableSetCell(mk(3, 3), 0, 0, "head"), 0, 0, 1, 1);
   assert(merged.grid[0][0].colspan === 2 && merged.grid[0][0].rowspan === 2, "span not recorded");
@@ -175,7 +167,6 @@ test("tableWidths clamps invalid values and matches the column count", function 
     "width clamping wrong: " + JSON.stringify(options.widths));
 });
 
-// ── Editor: commit, undo/redo, cell editing ──────────────────────────
 var rendered = [];
 var persisted = [];
 var statuses = [];
@@ -308,7 +299,6 @@ test("finishEdit restores the original on Escape and skips no-op commits", funct
   assert(rendered.length === 0, "unchanged cell produced an undo step");
 });
 
-// ── Bulk operations: pure-ish helpers with a fake outline host ───────
 test("selected reads checked indices from the fake host", function () {
   var fixture = h.makeOutlineHost([0, 1, 2]);
   var bulk = h.loadBulkOps(fixture.O);
@@ -363,10 +353,6 @@ test("move shifts a selected index and clamps at the edges", function () {
   assert(indicesOfRail(edge) === "0,1,2", "last slide moved past the bottom edge");
 });
 
-/* Regression: bulk move redo re-applies the post-move order after undo.
- * 24_bulk_ops.js used to define redo as restoreOrder(snapshot()), which
- * re-read the already-restored DOM and made redo a no-op. The fix captures
- * `after = snapshot()` once after the move and reuses it here. */
 test("bulk move redo re-applies the post-move order after undo", function () {
   var fixture = h.makeOutlineHost([0, 1, 2]);
   var bulk = h.loadBulkOps(fixture.O);
@@ -428,7 +414,6 @@ test("remove of the last item shows the explicit empty-state guard", function ()
     "empty-state guard is missing its catalog key");
 });
 
-// ── STATIC source contract (not presented as runtime evidence) ───────
 test("STATIC: destructive table deletes stay behind the accessible confirm dialog", function () {
   var source = h.readFile(h.EDITOR_REL);
   var dialogs = source.split("STM.confirmDialog(").length - 1;

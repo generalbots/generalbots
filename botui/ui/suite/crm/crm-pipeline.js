@@ -1,22 +1,6 @@
-/* #3067 — CRM pipeline board (Pipeline tab).
- *
- * The tab renders a real kanban: one column per stage from
- * /api/crm/pipeline/stages, and each column's deal cards from
- * /api/crm/pipeline?stage=<stage>. The server cards arrive as
- * `.pipeline-card[data-id]` fragments and are normalized here to the board
- * contract the deep links and the pipeline UAT rely on: every card becomes a
- * `.deal-card[data-deal-id]` carrying `data-deal-stage` / `data-deal-contact`,
- * the amount and the contact.
- *
- * This module also owns the Board/Analytics switch, the drag-and-drop stage
- * change and the refresh hooks consumed by crm-stages.js and crm-records.js
- * (`window.renderPipelineStages` / `window.loadCrmStages` /
- * `crm:stage-changed`). Record CRUD lives in crm-records.js. */
 "use strict";
 window.__CRM_PIPELINE_BUILD = "20261201-production";
 (function() {
-    // Offline fallback: the six default stages, used when the stage API is
-    // unreachable (#1455). Matches DEFAULT_STAGES in botcontacts/src/stages.rs.
     var FALLBACK_STAGES = ['new', 'qualified', 'proposal', 'negotiation', 'won', 'lost'];
     var STAGE_KEYS = {
         new: 'crm-stage-lead',
@@ -54,7 +38,6 @@ window.__CRM_PIPELINE_BUILD = "20261201-production";
         return document.getElementById('crm-pipeline-view');
     }
 
-    // ── Board / Analytics switch ───────────────────────────────────────────
     function setPipelineMode(mode) {
         var root = pipelineRoot();
         if (!root) return;
@@ -74,7 +57,6 @@ window.__CRM_PIPELINE_BUILD = "20261201-production";
         if (btn) setPipelineMode(btn.getAttribute('data-pipeline-view'));
     });
 
-    // ── Columns ────────────────────────────────────────────────────────────
     function stageToolbar() {
         return '<div class="stage-toolbar">' +
             '<button id="stage-add-btn" class="btn-secondary" type="button">' +
@@ -117,8 +99,6 @@ window.__CRM_PIPELINE_BUILD = "20261201-production";
         return classes;
     }
 
-    // API stage rows are data: the header keeps the raw stage name so the board
-    // always matches /api/crm/pipeline/stages one-to-one.
     function stageName(stage) {
         var raw = stage && typeof stage === 'object' ? stage.name : stage;
         return raw == null ? '' : String(raw);
@@ -187,10 +167,6 @@ window.__CRM_PIPELINE_BUILD = "20261201-production";
             });
     };
 
-    // ── Deal cards ─────────────────────────────────────────────────────────
-    // The server fragment only ships `.pipeline-card[data-id]`; the board
-    // contract adds the deal id, stage and contact attributes the deep links
-    // and the pipeline UAT query.
     function normalizeDealCards(scope) {
         var root = scope || pipelineRoot();
         if (!root) return;
@@ -221,7 +197,6 @@ window.__CRM_PIPELINE_BUILD = "20261201-production";
         }
     });
 
-    // ── Board interactions ─────────────────────────────────────────────────
     var pipelineDragged = false;
     var root = pipelineRoot();
     if (root) {
@@ -273,11 +248,6 @@ window.__CRM_PIPELINE_BUILD = "20261201-production";
             });
         });
 
-        // A card click opens the record panel (amount, stage and contact live
-        // in the fragment). Buttons inside the card keep their own handlers.
-        // The listener is attached unconditionally below: the shell can create
-        // the pipeline root after this module runs, and a root-only listener
-        // would be bound to a pane that no longer exists.
     }
 
     document.addEventListener('dragend', function() { pipelineDragged = false; }, true);
@@ -291,8 +261,6 @@ window.__CRM_PIPELINE_BUILD = "20261201-production";
         if (id && window.openCrmRecordDetail) window.openCrmRecordDetail('lead', id);
     }, true);
 
-    // Any successful stage write (kanban card button, or a drag that already
-    // dispatched the event itself) refreshes the column counts and the cards.
     document.body.addEventListener('htmx:afterRequest', function(e) {
         var path = (e.detail && e.detail.pathInfo && e.detail.pathInfo.requestPath) || '';
         if (path.indexOf('/stage?stage=') >= 0) {

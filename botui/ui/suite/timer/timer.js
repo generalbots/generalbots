@@ -1,6 +1,4 @@
 "use strict";
-/* Timer / Pomodoro (#1154): countdown timer with session tracking and
-   desktop notifications on completion. Persists state in localStorage. */
 
 (function () {
   if (window.GBTimer) return;
@@ -11,7 +9,7 @@
   var running = false;
   var interval = null;
   var sessions = 0;
-  var endsAt = null; // epoch ms when running
+  var endsAt = null;  
   var currentModeMin = 25;
 
   function loadState() {
@@ -31,7 +29,7 @@
         sessions: sessions,
         modeMin: currentModeMin
       }));
-    } catch (e) { /* ignore */ }
+    } catch (e) {   }
   }
 
   function getLabelForMin(min) {
@@ -222,7 +220,6 @@
     sessions = parseInt(st.sessions, 10) || 0;
     var sessionsEl = document.getElementById("timerSessions");
     if (sessionsEl && sessions > 0) sessionsEl.textContent = sessions + " session" + (sessions === 1 ? "" : "s") + " completed";
-    // set active mode UI
     document.querySelectorAll(".timer-mode").forEach(function (m) {
       m.classList.toggle("active", parseInt(m.dataset.min, 10) === currentModeMin);
     });
@@ -245,7 +242,6 @@
         }
         return;
       } else {
-        // timer expired while away
         remaining = 0;
         running = false;
         endsAt = null;

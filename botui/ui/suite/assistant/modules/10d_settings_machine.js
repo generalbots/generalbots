@@ -1,16 +1,4 @@
 "use strict";
-/**
- * 10d_settings_machine.js - What this computer can run, for Settings > Modelo.
- * Reads the hardware probe the server sends (graphics card, its memory, the
- * free part of it, system memory, CUDA) and turns it into:
- *   - card(hw, models, engineRunning): the "Seu computador" scan, with a verdict
- *     and the rule behind it;
- *   - affinity(m, hw): how well one model fits this machine, 0-100 %, green,
- *     orange or red, with the reason in words;
- *   - verdict(hw, models): the same verdict in one short line for the table.
- * The rule is the server's (catalog::fit_verdict): a model needs its minimum
- * video memory; with 25 % more it runs comfortably.
- */
 (function () {
 var A = window.GBAssistant;
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
@@ -18,7 +6,6 @@ function pt() { return !!(A.locale && A.locale.startsWith("pt")); }
 function tr(p, e) { return pt() ? p : e; }
 function gb(n) { var v = Math.round((Number(n) || 0) * 10) / 10; return (pt() ? String(v).replace(".", ",") : String(v)) + " GB"; }
 
-/* Smallest video memory any local model needs (the 7B model). */
 var MIN_LOCAL = 6;
 
 function localSpecs(models) {
@@ -28,10 +15,8 @@ function localSpecs(models) {
   });
   return out;
 }
-/* Memory the engine can use: the card when there is one, otherwise system RAM. */
 function budget(hw) { return hw.cuda_usable && hw.vram_gb > 0 ? hw.vram_gb : (hw.ram_gb || 0); }
 
-/* ---- One model against this machine ---- */
 function affinity(m, hw) {
   hw = hw || {};
   var need = Number(m.min_vram_gb) || 0;
@@ -68,7 +53,6 @@ function affinity(m, hw) {
       .replace("%n", gb(need)).replace("%h", gb(have)).replace("%f", gb(need - have)) };
 }
 
-/* ---- The whole machine ---- */
 function verdict(hw, models) {
   hw = hw || {};
   var specs = localSpecs(models);
@@ -105,10 +89,8 @@ function verdict(hw, models) {
     count: tr("Roda %n de %t modelos", "Runs %n of %t models").replace("%n", String(runs.length)).replace("%t", String(total)) };
 }
 
-/* Short card name for the panel head: "NVIDIA GeForce RTX 4070 Laptop GPU" -> "RTX 4070". */
 function shortCard(d) { return String(d || "").replace(/^NVIDIA\s+(GeForce\s+)?/i, "").replace(/\s+(Laptop\s+)?GPU$/i, "").replace(/\s+Laptop$/i, ""); }
 
-/* Section A of the local detail: the scan of this computer, with the verdict. */
 function card(hw, models) {
   hw = hw || {};
   var v = verdict(hw, models), G = A._modelGarage;

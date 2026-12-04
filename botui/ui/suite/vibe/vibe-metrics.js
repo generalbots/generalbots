@@ -1,16 +1,5 @@
-/**
- * Vibe Metrics panel — real run telemetry from /api/vibe/metrics.
- * Distinct from the Knowledge Graph panel: shows totals (runs, success,
- * tool calls, latency, cost) plus a per-use-case breakdown. Polls the
- * endpoint so the numbers stay fresh while runs are in flight.
- */
 "use strict";
 
-// Guard against double-declaration: the desktop window manager re-injects
-// this script every time the Vibe app opens (HTMX body swap), so a top-level
-// `const` would throw 'Identifier VibeMetrics has already been declared' on
-// the second open. Assigning to window keeps a single singleton; init()
-// re-binds the close button from the fresh DOM on each load.
 window.VibeMetrics = window.VibeMetrics || {
     pollTimer: null,
 
@@ -22,7 +11,6 @@ window.VibeMetrics = window.VibeMetrics || {
     open: function () {
         const panel = document.getElementById("vibeMetricsPanel");
         if (!panel) return;
-        // Close the knowledge graph so the two floating panels never stack.
         if (window.VibeGraph) VibeGraph.togglePanel(false);
         panel.style.display = "flex";
         this.refresh();

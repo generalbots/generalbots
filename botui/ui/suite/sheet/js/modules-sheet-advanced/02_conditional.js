@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 02_conditional — conditional formatting quick actions */
 
 (function () {
   function sheetId() {

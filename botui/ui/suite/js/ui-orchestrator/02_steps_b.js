@@ -57,10 +57,6 @@
     return cellEl;
   }
 
-  // The sheet grid is virtualized: a cell past the current scroll position
-  // (or past totalCols) has no DOM node, so plans that write I4..L4 aborted
-  // with "Cell 'I4' not found in app" (#2260). Grow the grid if needed and
-  // scroll the target into view before retrying the lookup.
   function revealSheetCell(parsed) {
     var grid = (window.SheetDefaults && window.SheetDefaults.virtualGrid) ||
       window.SheetVirtualGrid;
@@ -124,15 +120,8 @@
           formula.dispatchEvent(new Event("input", { bubbles: true }));
           formula.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
           reportStep("Cell '" + parsed.ref + "' = " + (step.value || ""), "done");
-          // #2246 / #2155 (SHEET-03) — a cell step may carry a fill colour. The
-          // sheet colours come from formatSelectedCell (the same path the
-          // toolbar uses), so the cell keeps the colour on reload.
           var background = step.background || step.fill_color || step.bg;
           var foreground = step.color || step.text_color;
-          // Plans often express a colour as the cell VALUE ("A1 = Red") when the
-          // request is 'five cells each with a different colour'. When the value
-          // names a real CSS colour and no explicit fill was given, use it as
-          // the cell background (the sheet sets a readable text colour itself).
           if (!background && !foreground && step.value) {
             var NAMED_FILLS = {
               amber: "#ffbf00",
@@ -154,9 +143,6 @@
               background = candidate;
             }
           }
-          // Paint style as part of the step contract: wait for the grid and the
-          // format POST so the step only succeeds when the colour is actually
-          // applied (avoids "automation reports done but cell.style is null").
           var paintStyle = function () {
             if (!background && !foreground) return Promise.resolve(true);
             var style = {};
@@ -194,8 +180,6 @@
             };
             return apply(0);
           };
-          // Allow the value commit (keydown Enter) to flush before styling so
-          // update_cell and format do not race on a brand-new cell.
           waitMs(350).then(paintStyle).then(function (styleOk) {
             setTimeout(function () {
               S.focusRing.style.display = "none";
@@ -222,9 +206,6 @@
     cell: stepCell,
   };
 
-  /* ------------------------------------------------------------
-     Public API
-     ------------------------------------------------------------ */
 
 
   N.waitMs = waitMs;

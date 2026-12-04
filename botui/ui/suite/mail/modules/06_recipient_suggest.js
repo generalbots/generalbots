@@ -1,4 +1,3 @@
-/* Mail app — recipient autocomplete (issue #3083) */
 
 "use strict";
 

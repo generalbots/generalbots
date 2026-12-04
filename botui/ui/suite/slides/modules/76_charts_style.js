@@ -1,7 +1,4 @@
 "use strict";
-/* Slides chart styling (#2486) — layer 2: theme-token colours, per-series
- * overrides, colour-blind-safe patterns and a WCAG contrast check. Pure and
- * DOM-free; the renderer consumes the descriptors produced here. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var S = (C.style = C.style || {});
@@ -10,7 +7,6 @@
 
   function identity() { return typeof T.series === "function" ? T : null; }
 
-  /* Chart surface: the identity surface, never a literal white. */
   S.background = function () {
     return T.color ? (T.color("surface") || T.color("paper") || "") : "";
   };
@@ -29,8 +25,6 @@
   }
   S.tokens = tokens;
 
-  /* Accent ladder from the identity (accent + ink + muted greys), used when a
-   * theme carries no accents of its own. */
   S.fallbackPalette = function () {
     var source = identity();
     return source ? source.series() : [];
@@ -128,9 +122,6 @@
     return (rounded < 0 ? "-" : "") + parts.join(",");
   };
 
-  /* Defensive descriptor: a <pattern> definition used by materialize() when
-   * the colour-blind-safe option is on. Geometry builders only reference it
-   * by id; the wrapper emits the definition once per chart. */
   S.patternDefs = function (chart, theme) {
     if (!chart.a11y.colorBlindSafe) return [];
     return S.PATTERNS.map(function (name) {

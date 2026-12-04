@@ -1,11 +1,3 @@
-/**
- * [STATIC] criteria, documented gaps and report-only bugs for #2389.
- *
- * A [STATIC] assertion reads shipped source only: it is a source fact, never a
- * runtime claim. [STATIC][GAP] registrations pass by proving the gap is still
- * registered; they do NOT claim the criterion is met. [KNOWN BUG] entries carry
- * file:line evidence and are reported, never patched by this harness.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -25,7 +17,6 @@ var APPEARANCE_JS = suiteFile("settings/main/07_appearance.js");
 var AUTO_JS = suiteFile("automations/automations-state.js");
 var CLOCK_JS = suiteFile("clock/clock.js");
 
-/* --------------------------------------------- shipped [STATIC] criteria */
 
 test("[STATIC] digest resolves IANA zones and DST-aware local dates in source", function () {
   assert(DIGEST.indexOf("pub use crate::timezone::{") >= 0, "digest does not re-export timezone helpers");
@@ -79,7 +70,6 @@ test("[STATIC] date_naive classification is documented as a deliberate backlog",
     "backlog no longer described as untouched");
 });
 
-/* ------------------------------------------------ unmet criteria (gaps) */
 
 gap("TZ-ORG-ZONE-DB",
   "Per-org/branch IANA zone persisted in the database with a server-locale default is NOT shipped.",
@@ -99,7 +89,6 @@ gap("TZ-BROWSER-CI-EVIDENCE",
   "suite timezone pickers still need CI cargo test -p botsettings and browser " +
   "verification; those results are reported as outstanding, never fabricated.");
 
-/* -------------------------------------- real defects (reported only) */
 
 bug("TZ-AUTO-HARDCODED-UTC",
   "Automation schedules use a 15-zone hardcoded picker and silently default an " +

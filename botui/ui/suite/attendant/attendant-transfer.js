@@ -110,9 +110,6 @@
                 }
             }
 
-            // =====================================================================
-            // Status Management
-            // =====================================================================
             function toggleStatusDropdown() {
                 document
                     .getElementById("statusDropdown")
@@ -150,11 +147,7 @@
                 }
             }
 
-            // =====================================================================
-            // AI Insights
-            // =====================================================================
             async function loadInsights(sessionId) {
-                // Update sentiment (loading state)
                 document.getElementById("sentimentValue").innerHTML =
                     "Analyzing...";
                 document.getElementById("intentValue").textContent =
@@ -164,7 +157,6 @@
 
                 const conv = conversations.find(c => c.session_id === sessionId);
 
-                // Load LLM Assist config for this bot
                 try {
                     const configResponse = await fetch(`${API_BASE}/api/attendance/llm/config/${conv?.bot_id || 'default'}`);
                     if (configResponse.ok) {
@@ -174,9 +166,7 @@
                     gbLog.debug("LLM config not available, using defaults");
                 }
 
-                // Load real insights using LLM Assist APIs
                 try {
-                    // Generate summary if enabled
                     if (llmAssistConfig.auto_summary_enabled) {
                         const summaryResponse = await fetch(`${API_BASE}/api/attendance/llm/summary/${sessionId}`);
                         if (summaryResponse.ok) {
@@ -193,7 +183,6 @@
                         document.getElementById("intentValue").textContent = "General inquiry";
                     }
 
-                    // Analyze sentiment if we have the last message
                     if (llmAssistConfig.sentiment_enabled && conv?.last_message) {
                         const sentimentResponse = await fetch(`${API_BASE}/api/attendance/llm/sentiment`, {
                             method: 'POST',
@@ -213,7 +202,6 @@
                                 document.getElementById("sentimentValue").innerHTML =
                                     `<span class="sentiment-indicator ${sentimentClass}">${window.GBIcons ? window.GBIcons.html(s.overall === "positive" ? "trendUp" : s.overall === "negative" ? "trendDown" : "circle", 13) : ""} ${s.overall.charAt(0).toUpperCase() + s.overall.slice(1)}</span>`;
 
-                                // Show warning for high escalation risk
                                 if (s.escalation_risk === 'high') {
                                     showToast("⚠️ High escalation risk detected", "warning");
                                 }
@@ -224,7 +212,6 @@
                             `<span class="sentiment-indicator sentiment-neutral">' + (window.GBIcons ? window.GBIcons.html("circle", 13) : "") + ' Neutral</span>`;
                     }
 
-                    // Generate smart replies if enabled
                     if (llmAssistConfig.smart_replies_enabled) {
                         await loadSmartReplies(sessionId);
                     } else {
@@ -233,7 +220,6 @@
 
                 } catch (error) {
                     console.error("Failed to load insights:", error);
-                    // Show fallback data
                     document.getElementById("sentimentValue").innerHTML =
                         `<span class="sentiment-indicator sentiment-neutral">' + (window.GBIcons ? window.GBIcons.html("circle", 13) : "") + ' Neutral</span>`;
                     document.getElementById("summaryValue").textContent =
@@ -242,7 +228,6 @@
                 }
             }
 
-            // Load smart replies from LLM
             async function loadSmartReplies(sessionId) {
                 try {
                     const response = await fetch(`${API_BASE}/api/attendance/llm/smart-replies`, {
@@ -276,7 +261,6 @@
                 loadDefaultReplies();
             }
 
-            // Load default replies when LLM is unavailable
             function loadDefaultReplies() {
                 document.getElementById("suggestedReplies").innerHTML = `
                     <div class="suggested-reply" onclick="useSuggestion(this)">
@@ -303,7 +287,6 @@
                 `;
             }
 
-            // Generate tips when customer message arrives
             async function generateTips(sessionId, customerMessage) {
                 if (!llmAssistConfig.tips_enabled) return;
 
@@ -329,11 +312,9 @@
                 }
             }
 
-            // Display tips in the UI
             function displayTips(tips) {
                 const tipsContainer = document.getElementById("tipsContainer");
                 if (!tipsContainer) {
-                    // Create tips container if it doesn't exist
                     const insightsSection = document.querySelector(".insights-sidebar .sidebar-section");
                     if (insightsSection) {
                         const tipsDiv = document.createElement("div");
@@ -360,7 +341,6 @@
                     }).join('');
                     tipsValue.innerHTML = tipsHtml;
 
-                    // Show toast for high priority tips
                     const highPriorityTip = tips.find(t => t.priority === 1);
                     if (highPriorityTip) {
                         showToast(`💡 ${highPriorityTip.content}`, "info");
@@ -368,7 +348,6 @@
                 }
             }
 
-            // Polish message before sending
             async function polishMessage() {
                 if (!llmAssistConfig.polish_enabled) {
                     showToast("Message polish feature is disabled", "info");
@@ -418,6 +397,3 @@
                 }
             }
 
-            // =====================================================================
-            // WebSocket
-            // =====================================================================

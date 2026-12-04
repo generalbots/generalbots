@@ -1,6 +1,4 @@
 "use strict";
-/* #2515 — Slides touch model. Desktop untouched: drawer, fit-to-width canvas
-   and gestures install on coarse pointers after the htmx canvas-host swap. */
 
 (function () {
   var app = document.getElementById("slides-app");
@@ -67,8 +65,6 @@
   var scroll = null;
   var userZoom = 1;
 
-  // Fit the fixed 960x540 slide to the phone by setting `zoom` on the canvas.
-  // Zoom keeps hit-testing aligned with the scale-aware drag fix in 03_canvas.js.
   function fit() {
     scroll = main.querySelector(".sl-canvas-scroll") || main.querySelector(".sl-canvas-container");
     if (!scroll) { setTimeout(fit, 200); return; }
@@ -89,9 +85,6 @@
   window.addEventListener("resize", fit);
   window.addEventListener("orientationchange", function () { setTimeout(fit, 300); });
 
-  // Two fingers pan the canvas and pinch-adjust zoom. A second pointer also
-  // ends any object drag started by the first finger, so a pan can never be
-  // mistaken for a move (acceptance: two-finger pan does not select).
   var pointers = {};
   var multi = false;
   var lastMid = null;

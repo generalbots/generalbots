@@ -1,14 +1,3 @@
-/* Assistant parity — Virtual Machine consent inside classic chat.
- *
- * The classic chat already renders consent cards (modules/40_consent_cards.js)
- * and already resolves them at /api/consent/resolve. This module never adds a
- * second transport: it observes the cards chat renders for requests whose
- * detail.vm is set and turns them into the assistant's VM card (agent name,
- * command, where it runs, offers, protected-path notice). Decisions are posted
- * through the same endpoint; a blocking VM decision never sends a chat
- * continuation message — the server wakes the waiting tool call through the
- * native_tools consent gate.
- */
 "use strict";
 (function () {
   var P = (window.GBChatAssistantParity = window.GBChatAssistantParity || {});
@@ -32,13 +21,13 @@
         var all = window.GBShared.auth.headers();
         Object.keys(all).forEach(function (key) { h[key] = all[key]; });
       }
-    } catch (error) { /* fall through to the chat token */ }
+    } catch (error) {   }
     try {
       var token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
         (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
         sessionStorage.getItem("gb-access-token") || "";
       if (token) h.Authorization = "Bearer " + token;
-    } catch (error) { /* anonymous chat */ }
+    } catch (error) {   }
     return h;
   }
   function thread() {
@@ -71,8 +60,6 @@
     try { input.focus({ preventScroll: true }); } catch (error) { input.focus(); }
   }
 
-  /* The assistant names who asks. Chat has no A._agentMeta, so the agent id is
-   * resolved from the options chat's own model picker installed. */
   function agentName(agent) {
     if (!agent || agent === "chat") return t("chat-vm-consent-assistant", "Assistant");
     var select = document.getElementById("modelPicker");
@@ -123,7 +110,6 @@
     var allowed = ["allow_once", "allow_conversation", "allow_all", "deny"].filter(function (name) {
       return raw.indexOf(name) !== -1;
     });
-    /* Protected paths and actions that leave the VM never get a broad grant. */
     if (detail.protected) {
       allowed = allowed.filter(function (name) {
         return name === "allow_once" || name === "deny";
@@ -245,11 +231,6 @@
       esc(text) + "</div>";
   }
   function decisionEvent(card, request, decision, ok) {
-    /* Server-side gap (cannot be closed in the UI): chat's WebSocket has no
-     * frame for a VM decision and the browser cannot call native_tools.
-     * Botserver must wake the waiting tool call in botconsent::resolve and
-     * feed the decision back to the model via native_tools::tell_model. This
-     * UI only records the choice and emits the structured hand-off below. */
     try {
       window.dispatchEvent(new CustomEvent("gb-vm-consent-decision", {
         detail: {
@@ -262,7 +243,7 @@
           contract: "native_tools"
         }
       }));
-    } catch (error) { /* custom events are optional in older browsers */ }
+    } catch (error) {   }
   }
   function resolve(card, request, decision) {
     var hadFocus = card.contains(document.activeElement);
@@ -334,8 +315,8 @@
           items.forEach(remember);
           upgradeAll();
         })
-        .catch(function () { /* revival is best effort */ });
-    } catch (error) { /* no consent API in this build */ }
+        .catch(function () {   });
+    } catch (error) {   }
   }
   function onFrame(event) {
     var detail = (event && event.detail) || {};

@@ -1,8 +1,4 @@
 "use strict";
-/* Sheets data connectivity (#2492) - deterministic local feed and refresh model.
- * window.SheetConnectFeed. Everything here is simulated: the "source" is a
- * fixed in-memory table, refreshes produce deterministic local snapshots, and
- * no credential value is ever accepted, fetched or persisted. */
 
 (function () {
   var C = window.SheetConnectCore;

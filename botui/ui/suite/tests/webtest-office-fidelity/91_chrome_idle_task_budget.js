@@ -1,30 +1,3 @@
-/**
- * #2933 — deterministic static guard for the remaining boot idle violation.
- *
- * Chrome's load UAT (load ~15) still reported one 160 ms
- * `requestIdleCallback` handler and a 158 ms forced reflow, both attributed to
- * `suite/js/window-manager/03_window_chrome.js`. The old single `drainChromeWork`
- * callback ran EVERY queued chrome job (taskbar dock construction + body
- * reveal class flips) in one task; the reveals invalidated layout and the
- * separate post-reveal clamp callbacks then forced a synchronous reflow.
- *
- * The fix keeps the coalesced queue (guards 68/76 literals are untouched) and
- * splits the drain:
- *   (1) the FIRST idle task only flips a flag/class — no job, no DOM, no
- *       geometry;
- *   (2) every later task runs a bounded slice of at most CHROME_CHUNK jobs,
- *       re-scheduling itself until the queue is empty;
- *   (3) layout reads still live only in the separately scheduled clamp task,
- *       whose read phase precedes its write phase.
- *
- * Every case is a literal source assertion. NON-VACUITY:
- * `GB_WCHROME_PROBE_ROOT` may point at a /tmp directory holding a mutated copy
- * named `03_window_chrome.js`; only this guard reads from it, so a targeted
- * mutation (removed boot flag guard, unbounded chunk, injected layout read)
- * makes exactly the matching case FAIL while guards 68/76 keep reading the
- * shipped file. No server, browser, cargo, locale or issue edit is involved;
- * the driver owns the live Chrome <= 100 ms UAT and issue closure.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -94,7 +67,6 @@ h.staticTest("#2933 the boot idle task flips a flag/class and runs no chrome job
   h.assertEqual(countIn(boot, "classList.add("), 1,
     "the boot task performs exactly one class flip");
 
-  // No construction, no job execution and no geometry in the boot task.
   ["jobs[", "forEach(", "splice(", "createElement", "appendChild", "innerHTML",
     "queueChromeWork(finish", "body.classList.add(\"gb-window-ready\")",
     "getTaskbarCenter", "getIconSvg"].forEach(function (call) {
@@ -102,7 +74,6 @@ h.staticTest("#2933 the boot idle task flips a flag/class and runs no chrome job
   });
   noLayout(boot, "the boot idle task");
 
-  // No user-facing literal is smuggled into the new task.
   absent(boot, "gbT(", "the boot task adds no localized user string");
   absent(boot, "data-i18n", "the boot task adds no raw i18n key");
 });
@@ -144,18 +115,12 @@ h.staticTest("#2933 no idle task reads layout then writes — geometry stays in 
   var drain = span(src, "var jobs = chromeWork;", "function queueChromeWork(job) {");
   var queue = span(src, "function queueChromeWork(job) {", "WM.defineMethods(");
 
-  // The three chrome idle tasks contain no geometry read at all, so none can
-  // pair a layout read with a write. The boot task's single write is a class
-  // flip on <html>, not a style/geometry write on a window.
   noLayout(boot, "the boot idle task");
   noLayout(drain, "the bounded chrome drain");
   noLayout(queue, "the chrome queue scheduler");
   absent(drain, ".style.", "the drain itself performs no inline style write");
   absent(drain, "classList.", "the drain itself performs no class write");
 
-  // The only layout-reading idle task is the post-reveal clamp. It is still
-  // scheduled on its own callback (guard 68 literal) and batches one read
-  // ahead of its write phase (guard 76 literal).
   var reveal = span(src, "const reclampAfterReveal = () => {", "if (!links.length) {");
   contains(reveal, "window.requestIdleCallback(() => this._clampWindowIntoView(wid), { timeout: 800 })",
     "the clamp keeps its separate idle callback");
@@ -179,7 +144,6 @@ h.staticTest("#2933 guard 91 is registered, focused and mutation-probe ready", f
     'require("./webtest-office-fidelity/91_chrome_idle_task_budget");',
   "guard 91 must be registered in webtest-office-fidelity.js to run in CI");
 
-  // Every guard 68/76 literal surrounding this work survives untouched.
   ["var chromeWork = [], chromeWorkQueued = false;",
     "if (chromeWorkQueued) return;",
     "if (remaining <= 0) queueChromeWork(finish);",

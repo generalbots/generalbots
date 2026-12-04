@@ -1,11 +1,9 @@
-/* Health page JavaScript */
 
 function refreshAllChecks() {
     htmx.trigger('#health-checks', 'refresh');
     htmx.trigger('#dependencies', 'refresh');
     htmx.trigger('.health-overview', 'refresh');
 
-    // Visual feedback
     const btn = event.currentTarget;
     const originalText = btn.innerHTML;
     btn.innerHTML = `
@@ -23,7 +21,6 @@ function refreshAllChecks() {
     }, 1000);
 }
 
-// Add tooltip functionality for uptime bars
 function initUptimeTooltips() {
     document.querySelectorAll('.uptime-bar').forEach(bar => {
         bar.addEventListener('mouseenter', function(e) {
@@ -60,14 +57,12 @@ function initUptimeTooltips() {
     });
 }
 
-// Initialize tooltips after HTMX content loads
 document.body.addEventListener('htmx:afterSwap', function(evt) {
     if (evt.target.id === 'uptime-chart') {
         initUptimeTooltips();
     }
 });
 
-// Initialize on page load
 (function(){ var __cb = function() {
     initUptimeTooltips();
 }; if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();

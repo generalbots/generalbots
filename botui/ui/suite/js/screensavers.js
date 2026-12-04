@@ -1,11 +1,4 @@
 "use strict";
-/* GB Screensavers (#1151): idle overlay with gblogo / island / starfield /
- * pipes / blank scenes. Starts after 10 minutes of inactivity on the desktop
- * shell; any input exits. Picker: window.GBScreensaver.use(name).
- *
- * The default scene, "gblogo", shows the official General Bots logo artwork
- * (served as /logo.svg) over a drifting deep-space backdrop.
- */
 (function () {
   if (window.GBScreensaver) return;
 
@@ -47,9 +40,6 @@
     return overlay;
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Space backdrop                                                      */
-  /* ------------------------------------------------------------------ */
 
   function makeNebula(w, h) {
     var c = document.createElement("canvas");
@@ -147,9 +137,6 @@
     };
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Official General Bots artwork                                       */
-  /* ------------------------------------------------------------------ */
 
   function buildOfficialLogo() {
     var stage = document.createElement("div");
@@ -165,9 +152,6 @@
     return stage;
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Legacy scenes                                                       */
-  /* ------------------------------------------------------------------ */
 
   function sceneStarfield(ctx, w, h) {
     var stars = [];
@@ -230,9 +214,6 @@
     }
   }
 
-  /* ------------------------------------------------------------------ */
-  /* Lifecycle                                                           */
-  /* ------------------------------------------------------------------ */
 
   function start() {
     if (overlay) return;
@@ -281,12 +262,6 @@
       removeEventListener("resize", fit);
     };
 
-    // Dismissing the overlay used to consume the click: `stop` removed it on
-    // pointer down, so the following release/click had no target and the
-    // app never saw the first interaction (#2155 UI-REG-02: 0 click events
-    // after the overlay dismissed). The overlay now forwards the dismissing
-    // press to whatever sits under the cursor. #2419 — pointer events cover
-    // mouse, touch and pen, so one handler serves every input type.
     function dismissAndForward(event) {
       var x = event.clientX;
       var y = event.clientY;

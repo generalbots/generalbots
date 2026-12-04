@@ -1,5 +1,4 @@
 "use strict";
-/* sheet constants, reference helpers and sidebar */
 
 (function () {
   var D = window.SheetDefaults = window.SheetDefaults || {};
@@ -15,11 +14,6 @@
   const MAX_VISIBLE_ROWS = 60;
   D.WORKSHEET_INDEX = 0;
 
-  // --- Per-window sheet instances (#2270) ---------------------------------
-  // Two Sheets windows must keep independent grid/workbook state. Each window
-  // body (id window-body-*) owns one instance registered here. The "active"
-  // instance follows focus/click so global handlers and existing modules that
-  // still read window.SheetVirtualGrid operate on the window the user touched.
   window.__SHEET_INSTANCES__ = window.__SHEET_INSTANCES__ || {};
 
   function getSheetWindowId(el) {
@@ -35,7 +29,6 @@
   function getSheetInstance(winIdOrEl) {
     var reg = window.__SHEET_INSTANCES__ || {};
     if (winIdOrEl && typeof winIdOrEl === "object" && !winIdOrEl.nodeType && !winIdOrEl.target) {
-      // already an instance-like object
       if (winIdOrEl.windowId && reg[winIdOrEl.windowId]) return reg[winIdOrEl.windowId];
     }
     var winId = getSheetWindowId(winIdOrEl);
@@ -48,7 +41,6 @@
     var reg = window.__SHEET_INSTANCES__ || {};
     var active = window.__SHEET_ACTIVE_WINDOW_ID__;
     if (active && reg[active]) return reg[active];
-    // fallback: any registered instance whose host is connected
     var keys = Object.keys(reg);
     for (var i = 0; i < keys.length; i++) {
       var inst = reg[keys[i]];
@@ -117,7 +109,6 @@
       if (inst.loadedSheet && inst.loadedSheet.id) return inst.loadedSheet.id;
       if (inst.sheetId) return inst.sheetId;
     }
-    // legacy globals fallback
     if (window.__LOADED_SHEET && window.__LOADED_SHEET.id) return window.__LOADED_SHEET.id;
     if (window.__SHEET_INITIAL_ID) return window.__SHEET_INITIAL_ID;
     var host = qInSheet(inst || getActiveSheetInstance(), '#sheet-content') ||
@@ -133,25 +124,12 @@
   D.ensureSheetInstance = ensureSheetInstance;
   D.qInSheet = qInSheet;
 
-  /* #3052 — a window may only read a range once it is bound to a real
-     workbook id. "current"/"loading" are boot placeholders, not documents:
-     reading a range for them raced a deep-link load, and the late reply painted
-     another workbook over the one that had just opened. */
   function isRealSheetId(id) {
     var value = String(id == null ? "" : id).trim();
     return value !== "" && value !== "current" && value !== "loading";
   }
   D.isRealSheetId = isRealSheetId;
 
-  /* #3052 — ONE authoritative per-window binding. Three copies of "which
-     workbook is this window showing" existed (inst.sheetId, inst.loadedSheet
-     and the window-scoped globals __LOADED_SHEET/__SHEET_INITIAL_ID), and each
-     async path wrote them on its own. A boot block that ran late (or a second
-     unbound Sheet window) could therefore write the placeholder "current" over
-     the workbook a deep link had already opened, and the next range read went
-     to /api/sheet/current/window. Every binding write now goes through
-     bindSheet, which refuses to replace a real workbook with a placeholder and
-     stamps an epoch so a superseded open cannot land. */
   function boundSheetId(inst) {
     if (!inst) return "";
     return String((inst.loadedSheet && inst.loadedSheet.id) || inst.sheetId || "").trim();
@@ -163,13 +141,10 @@
     window.__SHEET_INITIAL_ID = inst.sheetId || null;
   }
 
-  /* Returns true when the write landed. `loadedSheet` undefined keeps the
-     current snapshot; null drops it (an open is pending). */
   function bindSheet(inst, sheetId, loadedSheet) {
     if (!inst) return false;
     var nextId = String(sheetId == null ? "" : sheetId).trim();
     var currentId = boundSheetId(inst);
-    // A placeholder must never overwrite a real workbook binding.
     if (!isRealSheetId(nextId) && isRealSheetId(currentId)) return false;
     inst.sheetId = nextId;
     if (loadedSheet !== undefined) inst.loadedSheet = loadedSheet || null;
@@ -188,8 +163,6 @@
     mirrorBindingGlobals(inst);
   }
 
-  /* A load started here owns the window until it settles; a later open bumps
-     openSeq, so the earlier reply is recognised as superseded and dropped. */
   function beginSheetOpen(inst, requestedId) {
     if (!inst) return null;
     inst.openSeq = (inst.openSeq || 0) + 1;
@@ -238,8 +211,6 @@
     return n - 1;
   }
 
-  // Cumulative row geometry, delegated to the widths module when loaded so
-  // resized rows shift every following row (never `row * ROW_HEIGHT`).
   function rTop(r) {
     if (window.SheetCore && window.SheetCore.rowTop) return window.SheetCore.rowTop(r);
     return r * ROW_HEIGHT;
@@ -294,8 +265,6 @@
   D.HEADER_WIDTH = HEADER_WIDTH;
   D.OVERSCAN = OVERSCAN;
   D.MAX_VISIBLE_ROWS = MAX_VISIBLE_ROWS;
-  // Accessibility (#2493): one translation entry point so every grid/announcement
-  // string goes through the shared gbT catalogue with an authored English fallback.
   D.a11yT = function (key, fallback, params) {
     if (typeof window.gbT === "function") {
       try { return window.gbT(key, fallback, params) || fallback; }
@@ -318,7 +287,6 @@
   D.setActiveSheetInstance = setActiveSheetInstance;
   D.ensureSheetInstance = ensureSheetInstance;
   D.qInSheet = qInSheet;
-  // Active-grid compatibility shim (#2270): modules read window.SheetVirtualGrid.
   try {
     Object.defineProperty(window, "SheetVirtualGrid", {
       configurable: true,

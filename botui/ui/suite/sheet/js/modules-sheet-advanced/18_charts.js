@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 18_charts — render stored charts over the grid via inline SVG */
 
 (function () {
   const HEADER_W = 48;
@@ -245,10 +244,6 @@
     return Math.max(0, cols - 1);
   }
 
-  // SHEET-01 step 4 — double-click opens an in-place editor. A native
-  // prompt() would be the obvious shortcut, but #2032 already established that
-  // native dialogs are not acceptable in the suite; this is a small themed
-  // panel anchored to the chart.
   function chartSheetId() {
     if (window.__LOADED_SHEET && window.__LOADED_SHEET.id) return window.__LOADED_SHEET.id;
     return sheetId();
@@ -290,9 +285,6 @@
       });
   }
 
-  // #2026 — a chart is an object on the grid, not a picture: drag the body to
-  // move it, drag the bottom-right handle to resize. The position is written
-  // back so the next render/reload (and every other client) sees it.
   function makeInteractable(layer, chart) {
     layer.style.pointerEvents = "auto";
     layer.style.cursor = "move";
@@ -399,9 +391,6 @@
   document.addEventListener("gb-sheet-tab", function () { setTimeout(renderAll, 60); });
   document.addEventListener("gb-sheet-selection", function () { setTimeout(renderAll, 60); });
 
-  // #2026 — the toolbar chart dialog is a server-rendered fragment with an
-  // empty `data_range` input; fill it from the current selection so the user
-  // does not have to type the range by hand.
   document.body.addEventListener("htmx:afterSwap", function (event) {
     const target = event.detail && event.detail.target;
     if (!target || !target.querySelectorAll) return;

@@ -1,4 +1,3 @@
-/* Mail app — split from mail/mail.js for #1731 */
 
   function handleCheckboxChange(e) {
     if (e.target.classList.contains("mail-item-checkbox")) {

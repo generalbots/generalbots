@@ -57,9 +57,6 @@ function vibeRouteEvent(eventData, raw) {
     }
 }
 
-// #1448 — run progress is broadcast on an in-memory channel only, so a
-// reload replays nothing. A localStorage ring buffer keeps the last events
-// (10-minute freshness window) and they are replayed on the next WS connect.
 var VIBE_REPLAY_KEY = "gb-vibe-ws-replay";
 var VIBE_REPLAY_MAX = 60;
 var VIBE_REPLAY_WINDOW_MS = 10 * 60 * 1000;
@@ -93,9 +90,6 @@ function connectVibeWs() {
 
     var botName = window.__INITIAL_BOT_NAME__ || "default";
 
-    // A private bot answers the WS upgrade with 401 and the browser hides that
-    // response, leaving only an unexplained offline badge. Probe the public
-    // flag once: an anonymous visitor gets an explicit "sign in" state.
     if (!connectVibeWs.accessChecked) {
         connectVibeWs.accessChecked = true;
         fetch("/api/bot/public?bot_name=" + encodeURIComponent(botName), {
@@ -153,8 +147,6 @@ function connectVibeWs() {
 
             vibeWs.onopen = function () {
                 vibeSafeStatus("connected");
-                // #1448 — replay recent run progress so a reload shows where
-                // the run left off instead of a blank Run Dock.
                 vibeReplayBuffered();
             };
 
@@ -168,29 +160,16 @@ function connectVibeWs() {
                     }
 
                     if (data.type === "thought_process") {
-                        // Agent reasoning is no longer mirrored into the Run
-                        // Dock — conversations live in the Chat window only.
                         return;
                     }
                     if (data.type === "terminal_output") {
-                        // Terminal output belongs to the project Terminal app,
-                        // not the Run Dock runner log.
                         return;
                     }
                     if (data.type === "step_progress") {
-                        // Progress now lives in the Run Dock; the removed
-                        // fake agent card has no progress bar to update.
                         return;
                     }
 
                     if (data.message_type === 2) {
-                        // #1271 — chat responses are NOT shown in the Run Dock:
-                        // the runner log displays run events only and
-                        // conversation happens in the Chat window. The bot
-                        // reply still streams into the hidden #vibeChatMirror
-                        // so internal consumers (canvas LLM architecture
-                        // parsing) can read it without a chat window inside
-                        // the run dock.
                         if (data.is_complete) {
                             if (vibeStreaming) {
                                 if (typeof vibeFinalizeStream === "function") {
@@ -229,8 +208,6 @@ function connectVibeWs() {
             };
         })
         .catch(function () {
-            /* Silent: toolbar mode has no chat client portion to show the
-               "could not connect" banner in — status dot only. */
             vibeSafeStatus("disconnected");
         });
 }
@@ -253,7 +230,6 @@ function vibeSendWs(content) {
 
 function connectTaskProgressWs(taskId) {
     var proto = location.protocol === "https:" ? "wss://" : "ws://";
-    // The progress stream authenticates the subscriber (GHSA-cgrm).
     var gbToken =
         window.localStorage.getItem("gb-access-token") ||
         window.sessionStorage.getItem("gb-access-token") ||
@@ -336,7 +312,6 @@ function connectTaskProgressWs(taskId) {
                 data.event_type === "step_progress" ||
                 data.step === "step_progress"
             ) {
-                // Progress now lives in the Run Dock; the removed fake
                 return;
             }
 

@@ -1,9 +1,3 @@
-/* Drive preview — dependency-free parsers and text tokenizers (#2105).
- *
- * Loaded as a classic script by drive-module-loader.js and unit-tested from
- * node (botui/tests/drive_preview_parse.test.js) through vm.runInNewContext,
- * so everything exported here is pure: no DOM, no network, no timers.
- */
 (function (root) {
   "use strict";
 
@@ -37,9 +31,6 @@
     return DELIMITER_LABELS[delimiter] || "delimiter";
   }
 
-  /* RFC 4180 state machine. Keeps at most `maxRows` records and `maxCols`
-   * fields per record in memory, but still counts every record so the UI can
-   * say "showing first 500 of 12,345". */
   function parseRecords(text, delimiter, maxRows, maxCols) {
     var rows = [];
     var row = [];
@@ -129,8 +120,6 @@
     };
   }
 
-  /* Picks the delimiter that yields the most consistent field count. Ties
-   * keep the earlier candidate, so a comma wins over a stray semicolon. */
   function detectDelimiter(text) {
     var sample = stripBom(text).slice(0, 8192);
     var best = { delimiter: ",", score: -1 };
@@ -168,8 +157,6 @@
     var parsed = parseRecords(source, delimiter, maxRows, maxCols);
     var rows = parsed.rows;
     var totalRows = parsed.totalRows;
-    // The character cap can cut a record in half; drop that partial record so
-    // the "of N rows" count never promises a row the preview cannot show.
     if (sourceTruncated && !parsed.endedAtRecordBoundary && totalRows > 0) {
       totalRows -= 1;
       if (rows.length > totalRows) rows.pop();
@@ -207,7 +194,6 @@
     };
   }
 
-  /* Human-readable truncation notes for the CSV toolbar. */
   function truncationNotes(result) {
     var notes = [];
     if (!result) return notes;
@@ -244,8 +230,6 @@
     return "text";
   }
 
-  /* Per-column type from the first data rows, so a whole column aligns the
-   * same way instead of cell-by-cell guessing. */
   function columnTypes(rows, sampleLimit) {
     var limit = sampleLimit > 0 ? sampleLimit : 50;
     var width = 0;
@@ -315,8 +299,6 @@
     return new RegExp("(" + commentParts.join("|") + ")|(" + strings + ")|(\\b\\d+(?:\\.\\d+)?\\b)|(" + KEYWORDS + ")", "g");
   }
 
-  /* Small, dependency-free tokenizer for code/log previews. Returns escaped
-   * HTML with gb-tok-* spans; everything outside a token is escaped as-is. */
   function highlightCode(text, lang) {
     var source = String(text == null ? "" : text);
     var pattern = codePattern(String(lang || "").toLowerCase());

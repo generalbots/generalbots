@@ -1,13 +1,9 @@
 "use strict";
-/* #2538 — site builder UI over the WebA API: create/publish sites, custom
- * domains with verification state, campaign links and published previews. */
 (function (window, document) {
   function t(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
   function id(x) { return document.getElementById(x); }
   function headers(extra) {
     var h = Object.assign({ Accept: "application/json" }, extra || {});
-    // #3078 — the shell keeps its JWT in `gb-ws-token`; reading only
-    // `gb-access-token` left these calls anonymous in the desktop shell.
     var tok = (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) ||
       localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") ||
       localStorage.getItem("gb-ws-token");
@@ -20,8 +16,6 @@
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json().catch(function () { return {}; }); });
   }
   function refresh() {
-    // #3078 — the caller chains `.then(refresh)`; without the return the value
-    // was undefined and the caller threw a TypeError.
     return json("/apps").then(function (apps) {
       var el = id("webaSites");
       if (!el) return;
@@ -42,8 +36,6 @@
         preview.textContent = t("weba-preview", "Preview");
         preview.onclick = function () { window.open("/render/" + app.slug, "_blank", "noopener,noreferrer"); };
         row.appendChild(preview);
-        // #3078 — what the published form actually captured, so the site owner
-        // can verify a public submit became one lead attributed to its campaign.
         var captured = document.createElement("div");
         captured.className = "weba-site-submissions";
         captured.setAttribute("role", "status");
@@ -73,8 +65,6 @@
   function create() {
     var name = id("webaSiteName"), slug = id("webaSlug");
     if (!name || !name.value.trim() || !slug || !slug.value.trim()) return;
-    // #3078 — the API parses `template` as the `WebAppTemplate` enum, so `{}`
-    // answered 400; omitting it takes the enum's default (Blank).
     var payload = { name: name.value.trim(), slug: slug.value.trim(), description: "" };
     json("/apps", { method: "POST", body: JSON.stringify(payload) })
       .then(function (app) { status(t("weba-created", "Site created: ") + (app.slug || slug.value)); refresh(); })
@@ -112,7 +102,6 @@
     }).catch(function (e) { status(t("weba-error", "Action failed: ") + e.message); });
   }
   function init() {
-    // expose row ids for the simple first-site helpers
     var orig = refresh;
     refresh = function () {
       return orig().then(function () {

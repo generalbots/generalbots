@@ -1,5 +1,4 @@
 "use strict";
-/* #2172 — apply gb-doc-delta/v1 ops to the live grid. */
 (function () {
   function apply(payload) {
     var VG = (window.SheetDefaults && window.SheetDefaults.virtualGrid) || window.VirtualGrid;
@@ -20,7 +19,6 @@
       }
       if (op.op === "clear_rows" && VG && VG.cells) { VG.cells.clear(); if (typeof VG.requestRange === "function") VG.requestRange(); }
       if (op.op === "set_col_widths" && Array.isArray(op.widths) && window.SheetCore && window.SheetCore.refreshWidths) {
-        // stash widths on loaded sheet and refresh
         var w = window.__LOADED_SHEET;
         if (w && w.worksheets && w.worksheets[0]) w.worksheets[0].column_widths = op.widths;
         window.SheetCore.refreshWidths();

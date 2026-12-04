@@ -1,4 +1,3 @@
-/* Setup wizard dictionary — 한국어. */
 window.GBWizardLocales = window.GBWizardLocales || {};
 window.GBWizardLocales["ko"] = {
   "wizard.title": "General Bots 설정",

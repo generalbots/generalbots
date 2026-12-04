@@ -1,7 +1,3 @@
-/**
- * RUNTIME proofs for chat/messages/15_virtualize.js (#2229/#2516).
- * Every assertion below executes the real shipped module in the vm sandbox.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -78,17 +74,13 @@ h.test("pinned and streaming nodes stay live even outside the window", function 
 });
 
 h.test("anchor compensation restores reading position after a layout shift", function () {
-  /* Exact-height placeholders do not drift on their own; the layout shift is a
-   * detached node that grew while offscreen (e.g. lazy media). Rematerializing
-   * it moves every node below it, and the shipped anchor compensation must add
-   * that delta back so the reader stays visually put. */
   var t = transcript(200, 20);
   nearBottom(t);
   run(t);
   h.equal(t.c.querySelectorAll(".gb-vplaceholder")[0].style.height, "20px",
     "placeholder preserves the measured 20px height exactly");
-  t.els[50]._h = 60; // detached node grows; its tracked h and placeholder stay 20
-  t.c.scrollTop = 2400; // bring both the grown node and the anchor into the window
+  t.els[50]._h = 60;  
+  t.c.scrollTop = 2400;  
   var anchor = null;
   var containerTop = t.c.getBoundingClientRect().top;
   for (var a = 0; a < t.V._items().length; a++) {

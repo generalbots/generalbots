@@ -18,10 +18,6 @@
   var lastPlanSignature = "";
   var lastPlanAt = 0;
 
-  // #3083 — a Mail "Send" step is not a send the assistant can vouch for: the
-  // click reported success ("Clicked 'send'", "Automation complete") while no
-  // send request was made. Sending belongs to the `mail.send` command, so the
-  // step is refused instead of being reported as done.
   function isMailSendStep(step, plan) {
     if (!step) return false;
     var app = step.app ? step.app : plan && plan.app;
@@ -45,18 +41,12 @@
       reportStep("Empty UI plan", "warn");
       return Promise.resolve(false);
     }
-    // The plan can reach both the stock socket handler and a parallel tab's
-    // socket handler. Run one copy; a duplicate within three seconds is the
-    // same automation, not a second request.
     var signature = JSON.stringify(plan);
     if (signature === lastPlanSignature && Date.now() - lastPlanAt < 3000) {
       return Promise.resolve(false);
     }
     lastPlanSignature = signature;
     lastPlanAt = Date.now();
-    // #1691 — never drive an app the product profile does not expose. The
-    // prompt already lists only enabled apps; this is the defense-in-depth
-    // check for a stale or hallucinated plan.
     var registry = Array.isArray(window.APPS_REGISTRY) ? window.APPS_REGISTRY : [];
     if (registry.length) {
       var wanted = [];
@@ -85,9 +75,6 @@
     plan.steps.forEach(function (step) {
       chain = chain.then(function (prevOk) {
         if (prevOk === false) {
-          // A hard failure (e.g. the app window never opened) aborts the
-          // remaining steps instead of letting them spray warnings and
-          // finish with a misleading success report.
           return false;
         }
         if (isMailSendStep(step, plan)) {
@@ -116,9 +103,6 @@
     return chain
       .then(function (lastOk) {
         var failed = S.ACTIVE.failed || (lastOk === false ? 1 : 0);
-        // Steps that reported success may already have changed the app, so the
-        // failure summary must not claim otherwise — the earlier wording
-        // ("nothing was changed") was false whenever a later step failed.
         var applied = Math.max(0, (S.ACTIVE.completed || 0) - failed);
         S.ACTIVE = null;
         if (S.focusRing) S.focusRing.style.display = "none";
@@ -178,7 +162,6 @@
     executePlan: executePlan,
     focusEntity: focusEntity,
     isRunning: function () { return !!S.ACTIVE; },
-    // #3083 — exposed so the Mail send guard is unit-tested without a browser.
     isMailSendStep: isMailSendStep,
   };
 

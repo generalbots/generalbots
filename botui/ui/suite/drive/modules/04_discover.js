@@ -1,9 +1,5 @@
-/* Drive Module v2.0 — 04 Discover: resolve which Drive layout the bot uses */
 "use strict";
 
-/// Classify a Drive layout probe: "content" when the folder holds items,
-/// "empty" when the caller may address it but it holds nothing, "error" when
-/// the bucket is missing or not visible to the caller.
 async function probeLayout(bucket, path) {
     try {
         const items = await apiRequest(
@@ -43,11 +39,6 @@ async function discoverBuckets() {
             return;
         }
 
-        // Fallback: derive the layout from the folders that actually exist.
-        // A standalone bot owns the `{bot}.gbai` bucket; an org workspace
-        // nests the same tree at `{org}.gborg/{bot}.gbai/`. Probe the org
-        // layout first and only fall back to the standalone bucket when the
-        // org bucket is not addressable at all (not merely empty).
         var botName = window.__INITIAL_BOT_NAME__ || window.location.pathname.split('/').filter(Boolean)[0] || '';
         if (botName) {
             currentGborgBranch = botName;
@@ -65,7 +56,6 @@ async function discoverBuckets() {
             return;
         }
 
-        // Admin-only: attempt API to list all buckets
         try {
             var url = botName ? '/buckets?bot=' + encodeURIComponent(botName) : '/buckets';
             const buckets = await apiRequest(url);
@@ -90,7 +80,6 @@ async function discoverBuckets() {
             }
         } catch (apiErr) {
             console.warn("Failed to list buckets via API (admin only):", apiErr);
-            // Non-admin: derive bucket from session bot name
             if (!currentBucket) {
                 var sessionBot = window.__INITIAL_BOT_NAME__ || 'default';
                 currentBucket = sessionBot + '.gbai';

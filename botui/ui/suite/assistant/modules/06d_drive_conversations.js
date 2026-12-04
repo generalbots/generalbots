@@ -1,14 +1,4 @@
 "use strict";
-/**
- * 06d_drive_conversations.js - Drive tab "Arquivos das conversas".
- *
- * Lists the files the assistant saved for each conversation
- * (`<bot>.gbdrive/conversations/<folder>/`, see 18a_file_store.js), grouped
- * by conversation. The server names each folder's conversation and title;
- * an older server's folder names (title slug or `<slug>-<id8>`) are matched
- * to the conversation list instead. A row opens the same file panel as a
- * link in an answer.
- */
 (function () {
     var A = window.GBAssistant;
     var D = window.GBDrive;
@@ -111,7 +101,6 @@
             render(document.getElementById("gbDrvSearchInput") ? document.getElementById("gbDrvSearchInput").value : "");
         }).catch(function (err) {
             if (mine !== request || !D.convMode) { return; }
-            /* No conversation folder yet reads as an empty list. */
             if (err && err.status === 404) { groups = []; render(""); return; }
             D.showError(t("Não foi possível listar os arquivos das conversas", "Could not list the conversation files"));
         });

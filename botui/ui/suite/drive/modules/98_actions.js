@@ -1,17 +1,14 @@
-/* Drive Module v2.0 — 98 File Actions: delete, export, rename */
 "use strict";
 
-/* Drive Module v2.0 — 98 File Actions */
 "use strict";
 
-// ── File Actions ─────────────────────────────────────────────
 function driveConfirmAction(msg, title) {
     return new Promise(function (resolve) {
         if (window.GBModal && typeof window.GBModal.confirm === "function") {
             try {
                 window.GBModal.confirm(msg, title || "Confirm", function () { resolve(true); }, function () { resolve(false); });
                 return;
-            } catch (e) { /* fall through */ }
+            } catch (e) {   }
         }
         resolve(false);
     });
@@ -22,8 +19,6 @@ async function deleteItem(path, bucket) {
     var ok = await driveConfirmAction('Move "' + fileName + '" to Trash? It can be restored for 30 days.', "Confirm");
     if (!ok) return;
     try {
-        // #1640 — user deletes go to Trash, not a hard delete; permanent
-        // deletion only happens through Empty Trash.
         await apiRequest("/trash/move", {
             method: "POST",
             body: JSON.stringify({ bucket: bucket || driveBucketForPath(path), path: path, scope: currentScope }),
@@ -36,9 +31,6 @@ async function deleteItem(path, bucket) {
     }
 }
 
-// #1751 — selection rows can come from another bucket (search, starred,
-// shared). Export accepts one bucket per request, so group by row bucket and
-// build one archive per bucket instead of sending the browse bucket for all.
 function groupPathsByBucket(paths) {
     var groups = {};
     (paths || []).forEach(function (path) {
@@ -62,10 +54,6 @@ async function downloadSelected() {
         showNotification("Select files or a folder to download", "warning");
         return;
     }
-    // #1639 — one archive instead of N separate downloads. A folder selection
-    // exports recursively; mixed selections produce one archive per folder
-    // plus one for the loose files.
-    // #1751 — a mixed-bucket selection downloads one archive per bucket.
     var folderGroups = groupPathsByBucket(folders);
     var fileGroups = groupPathsByBucket(paths);
     var buckets = Object.keys(folderGroups);
@@ -144,7 +132,6 @@ async function deleteSelected() {
     var deleted = 0;
     for (const path of selectedFiles) {
         try {
-            // #1640 — same Trash route as the single-item delete.
             await apiRequest("/trash/move", {
                 method: "POST",
                 body: JSON.stringify({ bucket: driveBucketForPath(path), path: path, scope: currentScope }),

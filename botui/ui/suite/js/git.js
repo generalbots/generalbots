@@ -1,5 +1,3 @@
-// #2095 — user-visible strings resolve through the shared catalogue
-// (window.gbT) with the authored English text as fallback.
 function gbt(key, fallback, params) {
   return window.gbT ? window.gbT(key, fallback, params) : fallback;
 }
@@ -87,7 +85,6 @@ const botCoderGit = {
     },
 
     newBranch: function() {
-        // #2297 — themed modal input instead of the blocking native prompt.
         var self = this;
         GBModal.prompt(gbt("git-new-branch-prompt", "New branch name:"), async function (name) {
             if (!name) return;

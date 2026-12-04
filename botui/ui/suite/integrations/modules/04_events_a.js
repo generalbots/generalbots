@@ -6,9 +6,6 @@
     }
 
     function t(key, fallback, params) {
-        // #2339 — forward interpolation params (e.g. { $ms }) to gbT; the
-        // two-arg wrapper dropped them, leaving placeholders/values blank in
-        // last-test diagnostics and source labels.
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
 
@@ -17,14 +14,10 @@
             button.setAttribute("aria-pressed", String(button.dataset.status === state.statusFilter));
         });
     }
-    // #2345/#2339 — shared with 04_events_b.js (both split from 04_events.js);
-    // without exporting, the app throws on boot ("... is not defined").
     namespace.syncStatusButtons = syncStatusButtons;
     namespace.setTab = setTab;
     namespace.showAllProviders = showAllProviders;
 
-    /* #2100 — a filter that hides every provider must be one click away from
-       showing everything again. */
     function showAllProviders(root) {
         var state = namespace.getState(root);
         state.statusFilter = "all";
@@ -74,8 +67,6 @@
                 state.connectedStatus = "error";
                 namespace.renderConnectedError(root, namespace.context.error);
             } else {
-                // #2100 — no active bot is a documented workspace state, not a
-                // status failure.
                 state.connectedStatus = "empty";
                 namespace.renderConnectedNoContext(root);
             }
@@ -93,9 +84,6 @@
             if (requestId === state.connectedRequest) {
                 state.connectors = [];
                 state.connectedStatus = "error";
-                // #1616 — keep the diagnosis in the console (endpoint and HTTP
-                // status) so a failing deployment can be traced from the log,
-                // while the card itself only reports an unavailable status.
                 var status = error && typeof error.status === "number" ? " HTTP " + error.status : "";
                 console.warn("[integrations] connected status request failed:" + status + " " + url, error);
                 namespace.renderConnectedError(root, status ? "the endpoint answered" + status : "");
@@ -222,9 +210,6 @@
             }
             state.totals = catalog.totals;
             state.catalogStatus = "ready";
-            // #2100 — the default filter follows the payload: Preview OFF only
-            // narrows to "must" when the catalog actually carries priorities,
-            // so a payload without them can never hide every provider.
             if (!state.exploreTouched) {
                 state.statusFilter = namespace.preferredStatusFilter(state.providers);
                 syncStatusButtons(root, state);

@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets ingest (#2494) — cell provenance accessors, column mapping, bank
- * profile detection and the running-balance gate. Pure logic: no DOM, no
- * persistence side effects. */
 
 (function () {
   var C = window.SheetIngestCore;

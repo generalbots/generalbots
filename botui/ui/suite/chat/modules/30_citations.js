@@ -1,13 +1,5 @@
 "use strict";
 
-/**
- * Citation site-chips renderer (#1175-fe).
- * Exposes window.GBRenderCitations(msgEl, msgData): when msgData.citations
- * (array of {title,url,host?}) is present, inserts a div.source-chips block
- * before the message text and linkifies [n] markers in the rendered text.
- * Hooks addMessage via the assignment-preservation pattern; the bot frame is
- * captured from the "gb-ws-frame" event dispatched by the tabs module.
- */
 
 (function () {
   var lastBotFrame = null;
@@ -17,9 +9,6 @@
     if (d.message_type === 2 && Array.isArray(d.citations) && d.citations.length) {
       lastBotFrame = d;
     }
-    // #1635 — the pipeline sends sources in a dedicated frame after the
-    // answer (typed BotResponse frames cannot carry them). Attach the chips
-    // to the message that just finished streaming.
     if ((d.type === "citations" || d.message_type === "citations")
         && Array.isArray(d.citations) && d.citations.length) {
       var pane = document.getElementById("messages");
@@ -36,13 +25,9 @@
   function buildChip(citation) {
     var url = citation.url || citation.href || "";
     if (!url) return null;
-    // Only allow http/https URLs
     if (!/^https?:\/\//i.test(url)) return null;
     var host = citation.host || hostOf(url);
     var title = citation.title || host;
-    // #2146 — every source carries its article date next to the outlet. The
-    // date is what the UAT asked for; a chip without one must not look older
-    // or newer than the others, so it simply omits the label.
     var date = String(citation.date || citation.published_date || "").trim();
     var chip = document.createElement("button");
     chip.type = "button";
@@ -73,7 +58,6 @@
     var c = citations && citations[n - 1];
     if (c && (c.url || c.href)) {
       var citUrl = c.url || c.href;
-      // Only allow http/https URLs
       if (!/^https?:\/\//i.test(citUrl)) return;
       window.open(citUrl, "_blank", "noopener,noreferrer");
     }
@@ -134,12 +118,6 @@
     });
   }
 
-  /**
-   * Renders citation chips (and superscript markers) for one bot message.
-   * Idempotent per message element.
-   */
-  // Fallback producer: when the server did not attach a citations array,
-  // extract markdown links and bare URLs the model included in its answer.
   function extractCitations(text) {
     var out = [];
     var seen = {};
@@ -188,7 +166,6 @@
     linkifyMarkers(body, citations);
   };
 
-  // Hook: wrap the global addMessage (assignment preservation).
   function installHook() {
     if (typeof window.addMessage !== "function" || window.addMessage.__gbCitationsHooked) {
       return;
@@ -205,15 +182,13 @@
           }
           lastBotFrame = null;
         }
-      } catch (e) { /* rendering must never break message flow */ }
+      } catch (e) {   }
       return result;
     };
     wrapped.__gbCitationsHooked = true;
     window.addMessage = wrapped;
   }
 
-  // chat-messages.js loads before this module, so the hook installs
-  // immediately; retry on DOMContentLoaded as a safety net.
   installHook();
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", installHook);

@@ -1,5 +1,4 @@
 "use strict";
-/* sheet API client and worksheet index state */
 
 (function () {
   var D = window.SheetDefaults;
@@ -40,9 +39,7 @@
           value: value
         })
       }).then(function (r) {
-        if (r.ok) return r.json(); // success shape unchanged: raw server JSON
-        // #2435 criterion 6 — the scale guardrail replies 400 with {"error":"..."}.
-        // Return a discriminated failure instead of swallowing status/body.
+        if (r.ok) return r.json();  
         return r.json().then(function (body) {
           const out = { ok: false };
           if (body && typeof body.error === "string") out.error = body.error;

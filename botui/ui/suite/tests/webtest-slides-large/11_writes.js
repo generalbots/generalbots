@@ -1,10 +1,3 @@
-/**
- * #2529 per-edit write granularity -- [BASELINE-OBSERVE].
- *
- * The wire payload is element-scoped, but the server read-modify-writes the
- * entire deck from Drive. Both halves are measured here so the distinction is
- * explicit and future fixes cannot silently regress either side.
- */
 "use strict";
 
 var h = require("./00_harness");

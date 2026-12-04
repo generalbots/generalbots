@@ -1,5 +1,4 @@
 "use strict";
-/* Advanced charting — waterfall, histogram, Pareto and box plots (#2490). */
 
 (function () {
   const registry = (window.SheetChartingTypes && window.SheetChartingTypes.renderers)

@@ -1,8 +1,4 @@
 "use strict";
-/* #2515 — Docs touch editing helpers. The editor is contenteditable, so the
-   browser already owns selection handles; this module only supplies the
-   drawer, keeps the caret visible while the keyboard is open and makes a tap
-   anywhere on the page place the caret even when the article was not focused. */
 
 (function () {
   var app = document.getElementById("docs-app");
@@ -38,8 +34,6 @@
   var page = app.querySelector("article.docs-doc-view");
   var scroller = document.getElementById("docs-content");
 
-  // A tap on the paper (not just on a text node) focuses the article so the
-  // caret appears on the tapped line instead of leaving the keyboard closed.
   app.addEventListener("pointerup", function (e) {
     if (e.pointerType !== "touch" || !page || !page.contains(e.target)) return;
     if (window.getSelection && String(window.getSelection())) return;

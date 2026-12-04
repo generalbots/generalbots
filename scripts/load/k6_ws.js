@@ -1,18 +1,3 @@
-// WebSocket stability and first-token profile (#2115).
-//
-// Measures the two chat SLOs that only exist on a live socket:
-//
-//   chat.first_token_ms          -> ws_first_token_ms (Trend)
-//   ws.unexpected_disconnect_pct -> ws_unexpected_disconnect_pct (Rate)
-//
-//   k6 run -e SCENARIO=smoke -e WS_URL=ws://localhost:8080/ws \
-//          --summary-export=/tmp/k6-ws.json scripts/load/k6_ws.js
-//   python3 scripts/load/k6_to_snapshot.py --summary /tmp/k6-ws.json \
-//          --out /tmp/slo-ws.json --class chat
-//   python3 scripts/check_slo.py --snapshot /tmp/slo-ws.json --class chat
-//
-// A disconnect counts as unexpected unless this script closed the socket after
-// a full answer: the counter is what the SLO is about, not the raw close rate.
 import ws from "k6/ws";
 import { check } from "k6";
 import { Rate, Trend } from "k6/metrics";
@@ -35,9 +20,7 @@ export const options = {
     },
   },
   thresholds: {
-    // ops/slo.yaml -> chat.first_token_ms (p95 2000 ms, p99 4000 ms)
     ws_first_token_ms: ["p(95)<2000", "p(99)<4000"],
-    // ops/slo.yaml -> ws.unexpected_disconnect_pct (0.5 %)
     ws_unexpected_disconnect_pct: ["rate<0.005"],
   },
   summaryTrendStats: ["avg", "min", "med", "p(50)", "p(90)", "p(95)", "p(99)", "max"],
@@ -67,8 +50,6 @@ export default function () {
 
     socket.setTimeout(function () {
       if (!answered) {
-        // The server never produced a token inside the deadline: a failure of
-        // the first-token SLO, recorded as an unexpected disconnect.
         unexpectedDisconnect.add(true);
       }
       socket.close();

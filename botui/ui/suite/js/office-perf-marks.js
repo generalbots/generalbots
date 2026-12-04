@@ -1,8 +1,3 @@
-/* office-perf-marks.js — #2459 first-party performance marks for opening,
- * first content, saving and exporting office apps. Internal instrumentation
- * only: marks carry NO PII — no document content, no user/tenant/file ids.
- * Only a normalized app label (and export format) plus timing numbers are
- * recorded. Budgets are read from window.GBOfficePerf.report(). */
 (function (global) {
   "use strict";
 
@@ -19,8 +14,6 @@
   var canEntries = !!(perf && typeof perf.getEntriesByName === "function");
   var canClear = !!(perf && typeof perf.clearMeasures === "function");
 
-  /* appId -> { updatedAt, marks: { stage: markName } }. Keys are normalized
-   * app labels, never raw ids, so a per-document id can never leak into a mark. */
   var cycles = Object.create(null);
   var measureSeq = 0;
 
@@ -28,10 +21,6 @@
     return Object.prototype.hasOwnProperty.call(object, key);
   }
 
-  /* #2459 — only KNOWN app ids may enter a mark name; anything else is
-   * `unknown`. This is a closed allowlist (mirrors window-manager app ids) so
-   * no tenant, filename, email, path or arbitrary suffix can ever leak into a
-   * performance mark or a report() key, in any context (browser or test). */
   var KNOWN_APPS = ("settings about vibe crm campaigns events approvals analytics attendant lists " +
     "templates tasks automations chat terminal preview memory drive editor designer browser canvas " +
     "database desktop player mail meet docs slides paper plan goals project calendar billing products " +
@@ -87,8 +76,6 @@
     return name;
   }
 
-  /* Duration between two marks, via a transient performance.measure() whose
-   * entry is read back and cleared. Returns null when the host lacks the API. */
   function duration(startName, endName) {
     if (!startName || !endName || !canMeasure || !canEntries) return null;
     var measureName = startName + "~" + endName + "~" + (measureSeq++);
@@ -102,7 +89,7 @@
       return null;
     } finally {
       if (canClear) {
-        try { perf.clearMeasures(measureName); } catch (ignored) { /* no-op */ }
+        try { perf.clearMeasures(measureName); } catch (ignored) {   }
       }
     }
   }
@@ -143,9 +130,6 @@
     report: report
   };
 
-  /* Optional auto-hook: these events are optional, so registering listeners is
-   * harmless when nothing dispatches them. Listeners live on document, where
-   * the suite dispatches gb:deep-link and app save/export events. */
   if (global.document && typeof global.document.addEventListener === "function") {
     global.document.addEventListener("gb:deep-link", function (event) {
       var detail = event && event.detail;
@@ -169,8 +153,6 @@
     });
   }
 
-  /* #2459 — the single dispatch entry point used by the office apps. It only
-   * emits a normalized app label + format; no document content or ids. */
   global.gbPerfSignal = function (appId, stage, format) {
     if (!global.document || typeof global.CustomEvent !== "function") return;
     var names = {
@@ -183,7 +165,7 @@
     if (stage === "export" || stage === "exported") detail.format = formatLabel(format);
     try {
       global.document.dispatchEvent(new global.CustomEvent(name, { detail: detail }));
-    } catch (e) { /* instrumentation must never break the app */ }
+    } catch (e) {   }
   };
 
   global.GBOfficePerf = api;

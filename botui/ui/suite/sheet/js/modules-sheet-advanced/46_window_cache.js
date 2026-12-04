@@ -1,23 +1,14 @@
 "use strict";
-/* #2435 — bounded windowed range reads with ETag/304 caching.
- * The grid's viewport-change path is requestRange -> SheetAPI.getRange. This
- * module wraps that path so it reads GET /api/sheet/:id/window (with
- * If-None-Match) first and keeps a small, bounded cache of cell windows. The
- * original POST /api/sheet/range implementation stays as the fallback, so any
- * error, 304 without a cached body, out-of-budget range or missing prerequisite
- * keeps the previous behaviour. No user-facing strings are introduced here. */
 
 (function () {
   var D = window.SheetDefaults;
   if (!D) return;
 
-  // Mirrors the server caps in botsheet::handlers::window (MAX_WINDOW_ROWS/COLS)
-  // so an over-sized window is never sent and simply falls back to /range.
   var MAX_ENTRIES = 40;
   var MAX_ROWS = 1000;
   var MAX_COLS = 256;
 
-  var cache = new Map(); // key "sheetId|ws|A1:RANGE" -> { cells, version, etag, range, worksheet }
+  var cache = new Map();  
   var installed = false;
 
   function ctxOf(ctx) {
@@ -43,8 +34,6 @@
     return typeof D.WORKSHEET_INDEX === "number" ? D.WORKSHEET_INDEX : 0;
   }
 
-  // Map insertion order is used as an LRU order: re-inserting a touched key
-  // moves it to the end; eviction always removes the oldest entry.
   function touch(key, entry) {
     if (cache.has(key)) cache.delete(key);
     cache.set(key, entry);
@@ -75,8 +64,6 @@
     return ((b.row - a.row + 1) <= MAX_ROWS && (b.col - a.col + 1) <= MAX_COLS);
   }
 
-  // Returns a normalized { cells, version, range, worksheet, etag, fromCache }
-  // on a usable window, or null on any miss/error. Callers fall back to /range.
   function getWindow(range, ctx) {
     try {
       var normalized = String(range || "").trim().toUpperCase();
@@ -149,12 +136,9 @@
       for (var i = 0; i < keys.length; i++) {
         if (keys[i].indexOf(prefix) === 0) cache.delete(keys[i]);
       }
-    } catch (err) { /* best effort only */ }
+    } catch (err) {   }
   }
 
-  // Wrap the single SheetAPI.getRange method once (idempotent). requestRange
-  // in the geometry module then transparently prefers /window on every
-  // viewport change; the untouched original handles all fallback cases.
   function installPrefetch() {
     if (installed) return true;
     var api = D.SheetAPI;
@@ -191,6 +175,5 @@
     cacheSize: function () { return cache.size; }
   };
 
-  // This module is the last script in sheet.html, so SheetAPI already exists.
   installPrefetch();
 })();

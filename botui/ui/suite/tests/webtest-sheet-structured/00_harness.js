@@ -1,13 +1,3 @@
-/**
- * Sheets structured data & what-if — offline test harness (#2436).
- * Run with: node botui/ui/suite/tests/webtest-sheet-structured.js
- *
- * Loads the five shipped IIFE modules in one vm sandbox with stubbed
- * window/document/gbT/localStorage/sessionStorage. Nothing in production is
- * modified or duplicated: only genuine exported helpers are invoked at
- * runtime; DOM-bound or private helpers are exercised through exported
- * effects or labelled STATIC source assertions.
- */
 "use strict";
 
 var fs = require("fs");
@@ -177,7 +167,6 @@ function loadModules() {
   };
 }
 
-// Maps must be built inside the vm realm for the modules' `instanceof Map`.
 function newCellMap(env) {
   return vm.runInContext("new Map()", env.context);
 }

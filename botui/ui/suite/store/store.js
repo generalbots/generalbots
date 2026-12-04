@@ -1,6 +1,4 @@
 "use strict";
-/* App Store (#1156): catalog browsing, install tracking (localStorage +
-   server-side popularity), and one-click launch. */
 
 (function () {
   if (window.GBAppStore) return;
@@ -36,7 +34,6 @@
       writeInstalled(list);
     }
     render();
-    // Server-side popularity counter; best-effort sync
     fetch("/api/apps/install", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -135,7 +132,6 @@
       })
       .join("");
     Array.from(nav.querySelectorAll(".store-cat")).forEach(function (btn) {
-      // #2965 — never dereference classList on a missing/stale node.
       safeToggleClass(btn, "active", btn.dataset.cat === activeCat);
       btn.addEventListener("click", function () {
         activeCat = btn.dataset.cat;
@@ -207,10 +203,6 @@
     return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
 
-  // #2965 — the store is injected as an HTMX fragment, so a shell
-  // re-render can leave a stale element reference behind. A direct
-  // `el.classList.*` on that node throws "Cannot read properties of null
-  // (reading 'classList')". Every class toggle goes through this guard.
   function safeToggleClass(el, cls, on) {
     if (!el || !el.classList) return;
     if (on) el.classList.add(cls);

@@ -1,23 +1,8 @@
-/* Desktop update check and release notes (#1862).
- *
- * In the Tauri desktop shell the Rust command `check_release_update` asks
- * GitHub for the latest release, compares it with the running application
- * version and returns the release page plus platform asset. This module runs
- * an opt-in startup check (once per day), shows a non-blocking prompt and
- * links to the official release page. Nothing is downloaded or installed
- * silently; "Update now" is the opt-in step.
- *
- * Browser and server deployments keep the historical release-notes surface
- * (`/api/product`) and never perform a GitHub check. The Settings surface
- * lives in `auto-update-settings.js` so both files stay under the size limit.
- */
 "use strict";
 
 (function () {
   if (window.GBUpdate) return;
 
-  // #2095 — user-visible strings come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
@@ -35,15 +20,10 @@
     install: "gb-auto-update-install",
   };
 
-  // #2103 — `/api/product` is the only source of the product version. The
-  // meta tag (when a page sets one) and Tauri are fallbacks for a desktop that
-  // has not reached the API yet; the number is never a literal in this file.
   var currentVersion =
     (document.querySelector('meta[name="gb-version"]') || {}).content || "";
   var lastInfo = null;
 
-  // `tauri-api.js` defines `GBTAURI` in a plain browser too, with
-  // `available: false`; gb-shared's check is the one that knows the difference.
   function isDesktop() {
     return !!(window.GBDownload && window.GBDownload.isDesktop());
   }
@@ -75,12 +55,9 @@
     try {
       window.localStorage.setItem(key, String(value));
     } catch (error) {
-      /* private mode / disabled storage: keep the in-memory default */
     }
   }
 
-  // Automatic checks are opt-out in the desktop shell (turn them off with the
-  // Settings toggle). Installing an update is always opt-in.
   function startupCheckEnabled() {
     return storageGet(KEYS.enabled, "true") !== "false";
   }
@@ -272,8 +249,6 @@
     if (!force && !startupCheckEnabled()) return Promise.resolve(null);
     if (!force && !checkIsDue()) return Promise.resolve(null);
 
-    // Record the attempt even when the network fails so an offline desktop
-    // retries at most once a day instead of on every reload.
     storageSet(KEYS.lastCheck, Date.now());
 
     return invoke("check_release_update")
@@ -310,8 +285,6 @@
   }
 
   function setAutoInstall(enabled) {
-    // The signed updater artifacts are a follow-up; keep the preference so
-    // the UI state is honest and the future installer can read it.
     storageSet(KEYS.install, enabled ? "true" : "false");
   }
 
@@ -351,7 +324,6 @@
         renderSettings();
       })
       .catch(function () {
-        /* the Rust check still reports the authoritative version */
       });
   }
 
@@ -399,7 +371,6 @@
         renderSettings();
       })
       .catch(function () {
-        /* offline: Settings shows "Unknown" until the API answers */
       });
   }
 

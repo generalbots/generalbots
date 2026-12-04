@@ -1,14 +1,3 @@
-/* chat/modules/76_voice_duplex.js — continuous full-duplex voice transport.
- *
- * Opens an authenticated WebSocket to botserver `/api/speech/duplex`, which
- * bridges to BotModels `/v1/audio/duplex`. Microphone audio is captured by
- * 76_voice_duplex_audio.js, resampled to 16-bit mono 16 kHz and streamed as
- * binary frames; assistant PCM frames are played by the same module. While the
- * assistant speaks, microphone frames are gated (echo control); sustained
- * local speech stops playback immediately and tells the service to cancel the
- * utterance (barge-in). Any transport failure hands the session back to
- * 76_voice.js, which keeps the record -> transcribe loop.
- */
 "use strict";
 
 (function () {
@@ -34,9 +23,6 @@
     lastSpoken: "",
     lastSpokenAt: 0,
     sayToken: 0,
-    // #1893 — a live session that never receives a single microphone sample
-    // used to look connected while capturing nothing. Count the frames and
-    // fail loudly when the count stays at zero.
     captured: 0,
     captureTimer: null,
   };
@@ -59,7 +45,7 @@
     if (extra) Object.keys(extra).forEach(function (key) { detail[key] = extra[key]; });
     try {
       window.dispatchEvent(new CustomEvent("gb-voice-duplex-state", { detail: detail }));
-    } catch (e) { /* CustomEvent unavailable */ }
+    } catch (e) {   }
   }
 
   function setPhase(phase) {
@@ -100,7 +86,7 @@
       socket.onmessage = null;
       socket.onerror = null;
       socket.onclose = null;
-      try { socket.close(1000, "voice stopped"); } catch (e) { /* already closed */ }
+      try { socket.close(1000, "voice stopped"); } catch (e) {   }
     }
     if (window.GBVoiceAudio) window.GBVoiceAudio.stop();
     d.speaking = false;
@@ -175,12 +161,11 @@
       token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
         (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
         sessionStorage.getItem("gb-access-token") || "";
-    } catch (e) { /* storage may be unavailable */ }
+    } catch (e) {   }
     if (token) params.push("token=" + encodeURIComponent(token));
     return base + "/api/speech/duplex" + (params.length ? "?" + params.join("&") : "");
   }
 
-  // Internals for split module (#2305).
   var _I = window.__GBVoiceDuplexInternal = window.__GBVoiceDuplexInternal || {};
   _I.d = d;
   _I.tr = tr; _I.core = core; _I.dispatch = dispatch; _I.setPhase = setPhase; _I.sendJson = sendJson;

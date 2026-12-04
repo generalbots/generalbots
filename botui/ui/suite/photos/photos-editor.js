@@ -1,9 +1,4 @@
 "use strict";
-/* Photo Editor (#1306) — opened by Drive when the user opens an image file.
- * #2282: per-window context/state so two editor windows never share a file.
- * Loads via POST /api/files/download-inline, renders on canvas, saves via
- * POST /api/files/write (base64) to the window's own path.
- */
 (function () {
   if (window.GBPhotoEditor) return;
 
@@ -63,7 +58,7 @@
     else if (rot === 180) ctx.rotate(Math.PI);
     else if (rot === 270) ctx.rotate(-Math.PI / 2);
     ctx.scale(st.flipH ? -1 : 1, st.flipV ? -1 : 1);
-    try { ctx.filter = filterCss(st) || "none"; } catch (e) { /* older browsers */ }
+    try { ctx.filter = filterCss(st) || "none"; } catch (e) {   }
     ctx.drawImage(st.img, -st.img.naturalWidth / 2, -st.img.naturalHeight / 2);
     ctx.restore();
     var meta = q(root, "peMeta");
@@ -208,7 +203,7 @@
       if (!st.bucket && qp.get("bucket")) st.bucket = qp.get("bucket");
       if (!st.path && qp.get("path")) st.path = qp.get("path");
       if (!st.scope && qp.get("scope")) st.scope = qp.get("scope");
-    } catch (e) { /* URLSearchParams unavailable */ }
+    } catch (e) {   }
     states[winId] = st;
     var sb = q(root, "peSaveBtn");
     if (sb && !sb.dataset.peBound) { sb.dataset.peBound = "1"; sb.addEventListener("click", function () { saveAsState(st, st.path); }); }

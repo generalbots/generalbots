@@ -1,12 +1,3 @@
-/**
- * [STATIC] source assertions and KNOWN BUG observations (#2490).
- *
- * XLSX-native chart parts, server named ranges, templates, axis formats,
- * vector/print export are NOT shipped: the eight charting modules declare
- * themselves local-only. Those criteria are asserted against SOURCE ONLY and
- * are never reported as runtime PASS. KNOWN BUG tests execute shipped code and
- * pin observed behaviour for the driver to report; they never patch production.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -28,7 +19,6 @@ function textValues(parts) {
   });
 }
 
-// ── [STATIC] XLSX-native chart round-trip is explicitly out of scope ────
 staticTest("shipped modules declare themselves local-only for XLSX", function () {
   var src = source("36_charting_render.js");
   assert(/no XLSX chart-part round trip/.test(src), "local-only disclaimer missing");
@@ -56,7 +46,6 @@ staticTest("alt text and a data-table fallback are shipped locally", function ()
   assert(/createElement\("table"\)/.test(renderSrc), "data table not built");
 });
 
-// ── [STATIC] acceptance criteria deliberately not shipped ──────────────
 staticTest("server-side dynamic named ranges and table columns are deferred", function () {
   h.ORDER.forEach(function (fileName) {
     h.sourceLacks(fileName, "definedName|defined_names|namedRange|tableColumn",
@@ -85,7 +74,6 @@ staticTest("vector PDF, chosen-DPI PNG and print parity are deferred", function 
   });
 });
 
-// ── regression: null data points are gaps, not fabricated zeros (#2490) ─
 test("null data points stay gaps and are excluded from stats/error bars", function () {
   var def = e.seriesDef([{ label: "s", data: [10, null, 30] }], ["a", "b", "c"]);
   def.analysis = { errorBars: true };

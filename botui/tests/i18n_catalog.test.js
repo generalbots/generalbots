@@ -1,14 +1,4 @@
 "use strict";
-/* Translation catalogue coverage (#1625).
- *
- * The /api/i18n/:locale endpoint only returns keys listed in
- * botcore/src/i18n/translations/*.rs. A key in that list with no entry in the
- * English FTL bundle reaches the UI as "[key]". This test keeps English at
- * 100% and every other locale either translated or covered by the English
- * fallback.
- *
- * run: node tests/i18n_catalog.test.js
- */
 const fs = require("fs");
 const path = require("path");
 
@@ -49,13 +39,10 @@ check(missingEn.length === 0, "English defines every catalog key" + (missingEn.l
 
 for (const locale of ["pt-BR", "es", "fr", "de", "it", "ru", "ja", "ko", "zh-CN"]) {
   const dict = loadLocale(locale);
-  // Every catalog key is either translated or resolved by the English fallback.
   const uncovered = [...keys].filter((key) => !dict.has(key) && !en.has(key));
   check(uncovered.length === 0, locale + " has no uncovered key");
 }
 
-// Chat keys added for the composer must exist in every locale (these are
-// visible in the first screen, so an English fallback would be jarring).
 const chatKeys = ["chat-format", "chat-attach", "chat-web-on", "chat-web-off", "chat-private-signin"];
 for (const locale of ["en", "pt-BR", "es", "fr", "de", "it", "ru", "ja", "ko", "zh-CN"]) {
   const dict = loadLocale(locale);

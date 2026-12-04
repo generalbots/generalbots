@@ -1,8 +1,3 @@
-/**
- * Run timeline (#1668) — rows, batched log output and run completion.
- * Split from 71_run_timeline.js for #1731. State lives on
- * window.RunTimeline._state; the frame dispatcher loads after this file.
- */
 (function () {
     "use strict";
 
@@ -11,9 +6,6 @@
     var MAX_LOG_LINES = 200;
     var elapsedLabel = RT._elapsedLabel;
 
-    // #1807 — rows carry the workspace phase, a human detail line and an
-    // elapsed timer while they run. A slow stage must look alive ("still
-    // working · 2m 40s"), not like a frozen spinner.
     function row(entry, key, name, status, meta) {
         meta = meta || {};
         var existing = entry.rows.querySelector('[data-row-key="' + key + '"]');
@@ -124,8 +116,6 @@
         if (!entry || entry.terminal) return;
         entry.terminal = true;
         if (entry.restored && state === "succeeded") {
-            // Replayed history, not a live turn: the transcript already holds
-            // the answer and this card would sit detached at the bottom.
             entry.card.remove();
             delete S.runs[entry.id];
             if (S.activeRunId === entry.id) S.activeRunId = null;
@@ -143,8 +133,6 @@
             cancelled: "Cancelled",
         }[state] || state;
         entry.summary.textContent = label;
-        // #1807 — a step that was still running when the run ended must not
-        // keep ticking as "running" after the card is terminal.
         var endedStatus = state === "succeeded" ? "ok" : (state === "cancelled" ? "cancelled" : "error");
         entry.rows.querySelectorAll('.run-row[data-status="running"]').forEach(function (stepRow) {
             stepRow.setAttribute("data-status", endedStatus);
@@ -161,8 +149,6 @@
             entry.card.classList.add("expanded");
             entry.stop.hidden = true;
         }
-        // #1677 — opt-in completion notification. Never fires per step, and
-        // never requests permission on its own.
         try {
             if (
                 localStorage.getItem("gb.run.notify") === "1" &&
@@ -175,7 +161,7 @@
                     tag: "gb-run-" + entry.id,
                 });
             }
-        } catch (e) { /* notifications unavailable */ }
+        } catch (e) {   }
         if (S.activeRunId === entry.id) S.activeRunId = null;
     }
 

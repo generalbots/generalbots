@@ -1,29 +1,4 @@
 "use strict";
-/* SlidesAdvanced — PowerPoint-beating features for the slides app.
- * Features:
- *   - Transitions: fade, slide, zoom, push, wipe, split, reveal, flip
- *   - Animations: appear, fade-in, fly-in, zoom, spin, typewriter, counter
- *   - Slide masters: reusable layouts (title, content, two-col, blank)
- *   - Presenter notes: per-slide private notes (visible in presenter view)
- *   - Presenter view: dual-pane (current + next), timer, controls
- *   - Designer suggestions: auto-apply balance/layout heuristics
- *   - Slide numbers, footer, custom logo
- *   - Slide sorting/reordering with drag&drop
- *   - Rehearse timings / auto-advance
- *
- * Public: window.SlidesAdvanced
- *   init(canvas, options)
- *   addTransition(slideIndex, type, duration)
- *   addAnimation(slideIndex, elemId, type, opts)
- *   setNotes(slideIndex, text)
- *   getNotes(slideIndex)
- *   listMasters()
- *   applyMaster(slideIndex, masterId)
- *   showPresenterView(on)
- *   startRehearsal()
- *   exportJSON()
- *   importJSON(data)
- */
 
 (function (window) {
   const NOTE_KEY = "gb-slides-notes";
@@ -172,7 +147,6 @@
       this._renderRehearsalUI();
       if (document.documentElement.requestFullscreen) {
         document.documentElement.requestFullscreen().catch((err) => {
-          /* Best-effort fullscreen for rehearsal; presenting still works without it. */
           console.debug("[gb-slides-advanced] Fullscreen request failed:", err);
         });
       }

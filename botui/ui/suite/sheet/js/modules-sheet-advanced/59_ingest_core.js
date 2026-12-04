@@ -1,8 +1,4 @@
 "use strict";
-/* Sheets unstructured-to-structured ingest review (#2494) — local-only core.
- * Namespace: window.SheetIngestCore. All state is workbook-scoped localStorage.
- * The parse result is SIMULATED in-browser: no PDF/image/CSV is read, no OCR is
- * performed, no original is uploaded or deleted, nothing reaches the server. */
 
 (function () {
   var THRESHOLD = 0.85;

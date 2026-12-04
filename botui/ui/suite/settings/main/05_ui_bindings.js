@@ -1,4 +1,3 @@
-/* Settings module 05: navigation, toggles and saved preferences. */
 (function (window) {
   "use strict";
   var S = window.__GBSettingsMain;
@@ -27,10 +26,6 @@ function bindToggles() {
 }
 
 function bindThemeSelector() {
-  // #2995 — the shell's ThemeManager is the single writer of data-theme.
-  // This legacy Settings module only forwards the choice; writing the
-  // attribute on <body> was a no-op for :root[data-theme] selectors and
-  // reintroduced the competing-writer regression fixed in #2930.
   document.querySelectorAll(".theme-option input").forEach(function (option) {
     option.addEventListener("change", function () {
       var manager = window.ThemeManager || window.GBTheme;
@@ -89,8 +84,6 @@ function initLanguageSettings() {
 function loadSavedSettings() {
   var theme = localStorage.getItem(STORAGE_KEYS.THEME);
   if (theme) {
-    // #2995 — ThemeManager.init() applies the stored preference to <html>;
-    // Settings only reflects the authoritative root attribute here.
     var themeOption = document.querySelector(
       '.theme-option[data-theme="' + theme + '"]',
     );

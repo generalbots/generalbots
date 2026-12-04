@@ -58,7 +58,7 @@
 
     function saveGenre() {
         try { localStorage.setItem(STORAGE_KEY, state.genre); }
-        catch (_error) { /* Genre persistence is optional. */ }
+        catch (_error) {   }
     }
 
     function getToken() {
@@ -169,8 +169,6 @@
             description: "",
             lyrics: "",
             instrumental: true,
-            // A longer playback window plus the fast background profile keeps
-            // one full instrumental ready before the current track ends.
             duration: 60,
             batch_size: 1,
             inference_steps: state.sequence === 1 ? 4 : 2,

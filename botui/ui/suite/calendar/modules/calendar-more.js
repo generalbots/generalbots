@@ -1,8 +1,6 @@
 (function () {
     'use strict';
     var CS = window.__calCS;
-    // calendar.js keeps its helpers in its own closure. Call them through the
-    // module it exposes.
     var BASE = window.CalendarModule || {};
     function renderMiniCalendar() { return window.CalendarModule.renderMiniCalendar(); }
     function renderCurrentView() { return window.CalendarModule.renderCurrentView(); }
@@ -19,7 +17,6 @@
     }
 
     function bindEvents() {
-        // View selector
         document.querySelectorAll('.view-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
                 document.querySelectorAll('.view-btn').forEach(function (b) { b.classList.remove('active'); });
@@ -90,9 +87,6 @@
             });
         }
 
-        // Robust delegation: injected desktop windows and late template
-        // hydration can leave direct bindings unattached. Keep "New event"
-        // and day-view controls working regardless of bind timing.
         if (!window.__calDelegatedEventsBound) {
             window.__calDelegatedEventsBound = true;
             document.addEventListener('click', function (e) {

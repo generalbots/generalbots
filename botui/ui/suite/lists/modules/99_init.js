@@ -1,6 +1,4 @@
 "use strict";
-/* #2537 - bootstrap. Idempotent so repeated HTMX swaps of the lists fragment
-   never stack listeners. */
 (function () {
   function boot() {
     if (window.GBSegments && typeof window.GBSegments.init === "function") {

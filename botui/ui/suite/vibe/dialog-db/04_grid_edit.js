@@ -1,4 +1,3 @@
-/* Vibe Schema dialog — split from vibe/vibe-dialog-db.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__db;
@@ -28,11 +27,8 @@
         });
     }
 
-    /* ------------------------------------------------- cell editing */
 
     function pkValue(row) {
-        // The backend remaps rows to real column names (#906), so the PK
-        // value lives under `row[pk_column]`; fall back to the first column.
         var pk = M.state.pk && M.state.cols.indexOf(M.state.pk) >= 0 ? M.state.pk : (M.state.cols[0] || null);
         if (!pk) return "";
         var v = row[pk];
@@ -65,7 +61,6 @@
             column: col,
             value: value === "" ? null : value,
         };
-        // The row/:id PUT expects a plain column/value body.
         var url = "/api/database/table/" + encodeURIComponent(tableName) + "/row/" + encodeURIComponent(pk);
         M.apiEnv(url, { method: "PUT", body: req }).then(function (data) {
             input.disabled = false;
@@ -151,11 +146,10 @@
         for (var i = 0; i < M.state.cols.length; i++) {
             var c = M.state.cols[i];
             var v = await dbPrompt("Value for " + c + " (blank = NULL):", "", "Insert row");
-            if (v === null) return; // cancelled
+            if (v === null) return;  
             if (v === "") {
                 data[c] = null;
             } else {
-                // Best-effort type inference so numbers/bools stay typed.
                 if (/^-?\d+(\.\d+)?$/.test(v) && String(parseFloat(v)) === v) data[c] = parseFloat(v);
                 else if (v === "true") data[c] = true;
                 else if (v === "false") data[c] = false;

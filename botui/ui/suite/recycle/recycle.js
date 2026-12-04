@@ -1,6 +1,4 @@
 "use strict";
-/* Recycle Bin (#1154): list, restore and permanently empty trashed Drive
-   files via the /api/files/trash endpoints. */
 
 (function () {
   if (window.GBRecycle) return;
@@ -55,7 +53,6 @@
       .catch(function (err) {
         list.innerHTML = '<div class="recycle-empty">' + escapeHtml(t("recycle-load-failed", "Could not load trash.")) + "</div>";
         if (err && err.message && window.GBToasts && window.GBToasts.show) {
-          // optional: show a brief toast for auth errors
         }
       });
   }

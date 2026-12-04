@@ -1,11 +1,3 @@
-/**
- * #2485 offline verification of docs/modules/21_find_replace.js.
- * The module is an IIFE that binds helpers onto window.DocsNav. All DOM access
- * lives inside functions, so it loads in a vm sandbox with stubbed window,
- * document and NodeFilter; the matcher/scope/undo/validation paths are then
- * exercised as real runtime behaviour. A few source-order checks are labelled
- * STATIC where an internal array cannot be observed from outside the IIFE.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -24,7 +16,6 @@ function textNode(data, tagName) {
   };
 }
 
-/** Build a fresh module instance with a deterministic fake document. */
 function fixture(options) {
   var opts = options || {};
   var events = [];
@@ -140,7 +131,6 @@ function scopeNode(data) {
   return { __textNodes: [node], textContent: data };
 }
 
-// ── Load / export surface ────────────────────────────────────────────
 
 test("RUNTIME #2485: helper module loads with stubbed DOM and exports its API", function () {
   var f = fixture();
@@ -149,7 +139,6 @@ test("RUNTIME #2485: helper module loads with stubbed DOM and exports its API", 
   });
 });
 
-// ── Matcher construction (flags, escaping, whole word) ──────────────
 
 test("RUNTIME #2485: plain mode matches case-insensitively by default", function () {
   var f = fixture({ texts: ["alpha ALPHA Alpha"] });
@@ -185,7 +174,6 @@ test("RUNTIME #2485: regex mode honours match case", function () {
     "regex flag g without i must skip the uppercase occurrence");
 });
 
-// ── Regex validation before mutation ────────────────────────────────
 
 test("RUNTIME #2485: invalid regex yields no matches", function () {
   var f = fixture({ texts: ["Alpha ("] });
@@ -203,7 +191,6 @@ test("RUNTIME #2485: invalid regex never reaches validation, mutation or undo", 
   assert(f.statuses.join(" ").indexOf("Invalid") >= 0, "invalid regex must report a status");
 });
 
-// ── Scope selection ──────────────────────────────────────────────────
 
 test("RUNTIME #2485: scope selector restricts matches to body/headers/footnotes/comments", function () {
   var f = fixture({ texts: [] });
@@ -224,7 +211,6 @@ test("RUNTIME #2485: scope selector restricts matches to body/headers/footnotes/
   });
 });
 
-// ── One undo step per replace-all ───────────────────────────────────
 
 test("RUNTIME #2485: replace-all pushes exactly one undo step and restores it", function () {
   var f = fixture({ texts: ["Alpha beta"] });
@@ -248,7 +234,6 @@ test("RUNTIME #2485: two replace-all actions produce two undo steps", function (
   assert(f.NS.undoReplace() === false, "no third undo step may exist");
 });
 
-// ── Schema validation before mutation ───────────────────────────────
 
 test("RUNTIME #2485: schema validation runs once before the innerHTML write", function () {
   var f = fixture({ texts: ["Alpha"] });
@@ -269,7 +254,6 @@ test("RUNTIME #2485: failed validation blocks mutation and undo", function () {
   assert(f.statuses.indexOf("blocked") >= 0, "validation error must be surfaced");
 });
 
-// ── Source-order guards (internal undoStack is not externally visible) ─
 
 test("STATIC #2485: regex guard, validation and undo snapshot precede mutation", function () {
   var src = readFile(SOURCE);

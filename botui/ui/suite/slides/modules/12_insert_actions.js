@@ -1,5 +1,4 @@
 "use strict";
-/* Slides Insert hub — keyboard operation, insertion, drag-to-canvas (#2428). */
 
 SlidesInsertHub.onCardKey = function (event, card) {
   var cards = this.cards();

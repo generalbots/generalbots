@@ -1,11 +1,3 @@
-/**
- * #2743 — offline verification of the versioned chat sanitizer policy.
- *
- * The browser runs GBSanitize.selfTest() (real DOM, parse -> serialize ->
- * re-parse); this module runs the SAME corpus's policy expectations in Node's
- * vm so the bypass corpus is executable in CI without a DOM. The checksum
- * gate fails if chat-sanitize.js drifts from its recorded manifest.
- */
 "use strict";
 
 const crypto = require("crypto");
@@ -110,9 +102,6 @@ test("SANITIZE #2743: every innerHTML sink uses the shared sanitizer", function 
   const sinks = {
     "chat/messages/50_message_b.js": "parsed = GBSanitize.html(parsed)",
     "chat/messages/70_stream.js": "parsed = GBSanitize.html(parsed)",
-    // #2707 — the multichat sink sanitizes inline and fails closed to
-    // textContent when GBSanitize is absent; it no longer keeps a bare
-    // `GBSanitize.html(parsed)` variable to assign.
     "chat/modules/multichat/02_dom.js": "window.GBSanitize.html(marked.parse(",
     "chat/chat-artifacts.js": "GBSanitize.html(html)",
     "chat/projector-inline-state.js": "GBSanitize.html(parsed)",

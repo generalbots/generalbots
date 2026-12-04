@@ -1,8 +1,5 @@
 "use strict";
 
-/* #2504 — Settings → Privacy device switches. In the desktop shell these call
-   the Tauri command that flips the OS-level permission flags; in the web shell
-   the switches persist in localStorage and the status explains the scope. */
 (function (window) {
   function t(key, fallback) {
     return typeof window._t === "function" ? window._t(key, fallback) : fallback;
@@ -16,7 +13,7 @@
     }
     try {
       window.localStorage.setItem("gb-media-permission-" + kind, enabled ? "1" : "0");
-    } catch (ignore) { /* storage disabled: keep the in-memory switch */ }
+    } catch (ignore) {   }
     return Promise.resolve();
   }
 
@@ -25,8 +22,6 @@
     if (el) el.textContent = message;
   }
 
-  // Delegated: the Privacy section is injected by HTMX after this script
-  // runs, so binding directly at DOMContentLoaded misses the switches.
   document.addEventListener("change", function (event) {
     var input = event.target;
     if (!input || !input.matches || !input.matches("[data-media-device]")) return;

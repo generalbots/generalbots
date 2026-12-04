@@ -1,16 +1,9 @@
-/* Settings module 03: OAuth account linking. */
 (function (window) {
   "use strict";
   var S = window.__GBSettingsMain;
   var getAuthToken = S.getAuthToken;
   var showToast = S.showToast;
 
-/**
- * OAuth account linking (#899). The Connect buttons call the backend
- * with the bearer token, receive the provider authorization URL, and
- * navigate the top window there. On return the callback re-renders the
- * linked-accounts list.
- */
 function initOAuthLinking() {
   document.querySelectorAll("[data-oauth-connect]").forEach(function (btn) {
     btn.addEventListener("click", function (e) {
@@ -46,8 +39,6 @@ function initOAuthLinking() {
     });
   });
 
-  // Unlink buttons are rendered server-side with HTMX; after removal the
-  // list refreshes itself via hx-swap. Nothing else to bind here.
   var accountsEl = document.getElementById("oauth-accounts-fragment");
   if (accountsEl && !accountsEl.getAttribute("data-loaded")) {
     accountsEl.setAttribute("data-loaded", "true");

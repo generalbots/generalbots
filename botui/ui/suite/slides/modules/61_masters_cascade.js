@@ -1,8 +1,4 @@
 "use strict";
-/* Slides masters (#2429) — layer 2: the three-level cascade
- * (master theme -> layout -> slide override), apply-to-selection/all with a
- * before/after diff, brand-lock checks and versioned template library.
- * Pure functions take `state` explicitly so they are harness-testable. */
 (function (window) {
   var M = (window.GBSlidesMasters = window.GBSlidesMasters || {});
   var has = function (obj, key) { return !!obj && Object.prototype.hasOwnProperty.call(obj, key); };
@@ -19,9 +15,6 @@
     return found;
   };
 
-  /* Resolve one token for one slide. Returns the value and the level it came
-   * from. `explicit` is true only for a per-slide override. A theme that still
-   * follows the identity resolves through the active --id-* values (#3169). */
   M.resolve = function (state, slideKey, key) {
     var slide = state.slides[slideKey] || {};
     if (has(slide.overrides, key)) {
@@ -64,7 +57,6 @@
     });
   };
 
-  /* Preview which slides and tokens would change, without mutating state. */
   M.diffApply = function (state, options) {
     options = options || {};
     var keys = options.slideKeys && options.slideKeys.length
@@ -98,8 +90,6 @@
     return rows;
   };
 
-  /* Applying a theme switches the slide's theme reference. Overrides are a
-   * higher cascade tier, so explicitly coloured elements are never touched. */
   M.applyTheme = function (options) {
     var diff = M.diffApply(M.init(), { slideKeys: options.slideKeys, themeId: options.themeId });
     M.mutate(function (state) {
@@ -119,7 +109,6 @@
     return diff;
   };
 
-  /* ---- layout editor --------------------------------------------------- */
   M.addLayout = function (name) {
     return M.mutate(function (state) {
       var item = {
@@ -170,7 +159,6 @@
     });
   };
 
-  /* ---- brand kit ------------------------------------------------------- */
   M.fontAllowed = function (brand, font) {
     if (!font) return true;
     return (brand.fonts || []).some(function (f) {
@@ -197,7 +185,6 @@
   };
   M.saveBrand = function (brand) { return M.mutate(function (state) { state.brand = M.clone(brand); }); };
 
-  /* ---- versioned template library ------------------------------------- */
   M.saveTemplate = function (name) {
     return M.mutate(function (state) {
       var savedAt = new Date().toISOString();

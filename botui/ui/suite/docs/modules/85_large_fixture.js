@@ -1,10 +1,4 @@
 "use strict";
-/* Docs large .docx load path (#2533), deterministic fixture.
- *
- * The "5/10/20 MB" sizes are SIMULATED by block count (nominal 1 KiB/block):
- * the manifest is a tiny descriptor and block text is generated lazily, so no
- * huge string is ever allocated. This is a local estimate input to the window,
- * save and baseline views — not a real DOCX import. */
 (function (window) {
   var NS = window.DocsLarge;
   if (!NS) return;
@@ -32,8 +26,6 @@
   }
   F.blockId = blockId;
 
-  /* Short deterministic text. The nominal size is accounted for by block
-   * count, not by materialising 1 KiB per block. */
   function blockText(index) {
     var n = Math.max(0, Math.floor(Number(index) || 0));
     return "Paragraph " + (n + 1) + " — " + F.WORDS[n % F.WORDS.length];
@@ -51,8 +43,6 @@
   }
   F.manifest = manifest;
 
-  /* Blocks are produced only for an explicit index range (the visible
-   * window). This is what keeps memory bounded as the document grows. */
   function blocksInRange(sizeMb, start, end) {
     var total = blockCount(sizeMb);
     var from = Math.max(0, Math.floor(start) || 0);

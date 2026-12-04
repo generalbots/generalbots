@@ -1,12 +1,3 @@
-/**
- * [VM] deterministic local execution of SHIPPED Sheet IIFEs.
- *
- * The production modules below are read verbatim and run unchanged in one vm
- * context. Only window/document/storage/fetch are stubbed, and fetch returns a
- * synchronous thenable so the shipped callbacks complete inside the assertion.
- * This proves request construction and window math only — it never claims a
- * network round trip, server recalculation, RSS figure or browser paint.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -28,11 +19,6 @@ var CANNED_SHEET = {
   source_bytes: "cGFja2FnZQ==",
 };
 
-/**
- * Minimal synchronous thenable: invokes shipped .then callbacks immediately and
- * applies Promise-style assimilation so a callback returning another thenable
- * yields its value (the sheet modules rely on this in their fetch chains).
- */
 function SyncThenable(value) {
   this.value = value;
 }

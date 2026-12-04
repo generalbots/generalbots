@@ -3,10 +3,6 @@
 
     const MAX_ERRORS = 50;
     const REPORT_ENDPOINT = '/api/client-errors';
-    // The desktop window first shows the bundled copy of this page
-    // (tauri://localhost or http(s)://tauri.localhost) before it navigates to
-    // the server. That origin has no API, so a report would fail and be
-    // retried every second until the navigation lands; keep errors local there.
     const BUNDLED_ORIGIN = window.location.protocol === 'tauri:' ||
         window.location.hostname === 'tauri.localhost';
     let errorQueue = [];
@@ -33,16 +29,13 @@
         errorQueue = [];
 
         try {
-            // #2133 — error reports are no longer anonymous. Send the suite
-            // token when one exists; a logged-out page simply gets a 401 and
-            // keeps its errors client-side instead of writing them server-side.
             const headers = { 'Content-Type': 'application/json' };
             try {
                 const token = localStorage.getItem('gb-access-token') ||
                     sessionStorage.getItem('gb-access-token') ||
                     localStorage.getItem('management_token') || '';
                 if (token) headers.Authorization = 'Bearer ' + token;
-            } catch (e) { /* storage unavailable: report without a token */ }
+            } catch (e) {   }
             const response = await fetch(REPORT_ENDPOINT, {
                 method: 'POST',
                 headers: headers,
@@ -174,7 +167,6 @@
         initNavigationTracking();
     }
 
-    // Intercept link onload/onerror events to catch CSS/image load failures
     const originalCreateElement = document.createElement;
     document.createElement = function(tagName) {
         const element = originalCreateElement.call(document, tagName);

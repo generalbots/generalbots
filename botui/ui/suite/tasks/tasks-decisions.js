@@ -1,14 +1,11 @@
 
 function selectDecision(element, value) {
-  // Remove selected from all options
   document.querySelectorAll(".decision-option").forEach((opt) => {
     opt.classList.remove("selected");
   });
 
-  // Add selected to clicked option
   element.classList.add("selected");
 
-  // Store selected value
   TasksState.selectedDecision = value;
 
   addAgentLog("info", `[DECISION] Selected: ${value}`);
@@ -27,7 +24,6 @@ function submitDecision() {
   addAgentLog("accent", `[AGENT] Applying decision: ${value}`);
   addAgentLog("info", `[TASK] Resuming task #${taskId}...`);
 
-  // In real app, send to API
   fetch(`/api/tasks/${taskId}/decide`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -39,7 +35,6 @@ function submitDecision() {
         showToast("Decision applied successfully", "success");
         addAgentLog("success", `[OK] Decision applied, task resuming`);
 
-        // Hide decision section (in real app, would update via HTMX)
         const decisionSection = document.querySelector(
           ".decision-required-section",
         );
@@ -55,7 +50,6 @@ function submitDecision() {
       }
     })
     .catch((error) => {
-      // For demo, simulate success
       showToast("Decision applied successfully", "success");
       addAgentLog("success", `[OK] Decision applied, task resuming`);
 
@@ -69,7 +63,6 @@ function submitDecision() {
         }, 500);
       }
 
-      // Update step status
       const activeStep = document.querySelector(".step-item.active");
       if (activeStep) {
         activeStep.classList.remove("active");
@@ -94,9 +87,6 @@ function showDecisionRequired(decision) {
   showToast(`Decision required: ${decision.title}`, "warning");
 }
 
-// =============================================================================
-// PROGRESS LOG
-// =============================================================================
 
 function toggleProgressLog() {
   const stepList = document.querySelector(".step-list");
@@ -135,9 +125,6 @@ function updateStepProgress(taskId, step) {
   });
 }
 
-// =============================================================================
-// AGENT ACTIVITY LOG
-// =============================================================================
 
 function addAgentLog(level, message) {
   if (TasksState.agentLogPaused) return;
@@ -155,10 +142,8 @@ function addAgentLog(level, message) {
         <span class="activity-message">${message}</span>
     `;
 
-  // Insert at the top
   log.insertBefore(line, log.firstChild);
 
-  // Limit log entries
   while (log.children.length > 100) {
     log.removeChild(log.lastChild);
   }
@@ -167,7 +152,7 @@ function addAgentLog(level, message) {
 function scrollAgentLogToBottom() {
   const log = document.getElementById("agent-log");
   if (log) {
-    log.scrollTop = 0; // Since newest is at top
+    log.scrollTop = 0;  
   }
 }
 
@@ -191,9 +176,6 @@ function toggleAgentLogPause() {
   );
 }
 
-// =============================================================================
-// TASK ACTIONS
-// =============================================================================
 
 function pauseTask(taskId) {
   addAgentLog("info", `[TASK] Pausing task #${taskId}...`);
@@ -267,21 +249,15 @@ async function cancelTask(taskId) {
 function showDetailedView(taskId) {
   addAgentLog("info", `[TASK] Opening detailed view for task #${taskId}...`);
 
-  // For now, just reload the task details
-  // In the future, this could open a modal or new page with more details
   loadTaskDetails(taskId);
   showToast("Detailed view loaded", "info");
 }
 
-// =============================================================================
-// TASK LIFECYCLE
-// =============================================================================
 
 function onTaskCompleted(data, appUrl) {
   const title = data.title || data.message || "Task";
   const taskId = data.task_id || data.id;
 
-  // Add to bell notifications using global GBAlerts infrastructure
   if (window.GBAlerts) {
     window.GBAlerts.taskCompleted(title, appUrl);
   }
@@ -304,7 +280,6 @@ function onTaskCompleted(data, appUrl) {
 }
 
 function showAppUrlNotification(appUrl) {
-  // Create a prominent notification for the app URL
   let notification = document.getElementById("app-url-notification");
   if (!notification) {
     notification = document.createElement("div");
@@ -351,7 +326,6 @@ function showAppUrlNotification(appUrl) {
     ">×</button>
   `;
 
-  // Auto-hide after 30 seconds
   setTimeout(() => {
     if (notification.parentElement) {
       notification.style.animation = "slideOutRight 0.5s ease forwards";
@@ -362,7 +336,6 @@ function showAppUrlNotification(appUrl) {
 
 function playCompletionSound() {
   try {
-    // Create a simple beep sound using Web Audio API
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     const oscillator = audioCtx.createOscillator();
     const gainNode = audioCtx.createGain();
@@ -381,7 +354,6 @@ function playCompletionSound() {
     oscillator.start(audioCtx.currentTime);
     oscillator.stop(audioCtx.currentTime + 0.5);
 
-    // Play a second higher tone for success feel
     setTimeout(() => {
       const osc2 = audioCtx.createOscillator();
       const gain2 = audioCtx.createGain();
@@ -405,6 +377,3 @@ function onTaskFailed(task, error) {
   updateTaskCard(task);
 }
 
-// =============================================================================
-// TOAST NOTIFICATIONS
-// =============================================================================

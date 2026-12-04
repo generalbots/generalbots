@@ -1,10 +1,3 @@
-/**
- * Core harness for #2533 docs large .docx load path verification.
- *
- * Mirrors webtest-docs-review/00_harness.js structure (ordered modules,
- * counters, assertions, shared-vm loader, report). A local logger is used
- * because the browser-side gbLog global is absent in a bare Node process.
- */
 "use strict";
 
 var fs = require("fs");
@@ -54,7 +47,6 @@ function deepEqual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Load several ordered scripts into ONE shared vm context. */
 function loadModules(relPaths, sandbox) {
   var context = vm.createContext(sandbox);
   relPaths.forEach(function (relPath) {
@@ -63,7 +55,6 @@ function loadModules(relPaths, sandbox) {
   return context;
 }
 
-/** Record an informational line (deferred scope) without counting it as a test. */
 function note(text) {
   RESULTS.push({ name: "[NOTE] " + text, status: "NOTE" });
 }

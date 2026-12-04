@@ -1,18 +1,3 @@
-/**
- * #2934 — deterministic static guard for the Tasks app's local asset graph.
- *
- * Every /suite/... CSS/JS path referenced by any HTML, JS or CSS source file
- * under botui/ui/suite/tasks/ must resolve to a real file in the repository.
- * The reference count is asserted up front (non-vacuity) and every missing
- * path is reported by source file and asset in the failure message.
- *
- * A second case pins the #2934 endpoint fix: both shipped callers use the
- * registered HTMX stats route and no Tasks file keeps the dead JSON URL or
- * the removed stylesheet part.
- *
- * Source assertions only — no server, browser, cargo or i18n change. The
- * driver owns issue closure, deployment and the rendered-count UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -23,7 +8,6 @@ var REPO = path.resolve(__dirname, "..", "..", "..", "..", "..");
 var TASKS_DIR = "botui/ui/suite/tasks";
 var ASSET_RE = /\/suite\/[A-Za-z0-9_.\/-]+\.(?:css|js)/g;
 
-/** All Tasks HTML/JS/CSS source files, in a stable order. */
 function tasksSources() {
   return fs.readdirSync(path.join(REPO, TASKS_DIR))
     .filter(function (name) { return /\.(html|js|css)$/.test(name); })
@@ -31,7 +15,6 @@ function tasksSources() {
     .map(function (name) { return TASKS_DIR + "/" + name; });
 }
 
-/** Every local asset reference paired with the source file that declares it. */
 function assetRefs() {
   var refs = [];
   tasksSources().forEach(function (rel) {

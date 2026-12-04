@@ -1,8 +1,3 @@
-/**
- * Sheet reporting — preview, dashboard, schedule, boot and local-only
- * source assertions (#2438). All non-STATIC tests below are RUNTIME tests
- * against the real shipped IIFEs in the shared vm sandbox.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -13,11 +8,7 @@ var equal = h.equal;
 var deep = h.deep;
 var source = h.readFile;
 
-/* [KNOWN BUG] characterization: this test asserts the behaviour the shipped
- * code still has, not the intended behaviour. Flip it when the remaining
- * production bug described in the final agent report is fixed. */
 
-// ── preview variants ─────────────────────────────────────────────────────
 test("variantFor implements all/odd/even/first page visibility", function () {
   equal(g.preview.variantFor(0, "all"), true);
   equal(g.preview.variantFor(1, "all"), true);
@@ -70,7 +61,6 @@ test("lineFor honours header/footer variants", function () {
   deep(laterFooter, { left: "", center: "", right: "" });
 });
 
-// ── page cell layout ─────────────────────────────────────────────────────
 test("pageCells walks a down-then-across page order", function () {
   var plan = g.print.paginate("A1:H60", g.core.defaultSetup());
   var first = g.preview.pageCells(0, plan, "");
@@ -101,7 +91,6 @@ test("pageCells repeats title rows and marks them distinctly", function () {
 test("pageCells caps at 80 rendered cells and wraps page indices", function () {
   var plan = g.print.paginate("A1:H60", g.core.defaultSetup());
   equal(g.preview.pageCells(0, plan, "1:20").length, 80);
-  // Indices beyond the plan wrap by design (colPages/rowPages modulo).
   deep(g.preview.pageCells(99, plan, ""), g.preview.pageCells(1, plan, ""));
 });
 
@@ -121,7 +110,6 @@ test("[UAT:SHEET-10] preview render builds one article per page and a single pag
   equal(container.children[2].children.length, 3);
 });
 
-// ── dashboard layout ─────────────────────────────────────────────────────
 test("dashboard exposes the four shipped widget types", function () {
   deep(g.dashboard.TYPES, ["chart", "table", "kpi", "sparkline"]);
 });
@@ -174,7 +162,6 @@ test("[KNOWN BUG] addWidget reports success at MAX_ITEMS without adding", functi
     g.dashboard.addWidget(id, { title: "<w>", source: "<s>", type: "chart" });
   }
   var before = g.core.state().dashboards[0].widgets.length;
-  // 56_reporting_dashboard.js:57,74 skips the push but still returns ok.
   var result = g.dashboard.addWidget(id, { title: "<over>", source: "<s>", type: "chart" });
   assert(result.ok === true);
   equal(g.core.state().dashboards[0].widgets.length, before);
@@ -225,7 +212,6 @@ test("[UAT:DB-10] widgetNode emits grid placement and type-specific content", fu
   equal(removable.children.length, 3);
 });
 
-// ── schedule policy ──────────────────────────────────────────────────────
 test("schedule exposes the shipped formats and frequencies", function () {
   deep(g.schedule.FORMATS, ["PDF", "XLSX", "CSV"]);
   deep(g.schedule.FREQUENCIES, ["daily", "weekly", "monthly"]);
@@ -315,7 +301,6 @@ test("nextRun returns null for invalid frequency or invalid from-date", function
   assert(g.schedule.nextRun({ frequency: "daily" }, "not-a-date") === null);
 });
 
-// ── dialog shell ─────────────────────────────────────────────────────────
 test("boot exposes the four local tabs with their modules", function () {
   deep(g.boot.tabs.map(function (tab) { return [tab.id, tab.module]; }), [
     ["print", "SheetReportingPrint"],
@@ -353,7 +338,6 @@ test("toggle and relocalize keep the shell usable without a server", function ()
   g.resetState();
 });
 
-// ── STATIC source assertions (private/DOM-only and backend-deferred) ──────
 test("[STATIC] all six shipped modules avoid network and delivery APIs", function () {
   Object.keys(h.SOURCES).forEach(function (key) {
     var src = source(h.SOURCES[key]);

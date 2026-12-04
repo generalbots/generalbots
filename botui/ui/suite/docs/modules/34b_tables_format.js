@@ -1,6 +1,4 @@
 "use strict";
-/* Docs rich table presentation + conversion operations (#2482). Styles are
- * theme-bound classes only: no colour is ever written into a cell inline. */
 (function (window) {
   var NS = (window.DocsTables = window.DocsTables || {});
   var OPS = (NS.ops = NS.ops || {});

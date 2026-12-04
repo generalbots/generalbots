@@ -1,5 +1,4 @@
 "use strict";
-/* Sheet advanced module: 19_notes — cell notes via right-click context menu */
 
 (function () {
   let menu = null;
@@ -80,10 +79,6 @@
     return colName(col) + (row + 1);
   }
 
-  // #3052 — "current" is the boot placeholder, not a workbook. Asking the
-  // server to resolve it picked the caller's newest workbook, so a comment on a
-  // freshly opened shared workbook anchored to the wrong document. Resolve from
-  // the live instance only; an unbound window asks the user to open one first.
   function resolveSheetId(cb) {
     var inst = window.SheetDefaults && window.SheetDefaults.getActiveSheetInstance
       ? window.SheetDefaults.getActiveSheetInstance() : null;
@@ -91,7 +86,6 @@
     cb(bound && bound !== "current" && bound !== "loading" ? bound : null);
   }
 
-  // Open threaded comments (cross-app collab API) anchored to a cell.
   function openCellComments(row, col) {
     if (!window.GBCollabComments) return;
     var ref = cellRef(row, col);
@@ -162,8 +156,6 @@
     openMenu(r, c, e);
   }
 
-  // Clicking the amber comment triangle opens the threaded comments for that
-  // cell (the marker carries data-row/data-col from the conditional renderer).
   function onClick(e) {
     const t = e.target;
     if (!t || !t.classList || !t.classList.contains("ss-comment-marker")) return;
@@ -191,9 +183,6 @@
   window.SheetNotes = {
     addNote: addNote,
     clearNote: clearNote,
-    // #3052 — every loadSheet/newSheet replaces the grid body, so the
-    // contextmenu/click listeners must be re-bound or the cell note menu and
-    // comments become unreachable after the first load.
     wire: wire,
   };
 

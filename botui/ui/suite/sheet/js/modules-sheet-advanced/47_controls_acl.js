@@ -1,7 +1,4 @@
 "use strict";
-/* Sheets enterprise controls (#2437) — range-level ACL policy editor.
- * This module only authors a local policy preview; server-side enforcement
- * on every read/write endpoint is explicitly out of scope. */
 
 (function () {
   var C = window.SheetControls;

@@ -1,13 +1,3 @@
-/**
- * Offline static guard for #2441 — offline payload manifest truthfulness.
- * Run with: node botui/ui/suite/tests/webtest-offline-payload.js
- *
- * Asserts every [[payload]] in desktop/os/provision/offline-payload.toml
- * resolves to a real [section.key] entry in botserver/3rdparty.toml with a
- * matching filename + sha256 (empty pins allowed only where the source has
- * no pin either), and that the manifest carries no http(s):// URL and no
- * secret-looking value. Pure Node, no network, no browser, no CI claim.
- */
 "use strict";
 
 var fs = require("fs");
@@ -29,9 +19,6 @@ function check(name, condition, detail) {
   }
 }
 
-// Minimal TOML reader for the flat key/value tables used by both files.
-// Returns { tables: { "components.vault": { filename, sha256, ... } },
-//           arrays: { payload: [ { key, section, ... }, ... ] } }.
 function parseToml(text) {
   var tables = {};
   var arrays = {};
@@ -75,7 +62,6 @@ var payloads = manifest.arrays.payload || [];
 
 check("manifest has payload entries", payloads.length > 0);
 
-// 1. No http(s):// URL anywhere outside comments (comments document provenance).
 var uncommented = manifestText.split(/\r?\n/).map(function (line) {
   var t = line.trim();
   if (!t || t[0] === "#") return "";
@@ -85,7 +71,6 @@ var uncommented = manifestText.split(/\r?\n/).map(function (line) {
 check("manifest contains no http(s):// URL",
   !/\bhttps?:\/\//i.test(uncommented));
 
-// 2. No secret-looking key or value in the manifest.
 var SECRET_KEY = /(?:pass(?:word)?|secret|token|api[_-]?key|access[_-]?key|private[_-]?key|credential|auth)/i;
 var SECRET_VALUE = /(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})/;
 var secretHits = [];
@@ -103,7 +88,6 @@ payloads.forEach(function (p, i) { scanSecrets(p, "payload[" + i + "]"); });
 check("manifest contains no secret-looking value", secretHits.length === 0,
   secretHits.join(", "));
 
-// 3. Every key/section pair resolves with matching filename and sha256.
 payloads.forEach(function (p, i) {
   var id = p.id || ("payload[" + i + "]");
   var required = ["key", "section", "filename", "sha256"];
@@ -126,15 +110,11 @@ payloads.forEach(function (p, i) {
     check(id + " sha256 matches", manifestPin === sourcePin,
       "manifest=" + manifestPin + " 3rdparty=" + sourcePin);
   } else {
-    // Empty pins are allowed only where the source has no pin (e.g. the
-    // otterio sidecar and the digest-free pythonbox releases).
     check(id + " empty pin is documented by source", sourcePin === "",
       "3rdparty has pin " + sourcePin);
   }
 });
 
-// 4. #2441 wizard wording: the per-component source label must exist in every
-// locale catalog and be used by the installer module (no hardcoded strings).
 var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 var I18N_DIR = path.resolve(ROOT, "botui/ui/wizard/i18n");
 var INSTALL_JS = path.resolve(ROOT, "botui/ui/wizard/modules/20_install.js");

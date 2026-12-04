@@ -1,4 +1,3 @@
-/* First-run wizard — Finish step bindings (admin credentials, account linking). */
 (function () {
   "use strict";
 
@@ -8,7 +7,6 @@
   var state = App.state, draft = App.draft;
   var B = App.B;
 
-  /* Forwarders resolve the functions defined in sibling modules at call time. */
 
   function generatePassword() { return App.generatePassword(); }
   function say(text) { return App.say(text); }
@@ -67,8 +65,6 @@
     var email = document.getElementById("adminEmail");
     var password = document.getElementById("adminPassword");
     if (email) {
-      // The sign-in page only accepts an email address; setup refuses anything
-      // else, so flag it while the user is still typing.
       email.addEventListener("input", function () {
         draft.admin.email = email.value.trim();
         email.setAttribute("aria-invalid", /^[^@\s]+@[^@\s]+$/.test(draft.admin.email) ? "false" : "true");

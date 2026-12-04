@@ -53,8 +53,6 @@ function formatTime(dateStr) {
 
 function renderCameras(cameras) {
   const grid = document.getElementById('camerasGrid');
-  // The desktop window manager removes the app DOM on close while the
-  // polling interval keeps firing; no-op instead of throwing (#908).
   if (!grid) return;
   if (!cameras.length) {
     grid.innerHTML = '<div class="loading">' + escapeHtml(t('video-no-cameras', 'No cameras configured')) + '</div>';
@@ -196,9 +194,6 @@ async function addCamera() {
     showToast(t('video-rtsp-required', 'RTSP URL is required'), 'error');
     return;
   }
-  // #2403 — validate the stream URL instead of accepting any string: only
-  // rtsp/rtsps are valid, and a malformed value is rejected before it reaches
-  // the server (where it would be stored and later rendered back).
   let parsedUrl = null;
   try {
     parsedUrl = new URL(payload.rtsp_url);
@@ -240,11 +235,9 @@ const btnRefreshAlerts = document.getElementById('btnRefreshAlerts');
 if (btnAddCamera) btnAddCamera.addEventListener('click', () => {
   const modal = document.getElementById('addCameraModal');
   modal.classList.add('active');
-  // #2403 — dialog keyboard contract: focus the first field and close on Esc.
   const firstField = document.getElementById('cameraName');
   if (firstField) firstField.focus();
 });
-// #2403 — Esc closes the Add Camera dialog like every other suite modal.
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
   const modal = document.getElementById('addCameraModal');
@@ -258,8 +251,6 @@ if (btnRefreshCameras) btnRefreshCameras.addEventListener('click', loadCameras);
 if (btnRefreshAlerts) btnRefreshAlerts.addEventListener('click', loadAlerts);
 
 loadAll();
-// Re-opening the app re-injects this script; drop any previous poll so
-// closed windows do not keep piling up intervals against a removed DOM.
 if (window.__videoPollTimer) clearInterval(window.__videoPollTimer);
 window.__videoPollTimer = window.GBAppLifecycle
   ? GBAppLifecycle.interval("video", loadAlerts, 30000)

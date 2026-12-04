@@ -1,7 +1,3 @@
-/**
- * Dependency graph, reference parsing and precedent/dependent tracing (#2491).
- * Every assertion below executes the shipped 25_audit_graph.js / 25a IIFEs.
- */
 "use strict";
 
 var h = require("./00_harness");

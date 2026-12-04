@@ -1,12 +1,4 @@
 "use strict";
-/* Sticky-notes drag persistence (#2261 NOTE-01) — zero-dependency unit test.
- * Run: node tests/notes_drag_persist.test.js
- *
- * Loads ui/suite/notes/notes.js against a minimal board shim: the board's
- * innerHTML setter turns the rendered markup back into fake cards, so the
- * real drag handlers, the real localStorage record and the real re-render run.
- * Asserts the position is written into the note record on release and is
- * restored by a fresh render (i.e. after a reload). */
 
 const fs = require("fs");
 const path = require("path");
@@ -135,18 +127,15 @@ function pointerTarget() {
   return { closest: function () { return null; } };
 }
 
-// A pointer event with the fields the drag path reads.
 function pointerEvent(x, y) {
   return { target: pointerTarget(), clientX: x, clientY: y, pointerId: 1, preventDefault: function () {} };
 }
 
-// A board with one note, created before the module boots.
 const env = load();
 env.notes.add("buy milk");
 assertTrue(env.cards().length === 1, "the note rendered as a card");
 assertEqual(record(env.store)[0].x, undefined, "a fresh note has no position yet");
 
-// Drag it 140px right / 60px down from the card's laid-out spot.
 const card = env.cards()[0];
 card.fire("pointerdown", pointerEvent(400, 300));
 assertTrue(env.board.style.position === "relative", "the board becomes the positioning context while dragging");
@@ -160,8 +149,6 @@ assertEqual(saved.x, 240, "x matches the drag delta (100 + 140)");
 assertEqual(saved.y, 260, "y matches the drag delta (200 + 60)");
 assertEqual(saved.text, "buy milk", "the note text survives the drag");
 
-// A reload re-reads the same record: the position must come back as absolutely
-// positioned markup, not as a transient inline style on a detached card.
 env.notes.render();
 const rerendered = env.cards()[0];
 assertTrue(/position:absolute/.test(env.board.innerHTML), "the restored card is absolutely positioned");
@@ -170,7 +157,6 @@ assertTrue(env.board.innerHTML.indexOf("top:260px") > -1, "top:260px comes from 
 assertTrue(env.board.innerHTML.indexOf("data-ts=\"" + saved.ts + "\"") > -1, "the note keeps its ts key");
 assertEqual(rerendered.ts, String(saved.ts), "the card is the persisted note");
 
-// A second drag updates the same record instead of adding a field elsewhere.
 env.notes.render();
 const again = env.cards()[0];
 again.fire("pointerdown", pointerEvent(500, 500));

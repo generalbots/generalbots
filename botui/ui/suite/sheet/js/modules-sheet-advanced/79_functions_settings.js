@@ -1,7 +1,4 @@
 "use strict";
-/* Issue #2434 - calculation settings for the local preview. Stored only in
- * workbook-scoped localStorage; nothing here is sent to the server or written
- * into the workbook file. */
 (function () {
   var LOCALES = ["en", "pt-BR", "es", "fr", "de", "it", "ru", "ja", "ko", "zh-CN"];
   var SEPARATORS = {

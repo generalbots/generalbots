@@ -1,35 +1,4 @@
-/**
- * [BASELINE-OBSERVE] characterizations for #2495.
- *
- * These assert the counts the shipped tree ACTUALLY has today, so any change
- * to the boot graph is surfaced for review. They are observations, not a
- * ratchet: no baseline file is read or written. When production legitimately
- * changes the graph, these exact numbers must be updated in the same PR.
- *
- * BASELINE REFRESH (2026-11-25): relocked after shipped UI work added two
- * desktop scripts (assistant parity + boot flags), six chat scripts (theme,
- * consent/i18n modules) and one chat stylesheet; no new deferred/blocking
- * regression beyond the observed counts.
- * BASELINE REFRESH (2026-11-24): relocked after legitimate production HTML
- * growth since the previous lock (25b27a776). The +1 file / +5 scripts /
- * +3 stylesheets delta is fully accounted for by shipped pages:
- *   - new settings/partials/16_protection.html  (+1 file, +2 stylesheets)
- *   - docs/docs.html                            (+1 script, +1 stylesheet)
- *   - docs/shared.html                          (+1 script)
- *   - partials/tasks.html                       (+1 script)
- *   - settings/index.html                       (+1 script)
- *   - tasks/tasks.html                          (+1 script)
- * No per-file entry-page baseline changed (desktop/chat/projector counts are
- * unchanged), so this is observation drift only, not a budget regression.
- */
 "use strict";
-// Re-locked 2026-11-26: merged suite commits removed one shipped HTML file and
-// added four script references; no per-entry-page baseline changed. One-time
-// observation correction; subsequent changes are reviewed in the same PR.
-// Re-locked 2026-11-26 after the gbgov edition merge: one new HTML file,
-// four new chat scripts and 35 new suite-wide scripts/stylesheets. The
-// assistant JS size split (10l) added one blocking script to assistant.html.
-// No entry-page budget threshold changed; this is observation drift only.
 
 var h = require("./00_harness");
 var test = h.test;
@@ -42,7 +11,6 @@ var DESKTOP = "desktop.html";
 var CHAT = "partials/chat.html";
 var PROJECTOR = "chat/projector.html";
 
-// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): three new shipped suite HTML files. Characterization, not a target.
 test("[BASELINE-OBSERVE] 220 shipped suite HTML files scanned, tests/ excluded", function () {
   var a = all();
   equal(a.files.length, 220, "HTML file count");
@@ -50,7 +18,6 @@ test("[BASELINE-OBSERVE] 220 shipped suite HTML files scanned, tests/ excluded",
     "tests/ leaked into the scan set");
 });
 
-// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): desktop.html gained two blocking script tags (+2 scripts, +2 src, +2 blocking). Characterization, not a target.
 test("[BASELINE-OBSERVE] desktop.html: 106 script tags, 105 src, 105 blocking, 1 inline, 0 defer/async", function () {
   var d = measure(DESKTOP);
   equal(d.scripts, 106, "scripts");
@@ -87,7 +54,6 @@ test("[BASELINE-OBSERVE] chat/projector.html: 2 script tags, 2 blocking, 3 style
   equal(p.stylesheet, 3, "stylesheet");
 });
 
-// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): suite-wide totals grew — +23 scripts, +23 src, +23 blocking and +4 stylesheet links; inline and defer/async unchanged. Characterization, not a target.
 test("[BASELINE-OBSERVE] suite totals: 1260 scripts, 1207 src, 1192 blocking, 53 inline, 534 stylesheets, 15 defer/async", function () {
   var t = all().total;
   equal(t.scripts, 1260, "scripts");
@@ -111,7 +77,6 @@ test("[BASELINE-OBSERVE] entry-page graph is a subset of the suite-wide graph", 
     "script tag decomposition is inconsistent");
 });
 
-// Relocked 2026-12-01 after merged feature work (GB7 platform-depth capabilities #3089–#3104 and the collab share-link change #3059): desktop blocking scripts 103 -> 105, stylesheets and chat counts unchanged. Characterization, not a target.
 test("[BASELINE-OBSERVE] issue-era figures (86/32 desktop, 81/19 chat) drifted from today's 105/43 and 52/25", function () {
   var d = measure(DESKTOP);
   var c = measure(CHAT);

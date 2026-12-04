@@ -1,12 +1,9 @@
-/* Drive Module v2.0 — 05 Files: load, upload, recent, trash and search */
 "use strict";
 
 async function loadFiles(path, bucket) {
     if (path !== undefined) currentPath = path;
     if (bucket !== undefined) currentBucket = bucket;
 
-    // #1801 — a `local:<root>` bucket stays on the local backend for every
-    // nested folder; OtterIO discovery is skipped entirely there.
     const localRoot = parseLocalBucket(currentBucket);
     if (localRoot) {
         currentBackend = "local";
@@ -40,7 +37,6 @@ async function loadFiles(path, bucket) {
         renderFiles(files);
     } catch (err) {
         var msg = err.message || '';
-        // Show a more user-friendly message for missing buckets
         if (msg.indexOf('NoSuchBucket') !== -1 || msg.indexOf('bucket does not exist') !== -1) {
             content.innerHTML = '<div class="empty-state" role="status" aria-live="polite"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.5" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg><h3 style="color:var(--id-muted);" data-i18n="drive-state-welcome-to-your-drive"></h3><p style="color:var(--id-muted);">Drag files here or click Upload to get started.</p></div>';
         } else if (currentBackend === "local") {
@@ -62,9 +58,6 @@ async function loadFiles(path, bucket) {
     }
 }
 
-// Fetching the quota walks every bucket in the instance, so it runs once when
-// the app loads and afterwards only when the user presses the refresh button.
-// Folders, uploads, deletes and tab switches deliberately do NOT trigger it.
 async function loadStorageInfo() {
     const btn = document.getElementById("storage-refresh");
     const usedEl = document.getElementById("storage-used");
@@ -91,18 +84,12 @@ async function loadStorageInfo() {
     }
 }
 
-// Human-readable reason for a failed upload. The auth/CSRF/RBAC middleware
-// answers JSON `{error,message}` and ApiClient attaches both `status` and
-// `body`, so surface them instead of silently counting failures (#1840).
 function uploadFailureReason(err) {
     if (!err) return "unknown error";
     var detail = (err.body && (err.body.message || err.body.error)) || err.message || "request failed";
     return err.status ? "HTTP " + err.status + ": " + detail : detail;
 }
 
-// The Drive write endpoint caps the JSON body at 100 MB. Base64 inflates the
-// bytes by ~4/3, so anything above ~75 MB of raw file cannot be sent at all.
-// Name that reason up front instead of reporting an opaque network failure.
 var DRIVE_UPLOAD_BODY_MAX = 100 * 1024 * 1024;
 
 function overDriveUploadLimit(file, filePath) {
@@ -111,8 +98,6 @@ function overDriveUploadLimit(file, filePath) {
     return Math.ceil(file.size / 3) * 4 + path.length * 4 + 1024 > DRIVE_UPLOAD_BODY_MAX;
 }
 
-// The failure panel needs its own scoped sheet. components.css is never loaded
-// by drive.html, so inject this one on demand instead of touching loader files.
 function ensureUploadFailureStyles() {
     if (document.getElementById("gb-drive-upload-failures-css")) return;
     var link = document.createElement("link");
@@ -127,12 +112,11 @@ async function uploadFiles(files) {
     var uploaded = 0;
     var failed = 0;
     var failedFiles = [];
-    var failures = []; // { name, reason } — one failure line per file
+    var failures = [];  
     var progressEl = showUploadProgress(total);
     for (var fi = 0; fi < files.length; fi++) {
         var originalFile = files[fi];
         var fileName = (originalFile && originalFile.name) || "file";
-        // A file too big for the request body gets an explicit size reason.
         if (overDriveUploadLimit(originalFile)) {
             failed++;
             failedFiles.push(originalFile);
@@ -177,8 +161,6 @@ async function uploadFiles(files) {
         hideUploadProgress(progressEl);
         showNotification("Uploaded " + uploaded + " file(s)", "success");
     } else {
-        // #1550: failed uploads stay retryable. #1840: every failure keeps its
-        // own line with the server's reason, and an over-limit file says so.
         showUploadFailures(progressEl, uploaded, total, failures, failedFiles);
         showNotification(gbT("drive-upload-summary-failed", "{done} uploaded, {failed} failed",
             { done: uploaded, failed: failed }), "warning");
@@ -186,8 +168,6 @@ async function uploadFiles(files) {
     loadFiles(currentPath, currentBucket);
 }
 
-// Mirrors the assistant Drive shell: one wrapped line per failed file (name +
-// server reason), an explicit over-limit reason, a close button and Retry.
 function showUploadFailures(progressEl, uploaded, total, failures, failedFiles) {
     if (!progressEl) return;
     ensureUploadFailureStyles();
@@ -203,8 +183,6 @@ function showUploadFailures(progressEl, uploaded, total, failures, failedFiles) 
     var detail = document.getElementById("gb-upload-detail");
     if (detail) detail.textContent = uploaded + " / " + total;
 
-    // Every failed file gets its own wrapped line; the sheet scrolls if there
-    // are many, so no reason is collapsed into an opaque summary.
     var lines = failures.map(function (f) {
         return '<div class="gb-upload-reason"><span class="gb-upload-reason-name">' +
             escapeHtml(f.name || "file") + "</span>" + escapeHtml(f.reason || "") + "</div>";
@@ -309,10 +287,6 @@ async function createFolder() {
     return;
 }
 
-/* #1974 — Recent is "everything I opened", not "what happens to be in the tab
- * I am standing in": bot/workspace files and the caller's own user-scope files
- * are fetched separately and merged, newest first. One unavailable scope never
- * empties the list. */
 async function fetchRecentEntries() {
     var scopes = ["bot", "user"];
     var entries = [];
@@ -369,8 +343,6 @@ async function loadRecentFiles() {
 window.fetchRecentEntries = fetchRecentEntries;
 
 
-// ── Trash and search (kept in the core file: the UI test harness loads
-// this file alone and calls searchFiles) ──
 
 async function loadTrashFiles() {
     const content = document.getElementById("drive-content") || document.getElementById("file-grid");
@@ -387,7 +359,6 @@ async function loadTrashFiles() {
         var html = '<div style="margin-bottom:12px"><button class="btn-danger" onclick="window.emptyTrash()">Empty Trash</button></div><div class="file-list">';
         for (const item of items) {
             var name = item.original_path ? item.original_path.split('/').pop() || item.path : item.path;
-            // #1640 — retention is visible: deleted when, and how long is left.
             var expires = item.expires_at ? new Date(item.expires_at) : null;
             var daysLeft = expires && isFinite(expires.getTime())
                 ? Math.ceil((expires.getTime() - Date.now()) / 86400000)
@@ -413,14 +384,9 @@ async function searchFiles(query, allBuckets) {
     try {
         const params = new URLSearchParams();
         params.set("query", query);
-        // #1638 — the toolbar box always searches everywhere; the server also
-        // matches text extracted from the file body (bounded scan).
         params.set("all_buckets", everywhere ? "true" : "false");
         params.set("content", "true");
         if (currentBackend === "local") {
-            // #1801 — local files live on the server's filesystem, not OtterIO;
-            // the search endpoint needs the backend/root selectors or it
-            // addresses a OtterIO bucket that does not exist.
             params.set("backend", "local");
             params.set("root", currentLocalRoot || "home");
         } else {
@@ -435,8 +401,6 @@ async function searchFiles(query, allBuckets) {
         renderFiles(files);
         showNotification("Found " + files.length + " result(s)", "success");
     } catch (err) {
-        // #1638 — distinguish “the server could not search” from “nothing
-        // matched”, otherwise a broken search looks like an empty folder.
         content.innerHTML = '<div class="empty-state" role="alert" aria-live="assertive"><h3 data-i18n="drive-state-search-unavailable"></h3><p>' + escapeHtml(humanizeError(err.message)) + '</p><button class="btn-primary" onclick="DriveModule.loadFiles()">Back to files</button></div>';
     }
 }

@@ -1,10 +1,3 @@
-/**
- * Declarative visuals (#1673): flow, timeline, metrics, bars and lines.
- *
- * Every visual is data rendered by trusted code. SVG is built with
- * createElementNS (never innerHTML), each figure has an accessible name and a
- * textual summary, and motion follows prefers-reduced-motion.
- */
 (function () {
     "use strict";
 
@@ -221,7 +214,6 @@
         return wrap;
     }
 
-    /** Live data updates: re-render a mounted visual from its new spec. */
     function update(container, component) {
         if (!container || !component) return;
         var next;

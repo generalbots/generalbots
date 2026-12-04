@@ -1,6 +1,3 @@
-/* Drive Module v2.0 — 07b Events: context menu, keyboard shortcuts and
-   bucket/selector bindings. Split out of 07_events.js so every module
-   stays under the 450-line limit; behaviour is unchanged. */
 "use strict";
 
 function showContextMenu(x, y, path, type, bucket) {
@@ -36,10 +33,6 @@ function showContextMenu(x, y, path, type, bucket) {
     var isStarred = (window._starredPaths && window._starredPaths[path]) ||
         sessionStorage.getItem("drive-tab") === "starred";
     var html = '';
-    // #1866 — folders get an "Open" + "Share folder" (drop box stub); files get
-    // the full action set including the existing per-file "Share link" and
-    // "Copy link" actions. The shareFolder function in 98_actions_extra.js
-    // shows a "coming soon" dialog until the botpublic relay ships.
     html += isFolder
         ? '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.loadFiles(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.open + '<span>Open</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.shareFolder(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>Share folder</span></div>'
@@ -67,18 +60,12 @@ function showContextMenu(x, y, path, type, bucket) {
     html += '<div class="context-menu-divider"></div>'
         + '<div class="context-menu-item danger" onclick="' + hideMenu + 'DriveModule.deleteItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.delete + '<span>Delete</span></div>';
     menu.innerHTML = html;
-    // The simple shell menu (Cut/Copy/Paste) may have registered after this
-    // module in some load orders; remove any of its leftover menus before
-    // showing ours.
     document.querySelectorAll(".simple-context-menu").forEach(function (el) {
       el.remove();
     });
     menu.style.display = "block";
     menu.classList.remove("hidden");
     const rect = menu.getBoundingClientRect();
-    // Anchor the menu at the cursor and clamp it into the viewport. The old
-    // logic flipped a menu that did not fit below the cursor fully above it,
-    // which put long menus (14 items) far above the pointer.
     const margin = 8;
     menu.style.left = Math.max(margin, Math.min(x, window.innerWidth - rect.width - margin)) + "px";
     menu.style.top = Math.max(margin, Math.min(y, window.innerHeight - rect.height - margin)) + "px";
@@ -103,9 +90,6 @@ function bindKeyboardShortcuts() {
         if (e.key === "Backspace" && !e.ctrlKey && !e.metaKey) { e.preventDefault(); navigateUp(); }
         if (e.key === "F2" && selectedFiles.size === 1) { e.preventDefault(); renameItem(Array.from(selectedFiles)[0]); }
     });
-    // OS-clipboard paste: when the in-app clipboard is empty but the OS
-    // clipboard carries files (e.g. screenshots), upload them into the
-    // current folder instead of silently doing nothing.
     document.addEventListener("paste", function(e) {
         if (e.target && e.target.tagName && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
         const items = e.clipboardData && e.clipboardData.items;
@@ -145,12 +129,10 @@ function bindSearchInput() {
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(function() {
             const query = e.target.value.trim();
-            // #1638 — one character is not a query; restore the listing.
             if (query.length >= 2) searchFiles(query, true);
             else if (!query) loadFiles(currentPath, currentBucket);
         }, 300);
     });
-    // Enter searches immediately; Escape clears and returns to the folder.
     searchInput.addEventListener("keydown", function(e) {
         if (e.key === "Enter") {
             e.preventDefault();
@@ -162,10 +144,6 @@ function bindSearchInput() {
             loadFiles(currentPath, currentBucket);
         }
     });
-    // #1973 — Ctrl/Cmd+Shift+K opens the recent-files quick list
-    // (14_quick_open.js). Plain Ctrl/Cmd+K belongs to the global command
-    // palette (command-palette.js), which stops immediate propagation; the
-    // Shift modifier keeps the Drive recents reachable inside the app.
     document.addEventListener("keydown", function(e) {
         if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === "k" || e.key === "K")) {
             e.preventDefault();
@@ -219,10 +197,6 @@ function bindRefreshBotsBtn() {}
 function bindBotSearchInput() {}
 function bindNewBotBtn() {}
 
-// ── Drag source for desktop shortcuts (#1188) ────────────────────
-// Delegated on the app container so re-renders keep working: any file
-// card/list row becomes draggable and hands its coordinates to the
-// desktop via the private drag type consumed by js/desktop-shortcuts.js.
 (function () {
     var root = document.getElementById("drive-app");
     if (!root || root.dataset.gbDragSource === "1") return;

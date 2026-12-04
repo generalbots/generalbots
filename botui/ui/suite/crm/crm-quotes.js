@@ -1,20 +1,7 @@
-/* #2015 — Quotes & Orders tab.
- *
- * These two read-only lists were the only capability of the standalone "Sales"
- * app, which duplicated the CRM surface (same tabs, same title "Sales CRM").
- * The app is gone; canonical `/api/crm/*` now serves this data (#2540).
- *
- * #3077 — approval is what raises the billing invoice for a won deal, so this
- * file owns the status cell, the Approve action and the re-check of an approval
- * that was stored without its invoice. Creating the documents lives in
- * `crm-document-form.js`. */
 "use strict";
 (function () {
     var loaded = false;
 
-    // POSTs need `Content-Type: application/json`; `authHeaders` merges an
-    // object, so requesting JSON must pass one (#3077 — a bare true sent no
-    // header, the create dialog answered 415 and the failure was silent).
     function headers(json) {
         var extra = json ? { 'Content-Type': 'application/json' } : {};
         return window.authHeaders ? window.authHeaders(extra) : extra;
@@ -30,8 +17,6 @@
         return window.gbT ? window.gbT(key, fallback) : fallback;
     }
 
-    // #2092 — money and dates follow the active locale; the currency comes
-    // from the record (ISO payloads stay untouched).
     function money(value, currency) {
         var n = parseFloat(value);
         if (!isFinite(n)) return '-';
@@ -71,19 +56,12 @@
         tbody.innerHTML = rows.map(render).join('');
     }
 
-    /* HTTP failures carry the server's explanation (a 409 names the invoice
-       that already covers the deal), so surface the body, not just the code. */
     function failure(res) {
         return res.text().then(function (text) {
             throw new Error((text && text.trim()) || 'HTTP ' + res.status);
         });
     }
 
-    /* #3077 — approval raises the invoice for the linked deal, so the status
-       cell carries the invoice that covers the document or, while it is still
-       actionable, the Approve action. `invoice_number` comes from the list
-       payload (a branch-scoped join), so the name survives a reload instead of
-       being remembered only in the response of the click that raised it. */
     function statusCell(doc, kind) {
         var status = doc.status || 'draft';
         var invoiceId = doc.invoice_id || '';
@@ -99,11 +77,6 @@
         var html = '<span class="crm-status">' + t('crm-approved', 'Approved') +
             (invoiceNumber ? ' · ' + esc(invoiceNumber) : '') + '</span>';
         if (!invoiceNumber) {
-            /* Approved without an invoice: an older build stored the status
-               before raising it, and the CRM used to hide the Approve action on
-               such a row, leaving the phantom unreachable. Re-checking runs the
-               same transactional approval, which either raises the missing
-               invoice or releases the approval so the row is actionable again. */
             html += ' <button type="button" class="crm-form-btn secondary crm-approve"' +
                 ' data-kind="' + kind + '" data-id="' + esc(doc.id) + '"' +
                 ' title="' + esc(t('crm-recheck-title',
@@ -119,9 +92,6 @@
             cell.html + '</td>';
     }
 
-    /* #3077 — a refusal must stay readable: the server rolls the approval back,
-       so the list is reloaded from the real status and the reason is shown above
-       it, instead of a row pretending to be approved with no invoice. */
     function messageSlot() {
         var view = document.getElementById('crm-quotes-view');
         if (!view) return null;
@@ -160,8 +130,6 @@
             .then(function (data) {
                 var item = (data && data.item) || {};
                 var cell = button.parentNode;
-                // Show the invoice number: it is the reconciliation evidence
-                // both users compare against the Billing dashboard.
                 var rendered = statusCell({
                     id: item.id || id,
                     status: 'approved',
@@ -181,8 +149,6 @@
                 report(error && error.message
                     ? error.message
                     : t('crm-approve-failed', 'Approve failed'));
-                // The server kept (or released) the document, so read the
-                // stored status back instead of trusting this render.
                 loaded = false;
                 load();
             });
@@ -210,14 +176,10 @@
             })
             .catch(function () {
                 fill(tbodyId, [], errorText, cols, render);
-                // Allow the next tab click to retry (the request may have
-                // failed before the session was ready).
                 loaded = false;
             });
     }
 
-    /* Creating a quote or an order lives in `crm-document-form.js`; the form
-       asks this list to reload once the API accepted the document. */
     function wireCreate() {
         if (!window.gbCrmDocForm) return;
         window.gbCrmDocForm.wire({
@@ -254,8 +216,6 @@
         });
     }
 
-    /* #2015 — deep-link entry (`openDeepLink("sales")` and old
-       `/suite/sales/sales.html` bookmarks land on the CRM quotes tab). */
     function activate() {
         var tab = document.querySelector('.crm-tab[data-view="quotes"]');
         if (!tab) return;
@@ -265,8 +225,6 @@
 
     window.gbCrmQuotes = { load: load, activate: activate };
 
-    // CRM is injected as an HTMX fragment, so DOMContentLoaded has already
-    // fired by the time this module runs — wire up immediately.
     function wantedView() {
         var params = window.__gbAppParams__ || {};
         var view = params.view;

@@ -1,19 +1,5 @@
 "use strict";
-/* GBCollabFollow — shared collaborators panel with click-to-follow.
- *
- * The presence modules (DocsPresence / SlidesPresence) expose list() + follow();
- * this helper renders a dropdown of the people currently online and jumps the
- * local viewport to a collaborator's cursor/element when they are clicked.
- *
- * Public API (window.GBCollabFollow):
- *   toggle(button, getPresence) — show/hide the panel anchored to `button`
- *   hide()                     — dismiss the panel
- *
- * `getPresence` must be a function returning the presence API object.
- */
 (function (window) {
-  // #2095 — user-visible strings come from the catalogue; the authored English
-  // text is the fallback when the active locale has no entry yet.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }

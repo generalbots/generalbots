@@ -1,16 +1,3 @@
-/* chat/modules/76_voice.js — microphone input and continuous voice control.
- *
- * Mic: records one utterance with MediaRecorder, sends it as the normal chat
- * attachment. The server already routes audio attachments to BotModels'
- * /api/speech/totext, so the transcription and the answer use the same
- * open-source stack as uploaded audio — no browser vendor service.
- *
- * Continuous voice: 76_voice_duplex.js streams PCM both ways when BotModels
- * is reachable. This module keeps the fallback loop used when it is not: after
- * each completed bot turn the reply is spoken (TTSState/speakText) and the
- * microphone re-arms, so the user can talk back without touching the keyboard.
- * `GBVoice.getMode()` reports "duplex" only after the live socket is ready.
- */
 "use strict";
 
 (function () {
@@ -53,7 +40,7 @@
       window.dispatchEvent(new CustomEvent("gb-voice-state", {
         detail: { phase: phase, mode: state.mode, duplex: state.duplex },
       }));
-    } catch (e) { /* CustomEvent unavailable */ }
+    } catch (e) {   }
   }
 
   function tr(key, fallback) {
@@ -148,7 +135,7 @@
       state.stream = null;
     }
     if (state.audioCtx) {
-      try { state.audioCtx.close(); } catch (e) { /* already closed */ }
+      try { state.audioCtx.close(); } catch (e) {   }
       state.audioCtx = null;
     }
     state.analyser = null;
@@ -170,7 +157,7 @@
       return false;
     }
     if (state.audioCtx.state === "suspended" && typeof state.audioCtx.resume === "function") {
-      state.audioCtx.resume().catch(function () { /* autoplay policy */ });
+      state.audioCtx.resume().catch(function () {   });
     }
     var buffer = new Uint8Array(state.analyser.fftSize);
     var ticksPerSecond = 10;
@@ -239,8 +226,6 @@
         state.maxTimer = setTimeout(function () {
           if (state.recording) stop();
         }, MAX_RECORD_MS);
-        // Only the analyser can tell silence from speech; without it the
-        // timer would throw away a perfectly good recording.
         if (state.monitoring) {
           state.noSpeechTimer = setTimeout(function () {
             if (state.recording && !state.speechSeen) {
@@ -279,8 +264,6 @@
   function finish() {
     var chunks = state.chunks;
     var mime = state.mime || "audio/webm";
-    // A missing analyser means we could not observe the level; keep the
-    // utterance instead of discarding it as "no speech".
     var sawSpeech = state.speechSeen || !state.monitoring;
     var discard = state.discard === true || !sawSpeech;
     state.discard = false;
@@ -340,9 +323,6 @@
     })();
   }
 
-  // Continuous mode is owned by 76_voice_duplex.js, which reports its real
-  // transport. This module keeps the record -> transcribe fallback and the
-  // shared state the visual panel reads.
   window.GBVoiceCore = {
     state: state,
     setPhase: setPhase,
@@ -358,7 +338,6 @@
       window.GBVoiceDuplex.control(enabled === true);
       return;
     }
-    // Transport module absent: keep the historical turn-based switch.
     state.duplex = enabled === true;
     state.mode = "turn_based";
     state.fallbackReason = "";
@@ -380,14 +359,9 @@
       window.dispatchEvent(new CustomEvent("gb-voice-duplex", {
         detail: { enabled: state.duplex, mode: state.mode },
       }));
-    } catch (e) { /* CustomEvent unavailable */ }
+    } catch (e) {   }
   }
 
-  // #1892 — the composer is injected by the chat partial, which can land
-  // after this module boots (and is re-rendered on app switches). Binding the
-  // buttons directly meant a button rendered later had no handler at all: the
-  // click was a silent no-op with no toast. Delegate once at document level so
-  // every current and future #voiceBtn/#voiceDuplexBtn is live.
   function onVoiceClick(event) {
     var target = event.target;
     if (!target || typeof target.closest !== "function") return;
@@ -413,8 +387,6 @@
     paint();
   }
 
-  // The partial can appear after DOMContentLoaded (and after a bot switch), so
-  // repaint whenever the composer shows up with the voice buttons inside.
   window.addEventListener("gb-chat-ready", bind);
   if (document.readyState !== "loading") bind();
 

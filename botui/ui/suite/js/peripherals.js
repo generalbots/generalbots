@@ -1,6 +1,4 @@
 "use strict";
-/* #2462 — touchpad, Bluetooth and printer controls for the kiosk. Gated OS
- * API calls; DOM events let the web shell simulate devices and tray state. */
 (function (window, document) {
   function t(key, fallback) { return window.gbT ? window.gbT(key, fallback) : fallback; }
   function id(x) { return document.getElementById(x); }
@@ -20,11 +18,11 @@
       document.dispatchEvent(new CustomEvent("gb:peripheral-change", {
         detail: { setting: setting, value: value, ok: !!body.ok }
       }));
-    }).catch(function () { /* web mode */ });
+    }).catch(function () {   });
   }
   function scan() {
     fetch("/api/os/peripherals", { headers: headers(), credentials: "same-origin" })
-      .then(function (r) { return r.json(); }).then(render).catch(function () { /* web mode */ });
+      .then(function (r) { return r.json(); }).then(render).catch(function () {   });
   }
   function render(data) {
     var bt = id("osBtDevices"), printers = id("osPrinters");

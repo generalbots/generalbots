@@ -1,8 +1,4 @@
 "use strict";
-/* Photos (#1154, #2413): image gallery sourced from the user's Drive. Uses lazy
-   loading, bounded-concurrency downloads, r.ok checks, MIME inference, blob URLs
-   (revoked on replace/close), and visible error states instead of serial
-   full-size base64 tiles. */
 
 (function () {
   if (window.GBPhotos) return;
@@ -17,10 +13,8 @@
   let activeLoads = 0;
   let loadQueue = [];
   const inFlight = new Set();
-  const objectUrls = new Map(); // path -> blob URL for grid/thumb
+  const objectUrls = new Map();  
 
-  // gbT with an authored fallback. Interpolate params ourselves when the
-  // catalogue has not loaded yet so counts never flash raw "{count}" text.
   function t(key, fallback, params) {
     const raw = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (!params) return raw;
@@ -228,7 +222,6 @@
       const mime = data.mime || data.mime_type || data.content_type || mimeFromName(name || path);
       return base64ToBlob(data.content, mime);
     }
-    // Fallback: raw image bytes
     const blob = await resp.blob();
     if (blob && blob.type) return blob;
     return new Blob([blob], { type: mimeFromName(name || path) });

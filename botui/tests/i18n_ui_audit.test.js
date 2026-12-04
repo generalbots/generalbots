@@ -1,13 +1,4 @@
 "use strict";
-/* #1853 — UI i18n audit.
- *
- * Guards the strings that were moved from hardcoded English into the i18n
- * catalogue for the desktop shell, launchers and Settings. It also prints the
- * remaining backlog for the rest of botui/ui/suite so the audit is visible in
- * CI without failing on unrelated legacy apps.
- *
- * run: node tests/i18n_ui_audit.test.js
- */
 const fs = require("fs");
 const path = require("path");
 
@@ -55,9 +46,7 @@ function keysIn(file) {
   for (const m of text.matchAll(/data-i18n(?:-html|-placeholder|-title|-aria-label|-value)?="([a-z0-9-]+)"/g)) {
     keys.add(m[1]);
   }
-  // Generated chrome uses tr()/gbT()/i18n.t() rather than attributes.
   for (const m of text.matchAll(/(?:i18n\.t|i18n\.tOr|gbT|tr)\(\s*["']([a-z0-9-]+)["']/g)) {
-    // Skip dynamically concatenated prefixes such as tr("category-" + cat).
     if (!m[1].endsWith("-")) keys.add(m[1]);
   }
   return keys;
@@ -88,15 +77,11 @@ for (const relative of PROTECTED) {
   }
 }
 
-// Audit the whole suite for visibility (not a hard failure yet: legacy apps
-// still carry ~300 keyed-but-untranslated strings tracked by #1853).
 const all = new Set();
 for (const file of walk(SUITE)) {
   for (const key of keysIn(file)) all.add(key);
 }
 const missing = [...all].filter((key) => !english.has(key)).sort();
-// The API serves the Rust catalogue plus every key authored in English FTL,
-// so a key is missing at runtime only when neither contains it.
 const served = new Set([...catalog, ...english]);
 const unserved = [...all].filter((key) => !served.has(key)).sort();
 console.log(

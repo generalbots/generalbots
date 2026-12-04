@@ -26,12 +26,6 @@
         if (version && id("gbBuildVersion")) id("gbBuildVersion").textContent = "v" + version.replace(/^v/i, "");
     };
 
-    /* Machine row: mini processor chart. One sample every 10 s while the
-       window is visible and the sidebar open; the per-poll share comes from
-       the cpu_ns delta. The poll has a deadline and never overlaps itself
-       (02b_requests.js); after a failure it waits a minute. A stopped,
-       starting or unavailable workspace hides the chart and names the state
-       on the row. Off while the workspace is not part of this build. */
     var CPU_EVERY = 10000, CPU_IDLE = 60000, CPU_WAIT = 30000, CPU_BARS = 14;
     var cpu = { hist: [], last: null, poll: null };
     function cpuShown() {
@@ -89,7 +83,6 @@
         cpu.poll.start();
     };
 
-    /* Status bar: server port, interface language, clock and date. */
     function initStatusBar() {
         var port = location.port;
         try { port = new URL(A.origin || location.href, location.href).port || port; } catch (err) { port = location.port; }

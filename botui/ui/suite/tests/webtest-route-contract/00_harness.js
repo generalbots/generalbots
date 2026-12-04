@@ -1,13 +1,3 @@
-/**
- * Shared, read-only scanning harness for the #2546 offline route-contract audit.
- *
- * Rules: scan shipped source only, cache every read, never write a file, never
- * import production JS, never read or write a baseline/ratchet file and never
- * claim a runtime, browser or CI result this process cannot observe. The Rust
- * route parser mirrors scripts/check_route_contract.py semantics so its counts
- * are comparable with the shipped Python guard, but it is implemented here so
- * this harness stays a standalone `node <file>` audit.
- */
 "use strict";
 
 var fs = require("fs");
@@ -66,7 +56,6 @@ function equal(actual, expected, label) {
   );
 }
 
-/** Record an observed deviation with file:line evidence. Never patches code. */
 function finding(name, detail) {
   FINDINGS.push({ name: name, detail: detail });
 }
@@ -90,7 +79,6 @@ function src(relPath) {
   return SRC_CACHE[relPath];
 }
 
-/** Cached sorted file list. `tests` is NOT skipped: Rust tests mount routes. */
 function walk(relRoot, suffix) {
   var key = relRoot + "|" + suffix;
   if (Object.prototype.hasOwnProperty.call(FILE_CACHE, key)) return FILE_CACHE[key];
@@ -137,7 +125,6 @@ function lineOf(text, index) {
   return text.slice(0, index).split("\n").length;
 }
 
-/** Balanced parentheses starting at `start` (the '(' character). */
 function parenBlock(text, start) {
   var depth = 0;
   var inString = false;
@@ -160,7 +147,6 @@ function parenBlock(text, start) {
   return { body: text.slice(start + 1), end: text.length };
 }
 
-/** Index of the first comma at nesting depth zero, or -1. */
 function topLevelComma(body) {
   var depth = 0;
   var inString = false;
@@ -181,7 +167,6 @@ function topLevelComma(body) {
   return -1;
 }
 
-/** Resolve string literals, simple const names and const-only format! paths. */
 function resolvePath(expr, consts) {
   var value = expr.trim().replace(/^&/, "");
   var literal = value.match(/^"([^"]*)"$/);
@@ -227,7 +212,6 @@ function readConsts() {
   return values;
 }
 
-/** Every .route(path, method(handler)) registration in shipped Rust. */
 function routeRegistrations() {
   if (ROUTE_CACHE) return ROUTE_CACHE;
   consts = readConsts();
@@ -271,7 +255,6 @@ function routeRegistrations() {
   return out;
 }
 
-/** Every ApiEndpoint literal in the LLM endpoint inventory. */
 function parseInventory(files) {
   if (!files && INVENTORY_CACHE) return INVENTORY_CACHE;
   var out = [];
@@ -326,7 +309,6 @@ function parseInventory(files) {
   return out;
 }
 
-/** Curated (prompt-discoverable) ApiEndpoint list, separate from the inventory. */
 function curatedCatalogFiles() {
   return walk("botserver/src/core/bot/api_catalog/commands_list/endpoints", ".rs");
 }

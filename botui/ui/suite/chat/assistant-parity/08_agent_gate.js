@@ -1,12 +1,4 @@
 "use strict";
-/* Assistant parity — "Requires Agent Mode" hint in classic chat.
- *
- * The Assistant shell's 05b_model_picker.js disables subscription entries when
- * the agent runtime is unavailable. Classic chat already has its own model
- * picker (02_model_dock.js) and its own subscription lock (07_agent_subscribe.js),
- * so this module only adds the missing short hint with a link to Settings. It
- * never opens a second WebSocket and keeps its state in memory (no localStorage).
- */
 (function () {
   var P = (window.GBChatAssistantParity = window.GBChatAssistantParity || {});
   var SERVER_STATE = {
@@ -28,7 +20,7 @@
     try {
       var token = typeof window.getChatAccessToken === "function" ? window.getChatAccessToken() : "";
       if (token) result.Authorization = "Bearer " + token;
-    } catch (error) { /* anonymous chat */ }
+    } catch (error) {   }
     return result;
   }
   function panel() {

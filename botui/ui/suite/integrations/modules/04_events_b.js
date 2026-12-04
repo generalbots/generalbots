@@ -1,5 +1,4 @@
 "use strict";
-/* Split from 04_events.js for #2305 (450-line limit). */
 (function (namespace) {
     function clearFilters(root) {
         var state = namespace.getState(root);
@@ -199,9 +198,6 @@
         try {
             start(root);
         } catch (error) {
-            // #2100 — never leave a blank pane: an exception during init (a
-            // stale cached module, a missing fragment node, a bad payload)
-            // renders an actionable card with a reload action.
             console.error("[integrations] initialization failed", error);
             try {
                 namespace.renderCatalogUnavailable(root, error);
@@ -215,9 +211,6 @@
         var state = namespace.createState(root);
         state.connectedStatus = "idle";
         state.rotateTarget = null;
-        // BBSIA #1542: preview OFF exposes only production-ready connectors.
-        // #2100: the value is re-resolved from the payload in `loadCatalog`,
-        // because a catalog without priorities would match nothing here.
         state.statusFilter = "all";
         namespace.syncStatusButtons(root, state);
         window.addEventListener("gb-preview-changed", function () {

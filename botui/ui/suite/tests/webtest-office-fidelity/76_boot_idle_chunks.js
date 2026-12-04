@@ -1,18 +1,3 @@
-/**
- * #2933 — deterministic static coverage for the final two >100 ms Chrome
- * violations: the 177/282 ms lock-screen requestIdleCallback handler and the
- * 155 ms window-chrome load handler.
- *
- * The fix splits one-time overlay construction into tiny coalesced idle steps
- * (shell, styles, markup, wiring/labels) and moves non-critical window-chrome
- * load work onto one coalesced idle/rAF pass with read-batch-before-write
- * geometry. Every case below is a literal source assertion: reverting either
- * chunking scheme, restoring a layout read before a write, or disturbing a
- * guard 68/71 literal flips a case to FAIL.
- *
- * No server, browser, cargo or network. The driver owns issue closure and the
- * live Chrome [Violation] <= 100 ms UAT.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -55,8 +40,6 @@ function noLayout(text, label) {
 }
 function countIn(src, needle) { return src.split(needle).length - 1; }
 
-// (a) Boot and visibility paths never build the dialog. The boot idle callback
-// schedules the shell only; every heavy step lives in a later tiny chunk.
 h.staticTest("#2933 lock boot idle callback schedules the shell, never styles/markup/labels", function () {
   var src = h.readRepo(LOCK);
   var init = span(src, "function init() {", "window.LockScreen = {");
@@ -85,9 +68,6 @@ h.staticTest("#2933 lock boot idle callback schedules the shell, never styles/ma
     "restore still happens off the event path");
 });
 
-// (b) Construction is a coalesced queue that runs exactly one step per idle
-// task. No draining callback reads layout, and three separate chunks own the
-// style, markup and wiring/label jobs that used to share one 282 ms callback.
 h.staticTest("#2933 lock overlay construction is chunked and coalesced with no layout reads", function () {
   var src = h.readRepo(LOCK);
   var drain = span(src, "function drainOverlayChunks() {", "function queueOverlayChunk(fn) {");
@@ -120,8 +100,6 @@ h.staticTest("#2933 lock overlay construction is chunked and coalesced with no l
     "the dialog builder still has exactly one definition and one call site");
 });
 
-// (c) The window-chrome load handler only flips a counter; reveal, clamp and
-// dock-icon work join one coalesced idle/rAF pass instead of running inline.
 h.staticTest("#2933 window chrome load handler defers all non-critical work to one coalesced pass", function () {
   var src = h.readRepo(CHROME);
   var scheduler = span(src, "var chromeWork = [], chromeWorkQueued = false;", "WM.defineMethods(");
@@ -155,8 +133,6 @@ h.staticTest("#2933 window chrome load handler defers all non-critical work to o
   noLayout(dockWrites, "the dock icon write phase");
 });
 
-// (d) The clamp captures geometry once and derives the resized rect instead
-// of re-reading layout between its size and position writes.
 h.staticTest("#2933 window clamp batches its single geometry read before one write phase", function () {
   var src = h.readRepo(CHROME);
   var clamp = span(src, "_clampWindowIntoView(id) {", "// #2341 — universal per-app sanity affordance.");
@@ -173,8 +149,6 @@ h.staticTest("#2933 window clamp batches its single geometry read before one wri
     "the clamp write phase");
 });
 
-// (e) Non-vacuity: both modules remain small and shipped, and every literal
-// pinned by guards 68/71 that surrounds this work survives unchanged.
 h.staticTest("#2933 non-vacuity: shipped modules, prior guard literals and APIs survive", function () {
   [LOCK, CHROME].forEach(function (path) {
     var source = h.readRepo(path);

@@ -1,9 +1,3 @@
-/**
- * [UAT:BIZ-06] "What is our compliance score and what is failing?"
- * Steps exercised: (1) the overall score and failing-check count render from
- * real check data; (2) the Checks tab lists the failing controls by id.
- * Drives the real compliance app (_compliance loadAll/switchTab/renderChecks).
- */
 "use strict";
 
 var env = require("./00_env");
@@ -23,11 +17,9 @@ var CHECKS = [
 function makeCompliance() {
   var calls = [];
   var doc = h.makeDocument({ readyState: "complete" });
-  // The app wires switchTab through tab clicks, so expose real tab elements.
   var tabs = ["dashboard", "checks"].map(function (name) {
     var el = h.makeElement("tab-" + name);
     el.dataset.tab = name;
-    // The real DOM binds `this` to the element in addEventListener callbacks.
     var originalAdd = el.addEventListener;
     el.addEventListener = function (type, fn) {
       originalAdd.call(el, type, fn.bind(el));
@@ -51,7 +43,6 @@ function makeCompliance() {
   }
   var sandbox = env.baseSandbox(doc, env.makeStore(), {
     fetch: fetchStub,
-    // compliance.html runs inside the desktop shell, where this global exists.
     escapeHtml: function (value) {
       return String(value == null ? "" : value)
         .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -68,7 +59,6 @@ h.test("[UAT:BIZ-06] show the compliance score and the failing controls", functi
     "compliance app did not initialise",
   );
 
-  // The app loads its data itself on boot; wait for those fetches to settle.
   return flush().then(function () {
     return flush();
   }).then(function () {
@@ -76,7 +66,6 @@ h.test("[UAT:BIZ-06] show the compliance score and the failing controls", functi
       ctx.calls.some(function (c) { return /\/api\/compliance\/checks$/.test(c.url); }),
       "checks were never loaded",
     );
-    // Step 1 — score and failing count are computed from the returned checks.
     h.assert(
       ctx.doc.getElementById("stat-score").textContent === "50%",
       "score is not 2/4 = 50%: " + ctx.doc.getElementById("stat-score").textContent,
@@ -89,7 +78,6 @@ h.test("[UAT:BIZ-06] show the compliance score and the failing controls", functi
     h.assert(score.indexOf("50%") !== -1, "score circle missing the value: " + score);
     h.assert(/compliance-score-circle yellow/.test(score), "50% score not flagged yellow: " + score);
 
-    // Step 2 — clicking the Checks tab activates it and lists the controls.
     var checksTab = ctx.tabs.filter(function (tab) { return tab.dataset.tab === "checks"; })[0];
     checksTab.click();
     h.assert(

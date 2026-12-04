@@ -1,7 +1,5 @@
-/* Admin modals — billing admin and operations dashboard */
 (function (window) {
   "use strict";
-  // #2093 — translated admin message with an authored English fallback.
   function t(key, fallback, params) {
     var value = window.gbT ? window.gbT(key, fallback, params) : fallback;
     if (value !== fallback || !params) return value;
@@ -14,8 +12,6 @@
   var hideModal = A.hideModal;
   var showNotification = A.showNotification;
 
-// BILLING ADMIN FUNCTIONS
-// =============================================================================
 
 function downloadInvoice(invoiceId) {
   showNotification(t("admin-notify-exporting-invoices", "Exporting invoices..."), "info");
@@ -53,7 +49,6 @@ function dismissAlert(button) {
 function viewEvidence(evidenceId) {
   showNotification(`Loading evidence: ${evidenceId}...`, "info");
 
-  // Load the real evidence list fragment into the modal
   showModal("evidence-view-modal");
   const content = document.getElementById("evidence-content");
   if (content) {
@@ -68,9 +63,6 @@ function viewEvidence(evidenceId) {
   }
 }
 
-// =============================================================================
-// OPERATIONS DASHBOARD FUNCTIONS
-// =============================================================================
 
 let autoRefreshEnabled = true;
 let autoRefreshInterval = null;
@@ -201,7 +193,6 @@ function refreshHealth() {
     });
 }
 
-// =============================================================================
 
   A.downloadInvoice = downloadInvoice;
   A.dismissAlert = dismissAlert;

@@ -1,7 +1,3 @@
-/**
- * webtest_gb7 — security and functionality fixes (SEC-01..07, FUNC-01..05)
- * Split from webtest_gb7.js for #1731; keeps the original test order.
- */
 "use strict";
 
 const {
@@ -13,9 +9,6 @@ const {
   readFile,
 } = require("./00_harness");
 
-// ═══════════════════════════════════════════════════════════════════
-// SECURITY FIXES
-// ═══════════════════════════════════════════════════════════════════
 
 test("SEC-01: XSS fix — sanitizeHtml function exists in 08_modals.js", function () {
   var src = readFile("drive/modules/08_modals.js");
@@ -25,7 +18,6 @@ test("SEC-01: XSS fix — sanitizeHtml function exists in 08_modals.js", functio
 });
 
 test("SEC-02: XSS fix — marked.parse output is sanitized", function () {
-  // #2105 — the preview renderers moved out of 08_modals.js.
   var src = readFile("drive/modules/08_preview_render.js");
   assert(src.indexOf("sanitizeHtml(marked.parse(") !== -1, "marked.parse not wrapped in sanitizeHtml");
   assert(src.indexOf("previewEl.innerHTML = marked.parse(t.substring") === -1, "unsanitized innerHTML still present");
@@ -61,9 +53,6 @@ test("SEC-07: Drive path traversal — normalize_path rejects '..'", function ()
   assert(src.indexOf('"."') !== -1, ". rejection not found in normalize_path");
 });
 
-// ═══════════════════════════════════════════════════════════════════
-// FUNCTIONALITY FIXES
-// ═══════════════════════════════════════════════════════════════════
 
 test("FUNC-01: GBSandbox.addPending wired in computer_use", function () {
   var src = readFile("chat/modules/60_computer_use.js");

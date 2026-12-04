@@ -1,7 +1,4 @@
 "use strict";
-/* Slides chart SVG geometry (#2486) — layer 3c: scatter, bubble, combo with a
- * secondary axis and waterfall, plus the shared build/materialize wrappers that
- * add gridlines, titles, legend, data labels and accessibility descriptors. */
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var G = C.geom;

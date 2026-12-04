@@ -1,10 +1,4 @@
 "use strict";
-/* Docs enterprise review workflow (#2425), pure review model.
- *
- * All logic here is DOM-free and operates on DocsReview.state so it can be
- * proven offline. Accepting/rejecting one change never touches a neighbour:
- * each action records a single-item (or explicitly keyed bulk) undo snapshot
- * and only rewrites the addressed ids. */
 (function (window) {
   var NS = window.DocsReview;
   if (!NS) return;
@@ -12,7 +6,6 @@
   function state() { return NS.state; }
   function persist() { return NS.persist(); }
 
-  /* ---- undo snapshots --------------------------------------------------- */
   function snapshot(entry) {
     var stack = state().undoStack;
     stack.push(entry);
@@ -46,7 +39,6 @@
   }
   NS.undo = undo;
 
-  /* ---- in-document changes --------------------------------------------- */
   function addChange(fields) {
     var input = fields || {};
     var change = {
@@ -108,10 +100,6 @@
   }
   NS.changeAuthors = authors;
 
-  /* ---- stable anchors --------------------------------------------------- */
-  /* A comment stores a stable anchorId (a DOM node id) plus an offset inside
-   * that node. Edits applied to a DIFFERENT anchor cannot detach it; edits in
-   * the same anchor before the offset shift the offset by their delta. */
   function adjustAnchor(anchor, edits) {
     var result = { anchorId: anchor.anchorId, offset: anchor.offset };
     (edits || []).forEach(function (edit) {
@@ -124,7 +112,6 @@
   }
   NS.adjustAnchor = adjustAnchor;
 
-  /* ---- threaded comments ------------------------------------------------ */
   function mentions(text) {
     var found = String(text == null ? "" : text).match(/@[\w.-]+/g) || [];
     var seen = {};
@@ -206,13 +193,10 @@
   }
   NS.filterThreads = filterThreads;
 
-  /* ---- compare / redline ------------------------------------------------ */
   function toLines(text) {
     return String(text == null ? "" : text).split(/\r?\n/);
   }
 
-  /* LCS diff. Bounded: very large inputs collapse to one delete + one insert
-   * hunk so a pasted book cannot freeze the tab. */
   function computeRedline(left, right, options) {
     var a = toLines(left);
     var b = toLines(right);
@@ -281,8 +265,6 @@
   NS.acceptHunk = function (id) { return decideHunk(id, "accept"); };
   NS.rejectHunk = function (id) { return decideHunk(id, "reject"); };
 
-  /* Merge preview: equal text is kept; a delete is dropped only when accepted;
-   * an insert is added only when accepted. Rejected hunks keep the original. */
   function mergeResult() {
     var out = [];
     state().redlines.forEach(function (op) {
@@ -297,7 +279,6 @@
   }
   NS.mergeResult = mergeResult;
 
-  /* ---- dashboard + sign-off -------------------------------------------- */
   function computeDashboard() {
     var byAuthor = {};
     var totalOpen = 0;

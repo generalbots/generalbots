@@ -1,20 +1,4 @@
 "use strict";
-/**
- * 19a_file_cards.js - The files a turn produced, as cards in the answer.
- *
- * Frame, at the end of a turn: {type:"files_produced", files:[{name, path,
- * size, mime, drive_path}]}; `path` is in the conversation's workspace
- * (`output/<name>`), `drive_path` the file in the person's Drive (relative to
- * "Meus arquivos", e.g. `Conversas/Relatorio-1a2b3c4d/relatorio.pdf`), or null.
- * Each card shows the name, type and size, a thumbnail (images) or the first
- * page (PDF, drawn by 18b_pdf_view.js), "Abrir" (the file panel,
- * 18_file_panel.js) and "Baixar"; the Drive line opens the file's folder in
- * Drive. Bytes come through the file store (18a_file_store.js), which falls
- * back to the Drive copy when the Virtual Machine is off.
- *
- * On reload the cards come from the meta of the message that lists the file
- * links (saved right after the answer); they go into that answer.
- */
 (function () {
 var A = window.GBAssistant;
 var F = A.files;
@@ -41,11 +25,9 @@ function thumb(card, src, f) {
         var typed = blob.type ? blob : new Blob([blob], { type: f.mime || "image/" + F.ext(src.name) });
         box.classList.add("gb-fcard-thumb--image");
         box.innerHTML = '<img src="' + esc(URL.createObjectURL(typed)) + '" alt="' + esc(src.name) + '">';
-    }).catch(function () { /* the type icon stays */ });
+    }).catch(function () {   });
 }
 
-/* "Meus arquivos › Conversas › <conversa>": the folder of `drive_path`
-   (relative to the person's Drive, e.g. Conversas/Relatorio-1a2b3c4d/x.pdf). */
 function driveFolder(drivePath) {
     var parts = String(drivePath || "").replace(/^\/+/, "").replace(/^users\/[^/]+\//, "").split("/");
     parts.pop();
@@ -58,9 +40,6 @@ function driveLine(f) {
         I("folder", 12) + '<span>' + esc(t("No Drive: ", "In Drive: ") + label) + '</span></button>';
 }
 
-/* Opens the person's Drive at the folder that holds `drivePath`. Paths in
-   the listing carry the account folder ("users/<id>/"): it is read from the
-   root listing when Drive has not been opened yet. */
 function openDriveFolder(drivePath) {
     var D = window.GBDrive;
     if (!D || typeof A.switchView !== "function") { return; }
@@ -115,7 +94,6 @@ function fileCard(f, conversationId) {
     return card;
 }
 
-/* One list per answer; a file already shown is not added twice. */
 function fill(list, files, conversationId) {
     files.forEach(function (f) {
         if (!f || (!f.name && !f.path)) { return; }
@@ -164,7 +142,6 @@ A.renderTurnExtras = function (el, m) {
     if (!files.length) { return; }
     var list = newList();
     fill(list, files, A.currentSessionId || A.sessionId || "");
-    /* The links message follows its answer: the cards go into that answer. */
     var msgs = document.getElementById("gbMessages");
     var prev = msgs && msgs.lastElementChild;
     var bar = prev && prev.classList.contains("gb-msg-assistant") ? prev.querySelector(".gb-msg-toolbar") : null;

@@ -1,26 +1,8 @@
-/* Chat turn state machine (#2098) — one visible progress element per turn.
- *
- * The indicator used to be shown by the send path and hidden by the first
- * BOT_RESPONSE frame, so a turn with a tool call or a slow provider looked
- * dead until the answer landed. Visibility is now derived from the turn's
- * state instead of ad-hoc show/hide calls:
- *
- *   queued -> thinking -> (tool) -> streaming -> done
- *                  \-> error / cancelled
- *
- * Every turn is keyed by conversation tab and carries its own id, start time
- * and last-frame time, so a late frame from the previous turn (or from
- * another conversation) can never clear the live one. The DOM lives in
- * chat-turn-indicator.js; this file owns the transitions only.
- */
 var GBTurn = (function () {
   "use strict";
 
   var DEFAULT_TAB = "tab-default";
   var SLOW_AFTER_MS = 12000;
-  // Prefill on a CPU-only model can keep the socket silent for minutes before
-  // the first token; `window.GB_STALL_MS` lets a deployment widen the window
-  // without changing the default for hosted providers.
   var STALL_AFTER_MS = Number(window.GB_STALL_MS) > 0 ? Number(window.GB_STALL_MS) : 90000;
   var DONE_LINGER_MS = 1600;
   var DEDUPE_MS = 60000;
@@ -29,7 +11,6 @@ var GBTurn = (function () {
   var turnSeq = 0;
   var lastEnded = null;
   var lastStartedAt = 0;
-  // Turns that ended but still show a "Done"/"Stopped" element for a moment.
   var lingering = [];
 
   function ind() {
@@ -59,7 +40,6 @@ var GBTurn = (function () {
     return turn ? turn.state : "idle";
   }
 
-  /* ── state transitions ─────────────────────────────────────────────────── */
 
   function start(text, opts) {
     opts = opts || {};
@@ -88,7 +68,6 @@ var GBTurn = (function () {
       onRetry: function () { retry(turn); },
     };
     turn.container = ind() ? ind().resolveContainer({ tabId: tabId, pane: opts.pane }) : null;
-    // A new turn owns its pane: forget the previous turn's "Done" element.
     lingering = lingering.filter(function (entry) { return entry.container !== turn.container; });
     lastStartedAt = turn.startedAt;
     turns[tabId] = turn;
@@ -126,9 +105,6 @@ var GBTurn = (function () {
   function thinking(opts) {
     var turn = active(opts);
     if (!turn) {
-      // A frame without a local send (reconnect, another device, start.bas):
-      // the turn is running, so show progress instead of a dead chat. A frame
-      // arriving right after a completed turn must not resurrect the spinner.
       var ended = lastEnded && lastEnded.tabId === tabOf(opts) &&
         Date.now() - lastEnded.at < DONE_LINGER_MS;
       if (ended) return false;
@@ -141,7 +117,6 @@ var GBTurn = (function () {
     if (!turn) return false;
     note(turn);
     if (turn.state !== "queued" && turn.state !== "thinking" && turn.state !== "tool") {
-      // streaming/done/error: never downgrade a visible answer.
       return turn.state === "streaming";
     }
     turn.state = "thinking";
@@ -161,10 +136,6 @@ var GBTurn = (function () {
   }
 
   function visible(opts) {
-    // First visible content of the turn: the bubble itself is the progress
-    // element now, so the spinner steps aside — but the turn stays open until
-    // the completion frame arrives (a tool can still run after the first
-    // chunk). A later tool frame re-paints the indicator below the bubble.
     var turn = active(opts);
     if (!turn) return false;
     if (turn.state === "done" || turn.state === "error" || turn.state === "cancelled") return false;
@@ -192,19 +163,12 @@ var GBTurn = (function () {
     return frame && typeof frame.reasoning === "string" ? frame.reasoning : "";
   }
 
-  /* A frame may not end (or steer) the live turn when it belongs to another
-   * conversation, arrives after the turn already ended, or repeats the answer
-   * of the previous turn (server retries). With no live turn there is nothing
-   * to protect: the frame renders normally (reconnect / pending reply). */
   function stale(frame, opts) {
     var turn = active(opts);
     if (!turn) return false;
     if (turn.state === "done" || turn.state === "cancelled") return true;
     var sessionId = frame && frame.session_id;
     if (sessionId && turn.sessionId && sessionId !== turn.sessionId) return true;
-    // A duplicate of the previous answer only counts while this turn has not
-    // heard anything yet: a real answer is preceded by a thinking/keepalive
-    // frame, and a legitimate repeat of the same text must still land.
     var untouched = turn.frames === 0;
     if (untouched && lastEnded && lastEnded.tabId === turn.tabId &&
         Date.now() - lastEnded.at < DEDUPE_MS &&
@@ -280,9 +244,7 @@ var GBTurn = (function () {
           session_id: turn.sessionId || (cs && cs.currentSessionId) || "",
         }));
       }
-    } catch (e) { /* socket already gone */ }
-    // gbgov parity (#2562): frames already in flight after a cancel must not
-    // re-open a streaming bubble. The bounded window is cleared by the next send.
+    } catch (e) {   }
     var current = chatState();
     if (current) current.cancelledAt = Date.now();
     turn.alive = false;
@@ -311,8 +273,6 @@ var GBTurn = (function () {
       if (turn.container && turn.container.dataset) turn.container.dataset.turnState = "idle";
       delete turns[tabId];
     });
-    // Ended turns keep a "Done"/"Stopped" element for a moment; a forced end
-    // (bot switch, consent card, cancel ack) removes it right away.
     lingering = lingering.filter(function (turn) {
       if (only && turn.tabId !== only) return true;
       turn.alive = false;
@@ -320,13 +280,11 @@ var GBTurn = (function () {
       if (turn.container && turn.container.dataset) turn.container.dataset.turnState = "idle";
       return false;
     });
-    // The cancel acknowledgement arrives here too: suppress its late siblings.
     var current = chatState();
     if (current) current.cancelledAt = Date.now();
     if (typeof window.clearChatPending === "function") window.clearChatPending();
   }
 
-  // A tool finished: back to "thinking" only if the turn was waiting on it.
   function settle(turn) {
     if (turn.state !== "tool") return true;
     turn.state = "thinking";
@@ -334,8 +292,6 @@ var GBTurn = (function () {
     return true;
   }
 
-  /* Progress frames (AG-UI run events and VM tool progress) keep the turn
-   * alive and label it with the running step. */
   function observe(frame, opts) {
     if (!frame || typeof frame !== "object") return false;
     if (frame.thinking) return thinking(opts);

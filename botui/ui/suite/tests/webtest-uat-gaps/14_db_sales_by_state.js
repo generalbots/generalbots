@@ -1,12 +1,3 @@
-/**
- * [UAT:DB-08] "Quanto vendemos por estado em 2025?"
- * Steps exercised: (1) running the GROUP BY query renders a table grouped by
- * state; (2) every group is rendered once and the totals add up to the sum of
- * the groups.
- * Step 1's natural-language-to-SQL is LLM-driven; the SQL console is driven
- * here with the real DBApp.executeQuery.
- * Drives the real database modules (04_actions.executeQuery, 01_state.sanitize).
- */
 "use strict";
 
 var env = require("./00_env");
@@ -28,7 +19,6 @@ var GROUPS = [
 function makeDatabase() {
   var calls = [];
   var doc = h.makeDocument({ readyState: "complete" });
-  // A real browser's textContent -> innerHTML behaviour, used by DB.sanitize.
   var originalCreate = doc.createElement;
   doc.createElement = function (tag) {
     var el = originalCreate(tag);
@@ -83,7 +73,6 @@ h.test("[UAT:DB-08] group 2025 sales by state and reconcile the totals", functio
       );
     });
 
-    // Step 2 - the sum of the rendered group totals equals the whole period.
     var totals = result.match(/<td>\d+<\/td>/g) || [];
     var rendered = totals.map(function (cell) {
       return Number(cell.replace(/<\/?td>/g, ""));

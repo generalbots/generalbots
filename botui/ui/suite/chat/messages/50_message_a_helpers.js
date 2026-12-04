@@ -1,4 +1,3 @@
-/* Chat messages module: addMessage: build the message bubble for user and bot turns. */
 function chatNotice(message, type) {
   if (typeof window.showToast === "function") {
     window.showToast(message, type);
@@ -47,7 +46,6 @@ function gbChatConfirm(message, title, onConfirm) {
       return;
     } catch (e) { window.gbLogError ? gbLogError(e, "gbChatConfirm") : console.error("gbChatConfirm", e); }
   }
-  // No native confirm() fallback per suite policy (#2297/#1395).
   chatNotice(gbChatText("chat-confirm-unavailable", "Confirmation unavailable"), "warning");
 }
 
@@ -128,7 +126,6 @@ function attachMessageActions(div, sender, content) {
       gbChatText("chat-delete-title", "Delete message"),
       function () {
         if (div && div.parentNode) div.parentNode.removeChild(div);
-        // best-effort local transcript cleanup; server-side per-message delete endpoint may not exist
         if (window.ChatState && div.dataset && div.dataset.messageId) {
           try {
             if (Array.isArray(ChatState.localMessages)) {
@@ -141,12 +138,9 @@ function attachMessageActions(div, sender, content) {
     );
   });
 
-  // Prefer placing actions inside message-content for layout; fallback to bubble.
   var host = div.querySelector(".message-content") || div;
   host.appendChild(bar);
 }
-// #1797 — long user turns start collapsed so a pasted essay does not push the
-// whole conversation off screen. Small turns are untouched.
 var GB_USER_COLLAPSE_CHARS = 600;
 var GB_USER_COLLAPSE_LINES = 8;
 
@@ -217,9 +211,6 @@ function renderToolExecHeader(toolExec) {
     '</div></div>';
 }
 
-/* #2349 — an empty conversation used to render nothing at all, which is
- * indistinguishable from a failed load. One card, shown only while the
- * transcript has no bubbles. */
 function renderChatEmptyState() {
   var messages = document.getElementById("messages");
   if (!messages) return;
@@ -245,8 +236,6 @@ function renderChatEmptyState() {
   );
   card.appendChild(title);
   card.appendChild(hint);
-  /* #2328 — an empty conversation is the highest-intent moment: give it the
-   * primary action (focus the composer) instead of only explaining it. */
   var action = document.createElement("button");
   action.type = "button";
   action.className = "gb-chat-empty-action";

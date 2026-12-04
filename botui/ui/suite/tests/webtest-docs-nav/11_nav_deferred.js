@@ -1,12 +1,3 @@
-/**
- * #2485 NAV slice: remaining runtime coverage, clearly-labelled [STATIC]
- * source assertions for backend-deferred aspects, and KNOWN BUG checks that
- * assert the observed shipped behaviour without patching production.
- *
- * STATIC checks read source text only. They never claim a runtime outcome for
- * org-scoped RBAC, server versioning, cross-document insert or chat autotext:
- * those are explicitly deferred to the backend by the shipped modules.
- */
 "use strict";
 
 var h = require("./00_harness");
@@ -26,7 +17,6 @@ var QUICKPARTS = "docs/modules/23_quickparts.js";
 var INIT = "docs/modules/24_nav_init.js";
 var LOCALES = "../../../botlib/locales/en/docs-nav.ftl";
 
-// ── Additional runtime coverage ─────────────────────────────────────────
 
 test("RUNTIME #2485: searchScopes indexes body, headers, footers, footnotes, comments and images", function () {
   var fx = fixture();
@@ -187,7 +177,6 @@ test("RUNTIME #2485: content library delegates variable entry, copy and link ins
   assertEqual(art.querySelectorAll(".gb-quickpart-linked").length, 1, "only one linked binding created");
 });
 
-// ── [STATIC] source assertions (backend-deferred / wiring only) ─────────
 
 test("[STATIC] #2485: org-scoped RBAC and versioning are explicitly backend-deferred", function () {
   var parts = readFile(QUICKPARTS);
@@ -251,7 +240,6 @@ test("[STATIC] #2485: shipped loader order matches the shared-sandbox order", fu
     "harness loads the same core module first");
 });
 
-// ── FIXED REGRESSIONS ───────────────────────────────────────────────────
 
 test("REGRESSION #2485: reconcile strips every event attribute from a live attribute map", function () {
   var NS = fixture().NS;

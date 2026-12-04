@@ -13,8 +13,6 @@
     { id: "os-diagnostics", endpoints: ["/api/os/diagnostics"], body: "os-diagnostics-status-body" }
   ];
 
-  // #2470 — the data-protection surface lives inside the Storage & Reset card
-  // (no new navigation entry is needed). It is loaded whenever that page opens.
   var DATA_PAGE = {
     id: "os-data-protection",
     endpoints: ["/api/os/data-protection"],
@@ -40,9 +38,6 @@
 
   function byId(id) { return document.getElementById(id); }
 
-  // #2470 — every region this module writes is a live status region. The
-  // shipped partial already carries these attributes, but set them from JS as
-  // well so the contract holds even when the HTML is swapped by another owner.
   function setBody(id, text) {
     var el = byId(id);
     if (!el) return;
@@ -95,16 +90,12 @@
     var button = byId("osDataReset");
     var input = byId("osDataResetToken");
     if (!button) return;
-    // Fail closed: without a token parsed from a live status response the
-    // reset control stays disabled, regardless of what is typed in the box.
     button.disabled = !resetToken || !input || input.value !== resetToken;
   }
 
   function captureDataProtection(data) {
     if (!data || typeof data !== "object") return;
     if (!data.reset && !data.export) return;
-    // A fresh status payload replaces the previous one: a rotated token or a
-    // removed export scope must never leave a stale credential/scope usable.
     resetToken = data.reset && data.reset.confirmation_token
       ? String(data.reset.confirmation_token) : "";
     manifestScope = data.export && data.export.contract && data.export.contract.request
@@ -162,8 +153,6 @@
     loadIfActive(hash);
   }
 
-  // #2445 — configurable critical-battery action, persisted per browser and
-  // consumed by the tray threshold notifier. "none" means notify only.
   var CRITICAL_KEY = "gb-os-critical-action";
   function initCriticalAction() {
     var select = byId("osCriticalAction");
@@ -173,21 +162,16 @@
       if (saved && Array.prototype.some.call(select.options, function (o) { return o.value === saved; })) {
         select.value = saved;
       }
-    } catch (e) { /* storage may be disabled */ }
+    } catch (e) {   }
     select.addEventListener("change", function () {
-      try { localStorage.setItem(CRITICAL_KEY, select.value); } catch (e) { /* ignore */ }
+      try { localStorage.setItem(CRITICAL_KEY, select.value); } catch (e) {   }
       document.dispatchEvent(new CustomEvent("gb:critical-action-change", { detail: { action: select.value } }));
     });
   }
-  // #2470 — bounded, non-destructive data-protection actions. The server
-  // returns the human-readable descriptor/failure text; this file adds no
-  // UI copy of its own beyond existing i18n keys.
   function unavailableMessage() {
     return t("os-backend-unavailable", "OS backend endpoint unavailable in this build. No change was made.");
   }
 
-  // Server text is untrusted: never echo back a typed confirmation token or
-  // snapshot reason that a response happened to include verbatim.
   function sanitizeStatusText(text) {
     var value = String(text == null ? "" : text);
     var reason = byId("osDataReason");
@@ -215,8 +199,6 @@
 
   function showStatus(id, result) {
     if (!result || result.ok === false) {
-      // A failed request gets a localized generic message only: no raw error
-      // body and no secret can reach the status region on this path.
       setBody(id, sanitizeStatusText(unavailableMessage()));
       return;
     }
@@ -247,7 +229,6 @@
 
   function requestReset() {
     var input = byId("osDataResetToken");
-    // Fail closed: no POST unless the exact server-issued token was typed.
     if (!resetToken || !input || input.value !== resetToken) {
       return Promise.resolve();
     }

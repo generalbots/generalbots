@@ -1,13 +1,3 @@
-/**
- * Offline UI guard for #2470 — loads the real settings-os-appliance.js in a
- * `vm` with stubbed window/document/fetch and asserts that the data-protection
- * actions fail closed. No server, no browser, no cargo, no real credentials.
- *
- * Run with: node botui/ui/suite/tests/webtest-os-data-protection-ui.js
- * Optional: GB_OS_APPLIANCE_JS=/path/to/module.js to point at a modified copy
- * (used by the non-vacuity probe). The fake token below is a test fixture,
- * never a credential.
- */
 "use strict";
 
 var fs = require("fs");
@@ -162,7 +152,6 @@ async function main() {
   check("module publishes GBDataProtection", !!gb);
   check("module publishes loadOsAppliancePage", typeof win.loadOsAppliancePage === "function");
 
-  // Precondition guards: no status payload yet, so no action may POST.
   await gb.manifest();
   check("export does not POST before a status payload", postsTo("/export").length === 0);
   nodes.osDataReason.value = "";
@@ -176,7 +165,6 @@ async function main() {
   await flush();
   check("reset stays disabled after status until exact token typed", nodes.osDataReset.disabled === true);
 
-  // Typed-token gate, exercised with a real server-issued token in scope.
   nodes.osDataResetToken.value = "wrong-fixture-token";
   fireTokenInput();
   await gb.reset();
@@ -203,7 +191,6 @@ async function main() {
   check("snapshot POST carries the reason",
     !!snapshotBody && snapshotBody.reason === "nightly-fixture-reason", JSON.stringify(snapshotBody));
 
-  // Failed requests: localized message, never a raw token/error echo.
   failures = true;
   await gb.reset();
   var resetStatus = nodes.osDataResetStatus.textContent;
@@ -220,7 +207,6 @@ async function main() {
   var echoStatus = nodes.osDataExportStatus.textContent;
   check("a server message echoing the token is redacted", echoStatus.indexOf(FAKE_TOKEN) === -1, echoStatus);
 
-  // Every status region written by the module must be an ARIA live region.
   ["os-storage-reset-status-body", "os-data-status-body", "osDataExportStatus",
     "osDataSnapshotStatus", "osDataResetStatus"].forEach(function (id) {
     check(id + " has role=status", nodes[id].getAttribute("role") === "status",
@@ -229,7 +215,6 @@ async function main() {
       String(nodes[id].getAttribute("aria-live")));
   });
 
-  // Static wiring: the safety gates must exist in source, not just in a stub.
   var resetStart = src.indexOf("function requestReset");
   var resetEnd = src.indexOf("\n  }", resetStart);
   var resetFn = src.slice(resetStart, resetEnd >= 0 ? resetEnd : src.length);

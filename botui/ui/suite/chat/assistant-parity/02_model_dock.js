@@ -1,19 +1,8 @@
 "use strict";
-/**
- * 02_model_dock.js - assistant-style model button + grouped menu for classic chat.
- *
- * It never replaces chat's native <select id="modelPicker"> and never fetches
- * models itself: every entry is read from the options that chat's own
- * hydrateModelTiers / hydrateModelAccounts / hydrateModelAgents installed.
- * The select is kept in the DOM (visually hidden, keyboard operable) and a
- * real "change" event is dispatched after a pick so the classic persistence
- * still owns the preference.
- */
 (function () {
     var P = window.GBChatAssistantParity = window.GBChatAssistantParity || {};
     var openMenu = null;
     var activeButton = null;
-    /* Expansion remembered for this session, exactly like the assistant menu. */
     var openState = {};
 
     function t(key, fallback) {
@@ -35,8 +24,6 @@
         return box.firstChild;
     }
 
-    /* Shared provider marks live in chat-model-tag.js (loaded first), so the
-     * answer tag, status line and this dock all show the same logo. */
     var logoFor = P.logoFor;
     var ICONS = P.ICONS;
     function parseValue(value) {
@@ -51,8 +38,6 @@
         return { kind: "tier", provider: "" };
     }
 
-    /* Data comes only from options chat's own hydration installed. The engine
-     * in use is repeated on top; every row carries data-value for focus restore. */
     function collectGroups(select) {
         var tiers = [], accounts = {}, names = [], agents = [], local = [];
         var selected = select.value;
@@ -219,7 +204,6 @@
         return menu;
     }
 
-    /** Settings > Model, from the menu footer (same path as the free reminder). */
     function openSettings() {
         closeMenu();
         if (window.openApp) window.openApp("settings");
@@ -234,8 +218,6 @@
         }, 250);
     }
 
-    /* Re-read the sources chat already uses. Option changes are observed below,
-     * so an async hydration redraws an open menu without losing keyboard focus. */
     function refreshSources() {
         if (typeof window.hydrateModelTiers === "function") window.hydrateModelTiers();
         if (typeof window.hydrateModelAccounts === "function") window.hydrateModelAccounts();
@@ -286,7 +268,6 @@
             }
             select.dispatchEvent(event);
         } catch (e) {
-            /* the value is already applied; classic chat owns persistence */
         }
     }
 
@@ -365,7 +346,6 @@
         button.setAttribute("aria-expanded", "true");
         openMenu = menu;
         activeButton = button;
-        /* buildMenu rove ran while detached; focus again now it is in the DOM. */
         rove(menu, menu.querySelector(".is-current") || visibleItems(menu)[0] || null);
         document.addEventListener("click", onDocClick, false);
         document.addEventListener("keydown", onKeyDown, false);
@@ -382,7 +362,6 @@
         button.setAttribute("aria-label", t("tour-chat-model-title", "Choose the model") + ": " + text);
         var info = opt ? parseValue(opt.value) : { kind: "tier", provider: "" };
         var mark = logoMark(logoFor(info.provider || (opt ? opt.value : ""), text, true));
-        /* Direct child only: an open menu also carries group-logo spans. */
         var first = button.firstElementChild;
         var old = first && String(first.className).indexOf("gb-parity-model-group-logo") >= 0
             ? first : null;
@@ -434,9 +413,6 @@
         select.addEventListener("change", function () { refresh(select, button); });
         window.addEventListener("gb:auth:login", function () { refresh(select, button); });
 
-        /* chat hydrates tiers/accounts/agents asynchronously without firing
-         * change: observe option additions so the list stays in sync without
-         * fetching anything ourselves. */
         if (typeof MutationObserver === "function") {
             var observer = new MutationObserver(function () { refresh(select, button); });
             observer.observe(select, { childList: true, subtree: true, characterData: true });

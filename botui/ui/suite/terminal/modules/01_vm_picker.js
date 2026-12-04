@@ -1,4 +1,3 @@
-/* Terminal app — module 1/2: VM picker and shared helpers (split from terminal/terminal.js for #1731) */
 
 if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
 
@@ -9,16 +8,12 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
         return window.gbT ? window.gbT(key, fallback) : fallback;
     }
 
-    // #2729 — the WS handshake requires the unguessable capability returned
-    // by /api/terminal/create; without it the backend rejects the upgrade.
     function getWsUrl(sessionId, capability) {
         const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
         return proto + '//' + location.host + '/api/terminal/ws?id=' +
             encodeURIComponent(sessionId) + '&capability=' + encodeURIComponent(capability || '');
     }
 
-    // #1841 — the backend returns capability categories; turn them into
-    // instructions. The raw payload is logged by the caller.
     function errorMessage(data, status) {
         const code = (data && (data.error || data.code)) || '';
         const detail = data && (data.message || data.error);
@@ -46,8 +41,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
         return detail || ('HTTP ' + status);
     }
 
-    // The product endpoint reports whether this binary ships both the PTY
-    // routes and the agent VM that hosts the workspace.
     function capabilityMessage() {
         const cfg = window.productConfig;
         if (cfg && cfg.terminal_available === false) {
@@ -56,9 +49,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
         return '';
     }
 
-    /* ---- VM picker: exec into a project VM (Incus container) ---- */
-    // Deep-linked from the Vibe ribbon → resolve THAT project's VM.
-    // Opened standalone → list every VM across the user's vibe projects.
     const vmSelect = document.getElementById('termVmSelect');
     let vmOptionsLoaded = false;
 
@@ -81,10 +71,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
     }
 
     function preferredVm(vms) {
-        // #1288 — only a RUNNING VM may be attached: `incus exec` into a
-        // stopped/creating container blocks forever, leaving the terminal
-        // stuck at "Connecting...". A non-running VM must be surfaced as
-        // "No VM — start it (Play)" instead of being selected.
         if (!Array.isArray(vms) || !vms.length) return null;
         return vms.find(function (v) {
             return String(v.env || '').indexOf('development') !== -1 && String(v.status || '').indexOf('run') !== -1;
@@ -96,9 +82,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
     function fillVmSelect(options, preferred) {
         if (!vmSelect) return;
         vmSelect.innerHTML = '';
-        // SECURITY: the backend refuses host shells (403) — only project VMs
-        // are attachable, so the picker offers nothing else. An empty list
-        // disables the selector and the terminal explains how to provision a VM.
         let preselected = false;
         options.forEach(function (o) {
             const opt = document.createElement('option');
@@ -115,8 +98,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
             vmSelect.selectedIndex = 0;
         }
         vmOptionsLoaded = true;
-        // A deep-linked project VM should be used by the (already created)
-        // first tab — reconnect it into the container.
         if (preferred && window.GBTerminal) {
             setTimeout(function () {
                 if (window.GBTerminal && window.GBTerminal.onVmChange) window.GBTerminal.onVmChange();
@@ -124,9 +105,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
         }
     }
 
-    // #1841 — the chat workspace VM is the terminal's primary target. The
-    // project list alone left desktop users (who have no Vibe project) with an
-    // empty picker even though their agent VM existed.
     function agentVmOptions() {
         return apiGet('/api/agent/vm/status').then(function (data) {
             if (!data || !data.has_vm || !data.vm_name) return [];
@@ -140,7 +118,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
     function loadVmOptions() {
         const projectId = projectFromContext();
         if (!projectId) {
-            // Standalone: the workspace VM first, then every project VM.
             apiGet('/api/vibe/projects').then(function (data) {
                 const projects = (data && (data.projects || (data.success && data.data && data.data.projects))) || [];
                 const jobs = projects.slice(0, 10).map(function (p) {
@@ -163,14 +140,11 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
                 agent.forEach(function (o) { if (o.container) flat.push(o); });
                 groups.forEach(function (g) { if (Array.isArray(g)) flat.push.apply(flat, g); });
                 const list = flat.filter(function (o) { return o.container; });
-                // Prefer the agent VM (it holds the conversation files), then a
-                // running project VM, then the first project VM.
                 const running = list.find(function (o) { return /run/i.test(o.label || ''); });
                 const pref = agent[0] || running || list[0] || null;
                 fillVmSelect(list, pref ? pref.container : null);
             }).catch(function () { vmOptionsLoaded = true; });
         } else {
-            // From the Vibe ribbon: resolve that project's VM and preselect it.
             apiGet('/api/vibe/projects/' + encodeURIComponent(projectId) + '/vms').then(function (vd) {
                 const vms = (vd && (vd.vms || (vd.success && vd.data && vd.data.vms))) || [];
                 const pref = preferredVm(vms);
@@ -180,7 +154,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
                         label: (v.env || 'vm') + (v.status ? ' (' + v.status + ')' : ''),
                     };
                 }).filter(function (o) { return o.container; }), pref && pref.container_name);
-            }).catch(function () { vmOptionsLoaded = true; /* picker stays on default */ });
+            }).catch(function () { vmOptionsLoaded = true;   });
         }
     }
 
@@ -189,7 +163,6 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
         return (vmSelect.value || '').trim();
     }
 
-    // Shared with module 2 through the same GBTerminal object (internal keys).
     app._vm = {
         getWsUrl: getWsUrl,
         getSelectedContainer: getSelectedContainer,

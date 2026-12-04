@@ -1,10 +1,4 @@
 "use strict";
-/* Docs structured document model (#2423), inspector sections.
- *
- * Tree view of blocks, audited op log, schema version, one-way projection
- * previews, paste normalisation, selection/a11y summary and per-author undo.
- * Every string is resolved through the catalog; all node text is set with
- * textContent so nothing here writes innerHTML. */
 (function (window) {
   var NS = window.DocsModel;
   if (!NS) return;

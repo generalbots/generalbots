@@ -1,5 +1,4 @@
 "use strict";
-/* #2172/#2175 — gb-doc-delta for paper (block model). */
 (function () {
   function escText(v) {
     if (window.GBShared && window.GBShared.html && typeof window.GBShared.html.escape === "function") {
@@ -13,9 +12,6 @@
       .replace(/'/g, "&#39;");
   }
 
-  // Markdown-lite → blocks. Only the constructs the plan prompt promises:
-  // '# '/'## ' headings, '- ' bullets, '1. ' numbered items, blank-line
-  // paragraphs, **bold**.
   function paperMarkdown(text) {
     var html = "";
     var list = null;
@@ -45,12 +41,6 @@
     return html;
   }
 
-  // Persists the note the delta just wrote. The chat used to claim it saved
-  // while every attempt created another empty "Untitled" note; one stable
-  // id per open paper app keeps repeated turns on the same document (#2186).
-  // #2315 — the status bar shipped a static "Saved" that never changed, and a
-  // failed autosave was swallowed. A rejected save looked exactly like a saved
-  // one, so the user closed the tab and lost the note.
   function t(key, fallback) {
     return window.gbT ? window.gbT(key, fallback) : fallback;
   }
@@ -95,7 +85,6 @@
         window.htmx.ajax("GET", "/api/ui/paper/list", { target: "#paper-list" });
       }
     }).catch(function (error) {
-      // Surface it, and make the indicator itself the retry affordance.
       if (window.console && console.warn) console.warn("[paper] autosave failed:", error);
       saveStatus("error", t("paper-save-failed", "Not saved — retry"),
         function () { persist(appRoot, root); });
@@ -103,8 +92,6 @@
   }
 
   function apply(payload) {
-    // The document body is #editor-content; `[contenteditable=true]` alone
-    // matched #paper-title first, so every block landed in the title.
     var root = document.getElementById("editor-content") ||
       document.querySelector(".editor-content") ||
       document.querySelector("#paper-editor, .paper-editor");
@@ -119,10 +106,6 @@
       }
       if (op.op === "delete_block" && op.id) { var d=root.querySelector('[data-delta-id="'+op.id+'"]'); if(d)d.remove(); }
       if (op.op === "clear") root.innerHTML = "";
-      // The web plan sends the docs-style semantic fill
-      // ({"op":"fill","field":"document body","value":"<markdown-lite>"}); paper
-      // only understood append_block, so the planner failed with
-      // "Field 'document body' not found" and the note stayed empty (#2186).
       if (op.op === "fill") {
         var field = String(op.field || "").toLowerCase();
         var target = field.indexOf("title") >= 0

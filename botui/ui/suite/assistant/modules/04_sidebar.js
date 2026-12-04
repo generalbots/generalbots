@@ -1,7 +1,4 @@
 "use strict";
-/**
- * 04_sidebar.js - Sidebar: wordmark, conversations, user menu, status.
- */
 
 (function () {
     var A = window.GBAssistant;
@@ -10,7 +7,6 @@
         var d = document.createElement("span"); d.textContent = s; return d.innerHTML;
     }
 
-    /** Transform a paperclip-marker title into "Anexo: <filename>". */
     function formatTitle(title) {
         if (!title) return A.t("assistant.untitled", "Untitled");
         var clip = title.match(/^\u{1F4CE}\s*(.+)$/u);
@@ -25,7 +21,6 @@
     function say(pt, en) { return A.locale && A.locale.startsWith("pt") ? pt : en; }
     function gt(key, en) { return window.gbT ? window.gbT(key, en) : en; }
 
-    /* ---- Conversation list ---- */
     A.refreshSidebar = function () {
         A.loadSessions().then(function () { renderConversationList(); });
     };
@@ -63,8 +58,6 @@
         container.scrollTop = scroll;
     }
 
-    /* The list arrives a page at a time: the last row loads the next page
-       when it scrolls into view, or when clicked. */
     var moreSeen = null;
     function moreRow() {
         var btn = document.createElement("button");
@@ -151,20 +144,13 @@
         return btn;
     }
 
-    /* Opening a conversation: only the last click counts. A slower answer
-       for an earlier click is dropped, so its messages never appear under
-       another conversation's title. */
     var loadSeq = 0, pendingSeq = 0;
     function loadConversation(sessId) {
-        /* Settings or Drive may be open: a conversation picked in the
-           sidebar is shown, so the chat view comes back first. */
         if (A.currentView !== "chat" && typeof A.switchView === "function") { A.switchView("chat"); }
         var seq = ++loadSeq;
         A.currentSessionId = sessId;
         markActive(sessId);
-        /* Sync the agent toggle for this conversation's stored state */
         if (typeof A.syncAgentToggle === "function") { A.syncAgentToggle(); }
-        /* Update titlebar with the conversation title */
         var sess = A.sessions.filter(function (s) { return s.id === sessId; })[0];
         if (typeof window.gbSetTitlebarTitle === "function") {
             window.gbSetTitlebarTitle(sess ? formatTitle(sess.title) : "");
@@ -186,7 +172,6 @@
             console.warn("[assistant] loadConversation failed:", err);
             showLoadError(sessId);
         });
-        /* Narrow viewports: auto-close the slide-over sidebar */
         if (isNarrow() && !A.sidebarCollapsed) { collapseSidebar(); }
     }
 
@@ -196,8 +181,6 @@
         });
     }
 
-    /* The previous conversation leaves at once; a short wait passes before
-       the loading line appears, so a quick answer does not flicker. */
     function showLoading(seq, sessId) {
         A.showConversation();
         if (typeof A.hideThinking === "function") { A.hideThinking(); }
@@ -222,9 +205,8 @@
         if (btn) btn.addEventListener("click", function () { loadConversation(sessId); });
     }
 
-    /* ---- Inline rename (edits title in place) ---- */
     function handleRename(sessId, textSpan) {
-        if (textSpan.querySelector("input")) { return; } /* already editing */
+        if (textSpan.querySelector("input")) { return; }  
         var current = textSpan.textContent;
         var input = document.createElement("input");
         input.type = "text";
@@ -258,11 +240,9 @@
         input.addEventListener("blur", onBlur);
     }
 
-    /* ---- Inline delete confirmation ---- */
     function handleDelete(sessId) {
         var row = document.querySelector('[data-session-id="' + sessId + '"]');
         if (!row) { return; }
-        /* If already showing confirmation, ignore */
         if (row.querySelector(".gb-conv-confirm")) { return; }
         var originalHtml = row.innerHTML;
 
@@ -280,7 +260,6 @@
 
         function restore() {
             row.innerHTML = originalHtml;
-            /* Re-bind the click handler */
             row.addEventListener("click", function () { loadConversation(sessId); });
             document.removeEventListener("keydown", escHandler);
         }
@@ -294,7 +273,6 @@
             var act = e.target.closest("[data-act]");
             if (!act) { return; }
             if (act.getAttribute("data-act") === "no") { restore(); return; }
-            /* Perform delete */
             act.disabled = true;
             act.textContent = "...";
             A.apiFetch(
@@ -335,7 +313,6 @@
         });
     }
 
-    /* ---- Search ---- */
     A.initSearch = function () {
         var input = document.getElementById("gbSearchInput");
         if (!input) { return; }
@@ -360,7 +337,6 @@
         });
     };
 
-    /* ---- User section with menu ---- */
     A.renderUser = function () {
         var nameEl = document.getElementById("gbUserName");
         var avatarEl = document.getElementById("gbUserAvatar");
@@ -413,7 +389,6 @@
         }, { once: true });
     }
 
-    /* ---- Sidebar toggle ---- */
     function isNarrow() { return window.innerWidth <= 960; }
 
     function collapseSidebar() { setCollapsed(true); }

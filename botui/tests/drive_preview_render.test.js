@@ -1,10 +1,4 @@
 "use strict";
-/* #2105 — Drive preview renderers (CSV table, JSON, code, log, Markdown).
- *
- * Zero-dependency tests (run: node tests/drive_preview_render.test.js). A tiny
- * DOM stub is enough because the renderers only use createElement,
- * appendChild/insertBefore, classList, attributes and textContent.
- */
 
 const fs = require("fs");
 const path = require("path");
@@ -111,7 +105,6 @@ function findByClass(root, className) {
   return null;
 }
 
-// 1. CSV renders a real table with caption, header and typed cells.
 let body = makeElement("div");
 sandbox.renderDriveCsvPreview(body, 'name,age\n"Doe, John",31\nBob,42', {
   fileName: "people.csv",
@@ -138,7 +131,6 @@ check(rows[0].children[0].textContent === "Doe, John", "quoted comma kept in one
 check(/gb-cell-number/.test(rows[0].children[1].className), "numeric cell marked");
 check(rows[0].children[0].innerHTML === "", "cells use textContent, never innerHTML");
 
-// 2. Truncation notice + download + raw toggle for a big table.
 body = makeElement("div");
 const bigRows = ["h1,h2"];
 for (let i = 0; i < 1000; i++) bigRows.push(i + ",x" + i);
@@ -156,7 +148,6 @@ const raw = findByClass(body, "gb-preview-raw");
 check(raw && raw.hidden === true, "raw view starts hidden");
 check(raw && raw.textContent.indexOf("x999") !== -1, "raw view keeps the full text");
 
-// 3. Markup in a cell stays inert.
 body = makeElement("div");
 sandbox.renderDriveCsvPreview(body, 'a,b\n"<img src=x onerror=alert(1)>",2', {
   fileName: "evil.csv",
@@ -168,14 +159,12 @@ const evilCell = evilTable.children[2].children[0].children[0];
 check(evilCell.textContent.indexOf("<img") === 0, "markup kept as text");
 check(evilCell.innerHTML === "", "markup never reaches innerHTML");
 
-// 4. Empty CSV degrades to an explicit error, not a blank pane.
 body = makeElement("div");
 sandbox.renderDriveCsvPreview(body, "", { fileName: "empty.csv", ext: "csv", blob: { size: 0 } });
 const emptyError = findByClass(body, "gb-preview-error");
 check(!!emptyError, "empty CSV shows an error");
 check(emptyError.getAttribute("role") === "alert", "error is announced");
 
-// 5. Invalid JSON explains itself and keeps the text.
 body = makeElement("div");
 sandbox.renderDriveJsonPreview(body, '{"a": }', { fileName: "broken.json", ext: "json", blob: { size: 8 } });
 const jsonNotice = findByClass(body, "gb-preview-notice");
@@ -184,7 +173,6 @@ check(findByClass(body, "gb-tok-key") === null, "no token spans for malformed in
 const jsonPre = findByClass(body, "gb-preview-pre");
 check(jsonPre && jsonPre.textContent === "", "pre is filled via innerHTML tokens");
 
-// 6. Code preview: line numbers, colours and wrap state.
 body = makeElement("div");
 sandbox.renderDriveTextPreview(body, 'const a = "x";\n// done', {
   fileName: "a.js",
@@ -199,7 +187,6 @@ const codePre = findByClass(body, "gb-preview-pre");
 check(/gb-tok-kw/.test(codePre.innerHTML), "keywords coloured");
 check(/gb-tok-com/.test(codePre.innerHTML), "comments coloured");
 
-// 7. Log preview colours levels.
 body = makeElement("div");
 sandbox.renderDriveTextPreview(body, "2026-11-10T10:00:00Z ERROR boom", {
   fileName: "app.log",
@@ -210,13 +197,11 @@ const logPre = findByClass(body, "gb-preview-pre");
 check(/gb-tok-err/.test(logPre.innerHTML), "log level coloured");
 check(/gb-tok-ts/.test(logPre.innerHTML), "log timestamp coloured");
 
-// 8. Markdown without the vendored library falls back to plain text.
 body = makeElement("div");
 sandbox.renderDriveMarkdownPreview(body, "# Title", { fileName: "r.md", ext: "md", blob: { size: 7 } });
 const mdNotice = findByClass(body, "gb-preview-notice");
 check(/Markdown rendering is unavailable/.test(mdNotice.children[0].textContent), "markdown fallback explained");
 
-// 9. A byte-capped read says so.
 body = makeElement("div");
 sandbox.renderDriveTextPreview(body, "line", { fileName: "huge.log", ext: "log", blob: { size: 99999999 }, byteLimited: true });
 const cappedNotice = findByClass(body, "gb-preview-notice");

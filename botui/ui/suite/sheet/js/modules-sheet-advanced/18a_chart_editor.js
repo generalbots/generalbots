@@ -1,11 +1,4 @@
 "use strict";
-/* SHEET-01 step 4 — the chart editor panel.
- *
- * Double-clicking a chart opens this themed panel instead of a native prompt
- * (the suite does not use prompt/alert dialogs). The panel only collects the
- * edit; the caller owns the request and the redraw, so this file stays
- * independent of the grid internals.
- */
 window.SheetChartEditor = (function () {
   function field(labelText, control) {
     const row = document.createElement("label");

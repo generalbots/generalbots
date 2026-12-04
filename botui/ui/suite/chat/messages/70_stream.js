@@ -1,21 +1,15 @@
-/* Chat messages module: Streaming render/finalize and the websocket message dispatcher. */
 
-/* #1849 — chat is the most-used window, so it publishes its turn state to the
- * shared status bar contract instead of leaving the generic "Ready". The bar
- * is optional (standalone chat page, older shells): failures are ignored. */
 function gbChatStatus(payload) {
   try {
     if (window.GBStatus && typeof window.GBStatus.set === "function") {
       window.GBStatus.set("chat", payload);
     }
-  } catch (e) { /* status bar unavailable */ }
+  } catch (e) {   }
 }
 function gbChatStatusText(key, fallback) {
   return window.gbT ? window.gbT(key, fallback) : fallback;
 }
 
-/* #2331 — polite channel for discrete chat status sentences; the streaming
- * bubble stays aria-hidden so no token-by-token text reaches assistive tech. */
 function gbChatAnnounce(key, fallback) {
   try {
     var el = document.getElementById("gb-toast-live-polite");
@@ -28,10 +22,8 @@ function gbChatAnnounce(key, fallback) {
         if (el.textContent === text) el.textContent = "";
       }, 1500);
     }, 40);
-  } catch (e) { /* announcement best-effort */ }
+  } catch (e) {   }
 }
-/* #2331 — both the streaming preview and the completed-message path insert
- * tool cards through appendCard; announce each new tool once per turn. */
 function gbWatchToolCards() {
   if (window.__gbToolCardAnnouncer || !window.ChatCodeUX ||
       typeof ChatCodeUX.appendCard !== "function") return;
@@ -50,9 +42,6 @@ function gbWatchToolCards() {
     return card;
   };
 }
-// #2357 — one render per ChatState.renderInterval at most. The timer is the
-// trailing half of the throttle: a burst that stops mid-interval still paints
-// its last chunk instead of waiting for the next frame (which may never come).
 var streamRenderTimer = null;
 function flushStreamingRender() {
   ChatState.lastRenderTime = Date.now();
@@ -71,22 +60,15 @@ function updateStreaming(content) {
   }
   if (!el) return;
   var msgContent = el.querySelector(".message-content");
-  // #1693 — the open fence belongs to the live preview; keep its raw source
-  // out of the bubble while it streams.
   var previewContent = (window.GBLiveArtifact &&
     window.GBLiveArtifact.lastBlock(content))
     ? stripLiveArtifactBlock(content)
     : content;
-  // A consent prompt streams through this preview before the completion
-  // frame renders the card; the raw marker must never be visible, not even
-  // for one chunk (#2194).
   if (typeof window.GBConsentStrip === "function") {
     previewContent = window.GBConsentStrip(previewContent);
   }
   var cleanContent = stripMarkdownBlocks(previewContent);
   var parsed;
-  // Same slot round-trip as the completed path: markdown first, KaTeX after
-  // sanitizing, so streaming answers typeset maths identically.
   var mathSlots = null;
   if (typeof marked !== "undefined" && marked.parse) {
     var math = window.GBChatMath ? GBChatMath.extract(cleanContent) : null;
@@ -96,7 +78,6 @@ function updateStreaming(content) {
     var isHtml = /<\/?[a-zA-Z][^>]*>|<!--|-->/i.test(cleanContent);
     parsed = isHtml ? cleanContent : escapeHtml(cleanContent);
   }
-  // #2354 — same gate as the completed-message path.
   parsed = GBSanitize.html(parsed);
   parsed = convertNumberedLists(parsed);
   parsed = renderInlineMarkdown(parsed);
@@ -107,11 +88,6 @@ function updateStreaming(content) {
   if (mathSlots && mathSlots.length && window.GBChatMath) {
     parsed = GBChatMath.restore(parsed, mathSlots);
   }
-  // #2359 — `#messages` is role="log" aria-live="polite"; replacing this
-  // bubble's innerHTML on every render makes assistive tech re-announce the
-  // whole accumulated answer each tick. The in-progress bubble stays out of the
-  // live region (`aria-hidden`) and the region reports `aria-busy`; the single
-  // insertion of the completed bubble is then the one announcement.
   if (el) {
     el.setAttribute("aria-hidden", "true");
     el.setAttribute("aria-busy", "true");
@@ -127,9 +103,6 @@ function updateStreaming(content) {
   }
   var thinkingHtml = renderThinkingSection(ChatState.currentReasoning);
   msgContent.innerHTML = thinkingHtml + toolExecHeader + parsed;
-  // #1693 — an open ```svg/```html fence is previewed as it grows. The frame
-  // lives on the message (not inside .message-content) so the next streaming
-  // re-render does not destroy and reload it every 200 ms.
   if (window.GBLiveArtifact) window.GBLiveArtifact.render(el, content);
   if (window.ChatCodeUX) {
     ChatCodeUX.enhance(msgContent);
@@ -152,7 +125,6 @@ function finalizeStreaming() {
     }
     el.remove();
   } else if (sid && window.GBChatVirtual && typeof window.GBChatVirtual.remove === "function") {
-    // Defensive cleanup: tracked-but-detached streaming node.
     try {
       var items = window.GBChatVirtual._items ? window.GBChatVirtual._items() : [];
       for (var i = 0; i < items.length; i++) {
@@ -170,10 +142,6 @@ function finalizeStreaming() {
   ChatState.currentReasoning = "";
   ChatState.streamingBuffer = "";
 }
-/* #2098 — one place ends a turn: the indicator is removed only after the
- * final bubble is in the transcript, and the pending watchdog is cleared with
- * it. `completed` carries the answer actually rendered (the frame can be an
- * empty completion that reuses the accumulated stream). */
 function gbFinishTurn(data, completed) {
   if (window.GBTurn) {
     GBTurn.complete(data, {
@@ -187,21 +155,13 @@ function gbFinishTurn(data, completed) {
 }
 function processMessage(data) {
   if (data.thinking) {
-    // A thinking/keepalive frame keeps the progress element alive; it never
-    // hides it (#2098).
     if (window.GBTurn) GBTurn.thinking();
     else if (!ChatState.isStreaming) showThinkingIndicator();
     gbChatStatus({ state: "running", text: gbChatStatusText("status-thinking", "Thinking…") });
     return;
   }
   if (data.is_complete) {
-    // A late completion from the previous turn (or from another conversation)
-    // must not end the live one.
     if (window.GBTurn && GBTurn.stale(data)) return;
-    // Capture the accumulated stream before finalizeStreaming() clears it.
-    // Completion frames often carry only reasoning; dropping the accumulated
-    // content left a "Thinking" bubble with no visible answer (the persisted
-    // message still had the answer).
     var finalContent =
       (data.content && data.content.trim() !== "")
         ? data.content
@@ -210,9 +170,6 @@ function processMessage(data) {
     var hasAnswer = (finalContent && finalContent.trim() !== "") ||
       (finalReasoning && finalReasoning.trim() !== "");
     if (!hasAnswer && !ChatState.isStreaming) {
-      // An empty completion (tool boundary, retry in flight) is not the end of
-      // the turn: keep the progress element — and its current step label —
-      // instead of going blank.
       if (window.GBTurn) GBTurn.touch();
       return;
     }
@@ -220,9 +177,6 @@ function processMessage(data) {
       clearStreamRenderTimer();
       finalizeStreaming();
     }
-    // The server can emit the same completion more than once (stream end +
-    // final frame + retry). Without this guard each copy became a separate
-    // bubble and a duplicate local-history entry.
     var completed = finalContent && finalContent.trim() !== ""
       ? { content: finalContent, reasoning: "" }
       : { content: "", reasoning: finalReasoning };
@@ -230,19 +184,15 @@ function processMessage(data) {
     var duplicateCompletion = previous &&
       previous.content === completed.content &&
       previous.reasoning === completed.reasoning &&
-      // Retries can land several seconds apart; a new user turn clears this
-      // marker, so a long window only suppresses the server's own duplicates.
       Date.now() - previous.at < 60000;
     if (duplicateCompletion) {
       gbFinishTurn(data, completed);
       return;
     }
-    // #2360 — only explicit structured failure signals mark a message retryable.
     var retryable = !!(data.error || data.is_error || data.failed || data.retryable ||
       data.status === "error" || data.turn_status === "error" || data.turn_status === "failed");
     var messageMeta = {};
     if (retryable) messageMeta.retryable = true;
-    // Non-streaming completion (or a turn completed without a streaming bubble).
     if (ChatState.pendingToolExec) {
       messageMeta.toolExec = ChatState.pendingToolExec;
       ChatState.pendingToolExec = null;
@@ -260,9 +210,6 @@ function processMessage(data) {
       reasoning: completed.reasoning,
       at: Date.now(),
     };
-    // The final bubble can be rendered by a pane renderer that skips the
-    // addMessage hydration; re-run it on the visible last bot turn so raw
-    // `[name](vmfile:...)` text always becomes attachment cards.
     try {
       var bots = document.querySelectorAll("#messages .message.bot");
       var lastBot = bots.length ? bots[bots.length - 1] : null;
@@ -275,34 +222,26 @@ function processMessage(data) {
       if (lastBot && window.ChatCodeUX && typeof ChatCodeUX.collapseLong === "function") {
         ChatCodeUX.collapseLong(lastBot);
       }
-    } catch (e) { /* hydration is best-effort */ }
+    } catch (e) {   }
     ChatState.isStreaming = false;
     ChatState.currentReasoning = "";
     ChatState._gbStreamStartAnnounced = false;
     ChatState._gbAnnouncedTools = null;
     gbChatStatus({ state: "ready" });
     gbFinishTurn(data, completed);
-    // #2331 — announce completion once (not per token). The streaming bubble
-    // is aria-hidden during generation, so this is the sole readiness cue.
     gbChatAnnounce("chat-response-ready", "Response ready");
-    // Consumers that react to a finished turn (voice/full-duplex, proactivity)
-    // must fire once, on completion — not on the first streaming chunk.
     try {
       window.dispatchEvent(new CustomEvent("gb-chat-bot-complete", {
         detail: { content: finalContent || finalReasoning || "" },
       }));
-    } catch (e) { /* CustomEvent unavailable */ }
+    } catch (e) {   }
     if (data.suggestions && Array.isArray(data.suggestions) && data.suggestions.length > 0) {
       renderSuggestions(data.suggestions);
     }
     if (data.switchers && Array.isArray(data.switchers) && data.switchers.length > 0) {
-      // The stock socket speaks for the default conversation even while a
-      // parallel pane is mounted — render into the stock strip, not the pane.
       renderBotSwitchers(data.switchers, "tab-default");
     }
   } else if ((data.content && data.content.trim() !== "") || (data.reasoning && data.reasoning.trim() !== "")) {
-    // First visible content: the turn is streaming and the bubble replaces the
-    // spinner, but the turn stays open until the completion frame (#2098).
     if (window.GBTurn) GBTurn.visible();
     if (!ChatState.isStreaming) {
       ChatState.isStreaming = true;
@@ -315,8 +254,6 @@ function processMessage(data) {
         ChatState.pendingToolExec = null;
       }
       addMessage("bot", ChatState.currentStreamingContent, ChatState.streamingMessageId, ChatState.currentReasoning, null, streamMeta);
-      // #2331 — announce stream start once (not per token); a new turn also
-      // resets the per-turn set of tools already announced.
       ChatState._gbAnnouncedTools = null;
       if (!ChatState._gbStreamStartAnnounced) {
         ChatState._gbStreamStartAnnounced = true;

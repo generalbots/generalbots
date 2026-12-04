@@ -1,12 +1,3 @@
-/**
- * [UAT:CANVAS-08] "Crie um ícone de carrinho de compras e exporte em SVG"
- * Steps exercised: (1) the cart icon is drawn from real shapes and the body is
- * selected with its fill shown in the properties panel; (2) the SVG download
- * contains vector paths only, never an embedded bitmap.
- * Step 1's chat generation is LLM-driven; the shapes are drawn with the
- * shipped canvas tools.
- * Drives the real canvas modules (01 pointer tools/selection, 04 exportSvg).
- */
 "use strict";
 
 var env = require("./00_env");
@@ -17,7 +8,6 @@ h.test("[UAT:CANVAS-08] draw and select a cart icon, then export vector SVG", fu
   var ctx = canvasStub.makeCanvas();
   var app = ctx.app;
 
-  // Shopping cart: rectangular basket, two wheels, handle and two bars.
   app.setFillColor("transparent");
   canvasStub.draw(ctx, "rectangle", [20, 10], [80, 35]);
   app.setFillColor("#111111");
@@ -46,7 +36,6 @@ h.test("[UAT:CANVAS-08] draw and select a cart icon, then export vector SVG", fu
     "the properties panel stayed hidden for the selected icon",
   );
 
-  // Step 2 - the file is a real SVG built from the drawn paths.
   app.exportSvg("cart-icon", false);
   var svg = ctx.blobs[ctx.blobs.length - 1];
   h.assert(!!svg && svg.type === "image/svg+xml", "no SVG blob was produced");

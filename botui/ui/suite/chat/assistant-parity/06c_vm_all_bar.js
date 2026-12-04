@@ -1,10 +1,3 @@
-/* Assistant parity — VM-only "allow all" grant bar for classic chat.
- *
- * The assistant stores a broad grant as a /api/consent/permissions row with
- * action_class "vm_all" and app_id "vm:<agent>:<thread>". This module shows
- * those rows above chat's composer and revokes them with DELETE; it never
- * grants a permission itself. The bar is a polite status region.
- */
 "use strict";
 (function () {
   var P = (window.GBChatAssistantParity = window.GBChatAssistantParity || {});
@@ -26,13 +19,13 @@
         var all = window.GBShared.auth.headers();
         Object.keys(all).forEach(function (key) { h[key] = all[key]; });
       }
-    } catch (error) { /* fall through */ }
+    } catch (error) {   }
     try {
       var token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
         (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
         sessionStorage.getItem("gb-access-token") || "";
       if (token) h.Authorization = "Bearer " + token;
-    } catch (error) { /* anonymous chat */ }
+    } catch (error) {   }
     return h;
   }
   function thread() {
@@ -98,7 +91,7 @@
         render();
         return;
       }
-    } catch (error) { /* no manifest: try the endpoint */ }
+    } catch (error) {   }
     if (!force && shownFor === id) { render(); return; }
     fetch("/api/consent/permissions", { cache: "no-store", headers: headers() })
       .then(function (response) { return response.ok ? response.json() : null; })
@@ -109,7 +102,7 @@
         grants = liveFor(rows, id);
         render();
       })
-      .catch(function () { /* the bar keeps its previous state */ });
+      .catch(function () {   });
   }
   function revoke(id, button) {
     if (!id || !button || button.disabled) return;

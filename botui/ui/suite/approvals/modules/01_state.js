@@ -1,8 +1,6 @@
 "use strict";
 if (window.GBAppLifecycle) GBAppLifecycle.begin("approvals");
 
-// English fallbacks for every catalog key used by this app. The driver adds
-// these keys to all 8 locale catalogs; gbT keeps the app readable until then.
 window.GBApprovals = (function () {
   var STRINGS = {
     "approvals-title": "Approvals & e-signature",

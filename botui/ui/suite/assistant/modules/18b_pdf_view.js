@@ -1,16 +1,4 @@
 "use strict";
-/**
- * 18b_pdf_view.js - PDF pages drawn to canvas by the bundled pdf.js
- * (/suite/vendor/pdfjs, pdfjs-dist 6.5.438, Apache-2.0). The library, its
- * worker, character maps, standard fonts and image decoders (wasm) load from
- * the same origin on first use; the file goes in as bytes, not a blob: URL,
- * and no frame or plug-in viewer is involved.
- *
- * F.pdfThumb(box, blob, name) -> Promise: the first page into a card thumbnail.
- * F.pdfView(box, blob, name) -> Promise<{destroy}>: every page in a scrolling
- *   column with zoom (buttons, Ctrl + wheel, Ctrl +/-/0); pages draw as they
- *   come into view. The handle is also `box._pdf` from the first page on.
- */
 (function () {
     var A = window.GBAssistant;
     var F = A.files = A.files || {};
@@ -43,8 +31,6 @@
         });
     }
 
-    /* Draws `page` `cssWidth` CSS pixels wide, sharp on the screen's pixels.
-       Returns pdf.js's render task (`.promise`, `.cancel()`). */
     function draw(page, canvas, cssWidth) {
         var unit = page.getViewport({ scale: 1 });
         var dpr = ratio();
@@ -93,8 +79,8 @@
             var level = box.querySelector(".gb-pdf-level");
             box.querySelector(".gb-pdf-count").textContent = doc.numPages === 1 ? t("1 página", "1 page")
                 : doc.numPages + " " + t("páginas", "pages");
-            var zoom = 0;           /* 0: fit to width */
-            var pages = [];         /* {page, canvas, holder, drawn, task} */
+            var zoom = 0;            
+            var pages = [];          
             var dead = false;
 
             function fitWidth() { return Math.max(120, scroller.clientWidth - 32); }

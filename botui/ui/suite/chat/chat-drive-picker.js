@@ -1,10 +1,3 @@
-/* #1693 — attach files from Drive to a chat turn.
- *
- * The composer's paperclip handles local files. This picker lists the bot's
- * Drive with the same API the Drive app uses, navigates folders, downloads the
- * chosen file as a Blob and hands it to the existing input, so the send path
- * (multi-file payload, staging, preview) is unchanged.
- */
 "use strict";
 
 window.GBDrivePicker = window.GBDrivePicker || (function () {
@@ -232,7 +225,6 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   } else {
     injectButton();
   }
-  // The chat partial can re-render after an app switch.
   document.addEventListener("gb-chat-ready", injectButton);
 
   return { open: open };

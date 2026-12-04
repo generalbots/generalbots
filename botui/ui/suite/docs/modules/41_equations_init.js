@@ -1,8 +1,4 @@
 "use strict";
-/* Docs equation editor (#2483) — wiring and public surface.
- *
- * Loaded after the authoring modules so the legacy #equationBtn handler is
- * redirected to the accessible editor without touching committed modules. */
 (function (window) {
   var NS = (window.DocsEquations = window.DocsEquations || {});
 

@@ -1,8 +1,3 @@
-/**
- * [UAT:GOALS-02] "Create a goal to read 12 books this year"
- * Steps exercised: (1) the goal is created with target 12 and current 0;
- * (2) marking one book done renders 1/12 and the updated percentage.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -39,7 +34,6 @@ h.test("[UAT:GOALS-02] create a 12-book goal and show 1/12 progress", function (
   var ctx = makeGoals();
   h.assert(typeof ctx.app.createKeyResult === "function", "goals CRUD not loaded");
 
-  // Step 1 — target 12, unit expressed in the title, current 0.
   ctx.app.createKeyResult("obj-books", {
     title: "Read 12 books this year",
     target_value: 12,
@@ -53,7 +47,6 @@ h.test("[UAT:GOALS-02] create a 12-book goal and show 1/12 progress", function (
   h.assert(body.target_value === 12, "target is not 12: " + post.opts.body);
   h.assert(body.current_value === 0, "current is not 0: " + post.opts.body);
 
-  // Step 2 — one book done moves the bar to 1/12 (8.33%).
   var html = ctx.app.renderKeyResults([
     { title: "Read 12 books this year", current_value: 1, target_value: 12 },
   ]);

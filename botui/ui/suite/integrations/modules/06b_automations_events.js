@@ -1,8 +1,5 @@
 "use strict";
 
-// Automations delegated events: click/change/submit handlers, the immediate
-// run toggle and the install hook. Split out of 06_automations.js so every
-// module stays under the 450-line limit; behaviour is unchanged.
 
 (function (namespace) {
     var BOUND = false;

@@ -1,13 +1,4 @@
 "use strict";
-/* #2497 — local, vendored Tauri IPC API.
- *
- * The appliance build sets `withGlobalTauri: false`, so the webview no longer
- * exposes `window.GBTAURI`. Tauri v2 still exposes the low-level
- * `window.__TAURI_INTERNALS__` bridge. This module is the single imported
- * surface the suite uses; it wraps that bridge and is loaded locally (never
- * from a CDN) before every other suite script. In a plain browser `available`
- * is false and every call rejects/no-ops, so the web shell keeps working.
- */
 (function (window) {
   var internals = window.__TAURI_INTERNALS__ || null;
 
@@ -18,8 +9,6 @@
     return internals.invoke(command, args || {});
   }
 
-  /* The bridge already knows which window hosts the page; asking through
-     plugin:window|current_window would need a grant no capability gives. */
   function label() {
     var meta = internals && internals.metadata;
     var current = meta && meta.currentWindow && meta.currentWindow.label;

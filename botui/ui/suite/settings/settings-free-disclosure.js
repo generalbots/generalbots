@@ -1,5 +1,4 @@
 "use strict";
-/* Assistant parity: the full free-model notice in Settings > Modelo. */
 (function () {
   function init() {
     var D = window.GBFreeDisclosure;

@@ -1,6 +1,4 @@
 "use strict";
-/* Sheet advanced module: 28_audit_sections — trace and evaluate panels for the
-   local-only formula auditor (#2491). */
 
 (function () {
   var S = window.SheetAuditSections || (window.SheetAuditSections = {});

@@ -1,13 +1,9 @@
 const CAT_MAP = { compute: 'vps-small', gpu: 'gpu-basic', storage: 'storage-50', comms: 'number-local', apps: 'domain-search' };
 
-// ── Product catalogue — dynamically loaded from API ──
-// All prices, specs, and descriptions come from the public, read-only
-// catalogue route (GET /api/catalog/products). `/api/products/*` requires a
-// verified identity and is never used by the storefront (issue #2128).
 
-let CATALOGUE = {};     // Populated by loadCatalogProducts()
-let TLD_PRICES = [];    // Populated from domain-type products
-let PRODUCT_MAP = {};   // All products keyed by sku
+let CATALOGUE = {};      
+let TLD_PRICES = [];     
+let PRODUCT_MAP = {};    
 
 async function loadCatalogProducts() {
   let items;
@@ -15,8 +11,6 @@ async function loadCatalogProducts() {
     const res = await fetch('/api/catalog/products');
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const raw = await res.json();
-    // The public catalogue exposes display fields only and prices as
-    // `price_usd`/`price_cents`; the store renders `price`.
     items = raw.map(p => ({ ...p, price: p.price_usd ?? (p.price_cents || 0) / 100 }));
   } catch(e) {
     console.warn('Catalog API unavailable, using fallback:', e);
@@ -26,11 +20,9 @@ async function loadCatalogProducts() {
     items = getFallbackProducts();
   }
 
-  // Build product map
   PRODUCT_MAP = {};
   for (const item of items) PRODUCT_MAP[item.sku] = item;
 
-  // Build TLD_PRICES from domain products
   TLD_PRICES = items
     .filter(p => p.sku && p.sku.startsWith('domain-') && p.sku !== 'domain-search')
     .map(p => ({
@@ -40,10 +32,8 @@ async function loadCatalogProducts() {
       sku: p.sku
     }));
 
-  // Build CATALOGUE from infrastructure + communication products
   CATALOGUE = buildCatalogue(items);
 
-  // Update store UI if already rendered
   syncStoreFromAPI();
   return items;
 }
@@ -87,7 +77,6 @@ const STORE_ICONS = {
 function buildCatalogue(items) {
   const C = {};
 
-  // Helper: add product group
   function addGroup(skus, group) {
     const plans = skus.map(sku => items.find(p => p.sku === sku)).filter(Boolean);
     if (!plans.length) return;
@@ -109,7 +98,6 @@ function buildCatalogue(items) {
         featured: p.sku === (group.featured || '')
       }))
     };
-    // Aliases
     for (const sku of skus.slice(1)) C[sku] = { alias: skus[0] };
   }
 
@@ -178,7 +166,6 @@ function buildCatalogue(items) {
     featured: 'number-local'
   });
 
-  // Domain search (not a plan group — uses search UI + TLD cards)
   C['domain-search'] = {
     type: 'domain-search',
     tag: 'Domains', icon: STORE_ICONS.domain,
@@ -191,11 +178,9 @@ function buildCatalogue(items) {
   return C;
 }
 
-// ── Sync hardcoded store UI with live API data ──
 function syncStoreFromAPI() {
   if (!Object.keys(PRODUCT_MAP).length) return;
 
-  // 1. Update calculator VPS buttons
   document.querySelectorAll('.calc-vps-btn').forEach(el => {
     const sku = el.dataset.value;
     const p = PRODUCT_MAP[sku];
@@ -216,7 +201,6 @@ function syncStoreFromAPI() {
     }
   });
 
-  // 2. Update calculator GPU buttons
   document.querySelectorAll('.calc-gpu-options .calc-addon-btn').forEach(el => {
     const sku = el.dataset.value || el.querySelector('input')?.value;
     if (!sku || sku === 'none') return;
@@ -228,7 +212,6 @@ function syncStoreFromAPI() {
     if (small) small.textContent = '$' + price;
   });
 
-  // 3. Update calculator storage buttons
   document.querySelectorAll('.calc-storage-options .calc-addon-btn').forEach(el => {
     const input = el.querySelector('input');
     const val = input?.value;
@@ -242,7 +225,6 @@ function syncStoreFromAPI() {
     if (small) small.textContent = '$' + price;
   });
 
-  // 4. Update calculator phone buttons
   document.querySelectorAll('.calc-phone-options .calc-addon-btn').forEach(el => {
     const input = el.querySelector('input');
     const val = input?.value;
@@ -257,7 +239,6 @@ function syncStoreFromAPI() {
     if (small) small.textContent = '$' + price;
   });
 
-  // 5. Update calculator domain buttons
   document.querySelectorAll('.calc-domain-options .calc-addon-btn').forEach(el => {
     const input = el.querySelector('input');
     const ext = input?.value;
@@ -271,17 +252,13 @@ function syncStoreFromAPI() {
     if (small) small.textContent = '$' + monthlyPrice;
   });
 
-  // 6. Update LLM token prices (hardcoded but use product data)
   document.querySelectorAll('.calc-pkg-btn').forEach(btn => {
     const span = btn.querySelector('span');
     if (!span) return;
     const onclick = btn.getAttribute('onclick') || '';
     const match = onclick.match(/selectLLM\([^,]+,[^,]+,[^,]+/);
-    // LLM prices are hardcoded in onclick - we keep them for now since the LLM products
-    // use different pricing tiers than the simple token bundles
   });
 
-  // 7. Update domain TLD cards in store landing
   document.querySelectorAll('.domain-tld-card').forEach(card => {
     const extEl = card.querySelector('.domain-tld-ext');
     const priceEl = card.querySelector('.domain-tld-price strong');
@@ -295,7 +272,6 @@ function syncStoreFromAPI() {
     if (extData) card.onclick = function() { orderDomain(ext); };
   });
 
-  // 8. Update plan cards in store landing
   document.querySelectorAll('.plan-card').forEach(card => {
     const nameEl = card.querySelector('.plan-name');
     const amountEl = card.querySelector('.plan-amount');
@@ -306,17 +282,14 @@ function syncStoreFromAPI() {
     amountEl.textContent = parseFloat(p.price).toFixed(2);
   });
 
-  // 9. Recalc
   if (window.calcUpdate) calcUpdate();
 }
 
-// Keep loadCatalogProducts callable for backward compat
 const catalogApiProducts = [];
 function getCatalogProduct(sku) {
   return PRODUCT_MAP[sku] || null;
 }
 
-// ── Profile recommendations ──
 const PROFILE_RECS = {
   whatsapp: {
     label: 'WhatsApp',
@@ -368,7 +341,6 @@ const PROFILE_RECS = {
   }
 };
 
-// ── Store landing page ──
 const STORE_CATEGORIES = [
   { key: 'compute', icon: STORE_ICONS.vps, name: 'Virtual Machines', desc: 'Linux VPS with NVMe SSD, hourly snapshots, DDoS protection. Starts at $7.99/mo.' },
   { key: 'gpu', icon: STORE_ICONS.gpu, name: 'GPU Computing', desc: 'Dedicated NVIDIA GPUs for AI inference, rendering, and HPC workloads.' },

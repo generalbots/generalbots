@@ -1,7 +1,3 @@
-/* Slides Insert hub — RUNTIME promise-path tests (#2428).
- * All work runs against the shipped hub/placement functions in the shared vm
- * sandbox. captureCall only observes the promise a real method already returns.
- */
 "use strict";
 
 var h = require("./00_harness");

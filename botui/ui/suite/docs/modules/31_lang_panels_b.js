@@ -1,6 +1,4 @@
 "use strict";
-/* Docs language tools — thesaurus, glossary, language/privacy and report
- * panels plus the single delegated event handler (#2484). */
 
 (function () {
   var NS = window.DocsLang;

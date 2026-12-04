@@ -9,12 +9,6 @@ const PosApp = {
         this.loadProducts();
     },
 
-    // #2964 — the live bearer lives in GBSecurity's closure / sessionStorage;
-    // chat-init deliberately purges the legacy `gb_token` localStorage key.
-    // Reading only that stale key sent `Authorization: Bearer null`, which
-    // auth rejected with 401 before the tenant-scoped POS handler ran. The
-    // canonical accessor wins; the legacy key stays only as a fallback for
-    // standalone / older shell contexts.
     authToken() {
         if (typeof window.getGBAccessToken === 'function') {
             return window.getGBAccessToken() || null;

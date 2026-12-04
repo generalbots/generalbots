@@ -1,29 +1,12 @@
-/* #2439 SHELL — laptop keyboard window management (9x, loaded last).
- *
- * Additive module: it never replaces a WindowManager method and never calls
- * window.close() — the browser tab is not ours to close. It binds:
- *   Alt + 1..9            focus the Nth open window (stable open order)
- *   Ctrl + Tab            cycle forward through open windows
- *   Ctrl + Shift + Tab    cycle backward
- *   Escape                close ONLY the focused, non-locked app window
- *   ?                     toggle this help overlay
- * Shortcuts are ignored while the user is typing in a field/editor.
- */
 (function (win, doc) {
   "use strict";
 
-  // Re-executing the file must never add a second keydown listener. When the
-  // WindowManager is not there yet we leave the guard unset so a later load
-  // can still install; without a manager the module is a complete no-op.
   if (win.__GB_WINDOW_KEYBOARD_SHORTCUTS__) return;
   var wm = win.WindowManager;
   if (!wm || (!Array.isArray(wm.openWindows) && typeof wm.listWindows !== "function")) return;
   win.__GB_WINDOW_KEYBOARD_SHORTCUTS__ = true;
 
   var HELP_ID = "gb-window-shortcuts-help";
-  // Chat is the primary surface of the shell; system dialogs are locked
-  // surfaces. Individual windows may also opt out with locked / noClose /
-  // closable:false on their window-data object.
   var LOCKED_IDS = { chat: true, about: true, auth: true, settings: true };
   var TYPING_SELECTOR = ".monaco-editor, .xterm, .ace_editor, [contenteditable]:not([contenteditable='false'])";
 
@@ -109,8 +92,6 @@
   }
 
   function closeFocused(manager) {
-    // Escape leaves fullscreen first — 08_fullscreen.js owns that key in the
-    // capture phase and stops propagation, so normally we never see it here.
     if (typeof manager.fullscreenWindowId === "function" && manager.fullscreenWindowId()) return false;
     var id = manager.activeWindowId;
     if (!id) return false;
@@ -121,7 +102,6 @@
     return true;
   }
 
-  // ── Help overlay ──────────────────────────────────────────────────────
 
   var helpEl = null;
   var helpCloseBtn = null;
@@ -210,8 +190,6 @@
     head.appendChild(title);
     head.appendChild(closeBtn);
 
-    // Only existing catalog keys are used; the English strings are gbT's
-    // fallbacks. Keycap labels are key names, not translatable prose.
     var rows = [
       makeRow("Alt + 1 … 9", "a11y-shortcut-navigate", "Navigate between elements"),
       makeRow("Ctrl + Tab / Ctrl + Shift + Tab", "a11y-shortcut-navigate", "Navigate between elements"),
@@ -253,7 +231,6 @@
     return true;
   }
 
-  // ── Keyboard routing ──────────────────────────────────────────────────
 
   function onKeyDown(e) {
     if (!e || e.defaultPrevented) return;
@@ -286,9 +263,6 @@
     }
   }
 
-  // Bound on window (bubble): other document-level Escape handlers (palette,
-  // menus, fullscreen) run first; if one called preventDefault or stopped
-  // propagation we do not also close the focused app window.
   win.addEventListener("keydown", onKeyDown);
 
   win.GBWindowKeyboardShortcuts = {

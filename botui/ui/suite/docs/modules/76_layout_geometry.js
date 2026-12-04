@@ -1,9 +1,4 @@
 "use strict";
-/* Docs layout preview (#2424), fixed page geometry + line metrics.
- *
- * All measurements are deterministic integers at 96 dpi. No DOM measurement,
- * fonts or renderer are involved: this is a preview model, not the PDF
- * renderer. */
 (function (window) {
   var NS = window.DocsLayout;
   if (!NS) return;
@@ -44,7 +39,6 @@
     return isFinite(n) ? n : fallback;
   }
 
-  /* Resolve the geometry for one page. `pageNumber` drives mirrored margins. */
   NS.resolveGeometry = function (setup, overrides, pageNumber) {
     var base = setup || NS.defaultSetup();
     var g = {};
@@ -108,7 +102,7 @@
     var anchor = item.imageAnchor === "float" ? "float" : "inline";
     var height = typeof item.height === "number" && item.height >= 0
       ? item.height : base * factor;
-    if (anchor === "float") height = 0; // float reserves side space, not vertical flow
+    if (anchor === "float") height = 0;  
     return {
       id: item.id, kind: kind, height: height, anchor: anchor,
       width: geometry ? geometry.columnWidth : 0
@@ -140,7 +134,6 @@
     return built;
   };
 
-  /* Project typed model blocks (when present) into the local line-list. */
   NS.linesFromBlocks = function (blocks) {
     return (blocks || []).map(function (block) {
       var text = "";

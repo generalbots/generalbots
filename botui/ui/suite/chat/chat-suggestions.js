@@ -1,12 +1,9 @@
 function renderSuggestions(suggestions, targetEl) {
-  // Parallel chat tabs each own a suggestions container; the caller passes
-  // the tab's element so a background frame never paints the active pane.
   var suggestionsEl = targetEl || document.getElementById("suggestions");
   if (!suggestionsEl) return;
 
   suggestionsEl.innerHTML = "";
   suggestionsEl.classList.add("has-bot-suggestions");
-  // #2349 — the suggestion rail is the empty state when the bot ships one.
   if (typeof hideChatEmptyState === "function") hideChatEmptyState();
 
   suggestions.forEach(function (suggestion) {
@@ -16,9 +13,6 @@ function renderSuggestions(suggestions, targetEl) {
 
     chip.onclick = (function (sugg) {
       return function () {
-        // Silence the old per-click noise so the suggestion rail never spams the
-        // console in production (#2351 §1). Tool-exec debugging, when needed, is
-        // gated behind a flag that is never set by default and never logs PII.
         if (window.__GB_DEBUG_SUGGESTIONS__) {
           console.debug("[SUGGESTION] Clicked:", sugg.text);
           if (sugg.action) console.debug("[SUGGESTION] Action:", sugg.action);
@@ -30,14 +24,11 @@ var actionData = typeof sugg.action === "string"
 : sugg.action;
 
 if (actionData.type === "invoke_tool") {
-// TOOL_EXEC (message_type 6) only carries the tool name; a tool that
-// declares parameters needs a normal turn so the model can ask for them.
 if (actionData.prompt_for_params ||
     (Array.isArray(actionData.params) && actionData.params.length)) {
   window.sendMessage(sugg.text);
   return;
 }
-// Check if WebSocket is available
 if (ChatState.ws && ChatState.ws.readyState === WebSocket.OPEN) {
 var toolExecContext = {
   tool_name: actionData.tool,
@@ -64,12 +55,10 @@ timestamp: new Date().toISOString(),
 };
 ChatState.ws.send(JSON.stringify(msg));
 } else {
-// Fallback: send as regular message if WS not available
 window.sendMessage(sugg.text);
 }
 return;
 } else if (actionData.type === "switch_context" && actionData.switcher) {
-// #1753 — mutate THIS tab's switcher set (stock tab keeps ChatState's).
 var switcherSet = typeof activeSwitcherSet === "function"
   ? activeSwitcherSet()
   : ChatState.activeSwitchers;

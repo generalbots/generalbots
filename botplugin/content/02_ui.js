@@ -1,5 +1,3 @@
-/* General Bots content script — module 2/5: WhatsApp UI and control panel
-   Split from botplugin/content.js for #1731. Loaded second by manifest.json. */
 (function () {
   "use strict";
 

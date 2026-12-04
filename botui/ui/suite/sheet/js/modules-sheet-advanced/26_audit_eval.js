@@ -1,8 +1,4 @@
 "use strict";
-/* Sheet advanced module: 26_audit_eval — bounded, local-only formula stepper (#2491).
-   Evaluates the common operators/functions over in-memory cell values. It records
-   one step per AST node with source offsets, so the UI can highlight the active
-   sub-expression. It deliberately does NOT mirror the server calc engine. */
 
 (function () {
   var MAX_TOKENS = 1600;

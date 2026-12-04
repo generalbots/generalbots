@@ -1,6 +1,3 @@
-/* Drive Module v2.1 — 09 AI Assistant panel
- * Floating chat with the Drive AI (POST /api/files/ai/chat), optionally
- * scoped to a selected file. Exposed as window.DriveAI. */
 "use strict";
 
 let aiPanel = null;

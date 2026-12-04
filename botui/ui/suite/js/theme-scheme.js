@@ -1,4 +1,3 @@
-/* Theme scheme: luminance + token bridge. Owner writes data-theme. */
 (function (window) {
   "use strict";
 
@@ -20,8 +19,6 @@ function backgroundLuminanceIsDark() {
     rootStyle.getPropertyValue("--bg").trim() || rootStyle.getPropertyValue("--bg-primary").trim());
 }
 
-// #2933 — the bridge caches the scheme from its one pre-write read, so the
-// owner's pinned post-write sync call is write-only. The cold read runs at boot.
 var gbSchemeSnapshot = null;
 function syncColorScheme() {
   if (gbSchemeSnapshot === null) gbSchemeSnapshot = backgroundLuminanceIsDark() ? "dark" : "light";
@@ -79,8 +76,6 @@ function toCssColor(value, fallback) {
   return parseHsl(normalized) ? `hsl(${normalized})` : normalized;
 }
 
-// Foregrounds are token references, never baked-in colours: the identity
-// palette owns the exact neutral and resolves per theme at paint time.
 const FG_ON_LIGHT = "var(--id-paper)";
 const FG_ON_DARK = "var(--id-surface-solid)";
 function getContrastYIQ(hexcolor) {
@@ -94,12 +89,9 @@ function getContrastYIQ(hexcolor) {
   return (r * 299 + g * 587 + b * 114) / 1000 >= 128 ? FG_ON_LIGHT : FG_ON_DARK;
 }
 
-/* Publish both token vocabularies as inline root variables. */
 function bridge(themeId, themeName, onDone) {
   const rootStyle = getComputedStyle(document.documentElement);
   const cssVar = (name) => rootStyle.getPropertyValue(name).trim();
-  // Fallbacks are token references: every theme supplies these tokens, and a
-  // missing one resolves from the identity palette instead of a baked colour.
   const primary = cssVar("--primary") || cssVar("--id-accent") || cssVar("--palette-3b82f6");
   const background = cssVar("--background") || cssVar("--id-paper");
   const foreground = cssVar("--foreground") || cssVar("--id-ink");
@@ -135,7 +127,6 @@ function bridge(themeId, themeName, onDone) {
   };
   vars["--background"] = background;
   vars["--foreground"] = foreground;
-  // #2933 — one write phase; the cached scheme came from the pre-write reads.
   gbSchemeSnapshot = isDarkFromValues(background, bgColor) ? "dark" : "light";
   document.documentElement.setAttribute("data-color-scheme", gbSchemeSnapshot);
   Object.keys(vars).forEach((key) => document.documentElement.style.setProperty(key, vars[key]));

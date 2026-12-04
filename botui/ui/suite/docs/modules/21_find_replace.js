@@ -1,7 +1,4 @@
 "use strict";
-/* Single advanced find/replace dialog (#2485): regex, whole word, match case,
- * style/format filter, scope selector, preview and one undo step. The document
- * is only mutated after the candidate HTML passes schema validation. */
 
 (function () {
   var NS = window.DocsNav;

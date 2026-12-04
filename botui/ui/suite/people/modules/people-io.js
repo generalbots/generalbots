@@ -23,10 +23,6 @@
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
 
-    /* #3118 — the export used to serialise `state.contacts`, i.e. whatever the
-     * browser had already loaded (the first 50 rows) with a 6-column layout and
-     * no filter but the name box. It now asks the server for every matching
-     * row, streaming the download with the caller's token. */
     function exportParameters() {
         const params = contactsQuery ? contactsQuery() : new URLSearchParams();
         if (state.activeLetter && state.activeLetter !== "all") {

@@ -1,6 +1,4 @@
 "use strict";
-/* Alt-Tab window switcher for the desktop (#1155 multitasking).
-   Cycles through open windows with a preview overlay. */
 
 const AltTab = (() => {
   let active = false;

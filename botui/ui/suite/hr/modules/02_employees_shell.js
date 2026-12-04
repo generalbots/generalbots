@@ -1,4 +1,3 @@
-/* HR app — module 2/6: shell, employees and tab loading (split from hr/hr.js for #1731) */
 
 (function (app) {
 'use strict';
@@ -7,7 +6,6 @@ const { fetchApi, nameParts, esc, openModal, closeModal, showFeedback } = app;
 let currentTab = 'employees';
 let employeesData = [];
 
-// Linked lazily — provided by later modules, resolved on first call.
 const loadPayroll = (...args) => app.loadPayroll(...args);
 const loadBenefits = (...args) => app.loadBenefits(...args);
 const loadTraining = (...args) => app.loadTraining(...args);
@@ -30,11 +28,6 @@ loadStats();
 loadTab(currentTab);
 }
 
-// #1205/#1211 — row actions used inline `onclick="editEmployee(...)"` but
-// those functions live inside this IIFE, so the handlers were never
-// reachable (dead buttons), and one-shot DOMContentLoaded bindings are lost
-// when the app is re-injected via HTMX. Delegate one listener on the
-// document, guarded by a marker so repeated injections do not stack it.
 function setupDelegation() {
 if (document.body.dataset.hrDelegated === '1') return;
 document.body.dataset.hrDelegated = '1';
@@ -105,7 +98,7 @@ async function loadStats() {
     set('hr-stat-turnover', emps.length ? ((emps.filter(e => (e.status || '') === 'terminated').length / emps.length) * 100).toFixed(0) + '%' : '0%');
     set('hrOpenPositions', openReqs);
     set('hrUpdated', gbFormatDateTime(new Date()));
-  } catch (e) { /* non-fatal */ }
+  } catch (e) {   }
 }
 
 async function loadTab(tab) {
@@ -224,7 +217,6 @@ console.error('Save failed', err);
 }
 
 function terminateEmployee(id) {
-// #2297 — themed confirm instead of the blocking native dialog.
 GBModal.confirm('Are you sure you want to terminate this employee?', async function () {
 const emp = employeesData.find(e => e.id === id);
 if (!emp) return;

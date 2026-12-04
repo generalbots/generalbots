@@ -1,4 +1,3 @@
-/* Handoff app — module 5/5: helpers and boot (split from handoff/handoff.js for #1731) */
 
 (function (app) {
 'use strict';

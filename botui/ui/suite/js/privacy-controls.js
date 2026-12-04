@@ -1,8 +1,3 @@
-/* Privacy controls (local-only).
- * This build has NO outbound telemetry, analytics, or crash reporting.
- * Chat history, memory and settings stay on the device. The legacy
- * telemetry fields are kept hard-wired to false so old settings, tests and
- * callers cannot re-enable a sender that no longer exists. */
 "use strict";
 
 (function () {
@@ -26,8 +21,6 @@
     } catch (e) {
       settings = Object.assign({}, defaults);
     }
-    // Hard invariant: no telemetry, even if local storage was edited or a
-    // previous build saved an opt-in.
     settings.telemetry_enabled = false;
     settings.share_usage_stats = false;
     settings.crash_reports = false;
@@ -52,7 +45,6 @@
   }
 
   function clearAllUserData() {
-    // #2297 — themed confirm; clearUserDataNow does the deletion.
     GBModal.confirm(
       "This will permanently delete ALL your local data including chat history, memory, settings, and cached files. This cannot be undone. Continue?",
       clearUserDataNow
@@ -88,7 +80,6 @@
     function toggle(id, label, description, checked) {
       return '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #1e293b;">'
         + '<div><div style="color:#f8fafc;font-size:14px;">' + label + '</div><div style="color:#64748b;font-size:12px;">' + description + '</div></div>'
-        // #2325 — the visible track stays 24px tall; the label AND checkbox are 44x44 hit targets.
         + '<label style="position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;width:44px;height:44px;cursor:pointer;">'
         + '<input type="checkbox" id="' + id + '" ' + (checked ? 'checked' : '') + ' style="position:absolute;inset:0;opacity:0;width:44px;height:44px;margin:0;cursor:pointer;">'
         + '<span style="display:block;width:44px;height:24px;background:' + (checked ? '#3b82f6' : '#334155') + ';border-radius:12px;transition:background 0.3s;pointer-events:none;"></span>'

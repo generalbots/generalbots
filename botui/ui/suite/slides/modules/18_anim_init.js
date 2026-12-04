@@ -1,7 +1,4 @@
 "use strict";
-/* Slides animation/transition — bootstrap (#2431).
- * Adds two toolbar entry points without replacing the committed Insert hub or
- * the existing htmx animation/transition buttons. */
 
 (function (window) {
   var A = window.SlidesAnimation;

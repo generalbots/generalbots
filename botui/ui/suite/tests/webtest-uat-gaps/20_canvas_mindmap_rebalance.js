@@ -1,12 +1,3 @@
-/**
- * [UAT:CANVAS-09] "Desenhe um mapa mental com 6 ramos sobre marketing digital"
- * Steps exercised: (1) a central node with six labelled branches and six
- * connectors is drawn with the real tools; (2) a seventh branch is added and
- * all branches/connectors are rebalanced through the real property editor,
- * with state assertions that no two branch boxes overlap and the centre is intact.
- * Drives real canvas modules 01 (pointer tools) and 03 (updateElementProperty)
- * with the shared canvas stub.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -31,7 +22,6 @@ h.test("[UAT:CANVAS-09] draw six mind-map branches and rebalance after adding a 
     return { x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) };
   }
 
-  // Step 1 - central node plus six labelled branches, each with a connector.
   app.setFillColor("#fef3c7");
   canvasStub.draw(ctx, "ellipse", [cx - 10, cy - 8], [cx + 10, cy + 8]);
   canvasStub.draw(ctx, "text", [cx - 14, cy], [cx - 14, cy]);
@@ -54,7 +44,6 @@ h.test("[UAT:CANVAS-09] draw six mind-map branches and rebalance after adding a 
   var centre = app.elements.filter(function (el) { return el.type === "ellipse"; })[0];
   h.assert(!!centre && centre.x === cx - 10 && centre.y === cy - 8, "central node is missing");
 
-  // Add a seventh branch, then rebalance all seven evenly with the real editor.
   app.setFillColor("#dbeafe");
   canvasStub.draw(ctx, "rectangle", [100, 5], [122, 17]);
   app.setStrokeColor("#1e3a8a");

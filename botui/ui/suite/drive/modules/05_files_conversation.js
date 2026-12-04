@@ -1,14 +1,3 @@
-/* Drive parity with the gbgov assistant shell: conversation-aware files.
- *
- * Two surfaces the classic Drive did not have:
- *   1. "Conversations" — files the assistant saved under
- *      <bot>.gbdrive/conversations/<folder>/, grouped per conversation.
- *   2. "Attachments" — files attached to chat messages, gathered from the
- *      generic chat-history API and deduplicated by their Drive path.
- *
- * Only endpoints already present in main are used (/api/files/list and
- * /api/chat/history/sessions). No assistant/ or gbgov-only API is required.
- */
 "use strict";
 
 var DRIVE_CONV_FOLDER_LIMIT = 80;
@@ -30,8 +19,6 @@ function driveParityBot() {
     return window.__INITIAL_BOT_NAME__ || "default";
 }
 
-// A local:home bucket is a filesystem alias, not an S3 bucket; never send it
-// to the object-store listing the conversation folders live in.
 function driveParityBucket() {
     var bucket = getEffectiveBucket();
     return bucket && !parseLocalBucket(bucket) ? bucket : "";
@@ -60,8 +47,6 @@ function driveChatRequest(path) {
     });
 }
 
-// Older folder names are a title slug, sometimes suffixed with an 8-hex
-// conversation id. Strip the id and turn the slug back into readable words.
 function driveConversationTitle(folder) {
     var name = String(folder || "")
         .replace(/-[0-9a-f]{8}$/i, "")
@@ -161,8 +146,6 @@ async function loadConversationFilesTab() {
     }
 }
 
-// Collect attachments from the authenticated user's recent chat history. One
-// unreadable conversation is skipped; it must never blank out the whole list.
 async function fetchDriveChatAttachments() {
     var bot = driveParityBot();
     var sessionsData = await driveChatRequest("/api/chat/history/sessions?limit=50&bot_name=" + encodeURIComponent(bot));
@@ -231,8 +214,6 @@ async function loadChatAttachmentsTab() {
     }
 }
 
-// Inbox attachments are resolved by the chat preview endpoint, not by the
-// generic files download-binary used for regular Drive rows.
 async function downloadDriveAttachment(name) {
     try {
         var token = localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token");
@@ -260,8 +241,6 @@ async function downloadDriveAttachment(name) {
     }
 }
 
-// Inbox rows must not be opened through /api/files/download-inline, which
-// cannot resolve the bot's inbox layout; download them instead.
 document.addEventListener("dblclick", function (event) {
     var row = event.target && event.target.closest ? event.target.closest('[data-drive-attachment="1"]') : null;
     if (!row) return;

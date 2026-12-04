@@ -1,9 +1,4 @@
 "use strict";
-/* Advanced charting — local SVG overlay integration (#2490).
- * These charts are renderings of chart definitions held in the browser. They
- * are explicitly labelled local only: no XLSX chart-part round trip, PDF/PNG
- * export, server named range or print parity is implied.
- */
 
 (function () {
   const S = window.SheetChartingSvg;

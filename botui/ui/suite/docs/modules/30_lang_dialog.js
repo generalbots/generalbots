@@ -1,7 +1,4 @@
 "use strict";
-/* Docs language tools — accessible dialog shell (#2484).
- * role=dialog + aria-modal, tablist/tabpanel, focus trap, Esc, focus restore
- * and a polite live status region. */
 
 (function () {
   var NS = window.DocsLang;

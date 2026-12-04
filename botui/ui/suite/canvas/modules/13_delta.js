@@ -1,9 +1,4 @@
 "use strict";
-/* #2172/#2175 — apply gb-doc-delta/v1 shape ops to canvas.
-   The app paints `elements` onto a 2D <canvas>. The old handler appended SVG
-   nodes to #canvas-bg-svg (a plain div), so nothing appeared (#2191). The
-   state object is also replaced by the export API, so read/write elements
-   through the public getCanvasElements/setCanvasElements accessors. */
 (function () {
   var SHAPES = {
     rect: "rectangle",

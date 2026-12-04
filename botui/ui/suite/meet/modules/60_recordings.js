@@ -1,7 +1,3 @@
-/* Meet — meeting recording (capture, upload) and recordings panel.
- * #3049: Record only created a server row; nothing captured audio, Stop marked
- * the row ready over a missing object, and Transcribe was a debug log. The room
- * now records the mixed audio, uploads it after Stop, and transcribes it. */
 (function () {
     "use strict";
 
@@ -18,8 +14,6 @@
         audioContext: null
     };
     function t(key, fallback, params) {
-        // #3049 — this local wrapper dropped the params, so a message with a
-        // placeholder rendered it literally ("Transcription failed: { $error }").
         return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
     }
     function accessToken() {
@@ -71,8 +65,6 @@
         return (h > 0 ? pad(h) + ":" : "") + pad(m) + ":" + pad(s);
     }
 
-    /** Visible status line in the recordings panel; `showNotification` is only a
-     * debug log in this app, so the note is the evidence the user can read. */
     function announce(message) {
         var header = document.querySelector("#recordings-panel .recordings-panel-header");
         var note = header && header.querySelector(".recordings-note");
@@ -107,9 +99,6 @@
         clearInterval(recording.timerInterval);
         recording.timerInterval = null;
     }
-    // Audio capture: the local microphone plus every remote participant tile.
-    // Remote tiles stay audible (their source also feeds the speakers); only the
-    // mix goes to the recorder.
     function closeContext(context) {
         if (!context) return;
         try { context.close(); } catch (e) { console.warn("Meet: close audio context", e); }
@@ -276,8 +265,6 @@
         }
         if (!recording.active) {
             try {
-                // The server takes the room from the URL; the body only carries
-                // the options (the client knows the code, not the room UUID).
                 var result = await apiFetch(roomPath("/recording/start"), {
                     method: "POST",
                     body: JSON.stringify({ enable_transcription: true, transcription_language: "en-US" })
@@ -364,7 +351,6 @@
             return;
         }
         try { win.opener = null; } catch (e) { if (window.gbLogError) gbLogError(e, "playRecording"); }
-        // Build the player with DOM APIs: the URL never becomes markup (#2340).
         win.document.title = t("meet-recording", "Recording");
         var video = win.document.createElement("video");
         video.src = mediaUrl(recordingId, false);
@@ -418,8 +404,6 @@
             });
     };
 
-    // The Transcribe button in the room header is markup owned by the template;
-    // bind it by delegation so a re-injected room keeps the behaviour.
     document.addEventListener("click", function (event) {
         var button = event.target && event.target.closest ? event.target.closest("#transcribe-btn") : null;
         if (!button) return;
@@ -433,8 +417,6 @@
         });
     });
 
-    // Close an in-flight recording when leaving the room, so the room is not
-    // left with a `recording` row that blocks the next attempt.
     var _origLeaveRoom = window.leaveRoom;
     window.leaveRoom = function () {
         if (recording.active && recording.recordingId) {

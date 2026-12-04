@@ -1,16 +1,7 @@
-/**
- * #2707 — runtime proof that both chat UIs fail closed when GBSanitize is
- * missing. Unlike the source-string checks, this module EXECUTES the render
- * paths in a Node vm with a minimal DOM shim and real XSS payloads, asserting
- * that no payload is ever assigned as raw HTML to innerHTML.
- *
- * Run with: node botui/ui/suite/tests/webtest_gb7.js
- */
 "use strict";
 
 const { test, assert, loadScript } = require("./00_harness");
 
-// XSS payloads that must never become executable markup in a chat bubble.
 const PAYLOADS = [
   '<img src=x onerror="window.__XSS__=1">',
   '<script>window.__XSS__=1</script>',
@@ -29,8 +20,6 @@ function escapeText(value) {
     .replace(/'/g, "&#39;");
 }
 
-// Small DOM stand-in: enough for appendToContainer + escapeHtml. textContent
-// mirrors the browser by producing escaped HTML, so raw tags are detectable.
 function FakeEl(tag) {
   this.tagName = String(tag || "div").toUpperCase();
   this.children = [];

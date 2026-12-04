@@ -1,8 +1,5 @@
-#!/usr/bin/env node
 "use strict";
 
-// Offline regression for the calendar invitation producer. The module is
-// loaded in a VM with stubbed window/fetch so no server or browser is needed.
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");

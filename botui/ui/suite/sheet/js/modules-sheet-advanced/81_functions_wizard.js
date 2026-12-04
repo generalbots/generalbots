@@ -1,6 +1,4 @@
 "use strict";
-/* Issue #2434 - function wizard: category browser, search, signature, argument
- * form, live preview and insert-into-formula-bar. No window.prompt. */
 (function () {
   var C = window.SheetFunctionsCatalog;
   var E = window.SheetFormulaErrors;

@@ -1,15 +1,9 @@
-/* Vibe Agents sidebar — split from vibe/vibe-agents.js for #1731 */
 
 "use strict";
 
-/* ------------------------------------------------- project info + delete */
 
-// Project information dialog: shows the registry record (kind, env, repo,
-// status, timestamps) and offers Delete. Rendered as a floating tool window
-// when the desktop shell is present, else a simple fixed panel.
 var _projectInfoTarget = null;
 
-// Formats a token count with thousands separators (e.g. 12,345).
 function fmtTokens(n) {
     n = Number(n || 0);
     return n.toLocaleString ? gbFormatNumber(n, {}, "en-US") : String(n);
@@ -67,8 +61,6 @@ function projectInfoHtml(p) {
     );
 }
 
-// Fetches the project run history (tokens + runs) and fills the Properties
-// window placeholders when it is open.
 function loadProjectInfoStats(p) {
     var id = (p && (p.project_id || p.id)) || "";
     if (!id || typeof vibeAuthFetch !== "function") return;
@@ -130,10 +122,6 @@ function loadProjectInfoStats(p) {
         });
 }
 
-// Render the project-info body into a host element (desktop tool window or
-// floating panel) and wire its actions. Does NOT depend on the VibeDialogs
-// registry: Properties must open even when scripts race and the 'project'
-// builder was never registered.
 function renderProjectInfoHost(host, p, closeFn) {
     if (!host) return false;
     host.innerHTML = projectInfoHtml(p);
@@ -150,8 +138,6 @@ function renderProjectInfoHost(host, p, closeFn) {
 
 function noop() {}
 
-// The target project for Properties: the clicked one, else the selected one;
-// never a bare id — carry the project_type so the dialog and gating agree.
 function projectInfoTarget(p) {
     if (p) return p;
     var id =
@@ -179,9 +165,6 @@ function showProjectInfo(p) {
     var target = projectInfoTarget(p);
     if (!target) return;
     _projectInfoTarget = target;
-    // Prefer a real desktop tool window on the WindowManager (works whether
-    // or not VibeDialogs registered the 'project' builder). Pinned to the
-    // top of the workspace ("lá em cima") instead of below the Vibe bar.
     var wm = window.WindowManager;
     if (wm && typeof wm.openToolWindowBody === "function") {
         var wmBody = wm.openToolWindowBody("vibe-tool-project", "Project Info", {
@@ -201,8 +184,6 @@ function showProjectInfo(p) {
             return;
         }
     }
-    // Isolated fallback: floating panel appended to the document body,
-    // pinned near the top as well.
     var float = document.createElement("div");
     float.className = "vibe-dialog vibe-dialog-float vibe-dialog-host-project";
     float.style.cssText =
@@ -212,10 +193,6 @@ function showProjectInfo(p) {
     document.body.appendChild(float);
 }
 
-// Register the project-info builder once so VibeDialogs.open("project") also
-// has a target; it renders whatever project was last clicked (or the selected
-// one). vibe-agents.js loads before vibe-dialogs.js, so defer until the
-// registry exists (DOMContentLoaded is late enough in the same partial).
 function registerProjectInfoDialog() {
     if (!window.VibeDialogs || !window.VibeDialogs.register) return false;
     window.VibeDialogs.register("project", {
@@ -232,10 +209,6 @@ function registerProjectInfoDialog() {
     });
     return true;
 }
-// vibe-agents.js parses before vibe-dialogs.js in the same partial, and the
-// partial is injected via HTMX into an already-complete document (where
-// DOMContentLoaded never fires again), so a plain readyState check is not
-// enough. Poll briefly until VibeDialogs exists with its fresh registry.
 (function () {
     var tries = 0;
     function tryRegister() {

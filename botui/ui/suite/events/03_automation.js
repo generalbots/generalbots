@@ -1,5 +1,4 @@
 "use strict";
-/* Issue #2503 — suite automation consuming the native queue (push, no polling). */
 (function (window) {
   "use strict";
   var NS = window.GBEvents;
@@ -12,8 +11,6 @@
     event_type: contract.canonical("sheet.exported")
   };
 
-  // One log <li> is appended per native reaction, so the log is the live
-  // reaction count in both the simulation and the WebSocket transport.
   function reactionCount() {
     var list = document.getElementById("events-automation-log");
     return list ? list.children.length : 0;
@@ -31,8 +28,6 @@
         id: envelope.event_id
       });
     list.appendChild(item);
-    // The live socket delivers envelopes asynchronously, after the click
-    // handler has already called setStatus(); refresh on each reaction too.
     setStatus();
   }
 

@@ -1,7 +1,5 @@
 "use strict";
 
-// Calculator app interaction (suite/calculator): keypad clicks, keyboard
-// input, memory actions, tab switching and converter events.
 
 (function (app) {
   function root() {
@@ -29,7 +27,6 @@
         return;
       }
     } else if (value === "±") {
-      // Toggle the sign of the final number in the expression.
       var match = expr.match(/(\d+\.?\d*)$/);
       if (match) {
         var start = expr.length - match[1].length;
@@ -53,7 +50,6 @@
       : app.state.expr;
     if (!text || !navigator.clipboard) return;
     navigator.clipboard.writeText(text).catch(function (err) {
-      /* Best-effort clipboard copy; browsers may block it outside a user gesture. */
       console.debug("[gb-calculator] Clipboard copy failed:", err);
     });
   }
@@ -77,7 +73,7 @@
           var value = engine.evaluate(app.state.expr || "0", { angle: app.state.angle });
           var sign = action === "mplus" ? 1 : -1;
           app.state.memory = Number(app.state.memory) + sign * value;
-        } catch (e) { /* keep previous memory */ }
+        } catch (e) {   }
         break;
       default:
         break;
@@ -177,8 +173,6 @@
         !"0123456789+-*/.()%^!".includes(e.key) &&
         !/[a-zπ]/i.test(e.key)
       ) {
-        // Allow digits/operators and letters (function and constant names);
-        // unknown names are rejected by the engine at evaluation time.
         e.preventDefault();
       }
     });

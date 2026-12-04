@@ -1,8 +1,4 @@
 "use strict";
-/* Sheets data connectivity (#2492) - scheduled refresh preview, cached
- * snapshots, offline/stale marker and refresh audit. window.SheetConnectRefresh.
- * No cron is registered and no notification is delivered: both are simulated
- * first-class state in the local workbook preview. */
 
 (function () {
   var C = window.SheetConnectCore;

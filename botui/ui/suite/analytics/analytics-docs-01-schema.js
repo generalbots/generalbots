@@ -1,49 +1,5 @@
 "use strict";
 
-/**
- * Document analytics schema (#2507). Shared by the template, model, renderer,
- * CSV writer and controller modules. API contract for the backend:
- *
- *   GET /api/analytics/documents/summary
- *       ?from=<ISO>&to=<ISO>&range=<24h|7d|30d|90d>
- *       &tenant=<id>&workspace=<id>&department=<id>
- *
- *   {
- *     "generatedAt": "2026-11-19T10:00:00Z",
- *     "scopes": { "tenants": [], "workspaces": [], "departments": [] },
- *     "sections": {
- *       "adoption": {
- *         "activeUsers": [{ "app": "Docs", "workspace": "Sales", "count": 12 }],
- *         "docActivity": [{ "activity": "created", "count": 12 }],
- *         "featureUsage": [{ "feature": "review", "count": 5 }]
- *       },
- *       "process": {
- *         "reviewCycle": [{ "period": "2026-Q3", "p50": 4, "p90": 30 }],
- *         "approvalSla": [{ "period": "2026-Q3", "compliance": 92, "pending": 3 }],
- *         "pendingAgeing": [{ "bucket": "8-30d", "count": 4 }],
- *         "rejectionRate": [{ "period": "2026-Q3", "rate": 2.1 }]
- *       },
- *       "risk": {
- *         "exportsByClassification": [{ "classification": "Confidential", "count": 3 }],
- *         "externalShares": [{ "classification": "Public", "count": 1 }],
- *         "accessAnomalies": [{ "status": "anomaly", "count": 1 }],
- *         "retention": [{ "status": "past-retention", "count": 2 }]
- *       },
- *       "content": {
- *         "storageByType": [{ "type": "document", "bytes": 1048576 }],
- *         "storageByWorkspace": [{ "workspace": "Sales", "bytes": 1048576 }],
- *         "storageByOwner": [{ "ownerBand": "1-5", "bytes": 1048576 }],
- *         "duplicates": [{ "scope": "Sales", "count": 4 }],
- *         "staleDocuments": [{ "bucket": "180d+", "count": 5 }],
- *         "templateReuse": [{ "template": "contract", "count": 9 }]
- *       }
- *     }
- *   }
- *
- * The backend owns aggregation, role scoping and the freshness timestamp.
- * This module never invents values: missing or malformed sections render the
- * explicit "no data available" state.
- */
 (function () {
     var ns = (window.AnalyticsDocs = window.AnalyticsDocs || {});
 
@@ -247,11 +203,6 @@
     var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
     var DOCUMENT_RE = /\.(docx?|xlsx?|pptx?|pdf|odt|ods|odp)$/i;
 
-    /**
-     * Dimension labels are categories, never document titles or identities.
-     * Anything that looks like an e-mail or a file name is replaced before it
-     * reaches the DOM or the CSV.
-     */
     ns.safeLabel = function (value) {
         var text = String(value == null ? "" : value).trim();
         if (!text) return tr("analytics-docs-value-none", "Not specified");

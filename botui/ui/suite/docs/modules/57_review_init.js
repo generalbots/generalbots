@@ -1,9 +1,4 @@
 "use strict";
-/* Docs enterprise review workflow (#2425), boot wiring.
- *
- * Only event delegation and initial state hydration. All review logic lives in
- * the model/UI modules above; nothing here restarts a server or persists
- * anything outside document-scoped localStorage. */
 (function (window) {
   var NS = window.DocsReview;
   if (!NS) return;

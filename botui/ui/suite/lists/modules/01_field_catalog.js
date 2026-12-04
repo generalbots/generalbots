@@ -1,13 +1,4 @@
 "use strict";
-/* #2537 - static, local field catalog for structured audience segments.
-   Wire contract (shared with the backend resolver):
-     Segment = { match: "all" | "any", groups: Node[] }
-     Node    = Condition | Group
-     Condition = { field: <id below>, op: <op id below>, value: string|number }
-     Group     = { match: "all" | "any", groups: Node[] }   // recursive, max depth 3
-   Field ids and operator ids are stable API values; only labels are localized.
-   Consent fields are per-channel: consent_email, consent_sms, consent_push,
-   consent_whatsapp with values opted_in | opted_out | unknown. */
 (function (global) {
   var ns = global.GBSegments;
   if (!ns) return;

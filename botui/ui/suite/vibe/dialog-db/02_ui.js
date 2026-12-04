@@ -1,4 +1,3 @@
-/* Vibe Schema dialog — split from vibe/vibe-dialog-db.js for #1731 */
 (function (D) {
     "use strict";
     var M = D.__db;
@@ -7,7 +6,6 @@
         var box = document.createElement("div");
         box.className = "vibe-dialog-sidebar";
 
-        // #1386 — environment selector (production database vs `_dev` twin).
         var envWrap = D.el("div", "vibe-sql-bar");
         envWrap.style.padding = "6px";
         var envSel = D.el("select", "vibe-input");
@@ -16,9 +14,6 @@
         envSel.innerHTML =
             '<option value="production">production</option>' +
             '<option value="dev">dev (_dev twin)</option>';
-        // #1448 — persist the environment choice so a reopen keeps the twin
-        // the user was working in, and the active database is obvious from
-        // the table label ("dev database (_dev twin)" vs "production database").
         try {
             var savedEnv = localStorage.getItem("gb-vibe-db-env");
             if (savedEnv === "dev" || savedEnv === "production") {
@@ -65,8 +60,6 @@
         var toolbar = D.el("div", "vibe-dialog-toolbar");
         var label = D.el("span", "vibe-status info", "no table selected");
         label.id = "vibeDbTableLabel";
-        // #1386b — persistent context chip: the connected database is always
-        // visible, so grid edits can never be mistaken for another project's.
         var ctx = D.el("span", "vibe-status info");
         ctx.id = "vibeDbCtx";
         ctx.style.marginLeft = "10px";

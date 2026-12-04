@@ -1,4 +1,3 @@
-/* Meet — in-room chat, reactions and the call timer. */
 (function () {
     "use strict";
     var M = window.GBMeetInternal;

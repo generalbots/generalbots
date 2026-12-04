@@ -1,16 +1,3 @@
-/**
- * [UAT:CANVAS-02] "Design a landing page mockup and give me a .fig file"
- * Steps exercised: (1) a framed landing-page mockup is drawn with the real
- * frame/rectangle/text tools and split across two real layers; (2) the design
- * is exported through the shipped design-file (JSON) path — a structured
- * document, not a renamed image — and re-imported, restoring frames/layers.
- *
- * The binary .fig writer itself lives botserver-side (canvas.export command),
- * so offline it is the shipped design-file round-trip that is exercised:
- * frame draw -> structured export -> re-import restores frames and layers.
- * Drives real canvas modules 01 (pointer tools), 03 (addLayer) and
- * 04 (doExport/setCanvasElements) with the shared canvas stub.
- */
 "use strict";
 
 var env = require("./00_env");
@@ -26,7 +13,6 @@ h.test("[UAT:CANVAS-02] frame a landing page, export a structured design file an
   });
   var app = ctx.app;
 
-  // Step 1 - frames and blocks drawn through the real pointer handlers.
   app.setFillColor("#f8fafc");
   canvasStub.draw(ctx, "frame", [5, 5], [115, 30]);
   canvasStub.draw(ctx, "frame", [5, 40], [115, 70]);
@@ -49,7 +35,6 @@ h.test("[UAT:CANVAS-02] frame a landing page, export a structured design file an
   h.assert(layerIds.indexOf("layer_1") !== -1 && layerIds.indexOf("layer_2") !== -1,
     "blocks were not split across the two layers");
 
-  // Step 2 - the shipped design-file export is structured JSON, then re-imported.
   ctx.doc.getElementById("export-format").value = "json";
   ctx.doc.getElementById("canvas-name").value = "landing";
   app.doExport();

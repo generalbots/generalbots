@@ -1,10 +1,4 @@
 "use strict";
-/* Docs large .docx load path (#2533), baseline measurement display.
- *
- * A tabular LOCAL ESTIMATE derived from the deterministic fixture. Values are
- * formulas over block count, not measured browser/server numbers. The real
- * measured baseline (peak RSS + JSHeapUsedSize, TTFP, keystroke latency,
- * autosave duration, wire bytes) requires a compiler/backend and is DEFERRED. */
 (function (window) {
   var NS = window.DocsLarge;
   if (!NS) return;

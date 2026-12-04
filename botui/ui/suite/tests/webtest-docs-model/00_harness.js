@@ -1,10 +1,3 @@
-/**
- * Offline harness for #2423 docs structured document model verification.
- * Run with: node botui/ui/suite/tests/webtest-docs-model.js
- *
- * The seven shipped IIFEs (68..74) are run in ONE shared vm context per case.
- * Only the environment is stubbed; no production logic is reimplemented.
- */
 "use strict";
 
 var fs = require("fs");
@@ -71,7 +64,6 @@ function MODEL_MODULES() {
   ];
 }
 
-// ── fake DOM: just enough for the seven shipped IIFEs ──────────────────
 
 function matchesSimple(node, token) {
   token = String(token || "").trim();
@@ -256,7 +248,6 @@ function createDom() {
   return { document: documentStub, makeElement: makeElement, textNode: textNode };
 }
 
-// ── deterministic clock / ids / storage / i18n ─────────────────────────
 
 function makeDate(clock) {
   var RealDate = Date;

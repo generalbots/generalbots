@@ -102,11 +102,6 @@
         openMedia(streamUrl, type);
     }
 
-    // #1971 — a viewer must never display the endpoint's JSON error body. The
-    // document frame used to be pointed straight at the stream URL, so any
-    // non-file answer (404 JSON, an auth error, a metadata object) was painted
-    // on screen as raw JSON. Fetch first, inspect the content type, and only
-    // then hand a real object URL to the viewer.
     async function openMedia(url, type) {
         try {
             const response = await fetch(url, { headers: playerAuthHeaders() });
@@ -224,8 +219,6 @@
     }
 
     function showPresentationViewer(url) {
-        // #1971 — this used to show an empty deck with a "1 / 1" counter and
-        // never load the file. Render the slides through the document viewer.
         showDocumentViewer(url);
         const viewer = document.getElementById("presentation-viewer");
         if (viewer) viewer.classList.add("hidden");
@@ -294,7 +287,6 @@
     function toggleMute() {
         if (!currentPlayer) return;
         currentPlayer.muted = !currentPlayer.muted;
-        // #1978 — themed SVG instead of the speaker emoji.
         document.getElementById("volume-icon").innerHTML = volumeIcon(currentPlayer.muted);
     }
 
@@ -381,4 +373,3 @@
         panel.classList.toggle("collapsed");
     }
 
-    // ---------------------------------------------------------------------
