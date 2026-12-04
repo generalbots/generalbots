@@ -1313,3 +1313,4 @@ calendar-weekly = Еженедельно
 calendar-yearly = Ежегодно
 label-color = Цвет
 goals-check-in-saved = Чек-ин сохранён.
+goals-check-in-failed = Не удалось сохранить отметку

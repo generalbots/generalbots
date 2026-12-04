@@ -1313,3 +1313,4 @@ calendar-weekly = Settimanale
 calendar-yearly = Annuale
 label-color = Colore
 goals-check-in-saved = Check-in salvato.
+goals-check-in-failed = Impossibile salvare il check-in

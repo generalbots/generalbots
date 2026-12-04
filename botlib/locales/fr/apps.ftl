@@ -1310,3 +1310,4 @@ calendar-weekly = Hebdomadaire
 calendar-yearly = Annuel
 label-color = Couleur
 goals-check-in-saved = Check-in enregistré.
+goals-check-in-failed = Impossible d'enregistrer le point d'étape

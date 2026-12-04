@@ -1310,3 +1310,4 @@ calendar-weekly = 毎週
 calendar-yearly = 毎年
 label-color = 色
 goals-check-in-saved = チェックインを保存しました。
+goals-check-in-failed = チェックインを保存できませんでした

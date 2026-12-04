@@ -90,6 +90,9 @@ window.submitCheckIn = function (event, keyResultId) {
             status.className = 'check-in-status';
             form.appendChild(status);
         }
-        status.textContent = 'Could not save the check-in: ' + error.message;
+        var tr = function (key, fallback) {
+            return typeof window.gbT === 'function' ? window.gbT(key, fallback) : fallback;
+        };
+        status.textContent = tr('goals-check-in-failed', 'Could not save the check-in') + ': ' + error.message;
     });
 };

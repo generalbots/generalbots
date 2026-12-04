@@ -1310,3 +1310,4 @@ calendar-weekly = Wöchentlich
 calendar-yearly = Jährlich
 label-color = Farbe
 goals-check-in-saved = Check-in gespeichert.
+goals-check-in-failed = Check-in konnte nicht gespeichert werden

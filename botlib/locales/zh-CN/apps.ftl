@@ -1310,3 +1310,4 @@ calendar-weekly = 每周
 calendar-yearly = 每年
 label-color = 颜色
 goals-check-in-saved = 检查已保存。
+goals-check-in-failed = 无法保存进度更新

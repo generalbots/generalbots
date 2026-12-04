@@ -1313,3 +1313,4 @@ label-color = 색상
 # ── Completed translations (issue #2970) ──
 notes-board = 메모 보드
 goals-check-in-saved = 체크인을 저장했습니다.
+goals-check-in-failed = 체크인을 저장하지 못했습니다
