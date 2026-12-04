@@ -33,10 +33,11 @@ async fn deliver_with_retry(mailer: &SmtpTransport, email: &Message) -> Result<(
                 last_error = error.to_string();
                 log::warn!("SMTP attempt {} failed: {last_error}", attempt + 1);
                 if attempt < 2 {
-                    tokio::time::sleep(std::time::Duration::from_millis(
-                        400 * (attempt as u64 + 1),
-                    ))
-                    .await;
+                    // Stalwart closes the submission socket when a burst trips
+                    // its rate limit (10 senders/60 s); a sub-second retry just
+                    // burns the next slot, so back off past the window instead.
+                    let delay_ms = if attempt == 0 { 2_000 } else { 8_000 };
+                    tokio::time::sleep(std::time::Duration::from_millis(delay_ms)).await;
                 }
             }
         }
