@@ -223,7 +223,17 @@ mail-remove-attachment = 添付ファイルを削除
 mail-has-attachment = 添付ファイルあり
 
 # Chat SEND MAIL configuration and delivery notices (#3083)
-mail-send-not-configured = このボットのメール送信は設定されていません: { $keys } が不足しています。管理者がこのボットの SMTP 設定を追加できます。
+mail-send-not-configured = メール送信が設定されていません: { $keys } が不足しています。設定 › メールでメールボックスの設定を追加してください。
+mail-send-no-mailbox = メールアカウントが接続されていません: 設定 › メールでご自身のアカウントを追加すると、共有ボットリレーではなくご自身のアドレスから送信されます。
+mail-send-mailbox-credential = メールボックス { $account } には使用できる認証情報がありません: 設定 › メールで再接続してください。
 mail-send-delivery-failed = メールを配信できませんでした: メールサーバーが受け付けませんでした。管理者がサーバーログを確認できます。
 mail-send-disabled = このビルドではメール送信を利用できません（メール機能が有効になっていません）。
+
+# Mailbox sync failure banner in the message list (#3206)
+mail-sync-banner-title = メールボックスを同期できませんでした
+mail-sync-banner-last-sync = 最後に同期できた日時:
+mail-sync-banner-never = なし
+mail-sync-banner-retry = 再試行
+mail-sync-banner-stale = 最後にダウンロードしたメッセージを表示しています。
+
 mail-send-sent = メールを送信しました: { $id }

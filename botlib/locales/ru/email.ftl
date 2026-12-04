@@ -223,7 +223,17 @@ mail-remove-attachment = Удалить вложение
 mail-has-attachment = Есть вложения
 
 # Chat SEND MAIL configuration and delivery notices (#3083)
-mail-send-not-configured = Отправка почты не настроена для этого бота: отсутствуют { $keys }. Администратор может добавить настройки SMTP для этого бота.
+mail-send-not-configured = Отправка почты не настроена: отсутствуют { $keys }. Добавьте настройки ящика в Настройки › Почта.
+mail-send-no-mailbox = Почтовый ящик не подключён: добавьте свою учётную запись в Настройки › Почта, чтобы письма отправлялись с вашего адреса, а не от общего релея бота.
+mail-send-mailbox-credential = У ящика { $account } нет рабочих учётных данных: подключите его заново в Настройки › Почта.
 mail-send-delivery-failed = Не удалось доставить письмо: почтовый сервер его не принял. Администратор может проверить журнал сервера.
 mail-send-disabled = Отправка почты недоступна в этой сборке (функция почты не включена).
+
+# Mailbox sync failure banner in the message list (#3206)
+mail-sync-banner-title = Не удалось синхронизировать ящик
+mail-sync-banner-last-sync = Последняя успешная синхронизация:
+mail-sync-banner-never = никогда
+mail-sync-banner-retry = Повторить
+mail-sync-banner-stale = Показаны последние загруженные письма.
+
 mail-send-sent = Письмо отправлено: { $id }

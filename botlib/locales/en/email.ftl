@@ -223,7 +223,17 @@ mail-remove-attachment = Remove attachment
 mail-has-attachment = Has attachments
 
 # Chat SEND MAIL configuration and delivery notices (#3083)
-mail-send-not-configured = Outbound e-mail is not configured for this bot: missing { $keys }. An administrator can add the SMTP settings for this bot.
+mail-send-not-configured = Outbound e-mail is not configured: missing { $keys }. Add the mailbox settings in Settings › Mail.
+mail-send-no-mailbox = No mailbox account is connected: add your e-mail account in Settings › Mail so messages are sent from your own address, not the shared bot relay.
+mail-send-mailbox-credential = The mailbox { $account } has no usable credential: reconnect it in Settings › Mail.
 mail-send-delivery-failed = The e-mail could not be delivered: the mail server did not accept it. An administrator can check the server log.
 mail-send-disabled = Outbound e-mail is not available in this build (the mail feature is not enabled).
+
+# Mailbox sync failure banner in the message list (#3206)
+mail-sync-banner-title = Mailbox could not be synced
+mail-sync-banner-last-sync = Last successful sync:
+mail-sync-banner-never = never
+mail-sync-banner-retry = Retry
+mail-sync-banner-stale = Showing the last downloaded messages.
+
 mail-send-sent = Email sent: { $id }

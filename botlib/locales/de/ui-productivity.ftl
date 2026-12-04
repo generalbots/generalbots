@@ -530,8 +530,17 @@ tasks-autotask-items = // AUTOTASK-ELEMENTE
 # semantic i18n key (#2542)
 tasks-edit-task = Aufgabe bearbeiten
 
-# semantic i18n key (#2542)
-tasks-assignee-user-id = Zugewiesen (Benutzer-ID)
+tasks-assignee = Zugewiesen
+tasks-assignee-unassigned = Nicht zugewiesen
+tasks-assignee-unknown = Zugewiesene Person
+tasks-assignee-directory-unavailable = Die Personenliste ist nicht verfügbar; die Aufgabe wird ohne Zuweisung erstellt.
+tasks-assigned-to-me = Mir zugewiesen
+tasks-new-task = Neue Aufgabe
+tasks-new-task-title-placeholder = Was ist zu tun?
+tasks-new-task-create = Aufgabe erstellen
+tasks-new-task-title-required = Geben Sie der Aufgabe einen Titel.
+tasks-new-task-created = Aufgabe erstellt
+tasks-new-task-failed = Aufgabe konnte nicht erstellt werden
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Übergeordnete Aufgabe (Unteraufgabe von…)
@@ -626,7 +635,6 @@ db-select-csv-file = CSV-Datei auswählen
 # semantic i18n key (#2542)
 analytics-ask-placeholder = Fragen Sie nach Ihren Analysedaten...
 tasks-intent-description-placeholder = Beschreiben Sie, was Sie erstellen oder automatisieren möchten...
-tasks-assignee-placeholder = UUID des Verantwortlichen (optional)
 tasks-parent-placeholder = UUID der übergeordneten Aufgabe (optional)
 
 # semantic i18n key (#2542)
@@ -667,6 +675,19 @@ calendar-invites-sent = Einladungen gesendet: {$sent}
 calendar-save-failed = Termin konnte nicht gespeichert werden
 mail-rsvp-declined-subject = Besprechungseinladung abgelehnt: {$title}
 mail-rsvp-declined-body = Ich lehne Ihre Besprechungseinladung ab. Wann: {$when}
+
+# semantic i18n key (#3212)
+calendar-attendees-heading = Gäste
+calendar-rsvp-pending = Ausstehend
+calendar-rsvp-accepted = Angenommen
+calendar-rsvp-declined = Abgelehnt
+calendar-rsvp-tentative = Vielleicht
+calendar-rsvp-saved = Ihre Antwort wurde gespeichert.
+calendar-rsvp-failed = Ihre Antwort konnte nicht gespeichert werden.
+mail-invite-accepted = Einladung angenommen
+mail-invite-declined = Einladung abgelehnt
+mail-invite-tentative = Einladung als vielleicht markiert
+mail-invite-rsvp-failed = Ihre Antwort konnte nicht gespeichert werden.
 # #3036 — tasks comments/share UI keys
 tasks-comments-button = Kommentare
 tasks-comments-select-task = Wähle zuerst eine Aufgabe aus, um sie zu kommentieren.

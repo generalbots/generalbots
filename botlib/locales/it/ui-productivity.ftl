@@ -530,8 +530,17 @@ tasks-autotask-items = // AUTOTASK ELEMENTI
 # semantic i18n key (#2542)
 tasks-edit-task = Modifica attività
 
-# semantic i18n key (#2542)
-tasks-assignee-user-id = Assegnatario (ID utente)
+tasks-assignee = Assegnatario
+tasks-assignee-unassigned = Non assegnato
+tasks-assignee-unknown = Persona assegnata
+tasks-assignee-directory-unavailable = L'elenco delle persone non è disponibile; l'attività sarà creata senza assegnatario.
+tasks-assigned-to-me = Assegnate a me
+tasks-new-task = Nuova attività
+tasks-new-task-title-placeholder = Cosa c'è da fare?
+tasks-new-task-create = Crea attività
+tasks-new-task-title-required = Dai un titolo all'attività.
+tasks-new-task-created = Attività creata
+tasks-new-task-failed = Impossibile creare l'attività
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Attività principale (sottoattività di...)
@@ -626,7 +635,6 @@ db-select-csv-file = Seleziona file CSV
 # semantic i18n key (#2542)
 analytics-ask-placeholder = Chieda informazioni sui suoi dati di analisi...
 tasks-intent-description-placeholder = Descriva cosa vuole creare o automatizzare...
-tasks-assignee-placeholder = UUID del delegato (facoltativo)
 tasks-parent-placeholder = UUID dell'attività madre (facoltativo)
 
 # semantic i18n key (#2542)
@@ -681,6 +689,19 @@ calendar-invites-sent = Inviti inviati: {$sent}
 calendar-save-failed = Impossibile salvare l'evento
 mail-rsvp-declined-subject = Invito a riunione rifiutato: {$title}
 mail-rsvp-declined-body = Rifiuto il tuo invito alla riunione. Quando: {$when}
+
+# semantic i18n key (#3212)
+calendar-attendees-heading = Ospiti
+calendar-rsvp-pending = In attesa
+calendar-rsvp-accepted = Accettato
+calendar-rsvp-declined = Rifiutato
+calendar-rsvp-tentative = Forse
+calendar-rsvp-saved = La tua risposta è stata salvata.
+calendar-rsvp-failed = Impossibile salvare la tua risposta.
+mail-invite-accepted = Invito accettato
+mail-invite-declined = Invito rifiutato
+mail-invite-tentative = Invito segnato come forse
+mail-invite-rsvp-failed = Impossibile salvare la tua risposta.
 # #3036 — tasks comments/share UI keys
 tasks-comments-button = Commenti
 tasks-comments-select-task = Seleziona prima un’attività per commentarla.

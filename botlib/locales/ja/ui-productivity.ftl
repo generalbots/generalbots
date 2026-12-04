@@ -530,8 +530,17 @@ tasks-autotask-items = // AUTOTASK アイテム
 # semantic i18n key (#2542)
 tasks-edit-task = タスクを編集
 
-# semantic i18n key (#2542)
-tasks-assignee-user-id = 担当者（ユーザー ID）
+tasks-assignee = 担当者
+tasks-assignee-unassigned = 未割り当て
+tasks-assignee-unknown = 割り当て済みのユーザー
+tasks-assignee-directory-unavailable = 担当者リストを利用できません。タスクは未割り当てで作成されます。
+tasks-assigned-to-me = 自分に割り当て
+tasks-new-task = 新しいタスク
+tasks-new-task-title-placeholder = 何をしますか？
+tasks-new-task-create = タスクを作成
+tasks-new-task-title-required = タスクにタイトルを付けてください。
+tasks-new-task-created = タスクを作成しました
+tasks-new-task-failed = タスクを作成できませんでした
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = 親タスク（…のサブタスク）
@@ -626,7 +635,6 @@ db-select-csv-file = CSV ファイルを選択
 # semantic i18n key (#2542)
 analytics-ask-placeholder = 分析データについて質問してください...
 tasks-intent-description-placeholder = 作成または自動化したい内容を説明してください...
-tasks-assignee-placeholder = 担当者のUUID（任意）
 tasks-parent-placeholder = 親タスクのUUID（任意）
 
 # semantic i18n key (#2542)
@@ -667,6 +675,19 @@ calendar-invites-sent = 送信した招待: {$sent}
 calendar-save-failed = イベントを保存できませんでした
 mail-rsvp-declined-subject = 会議の招待を拒否しました: {$title}
 mail-rsvp-declined-body = 会議の招待を拒否しました。日時: {$when}
+
+# semantic i18n key (#3212)
+calendar-attendees-heading = 参加者
+calendar-rsvp-pending = 未回答
+calendar-rsvp-accepted = 参加
+calendar-rsvp-declined = 不参加
+calendar-rsvp-tentative = 未定
+calendar-rsvp-saved = 回答を保存しました。
+calendar-rsvp-failed = 回答を保存できませんでした。
+mail-invite-accepted = 招待を承諾しました
+mail-invite-declined = 招待を辞退しました
+mail-invite-tentative = 招待を未定として記録しました
+mail-invite-rsvp-failed = 回答を保存できませんでした。
 # #3036 — tasks comments/share UI keys
 tasks-comments-button = コメント
 tasks-comments-select-task = コメントするタスクを先に選択してください。

@@ -530,8 +530,17 @@ tasks-autotask-items = ПОЛОЖЕНИЕ В АВТОТАСКОМ НОМЕРЕ
 # semantic i18n key (#2542)
 tasks-edit-task = Правка Задача
 
-# semantic i18n key (#2542)
-tasks-assignee-user-id = Назначенный (идентификационный номер пользователя)
+tasks-assignee = Назначенный
+tasks-assignee-unassigned = Не назначено
+tasks-assignee-unknown = Назначенный пользователь
+tasks-assignee-directory-unavailable = Список людей недоступен; задача будет создана без исполнителя.
+tasks-assigned-to-me = Назначенные мне
+tasks-new-task = Новая задача
+tasks-new-task-title-placeholder = Что нужно сделать?
+tasks-new-task-create = Создать задачу
+tasks-new-task-title-required = Дайте задаче название.
+tasks-new-task-created = Задача создана
+tasks-new-task-failed = Не удалось создать задачу
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Задача родителей (подзадача...)
@@ -626,7 +635,6 @@ db-select-csv-file = Выбрать файл CSV
 # semantic i18n key (#2542)
 analytics-ask-placeholder = Спросите о ваших аналитических данных...
 tasks-intent-description-placeholder = Опишите, что вы хотите создать или автоматизировать...
-tasks-assignee-placeholder = УВНУХ цессионария (факультативно)
 tasks-parent-placeholder = НУИД родительской задачи (факультативно)
 
 # semantic i18n key (#2542)
@@ -681,6 +689,19 @@ calendar-invites-sent = Отправлено приглашений: {$sent}
 calendar-save-failed = Не удалось сохранить событие
 mail-rsvp-declined-subject = Приглашение на встречу отклонено: {$title}
 mail-rsvp-declined-body = Я отклоняю ваше приглашение на встречу. Когда: {$when}
+
+# semantic i18n key (#3212)
+calendar-attendees-heading = Гости
+calendar-rsvp-pending = Ожидает ответа
+calendar-rsvp-accepted = Принято
+calendar-rsvp-declined = Отклонено
+calendar-rsvp-tentative = Возможно
+calendar-rsvp-saved = Ваш ответ сохранён.
+calendar-rsvp-failed = Не удалось сохранить ваш ответ.
+mail-invite-accepted = Приглашение принято
+mail-invite-declined = Приглашение отклонено
+mail-invite-tentative = Приглашение отмечено как «возможно»
+mail-invite-rsvp-failed = Не удалось сохранить ваш ответ.
 # #3036 — tasks comments/share UI keys
 tasks-comments-button = Комментарии
 tasks-comments-select-task = Сначала выберите задачу, чтобы оставить комментарий.

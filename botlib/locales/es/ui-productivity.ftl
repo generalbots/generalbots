@@ -530,8 +530,17 @@ tasks-autotask-items = // ELEMENTOS DE AUTOTAREA
 # semantic i18n key (#2542)
 tasks-edit-task = Editar tarea
 
-# semantic i18n key (#2542)
-tasks-assignee-user-id = Asignado (ID de usuario)
+tasks-assignee = Asignado
+tasks-assignee-unassigned = Sin asignar
+tasks-assignee-unknown = Persona asignada
+tasks-assignee-directory-unavailable = La lista de personas no está disponible; la tarea se creará sin asignar.
+tasks-assigned-to-me = Asignadas a mí
+tasks-new-task = Nueva tarea
+tasks-new-task-title-placeholder = ¿Qué hay que hacer?
+tasks-new-task-create = Crear tarea
+tasks-new-task-title-required = Ponle un título a la tarea.
+tasks-new-task-created = Tarea creada
+tasks-new-task-failed = No se pudo crear la tarea
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Tarea principal (subtarea de…)
@@ -626,7 +635,6 @@ db-select-csv-file = Seleccionar archivo CSV
 # semantic i18n key (#2542)
 analytics-ask-placeholder = Pregunta sobre tus datos de análisis...
 tasks-intent-description-placeholder = Describe lo que quieres crear o automatizar...
-tasks-assignee-placeholder = UUID del responsable (opcional)
 tasks-parent-placeholder = UUID de la tarea principal (opcional)
 
 # semantic i18n key (#2542)
@@ -667,6 +675,19 @@ calendar-invites-sent = Invitaciones enviadas: {$sent}
 calendar-save-failed = No se pudo guardar el evento
 mail-rsvp-declined-subject = Invitación a reunión rechazada: {$title}
 mail-rsvp-declined-body = Rechazo tu invitación a la reunión. Cuándo: {$when}
+
+# semantic i18n key (#3212)
+calendar-attendees-heading = Invitados
+calendar-rsvp-pending = Pendiente
+calendar-rsvp-accepted = Aceptado
+calendar-rsvp-declined = Rechazado
+calendar-rsvp-tentative = Quizá
+calendar-rsvp-saved = Se guardó tu respuesta.
+calendar-rsvp-failed = No se pudo guardar tu respuesta.
+mail-invite-accepted = Invitación aceptada
+mail-invite-declined = Invitación rechazada
+mail-invite-tentative = Invitación marcada como quizá
+mail-invite-rsvp-failed = No se pudo guardar tu respuesta.
 # #3036 — tasks comments/share UI keys
 tasks-comments-button = Comentarios
 tasks-comments-select-task = Selecciona primero una tarea para comentarla.

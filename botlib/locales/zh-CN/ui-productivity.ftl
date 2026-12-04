@@ -530,8 +530,17 @@ tasks-autotask-items = // 自动任务项
 # semantic i18n key (#2542)
 tasks-edit-task = 编辑任务
 
-# semantic i18n key (#2542)
-tasks-assignee-user-id = 负责人（用户 ID）
+tasks-assignee = 负责人
+tasks-assignee-unassigned = 未分配
+tasks-assignee-unknown = 已分配用户
+tasks-assignee-directory-unavailable = 人员列表不可用；任务将创建为未分配。
+tasks-assigned-to-me = 分配给我
+tasks-new-task = 新建任务
+tasks-new-task-title-placeholder = 需要做什么？
+tasks-new-task-create = 创建任务
+tasks-new-task-title-required = 请为任务填写标题。
+tasks-new-task-created = 任务已创建
+tasks-new-task-failed = 无法创建任务
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = 父任务（…的子任务）
@@ -626,7 +635,6 @@ db-select-csv-file = 选择 CSV 文件
 # semantic i18n key (#2542)
 analytics-ask-placeholder = 询问您的分析数据...
 tasks-intent-description-placeholder = 描述您想创建或自动化的内容...
-tasks-assignee-placeholder = 负责人 UUID（可选）
 tasks-parent-placeholder = 父任务 UUID（可选）
 
 # semantic i18n key (#2542)
@@ -667,6 +675,19 @@ calendar-invites-sent = 已发送邀请: {$sent}
 calendar-save-failed = 保存事件失败
 mail-rsvp-declined-subject = 已拒绝会议邀请: {$title}
 mail-rsvp-declined-body = 我拒绝您的会议邀请。时间: {$when}
+
+# semantic i18n key (#3212)
+calendar-attendees-heading = 参与者
+calendar-rsvp-pending = 待回应
+calendar-rsvp-accepted = 已接受
+calendar-rsvp-declined = 已拒绝
+calendar-rsvp-tentative = 待定
+calendar-rsvp-saved = 你的回复已保存。
+calendar-rsvp-failed = 无法保存你的回复。
+mail-invite-accepted = 已接受邀请
+mail-invite-declined = 已拒绝邀请
+mail-invite-tentative = 已将邀请标记为待定
+mail-invite-rsvp-failed = 无法保存你的回复。
 # #3036 — tasks comments/share UI keys
 tasks-comments-button = 评论
 tasks-comments-select-task = 请先选择要评论的任务。

@@ -530,8 +530,17 @@ tasks-autotask-items = // AUTOTASK ITEMS
 # semantic i18n key (#2542)
 tasks-edit-task = Edit Task
 
-# semantic i18n key (#2542)
-tasks-assignee-user-id = Assignee (user ID)
+tasks-assignee = Assignee
+tasks-assignee-unassigned = Unassigned
+tasks-assignee-unknown = Assigned user
+tasks-assignee-directory-unavailable = The person list is unavailable; the task will be created unassigned.
+tasks-assigned-to-me = Assigned to me
+tasks-new-task = New task
+tasks-new-task-title-placeholder = What needs to be done?
+tasks-new-task-create = Create task
+tasks-new-task-title-required = Give the task a title.
+tasks-new-task-created = Task created
+tasks-new-task-failed = Could not create the task
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = Parent task (subtask of…)
@@ -626,7 +635,6 @@ db-select-csv-file = Select CSV file
 # semantic i18n key (#2542)
 analytics-ask-placeholder = Ask about your analytics data...
 tasks-intent-description-placeholder = Describe what you want to create or automate...
-tasks-assignee-placeholder = UUID of the assignee (optional)
 tasks-parent-placeholder = UUID of parent task (optional)
 
 # semantic i18n key (#2542)
@@ -681,6 +689,19 @@ calendar-invites-sent = Invitations sent: {$sent}
 calendar-save-failed = Failed to save event
 mail-rsvp-declined-subject = Declined meeting invitation: {$title}
 mail-rsvp-declined-body = I decline your meeting invitation. When: {$when}
+
+# semantic i18n key (#3212)
+calendar-attendees-heading = Guests
+calendar-rsvp-pending = Pending
+calendar-rsvp-accepted = Accepted
+calendar-rsvp-declined = Declined
+calendar-rsvp-tentative = Maybe
+calendar-rsvp-saved = Your answer was saved.
+calendar-rsvp-failed = Could not save your answer.
+mail-invite-accepted = Invitation accepted
+mail-invite-declined = Invitation declined
+mail-invite-tentative = Invitation marked maybe
+mail-invite-rsvp-failed = Could not save your answer.
 # #3036 — tasks comments/share UI keys
 tasks-comments-button = Comments
 tasks-comments-select-task = Select a task first to comment on it.

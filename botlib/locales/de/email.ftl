@@ -223,7 +223,17 @@ mail-remove-attachment = Anhang entfernen
 mail-has-attachment = Enthält Anhänge
 
 # Chat SEND MAIL configuration and delivery notices (#3083)
-mail-send-not-configured = Der E-Mail-Versand ist für diesen Bot nicht konfiguriert: fehlend { $keys }. Ein Administrator kann die SMTP-Einstellungen für diesen Bot hinterlegen.
+mail-send-not-configured = Der E-Mail-Versand ist nicht konfiguriert: fehlend { $keys }. Hinterlegen Sie die Postfach-Einstellungen unter Einstellungen › Mail.
+mail-send-no-mailbox = Es ist kein Postfach verbunden: Fügen Sie Ihr E-Mail-Konto unter Einstellungen › Mail hinzu, damit Nachrichten von Ihrer eigenen Adresse und nicht vom gemeinsamen Bot-Relay gesendet werden.
+mail-send-mailbox-credential = Das Postfach { $account } hat keine nutzbaren Zugangsdaten: Verbinden Sie es unter Einstellungen › Mail erneut.
 mail-send-delivery-failed = Die E-Mail konnte nicht zugestellt werden: Der Mailserver hat sie nicht angenommen. Ein Administrator kann das Serverprotokoll prüfen.
 mail-send-disabled = Der E-Mail-Versand ist in diesem Build nicht verfügbar (das Mail-Feature ist nicht aktiviert).
+
+# Mailbox sync failure banner in the message list (#3206)
+mail-sync-banner-title = Postfach konnte nicht synchronisiert werden
+mail-sync-banner-last-sync = Letzte erfolgreiche Synchronisierung:
+mail-sync-banner-never = nie
+mail-sync-banner-retry = Erneut versuchen
+mail-sync-banner-stale = Es werden die zuletzt geladenen Nachrichten angezeigt.
+
 mail-send-sent = E-Mail gesendet: { $id }

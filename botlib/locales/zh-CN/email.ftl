@@ -223,7 +223,17 @@ mail-remove-attachment = 移除附件
 mail-has-attachment = 包含附件
 
 # Chat SEND MAIL configuration and delivery notices (#3083)
-mail-send-not-configured = 此机器人尚未配置外发邮件：缺少 { $keys }。管理员可以为此机器人添加 SMTP 设置。
+mail-send-not-configured = 外发邮件尚未配置：缺少 { $keys }。请在 设置 › 邮件 中添加邮箱设置。
+mail-send-no-mailbox = 尚未连接邮箱账户：请在 设置 › 邮件 中添加您的账户，以便邮件从您自己的地址发送，而不是共享的机器人中继。
+mail-send-mailbox-credential = 邮箱 { $account } 没有可用的凭据：请在 设置 › 邮件 中重新连接。
 mail-send-delivery-failed = 邮件无法送达：邮件服务器未接受。管理员可以查看服务器日志。
 mail-send-disabled = 此构建不提供外发邮件（未启用邮件功能）。
+
+# Mailbox sync failure banner in the message list (#3206)
+mail-sync-banner-title = 无法同步邮箱
+mail-sync-banner-last-sync = 上次成功同步：
+mail-sync-banner-never = 从未
+mail-sync-banner-retry = 重试
+mail-sync-banner-stale = 正在显示最后下载的邮件。
+
 mail-send-sent = 邮件已发送：{ $id }

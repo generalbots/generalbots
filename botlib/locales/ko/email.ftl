@@ -223,7 +223,17 @@ mail-remove-attachment = 첨부파일 삭제
 mail-has-attachment = 첨부 파일 있음
 
 # Chat SEND MAIL configuration and delivery notices (#3083)
-mail-send-not-configured = 이 봇의 이메일 발신이 구성되지 않았습니다: { $keys }이(가) 없습니다. 관리자가 이 봇의 SMTP 설정을 추가할 수 있습니다.
+mail-send-not-configured = 이메일 발신이 구성되지 않았습니다: { $keys }이(가) 없습니다. 설정 › 메일에서 사서함 설정을 추가하세요.
+mail-send-no-mailbox = 연결된 메일 계정이 없습니다: 설정 › 메일에서 계정을 추가하면 공유 봇 릴레이가 아닌 본인 주소에서 메시지가 발송됩니다.
+mail-send-mailbox-credential = { $account } 사서함에 사용할 수 있는 자격 증명이 없습니다: 설정 › 메일에서 다시 연결하세요.
 mail-send-delivery-failed = 이메일을 전달하지 못했습니다: 메일 서버가 수락하지 않았습니다. 관리자가 서버 로그를 확인할 수 있습니다.
 mail-send-disabled = 이 빌드에서는 이메일 발신을 사용할 수 없습니다(메일 기능이 활성화되지 않음).
+
+# Mailbox sync failure banner in the message list (#3206)
+mail-sync-banner-title = 사서함을 동기화하지 못했습니다
+mail-sync-banner-last-sync = 마지막 동기화 성공:
+mail-sync-banner-never = 없음
+mail-sync-banner-retry = 다시 시도
+mail-sync-banner-stale = 마지막으로 내려받은 메시지를 표시합니다.
+
 mail-send-sent = 이메일을 보냈습니다: { $id }

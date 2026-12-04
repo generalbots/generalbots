@@ -223,7 +223,17 @@ mail-remove-attachment = Rimuovi allegato
 mail-has-attachment = Con allegati
 
 # Chat SEND MAIL configuration and delivery notices (#3083)
-mail-send-not-configured = L'invio di e-mail non è configurato per questo bot: mancano { $keys }. Un amministratore può aggiungere le impostazioni SMTP di questo bot.
+mail-send-not-configured = L'invio di e-mail non è configurato: mancano { $keys }. Aggiungi le impostazioni della casella in Impostazioni › Mail.
+mail-send-no-mailbox = Nessun account di posta è collegato: aggiungi il tuo account in Impostazioni › Mail, così i messaggi partono dal tuo indirizzo e non dal relay condiviso del bot.
+mail-send-mailbox-credential = La casella { $account } non ha credenziali utilizzabili: ricollegala in Impostazioni › Mail.
 mail-send-delivery-failed = Impossibile consegnare l'e-mail: il server di posta non l'ha accettata. Un amministratore può controllare il log del server.
 mail-send-disabled = L'invio di e-mail non è disponibile in questa build (la funzione mail non è abilitata).
+
+# Mailbox sync failure banner in the message list (#3206)
+mail-sync-banner-title = Impossibile sincronizzare la casella
+mail-sync-banner-last-sync = Ultima sincronizzazione riuscita:
+mail-sync-banner-never = mai
+mail-sync-banner-retry = Riprova
+mail-sync-banner-stale = Sono mostrati gli ultimi messaggi scaricati.
+
 mail-send-sent = E-mail inviato: { $id }

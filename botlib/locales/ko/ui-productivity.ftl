@@ -526,8 +526,17 @@ tasks-autotask-items = // 자동 작업 항목
 # semantic i18n key (#2542)
 tasks-edit-task = 작업 편집
 
-# semantic i18n key (#2542)
-tasks-assignee-user-id = 담당자(사용자 ID)
+tasks-assignee = 담당자
+tasks-assignee-unassigned = 미지정
+tasks-assignee-unknown = 지정된 사용자
+tasks-assignee-directory-unavailable = 담당자 목록을 사용할 수 없습니다. 작업은 미지정으로 생성됩니다.
+tasks-assigned-to-me = 나에게 할당됨
+tasks-new-task = 새 작업
+tasks-new-task-title-placeholder = 무엇을 해야 하나요?
+tasks-new-task-create = 작업 만들기
+tasks-new-task-title-required = 작업 제목을 입력하세요.
+tasks-new-task-created = 작업이 생성되었습니다
+tasks-new-task-failed = 작업을 만들 수 없습니다
 
 # semantic i18n key (#2542)
 tasks-parent-task-subtask-of = 상위 작업(…의 하위 작업)
@@ -622,7 +631,6 @@ db-select-csv-file = CSV 파일 선택
 # semantic i18n key (#2542)
 analytics-ask-placeholder = 분석 데이터에 대해 질문하세요...
 tasks-intent-description-placeholder = 만들거나 자동화하려는 내용을 설명하세요...
-tasks-assignee-placeholder = 담당자 UUID(선택 사항)
 tasks-parent-placeholder = 상위 작업 UUID(선택 사항)
 
 # semantic i18n key (#2542)
@@ -677,6 +685,19 @@ calendar-invites-sent = 전송된 초대: {$sent}
 calendar-save-failed = 이벤트를 저장하지 못했습니다
 mail-rsvp-declined-subject = 회의 초대를 거절했습니다: {$title}
 mail-rsvp-declined-body = 회의 초대를 거절했습니다. 일시: {$when}
+
+# semantic i18n key (#3212)
+calendar-attendees-heading = 참석자
+calendar-rsvp-pending = 대기 중
+calendar-rsvp-accepted = 수락
+calendar-rsvp-declined = 거절
+calendar-rsvp-tentative = 미정
+calendar-rsvp-saved = 답변이 저장되었습니다.
+calendar-rsvp-failed = 답변을 저장하지 못했습니다.
+mail-invite-accepted = 초대를 수락했습니다
+mail-invite-declined = 초대를 거절했습니다
+mail-invite-tentative = 초대를 미정으로 표시했습니다
+mail-invite-rsvp-failed = 답변을 저장하지 못했습니다.
 # #3036 — tasks comments/share UI keys
 tasks-comments-button = 댓글
 tasks-comments-select-task = 댓글을 작성할 작업을 먼저 선택하세요.
