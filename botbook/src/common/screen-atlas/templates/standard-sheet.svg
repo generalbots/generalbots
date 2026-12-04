@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img">
+  <title>{{sh.title}}</title>
+  <desc>{{sh.desc}}</desc>
+  <rect width="1200" height="760" fill="#050505"/>
+  <rect x="16" y="16" width="1168" height="728" rx="18" fill="#0f0f0f" stroke="#262626"/>
+  <rect x="16" y="16" width="230" height="728" rx="18" fill="#0a0a0a" stroke="#262626"/>
+  <rect x="246" y="16" width="938" height="44" fill="#111111" stroke="#262626"/>
+  <rect x="246" y="60" width="938" height="40" fill="#0d0d0d" stroke="#262626"/>
+  <rect x="246" y="100" width="938" height="644" fill="#0a0a0a"/>
+
+  <text x="44" y="58" fill="#ededed" font-family="Geist, sans-serif" font-size="20" font-weight="600">{{sh.app}}</text>
+  <rect x="32" y="84" width="198" height="34" rx="8" fill="#1d1d1d" stroke="#404040"/>
+  <text x="48" y="106" fill="#ededed" font-family="Geist, sans-serif" font-size="13">📁 {{sh.files}}</text>
+  <rect x="32" y="126" width="198" height="34" rx="8" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <text x="48" y="148" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="13">📊 {{sh.panels}}</text>
+  <text x="48" y="196" fill="#737373" font-family="Geist, sans-serif" font-size="12">📐 {{sh.named}}</text>
+  <text x="48" y="224" fill="#737373" font-family="Geist, sans-serif" font-size="12">📊 {{sh.charts}}</text>
+  <text x="48" y="252" fill="#737373" font-family="Geist, sans-serif" font-size="12">✓ {{sh.validations}}</text>
+  <text x="48" y="280" fill="#737373" font-family="Geist, sans-serif" font-size="12">🎨 {{sh.conditional}}</text>
+  <text x="48" y="308" fill="#737373" font-family="Geist, sans-serif" font-size="12">🔗 {{sh.external}}</text>
+  <text x="48" y="336" fill="#737373" font-family="Geist, sans-serif" font-size="12">💬 {{sh.comments}}</text>
+  <text x="48" y="364" fill="#737373" font-family="Geist, sans-serif" font-size="12">🔒 {{sh.protection}}</text>
+
+  <rect x="262" y="24" width="140" height="28" rx="6" fill="#0f0f0f" stroke="#262626"/>
+  <text x="276" y="43" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="11">{{sh.files}}</text>
+  <rect x="410" y="24" width="140" height="28" rx="6" fill="#0f0f0f" stroke="#262626"/>
+  <text x="424" y="43" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="11">{{sh.panels}}</text>
+  <rect x="986" y="24" width="182" height="28" rx="14" fill="#171717" stroke="#333333"/>
+  <text x="1004" y="43" fill="#737373" font-family="Geist, sans-serif" font-size="11">{{sh.conditional}}</text>
+
+  <rect x="262" y="70" width="120" height="22" rx="4" fill="#111111" stroke="#262626"/>
+  <text x="276" y="85" fill="#737373" font-family="Geist Mono, monospace" font-size="10">A1</text>
+  <rect x="390" y="70" width="600" height="22" rx="4" fill="#111111" stroke="#262626"/>
+  <text x="404" y="85" fill="#737373" font-family="Geist Mono, monospace" font-size="10">fx</text>
+  <rect x="998" y="70" width="88" height="22" rx="4" fill="#111111" stroke="#262626"/>
+  <text x="1010" y="85" fill="#737373" font-family="Geist, sans-serif" font-size="10">{{sh.files}}</text>
+
+  <rect x="262" y="108" width="920" height="26" fill="#0d0d0d" stroke="#1f1f1f"/>
+  <text x="330" y="125" fill="#737373" font-family="Geist Mono, monospace" font-size="11">A</text>
+  <text x="470" y="125" fill="#737373" font-family="Geist Mono, monospace" font-size="11">B</text>
+  <text x="610" y="125" fill="#737373" font-family="Geist Mono, monospace" font-size="11">C</text>
+  <text x="750" y="125" fill="#737373" font-family="Geist Mono, monospace" font-size="11">D</text>
+  <text x="890" y="125" fill="#737373" font-family="Geist Mono, monospace" font-size="11">E</text>
+  <text x="1030" y="125" fill="#737373" font-family="Geist Mono, monospace" font-size="11">F</text>
+  <rect x="262" y="134" width="920" height="26" fill="#0a0a0a" stroke="#1f1f1f"/>
+  <text x="278" y="151" fill="#737373" font-family="Geist Mono, monospace" font-size="11">1</text>
+  <rect x="310" y="140" width="140" height="12" rx="3" fill="#1f1f1f"/>
+  <rect x="450" y="140" width="140" height="12" rx="3" fill="#262626"/>
+  <rect x="590" y="140" width="140" height="12" rx="3" fill="#1a1a1a"/>
+  <rect x="262" y="160" width="920" height="26" fill="#0a0a0a" stroke="#1f1f1f"/>
+  <text x="278" y="177" fill="#737373" font-family="Geist Mono, monospace" font-size="11">2</text>
+  <rect x="310" y="166" width="180" height="12" rx="3" fill="#262626"/>
+  <rect x="590" y="166" width="120" height="12" rx="3" fill="#1f1f1f"/>
+  <rect x="262" y="186" width="920" height="26" fill="#0d0d0d" stroke="#1f1f1f"/>
+  <text x="278" y="203" fill="#737373" font-family="Geist Mono, monospace" font-size="11">3</text>
+  <rect x="310" y="192" width="120" height="12" rx="3" fill="#1a1a1a"/>
+  <rect x="450" y="192" width="200" height="12" rx="3" fill="#1f1f1f"/>
+  <rect x="730" y="192" width="140" height="12" rx="3" fill="#262626"/>
+  <rect x="262" y="212" width="920" height="26" fill="#0a0a0a" stroke="#1f1f1f"/>
+  <text x="278" y="229" fill="#737373" font-family="Geist Mono, monospace" font-size="11">4</text>
+  <rect x="310" y="218" width="160" height="12" rx="3" fill="#1f1f1f"/>
+  <rect x="590" y="218" width="180" height="12" rx="3" fill="#262626"/>
+  <rect x="262" y="238" width="920" height="26" fill="#0a0a0a" stroke="#1f1f1f"/>
+  <text x="278" y="255" fill="#737373" font-family="Geist Mono, monospace" font-size="11">5</text>
+  <rect x="310" y="244" width="140" height="12" rx="3" fill="#262626"/>
+  <rect x="450" y="244" width="120" height="12" rx="3" fill="#1a1a1a"/>
+  <rect x="262" y="264" width="920" height="26" fill="#0d0d0d" stroke="#1f1f1f"/>
+  <text x="278" y="281" fill="#737373" font-family="Geist Mono, monospace" font-size="11">6</text>
+  <rect x="310" y="270" width="200" height="12" rx="3" fill="#1f1f1f"/>
+  <rect x="590" y="270" width="140" height="12" rx="3" fill="#262626"/>
+  <rect x="730" y="270" width="160" height="12" rx="3" fill="#1a1a1a"/>
+  <rect x="262" y="290" width="920" height="26" fill="#0a0a0a" stroke="#1f1f1f"/>
+  <text x="278" y="307" fill="#737373" font-family="Geist Mono, monospace" font-size="11">7</text>
+  <rect x="310" y="296" width="120" height="12" rx="3" fill="#262626"/>
+  <rect x="262" y="316" width="920" height="26" fill="#0a0a0a" stroke="#1f1f1f"/>
+  <text x="278" y="333" fill="#737373" font-family="Geist Mono, monospace" font-size="11">8</text>
+  <rect x="310" y="322" width="160" height="12" rx="3" fill="#1a1a1a"/>
+  <rect x="450" y="322" width="140" height="12" rx="3" fill="#1f1f1f"/>
+
+  <rect x="262" y="690" width="230" height="28" rx="6" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <text x="282" y="708" fill="#525252" font-family="Geist Mono, monospace" font-size="10">{{sh.id}}</text>
+</svg>

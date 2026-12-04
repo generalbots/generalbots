@@ -1,0 +1,123 @@
+---
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import Shell from "../../../layouts/Shell.astro";
+import SidebarNav from "../../../components/SidebarNav.astro";
+import { bookMeta } from "../../../lib/books";
+import { bookNav, neighbours, partNumber, shortPart } from "../../../lib/nav";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("docs");
+  return entries.map((entry) => ({
+    params: { book: entry.data.book, slug: entry.data.pageSlug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props as { entry: CollectionEntry<"docs"> };
+const { Content } = await render(entry);
+const data = entry.data;
+const book = data.book;
+const meta = bookMeta(book)!;
+const nav = bookNav[book];
+const { previous, next } = neighbours(book, data.pageSlug);
+const part = nav.parts[data.partIndex];
+const h2s = data.headings.filter((heading) => heading.depth === 2);
+const h3s = data.headings.filter((heading) => heading.depth === 3);
+const hasRail = h2s.length >= 2;
+const partLabel = shortPart(part.title);
+---
+
+<Shell
+  title={`${data.title} · ${meta.name}`}
+  description={data.description}
+  active={book}
+>
+  <div class="docs-shell">
+    <aside class="sidebar">
+      <SidebarNav book={book} current={data.pageSlug} />
+    </aside>
+
+    <main id="main" class:list={["doc-grid", { "no-rail": !hasRail }]}>
+      <div class="doc-main">
+        <details class="mobile-contents">
+          <summary>
+            <span>// CONTENTS</span>
+            <span style="margin-inline-start:auto">Part {partNumber(data.partIndex)} · {partLabel}</span>
+          </summary>
+          <div class="mobile-nav">
+            <SidebarNav book={book} current={data.pageSlug} />
+          </div>
+        </details>
+
+        <article class="prose">
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <a href={`/${book}/en/`}>{meta.name}</a>
+            <span class="sep">/</span>
+            <span>Part {partNumber(data.partIndex)} · {partLabel}</span>
+          </nav>
+
+          <span hidden data-pagefind-meta="book">{meta.name}</span>
+          <span hidden data-pagefind-meta="part">Part {partNumber(data.partIndex)} · {partLabel}</span>
+
+          <p class="eyebrow">// PART {partNumber(data.partIndex)}</p>
+          <h1 class="page-title" data-pagefind-meta="title">{data.title}</h1>
+
+          <div class="page-meta">
+            <span>Chapter {String(data.order).padStart(2, "0")} / {nav.pageCount}</span>
+            <span>{data.minutes} min read</span>
+            <span>English</span>
+            <span class="spacer">Part {partNumber(data.partIndex)} of {nav.parts.length}</span>
+          </div>
+
+          <div class="prose-body" data-pagefind-body>
+            <Content />
+          </div>
+        </article>
+
+        <nav class="page-nav" aria-label="Chapter navigation">
+          {
+            previous && (
+              <a class="prev" href={previous.href}>
+                <span class="label">← PREVIOUS</span>
+                <span class="title">{previous.title}</span>
+              </a>
+            )
+          }
+          {
+            next && (
+              <a class="next" href={next.href}>
+                <span class="label">NEXT →</span>
+                <span class="title">{next.title}</span>
+              </a>
+            )
+          }
+        </nav>
+
+        <p class="page-feedback">
+          <span>Found a mistake?</span>
+          <a href="https://github.com/generalbots/generalbots/issues/new">Open an issue</a>
+          <span>·</span>
+          <a href="/books/">All books</a>
+        </p>
+      </div>
+
+      {
+        hasRail && (
+          <aside class="rail" aria-label="On this page">
+            <p class="rail-title">// ON THIS PAGE</p>
+            <nav>
+              {h2s.map((heading) => (
+                <a href={`#${heading.id}`}>{heading.text}</a>
+              ))}
+              {h3s.map((heading) => (
+                <a href={`#${heading.id}`} style="padding-left:22px">
+                  {heading.text}
+                </a>
+              ))}
+            </nav>
+          </aside>
+        )
+      }
+    </main>
+  </div>
+</Shell>

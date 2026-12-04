@@ -1,0 +1,25 @@
+import { defineCollection, z } from "astro:content";
+import { glob } from "astro/loaders";
+
+const docs = defineCollection({
+  loader: glob({ pattern: "**/*.md", base: "./src/content" }),
+  schema: z.object({
+    book: z.enum(["lite", "standard", "ops", "dev"]),
+    title: z.string(),
+    part: z.string(),
+    partIndex: z.number(),
+    order: z.number(),
+    pageSlug: z.string(),
+    description: z.string(),
+    minutes: z.number(),
+    headings: z.array(
+      z.object({
+        depth: z.number(),
+        text: z.string(),
+        id: z.string(),
+      }),
+    ),
+  }),
+});
+
+export const collections = { docs };

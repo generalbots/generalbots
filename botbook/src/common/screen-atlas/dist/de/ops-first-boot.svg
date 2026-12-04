@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img">
+  <title>Erststart-Assistent</title>
+  <desc>Die Schritte des Assistenten nach dem ersten Start.</desc>
+  <rect width="1200" height="760" fill="#050505"/>
+  <rect x="16" y="16" width="1168" height="728" rx="18" fill="#0f0f0f" stroke="#262626"/>
+
+  <text x="600" y="96" fill="#ededed" font-family="Geist, sans-serif" font-size="26" font-weight="600" text-anchor="middle">Willkommen bei General Bots</text>
+
+  <rect x="240" y="150" width="720" height="60" rx="12" fill="#111111" stroke="#333333"/>
+  <circle cx="286" cy="180" r="16" fill="#f59e0b"/>
+  <text x="286" y="186" fill="#050505" font-family="Geist, sans-serif" font-size="15" font-weight="700" text-anchor="middle">1</text>
+  <text x="320" y="187" fill="#ededed" font-family="Geist, sans-serif" font-size="17">LLM-Anbieter</text>
+  <rect x="880" y="166" width="56" height="26" rx="13" fill="#1d1d1d" stroke="#404040"/>
+
+  <rect x="240" y="230" width="720" height="60" rx="12" fill="#0f0f0f" stroke="#262626"/>
+  <circle cx="286" cy="260" r="16" fill="#171717" stroke="#404040"/>
+  <text x="286" y="266" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="15" font-weight="700" text-anchor="middle">2</text>
+  <text x="320" y="267" fill="#c4c4c4" font-family="Geist, sans-serif" font-size="17">Benutzerprofil</text>
+  <rect x="330" y="330" width="720" height="6" rx="3" fill="#1a1a1a"/>
+
+  <rect x="240" y="360" width="720" height="60" rx="12" fill="#0f0f0f" stroke="#262626"/>
+  <circle cx="286" cy="390" r="16" fill="#171717" stroke="#404040"/>
+  <text x="286" y="396" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="15" font-weight="700" text-anchor="middle">3</text>
+  <text x="320" y="397" fill="#c4c4c4" font-family="Geist, sans-serif" font-size="17">Bot-Konfiguration</text>
+
+  <rect x="240" y="440" width="720" height="60" rx="12" fill="#0f0f0f" stroke="#262626"/>
+  <circle cx="286" cy="470" r="16" fill="#171717" stroke="#404040"/>
+  <text x="286" y="476" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="15" font-weight="700" text-anchor="middle">4</text>
+  <text x="320" y="477" fill="#c4c4c4" font-family="Geist, sans-serif" font-size="17">Training</text>
+
+  <rect x="760" y="560" width="200" height="48" rx="12" fill="#ededed"/>
+  <rect x="560" y="560" width="180" height="48" rx="12" fill="#171717" stroke="#333333"/>
+  <rect x="620" y="580" width="60" height="10" rx="5" fill="#404040"/>
+
+  <rect x="560" y="700" width="240" height="24" rx="6" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <text x="600" y="716" fill="#525252" font-family="Geist Mono, monospace" font-size="10">ops-first-boot</text>
+</svg>

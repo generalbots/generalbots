@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img">
+  <title>Pantalla de chat de General Bots</title>
+  <desc>Esquema de la vista de conversación.</desc>
+  <rect width="1200" height="760" fill="#050505"/>
+  <rect x="16" y="16" width="1168" height="728" rx="18" fill="#0f0f0f" stroke="#262626"/>
+  <rect x="16" y="16" width="250" height="728" rx="18" fill="#0a0a0a" stroke="#262626"/>
+  <rect x="266" y="16" width="918" height="64" fill="#111111" stroke="#262626"/>
+  <rect x="266" y="80" width="918" height="664" fill="#0a0a0a"/>
+
+  <text x="44" y="62" fill="#ededed" font-family="Geist, sans-serif" font-size="22" font-weight="600">Chat</text>
+  <rect x="36" y="88" width="210" height="40" rx="8" fill="#1d1d1d" stroke="#404040"/>
+  <text x="56" y="114" fill="#ededed" font-family="Geist, sans-serif" font-size="15">Chat</text>
+  <text x="56" y="162" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="15">Drive</text>
+  <text x="56" y="204" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="15">Configuración</text>
+
+  <text x="44" y="274" fill="#737373" font-family="Geist Mono, monospace" font-size="11" letter-spacing="1.4">Historial</text>
+  <rect x="36" y="292" width="210" height="44" rx="8" fill="#111111" stroke="#262626"/>
+  <text x="56" y="319" fill="#c4c4c4" font-family="Geist, sans-serif" font-size="13">Nueva conversación</text>
+  <rect x="36" y="348" width="210" height="44" rx="8" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <text x="56" y="375" fill="#737373" font-family="Geist, sans-serif" font-size="13">Historial</text>
+  <text x="44" y="430" fill="#525252" font-family="Geist Mono, monospace" font-size="11" letter-spacing="1.4">Hoy</text>
+  <rect x="36" y="446" width="210" height="44" rx="8" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <rect x="56" y="462" width="120" height="12" rx="6" fill="#1f1f1f"/>
+  <rect x="36" y="498" width="210" height="44" rx="8" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <rect x="56" y="514" width="150" height="12" rx="6" fill="#1f1f1f"/>
+
+  <text x="298" y="54" fill="#ededed" font-family="Geist, sans-serif" font-size="17" font-weight="600">Nueva conversación</text>
+  <rect x="1010" y="34" width="150" height="30" rx="15" fill="#171717" stroke="#333333"/>
+  <text x="1030" y="54" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="12">Buscar</text>
+
+  <rect x="330" y="140" width="500" height="72" rx="14" fill="#111111" stroke="#262626"/>
+  <rect x="352" y="160" width="26" height="26" rx="13" fill="#262626"/>
+  <rect x="392" y="162" width="300" height="12" rx="6" fill="#333333"/>
+  <rect x="392" y="184" width="200" height="10" rx="5" fill="#262626"/>
+  <rect x="600" y="230" width="520" height="72" rx="14" fill="#171717" stroke="#333333"/>
+  <rect x="622" y="250" width="26" height="26" rx="13" fill="#f59e0b"/>
+  <rect x="662" y="252" width="340" height="12" rx="6" fill="#404040"/>
+  <rect x="662" y="274" width="420" height="10" rx="5" fill="#333333"/>
+  <rect x="330" y="320" width="560" height="72" rx="14" fill="#111111" stroke="#262626"/>
+  <rect x="352" y="340" width="26" height="26" rx="13" fill="#262626"/>
+  <rect x="392" y="342" width="260" height="12" rx="6" fill="#333333"/>
+  <rect x="392" y="364" width="360" height="10" rx="5" fill="#262626"/>
+  <rect x="330" y="404" width="180" height="30" rx="8" fill="#0f0f0f" stroke="#262626"/>
+  <text x="348" y="424" fill="#a1a1a1" font-family="Geist Mono, monospace" font-size="11">Adjuntar archivo</text>
+
+  <rect x="330" y="560" width="790" height="96" rx="16" fill="#111111" stroke="#333333"/>
+  <text x="356" y="596" fill="#737373" font-family="Geist, sans-serif" font-size="15">Pregunta cualquier cosa</text>
+  <rect x="1000" y="584" width="96" height="44" rx="10" fill="#ededed"/>
+  <text x="1028" y="612" fill="#050505" font-family="Geist, sans-serif" font-size="13" font-weight="600">Enviar</text>
+
+  <rect x="330" y="678" width="140" height="34" rx="17" fill="#171717" stroke="#333333"/>
+  <text x="352" y="700" fill="#c4c4c4" font-family="Geist, sans-serif" font-size="12">Modelo</text>
+  <rect x="486" y="678" width="140" height="34" rx="17" fill="#171717" stroke="#333333"/>
+  <text x="510" y="700" fill="#c4c4c4" font-family="Geist, sans-serif" font-size="12">Agentes</text>
+  <rect x="642" y="678" width="140" height="34" rx="17" fill="#171717" stroke="#333333"/>
+  <text x="668" y="700" fill="#c4c4c4" font-family="Geist, sans-serif" font-size="12">Configuración</text>
+
+  <rect x="36" y="700" width="210" height="28" rx="6" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <text x="56" y="719" fill="#525252" font-family="Geist Mono, monospace" font-size="10">standard-chat</text>
+</svg>

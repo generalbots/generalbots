@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img">
+  <title>GB Lite Drive screen</title>
+  <desc>Wireframe of the GB Lite Drive file view.</desc>
+  <rect width="1200" height="760" fill="#050505"/>
+  <rect x="16" y="16" width="1168" height="728" rx="18" fill="#0f0f0f" stroke="#262626"/>
+  <rect x="16" y="16" width="250" height="728" rx="18" fill="#0a0a0a" stroke="#262626"/>
+  <rect x="266" y="16" width="918" height="64" fill="#111111" stroke="#262626"/>
+  <rect x="266" y="80" width="918" height="664" fill="#0a0a0a"/>
+
+  <text x="44" y="62" fill="#ededed" font-family="Geist, sans-serif" font-size="22" font-weight="600">Drive</text>
+  <rect x="36" y="88" width="210" height="40" rx="8" fill="#171717" stroke="#333333"/>
+  <text x="56" y="114" fill="#ededed" font-family="Geist, sans-serif" font-size="15">Chat</text>
+  <rect x="36" y="136" width="210" height="40" rx="8" fill="#1d1d1d" stroke="#404040"/>
+  <text x="56" y="162" fill="#ededed" font-family="Geist, sans-serif" font-size="15">Drive</text>
+  <text x="56" y="204" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="15">Settings</text>
+
+  <text x="44" y="266" fill="#737373" font-family="Geist Mono, monospace" font-size="11" letter-spacing="1.4">Today</text>
+  <rect x="36" y="284" width="210" height="44" rx="8" fill="#111111" stroke="#262626"/>
+  <text x="56" y="311" fill="#c4c4c4" font-family="Geist, sans-serif" font-size="13">New chat</text>
+  <rect x="36" y="340" width="210" height="44" rx="8" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <rect x="56" y="356" width="120" height="12" rx="6" fill="#1f1f1f"/>
+
+  <text x="298" y="54" fill="#ededed" font-family="Geist, sans-serif" font-size="17" font-weight="600">My files</text>
+  <rect x="700" y="30" width="130" height="32" rx="8" fill="#171717" stroke="#333333"/>
+  <text x="722" y="51" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="12">New folder</text>
+  <rect x="842" y="30" width="110" height="32" rx="8" fill="#171717" stroke="#333333"/>
+  <text x="866" y="51" fill="#a1a1a1" font-family="Geist, sans-serif" font-size="12">Upload</text>
+  <rect x="1020" y="30" width="140" height="32" rx="16" fill="#0f0f0f" stroke="#262626"/>
+  <text x="1042" y="51" fill="#737373" font-family="Geist, sans-serif" font-size="12">Search…</text>
+
+  <rect x="298" y="96" width="150" height="120" rx="12" fill="#111111" stroke="#262626"/>
+  <rect x="322" y="116" width="60" height="44" rx="6" fill="#1f1f1f"/>
+  <rect x="322" y="176" width="100" height="10" rx="5" fill="#262626"/>
+  <rect x="322" y="194" width="70" height="8" rx="4" fill="#1a1a1a"/>
+  <rect x="464" y="96" width="150" height="120" rx="12" fill="#111111" stroke="#262626"/>
+  <rect x="488" y="116" width="60" height="44" rx="6" fill="#1f1f1f"/>
+  <rect x="488" y="176" width="100" height="10" rx="5" fill="#262626"/>
+  <rect x="488" y="194" width="70" height="8" rx="4" fill="#1a1a1a"/>
+  <rect x="630" y="96" width="150" height="120" rx="12" fill="#111111" stroke="#262626"/>
+  <rect x="654" y="116" width="60" height="44" rx="6" fill="#1f1f1f"/>
+  <rect x="654" y="176" width="100" height="10" rx="5" fill="#262626"/>
+  <rect x="654" y="194" width="70" height="8" rx="4" fill="#1a1a1a"/>
+  <rect x="796" y="96" width="150" height="120" rx="12" fill="#111111" stroke="#262626"/>
+  <rect x="820" y="116" width="60" height="44" rx="6" fill="#1f1f1f"/>
+  <rect x="820" y="176" width="100" height="10" rx="5" fill="#262626"/>
+  <rect x="820" y="194" width="70" height="8" rx="4" fill="#1a1a1a"/>
+
+  <text x="298" y="258" fill="#737373" font-family="Geist Mono, monospace" font-size="11" letter-spacing="1.4">My files</text>
+  <rect x="298" y="272" width="860" height="44" rx="8" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <rect x="318" y="288" width="16" height="14" rx="3" fill="#262626"/>
+  <rect x="348" y="290" width="220" height="10" rx="5" fill="#333333"/>
+  <rect x="640" y="290" width="140" height="10" rx="5" fill="#262626"/>
+  <rect x="980" y="290" width="140" height="10" rx="5" fill="#262626"/>
+  <rect x="298" y="324" width="860" height="44" rx="8" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <rect x="318" y="340" width="16" height="14" rx="3" fill="#262626"/>
+  <rect x="348" y="342" width="180" height="10" rx="5" fill="#333333"/>
+  <rect x="640" y="342" width="140" height="10" rx="5" fill="#262626"/>
+  <rect x="980" y="342" width="140" height="10" rx="5" fill="#262626"/>
+  <rect x="298" y="376" width="860" height="44" rx="8" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <rect x="318" y="392" width="16" height="14" rx="3" fill="#262626"/>
+  <rect x="348" y="394" width="260" height="10" rx="5" fill="#333333"/>
+  <rect x="640" y="394" width="140" height="10" rx="5" fill="#262626"/>
+  <rect x="980" y="394" width="140" height="10" rx="5" fill="#262626"/>
+
+  <text x="298" y="470" fill="#737373" font-family="Geist Mono, monospace" font-size="11" letter-spacing="1.4">Chat attachments</text>
+  <rect x="298" y="484" width="860" height="44" rx="8" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <rect x="318" y="500" width="16" height="14" rx="3" fill="#262626"/>
+  <rect x="348" y="502" width="200" height="10" rx="5" fill="#333333"/>
+  <rect x="980" y="502" width="140" height="10" rx="5" fill="#262626"/>
+
+  <text x="44" y="580" fill="#737373" font-family="Geist Mono, monospace" font-size="11" letter-spacing="1.4">Recent</text>
+  <text x="44" y="612" fill="#525252" font-family="Geist, sans-serif" font-size="13">Starred</text>
+  <text x="44" y="640" fill="#525252" font-family="Geist, sans-serif" font-size="13">Trash</text>
+
+  <rect x="36" y="700" width="210" height="28" rx="6" fill="#0f0f0f" stroke="#1f1f1f"/>
+  <text x="56" y="719" fill="#525252" font-family="Geist Mono, monospace" font-size="10">lite-drive</text>
+</svg>

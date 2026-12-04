@@ -1,0 +1,18 @@
+{
+  "name": "general-bots-botbook-site",
+  "private": true,
+  "type": "module",
+  "version": "0.1.0",
+  "scripts": {
+    "content": "python3 scripts/prepare-content.py",
+    "dev": "npm run content && astro dev",
+    "build": "npm run content && astro build && node scripts/fix-routes.mjs && pagefind --site dist",
+    "preview": "astro preview"
+  },
+  "dependencies": {
+    "astro": "5.18.2"
+  },
+  "devDependencies": {
+    "pagefind": "1.3.0"
+  }
+}

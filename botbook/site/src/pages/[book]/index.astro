@@ -1,0 +1,30 @@
+---
+import { books, bookMeta, type BookId } from "../../lib/books";
+
+export function getStaticPaths() {
+  return books.map((book) => ({
+    params: { book: book.id },
+    props: { book: book.id },
+  }));
+}
+
+const { book } = Astro.props as { book: BookId };
+const meta = bookMeta(book)!;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="refresh" content={`0; url=/${book}/en/`} />
+    <link rel="canonical" href={`/${book}/en/`} />
+    <title>{meta.name} — English</title>
+  </head>
+  <body>
+    <h1>{meta.name}</h1>
+    <p>
+      This book is published in English. <a href={`/${book}/en/`}>Continue to {meta.name}</a>.
+    </p>
+  </body>
+</html>
