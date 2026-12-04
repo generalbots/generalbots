@@ -102,8 +102,8 @@ Complete reference of all available parameters in `config.csv`.
 |-----------|-------------|---------|------|
 | `llm-cache` | Enable response caching | `false` | Boolean |
 | `llm-cache-ttl` | Cache time-to-live | `3600` | Seconds |
-| `llm-cache-semantic` | Semantic similarity cache | `true` | Boolean |
-| `llm-cache-threshold` | Similarity threshold | `0.95` | Float (0-1) |
+| `llm-cache-semantic` | Semantic similarity cache | `false` | Boolean |
+| `llm-cache-threshold` | Similarity threshold | `0.85` | Float (0-1) |
 
 ### Embedded LLM Server
 | Parameter | Description | Default | Type |
@@ -645,8 +645,8 @@ llm-cache-ttl,7200
 ### For Production
 ```csv
 llm-server-cont-batching,true
-llm-cache-semantic,true
-llm-cache-threshold,0.90
+llm-cache-semantic,false
+llm-cache-threshold,0.85
 llm-server-parallel,8
 sse-max-connections,5000
 ```

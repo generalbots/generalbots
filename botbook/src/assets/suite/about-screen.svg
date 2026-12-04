@@ -57,7 +57,7 @@
 
     <!-- Version Badge -->
     <rect x="-35" y="100" width="70" height="24" rx="12" fill="url(#accentGrad)"/>
-    <text x="0" y="117" text-anchor="middle" font-size="12" font-weight="600" class="white-text">v6.3.1</text>
+    <text x="0" y="117" text-anchor="middle" font-size="12" font-weight="600" class="white-text">v7.1.2</text>
 
     <!-- Description -->
     <text x="0" y="150" text-anchor="middle" font-size="13" class="secondary-text">AI-powered business automation platform</text>
