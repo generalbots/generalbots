@@ -3,6 +3,7 @@ pub mod dependency_graph;
 pub mod engine;
 pub mod filter;
 pub mod formulas;
+pub mod limits;
 pub mod recalc;
 pub mod sessions;
 pub mod state;

@@ -398,8 +398,23 @@ pub async fn handle_sheet_connection(
                                         let mut sheet = session.sheet.blocking_write();
                                         let worksheet = &mut sheet.worksheets[index];
                                         graphs[index].on_edit(worksheet, &[changed]);
-                                        graphs[index]
-                                            .recalc_cascade_typed(worksheet, changed, 1000);
+                                        let outcome = graphs[index].recalc_cascade_typed(
+                                            worksheet,
+                                            changed,
+                                            botsheet_core::limits::max_recalc_cells(),
+                                        );
+                                        if !outcome.is_complete() {
+                                            // Peers have no status panel yet: at
+                                            // least make the partial pass explicit.
+                                            log::warn!(
+                                                "collaboration recalc of sheet {} left {} cells \
+                                                 stale ({} over cap, {} cyclic)",
+                                                collab_msg.sheet_id,
+                                                outcome.skipped_total(),
+                                                outcome.skipped_by_cap.len(),
+                                                outcome.skipped_cycles.len()
+                                            );
+                                        }
                                     }
                                     let seq = state_clone.sessions.record(
                                         &session,

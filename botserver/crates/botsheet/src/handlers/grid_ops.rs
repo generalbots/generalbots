@@ -1,5 +1,5 @@
 use crate::auth::{resolve_user_id, SheetUser};
-use crate::handlers::cell_ops::{MAX_RECALC_CELLS, preflight_recalc};
+use crate::handlers::cell_ops::preflight_recalc;
 use crate::handlers::paste_html::{parse_html_table, style_for};
 use crate::state::SheetState;
 use crate::types::{CellData, PasteRequest, ResizeRequest, SaveResponse, TableRequest};
@@ -9,7 +9,7 @@ use axum::{
     Json,
 };
 use botcore::shared::analytics::record_office_recalc_optional;
-use botsheet_core::dependency_graph::DepGraph;
+use botsheet_core::{dependency_graph::DepGraph, limits::max_recalc_cells};
 use chrono::Utc;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -261,7 +261,7 @@ pub async fn handle_paste(
         graphs[index].recalc_cascade_typed_many(
             &mut sheet.worksheets[index],
             &pasted_keys,
-            MAX_RECALC_CELLS,
+            max_recalc_cells(),
         );
     }
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;

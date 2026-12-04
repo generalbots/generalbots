@@ -7,8 +7,8 @@ use crate::scale::{
 use crate::state::SheetState;
 use crate::storage::import::create_new_spreadsheet;
 use crate::types::{
-    CellData, CellUpdateRequest, FormatRequest, FormulaRequest, FormulaResult, SaveResponse,
-    Worksheet,
+    CellData, CellUpdateRequest, CellUpdateResponse, FormatRequest, FormulaRequest, FormulaResult,
+    SaveResponse, Worksheet,
 };
 use axum::{
     extract::{Extension, State},
@@ -17,13 +17,10 @@ use axum::{
 };
 use botcore::shared::analytics::record_office_recalc_optional;
 use botsheet_core::dependency_graph::{DepGraph, build_dependency_graph, collect_dependents};
+use botsheet_core::limits::max_recalc_cells;
 use chrono::Utc;
 use std::collections::HashMap;
 use std::sync::Arc;
-
-/// Upper bound on formulas recalculated for a single cell edit.
-/// Keeps one request from monopolizing a worker thread on a pathological sheet.
-pub const MAX_RECALC_CELLS: usize = 1000;
 
 /// Bounds enforced across the grid (#786): the desktop grid is
 /// 1,048,576 rows × 16,384 columns.
@@ -119,7 +116,7 @@ pub async fn handle_update_cell(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
     Json(req): Json<CellUpdateRequest>,
-) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> Result<Json<CellUpdateResponse>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
 
     if !in_bounds(req.row, req.col) {
@@ -236,9 +233,10 @@ pub async fn handle_update_cell(
     cell.formula = formula;
     cell.typed = typed;
 
-    {
+    let recalc_outcome = {
         // Update the cached dependency graph for the edited cell, then
-        // recalculate its dependents from the cached topology (#784).
+        // recalculate its dependents from the cached topology (#784). The
+        // outcome reports cells the cap or a cycle left stale (#3202).
         let mut graphs = match session.dep_graphs.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
@@ -250,9 +248,9 @@ pub async fn handle_update_cell(
         graphs[index].recalc_cascade_typed(
             &mut sheet.worksheets[index],
             (req.row, req.col),
-            MAX_RECALC_CELLS,
-        );
-    }
+            max_recalc_cells(),
+        )
+    };
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
     record_office_recalc_optional(Some(state.metrics_collector.as_ref()), recalc_ms, "sheet").await;
     sheet.updated_at = Utc::now();
@@ -281,11 +279,11 @@ pub async fn handle_update_cell(
     )
     .await;
 
-    Ok(Json(SaveResponse {
-        id: req.sheet_id,
-        success: true,
-        message: Some("Cell updated".to_string()),
-    }))
+    Ok(Json(CellUpdateResponse::new(
+        req.sheet_id,
+        Some("Cell updated".to_string()),
+        &recalc_outcome,
+    )))
 }
 
 pub async fn handle_format_cells(

@@ -1,6 +1,7 @@
 //! Evaluation ordering for dependent cells.
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet, VecDeque};
 
 use super::CellKey;
 
@@ -9,8 +10,9 @@ use super::CellKey;
 ///
 /// The result is limited to cells reachable from `roots` through the dependency
 /// graph. Cells taking part in a reference cycle cannot be ordered and are
-/// appended last so that a circular formula degrades to a single pass instead of
-/// stalling the caller.
+/// appended last in coordinate order; the caller reports them instead of
+/// evaluating them (#3202). A min-heap keeps the emitted order independent of
+/// `HashMap` iteration order, so a capped pass always stops at the same cell.
 pub fn collect_dependents(
     roots: &[CellKey],
     graph: &HashMap<CellKey, HashSet<CellKey>>,
@@ -47,16 +49,16 @@ pub fn collect_dependents(
         }
     }
 
-    let mut ready: VecDeque<CellKey> = in_degree
+    let mut ready: BinaryHeap<Reverse<CellKey>> = in_degree
         .iter()
         .filter(|(_, &degree)| degree == 0)
-        .map(|(&key, _)| key)
+        .map(|(&key, _)| Reverse(key))
         .collect();
 
     let mut ordered: Vec<CellKey> = Vec::with_capacity(reachable.len());
     let mut emitted: HashSet<CellKey> = HashSet::with_capacity(reachable.len());
 
-    while let Some(node) = ready.pop_front() {
+    while let Some(Reverse(node)) = ready.pop() {
         if !emitted.insert(node) {
             continue;
         }
@@ -70,25 +72,21 @@ pub fn collect_dependents(
             };
             *degree = degree.saturating_sub(1);
             if *degree == 0 && !emitted.contains(&next) {
-                ready.push_back(next);
+                ready.push(Reverse(next));
             }
         }
     }
 
-    // Anything left is part of a cycle; evaluate it once in a stable order.
+    // Anything left is part of a cycle; keep it in a stable order for the
+    // caller to report (#3202).
     if ordered.len() < reachable.len() {
         let mut cyclic: Vec<CellKey> = reachable
             .into_iter()
             .filter(|k| !emitted.contains(k))
             .collect();
         cyclic.sort_unstable();
-        log::warn!(
-            "circular reference detected among {} sheet cells; evaluating them once",
-            cyclic.len()
-        );
         ordered.extend(cyclic);
     }
 
     ordered
 }
-

@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::super::core::*;
+use crate::dependency_graph::RecalcOutcome;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CellUpdateRequest {
@@ -108,3 +109,159 @@ pub struct ValidationResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_message: Option<String>,
 }
+
+/// Why a recalculation pass left a cell at its previous value (#3202).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SkippedReason {
+    /// The configured per-edit cap was reached before this formula.
+    Cap,
+    /// The cell participates in a reference cycle and is never evaluated.
+    Cycle,
+}
+
+/// One cell the pass did not recalculate, addressed the way worksheet data is
+/// keyed (`"row,col"`) plus its numeric coordinates for the grid.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkippedCell {
+    pub key: String,
+    pub row: u32,
+    pub col: u32,
+    pub reason: SkippedReason,
+}
+
+/// Recalculation summary attached to a cell-update response so the editor can
+/// tell the user exactly which cells were not recalculated.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RecalcReport {
+    /// Formula cells evaluated in this pass.
+    pub evaluated: usize,
+    /// True when the configured cap stopped the pass.
+    pub hit_cap: bool,
+    /// Cells kept at their previous value, with the reason.
+    pub skipped: Vec<SkippedCell>,
+}
+
+impl RecalcReport {
+    /// Converts a core pass outcome into the wire shape. The skipped lists are
+    /// already coordinate-ordered by the recalculation itself.
+    pub fn from_outcome(outcome: &RecalcOutcome) -> Self {
+        let mut skipped: Vec<SkippedCell> = Vec::with_capacity(outcome.skipped_total());
+        for &(row, col) in &outcome.skipped_by_cap {
+            skipped.push(SkippedCell {
+                key: format!("{row},{col}"),
+                row,
+                col,
+                reason: SkippedReason::Cap,
+            });
+        }
+        for &(row, col) in &outcome.skipped_cycles {
+            skipped.push(SkippedCell {
+                key: format!("{row},{col}"),
+                row,
+                col,
+                reason: SkippedReason::Cycle,
+            });
+        }
+        Self {
+            evaluated: outcome.evaluated,
+            hit_cap: outcome.hit_cap,
+            skipped,
+        }
+    }
+}
+
+/// Response of a cell update: the historical save envelope plus the
+/// recalculation report (#3202).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CellUpdateResponse {
+    pub id: String,
+    pub success: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// Always present: an empty `skipped` list means the pass was complete.
+    pub recalc: RecalcReport,
+}
+
+impl CellUpdateResponse {
+    /// Builds the response for a committed edit. The edit itself succeeded even
+    /// when `recalc.skipped` is non-empty: those cells keep their old value.
+    pub fn new(id: String, message: Option<String>, outcome: &RecalcOutcome) -> Self {
+        Self {
+            id,
+            success: true,
+            message,
+            recalc: RecalcReport::from_outcome(outcome),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::dependency_graph::RecalcOutcome;
+
+    fn outcome_with_skips() -> RecalcOutcome {
+        RecalcOutcome {
+            evaluated: 4,
+            skipped_by_cap: vec![(4, 0), (5, 0)],
+            skipped_cycles: vec![(6, 1)],
+            hit_cap: true,
+        }
+    }
+
+    #[test]
+    fn report_lists_every_skipped_cell_with_its_reason() {
+        let report = RecalcReport::from_outcome(&outcome_with_skips());
+        assert_eq!(report.evaluated, 4);
+        assert!(report.hit_cap);
+        assert_eq!(report.skipped.len(), 3);
+        assert_eq!(
+            report.skipped[0],
+            SkippedCell {
+                key: "4,0".to_string(),
+                row: 4,
+                col: 0,
+                reason: SkippedReason::Cap,
+            }
+        );
+        assert_eq!(report.skipped[1].key, "5,0");
+        assert_eq!(report.skipped[2].reason, SkippedReason::Cycle);
+        assert_eq!(report.skipped[2].key, "6,1");
+    }
+
+    #[test]
+    fn complete_pass_reports_an_empty_skipped_list() {
+        let report = RecalcReport::from_outcome(&RecalcOutcome {
+            evaluated: 7,
+            ..RecalcOutcome::default()
+        });
+        assert_eq!(report.evaluated, 7);
+        assert!(!report.hit_cap);
+        assert!(report.skipped.is_empty());
+    }
+
+    #[test]
+    fn cell_update_response_carries_the_skipped_list() {
+        let response = CellUpdateResponse::new(
+            "sheet-1".to_string(),
+            Some("Cell updated".to_string()),
+            &outcome_with_skips(),
+        );
+        let json = match serde_json::to_value(&response) {
+            Ok(value) => value,
+            Err(e) => {
+                log::warn!("cell update response serialization failed: {e}");
+                serde_json::Value::Null
+            }
+        };
+        assert_eq!(json["id"], "sheet-1");
+        assert_eq!(json["success"], true);
+        assert_eq!(json["recalc"]["evaluated"], 4);
+        assert_eq!(json["recalc"]["hit_cap"], true);
+        assert_eq!(json["recalc"]["skipped"][0]["key"], "4,0");
+        assert_eq!(json["recalc"]["skipped"][0]["reason"], "cap");
+        assert_eq!(json["recalc"]["skipped"][2]["reason"], "cycle");
+    }
+}
+

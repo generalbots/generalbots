@@ -5,7 +5,7 @@
 //! commands create a real artifact (with an id) instead of only opening the app.
 
 use crate::auth::{resolve_user_id, SheetError, SheetUser};
-use crate::handlers::cell_ops::{MAX_COLS, MAX_RECALC_CELLS, MAX_ROWS};
+use crate::handlers::cell_ops::{MAX_COLS, MAX_ROWS};
 use crate::handlers::data_ops::apply_inline_conditional_rules;
 use crate::state::{save_sheet_to_drive, SheetState};
 use crate::types::{CellData, MergedCell, SaveResponse, Spreadsheet, Worksheet};
@@ -13,6 +13,7 @@ use axum::extract::{Extension, State};
 use axum::http::StatusCode;
 use axum::Json;
 use botsheet_core::dependency_graph::DepGraph;
+use botsheet_core::limits::max_recalc_cells;
 use chrono::Utc;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -406,7 +407,7 @@ pub async fn handle_set_cells(
             graphs[index].recalc_cascade_typed_many(
                 &mut sheet.worksheets[index],
                 &written_keys,
-                MAX_RECALC_CELLS,
+                max_recalc_cells(),
             );
         }
 

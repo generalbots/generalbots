@@ -124,7 +124,11 @@ fn editing_an_inflow_recalculates_the_balance_row() {
         .collect();
     let mut graph = DepGraph::build(&sheet.worksheets[0]);
     graph.on_edit(&sheet.worksheets[0], &[(INFLOW_ROW, 1)]);
-    graph.recalc_cascade_typed_many(&mut sheet.worksheets[0], &keys, MAX_RECALC_CELLS);
+    graph.recalc_cascade_typed_many(
+        &mut sheet.worksheets[0],
+        &keys,
+        botsheet_core::limits::max_recalc_cells(),
+    );
 
     let after_net = cell(&sheet, NET_ROW, 1).value.clone();
     let after_closing = cell(&sheet, CLOSING_ROW, 1).value.clone();

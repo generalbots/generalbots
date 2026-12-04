@@ -7,7 +7,6 @@
 //! chat model composing a dozen separate per-cell formatting calls.
 
 use crate::auth::{resolve_user_id, SheetError, SheetUser};
-use crate::handlers::cell_ops::MAX_RECALC_CELLS;
 use crate::handlers::create::cell_from_text;
 use crate::handlers::data_ops::apply_conditional_request;
 use crate::state::{save_sheet_to_drive, SheetState};
@@ -18,6 +17,7 @@ use axum::{
     Json,
 };
 use botsheet_core::dependency_graph::{key_from_string, DepGraph};
+use botsheet_core::limits::max_recalc_cells;
 use chrono::Utc;
 use serde::Deserialize;
 use serde_json::json;
@@ -276,7 +276,11 @@ pub fn build_cash_flow_sheet(owner_id: &str, req: &CashFlowRequest) -> Result<Sp
         .filter_map(|key| key_from_string(key))
         .collect();
     let graph = DepGraph::build(&sheet.worksheets[0]);
-    graph.recalc_cascade_typed_many(&mut sheet.worksheets[0], &keys, MAX_RECALC_CELLS);
+    graph.recalc_cascade_typed_many(
+        &mut sheet.worksheets[0],
+        &keys,
+        max_recalc_cells(),
+    );
 
     add_balance_rules(&mut sheet, req, FIRST_DATA_COL + months.len() as u32 - 1);
     sheet.updated_at = Utc::now();

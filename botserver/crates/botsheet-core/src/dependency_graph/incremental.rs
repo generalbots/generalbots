@@ -16,6 +16,36 @@ use super::extract::extract_referenced_cells;
 use super::order::collect_dependents;
 use super::{key_to_string, CellKey};
 
+/// Outcome of one recalculation pass.
+///
+/// The caller must treat a non-empty `skipped_*` list as an incomplete
+/// recalculation: those cells keep their previous value. Cycle members are
+/// always reported and never evaluated; cells refused by the configured cap
+/// are reported in coordinate order (#3202).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RecalcOutcome {
+    /// Formula cells evaluated in this pass.
+    pub evaluated: usize,
+    /// Formula cells kept at their previous value because the cap was hit.
+    pub skipped_by_cap: Vec<CellKey>,
+    /// Cells kept at their previous value because they form a reference cycle.
+    pub skipped_cycles: Vec<CellKey>,
+    /// True when at least one dependent was refused by the configured cap.
+    pub hit_cap: bool,
+}
+
+impl RecalcOutcome {
+    /// Number of cells that were not recalculated, whatever the reason.
+    pub fn skipped_total(&self) -> usize {
+        self.skipped_by_cap.len() + self.skipped_cycles.len()
+    }
+
+    /// True when every reachable cell was evaluated.
+    pub fn is_complete(&self) -> bool {
+        self.skipped_by_cap.is_empty() && self.skipped_cycles.is_empty()
+    }
+}
+
 /// Mutable dependency graph for one worksheet.
 ///
 /// `dependents` maps a referenced cell to the formula cells that read it;
@@ -91,8 +121,8 @@ impl DepGraph {
         worksheet: &mut Worksheet,
         changed: CellKey,
         max_iterations: usize,
-    ) {
-        self.recalc_cascade_typed_many(worksheet, std::slice::from_ref(&changed), max_iterations);
+    ) -> RecalcOutcome {
+        self.recalc_cascade_typed_many(worksheet, std::slice::from_ref(&changed), max_iterations)
     }
 
     /// Recalculates the dependents of several roots (paste, clear, resize)
@@ -104,28 +134,43 @@ impl DepGraph {
         worksheet: &mut Worksheet,
         roots: &[CellKey],
         max_iterations: usize,
-    ) {
+    ) -> RecalcOutcome {
         let order = collect_dependents(roots, &self.dependents);
+        self.run_cascade(worksheet, roots, order, max_iterations)
+    }
 
-        let mut iter = 0usize;
+    fn run_cascade(
+        &self,
+        worksheet: &mut Worksheet,
+        roots: &[CellKey],
+        order: Vec<CellKey>,
+        max_iterations: usize,
+    ) -> RecalcOutcome {
+        let cyclic: HashSet<CellKey> = self.cycles.iter().copied().collect();
+        let mut outcome = RecalcOutcome::default();
         for cell_key in order {
-            if iter >= max_iterations {
-                log::warn!(
-                    "recalculation stopped after {max_iterations} cells; dependency fan-out from {roots:?} is larger than the configured limit"
-                );
-                break;
-            }
-            if self.cycles.contains(&cell_key) {
+            if cyclic.contains(&cell_key) {
+                // Deterministic and explicit: a cycle is never re-evaluated
+                // and never counted as a successful recalculation (#3202).
+                outcome.skipped_cycles.push(cell_key);
                 continue;
             }
             let key_str = key_to_string(cell_key);
             let Some(cell) = worksheet.data.get(&key_str) else {
                 continue;
             };
-            let Some(formula) = cell.formula.clone() else {
+            let Some(formula) = cell.formula.as_deref() else {
                 continue;
             };
-            let result = crate::engine::evaluate_typed(&formula, worksheet);
+            // The cap counts evaluated formulas; the rest keep their previous
+            // value and are reported to the caller. Tested before evaluating
+            // (and before cloning) so a huge fan-out stays cheap.
+            if outcome.evaluated >= max_iterations {
+                outcome.hit_cap = true;
+                outcome.skipped_by_cap.push(cell_key);
+                continue;
+            }
+            let result = crate::engine::evaluate_typed(formula, worksheet);
             let display = result.display();
             if let Some(target) = worksheet.data.get_mut(&key_str) {
                 if target.value.as_deref() != Some(display.as_str()) {
@@ -133,8 +178,19 @@ impl DepGraph {
                 }
                 target.typed = Some(result);
             }
-            iter += 1;
+            outcome.evaluated += 1;
         }
+        if outcome.hit_cap {
+            log::warn!(
+                "recalculation stopped after {max_iterations} cells; {} dependents of {roots:?} \
+                 keep their previous values (raise {})",
+                outcome.skipped_by_cap.len(),
+                crate::limits::MAX_RECALC_CELLS_ENV
+            );
+        }
+        outcome.skipped_by_cap.sort_unstable();
+        outcome.skipped_cycles.sort_unstable();
+        outcome
     }
 
     fn recompute_cycles(&mut self) {
@@ -183,188 +239,5 @@ pub fn find_cycles_in(graph: &HashMap<CellKey, HashSet<CellKey>>) -> Vec<CellKey
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use std::collections::HashMap;
-    use crate::types::CellData;
-
-    fn cell(formula: Option<&str>) -> CellData {
-        CellData {
-            value: None,
-            typed: None,
-            formula: formula.map(String::from),
-            style: None,
-            format: None,
-            note: None,
-            locked: None,
-            has_comment: None,
-            array_formula_id: None,
-        }
-    }
-
-    fn ws(pairs: &[(&str, &str)]) -> Worksheet {
-        let mut data = HashMap::new();
-        for (k, f) in pairs {
-            data.insert((*k).to_string(), cell(Some(f)));
-        }
-        Worksheet {
-            data,
-            ..Worksheet::default()
-        }
-    }
-
-    #[test]
-    fn build_tracks_dependents_and_cycles() {
-        let w = ws(&[
-            ("0,0", "=5"),
-            ("0,1", "=A1+1"),
-            ("0,2", "=B1+1"),
-            ("1,0", "=B2+1"),
-            ("1,1", "=A2+1"),
-        ]);
-        let g = DepGraph::build(&w);
-        assert!(g.dependents.get(&(0, 0)).unwrap().contains(&(0, 1)));
-        assert!(g.dependents.get(&(0, 1)).unwrap().contains(&(0, 2)));
-        assert!(g.cycles.contains(&(1, 0)));
-        assert!(g.cycles.contains(&(1, 1)));
-    }
-
-    #[test]
-    fn edit_replaces_edges_incrementally() {
-        let mut data = HashMap::new();
-        data.insert("0,0".to_string(), cell(Some("=5")));
-        data.insert("0,1".to_string(), cell(Some("=A1+1")));
-        data.insert("0,2".to_string(), cell(Some("=B1+1")));
-        let mut w = Worksheet {
-            data,
-            ..Worksheet::default()
-        };
-        let mut g = DepGraph::build(&w);
-        // C1 is rewritten to read A1: the old C1 -> B1 dependence disappears
-        // and a new C1 -> A1 dependence appears, without a full rebuild.
-        if let Some(c) = w.data.get_mut("0,2") {
-            c.formula = Some("=A1+1".to_string());
-        }
-        g.on_edit(&w, &[(0, 2)]);
-        let dependents_of_a1 = &g.dependents[&(0, 0)];
-        assert!(dependents_of_a1.contains(&(0, 1)));
-        assert!(dependents_of_a1.contains(&(0, 2)));
-        assert!(!g.dependents.contains_key(&(0, 1)));
-    }
-
-    #[test]
-    fn rewrite_to_formula_less_removes_edges() {
-        let mut data = HashMap::new();
-        data.insert("0,0".to_string(), cell(Some("=5")));
-        data.insert("0,1".to_string(), cell(Some("=A1+1")));
-        let mut w = Worksheet {
-            data,
-            ..Worksheet::default()
-        };
-        let mut g = DepGraph::build(&w);
-        assert!(g.dependents.contains_key(&(0, 0)));
-        if let Some(c) = w.data.get_mut("0,1") {
-            c.formula = None;
-        }
-        g.on_edit(&w, &[(0, 1)]);
-        assert!(!g.dependents.contains_key(&(0, 0)));
-        assert!(g.cycles.is_empty());
-    }
-
-    #[test]
-    fn recalc_uses_cached_topology() {
-        let mut data = HashMap::new();
-        data.insert("0,0".to_string(), {
-            let mut c = cell(None);
-            c.value = Some("100".to_string());
-            c
-        });
-        data.insert("0,1".to_string(), cell(Some("=A1+1")));
-        data.insert("0,2".to_string(), cell(Some("=B1+1")));
-        let mut w = Worksheet {
-            data,
-            ..Worksheet::default()
-        };
-        let mut g = DepGraph::build(&w);
-        g.on_edit(&w, &[(0, 0), (0, 1), (0, 2)]);
-        g.recalc_cascade_typed(&mut w, (0, 0), 1000);
-        assert_eq!(w.data.get("0,1").and_then(|c| c.value.as_deref()), Some("101"));
-        assert_eq!(w.data.get("0,2").and_then(|c| c.value.as_deref()), Some("102"));
-    }
-
-    #[test]
-    fn edit_adds_then_removes_cycle_edges_incrementally() {
-        let mut w = ws(&[("0,0", "=5"), ("0,1", "=A1+1")]);
-        let mut g = DepGraph::build(&w);
-        assert!(g.cycles().is_empty());
-        assert!(g.dependents[&(0, 0)].contains(&(0, 1)));
-
-        // Add the back-edge B1 -> A1: the two-cell cycle appears on this edit.
-        if let Some(c) = w.data.get_mut("0,0") {
-            c.formula = Some("=B1+1".to_string());
-        }
-        g.on_edit(&w, &[(0, 0)]);
-        assert_eq!(g.cycles().to_vec(), vec![(0, 0), (0, 1)]);
-        assert!(g.dependents[&(0, 1)].contains(&(0, 0)));
-
-        // Rewrite B1 as a literal: the cycle clears, the B1 -> A1 edge remains.
-        if let Some(c) = w.data.get_mut("0,1") {
-            c.formula = Some("=5".to_string());
-        }
-        g.on_edit(&w, &[(0, 1)]);
-        assert!(g.cycles().is_empty());
-        // B1 no longer reads A1, so A1's dependent B1 is removed; A1 still
-        // reads B1, so the surviving edge makes A1 a dependent of B1.
-        assert!(!g.dependents.contains_key(&(0, 0)));
-        assert!(g.dependents[&(0, 1)].contains(&(0, 0)));
-        assert_eq!(collect_dependents(&[(0, 0)], &g.dependents), vec![(0, 0)]);
-        assert_eq!(
-            collect_dependents(&[(0, 1)], &g.dependents),
-            vec![(0, 1), (0, 0)]
-        );
-    }
-
-    #[test]
-    fn self_cycle_added_and_cleared_by_incremental_edit() {
-        let mut w = ws(&[("0,0", "=5")]);
-        let mut g = DepGraph::build(&w);
-        assert!(g.cycles().is_empty());
-        if let Some(c) = w.data.get_mut("0,0") {
-            c.formula = Some("=A1+1".to_string());
-        }
-        g.on_edit(&w, &[(0, 0)]);
-        assert_eq!(g.cycles().to_vec(), vec![(0, 0)]);
-        if let Some(c) = w.data.get_mut("0,0") {
-            c.formula = Some("=5".to_string());
-        }
-        g.on_edit(&w, &[(0, 0)]);
-        assert!(g.cycles().is_empty());
-    }
-
-    #[test]
-    fn cached_graph_queries_do_not_mutate_worksheet_or_graph() {
-        let w: Worksheet = ws(&[("0,0", "=5"), ("0,1", "=A1+1"), ("0,2", "=B1+1")]);
-        let before = match serde_json::to_string(&w) {
-            Ok(json) => json,
-            Err(e) => {
-                log::warn!("worksheet serialization failed before graph build: {e}");
-                String::new()
-            }
-        };
-        let built = DepGraph::build(&w);
-        let g: &DepGraph = &built;
-        let order = collect_dependents(&[(0, 0)], &g.dependents);
-        let cycles = find_cycles_in(&g.dependents);
-        assert_eq!(order, vec![(0, 0), (0, 1), (0, 2)]);
-        assert!(cycles.is_empty());
-        assert!(g.cycles().is_empty());
-        let after = match serde_json::to_string(&w) {
-            Ok(json) => json,
-            Err(e) => {
-                log::warn!("worksheet serialization failed after graph queries: {e}");
-                String::new()
-            }
-        };
-        assert_eq!(after, before);
-    }
-}
+#[path = "incremental_tests.rs"]
+mod tests;
