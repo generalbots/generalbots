@@ -2,11 +2,21 @@
 
 > **Knowledge sources, MCP servers, skills, connector registration and the
 > Sources app's own fragments.** The crate is `botserver/crates/botsources/` and
-> the authoritative route table is `botserver/crates/botsources/src/routes.rs:20-166`.
+> the authoritative route table is `botserver/crates/botsources/src/routes.rs:20-169`.
 
 The family is mounted only with the `sources` feature, which `all-apps` includes
 (`botserver/Cargo.toml:119,286-306`), by
 `botserver/src/main_module/routes/feature_merge_platform/channels.rs:49`.
+
+`configure_sources_api_routes` also merges two surfaces that are not knowledge
+sources, so this one mount carries them too
+(`botserver/crates/botsources/src/routes.rs:150-155`):
+
+| Surface | Routes | Paged here |
+|---|---|---|
+| Microsoft 365 / SharePoint / Outlook | `POST /api/m365/auth/url`, `POST /api/m365/auth/exchange`, `GET /api/m365/sites`, `/drives/:site_id`, `/items/:drive_id`, `/mail` (`routes_m365.rs:19-25`) | No — no page does |
+| Sources app pages | `GET /suite/sources`, `/suite/sources/mcp/add`, `/suite/sources/mcp/catalog` (`ui/configure_sources_ui_routes.rs:3-11`) | No |
+
 
 ## Why there is no generated page
 
@@ -21,7 +31,7 @@ bare paths (`/`, `/query`, `/stats`, …) under unrelated families. The table in
 ## Identity and tenant scope
 
 KB routes resolve the caller's bot from the verified branch
-(`resolve_bot_id_for_branch`, `botserver/crates/botsources/src/handlers/kb_handlers/resolve_bot_id.rs:57-95`).
+(`resolve_bot_id_for_branch`, `botserver/crates/botsources/src/handlers/kb_handlers/resolve_bot_id.rs:39-75`).
 Resolution fails closed: when no branch claim is present, list, query and stats
 answer an empty collection instead of falling back to a global bot
 (`handlers/kb_handlers/handle_query_knowledge_base.rs:24-34`,
@@ -247,6 +257,20 @@ refuses with `400 {"error": "connector_target_rejected", "reason": …}`
 (`handlers/integrations_handlers.rs:100-125`). Sensitive auth fields are moved to
 Vault; the row keeps only the path and a sanitized config
 (`integrations_handlers.rs:127-150`).
+
+Three details of that table do not behave as written:
+
+- `POST /api/integrations/connectors` is bound to `handle_connect_connector`,
+  which extracts `Path<Uuid>` for the connector id
+  (`integrations_handlers.rs:86-90`). The path has no `:id` segment, so the
+  extractor rejects the request before the insert: a connector can only be
+  written through `/connectors/:id/connect`. Nothing in the suite calls either
+  verb, so the gap is invisible in the UI.
+- `records_synced` is the literal `0` in the list query; no sync writes it
+  (`integrations_handlers.rs:44-80`).
+- `POST /connectors/:id/sync` only stamps `last_sync_at` and
+  `last_sync_status = 'success'`; it runs no ETL
+  (`integrations_handlers.rs:237-252`).
 
 The connector catalogue itself — providers, actions and auth — is documented in
 [Connectors](../06-channels/connectors/index.md), whose generated pages are

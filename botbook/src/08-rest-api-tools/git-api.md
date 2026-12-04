@@ -1,371 +1,231 @@
 # Git API 🟡 BETA
 
-> **Git version control operations: status, diff, commit, push, and branch management**
-
----
-
-## Base URL
-
-```
-/api/git
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
-
-## Endpoints
-
-### Get Status
-
-**`GET /api/git/status`**
-
-Returns the current git status of the repository including staged, modified, and untracked files.
-
-**Response:**
-```json
-{
-  "success": true,
-  "status": {
-    "branch": "main",
-    "ahead": 0,
-    "behind": 2,
-    "clean": false,
-    "staged": [
-      {
-        "path": "botserver/src/main.rs",
-        "status": "modified",
-        "staging": "staged"
-      }
-    ],
-    "modified": [
-      {
-        "path": "botserver/Cargo.toml",
-        "status": "modified",
-        "staging": "unstaged"
-      }
-    ],
-    "untracked": [
-      {
-        "path": "botserver/src/new_module.rs",
-        "status": "new"
-      }
-    ],
-    "conflicts": []
-  }
-}
-```
-
-**File Status Values:**
-
-| Status | Description |
-|--------|-------------|
-| `modified` | File has been changed |
-| `new` | File is untracked |
-| `deleted` | File has been deleted |
-| `renamed` | File has been renamed |
-| `copied` | File has been copied |
-| `conflicted` | Merge conflict present |
-
----
-
-### Get Diff
-
-**`GET /api/git/diff/:file`**
-
-Returns the diff for a specific file (unstaged changes) or between commits.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `file` | string | Yes | File path (path param) |
-| `staged` | boolean | No | Show staged changes instead of unstaged (default: false) |
-| `from` | string | No | Commit hash or ref for comparison (default: HEAD) |
-| `to` | string | No | Target commit hash or ref (default: working tree) |
-
-**Response:**
-```json
-{
-  "success": true,
-  "file": "botserver/src/main.rs",
-  "diff": "--- a/botserver/src/main.rs\n+++ b/botserver/src/main.rs\n@@ -10,6 +10,8 @@\n use axum::Router;\n \n+use crate::api::routes;\n+\n #[tokio::main]\n async fn main() {\n-    let app = Router::new().route(\"/health\", get(health));\n+    let app = routes::create_router();\n }",
-  "additions": 3,
-  "deletions": 1,
-  "binary": false
-}
-```
-
----
-
-### Commit Changes
-
-**`POST /api/git/commit`**
-
-Stages and commits changes to the repository.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `message` | string | Yes | Commit message (JSON body) |
-| `files` | array | No | Specific files to stage (JSON body). If omitted, stages all tracked modifications |
-| `all` | boolean | No | Stage all modified and deleted files (default: false) |
-| `amend` | boolean | No | Amend the last commit (default: false) |
-
-**Request Body:**
-```json
-{
-  "message": "feat: Add new database admin endpoints\n\n- Added schema inspection endpoint\n- Added row CRUD operations\n- Added batch delete support",
-  "files": ["botserver/src/api/database.rs"],
-  "all": false
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "commit": {
-    "hash": "a1b2c3d4e5f6",
-    "message": "feat: Add new database admin endpoints\n\n- Added schema inspection endpoint\n- Added row CRUD operations\n- Added batch delete support",
-    "author": "Developer <dev@example.com>",
-    "date": "2026-01-15T10:30:00Z",
-    "files_changed": 1,
-    "insertions": 85,
-    "deletions": 12
-  }
-}
-```
-
----
-
-### Push Changes
-
-**`POST /api/git/push`**
-
-Pushes committed changes to the remote repository.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `remote` | string | No | Remote name (default: `origin`) |
-| `branch` | string | No | Branch name (default: current branch) |
-| `force` | boolean | No | Force push (default: false). **Warning: use with caution** |
-
-**Request Body:**
-```json
-{
-  "remote": "origin",
-  "branch": "main",
-  "force": false
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "push": {
-    "remote": "origin",
-    "branch": "main",
-    "commits_pushed": 1,
-    "from": "a1b2c3d",
-    "to": "d4e5f6a"
-  }
-}
-```
-
----
-
-### List Branches
-
-**`GET /api/git/branches`**
-
-Lists all local and remote branches.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `remote` | boolean | No | Include remote branches (default: true) |
-
-**Response:**
-```json
-{
-  "success": true,
-  "current": "main",
-  "branches": [
-    {
-      "name": "main",
-      "current": true,
-      "remote": false,
-      "upstream": "origin/main",
-      "ahead": 0,
-      "behind": 0
-    },
-    {
-      "name": "feature/new-api",
-      "current": false,
-      "remote": false,
-      "upstream": "origin/feature/new-api",
-      "ahead": 3,
-      "behind": 1
-    },
-    {
-      "name": "origin/feature/new-api",
-      "current": false,
-      "remote": true,
-      "upstream": null,
-      "ahead": 0,
-      "behind": 0
-    }
-  ]
-}
-```
-
----
-
-### Create Branch
-
-**`POST /api/git/branch/:name`**
-
-Creates and optionally switches to a new branch.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | New branch name (path param) |
-| `from` | string | No | Starting point — branch name or commit hash (default: current branch HEAD) |
-| `checkout` | boolean | No | Switch to the new branch after creation (default: true) |
-
-**Request Body:**
-```json
-{
-  "from": "main",
-  "checkout": true
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "branch": {
-    "name": "feature/database-admin",
-    "created_from": "main",
-    "checkout": true
-  },
-  "message": "Branch 'feature/database-admin' created and checked out"
-}
-```
-
----
-
-### Get Log
-
-**`GET /api/git/log`**
-
-Returns recent commit history.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `count` | integer | No | Number of commits to return (default: 20) |
-| `branch` | string | No | Branch to show log for (default: current branch) |
-| `since` | string | No | Only commits after this date (ISO 8601) |
-| `author` | string | No | Filter by author name or email |
-
-**Response:**
-```json
-{
-  "success": true,
-  "branch": "main",
-  "commits": [
-    {
-      "hash": "a1b2c3d4e5f6",
-      "short_hash": "a1b2c3d",
-      "message": "feat: Add new database admin endpoints",
-      "author": "Developer <dev@example.com>",
-      "date": "2026-01-15T10:30:00Z",
-      "files_changed": 3,
-      "insertions": 120,
-      "deletions": 15
-    },
-    {
-      "hash": "b2c3d4e5f6a1",
-      "short_hash": "b2c3d4e",
-      "message": "fix: Correct WebSocket reconnection handling",
-      "author": "Developer <dev@example.com>",
-      "date": "2026-01-14T16:00:00Z",
-      "files_changed": 1,
-      "insertions": 8,
-      "deletions": 3
-    }
-  ]
-}
-```
-
----
-
-## Error Responses
-
-| Status | Description |
-|--------|-------------|
-| `400` | Invalid request (missing message, invalid branch name) |
-| `401` | Unauthorized (missing or invalid token) |
-| `403` | Forbidden (force push not allowed, or insufficient privileges) |
-| `404` | File or branch not found |
-| `409` | Conflict (branch already exists, merge in progress) |
-| `422` | Unprocessable Entity (nothing to commit, working tree clean) |
-| `500` | Internal server error (git operation failed) |
-
----
-
-## Usage Example
-
-```javascript
-// Check status
-const status = await fetch('/api/git/status', {
-  headers: { 'Authorization': 'Bearer mytoken' }
-});
-const { status: gitStatus } = await status.json();
-
-// Get diff for a modified file
-const diff = await fetch('/api/git/diff/botserver/src/main.rs', {
-  headers: { 'Authorization': 'Bearer mytoken' }
-});
-
-// Create a branch and commit
-await fetch('/api/git/branch/feature/my-change', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer mytoken',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({ from: 'main', checkout: true })
-});
-
-await fetch('/api/git/commit', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer mytoken',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    message: 'feat: Add my new change',
-    all: true
-  })
-});
-
-// Push to remote
-await fetch('/api/git/push', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer mytoken',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({ remote: 'origin', branch: 'feature/my-change' })
-});
-```
-
----
-
-## See Also
-
-- [Editor API](editor-api.md) — Edit files before committing
-- [System API](system-api.md) — System version and deployment status
-- [CI/CD Pipeline](../08-rest-api-tools/system-api.md) — Automated build and deploy
+> **Source control for one Vibe project workspace: status, diff, commit, push,
+> pull, tree, branches and log.** Nine routes, all registered in
+> `botserver/crates/botgit/src/routes.rs:9-19`; the handlers are
+> `botgit/src/handlers.rs` and the path guard is `botgit/src/path_guard.rs`.
+
+The family is mounted only with the `git` feature
+(`botserver/src/main_module/routes/feature_merge_office/sub_routes.rs:59-63`).
+`botsecurity-auth` registers `/api/git/**` for GET, POST, PUT and DELETE with an
+empty role list (`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs:137-140`),
+so any authenticated user passes. No handler checks a role, a bot or an
+organization: the only boundary is the workspace root described below. PUT and
+DELETE are catalogued but no such route exists.
+
+## Generated reference
+
+[api-git](./generated/api-git.md) lists 17 rows for these nine routes. The
+generator adds a verb for every method it cannot see the route register (GET and
+POST for each path) and prints the wildcard segment of `/api/git/branch/*name`
+as `:param`. The rows marked `Inventory: yes` are the real routes; the `no` rows
+and the `:param` spelling are generator artefacts. The table here is the
+inventory.
+
+## Choosing the repository
+
+No route takes a path. The target is always `git -C <resolved repo>`, and the
+resolved repo is one of two things (`path_guard.rs:190-213`):
+
+| Input | Result |
+|---|---|
+| no `repo` parameter | The constant `DEFAULT_REPO = "/tmp/git-repo"` (`path_guard.rs:20`). |
+| `repo=<project>` that passes validation and contains a `.git` directory under the workspace root | `{VIBE_WORKSPACE_ROOT}/{project}` |
+| `repo=` absolute, containing `/`, `\`, `..`, NUL or a control character, longer than 128 bytes, or the joined directory has no `.git` | The request is **replayed against `/tmp/git-repo`**, with a warning in the log. |
+
+`VIBE_WORKSPACE_ROOT` wins when set; otherwise the root is
+`{stack}/data/vibe-workspaces` (`path_guard.rs:30-38`), the same directory the
+Vibe agent edits. Nothing in this crate creates `/tmp/git-repo`, so on a server
+that never had one every route runs git in a non-existent directory: `status`
+answers an empty file list and a `null` branch, `branches` an empty list, `log`
+an empty list, and `push`, `pull`, `commit` and the branch switch answer
+`status: "failure"`.
+
+`repo` is a **query parameter** (`?repo=`) on every route except commit, which
+reads it from the JSON body (`CommitRequest.repo`, `handlers.rs:45-53`).
+
+## Route inventory
+
+| Method | Path | Success body |
+|---|---|---|
+| GET | `/api/git/status` | `{repo, branch, files[]}` |
+| GET | `/api/git/diff/:file` | `{file, diff}` |
+| GET | `/api/git/tree` | `{entries[]}` |
+| GET | `/api/git/branches` | `{branches[]}` |
+| GET | `/api/git/log` | `{repo, commits[]}` |
+| POST | `/api/git/commit` | `{add, status, output \| error}` |
+| POST | `/api/git/push` | `{status, message}` or `{status, error}` |
+| POST | `/api/git/pull` | `{status, output}` or `{status, error}` |
+| POST | `/api/git/branch/*name` | `{status, branch, output}` or `{status, error}` |
+
+## Status — `GET /api/git/status`
+
+Runs `git rev-parse --abbrev-ref HEAD` and `git status --porcelain=v1`
+(`handlers.rs:100-138`). The branch is `null` when `rev-parse` fails.
+
+| Field | Type | Note |
+|---|---|---|
+| `repo` | string | The resolved directory. |
+| `branch` | string \| null | Current branch name. |
+| `files[].file` | string | Path relative to the repo root, as git printed it. |
+| `files[].status` | string | One of the six values below. |
+
+| `status` | Porcelain code |
+|---|---|
+| `modified` | ` M`, `M `, `MM` |
+| `untracked` | `??` |
+| `added` | starts with `A` |
+| `deleted` | `D` or ` D` |
+| `renamed` | starts with `R` |
+| `changed` | anything else |
+
+There is no staged/unstaged split, no ahead/behind count and no conflict list:
+`handlers.rs:114-132` maps the two porcelain columns to one label.
+
+## Diff — `GET /api/git/diff/:file`
+
+`file` is a pathspec. It is trimmed, must be relative (no leading `/`, `\`,
+drive letter), must not contain `..`, NUL or a control character
+(`path_guard.rs:91-119`) and must resolve inside the repo
+(`ensure_git_path_contained`). A rejected path answers `400` with an empty body.
+
+The diff is `git diff HEAD -- <file>`; when that command fails the handler
+retries `git diff --cached -- <file>` and otherwise answers an empty string
+(`handlers.rs:151-159`). The answer is `{file, diff}` only — no addition or
+deletion counts, no `binary` flag, and no `from`/`to`/`staged` parameters.
+
+## Tree — `GET /api/git/tree`
+
+`?path=` selects a directory (empty or absent = repository root). The path
+follows the same validation; the answer is one flat list of the **direct**
+children of that directory, each with a per-file status letter
+(`handlers.rs:314-404`).
+
+| Field | Type | Note |
+|---|---|---|
+| `entries[].path` | string | Repo-relative path. |
+| `entries[].is_dir` | boolean | Directories come first. |
+| `entries[].status` | string | `M`, `U` (untracked), `A`, `D`, `R`, or `""` for unchanged and for every directory. |
+
+Entries are built from `git ls-files --cached --others --exclude-standard -z`
+plus the porcelain status map; deleted files, which `ls-files` no longer
+returns, are re-added from the status map (`handlers.rs:389-401`). There is no
+recursion and no pagination.
+
+## Branches and branch switching
+
+`GET /api/git/branches` runs `git branch --format=%(refname:short)` and answers
+`{branches: [{name, current}]}` (`handlers.rs:234-258`). Only local branches:
+no remotes, no upstream, no ahead/behind.
+
+`POST /api/git/branch/*name` validates the name (non-empty, no leading `-`, no
+control characters, at most 128 bytes — `path_guard.rs:125-137`), then runs
+`git checkout <name>` when `refs/heads/<name>` already exists and
+`git checkout -B <name>` when it does not (`handlers.rs:260-281`). There is no
+`from`, `checkout` or `force` field: the branch is always created from the
+current `HEAD` and always switched to. `-B` resets an existing branch, but that
+path is only reached for a name the `rev-parse --verify` did not find.
+
+The wildcard segment accepts a slash, so `feature/x` works; the dialog sends the
+name `encodeURIComponent`-encoded.
+
+## Log — `GET /api/git/log`
+
+`git log -20 --pretty=format:%H%x00%s%x00%an%x00%ad --date=short`
+(`handlers.rs:288-291`). The window is fixed at 20 commits.
+
+| Field | Type |
+|---|---|
+| `repo` | string |
+| `commits[].hash` | string, full hash |
+| `commits[].message` | string, subject only |
+| `commits[].author` | string, author name |
+| `commits[].date` | string, `YYYY-MM-DD` |
+
+There is no `count`, `branch`, `since` or `author` parameter, and no short hash
+or diffstat per commit.
+
+## Commit — `POST /api/git/commit`
+
+Body (`handlers.rs:45-53`):
+
+| Field | Type | Required | Effect |
+|---|---|---|---|
+| `message` | string | yes (empty is allowed) | Commit subject. Blank or whitespace-only becomes `wip`. |
+| `files` | string[] | no | Pathspecs to stage. Every entry passes the same path validation as the diff; a rejected entry answers `400`. |
+| `repo` | string | no | Repository, resolved as above. |
+
+With `files` empty the handler runs `git add -A`; otherwise `git add -- <files>`
+(`handlers.rs:179-185`). There is no `all` or `amend` field — an unknown field is
+ignored by serde, so sending `all: true` does nothing. The commit is made with
+the fixed identity `Vibe Agent <vibe@gbo.local>`, because project workspaces
+have no git identity configured (`handlers.rs:193-208`).
+
+The answer is a flat object, not an envelope: `add` holds the staging command's
+output (git prints nothing on success), and `status` is `"success"` with
+`output`, or `"failure"` with `error`. The HTTP status is `200` in both cases.
+
+## Push and pull
+
+`POST /api/git/push` runs `git push origin HEAD` (`handlers.rs:222-232`) and
+ignores the body entirely: there is no `remote`, `branch` or `force`. Answers
+`{status: "success", message: "Pushed to origin/HEAD"}` or
+`{status: "failure", error}`.
+
+`POST /api/git/pull` runs `git pull --ff-only origin` (`handlers.rs:408-418`),
+fast-forward only so a diverged checkout fails instead of merging. Answers
+`{status: "success", output}` where `output` is git's stdout, or
+`{status: "failure", error}`.
+
+## Error shape
+
+| Case | Answer |
+|---|---|
+| Path, tree path or commit pathspec rejected | `400`, empty body |
+| Branch name rejected | `400`, empty body |
+| Repo not resolved | No error: the request is replayed against `/tmp/git-repo`. |
+| Any git command fails | `200` with `{"status": "failure", "error": "<git stderr>"}` for push, pull and branch; `status`/`branches`/`log` return the empty collection instead. |
+| Commit fails | `200` with `{"add": "<git output>", "status": "failure", "error": "<git stderr>"}` |
+
+There is no `401`, `403`, `404`, `409` or `422` produced by these handlers.
+
+## What the Vibe Source Control dialog calls
+
+`botui/ui/suite/vibe/dialog-git/04_data.js`:
+
+| Dialog action | Call | Reads |
+|---|---|---|
+| load status | `GET /api/git/status?repo=<currentProject>` | `data.files`, `data.branch` |
+| load branches | `GET /api/git/branches?repo=` | `data.branches[].name` |
+| switch branch | `POST /api/git/branch/<name>?repo=` | `data.status === "failure"` |
+| load log | `GET /api/git/log?repo=` | `data.log || data.commits` (only `commits` exists) |
+| pull / push | `POST /api/git/pull|push?repo=` | `data.status === "failure"` |
+| commit | `POST /api/git/commit` with `{message, repo, files}` | `data.success === true \|\| data.status === "success"` |
+
+Two other callers exist: `botui/ui/suite/js/git.js` (the older editor panel,
+same routes without `repo`) and the Vibe toolbar, which no longer uses this
+family for its branch combo — it reads
+`/api/vibe/projects/:project_id/branches`
+(`botui/ui/suite/vibe/vibe-shell/toolbar/03_controls.js:248-268`), because these
+routes only resolve checkouts under the workspace root.
+
+## Not present
+
+| Capability | Status |
+|---|---|
+| Diff between two commits (`from`/`to`), staged-only diff | Not implemented. |
+| Amend, sign-off, author override | Not implemented. |
+| Merge, rebase, cherry-pick, stash, reset, tag | No route. |
+| Remote management, fetch, non-fast-forward pull | No route; pull is `--ff-only origin`. |
+| Force push | No route and no parameter. |
+| Ahead/behind counts, upstream tracking | Not returned. |
+| Pagination or filters on status, tree, branches, log | None; log is fixed at 20 commits. |
+| Per-bot or per-tenant authorization | None beyond the workspace-root containment check. |
+| Creating `/tmp/git-repo` on boot | Not done anywhere; the fallback is a dead checkout. |
+
+## See also
+
+- [Vibe API](./generated/api-vibe.md) — the per-project endpoints the Vibe shell uses
+- [Editor API](./editor-api.md) — edit files before committing
+- [Terminal API](./terminal-api.md) — run a command in the same workspace
+- [Network Contract](../02-architecture-packages/network-contract.md) — base URL and ports

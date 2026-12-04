@@ -1,552 +1,244 @@
 # Monitoring API 🟡 BETA
 
-> **Real-time system health, performance metrics, logs, analytics dashboards, and activity tracking.**
+> **The HTTP contract behind the Monitoring app.** `botmonitoring` exposes one
+> shell of health, resource, log and alert routes plus a small JSON alert
+> surface. The route list is generated from the router —
+> [API / monitoring](./generated/api-monitoring.md) — and this page explains
+> which answers are HTML, which are JSON, and where the numbers actually come
+> from.
 
----
+Almost every `/api/monitoring/*` route answers an **HTML fragment**, not JSON.
+The earlier version of this page documented a JSON monitoring service: a
+`/api/monitoring/health` object with `components[]`, `/api/monitoring/metrics`
+with p50/p90/p95/p99 latency, `/api/monitoring/logs` with an `entries[]`
+envelope, `/api/monitoring/alerts/rules` CRUD, and `?format=prometheus` on the
+monitoring metrics. The health, resource, log and metric routes are fragments;
+the Prometheus exposition lives on `/api/metrics` and `/metrics`, in a different
+module (`botcore::shared::analytics`).
 
-## Base URL
+## Mount and feature
 
-```
-/api/monitoring
-```
+| Item | Value | Source |
+|---|---|---|
+| Cargo feature | `monitoring` (in `all-apps`, on by default; gates `sysinfo`) | `botserver/Cargo.toml:134,292` |
+| Router merge | `merge_governance` under `#[cfg(feature = "monitoring")]` | `botserver/src/main_module/routes/feature_merge_platform/governance.rs:36-190` |
+| Crate | `botserver/crates/botmonitoring/` | — |
+
+`MonitoringAppState` supplies the session count (`user_sessions` with no or a
+future `expires_at`), the DB probe, the dependency probes and the shared
+`MetricsCollector`. A background task seeds the default alert rules and starts
+collection at boot (`governance.rs:167-174`). Ten of the routes are built from
+`MonitoringUrls` const methods, which the generated page does not list; it lists
+the literal paths only.
+
+Dependency probes in `MonitoringAppState::dependencies` run against PostgreSQL,
+Valkey, OtterIO and the LLM host, each with a 750 ms TCP timeout, and are only
+reachable through the `health/dependencies` fragment (`governance.rs:78-164`).
 
 ## Authentication
 
-All endpoints require a valid session token via `Authorization: Bearer <token>` header. Public health check endpoints (`/health`) do not require authentication.
-
----
-
-## Monitoring Endpoints
-
-### Health Check
-
-**`GET /api/monitoring/health`**
-
-Returns overall system health status.
-
-**Response:**
-
-```json
-{
-  "status": "healthy",
-  "uptime_seconds": 432100,
-  "version": "7.1.2",
-  "timestamp": "2025-06-04T12:00:00Z",
-  "components": [
-    {
-      "name": "database",
-      "status": "healthy",
-      "latency_ms": 2,
-      "details": "PostgreSQL 18.6.1 on tables.local:5432"
-    },
-    {
-      "name": "cache",
-      "status": "healthy",
-      "latency_ms": 1,
-      "details": "Valkey 9.1.3 on cache.local:6379"
-    },
-    {
-      "name": "drive",
-      "status": "healthy",
-      "latency_ms": 5,
-      "details": "OtterIO on drive.local:9000"
-    },
-    {
-      "name": "vectordb",
-      "status": "healthy",
-      "latency_ms": 3,
-      "details": "Qdrant on vectordb.local:6333"
-    },
-    {
-      "name": "llm",
-      "status": "degraded",
-      "latency_ms": 1520,
-      "details": "Groq API responding slowly"
-    }
-  ]
-}
-```
-
----
-
-### Performance Metrics
-
-**`GET /api/monitoring/metrics`**
-
-Returns system performance metrics.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `format` | string | No | `json` (default), `prometheus` |
-
-**Response (json):**
-
-```json
-{
-  "requests": {
-    "total": 125430,
-    "per_second": 42.5,
-    "error_rate": 0.8,
-    "latency": {
-      "p50": 25,
-      "p90": 85,
-      "p95": 150,
-      "p99": 320,
-      "avg": 45
-    }
-  },
-  "websockets": {
-    "active": 28,
-    "total_connections": 15420,
-    "messages_per_second": 125.3
-  },
-  "llm": {
-    "requests": 1250,
-    "avg_response_time_ms": 2100,
-    "tokens_processed": 3450000,
-    "error_rate": 1.2
-  },
-  "database": {
-    "connections_active": 8,
-    "connections_idle": 12,
-    "queries_per_second": 180,
-    "slow_queries": 3
-  },
-  "memory": {
-    "used_mb": 512,
-    "total_mb": 2048,
-    "usage_percent": 25.0
-  },
-  "collected_at": "2025-06-04T12:00:00Z"
-}
-```
-
----
-
-### System Logs
-
-**`GET /api/monitoring/logs`**
-
-Retrieves recent log entries.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `level` | string | No | `error`, `warn`, `info`, `debug` |
-| `component` | string | No | Filter by component name |
-| `search` | string | No | Text search in log messages |
-| `since` | string | No | ISO 8601 start time |
-| `until` | string | No | ISO 8601 end time |
-| `limit` | integer | No | Max entries (default: 100, max: 1000) |
-
-**Response:**
-
-```json
-{
-  "entries": [
-    {
-      "timestamp": "2025-06-04T12:00:00Z",
-      "level": "info",
-      "component": "drive_monitor",
-      "message": "Bot 'default' synced from Drive",
-      "metadata": {
-        "bot": "default",
-        "files_synced": 5,
-        "duration_ms": 1200
-      }
-    },
-    {
-      "timestamp": "2025-06-04T11:59:45Z",
-      "level": "warn",
-      "component": "websocket",
-      "message": "WebSocket message rate limit approached",
-      "metadata": {
-        "session_id": "sess_abc123",
-        "rate": "8.5 msgs/s",
-        "limit": "10 msgs/s"
-      }
-    },
-    {
-      "timestamp": "2025-06-04T11:59:30Z",
-      "level": "error",
-      "component": "llm",
-      "message": "Groq API timeout after 30s",
-      "metadata": {
-        "model": "llama-3.3-70b-versatile",
-        "timeout_ms": 30000
-      }
-    }
-  ],
-  "total": 1247,
-  "has_more": true
-}
-```
-
----
-
-## Analytics Endpoints
-
-### Analytics Dashboard
-
-**`GET /api/analytics/dashboard`**
-
-Returns aggregated analytics data for the dashboard view.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `period` | string | No | `today`, `7d`, `30d`, `90d` (default: 7d) |
-
-**Response:**
-
-```json
-{
-  "period": "7d",
-  "users": {
-    "active": 156,
-    "new": 23,
-    "returning": 133
-  },
-  "conversations": {
-    "total": 1240,
-    "avg_per_user": 7.9,
-    "avg_duration_seconds": 340,
-    "completion_rate": 82.5
-  },
-  "messages": {
-    "total": 8900,
-    "user_messages": 4200,
-    "bot_messages": 4700,
-    "avg_response_time_ms": 1850
-  },
-  "tools": {
-    "invocations": 320,
-    "success_rate": 94.7,
-    "most_used": [
-      { "name": "check_inventory", "count": 85 },
-      { "name": "create_report", "count": 62 },
-      { "name": "send_email", "count": 41 }
-    ]
-  },
-  "top_bots": [
-    { "name": "default", "conversations": 680, "messages": 4800 },
-    { "name": "sales", "conversations": 320, "messages": 2100 },
-    { "name": "support", "conversations": 240, "messages": 2000 }
-  ]
-}
-```
-
----
-
-### Single Metric
-
-**`GET /api/analytics/metric`**
-
-Returns a specific metric with time-series data.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Metric name: `conversations`, `messages`, `response_time`, `error_rate`, `tool_usage` |
-| `period` | string | No | `1h`, `24h`, `7d`, `30d` (default: 24h) |
-| `granularity` | string | No | `minute`, `hour`, `day` (default: auto) |
-
-**Response:**
-
-```json
-{
-  "metric": "conversations",
-  "period": "24h",
-  "granularity": "hour",
-  "data": [
-    { "timestamp": "2025-06-03T12:00:00Z", "value": 12 },
-    { "timestamp": "2025-06-03T13:00:00Z", "value": 18 },
-    { "timestamp": "2025-06-03T14:00:00Z", "value": 25 },
-    { "timestamp": "2025-06-03T15:00:00Z", "value": 31 },
-    { "timestamp": "2025-06-03T16:00:00Z", "value": 22 }
-  ],
-  "summary": {
-    "total": 108,
-    "avg": 18.0,
-    "peak": 31,
-    "peak_at": "2025-06-03T15:00:00Z"
-  }
-}
-```
-
----
-
-### Metrics List
-
-**`GET /api/metrics`**
-
-Lists all available system metrics with descriptions.
-
-**Response:**
-
-```json
-{
-  "metrics": [
-    {
-      "name": "http_requests_total",
-      "type": "counter",
-      "description": "Total HTTP requests processed",
-      "labels": ["method", "status", "endpoint"]
-    },
-    {
-      "name": "http_request_duration_ms",
-      "type": "histogram",
-      "description": "HTTP request latency in milliseconds",
-      "labels": ["method", "endpoint"]
-    },
-    {
-      "name": "websocket_connections_active",
-      "type": "gauge",
-      "description": "Currently active WebSocket connections"
-    },
-    {
-      "name": "llm_tokens_total",
-      "type": "counter",
-      "description": "Total tokens processed by LLM",
-      "labels": ["model", "bot"]
-    },
-    {
-      "name": "database_query_duration_ms",
-      "type": "histogram",
-      "description": "Database query execution time",
-      "labels": ["query_type"]
-    },
-    {
-      "name": "drive_sync_total",
-      "type": "counter",
-      "description": "Total Drive sync operations",
-      "labels": ["bot", "status"]
-    },
-    {
-      "name": "memory_usage_bytes",
-      "type": "gauge",
-      "description": "Current memory usage in bytes"
-    },
-    {
-      "name": "cpu_usage_percent",
-      "type": "gauge",
-      "description": "Current CPU usage percentage"
-    }
-  ]
-}
-```
-
----
-
-### Recent Activity
-
-**`GET /api/activity/recent`**
-
-Returns recent system activity across all components.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `limit` | integer | No | Max entries (default: 20, max: 100) |
-| `type` | string | No | Filter: `message`, `tool_call`, `login`, `config_change`, `deploy` |
-
-**Response:**
-
-```json
-{
-  "activities": [
-    {
-      "id": "act_001",
-      "type": "message",
-      "timestamp": "2025-06-04T12:00:00Z",
-      "description": "User message in bot 'default'",
-      "metadata": {
-        "bot": "default",
-        "session_id": "sess_abc123",
-        "user_id": "usr_001"
-      }
-    },
-    {
-      "id": "act_002",
-      "type": "tool_call",
-      "timestamp": "2025-06-04T11:59:50Z",
-      "description": "Tool 'check_inventory' executed",
-      "metadata": {
-        "bot": "default",
-        "tool": "check_inventory",
-        "duration_ms": 250,
-        "success": true
-      }
-    },
-    {
-      "id": "act_003",
-      "type": "config_change",
-      "timestamp": "2025-06-04T11:45:00Z",
-      "description": "Bot 'sales' config updated",
-      "metadata": {
-        "bot": "sales",
-        "changed_by": "admin@company.com",
-        "changes": ["llm-model"]
-      }
-    },
-    {
-      "id": "act_004",
-      "type": "deploy",
-      "timestamp": "2025-06-04T10:00:00Z",
-      "description": "CI/CD deployment completed",
-      "metadata": {
-        "version": "7.1.2",
-        "commit": "abc123f",
-        "deployed_by": "alm-ci"
-      }
-    }
-  ]
-}
-```
-
----
-
-## Metrics Format
-
-All metrics can also be returned in Prometheus exposition format:
-
-```http
-GET /api/monitoring/metrics?format=prometheus
-```
-
-```
-# HELP http_requests_total Total HTTP requests processed
-# TYPE http_requests_total counter
-http_requests_total{method="GET",status="200",endpoint="/api/bots"} 12345
-
-# HELP http_request_duration_ms HTTP request latency
-# TYPE http_request_duration_ms histogram
-http_request_duration_ms_bucket{le="10"} 5000
-http_request_duration_ms_bucket{le="50"} 11000
-http_request_duration_ms_bucket{le="100"} 12000
-http_request_duration_ms_bucket{le="500"} 12400
-
-# HELP websocket_connections_active Active WebSocket connections
-# TYPE websocket_connections_active gauge
-websocket_connections_active 28
-
-# HELP llm_tokens_total Total LLM tokens processed
-# TYPE llm_tokens_total counter
-llm_tokens_total{model="llama-3.3-70b",bot="default"} 3450000
-```
-
----
-
-## Response Codes
-
-| Code | Description |
-|------|-------------|
-| 200 | Success |
-| 400 | Bad Request (invalid parameters) |
-| 401 | Unauthorized |
-| 403 | Forbidden |
-| 404 | Metric not found |
-| 500 | Internal Server Error |
-| 503 | Service Unavailable |
-
----
-
-## Alert Management
-
-### List Alerts
-
-**`GET /api/monitoring/alerts`**
-
-Lists all active monitoring alerts.
-
-**Response:**
-```json
-[
-  {
-    "id": "uuid",
-    "rule_id": "uuid",
-    "rule_name": "High CPU Usage",
-    "severity": "Warning",
-    "status": "Firing",
-    "metric_name": "system_cpu_usage_percent",
-    "metric_value": 92.5,
-    "threshold": 90.0,
-    "message": "High CPU Usage: system_cpu_usage_percent is 92.5 (threshold: 90.0)",
-    "started_at": "2025-06-04T12:00:00Z",
-    "resolved_at": null,
-    "acknowledged_at": null
-  }
-]
-```
-
-### Get Alert
-
-**`GET /api/monitoring/alerts/{id}`**
-
-Returns a single alert by ID.
-
-### Acknowledge Alert
-
-**`POST /api/monitoring/alerts/{id}/acknowledge`**
-
-Marks an alert as acknowledged.
-
-### Silence Alert
-
-**`POST /api/monitoring/alerts/{id}/silence?duration=3600`**
-
-Silences an alert for the specified duration in seconds.
-
-### Acknowledge All
-
-**`POST /api/monitoring/alerts/acknowledge-all`**
-
-Acknowledges all active alerts at once.
-
----
-
-## Alert Rules
-
-### List Rules
-
-**`GET /api/monitoring/alerts/rules`**
-
-Lists all configured alert rules.
-
-### Get Rule
-
-**`GET /api/monitoring/alerts/rules/{id}`**
-
-Returns a single alert rule.
-
-### Update Rule
-
-**`PATCH /api/monitoring/alerts/rules/{id}`**
-
-Updates an existing alert rule.
-
-### Delete Rule
-
-**`DELETE /api/monitoring/alerts/rules/{id}`**
-
-Deletes an alert rule.
-
----
-
-## Data Export
-
-### Export Alerts History
-
-**`GET /api/monitoring/alerts/history/export?range=24h`**
-
-Exports alert history within the specified time range.
-
-### Export Monitoring Data
-
-**`GET /api/monitoring/export?range=24h`**
-
-Exports all monitoring data (metrics and alerts) within the specified time range.
-
----
-
-## See Also
-
-- [Dashboards API](./dashboards-api.md) — custom dashboard creation
-- [Compliance API](./compliance-api.md) — compliance audit trails
-- [Admin routes](./generated/api-admin.md) — system administration
+`GET /api/monitoring/**` in the RBAC registry requires `Admin` or `SuperAdmin`
+(`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_admin.rs:65-66`).
+There is **no anonymous** monitoring route: the public health checks are
+`GET /health` and `GET /api/health`, which answer a liveness body
+(`{"status","service","version","tls"}` plus `database` on `/api/health`) and
+never the dependency probes — `?deep=1` is downgraded
+(`src/main_module/health.rs:379-402`, `routes/api_setup.rs:16-20`).
+
+`/ws/logs` is explicitly denied in the public list so it cannot ride the public
+`/ws/:bot_name` pattern (`botsecurity-auth/src/auth_api/public_routes.rs:214`).
+
+## Route inventory
+
+`botmonitoring/src/lib.rs:115-180` mounts 63 routes: 54 HTML fragments, 8 JSON
+handlers on 6 paths, and the WebSocket. The **Answer** column is the decisive
+fact.
+
+| Route | Answer |
+|---|---|
+| `GET /api/monitoring/dashboard` | HTML: CPU/memory/session/uptime cards, self-refreshing every 10 s |
+| `GET /api/monitoring/services` | HTML table: PostgreSQL, Redis, OtterIO, LLM Server |
+| `GET /api/monitoring/resources` | HTML: disk table + network table |
+| `GET /api/monitoring/logs` | HTML shell (see “Log stream” below) |
+| `GET /api/monitoring/llm` | HTML cards that poll `/llm/*` |
+| `GET /api/monitoring/health` | HTML `<div class="health-status">` |
+| `GET /api/monitoring/timestamp` | HTML timestamp |
+| `GET /api/monitoring/bots` | HTML bot list |
+| `GET /api/monitoring/services/status` | HTML status badges |
+| `GET /api/monitoring/resources/bars` | HTML usage bars |
+| `GET /api/monitoring/activity/latest` | HTML activity list |
+| `GET /api/monitoring/metric/sessions` · `messages` · `response_time` | HTML stat cards |
+| `GET /api/monitoring/trend/sessions` · `rate/messages` | HTML (inline SVG) |
+| `GET /api/monitoring/sessions` · `messages` | HTML panels |
+| `GET /api/monitoring/health/status` · `overview` · `uptime` · `uptime-percent` · `last-incident` · `response-time` · `checks` · `dependencies` · `uptime-history` · `incidents` | HTML cards and tables |
+| `GET /api/monitoring/system/status` | HTML status block |
+| `GET /api/monitoring/metrics` | **HTML metric table** — not the Prometheus export |
+| `GET /api/monitoring/metrics/last-sync` | HTML |
+| `GET /api/monitoring/logs/services` | HTML |
+| `GET /api/monitoring/resources/{cpu,memory,disk,network}` | HTML cards |
+| `GET /api/monitoring/resources/disk/partitions` · `network/interfaces` · `processes?sort=` · `system` | HTML tables |
+| `GET /api/monitoring/charts/{cpu,memory}` | inline SVG |
+| `GET /api/monitoring/alerts` | **JSON** `Alert[]` (active alerts only) |
+| `GET /api/monitoring/alerts/:id` | **JSON** `Alert`, or 404 |
+| `POST /api/monitoring/alerts/:id/acknowledge` | status code only |
+| `POST /api/monitoring/alerts/:id/silence?duration=` | status code only |
+| `POST /api/monitoring/alerts/acknowledge-all` | status code only |
+| `GET /api/monitoring/alerts/rules` | **JSON** `AlertRule[]` |
+| `GET /api/monitoring/alerts/rules/:id` | **JSON** `AlertRule`, or 404 |
+| `PATCH /api/monitoring/alerts/rules/:id` | status code only |
+| `DELETE /api/monitoring/alerts/rules/:id` | status code only |
+| `GET /api/monitoring/alerts/count` · `summary` · `active` · `history` | HTML panels |
+| `GET /api/monitoring/alerts/history/export?range=` | **JSON** `Alert[]` (range ignored) |
+| `GET /api/monitoring/export?range=` | **JSON** (see below) |
+| `GET /api/monitoring/quick/{cpu,memory,disk,network,requests}` | HTML |
+| `GET /ws/logs` | WebSocket log stream |
+
+All fragments are produced with `Html(format!(…))` in `handlers.rs`,
+`panels.rs`, `health_panel.rs`, `metrics_panel.rs`, `resources_panel.rs`,
+`alerts_panel.rs` and `quick.rs`; the JSON answers are in `alert_routes.rs`.
+
+`*_panel.rs` fragments are HTMX partials: they render a card whose `hx-get`
+points at its own URL, so the browser polls them. Only the 7 routes above
+(answer **JSON**) return data; the rest are markup the app swaps into
+`#monitoring-content`.
+
+### Log stream
+
+`GET /api/monitoring/logs` returns a shell whose container polls
+`/api/monitoring/logs/stream` every 2 s (`handlers.rs:260-269`) — **that route is
+not registered**. The only stream is the WebSocket `GET /ws/logs`
+(`botmonitoring/src/log_stream.rs:34`), authenticated. The suite app opens
+`/ws/logs`; the stale `hx-get` is dead.
+
+## Alert model
+
+`botmonitoring/src/real_time/mod.rs:81-97`.
+
+| Field | Type |
+|---|---|
+| `id`, `rule_id` | UUID |
+| `rule_name`, `metric_name`, `message` | string |
+| `severity` | `Info` \| `Warning` \| `Error` \| `Critical` |
+| `status` | `Firing` \| `Resolved` \| `Acknowledged` \| `Silenced` |
+| `metric_value`, `threshold` | number |
+| `labels`, `annotations` | string map |
+| `started_at`, `resolved_at`, `acknowledged_at` | timestamp |
+| `acknowledged_by` | string? |
+
+`AlertRule` (`:53-66`): `id`, `name`, `description`, `metric_name`,
+`condition` (enum: `GreaterThan`, `LessThan`, `Equals`, `NotEquals`,
+`GreaterThanOrEqual`, `LessThanOrEqual`, `AbsentFor`, `RateOfChange`),
+`severity`, `duration_seconds`, `labels`, `annotations`, `enabled`,
+`created_at`, `updated_at`.
+
+`GET /alerts` returns `collector.get_active_alerts()` — resolved and
+acknowledged alerts are not in the list. `GET /alerts/:id` searches the last 500
+recent alerts, so an older alert answers 404 even though it exists.
+
+### Rule update
+
+`PATCH /api/monitoring/alerts/rules/:id` body (`alert_routes.rs:23-31`):
+
+| Field | Effect |
+|---|---|
+| `name`, `description`, `metric_name` | replaced |
+| `enabled` | replaced |
+| `threshold` | replaces `condition` with `GreaterThan(threshold)` — the operator is lost |
+| `severity` | `critical` → Critical, `error` → Error, `warning` → Warning, anything else → Info |
+
+The modified rule is stored in the in-memory collector
+(`replace_alert_rule`); there is no database write, so a restart loses it.
+
+### Acknowledge, silence, export
+
+| Route | Behaviour |
+|---|---|
+| `POST …/acknowledge` | marks `Acknowledged` by `"admin"`; 404 if absent |
+| `POST …/silence?duration=` | marks `Acknowledged` by `"silenced"`; `duration` is parsed and ignored |
+| `POST …/acknowledge-all` | acknowledges every active alert, answers 200 |
+| `GET /alerts/history/export?range=` | the last 500 alerts; `range` ignored |
+| `GET /export?range=` | `{exported_at, range, health{status,cpu_usage_percent,memory_usage_percent,disk_usage_percent,uptime_seconds}, metrics[{name,value,updated_at}], alerts[]}` |
+
+`export` is the only route that returns the health numbers as data; the
+`health/*` fragments format the same `SystemHealth` fields into HTML.
+
+## Analytics and Prometheus — a different family
+
+The suite app also reads `/api/ui/analytics/*`; the JSON underneath is
+`botcore::shared::analytics` (`crates/botcore/src/shared/analytics/endpoints.rs:
+142-159`):
+
+| Route | Answer |
+|---|---|
+| `GET /api/analytics/dashboard` | `DashboardData`: `total_users`, `active_users`, `total_messages`, `total_sessions`, `storage_used_gb`, `api_calls_per_minute`, `error_rate`, `response_time_p95`, `charts[{title,chart_type,labels,datasets[]}]` |
+| `GET /api/analytics/metric?name=&aggregation=&window_minutes=` | `{metric,value,timestamp}` or `{error:"Metric not found",metric}` |
+| `GET /api/activity/recent` | **hard-coded demo array** (four example documents) — `activity.rs:4-45` |
+| `GET /api/metrics` | Prometheus text (`text/plain; version=0.0.4`) |
+| `GET /metrics` | same handler, canonical scrape path (#2459) |
+
+`aggregation` accepts `p50`, `p95`, `p99`, `rate` (with `window_minutes`,
+default 1) and `sum`/anything else/absent, which returns the stored aggregate.
+There is no `period`, `granularity` or time-series response: the metric endpoint
+answers one scalar.
+
+`export_metrics` writes one `# HELP`/`# TYPE` pair per metric family, then
+`name{labels} value timestamp_ms` — with a millisecond epoch timestamp, unlike a
+textbook Prometheus exposition (`endpoints.rs:84-140`). Metric names come from
+whatever the server records; `describe_metric` knows the `office_*` and
+`http_request_duration_ms_*` families. There is no route that lists metric
+definitions.
+
+The analytics routes are not `/api/monitoring/*`, and the RBAC registry grants
+`GET /api/analytics/**` to Admin, SuperAdmin and Moderator
+(`routes_admin.rs:60-63`).
+
+## Governance routes
+
+`botmonitoring/src/governance.rs:259-265`:
+
+| Route | Answer |
+|---|---|
+| `GET /api/governance/dashboard` | HTML |
+| `GET /api/governance/metrics` | HTML |
+| `GET /api/governance/incidents` | HTML |
+| `POST /api/governance/sessions/kill` | admin-only stub |
+
+## Errors
+
+Fragments never signal failure: a swallowed SQL or `sysinfo` error renders an
+empty card or `0`, and the page keeps polling. JSON routes:
+
+| Situation | Status |
+|---|---|
+| Alert or rule found | 200 JSON |
+| Unknown alert/rule id | 404, empty body (`StatusCode` return) |
+| Acknowledge/silence unknown id | 404 |
+| `PATCH` with a body that is not valid JSON | 400 from the extractor |
+| Collector or DB unavailable | 200 with the fallback values |
+
+## Not present
+
+| Claimed by the earlier page | Reality |
+|---|---|
+| `GET /api/monitoring/health` JSON with `status`, `uptime_seconds`, `components[]` | HTML fragment; no JSON health on this path |
+| Public `/api/monitoring/health` | authenticated; `/health` and `/api/health` are the public liveness routes |
+| `GET /api/monitoring/metrics` with percentiles, per-second rates, memory totals | HTML metric table; percentiles live on `/api/analytics/metric` |
+| `GET /api/monitoring/metrics?format=prometheus` | no such parameter; `/api/metrics` and `/metrics` return Prometheus text |
+| `GET /api/monitoring/logs` with `entries[]`, `level`/`search`/`since` filters, `has_more` | HTML shell; the log stream is the authenticated WebSocket `/ws/logs` |
+| `GET /api/analytics/dashboard?period=7d` with users/conversations/messages/tools/top_bots | fixed `DashboardData` totals and charts; no `period` |
+| `GET /api/analytics/metric` time series with `granularity`, `summary`, `peak_at` | one scalar per request |
+| `GET /api/metrics` listing metric names, types, labels | that path exports Prometheus text |
+| `GET /api/activity/recent` with `limit`/`type` filters | hard-coded demo array, no parameters |
+| Alert `id`/`rule_id` strings like `"uuid"` with `metric_value`, `threshold` | UUIDs, but the real statuses are `Firing/Resolved/Acknowledged/Silenced`, severity `Info/Warning/Error/Critical` |
+| Alert rules CRUD with persistence | in-memory collector; lost on restart |
+| `POST …/silence?duration=3600` honouring the duration | parsed, ignored |
+| `GET …/alerts/history/export?range=24h` filtering by range | last 500 alerts; range ignored |
+| `503 Service Unavailable` from monitoring routes | fragments never fail; JSON routes answer 200/404/400 |
+
+## Related
+
+- [API / monitoring](./generated/api-monitoring.md) — generated literal-path table
+- [API / analytics](./generated/api-analytics.md) — the analytics endpoints behind the suite app
+- [Monitoring app](../07-user-interface/apps/monitoring.md) — screens and polling behaviour
+- [Dashboards API](./dashboards-api.md) — stored dashboards and widgets
+- [Compliance API](./compliance-api.md) — audit trails for operational events

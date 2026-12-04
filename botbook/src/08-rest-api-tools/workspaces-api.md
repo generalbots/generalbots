@@ -1,485 +1,196 @@
-# Workspaces API 🟡 BETA
-
-> **Collaborative workspace management for organizing pages, members, and shared content.**
-
----
-
-## Base URL
-
-```
-/api/workspaces
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
-
-## Workspace Management
-
-### List Workspaces
-
-**`GET /api/workspaces/`**
-
-Returns all workspaces the authenticated user has access to.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "ws-001",
-    "name": "Engineering",
-    "description": "Engineering team workspace",
-    "owner_id": "user-admin-01",
-    "memberCount": 12,
-    "pageCount": 34,
-    "created_at": "2026-01-10T08:00:00Z",
-    "updated_at": "2026-06-03T17:45:00Z"
-  }
-]
-```
-
----
-
-### Create Workspace
-
-**`POST /api/workspaces/`**
-
-Creates a new workspace.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Workspace name |
-| `description` | string | No | Workspace description |
-| `isPrivate` | boolean | No | Private workspace (default: false) |
-
-**Request:**
-
-```json
-{
-  "name": "Marketing",
-  "description": "Marketing team collaboration space",
-  "isPrivate": false
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "ws-002",
-  "name": "Marketing",
-  "description": "Marketing team collaboration space",
-  "owner_id": "user-123",
-  "isPrivate": false,
-  "memberCount": 1,
-  "pageCount": 0,
-  "created_at": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-### Get Workspace
-
-**`GET /api/workspaces/:workspace_id`**
-
-Returns detailed information about a specific workspace.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `workspace_id` | string | Yes | Workspace identifier (path param) |
-
-**Request:**
-
-```
-GET /api/workspaces/ws-001
-```
-
-**Response:**
-
-```json
-{
-  "id": "ws-001",
-  "name": "Engineering",
-  "description": "Engineering team workspace",
-  "owner_id": "user-admin-01",
-  "isPrivate": false,
-  "memberCount": 12,
-  "pageCount": 34,
-  "createdAt": "2026-01-10T08:00:00Z",
-  "updatedAt": "2026-06-03T17:45:00Z"
-}
-```
-
----
-
-### Update Workspace
-
-**`PUT /api/workspaces/:workspace_id`**
-
-Updates workspace settings.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `workspace_id` | string | Yes | Workspace identifier (path param) |
-| `name` | string | No | New workspace name |
-| `description` | string | No | New description |
-| `isPrivate` | boolean | No | Privacy setting |
-
-**Request:**
-
-```json
-{
-  "name": "Engineering (Renamed)",
-  "description": "Updated description"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "ws-001",
-  "name": "Engineering (Renamed)",
-  "description": "Updated description",
-  "updatedAt": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-### Delete Workspace
-
-**`DELETE /api/workspaces/:workspace_id`**
-
-Permanently deletes a workspace and all its pages. Only the owner may perform this action.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `workspace_id` | string | Yes | Workspace identifier (path param) |
-
-**Request:**
-
-```
-DELETE /api/workspaces/ws-002
-```
-
-**Response:**
-
-```json
-{
-  "deleted": true,
-  "id": "ws-002"
-}
-```
-
----
-
-## Members
-
-### Add Member
-
-**`POST /api/workspaces/:workspace_id/members`**
-
-Adds a user to a workspace.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `workspace_id` | string | Yes | Workspace identifier (path param) |
-| `user_id` | string | Yes | User to add |
-| `role` | string | No | Role: `viewer`, `editor`, `admin` (default: `viewer`) |
-
-**Request:**
-
-```json
-{
-  "user_id": "user-456",
-  "role": "editor"
-}
-```
-
-**Response:**
-
-```json
-{
-  "workspace_id": "ws-001",
-  "user_id": "user-456",
-  "role": "editor",
-  "added_at": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-### Remove Member
-
-**`DELETE /api/workspaces/:workspace_id/members/:user_id`**
-
-Removes a user from a workspace.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `workspace_id` | string | Yes | Workspace identifier (path param) |
-| `user_id` | string | Yes | User to remove (path param) |
-
-**Request:**
-
-```
-DELETE /api/workspaces/ws-001/members/user-456
-```
-
-**Response:**
-
-```json
-{
-  "removed": true,
-  "workspace_id": "ws-001",
-  "user_id": "user-456"
-}
-```
-
----
-
-## Search
-
-### Search Workspace
-
-**`GET /api/workspaces/:workspace_id/search`**
-
-Full-text search across all pages in a workspace.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `workspace_id` | string | Yes | Workspace identifier (path param) |
-| `q` | string | Yes | Search query (query param) |
-
-**Request:**
-
-```
-GET /api/workspaces/ws-001/search?q=deployment+guide
-```
-
-**Response:**
-
-```json
-{
-  "query": "deployment guide",
-  "results": [
-    {
-      "pageId": "page-101",
-      "title": "Production Deployment Guide",
-      "excerpt": "Step-by-step guide for deploying to production...",
-      "score": 0.95,
-      "updatedAt": "2026-05-28T10:00:00Z"
-    },
-    {
-      "pageId": "page-115",
-      "title": "Staging Deployment Checklist",
-      "excerpt": "Before deploying to staging, ensure...",
-      "score": 0.82,
-      "updatedAt": "2026-06-01T14:30:00Z"
-    }
-  ],
-  "totalResults": 2
-}
-```
-
----
+# Workspaces API 🟡 PREVIEW
+
+> **REST surface of the `botworkspaces` crate: Notion-style workspaces, page
+> trees, a block document model, membership and page-title search.**
+
+The crate is `botserver/crates/botworkspaces`; the tables it reads are
+re-exported from `botschema` (`aiworkspaces`, `aiworkspace_members`,
+`aiworkspace_pages`, `aiworkspace_page_versions`, `aiworkspace_comments`).
+REST routes are built by `lib.rs::configure_workspaces_routes` and mounted by
+`botserver/src/main_module/server/server_layers.rs` (`add_workspaces_routes`,
+feature `workspaces`). The shell fragments come from
+`ui_current.rs::configure_workspaces_ui_routes`, mounted next to them.
+
+## Route inventory
+
+The generated page owns the list: [API / workspaces](./generated/api-workspaces.md).
+It reports 22 routes and marks five of them in the API command catalog. The
+page-titles routes (`GET|PUT|DELETE /api/pages/:page_id`) belong to this crate
+too but the generator files them under
+[api-misc-2](./generated/api-misc-2.md), and the fragment routes under
+[api-ui](./generated/api-ui.md).
+
+Actual mounted REST surface:
+
+| Method | Path | Handler |
+|---|---|---|
+| GET | `/api/workspaces` | `list_workspaces` |
+| POST | `/api/workspaces` | `create_workspace` |
+| GET | `/api/workspaces/:workspace_id` | `get_workspace` |
+| PUT | `/api/workspaces/:workspace_id` | `update_workspace` |
+| DELETE | `/api/workspaces/:workspace_id` | `delete_workspace` |
+| GET | `/api/workspaces/:workspace_id/pages` | `list_pages` |
+| POST | `/api/workspaces/:workspace_id/pages` | `create_page` |
+| POST | `/api/workspaces/:workspace_id/members` | `add_member` |
+| DELETE | `/api/workspaces/:workspace_id/members/:user_id` | `remove_member` |
+| GET | `/api/workspaces/:workspace_id/search` | `search_pages` |
+| GET | `/api/workspaces/commands` | `get_slash_commands_handler` |
+| GET/PUT/DELETE | `/api/pages/:page_id` | `get_page`, `update_page`, `delete_page` |
+
+There is no `GET …/members` route and no block, comment or version route:
+`blocks.rs`, `block_ops.rs`, `page_ops.rs` and `collaboration.rs` exist in the
+crate but nothing mounts them.
+
+## Identity and scope
+
+No handler in this crate takes an authentication extractor. The routes sit
+behind the platform API authentication, but inside the crate:
+
+| Fact | Where |
+|---|---|
+| Tenant scope is the branch of the bot with `is_default_for_branch = TRUE` | `lib.rs:37-48` |
+| `created_by`, `last_edited_by` and the owner member are `Uuid::nil()` | `handlers.rs:79,103,114-121`; `handlers_pages.rs:19,111` |
+| Member roles: `owner`, `admin`, `editor`, `commenter`, `viewer` | `domain.rs:60-91` |
+| Errors are `{"error": "<message>"}` with 404/403/400/500 | `domain.rs:422-438` |
+
+Consequences worth knowing: every workspace listed is every workspace in the
+branch (there is no per-member filter), creating one records the nil user as
+owner, and deleting one is not owner-gated. The membership table is stored but
+never read for authorization.
+
+## Workspaces
+
+`Workspace` is the full object (`domain.rs:3-17`): `id`, `branch_id`, `name`,
+`description?`, `icon?`, `cover_image?`, `settings`, `created_by`, `created_at`,
+`updated_at`, `members[]`, `root_pages[]`. There is no `owner_id`,
+`memberCount` or `pageCount`; clients compute those from `members` and
+`root_pages`.
+
+| Route | Request | Success |
+|---|---|---|
+| `GET /api/workspaces` | `?search=&limit=&offset=` | `Workspace[]` |
+| `POST /api/workspaces` | `{name, description?}` | created `Workspace` |
+| `GET /api/workspaces/:id` | — | `Workspace` |
+| `PUT /api/workspaces/:id` | `{name?, description?, icon?}` | updated `Workspace` |
+| `DELETE /api/workspaces/:id` | — | `204 No Content` |
+
+List defaults are `limit=50`, `offset=0`, ordered by `updated_at` descending,
+filtered to the branch (`handlers.rs:3-65`). `search` is an `ILIKE` against both
+name and description. For every row the handler also loads the members and the
+ids of root pages (pages with no parent), in `position` order.
+
+Create resolves `org_id` and `bot_id` from the first bot of the branch (nil if
+none), inserts the workspace, then inserts one `owner` member with the nil user
+id (`handlers.rs:67-137`).
+
+Update replaces only the fields present, re-serialises the settings and returns
+the refreshed workspace. `icon` is `{icon_type: "emoji" | "image" | "lucide",
+value}`.
+
+Delete removes comments, page versions, pages, members and finally the
+workspace, logging each cascade failure separately; a workspace that did not
+exist is `404`. Success is an empty `204`, not a JSON body.
 
 ## Pages
 
-### List Pages
+`Page` (`domain.rs:123-141`): `id`, `workspace_id`, `parent_id?`, `title`,
+`icon?`, `cover_image?`, `blocks[]`, `children[]` (child ids), `properties`,
+`permissions`, `is_template`, `template_id?`, `created_at`, `updated_at`,
+`created_by`, `last_edited_by`.
 
-**`GET /api/workspaces/:workspace_id/pages`**
+| Route | Request | Success |
+|---|---|---|
+| `GET /api/workspaces/:id/pages` | — | `PageTreeNode[]` |
+| `POST /api/workspaces/:id/pages` | `{title, parent_id?}` | created `Page` |
+| `GET /api/pages/:page_id` | — | `Page` |
+| `PUT /api/pages/:page_id` | `{title?, icon?, blocks?}` | updated `Page` |
+| `DELETE /api/pages/:page_id` | — | `204 No Content` |
 
-Returns all pages in a workspace.
+`PageTreeNode` is `{id, title, icon?, children, has_children}`: the whole tree is
+built server-side from the workspace's pages ordered by `position`
+(`handlers.rs:293-334`). Create verifies that the workspace exists, computes the
+next `position` among siblings, and stores an empty block array and empty
+properties. Update replaces `title`, `icon` and/or the whole `blocks` array and
+sets `last_edited_by` to the nil user. Delete removes the page's comments and
+versions, deletes its direct children, then the page; a missing page is `404`.
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `workspace_id` | string | Yes | Workspace identifier (path param) |
+There is no page-move route and no route that returns a single block.
 
-**Request:**
+## Members
 
-```
-GET /api/workspaces/ws-001/pages
-```
+| Route | Request | Success |
+|---|---|---|
+| `POST /api/workspaces/:id/members` | `{user_id: uuid, role}` | `201 Created`, empty body |
+| `DELETE /api/workspaces/:id/members/:user_id` | — | `204 No Content` |
 
-**Response:**
+Adding a user who is already a member is `400 {"error":"Member already exists
+in workspace"}`. Removing the only remaining `owner` is `400 {"error":"Cannot
+remove the last owner"}`; removing a non-member is `404`. `role` must deserialize
+to one of the five role names, so the invite form's `member` value is rejected
+and the id must be a UUID, not an e-mail address.
 
-```json
-[
-  {
-    "id": "page-101",
-    "title": "Production Deployment Guide",
-    "slug": "production-deployment-guide",
-    "author_id": "user-admin-01",
-    "createdAt": "2026-03-15T09:00:00Z",
-    "updatedAt": "2026-05-28T10:00:00Z"
-  },
-  {
-    "id": "page-102",
-    "title": "Architecture Overview",
-    "slug": "architecture-overview",
-    "author_id": "user-789",
-    "createdAt": "2026-02-01T14:00:00Z",
-    "updatedAt": "2026-06-02T11:15:00Z"
-  }
-]
-```
+## Search and slash commands
 
----
+`GET /api/workspaces/:id/search?q=` returns `PageSearchResult[]`:
+`{page_id, title, icon?, snippet, updated_at}` (`domain.rs:358-365`). Only the
+title is matched (`ILIKE %q%`), limited to 20 rows and ordered by `updated_at`
+descending; `snippet` is always the empty string and an empty `q` returns `[]`
+(`handlers_pages.rs:248-293`). There is no body or block search and no relevance
+score.
 
-### Create Page
+`GET /api/workspaces/commands` returns eight block-insert commands, each
+`{id, name, description, icon, category, keywords}`: `paragraph`, `heading1`,
+`heading2`, `bulleted_list`, `numbered_list`, `checklist`, `code`, `image`
+(`handlers_pages.rs:295-364`). There are no `/embed` or `/include` commands.
 
-**`POST /api/workspaces/:workspace_id/pages`**
+## The Workspaces shell
 
-Creates a new page in a workspace.
+The suite app is `/suite/workspace/workspace.html` (registry id `workspace`). It
+drives the `current` fragment family:
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `workspace_id` | string | Yes | Workspace identifier (path param) |
-| `title` | string | Yes | Page title |
-| `content` | string | No | Page content (Markdown) |
-| `parentId` | string | No | Parent page ID for nesting |
+| Fragment | Purpose |
+|---|---|
+| `GET /api/ui/workspaces/current` | first workspace of the branch |
+| `GET|POST /api/ui/workspaces/current/pages` | page tree, create page |
+| `GET /api/ui/workspaces/current/pages/new` | new-page modal |
+| `GET /api/ui/workspaces/current/members` | member table |
+| `GET /api/ui/workspaces/current/invite` | invite modal |
+| `GET /api/ui/workspaces/current/settings` | settings modal |
+| `GET /api/ui/workspaces/current/search` | sidebar search |
+| `GET /api/ui/workspaces/commands` | slash-command list |
+| `GET|PUT /api/pages/current` | first page of the workspace |
+| `GET /api/ui/pages/current/blocks` | block preview |
 
-**Request:**
+Known contract gaps in that shell (verified against the mounted routes):
 
-```json
-{
-  "title": "Runbook: Database Failover",
-  "content": "# Database Failover\n\n## Prerequisites\n- Access to PostgreSQL primary...\n",
-  "parentId": "page-101"
-}
-```
+| The shell calls | Reality |
+|---|---|
+| `GET /api/ui/workspaces/current/templates` | not registered (`404`) |
+| `GET /api/ui/workspaces/current/trash` | not registered (`404`) |
+| `POST /api/ui/workspaces/:id/members/add` | only the GET form is registered |
+| invite modal posts `email` + `role=member` | no such route; the REST member body wants `user_id` UUID and a valid role |
+| `PUT /api/pages/current` | renames **every** page of the workspace (`ui_current.rs:151-172`) |
+| selecting a page | `/api/pages/current` and `/blocks` always resolve the first page by position, not the selected one |
 
-**Response:**
+## Not present
 
-```json
-{
-  "id": "page-103",
-  "title": "Runbook: Database Failover",
-  "slug": "runbook-database-failover",
-  "content": "# Database Failover\n\n## Prerequisites\n- Access to PostgreSQL primary...\n",
-  "author_id": "user-123",
-  "parentId": "page-101",
-  "createdAt": "2026-06-04T12:00:00Z"
-}
-```
+The replaced page described a different product. None of these exist:
 
----
-
-### Get Page
-
-**`GET /api/workspaces/pages/:page_id`**
-
-Returns full page content.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `page_id` | string | Yes | Page identifier (path param) |
-
-**Request:**
-
-```
-GET /api/workspaces/pages/page-101
-```
-
-**Response:**
-
-```json
-{
-  "id": "page-101",
-  "title": "Production Deployment Guide",
-  "slug": "production-deployment-guide",
-  "content": "# Production Deployment Guide\n\n## Overview\nThis document covers...",
-  "author_id": "user-admin-01",
-  "createdAt": "2026-03-15T09:00:00Z",
-  "updatedAt": "2026-05-28T10:00:00Z"
-}
-```
-
----
-
-### Update Page
-
-**`PUT /api/workspaces/pages/:page_id`**
-
-Updates page content or metadata.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `page_id` | string | Yes | Page identifier (path param) |
-| `title` | string | No | New title |
-| `content` | string | No | New content (Markdown) |
-
-**Request:**
-
-```json
-{
-  "content": "# Production Deployment Guide\n\n## Updated Steps\n1. Pull latest image..."
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "page-101",
-  "title": "Production Deployment Guide",
-  "content": "# Production Deployment Guide\n\n## Updated Steps\n1. Pull latest image...",
-  "updatedAt": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-## Commands
-
-### List Commands
-
-**`GET /api/workspaces/commands`**
-
-Returns available slash commands for workspace pages.
-
-**Response:**
-
-```json
-[
-  {
-    "command": "/embed",
-    "description": "Embed a bot or widget in a page",
-    "usage": "/embed bot=<botname> width=400 height=600"
-  },
-  {
-    "command": "/include",
-    "description": "Include content from another page",
-    "usage": "/include page=<page-slug>"
-  },
-  {
-    "command": "/code",
-    "description": "Execute BASIC code snippet inline",
-    "usage": "/code lang=basic TALK \"Hello\""
-  }
-]
-```
-
----
-
-## Current Workspace & Page Editing
-
-```http
-GET  /api/ui/workspaces/commands            # slash command list
-GET  /api/ui/workspaces/current/invite      # invite members modal
-GET  /api/pages/current                     # current page fragment
-PUT  /api/pages/current                     # { title } rename
-GET  /api/ui/pages/current/blocks           # block editor content
-```
+| Claim | Reality |
+|---|---|
+| `owner_id`, `memberCount`, `pageCount`, `isPrivate` | full `Workspace` with `members[]` and `root_pages[]` |
+| Markdown `content`, `slug`, `parentId` (camelCase) | `blocks[]`, no slug, `parent_id` |
+| `PUT` returns only `{id, name, updatedAt}` | full `Workspace` / `Page` |
+| `DELETE` returns `{deleted, id}` | `204 No Content` |
+| `GET …/pages` returns flat page array | recursive `PageTreeNode[]` |
+| role `viewer|editor|admin` only | five roles, owner included |
+| `/embed`, `/include`, `/code` slash commands with `usage` | eight block commands, no usage string |
+| full-text search with score and excerpt | title-only `ILIKE`, empty snippet |
+| comments, versions, blocks REST routes | code exists, unregistered |
 
 ## See Also
 
-- [Groups API](../08-rest-api-tools/groups-api.md) — User group management
-- [Users API](../08-rest-api-tools/users-api.md) — User account management
-- [Files API](../08-rest-api-tools/files-api.md) — File storage and retrieval
+- [API / workspaces (generated)](./generated/api-workspaces.md) — the route table
+- [Groups API](groups-api.md) — user group management
+- [Users API](users-api.md) — user account management
+- [Files API](files-api.md) — file storage and retrieval

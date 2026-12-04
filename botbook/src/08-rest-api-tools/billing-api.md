@@ -1,799 +1,341 @@
 # Billing API 🟡 BETA
 
-> **Invoicing, payments, quotes, tax rates, and recurring billing management.**
+> **The HTTP contract behind the Billing app.** `botbilling` serves three
+> surfaces under one feature: a JSON invoice/quote/payment API, HTML fragments
+> for the Billing app, and an admin page API. The route list is generated from
+> the routers — [API / billing](./generated/api-billing.md) — and this page
+> explains the bodies, the answers, the tenant scope and the handlers that are
+> stubs.
 
----
+The earlier version of this page described a different product: `inv_001` /
+`cust_001` string ids, pagination envelopes (`total`, `page`, `limit`), a
+`tax_rate_id`/`tax_rate_name` catalogue, `PUT …/send` taking `email` and
+`message`, `…/void` taking a `reason`, quote acceptance generating an invoice,
+and per-operation rate limits. None of it exists. Billing has no `inv_` prefix:
+ids are UUIDs, every list is a bare JSON array, and `send` writes a timestamp
+without sending mail.
 
-## Base URL
+## Mount and feature
 
-```
-/api/billing
-```
+| Item | Value | Source |
+|---|---|---|
+| Cargo feature | `billing` (in `all-apps`, so on by default) | `botserver/Cargo.toml:98,288` |
+| Router | `make_billing_router` under `#[cfg(feature = "billing")]` | `botserver/src/main_module/routes/feature_routers/resolve_default_bot_id.rs:280-314` |
+| Crate | `botserver/crates/botbilling/` | — |
+
+`make_billing_router` merges four routers: `billing_ui::configure_billing_routes`
+(16 HTML/CSV routes), `billing_admin::configure_admin_billing_routes` (16 routes,
+mixed HTML/JSON/CSV), `erp_ui::configure_erp_ui_routes` (6 HTML fragments) and
+`api::configure_billing_api_routes` (15 JSON routes).
+
+### Default-branch fallback
+
+Every handler resolves the branch from the caller's JWT (`crate::scope::
+branch_from_jwt`) and, when the token names no branch, falls back to
+`get_bot_context`. The closure passed to `BillingApiState` selects
+`bots WHERE is_default_for_branch = TRUE ORDER BY created_at ASC LIMIT 1` and
+uses that row's `branch_id`, or the nil UUID when no bot qualifies
+(`resolve_default_bot_id.rs:286-310`). All four routers share the same state, so
+the fallback is identical across surfaces.
+
+Per-operation limits do not exist; the global governor
+(100 req/s) is the only throttle (`botserver/src/main_module/server/
+run_axum_server.rs:136-137`).
 
 ## Authentication
 
-All endpoints require a valid session token via `Authorization: Bearer <token>` header. Invoice voiding and deletion require `admin` or `billing_admin` role.
-
----
-
-## Endpoints
-
-### Invoices
-
-**`GET /api/billing/invoices`**
-
-Lists invoices with optional filters.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `status` | string | No | `draft`, `sent`, `paid`, `overdue`, `void` |
-| `customer_id` | string | No | Filter by customer |
-| `from` | string | No | ISO 8601 start date |
-| `to` | string | No | ISO 8601 end date |
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Items per page (default: 20) |
-
-**Response:**
-
-```json
-{
-  "invoices": [
-    {
-      "id": "inv_001",
-      "number": "INV-2025-0042",
-      "customer_id": "cust_001",
-      "customer_name": "Acme Corp",
-      "status": "sent",
-      "total": 5400.00,
-      "currency": "BRL",
-      "due_date": "2025-06-15",
-      "issued_at": "2025-06-01T10:00:00Z",
-      "paid_at": null
-    }
-  ],
-  "total": 42,
-  "page": 1,
-  "limit": 20
-}
-```
-
----
-
-**`POST /api/billing/invoices`**
-
-Creates a new invoice.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `customer_id` | string | Yes | Customer ID |
-| `items` | array | Yes | Line items (see below) |
-| `currency` | string | No | Currency code (default: `BRL`) |
-| `due_date` | string | Yes | ISO 8601 due date |
-| `notes` | string | No | Internal notes |
-| `tax_rate_id` | string | No | Applied tax rate |
-| `discount_percent` | number | No | Discount percentage |
-
-**Line item object:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `description` | string | Yes | Item description |
-| `quantity` | integer | Yes | Quantity |
-| `unit_price` | number | Yes | Price per unit |
-| `unit` | string | No | Unit of measure |
-
-**Request Body:**
-
-```json
-{
-  "customer_id": "cust_001",
-  "items": [
-    {
-      "description": "BotServer Pro License (Annual)",
-      "quantity": 1,
-      "unit_price": 4800.00
-    },
-    {
-      "description": "Custom Integration Setup",
-      "quantity": 8,
-      "unit_price": 150.00,
-      "unit": "hours"
-    }
-  ],
-  "currency": "BRL",
-  "due_date": "2025-07-01",
-  "tax_rate_id": "tax_001",
-  "notes": "Annual renewal + onboarding"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "inv_002",
-  "number": "INV-2025-0043",
-  "customer_id": "cust_001",
-  "status": "draft",
-  "subtotal": 6000.00,
-  "tax": 960.00,
-  "discount": 0,
-  "total": 6960.00,
-  "currency": "BRL",
-  "due_date": "2025-07-01",
-  "items": [
-    { "description": "BotServer Pro License (Annual)", "quantity": 1, "unit_price": 4800.00, "total": 4800.00 },
-    { "description": "Custom Integration Setup", "quantity": 8, "unit_price": 150.00, "total": 1200.00 }
-  ],
-  "created_at": "2025-06-04T10:00:00Z"
-}
-```
-
----
-
-### Overdue Invoices
-
-**`GET /api/billing/invoices/overdue`**
-
-Returns all invoices past their due date.
-
-**Response:**
-
-```json
-{
-  "overdue": [
-    {
-      "id": "inv_003",
-      "number": "INV-2025-0038",
-      "customer_id": "cust_005",
-      "customer_name": "StartupXYZ",
-      "total": 2400.00,
-      "currency": "BRL",
-      "due_date": "2025-05-15",
-      "days_overdue": 20,
-      "status": "overdue"
-    }
-  ],
-  "count": 3,
-  "total_overdue_amount": 8400.00
-}
-```
-
----
-
-### Invoice Operations
-
-**`GET /api/billing/invoices/:id`**
-
-Retrieves a single invoice with full details.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Invoice ID |
-
-**Response:**
-
-```json
-{
-  "id": "inv_002",
-  "number": "INV-2025-0043",
-  "customer_id": "cust_001",
-  "customer_name": "Acme Corp",
-  "status": "draft",
-  "subtotal": 6000.00,
-  "tax": 960.00,
-  "tax_rate_name": "ICMS 16%",
-  "discount": 0,
-  "total": 6960.00,
-  "currency": "BRL",
-  "due_date": "2025-07-01",
-  "issued_at": null,
-  "paid_at": null,
-  "items": [
-    { "description": "BotServer Pro License (Annual)", "quantity": 1, "unit_price": 4800.00, "total": 4800.00 },
-    { "description": "Custom Integration Setup", "quantity": 8, "unit_price": 150.00, "total": 1200.00 }
-  ],
-  "payments": [],
-  "created_at": "2025-06-04T10:00:00Z",
-  "updated_at": "2025-06-04T10:00:00Z"
-}
-```
-
----
-
-**`PUT /api/billing/invoices/:id`**
-
-Updates a draft invoice.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Invoice ID |
-| `items` | array | No | Updated line items |
-| `due_date` | string | No | Updated due date |
-| `notes` | string | No | Updated notes |
-| `tax_rate_id` | string | No | Updated tax rate |
-| `discount_percent` | number | No | Updated discount |
-
-**Request Body:**
-
-```json
-{
-  "due_date": "2025-07-15",
-  "discount_percent": 5
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "inv_002",
-  "status": "draft",
-  "subtotal": 6000.00,
-  "discount": 300.00,
-  "tax": 912.00,
-  "total": 6612.00,
-  "due_date": "2025-07-15",
-  "updated_at": "2025-06-04T11:00:00Z"
-}
-```
-
----
-
-**`DELETE /api/billing/invoices/:id`**
-
-Deletes a draft invoice. Sent or paid invoices cannot be deleted — use void instead.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Invoice ID |
-
-**Response:**
-
-```json
-{
-  "success": true,
-  "message": "Draft invoice deleted"
-}
-```
-
----
-
-### Send Invoice
-
-**`PUT /api/billing/invoices/:id/send`**
-
-Sends an invoice to the customer via email.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Invoice ID |
-| `email` | string | No | Override recipient email |
-| `message` | string | No | Custom email message |
-
-**Request Body:**
-
-```json
-{
-  "email": "billing@acme.com",
-  "message": "Olá, segue a fatura referente ao mês de maio."
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "inv_002",
-  "status": "sent",
-  "sent_to": "billing@acme.com",
-  "sent_at": "2025-06-04T12:00:00Z"
-}
-```
-
----
-
-### Void Invoice
-
-**`PUT /api/billing/invoices/:id/void`**
-
-Voids a sent invoice (cannot be undone).
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Invoice ID |
-| `reason` | string | Yes | Void reason |
-
-**Request Body:**
-
-```json
-{
-  "reason": "Duplicate invoice created in error"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "inv_002",
-  "status": "void",
-  "voided_at": "2025-06-04T13:00:00Z",
-  "void_reason": "Duplicate invoice created in error"
-}
-```
-
----
-
-### Payments
-
-**`GET /api/billing/payments`**
-
-Lists all payments.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `invoice_id` | string | No | Filter by invoice |
-| `status` | string | No | `completed`, `pending`, `failed`, `refunded` |
-| `from` | string | No | ISO 8601 start date |
-| `to` | string | No | ISO 8601 end date |
-| `page` | integer | No | Page number |
-| `limit` | integer | No | Items per page |
-
-**Response:**
-
-```json
-{
-  "payments": [
-    {
-      "id": "pay_001",
-      "invoice_id": "inv_001",
-      "amount": 5400.00,
-      "currency": "BRL",
-      "method": "bank_transfer",
-      "status": "completed",
-      "reference": "PIX-2025-0601-001",
-      "paid_at": "2025-06-05T14:00:00Z"
-    }
-  ],
-  "total": 38,
-  "total_amount": 145600.00
-}
-```
-
----
-
-**`POST /api/billing/payments`**
-
-Records a payment against an invoice.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `invoice_id` | string | Yes | Invoice ID |
-| `amount` | number | Yes | Payment amount |
-| `method` | string | Yes | `pix`, `bank_transfer`, `credit_card`, `boleto`, `cash` |
-| `reference` | string | No | Transaction reference |
-| `paid_at` | string | No | ISO 8601 payment date (default: now) |
-| `notes` | string | No | Payment notes |
-
-**Request Body:**
-
-```json
-{
-  "invoice_id": "inv_001",
-  "amount": 5400.00,
-  "method": "pix",
-  "reference": "PIX-2025-0605-002",
-  "paid_at": "2025-06-05T14:30:00Z"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "pay_002",
-  "invoice_id": "inv_001",
-  "amount": 5400.00,
-  "method": "pix",
-  "status": "completed",
-  "reference": "PIX-2025-0605-002",
-  "paid_at": "2025-06-05T14:30:00Z",
-  "invoice_status": "paid"
-}
-```
-
----
-
-**`GET /api/billing/payments/:id`**
-
-Retrieves details for a specific payment.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Payment ID |
-
-**Response:**
-
-```json
-{
-  "id": "pay_001",
-  "invoice_id": "inv_001",
-  "amount": 5400.00,
-  "currency": "BRL",
-  "method": "bank_transfer",
-  "status": "completed",
-  "reference": "PIX-2025-0601-001",
-  "paid_at": "2025-06-05T14:00:00Z",
-  "customer_id": "cust_001",
-  "customer_name": "Acme Corp",
-  "created_at": "2025-06-05T14:00:00Z"
-}
-```
-
----
+There is no handler-level auth: the JSON API inherits the session middleware,
+and `billing` has no anonymous routes. The RBAC matrix grants reads to every
+authenticated tenant user and restricts invoice, payment and quote writes to
+`Admin`/`SuperAdmin` (`botsecurity-auth/src/rbac_middleware/routes_user/
+rest_routes.rs:118-132`). The earlier page's `admin`/`billing_admin` gate on void
+and delete is therefore right in effect, but it comes from the route matrix, not
+from the handler.
+
+## JSON API — 15 routes
+
+`botserver/crates/botbilling/src/api/accept_quote.rs:248-264`.
+
+| Method | Path | Handler | Answer |
+|---|---|---|---|
+| GET | `/api/billing/invoices` | `list_invoices` | `BillingInvoice[]` |
+| POST | `/api/billing/invoices` | `create_invoice` | `BillingInvoice` |
+| GET | `/api/billing/invoices/overdue` | `list_overdue_invoices` | `BillingInvoice[]` |
+| GET | `/api/billing/invoices/:id` | `get_invoice` | `{invoice, items}` |
+| PUT | `/api/billing/invoices/:id` | `update_invoice` | `BillingInvoice` |
+| DELETE | `/api/billing/invoices/:id` | `delete_invoice` | `204` |
+| PUT | `/api/billing/invoices/:id/send` | `send_invoice` | `BillingInvoice` |
+| PUT | `/api/billing/invoices/:id/void` | `void_invoice` | `BillingInvoice` |
+| GET | `/api/billing/payments` | `list_payments` | `BillingPayment[]` |
+| POST | `/api/billing/payments` | `record_payment` | `BillingPayment` |
+| GET | `/api/billing/payments/:id` | `get_payment` | `BillingPayment` |
+| GET | `/api/billing/quotes` | `list_quotes` | `BillingQuote[]` |
+| POST | `/api/billing/quotes` | `create_quote` | `BillingQuote` |
+| GET | `/api/billing/quotes/:id` | `get_quote` | `{quote, items}` |
+| DELETE | `/api/billing/quotes/:id` | `delete_quote` | `204` |
+| PUT | `/api/billing/quotes/:id/accept` | `accept_quote` | `BillingQuote` |
+| PUT | `/api/billing/quotes/:id/reject` | `reject_quote` | `BillingQuote` |
+| GET | `/api/billing/stats` | `get_billing_stats` | `BillingStats` |
+| GET | `/api/billing/tax-rates` | `list_tax_rates` | `BillingTaxRate[]` |
+| GET | `/api/billing/recurring` | `list_recurring` | `BillingRecurring[]` |
+
+The generated page lists 65 rows for the same family. It expands every path over
+`GET/POST/PUT/DELETE` rather than the verbs each route registers, and it
+attributes the admin routers to `billing_admin/bd_to_f64.rs` because that file
+builds the router.
+
+### List parameters
+
+All three list handlers take the same `ListQuery`
+(`api_models.rs:242-251`):
+
+| Parameter | Type | Used | Source |
+|---|---|---|---|
+| `search` | string | invoices, quotes (`ilike` on number/customer name) | `create_invoice.rs:146-153`, `record_payment.rs:275-282` |
+| `status` | string | yes; `all` means no filter | `create_invoice.rs:136-140` |
+| `customer_id` | UUID | invoices only | `create_invoice.rs:142-144` |
+| `from_date` | string | **parsed and ignored** | not read by any handler |
+| `to_date` | string | **parsed and ignored** | same |
+| `limit` | integer | default 50 | `create_invoice.rs:129` |
+| `offset` | integer | default 0 | `create_invoice.rs:130` |
+
+There is no envelope and no total count: the response is the array. Payments
+accept only `status`, `limit` and `offset`.
+
+### `BillingInvoice`
+
+`api_models.rs:14-46`.
+
+| Field | Type | Note |
+|---|---|---|
+| `id`, `org_id`, `bot_id`, `branch_id` | UUID | `org_id` carries the **branch** id; the FK is `REFERENCES branches(id)` (`create_invoice.rs:20-24`) |
+| `invoice_number` | string | `INV-000001`, from branch row count + 1 (`api_models.rs:280-287`) |
+| `customer_id` | UUID? | optional |
+| `customer_name` | string | **not optional**; defaults to `""` |
+| `customer_email`, `customer_address`, `notes`, `terms`, `footer` | string? | |
+| `status` | string | stored values: `draft`, `sent`, `partial`, `paid`, `voided` |
+| `issue_date`, `due_date` | date | `YYYY-MM-DD` on the wire |
+| `subtotal`, `tax_rate`, `tax_amount`, `discount_percent`, `discount_amount`, `total`, `amount_paid`, `amount_due` | decimal | `tax_rate`/`discount_percent` are percentages |
+| `currency` | string | default `USD` (`create_invoice.rs:65`) |
+| `paid_at`, `sent_at`, `voided_at` | timestamp? | |
+| `created_at`, `updated_at` | timestamp | |
+
+`overdue` is not a stored status: `GET /invoices/overdue` filters
+`status <> 'paid' AND status <> 'voided' AND due_date < today`
+(`accept_quote.rs:195-202`), and `BillingStats.overdue_count` counts the same
+rows (`:126-137`).
+
+### Create an invoice
+
+`POST /api/billing/invoices` body `CreateInvoiceRequest`
+(`api_models.rs:177-201`):
+
+| Field | Type | Default |
+|---|---|---|
+| `customer_name`, `customer_email`, `customer_address` | string | `""` / null |
+| `customer_id` | UUID | null |
+| `issue_date`, `due_date` | `YYYY-MM-DD` | today / issue+30d (`create_invoice.rs:29-37`) |
+| `tax_rate`, `discount_percent` | number (percent) | 0 |
+| `currency` | string | `USD` |
+| `notes`, `terms` | string | null |
+| `items` | `InvoiceItemRequest[]` | empty |
+
+`InvoiceItemRequest`: `description` (string, required), `quantity` (number),
+`unit_price` (number), `discount_percent`?, `tax_rate`?, `product_id`?.
+Totals: each line `quantity × unit_price` minus its own discount; the header
+discount applies to the subtotal, then tax applies to the discounted subtotal
+(`create_invoice.rs:42-53`). Items are inserted with `sort_order = index`.
+
+Validation is absent: a negative quantity, a missing `customer_name` or an
+unparseable date is accepted, and the date falls back to the default.
+
+### Update an invoice
+
+`PUT /api/billing/invoices/:id` accepts `customer_name`, `customer_email`,
+`customer_address`, `due_date`, `tax_rate`, `discount_percent`, `notes`,
+`terms` (`api_models.rs:203-213`) but the handler writes only `customer_name`,
+`customer_email`, `notes` and `updated_at`
+(`create_invoice.rs:191-238`). The other five fields are silently ignored —
+including `due_date` and the two amounts, so a corrected total cannot be saved
+through this route.
+
+### Send and void
+
+| Route | Effect | Does not |
+|---|---|---|
+| `PUT …/send` | `status = 'sent'`, `sent_at = now`, returns the row (`create_invoice.rs:239-268`) | send email; accept a recipient or message; require `draft` |
+| `PUT …/void` | `status = 'voided'`, `voided_at = now`, returns the row (`:269-298`) | require a reason, or check the current status |
+
+### Delete
+
+`DELETE /api/billing/invoices/:id` and `…/quotes/:id` answer `204 No Content`
+unconditionally: the `DELETE` is not row-checked, so an unknown or foreign id
+also returns 204 (`create_invoice.rs:299-318`, `accept_quote.rs:75-97`). There
+is no "only drafts can be deleted" rule, contrary to the earlier page.
+
+### Record a payment
+
+`POST /api/billing/payments` body `RecordPaymentRequest`
+(`api_models.rs:215-224`):
+
+| Field | Type | Note |
+|---|---|---|
+| `invoice_id` | UUID? | when present, the invoice is re-totalled |
+| `amount` | number | required |
+| `payment_method` | string | default `other` |
+| `payment_reference`, `payer_name`, `payer_email`, `notes` | string? | |
+
+The row is written with `currency = "USD"` and `status = "completed"`
+(hardcoded, `record_payment.rs:25-44`); `paid_at` is always now, because the
+request has no `paid_at` field. When `invoice_id` is set, `amount_paid` is
+increased, `amount_due` recomputed and the invoice status becomes `paid` when
+due ≤ 0, otherwise `partial` (`record_payment.rs:51-82`). A foreign invoice id
+is rejected with 404 **after** the payment row has been inserted, so the payment
+is orphaned.
 
 ### Quotes
 
-**`GET /api/billing/quotes`**
-
-Lists all quotes.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `status` | string | No | `draft`, `sent`, `accepted`, `rejected`, `expired` |
-| `customer_id` | string | No | Filter by customer |
-| `page` | integer | No | Page number |
-| `limit` | integer | No | Items per page |
-
-**Response:**
-
-```json
-{
-  "quotes": [
-    {
-      "id": "qte_001",
-      "number": "QT-2025-0012",
-      "customer_id": "cust_003",
-      "customer_name": "TechStart Ltda",
-      "status": "sent",
-      "total": 12000.00,
-      "currency": "BRL",
-      "valid_until": "2025-07-04",
-      "created_at": "2025-06-01T10:00:00Z"
-    }
-  ],
-  "total": 15
-}
-```
-
----
-
-**`POST /api/billing/quotes`**
-
-Creates a new quote.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `customer_id` | string | Yes | Customer ID |
-| `items` | array | Yes | Line items (same format as invoices) |
-| `currency` | string | No | Currency (default: `BRL`) |
-| `valid_until` | string | Yes | ISO 8601 expiry date |
-| `notes` | string | No | Quote notes |
-| `tax_rate_id` | string | No | Applied tax rate |
-
-**Request Body:**
-
-```json
-{
-  "customer_id": "cust_003",
-  "items": [
-    { "description": "BotServer Enterprise License", "quantity": 1, "unit_price": 9600.00 },
-    { "description": "Annual Support Plan", "quantity": 1, "unit_price": 2400.00 }
-  ],
-  "valid_until": "2025-07-04",
-  "notes": "Enterprise package with priority support"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "qte_002",
-  "number": "QT-2025-0013",
-  "status": "draft",
-  "subtotal": 12000.00,
-  "total": 12000.00,
-  "valid_until": "2025-07-04",
-  "created_at": "2025-06-04T10:00:00Z"
-}
-```
-
----
-
-**`GET /api/billing/quotes/:id`**
-
-Retrieves a single quote.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Quote ID |
-
-**Response:**
-
-```json
-{
-  "id": "qte_001",
-  "number": "QT-2025-0012",
-  "customer_id": "cust_003",
-  "customer_name": "TechStart Ltda",
-  "status": "sent",
-  "subtotal": 12000.00,
-  "tax": 1920.00,
-  "total": 13920.00,
-  "currency": "BRL",
-  "valid_until": "2025-07-04",
-  "items": [
-    { "description": "BotServer Enterprise License", "quantity": 1, "unit_price": 9600.00, "total": 9600.00 },
-    { "description": "Annual Support Plan", "quantity": 1, "unit_price": 2400.00, "total": 2400.00 }
-  ],
-  "created_at": "2025-06-01T10:00:00Z"
-}
-```
-
----
-
-**`DELETE /api/billing/quotes/:id`**
-
-Deletes a draft or expired quote.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Quote ID |
-
-**Response:**
-
-```json
-{
-  "success": true,
-  "message": "Quote deleted"
-}
-```
-
----
-
-### Accept / Reject Quote
-
-**`PUT /api/billing/quotes/:id/accept`**
-
-Marks a quote as accepted and optionally generates an invoice.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Quote ID |
-| `generate_invoice` | boolean | No | Auto-create invoice (default: false) |
-
-**Request Body:**
-
-```json
-{
-  "generate_invoice": true
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "qte_001",
-  "status": "accepted",
-  "accepted_at": "2025-06-04T15:00:00Z",
-  "invoice_id": "inv_004",
-  "invoice_number": "INV-2025-0044"
-}
-```
-
----
-
-**`PUT /api/billing/quotes/:id/reject`**
-
-Marks a quote as rejected.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Quote ID |
-| `reason` | string | No | Rejection reason |
-
-**Request Body:**
-
-```json
-{
-  "reason": "Budget constraints — will revisit next quarter"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "qte_001",
-  "status": "rejected",
-  "rejected_at": "2025-06-04T15:30:00Z",
-  "rejection_reason": "Budget constraints — will revisit next quarter"
-}
-```
-
----
-
-### Billing Statistics
-
-**`GET /api/billing/stats`**
-
-Returns billing overview statistics.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `period` | string | No | `month`, `quarter`, `year` (default: month) |
-
-**Response:**
-
-```json
-{
-  "period": "2025-06",
-  "revenue": {
-    "total": 85400.00,
-    "collected": 62300.00,
-    "pending": 18700.00,
-    "overdue": 4400.00
-  },
-  "invoices": {
-    "total": 42,
-    "paid": 28,
-    "sent": 8,
-    "overdue": 4,
-    "draft": 2
-  },
-  "quotes": {
-    "total": 15,
-    "accepted": 6,
-    "rejected": 3,
-    "pending": 6
-  },
-  "conversion_rate": 40.0,
-  "average_payment_days": 18
-}
-```
-
----
-
-### Tax Rates
-
-**`GET /api/billing/tax-rates`**
-
-Lists configured tax rates.
-
-**Response:**
-
-```json
-{
-  "tax_rates": [
-    {
-      "id": "tax_001",
-      "name": "ICMS 16%",
-      "rate": 16.0,
-      "type": "percentage",
-      "applies_to": "all",
-      "active": true
-    },
-    {
-      "id": "tax_002",
-      "name": "ISS 5%",
-      "rate": 5.0,
-      "type": "percentage",
-      "applies_to": "services",
-      "active": true
-    },
-    {
-      "id": "tax_003",
-      "name": "PIS 1.65%",
-      "rate": 1.65,
-      "type": "percentage",
-      "applies_to": "all",
-      "active": true
-    }
-  ]
-}
-```
-
----
-
-### Recurring Billing
-
-**`GET /api/billing/recurring`**
-
-Lists recurring billing schedules.
-
-**Response:**
-
-```json
-{
-  "recurring": [
-    {
-      "id": "rec_001",
-      "customer_id": "cust_001",
-      "customer_name": "Acme Corp",
-      "plan": "BotServer Pro",
-      "amount": 400.00,
-      "currency": "BRL",
-      "interval": "monthly",
-      "next_billing_date": "2025-07-01",
-      "status": "active",
-      "invoices_generated": 6,
-      "created_at": "2025-01-01T00:00:00Z"
-    }
-  ]
-}
-```
-
----
-
-## Payment Methods
-
-| Method | Code | Description |
-|--------|------|-------------|
-| PIX | `pix` | Instant payment (Brazil) |
-| Bank Transfer | `bank_transfer` | TED/DOC transfer |
-| Credit Card | `credit_card` | Visa, Mastercard, Amex |
-| Boleto | `boleto` | Brazilian bank slip |
-| Cash | `cash` | Cash payment |
-
----
-
-## Response Codes
-
-| Code | Description |
-|------|-------------|
-| 200 | Success |
-| 201 | Created |
-| 204 | No Content (deletion) |
-| 400 | Bad Request |
-| 401 | Unauthorized |
-| 403 | Forbidden |
-| 404 | Resource not found |
-| 409 | Conflict (e.g., already paid) |
-| 500 | Internal Server Error |
-
----
-
-## ERP Features (Inventory, GL, Procurement)
-
-Billing is the unified finance/ERP app. The suite exposes these HTMX fragments:
-
-```http
-GET /api/ui/billing/inventory                    # inventory table
-GET /api/ui/billing/gl/accounts                  # GL accounts
-GET /api/ui/billing/gl/balance-sheet             # balance sheet
-GET /api/ui/billing/gl/income-statement          # income statement
-GET /api/ui/billing/procurement                  # purchase orders
-GET /api/ui/billing/procurement/orders           # purchase orders alias
-```
-
-These read from the ERP data tables (`erp_inventory`, `erp_procurement`,
-`gl_accounts`, `gl_journal_entries`). The billing app shell shows tabs for
-Invoices, Payments, Quotes, Inventory, GL and Procurement.
-
-### Subscription Lifecycle (JSON)
-
-```http
-POST /api/billing/subscription/upgrade   # { plan_id: "shared" }
-POST /api/billing/subscription/cancel    # { reason: "..." }
-GET  /api/billing/invoices/export        # CSV download
-GET  /api/billing/invoices/unpaid        # <option> list for payment forms
-```
-
-## See Also
-
-- [Admin routes](./generated/api-admin.md) — customer and user management
-- [Tasks API](./tasks-api.md) — task and project billing
-- [Reports API](./reports-api.md) — financial report generation
+`BillingQuote` mirrors the invoice header (`quote_number`, `valid_until`,
+`accepted_at`, `rejected_at`, `converted_invoice_id`, `sent_at`) —
+`api_models.rs:87-117`.
+
+| Route | Effect |
+|---|---|
+| `POST /api/billing/quotes` | same body as create-invoice with `valid_until`; status `draft` (`record_payment.rs:141-249`) |
+| `PUT …/accept` | status `accepted`, `accepted_at = now`; **no invoice is generated** despite `converted_invoice_id` existing (`accept_quote.rs:3-38`) |
+| `PUT …/reject` | status `rejected`, `rejected_at = now`; no reason is stored (`accept_quote.rs:39-74`) |
+
+### Stats, tax rates and recurring
+
+`BillingStats` (`api_models.rs:253-266`):
+
+| Field | Meaning |
+|---|---|
+| `total_revenue` | sum of `paid` invoices' `total` |
+| `revenue_this_month` | same, restricted to the current month's `paid_at` |
+| `pending_amount` | `amount_due` of every non-paid, non-voided invoice |
+| `overdue_amount`, `overdue_count` | the same rows with `due_date < today` |
+| `paid_this_month` | completed payments in the current month |
+| `invoice_count`, `payment_count` | row counts for the branch |
+| `invoiced_total` | every non-voided invoice, paid or not (#3077) |
+
+`GET /tax-rates` returns active rates only, ordered by name, scoped to the
+caller's branch (`accept_quote.rs:206-226`). `GET /recurring` returns
+`status = 'active'` rows ordered by `next_invoice_date`
+(`accept_quote.rs:227-247`). Neither paginates.
+
+## HTML fragments — the Billing app
+
+The app (`botui/ui/suite/billing/`) reads and writes these partials:
+
+| Route | Fragment |
+|---|---|
+| `GET /api/ui/billing/invoices` | invoice table rows |
+| `GET /api/ui/billing/payments` | payment table rows |
+| `GET /api/ui/billing/quotes` | quote table rows |
+| `GET /api/ui/billing/stats/pending` · `revenue-month` · `paid-month` · `overdue` | stat cards |
+| `GET /api/ui/billing/search` | search results |
+| `GET /api/ui/billing/dashboard/metrics` | dashboard cards |
+| `GET /api/ui/billing/dashboard/spending-chart` | chart markup |
+| `GET /api/ui/billing/dashboard/cost-breakdown` | breakdown markup |
+| `GET /api/ui/billing/dashboard/quotas` | quota bars |
+| `GET /api/ui/billing/invoices/export` | CSV download |
+| `POST /api/ui/billing/subscription/upgrade` | plan change |
+| `POST /api/ui/billing/subscription/cancel` | cancel |
+
+`botbilling/src/billing_ui/html_escape.rs:20-35` also registers
+`PUT /api/admin/billing/quotas` and `PUT /api/admin/billing/alerts`.
+
+`GET /api/billing/invoices/export` (admin router) also returns CSV, with header
+`invoice_number,customer,amount,status,issue_date`; the UI variant writes
+`Invoice ID,Date,Amount,Status` (`billing_ui/handle_invoices_export.rs:36-53`).
+Neither route streams: both build the whole string in memory.
+
+### Subscription lifecycle is HTML/JSON, not a plan engine
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/billing/subscription/upgrade` | `{plan_id?}` | `{success, plan}` — one `UPDATE billing_recurring SET plan_name, status='active'` (`billing_admin/handle_subscription_upgrade.rs:3-24`) |
+| `POST /api/billing/subscription/cancel` | `{reason?}` | `{success:true}`; `reason` is discarded, `cancelled_at` written |
+| `POST /api/billing/upgrade` · `pause` · `cancel` · `accept-offer` | form/JSON | redirect or JSON stub on the same `billing_recurring` row |
+| `GET /api/billing/invoices/unpaid` | — | `<option>` list for the payment form (`billing_admin/bd_to_f64.rs:29`) |
+
+There is no plan catalogue, proration or Stripe call in this family: Stripe lives
+in `botbilling/src/stripe_integration/` and is reached from the cloud router, not
+from `/api/billing`.
+
+## Admin page fragments
+
+`botbilling/src/billing_admin/bd_to_f64.rs:15-33`:
+
+| Route | Answer |
+|---|---|
+| `GET /api/billing/usage` | HTML: messages 30 d, storage GB, API calls 24 h, bot count |
+| `GET /api/billing/payment-methods` | HTML: top five methods from `billing_payments` |
+| `GET /api/billing/address` | HTML: last `billing_recurring` customer |
+| `GET /api/ui/billing/invoices/admin` | HTML rows, 12 newest |
+| `GET /api/billing/retention-offers` | static HTML offers |
+| `GET /api/ui/billing/dashboard/alerts` · `bot-usage` · `recent-invoices` | dashboard panels |
+
+`handle_usage` and `handle_payment_methods` swallow every SQL error and render
+an empty fragment. `handle_address` reads the newest recurring row regardless of
+branch.
+
+## ERP fragments
+
+`GET /api/ui/billing/{inventory,gl/accounts,gl/balance-sheet,gl/income-statement,
+procurement,procurement/orders}` render from real tables, scoped by `bot_id`
+resolved from the caller's branch (`erp_ui.rs:22-58`):
+
+| Fragment | Table |
+|---|---|
+| inventory | `inventory_items` |
+| procurement and orders | `purchase_orders` (`orders` is an alias of `procurement`) |
+| GL accounts | `gl_accounts` |
+| balance sheet, income statement | `gl_accounts` aggregates |
+
+The earlier page named `erp_inventory`, `erp_procurement` and
+`gl_journal_entries`; those tables are not queried by this crate.
+
+## Errors
+
+JSON routes answer `(StatusCode, String)`, so the body is a bare JSON string,
+not `{"error": …}` — except the admin subscription handlers, which answer
+`{"success":false,"error":…}`. `create_invoice` is the only handler that
+sanitises its 500s (`botsecurity_core::error_sanitizer::log_and_sanitize_tuple`);
+the rest format the Diesel error into the body.
+
+| Situation | Status |
+|---|---|
+| List/create/update/send/void/stats | 200 |
+| Unknown or foreign id on GET/PUT | 404 `"Invoice not found"` / `"Quote not found"` |
+| DELETE (any id) | 204 |
+| Pool or SQL failure | 500 with the formatted error |
+
+## Not present
+
+| Claimed by the earlier page | Reality |
+|---|---|
+| `inv_001`, `cust_001`, `tax_001` string ids | UUIDs |
+| `total`, `page`, `limit` envelope | bare array; `limit`/`offset` only |
+| `from`/`to` date filters | fields exist in `ListQuery`, never read |
+| `tax_rate_id` / `tax_rate_name` on invoices | one numeric `tax_rate` percent on the header |
+| `currency` default `BRL` | `USD` |
+| `items` with `unit` and computed `total` per line | no `unit`; the line total is `amount`, not `total` |
+| `PUT …/send` with `email` and `message` | neither field exists; no mail is sent |
+| `PUT …/void` with `reason` | no field; no reason stored |
+| `PUT …/accept` with `generate_invoice` | no field; no invoice generated |
+| `PUT …/reject` with `reason` | no field; not stored |
+| Paginated payments with `invoice_id` filter and `total_amount` | no `invoice_id` filter, no totals |
+| `GET /api/billing/stats?period=` | no parameter; fixed month/current-year windows |
+| Per-operation quotas (100/h create…) | only the global limiter |
+| `201`, `403`, `409` responses | none of these routes return them |
+| ERP tables `erp_inventory`, `erp_procurement`, `gl_journal_entries` | `inventory_items`, `purchase_orders`, `gl_accounts` |
+
+## Related
+
+- [API / billing](./generated/api-billing.md) — generated route table (verb-expanded)
+- [API / erp](./generated/api-erp.md) — the ERP app's own routes
+- [API / products](./generated/api-products.md) — product catalogue and price lists
+- [Reports API](./reports-api.md) — `/api/reports/billing/*` revenue, aging and payments
+- [Billing app](../07-user-interface/apps/billing.md) — the screens that consume these fragments
