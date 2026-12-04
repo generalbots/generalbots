@@ -173,7 +173,10 @@
         }
 
         var eventForm = document.getElementById('event-form');
-        if (eventForm) {
+        // #3212 — a second bind (htmx re-injecting the fragment) posted the
+        // same event twice and the calendar listed it twice.
+        if (eventForm && !eventForm.dataset.gbSubmitBound) {
+            eventForm.dataset.gbSubmitBound = "1";
             eventForm.addEventListener('submit', function (e) {
                 e.preventDefault();
 

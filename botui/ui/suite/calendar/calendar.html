@@ -334,7 +334,7 @@
                 </svg>
                 <span id="popup-description" data-i18n="calendar-popup-event-description">Event description</span>
             </div>
-            <div class="popup-detail">
+            <div class="popup-detail" id="popup-calendar-row">
                 <svg
                     width="16"
                     height="16"
@@ -356,6 +356,34 @@
                     <line x1="3" y1="10" x2="21" y2="10"></line>
                 </svg>
                 <span id="popup-calendar" data-i18n="calendar-personal">Personal</span>
+            </div>
+            <!-- #3212 — guests and their answers; a guest also gets the RSVP
+                 control. Hidden while the fetch is in flight or when the event
+                 has no guests. -->
+            <div class="popup-detail popup-attendees" id="popup-attendees-row" hidden>
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    aria-hidden="true"
+                >
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="9" cy="7" r="4"></circle>
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <div class="popup-attendees-body">
+                    <span class="popup-attendees-heading" id="popup-attendees-heading"
+                        data-i18n="calendar-attendees-heading">Guests</span>
+                    <div class="popup-attendees-list" id="popup-attendees"
+                        role="status" aria-live="polite"></div>
+                    <div class="popup-rsvp" id="popup-rsvp" hidden></div>
+                    <span class="popup-rsvp-status" id="popup-rsvp-status"
+                        role="status" aria-live="polite"></span>
+                </div>
             </div>
         </div>
     </div>
@@ -445,5 +473,6 @@
 <script src="/suite/calendar/calendar.js?v=5"></script>
 <script src="/suite/calendar/modules/calendar-draw.js?v=1"></script>
 <script src="/suite/calendar/modules/04_invites.js?v=1"></script>
+<script src="/suite/calendar/modules/05b_rsvp.js?v=1"></script>
 <script src="/suite/calendar/modules/calendar-more.js?v=6"></script>
-<script src="/suite/calendar/modules/05_popup_actions.js?v=1"></script>
+<script src="/suite/calendar/modules/05_popup_actions.js?v=2"></script>

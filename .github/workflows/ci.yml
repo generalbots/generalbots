@@ -1213,6 +1213,8 @@ jobs:
           node botui/ui/suite/tests/webtest-ui-aria.js
           node botui/ui/suite/tests/webtest-route-contract.js
           node botui/ui/suite/tests/webtest-ui-mobile-office.js
+          node botui/ui/suite/mail/tests/3212_imip_invite_test.js
+          node botui/ui/suite/calendar/tests/3212_calendar_rsvp_test.js
 
       # #2457 — Office fidelity gate. The harness scores the docx/pptx/xlsx
       # corpus and prints a per-app fidelity matrix on every PR. It exits

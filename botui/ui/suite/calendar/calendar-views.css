@@ -220,6 +220,99 @@
     margin-top: 2px;
 }
 
+/* #3212 — guest list and RSVP control in the event popup. `hidden` must win
+   over the flex display of these containers. */
+.popup-detail[hidden],
+.popup-rsvp[hidden] {
+    display: none;
+}
+
+.popup-attendees-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    flex: 1;
+    min-width: 0;
+}
+
+.popup-attendees-heading {
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    color: var(--id-text);
+}
+
+.popup-attendees-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.rsvp-row {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    font-size: var(--id-text-xs);
+}
+
+.rsvp-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--id-text);
+}
+
+.rsvp-row-self .rsvp-name {
+    font-weight: 600;
+}
+
+.rsvp-pill {
+    flex: none;
+    padding: 1px 6px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.rsvp-pill-accepted {
+    border-color: var(--id-success-line);
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
+}
+
+.rsvp-pill-declined {
+    border-color: var(--id-danger-line);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+.rsvp-pill-tentative {
+    border-color: var(--id-warn);
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+}
+
+.popup-rsvp {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--id-space-1);
+    margin-top: var(--id-space-1);
+}
+
+.popup-rsvp .rsvp-action {
+    padding: 4px 10px;
+    font-size: var(--id-text-xs);
+}
+
+.popup-rsvp-status {
+    display: block;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
 /* Button Icons */
 
 @media (prefers-reduced-motion: reduce) {

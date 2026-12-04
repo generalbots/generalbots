@@ -126,23 +126,97 @@
         if (host) host.classList.add("hidden");
     };
 
+    // #3212 — the popup shipped without the guest list and printed the raw
+    // calendar UUID. Both live here: the attendee rows come from the per-event
+    // endpoint, the calendar name from the calendar list.
+    function authHeaders() {
+        var token = typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
+        return token ? { Authorization: "Bearer " + token } : {};
+    }
+
+    function attendeeState(eventId) {
+        return fetch("/api/calendar/events/" + encodeURIComponent(eventId) + "/attendees",
+            { headers: authHeaders() })
+            .then(function (r) { return r.ok ? r.json() : []; })
+            .catch(function (err) {
+                console.debug("[calendar] attendee state unavailable", err);
+                return [];
+            });
+    }
+
+    function applyCalendarName(id) {
+        var evt = eventById(id);
+        var nameEl = document.getElementById("popup-calendar");
+        var rowEl = document.getElementById("popup-calendar-row");
+        if (!nameEl || !rowEl) return;
+        var name = evt && window.CalendarRsvp
+            ? window.CalendarRsvp.calendarName(evt.calendar_id) : "";
+        nameEl.textContent = name;
+        // Unknown (or not loaded yet) hides the row instead of showing an id.
+        rowEl.hidden = !name;
+    }
+
+    function renderAttendees(id) {
+        var evt = eventById(id);
+        var row = document.getElementById("popup-attendees-row");
+        var list = document.getElementById("popup-attendees");
+        var actions = document.getElementById("popup-rsvp");
+        var heading = document.getElementById("popup-attendees-heading");
+        var status = document.getElementById("popup-rsvp-status");
+        if (!evt || !row || !list || !actions || !window.CalendarRsvp) return;
+        row.hidden = false;
+        actions.hidden = true;
+        actions.innerHTML = "";
+        if (status) status.textContent = "";
+        Promise.all([attendeeState(id), window.CalendarRsvp.currentEmail()])
+            .then(function (out) {
+                if (currentId !== id) return;
+                var state = window.CalendarRsvp.render(evt, out[0], out[1]);
+                row.hidden = state.count === 0;
+                if (heading) heading.textContent = window.CalendarRsvp.calendarHeading(state.count);
+                list.innerHTML = state.html;
+                if (!state.isGuest) return;
+                actions.innerHTML = window.CalendarRsvp.actionsHtml(state.selfStatus);
+                actions.hidden = false;
+            });
+    }
+
+    // A guest answers from the popup with the address the backend knows, so
+    // the attendee row (organizer's status) and the popup agree immediately.
+    function answerRsvp(eventId, answerStatus, button) {
+        var status = document.getElementById("popup-rsvp-status");
+        var token = typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
+        if (!token || !window.CalendarRsvp) return;
+        if (button) button.disabled = true;
+        window.CalendarRsvp.currentEmail().then(function (email) {
+            if (!email) throw new Error("no signed-in address");
+            return fetch("/api/calendar/events/" + encodeURIComponent(eventId) + "/rsvp", {
+                method: "POST",
+                headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+                body: JSON.stringify({ email: email, status: answerStatus, comment: "" }),
+            });
+        }).then(function (response) {
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            if (status) status.textContent = t("calendar-rsvp-saved", "Your answer was saved.");
+            renderAttendees(eventId);
+        }).catch(function (err) {
+            console.warn("[calendar] RSVP failed", err);
+            if (button) button.disabled = false;
+            if (status) status.textContent = t("calendar-rsvp-failed", "Could not save your answer.");
+        });
+    }
+
     var baseShow = window.CalendarModule && window.CalendarModule.showEventPopup;
     if (baseShow && typeof baseShow === "function") {
         window.CalendarModule.showEventPopup = function (e, id) {
             currentId = id;
             var result = baseShow(e, id);
-            // #3041 — show the invited guests in the popup instead of hiding
-            // the attendees array behind the API only.
-            var evt = eventById(id);
-            var popup = document.getElementById("event-popup");
-            var existing = popup && popup.querySelector(".attendee-badge");
-            if (existing) existing.remove();
-            if (evt && popup && Array.isArray(evt.attendees) && evt.attendees.length) {
-                var badge = document.createElement("div");
-                badge.className = "attendee-badge";
-                badge.setAttribute("role", "status");
-                badge.textContent = t("calendar-attendees-label", "Guests: ") + evt.attendees.join(", ");
-                popup.appendChild(badge);
+            applyCalendarName(id);
+            renderAttendees(id);
+            if (window.CalendarRsvp) {
+                window.CalendarRsvp.loadCalendars().then(function () {
+                    if (currentId === id) applyCalendarName(id);
+                });
             }
             return result;
         };
@@ -169,6 +243,11 @@
             return;
         }
         if (!currentId) return;
+        var rsvpButton = e.target.closest("#popup-rsvp .rsvp-action");
+        if (rsvpButton) {
+            answerRsvp(currentId, rsvpButton.dataset.rsvpStatus, rsvpButton);
+            return;
+        }
         if (e.target.closest("#edit-event")) {
             var evt = eventById(currentId);
             if (evt) openEdit(evt);

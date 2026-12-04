@@ -7,7 +7,7 @@
 //! with the guest's answer and timestamp.
 
 use super::*;
-use botschema::calendar_event_attendees;
+use botschema::{calendar_event_attendees, calendar_events};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RsvpInput {
@@ -117,8 +117,13 @@ pub(crate) fn sync_attendees(pool: &DbPool, event_id: Uuid, attendees: &[String]
 /// Records the guest's answer. The organizer's copy of the event is untouched;
 /// the RSVP email is sent by the Mail app so the organizer receives it in the
 /// same inbox as every other reply.
+///
+/// #3212 — the event must belong to the caller's workspace. Before this check
+/// an answer for any UUID created an attendee row (and failed on the foreign
+/// key), and an event from another tenant was addressable.
 pub async fn rsvp_event(
     State(state): State<Arc<DbPool>>,
+    headers: axum::http::HeaderMap,
     Path(event_id): Path<Uuid>,
     Json(input): Json<RsvpInput>,
 ) -> Result<Json<RsvpResult>, StatusCode> {
@@ -128,10 +133,22 @@ pub async fn rsvp_event(
         return Err(StatusCode::BAD_REQUEST);
     }
     let pool = state.clone();
+    let (org_id, bot_id) = scope_from_headers(&state, &headers);
     let reply_email = email.clone();
     let reply_status = status.to_string();
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let known = calendar_events::table
+            .filter(calendar_events::org_id.eq(org_id))
+            .filter(calendar_events::bot_id.eq(bot_id))
+            .find(event_id)
+            .select(calendar_events::id)
+            .first::<Uuid>(&mut conn)
+            .optional()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        if known.is_none() {
+            return Err(StatusCode::NOT_FOUND);
+        }
         let updated = diesel::update(
             calendar_event_attendees::table
                 .filter(calendar_event_attendees::event_id.eq(event_id))
@@ -180,13 +197,29 @@ pub async fn rsvp_event(
 }
 
 /// GET /api/calendar/events/:id/attendees — current RSVP state for a meeting.
+///
+/// #3212 — scoped to the caller's workspace like every other event read, so
+/// the popup can only show the answers of an event it may see.
 pub async fn list_attendees(
     State(state): State<Arc<DbPool>>,
+    headers: axum::http::HeaderMap,
     Path(event_id): Path<Uuid>,
 ) -> Result<Json<Vec<AttendeeStatus>>, StatusCode> {
     let pool = state.clone();
+    let (org_id, bot_id) = scope_from_headers(&state, &headers);
     let rows = tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+        let known = calendar_events::table
+            .filter(calendar_events::org_id.eq(org_id))
+            .filter(calendar_events::bot_id.eq(bot_id))
+            .find(event_id)
+            .select(calendar_events::id)
+            .first::<Uuid>(&mut conn)
+            .optional()
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        if known.is_none() {
+            return Err(StatusCode::NOT_FOUND);
+        }
         calendar_event_attendees::table
             .filter(calendar_event_attendees::event_id.eq(event_id))
             .order(calendar_event_attendees::created_at.asc())
