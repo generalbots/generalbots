@@ -121,7 +121,8 @@
 .gb-mm .gb-mm-foot-ico {
     display: inline-flex; align-items: center; justify-content: center; flex: none;
     width: 26px; height: 26px; border-radius: 50%;
-    background: var(--id-surface-solid); color: var(--id-accent-text);
+    background: var(--id-accent); color: var(--id-on-accent);
+    box-shadow: var(--id-shadow-btn-pri);
 }
 .gb-mm .gb-mm-foot-ico svg { width: 15px; height: 15px; }
 .gb-mm .gb-mm-foot-hint {
@@ -129,7 +130,7 @@
     background: var(--id-surface-solid); color: var(--id-accent-text);
     font: 600 var(--id-text-xs)/1 var(--id-font-sans); letter-spacing: .03em;
 }
-.gb-mm button:focus-visible { outline: 2px solid var(--id-focus, var(--id-accent)); outline-offset: -2px; }
+.gb-mm button:focus-visible { outline: 2px solid transparent; outline-offset: -2px; box-shadow: var(--id-focus); }
 
 /* ---- Marks next to engine names elsewhere ---- */
 .gb-model-btn-logo { display: inline-flex; flex: none; }

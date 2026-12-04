@@ -37,6 +37,15 @@
     return node && node.value ? node.value.trim() : "";
   };
 
+  /* #3169 — the deck and the poster are built from the person's active
+   * identity, not from a preset picked out of their prompt: accent, surfaces,
+   * ink, type stacks and the accent-derived series ladder travel with the
+   * request. The server builds its theme from these values. */
+  var identity = function () {
+    var tokens = window.GBIdentityTokens;
+    return tokens && typeof tokens.snapshot === "function" ? tokens.snapshot() : null;
+  };
+
   function generate() {
     var prompt = read("slidesDeckPrompt");
     if (!prompt) {
@@ -48,6 +57,8 @@
     var audience = read("slidesDeckAudience");
     if (pageCount) payload.page_count = Number(pageCount);
     if (audience) payload.audience = audience;
+    var tokens = identity();
+    if (tokens) payload.identity = tokens;
     say(t("slides-deck-generating", "Generating the deck and the poster…"));
     fetch("/api/slides/generate", {
       method: "POST",
@@ -81,6 +92,8 @@
     var slideIndex = read("slidesDeckSlideIndex");
     var payload = { presentation_id: "current", command: command };
     if (slideIndex) payload.slide_index = Number(slideIndex);
+    var tokens = identity();
+    if (tokens) payload.identity = tokens;
     say(t("slides-deck-refining", "Applying the refinement…"));
     fetch("/api/slides/refine", {
       method: "POST",

@@ -8,8 +8,8 @@
     justify-content: center;
     padding: 8px 16px;
     border: 1px solid transparent;
-    border-radius: 6px;
-    font-size: var(--text-xs);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     cursor: pointer;
     transition: background 0.15s, border-color 0.15s;
@@ -39,7 +39,7 @@
 }
 
 .btn-accent:hover {
-    background: var(--palette-059669);
+    background: var(--id-accent);
 }
 
 .btn-danger {
@@ -48,7 +48,7 @@
 }
 
 .btn-danger:hover {
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
 }
 
 .btn-ghost {
@@ -65,10 +65,10 @@
 .input {
     padding: 8px 12px;
     border: 1px solid var(--vdi-border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--vdi-bg);
     color: var(--vdi-text);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     outline: none;
     transition: border-color 0.15s;
 }

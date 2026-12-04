@@ -334,6 +334,14 @@ async fn stream_llm_response_inner(
                                     validated.steps.len(),
                                     validated.app
                                 );
+                                // #3182 — a Mail app fill step carries the turn's
+                                // e-mail token (`⟦email:1⟧`); resolve it before
+                                // the plan reaches the browser so the field gets
+                                // the real address the person typed.
+                                let plan_value =
+                                    crate::core::bot::pipeline::turn_emails::resolve_serialized(
+                                        session_id, &validated,
+                                    );
                                 let plan_frame = serde_json::json!({
                                     "bot_id": bot_uuid_s,
                                     "user_id": user_id.to_string(),
@@ -341,7 +349,7 @@ async fn stream_llm_response_inner(
                                     "channel": "web",
                                     "content": "",
                                     "message_type": botlib::message_types::MessageType::UI_ACTION,
-                                    "plan": validated,
+                                    "plan": plan_value,
                                     "is_complete": true,
                                     "suggestions": [],
                                     "switchers": [],

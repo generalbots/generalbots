@@ -265,14 +265,14 @@ function openHeaderFooterModal() {
   var host = document.getElementById("docs-modal-container");
   if (!host) return;
   host.innerHTML = [
-    "<div class=\"docs-modal\" id=\"docs-hf-modal\" style=\"position:fixed;inset:0;background:color-mix(in srgb, var(--palette-0f172a) 85%, transparent);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);\">",
-    "<div style=\"background:var(--palette-1e293b);border:1px solid #334155;border-radius:12px;width:520px;max-width:90vw;padding:20px;color:var(--palette-f8fafc);display:flex;flex-direction:column;gap:14px;\">",
-    "<h3 style=\"margin:0;font-size:16px;\">Cabeçalho e Rodapé</h3>",
-    "<label style=\"font-size:12px;color:var(--palette-94a3b8);\">Cabeçalho (aparece no topo de cada página)<input id=\"hf-header\" type=\"text\" placeholder=\"Cabeçalho...\" style=\"width:100%;padding:8px;background:var(--palette-0f172a);border:1px solid #334155;color:var(--palette-f8fafc);border-radius:4px;margin-top:4px;\"/></label>",
-    "<label style=\"font-size:12px;color:var(--palette-94a3b8);\">Rodapé (aparece no final de cada página)<input id=\"hf-footer\" type=\"text\" placeholder=\"Rodapé...\" style=\"width:100%;padding:8px;background:var(--palette-0f172a);border:1px solid #334155;color:var(--palette-f8fafc);border-radius:4px;margin-top:4px;\"/></label>",
+    "<div class=\"docs-modal\" id=\"docs-hf-modal\" style=\"position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-system);\">",
+    "<div style=\"background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:520px;max-width:90vw;padding:20px;color:var(--id-ink);display:flex;flex-direction:column;gap:14px;\">",
+    "<h3 style=\"margin:0;font-size: var(--id-text-base);\">Cabeçalho e Rodapé</h3>",
+    "<label style=\"font-size: var(--id-text-xs);color:var(--id-muted);\">Cabeçalho (aparece no topo de cada página)<input id=\"hf-header\" type=\"text\" placeholder=\"Cabeçalho...\" style=\"width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;\"/></label>",
+    "<label style=\"font-size: var(--id-text-xs);color:var(--id-muted);\">Rodapé (aparece no final de cada página)<input id=\"hf-footer\" type=\"text\" placeholder=\"Rodapé...\" style=\"width:100%;padding:8px;background:var(--id-paper);border:1px solid var(--id-line);color:var(--id-ink);border-radius: var(--id-radius-sm);margin-top:4px;\"/></label>",
     "<div style=\"display:flex;gap:8px;justify-content:flex-end;\">",
-    "<button id=\"hf-cancel\" type=\"button\" style=\"background:#334155;color:var(--palette-f8fafc);border:none;padding:8px 14px;border-radius:4px;cursor:pointer;\">" + (window.gbT ? window.gbT("action-cancel", "Cancel") : "Cancel") + "</button>",
-    "<button id=\"hf-apply\" type=\"button\" style=\"background:var(--palette-3b82f6);color:white;border:none;padding:8px 14px;border-radius:4px;cursor:pointer;font-weight:600;\">" + (window.gbT ? window.gbT("action-apply", "Apply") : "Apply") + "</button>",
+    "<button id=\"hf-cancel\" type=\"button\" style=\"background:var(--id-fill);color:var(--id-ink);border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;\">" + (window.gbT ? window.gbT("action-cancel", "Cancel") : "Cancel") + "</button>",
+    "<button id=\"hf-apply\" type=\"button\" style=\"background:var(--id-accent);color:white;border:none;padding:8px 14px;border-radius: var(--id-radius-sm);cursor:pointer;font-weight:600;\">" + (window.gbT ? window.gbT("action-apply", "Apply") : "Apply") + "</button>",
     "</div></div></div>"
   ].join("");
   document.getElementById("hf-cancel").onclick = function () { host.innerHTML = ""; };

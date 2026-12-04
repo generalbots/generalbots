@@ -3,12 +3,9 @@ use crate::handlers_api::admission::admit;
 use crate::state::DocState;
 use crate::storage::{
     create_document_with, create_new_document, delete_document_from_drive,
-    list_documents_from_drive, load_document_from_drive, save_document_to_drive,
+    load_document_from_drive, save_document_to_drive,
 };
-use crate::types::{
-    CreateDocumentRequest, DocsSaveRequest, DocsSaveResponse, Document, DocumentMetadata,
-    SearchQuery,
-};
+use crate::types::{CreateDocumentRequest, DocsSaveRequest, DocsSaveResponse, Document};
 use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
@@ -219,91 +216,6 @@ pub async fn handle_create_document(
     Ok(Json(doc))
 }
 
-pub async fn handle_list_documents(
-    State(state): State<Arc<DocState>>,
-    user: DocUser,
-) -> Result<Json<Vec<DocumentMetadata>>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.id().to_string();
-
-    let mut docs = match list_documents_from_drive(&state, &user_id).await {
-        Ok(docs) => docs,
-        Err(e) => {
-            log::error!("Failed to list documents: {e}");
-            Vec::new()
-        }
-    };
-
-    // #3014 — append the documents shared with this caller so a collaborator
-    // has a UI path to open them; the list used to be caller-namespace only.
-    // Each id resolves through the same shared-owner check the load handler
-    // uses, so an unreadable document never reaches the sidebar. The
-    // resolutions run concurrently: every one costs a Drive read, and a
-    // sequential loop made the sidebar wait once per shared document.
-    let doc_ids = super::export::export_acl::shared_document_ids(&state, user.display_name());
-    let mut handles = Vec::with_capacity(doc_ids.len());
-    for doc_id in doc_ids {
-        let state = Arc::clone(&state);
-        let user = user.clone();
-        handles.push(tokio::spawn(async move {
-            let owner_id = super::export::export_acl::shared_owner_namespace(&state, &user, &doc_id)?;
-            if owner_id == user.id().to_string() {
-                return None;
-            }
-            let doc = load_document_from_drive(&state, &owner_id, &doc_id)
-                .await
-                .ok()
-                .flatten()?;
-            Some(DocumentMetadata {
-                id: doc.id,
-                title: doc.title,
-                owner_id,
-                created_at: doc.created_at,
-                updated_at: doc.updated_at,
-                word_count: crate::storage_core::count_words(&doc.content),
-                storage_type: "html".to_string(),
-            })
-        }));
-    }
-    for handle in handles {
-        if let Ok(Some(meta)) = handle.await {
-            docs.push(meta);
-        }
-    }
-    // One entry per document: the caller's own copy wins over the shared one,
-    // so a document the caller both owns and holds a grant on lists once.
-    let mut seen = std::collections::HashSet::new();
-    docs.retain(|doc| seen.insert(doc.id.clone()));
-    docs.sort_by_key(|doc| std::cmp::Reverse(doc.updated_at));
-    Ok(Json(docs))
-}
-
-pub async fn handle_search_documents(
-    State(state): State<Arc<DocState>>,
-    user: DocUser,
-    Query(query): Query<SearchQuery>,
-) -> Result<Json<Vec<DocumentMetadata>>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.id().to_string();
-
-    let docs = match list_documents_from_drive(&state, &user_id).await {
-        Ok(docs) => docs,
-        Err(e) => {
-            log::warn!("Failed to list documents for search: {e}");
-            Vec::new()
-        }
-    };
-
-    let filtered = if let Some(q) = query.q {
-        let q_lower = q.to_lowercase();
-        docs.into_iter()
-            .filter(|d| d.title.to_lowercase().contains(&q_lower))
-            .collect()
-    } else {
-        docs
-    };
-
-    Ok(Json(filtered))
-}
-
 pub async fn handle_get_document(
     State(state): State<Arc<DocState>>,
     user: DocUser,
@@ -442,109 +354,6 @@ pub async fn handle_delete_document(
     Ok(Json(DocsSaveResponse {
         id: doc_id,
         success: true,
-    }))
-}
-
-/// Open an arbitrary file from the Drive (any bucket) inside the docs editor.
-///
-/// Reads the object bytes from OtterIO/S3 and converts binary office formats
-/// (.docx/.doc/.odt/.rtf) to HTML so the content is editable. Plain text
-/// files (.txt/.md/.html) are used as-is.
-pub async fn handle_open_from_drive(
-    State(state): State<Arc<DocState>>,
-    user: DocUser,
-    Json(req): Json<crate::types::OpenFromDriveRequest>,
-) -> Result<Json<Document>, (StatusCode, Json<serde_json::Value>)> {
-    if req.bucket.is_empty() || req.path.is_empty() {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "bucket and path are required" })),
-        ));
-    }
-
-    let bytes = match state.drive.get_object(&req.bucket, &req.path).await {
-        Ok(b) => b,
-        Err(e) => {
-            // The drive error text names the bucket and object path; the client
-            // only needs the lookup result. The detail goes to the log.
-            log::warn!(
-                "docs editor: drive read of {}/{} failed: {}",
-                req.bucket,
-                req.path,
-                e
-            );
-            return Err((
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": "File not found in drive" })),
-            ));
-        }
-    };
-
-    let file_name = req.path.rsplit('/').next().unwrap_or(&req.path).to_string();
-    let ext = file_name.rsplit('.').next().unwrap_or("").to_lowercase();
-
-    let content = match ext.as_str() {
-        // #2254 — a PDF opened from Drive becomes editable paragraphs.
-        "pdf" => match crate::import_pdf::pdf_to_editor_html(&bytes) {
-            Ok(html) => html,
-            Err(e) => {
-                log::warn!("docs editor: PDF import of {} failed: {e}", req.path);
-                return Err((
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    Json(serde_json::json!({ "error": e })),
-                ));
-            }
-        },
-        "docx" | "doc" | "odt" | "rtf" => match crate::storage::convert_docx_to_html(&bytes) {
-            Ok(html) => html,
-            Err(e) => {
-                log::error!("Failed to convert {} to HTML: {}", req.path, e);
-                return Err((
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    Json(
-                        serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdocs::crud", None) }),
-                    ),
-                ));
-            }
-        },
-        "txt" | "md" | "html" | "htm" | "json" | "xml" | "csv" => {
-            String::from_utf8_lossy(&bytes).into_owned()
-        }
-        _ => {
-            return Err((
-                StatusCode::UNPROCESSABLE_ENTITY,
-                Json(
-                    serde_json::json!({ "error": format!("Unsupported file type for docs editor: .{ext}") }),
-                ),
-            ));
-        }
-    };
-
-    let now = chrono::Utc::now();
-    let title = file_name
-        .rsplit('.')
-        .next_back()
-        .map(|stem| file_name.trim_end_matches(&format!(".{stem}")).to_string())
-        .filter(|s| !s.is_empty())
-        .unwrap_or(file_name.clone());
-
-    Ok(Json(Document {
-        id: format!("drive-{}", req.path.replace(['/', '.', ':'], "-")),
-        title,
-        content,
-        owner_id: user.id().to_string(),
-        storage_path: format!("{}/{}", req.bucket, req.path),
-        created_at: now,
-        updated_at: now,
-        collaborators: Vec::new(),
-        version: 1,
-        track_changes: None,
-        comments: None,
-        footnotes: None,
-        endnotes: None,
-        styles: None,
-        toc: None,
-        track_changes_enabled: false,
     }))
 }
 

@@ -4,14 +4,14 @@
   margin-top: 10px;
   padding: 10px 12px;
   border: 1px solid var(--border-color, color-mix(in srgb, var(--id-muted) 25%, transparent));
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   background: var(--surface-2, color-mix(in srgb, var(--id-muted) 6%, transparent));
   color: var(--text-secondary, darkgray);
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 .os-hint {
   margin: 8px 0 0;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   color: var(--text-secondary, darkgray);
 }
 
@@ -20,5 +20,5 @@
 .os-power-row { display: flex; justify-content: space-between; gap: 12px; }
 .os-power-label { color: var(--text-secondary, darkgray); }
 .os-power-value { color: var(--text-primary, inherit); font-weight: 500; }
-.os-power-notes { margin: 10px 0 0; padding-left: 18px; color: var(--text-secondary, darkgray); font-size: var(--text-xs); }
+.os-power-notes { margin: 10px 0 0; padding-left: 18px; color: var(--text-secondary, darkgray); font-size: var(--id-text-xs); }
 .os-power-notes li { margin: 4px 0; }

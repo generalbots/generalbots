@@ -6,15 +6,15 @@
 
 <div class="gb-app vibe-container" id="vibeWindow" data-gb-app="vibe-graph" style="height:100%">
   <div id="vibeGraphPanel" style="display:flex; position:absolute; inset:0; z-index:5; flex-direction:column; border:none; border-radius:0; background:var(--surface,var(--id-surface-solid));">
-    <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid var(--border,var(--id-ink)); font-size:12px; font-weight:700; color:var(--text,var(--id-gray-100));">
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:1px solid var(--border,var(--id-ink)); font-size: var(--id-text-xs); font-weight:700; color:var(--text,var(--id-gray-100));">
       <span data-i18n="vibe-graph-title">KNOWLEDGE GRAPH</span> · <span id="vibeGraphUseCaseLabel">software_development</span>
       <span>
-        <button onclick="VibeGraph && VibeGraph.togglePanel(true)" style="background:transparent; border:1px solid var(--border,var(--id-ink)); color:var(--text,var(--id-gray-100)); border-radius:4px; padding:1px 8px; cursor:pointer; margin-right:6px;">⟳</button>
+        <button onclick="VibeGraph && VibeGraph.togglePanel(true)" style="background:transparent; border:1px solid var(--border,var(--id-ink)); color:var(--text,var(--id-gray-100)); border-radius: var(--id-radius-sm); padding:1px 8px; cursor:pointer; margin-right:6px;" title="Refresh" data-i18n-title="action-refresh" aria-label="Refresh" data-i18n-aria-label="action-refresh"><span data-icon="refresh" aria-hidden="true"></span></button>
       </span>
     </div>
     <div style="padding:8px 14px; border-bottom:1px solid var(--border,var(--id-gray-200)); color:var(--text-muted,var(--id-muted)); font-size:var(--text-2xs); line-height:1.45;">
       Shows the selected use case, its execution runs, and the tools each run triggered. Double-click a run to inspect it.
-      <span style="float:right; white-space:nowrap"><b style="color:var(--id-hl-function)">■</b> <span data-i18n="vibe-graph-legend-use-case">use case</span> &nbsp; <b style="color:var(--id-accent)">■</b> <span data-i18n="vibe-graph-legend-run">run</span> &nbsp; <b style="color:var(--id-warn)">■</b> <span data-i18n="vibe-graph-legend-tool">tool</span></span>
+      <span style="float:right; white-space:nowrap"><span aria-hidden="true" data-icon="squareFilled" data-icon-size="10" style="color:var(--id-hl-function)"></span> <span data-i18n="vibe-graph-legend-use-case">use case</span> &nbsp; <span aria-hidden="true" data-icon="squareFilled" data-icon-size="10" style="color:var(--id-accent)"></span> <span data-i18n="vibe-graph-legend-run">run</span> &nbsp; <span aria-hidden="true" data-icon="squareFilled" data-icon-size="10" style="color:var(--id-warn)"></span> <span data-i18n="vibe-graph-legend-tool">tool</span></span>
     </div>
     <div style="flex:1; min-height:0; display:flex;">
       <div style="flex:1; min-height:0; position:relative;">

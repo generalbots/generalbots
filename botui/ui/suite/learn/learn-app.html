@@ -35,13 +35,13 @@
     <div class="learn-app-content">
         <div class="learn-app-panel active" id="la-panel-courses">
             <div class="learn-app-grid" id="la-courses-grid" aria-live="polite">
-                <div class="learn-app-empty" role="status"><div class="learn-app-empty-icon" aria-hidden="true">📚</div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="learn-app-fetching-courses">Fetching courses</p></div>
+                <div class="learn-app-empty" role="status"><div class="learn-app-empty-icon" aria-hidden="true" data-icon="book" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="learn-app-fetching-courses">Fetching courses</p></div>
             </div>
         </div>
 
         <div class="learn-app-panel" id="la-panel-certifications">
             <div class="learn-app-grid" id="la-certs-grid" aria-live="polite">
-                <div class="learn-app-empty" role="status"><div class="learn-app-empty-icon" aria-hidden="true">🏆</div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="learn-app-fetching-certifications">Fetching certifications</p></div>
+                <div class="learn-app-empty" role="status"><div class="learn-app-empty-icon" aria-hidden="true" data-icon="trophy" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="learn-app-fetching-certifications">Fetching certifications</p></div>
             </div>
         </div>
 
@@ -50,27 +50,27 @@
                 <h3 data-i18n="learn-app-content-creation">Content Creation</h3>
                 <div class="learn-app-creator-grid" id="la-creator-templates">
                     <div class="learn-app-template-card" onclick="window._learnApp.createContent('lesson')">
-                        <div class="learn-app-template-icon">📝</div>
+                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="note" data-icon-size="24"></div>
                         <div class="learn-app-template-name" data-i18n="learn-app-lesson">Lesson</div>
                     </div>
                     <div class="learn-app-template-card" onclick="window._learnApp.createContent('quiz')">
-                        <div class="learn-app-template-icon">❓</div>
+                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="help" data-icon-size="24"></div>
                         <div class="learn-app-template-name" data-i18n="learn-app-quiz">Quiz</div>
                     </div>
                     <div class="learn-app-template-card" onclick="window._learnApp.createContent('video')">
-                        <div class="learn-app-template-icon">🎬</div>
+                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="film" data-icon-size="24"></div>
                         <div class="learn-app-template-name" data-i18n="nav-video">Video</div>
                     </div>
                     <div class="learn-app-template-card" onclick="window._learnApp.createContent('document')">
-                        <div class="learn-app-template-icon">📄</div>
+                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="file" data-icon-size="24"></div>
                         <div class="learn-app-template-name" data-i18n="learn-app-document">Document</div>
                     </div>
                     <div class="learn-app-template-card" onclick="window._learnApp.createContent('interactive')">
-                        <div class="learn-app-template-icon">🎮</div>
+                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="gamepad" data-icon-size="24"></div>
                         <div class="learn-app-template-name" data-i18n="learn-app-interactive">Interactive</div>
                     </div>
                     <div class="learn-app-template-card" onclick="window._learnApp.aiAssist()">
-                        <div class="learn-app-template-icon">🤖</div>
+                        <div class="learn-app-template-icon" aria-hidden="true" data-icon="robot" data-icon-size="24"></div>
                         <div class="learn-app-template-name" data-i18n="learn-app-ai-assist">AI Assist</div>
                     </div>
                 </div>
@@ -120,11 +120,11 @@
     </div>
 </div>
 
-<div id="la-preview-modal" style="position:fixed;inset:0;background:color-mix(in srgb, var(--palette-000000) 60%, transparent);display:none;align-items:center;justify-content:center;z-index:var(--z-dropdown)">
-    <div style="background:var(--bg-secondary,var(--palette-1e293b));border:1px solid var(--border-color,#334155);border-radius:8px;width:90%;max-width:600px;max-height:80vh;overflow:hidden">
+<div id="la-preview-modal" style="position:fixed;inset:0;background:color-mix(in srgb, var(--id-paper) 60%, transparent);display:none;align-items:center;justify-content:center;z-index:var(--z-dropdown)">
+    <div style="background:var(--bg-secondary,var(--id-surface-solid));border:1px solid var(--border-color,#334155);border-radius: var(--id-radius-sm);width:90%;max-width:600px;max-height:80vh;overflow:hidden">
         <div style="padding:14px 16px;border-bottom:1px solid var(--border-color,#334155);display:flex;align-items:center;justify-content:space-between">
-            <h3 style="font-size:15px;font-weight:600;margin:0" id="la-preview-title" data-i18n="learn-app-course-preview">Course Preview</h3>
-            <button style="background:none;border:none;color:var(--text-secondary,var(--palette-94a3b8));cursor:pointer;font-size:18px" onclick="window._learnApp.hideModal('la-preview-modal')">&times;</button>
+            <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" id="la-preview-title" data-i18n="learn-app-course-preview">Course Preview</h3>
+            <button style="background:none;border:none;color:var(--text-secondary,var(--id-muted));cursor:pointer;font-size: var(--id-text-lg)" onclick="window._learnApp.hideModal('la-preview-modal')">&times;</button>
         </div>
         <div style="padding:16px;overflow-y:auto;max-height:60vh" id="la-preview-body"></div>
         <div style="padding:14px 16px;border-top:1px solid var(--border-color,#334155);display:flex;justify-content:flex-end;gap:8px">

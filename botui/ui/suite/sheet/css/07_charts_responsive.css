@@ -1,8 +1,8 @@
 
 
 .img-tab.active {
-    color: var(--sentient-accent, var(--id-accent));
-    border-bottom-color: var(--sentient-accent, var(--id-accent));
+    color: var(--id-accent);
+    border-bottom-color: var(--id-accent);
 }
 
 .img-tab-content.active {
@@ -11,7 +11,7 @@
 
 .img-drop-zone:hover,
 .img-drop-zone.dragover {
-    border-color: var(--sentient-accent, var(--id-accent));
+    border-color: var(--id-accent);
     background: color-mix(in srgb, var(--id-accent) 5%, transparent);
 }
 

@@ -6,7 +6,7 @@
     margin-top: 2px;
     font-size: var(--text-2xs);
     line-height: 1;
-    color: var(--text-secondary, var(--palette-9aa0aa));
+    color: var(--text-secondary, var(--id-muted));
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
@@ -24,14 +24,14 @@
 }
 .message-content {
     padding: 12px 16px;
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     word-wrap: break-word;
     overflow-wrap: break-word;
 }
 .user-message {
-    background: var(--accent, var(--palette-2563eb));
-    color: white;
-    border-bottom-right-radius: 4px;
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    border-bottom-right-radius: var(--id-radius-sm);
 }
 /* #1797 — long user turns collapse to a readable excerpt after Enter. */
 .gb-message-text.gb-message-collapsed {
@@ -46,7 +46,7 @@
     right: 0;
     bottom: 0;
     height: 2.5em;
-    background: linear-gradient(transparent, var(--accent, var(--palette-2563eb)));
+    background: linear-gradient(transparent, var(--id-accent));
     pointer-events: none;
 }
 .gb-message-toggle {
@@ -66,10 +66,10 @@
     color: var(--id-surface-solid);
 }
 .bot-message {
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
-    color: var(--text, var(--palette-e5e5e5));
-    border-bottom-left-radius: 4px;
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--text, var(--id-ink));
+    border-bottom-left-radius: var(--id-radius-sm);
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
     white-space: pre-wrap;
 }
 .bot-message,
@@ -83,7 +83,7 @@
 .bot-message h2,
 .bot-message h3,
 .bot-message h4 {
-    color: var(--text, var(--palette-e5e5e5)) !important;
+    color: var(--text, var(--id-ink)) !important;
 }
 .bot-message p {
     margin: 0;
@@ -94,14 +94,14 @@
 .bot-message code {
     background: var(--id-overlay);
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-family: "Fira Code", monospace;
     font-size: 0.9em;
 }
 .bot-message pre {
     background: var(--id-overlay);
     padding: 12px;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow-x: auto;
     margin: 0.5em 0;
 }
@@ -116,20 +116,20 @@
     max-width: 100%;
     height: auto;
     margin: 0.5em 0;
-    border-radius: 8px;
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    border-radius: var(--id-radius-sm);
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
 }
 /* A capture that could not be loaded degrades to text + link (45_bot_images.js). */
 .gb-image-fallback {
     display: inline-block;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
 }
 /* Thinking Section - collapsible reasoning block */
 .thinking-section {
-    background: var(--surface2, var(--palette-1e1e2e));
-    border: 1px solid var(--border, var(--palette-2a2a3a));
-    border-radius: 8px;
+    background: var(--surface2, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
     margin-bottom: 12px;
     padding: 0;
     font-size: 0.85em;
@@ -137,7 +137,7 @@
 .thinking-section summary {
     cursor: pointer;
     padding: 8px 12px;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     font-weight: 600;
     font-size: 0.85em;
     letter-spacing: 0.02em;
@@ -168,11 +168,11 @@
 }
 .thinking-section .thinking-content {
     padding: 0 12px 8px;
-    color: var(--text-secondary, var(--palette-73797b));
+    color: var(--text-secondary, var(--id-muted));
     line-height: 1.6;
     white-space: pre-wrap;
     font-style: italic;
-    border-top: 1px solid var(--border, var(--palette-2a2a3a));
+    border-top: 1px solid var(--border, var(--id-line));
     margin-top: 0;
     padding-top: 8px;
     max-height: 300px;
@@ -183,8 +183,8 @@
    painting a full-width white strip over the dock. */
 #chat-app footer {
     padding: 12px 20px;
-    border-top: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    background: var(--surface, var(--palette-f5f5f5));
+    border-top: 1px solid var(--border, var(--border-color, var(--id-line)));
+    background: var(--surface, var(--id-surface-solid));
     position: relative;
 }
 /* Chat footer content layout - suggestions left, switchers right */
@@ -202,9 +202,9 @@
     left: 0;
     right: 0;
     max-height: 300px;
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-radius: 12px;
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
+    border-radius: var(--id-radius-control);
     box-shadow: 0 -4px 20px var(--id-overlay);
     margin-bottom: 8px;
     display: none;
@@ -217,10 +217,10 @@
 }
 .mention-header {
     padding: 10px 14px;
-    border-bottom: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
+    border-bottom: 1px solid var(--border, var(--border-color, var(--id-line)));
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
@@ -228,7 +228,7 @@
     overflow-y: auto;
     max-height: 250px;
     scrollbar-width: thin;
-    scrollbar-color: var(--accent, var(--palette-2563eb)) transparent;
+    scrollbar-color: var(--id-accent) transparent;
 }
 .mention-results::-webkit-scrollbar {
     width: 6px;

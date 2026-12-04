@@ -5,6 +5,7 @@
     <title data-i18n="recycle-title">Recycle Bin</title>
     <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/recycle/recycle.css" />
+    <script src="/suite/js/gb-icons.js?v=2"></script>
     <script src="/suite/js/i18n.js"></script>
     <script src="/suite/js/i18n-elements.js"></script>
 </head>
@@ -12,8 +13,8 @@
     <div class="gb-recycle" id="gb-recycle">
         <div class="recycle-toolbar">
             <h2 data-i18n="recycle-title">Recycle Bin</h2>
-            <button class="recycle-empty-btn" id="recycleEmpty" data-i18n="recycle-empty-trash">🗑 Empty Trash</button>
-            <button class="recycle-refresh" id="recycleRefresh" data-i18n="recycle-refresh">↻ Refresh</button>
+            <button class="recycle-empty-btn" id="recycleEmpty"><span data-icon="trash" aria-hidden="true"></span> <span data-i18n="recycle-empty-trash">Empty Trash</span></button>
+            <button class="recycle-refresh" id="recycleRefresh"><span data-icon="refresh" aria-hidden="true"></span> <span data-i18n="recycle-refresh">Refresh</span></button>
         </div>
         <div class="recycle-list" id="recycleList">
             <div class="recycle-empty" data-i18n="label-loading">Loading…</div>

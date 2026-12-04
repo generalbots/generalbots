@@ -164,12 +164,12 @@ window.ChatSend.sendStructured = function (detail) {
     var style = document.createElement("style");
     style.id = "gbChatBusySendStyles";
     style.textContent = [
-      ".gb-chat-busy-send{position:relative;z-index:var(--z-top,60);margin:8px 12px;padding:10px 12px;border:1px solid var(--id-warn,#d97706);border-radius:10px;background:var(--id-warn-soft,#fff7e6);color:var(--id-warn-text,#7c4a03);font-size:var(--id-text-sm,13px)}",
+      ".gb-chat-busy-send{position:relative;z-index:var(--z-top,60);margin:8px 12px;padding:10px 12px;border:1px solid var(--id-warn);border-radius: var(--id-radius-sm);background:var(--id-warn-soft);color:var(--id-warn-text);font-size:var(--id-text-sm)}",
       ".gb-chat-busy-head{display:flex;align-items:center;gap:8px;font-weight:600}",
       ".gb-chat-busy-text{margin:6px 0 10px;line-height:1.4}",
       ".gb-chat-busy-actions{display:flex;gap:8px;flex-wrap:wrap}",
-      ".gb-chat-busy-actions button{padding:5px 11px;border:1px solid var(--id-line,#d7dde5);border-radius:7px;background:var(--id-surface-solid,#fff);color:inherit;cursor:pointer;font:inherit}",
-      ".gb-chat-busy-actions button:focus-visible{outline:2px solid var(--id-focus,#2563eb);outline-offset:2px}"
+      ".gb-chat-busy-actions button{padding:5px 11px;border:1px solid var(--id-line);border-radius: var(--id-radius-sm);background:var(--id-surface-solid);color:inherit;cursor:pointer;font:inherit}",
+      ".gb-chat-busy-actions button:focus-visible{box-shadow:var(--id-focus)}"
     ].join("");
     (document.head || document.documentElement).appendChild(style);
   }

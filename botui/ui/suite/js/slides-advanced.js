@@ -215,8 +215,8 @@
         '<h1 style="font-size:48px;margin:0 0 24px 0;">Apresentação</h1>' +
         (notes ? '<div style="background:#1e293b;border-radius:8px;padding:16px;margin:16px 0;text-align:left;font-size:14px;color:#cbd5e1;"><b>Notas do apresentador:</b><br>' + escapeHtml(notes) + '</div>' : '') +
         '<div style="display:flex;gap:12px;justify-content:center;margin-top:24px;">' +
-          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.prevSlide.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:#334155;border:none;color:#f8fafc;border-radius:6px;cursor:pointer;">← Anterior</button>' +
-          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.nextSlide.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:#3b82f6;border:none;color:#fff;border-radius:6px;cursor:pointer;">Próximo →</button>' +
+          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.prevSlide.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:#334155;border:none;color:#f8fafc;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">' + (window.GBIcons ? window.GBIcons.html("chevronLeft", 15) : "") + ' Anterior</button>' +
+          '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.nextSlide.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:#3b82f6;border:none;color:#fff;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">Próximo ' + (window.GBIcons ? window.GBIcons.html("chevronRight", 15) : "") + '</button>' +
           '<button onclick="window.SlidesAdvanced && window.SlidesAdvanced._proto.stopRehearsal.call(window.SlidesAdvanced._instance)" style="padding:10px 24px;background:#7f1d1d;border:none;color:#fff;border-radius:6px;cursor:pointer;">Sair (Esc)</button>' +
         '</div>' +
         '</div>';

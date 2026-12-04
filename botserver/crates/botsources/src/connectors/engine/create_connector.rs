@@ -9,6 +9,19 @@ impl ConnectorEngine {
         conn: &mut PgConnection,
         req: CreateConnectorRequest,
     ) -> Result<ConnectorConfig, String> {
+        // #3177 — no code path may store a connector aimed at an internal
+        // target. The raw connector form validates before calling here; this
+        // covers the engine entry points (template install, internal callers)
+        // so the policy cannot be bypassed.
+        crate::connector_guard::validate_auth_config(&req.auth_config)
+            .map_err(|rejection| rejection.to_string())?;
+        if let Some(ref endpoints) = req.endpoints {
+            for endpoint in endpoints {
+                crate::connector_guard::validate_endpoint_url(&endpoint.url)
+                    .map_err(|rejection| rejection.to_string())?;
+            }
+        }
+
         let id = Uuid::new_v4();
         let now = Utc::now();
         // #2054 — secrets go to Vault; the row keeps only the sanitized config
@@ -100,12 +113,14 @@ impl ConnectorEngine {
         }
         if let Some(ref auth) = req.auth_config {
             // #2054 — an update must not put the secrets back into the row.
-            let bot_id: Uuid = sql_query("SELECT bot_id FROM connectors WHERE id = $1")
+            let owner: OwnerRow = sql_query("SELECT bot_id FROM connectors WHERE id = $1")
                 .bind::<diesel::sql_types::Uuid, _>(id)
-                .get_result::<UuidRow>(conn)
-                .map(|row| row.bot_id)
+                .get_result::<OwnerRow>(conn)
                 .map_err(|e| format!("Failed to load connector owner: {e}"))?;
-            let (sanitized, vault_path) = vault_auth(bot_id, id, auth);
+            // #3177 — an update is a write path for the same target.
+            crate::connector_guard::validate_auth_config(auth)
+                .map_err(|rejection| rejection.to_string())?;
+            let (sanitized, vault_path) = vault_auth(owner.bot_id, id, auth);
             sql_query(
                 "UPDATE connectors SET auth_config = $1, secrets_vault_path = COALESCE($3, secrets_vault_path) WHERE id = $2",
             )
@@ -140,6 +155,11 @@ impl ConnectorEngine {
             .map_err(|e| format!("Failed to update timestamp: {e}"))?;
 
         if let Some(ref endpoints) = req.endpoints {
+            // #3177 — stored endpoint URLs are request targets too.
+            for endpoint in endpoints {
+                crate::connector_guard::validate_endpoint_url(&endpoint.url)
+                    .map_err(|rejection| rejection.to_string())?;
+            }
             sql_query("DELETE FROM connector_endpoints WHERE connector_id = $1")
                 .bind::<diesel::sql_types::Uuid, _>(id)
                 .execute(conn)
@@ -195,96 +215,22 @@ impl ConnectorEngine {
             .as_ref()
             .ok_or_else(|| "Base URL not configured".to_string())?;
         let url = format!("{}{}", base.trim_end_matches('/'), test_url.as_deref().unwrap_or("/"));
+        // #3177 — the stored base URL is attacker-controlled at write time, so
+        // it is re-validated before every request, not only when it was saved.
+        crate::connector_guard::validate_http_target(&url)
+            .map_err(|rejection| rejection.to_string())?;
 
         let response = client.get(&url).send()
-            .map_err(|e| format!("Connection failed: {e}"))?;
+            .map_err(|e| {
+                // #3177 — `reqwest::Error` can render the URL; never return it.
+                log::warn!("connector test request failed: {e}");
+                "Connection failed".to_string()
+            })?;
         let status = response.status();
         // #2052 — 401/403 is an authentication failure, never a success: the
         // old code reported a read-only or unauthenticated connector as green.
         classify_probe_status(status.as_u16())?;
         Ok(format!("Connection successful (HTTP {status})"))
-    }
-
-    pub fn discover_schema(
-        conn: &mut PgConnection,
-        id: Uuid,
-        endpoint_name: Option<String>,
-    ) -> Result<Vec<DiscoveredSchema>, String> {
-        let config = Self::request_config(conn, id)?;
-        let client = build_blocking_client(&config.auth_config)
-            .map_err(|e| format!("Failed to build client: {e}"))?;
-
-        let mut schemas = Vec::new();
-        let base_url = config.auth_config.base_url.as_ref()
-            .ok_or_else(|| "Base URL not configured".to_string())?;
-
-        for ep in &config.endpoints {
-            if let Some(ref filter) = endpoint_name {
-                if &ep.name != filter { continue; }
-            }
-
-            let url = format!("{}{}", base_url.trim_end_matches('/'), ep.url);
-            let schema = match config.connector_type {
-                ConnectorType::Salesforce => {
-                    let describe_url = url.replace("/query?", "/sobjects/")
-                        .split('?').next().unwrap_or(&url).to_string() + "/describe";
-                    let resp = client.get(&describe_url).send()
-                        .map_err(|e| format!("Schema discovery failed: {e}"))?;
-                    let body: serde_json::Value = resp.json().unwrap_or(serde_json::Value::Null);
-                    if let Some(fields) = body["fields"].as_array() {
-                        DiscoveredSchema {
-                            object_name: ep.name.clone(),
-                            fields: fields.iter().map(|f| SchemaField {
-                                name: f["name"].as_str().unwrap_or("").to_string(),
-                                field_type: f["type"].as_str().unwrap_or("string").to_string(),
-                                required: f["nillable"].as_bool().map(|n| !n).unwrap_or(false),
-                                max_length: f["length"].as_i64().map(|l| l as i32),
-                                values: f["picklistValues"].as_array().map(|v| {
-                                    v.iter().filter_map(|e| e["value"].as_str().map(String::from)).collect()
-                                }),
-                            }).collect(),
-                            total_count: None,
-                        }
-                    } else { continue; }
-                }
-                _ => {
-                    let resp = client.get(&url).send()
-                        .map_err(|e| format!("Schema discovery failed: {e}"))?;
-                    let body: serde_json::Value = resp.json().unwrap_or(serde_json::Value::Null);
-                    let first_item = body.as_array().and_then(|a| a.first())
-                        .or_else(|| body["data"].as_array().and_then(|a| a.first()))
-                        .or_else(|| body["records"].as_array().and_then(|a| a.first()));
-
-                    if let Some(item) = first_item {
-                        DiscoveredSchema {
-                            object_name: ep.name.clone(),
-                            fields: item.as_object().map(|obj| {
-                                obj.iter().map(|(k, v)| SchemaField {
-                                    name: k.clone(),
-                                    field_type: match v {
-                                        serde_json::Value::String(_) => "string",
-                                        serde_json::Value::Number(_) => "number",
-                                        serde_json::Value::Bool(_) => "boolean",
-                                        serde_json::Value::Array(_) => "array",
-                                        serde_json::Value::Object(_) => "object",
-                                        _ => "string",
-                                    }.to_string(),
-                                    required: false,
-                                    max_length: None,
-                                    values: None,
-                                }).collect()
-                            }).unwrap_or_else(Vec::new),
-                            total_count: body["total_size"].as_i64()
-                                .or_else(|| body["total"].as_i64())
-                                .or_else(|| body["count"].as_i64()),
-                        }
-                    } else { continue; }
-                }
-            };
-            schemas.push(schema);
-        }
-
-        Ok(schemas)
     }
 }
 
@@ -398,7 +344,7 @@ fn classify_probe_status(status: u16) -> Result<(), String> {
 }
 
 #[derive(diesel::QueryableByName)]
-struct UuidRow {
+struct OwnerRow {
     #[diesel(sql_type = diesel::sql_types::Uuid)]
     bot_id: Uuid,
 }

@@ -23,7 +23,7 @@
   justify-content: space-between;
   gap: 16px;
   padding: 8px 0;
-  border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+  border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .os-info-row:last-child {
@@ -31,21 +31,21 @@
 }
 
 .os-label {
-  color: var(--text-secondary, var(--palette-9ca3af));
-  font-size: var(--text-xs);
+  color: var(--text-secondary, var(--id-muted));
+  font-size: var(--id-text-xs);
 }
 
 .os-info-row code {
-  color: var(--text, var(--palette-e5e7eb));
+  color: var(--text, var(--id-ink));
   font-family: "Fira Code", monospace;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   text-align: right;
   overflow-wrap: anywhere;
 }
 
 .os-hint {
   margin: 12px 0 0;
-  color: var(--text-secondary, var(--palette-9ca3af));
+  color: var(--text-secondary, var(--id-muted));
   font-size: var(--text-2xs);
   line-height: 1.5;
 }
@@ -64,7 +64,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+  border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .os-service-row:last-child,
@@ -76,28 +76,28 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: var(--text-sm);
-  color: var(--text, var(--palette-e5e7eb));
+  font-size: var(--id-text-sm);
+  color: var(--text, var(--id-ink));
 }
 
 .os-status-dot {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--text-secondary, var(--palette-6b7280));
+  background: var(--text-secondary, var(--id-muted));
   flex: 0 0 auto;
 }
 
 .os-status-dot.running {
-  background: var(--palette-22c55e);
+  background: var(--id-success);
 }
 
 .os-status-dot.stopped {
-  background: var(--palette-ef4444);
+  background: var(--id-danger-icon);
 }
 
 .os-status-text {
-  color: var(--text-secondary, var(--palette-9ca3af));
+  color: var(--text-secondary, var(--id-muted));
   font-size: var(--text-2xs);
   text-transform: capitalize;
 }
@@ -110,22 +110,22 @@
 }
 
 .os-disk-mount {
-  color: var(--text, var(--palette-e5e7eb));
+  color: var(--text, var(--id-ink));
   font-family: "Fira Code", monospace;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   overflow-wrap: anywhere;
 }
 
 .os-disk-meta {
-  color: var(--text-secondary, var(--palette-9ca3af));
+  color: var(--text-secondary, var(--id-muted));
   font-size: var(--text-2xs);
 }
 
 .os-disk-bar {
   width: 150px;
   height: 8px;
-  border-radius: 999px;
-  background: var(--surface-2, var(--palette-2a2a2a));
+  border-radius: var(--id-radius-pill);
+  background: var(--surface-2, var(--id-fill));
   overflow: hidden;
   flex: 0 0 auto;
 }
@@ -133,15 +133,15 @@
 .os-disk-fill {
   height: 100%;
   border-radius: inherit;
-  background: var(--palette-22c55e);
+  background: var(--id-success);
 }
 
 .os-disk-fill.warn {
-  background: var(--palette-f59e0b);
+  background: var(--id-warn);
 }
 
 .os-disk-fill.danger {
-  background: var(--palette-ef4444);
+  background: var(--id-danger-icon);
 }
 
 .os-log-controls {
@@ -155,9 +155,9 @@
   padding: 14px;
   max-height: 320px;
   overflow: auto;
-  border-radius: 8px;
-  background: var(--palette-0b0f14);
-  color: var(--palette-d1d5db);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-paper);
+  color: var(--id-muted);
   font-family: "Fira Code", monospace;
   font-size: var(--text-2xs);
   line-height: 1.45;
@@ -178,7 +178,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 10px 0;
-  border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+  border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .os-log-file-row:last-child {
@@ -193,12 +193,12 @@
 }
 
 .os-log-file-service {
-  color: var(--text, var(--palette-e5e7eb));
-  font-size: var(--text-sm);
+  color: var(--text, var(--id-ink));
+  font-size: var(--id-text-sm);
 }
 
 .os-log-file-path {
-  color: var(--text-secondary, var(--palette-9ca3af));
+  color: var(--text-secondary, var(--id-muted));
   font-family: "Fira Code", monospace;
   font-size: var(--text-2xs);
   overflow-wrap: anywhere;
@@ -213,12 +213,12 @@
 
 .os-empty {
   margin: 0;
-  color: var(--text-secondary, var(--palette-9ca3af));
-  font-size: var(--text-xs);
+  color: var(--text-secondary, var(--id-muted));
+  font-size: var(--id-text-xs);
 }
 
 .os-error {
-  color: var(--palette-f87171);
+  color: var(--id-danger-text);
 }
 
 @media (max-width: 640px) {

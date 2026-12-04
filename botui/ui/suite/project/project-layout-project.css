@@ -11,7 +11,7 @@
     display: flex;
     height: 100%;
     min-height: 0;
-    background: hsl(var(--background));
+    background: var(--id-paper);
     color: var(--text-primary);
     overflow: hidden;
 }
@@ -19,7 +19,7 @@
 .project-sidebar {
     width: 260px;
     min-width: 260px;
-    background: hsl(var(--card));
+    background: var(--id-surface-solid);
     border-right: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
@@ -50,7 +50,7 @@
     padding: 0.5rem 0.7rem;
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm, 6px);
-    background: hsl(var(--background));
+    background: var(--id-paper);
     color: var(--text-primary);
     font-size: 0.875rem;
     outline: none;
@@ -109,7 +109,7 @@
     flex-wrap: wrap;
     padding: 0.875rem 1.25rem;
     border-bottom: 1px solid var(--border-color);
-    background: hsl(var(--card));
+    background: var(--id-surface-solid);
 }
 
 .project-info h1 {
@@ -150,7 +150,7 @@
 
 .view-toggle {
     display: flex;
-    background: hsl(var(--background));
+    background: var(--id-paper);
     border-radius: var(--radius-sm, 6px);
     padding: 2px;
     border: 1px solid var(--border-color);
@@ -167,7 +167,7 @@
     color: var(--text-secondary);
     font-size: 0.8125rem;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: all 0.15s;
     white-space: nowrap;
 }
@@ -179,7 +179,7 @@
 
 .view-btn.active {
     background: var(--accent-color);
-    color: hsl(var(--accent-foreground));
+    color: var(--id-accent-text);
 }
 
 /* ---- View containers ----------------------------------------------------- */
@@ -211,7 +211,7 @@
     gap: 0.75rem;
     flex-wrap: wrap;
     padding: 0.625rem 1rem;
-    background: hsl(var(--card));
+    background: var(--id-surface-solid);
     border-bottom: 1px solid var(--border-color);
 }
 
@@ -223,11 +223,11 @@
 .zoom-btn {
     padding: 0.3rem 0.625rem;
     border: 1px solid var(--border-color);
-    background: hsl(var(--background));
+    background: var(--id-paper);
     color: var(--text-secondary);
     font-size: 0.75rem;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -16,8 +16,8 @@
     .modal-content {
         width: 90%;
         max-width: 480px;
-        background: var(--card);
-        border-radius: 12px;
+        background: var(--id-surface-solid);
+        border-radius: var(--id-radius-control);
         overflow: hidden;
     }
 
@@ -31,7 +31,7 @@
 
     .modal-header h3 {
         margin: 0;
-        font-size: var(--text-lg);
+        font-size: var(--id-text-lg);
     }
 
     .modal-body {
@@ -51,24 +51,24 @@
         gap: 8px;
         padding: 20px 12px;
         border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--background);
-        color: var(--foreground);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-paper);
+        color: var(--id-ink);
         cursor: pointer;
         transition: all 0.15s;
     }
 
     .export-option:hover {
-        background: var(--accent);
-        border-color: var(--primary);
+        background: var(--id-accent);
+        border-color: var(--id-accent);
     }
 
     .export-icon {
-        font-size: var(--text-2xl);
+        font-size: var(--id-text-2xl);
     }
 
     .export-label {
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
         font-weight: 500;
     }
 

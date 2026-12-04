@@ -12,7 +12,7 @@
     justify-content: center;
     padding: 0.2rem;
     border: 0;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;
@@ -31,7 +31,7 @@
     border: 1px solid var(--border);
     border-radius: 0.75rem;
     background: var(--surface);
-    box-shadow: 0 0.5rem 1.5rem var(--palette-000000);
+    box-shadow: 0 0.5rem 1.5rem var(--id-overlay);
 }
 
 .gb-model-account-groups.open {
@@ -74,7 +74,7 @@
     margin: 0.15rem 0 0.35rem;
     padding: 0.1rem 0.45rem;
     border: 1px solid var(--border);
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--surface);
     color: var(--text-secondary);
     font-family: inherit;

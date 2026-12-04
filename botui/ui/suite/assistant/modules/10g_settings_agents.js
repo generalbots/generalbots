@@ -433,4 +433,10 @@ function checkOnce(el, a, tries) {
   // ceiling. Assistant.html loads 10h before 10g, so nothing observes the move.
   A._agentCatalog = AGENTS;
   A._agentApi = api;
+    // 10h wires this into the provider panel; expose it instead of relying
+    // on a cross-module bare identifier (which threw at load).
+    A.renderAgents = renderAgents;
+    // 10h loads before this file, so its wiring ran with an undefined symbol;
+    // wire the panel here as well.
+    if (A._modelProviders) { A._modelProviders.renderAcp = renderAgents; }
 })();

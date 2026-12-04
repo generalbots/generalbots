@@ -3,7 +3,7 @@
     align-items: flex-start;
     gap: 12px;
     padding: 16px;
-    background: var(--primary-light, color-mix(in srgb, var(--palette-3b82f6) 10%, transparent));
+    background: var(--primary-light, color-mix(in srgb, var(--id-accent) 10%, transparent));
     border-radius: 12px;
     margin-bottom: 12px;
 }
@@ -48,7 +48,7 @@
 }
 
 .omnibox-message.bot .message-avatar {
-    background: var(--primary-light, color-mix(in srgb, var(--palette-3b82f6) 20%, transparent));
+    background: var(--primary-light, color-mix(in srgb, var(--id-accent) 20%, transparent));
 }
 
 .omnibox-message .message-content {
@@ -60,13 +60,13 @@
 }
 
 .omnibox-message.user .message-content {
-    background: var(--primary);
+    background: var(--id-accent);
     color: white;
     border-bottom-right-radius: 4px;
 }
 
 .omnibox-message.bot .message-content {
-    background: var(--surface-hover, color-mix(in srgb, var(--palette-ffffff) 10%, transparent));
+    background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
     color: var(--text);
     border-bottom-left-radius: 4px;
 }
@@ -127,7 +127,7 @@
 }
 
 .omnibox-chat-input:focus {
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .omnibox-send-btn {
@@ -137,7 +137,7 @@
     width: 32px;
     height: 32px;
     padding: 0;
-    background: var(--primary);
+    background: var(--id-accent);
     border: none;
     border-radius: 50%;
     color: white;
@@ -182,7 +182,7 @@
 }
 
 .omnibox-expand-btn {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 /* Legacy header-search support */
@@ -192,7 +192,7 @@
     gap: var(--space-xs);
     padding: 4px 12px;
     height: 28px;
-    background: var(--surface, var(--glass-bg, color-mix(in srgb, var(--palette-ffffff) 5%, transparent)));
+    background: var(--surface, var(--glass-bg, color-mix(in srgb, var(--id-surface-solid) 5%, transparent)));
     border: 1px solid var(--border, var(--border-color, var(--border)));
     border-radius: var(--radius-full);
     width: 100%;
@@ -346,7 +346,7 @@
     justify-content: center;
     cursor: pointer;
     border: 1px solid var(--border, var(--border-color, var(--border)));
-    background: var(--surface, var(--glass-bg, color-mix(in srgb, var(--palette-ffffff) 5%, transparent)));
+    background: var(--surface, var(--glass-bg, color-mix(in srgb, var(--id-surface-solid) 5%, transparent)));
     color: var(--text, var(--text-primary, var(--text)));
     transition: all var(--transition-fast);
     backdrop-filter: blur(10px);
@@ -364,9 +364,9 @@
 }
 
 .icon-button.active {
-    background: var(--accent-dim, color-mix(in srgb, var(--palette-d4f505) 15%, transparent));
-    border-color: var(--accent, var(--accent-color, var(--primary)));
-    color: var(--accent, var(--accent-color, var(--primary)));
+    background: var(--accent-dim, color-mix(in srgb, var(--id-accent) 15%, transparent));
+    border-color: var(--id-accent, var(--accent-color, var(--id-accent)));
+    color: var(--id-accent-text, var(--accent-color, var(--id-accent-text)));
 }
 
 .icon-button svg {

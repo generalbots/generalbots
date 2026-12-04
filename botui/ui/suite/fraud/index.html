@@ -4,27 +4,27 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Anti-Fraud Engine</title>
 <style>
-:root { --bg: var(--palette-0f1117); --card: var(--palette-1a1d24); --border: var(--palette-293548); --text: var(--palette-e6e8ee); --text2: var(--palette-9aa4b2); --accent: var(--palette-6366f1); --danger: var(--id-danger-icon); --success: var(--id-success); --warning: var(--palette-f59e0b); }
+:root { --bg: var(--id-paper); --card: var(--id-surface-solid); --border: var(--id-line); --text: var(--id-ink); --text2: var(--id-ink); --accent: var(--id-accent); --danger: var(--id-danger-icon); --success: var(--id-success); --warning: var(--id-warn); }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
 .app { max-width: 1400px; margin: 0 auto; padding: 24px; }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
 .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
-.stat-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
-.stat-value { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
-.stat-label { font-size: 13px; color: var(--text2); }
-.tabs { display: flex; gap: 4px; margin-bottom: 24px; background: var(--card); padding: 4px; border-radius: 8px; }
-.tab { flex:1; padding: 12px; background: transparent; border: none; color: var(--text2); cursor: pointer; border-radius: 6px; }
-.tab.active { background: var(--accent); color: var(--id-surface-solid); }
+.stat-card { background: var(--id-surface-solid); border: 1px solid var(--border); border-radius: var(--id-radius-sm); padding: 20px; }
+.stat-value { font-size: var(--id-text-3xl); font-weight: 700; margin-bottom: 4px; }
+.stat-label { font-size: var(--id-text-xs); color: var(--text2); }
+.tabs { display: flex; gap: 4px; margin-bottom: 24px; background: var(--id-surface-solid); padding: 4px; border-radius: var(--id-radius-sm); }
+.tab { flex:1; padding: 12px; background: transparent; border: none; color: var(--text2); cursor: pointer; border-radius: var(--id-radius-sm); }
+.tab.active { background: var(--id-accent); color: var(--id-surface-solid); }
 .panel { display: none; }
 .panel.active { display: block; }
-table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 8px; overflow: hidden; }
-th { text-align: left; padding: 12px; font-size: 12px; color: var(--text2); text-transform: uppercase; border-bottom: 1px solid var(--border); }
-td { padding: 12px; font-size: 14px; border-bottom: 1px solid var(--border); }
-.badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+table { width: 100%; border-collapse: collapse; background: var(--id-surface-solid); border-radius: var(--id-radius-sm); overflow: hidden; }
+th { text-align: left; padding: 12px; font-size: var(--id-text-xs); color: var(--text2); text-transform: uppercase; border-bottom: 1px solid var(--border); }
+td { padding: 12px; font-size: var(--id-text-sm); border-bottom: 1px solid var(--border); }
+.badge { display: inline-block; padding: 4px 10px; border-radius: var(--id-radius-control); font-size: var(--id-text-xs); font-weight: 600; }
 .badge-critical { background: color-mix(in srgb, var(--id-danger-icon) 15%, transparent); color: var(--danger); }
-.badge-high { background: color-mix(in srgb, var(--palette-f59e0b) 15%, transparent); color: var(--warning); }
-.badge-medium { background: color-mix(in srgb, var(--palette-6366f1) 15%, transparent); color: var(--accent); }
+.badge-high { background: color-mix(in srgb, var(--id-warn) 15%, transparent); color: var(--warning); }
+.badge-medium { background: color-mix(in srgb, var(--id-accent) 15%, transparent); color: var(--id-accent-text); }
 .badge-low { background: color-mix(in srgb, var(--id-success) 15%, transparent); color: var(--success); }
 </style>
 </head>

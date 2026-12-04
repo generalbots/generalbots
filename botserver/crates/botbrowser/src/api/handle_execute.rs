@@ -9,9 +9,10 @@ pub async fn handle_execute(
     let session = get_session(&sessions, &id, &caller).await?;
     match session.execute(&payload.script).await {
         Ok(result) => Ok(Json(result)),
-        Err(e) => Err((
+        Err(e) => Err(log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_execute",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Execute failed: {e}"),
         )),
     }
 }
@@ -29,9 +30,10 @@ pub async fn handle_state(
             });
             Ok(Json(value))
         }
-        Err(e) => Err((
+        Err(e) => Err(log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_state",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Get state failed: {e}"),
         )),
     }
 }

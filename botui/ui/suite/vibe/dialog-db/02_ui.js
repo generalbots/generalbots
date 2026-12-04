@@ -14,8 +14,8 @@
         envSel.id = "vibeDbEnvSel";
         envSel.style.width = "100%";
         envSel.innerHTML =
-            '<option value="production">🏭 production</option>' +
-            '<option value="dev">🧪 dev (_dev twin)</option>';
+            '<option value="production">production</option>' +
+            '<option value="dev">dev (_dev twin)</option>';
         // #1448 — persist the environment choice so a reopen keeps the twin
         // the user was working in, and the active database is obvious from
         // the table label ("dev database (_dev twin)" vs "production database").
@@ -70,10 +70,12 @@
         var ctx = D.el("span", "vibe-status info");
         ctx.id = "vibeDbCtx";
         ctx.style.marginLeft = "10px";
-        ctx.textContent = "⛔ no project selected";
-        var refresh = D.el("button", "vibe-btn", "↻ Refresh");
+        ctx.innerHTML = (window.GBIcons ? window.GBIcons.html("ban", 14) + " " : "") + "no project selected";
+        var refresh = D.el("button", "vibe-btn");
+        refresh.innerHTML = (window.GBIcons ? window.GBIcons.html("refresh", 14) + " " : "") + "Refresh";
         refresh.addEventListener("click", function () { M.loadSchema(true); });
-        var insert = D.el("button", "vibe-btn", "➕ Insert Row");
+        var insert = D.el("button", "vibe-btn");
+        insert.innerHTML = (window.GBIcons ? window.GBIcons.html("plus", 14) + " " : "") + "Insert Row";
         insert.addEventListener("click", M.insertRow);
         var spacer = D.el("span");
         spacer.style.flex = "1";
@@ -93,9 +95,9 @@
         var pager = D.el("div", "vibe-browser-status");
         pager.id = "vibeDbPager";
         pager.innerHTML = '<span id="vibeDbRowCount">—</span><span style="flex:1"></span>' +
-            '<button class="vibe-btn" id="vibeDbPrev">◀ Prev</button>' +
+            '<button class="vibe-btn" id="vibeDbPrev">' + (window.GBIcons ? window.GBIcons.html("chevronLeft", 14) : "") + ' Prev</button>' +
             '<span id="vibeDbPageInfo">Page 1</span>' +
-            '<button class="vibe-btn" id="vibeDbNext">Next ▶</button>';
+            '<button class="vibe-btn" id="vibeDbNext">Next ' + (window.GBIcons ? window.GBIcons.html("chevronRight", 14) : "") + '</button>';
 
         box.appendChild(toolbar);
         box.appendChild(gridWrap);

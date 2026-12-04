@@ -33,13 +33,11 @@ pub(crate) fn resolve_calendar_scope(
     conn: &mut diesel::PgConnection,
 ) -> CalendarScope {
     use diesel::sql_query;
-    let Some(branch_id) = botsecurity_core::tenant::branch_from_claims(headers)
-        .or_else(|| {
-            botsecurity_core::tenant::email_from_claims(headers)
-                .or_else(|| session_email(headers))
-                .and_then(|email| botsecurity_core::tenant::branch_from_user_binding(conn, &email))
-        })
-    else {
+    let Some(branch_id) = botsecurity_core::tenant::branch_from_claims(headers).or_else(|| {
+        botsecurity_core::tenant::email_from_claims(headers)
+            .or_else(|| session_email(headers))
+            .and_then(|email| botsecurity_core::tenant::branch_from_user_binding(conn, &email))
+    }) else {
         return CalendarScope::NIL;
     };
 
@@ -72,14 +70,20 @@ pub(crate) fn resolve_calendar_scope(
 
 /// Resolves the caller's (org_id, bot_id) scope for the read paths, which
 /// filter on those two columns only.
-pub(crate) fn resolve_scope(headers: &axum::http::HeaderMap, conn: &mut diesel::PgConnection) -> (Uuid, Uuid) {
+pub(crate) fn resolve_scope(
+    headers: &axum::http::HeaderMap,
+    conn: &mut diesel::PgConnection,
+) -> (Uuid, Uuid) {
     let scope = resolve_calendar_scope(headers, conn);
     (scope.org_id, scope.bot_id)
 }
 
 /// Scope used by the write paths, resolved from request headers with a graceful
 /// fallback to the global scope when the database is unreachable.
-pub(crate) fn write_scope_from_headers(state: &Arc<DbPool>, headers: &axum::http::HeaderMap) -> CalendarScope {
+pub(crate) fn write_scope_from_headers(
+    state: &Arc<DbPool>,
+    headers: &axum::http::HeaderMap,
+) -> CalendarScope {
     match state.get() {
         Ok(mut conn) => resolve_calendar_scope(headers, &mut conn),
         Err(_) => CalendarScope::NIL,

@@ -51,7 +51,9 @@ pub async fn execute_upload(
         botbasic_core::utils::bot_drive_location_for(&mut db_conn, user.bot_id)
     };
     let bucket_name = loc.bucket.clone();
-    let key = loc.key_for(destination);
+    let key = loc
+        .checked_key_for(destination)
+        .map_err(|e| format!("UPLOAD rejected destination path: {e}"))?;
 
     trace!(
         "Uploading file '{}' to {bucket_name}/{key} ({} bytes)",

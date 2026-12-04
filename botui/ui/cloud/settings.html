@@ -21,7 +21,7 @@
     .byok-row:last-child { border-bottom: none; }
     .byok-provider { font-weight: 600; color: var(--text); min-width: 140px; font-size: .85rem; }
     .byok-input { flex: 1; }
-    .byok-input input { width: 100%; padding: .5rem .75rem; border-radius: 6px; border: 1px solid var(--border); background: var(--bg3); color: var(--text); font-family: monospace; font-size: .78rem; }
+    .byok-input input { width: 100%; padding: .5rem .75rem; border-radius: var(--id-radius-sm); border: 1px solid var(--border); background: var(--bg3); color: var(--text); font-family: monospace; font-size: .78rem; }
     .byok-input input:focus { outline: none; border-color: var(--accent); }
     .byok-status { font-size: .72rem; display: flex; align-items: center; gap: .35rem; }
     .byok-status.active { color: var(--palette-34d399); }
@@ -29,14 +29,14 @@
 
     .token-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
     .token-card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--id-radius-sm);
       padding: 1.25rem; text-align: center; cursor: pointer; transition: all .2s;
     }
     .token-card:hover { border-color: var(--border-hover); transform: translateY(-2px); }
     .token-amount { font-size: 1.5rem; font-weight: 800; color: var(--text); }
     .token-amount small { font-size: .7rem; font-weight: 400; color: var(--muted); }
     .token-price { font-size: .9rem; color: var(--muted); margin-top: .35rem; }
-    .token-bonus { font-size: .7rem; background: var(--accent-dim); color: var(--accent2); padding: .12rem .5rem; border-radius: 99px; display: inline-block; margin-top: .5rem; font-weight: 600; }
+    .token-bonus { font-size: .7rem; background: var(--accent-dim); color: var(--accent2); padding: .12rem .5rem; border-radius: var(--id-radius-pill); display: inline-block; margin-top: .5rem; font-weight: 600; }
 
     .plan-info-card {
       background: linear-gradient(135deg, var(--card), var(--bg3));
@@ -88,7 +88,7 @@
           <div class="settings-card-title" data-i18n="cloud-settings-redeem-title">Redeem Voucher</div>
           <div class="settings-card-desc" data-i18n="cloud-settings-redeem-desc">Enter a promotional voucher code (e.g. GB30-XXXX) to activate or extend your trial period.</div>
           <div style="display:flex;gap:.75rem;align-items:center">
-            <input type="text" id="voucher-code-input" placeholder="GB30-XXXX" style="padding:.5rem .75rem;border-radius:6px;border:1px solid var(--border);background:var(--bg3);color:var(--text);font-family:monospace;width:250px" spellcheck="false" autocomplete="off">
+            <input type="text" id="voucher-code-input" placeholder="GB30-XXXX" style="padding:.5rem .75rem;border-radius: var(--id-radius-sm);border:1px solid var(--border);background:var(--bg3);color:var(--text);font-family:monospace;width:250px" spellcheck="false" autocomplete="off">
             <button class="btn btn-primary btn-sm" onclick="redeemVoucher()" data-i18n="cloud-settings-redeem">Redeem</button>
           </div>
           <div id="voucher-message" style="margin-top:.75rem;font-size:.85rem"></div>
@@ -195,7 +195,7 @@ function fmtCurrency(amount) {
       return '<div class="byok-row">' +
         '<div class="byok-provider">' +
         '<span style="display:inline-flex;align-items:center;gap:.4rem">' +
-        '<span style="width:22px;height:22px;border-radius:5px;background:' + ic.bg + ';color:var(--id-surface-solid);display:inline-flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:700">' + ic.label + '</span>' +
+        '<span style="width:22px;height:22px;border-radius: var(--id-radius-sm);background:' + ic.bg + ';color:var(--id-surface-solid);display:inline-flex;align-items:center;justify-content:center;font-size:.6rem;font-weight:700">' + ic.label + '</span>' +
         p.name +
         '</span>' +
         '</div>' +

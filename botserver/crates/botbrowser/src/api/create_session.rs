@@ -56,9 +56,10 @@ pub(super) async fn create_session_inner(
         }
         Err(e) => {
             log::error!("Failed to create browser session: {e}");
-            Err((
+            Err(log_and_sanitize_tuple(
+                &e,
+                "botbrowser::api::create_session",
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                format!("Failed to create browser: {e}"),
             ))
         }
     }

@@ -25,10 +25,12 @@ pub struct AssignResourceBody {
 /// `GET /api/cloud/organizations/{org_id}/workspaces`
 pub(crate) async fn list_workspaces(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path(org_id_param): axum::extract::Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     let branch_id: Uuid = diesel::sql_query("SELECT id FROM branches WHERE org_id = $1 LIMIT 1")
         .bind::<diesel::sql_types::Uuid, _>(org_id_param)
@@ -59,6 +61,7 @@ pub(crate) async fn list_workspaces(
 /// `POST /api/cloud/organizations/{org_id}/workspaces`
 pub(crate) async fn create_workspace(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path(org_id_param): axum::extract::Path<Uuid>,
     Json(body): Json<CreateWorkspaceBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -68,6 +71,7 @@ pub(crate) async fn create_workspace(
 
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     let branch_id: Uuid = diesel::sql_query("SELECT id FROM branches WHERE org_id = $1 LIMIT 1")
         .bind::<diesel::sql_types::Uuid, _>(org_id_param)
@@ -104,11 +108,13 @@ pub(crate) async fn create_workspace(
 /// `PUT /api/cloud/organizations/{org_id}/workspaces/{ws_id}`
 pub(crate) async fn update_workspace(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path((org_id_param, ws_id_param)): axum::extract::Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateWorkspaceBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     let branch_id: Uuid = diesel::sql_query("SELECT id FROM branches WHERE org_id = $1 LIMIT 1")
         .bind::<diesel::sql_types::Uuid, _>(org_id_param)
@@ -139,10 +145,12 @@ pub(crate) async fn update_workspace(
 /// `DELETE /api/cloud/organizations/{org_id}/workspaces/{ws_id}`
 pub(crate) async fn delete_workspace(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path((org_id_param, ws_id_param)): axum::extract::Path<(Uuid, Uuid)>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     let branch_id: Uuid = diesel::sql_query("SELECT id FROM branches WHERE org_id = $1 LIMIT 1")
         .bind::<diesel::sql_types::Uuid, _>(org_id_param)
@@ -174,10 +182,12 @@ pub(crate) async fn delete_workspace(
 /// `GET /api/cloud/organizations/{org_id}/workspaces/{ws_id}/resources`
 pub(crate) async fn list_workspace_resources(
     State(service): State<Arc<SaasService>>,
-    axum::extract::Path((_org_id, ws_id_param)): axum::extract::Path<(Uuid, Uuid)>,
+    headers: HeaderMap,
+    axum::extract::Path((org_id_param, ws_id_param)): axum::extract::Path<(Uuid, Uuid)>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     use crate::schema_ext::workspace_resources::dsl as wr;
     let rows = wr::workspace_resources
@@ -204,11 +214,13 @@ pub(crate) async fn list_workspace_resources(
 /// `POST /api/cloud/organizations/{org_id}/workspaces/{ws_id}/resources`
 pub(crate) async fn assign_resource(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path((org_id_param, ws_id_param)): axum::extract::Path<(Uuid, Uuid)>,
     Json(body): Json<AssignResourceBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id_param)?;
 
     let restype = if body.store_item_id.starts_with("vps-") || body.store_item_id.starts_with("gpu-") {
         "compute"

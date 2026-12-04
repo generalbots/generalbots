@@ -10,11 +10,11 @@
     align-items: center;
     gap: 12px;
     font-weight: 500;
-    color: var(--text, var(--text-primary, var(--palette-ffffff)));
+    color: var(--text, var(--text-primary, var(--id-ink)));
 }
 
 .file-name {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     text-align: center;
     overflow: hidden;
@@ -32,17 +32,17 @@
     align-items: center;
     gap: 16px;
     padding: 12px 20px;
-    background: var(--surface, var(--palette-12121a));
-    border: 1px solid var(--border, var(--palette-2a2a3a));
-    border-radius: 12px;
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-control);
     box-shadow: 0 8px 32px var(--id-overlay);
     z-index: var(--z-sticky, 100);
 }
 
 .selection-count {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
-    color: var(--text, var(--palette-ffffff));
+    color: var(--text, var(--id-ink));
 }
 
 .selection-actions {
@@ -60,21 +60,21 @@
     min-width: 44px;
     min-height: 44px;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     transition: all 0.15s;
 }
 
 .action-btn:hover {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-    color: var(--text, var(--palette-ffffff));
+    color: var(--text, var(--id-ink));
 }
 
 .action-btn.danger:hover {
     background: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .close-selection {
@@ -86,9 +86,9 @@
     min-width: 44px;
     min-height: 44px;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     margin-left: 8px;
 }
@@ -105,14 +105,14 @@
     align-items: center;
     justify-content: center;
     padding: 60px 20px;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .spinner {
     width: 40px;
     height: 40px;
-    border: 3px solid var(--border, var(--palette-2a2a3a));
-    border-top-color: var(--primary, var(--palette-3b82f6));
+    border: 3px solid var(--border, var(--id-line));
+    border-top-color: var(--id-accent);
     border-radius: 50%;
     animation: spin 1s linear infinite;
     margin-bottom: 16px;
@@ -132,7 +132,7 @@
     justify-content: center;
     padding: 60px 20px;
     text-align: center;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .empty-state svg {
@@ -141,24 +141,24 @@
 }
 
 .empty-state h3 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
-    color: var(--text, var(--palette-ffffff));
+    color: var(--text, var(--id-ink));
     margin-bottom: 8px;
 }
 
 .empty-state p {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     margin-bottom: 20px;
 }
 
 .empty-state .btn-primary {
     padding: 10px 20px;
     border: none;
-    border-radius: 8px;
-    background: var(--primary, var(--palette-3b82f6));
-    color: white;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    font-size: var(--id-text-sm);
     cursor: pointer;
 }
 
@@ -172,7 +172,7 @@
     height: 16px;
     margin-right: 8px;
     cursor: pointer;
-    accent-color: var(--primary, var(--palette-3b82f6));
+    accent-color: var(--id-accent-text);
 }
 
 /* Button Icon Small */
@@ -185,17 +185,17 @@
     min-width: 44px;
     min-height: 44px;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--text-secondary, var(--palette-6b6b80));
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     transition: all 0.15s;
 }
 
 .btn-icon-sm:hover {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-    color: var(--text, var(--palette-ffffff));
+    color: var(--text, var(--id-ink));
 }
 
 /* Notification Animation */

@@ -48,7 +48,7 @@
   function rect(x, y, width, height, options) {
     const opts = options || {};
     return '<rect x="' + n(x) + '" y="' + n(y) + '" width="' + n(Math.max(0, width)) +
-      '" height="' + n(Math.max(0, height)) + '" fill="' + esc(opts.fill || "var(--id-accent, #3b82f6)") +
+      '" height="' + n(Math.max(0, height)) + '" fill="' + esc(opts.fill || "var(--id-accent)") +
       '"' + (opts.stroke && opts.stroke !== "none" ? ' stroke="' + esc(opts.stroke) + '" stroke-width="1"' : "") +
       (opts.opacity != null ? ' opacity="' + n(opts.opacity) + '"' : "") +
       (opts.rx ? ' rx="' + n(opts.rx) + '"' : "") + "/>";
@@ -56,13 +56,13 @@
 
   function circle(x, y, radius, options) {
     const opts = options || {};
-    return '<circle cx="' + n(x) + '" cy="' + n(y) + '" r="' + n(radius) + '" fill="' + esc(opts.fill || "var(--id-accent, #3b82f6)") +
+    return '<circle cx="' + n(x) + '" cy="' + n(y) + '" r="' + n(radius) + '" fill="' + esc(opts.fill || "var(--id-accent)") +
       '"' + (opts.stroke ? ' stroke="' + esc(opts.stroke) + '" stroke-width="' + n(opts.width || 1) + '"' : "") + "/>";
   }
 
   function polyline(points, options) {
     const opts = options || {};
-    return '<polyline points="' + esc(points.join(" ")) + '" fill="none" stroke="' + esc(opts.stroke || "var(--id-accent, #3b82f6)") +
+    return '<polyline points="' + esc(points.join(" ")) + '" fill="none" stroke="' + esc(opts.stroke || "var(--id-accent)") +
       '" stroke-width="' + n(opts.width || 2) + '"' + (opts.dash ? ' stroke-dasharray="' + esc(opts.dash) + '"' : "") + "/>";
   }
 

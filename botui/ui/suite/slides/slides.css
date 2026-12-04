@@ -10,8 +10,8 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--surface, var(--palette-0f172a));
-  color: var(--text, var(--palette-f8fafc));
+  background: var(--id-surface-solid);
+  color: var(--id-text);
 }
 
 /* ── Toolbar ───────────────────────────────────────────────── */
@@ -24,8 +24,8 @@
   flex-shrink: 0;
   min-height: 48px;
   padding: 0;
-  background: var(--surface-raised-2, var(--palette-334155));
-  border-bottom: 2px solid var(--border, var(--palette-475569));
+  background: var(--surface-raised-2, var(--id-fill));
+  border-bottom: 2px solid var(--id-line);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 25%, transparent);
 }
 
@@ -41,14 +41,14 @@
   min-height: 36px;
   overflow-x: auto;
   scrollbar-width: thin;
-  scrollbar-color: var(--palette-64748b) transparent;
+  scrollbar-color: var(--id-scrollbar-thumb) transparent;
   position: relative;
 }
 .slides-toolbar-row::-webkit-scrollbar { height: 4px; }
-.slides-toolbar-row::-webkit-scrollbar-thumb { background: var(--palette-64748b); border-radius: 2px; }
+.slides-toolbar-row::-webkit-scrollbar-thumb { background: var(--id-fill); border-radius: 2px; }
 .slides-toolbar-row::-webkit-scrollbar-track { background: transparent; }
-.slides-toolbar-row-main { border-bottom: 1px solid var(--border, var(--palette-475569)); }
-.slides-toolbar-row-format { background: var(--surface-raised-1, var(--palette-293548)); }
+.slides-toolbar-row-main { border-bottom: 1px solid var(--id-line); }
+.slides-toolbar-row-format { background: var(--surface-raised-1, var(--id-surface-solid)); }
 .slides-toolbar-row-format .toolbar-format {
   display: flex;
   align-items: center;
@@ -62,8 +62,8 @@
   height: 26px;
 }
 .slides-toolbar-row-format .btn-icon[aria-pressed="true"] {
-  background: var(--palette-1d4ed8);
-  color: var(--id-surface-solid);
+  background: var(--id-accent-hover);
+  color: var(--id-on-accent);
 }
 /* --- #2247 toolbar polish, #2290 overflow discoverable --- */
 .slides-toolbar .toolbar-center,
@@ -71,7 +71,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
-  scrollbar-color: var(--palette-64748b) transparent;
+  scrollbar-color: var(--id-scrollbar-thumb) transparent;
 }
 .slides-toolbar .toolbar-center::-webkit-scrollbar,
 .slides-toolbar .toolbar-right::-webkit-scrollbar {
@@ -79,17 +79,17 @@
 }
 .slides-toolbar .toolbar-center::-webkit-scrollbar-thumb,
 .slides-toolbar .toolbar-right::-webkit-scrollbar-thumb {
-  background: var(--palette-64748b);
+  background: var(--id-fill);
   border-radius: 2px;
 }
 .slides-toolbar .btn-icon {
-  color: var(--palette-cbd5e1);
+  color: var(--id-muted);
   border: 1px solid transparent;
   border-radius: 6px;
 }
 .slides-toolbar .btn-icon:hover {
   background: color-mix(in srgb, var(--id-gray-400) 16%, transparent);
-  color: var(--palette-f8fafc);
+  color: var(--id-ink);
 }
 .slides-toolbar .btn-icon strong,
 .slides-toolbar .btn-icon em,
@@ -97,21 +97,21 @@
   color: inherit;
 }
 .slides-title-input {
-  color: var(--palette-f8fafc);
+  color: var(--id-ink);
   font-weight: 600;
 }
 .sl-slide-count {
-  color: var(--palette-94a3b8);
+  color: var(--id-muted);
 }
 .sl-fmt { font: 600 13px/1 system-ui, sans-serif; }
 .sl-select {
   height: 26px;
   padding: 2px 6px;
-  background: var(--palette-0f172a);
-  color: var(--palette-e5e7eb);
-  border: 1px solid var(--palette-334155);
+  background: var(--id-paper);
+  color: var(--id-ink);
+  border: 1px solid var(--id-line);
   border-radius: 6px;
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
 }
 .sl-color {
   display: inline-flex;
@@ -122,8 +122,8 @@
   padding: 0 5px;
   border: 1px solid transparent;
   border-radius: 6px;
-  color: var(--palette-cbd5e1);
-  font-size: var(--text-xs);
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
   gap: 3px;
 }
 .sl-color .gb-cp-trigger:hover { background: color-mix(in srgb, var(--id-gray-400) 14%, transparent); }
@@ -158,9 +158,9 @@
   border: 1px solid transparent;
   border-radius: 7px;
   background: transparent;
-  color: var(--text, var(--palette-f8fafc));
+  color: var(--id-text);
   font: inherit;
-  font-size: var(--text-md);
+  font-size: var(--id-text-base);
   font-weight: 600;
   letter-spacing: -0.01em;
   text-overflow: ellipsis;
@@ -173,13 +173,13 @@
 
 .slides-title-input:focus {
   outline: none;
-  background: var(--surface, var(--palette-0f172a));
-  border-color: var(--primary, var(--accent, var(--palette-3b82f6)));
+  background: var(--id-surface-solid);
+  border-color: var(--id-accent);
 }
 
 .slides-save-status {
-  color: var(--text-secondary, var(--palette-94a3b8));
-  font-size: var(--text-2xs);
+  color: var(--id-text-secondary);
+  font-size: var(--id-text-xs);
   white-space: nowrap;
 }
 
@@ -262,7 +262,7 @@
   }
   .slides-toolbar-row::-webkit-scrollbar { display: none; }
   .sidebar-tab, .sidebar-panel-btn { min-height: 44px; padding: 10px 12px; }
-  #rotationInput { font-size: var(--text-md) !important; min-height: 44px; }
+  #rotationInput { font-size: var(--id-text-base) !important; min-height: 44px; }
   .toolbar-overflow-btn { min-width: 44px; min-height: 44px; }
   .toolbar-overflow-menu .tb-overflow-item {
     min-height: 44px;
@@ -302,11 +302,11 @@
 /* --- #2247 toolbar polish (final overrides; later rules in this file set the
    muted text token, so the title and grouping need to win here) --- */
 #slides-app .slides-title-input {
-  color: var(--palette-f8fafc);
+  color: var(--id-ink);
   font-weight: 600;
 }
 #slides-app .slides-title-input::placeholder {
-  color: var(--palette-94a3b8);
+  color: var(--id-muted);
 }
 .slides-toolbar .toolbar-center {
   justify-content: flex-start;
@@ -335,16 +335,16 @@
   width: 28px;
   min-width: 28px;
   height: 28px;
-  border: 1px solid var(--palette-475569);
+  border: 1px solid var(--id-line);
   border-radius: 6px;
-  background: var(--palette-334155);
-  color: var(--palette-e2e8f0);
+  background: var(--id-fill);
+  color: var(--id-ink);
   cursor: pointer;
-  box-shadow: -8px 0 8px -4px var(--palette-334155);
+  box-shadow: -8px 0 8px -4px var(--id-overlay);
   z-index: 5;
 }
 .toolbar-overflow-btn.visible { display: inline-flex; }
-.toolbar-overflow-btn:hover { background: var(--palette-475569); color: var(--palette-f8fafc); }
+.toolbar-overflow-btn:hover { background: var(--id-fill); color: var(--id-ink); }
 .toolbar-overflow-menu {
   position: fixed;
   z-index: var(--z-system);
@@ -353,10 +353,10 @@
   max-height: 60vh;
   overflow: auto;
   padding: 6px;
-  border: 1px solid var(--palette-475569);
+  border: 1px solid var(--id-line);
   border-radius: 8px;
-  background: var(--palette-1e293b);
-  color: var(--palette-e2e8f0);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 35%, transparent);
   display: flex;
   flex-direction: column;
@@ -379,7 +379,7 @@
 }
 .toolbar-overflow-menu .tb-overflow-item:hover,
 .toolbar-overflow-menu .tb-overflow-item:focus {
-  background: var(--palette-334155);
+  background: var(--id-fill);
   outline: none;
 }
 

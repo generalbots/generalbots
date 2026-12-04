@@ -6,6 +6,7 @@
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var G = (C.geom = C.geom || {});
   var U = G.util;
+  var S = C.style;
   var TAU = Math.PI * 2;
   var START = -Math.PI / 2;
 
@@ -51,7 +52,7 @@
     if (sum <= 0) {
       shapes.push(U.shape("circle", {
         cx: Math.round(cx), cy: Math.round(cy), r: Math.round(radius),
-        fill: "#e2e8f0", "class": "gbch-empty-slice"
+        fill: S.gridColor(), "class": "gbch-empty-slice"
       }));
       return shapes;
     }
@@ -71,7 +72,7 @@
           var mid = point(cx, cy, labelRadius, (angle + next) / 2);
           shapes.push(U.shape("text", {
             x: Math.round(mid.x), y: Math.round(mid.y), "text-anchor": "middle",
-            "class": "gbch-datalabel", fill: "#0f172a", "font-size": 10
+            "class": "gbch-datalabel", fill: S.titleColor(), "font-size": S.labelSize()
           }, ctx.format(value)));
         }
         angle = next;

@@ -60,7 +60,7 @@ pub async fn save_sheet_as_xlsx(
 
     drive
         .put_object(
-            "gbo",
+            crate::tenant_access::SHEET_BUCKET,
             &path,
             xlsx_bytes.clone(),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -80,7 +80,15 @@ pub async fn load_xlsx_from_drive(
         .as_ref()
         .ok_or_else(|| "Drive not available".to_string())?;
 
-    let bytes = drive.get_object("gbo", file_path).await?;
+    // The bucket is fixed to the sheet instance, but the path is caller-named:
+    // keep it inside the caller's own namespace (#3174).
+    crate::tenant_access::ensure_owner_path(user_id, file_path).map_err(|_| {
+        "Access denied: this file is outside the caller's Drive namespace".to_string()
+    })?;
+
+    let bytes = drive
+        .get_object(crate::tenant_access::SHEET_BUCKET, file_path)
+        .await?;
 
     load_xlsx_from_bytes(&bytes, user_id, file_path)
 }
@@ -149,7 +157,7 @@ pub async fn save_workbook_to_drive(
 
     drive
         .put_object(
-            "gbo",
+            crate::tenant_access::SHEET_BUCKET,
             &path,
             buf.into_inner(),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -184,13 +192,37 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
 ///
 /// A failed patch returns the error instead of silently regenerating: the
 /// original stays untouched and the caller reports it (#2043).
-/// Runs asynchronously via tokio::spawn (fire-and-forget) to avoid
-/// blocking the tokio runtime from within a sync closure.
+///
+/// The source coordinates persisted in the working copy are re-authorised
+/// against the owner's tenant on every save (#3173): a foreign or stale source
+/// is refused and the working copy is left intact. The write itself runs
+/// asynchronously via tokio::spawn (fire-and-forget) so the sync closure never
+/// blocks the tokio runtime on the upload.
 pub fn create_save_back_hook(drive: Arc<dyn DriveOps>) -> SheetSaveHook {
     Arc::new(move |sheet: &Spreadsheet| {
         let Some(target) = save_back_target(sheet) else {
             return Ok(());
         };
+
+        // #3173 — the working copy carries the source coordinates, which are
+        // request data and carry no authority. Re-authorise them against the
+        // owner's tenant on every save so a stale or foreign source can never
+        // be overwritten; a refusal leaves the working copy and the source
+        // untouched.
+        let bucket = crate::tenant_access::ensure_source_writable(
+            &sheet.owner_id,
+            &target.bucket,
+            &target.path,
+        )
+        .map_err(|_| {
+            log::warn!(
+                "sheet save-back: refused write to {}/{} for owner {}",
+                target.bucket,
+                target.path,
+                sheet.owner_id
+            );
+            "Access denied: the source workbook is not writable by this tenant".to_string()
+        })?;
 
         // Bytes are produced synchronously so a patch failure surfaces here
         // rather than turning into a silent, lossy rebuild.
@@ -204,7 +236,6 @@ pub fn create_save_back_hook(drive: Arc<dyn DriveOps>) -> SheetSaveHook {
         }
 
         let d = drive.clone();
-        let bucket = target.bucket.clone();
         let dest_path = target.path.clone();
         let xlsx_bytes = produced.bytes;
         tokio::spawn(async move {

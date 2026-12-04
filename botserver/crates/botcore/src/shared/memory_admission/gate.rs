@@ -11,8 +11,24 @@ use super::policy::{MemoryPolicy, WorkClass};
 use serde::Serialize;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+
+/// How long a queued request may wait for a slot before it is refused with
+/// `Busy` (`429`).
+///
+/// The default is short: an import that cannot start promptly is better
+/// retried by the client than held open. `GB_ADMISSION_WAIT_MS` raises or
+/// lowers it; a value of `0` keeps skipping the queue entirely.
+const DEFAULT_WAIT_MS: u64 = 2_000;
+
+fn wait_limit() -> Duration {
+    let millis = std::env::var("GB_ADMISSION_WAIT_MS")
+        .ok()
+        .and_then(|raw| raw.trim().parse::<u64>().ok())
+        .unwrap_or(DEFAULT_WAIT_MS);
+    Duration::from_millis(millis)
+}
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AdmissionSnapshot {
@@ -129,7 +145,27 @@ impl MemoryAdmission {
             gate: Arc::clone(&self.gate),
             index,
         };
-        let acquired = self.gate.semaphores[index].clone().acquire_owned().await;
+        // The queue is bounded: a caller that cannot get a permit within the
+        // limit is refused with the typed `Busy` error instead of waiting
+        // forever for a slot a slow request may never release (#2530). Without
+        // this bound the import endpoints (and their tests) hang indefinitely.
+        let acquired = match tokio::time::timeout(
+            wait_limit(),
+            self.gate.semaphores[index].clone().acquire_owned(),
+        )
+        .await
+        {
+            Ok(acquired) => acquired,
+            Err(_elapsed) => {
+                drop(queue_guard);
+                let error = AdmissionError::Busy {
+                    class,
+                    queued: self.queued_for(class),
+                };
+                self.emit_rejection(&error, tenant);
+                return Err(error);
+            }
+        };
         drop(queue_guard);
         let permit = match acquired {
             Ok(permit) => permit,

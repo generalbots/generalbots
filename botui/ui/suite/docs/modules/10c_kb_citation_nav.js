@@ -246,11 +246,11 @@
     panel.style.maxHeight = "60vh";
     panel.style.overflow = "auto";
     panel.style.padding = "12px 14px";
-    panel.style.border = "1px solid var(--palette-334155)";
+    panel.style.border = "1px solid var(--id-line)";
     panel.style.borderRadius = "8px";
-    panel.style.background = "var(--palette-0f172a)";
-    panel.style.color = "var(--palette-e2e8f0)";
-    panel.style.boxShadow = "0 10px 30px color-mix(in srgb, var(--palette-000000) 45%, transparent)";
+    panel.style.background = "var(--id-paper)";
+    panel.style.color = "var(--id-ink)";
+    panel.style.boxShadow = "0 10px 30px color-mix(in srgb, var(--id-overlay) 45%, transparent)";
     panel.style.font = "inherit";
 
     var head = document.createElement("div");
@@ -279,7 +279,7 @@
     quote.className = "docs-kb-citation-source-quote";
     quote.style.margin = "0";
     quote.style.paddingLeft = "10px";
-    quote.style.borderLeft = "2px solid var(--palette-3b82f6)";
+    quote.style.borderLeft = "2px solid var(--id-accent)";
     quote.style.fontSize = "13px";
     quote.style.whiteSpace = "pre-wrap";
     panel.appendChild(quote);

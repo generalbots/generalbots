@@ -3,10 +3,10 @@
     position: fixed;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow:
-        0 12px 40px color-mix(in srgb, var(--palette-000000) 20%, transparent),
-        0 4px 12px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+        0 12px 40px color-mix(in srgb, var(--id-overlay) 20%, transparent),
+        0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
     min-width: 200px;
     z-index: var(--z-context-menu, 1100);
     padding: 6px;
@@ -35,11 +35,11 @@
     align-items: center;
     gap: 12px;
     padding: 10px 14px;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     color: var(--text);
 }
 
@@ -54,16 +54,16 @@
 .context-menu-item:hover {
     background: linear-gradient(
         135deg,
-        var(--primary-light, color-mix(in srgb, var(--palette-6366f1) 10%, transparent)) 0%,
-        var(--surface-hover, color-mix(in srgb, var(--palette-6366f1) 5%, transparent)) 100%
+        var(--primary-light, color-mix(in srgb, var(--id-accent) 10%, transparent)) 0%,
+        var(--surface-hover, color-mix(in srgb, var(--id-accent) 5%, transparent)) 100%
     );
-    color: var(--primary, var(--palette-6366f1));
+    color: var(--id-accent-text);
 }
 
 .context-menu-item:hover svg {
     opacity: 1;
     transform: scale(1.1);
-    stroke: var(--primary, var(--palette-6366f1));
+    stroke: var(--id-accent);
 }
 
 .context-menu-item:active {
@@ -71,11 +71,11 @@
 }
 
 .context-menu-item.danger {
-    color: var(--error, var(--palette-ef4444));
+    color: var(--error, var(--id-danger-text));
 }
 
 .context-menu-item.danger svg {
-    stroke: var(--error, var(--palette-ef4444));
+    stroke: var(--error, var(--id-danger));
 }
 
 .context-menu-item.danger:hover {
@@ -84,11 +84,11 @@
         color-mix(in srgb, var(--id-danger-icon) 15%, transparent) 0%,
         color-mix(in srgb, var(--id-danger-icon) 5%, transparent) 100%
     );
-    color: var(--error, var(--palette-ef4444));
+    color: var(--error, var(--id-danger-text));
 }
 
 .context-menu-item.danger:hover svg {
-    stroke: var(--error, var(--palette-ef4444));
+    stroke: var(--error, var(--id-danger));
 }
 
 .context-menu-divider {

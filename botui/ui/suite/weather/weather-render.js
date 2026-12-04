@@ -8,6 +8,21 @@
 (function () {
   "use strict";
 
+  // #3167 — a weather condition is an icon slot: map the condition mark to a
+  // name in the shared set. Neither the glyph nor its colour is drawn by hand.
+  var ICONS = {
+    "\u2600": "sun", "\u26C5": "cloud", "\u2601": "cloud", "\uD83C\uDF24": "sun",
+    "\uD83C\uDF25": "cloud", "\uD83C\uDF26": "rain", "\uD83C\uDF27": "rain",
+    "\uD83C\uDF28": "snow", "\uD83C\uDF29": "storm", "\u2744": "snow",
+    "\uD83C\uDF19": "moon", "\uD83C\uDF1B": "moon", "\uD83C\uDF1C": "moon",
+  };
+
+  function conditionIcon(mark, size) {
+    var key = String(mark || "").replace(/\uFE0F/g, "").trim();
+    var name = ICONS[key] || "sun";
+    return window.GBIcons ? window.GBIcons.html(name, size || 16) : "";
+  }
+
   function escapeHtml(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;")
@@ -32,7 +47,7 @@
           return (
             '<div class="weather-week-row">' +
             '<span class="ww-day">' + escapeHtml(d.day || "Day " + (i + 1)) + "</span>" +
-            '<span class="ww-icon">' + d.emoji + "</span>" +
+            '<span class="ww-icon" aria-hidden="true">' + conditionIcon(d.emoji, 16) + "</span>" +
             '<span class="ww-min">' + min + "</span>" +
             '<span class="ww-max">' + max + "</span>" +
             "</div>"
@@ -45,13 +60,13 @@
 
   function currentBlock(d) {
     return (
-      '<div class="weather-emoji" style="font-size:44px">' + d.emoji + "</div>" +
+      '<div class="weather-emoji" aria-hidden="true">' + conditionIcon(d.emoji, 44) + "</div>" +
       '<div class="weather-temp">' + (d.temp === null ? "\u2013" : d.temp + "\u00b0C") + "</div>" +
       '<div class="weather-desc">' + escapeHtml(d.desc || "--") + "</div>" +
       '<div class="weather-city">' + escapeHtml(d.city || "Current location") + "</div>" +
       '<div class="weather-meta">' +
-      "<span>\ud83d\udca7 " + (d.humidity === null ? "\u2013" : d.humidity + "%") + "</span>" +
-      "<span>\ud83c\udf2c " + (d.wind === null ? "\u2013" : d.wind + " km/h") + "</span>" +
+      "<span><span aria-hidden=\"true\">" + (window.GBIcons ? window.GBIcons.html("droplet", 13) : "") + "</span> " + (d.humidity === null ? "\u2013" : d.humidity + "%") + "</span>" +
+      "<span><span aria-hidden=\"true\">" + (window.GBIcons ? window.GBIcons.html("wind", 13) : "") + "</span> " + (d.wind === null ? "\u2013" : d.wind + " km/h") + "</span>" +
       "</div>"
     );
   }

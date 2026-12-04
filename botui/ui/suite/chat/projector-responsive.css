@@ -13,7 +13,7 @@
 
         .projector-title {
             max-width: 150px;
-            font-size: var(--text-sm);
+            font-size: var(--id-text-sm);
         }
 
         .projector-controls {

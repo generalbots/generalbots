@@ -25,13 +25,14 @@
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
   }
 
-  function button(labelKey, fallback, onClick, bg) {
+  function button(labelKey, fallback, onClick, bg, fg) {
     var b = document.createElement("button");
     b.type = "button";
     b.textContent = t(labelKey, fallback);
     b.setAttribute("aria-label", t(labelKey, fallback));
     b.style.cssText = "min-width:44px;min-height:44px;padding:0 18px;border:0;border-radius:8px;" +
-      "background:" + bg + ";color:var(--id-gray-100);font-size:15px;font-weight:600;cursor:pointer;touch-action:manipulation;";
+      "background:" + (bg || "var(--id-fill)") + ";color:" + (fg || "var(--id-ink)") +
+      ";font-size:var(--id-text-base);font-weight:600;cursor:pointer;touch-action:manipulation;";
     b.addEventListener("click", function (e) { e.stopPropagation(); onClick(); });
     return b;
   }
@@ -75,18 +76,18 @@
     overlay.id = ID;
     overlay.setAttribute("role", "dialog");
     overlay.setAttribute("aria-label", t("slides-delivery-console-current", "Presentation"));
-    overlay.style.cssText = "position:fixed;inset:0;z-index:var(--z-blocker,9999);background:#050914;" +
-      "display:none;flex-direction:column;color:var(--id-gray-100);touch-action:none;";
+    overlay.style.cssText = "position:fixed;inset:0;z-index:var(--z-blocker,9999);background:var(--id-surface-solid);" +
+      "display:none;flex-direction:column;color:var(--id-ink);touch-action:none;";
 
     var bar = document.createElement("div");
     bar.style.cssText = "display:flex;align-items:center;justify-content:space-between;" +
-      "gap:12px;padding:8px 12px;min-height:60px;background:var(--id-ink);box-sizing:border-box;";
+      "gap:12px;padding:8px 12px;min-height:60px;background:var(--id-surface-alt);box-sizing:border-box;";
     counter = document.createElement("span");
     counter.setAttribute("role", "status");
     counter.setAttribute("aria-live", "polite");
-    counter.style.cssText = "font-size:15px;font-weight:600;color:#c7d2fe;";
+    counter.style.cssText = "font-size:var(--id-text-base);font-weight:600;color:var(--id-text);";
     bar.appendChild(counter);
-    bar.appendChild(button("action-close", "Close", close, "#7f1d1d"));
+    bar.appendChild(button("action-close", "Close", close, "var(--id-danger-soft)", "var(--id-danger-text)"));
     overlay.appendChild(bar);
 
     stage = document.createElement("div");
@@ -96,9 +97,10 @@
 
     var nav = document.createElement("div");
     nav.style.cssText = "display:flex;align-items:center;justify-content:space-between;" +
-      "gap:12px;padding:8px 12px;min-height:60px;background:var(--id-ink);box-sizing:border-box;";
-    nav.appendChild(button("action-back", "Back", function () { go(-1); }, "#334155"));
-    nav.appendChild(button("action-next", "Next", function () { go(1); }, "#3b82f6"));
+      "gap:12px;padding:8px 12px;min-height:60px;background:var(--id-surface-alt);box-sizing:border-box;";
+    nav.appendChild(button("action-back", "Back", function () { go(-1); }, "var(--id-fill)", "var(--id-ink)"));
+    nav.appendChild(button("action-next", "Next", function () { go(1); },
+      "var(--id-accent)", "var(--id-on-accent)"));
     overlay.appendChild(nav);
 
     // Tap the left third to go back, the right third to advance. A horizontal

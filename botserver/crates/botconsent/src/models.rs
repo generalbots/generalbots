@@ -1,9 +1,11 @@
 //! Data contracts for the per-app agent consent system.
 //!
 //! Action classes classify every application operation the agent may attempt.
-//! Sensitive classes listed in [`ALWAYS_REPROMPT`] ignore stored "always"
-//! grants once their cycle expires: the grant row carries an `expires_at`
-//! set to end-of-month UTC at grant time and enforcement recomputes it.
+//! An `Always` grant outside the sensitive classes stores no expiry and lasts
+//! until it is revoked. Sensitive classes listed in [`ALWAYS_REPROMPT`] ignore
+//! stored "always" grants once their cycle expires: the grant row carries an
+//! `expires_at` set to end-of-month UTC at grant time and enforcement
+//! recomputes it.
 
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
@@ -81,8 +83,10 @@ pub fn risk_tier(class: &str) -> &'static str {
 }
 
 /// Lifetime of a grant. `Run` is scoped to one run id, `Workspace` to one
-/// hour, `Always` until the sensitive-class cycle cap, `Conversation` to one
-/// thread (the thread id is required) for at most a day.
+/// hour, `Conversation` to one thread (the thread id is required) for at most a
+/// day, and `Always` has no expiry at all — it lasts until an explicit
+/// revocation, except for the sensitive-class cycle cap ([`ALWAYS_REPROMPT`]),
+/// where the stored end-of-month date is the real limit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConsentScope {

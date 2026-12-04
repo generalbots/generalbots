@@ -9,6 +9,19 @@
   if (!NS) return;
   var tr = NS.tr;
 
+  /* #GHSA-pg7j-pqpj-87m3 — quick-part bodies are stored content that can be
+   * shared between documents; they reach the editor only through the shared
+   * Docs allowlist (inert text if it is unavailable). */
+  function sanitizeQuickPartHtml(html) {
+    if (typeof window.docsSanitizeDocHtml === "function") return window.docsSanitizeDocHtml(html);
+    return String(html === null || html === undefined ? "" : html)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
   var BUILTINS = [
     {
       id: "qp-liability",
@@ -71,7 +84,9 @@
         if (attr.name.indexOf("on") === 0) node.removeAttribute(attr.name);
       });
     });
-    return holder.innerHTML;
+    // Styles are gone; the remaining markup still has to pass the shared
+    // allowlist before any caller assigns it (script/iframe/srcdoc/urls).
+    return sanitizeQuickPartHtml(holder.innerHTML);
   }
   NS.reconcileQuickPartStyles = reconcile;
 
@@ -216,9 +231,9 @@
     }).join("");
     if (!rows) rows = '<div class="gb-nav-empty">' + NS.escapeHtml(tr("docs-qp-empty", "No quick parts yet")) + "</div>";
     host.innerHTML = [
-      '<div class="docs-modal" style="position:fixed;inset:0;background:color-mix(in srgb, var(--palette-0f172a) 85%, transparent);display:flex;align-items:center;justify-content:center;z-index:var(--z-modal-backdrop);">',
-      '<div class="gb-qp-dialog" role="dialog" aria-modal="true" aria-labelledby="gb-qp-title" style="background:var(--palette-1e293b);border:1px solid #334155;border-radius:12px;width:560px;max-width:92vw;padding:20px;color:var(--palette-f8fafc);">',
-      '<h3 id="gb-qp-title" style="margin:0 0 12px;font-size:16px;">' + NS.escapeHtml(tr("docs-qp-library", "Content library")) + "</h3>",
+      '<div class="docs-modal" style="position:fixed;inset:0;background:var(--id-overlay);display:flex;align-items:center;justify-content:center;z-index:var(--z-modal-backdrop);">',
+      '<div class="gb-qp-dialog" role="dialog" aria-modal="true" aria-labelledby="gb-qp-title" style="background:var(--id-surface-solid);border:1px solid var(--id-line);border-radius: var(--id-radius-control);width:560px;max-width:92vw;padding:20px;color:var(--id-ink);">',
+      '<h3 id="gb-qp-title" style="margin:0 0 12px;font-size: var(--id-text-base);">' + NS.escapeHtml(tr("docs-qp-library", "Content library")) + "</h3>",
       '<div class="gb-qp-list">' + rows + "</div>",
       '<div style="display:flex;justify-content:flex-end;margin-top:12px;"><button type="button" id="gb-qp-close" class="gb-fr-btn">' +
       NS.escapeHtml(tr("docs-find-close", "Close")) + "</button></div></div></div>"

@@ -116,6 +116,7 @@ generated-reference scripts are listed with the pages they own.
 | `scripts/gen_api_reference.py --check` | the generated REST/WebSocket reference matches the route and catalog sources | 1 when a page is stale |
 | `scripts/gen_schema_reference.py --check` | the schema reference matches `botschema` and the migrations | 1 when a page is stale |
 | `scripts/gen_basic_reference.py --check` | the BASIC reference matches the registered keywords | 1 when a page is stale |
+| `scripts/gen_botbook_redirects.py --check` | `botbook/redirects.caddy` matches `botbook/redirects.json`, every target is published, no chains, no live source | 1 when the map is stale or invalid |
 | `scripts/botbook_reindex.sh` | mdBook builds and the search index exists; every `SUMMARY.md` link resolves | 1 when the build fails |
 
 `botbook/guards-allowlist.txt` records reviewed debt (`kind|path|detail|reason`);
@@ -194,6 +195,27 @@ Caddy's site block for this host is in `/opt/gbo/conf/config` inside the
 incus exec proxy -- /opt/gbo/bin/caddy validate --adapter caddyfile --config /opt/gbo/conf/config
 incus exec proxy -- /opt/gbo/bin/caddy reload  --adapter caddyfile --config /opt/gbo/conf/config
 ```
+
+### Retired pages keep their URLs
+
+Every page a review pass retires keeps its old URL alive. `botbook/redirects.json`
+is the source of truth (retired path → the page that now owns the content);
+`scripts/gen_botbook_redirects.py` validates it against `SUMMARY.md` and emits
+`botbook/redirects.caddy`. `scripts/deploy_botbook_stage.sh` installs that snippet
+and imports it as the first directive of the `docs.generalbots.org` site block
+before Caddy is validated and reloaded, so a retired path answers 301 instead of
+falling through `try_files` to the home page.
+
+```bash
+python3 scripts/gen_botbook_redirects.py           # regenerate after editing the map
+python3 scripts/gen_botbook_redirects.py --check   # CI: the committed snippet is current
+```
+
+The generator fails on a target that is not in `SUMMARY.md`, on a redirect
+chain, and on a source that is published again — delete the row instead of
+redirecting a live page. A publish with no map at all is allowed (the stale
+import is removed); a map that cannot be imported aborts the publish before the
+site is swapped.
 
 **Do not trust a 200 alone.** The site block ends with
 `try_files {path} {path}/ /index.html`, so a missing page returns the home page

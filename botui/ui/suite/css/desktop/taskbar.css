@@ -12,9 +12,9 @@
   /* Single source of truth for every layout rule that must clear the bar. */
   --taskbar-h: 30px;
   --gb-chrome-bottom: var(--taskbar-h);
-  --shell-bg: var(--glass-bg, color-mix(in srgb, var(--palette-141623) 68%, transparent));
-  --shell-border: var(--glass-border-color, color-mix(in srgb, var(--palette-ffffff) 12%, transparent));
-  --shell-shadow: 0 4px 24px color-mix(in srgb, var(--palette-000000) 30%, transparent);
+  --shell-bg: var(--glass-bg, color-mix(in srgb, var(--id-paper) 68%, transparent));
+  --shell-border: var(--glass-border-color, color-mix(in srgb, var(--id-line) 12%, transparent));
+  --shell-shadow: 0 4px 24px color-mix(in srgb, var(--id-overlay) 30%, transparent);
   --shell-radius: 18px;
   --shell-margin: 10px;
   --shell-blur: blur(24px) saturate(170%);
@@ -117,7 +117,7 @@
 }
 
 .toolbar-v15 .tray-btn:hover {
-  background: color-mix(in srgb, var(--palette-747a7c) 14%, transparent);
+  background: color-mix(in srgb, var(--id-fill) 14%, transparent);
   color: var(--text);
 }
 
@@ -139,7 +139,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: var(--accent, var(--primary));
+  background: var(--id-accent);
   /* The badge is a dot. gb-toasts.js writes the unread count into it; keep
      that text out of the visible label-content-name check (the dot is also
      aria-hidden), so the button's accessible name stays "Notifications". */
@@ -156,22 +156,22 @@
   height: 24px;
   padding: 0 8px;
   margin: 0;
-  background: color-mix(in srgb, var(--palette-747a7c) 10%, transparent);
+  background: color-mix(in srgb, var(--id-fill) 10%, transparent);
   border: 1px solid transparent;
   border-radius: 6px;
-  color: var(--muted, var(--text-secondary));
+  color: var(--id-muted, var(--text-secondary));
   width: 190px;
   transition: background 140ms ease, border-color 140ms ease;
 }
 
 .toolbar-v15 .taskbar-search:hover {
-  background: color-mix(in srgb, var(--palette-747a7c) 14%, transparent);
+  background: color-mix(in srgb, var(--id-fill) 14%, transparent);
 }
 
 .toolbar-v15 .taskbar-search:focus-within {
   background: var(--surface);
-  border-color: var(--accent, var(--primary));
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--palette-84d669) 18%, transparent);
+  border-color: var(--id-accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--id-accent) 18%, transparent);
 }
 
 .toolbar-v15 .taskbar-search svg {
@@ -192,7 +192,7 @@
 }
 
 .toolbar-v15 .taskbar-search input::placeholder {
-  color: var(--muted, var(--text-secondary));
+  color: var(--id-muted, var(--text-secondary));
 }
 
 /* ---------------------------------------- */
@@ -213,7 +213,7 @@
 }
 
 .toolbar-v15 .taskbar-dock-item:hover {
-  background: color-mix(in srgb, var(--palette-747a7c) 16%, transparent);
+  background: color-mix(in srgb, var(--id-fill) 16%, transparent);
 }
 
 .toolbar-v15 .taskbar-dock-item.active::after {
@@ -225,7 +225,7 @@
   width: 5px;
   height: 2px;
   border-radius: 2px;
-  background: var(--primary, var(--accent, var(--primary)));
+  background: var(--id-accent, var(--id-accent));
 }
 
 .toolbar-v15 .taskbar-dock-item svg {
@@ -294,7 +294,7 @@
 }
 
 #startBtn:hover {
-  background: color-mix(in srgb, var(--palette-747a7c) 16%, transparent);
+  background: color-mix(in srgb, var(--id-fill) 16%, transparent);
 }
 
 #startBtn svg {
@@ -306,11 +306,11 @@
 
 #startBtn:hover svg,
 .start-menu-open #startBtn svg {
-  stroke: var(--primary, var(--accent, var(--primary)));
+  stroke: var(--id-accent, var(--id-accent));
 }
 
 .start-menu-open #startBtn {
-  background: color-mix(in srgb, var(--palette-747a7c) 18%, transparent);
+  background: color-mix(in srgb, var(--id-fill) 18%, transparent);
 }
 
 /* ---------------------------------------- */

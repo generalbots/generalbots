@@ -1,12 +1,7 @@
 use super::*;
 
 pub(crate) fn decrypt_password(encrypted: &str) -> Result<String, String> {
-    general_purpose::STANDARD
-        .decode(encrypted)
-        .map_err(|e| format!("Decryption failed: {e}"))
-        .and_then(|bytes| {
-            String::from_utf8(bytes).map_err(|e| format!("UTF-8 conversion failed: {e}"))
-        })
+    crate::secret_box::open(encrypted)
 }
 
 #[cfg(feature = "mail")]

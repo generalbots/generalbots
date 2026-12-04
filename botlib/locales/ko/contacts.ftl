@@ -391,3 +391,12 @@ people-search-tags-placeholder = vip, 파트너, 리드
 # -----------------------------------------------------------------------------
 people-load-error-title = 연락처를 불러오지 못했습니다
 people-load-error-desc = 연락처 서비스가 응답하지 않았습니다. 연결을 확인한 후 다시 시도하세요.
+
+# -----------------------------------------------------------------------------
+# #3118 — filter-aware People export
+# -----------------------------------------------------------------------------
+people-export-csv = CSV 내보내기
+people-export-pack = 팩 내보내기 (ZIP)
+people-export-done = 연락처 { $count }개를 내보냈습니다
+people-export-failed = 내보내기 실패 (HTTP { $status })
+people-export-too-large = 이 내보내기에는 연락처가 { $count }개 있어 한도 { $max }를 초과합니다

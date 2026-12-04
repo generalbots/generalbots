@@ -121,7 +121,7 @@
             float.style.maxWidth = "90vw";
             var head = document.createElement("div");
             head.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:.5rem .75rem;border-bottom:1px solid var(--gb-border,var(--id-gray-100));font-weight:600";
-            head.innerHTML = '<span>' + esc(title || name) + "</span><button data-close style=\"border:none;background:none;cursor:pointer;font-size:1rem\">✕</button>";
+            head.innerHTML = '<span>' + esc(title || name) + "</span><button data-close aria-label=\"Close\" style=\"border:none;background:none;cursor:pointer;display:inline-flex\">" + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + "</button>";
             var content = document.createElement("div");
             content.style.padding = "0.75rem";
             float.appendChild(head);

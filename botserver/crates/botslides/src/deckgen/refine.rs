@@ -10,7 +10,6 @@ use super::parse::{parse_refinement, PromptBrief, Refinement};
 use super::spec::{sanitize_text, ChartKind, ChartSeriesSpec, ChartSpec, MAX_TITLE_CHARS};
 use crate::layouts::create_chart_slide;
 use crate::types::{Presentation, Slide, SlideElement};
-use crate::utils::theme_from_name;
 
 /// What one refinement command did.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,7 +98,9 @@ fn apply_chart(
     let title = heading_text(slide).unwrap_or_else(|| "By the numbers".to_string());
     let bullets = slide_bullets(slide);
     let notes = slide.notes.clone();
-    let theme = theme_from_name(&deck.theme.name);
+    // New content follows the palette the deck already carries: a refined chart
+    // in an identity-themed deck stays on the person's accent (#3169).
+    let theme = deck.theme.clone();
     let chart = chart_for(&title, brief, kind);
     let mut rebuilt = create_chart_slide(&theme, &chart);
     if let Some(element) = rebuilt.elements.get_mut(0) {
@@ -136,7 +137,7 @@ fn apply_regenerate(deck: &mut Presentation, slide_index: usize) -> Option<Strin
     } else {
         "content"
     };
-    let theme = theme_from_name(&deck.theme.name);
+    let theme = deck.theme.clone();
     let mut rebuilt = crate::storage::create_slide_with_layout(layout, &theme);
     if let Some(element) = rebuilt.elements.get_mut(0) {
         set_text(element, &title, "h2");
@@ -217,7 +218,7 @@ fn apply_delete(deck: &mut Presentation, slide_index: usize) -> Option<String> {
 }
 
 fn apply_add_slide(deck: &mut Presentation) -> Option<String> {
-    let theme = theme_from_name(&deck.theme.name);
+    let theme = deck.theme.clone();
     let mut slide = crate::storage::create_slide_with_layout("content", &theme);
     let index = deck.slides.len();
     if let Some(element) = slide.elements.get_mut(0) {

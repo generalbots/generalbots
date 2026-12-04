@@ -191,7 +191,7 @@ function openSalesContact(subject, detail) {
   document.getElementById('modal-title').textContent = gbT('cloud-store-contact-sales', 'Contact sales');
   document.getElementById('modal-body').innerHTML = `
     <p style="color:var(--muted);margin-bottom:.75rem">${gbT('cloud-store-sales-unavailable', 'This item cannot be purchased automatically yet. Our team can confirm availability and fulfillment.')}</p>
-    <div style="background:var(--bg3);border-radius:8px;padding:1rem;border:1px solid var(--border)">
+    <div style="background:var(--bg3);border-radius: var(--id-radius-sm);padding:1rem;border:1px solid var(--border)">
       <div style="font-size:.82rem;color:var(--text);font-weight:600;margin-bottom:.25rem">${esc(subject)}</div>
       <div style="font-size:.82rem;color:var(--muted);word-break:break-word">${esc(detail || '')}</div>
     </div>

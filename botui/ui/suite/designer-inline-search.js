@@ -7,7 +7,7 @@
                 panel.className = 'magic-panel visible';
                 panel.style.right = '300px';
                 panel.innerHTML = '<div class="magic-header"><span>Search Nodes</span><button class="magic-close" onclick="hideSearchPanel()">&times;</button></div>'
-                    + '<div style="padding:12px"><input type="text" id="node-search-input" placeholder="Search by type or content..." oninput="searchNodes(this.value)" style="width:100%;padding:8px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text)"></div>'
+                    + '<div style="padding:12px"><input type="text" id="node-search-input" placeholder="Search by type or content..." oninput="searchNodes(this.value)" style="width:100%;padding:8px;border:1px solid var(--border);border-radius: var(--id-radius-sm);background:var(--surface);color:var(--text)"></div>'
                     + '<div id="search-results" style="padding:0 12px 12px;max-height:300px;overflow-y:auto"></div>';
                 document.body.appendChild(panel);
             } else {
@@ -40,9 +40,9 @@
                 return;
             }
             results.innerHTML = found.map(function(node) {
-                return '<div style="padding:8px;border:1px solid var(--border);border-radius:4px;margin-bottom:6px;cursor:pointer;display:flex;justify-content:space-between;align-items:center" onclick="selectAndPan(\'' + node.id + '\')">'
+                return '<div style="padding:8px;border:1px solid var(--border);border-radius: var(--id-radius-sm);margin-bottom:6px;cursor:pointer;display:flex;justify-content:space-between;align-items:center" onclick="selectAndPan(\'' + node.id + '\')">'
                     + '<span><strong>' + node.type + '</strong> - ' + Object.values(node.fields).join(', ').substring(0, 60) + '</span>'
-                    + '<span style="color:var(--text-secondary);font-size:11px">(' + Math.round(node.x) + ',' + Math.round(node.y) + ')</span>'
+                    + '<span style="color:var(--text-secondary);font-size: var(--id-text-xs)">(' + Math.round(node.x) + ',' + Math.round(node.y) + ')</span>'
                     + '</div>';
             }).join('');
         }
@@ -136,9 +136,9 @@
                         return;
                     }
                     content.innerHTML = versions.map(function(v, i) {
-                        return '<div style="padding:8px;border:1px solid var(--border);border-radius:4px;margin-bottom:6px;cursor:pointer;display:flex;justify-content:space-between" onclick="restoreVersion(\'' + (v.id || i) + '\')">'
+                        return '<div style="padding:8px;border:1px solid var(--border);border-radius: var(--id-radius-sm);margin-bottom:6px;cursor:pointer;display:flex;justify-content:space-between" onclick="restoreVersion(\'' + (v.id || i) + '\')">'
                             + '<span>' + (v.label || 'Version ' + (versions.length - i)) + '</span>'
-                            + '<span style="color:var(--text-secondary);font-size:11px">' + (v.date || '') + '</span>'
+                            + '<span style="color:var(--text-secondary);font-size: var(--id-text-xs)">' + (v.date || '') + '</span>'
                             + '</div>';
                     }).join('');
                 } else {

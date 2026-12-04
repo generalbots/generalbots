@@ -25,7 +25,7 @@ use uuid::Uuid;
 use botschema::{bots, run_events};
 
 use crate::engine::templates::{self, MotionTemplate};
-use crate::engine::VideoEngine;
+use crate::engine::{ProjectScope, VideoEngine};
 use crate::models::*;
 use crate::requests::*;
 use crate::responses::*;
@@ -39,6 +39,7 @@ impl VideoEngine {
     /// step leaves neither a stray file nor a dangling run.
     pub async fn submit_image_to_video(
         &self,
+        scope: &ProjectScope,
         req: &ImageToVideoSubmitRequest,
         image: &ValidatedStillImage,
         cache: Option<&std::sync::Arc<redis::Client>>,
@@ -60,7 +61,7 @@ impl VideoEngine {
             });
         }
 
-        let project = self.resolve_project(req, template).await?;
+        let project = self.resolve_project(scope, req, template).await?;
         let export_id = Uuid::new_v4();
         let image_file = self.store_still_image(export_id, image)?;
 
@@ -101,6 +102,7 @@ impl VideoEngine {
             Err(e) => log::error!("image-to-video {export_id} could not reach the database: {e}"),
         }
 
+        let tenant = self.resolve_tenant_bot(&project).await;
         let job = ImageToVideoJob {
             export_id,
             project_id: project.id,
@@ -109,8 +111,10 @@ impl VideoEngine {
             duration_ms,
             image_file,
             estimated_cost_usd: templates::micros_to_usd(estimated_micro_usd),
-            bot_id: project.created_by.or(req.bot_id),
-            organization_id: project.organization_id.or(req.organization_id),
+            // Both tenant ids come from the verified project that was created
+            // or authorized from the caller's scope — never from the request.
+            bot_id: Some(tenant.bot_id),
+            organization_id: project.organization_id,
         };
 
         let payload = json!({
@@ -149,17 +153,21 @@ impl VideoEngine {
         })
     }
 
-    /// Reuses the caller's project when given, otherwise creates one sized to
-    /// the template's output.
+    /// Reuses a project the caller owns when given, otherwise creates one
+    /// stamped with the caller's verified scope, sized to the template's
+    /// output. An existing project is authorized through
+    /// [`VideoEngine::load_owned_project`], so a foreign id is refused exactly
+    /// like a missing one.
     async fn resolve_project(
         &self,
+        scope: &ProjectScope,
         req: &ImageToVideoSubmitRequest,
         template: &MotionTemplate,
     ) -> Result<VideoProject, ImageToVideoSubmitError> {
         if let Some(project_id) = req.project_id {
-            return video_projects::table
-                .find(project_id)
-                .first(&mut self.get_conn().map_err(database_error)?)
+            return self
+                .load_owned_project(scope, project_id)
+                .await
                 .map_err(|e| match e {
                     diesel::result::Error::NotFound => {
                         ImageToVideoSubmitError::InvalidRequest("Project not found".to_string())
@@ -177,8 +185,7 @@ impl VideoEngine {
             .unwrap_or_else(|| format!("{} clip", template.name));
 
         self.create_project(
-            req.organization_id,
-            req.bot_id,
+            scope,
             CreateProjectRequest {
                 name,
                 description: Some(template.description.clone()),
@@ -375,9 +382,12 @@ impl VideoEngine {
             }
         };
 
-        if let Some(bot_id) = project.created_by {
+        if let (Some(creator), Some(org_id)) = (project.created_by, project.organization_id) {
             if let Ok(bot) = bots::table
-                .find(bot_id)
+                .find(creator)
+                // The bot must belong to the project's org: a creator id can
+                // never resolve a bot from another tenant.
+                .filter(bots::org_id.eq(org_id))
                 .select(BotNameRow::as_select())
                 .first(&mut conn)
             {

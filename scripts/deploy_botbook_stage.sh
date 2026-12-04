@@ -12,21 +12,22 @@ grep -q 'General Bots Documentation' docs.generalbots.org.new/index.html
 test -f docs.generalbots.org.new/01-getting-started/overview.html
 test -n "$(find docs.generalbots.org.new -maxdepth 1 -name 'searchindex-*.js' -print -quit)"
 
-# The mdBook site owns its original paths again. Remove the import left by the
-# superseded MkDocs 301 layer; keep a /tmp backup and roll back if validation
-# fails — never reload a broken Caddy config.
+# BotBook 301 map (#3007). scripts/deploy_botbook.py pushes the generated
+# snippet and this run's helper beforehand; a publish without a map removes a
+# stale import and continues, while a map that exists must be imported — a
+# silently dropped import is what sent retired pages to the home page.
 CONFIG=/opt/gbo/conf/config
-if grep -q 'import /opt/gbo/conf/docs-redirects.caddy' "$CONFIG"; then
-    cp "$CONFIG" "/tmp/caddy-config.prev-$(date +%Y%m%d%H%M%S)"
-    sed -i '\#^[[:space:]]*import /opt/gbo/conf/docs-redirects\.caddy$#d' "$CONFIG"
-    if ! /opt/gbo/bin/caddy validate --adapter caddyfile --config "$CONFIG"; then
-        latest="$(ls -1t /tmp/caddy-config.prev-* 2>/dev/null | head -1 || true)"
-        if [ -n "$latest" ]; then cp "$latest" "$CONFIG"; fi
-        echo "botbook publish aborted: Caddy validation failed after redirect removal" >&2
-        exit 1
-    fi
-else
-    /opt/gbo/bin/caddy validate --adapter caddyfile --config "$CONFIG"
+BACKUP="/tmp/caddy-config.prev-$(date +%Y%m%d%H%M%S)"
+cp "$CONFIG" "$BACKUP"
+if ! bash /tmp/botbook-redirect-import.sh "$CONFIG" /tmp/docs-redirects.caddy; then
+    cp "$BACKUP" "$CONFIG"
+    echo "botbook publish aborted: redirect import failed; Caddy config restored" >&2
+    exit 1
+fi
+if ! /opt/gbo/bin/caddy validate --adapter caddyfile --config "$CONFIG"; then
+    cp "$BACKUP" "$CONFIG"
+    echo "botbook publish aborted: Caddy validation failed; config restored" >&2
+    exit 1
 fi
 rm -rf docs.generalbots.org.prev
 mv docs.generalbots.org docs.generalbots.org.prev

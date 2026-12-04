@@ -206,7 +206,13 @@ pub fn dump_all_component_logs(log_dir: &Path) {
         "email",
         "proxy",
         "dns",
-        "meeting",
+        // #3113 — the default install set also carries these; a boot failure
+        // dump that omits them hides the service that actually failed.
+        "meet",
+        "alm",
+        "alm-ci",
+        "timeseries_db",
+        "observability",
     ];
 
     for component in components {

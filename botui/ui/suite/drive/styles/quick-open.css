@@ -10,7 +10,7 @@
     align-items: flex-start;
     justify-content: center;
     padding: 12vh 16px 16px;
-    background: color-mix(in srgb, var(--palette-000000) 42%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 42%, transparent);
     backdrop-filter: blur(2px);
 }
 
@@ -25,26 +25,26 @@
     flex-direction: column;
     gap: 8px;
     padding: 12px;
-    border-radius: 12px;
-    background: var(--surface, var(--card-bg, var(--palette-ffffff)));
-    border: 1px solid var(--border-color, var(--border, color-mix(in srgb, var(--palette-808789) 28%, transparent)));
-    box-shadow: 0 24px 60px color-mix(in srgb, var(--palette-000000) 35%, transparent);
+    border-radius: var(--id-radius-control);
+    background: var(--surface, var(--card-bg, var(--id-surface-solid)));
+    border: 1px solid var(--border-color, var(--border, color-mix(in srgb, var(--id-line) 28%, transparent)));
+    box-shadow: 0 24px 60px color-mix(in srgb, var(--id-overlay) 35%, transparent);
 }
 
 .gb-quickopen-input {
     width: 100%;
     padding: 10px 12px;
-    font-size: var(--text-sm);
-    border-radius: 8px;
-    border: 1px solid var(--border-color, var(--border, color-mix(in srgb, var(--palette-808789) 35%, transparent)));
+    font-size: var(--id-text-sm);
+    border-radius: var(--id-radius-sm);
+    border: 1px solid var(--border-color, var(--border, color-mix(in srgb, var(--id-line) 35%, transparent)));
     background: var(--surface-hover, var(--surface, transparent));
     color: var(--text, inherit);
     outline: none;
 }
 
 .gb-quickopen-input:focus {
-    border-color: var(--accent, var(--primary, var(--palette-2563eb)));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, var(--palette-2563eb)) 22%, transparent);
+    border-color: var(--id-accent, var(--id-accent));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--id-accent) 22%, transparent);
 }
 
 .gb-quickopen-list {
@@ -61,8 +61,8 @@
 }
 
 .gb-quickopen-list::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--palette-808789) 45%, transparent);
-    border-radius: 6px;
+    background: color-mix(in srgb, var(--id-fill) 45%, transparent);
+    border-radius: var(--id-radius-sm);
 }
 
 .gb-quickopen-row {
@@ -77,7 +77,7 @@
     padding: 8px 10px;
     text-align: left;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--text, inherit);
     cursor: pointer;
@@ -86,12 +86,12 @@
 
 .gb-quickopen-row:hover,
 .gb-quickopen-row.active {
-    background: var(--surface-hover, color-mix(in srgb, var(--palette-808789) 14%, transparent));
+    background: var(--surface-hover, color-mix(in srgb, var(--id-fill) 14%, transparent));
 }
 
 .gb-quickopen-name {
     grid-area: name;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -101,7 +101,7 @@
 .gb-quickopen-path {
     grid-area: path;
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-6b7280));
+    color: var(--text-secondary, var(--id-muted));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -112,9 +112,9 @@
     font-size: var(--text-2xs);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--text-secondary, var(--palette-6b7280));
-    border: 1px solid var(--border-color, color-mix(in srgb, var(--palette-808789) 35%, transparent));
-    border-radius: 999px;
+    color: var(--text-secondary, var(--id-muted));
+    border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
+    border-radius: var(--id-radius-pill);
     padding: 2px 8px;
 }
 
@@ -123,5 +123,5 @@
     margin: 0;
     padding: 8px 10px;
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-6b7280));
+    color: var(--text-secondary, var(--id-muted));
 }

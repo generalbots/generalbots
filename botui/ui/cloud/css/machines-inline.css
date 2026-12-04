@@ -8,7 +8,7 @@
     .machines-hero-tag {
       display: inline-flex; align-items: center; gap: .4rem;
       font-size: .65rem; font-weight: 700; text-transform: uppercase; letter-spacing: .1em;
-      color: var(--accent); padding: .25rem .75rem; border-radius: 99px;
+      color: var(--accent); padding: .25rem .75rem; border-radius: var(--id-radius-pill);
       background: color-mix(in srgb, var(--palette-ec4899) 10%, transparent); border: 1px solid color-mix(in srgb, var(--palette-ec4899) 20%, transparent);
     }
     .machines-hero-title {
@@ -46,7 +46,7 @@
     .machine-tier-badge {
       position: absolute; top: -.45rem; right: .75rem;
       font-size: .58rem; font-weight: 700; text-transform: uppercase;
-      padding: .15rem .65rem; border-radius: 99px;
+      padding: .15rem .65rem; border-radius: var(--id-radius-pill);
       background: var(--accent); color: var(--palette-000000); letter-spacing: .06em;
     }
     .machine-tier-label {
@@ -76,7 +76,7 @@
     .machine-tier-specs li:last-child { border-bottom: none; }
     .machine-tier-specs li strong { color: var(--text); }
     .plan-cta {
-      margin-top: 1rem; padding: .6rem; border-radius: 8px;
+      margin-top: 1rem; padding: .6rem; border-radius: var(--id-radius-sm);
       font-size: .82rem; font-weight: 700; font-family: inherit;
       background: var(--bg3); color: var(--text); border: 1px solid var(--border);
       cursor: pointer; transition: all .15s;
@@ -100,7 +100,7 @@
     .tier-table .tier-chip {
       font-size: .6rem; font-weight: 700; letter-spacing: .07em;
       text-transform: uppercase; padding: .15rem .5rem;
-      border-radius: 99px; display: inline-block;
+      border-radius: var(--id-radius-pill); display: inline-block;
     }
     .tier-chip-entry  { background: color-mix(in srgb, var(--palette-ec4899) 10%, transparent); color: var(--accent); border: 1px solid color-mix(in srgb, var(--palette-ec4899) 20%, transparent); }
     .tier-chip-mid    { background: color-mix(in srgb, var(--palette-60a5fa) 10%, transparent); color: var(--palette-60a5fa);    border: 1px solid color-mix(in srgb, var(--palette-60a5fa) 20%, transparent); }

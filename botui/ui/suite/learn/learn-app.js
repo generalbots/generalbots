@@ -12,7 +12,7 @@ function showFeedback(msg,type){
     if(!el){
         el=document.createElement('div');
         el.id='la-feedback';
-        el.style.cssText='position:fixed;top:16px;right:16px;padding:10px 16px;border-radius:6px;font-size:13px;z-index:var(--z-system);transition:opacity .3s';
+        el.style.cssText='position:fixed;top:16px;right:16px;padding:10px 16px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);z-index:var(--z-system);transition:opacity .3s';
         el.setAttribute('aria-atomic','true');
         document.body.appendChild(el);
     }
@@ -50,15 +50,20 @@ function updateStats(){
     if(el4)el4.textContent=(progress.badges||[]).length;
 }
 
+function learnIcon(value, fallback, size){
+    var name=(value && window.GBIcons && window.GBIcons.names.indexOf(value)>=0)?value:fallback;
+    return window.GBIcons?window.GBIcons.html(name,size||16):'';
+}
+
 function renderCourses(){
     var grid=document.getElementById('la-courses-grid');
     if(!grid)return;
-    if(courses.length===0){grid.innerHTML='<div class="learn-app-empty" role="status" aria-live="polite"><div class="learn-app-empty-icon" aria-hidden="true">📚</div><h3>No Courses Available</h3><p>Check back later for new content</p></div>';return}
+    if(courses.length===0){grid.innerHTML='<div class="learn-app-empty" role="status" aria-live="polite"><div class="learn-app-empty-icon" aria-hidden="true">'+learnIcon(null,'book',34)+'</div><h3>No Courses Available</h3><p>Check back later for new content</p></div>';return}
     grid.innerHTML=courses.map(function(c){
         var diffClass=c.difficulty==='beginner'?'beginner':c.difficulty==='advanced'?'advanced':'intermediate';
         var pct=c.progress!=null?c.progress:0;
         return '<div class="learn-app-card" onclick="window._learnApp.previewCourse(\''+c.id+'\')">'
-            +'<div class="learn-app-card-header"><span class="learn-app-card-icon">'+(c.icon||'📚')+'</span><span class="learn-app-card-title">'+(c.title||'')+'</span><span class="learn-app-badge '+diffClass+'">'+(c.difficulty||'')+'</span></div>'
+            +'<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">'+learnIcon(c.icon,'book',18)+'</span><span class="learn-app-card-title">'+(c.title||'')+'</span><span class="learn-app-badge '+diffClass+'">'+(c.difficulty||'')+'</span></div>'
             +'<div class="learn-app-card-desc">'+(c.description||'')+'</div>'
             +'<div class="learn-app-card-meta"><span>'+(c.duration||'')+'</span><span>'+(c.lessons||0)+' lessons</span><span>'+(c.enrolled||0)+' enrolled</span></div>'
             +(pct>0?'<div class="learn-app-progress"><div class="learn-app-progress-fill" style="width:'+pct+'%"></div></div>':'')
@@ -70,14 +75,14 @@ function renderCourses(){
 function renderCertifications(){
     var grid=document.getElementById('la-certs-grid');
     if(!grid)return;
-    if(certifications.length===0){grid.innerHTML='<div class="learn-app-empty" role="status" aria-live="polite"><div class="learn-app-empty-icon" aria-hidden="true">🏆</div><h3>No Certifications</h3><p>Complete courses to earn certifications</p></div>';return}
+    if(certifications.length===0){grid.innerHTML='<div class="learn-app-empty" role="status" aria-live="polite"><div class="learn-app-empty-icon" aria-hidden="true">'+learnIcon(null,'trophy',34)+'</div><h3>No Certifications</h3><p>Complete courses to earn certifications</p></div>';return}
     grid.innerHTML=certifications.map(function(c){
         var isEarned=c.earned===true;
         return '<div class="learn-app-card">'
-            +'<div class="learn-app-card-header"><span class="learn-app-card-icon">'+(isEarned?'🏆':'📋')+'</span><span class="learn-app-card-title">'+(c.name||'')+'</span><span class="learn-app-badge '+(isEarned?'earned':'available')+'">'+(isEarned?'Earned':'Available')+'</span></div>'
+            +'<div class="learn-app-card-header"><span class="learn-app-card-icon" aria-hidden="true">'+learnIcon(null,isEarned?'trophy':'clipboard',18)+'</span><span class="learn-app-card-title">'+(c.name||'')+'</span><span class="learn-app-badge '+(isEarned?'earned':'available')+'">'+(isEarned?'Earned':'Available')+'</span></div>'
             +'<div class="learn-app-card-desc">'+(c.description||'')+'</div>'
-            +'<div class="learn-app-checklist">'+(c.requirements||[]).map(function(r){return '<div class="learn-app-check '+(r.completed?'done':'pending')+'"><span>'+(r.completed?'✅':'⬜')+'</span><span>'+(r.text||'')+'</span></div>'}).join('')+'</div>'
-            +(isEarned?'<div style="margin-top:8px;font-size:12px;color:var(--text-secondary,var(--palette-94a3b8))">Earned: '+(c.earned_date||'')+'</div>':'')
+            +'<div class="learn-app-checklist">'+(c.requirements||[]).map(function(r){return '<div class="learn-app-check '+(r.completed?'done':'pending')+'"><span aria-hidden="true">'+learnIcon(null,r.completed?'checkSquare':'square',15)+'</span><span>'+(r.text||'')+'</span></div>'}).join('')+'</div>'
+            +(isEarned?'<div style="margin-top:8px;font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">Earned: '+(c.earned_date||'')+'</div>':'')
             +'</div>';
     }).join('');
 }
@@ -94,7 +99,7 @@ function renderProgress(){
             {label:'Avg Session',value:(progress.avg_session||0)+' min'}
         ];
         statsList.innerHTML=stats.map(function(s){
-            return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-color,#334155);font-size:13px"><span style="color:var(--text-secondary,var(--palette-94a3b8))">'+s.label+'</span><span style="font-weight:600">'+s.value+'</span></div>';
+            return '<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-color,#334155);font-size: var(--id-text-xs)"><span style="color:var(--text-secondary,var(--id-muted))">'+s.label+'</span><span style="font-weight:600">'+s.value+'</span></div>';
         }).join('');
     }
     var badgesGrid=document.getElementById('la-badges-grid');
@@ -102,7 +107,7 @@ function renderProgress(){
         var badges=progress.badges||[];
         if(badges.length===0){badgesGrid.innerHTML='<div class="learn-app-empty" role="status" aria-live="polite" style="grid-column:1/-1"><p>No badges earned yet</p></div>';return}
         badgesGrid.innerHTML=badges.map(function(b){
-            return '<div class="learn-app-badge-item"><div class="learn-app-badge-icon">'+(b.icon||'🏅')+'</div><div class="learn-app-badge-name">'+(b.name||'')+'</div><div class="learn-app-badge-date">'+(b.date||'')+'</div></div>';
+            return '<div class="learn-app-badge-item"><div class="learn-app-badge-icon" aria-hidden="true">'+learnIcon(b.icon,'trophy',20)+'</div><div class="learn-app-badge-name">'+(b.name||'')+'</div><div class="learn-app-badge-date">'+(b.date||'')+'</div></div>';
         }).join('');
     }
 }
@@ -129,9 +134,9 @@ function previewCourse(courseId){
     var body=document.getElementById('la-preview-body');
     if(title)title.textContent=selectedCourse.title||'Course Preview';
     if(body){
-        body.innerHTML='<div style="margin-bottom:16px"><span class="learn-app-badge '+(selectedCourse.difficulty||'beginner')+'">'+(selectedCourse.difficulty||'beginner')+'</span> <span style="margin-left:8px;font-size:13px;color:var(--text-secondary,var(--palette-94a3b8))">'+(selectedCourse.duration||'')+' | '+(selectedCourse.lessons||0)+' lessons</span></div>'
-            +'<p style="font-size:14px;line-height:1.6;color:var(--text-secondary,var(--palette-94a3b8))">'+(selectedCourse.description||'')+'</p>'
-            +(selectedCourse.features?'<div style="margin-top:16px"><h4 style="font-size:13px;font-weight:600;margin:0 0 8px 0">Features</h4><div style="display:flex;flex-direction:column;gap:4px">'+(selectedCourse.features||[]).map(function(f){return '<div style="font-size:13px;color:var(--text-secondary,var(--palette-94a3b8))">✅ '+f+'</div>'}).join('')+'</div></div>':'');
+        body.innerHTML='<div style="margin-bottom:16px"><span class="learn-app-badge '+(selectedCourse.difficulty||'beginner')+'">'+(selectedCourse.difficulty||'beginner')+'</span> <span style="margin-left:8px;font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">'+(selectedCourse.duration||'')+' | '+(selectedCourse.lessons||0)+' lessons</span></div>'
+            +'<p style="font-size: var(--id-text-sm);line-height:1.6;color:var(--text-secondary,var(--id-muted))">'+(selectedCourse.description||'')+'</p>'
+            +(selectedCourse.features?'<div style="margin-top:16px"><h4 style="font-size: var(--id-text-xs);font-weight:600;margin:0 0 8px 0">Features</h4><div style="display:flex;flex-direction:column;gap:4px">'+(selectedCourse.features||[]).map(function(f){return '<div style="font-size: var(--id-text-xs);color:var(--text-secondary,var(--id-muted))">'+learnIcon(null,'check',13)+' '+f+'</div>'}).join('')+'</div></div>':'');
     }
     showModal('la-preview-modal');
 }

@@ -79,7 +79,7 @@
 /* Panels ---------------------------------------------------------------- */
 .ops-panel {
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg-secondary);
     padding: 1rem;
     margin-bottom: 1rem;
@@ -147,7 +147,7 @@
     min-width: 110px;
     padding: 0.6rem 0.75rem;
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg-tertiary);
 }
 
@@ -210,15 +210,15 @@
 
 /* Severity -------------------------------------------------------------- */
 .ops-ok {
-    color: var(--palette-10b981);
+    color: var(--id-accent-text);
 }
 
 .ops-warn {
-    color: var(--palette-f59e0b);
+    color: var(--id-warn-text);
 }
 
 .ops-page {
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .ops-nodata {
@@ -227,16 +227,16 @@
 
 .ops-status {
     padding: 0.1rem 0.4rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
 }
 
 .ops-status.ops-ok {
-    background: color-mix(in srgb, var(--palette-10b981) 12%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 12%, transparent);
 }
 
 .ops-status.ops-warn {
-    background: color-mix(in srgb, var(--palette-f59e0b) 12%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 12%, transparent);
 }
 
 .ops-status.ops-page {
@@ -244,7 +244,7 @@
 }
 
 .ops-status.ops-nodata {
-    background: color-mix(in srgb, var(--palette-94a3b8) 12%, transparent);
+    background: color-mix(in srgb, var(--id-fill) 12%, transparent);
 }
 
 /* Share bar ------------------------------------------------------------- */
@@ -284,13 +284,13 @@
 }
 
 .ops-deploy-line {
-    stroke: var(--palette-8b5cf6);
+    stroke: var(--id-accent);
     stroke-width: 1;
     stroke-dasharray: 3 3;
 }
 
 .ops-deploy-label {
-    fill: var(--palette-8b5cf6);
+    fill: var(--id-accent);
     font-size: var(--text-2xs);
 }
 

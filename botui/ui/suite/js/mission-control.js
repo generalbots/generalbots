@@ -19,7 +19,7 @@ const MissionControl = (() => {
       <div class="mc-header">
         <h2>Mission Control</h2>
         <div class="mc-desktops"></div>
-        <button class="mc-close" title="Close (Esc)">✕</button>
+        <button class="mc-close" title="Close (Esc)">${(window.GBIcons ? window.GBIcons.html("close", 16) : "")}</button>
       </div>
       <div class="mc-windows" id="mc-windows"></div>
     `;
@@ -67,7 +67,7 @@ const MissionControl = (() => {
     if (!wins.length) { container.innerHTML = "<p class='mc-empty'>No open windows.</p>"; return; }
     container.innerHTML = wins.map((w) => `
       <div class="mc-window" data-id="${w.id}">
-        <div class="mc-window-preview">${w.icon || "📄"}</div>
+        <div class="mc-window-preview">${w.icon || (window.GBIcons ? window.GBIcons.html("file", 22) : "")}</div>
         <div class="mc-window-title">${escapeHtml(w.title || w.id)}</div>
       </div>
     `).join("");

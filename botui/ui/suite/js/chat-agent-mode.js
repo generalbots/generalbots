@@ -286,7 +286,7 @@
         block.className = "thought-process";
         block.innerHTML =
             '<button class="thought-process-header">' +
-            '<span class="thought-process-toggle">▶</span>' +
+            '<span class="thought-process-toggle" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("chevronRight", 14) : "") + '</span>' +
             '<span>Thought Process</span>' +
             "</button>" +
             '<div class="thought-process-body">' + escapeForHtml(content) + "</div>";
@@ -333,13 +333,13 @@
         list.className = "agent-todo-list";
 
         var headerHtml = '<div class="agent-todo-header">' +
-            '<span>📋 Todos</span>' +
+            '<span>' + (window.GBIcons ? window.GBIcons.html("clipboard", 14) : "") + ' Todos</span>' +
             '<span class="agent-todo-count">' + todos.length + "</span>" +
             "</div>";
 
         var itemsHtml = todos.map(function (todo) {
             var doneClass = todo.done ? " done" : "";
-            var checkMark = todo.done ? "✓" : "";
+            var checkMark = todo.done && window.GBIcons ? window.GBIcons.html("check", 13) : "";
             return '<div class="agent-todo-item' + doneClass + '">' +
                 '<span class="agent-todo-check">' + checkMark + "</span>" +
                 '<span>' + escapeForHtml(todo.text) + "</span>" +

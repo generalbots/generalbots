@@ -114,7 +114,7 @@ Store credentials in Vault:
                     ip, ip, ip
                 )
             }
-            "meeting" => {
+            "meet" => {
                 format!(
                     r"LiveKit Meeting Server:
   WebSocket: ws://{}:7880

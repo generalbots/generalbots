@@ -80,9 +80,11 @@
   --neon-magenta:   var(--palette-ec4899);
   --neon-violet:    var(--palette-a855f7);
 
-  /* Radii / layout (non-colour, unchanged) */
-  --radius:    14px;
-  --radius-sm: 10px;
+  /* Radii / layout — --radius is the theme's base-radius scalar (the classic
+     suite contract, public/themes/default.css:38). The identity radius steps
+     and the cloud --radius-sm both derive from it (DESIGN-SYSTEM.md §2.6). */
+  --radius:    0.75rem;
+  --radius-sm: var(--id-radius-sm);
   --nav-w:     240px;
 }
 
@@ -147,7 +149,7 @@ img {
 
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -203,7 +205,7 @@ img {
 
 .mgmt-sidebar::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
 }
 
 /* --- Logo --- */

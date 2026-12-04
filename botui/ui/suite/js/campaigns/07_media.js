@@ -148,9 +148,9 @@ window.CampStudio.media = {
       return '<div class="studio-media-item">' +
         '<img src="' + u + '" alt="generated" loading="lazy">' +
         '<div class="studio-media-actions">' +
-        '<button type="button" class="studio-var-btn" title="Use in email body" onclick="window.CampStudio.media.useInEmail(\'' + u + '\')">📧</button>' +
-        '<button type="button" class="studio-var-btn" title="Regenerate" onclick="window.CampStudio.media.regenerate(\'' + u + '\')">🔄</button>' +
-        '<button type="button" class="studio-var-btn" title="Remove" onclick="window.CampStudio.media.remove(\'' + u + '\')">✕</button>' +
+        '<button type="button" class="studio-var-btn" title="Use in email body" onclick="window.CampStudio.media.useInEmail(\'' + u + '\')">' + (window.GBIcons ? window.GBIcons.html("mail", 14) : "") + '</button>' +
+        '<button type="button" class="studio-var-btn" title="Regenerate" onclick="window.CampStudio.media.regenerate(\'' + u + '\')">' + (window.GBIcons ? window.GBIcons.html("refresh", 14) : "") + '</button>' +
+        '<button type="button" class="studio-var-btn" title="Remove" onclick="window.CampStudio.media.remove(\'' + u + '\')">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' +
         "</div></div>";
     }).join("");
   },

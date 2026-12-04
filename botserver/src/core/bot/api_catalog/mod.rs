@@ -275,12 +275,15 @@ mod execute_command;
 mod execute_integrations;
 mod find_api_entries;
 mod is_api_call_trigger;
+mod list_catalog;
 mod list_people;
 mod mail_send;
 mod migration_verbs;
+mod platform_routes;
 mod sheet_verbs;
 #[cfg(feature = "sources")]
 mod skills;
+mod translation_verbs;
 // The installed-skill listing is the fallback used only when the source-backed
 // `skills.list`/`skills.find` verbs are not compiled in (#2153 warnings).
 #[cfg(not(feature = "sources"))]
@@ -294,8 +297,10 @@ use find_api_entries::*;
 pub use is_api_call_trigger::*;
 use list_people::*;
 use migration_verbs::*;
+use platform_routes::*;
 #[cfg(not(feature = "sources"))]
 use skills_list::*;
+use translation_verbs::*;
 
 #[cfg(test)]
 mod route_contract_tests {

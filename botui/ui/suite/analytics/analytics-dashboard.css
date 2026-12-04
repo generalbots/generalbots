@@ -8,7 +8,7 @@
 .chart-btn.active {
     background: var(--accent-color);
     border-color: var(--accent-color);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .chart-container {
@@ -32,7 +32,7 @@
 .analytics-chat-panel {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -95,13 +95,13 @@
 
 .chat-message.user .message-avatar {
     background: var(--accent-color);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .message-content {
     padding: 0.75rem 1rem;
     background: var(--bg-primary);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     font-size: 0.875rem;
     color: var(--text-primary);
     line-height: 1.5;
@@ -109,7 +109,7 @@
 
 .chat-message.user .message-content {
     background: var(--accent-color);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .message-content p {
@@ -130,7 +130,7 @@
     padding: 0.5rem 0.75rem;
     margin: 0.25rem 0;
     background: var(--bg-tertiary);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     transition: all 0.2s;
     font-size: 0.8125rem;
@@ -153,7 +153,7 @@
     padding: 0.625rem 1rem;
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     color: var(--text-primary);
     font-size: 0.875rem;
 }
@@ -174,7 +174,7 @@
     background: var(--accent-color);
     border: none;
     border-radius: 50%;
-    color: white;
+    color: var(--id-on-accent);
     cursor: pointer;
     transition: all 0.2s;
 }
@@ -189,7 +189,7 @@
     margin-top: 0.5rem;
     padding: 0.5rem;
     background: var(--bg-tertiary);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
 }
 
 .metric-result {
@@ -201,8 +201,8 @@
     margin-top: 0.5rem;
     padding: 0.5rem;
     background: color-mix(in srgb, var(--id-success) 10%, transparent);
-    border-left: 3px solid var(--palette-22c55e);
-    border-radius: 4px;
+    border-left: 3px solid var(--id-success-line);
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
 }
 

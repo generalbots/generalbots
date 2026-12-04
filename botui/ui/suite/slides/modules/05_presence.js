@@ -81,10 +81,16 @@
     typings.set(userId, { pill: pill, elementId: elementId });
   }
 
+  /* Fallback cursor colour: the active identity accent, never a fixed blue. */
+  function presenceColor() {
+    const T = window.GBIdentityTokens;
+    return T && typeof T.color === "function" ? T.color("accent") || "currentColor" : "currentColor";
+  }
+
   window.SlidesPresence = {
     cursor: function (msg) {
       if (!msg || !msg.element_id) { if (msg) removeCursor(msg.user_id); return; }
-      showCursor(msg.user_id, msg.user_name || "User", msg.user_color || "#3b82f6", msg.element_id, msg.slide_index);
+      showCursor(msg.user_id, msg.user_name || "User", msg.user_color || presenceColor(), msg.element_id, msg.slide_index);
     },
 
     selection: function (msg) {
@@ -92,12 +98,12 @@
       const ids = Array.isArray(msg.data.element_ids) ? msg.data.element_ids : [];
       if (!ids.length) { removeCursor(msg.user_id); return; }
       // Single-select canvas: anchor on the first selected element.
-      showCursor(msg.user_id, msg.user_name || "User", msg.user_color || "#3b82f6", ids[0], msg.slide_index);
+      showCursor(msg.user_id, msg.user_name || "User", msg.user_color || presenceColor(), ids[0], msg.slide_index);
     },
 
     typing: function (msg) {
       if (!msg || !msg.element_id) return;
-      showTyping(msg.user_id, msg.user_name || "User", msg.user_color || "#3b82f6", msg.element_id);
+      showTyping(msg.user_id, msg.user_name || "User", msg.user_color || presenceColor(), msg.element_id);
     },
 
     clearTyping: clearTyping,

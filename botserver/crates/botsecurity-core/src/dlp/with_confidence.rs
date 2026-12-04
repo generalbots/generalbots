@@ -1,12 +1,7 @@
 use super::*;
 
 impl DlpMatch {
-    pub fn new(
-        data_type: SensitiveDataType,
-        matched_text: &str,
-        start: usize,
-        end: usize,
-    ) -> Self {
+    pub fn new(data_type: SensitiveDataType, matched_text: &str, start: usize, end: usize) -> Self {
         Self {
             data_type,
             matched_text: matched_text.to_string(),

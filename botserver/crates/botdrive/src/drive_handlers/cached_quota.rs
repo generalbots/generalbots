@@ -86,68 +86,16 @@ pub(super) fn resolve_bucket<'a>(
 /// Buckets the caller is entitled to address: their personal user- bucket,
 /// the instance default bucket, and one {slug}.gborg per org they belong to
 /// (via user_organizations or the signup-derived crm_contacts binding).
+///
+/// Delegates to [`crate::tenant_access`], the single tenant gate shared with
+/// the feature crates that read Drive objects directly (#3172/#3173/#3174).
 pub(super) fn allowed_buckets_for(state: &AppState, user: &AuthenticatedUser) -> Vec<String> {
-    let uid = get_user_id(user);
-    let mut allowed = vec![user_scope::get_user_bucket(&uid), state.bucket_name.clone()];
-    if let Some(email) = user.email.as_deref().filter(|e| !e.is_empty()) {
-        if let Ok(mut conn) = state.conn.get() {
-            #[derive(diesel::QueryableByName)]
-            struct SlugRow {
-                #[diesel(sql_type = diesel::sql_types::Text)]
-                slug: String,
-                #[diesel(sql_type = diesel::sql_types::Text)]
-                org_id: String,
-            }
-            let rows: Result<Vec<SlugRow>, _> = diesel::sql_query(
-                "SELECT o.slug AS slug, o.org_id::text AS org_id FROM user_organizations uo \
-                 JOIN organizations o ON o.org_id = uo.org_id \
-                 JOIN users u ON u.id = uo.user_id \
-                 WHERE lower(u.email) = lower($1) \
-                 UNION \
-                 SELECT o.slug AS slug, o.org_id::text AS org_id FROM crm_contacts c \
-                 JOIN branches br ON br.id = c.branch_id \
-                 JOIN organizations o ON o.org_id = br.org_id \
-                 WHERE lower(c.email) = lower($1)",
-            )
-            .bind::<diesel::sql_types::Text, _>(email)
-            .load(&mut conn);
-            match rows {
-                Ok(rows) => {
-                    for r in rows {
-                        // Org workspace bucket: `{tenant}.gborg` — the bucket
-                        // every bot of that org actually resolves to. An org
-                        // bot owns no standalone `{bot}.gbai` bucket, so
-                        // nothing is granted on the bot name alone. The org
-                        // slug may carry the legacy `-org` suffix (cristo-org),
-                        // which is a DB alias and never part of the bucket name.
-                        allowed.push(botbasic_core::utils::org_drive_bucket(&r.slug));
-                        let bot_rows: Result<Vec<BotName>, _> = diesel::sql_query(
-                            "SELECT b.name AS name FROM bots b WHERE b.org_id = $1::uuid",
-                        )
-                        .bind::<diesel::sql_types::Text, _>(&r.org_id)
-                        .load(&mut conn);
-                        if let Ok(bots) = bot_rows {
-                            for b in bots {
-                                // Grant each bot the bucket its row resolves
-                                // to. A standalone bot keeps its own
-                                // `{bot}.gbai`; an org bot resolves back to the
-                                // `.gborg` bucket already granted above.
-                                let bucket = botbasic_core::utils::bot_drive_location_for_name(
-                                    &mut conn, &b.name,
-                                )
-                                .bucket;
-                                allowed.push(bucket);
-                            }
-                        }
-                    }
-                }
-                Err(e) => {
-                    warn!("drive: membership lookup failed for {email}: {e}");
-                }
-            }
-        }
-    }
-    allowed
+    crate::tenant_access::allowed_buckets(
+        &state.conn,
+        &get_user_id(user),
+        user.email.as_deref(),
+        &state.bucket_name,
+    )
 }
 /// Effective user-scope id: admins may address another user's scope
 /// (support tooling); everyone else is pinned to their own identity so a
@@ -289,35 +237,12 @@ pub(super) fn is_admin_user(user: &AuthenticatedUser) -> bool {
 /// admins are modeled, so treating them as platform admins let e.g.
 /// contato@sentient read pragmatismo's buckets.
 pub(super) fn is_platform_admin(state: &AppState, user: &AuthenticatedUser) -> bool {
-    if user.is_super_admin() {
-        return true;
-    }
-    let email = match user.email.as_deref().filter(|e| !e.is_empty()) {
-        Some(e) => e,
-        None => return false,
-    };
-    let mut conn = match state.conn.get() {
-        Ok(c) => c,
-        Err(e) => {
-            warn!("drive: platform-admin check skipped (DB pool error): {e}");
-            return false;
-        }
-    };
-    #[derive(diesel::QueryableByName)]
-    struct CountRow {
-        #[diesel(sql_type = BigInt)]
-        count: i64,
-    }
-    diesel::sql_query(
-        "SELECT COUNT(*) AS count FROM user_organizations uo \
-         JOIN organizations o ON o.org_id = uo.org_id \
-         JOIN users u ON u.id = uo.user_id \
-         WHERE lower(u.email) = lower($1) AND o.slug = 'default'",
+    crate::tenant_access::is_platform_admin(
+        &state.conn,
+        &get_user_id(user),
+        user.email.as_deref(),
+        user.is_super_admin(),
     )
-    .bind::<Text, _>(email)
-    .get_result::<CountRow>(&mut conn)
-    .map(|r| r.count > 0)
-    .unwrap_or(false)
 }
 /// Bytes the person sees as used. Deleted files wait under `.trash/` until the
 /// retention purge removes them; they no longer count as the person's files.

@@ -3,8 +3,8 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: var(--bg, var(--palette-f7f8fa));
-    color: var(--text, var(--palette-1f2430));
+    background: var(--bg, var(--id-paper));
+    color: var(--text, var(--id-ink));
 }
 .gb-notes .notes-toolbar {
     display: flex;
@@ -17,9 +17,9 @@
     background: var(--warning);
     color: var(--id-surface-solid);
     border: none;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 8px 16px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 600;
     cursor: pointer;
 }
@@ -34,7 +34,7 @@
     align-content: start;
 }
 .gb-notes .note-card {
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     padding: 12px;
     box-shadow: 0 3px 10px color-mix(in srgb, var(--id-ink) 12%, transparent);
     display: flex;
@@ -47,9 +47,9 @@
     outline: none;
     background: transparent;
     resize: none;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     line-height: 1.5;
-    color: var(--palette-1f2430);
+    color: var(--id-ink);
     min-height: 80px;
 }
 .gb-notes .note-card-footer {
@@ -64,7 +64,7 @@
     border: none;
     color: color-mix(in srgb, var(--id-ink) 55%, transparent);
     cursor: pointer;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 .gb-notes .note-del:hover { color: var(--error); }
 .gb-notes .notes-empty {

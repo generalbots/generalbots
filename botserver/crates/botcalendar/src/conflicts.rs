@@ -16,7 +16,8 @@ pub struct ConflictCheckResponse {
 }
 
 pub async fn check_conflicts_api(
-    State(state): State<Arc<DbPool>>, headers: axum::http::HeaderMap,
+    State(state): State<Arc<DbPool>>,
+    headers: axum::http::HeaderMap,
     Json(req): Json<ConflictCheckRequest>,
 ) -> Result<Json<ConflictCheckResponse>, StatusCode> {
     let pool = state.clone();
@@ -37,8 +38,7 @@ pub async fn check_conflicts_api(
             req.exclude_event_id,
         )
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        let events: Vec<CalendarEvent> =
-            records.into_iter().map(record_to_event).collect();
+        let events: Vec<CalendarEvent> = records.into_iter().map(record_to_event).collect();
         Ok::<_, StatusCode>(events)
     })
     .await

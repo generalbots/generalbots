@@ -9,7 +9,7 @@
 }
 
 .billing-header h1 {
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     font-weight: 600;
     margin: 0 0 8px 0;
     color: var(--text-primary);
@@ -30,7 +30,7 @@
 .billing-card {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 24px;
 }
 
@@ -42,7 +42,7 @@
 }
 
 .card-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
     color: var(--text-primary);
@@ -50,7 +50,7 @@
 
 .plan-badge {
     padding: 4px 12px;
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
@@ -58,7 +58,7 @@
 
 .plan-badge.pro {
     background: var(--accent-color);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 .plan-price {
@@ -72,7 +72,7 @@
 }
 
 .plan-price .period {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     color: var(--text-secondary);
 }
 
@@ -95,13 +95,13 @@
 .plan-renewal {
     padding: 16px;
     background: var(--bg-secondary);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     margin-bottom: 20px;
 }
 
 .renewal-label {
     color: var(--text-secondary);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .renewal-date {
@@ -131,26 +131,26 @@
 
 .usage-label {
     color: var(--text-secondary);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .usage-value {
     color: var(--text-primary);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
 }
 
 .usage-bar {
     height: 8px;
     background: var(--bg-secondary);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
 .usage-fill {
     height: 100%;
     background: var(--accent-color);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
 }
 
@@ -168,7 +168,7 @@
     gap: 16px;
     padding: 16px;
     background: var(--bg-secondary);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 2px solid transparent;
 }
 
@@ -199,8 +199,8 @@
     font-size: var(--text-2xs);
     padding: 4px 8px;
     background: var(--accent-color);
-    color: white;
-    border-radius: 4px;
+    color: var(--id-on-accent);
+    border-radius: var(--id-radius-sm);
 }
 
 .address-content p {
@@ -216,7 +216,7 @@
 .billing-section {
     background: var(--card-bg);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 24px;
 }
 
@@ -228,7 +228,7 @@
 }
 
 .section-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
     color: var(--text-primary);
@@ -265,7 +265,7 @@
 .status-badge {
     display: inline-block;
     padding: 4px 12px;
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     font-size: var(--text-2xs);
     font-weight: 500;
 }
@@ -295,7 +295,7 @@
     background: var(--bg-secondary);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     font-weight: 500;
     cursor: pointer;
     transition: background 0.2s;
@@ -313,7 +313,7 @@
     background: var(--danger-color);
     color: white;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     font-weight: 500;
     cursor: pointer;
 }
@@ -326,7 +326,7 @@
     height: 32px;
     background: none;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     color: var(--text-secondary);
     transition: background 0.2s;
@@ -340,7 +340,7 @@
 .billing-modal {
     padding: 0;
     border: none;
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     max-width: 800px;
     width: 90%;
     background: var(--card-bg);
@@ -348,7 +348,7 @@
 }
 
 .billing-modal::backdrop {
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
 }
 
 .modal-header {
@@ -361,7 +361,7 @@
 
 .modal-header h2 {
     margin: 0;
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     color: var(--text-primary);
 }
 
@@ -371,7 +371,7 @@
     cursor: pointer;
     color: var(--text-secondary);
     padding: 4px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
 <div class="gb-state gb-state-loading"><span class="gb-state-msg">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg">Service unavailable</span></div>
 @media (prefers-reduced-motion: reduce) {

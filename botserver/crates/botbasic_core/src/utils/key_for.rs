@@ -1,11 +1,6 @@
 use super::*;
 
 impl BotDriveLocation {
-    /// Full S3 key for a Drive-relative path such as `media/2026/10/a.mp4`.
-    pub fn key_for(&self, path: &str) -> String {
-        format!("{}{}", self.key_prefix, path.trim_start_matches('/'))
-    }
-
     /// Bucket plus the bot's Drive directory, i.e. what a LIST must target to
     /// enumerate this bot's files.
     pub fn drive_prefix(&self) -> String {

@@ -17,16 +17,16 @@
                 width: 36px;
                 height: 36px;
                 border-radius: 50%;
-                background: var(--surface-hover, var(--palette-334155));
+                background: var(--surface-hover, var(--id-fill));
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: var(--text-sm);
+                font-size: var(--id-text-sm);
                 flex-shrink: 0;
             }
 
             .message.bot .message-avatar {
-                background: linear-gradient(135deg, var(--palette-667eea) 0%, var(--palette-764ba2) 100%);
+                background: linear-gradient(135deg, var(--id-accent) 0%, var(--id-accent) 100%);
             }
 
             .message-content {
@@ -37,27 +37,27 @@
 
             .message-bubble {
                 padding: 12px 16px;
-                border-radius: 16px;
-                background: var(--surface-hover, var(--palette-334155));
+                border-radius: var(--id-radius-panel);
+                background: var(--surface-hover, var(--id-fill));
                 max-width: 100%;
             }
 
             .message.customer .message-bubble {
-                background: var(--surface-hover, var(--palette-334155));
+                background: var(--surface-hover, var(--id-fill));
             }
 
             .message.attendant .message-bubble {
-                background: var(--primary, var(--palette-3b82f6));
-                color: white;
+                background: var(--id-accent);
+                color: var(--id-on-accent);
             }
 
             .message.bot .message-bubble {
                 background: linear-gradient(
                     135deg,
-                    color-mix(in srgb, var(--palette-667eea) 20%, transparent),
-                    color-mix(in srgb, var(--palette-764ba2) 20%, transparent)
+                    color-mix(in srgb, var(--id-accent) 20%, transparent),
+                    color-mix(in srgb, var(--id-accent) 20%, transparent)
                 );
-                border: 1px solid color-mix(in srgb, var(--palette-667eea) 30%, transparent);
+                border: 1px solid color-mix(in srgb, var(--id-accent) 30%, transparent);
             }
 
             .message.system .message-bubble {
@@ -81,17 +81,17 @@
             .bot-badge {
                 font-size: var(--text-2xs);
                 padding: 2px 6px;
-                background: linear-gradient(135deg, var(--palette-667eea), var(--palette-764ba2));
+                background: linear-gradient(135deg, var(--id-accent), var(--id-accent));
                 color: white;
-                border-radius: 4px;
+                border-radius: var(--id-radius-sm);
             }
 
             /* Chat Input */
             /* Input Area */
             .chat-input-area {
                 padding: 16px 20px;
-                background: var(--surface, var(--palette-1e293b));
-                border-top: 1px solid var(--border, var(--palette-334155));
+                background: var(--surface, var(--id-surface-solid));
+                border-top: 1px solid var(--border, var(--id-line));
             }
 
             .quick-responses {
@@ -103,10 +103,10 @@
 
             .quick-response-btn {
                 padding: 8px 12px;
-                background: var(--surface-hover, var(--palette-334155));
-                border: 1px solid var(--border, var(--palette-334155));
-                border-radius: 8px;
-                color: var(--text-secondary, var(--palette-94a3b8));
+                background: var(--surface-hover, var(--id-fill));
+                border: 1px solid var(--border, var(--id-line));
+                border-radius: var(--id-radius-sm);
+                color: var(--text-secondary, var(--id-muted));
                 font-size: var(--text-2xs);
                 cursor: pointer;
                 transition: all 0.2s;
@@ -114,8 +114,8 @@
             }
 
             .quick-response-btn:hover {
-                background: var(--border-light, var(--palette-475569));
-                color: var(--text, var(--palette-f1f5f9));
+                background: var(--border-light, var(--id-line-soft));
+                color: var(--text, var(--id-ink));
             }
 
             .input-wrapper {
@@ -135,9 +135,9 @@
                 min-width: 44px;
                 min-height: 44px;
                 border: none;
-                border-radius: 8px;
-                background: var(--surface-hover, var(--palette-334155));
-                color: var(--text-secondary, var(--palette-94a3b8));
+                border-radius: var(--id-radius-sm);
+                background: var(--surface-hover, var(--id-fill));
+                color: var(--text-secondary, var(--id-muted));
                 cursor: pointer;
                 display: flex;
                 align-items: center;
@@ -146,18 +146,18 @@
             }
 
             .input-action-btn:hover {
-                background: var(--border-light, var(--palette-475569));
-                color: var(--text, var(--palette-f1f5f9));
+                background: var(--border-light, var(--id-line-soft));
+                color: var(--text, var(--id-ink));
             }
 
             .chat-input {
                 flex: 1;
                 padding: 12px 16px;
-                border: 1px solid var(--border, var(--palette-334155));
-                border-radius: 12px;
-                background: var(--surface-hover, var(--palette-334155));
-                color: var(--text, var(--palette-f1f5f9));
-                font-size: var(--text-sm);
+                border: 1px solid var(--border, var(--id-line));
+                border-radius: var(--id-radius-control);
+                background: var(--surface-hover, var(--id-fill));
+                color: var(--text, var(--id-ink));
+                font-size: var(--id-text-sm);
                 resize: none;
                 min-height: 44px;
                 max-height: 120px;
@@ -166,20 +166,20 @@
 
             .chat-input:focus {
                 outline: none;
-                border-color: var(--primary, var(--palette-3b82f6));
+                border-color: var(--id-accent);
             }
 
             .chat-input::placeholder {
-                color: var(--text-tertiary, var(--palette-64748b));
+                color: var(--text-tertiary, var(--id-muted));
             }
 
             .send-btn {
                 width: 44px;
                 height: 44px;
                 border: none;
-                border-radius: 12px;
-                background: var(--primary, var(--palette-3b82f6));
-                color: white;
+                border-radius: var(--id-radius-control);
+                background: var(--id-accent);
+                color: var(--id-on-accent);
                 cursor: pointer;
                 display: flex;
                 align-items: center;
@@ -188,7 +188,7 @@
             }
 
             .send-btn:hover {
-                background: var(--primary-hover, var(--palette-2563eb));
+                background: var(--primary-hover, var(--id-accent-hover));
             }
 
             .send-btn:disabled {
@@ -198,8 +198,8 @@
 
             /* Right Sidebar - Insights */
             .insights-sidebar {
-                background: var(--surface, var(--palette-1e293b));
-                border-left: 1px solid var(--border, var(--palette-334155));
+                background: var(--surface, var(--id-surface-solid));
+                border-left: 1px solid var(--border, var(--id-line));
                 overflow-y: auto;
                 display: flex;
                 flex-direction: column;
@@ -207,7 +207,7 @@
 
             .sidebar-section {
                 padding: 20px;
-                border-bottom: 1px solid var(--border, var(--palette-334155));
+                border-bottom: 1px solid var(--border, var(--id-line));
             }
 
             .section-title {
@@ -215,7 +215,7 @@
                 font-weight: 600;
                 text-transform: uppercase;
                 letter-spacing: 0.5px;
-                color: var(--text-secondary, var(--palette-94a3b8));
+                color: var(--text-secondary, var(--id-muted));
                 margin-bottom: 16px;
                 display: flex;
                 align-items: center;
@@ -224,9 +224,9 @@
 
             /* AI Insights */
             .ai-insight {
-                background: var(--primary-light, color-mix(in srgb, var(--palette-3b82f6) 10%, transparent));
-                border: 1px solid var(--border, var(--palette-334155));
-                border-radius: 8px;
+                background: var(--primary-light, color-mix(in srgb, var(--id-accent) 10%, transparent));
+                border: 1px solid var(--border, var(--id-line));
+                border-radius: var(--id-radius-sm);
                 padding: 12px;
                 margin-bottom: 12px;
             }

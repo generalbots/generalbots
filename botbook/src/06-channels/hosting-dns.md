@@ -288,6 +288,33 @@ Stalwart is automatically configured during bootstrap:
 | Spam filtering | ✅ SpamAssassin |
 | Virus scanning | Not active — no scanner wired to mail or uploads (#2598) |
 | DKIM signing | ✅ Auto-configured |
+| Tenant domain, key and service account | ✅ Provisioned from code (see below) |
+
+### Tenant mail defaults
+
+A fresh install creates the objects a mail server needs, without hand work. The
+installer renders the local material before the service starts and creates the
+store-backed objects once it answers. Both steps are idempotent: a second run
+reuses what exists and logs it at `info`.
+
+| Object | Where it lives | Re-run |
+|--------|----------------|--------|
+| DKIM key pair (RSA-2048) | `conf/email/dkim/private.key` (`0600`) and `public.txt` | reused |
+| Signing signature | `[signature."tenant-default"]` in `conf/email/config.toml` | identical bytes |
+| Service password | `conf/email/postmaster.secret` (`0600`) | reused |
+| Mail domain `<domain>` | Stalwart store | `fieldAlreadyExists` treated as success |
+| Service account `postmaster@<domain>` | Stalwart store, role `user` | existing account is not re-created |
+| Secret mirror | Vault `secret/gbo/email` (`dkim-selector`, `dkim-private-key`, `dkim-public-key`, `postmaster-address`, `postmaster-password`) | `kv patch` |
+| Records to publish | `conf/email/dns-records.json` (`0644`) | identical bytes |
+
+The domain and the mail host come from the tenant defaults (`GB_PLATFORM_DOMAIN`,
+`GB_MAIL_DOMAIN`), never from a literal in the code. The management API is
+reached at `GB_MAIL_ADMIN_URL` (default `https://127.0.0.1:8025`) with the
+bootstrap administrator password in `conf/email/admin.secret`.
+
+The provisioning lives in `botserver/crates/botcorepkg/src/mail_provision.rs`
+and is invoked by the mail install hook (`facade.rs`) and the mail start hook
+(`installer/manager_run.rs`).
 
 ### Email Configuration
 

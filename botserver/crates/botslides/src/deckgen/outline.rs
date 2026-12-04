@@ -336,34 +336,10 @@ pub fn build_outline(brief: &PromptBrief, page_count: usize) -> DeckSpec {
         topic: clamp(&brief.topic, 120),
         audience,
         page_count,
-        theme: theme_for(&brief.topic),
+        theme: crate::identity::IDENTITY_THEME_NAME.to_string(),
         slides,
         poster,
     }
-}
-
-/// Picks a theme preset from the words in the prompt, defaulting to the design
-/// system palette. The theme still comes from the trusted preset table
-/// (`crate::utils::theme_from_name`), never from the prompt text itself.
-fn theme_for(topic: &str) -> String {
-    let lowered = topic.to_ascii_lowercase();
-    let preset = if lowered.contains("tech") || lowered.contains("software") {
-        "minimal"
-    } else if lowered.contains("invest") || lowered.contains("board") {
-        "corporate"
-    } else if lowered.contains("nature")
-        || lowered.contains("energy")
-        || lowered.contains("climate")
-    {
-        "nature"
-    } else if lowered.contains("ocean") || lowered.contains("port") || lowered.contains("logistics")
-    {
-        "ocean"
-    } else {
-        "default"
-    };
-    let theme = theme_from_name(preset);
-    theme.name
 }
 
 /// The theme a spec asks for, resolved through the trusted preset table.

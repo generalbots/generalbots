@@ -94,6 +94,9 @@ pub struct CalendarEvent {
     pub location: Option<String>,
     pub attendees: Vec<String>,
     pub organizer: String,
+    /// iMIP `SEQUENCE`: 0 on creation, +1 on every material change (#3117).
+    #[serde(default)]
+    pub sequence: u32,
     pub reminder_minutes: Option<i32>,
     pub recurrence: Option<String>,
     pub all_day: bool,
@@ -113,11 +116,29 @@ pub struct CalendarEventInput {
     pub location: Option<String>,
     #[serde(default)]
     pub attendees: Vec<String>,
+    /// Kept for API compatibility. The server resolves the organizer from the
+    /// authenticated caller and the mailbox, and ignores values that are not
+    /// addresses — the form used to post the literal `"user"` (#3117).
+    #[serde(default)]
     pub organizer: String,
     pub reminder_minutes: Option<i32>,
     pub recurrence: Option<String>,
     #[serde(default)]
     pub all_day: bool,
+}
+
+/// Result of `POST /api/calendar/events/:id/notify` — what the Calendar app
+/// shows as `Invitations sent: N, failed: M`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NotifyResult {
+    pub event_id: Uuid,
+    pub method: String,
+    pub sequence: u32,
+    pub sent: usize,
+    pub failed: usize,
+    pub guests: usize,
+    pub reason: Option<String>,
+    pub missing: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -154,4 +175,3 @@ pub struct ShareCalendarRequest {
     pub email: Option<String>,
     pub permission: String,
 }
-

@@ -8,10 +8,7 @@ raw-hex:botui/ui/suite/assistant/assistant-drive.css 2
 raw-hex:botui/ui/suite/assistant/assistant-feedback.css 2
 raw-hex:botui/ui/suite/assistant/assistant-garage.css 2
 raw-hex:botui/ui/suite/assistant/titlebar.css 10
-raw-hex:botui/ui/suite/chat/assistant-parity/assistant-parity.css 26
-raw-hex:botui/ui/suite/docs/docs-theme.css 5
 raw-hex:botui/ui/suite/identity/lockup.css 3
-raw-hex:botui/ui/suite/slides/slides-shared.css 14
 bang-important:botui/ui/suite/about/about-inline.css 4
 bang-important:botui/ui/suite/admin/admin-layout-partials/01_dialog.css 3
 bang-important:botui/ui/suite/admin/admin-layout-partials/02_activity-list.css 3
@@ -175,7 +172,7 @@ bang-important:botui/ui/suite/desktop/vdi.css 5
 bang-important:botui/ui/suite/docs/docs-mobile.css 8
 bang-important:botui/ui/suite/docs/docs-nav.css 1
 bang-important:botui/ui/suite/docs/docs-present.css 11
-bang-important:botui/ui/suite/docs/docs-theme.css 5
+bang-important:botui/ui/suite/docs/docs-theme.css 1
 bang-important:botui/ui/suite/drive/styles/bots-folder.css 4
 bang-important:botui/ui/suite/drive/styles/bots.css 4
 bang-important:botui/ui/suite/drive/styles/components.css 6

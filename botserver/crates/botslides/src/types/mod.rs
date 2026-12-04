@@ -323,8 +323,11 @@ pub struct ChartData {
     pub datasets: Vec<ChartDataset>,
 }
 
+/// Default series colour for a chart dataset that arrives without one. The
+/// chart builder overwrites it from the deck theme; the value is the documented
+/// identity accent (`identity/tokens.css`), never a vendor palette (#3169).
 fn default_chart_color() -> String {
-    "#3b82f6".to_string()
+    crate::identity::DEFAULT_ACCENT.to_string()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

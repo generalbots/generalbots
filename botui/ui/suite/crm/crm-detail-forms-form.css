@@ -12,62 +12,62 @@
     display: inline-flex;
     align-items: center;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
 }
 
 .status-badge.new {
-    background: color-mix(in srgb, var(--palette-3b82f6) 15%, transparent);
-    color: var(--palette-3b82f6);
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
 }
 
 .status-badge.contacted {
-    background: color-mix(in srgb, var(--palette-a855f7) 15%, transparent);
-    color: var(--palette-a855f7);
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
 }
 
 .status-badge.qualified {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
-    color: var(--palette-22c55e);
+    color: var(--id-success-text);
 }
 
 .status-badge.won {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
-    color: var(--palette-22c55e);
+    color: var(--id-success-text);
 }
 
 .status-badge.lost {
     background: color-mix(in srgb, var(--id-danger-icon) 15%, transparent);
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 /* Action buttons in table */
 .action-btn {
     padding: 6px 10px;
     background: transparent;
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 4px;
-    color: var(--text-secondary, var(--palette-888888));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
 .action-btn:hover {
-    border-color: var(--accent, var(--palette-d4f505));
-    color: var(--accent, var(--palette-d4f505));
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
 }
 
 .action-btn.primary {
-    background: var(--accent, var(--palette-d4f505));
-    border-color: var(--accent, var(--palette-d4f505));
+    background: var(--id-accent);
+    border-color: var(--id-accent);
     color: var(--bg);
 }
 
 .action-btn.primary:hover {
-    background: var(--accent-hover, var(--palette-c4e505));
+    background: var(--accent-hover, var(--id-accent-hover));
 }
 
 /* Modal */
@@ -100,9 +100,9 @@
     width: 100%;
     max-width: 560px;
     max-height: 90vh;
-    background: var(--bg, var(--palette-0a0a0a));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 12px;
+    background: var(--bg, var(--id-paper));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-control);
     box-shadow: var(--shadow-xl);
     overflow-y: auto;
     transform: translateY(20px);
@@ -126,7 +126,7 @@
 }
 
 .crm-form-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -139,15 +139,15 @@
     justify-content: center;
     background: transparent;
     border: none;
-    border-radius: 6px;
-    color: var(--text-secondary, var(--palette-888888));
+    border-radius: var(--id-radius-sm);
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
 .crm-form-close:hover {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 .crm-form-group {
@@ -158,7 +158,7 @@
     display: block;
     font-size: var(--text-2xs);
     font-weight: 500;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     margin-bottom: 6px;
 }
 
@@ -168,10 +168,10 @@
     width: 100%;
     padding: 10px 12px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
-    color: var(--text, var(--palette-f8fafc));
-    font-size: var(--text-sm);
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--text, var(--id-ink));
+    font-size: var(--id-text-sm);
     transition: border-color 0.15s ease;
 }
 
@@ -179,7 +179,7 @@
 .crm-form-select:focus,
 .crm-form-textarea:focus {
     outline: none;
-    border-color: var(--accent, var(--palette-d4f505));
+    border-color: var(--id-accent);
 }
 
 .crm-form-textarea {
@@ -199,13 +199,13 @@
     gap: 12px;
     margin-top: 24px;
     padding-top: 16px;
-    border-top: 1px solid var(--border, var(--palette-2a2a2a));
+    border-top: 1px solid var(--border, var(--id-line));
 }
 
 .crm-form-btn {
     padding: 10px 20px;
-    border-radius: 6px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -213,8 +213,8 @@
 
 .crm-form-btn.secondary {
     background: transparent;
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    color: var(--text, var(--palette-f8fafc));
+    border: 1px solid var(--border, var(--id-line));
+    color: var(--text, var(--id-ink));
 }
 
 .crm-form-btn.secondary:hover {
@@ -222,8 +222,8 @@
 }
 
 .crm-form-btn.primary {
-    background: var(--accent, var(--palette-d4f505));
-    border: 1px solid var(--accent, var(--palette-d4f505));
+    background: var(--id-accent);
+    border: 1px solid var(--id-accent);
     color: var(--bg);
 }
 

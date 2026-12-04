@@ -39,7 +39,7 @@
     width: 100%;
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg-primary);
     color: var(--text-primary);
     font-size: 0.875rem;
@@ -77,7 +77,7 @@
     color: var(--text-secondary);
     font-size: 0.875rem;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     text-align: left;
 }
 
@@ -117,8 +117,8 @@
 .period-badge {
     padding: 0.25rem 0.75rem;
     background: var(--accent-color);
-    color: white;
-    border-radius: 9999px;
+    color: var(--id-on-accent);
+    border-radius: var(--id-radius-pill);
     font-size: 0.75rem;
     font-weight: 500;
 }
@@ -132,7 +132,7 @@
 .view-toggle {
     display: flex;
     background: var(--bg-primary);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     padding: 2px;
     border: 1px solid var(--border-color);
 }
@@ -147,7 +147,7 @@
     color: var(--text-secondary);
     font-size: 0.875rem;
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     transition: all 0.15s;
 }
 
@@ -157,7 +157,7 @@
 
 .view-btn.active {
     background: var(--accent-color);
-    color: white;
+    color: var(--id-on-accent);
 }
 
 /* Stats Grid */
@@ -175,7 +175,7 @@
     gap: 1rem;
     padding: 1rem;
     background: var(--bg-secondary);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--border-color);
 }
 
@@ -190,7 +190,7 @@
 }
 
 .stat-value.at-risk {
-    color: var(--color-warning, var(--palette-f59e0b));
+    color: var(--color-warning, var(--id-warn-text));
 }
 
 .stat-label {

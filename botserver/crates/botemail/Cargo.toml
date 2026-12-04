@@ -17,6 +17,13 @@ botschema = { workspace = true, features = ["mail", "people"] }
 botlib = { workspace = true, features = ["database"] }
 botsecurity-auth = { workspace = true }
 botsecurity-core = { workspace = true }
+# #3117 — a guest's iMIP reply (METHOD:REPLY) that arrives in the synced mailbox
+# must move the attendee row, so the poller hands the raw calendar part to the
+# calendar crate's reply parser instead of leaving it unread.
+botcalendar = { workspace = true }
+botsecurity-crypto = { workspace = true }
+aes-gcm = { workspace = true }
+rand = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "uuid", "serde_json"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }

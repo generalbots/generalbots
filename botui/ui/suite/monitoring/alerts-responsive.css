@@ -1,6 +1,6 @@
 
 .toggle-label input:checked + .toggle-switch::after {
-    background: var(--primary);
+    background: var(--id-accent);
 }
 
 .toggle-label input:checked + .toggle-switch::before {

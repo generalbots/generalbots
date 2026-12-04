@@ -19,6 +19,16 @@ pub struct ConnectorQuery {
     pub connected: Option<bool>,
 }
 
+/// #3177 — the connector form answers with a structured error so a caller can
+/// tell a refused target from a server fault. Constant messages only: the
+/// refused URL, host and port are never echoed.
+fn json_error(
+    status: StatusCode,
+    code: &str,
+) -> (StatusCode, Json<serde_json::Value>) {
+    (status, Json(serde_json::json!({ "error": code })))
+}
+
 pub async fn handle_list_connectors(
     State(state): State<Arc<AppState>>,
     Query(query): Query<ConnectorQuery>,
@@ -72,20 +82,49 @@ pub async fn handle_connect_connector(
     State(state): State<Arc<AppState>>,
     Path(id): Path<Uuid>,
     Json(payload): Json<ConnectConnectorRequest>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
-    let mut conn = state.conn.get().map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|_| json_error(StatusCode::SERVICE_UNAVAILABLE, "database_unavailable"))?;
 
     let schedule = payload.schedule.clone();
     if let Err(e) = crate::connector_ops::validate_schedule(schedule.as_deref()) {
         log::warn!("invalid connector schedule '{schedule:?}': {e}");
-        return Err(StatusCode::BAD_REQUEST);
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"error": "invalid_schedule"})),
+        ));
+    }
+
+    // #3177 — `base_url`, `host`/`port` and endpoint URLs are caller-supplied
+    // and are dialled later by the test and sync paths, so the target is
+    // validated before it is stored. The refusal is typed and never echoes the
+    // URL, host or port back to the caller.
+    let raw_auth = payload.auth_config.clone().unwrap_or(serde_json::Value::Null);
+    let endpoints = payload.endpoints.clone().unwrap_or(serde_json::Value::Null);
+    if let Err(rejection) = crate::connector_guard::validate_connector_config(
+        &payload.connector_type,
+        &raw_auth,
+        &endpoints,
+    ) {
+        log::warn!(
+            "connector creation refused ({}): type {}",
+            rejection.as_str(),
+            payload.connector_type
+        );
+        return Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({
+                "error": "connector_target_rejected",
+                "reason": rejection.as_str(),
+            })),
+        ));
     }
 
     // Secrets never touch the DB: sensitive auth fields move to Vault and the
     // row keeps only the vault path + sanitized config.
-    let raw_auth = payload.auth_config.unwrap_or(serde_json::Value::Null);
     let (auth, secrets) = crate::connector_ops::split_sensitive_auth(&raw_auth);
-    let endpoints = payload.endpoints.unwrap_or(serde_json::Value::Null);
     let vault_path = if secrets.is_empty() {
         None
     } else {
@@ -113,7 +152,7 @@ pub async fn handle_connect_connector(
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&payload.schedule)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(&vault_path)
     .execute(&mut conn)
-    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    .map_err(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "connector_store_failed"))?;
 
     Ok(Json(serde_json::json!({"success": true, "id": id, "secrets_vaulted": !secrets.is_empty()})))
 }
@@ -165,6 +204,10 @@ pub async fn handle_test_connector(
         crate::connector_ops::test_connection(&row.connector_type, &auth, &row.endpoints).await;
     let status = if ok { "ok" } else { "failed" };
     let now = chrono::Utc::now();
+
+    // #3177 — `detail` is a constant policy message or a status code: the
+    // target URL, host and port are logged server-side by the guard only, never
+    // stored in `connectors.error_log` nor returned to the caller.
 
     diesel::sql_query(
         "UPDATE connectors SET last_test_at = $1, last_test_status = $2, error_log = $3, updated_at = $1 WHERE id = $4",

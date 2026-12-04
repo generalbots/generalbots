@@ -21,7 +21,7 @@
                         class="btn btn-primary btn-small"
                         onclick="saveEditorFile(this)">
                         <span class="spinner" id="save-spinner" style="display:none;"></span>
-                        💾 Save
+                        <span data-icon="save" aria-hidden="true"></span> Save
                     </button>
                     <button
                         class="btn btn-small"
@@ -37,15 +37,13 @@
                         class="btn btn-small"
                         hx-post="/api/editor/undo"
                         hx-target="#editor-content"
-                        hx-swap="innerHTML" data-i18n="editor-undo">
-                        ↩️ Undo
+                        hx-swap="innerHTML" ><span data-icon="undo" aria-hidden="true"></span> <span data-i18n="editor-undo">Undo</span>
                     </button>
                     <button
                         class="btn btn-small"
                         hx-post="/api/editor/redo"
                         hx-target="#editor-content"
-                        hx-swap="innerHTML" data-i18n="editor-redo">
-                        ↪️ Redo
+                        hx-swap="innerHTML" ><span data-icon="redo" aria-hidden="true"></span> <span data-i18n="editor-redo">Redo</span>
                     </button>
                 </div>
 
@@ -61,8 +59,7 @@
                     <button
                         class="btn btn-small btn-magic"
                         onclick="showMagicPanel()"
-                        title="AI Improvements (Ctrl+M)" data-i18n="editor-magic">
-                        ✨ Magic
+                        title="AI Improvements (Ctrl+M)" ><span data-icon="sparkle" aria-hidden="true"></span> <span data-i18n="editor-magic">Magic</span>
                     </button>
                 </div>
 
@@ -70,12 +67,11 @@
                     <button
                         class="btn btn-small"
                         onclick="csvAddRow(this)">
-                        ➕ Row
+                        <span data-icon="plus" aria-hidden="true"></span> Row
                     </button>
                     <button
                         class="btn btn-small"
-                        onclick="csvAddColumn(this)" data-i18n="editor-add-column">
-                        ➕ Column
+                        onclick="csvAddColumn(this)" ><span data-icon="plus" aria-hidden="true"></span> <span data-i18n="editor-add-column">Column</span>
                     </button>
                 </div>
             </div>
@@ -83,7 +79,7 @@
             <!-- Magic AI Panel -->
             <div class="magic-panel" id="magic-panel">
                 <div class="magic-header">
-                    <h3 data-i18n="editor-ai-improvements-title">✨ AI Improvements</h3>
+                    <h3><span data-icon="sparkle" aria-hidden="true"></span> <span data-i18n="editor-ai-improvements-title">AI Improvements</span></h3>
                     <button class="magic-close" onclick="hideMagicPanel()">×</button>
                 </div>
                 <div class="magic-content" id="magic-content">
@@ -100,7 +96,7 @@
                 <div class="editor-sidebar" id="editor-sidebar" style="display: none;">
                     <div class="editor-sidebar-head">
                         <span id="editor-tree-root" data-i18n="editor-files-header">FILES</span>
-                        <button id="editor-tree-refresh" title="Refresh workspace files">↻</button>
+                        <button id="editor-tree-refresh" title="Refresh workspace files" data-i18n-title="action-refresh" data-i18n-aria-label="action-refresh" aria-label="Refresh"><span data-icon="refresh" aria-hidden="true"></span></button>
                     </div>
                     <div class="editor-tree" id="editor-tree">
                         <div class="editor-tree-empty" data-i18n="editor-no-project-selected">No project selected.</div>
@@ -126,7 +122,7 @@
             <!-- Status Bar -->
             <div class="status-bar">
                 <div class="status-left">
-                    <span id="file-type" data-i18n="editor-plain-text">📄 Plain Text</span>
+                    <span id="file-type"><span data-icon="file" aria-hidden="true"></span> <span data-i18n="editor-plain-text">Plain Text</span></span>
                     <span>UTF-8</span>
                     <span
                         id="autosave-indicator"

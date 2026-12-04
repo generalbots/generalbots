@@ -1,18 +1,18 @@
 
 .task-card.status-awaiting::before {
-    background: var(--warning, var(--warning, var(--palette-f59e0b)));
+    background: var(--warning, var(--warning, var(--id-warn)));
 }
 
 .task-card.status-paused::before {
-    background: var(--info, var(--info, var(--palette-8b5cf6)));
+    background: var(--info, var(--info, var(--id-accent)));
 }
 
 .task-card.status-complete::before {
-    background: var(--success, var(--success, var(--palette-22c55e)));
+    background: var(--success, var(--success, var(--id-success)));
 }
 
 .task-card.status-error::before {
-    background: var(--error, var(--error, var(--palette-ef4444)));
+    background: var(--error, var(--error, var(--id-danger)));
 }
 
 .task-card.status-pending::before {
@@ -20,13 +20,13 @@
 }
 
 .task-card:hover {
-    border-color: var(--border-hover, var(--palette-3a3a3a));
-    background: var(--surface, var(--palette-1f1f1f));
+    border-color: var(--border-hover, var(--id-accent));
+    background: var(--surface, var(--id-surface-solid));
 }
 
 .task-card.selected {
-    border-color: var(--primary, var(--palette-c5f82a));
-    box-shadow: 0 0 0 1px var(--primary, var(--palette-c5f82a));
+    border-color: var(--id-accent);
+    box-shadow: 0 0 0 1px var(--id-accent);
 }
 
 .task-card-header {
@@ -38,7 +38,7 @@
 }
 
 .task-card-title {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     color: var(--text, var(--id-surface-solid));
     margin: 0;
@@ -54,10 +54,10 @@
     font-size: var(--text-2xs);
     font-weight: 700;
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     text-transform: uppercase;
     white-space: nowrap;
-    background: var(--surface, var(--palette-1a1a1a));
+    background: var(--surface, var(--id-surface-solid));
     color: var(--text-secondary, var(--id-muted));
     letter-spacing: 0.02em;
     flex-shrink: 0;
@@ -65,27 +65,27 @@
 
 .task-card-status.status-running {
     background: rgba(197, 248, 42, 0.15);
-    color: var(--primary, var(--palette-c5f82a));
+    color: var(--id-accent-text);
 }
 
 .task-card-status.status-complete {
     background: var(--success-light, color-mix(in srgb, var(--id-success) 15%, transparent));
-    color: var(--success, var(--success, var(--palette-22c55e)));
+    color: var(--success, var(--success, var(--id-success-text)));
 }
 
 .task-card-status.status-error {
     background: var(--error-light, color-mix(in srgb, var(--id-danger) 15%, transparent));
-    color: var(--error, var(--error, var(--palette-ef4444)));
+    color: var(--error, var(--error, var(--id-danger-text)));
 }
 
 .task-card-status.status-awaiting {
     background: var(--warning-light, color-mix(in srgb, var(--id-accent) 15%, transparent));
-    color: var(--warning, var(--warning, var(--palette-f59e0b)));
+    color: var(--warning, var(--warning, var(--id-warn-text)));
 }
 
 .task-card-status.status-paused {
     background: var(--info-light, rgba(139, 92, 246, 0.15));
-    color: var(--info, var(--info, var(--palette-8b5cf6)));
+    color: var(--info, var(--info, var(--id-accent-text)));
 }
 
 .task-card-body {
@@ -103,17 +103,17 @@
 .priority-badge.priority-high,
 .priority-badge.priority-urgent {
     background: var(--error-light, color-mix(in srgb, var(--id-danger) 15%, transparent));
-    color: var(--error, var(--error, var(--palette-ef4444)));
+    color: var(--error, var(--error, var(--id-danger-text)));
 }
 
 .priority-badge.priority-medium {
-    background: var(--surface, var(--palette-1a1a1a));
+    background: var(--surface, var(--id-surface-solid));
     color: var(--text-secondary, var(--id-muted));
 }
 
 .priority-badge.priority-low {
     background: var(--success-light, color-mix(in srgb, var(--id-success) 15%, transparent));
-    color: var(--success, var(--success, var(--palette-22c55e)));
+    color: var(--success, var(--success, var(--id-success-text)));
 }
 
 .task-card-footer {
@@ -122,7 +122,7 @@
     gap: 6px;
     padding-top: 8px;
     margin-top: 8px;
-    border-top: 1px solid var(--border, var(--palette-2a2a2a));
+    border-top: 1px solid var(--border, var(--id-line));
 }
 
 .task-card-actions {
@@ -134,41 +134,41 @@
 
 .task-card-subtask {
     margin-left: 28px;
-    border-left: 2px solid var(--border, var(--palette-2a2a2a));
+    border-left: 2px solid var(--border, var(--id-line));
     padding-left: 8px;
 }
 
 .task-card.overdue {
-    border-left: 3px solid var(--danger, var(--palette-ef4444));
+    border-left: 3px solid var(--danger, var(--id-danger));
 }
 
 .task-card.due-soon {
-    border-left: 3px solid var(--warning, var(--palette-f59e0b));
+    border-left: 3px solid var(--warning, var(--id-warn));
 }
 
 .task-due-badge {
     font-size: var(--text-2xs);
     padding: 2px 8px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     font-weight: 600;
 }
 
 .task-due-badge.overdue {
     color: var(--id-surface-solid);
-    background: var(--danger, var(--palette-ef4444));
+    background: var(--danger, var(--id-danger));
 }
 
 .task-due-badge.due-soon {
-    color: var(--palette-1f2937);
-    background: var(--warning, var(--palette-f59e0b));
+    color: var(--id-ink);
+    background: var(--warning, var(--id-warn));
 }
 
 .stat-overdue b {
-    color: var(--danger, var(--palette-ef4444));
+    color: var(--danger, var(--id-danger-text));
 }
 
 .stat-due-soon b {
-    color: var(--warning, var(--palette-f59e0b));
+    color: var(--warning, var(--id-warn-text));
 }
 
 .task-action-btn {
@@ -192,7 +192,7 @@
 
 .progress-bar {
     height: 4px;
-    background: var(--surface, var(--palette-1a1a1a));
+    background: var(--surface, var(--id-surface-solid));
     border-radius: 2px;
     overflow: hidden;
     margin-bottom: 6px;
@@ -201,14 +201,14 @@
 
 .progress-fill {
     height: 100%;
-    background: var(--primary, var(--palette-c5f82a));
+    background: var(--id-accent);
     border-radius: 2px;
     transition: width 0.3s ease;
     box-shadow: none;
 }
 
 .task-card.awaiting .progress-fill {
-    background: var(--warning, var(--warning, var(--palette-f59e0b)));
+    background: var(--warning, var(--warning, var(--id-warn)));
 }
 
 .progress-info {
@@ -220,13 +220,13 @@
 .progress-steps {
     font-size: var(--text-2xs);
     font-weight: 500;
-    color: var(--text-secondary, var(--palette-a1a1a1));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .progress-percent {
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--primary, var(--palette-c5f82a));
+    color: var(--id-accent-text);
     background: transparent;
     padding: 0;
     border-radius: 0;
@@ -234,7 +234,7 @@
 }
 
 .task-card.awaiting .progress-percent {
-    color: var(--warning, var(--warning, var(--palette-f59e0b)));
+    color: var(--warning, var(--warning, var(--id-warn-text)));
     background: transparent;
 }
 
@@ -249,42 +249,42 @@
 .status-label {
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--text-secondary, var(--palette-6b6b6b));
+    color: var(--text-secondary, var(--id-muted));
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
 
 .status-value {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
 }
 
 .status-value.status-active {
-    color: var(--primary, var(--palette-c5f82a));
+    color: var(--id-accent-text);
 }
 
 .status-value.status-awaiting {
-    color: var(--warning, var(--warning, var(--palette-f59e0b)));
+    color: var(--warning, var(--warning, var(--id-warn-text)));
 }
 
 .status-value.status-paused {
-    color: var(--info, var(--info, var(--palette-8b5cf6)));
+    color: var(--info, var(--info, var(--id-accent-text)));
 }
 
 .status-value.status-complete {
-    color: var(--success, var(--success, var(--palette-22c55e)));
+    color: var(--success, var(--success, var(--id-success-text)));
 }
 
 /* Task Card Detail */
 .task-card-detail {
-    background: var(--surface, var(--palette-1a1a1a));
-    border-radius: 6px;
+    background: var(--surface, var(--id-surface-solid));
+    border-radius: var(--id-radius-sm);
     padding: 12px;
     margin-bottom: 12px;
 }
 
 .detail-label {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     color: var(--text, var(--id-surface-solid));
     margin-bottom: 4px;
@@ -292,13 +292,13 @@
 
 .detail-sub {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-6b6b6b));
+    color: var(--text-secondary, var(--id-muted));
     margin-bottom: 8px;
 }
 
 .detail-time {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-6b6b6b));
+    color: var(--text-secondary, var(--id-muted));
     text-align: right;
 }
 
@@ -311,7 +311,7 @@
     display: block;
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--text-secondary, var(--palette-6b6b6b));
+    color: var(--text-secondary, var(--id-muted));
     text-transform: uppercase;
     letter-spacing: 0.5px;
     margin-bottom: 8px;
@@ -325,15 +325,15 @@
 
 .integrity-badge {
     padding: 6px 12px;
-    background: var(--surface, var(--palette-1a1a1a));
-    border-radius: 20px;
+    background: var(--surface, var(--id-surface-solid));
+    border-radius: var(--id-radius-card);
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-a1a1a1));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .integrity-badge.health {
     background: var(--primary-light, rgba(197, 248, 42, 0.15));
-    color: var(--primary, var(--palette-c5f82a));
+    color: var(--id-accent-text);
 }
 
 .integrity-badge .health-value {
@@ -351,11 +351,11 @@
     gap: 16px;
     margin-bottom: 20px;
     padding-bottom: 16px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .task-detail-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     color: var(--text, var(--id-surface-solid));
     margin: 0;
@@ -368,7 +368,7 @@
     font-size: var(--text-2xs);
     font-weight: 600;
     padding: 6px 12px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     text-transform: uppercase;
     white-space: nowrap;
 }
@@ -376,19 +376,19 @@
 .task-status.task-status-running,
 .task-status.task-status-pending {
     background: rgba(197, 248, 42, 0.15);
-    color: var(--primary, var(--palette-c5f82a));
+    color: var(--id-accent-text);
 }
 
 .task-status.task-status-completed,
 .task-status.task-status-done {
     background: var(--success-light, color-mix(in srgb, var(--id-success) 15%, transparent));
-    color: var(--success, var(--success, var(--palette-22c55e)));
+    color: var(--success, var(--success, var(--id-success-text)));
 }
 
 .task-status.task-status-error,
 .task-status.task-status-failed {
     background: var(--error-light, color-mix(in srgb, var(--id-danger) 15%, transparent));
-    color: var(--error, var(--error, var(--palette-ef4444)));
+    color: var(--error, var(--error, var(--id-danger-text)));
 }
 
 .task-detail-meta {
@@ -413,19 +413,19 @@
 }
 
 .meta-value {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text, var(--id-surface-solid));
 }
 
 .task-detail-progress {
     margin-bottom: 20px;
     padding: 16px;
-    background: var(--surface, var(--palette-1a1a1a));
-    border-radius: 8px;
+    background: var(--surface, var(--id-surface-solid));
+    border-radius: var(--id-radius-sm);
 }
 
 .task-detail-progress .progress-label {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     color: var(--text, var(--id-surface-solid));
     margin-bottom: 8px;
@@ -433,15 +433,15 @@
 
 .task-detail-progress .progress-bar-container {
     height: 8px;
-    background: var(--bg, var(--palette-0a0a0a));
-    border-radius: 4px;
+    background: var(--bg, var(--id-paper));
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
 .task-detail-progress .progress-bar-fill {
     height: 100%;
-    background: var(--primary, var(--palette-c5f82a));
-    border-radius: 4px;
+    background: var(--id-accent);
+    border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}

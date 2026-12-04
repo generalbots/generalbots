@@ -65,6 +65,37 @@ pub struct MailTls {
     pub private_key: PathBuf,
 }
 
+/// The declarative DKIM signature the tenant domain signs with (#3106).
+///
+/// The key pair belongs to General Bots: it is generated once by
+/// `mail_provision`, kept in `conf/email/dkim/private.key` (0600) and mirrored
+/// to Vault, and this struct carries it into `[signature."<id>"]` so the server
+/// signs with our key instead of one it generates and hides.
+#[derive(Clone, PartialEq, Eq)]
+pub struct StalwartDkim {
+    /// Signature id, also the one `[auth.dkim] sign` lists.
+    pub id: String,
+    /// Domain the signature is valid for.
+    pub domain: String,
+    /// Left-most label of `<selector>._domainkey.<domain>`.
+    pub selector: String,
+    /// PEM private key. Never logged, never serialized outside this file.
+    pub private_key: String,
+}
+
+impl std::fmt::Debug for StalwartDkim {
+    /// The private key is redacted so the public `Debug` of the inputs cannot
+    /// put it in a log line.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("StalwartDkim")
+            .field("id", &self.id)
+            .field("domain", &self.domain)
+            .field("selector", &self.selector)
+            .field("private_key", &"<redacted>")
+            .finish()
+    }
+}
+
 /// Everything the renderer needs. Pure data, so the output is unit-testable.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StalwartConfigInputs {
@@ -80,6 +111,8 @@ pub struct StalwartConfigInputs {
     pub tls: Option<MailTls>,
     /// Password of the bootstrap administrator, when one has been generated.
     pub admin_secret: Option<String>,
+    /// DKIM signing key of the tenant domain, when one has been generated.
+    pub dkim: Option<StalwartDkim>,
 }
 
 impl StalwartConfigInputs {
@@ -100,6 +133,7 @@ impl StalwartConfigInputs {
             bind_address: DEFAULT_BIND_ADDRESS.to_string(),
             tls: None,
             admin_secret: None,
+            dkim: None,
         }
     }
 

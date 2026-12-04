@@ -8,9 +8,9 @@
 
         #messageInput {
             flex: 1;
-            border-radius: 20px;
+            border-radius: var(--id-radius-card);
             padding: 10px 16px;
-            font-size: 14px;
+            font-size: var(--id-text-base);
             font-family: var(--id-font-sans, "Inter", system-ui, sans-serif);
             outline: none;
             transition: all 0.3s;
@@ -33,7 +33,7 @@
         #voiceBtn {
             width: 36px;
             height: 36px;
-            border-radius: 18px;
+            border-radius: var(--id-radius-panel);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -42,7 +42,7 @@
             border: none;
             background: var(--fg);
             color: var(--bg);
-            font-size: 16px;
+            font-size: var(--id-text-lg);
             flex-shrink: 0;
         }
 
@@ -102,7 +102,7 @@
             border: 1px solid var(--border);
             border-radius: 50%;
             color: var(--bg);
-            font-size: 18px;
+            font-size: var(--id-text-xl);
             cursor: pointer;
             display: none;
             align-items: center;
@@ -120,13 +120,13 @@
         }
 
         .warning-message {
-            border-radius: 12px;
+            border-radius: var(--id-radius-control);
             padding: 12px 16px;
             margin-bottom: 18px;
             opacity: 0.6;
             background: var(--glass);
             border: 1px solid var(--border);
-            font-size: 13px;
+            font-size: var(--id-text-xs);
         }
 
         .warning-message.warning-hiding {
@@ -139,13 +139,13 @@
 
         .continue-button {
             display: inline-block;
-            border-radius: 10px;
+            border-radius: var(--id-radius-sm);
             padding: 8px 16px;
             font-weight: 500;
             cursor: pointer;
             margin-top: 10px;
             transition: all 0.3s;
-            font-size: 13px;
+            font-size: var(--id-text-xs);
             background: var(--glass);
             border: 1px solid var(--border);
         }
@@ -161,7 +161,7 @@
             bottom: 130px;
             right: 20px;
             width: 120px;
-            border-radius: 12px;
+            border-radius: var(--id-radius-control);
             padding: 10px;
             font-size: 10px;
             text-align: center;

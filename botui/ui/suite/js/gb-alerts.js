@@ -53,19 +53,19 @@
     list.setAttribute("aria-relevant", "additions");
     list.setAttribute("aria-atomic", "false");
     if (notifications.length === 0) {
-      list.innerHTML = '<div class="notifications-empty"><span>🔔</span><p>' + (typeof window.gbT === "function" ? window.gbT("notification-empty", "No notifications") : "No notifications") + '</p></div>';
+      list.innerHTML = '<div class="notifications-empty"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("bell", 18) : "") + '</span><p>' + (typeof window.gbT === "function" ? window.gbT("notification-empty", "No notifications") : "No notifications") + '</p></div>';
       return;
     }
     list.innerHTML = notifications.map(function (n, i) {
       var action = n.action ? '<button class="notification-action" onclick="GBAlerts.handleAction(' + i + ')">' + (n.actionText || "Open") + '</button>' : "";
       return '<div class="notification-item notification-' + (n.type || "info") + '" data-index="' + i + '">' +
-        '<div class="notification-icon">' + (n.icon || "📢") + '</div>' +
+        '<div class="notification-icon" aria-hidden="true">' + (n.icon && window.GBIcons && window.GBIcons.names.indexOf(n.icon) >= 0 ? window.GBIcons.html(n.icon, 16) : (window.GBIcons ? window.GBIcons.html("megaphone", 16) : "")) + '</div>' +
         '<div class="notification-content">' +
           '<div class="notification-title">' + (n.title || "") + '</div>' +
           '<div class="notification-message">' + (n.message || "") + '</div>' +
           '<div class="notification-time">' + (n.time || "") + '</div>' +
         '</div>' + action +
-        '<button class="notification-dismiss" onclick="GBAlerts.dismiss(' + i + ')">×</button>' +
+        '<button class="notification-dismiss" onclick="GBAlerts.dismiss(' + i + ')">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' +
       '</div>';
     }).join("");
   }
@@ -88,7 +88,7 @@
     notification = notification || {};
     var item = {
       type: notification.type || "info",
-      icon: notification.icon || "📢",
+      icon: notification.icon || "megaphone",
       title: notification.title || "",
       message: notification.message || "",
       action: notification.action,
@@ -162,29 +162,29 @@
     clearAll: clearAll,
     handleAction: handleAction,
     taskCompleted: function (title, url) {
-      add({ type: "success", icon: "✅", title: "Task Completed", message: title || "", action: url, actionText: "Open App" });
+      add({ type: "success", icon: "check", title: "Task Completed", message: title || "", action: url, actionText: "Open App" });
     },
     taskFailed: function (title, error) {
-      add({ type: "error", icon: "❌", title: "Task Failed", message: (title || "") + (error ? ": " + error : "") });
+      add({ type: "error", icon: "close", title: "Task Failed", message: (title || "") + (error ? ": " + error : "") });
     },
     info: function (title, message) {
-      add({ type: "info", icon: "ℹ️", title: title || "", message: message || "" });
+      add({ type: "info", icon: "bell", title: title || "", message: message || "" });
     },
     warning: function (title, message) {
-      add({ type: "warning", icon: "⚠️", title: title || "", message: message || "" });
+      add({ type: "warning", icon: "alert", title: title || "", message: message || "" });
     },
     error: function (title, message) {
-      add({ type: "error", icon: "❌", title: title || "", message: message || "" });
+      add({ type: "error", icon: "close", title: title || "", message: message || "" });
     },
     success: function (title, message) {
-      add({ type: "success", icon: "✅", title: title || "", message: message || "" });
+      add({ type: "success", icon: "check", title: title || "", message: message || "" });
     },
     connectionStatus: function (status, message) {
       var connected = status === "connected";
       var disconnected = status === "disconnected";
       add({
         type: connected ? "success" : disconnected ? "error" : "warning",
-        icon: connected ? "🟢" : disconnected ? "🔴" : "🟡",
+        icon: "dot",
         title: "Connection " + (status ? status.charAt(0).toUpperCase() + status.slice(1) : ""),
         message: message || "",
       });

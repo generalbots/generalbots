@@ -80,6 +80,19 @@ See [Autonomous Task AI](./autonomous-tasks.md) for complete documentation.
 - [Custom Keywords](./custom-keywords.md) - Extending BASIC
 - [Services](./services.md) - Service layer
 
+## Package formats
+
+Each package type has its own page. All of them live inside a `.gbai` folder:
+
+| Package | Page | Holds |
+|---|---|---|
+| `.gbai` | [.gbai Package Format](./gbai.md) | the bot folder itself: name, config, subfolders |
+| `.gbdialog` | [.gbdialog Dialogs](./gbdialog.md) | BASIC scripts and tools |
+| `.gbdrive` | [.gbdrive File Storage](./gbdrive.md) | user files and media |
+| `.gbkb` | [.gbkb Knowledge Base](./gbkb.md) | documents used for retrieval |
+| `.gbot` | [.gbot Bot Configuration](./gbot.md) | channel prompts and config CSV |
+| `.gbtheme` | [.gbtheme UI Theming](./gbtheme.md) | CSS overrides |
+
 ## See Also
 
 - [Installation](../01-getting-started/installation.md) - Getting started

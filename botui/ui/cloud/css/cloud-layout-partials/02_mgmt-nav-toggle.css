@@ -83,7 +83,7 @@
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
   font-size: 0.65rem;
   font-weight: 600;
   color: var(--muted);
@@ -248,7 +248,7 @@
   display: inline-flex;
   align-items: center;
   padding: 2px 8px;
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
   font-size: 0.6rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -284,7 +284,7 @@
   font-weight: 700;
   font-size: .78rem;
   padding: .45rem 1.1rem;
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   text-decoration: none;
   white-space: nowrap;
   transition: all .2s;
@@ -323,7 +323,7 @@
   z-index: 1200;
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--id-radius-control);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);

@@ -43,7 +43,7 @@ function loadVibeProjects() {
     var list = document.getElementById("asProjectList");
     if (!list) return;
     list.innerHTML =
-        '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: 12px;">Loading projects…</div>';
+        '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: var(--id-text-xs);">Loading projects…</div>';
     vibeApi("/api/vibe/projects")
         .then(function (data) {
             var projects =
@@ -52,7 +52,7 @@ function loadVibeProjects() {
                 [];
             if (!projects.length) {
                 list.innerHTML =
-                    '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: 12px;">' +
+                    '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: var(--id-text-xs);">' +
                     "No projects yet — create one to start building.</div>";
                 return;
             }
@@ -88,9 +88,9 @@ function loadVibeProjects() {
                 item.className = "as-workspace-item";
                 item.innerHTML =
                     '<button class="as-workspace-toggle" type="button" style="background:' + (active ? "var(--bg);" : "var(--bg);") +
-                    (active ? "border-left: 3px solid var(--accent);" : "") +
+                    (active ? "border-left: 3px solid var(--id-accent);" : "") +
                     '">' +
-                    '<span class="as-workspace-arrow">▶</span>' +
+                    '<span class="as-workspace-arrow" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("chevronRight", 12) : "") + '</span>' +
                     '<span style="flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
                     esc(name) +
                     "</span>" +
@@ -104,7 +104,7 @@ function loadVibeProjects() {
                     "</button>" +
                     '<span class="as-workspace-actions">' +
                     '<button type="button" class="as-ws-info" title="Project info" data-info="' + esc(id) + '">ⓘ</button>' +
-                    '<button type="button" class="as-ws-delete" title="Delete project" data-delete="' + esc(id) + '">🗑</button>' +
+                    '<button type="button" class="as-ws-delete" title="Delete project" data-delete="' + esc(id) + '">' + (window.GBIcons ? window.GBIcons.html("trash", 14) : "") + '</button>' +
                     "</span>";
                 item
                     .querySelector(".as-workspace-toggle")
@@ -130,7 +130,7 @@ function loadVibeProjects() {
         })
         .catch(function () {
             list.innerHTML =
-                '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: 12px;">' +
+                '<div class="vibe-rd-empty" style="padding: 8px 12px; font-size: var(--id-text-xs);">' +
                 "Could not load projects.</div>";
         });
 }

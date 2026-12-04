@@ -212,9 +212,9 @@
   }
   function opt(v, label) { return '<option value="' + esc(v) + '">' + esc(label) + "</option>"; }
   function panelHtml() {
-    var inp = "width:100%;box-sizing:border-box;padding:6px;margin-top:3px;background:var(--sheet-bg,#0f172a);border:1px solid var(--sheet-border,#334155);border-radius:4px;color:var(--sheet-fg,#f8fafc);";
-    var lab = "display:block;color:var(--sheet-fg,#f8fafc);font-size:12px;margin-bottom:8px;";
-    var btn = "padding:7px 10px;border:1px solid var(--sheet-border,#334155);border-radius:4px;background:var(--sheet-bg,#0f172a);color:var(--sheet-fg,#f8fafc);cursor:pointer;font-size:12px;";
+    var inp = "width:100%;box-sizing:border-box;padding:6px;margin-top:3px;background:var(--sheet-bg,#0f172a);border:1px solid var(--sheet-border,#334155);border-radius: var(--id-radius-sm);color:var(--sheet-fg,#f8fafc);";
+    var lab = "display:block;color:var(--sheet-fg,#f8fafc);font-size: var(--id-text-xs);margin-bottom:8px;";
+    var btn = "padding:7px 10px;border:1px solid var(--sheet-border,#334155);border-radius: var(--id-radius-sm);background:var(--sheet-bg,#0f172a);color:var(--sheet-fg,#f8fafc);cursor:pointer;font-size: var(--id-text-xs);";
     var types = opt("whole", t("sheet-dv-whole", "Whole number")) + opt("decimal", t("sheet-dv-decimal", "Decimal")) +
       opt("list", t("sheet-dv-list", "List")) + opt("date", t("label-date", "Date"));
     var ops = opt("any", t("sheet-dv-any", "Any value")) + opt("between", t("sheet-dv-between", "Between")) +
@@ -245,9 +245,9 @@
     var host = document.getElementById("vm-rules");
     if (!host || typeof host.innerHTML === "undefined") return;
     if (!state.rules.length) { host.textContent = t("label-no-data", "No validation rules defined"); return; }
-    var rowStyle = "display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--sheet-border,#334155);font-size:12px;";
-    var idStyle = "font-family:monospace;color:var(--id-accent-text,#93c5fd);min-width:44px;";
-    var btn = "margin-left:auto;padding:4px 8px;border:1px solid var(--sheet-border,#334155);border-radius:4px;background:transparent;color:#fca5a5;cursor:pointer;font-size:11px;";
+    var rowStyle = "display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid var(--sheet-border,#334155);font-size: var(--id-text-xs);";
+    var idStyle = "font-family:monospace;color:var(--id-accent-text);min-width:44px;";
+    var btn = "margin-left:auto;padding:4px 8px;border:1px solid var(--sheet-border,#334155);border-radius: var(--id-radius-sm);background:transparent;color:#fca5a5;cursor:pointer;font-size: var(--id-text-xs);";
     host.innerHTML = state.rules.map(function (rule) {
       return '<div style="' + rowStyle + '"><span style="' + idStyle + '">' + esc(rule.id) + '</span>' +
         '<span>' + esc(rule.range) + '</span>' +
@@ -264,7 +264,7 @@
     panel.id = PANEL_ID;
     panel.setAttribute("role", "dialog");
     panel.setAttribute("aria-label", t("sheet-data-validation", "Data Validation"));
-    panel.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:var(--z-dropdown,1000);width:340px;max-height:80vh;overflow:auto;background:var(--sheet-bg-elevated,#1e293b);color:var(--sheet-fg,#f8fafc);border:1px solid var(--sheet-border,#334155);border-radius:8px;padding:14px;font-size:13px;box-shadow:0 8px 28px rgba(0,0,0,.45);";
+    panel.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:var(--z-dropdown,1000);width:340px;max-height:80vh;overflow:auto;background:var(--sheet-bg-elevated,#1e293b);color:var(--sheet-fg,#f8fafc);border:1px solid var(--sheet-border,#334155);border-radius: var(--id-radius-sm);padding:14px;font-size: var(--id-text-xs);box-shadow:0 8px 28px rgba(0,0,0,.45);";
     panel.innerHTML = panelHtml();
     host.appendChild(panel);
     if (window.SheetI18n && typeof window.SheetI18n.localize === "function") window.SheetI18n.localize(panel);

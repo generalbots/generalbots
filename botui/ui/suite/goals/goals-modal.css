@@ -10,7 +10,7 @@
     align-items: center;
     justify-content: center;
     padding: 1rem;
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
 }
 
 #goals-modal:not(:empty) > * {
@@ -22,7 +22,7 @@
     border: 1px solid var(--border-color);
     background: var(--bg-secondary);
     color: var(--text-primary);
-    box-shadow: 0 24px 64px color-mix(in srgb, var(--palette-000000) 35%, transparent);
+    box-shadow: 0 24px 64px color-mix(in srgb, var(--id-overlay) 35%, transparent);
 }
 
 #goals-modal .modal-header {

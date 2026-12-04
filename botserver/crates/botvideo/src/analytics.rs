@@ -2,10 +2,13 @@ use crate::models::*;
 use crate::requests::*;
 use crate::schema::*;
 
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use chrono::Utc;
 use diesel::prelude::*;
 
 use uuid::Uuid;
+
+use crate::engine::{child_rejection, require_project, scope_for};
 
 pub struct AnalyticsEngine {
     db: crate::routes::DbPool,
@@ -296,8 +299,18 @@ fn parse_devices(json: &Option<serde_json::Value>) -> crate::responses::DeviceBr
 
 pub async fn get_analytics_handler(
     axum::extract::State(state): axum::extract::State<std::sync::Arc<crate::routes::AppState>>,
+    axum::extract::Extension(user): axum::extract::Extension<AuthenticatedUser>,
     axum::extract::Path(project_id): axum::extract::Path<Uuid>,
 ) -> impl axum::response::IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
+    // Authorization precedes `get_or_create_analytics`, which writes a row.
+    let projects = crate::engine::VideoEngine::new(state.conn.clone());
+    if let Err(rejection) = require_project(&projects, &scope, project_id).await {
+        return rejection;
+    }
     let engine = AnalyticsEngine::new(state.conn.clone());
 
     if let Err(e) = engine.get_or_create_analytics(project_id, None).await {
@@ -321,8 +334,22 @@ pub async fn get_analytics_handler(
 
 pub async fn record_view_handler(
     axum::extract::State(state): axum::extract::State<std::sync::Arc<crate::routes::AppState>>,
+    axum::extract::Extension(user): axum::extract::Extension<AuthenticatedUser>,
     axum::Json(req): axum::Json<RecordViewRequest>,
 ) -> impl axum::response::IntoResponse {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection,
+    };
+    // The view counter belongs to the export's project: recording one is a
+    // write into that project's analytics row.
+    let projects = crate::engine::VideoEngine::new(state.conn.clone());
+    if let Err(error) = projects
+        .owned_project_of_export(&scope, req.export_id)
+        .await
+    {
+        return child_rejection(error, "Export");
+    }
     let engine = AnalyticsEngine::new(state.conn.clone());
 
     match engine.record_view(req).await {

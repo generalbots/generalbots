@@ -129,10 +129,10 @@ function loadSidebar(arg) {
             el.innerHTML = '<div class="ss-empty-hint" style="padding:24px;text-align:center;color:var(--sheet-muted, var(--id-gray-400));font-style:italic;">' + _t('sheet-none', 'No spreadsheets yet. Create one to start.') + '</div>';
             return;
         }
-        var html = '<div class="ss-sidebar"><div class="ss-sidebar-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--sheet-border, var(--id-ink));"><h3 style="margin:0;color:var(--sheet-fg, var(--id-gray-100));font-size:14px;">' + _t('sheet-my-sheets', 'My Sheets') + '</h3><button class="btn-icon" onclick="newSheet()" style="background:var(--id-success);color:white;border:none;padding:4px 10px;border-radius:4px;cursor:pointer;font-size:12px;">' + _t('sheet-new', '+ New') + '</button></div><div class="ss-sidebar-body" style="padding:8px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 200px);overflow-y:auto;">';
+        var html = '<div class="ss-sidebar"><div class="ss-sidebar-header" style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--sheet-border, var(--id-ink));"><h3 style="margin:0;color:var(--sheet-fg, var(--id-gray-100));font-size: var(--id-text-sm);">' + _t('sheet-my-sheets', 'My Sheets') + '</h3><button class="btn-icon" onclick="newSheet()" style="background:var(--id-success);color:white;border:none;padding:4px 10px;border-radius: var(--id-radius-sm);cursor:pointer;font-size: var(--id-text-xs);">' + _t('sheet-new', '+ New') + '</button></div><div class="ss-sidebar-body" style="padding:8px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 200px);overflow-y:auto;">';
         for (var i = 0; i < items.length; i++) {
             var m = items[i];
-            html += '<div class="ss-metadata-card" onclick="loadSheet(\'' + m.id + '\')" style="padding:12px;border:1px solid var(--sheet-border, var(--id-ink));border-radius:6px;background:var(--sheet-bg-elevated, var(--id-ink));cursor:pointer;"><div style="font-weight:600;color:var(--sheet-fg, var(--id-gray-100));">' + escHtml(m.name) + '</div><div style="font-size:12px;color:var(--sheet-muted, var(--id-gray-400));margin-top:4px;">' + _t('sheet-sheets-count', '{0} sheet(s)', { count: m.worksheet_count || 0 }) + '</div></div>';
+            html += '<div class="ss-metadata-card" onclick="loadSheet(\'' + m.id + '\')" style="padding:12px;border:1px solid var(--sheet-border, var(--id-ink));border-radius: var(--id-radius-sm);background:var(--sheet-bg-elevated, var(--id-ink));cursor:pointer;"><div style="font-weight:600;color:var(--sheet-fg, var(--id-gray-100));">' + escHtml(m.name) + '</div><div style="font-size: var(--id-text-xs);color:var(--sheet-muted, var(--id-gray-400));margin-top:4px;">' + _t('sheet-sheets-count', '{0} sheet(s)', { count: m.worksheet_count || 0 }) + '</div></div>';
         }
         html += '</div></div>';
         el.innerHTML = html;
@@ -373,7 +373,7 @@ function sheetNotify(message, isError) {
     var notif = document.createElement('div');
     notif.style.cssText = 'position:fixed;bottom:20px;right:20px;background:' +
         (isError ? '#ef4444' : '#10b981') +
-        ';color:white;padding:10px 20px;border-radius:6px;font-size:13px;z-index:var(--z-system);box-shadow:0 4px 12px rgba(0,0,0,0.3);';
+        ';color:white;padding:10px 20px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);z-index:var(--z-system);box-shadow:0 4px 12px rgba(0,0,0,0.3);';
     notif.textContent = message;
     document.body.appendChild(notif);
     setTimeout(function() { notif.remove(); }, isError ? 5000 : 2000);
@@ -389,14 +389,14 @@ function gbSheetShowLoadError(host, info) {
     title.style.cssText = 'font-weight:600;margin-bottom:8px;';
     title.textContent = info.message || 'The spreadsheet could not be loaded.';
     var hint = document.createElement('div');
-    hint.style.cssText = 'font-size:13px;color:var(--sheet-muted, #94a3b8);margin-bottom:16px;';
+    hint.style.cssText = 'font-size: var(--id-text-xs);color:var(--sheet-muted, #94a3b8);margin-bottom:16px;';
     hint.textContent = (typeof window.gbT === "function" ? window.gbT("sheet-save-nothing-open", "Nothing was opened and nothing can be saved. The Drive file is unchanged.") : "Nothing was opened and nothing can be saved. The Drive file is unchanged.");
     box.appendChild(title);
     box.appendChild(hint);
     if (info.bucket && info.path && window.WindowManager && window.WindowManager.openDeepLink) {
         var retry = document.createElement('button');
         retry.textContent = (typeof window.gbT === "function" ? window.gbT("action-retry", "Retry") : "Retry");
-        retry.style.cssText = 'padding:6px 14px;border-radius:6px;border:1px solid var(--sheet-border, #334155);' +
+        retry.style.cssText = 'padding:6px 14px;border-radius: var(--id-radius-sm);border:1px solid var(--sheet-border, #334155);' +
             'background:var(--sheet-bg-elevated, #1e293b);color:inherit;cursor:pointer;';
         retry.addEventListener('click', function () {
             window.__SHEET_LOAD_ERROR = null;

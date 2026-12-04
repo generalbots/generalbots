@@ -1,3 +1,6 @@
+#[path = "signup_name.rs"]
+mod signup_name;
+
 use super::*;
 
 /// #2811 — only the IdP's verified-email echo for this exact address may mark
@@ -16,18 +19,15 @@ pub(crate) async fn handle_signup(
     State(service): State<Arc<SaasService>>,
     Json(body): Json<SignupBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
-    let bot_name = body.bot_name.as_deref()
-        .map(|n| n.trim().to_lowercase().replace(' ', "-"))
-        .filter(|n| !n.is_empty())
-        .unwrap_or_else(|| {
-            body.email.split('@').next().unwrap_or("default").to_lowercase()
-        });
+    // #GHSA-2vw4-gh5r-3crr — this anonymous value becomes the organization
+    // name shown in the super-admin dashboard; signup_name keeps it inside the
+    // documented identifier charset and refuses a name left empty.
+    let bot_name = signup_name::derive(body.bot_name.as_deref(), &body.email)
+        .map_err(signup_name::invalid_name_response)?;
 
     // Reject passwords the directory will refuse BEFORE anything is persisted:
-    // the old flow created the whole org/bot transaction, then swallowed a
-    // failing password set with a warn — the account existed and could never
-    // log in (marcelbeiner@gmail.com was exactly that, fixed on 2026-09-29).
-    // Zitadel's default complexity is: 8+ chars, upper, lower, digit, symbol.
+    // the old flow committed the org, swallowed a failing password set and left
+    // an account that could never log in. Zitadel needs 8+ chars (upper/lower/digit/symbol).
     if let Some(password) = body.password.as_deref().map(str::trim).filter(|p| !p.is_empty()) {
         if let Some(violation) = password_policy_violation(password) {
             return Err((StatusCode::BAD_REQUEST, serde_json::json!({

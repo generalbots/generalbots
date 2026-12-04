@@ -7,7 +7,7 @@
 
 use axum::http::{header::ACCEPT_LANGUAGE, HeaderMap, StatusCode};
 use axum::Json;
-use botlib::i18n::{self, Locale};
+use botlib::i18n::{self, Locale, MessageArgs};
 use serde_json::{json, Value};
 
 /// Localized error response: `(status, { code, message, error })`.
@@ -26,6 +26,26 @@ pub fn locale_from_headers(headers: &HeaderMap) -> Locale {
 #[must_use]
 pub fn api_error(locale: &Locale, status: StatusCode, code: &str) -> ApiError {
     let message = i18n::get(locale, code);
+
+    (
+        status,
+        Json(json!({ "code": code, "message": &message, "error": message })),
+    )
+}
+
+/// Localized error for a catalogue `code` that renders placeholders.
+#[must_use]
+pub fn api_error_with_args(
+    locale: &Locale,
+    status: StatusCode,
+    code: &str,
+    args: &[(&str, String)],
+) -> ApiError {
+    let mut map = MessageArgs::new();
+    for (name, value) in args {
+        map.insert((*name).to_string(), value.clone());
+    }
+    let message = i18n::get_with_args(locale, code, Some(&map));
 
     (
         status,

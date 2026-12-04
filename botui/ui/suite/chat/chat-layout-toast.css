@@ -13,9 +13,9 @@
     align-items: center;
     gap: 12px;
     padding: 14px 18px;
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-radius: 12px;
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
+    border-radius: var(--id-radius-control);
     box-shadow: 0 4px 20px var(--id-overlay);
     min-width: 300px;
     max-width: 450px;
@@ -34,45 +34,45 @@
 }
 
 .toast-success {
-    border-left: 4px solid var(--accent, var(--palette-2563eb));
+    border-left: 4px solid var(--id-accent);
 }
 
 .toast-error {
-    border-left: 4px solid var(--error, var(--palette-ef4444));
+    border-left: 4px solid var(--error, var(--id-danger));
 }
 
 .toast-warning {
-    border-left: 4px solid var(--warning, var(--palette-f59e0b));
+    border-left: 4px solid var(--warning, var(--id-warn));
 }
 
 .toast-info {
-    border-left: 4px solid var(--info, var(--palette-06b6d4));
+    border-left: 4px solid var(--info, var(--id-accent));
 }
 
 .toast-icon {
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     line-height: 1;
 }
 
 .toast-message {
     flex: 1;
-    font-size: var(--text-sm);
-    color: var(--text, var(--palette-e5e5e5));
+    font-size: var(--id-text-sm);
+    color: var(--text, var(--id-ink));
 }
 
 .toast-close {
     background: none;
     border: none;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     padding: 4px;
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     line-height: 1;
     transition: color 0.15s ease;
 }
 
 .toast-close:hover {
-    color: var(--text, var(--palette-e5e5e5));
+    color: var(--text, var(--id-ink));
 }
 
 .toast-fade-out {
@@ -102,8 +102,8 @@
     margin: 0 auto;
     padding: 0;
     box-sizing: border-box;
-    background: var(--bg, var(--palette-ffffff));
-    border-radius: 8px;
+    background: var(--bg, var(--id-paper));
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
@@ -151,7 +151,7 @@
     flex-direction: column !important;
     gap: 16px;
     scrollbar-width: thin;
-    scrollbar-color: var(--accent, var(--palette-2563eb)) var(--surface, var(--palette-1a1a24));
+    scrollbar-color: var(--id-accent) var(--surface, var(--id-surface-solid));
     /* #2163 — a live tail must not animate: smooth scrolling made every
      * streamed chunk travel, which reads as the chat jumping on send. */
     scroll-behavior: auto;
@@ -170,12 +170,12 @@
 }
 
 #messages::-webkit-scrollbar-thumb {
-    background: var(--accent, var(--palette-2563eb));
+    background: var(--id-accent);
     border-radius: 3px;
 }
 
 #messages::-webkit-scrollbar-thumb:hover {
-    background: var(--accent-hover, var(--palette-1d4ed8));
+    background: var(--accent-hover, var(--id-accent-hover));
 }
 
 /* Scrollbar Markers */
@@ -212,11 +212,11 @@
 }
 
 .scrollbar-marker.user-marker {
-    background: var(--accent, var(--palette-2563eb));
+    background: var(--id-accent);
 }
 
 .scrollbar-marker.bot-marker {
-    background: var(--success, var(--palette-22c55e));
+    background: var(--success, var(--id-success));
 }
 
 .scrollbar-marker-tooltip {
@@ -224,17 +224,17 @@
     right: 16px;
     top: 50%;
     transform: translateY(-50%);
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-radius: 6px;
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
+    border-radius: var(--id-radius-sm);
     padding: 6px 10px;
     font-size: var(--text-2xs);
-    color: var(--text, var(--palette-e5e5e5));
+    color: var(--text, var(--id-ink));
     white-space: nowrap;
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.2s ease;
-    box-shadow: 0 2px 10px color-mix(in srgb, var(--palette-000000) 20%, transparent);
+    box-shadow: 0 2px 10px color-mix(in srgb, var(--id-overlay) 20%, transparent);
 }
 
 .scrollbar-marker:hover .scrollbar-marker-tooltip {

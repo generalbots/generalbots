@@ -131,7 +131,7 @@
                 escapeHtml(playlist.name) +
                 "</strong>" +
                 '<button class="btn-secondary btn-sm" onclick="renamePlaylist()">' + (window.GBIcons ? window.GBIcons.html("pencil", 14) : "") + '</button>' +
-                '<button class="btn-secondary btn-sm" onclick="playPlaylist()">▶ Play</button>' +
+                '<button class="btn-secondary btn-sm" onclick="playPlaylist()">' + (window.GBIcons ? window.GBIcons.html("play", 14) : "") + ' Play</button>' +
                 "</div>" +
                 (playlist.items && playlist.items.length
                     ? playlist.items

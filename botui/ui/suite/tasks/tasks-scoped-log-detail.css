@@ -3,14 +3,14 @@
    already imported by tasks-scoped-terminal-modals.css in tasks.html. */
 
 .btn-action-rich:hover {
-    background: var(--surface-hover, var(--palette-1e1e1e));
+    background: var(--surface-hover, var(--id-fill));
     color: var(--text, var(--id-surface-solid));
 }
 
 .btn-action-rich.btn-pause {
-    border-color: var(--warning, var(--warning, var(--palette-f59e0b)));
+    border-color: var(--warning, var(--warning, var(--id-warn)));
     border-width: 2px;
-    color: var(--warning, var(--warning, var(--palette-f59e0b)));
+    color: var(--warning, var(--warning, var(--id-warn-text)));
     background: var(--warning-light, color-mix(in srgb, var(--id-accent) 8%, transparent));
 }
 
@@ -20,9 +20,9 @@
 }
 
 .btn-action-rich.btn-cancel {
-    border-color: var(--error, var(--error, var(--palette-ef4444)));
+    border-color: var(--error, var(--error, var(--id-danger)));
     border-width: 2px;
-    color: var(--error, var(--error, var(--palette-ef4444)));
+    color: var(--error, var(--error, var(--id-danger-text)));
     background: var(--error-light, color-mix(in srgb, var(--id-danger) 8%, transparent));
 }
 
@@ -32,9 +32,9 @@
 }
 
 .btn-action-rich.btn-open-app {
-    border-color: var(--success, var(--success, var(--palette-22c55e)));
+    border-color: var(--success, var(--success, var(--id-success)));
     border-width: 2px;
-    color: var(--success, var(--success, var(--palette-22c55e)));
+    color: var(--success, var(--success, var(--id-success-text)));
     background: var(--success-light, color-mix(in srgb, var(--id-success) 10%, transparent));
     text-decoration: none;
 }
@@ -68,18 +68,18 @@
     align-items: center;
     gap: 10px;
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.85rem;
 }
 
 .log-item-done {
     background: var(--success-light, color-mix(in srgb, var(--id-success) 8%, transparent));
-    border-left: 3px solid var(--success, var(--success, var(--palette-22c55e)));
+    border-left: 3px solid var(--success, var(--success, var(--id-success)));
 }
 
 .log-item-current {
     background: rgba(197, 248, 42, 0.1);
-    border-left: 3px solid var(--primary, var(--palette-c5f82a));
+    border-left: 3px solid var(--id-accent);
 }
 
 .log-item-pending {
@@ -88,12 +88,12 @@
 }
 
 .log-check {
-    color: var(--success, var(--success, var(--palette-22c55e)));
+    color: var(--success, var(--success, var(--id-success-text)));
     font-weight: bold;
 }
 
 .log-spinner {
-    color: var(--primary, var(--palette-c5f82a));
+    color: var(--id-accent-text);
     animation: pulse 1s infinite;
 }
 
@@ -113,7 +113,7 @@
 }
 
 .log-status {
-    color: var(--primary, var(--palette-c5f82a));
+    color: var(--id-accent-text);
     font-size: 0.75rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -135,18 +135,18 @@
     gap: 10px;
     padding: 10px 14px;
     background: var(--error-light, color-mix(in srgb, var(--id-danger) 10%, transparent));
-    border: 1px solid var(--error, var(--error, var(--palette-ef4444)));
-    border-radius: 6px;
+    border: 1px solid var(--error, var(--error, var(--id-danger)));
+    border-radius: var(--id-radius-sm);
     margin-top: 10px;
 }
 
 .summary-alert .alert-icon {
-    color: var(--error, var(--error, var(--palette-ef4444)));
+    color: var(--error, var(--error, var(--id-danger-text)));
 }
 
 .summary-alert .alert-text {
     font-size: 0.8rem;
-    color: var(--error, var(--error, var(--palette-ef4444)));
+    color: var(--error, var(--error, var(--id-danger-text)));
 }
 
 .progress-summary-content {
@@ -163,20 +163,20 @@
 .task-detail-rich::-webkit-scrollbar-track,
 .progress-log-content::-webkit-scrollbar-track,
 .terminal-output-rich::-webkit-scrollbar-track {
-    background: var(--bg, var(--palette-0a0a0a));
+    background: var(--bg, var(--id-paper));
 }
 
 .task-detail-rich::-webkit-scrollbar-thumb,
 .progress-log-content::-webkit-scrollbar-thumb,
 .terminal-output-rich::-webkit-scrollbar-thumb {
-    background: var(--border, var(--palette-2a2a2a));
+    background: var(--border, var(--id-line));
     border-radius: 3px;
 }
 
 .task-detail-rich::-webkit-scrollbar-thumb:hover,
 .progress-log-content::-webkit-scrollbar-thumb:hover,
 .terminal-output-rich::-webkit-scrollbar-thumb:hover {
-    background: var(--primary, var(--palette-c5f82a));
+    background: var(--id-accent);
 }
 
 /* =============================================================================
@@ -187,11 +187,11 @@
     display: flex;
     flex-direction: column;
     gap: 0;
-    background: var(--bg, var(--palette-0a0a0a));
+    background: var(--bg, var(--id-paper));
 }
 
 .log-section {
-    border-bottom: 1px solid var(--border, var(--palette-1a1a24));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .log-section:last-child {
@@ -208,7 +208,7 @@
 }
 
 .log-section-header:hover {
-    background: var(--surface-hover, var(--palette-111115));
+    background: var(--surface-hover, var(--id-fill));
 }
 
 .section-indicator {

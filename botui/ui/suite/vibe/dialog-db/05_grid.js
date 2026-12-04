@@ -17,7 +17,7 @@
         }
         var html = '<table class="vibe-table"><thead><tr><th>#</th>';
         M.state.cols.forEach(function (c) {
-            html += "<th>" + D.esc(c) + (M.state.pk === c ? " 🔑" : "") + "</th>";
+            html += "<th>" + D.esc(c) + (M.state.pk === c ? " <span aria-hidden=\"true\">" + (window.GBIcons ? window.GBIcons.html("key", 12) : "") + "</span>" : "") + "</th>";
         });
         html += "<th></th></tr></thead><tbody>";
         M.state.rows.forEach(function (row, i) {
@@ -33,11 +33,11 @@
                 html += "<td><input class='vibe-input vibe-cell' data-col='" + D.esc(c) +
                     "' data-pk='" + D.esc(M.pkValue(row)) +
                     "' data-orig='" + D.esc(v == null ? "" : String(v)).replace(/'/g, "&#39;") +
-                    "' value='" + D.esc(display).replace(/'/g, "&#39;") + "' style='width:100%;box-sizing:border-box;padding:3px 6px;font-size:11px;background:var(--bg,#0e0e1a);color:" +
-                    (v == null ? "#666" : "var(--text,#ddd)") + ";border:1px solid transparent;border-radius:4px;' " +
+                    "' value='" + D.esc(display).replace(/'/g, "&#39;") + "' style='width:100%;box-sizing:border-box;padding:3px 6px;font-size: var(--id-text-xs);background:var(--bg,#0e0e1a);color:" +
+                    (v == null ? "#666" : "var(--text,#ddd)") + ";border:1px solid transparent;border-radius: var(--id-radius-sm);' " +
                     "title='" + D.esc(display).replace(/'/g, "&#39;") + "'></td>";
             });
-            html += "<td><button class='vibe-btn vibe-del-btn' title='Delete row' style='padding:2px 7px;'>🗑</button></td></tr>";
+            html += "<td><button class='vibe-btn vibe-del-btn' title='Delete row' style='padding:2px 7px;'>" + (window.GBIcons ? window.GBIcons.html("trash", 14) : "") + "</button></td></tr>";
         });
         html += "</tbody></table>";
         grid.innerHTML = html;

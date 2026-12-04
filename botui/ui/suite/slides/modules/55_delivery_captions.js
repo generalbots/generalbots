@@ -12,12 +12,20 @@
   function safeColor(value, fallback) {
     return /^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\))$/i.test(String(value || "")) ? value : fallback;
   }
+  /* A caption defaults to the identity ink/surface pair, resolved now because
+   * the overlay writes CSS text into a style attribute. */
+  function tokenPair() {
+    var T = window.GBIdentityTokens;
+    var ink = T && T.color ? T.color("ink") : "";
+    var surface = T && T.color ? T.color("surface") : "";
+    return { ink: ink, surface: surface };
+  }
   function style() {
     var stored = state().style || {};
     var size = parseInt(stored.size, 10);
     return {
-      color: safeColor(stored.color, "#f8fafc"),
-      background: safeColor(stored.background, "#111827"),
+      color: safeColor(stored.color, tokenPair().surface),
+      background: safeColor(stored.background, tokenPair().ink),
       size: Math.max(10, Math.min(48, isFinite(size) ? size : 20))
     };
   }

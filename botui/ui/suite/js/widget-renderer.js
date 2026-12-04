@@ -142,13 +142,13 @@
       '<span class="gb-widget-title"></span>' +
       '<span class="gb-widget-actions">' +
       '<button class="gb-widget-btn" data-action="refresh" title="' +
-        esc(T("action-refresh", "Refresh")) + '">⟳</button>' +
+        esc(T("action-refresh", "Refresh")) + '">' + (window.GBIcons ? window.GBIcons.html("refresh", 14) : "") + '</button>' +
       '<button class="gb-widget-btn" data-action="window" title="' +
-        esc(T("widget-open-windowed", "Open windowed")) + '">▣</button>' +
+        esc(T("widget-open-windowed", "Open windowed")) + '">' + (window.GBIcons ? window.GBIcons.html("windowRestore", 14) : "") + '</button>' +
       '<button class="gb-widget-btn" data-action="pin" title="' +
-        esc(T("widget-pin-launcher", "Pin to launcher")) + '">📌</button>' +
+        esc(T("widget-pin-launcher", "Pin to launcher")) + '">' + (window.GBIcons ? window.GBIcons.html("pin", 14) : "") + '</button>' +
       '<button class="gb-widget-btn" data-action="close" title="' +
-        esc(T("action-remove", "Remove")) + '">✕</button>' +
+        esc(T("action-remove", "Remove")) + '">' + (window.GBIcons ? window.GBIcons.html("close", 14) : "") + '</button>' +
       "</span>";
     head.querySelector(".gb-widget-title").textContent = inst.title;
     head

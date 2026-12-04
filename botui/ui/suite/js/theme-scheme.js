@@ -81,8 +81,8 @@ function toCssColor(value, fallback) {
 
 // Foregrounds are token references, never baked-in colours: the identity
 // palette owns the exact neutral and resolves per theme at paint time.
-const FG_ON_LIGHT = "var(--palette-000000)";
-const FG_ON_DARK = "var(--palette-ffffff)";
+const FG_ON_LIGHT = "var(--id-paper)";
+const FG_ON_DARK = "var(--id-surface-solid)";
 function getContrastYIQ(hexcolor) {
   if (!hexcolor) return FG_ON_DARK;
   hexcolor = hexcolor.replace("#", "");

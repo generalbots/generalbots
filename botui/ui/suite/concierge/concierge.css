@@ -5,8 +5,8 @@
     height: 100%;
     padding: 20px;
     overflow-y: auto;
-    background: var(--bg, var(--palette-f7f8fa));
-    color: var(--text, var(--palette-1f2430));
+    background: var(--bg, var(--id-paper));
+    color: var(--text, var(--id-ink));
 }
 .gb-concierge .concierge-hero { text-align: center; padding: 18px 0 8px; }
 .gb-concierge .concierge-orb {
@@ -14,16 +14,16 @@
     height: 64px;
     margin: 0 auto 10px;
     border-radius: 50%;
-    background: radial-gradient(circle at 30% 30%, var(--success), var(--primary));
+    background: radial-gradient(circle at 30% 30%, var(--success), var(--id-accent));
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--text-2xl);
-    color: var(--id-surface-solid);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-3b82f6) 40%, transparent);
+    font-size: var(--id-text-2xl);
+    color: var(--id-on-accent);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-accent) 40%, transparent);
 }
-.gb-concierge h1 { margin: 0 0 6px; font-size: var(--text-2xl); }
-.gb-concierge .concierge-hero p { margin: 0; color: var(--text-secondary); font-size: var(--text-xs); }
+.gb-concierge h1 { margin: 0 0 6px; font-size: var(--id-text-2xl); }
+.gb-concierge .concierge-hero p { margin: 0; color: var(--text-secondary); font-size: var(--id-text-xs); }
 .gb-concierge .concierge-input-row {
     display: flex;
     gap: 8px;
@@ -32,21 +32,21 @@
 .gb-concierge .concierge-input-row input {
     flex: 1;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     padding: 12px 14px;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     outline: none;
     background: var(--surface);
-    color: var(--text, var(--palette-1f2430));
+    color: var(--text, var(--id-ink));
 }
-.gb-concierge .concierge-input-row input:focus { border-color: var(--primary); }
+.gb-concierge .concierge-input-row input:focus { border-color: var(--id-accent); }
 .gb-concierge .concierge-input-row button {
-    background: var(--primary);
-    color: var(--id-surface-solid);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
     border: none;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     padding: 0 22px;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     cursor: pointer;
 }
@@ -56,17 +56,17 @@
     gap: 10px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     padding: 10px 14px;
     margin-bottom: 8px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 .gb-concierge .concierge-step .step-num {
     width: 22px;
     height: 22px;
     border-radius: 50%;
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--id-accent-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -75,6 +75,6 @@
     flex-shrink: 0;
 }
 .gb-concierge .concierge-step .step-app { color: var(--text-secondary); margin-left: auto; text-transform: capitalize; }
-.gb-concierge .concierge-empty { color: var(--text-tertiary); text-align: center; padding: 14px; font-size: var(--text-xs); }
+.gb-concierge .concierge-empty { color: var(--text-tertiary); text-align: center; padding: 14px; font-size: var(--id-text-xs); }
 .gb-concierge .concierge-history-title { font-size: var(--text-2xs); color: var(--text-tertiary); margin: 16px 0 6px; text-transform: uppercase; letter-spacing: 0.05em; }
 

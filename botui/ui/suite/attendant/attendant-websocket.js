@@ -304,8 +304,8 @@
                             escapeHtml(a.id) +
                             '">' +
                             (isImageType(a.content_type)
-                                ? '<span class="chip-icon">🖼️</span>'
-                                : '<span class="chip-icon">📎</span>') +
+                                ? '<span class="chip-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("image", 14) : "") + '</span>'
+                                : '<span class="chip-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("upload", 14) : "") + '</span>') +
                             '<span class="chip-name">' +
                             escapeHtml(a.name) +
                             "</span>" +

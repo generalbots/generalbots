@@ -9,8 +9,8 @@
     width: 90%;
     max-width: 480px;
     max-height: 90vh;
-    background: var(--card);
-    border-radius: 12px;
+    background: var(--id-surface-solid);
+    border-radius: var(--id-radius-control);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -30,7 +30,7 @@
 
 .calendar-container .modal-header h3 {
     margin: 0;
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
 }
 
 .calendar-container .modal-body {
@@ -54,7 +54,7 @@
 .event-form .form-group label {
     font-size: var(--text-2xs);
     font-weight: 500;
-    color: var(--muted-foreground);
+    color: var(--id-muted);
 }
 
 .event-form .form-row {
@@ -64,17 +64,17 @@
 }
 
 .input-title {
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     font-weight: 600;
     border: none;
     background: transparent;
-    color: var(--foreground);
+    color: var(--id-ink);
     padding: 8px 0;
     outline: none;
 }
 
 .input-title::placeholder {
-    color: var(--muted-foreground);
+    color: var(--id-muted);
 }
 
 .event-form input[type="text"],
@@ -83,10 +83,10 @@
 .event-form textarea {
     padding: 10px 12px;
     border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--background);
-    color: var(--foreground);
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
+    color: var(--id-ink);
+    font-size: var(--id-text-sm);
 }
 
 .event-form textarea {
@@ -99,12 +99,12 @@
     gap: 10px;
     padding: 0 12px;
     border: 1px solid var(--border);
-    border-radius: 6px;
-    background: var(--background);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
 }
 
 .input-with-icon svg {
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     flex-shrink: 0;
 }
 
@@ -114,7 +114,7 @@
     background: transparent;
     padding: 10px 0;
     outline: none;
-    color: var(--foreground);
+    color: var(--id-ink);
 }
 
 .color-options {
@@ -146,7 +146,7 @@
 .color-option input:checked + .color-dot {
     transform: scale(1.2);
     box-shadow:
-        0 0 0 3px var(--background),
+        0 0 0 3px var(--id-paper),
         0 0 0 5px currentColor;
 }
 
@@ -162,10 +162,10 @@
 .event-popup {
     position: absolute;
     width: 300px;
-    background: var(--card);
+    background: var(--id-surface-solid);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 12%, transparent);
+    border-radius: var(--id-radius-sm);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 12%, transparent);
     z-index: var(--z-sticky);
 }
 
@@ -191,7 +191,7 @@
 .event-popup-header h4 {
     flex: 1;
     margin: 0;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
 }
 
@@ -211,11 +211,11 @@
     display: flex;
     align-items: flex-start;
     gap: 12px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .popup-detail svg {
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     flex-shrink: 0;
     margin-top: 2px;
 }

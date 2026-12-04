@@ -8,7 +8,7 @@
         .contact-card {
             background: var(--bg-secondary);
             border: 1px solid var(--border-color);
-            border-radius: 12px;
+            border-radius: var(--id-radius-control);
             padding: 20px;
             cursor: pointer;
             transition: all 0.15s ease;
@@ -16,7 +16,7 @@
 
         .contact-card:hover {
             border-color: var(--accent-color);
-            box-shadow: 0 4px 12px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+            box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
         }
 
         .contact-card-header {
@@ -125,7 +125,7 @@
             height: 80px;
             border-radius: 50%;
             background: var(--accent-color);
-            color: white;
+            color: var(--id-on-accent);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -159,7 +159,7 @@
             gap: 4px;
             padding: 12px 16px;
             border: 1px solid var(--border-color);
-            border-radius: 8px;
+            border-radius: var(--id-radius-sm);
             background: var(--bg-primary);
             color: var(--text-primary);
             cursor: pointer;
@@ -233,7 +233,7 @@
         .detail-tag {
             font-size: 0.75rem;
             padding: 4px 10px;
-            border-radius: 12px;
+            border-radius: var(--id-radius-control);
             background: var(--bg-tertiary);
             color: var(--text-primary);
         }
@@ -241,7 +241,7 @@
         .add-tag-btn {
             font-size: 0.75rem;
             padding: 4px 10px;
-            border-radius: 12px;
+            border-radius: var(--id-radius-control);
             background: transparent;
             border: 1px dashed var(--border-color);
             color: var(--text-secondary);
@@ -295,27 +295,27 @@
         }
 
         .activity-icon.email {
-            border-color: var(--palette-3b82f6);
+            border-color: var(--id-accent);
         }
 
         .activity-icon.email svg {
-            color: var(--palette-3b82f6);
+            color: var(--id-accent-text);
         }
 
         .activity-icon.meeting {
-            border-color: var(--palette-10b981);
+            border-color: var(--id-accent);
         }
 
         .activity-icon.meeting svg {
-            color: var(--palette-10b981);
+            color: var(--id-accent-text);
         }
 
         .activity-icon.call {
-            border-color: var(--palette-f59e0b);
+            border-color: var(--id-warn);
         }
 
         .activity-icon.call svg {
-            color: var(--palette-f59e0b);
+            color: var(--id-warn-text);
         }
 
         .activity-title {

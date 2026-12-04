@@ -58,7 +58,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* -- Section label: // CONFIGURACAO INICIAL ---- */
 .rail-section-label {
   font-family: var(--id-font-mono);
-  font-size: 10.5px;
+  font-size: var(--id-text-xs);
   font-weight: 600;
   letter-spacing: .06em;
   color: var(--id-muted);
@@ -96,7 +96,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .rail-step-num {
   font-family: var(--id-font-mono);
-  font-size: 11px;
+  font-size: var(--id-text-xs);
   font-weight: 600;
   color: var(--id-muted);
   flex: 0 0 auto;
@@ -120,7 +120,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .rail-note {
   margin-top: auto;
-  font-size: 11px;
+  font-size: var(--id-text-xs);
   color: var(--id-muted);
   line-height: 1.45;
 }
@@ -181,7 +181,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .step-counter {
   margin: 0 0 var(--id-space-1);
   font-family: var(--id-font-mono);
-  font-size: 11px;
+  font-size: var(--id-text-xs);
   font-weight: 600;
   letter-spacing: .06em;
   text-transform: uppercase;
@@ -301,7 +301,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
   }
   .rail-step[aria-current="step"] { border-left-color: transparent; border-bottom-color: var(--id-accent); }
   .rail-step-name { display: none; }
-  .rail-step-num { font-size: 12px; }
+  .rail-step-num { font-size: var(--id-text-sm); }
   .pane-head { padding: var(--id-space-5) var(--id-space-4) 0; }
   .pane-lang { top: 14px; right: var(--id-space-4); }
   .pane-lang label { display: none; }

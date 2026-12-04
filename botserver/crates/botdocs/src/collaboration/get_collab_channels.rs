@@ -118,10 +118,7 @@ pub(super) fn is_usable_ws_identity(user_id: &str) -> bool {
     if id.is_empty()
         || id != user_id
         || is_legacy_owner(id)
-        || matches!(
-            id.to_ascii_lowercase().as_str(),
-            "anon" | "guest" | "default-user" | "current"
-        )
+        || matches!(id.to_ascii_lowercase().as_str(), "anon" | "guest" | "current")
     {
         return false;
     }
@@ -331,7 +328,7 @@ mod tests {
 
     #[test]
     fn guest_and_legacy_identities_cannot_own_a_namespace() {
-        for id in ["", " anon", "anon", "Guest", "default-user", "current"] {
+        for id in ["", " anon", "anon", "Guest", crate::legacy::LEGACY_OWNER, "current"] {
             assert!(!is_usable_ws_identity(id), "id {id:?}");
         }
         assert!(is_usable_ws_identity(

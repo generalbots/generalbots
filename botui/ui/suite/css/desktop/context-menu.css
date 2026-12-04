@@ -12,7 +12,7 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 6px;
-  box-shadow: 0 12px 40px color-mix(in srgb, var(--palette-000000) 55%, transparent);
+  box-shadow: 0 12px 40px color-mix(in srgb, var(--id-overlay) 55%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   /* Theme-aware hover fallback when --surface-hover is undefined. */
@@ -20,7 +20,7 @@
     --surface-hover,
     color-mix(in srgb, var(--text) 10%, transparent)
   );
-  --context-item-focus: var(--primary);
+  --context-item-focus: var(--id-accent);
 }
 
 .desktop-context-item {

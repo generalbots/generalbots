@@ -24,14 +24,15 @@ fn manager() -> Option<&'static Arc<DlpManager>> {
     .as_ref()
 }
 
-/// Scan `content`, record a violation (hash only — never the secret) and return
-/// the redacted text. A scanner that cannot be built fails open with a log, the
-/// same posture as the rest of the library: DLP is defence in depth, not the
-/// only gate in front of the model.
-pub async fn redact_text(content: &str, direction: ScanDirection, user_id: Option<Uuid>) -> String {
-    let Some(manager) = manager() else {
-        return content.to_string();
-    };
+/// Scan `content`, record the enforcement decision (hash only — the secret is
+/// never stored) and return the scan result. `None` when the scanner cannot be
+/// built: DLP fails open here, with a log.
+async fn scan_and_record(
+    content: &str,
+    direction: ScanDirection,
+    user_id: Option<Uuid>,
+) -> Option<DlpScanResult> {
+    let manager = manager()?;
     let result = match user_id {
         Some(user_id) => manager.scan_with_user(content, user_id, direction).await,
         None => manager.scan_direction(content, direction).await,
@@ -69,12 +70,47 @@ pub async fn redact_text(content: &str, direction: ScanDirection, user_id: Optio
             tracing::warn!("DLP security decision audit write failed: {error}");
         }
     }
+    Some(result)
+}
+
+/// The blocked text sent wherever a policy stops the content.
+const BLOCKED: &str = "[blocked by DLP policy]";
+
+/// Scan `content`, record a violation (hash only — never the secret) and return
+/// the redacted text. A scanner that cannot be built fails open with a log, the
+/// same posture as the rest of the library: DLP is defence in depth, not the
+/// only gate in front of the model.
+pub async fn redact_text(content: &str, direction: ScanDirection, user_id: Option<Uuid>) -> String {
+    let Some(result) = scan_and_record(content, direction, user_id).await else {
+        return content.to_string();
+    };
     if result.blocked {
-        return "[blocked by DLP policy]".to_string();
+        return BLOCKED.to_string();
     }
     result
         .redacted_content
         .unwrap_or_else(|| content.to_string())
+}
+
+/// #3182 — the inbound gate for a chat turn: e-mail addresses become stable
+/// tokens (`⟦email:1⟧`) the model may pass verbatim to a tool, every other
+/// secret keeps its redaction label. Returns the text and the token→address
+/// map; the caller keeps the map in memory for the turn only.
+pub async fn redact_text_with_email_tokens(
+    content: &str,
+    direction: ScanDirection,
+    user_id: Option<Uuid>,
+) -> (String, EmailTokenMap) {
+    let Some(result) = scan_and_record(content, direction, user_id).await else {
+        return (content.to_string(), EmailTokenMap::default());
+    };
+    if result.blocked {
+        return (BLOCKED.to_string(), EmailTokenMap::default());
+    }
+    let Some(manager) = manager() else {
+        return (content.to_string(), EmailTokenMap::default());
+    };
+    manager.tokenize_emails(content, &result.matches)
 }
 
 /// Count of recorded violations, for the admin view. Content is never stored.
@@ -139,5 +175,20 @@ mod tests {
         assert!(!redacted.contains("4111111111111111"));
         assert!(!redacted.contains("AKIAIOSFODNN7EXAMPLE"));
         assert!(redacted.contains("my card is"));
+    }
+
+    /// #3182 — the inbound gate hands the model tokens, never an address, and
+    /// returns the map the tool path needs to resolve them again.
+    #[tokio::test]
+    async fn the_inbound_gate_turns_addresses_into_resolvable_tokens() {
+        let original = "send it to alice@example.com and cc bob@example.org";
+        let (safe, tokens) =
+            redact_text_with_email_tokens(original, ScanDirection::Inbound, None).await;
+        // No address, no `@` left for the provider request.
+        assert!(!safe.contains('@'), "tokenised text kept an address");
+        assert!(safe.contains("⟦email:1⟧"));
+        assert!(safe.contains("⟦email:2⟧"));
+        assert_eq!(tokens.len(), 2);
+        assert_eq!(tokens.resolve(&safe), original);
     }
 }

@@ -9,6 +9,10 @@ pub mod pdf_writer;
 pub mod transfer;
 pub mod utils;
 
+#[cfg(test)]
+#[path = "sink_guard_tests.rs"]
+mod sink_guard_tests;
+
 use std::sync::Arc;
 use botbasic_types::{BasicRuntime, UserSession};
 use rhai::Engine;

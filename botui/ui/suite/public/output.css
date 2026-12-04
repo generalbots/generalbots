@@ -16,7 +16,7 @@
   /* 2 */
   border-style: solid;
   /* 2 */
-  border-color: var(--palette-e5e7eb);
+  border-color: var(--id-line);
   /* 2 */
 }
 
@@ -357,7 +357,7 @@ textarea {
 input::-moz-placeholder, textarea::-moz-placeholder {
   opacity: 1;
   /* 1 */
-  color: var(--palette-9ca3af);
+  color: var(--id-muted);
   /* 2 */
 }
 
@@ -365,7 +365,7 @@ input::placeholder,
 textarea::placeholder {
   opacity: 1;
   /* 1 */
-  color: var(--palette-9ca3af);
+  color: var(--id-muted);
   /* 2 */
 }
 
@@ -525,8 +525,8 @@ body {
   --tw-numeric-fraction:  ;
   --tw-ring-inset:  ;
   --tw-ring-offset-width: 0px;
-  --tw-ring-offset-color: var(--palette-ffffff);
-  --tw-ring-color: color-mix(in srgb, var(--palette-3b82f6) 50%, transparent);
+  --tw-ring-offset-color: var(--id-surface-solid);
+  --tw-ring-color: color-mix(in srgb, var(--id-accent) 50%, transparent);
   --tw-ring-offset-shadow: 0 0 transparent;
   --tw-ring-shadow: 0 0 transparent;
   --tw-shadow: 0 0 transparent;
@@ -572,8 +572,8 @@ body {
   --tw-numeric-fraction:  ;
   --tw-ring-inset:  ;
   --tw-ring-offset-width: 0px;
-  --tw-ring-offset-color: var(--palette-ffffff);
-  --tw-ring-color: color-mix(in srgb, var(--palette-3b82f6) 50%, transparent);
+  --tw-ring-offset-color: var(--id-surface-solid);
+  --tw-ring-color: color-mix(in srgb, var(--id-accent) 50%, transparent);
   --tw-ring-offset-shadow: 0 0 transparent;
   --tw-ring-shadow: 0 0 transparent;
   --tw-shadow: 0 0 transparent;
@@ -2077,11 +2077,11 @@ body {
 }
 
 .bg-black\/20 {
-  background-color: color-mix(in srgb, var(--palette-000000) 20%, transparent);
+  background-color: color-mix(in srgb, var(--id-paper) 20%, transparent);
 }
 
 .bg-black\/80 {
-  background-color: color-mix(in srgb, var(--palette-000000) 80%, transparent);
+  background-color: color-mix(in srgb, var(--id-paper) 80%, transparent);
 }
 
 .bg-blue-100 {
@@ -2100,7 +2100,7 @@ body {
 }
 
 .bg-blue-500\/20 {
-  background-color: color-mix(in srgb, var(--palette-3b82f6) 20%, transparent);
+  background-color: color-mix(in srgb, var(--id-accent) 20%, transparent);
 }
 
 .bg-blue-600 {
@@ -2175,7 +2175,7 @@ body {
 }
 
 .bg-green-500\/20 {
-  background-color: color-mix(in srgb, var(--palette-22c55e) 20%, transparent);
+  background-color: color-mix(in srgb, var(--id-success) 20%, transparent);
 }
 
 .bg-input {
@@ -2226,7 +2226,7 @@ body {
 }
 
 .bg-purple-500\/20 {
-  background-color: color-mix(in srgb, var(--palette-a855f7) 20%, transparent);
+  background-color: color-mix(in srgb, var(--id-accent) 20%, transparent);
 }
 
 .bg-red-400 {
@@ -2240,7 +2240,7 @@ body {
 }
 
 .bg-red-500\/20 {
-  background-color: color-mix(in srgb, var(--palette-ef4444) 20%, transparent);
+  background-color: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
 }
 
 .bg-secondary {
@@ -2287,7 +2287,7 @@ body {
 }
 
 .from-gray-50 {
-  --tw-gradient-from: var(--palette-f9fafb) var(--tw-gradient-from-position);
+  --tw-gradient-from: var(--id-paper) var(--tw-gradient-from-position);
   --tw-gradient-from-position:  ;
   --tw-gradient-to: transparent  var(--tw-gradient-from-position);
   --tw-gradient-to-position:  ;
@@ -2316,7 +2316,7 @@ body {
 }
 
 .to-gray-100 {
-  --tw-gradient-to: var(--palette-f3f4f6) var(--tw-gradient-to-position);
+  --tw-gradient-to: var(--id-fill) var(--tw-gradient-to-position);
   --tw-gradient-to-position:  ;
 }
 
@@ -2863,13 +2863,13 @@ body {
 }
 
 .shadow {
-  --tw-shadow: 0 1px 3px 0 color-mix(in srgb, var(--palette-000000) 10%, transparent), 0 1px 2px -1px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+  --tw-shadow: 0 1px 3px 0 color-mix(in srgb, var(--id-overlay) 10%, transparent), 0 1px 2px -1px color-mix(in srgb, var(--id-overlay) 10%, transparent);
   --tw-shadow-colored: 0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
 
 .shadow-2xl {
-  --tw-shadow: 0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 25%, transparent);
+  --tw-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 25%, transparent);
   --tw-shadow-colored: 0 25px 50px -12px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
@@ -2881,13 +2881,13 @@ body {
 }
 
 .shadow-lg {
-  --tw-shadow: 0 10px 15px -3px color-mix(in srgb, var(--palette-000000) 10%, transparent), 0 4px 6px -4px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+  --tw-shadow: 0 10px 15px -3px color-mix(in srgb, var(--id-overlay) 10%, transparent), 0 4px 6px -4px color-mix(in srgb, var(--id-overlay) 10%, transparent);
   --tw-shadow-colored: 0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
 
 .shadow-md {
-  --tw-shadow: 0 4px 6px -1px color-mix(in srgb, var(--palette-000000) 10%, transparent), 0 2px 4px -2px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+  --tw-shadow: 0 4px 6px -1px color-mix(in srgb, var(--id-overlay) 10%, transparent), 0 2px 4px -2px color-mix(in srgb, var(--id-overlay) 10%, transparent);
   --tw-shadow-colored: 0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
@@ -2899,19 +2899,19 @@ body {
 }
 
 .shadow-sm {
-  --tw-shadow: 0 1px 2px 0 color-mix(in srgb, var(--palette-000000) 5%, transparent);
+  --tw-shadow: 0 1px 2px 0 color-mix(in srgb, var(--id-overlay) 5%, transparent);
   --tw-shadow-colored: 0 1px 2px 0 var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
 
 .shadow-xl {
-  --tw-shadow: 0 20px 25px -5px color-mix(in srgb, var(--palette-000000) 10%, transparent), 0 8px 10px -6px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+  --tw-shadow: 0 20px 25px -5px color-mix(in srgb, var(--id-overlay) 10%, transparent), 0 8px 10px -6px color-mix(in srgb, var(--id-overlay) 10%, transparent);
   --tw-shadow-colored: 0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
 
 .shadow-black\/20 {
-  --tw-shadow-color: color-mix(in srgb, var(--palette-000000) 20%, transparent);
+  --tw-shadow-color: color-mix(in srgb, var(--id-overlay) 20%, transparent);
   --tw-shadow: var(--tw-shadow-colored);
 }
 
@@ -3102,11 +3102,11 @@ body {
 }
 
 .dark .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: var(--palette-4b5563);
+  background: var(--id-text);
 }
 
 .dark .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: var(--palette-374151);
+  background: var(--id-surface-solid);
 }
 
 .file\:border-0::file-selector-button {
@@ -3268,7 +3268,7 @@ body {
 }
 
 .hover\:bg-green-900\/30:hover {
-  background-color: color-mix(in srgb, var(--palette-14532d) 30%, transparent);
+  background-color: color-mix(in srgb, var(--id-success) 30%, transparent);
 }
 
 .hover\:bg-muted:hover {
@@ -3361,7 +3361,7 @@ body {
 }
 
 .hover\:shadow-xl:hover {
-  --tw-shadow: 0 20px 25px -5px color-mix(in srgb, var(--palette-000000) 10%, transparent), 0 8px 10px -6px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+  --tw-shadow: 0 20px 25px -5px color-mix(in srgb, var(--id-overlay) 10%, transparent), 0 8px 10px -6px color-mix(in srgb, var(--id-overlay) 10%, transparent);
   --tw-shadow-colored: 0 20px 25px -5px var(--tw-shadow-color), 0 8px 10px -6px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
@@ -3511,7 +3511,7 @@ body {
 }
 
 .group:hover .group-hover\:shadow-sm {
-  --tw-shadow: 0 1px 2px 0 color-mix(in srgb, var(--palette-000000) 5%, transparent);
+  --tw-shadow: 0 1px 2px 0 color-mix(in srgb, var(--id-overlay) 5%, transparent);
   --tw-shadow-colored: 0 1px 2px 0 var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
@@ -3563,7 +3563,7 @@ body {
 }
 
 .group.toaster .group-\[\.toaster\]\:shadow-lg {
-  --tw-shadow: 0 10px 15px -3px color-mix(in srgb, var(--palette-000000) 10%, transparent), 0 4px 6px -4px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+  --tw-shadow: 0 10px 15px -3px color-mix(in srgb, var(--id-overlay) 10%, transparent), 0 4px 6px -4px color-mix(in srgb, var(--id-overlay) 10%, transparent);
   --tw-shadow-colored: 0 10px 15px -3px var(--tw-shadow-color), 0 4px 6px -4px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
@@ -3595,7 +3595,7 @@ body {
 }
 
 .group.destructive .group-\[\.destructive\]\:focus\:ring-offset-red-600:focus {
-  --tw-ring-offset-color: var(--palette-dc2626);
+  --tw-ring-offset-color: var(--id-danger);
 }
 
 .peer\/menu-button:hover ~ .peer-hover\/menu-button\:text-sidebar-accent-foreground {
@@ -3829,7 +3829,7 @@ body {
 }
 
 .data-\[state\=active\]\:shadow[data-state=active] {
-  --tw-shadow: 0 1px 3px 0 color-mix(in srgb, var(--palette-000000) 10%, transparent), 0 1px 2px -1px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+  --tw-shadow: 0 1px 3px 0 color-mix(in srgb, var(--id-overlay) 10%, transparent), 0 1px 2px -1px color-mix(in srgb, var(--id-overlay) 10%, transparent);
   --tw-shadow-colored: 0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
@@ -4187,7 +4187,7 @@ body {
 }
 
 .group[data-variant=floating] .group-data-\[variant\=floating\]\:shadow {
-  --tw-shadow: 0 1px 3px 0 color-mix(in srgb, var(--palette-000000) 10%, transparent), 0 1px 2px -1px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+  --tw-shadow: 0 1px 3px 0 color-mix(in srgb, var(--id-overlay) 10%, transparent), 0 1px 2px -1px color-mix(in srgb, var(--id-overlay) 10%, transparent);
   --tw-shadow-colored: 0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
 }
@@ -4387,7 +4387,7 @@ body {
   }
 
   .peer[data-variant=inset] ~ .md\:peer-data-\[variant\=inset\]\:shadow {
-    --tw-shadow: 0 1px 3px 0 color-mix(in srgb, var(--palette-000000) 10%, transparent), 0 1px 2px -1px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+    --tw-shadow: 0 1px 3px 0 color-mix(in srgb, var(--id-overlay) 10%, transparent), 0 1px 2px -1px color-mix(in srgb, var(--id-overlay) 10%, transparent);
     --tw-shadow-colored: 0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);
     box-shadow: var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow);
   }
@@ -4592,7 +4592,7 @@ body {
   stroke: hsl(var(--border));
 }
 
-.\[\&_\.recharts-dot\[stroke\=\'\var(--palette-ffffff)\'\]\]\:stroke-transparent .recharts-dot[stroke='var(--palette-ffffff)'] {
+.\[\&_\.recharts-dot\[stroke\=\'\var(--id-surface-solid)\'\]\]\:stroke-transparent .recharts-dot[stroke='var(--id-surface-solid)'] {
   stroke: transparent;
 }
 
@@ -4617,7 +4617,7 @@ body {
   stroke: hsl(var(--border));
 }
 
-.\[\&_\.recharts-sector\[stroke\=\'\var(--palette-ffffff)\'\]\]\:stroke-transparent .recharts-sector[stroke='var(--palette-ffffff)'] {
+.\[\&_\.recharts-sector\[stroke\=\'\var(--id-surface-solid)\'\]\]\:stroke-transparent .recharts-sector[stroke='var(--id-surface-solid)'] {
   stroke: transparent;
 }
 

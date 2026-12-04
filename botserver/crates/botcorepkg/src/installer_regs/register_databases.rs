@@ -53,7 +53,26 @@ pub fn register_timeseries_db(components: &mut HashMap<String, ComponentConfig>)
                 "mkdir -p {{CONF_PATH}}/timeseries".to_string(),
             ],
             post_install_cmds_linux: vec![
-                "{{BIN_PATH}}/influx setup --org system --bucket metrics --username admin --password {{GENERATED_PASSWORD}} --force".to_string(),
+                // InfluxDB's release archive ships `influxd` only since 2.1:
+                // the bundled `influx` CLI the old command called does not
+                // exist, so every install aborted with "No such file or
+                // directory". Use the CLI when a host has it, otherwise
+                // onboard through the HTTP API on a throwaway process.
+                concat!(
+                    "sh -c 'if [ -x {{BIN_PATH}}/influx ]; then ",
+                    "{{BIN_PATH}}/influx setup --org system --bucket metrics --username admin ",
+                    "--password \"{{GENERATED_PASSWORD}}\" --force; else ",
+                    "D={{DATA_PATH}}/timeseries; ",
+                    "{{BIN_PATH}}/influxd --bolt-path=$D/influxd.bolt --engine-path=$D/engine ",
+                    "--http-bind-address=127.0.0.1:8086 >$D/setup.log 2>&1 & P=$!; ",
+                    "for i in $(seq 1 40); do curl -sf http://127.0.0.1:8086/health >/dev/null && break; sleep 1; done; ",
+                    "curl -s -o /dev/null -X POST http://127.0.0.1:8086/api/v2/setup ",
+                    "-H \"Content-Type: application/json\" ",
+                    "-d \"{\\\"username\\\":\\\"admin\\\",\\\"password\\\":\\\"{{GENERATED_PASSWORD}}\\\",",
+                    "\\\"org\\\":\\\"system\\\",\\\"bucket\\\":\\\"metrics\\\"}\"; ",
+                    "kill $P 2>/dev/null; wait $P 2>/dev/null; fi'"
+                )
+                .to_string(),
             ],
             pre_install_cmds_macos: vec![
                 "mkdir -p {{DATA_PATH}}/timeseries".to_string(),

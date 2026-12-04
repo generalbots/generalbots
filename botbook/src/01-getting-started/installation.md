@@ -213,9 +213,13 @@ LiveKit, CoreDNS) remain x86_64-only.
 The bootstrap process automatically:
 1. Detects your system (OS/architecture)
 2. Creates the `botserver-stack/` directory structure
-3. Downloads the components pinned in `botserver/3rdparty.toml` — PostgreSQL,
-   Valkey, OtterIO and `oc`, Qdrant, Vault, Zitadel, Caddy, Stalwart, llama.cpp
-   (the last one is skipped when the wizard is given a hosted provider)
+3. Installs the default component set pinned in `botserver/3rdparty.toml`, in
+   dependency order — Vault (secrets and the internal CA), PostgreSQL, Valkey,
+   Qdrant, OtterIO and `oc`, Zitadel, llama.cpp (skipped when the wizard is
+   given a hosted provider), CoreDNS, Stalwart (mail), Caddy (reverse proxy),
+   LiveKit (media), Forgejo and its runner, InfluxDB and Vector. The set and
+   the order it is installed in are in
+   [Container Deployment](../02-architecture-packages/containers.md#default-install-set)
 4. Initializes database, object storage and secrets in Vault
 5. Deploys the default bot
 6. Starts the services

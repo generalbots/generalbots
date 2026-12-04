@@ -2,15 +2,15 @@
 
 
     .related-item svg {
-        color: var(--primary);
+        color: var(--id-accent-text);
         flex-shrink: 0;
     }
 
     /* Sources Preview */
     .sources-preview {
-        background: var(--card);
+        background: var(--id-surface-solid);
         border: 1px solid var(--border);
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         padding: 20px;
     }
 
@@ -22,7 +22,7 @@
     }
 
     .sources-preview-header h4 {
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 600;
         margin: 0;
     }
@@ -30,8 +30,8 @@
     .btn-text {
         background: none;
         border: none;
-        color: var(--primary);
-        font-size: var(--text-xs);
+        color: var(--id-accent-text);
+        font-size: var(--id-text-xs);
         cursor: pointer;
     }
 
@@ -50,15 +50,15 @@
         gap: 12px;
         padding: 12px;
         border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--background);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-paper);
         cursor: pointer;
         transition: all 0.15s;
     }
 
     .source-card:hover {
-        border-color: var(--primary);
-        background: var(--accent);
+        border-color: var(--id-accent);
+        background: var(--id-accent);
     }
 
     .source-number {
@@ -67,9 +67,9 @@
         justify-content: center;
         width: 24px;
         height: 24px;
-        border-radius: 4px;
-        background: var(--muted);
-        color: var(--foreground);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-fill);
+        color: var(--id-ink);
         font-size: var(--text-2xs);
         font-weight: 600;
         flex-shrink: 0;
@@ -81,7 +81,7 @@
     }
 
     .source-title {
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
         font-weight: 500;
         margin-bottom: 4px;
         white-space: nowrap;
@@ -91,7 +91,7 @@
 
     .source-domain {
         font-size: var(--text-2xs);
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         display: flex;
         align-items: center;
         gap: 4px;
@@ -107,7 +107,7 @@
     .sources-panel {
         width: 360px;
         border-left: 1px solid var(--border);
-        background: var(--card);
+        background: var(--id-surface-solid);
         display: flex;
         flex-direction: column;
         transition: transform 0.2s ease;
@@ -126,7 +126,7 @@
     }
 
     .sources-header h3 {
-        font-size: var(--text-md);
+        font-size: var(--id-text-md);
         font-weight: 600;
         margin: 0;
     }
@@ -145,8 +145,8 @@
     .source-detail-card {
         padding: 16px;
         border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--background);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-paper);
         margin-bottom: 12px;
     }
 
@@ -163,16 +163,16 @@
         justify-content: center;
         width: 28px;
         height: 28px;
-        border-radius: 6px;
-        background: var(--primary);
-        color: var(--primary-foreground);
-        font-size: var(--text-xs);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
+        font-size: var(--id-text-xs);
         font-weight: 600;
         flex-shrink: 0;
     }
 
     .source-detail-title {
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 600;
         line-height: 1.4;
         margin-bottom: 4px;
@@ -180,7 +180,7 @@
 
     .source-detail-url {
         font-size: var(--text-2xs);
-        color: var(--primary);
+        color: var(--id-accent-text);
         text-decoration: none;
     }
 
@@ -189,8 +189,8 @@
     }
 
     .source-detail-snippet {
-        font-size: var(--text-xs);
-        color: var(--muted-foreground);
+        font-size: var(--id-text-xs);
+        color: var(--id-muted);
         line-height: 1.6;
         margin-bottom: 12px;
     }
@@ -206,17 +206,17 @@
         gap: 6px;
         padding: 6px 10px;
         border: 1px solid var(--border);
-        border-radius: 4px;
-        background: var(--background);
-        color: var(--foreground);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-paper);
+        color: var(--id-ink);
         font-size: var(--text-2xs);
         cursor: pointer;
         transition: all 0.15s;
     }
 
     .source-action-btn:hover {
-        background: var(--accent);
-        border-color: var(--primary);
+        background: var(--id-accent);
+        border-color: var(--id-accent);
     }
 
     /* Responsive */

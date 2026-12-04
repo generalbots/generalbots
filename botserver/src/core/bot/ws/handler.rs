@@ -3,6 +3,7 @@ use axum::extract::{Query, State};
 use axum::http::HeaderMap;
 use axum::response::IntoResponse;
 use botcore::shared::state::AppState;
+use diesel::RunQueryDsl;
 use log::{error, warn};
 use serde::Deserialize;
 use std::path::Path;
@@ -153,6 +154,136 @@ where
         .map(|(id, _)| id)
 }
 
+/// Single-user desktop edition (`no_security=true`), which binds loopback.
+fn desktop_no_security() -> bool {
+    botcore::product::ProductConfig::load()
+        .map(|product| product.no_security)
+        .unwrap_or_else(|_| {
+            botcore::product::PRODUCT_CONFIG
+                .read()
+                .map(|product| product.no_security)
+                .unwrap_or(false)
+        })
+}
+
+/// Session identity for the socket.
+///
+/// A verified token is the only credential. A query-string `user_id` is honored
+/// only by the desktop edition; in a normal multi-user build it is ignored, so
+/// naming a member/admin UUID no longer impersonates that identity or grants the
+/// `admin` role to `start.bas` (GHSA-qggc finding A).
+///
+/// Anonymous callers get an id derived from the session UUID: it is stable
+/// across reconnects (the client keeps the session id) and cannot be chosen.
+fn resolve_ws_identity(
+    token_user: Option<&str>,
+    supplied_user_id: Option<&str>,
+    session_id: Uuid,
+) -> Uuid {
+    if let Some(token) = token_user.filter(|value| !value.trim().is_empty()) {
+        return crate::security::user_role::derive_stable_user_uuid(token);
+    }
+    if desktop_no_security() {
+        if let Some(value) = supplied_user_id.filter(|value| !value.trim().is_empty()) {
+            return crate::security::user_role::derive_stable_user_uuid(value);
+        }
+    }
+    crate::security::user_role::guest_session_uuid(session_id)
+}
+
+/// Bind a client-supplied session UUID to its owner and bot before the upgrade
+/// (GHSA-g7r5).
+///
+/// A session UUID is a capability to a conversation: without this check any
+/// caller could join another user's live run, replay its history or reuse its
+/// tool associations on another bot. A session this process has never seen is a
+/// new conversation and is allowed. An authenticated caller may adopt a session
+/// that was created anonymously; every other mismatch is refused.
+async fn authorize_ws_session(
+    state: &botcore::shared::state::AppState,
+    session_id: Uuid,
+    user_id: Uuid,
+    bot_uuid: Uuid,
+) -> bool {
+    let Ok(mut conn) = state.conn.get() else {
+        return false;
+    };
+
+    #[derive(diesel::QueryableByName)]
+    struct SessionRow {
+        #[diesel(sql_type = diesel::sql_types::Varchar)]
+        user_id: String,
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        bot_id: Uuid,
+    }
+    let stored = diesel::sql_query(
+        "SELECT user_id, bot_id FROM user_sessions WHERE id = $1 LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(session_id)
+    .get_result::<SessionRow>(&mut conn);
+
+    let stored = match stored {
+        Ok(row) => row,
+        Err(diesel::result::Error::NotFound) => return true,
+        Err(error) => {
+            log::warn!("WS: session lookup failed for {session_id}: {error}");
+            return false;
+        }
+    };
+
+    if stored.bot_id != bot_uuid {
+        botlog::safe_warn!(
+            "WS: session {session_id} belongs to bot {}, not the requested bot — refusing",
+            stored.bot_id
+        );
+        return false;
+    }
+    if stored.user_id == user_id.to_string() {
+        return true;
+    }
+
+    // The session is owned by someone else. It may be adopted only when that
+    // owner is anonymous: a conversation that was never bound to a real account
+    // (the pre-fix guest id, or one derived from the session UUID) can be
+    // re-bound to whoever is holding the session UUID now. A session owned by a
+    // real user is never taken over — that is the hijack this check closes.
+    let owner = match Uuid::parse_str(&stored.user_id) {
+        Ok(uuid) => uuid,
+        Err(_) => return false,
+    };
+    #[derive(diesel::QueryableByName)]
+    struct OwnerRow {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        email: String,
+    }
+    let owner_email = diesel::sql_query("SELECT email FROM users WHERE id = $1 LIMIT 1")
+        .bind::<diesel::sql_types::Uuid, _>(owner)
+        .get_result::<OwnerRow>(&mut conn)
+        .ok()
+        .map(|row| row.email);
+    let anonymous_owner = match owner_email.as_deref() {
+        None => true,
+        Some(email) => email.to_ascii_lowercase().ends_with("@anonymous.local"),
+    };
+    if !anonymous_owner {
+        botlog::safe_warn!(
+            "WS: session {session_id} is owned by another user — refusing takeover"
+        );
+        return false;
+    }
+    if let Err(error) = diesel::sql_query(
+        "UPDATE user_sessions SET user_id = $1, updated_at = NOW() WHERE id = $2",
+    )
+    .bind::<diesel::sql_types::Text, _>(user_id.to_string())
+    .bind::<diesel::sql_types::Uuid, _>(session_id)
+    .execute(&mut conn)
+    {
+        log::warn!("WS: could not adopt anonymous session {session_id}: {error}");
+        return false;
+    }
+    true
+}
+
 fn resolve_ws_token_user(headers: &HeaderMap, params: &WsQuery) -> Option<String> {
     let cookie_token = headers
         .get(axum::http::header::COOKIE)
@@ -210,11 +341,7 @@ async fn websocket_handler_inner(
         .session_id
         .and_then(|s| Uuid::parse_str(&s).ok())
         .unwrap_or_else(Uuid::new_v4);
-    let user_id = token_user
-        .as_deref()
-        .or(params.user_id.as_deref())
-        .map(crate::security::user_role::derive_stable_user_uuid)
-        .unwrap_or_else(Uuid::new_v4);
+    let user_id = resolve_ws_identity(token_user.as_deref(), params.user_id.as_deref(), session_id);
     let raw_bot_name = params
         .bot_name
         .clone()
@@ -227,7 +354,7 @@ async fn websocket_handler_inner(
         }
     };
 
-    if bot_name != "default" {
+    if !desktop_no_security() {
         match check_bot_access_typed(&state, &bot_name, user_id).await {
             Ok(()) => {}
             Err(BotAccessDenial::NotFound) => {
@@ -260,6 +387,15 @@ async fn websocket_handler_inner(
     }
 
     let bot_uuid = lookup_bot_id(&state, &bot_name);
+    // The session UUID is a capability: bind it to the caller and the bot before
+    // upgrading, so another user cannot join, replay or take over the run and a
+    // tool association made on one bot cannot be replayed on another (#GHSA-g7r5).
+    if !desktop_no_security()
+        && !authorize_ws_session(&state, session_id, user_id, bot_uuid).await
+    {
+        return (axum::http::StatusCode::FORBIDDEN, "Session does not belong to this caller")
+            .into_response();
+    }
     botlog::safe_info!(
         "WebSocket: bot={}, session={}, user={}",
         bot_name,
@@ -300,49 +436,9 @@ pub async fn websocket_handler_with_bot(
     };
     params.bot_name = Some(bot_name.clone());
 
+    // Identity, bot access and session ownership are all enforced once, inside
+    // `websocket_handler_inner`, so both entry points share one policy.
     let token_user = resolve_ws_token_user(&headers, &params);
-    let user_id = token_user
-        .as_deref()
-        .or(params.user_id.as_deref())
-        .map(crate::security::user_role::derive_stable_user_uuid)
-        .unwrap_or_else(Uuid::new_v4);
-
-    if bot_name != "default" {
-        match check_bot_access_typed(&state, &bot_name, user_id).await {
-            Ok(()) => {}
-            Err(BotAccessDenial::NotFound) => {
-                if RESERVED_WS_SEGMENTS.contains(&bot_name.as_str()) {
-                    warn!(
-                        "WS: '{}' is a console stream, not a bot (use /api/attendance/ws)",
-                        bot_name
-                    );
-                } else {
-                    botlog::safe_warn!(
-                        "WS: no bot named '{}' (session {})",
-                        bot_name,
-                        params.session_id.as_deref().unwrap_or("-")
-                    );
-                }
-                return bot_not_found_response(&bot_name);
-            }
-            Err(BotAccessDenial::AuthRequired) => {
-                botlog::safe_warn!(
-                    "WS: bot '{}' is private and the caller is not a member — sign-in required (session {})",
-                    bot_name,
-                    params.session_id.as_deref().unwrap_or("-")
-                );
-                return auth_required_response(&bot_name);
-            }
-            Err(BotAccessDenial::Internal(e)) => {
-                error!("WS: access check failed for bot '{}': {}", bot_name, e);
-                return (
-                    axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                    "Access check failed",
-                )
-                    .into_response();
-            }
-        }
-    }
 
     websocket_handler_inner(ws, state, params, headers, token_user).await
 }

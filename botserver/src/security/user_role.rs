@@ -24,6 +24,19 @@ pub fn derive_stable_user_uuid(user_id: &str) -> Uuid {
     }
 }
 
+/// Stable identity for an anonymous chat socket.
+///
+/// The id is derived from the session UUID the client already holds, so a
+/// reconnect keeps the same guest identity without trusting a caller-supplied
+/// `user_id` (GHSA-qggc). It namespaces away from real ids: no account or group
+/// is ever keyed by this value.
+pub fn guest_session_uuid(session_id: Uuid) -> Uuid {
+    Uuid::new_v5(
+        &Uuid::NAMESPACE_DNS,
+        format!("guest-session:{session_id}").as_bytes(),
+    )
+}
+
 pub fn resolve_user_role(pool: &DbPool, user_id: Uuid) -> String {
     let mut conn = match pool.get() {
         Ok(c) => c,
@@ -134,6 +147,15 @@ const DEFAULT_DENY_ADMIN_ROUTES: &[(&str, &str)] = &[
     ("DELETE", "/api/cloud/organizations"),
     ("POST", "/api/ui/billing"),
     ("PUT", "/api/ui/billing"),
+    // #3171 — the generic SQL runner and the schema-shaping endpoints run
+    // arbitrary SQL/DDL against the workspace database; the HTTP middleware
+    // route table also lists them as administrator-only. The prefix keeps the
+    // LLM `api.exec`/catalog gate effective even when the deployment has not
+    // applied a DB matrix row. Reads (GET schema/grid/export) stay open.
+    ("POST", "/api/database/query"),
+    ("POST", "/api/database/table"),
+    ("PUT", "/api/database/table"),
+    ("DELETE", "/api/database/table"),
 ];
 
 /// Whether a (method, path) endpoint is denied to non-admin users, per the
@@ -144,38 +166,39 @@ pub fn is_admin_only_endpoint(pool: &DbPool, user_id: Uuid, method: &str, path: 
     if role == ROLE_ADMIN {
         return false;
     }
-    let mut conn = match pool.get() {
-        Ok(c) => c,
-        Err(e) => {
-            // #2632 — fail CLOSED. `true` means "admin-only", so a database
-            // outage denies non-admins instead of silently disabling the
-            // admin-only gate for the command catalog and every caller.
-            log::error!("is_admin_only_endpoint: DB pool error, denying: {e}");
-            return true;
-        }
-    };
-    let patterns = diesel::sql_query(
-        "SELECT path_pattern FROM rbac_api_permissions \
-         WHERE group_name = 'admin' AND (method = '*' OR method = $1)",
+    let routes = admin_only_routes(pool);
+    admin_only_for_role(&routes, &role, method, path)
+}
+
+/// One `rbac_api_permissions` admin row: the HTTP method (`*` = every verb) and
+/// the path prefix it gates.
+pub type AdminRoute = (String, String);
+
+/// Every `rbac_api_permissions` admin row, read once (#3104).
+///
+/// A caller that classifies many routes — the `commands.list` catalog answers up
+/// to forty rows per call — feeds this result to [`admin_only_for_role`] per row
+/// instead of issuing one query per route. `Err` is the fail-closed case.
+pub fn admin_only_routes(pool: &DbPool) -> Result<Vec<AdminRoute>, String> {
+    let mut conn = pool.get().map_err(|e| format!("pool error: {e}"))?;
+    diesel::sql_query(
+        "SELECT method, path_pattern FROM rbac_api_permissions WHERE group_name = 'admin'",
     )
-    .bind::<diesel::sql_types::Text, _>(method.to_uppercase())
     .load::<PatternRow>(&mut conn)
     .map(|rows| {
         rows.into_iter()
-            .map(|r| r.path_pattern)
-            .collect::<Vec<String>>()
+            .map(|r| (r.method, r.path_pattern))
+            .collect::<Vec<AdminRoute>>()
     })
-    .map_err(|e| e.to_string());
-
-    admin_only_decision_for_role(patterns, &role, method, path)
+    .map_err(|e| e.to_string())
 }
 
-/// Pure decision table for [`is_admin_only_endpoint`], combining the DB matrix
-/// rows with the code-level baseline. `Err` is the fail-closed case: a matrix
-/// lookup that could not be completed denies non-admins instead of silently
-/// disabling the gate (#2632). Admins are never denied (#2671).
-fn admin_only_decision_for_role(
-    patterns: Result<Vec<String>, String>,
+/// Pure decision table combining the DB matrix rows with the code-level
+/// baseline. `Err` is the fail-closed case: a matrix lookup that could not be
+/// completed denies non-admins instead of silently disabling the gate (#2632).
+/// Admins are never denied (#2671).
+pub(crate) fn admin_only_for_role(
+    routes: &Result<Vec<AdminRoute>, String>,
     role: &str,
     method: &str,
     path: &str,
@@ -183,21 +206,17 @@ fn admin_only_decision_for_role(
     if role == ROLE_ADMIN {
         return false;
     }
-    admin_only_decision(patterns, path) || static_admin_only_route(method, path)
-}
-
-/// Pure decision table for the DB rows of the `rbac_api_permissions` matrix.
-fn admin_only_decision(patterns: Result<Vec<String>, String>, path: &str) -> bool {
-    match patterns {
-        Ok(patterns) => patterns.iter().any(|pattern| {
-            let base = pattern.trim_end_matches('%');
-            path.starts_with(base)
+    let from_matrix = match routes {
+        Ok(rows) => rows.iter().any(|(row_method, pattern)| {
+            (row_method == "*" || row_method.eq_ignore_ascii_case(method))
+                && path.starts_with(pattern.trim_end_matches('%'))
         }),
         Err(e) => {
             log::error!("is_admin_only_endpoint: query error, denying: {e}");
-            true
+            return true;
         }
-    }
+    };
+    from_matrix || static_admin_only_route(method, path)
 }
 
 /// Matches the code-level default-deny baseline for a (method, path) pair.
@@ -210,36 +229,71 @@ fn static_admin_only_route(method: &str, path: &str) -> bool {
 #[derive(diesel::QueryableByName)]
 struct PatternRow {
     #[diesel(sql_type = diesel::sql_types::Text)]
+    method: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
     path_pattern: String,
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
-        admin_only_decision, admin_only_decision_for_role, static_admin_only_route,
-        DEFAULT_DENY_ADMIN_ROUTES, ROLE_ADMIN, ROLE_USER,
+        admin_only_for_role, static_admin_only_route, DEFAULT_DENY_ADMIN_ROUTES, ROLE_ADMIN,
+        ROLE_USER,
     };
 
     #[test]
     fn matrix_lookup_failure_denies() {
-        assert!(admin_only_decision(
-            Err("pool closed".to_string()),
+        assert!(admin_only_for_role(
+            &Err("pool closed".to_string()),
+            ROLE_USER,
+            "POST",
             "/api/admin/x"
         ));
     }
 
     #[test]
     fn empty_matrix_allows_non_admin_routes() {
-        assert!(!admin_only_decision(Ok(Vec::new()), "/api/chat/messages"));
+        assert!(!admin_only_for_role(
+            &Ok(Vec::new()),
+            ROLE_USER,
+            "GET",
+            "/api/chat/messages"
+        ));
     }
 
     #[test]
     fn matching_prefix_denies() {
-        let patterns = Ok(vec!["/api/billing%".to_string()]);
-        assert!(admin_only_decision(patterns, "/api/billing/invoices"));
-        assert!(!admin_only_decision(
-            Ok(vec!["/api/billing%".to_string()]),
+        let routes = Ok(vec![("*".to_string(), "/api/billing%".to_string())]);
+        assert!(admin_only_for_role(
+            &routes,
+            ROLE_USER,
+            "POST",
+            "/api/billing/invoices"
+        ));
+        assert!(!admin_only_for_role(
+            &routes,
+            ROLE_USER,
+            "POST",
             "/api/chat/messages"
+        ));
+    }
+
+    /// #3104 — the matrix row names a verb: a POST-only gate must not hide the
+    /// GET route from the same prefix in the catalog.
+    #[test]
+    fn a_method_specific_row_gates_only_its_verb() {
+        let routes = Ok(vec![("POST".to_string(), "/api/reports%".to_string())]);
+        assert!(admin_only_for_role(
+            &routes,
+            ROLE_USER,
+            "POST",
+            "/api/reports/run"
+        ));
+        assert!(!admin_only_for_role(
+            &routes,
+            ROLE_USER,
+            "GET",
+            "/api/reports"
         ));
     }
 
@@ -268,14 +322,21 @@ mod tests {
             ),
             ("POST", "/api/ui/billing/subscription/upgrade"),
             ("PUT", "/api/ui/billing/subscription/cancel"),
+            // #3171 — SQL execution and schema DDL are administrator-only.
+            ("POST", "/api/database/query"),
+            ("POST", "/api/database/table"),
+            ("PUT", "/api/database/table/users"),
+            ("DELETE", "/api/database/table/users"),
+            ("POST", "/api/database/table/users/column"),
+            ("POST", "/api/database/table/users/rows/batch-delete"),
         ];
         for (method, path) in CASES {
             assert!(
-                admin_only_decision_for_role(Ok(Vec::new()), ROLE_USER, method, path),
+                admin_only_for_role(&Ok(Vec::new()), ROLE_USER, method, path),
                 "{method} {path} must be denied for a non-admin user"
             );
             assert!(
-                !admin_only_decision_for_role(Ok(Vec::new()), ROLE_ADMIN, method, path),
+                !admin_only_for_role(&Ok(Vec::new()), ROLE_ADMIN, method, path),
                 "{method} {path} must stay allowed for an admin"
             );
         }
@@ -296,8 +357,15 @@ mod tests {
             );
         }
         assert!(!static_admin_only_route("POST", "/api/chat/messages"));
-        assert!(!admin_only_decision_for_role(
-            Ok(Vec::new()),
+        // #3171 — database reads stay reachable; only SQL execution / DDL is
+        // administrator-only.
+        assert!(!static_admin_only_route("GET", "/api/database/schema"));
+        assert!(!static_admin_only_route(
+            "GET",
+            "/api/database/table/users/data"
+        ));
+        assert!(!admin_only_for_role(
+            &Ok(Vec::new()),
             ROLE_USER,
             "GET",
             "/api/billing/invoices"

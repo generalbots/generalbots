@@ -75,6 +75,7 @@ async fn a_generated_deck_and_poster_are_stored_with_history() {
         theme: None,
         name: None,
         poster: true,
+        identity: None,
     };
     let Json(response) = handle_generate_deck(State(state(drive.clone())), user, Json(request))
         .await
@@ -110,6 +111,7 @@ async fn a_refinement_is_applied_and_recorded() {
         presentation_id: deck_id.clone(),
         command: "make slide 1 a chart".to_string(),
         slide_index: None,
+        identity: None,
     };
     let Json(response) = handle_refine_deck(State(state(drive.clone())), user, Json(request))
         .await
@@ -145,6 +147,7 @@ async fn a_history_endpoint_returns_the_commands_in_order() {
             presentation_id: deck_id.clone(),
             command: command.to_string(),
             slide_index: Some(0),
+            identity: None,
         };
         let _ = handle_refine_deck(State(state(drive.clone())), user.clone(), Json(request))
             .await
@@ -174,6 +177,7 @@ async fn a_generated_deck_opens_in_presenter_mode() {
         theme: None,
         name: None,
         poster: true,
+        identity: None,
     };
     let Json(response) =
         handle_generate_deck(State(state(drive.clone())), user.clone(), Json(request))
@@ -202,6 +206,7 @@ async fn a_refinement_needs_a_real_deck_id() {
         presentation_id: "current".to_string(),
         command: "make slide 1 a chart".to_string(),
         slide_index: None,
+        identity: None,
     };
     let status = handle_refine_deck(
         State(state(drive)),
@@ -212,6 +217,102 @@ async fn a_refinement_needs_a_real_deck_id() {
     .err()
     .map(|(status, _)| status);
     assert_eq!(status, Some(StatusCode::BAD_REQUEST));
+}
+
+#[tokio::test]
+async fn a_refinement_follows_the_identity_snapshot() {
+    let drive = MemoryDrive::default();
+    let deck = create_new_presentation("user-a");
+    let deck_id = deck.id.clone();
+    save_presentation_to_drive(&drive, "user-a", &deck)
+        .await
+        .expect("seed");
+    let user = SlidesUser::new("user-a", "Alice");
+    let request = RefineDeckRequest {
+        presentation_id: deck_id.clone(),
+        command: "make slide 1 a chart".to_string(),
+        slide_index: None,
+        identity: Some(crate::identity::DeckIdentity {
+            accent: "#7c3aed".to_string(),
+            ..crate::identity::DeckIdentity::default()
+        }),
+    };
+    let response = match handle_refine_deck(State(state(drive.clone())), user, Json(request)).await
+    {
+        Ok(Json(response)) => response,
+        Err((status, body)) => {
+            assert!(false, "refine failed: {status} {body:?}");
+            return;
+        }
+    };
+    assert_eq!(response.deck.theme.colors.primary, "#7c3aed");
+    let stored = match load_presentation_by_id(&drive, "user-a", &deck_id).await {
+        Ok(stored) => stored,
+        Err(error) => {
+            assert!(false, "the refined deck must be stored: {error}");
+            return;
+        }
+    };
+    assert_eq!(
+        stored.theme.colors.primary, "#7c3aed",
+        "the refined deck keeps following the person's identity"
+    );
+    let chart = stored.slides[0]
+        .elements
+        .iter()
+        .find(|element| element.element_type == "chart");
+    let chart = match chart {
+        Some(chart) => chart,
+        None => {
+            assert!(false, "slide 1 must be a chart");
+            return;
+        }
+    };
+    let datasets = chart
+        .content
+        .chart_data
+        .as_ref()
+        .map(|data| data.datasets.clone())
+        .unwrap_or_default();
+    assert_eq!(
+        datasets.first().map(|dataset| dataset.color.clone()),
+        Some("#7c3aed".to_string()),
+        "a refined chart uses the identity accent"
+    );
+}
+
+#[tokio::test]
+async fn a_refinement_keeps_a_designed_theme() {
+    let drive = MemoryDrive::default();
+    let mut deck = create_new_presentation("user-a");
+    deck.theme = crate::utils::theme_from_name("dark");
+    let deck_id = deck.id.clone();
+    save_presentation_to_drive(&drive, "user-a", &deck)
+        .await
+        .expect("seed");
+    let user = SlidesUser::new("user-a", "Alice");
+    let request = RefineDeckRequest {
+        presentation_id: deck_id.clone(),
+        command: "make slide 1 a chart".to_string(),
+        slide_index: None,
+        identity: Some(crate::identity::DeckIdentity {
+            accent: "#7c3aed".to_string(),
+            ..crate::identity::DeckIdentity::default()
+        }),
+    };
+    let response = match handle_refine_deck(State(state(drive.clone())), user, Json(request)).await
+    {
+        Ok(Json(response)) => response,
+        Err((status, body)) => {
+            assert!(false, "refine failed: {status} {body:?}");
+            return;
+        }
+    };
+    assert_eq!(
+        response.deck.theme.name, "dark",
+        "a deck with a designed theme is not re-themed by a snapshot"
+    );
+    assert_ne!(response.deck.theme.colors.primary, "#7c3aed");
 }
 
 #[test]

@@ -163,7 +163,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                 if (!list || !list.length) { el.innerHTML = '<p class="empty-state">No communities yet</p>'; return; }
                 el.innerHTML = list.map(function(c){
                     return '<div class="community-item" data-community-id="' + c.id + '">'
-                        + '<span class="community-icon">' + escapeHtml(c.icon || '🌐') + '</span>'
+                        + '<span class="community-icon">' + (c.icon && window.GBIcons && window.GBIcons.names.indexOf(c.icon) >= 0 ? window.GBIcons.html(c.icon, 16) : (window.GBIcons ? window.GBIcons.html("globe", 16) : "")) + '</span>'
                         + '<span class="community-name">' + escapeHtml(c.name) + '</span>'
                         + '<span class="community-meta">' + c.member_count + ' members</span>'
                         + '</div>';
@@ -308,7 +308,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("social");
                         // #2837 — label/value come from the API; a quote in
                         // either used to break out of the title attribute.
                         var pct = Number(v.value) || 10;
-                        return '<div style="flex:1;background:var(--accent, var(--id-accent));height:' + pct + '%;border-radius:2px 2px 0 0" title="' + escapeAttr(v.label) + ': ' + escapeAttr(v.value) + '"></div>';
+                        return '<div style="flex:1;background:var(--id-accent);height:' + pct + '%;border-radius:2px 2px 0 0" title="' + escapeAttr(v.label) + ': ' + escapeAttr(v.value) + '"></div>';
                     }).join('');
                 }
                 var bt = document.getElementById('best-times');

@@ -2,11 +2,11 @@
 
 
 .chat-sidebar-conv-item:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 6%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 6%, transparent));
 }
 
 .chat-sidebar-conv-item.active {
-  background: var(--surface-active, color-mix(in srgb, var(--palette-ffffff) 10%, transparent));
+  background: var(--surface-active, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
 }
 
 .chat-sidebar-conv-info {
@@ -65,14 +65,14 @@
 }
 
 .chat-sidebar-signin-hint {
-  border: 1px dashed var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 15%, transparent));
+  border: 1px dashed var(--shell-border, color-mix(in srgb, var(--id-line) 15%, transparent));
   cursor: pointer;
   transition: all 150ms;
 }
 
 .chat-sidebar-signin-hint:hover {
-  border-color: var(--primary, var(--accent, var(--primary)));
-  color: var(--primary, var(--accent, var(--primary)));
+  border-color: var(--id-accent, var(--id-accent));
+  color: var(--id-accent-text, var(--id-accent-text));
 }
 
 /* ── Theme selector row ── */
@@ -85,7 +85,7 @@
   width: 100%;
   padding: 7px 26px 7px 10px;
   border-radius: 8px;
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 12%, transparent));
+  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 12%, transparent));
   font-size: var(--text-2xs);
 }
 
@@ -105,13 +105,13 @@
   border-radius: 10px;
   cursor: pointer;
   border-top: 1px solid transparent;
-  background: var(--surface-hover, color-mix(in srgb, var(--palette-ffffff) 4%, transparent));
+  background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 4%, transparent));
   transition: background 150ms;
   user-select: none;
 }
 
 .chat-sidebar-user:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 8%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
 }
 
 .sidebar-user-avatar {
@@ -121,15 +121,15 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--primary, var(--accent, var(--primary)));
-  color: var(--palette-111111);
+  background: var(--id-accent, var(--id-accent));
+  color: var(--id-ink);
   font-size: var(--text-2xs);
   font-weight: 700;
   flex-shrink: 0;
 }
 
 .sidebar-user-avatar-anon {
-  background: var(--surface-active, color-mix(in srgb, var(--palette-ffffff) 12%, transparent));
+  background: var(--surface-active, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
   color: var(--text-secondary);
 }
 
@@ -176,7 +176,7 @@
 }
 
 .chat-sidebar-collapsed-icon:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 8%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
   color: var(--text);
 }
 
@@ -228,8 +228,8 @@ body.fullscreen .chat-sidebar {
   font-size: var(--text-2xs);
   border-radius: 6px;
   border: 1px solid var(--border);
-  background: var(--accent, var(--primary));
-  color: var(--palette-ffffff);
+  background: var(--id-accent);
+  color: var(--id-muted);
   cursor: pointer;
 }
 .gb-sidebar-feedback-btn:disabled {

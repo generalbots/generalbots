@@ -1,17 +1,17 @@
 
 .pipeline-title {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 .pipeline-count {
     padding: 2px 8px;
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     font-size: var(--text-2xs);
     font-weight: 500;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .pipeline-cards {
@@ -24,7 +24,7 @@
 }
 
 .pipeline-cards.drag-over {
-    background: color-mix(in srgb, var(--palette-d4f505) 5%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 5%, transparent);
 }
 
 /* Drag feedback (#1298) */
@@ -39,16 +39,16 @@
 .pipeline-card,
 .deal-card {
     padding: 12px;
-    background: var(--bg, var(--palette-0a0a0a));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 8px;
+    background: var(--bg, var(--id-paper));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
     cursor: grab;
     transition: all 0.15s ease;
 }
 
 .pipeline-card:hover,
 .deal-card:hover {
-    border-color: var(--accent, var(--palette-d4f505));
+    border-color: var(--id-accent);
     transform: translateY(-2px);
     box-shadow: 0 4px 12px var(--id-overlay);
 }
@@ -61,32 +61,32 @@
 /* Server card body (/api/crm/pipeline?stage=): title, amount and contact. */
 .lead-title,
 .deal-title {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 .lead-value,
 .deal-amount {
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--accent, var(--palette-d4f505));
+    color: var(--id-accent-text);
 }
 
 .lead-probability {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .lead-contact,
 .deal-contact {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 /* The contact is the card's link: the whole card opens the record panel. */
 .deal-card:hover .deal-contact {
-    color: var(--accent, var(--palette-d4f505));
+    color: var(--id-accent-text);
     text-decoration: underline;
 }
 
@@ -98,21 +98,21 @@
 }
 
 .pipeline-card-title {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
     margin: 0;
 }
 
 .pipeline-card-value {
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--accent, var(--palette-d4f505));
+    color: var(--id-accent-text);
 }
 
 .pipeline-card-company {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     margin-bottom: 8px;
 }
 
@@ -121,7 +121,7 @@
     align-items: center;
     justify-content: space-between;
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .pipeline-card-owner {
@@ -134,7 +134,7 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--accent, var(--palette-d4f505));
+    background: var(--id-accent);
     color: var(--bg);
     font-size: var(--text-2xs);
     font-weight: 600;
@@ -150,7 +150,7 @@
 }
 
 .pipeline-card-date.overdue {
-    color: var(--error, var(--palette-ef4444));
+    color: var(--error, var(--id-danger-text));
 }
 
 /* Add button in pipeline */
@@ -162,18 +162,18 @@
     padding: 12px;
     margin: 12px;
     background: transparent;
-    border: 1px dashed var(--border, var(--palette-2a2a2a));
-    border-radius: 8px;
-    color: var(--text-secondary, var(--palette-888888));
+    border: 1px dashed var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
     cursor: pointer;
     transition: all 0.15s ease;
 }
 
 .pipeline-add:hover {
-    border-color: var(--accent, var(--palette-d4f505));
-    color: var(--accent, var(--palette-d4f505));
-    background: color-mix(in srgb, var(--palette-d4f505) 5%, transparent);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+    background: color-mix(in srgb, var(--id-accent) 5%, transparent);
 }
 
 /* Pipeline Summary */
@@ -181,7 +181,7 @@
     display: flex;
     gap: 16px;
     padding: 16px 24px;
-    border-top: 1px solid var(--border, var(--palette-2a2a2a));
+    border-top: 1px solid var(--border, var(--id-line));
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
 }
 
@@ -190,27 +190,27 @@
     flex-direction: column;
     gap: 4px;
     padding: 12px 16px;
-    background: var(--bg, var(--palette-0a0a0a));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 8px;
+    background: var(--bg, var(--id-paper));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
     min-width: 150px;
 }
 
 .summary-label {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
 
 .summary-value {
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     font-weight: 700;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 .summary-value.success {
-    color: var(--success, var(--palette-22c55e));
+    color: var(--success, var(--id-success-text));
 }
 
 /* Table Styles (List Views) */
@@ -219,16 +219,16 @@
     align-items: center;
     justify-content: space-between;
     padding: 16px 24px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .list-filters select {
     padding: 8px 12px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 6px;
-    color: var(--text, var(--palette-f8fafc));
-    font-size: var(--text-xs);
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    color: var(--text, var(--id-ink));
+    font-size: var(--id-text-xs);
     cursor: pointer;
 }
 
@@ -241,13 +241,13 @@
 .crm-table td {
     padding: 12px 16px;
     text-align: left;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .crm-table th {
     font-size: var(--text-2xs);
     font-weight: 600;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     text-transform: uppercase;
     letter-spacing: 0.5px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
@@ -256,7 +256,7 @@
 }
 
 .crm-table td {
-    font-size: var(--text-xs);
-    color: var(--text, var(--palette-f8fafc));
+    font-size: var(--id-text-xs);
+    color: var(--text, var(--id-ink));
 }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:0.01ms!important;animation-iteration-count:1!important;transition-duration:0.01ms!important;scroll-behavior:auto!important}}

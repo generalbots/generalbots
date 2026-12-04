@@ -23,6 +23,7 @@ use axum::http::StatusCode;
 use axum::response::Html;
 use serde::Deserialize;
 
+use crate::auth::DocUser;
 use crate::state::DocState;
 
 pub use shell::preview_html;
@@ -34,24 +35,47 @@ pub struct OfficePreviewQuery {
 }
 
 /// GET /api/files/office-preview?bucket=&path=
+///
+/// The bucket and path are client-named, so the same tenant gate as
+/// `POST /api/docs/open-from-drive` runs first (#3172): a foreign bucket or a
+/// path in another member's namespace answers `403`, never a read.
 pub async fn handle_office_preview(
     State(state): State<Arc<DocState>>,
+    user: DocUser,
     Query(query): Query<OfficePreviewQuery>,
 ) -> Result<Html<String>, (StatusCode, String)> {
-    if query.bucket.trim().is_empty() || query.path.trim().is_empty() {
+    let bucket = query.bucket.trim();
+    if bucket.is_empty() || query.path.trim().is_empty() {
         return Err((
             StatusCode::BAD_REQUEST,
             "bucket and path are required".to_string(),
         ));
     }
+    let access = botdrive::tenant_access::authorize(
+        state.pool.as_ref(),
+        botdrive::tenant_access::BucketRequest::new(user.id(), &state.bucket_name, bucket),
+    );
+    if !access.is_allowed() {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "access denied for this bucket".to_string(),
+        ));
+    }
+    let owner = crate::storage_core::sanitize_owner(user.id());
+    if !botdrive::tenant_access::path_belongs_to_owner(&query.path, &owner) {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "access denied for this path".to_string(),
+        ));
+    }
     let bytes = state
         .drive
-        .get_object(&query.bucket, &query.path)
+        .get_object(bucket, &query.path)
         .await
         .map_err(|error| {
             log::warn!(
                 "office preview: drive read of {}/{} failed: {error}",
-                query.bucket,
+                bucket,
                 query.path
             );
             (StatusCode::NOT_FOUND, "file not found".to_string())

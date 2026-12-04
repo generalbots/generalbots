@@ -123,6 +123,13 @@ pub async fn execute_command(
         "api.find" => Ok(
             json!({ "matches": find_api_entries(state, user_id, str_of("query").map_or_else(Default::default, |v| v).as_str()) }),
         ),
+        // #3104 — the injected manifest is a shortlist; the model asked "which
+        // translation routes exist?" and answered from it, dropping 11 routes
+        // and their parameters. This read-only command enumerates the whole
+        // surface for the caller's role, on demand and capped.
+        name if super::list_catalog::handles(name) => {
+            super::list_catalog::execute(state, user_id, obj)
+        }
         // Without the `sources` build the source-backed arms above are not
         // compiled, so the installed-skill listing is the reachable one.
         #[cfg(not(feature = "sources"))]
@@ -286,6 +293,20 @@ pub async fn execute_command(
                 if let Err(error) = authorize_admin_command(role.as_deref(), true) {
                     botlog::safe_info!(
                         "api.exec '{method} {path}' denied: {}",
+                        error.sanitized_message()
+                    );
+                    return Err(error.into());
+                }
+            }
+            // #3104 — the importer and translation tables declare their own
+            // admin flag. The RBAC matrix has no row for those prefixes yet, so
+            // the catalog classification is the authority here: a regular
+            // session is refused before the loopback hop is even built.
+            if platform_route_admin(&method, &path) == Some(true) {
+                let role = resolve_gated_role(state, user_id);
+                if let Err(error) = authorize_admin_command(role.as_deref(), true) {
+                    botlog::safe_info!(
+                        "api.exec '{method} {path}' denied by the platform catalog: {}",
                         error.sanitized_message()
                     );
                     return Err(error.into());

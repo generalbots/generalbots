@@ -120,7 +120,7 @@ function showAppUrlNotification(appUrl) {
       background: linear-gradient(135deg, var(--id-success) 0%, var(--id-success-text) 100%);
       color: white;
       padding: 16px 24px;
-      border-radius: 12px;
+      border-radius: var(--id-radius-control);
       box-shadow: 0 8px 32px color-mix(in srgb, var(--id-success) 40%, transparent);
       z-index: var(--z-system);
       max-width: 400px;
@@ -131,16 +131,16 @@ function showAppUrlNotification(appUrl) {
 
   notification.innerHTML = `
     <div style="font-weight: 600; margin-bottom: 8px;">🎉 App Created Successfully!</div>
-    <div style="font-size: 13px; opacity: 0.9; margin-bottom: 12px;">Your app is ready to use</div>
+    <div style="font-size: var(--id-text-xs); opacity: 0.9; margin-bottom: 12px;">Your app is ready to use</div>
     <a href="${appUrl}" target="_blank" rel="noopener noreferrer" style="
       display: inline-block;
       background: white;
       color: var(--id-success-text);
       padding: 8px 16px;
-      border-radius: 6px;
+      border-radius: var(--id-radius-sm);
       text-decoration: none;
       font-weight: 600;
-      font-size: 14px;
+      font-size: var(--id-text-sm);
     ">Open App →</a>
     <button onclick="this.parentElement.remove()" style="
       position: absolute;
@@ -150,7 +150,7 @@ function showAppUrlNotification(appUrl) {
       border: none;
       color: white;
       cursor: pointer;
-      font-size: 18px;
+      font-size: var(--id-text-lg);
       opacity: 0.7;
     ">×</button>
   `;
@@ -251,16 +251,16 @@ function showToast(message, type = "info", duration = 4000, onClick = null) {
         gap: 10px;
         padding: 12px 16px;
         background: ${bgColors[type] || bgColors.info};
-        border-radius: 10px;
+        border-radius: var(--id-radius-sm);
         color: white;
-        font-size: 14px;
+        font-size: var(--id-text-sm);
         font-weight: 500;
         box-shadow: 0 4px 12px color-mix(in srgb, var(--id-ink) 30%, transparent);
         animation: slideIn 0.3s ease;
     `;
 
   toast.innerHTML = `
-        <span style="font-size: 16px;">${icons[type] || icons.info}</span>
+        <span style="font-size: var(--id-text-base);">${icons[type] || icons.info}</span>
         <span>${message}</span>
     `;
 

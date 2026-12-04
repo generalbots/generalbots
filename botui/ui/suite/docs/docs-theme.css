@@ -1,66 +1,52 @@
-/* Docs theme overlay.
+/* Docs theme overlay (#docs-theme, #3169).
  *
- * Docs is a dark editor shell with a white paper surface. The shared
- * `suite.css` toolbar rule uses `background: var(--surface-raised, ...) !important`
- * and the page rule paints `article.docs-doc-view` with `var(--surface)`; both
- * follow the *active* (light) product theme. Once `--surface-raised` was added
- * globally, those rules started winning over Docs' runtime-injected dark skin,
- * leaving a light toolbar and a near-invisible title on a dark app.
+ * Docs no longer pins a palette. The editor follows the active identity — light,
+ * dark and every accent — exactly like the rest of the suite. The shared
+ * cascade in suite.css owns the toolbar surface, so this file only maps the few
+ * variables Docs reads onto --id-* tokens; it never paints its own colour and
+ * never raises an !important to win a fight the tokens already settle.
  *
- * Keep this file loaded LAST in docs.html so the editor skin is self-contained
- * and does not depend on which product theme is selected (#docs-theme).
- */
+ * Kept LAST in docs.html so the aliases are the ones in effect. */
 #docs-app.docs-app {
-  --surface: var(--palette-0f172a);
-  --surface-raised: #111827;
-  --surface-hover: var(--palette-1e293b);
-  --border: var(--palette-1f2937);
-  --border-color: var(--palette-1f2937);
-  --sentient-bg-secondary: #111827;
-  --sentient-bg-primary: var(--palette-0f172a);
-  --sentient-bg: var(--palette-0f172a);
-  --sentient-bg-elevated: var(--palette-1e293b);
-  --sentient-text-primary: var(--id-gray-200);
-  --sentient-text-secondary: var(--palette-94a3b8);
-  --sentient-border: var(--palette-1f2937);
-  background: var(--palette-0f172a);
-  color: var(--id-gray-200);
+  --surface: var(--id-surface-solid);
+  --surface-raised: var(--id-surface-alt);
+  --surface-hover: var(--id-fill);
+  --border: var(--id-line);
+  --border-color: var(--id-line);
+  background: var(--id-paper);
+  color: var(--id-text);
 }
 
-#docs-app.docs-app .docs-toolbar {
-  background: #111827 !important;
-  border-bottom: 1px solid var(--palette-1f2937) !important;
-  color: var(--id-gray-200) !important;
+/* The A4 page is the document paper: it stays the solid surface so an opened
+ * .docx renders at its real contrast in both colour schemes. */
+#docs-app.docs-app article.docs-doc-view,
+#docs-app.docs-app .docs-doc-view {
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
 }
 
-#docs-app.docs-app .docs-status-bar {
-  background: #111827;
-  border-top: 1px solid var(--palette-1f2937);
-  color: var(--palette-94a3b8);
-}
-
-#docs-app.docs-app .docs-sidebar {
-  background: var(--palette-0b1220);
-  border-right: 1px solid var(--palette-1f2937);
-  color: var(--palette-cbd5e1);
-}
-
-/* The title lives on the dark toolbar: transparent background with white
- * text was unreadable once the toolbar turned light. */
 #docs-app.docs-app .docs-title-input {
-  background: var(--palette-0f172a);
-  border: 1px solid #334155;
-  color: var(--palette-f8fafc);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-ink);
 }
 
 #docs-app.docs-app .docs-title-input:focus {
-  background: var(--palette-0f172a);
-  border-color: var(--palette-3b82f6);
+  background: var(--id-surface-solid);
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
 }
 
-/* The document itself is paper, never themed with the app surface. */
-#docs-app.docs-app article.docs-doc-view,
-#docs-app.docs-app .docs-doc-view {
-  background: var(--id-surface-solid) !important;
-  color: var(--palette-1e293b);
+#docs-app.docs-app .docs-status-bar {
+  background: var(--id-surface-alt);
+  border-top: 1px solid var(--id-line);
+  color: var(--id-muted);
+}
+
+#docs-app.docs-app .docs-sidebar {
+  background: var(--id-surface-solid);
+  border-right: 1px solid var(--id-line);
+  color: var(--id-text);
 }

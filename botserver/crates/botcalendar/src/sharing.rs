@@ -3,7 +3,7 @@ use botschema::{calendar_events, calendar_shares, calendars};
 use botsecurity_core::upload_policy::{self, UploadClass};
 
 pub async fn share_calendar(
-        headers: axum::http::HeaderMap,
+    headers: axum::http::HeaderMap,
     State(state): State<Arc<DbPool>>,
     Path(id): Path<Uuid>,
     Json(input): Json<ShareCalendarRequest>,
@@ -55,7 +55,7 @@ pub async fn share_calendar(
 }
 
 pub async fn export_ical(
-        headers: axum::http::HeaderMap,
+    headers: axum::http::HeaderMap,
     State(state): State<Arc<DbPool>>,
     Path(calendar_id): Path<Uuid>,
 ) -> impl IntoResponse {
@@ -86,7 +86,10 @@ pub async fn export_ical(
     match result {
         Ok(Some(ical)) => (
             StatusCode::OK,
-            [(axum::http::header::CONTENT_TYPE, "text/calendar; charset=utf-8")],
+            [(
+                axum::http::header::CONTENT_TYPE,
+                "text/calendar; charset=utf-8",
+            )],
             ical,
         )
             .into_response(),
@@ -95,7 +98,8 @@ pub async fn export_ical(
 }
 
 pub async fn import_ical(
-    State(state): State<Arc<DbPool>>, headers: axum::http::HeaderMap,
+    State(state): State<Arc<DbPool>>,
+    headers: axum::http::HeaderMap,
     Path(calendar_id): Path<Uuid>,
     body: String,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
@@ -152,8 +156,7 @@ pub async fn import_ical(
                 visibility: "default".to_string(),
                 busy_status: "busy".to_string(),
                 reminders: serde_json::json!([]),
-                attendees: serde_json::to_value(&event.attendees)
-                    .unwrap_or(serde_json::json!([])),
+                attendees: serde_json::to_value(&event.attendees).unwrap_or(serde_json::json!([])),
                 conference_data: None,
                 metadata: serde_json::json!({}),
                 created_at: now,

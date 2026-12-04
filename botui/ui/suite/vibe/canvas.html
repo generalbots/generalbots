@@ -29,9 +29,9 @@
       <span style="color:var(--text-muted); margin-left:8px;" id="vibeCanvasDrawFile" data-i18n="vibe-canvas-draw-file">project.draw</span>
       <div style="float: right; display: flex; align-items: center; gap: 8px;">
         <span id="vibeCanvasSaveState" class="vibe-canvas-save-state" role="status" aria-live="polite" aria-atomic="true" data-i18n="vibe-canvas-ready">Ready</span>
-        <button data-vibe-zoom="-1" type="button" style="border:1px solid var(--border); background: var(--bg); border-radius:4px; padding:2px 9px; cursor:pointer;">-</button>
+        <button data-vibe-zoom="-1" type="button" style="border:1px solid var(--border); background: var(--bg); border-radius: var(--id-radius-sm); padding:2px 9px; cursor:pointer;">-</button>
         <span data-vibe-zoom-label style="font-size:var(--text-2xs); color: var(--text);">100%</span>
-        <button data-vibe-zoom="1" type="button" style="border:1px solid var(--border); background: var(--bg); border-radius:4px; padding:2px 9px; cursor:pointer;">+</button>
+        <button data-vibe-zoom="1" type="button" style="border:1px solid var(--border); background: var(--bg); border-radius: var(--id-radius-sm); padding:2px 9px; cursor:pointer;">+</button>
       </div>
     </div>
 
@@ -44,7 +44,7 @@
       <button type="button" data-vibe-zoom-reset title="Reset zoom" data-i18n-title="vibe-canvas-zoom-reset-hint" data-i18n="vibe-canvas-zoom-reset">Fit 100%</button>
       <button type="button" data-vibe-canvas-clear title="Clear design elements" data-i18n-title="vibe-canvas-clear-hint" data-i18n="vibe-canvas-clear">Clear</button>
       <span class="vibe-toolbar-separator"></span>
-      <button type="button" id="vibeCanvasLlmBtn" title="Generate the architecture with the bot LLM (tokenrouter) and save to project.draw" data-i18n-title="vibe-canvas-generate-hint" data-i18n="vibe-canvas-generate">✦ Generate (LLM)</button>
+      <button type="button" id="vibeCanvasLlmBtn" title="Generate the architecture with the bot LLM (tokenrouter) and save to project.draw" data-i18n-title="vibe-canvas-generate-hint" ><span data-icon="sparkle" aria-hidden="true"></span> <span data-i18n="vibe-canvas-generate">Generate (LLM)</span></button>
     </div>
 
     <!-- Persistent design layer: generated architecture baseline + drawable surface -->

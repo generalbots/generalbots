@@ -1,0 +1,17 @@
+/* Inline SVG icon slot (#3167).
+ * Static fragments declare `data-icon="name"`; `js/gb-icons.js` hydrates the
+ * geometry from the single shared path set. `currentColor` makes every icon
+ * follow the active theme and the accent, so no app-level colour is needed. */
+[data-icon] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+  color: inherit;
+}
+
+[data-icon] > svg,
+svg.gb-icon {
+  display: block;
+  flex: none;
+}

@@ -9,8 +9,8 @@
     align-items: stretch;
     gap: 4px;
     padding: 6px 10px 0;
-    background: var(--surface2, var(--surface, var(--palette-1e1e2e)));
-    border-bottom: 1px solid var(--border, var(--border-color, var(--palette-2a2a3a)));
+    background: var(--surface2, var(--surface, var(--id-surface-solid)));
+    border-bottom: 1px solid var(--border, var(--border-color, var(--id-line)));
     overflow-x: auto;
     scrollbar-width: thin;
 }
@@ -30,8 +30,8 @@
     padding: 6px 8px;
     border: 1px solid transparent;
     border-bottom: none;
-    border-radius: 8px 8px 0 0;
-    color: var(--text-secondary, var(--palette-888888));
+    border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
     line-height: 1;
     cursor: pointer;
@@ -42,13 +42,13 @@
 
 .gb-tab:hover {
     background: color-mix(in srgb, var(--id-surface-solid) 5%, transparent);
-    color: var(--text, var(--palette-e5e5e5));
+    color: var(--text, var(--id-ink));
 }
 
 .gb-tab.active {
-    background: var(--bg, var(--surface, var(--palette-1a1a24)));
-    border-color: var(--border, var(--border-color, var(--palette-2a2a3a)));
-    color: var(--text, var(--palette-e5e5e5));
+    background: var(--bg, var(--surface, var(--id-surface-solid)));
+    border-color: var(--border, var(--border-color, var(--id-line)));
+    color: var(--text, var(--id-ink));
     /* #1319: the rounded border must continue into the chat area — overlap
        the strip's bottom border so the active tab body merges seamlessly
        with the conversation panel below (same --bg background). */
@@ -63,7 +63,7 @@
 }
 
 .gb-tab-glyph {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     line-height: 1;
 }
 
@@ -77,10 +77,10 @@
     width: 120px;
     font-size: var(--text-2xs);
     padding: 2px 4px;
-    border: 1px solid var(--accent, var(--palette-2563eb));
-    border-radius: 4px;
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-sm);
     background: var(--bg, var(--id-surface-solid));
-    color: var(--text, var(--palette-111111));
+    color: var(--text, var(--id-ink));
     outline: none;
 }
 
@@ -88,7 +88,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--gb-accent, var(--accent, var(--palette-16a34a)));
+    background: var(--gb-accent, var(--id-accent));
     display: none;
     flex-shrink: 0;
 }
@@ -112,7 +112,7 @@
     border: none;
     color: inherit;
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     line-height: 1;
     padding: 0 2px;
     opacity: 0.5;
@@ -126,25 +126,25 @@
 
 .gb-tab-close:hover {
     opacity: 1;
-    color: var(--error, var(--palette-ef4444));
+    color: var(--error, var(--id-danger-text));
 }
 
 .gb-tab-new {
     align-self: center;
     background: none;
-    border: 1px dashed var(--border, var(--border-color, var(--palette-2a2a3a)));
-    border-radius: 6px;
-    color: var(--text-secondary, var(--palette-888888));
+    border: 1px dashed var(--border, var(--border-color, var(--id-line)));
+    border-radius: var(--id-radius-sm);
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     line-height: 1;
     padding: 3px 9px;
     margin-left: 2px;
 }
 
 .gb-tab-new:hover {
-    color: var(--accent, var(--palette-2563eb));
-    border-color: var(--accent, var(--palette-2563eb));
+    color: var(--id-accent-text);
+    border-color: var(--id-accent);
 }
 
 /* ── Context menus / picker ── */
@@ -153,10 +153,10 @@
     position: fixed;
     z-index: var(--z-system);
     min-width: 150px;
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a2a)));
-    border-radius: 8px;
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 35%, transparent);
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
+    border-radius: var(--id-radius-sm);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 35%, transparent);
     display: flex;
     flex-direction: column;
     padding: 4px;
@@ -166,10 +166,10 @@
     background: none;
     border: none;
     text-align: left;
-    color: var(--text, var(--palette-e5e5e5));
-    font-size: var(--text-xs);
+    color: var(--text, var(--id-ink));
+    font-size: var(--id-text-xs);
     padding: 7px 10px;
-    border-radius: 5px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
 }
 
@@ -189,7 +189,7 @@
     font-weight: 600;
     letter-spacing: 0.05em;
     text-transform: uppercase;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     padding: 6px 10px 3px;
 }
 
@@ -202,12 +202,12 @@
 }
 
 .gb-tab-picker-glyph {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     line-height: 1;
 }
 
 .gb-tab-picker-empty {
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     font-size: var(--text-2xs);
     padding: 8px 10px;
 }
@@ -227,17 +227,17 @@
     gap: 6px;
     max-width: 220px;
     padding: 3px 9px 3px 3px;
-    border-radius: 999px;
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a3a)));
-    background: var(--surface2, var(--surface, var(--palette-1e1e2e)));
-    color: var(--text, var(--palette-e5e5e5));
+    border-radius: var(--id-radius-pill);
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
+    background: var(--surface2, var(--surface, var(--id-surface-solid)));
+    color: var(--text, var(--id-ink));
     font-size: var(--text-2xs);
     cursor: pointer;
     transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
 .source-chip:hover {
-    border-color: var(--accent, var(--palette-2563eb));
+    border-color: var(--id-accent);
     transform: translateY(-1px);
 }
 
@@ -245,8 +245,8 @@
     width: 18px;
     height: 18px;
     border-radius: 50%;
-    background: var(--accent, var(--palette-2563eb));
-    color: var(--id-surface-solid);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
     font-size: var(--text-2xs);
     font-weight: 700;
     display: inline-flex;
@@ -265,13 +265,13 @@
    carry no date fails the "source + date per item" check even when the prose
    mentions it once. */
 .source-chip-date {
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
 
 sup.gb-cite-ref {
-    color: var(--accent, var(--palette-2563eb));
+    color: var(--id-accent-text);
     cursor: pointer;
     font-weight: 600;
     margin: 0 1px;
@@ -286,15 +286,15 @@ sup.gb-cite-ref:hover {
 
 .gb-consent-card {
     margin-top: 10px;
-    border: 1px solid var(--warning, var(--palette-f59e0b));
-    border-radius: 10px;
-    background: var(--surface2, var(--surface, var(--palette-1e1e2e)));
+    border: 1px solid var(--warning, var(--id-warn));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface2, var(--surface, var(--id-surface-solid)));
     padding: 12px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .gb-consent-card.resolved {
-    border-color: var(--border, var(--border-color, var(--palette-2a2a3a)));
+    border-color: var(--border, var(--border-color, var(--id-line)));
 }
 
 .gb-consent-head {
@@ -305,23 +305,23 @@ sup.gb-cite-ref:hover {
 }
 
 .gb-consent-glyph {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     line-height: 1;
 }
 
 .gb-consent-title {
     font-weight: 600;
-    color: var(--text, var(--palette-e5e5e5));
+    color: var(--text, var(--id-ink));
 }
 
 .gb-consent-app {
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     letter-spacing: 0.03em;
 }
 
 .gb-consent-detail {
-    color: var(--text-secondary, var(--palette-a6adaf));
+    color: var(--text-secondary, var(--id-muted));
     margin-bottom: 10px;
     white-space: pre-wrap;
 }
@@ -333,10 +333,10 @@ sup.gb-cite-ref:hover {
 }
 
 .gb-consent-btn {
-    border: 1px solid var(--border, var(--border-color, var(--palette-2a2a3a)));
-    background: var(--surface, var(--card, var(--palette-1a1a24)));
-    color: var(--text, var(--palette-e5e5e5));
-    border-radius: 7px;
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--text, var(--id-ink));
+    border-radius: var(--id-radius-sm);
     padding: 6px 12px;
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -353,27 +353,27 @@ sup.gb-cite-ref:hover {
 }
 
 .gb-consent-btn.primary {
-    background: var(--accent, var(--palette-2563eb));
-    border-color: var(--accent, var(--palette-2563eb));
-    color: var(--id-surface-solid);
+    background: var(--id-accent);
+    border-color: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 .gb-consent-btn.danger {
-    border-color: var(--error, var(--palette-ef4444));
-    color: var(--error, var(--palette-ef4444));
+    border-color: var(--error, var(--id-danger));
+    color: var(--error, var(--id-danger-text));
 }
 
 .gb-consent-outcome {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--text, var(--palette-e5e5e5));
+    color: var(--text, var(--id-ink));
 }
 
 .gb-consent-outcome-time {
     margin-left: auto;
     font-size: var(--text-2xs);
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

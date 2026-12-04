@@ -186,8 +186,12 @@ test("luminance() of white > black and deterministic", function () {
 
 test("contrast() and palette() fallbacks are deterministic", function () {
   assert(C.style.contrast("#000000", "#ffffff") >= 20, "black/white contrast too low");
+  // #3169 — the fallback is the identity accent ladder, never a fixed palette.
+  // Without a DOM there is no identity, so the honest result is an empty list.
   var fallback = C.style.palette({});
-  assert(fallback.length === 6 && fallback[0] === "#3b82f6", "fallback palette wrong: " + js(fallback));
+  assert(Array.isArray(fallback) && fallback.length === 0,
+    "fallback palette should be the identity ladder (empty without a DOM): " + js(fallback));
+  assert(js(fallback) === js(C.style.palette({})), "fallback palette is not deterministic");
 });
 
 test("palette() reads accent tokens from a fixed theme", function () {
@@ -362,7 +366,7 @@ test("palette() terminates when the default master theme has no accents", functi
   try {
     var palette = C.style.palette(cleared);
     assert(js(palette) === js(C.style.palette({})), "self-referential theme did not fall back");
-    assert(palette.length === 6 && palette[0] === "#3b82f6", "fallback palette wrong: " + js(palette));
+    assert(Array.isArray(palette), "fallback palette is not a list: " + js(palette));
   } finally {
     if (prior === undefined) delete win.GBSlidesMasters; else win.GBSlidesMasters = prior;
   }

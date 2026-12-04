@@ -12,13 +12,22 @@ function escapeHtml(str) {
 
 function escapeJs(str) {
     if (!str) return "";
-    // Produces a value safe inside a single-quoted inline handler; the old
-    // version emitted two backslashes before an apostrophe, so any file name
-    // containing ' terminated the onclick string and the action died.
+    // The value always lands inside a double-quoted HTML attribute that wraps
+    // a single-quoted JS string, so it must be valid for BOTH parsers
+    // (#GHSA-26vj-q3cj-hv5v). The old version only produced `\"`, which is
+    // JavaScript escaping: the HTML parser reads the backslash literally and
+    // ends the attribute at the quote, turning the rest into live attributes.
+    // The HTML parser decodes entities before the JS parser runs, so each
+    // character is escaped for the layer that sees it first:
+    //   apostrophe -> backslash + &#39;  (decodes to \' for the JS string)
+    //   quote      -> &quot;            (no JS escape needed in a '...' string)
     return String(str)
         .replace(/\\/g, "\\\\")
-        .replace(/'/g, "\\'")
-        .replace(/"/g, '\\"')
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "\\&#39;")
         .replace(/\r?\n/g, " ");
 }
 
@@ -77,11 +86,11 @@ function getFolderIcon() {
 function getFileIcon(filename) {
     const ext = (filename || "").split(".").pop().toLowerCase();
     const colors = {
-        pdf: "var(--palette-ea4335)", doc: "var(--palette-4285f4)", docx: "var(--palette-4285f4)",
-        xls: "var(--palette-16a34a)", xlsx: "var(--palette-16a34a)",
-        ppt: "var(--palette-fbbc04)", pptx: "var(--palette-fbbc04)",
+        pdf: "var(--id-danger)", doc: "var(--id-accent)", docx: "var(--id-accent)",
+        xls: "var(--id-success-text)", xlsx: "var(--id-success-text)",
+        ppt: "var(--id-warn)", pptx: "var(--id-warn)",
     };
-    const color = colors[ext] || "var(--palette-606769)";
+    const color = colors[ext] || "var(--id-fill)";
     return '<svg width="20" height="20" viewBox="0 0 24 24" fill="' + color + '" stroke="none"><path d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z"/></svg>';
 }
 
@@ -121,10 +130,10 @@ function showNotification(message, type) {
     const notification = document.createElement("div");
     notification.className = "drive-notification notification-" + (type || "info");
     notification.textContent = message;
-    notification.style.cssText = "position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius:8px;background:var(--palette-333333);color:var(--id-surface-solid);z-index:var(--z-system);animation:slideIn 0.3s ease;";
+    notification.style.cssText = "position:fixed;bottom:20px;right:20px;padding:12px 20px;border-radius: var(--id-radius-sm);background:var(--id-surface-solid);color:var(--id-surface-solid);z-index:var(--z-system);animation:slideIn 0.3s ease;";
     if (type === "error") notification.style.background = "var(--id-danger-icon)";
     if (type === "success") notification.style.background = "var(--id-success)";
-    if (type === "warning") notification.style.background = "var(--palette-f59e0b)";
+    if (type === "warning") notification.style.background = "var(--id-warn)";
     document.body.appendChild(notification);
     var liveId = type === "error" ? "drive-live-alert" : "drive-live-status";
     var live = document.getElementById(liveId);

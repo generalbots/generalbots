@@ -96,7 +96,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 12px;
-    box-shadow: 0 8px 32px color-mix(in srgb, var(--palette-000000) 40%, transparent);
+    box-shadow: 0 8px 32px color-mix(in srgb, var(--id-overlay) 40%, transparent);
     display: none;
     flex-direction: column;
     z-index: var(--z-dropdown);
@@ -134,7 +134,7 @@
 
 .notifications-clear-btn:hover {
     background: var(--surface-hover);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .notifications-list {
@@ -183,7 +183,7 @@
 }
 
 .notification-item.unread {
-    background: color-mix(in srgb, var(--palette-c5f82a) 5%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 5%, transparent);
 }
 
 .notification-icon {
@@ -220,8 +220,8 @@
 }
 
 .notification-action {
-    background: var(--primary);
-    color: var(--palette-000000);
+    background: var(--id-accent);
+    color: var(--id-ink);
     border: none;
     padding: 6px 12px;
     border-radius: 6px;
@@ -269,7 +269,7 @@
 }
 
 .notification-item.notification-info {
-    border-left: 3px solid var(--primary);
+    border-left: 3px solid var(--id-accent);
 }
 
 .notification-item.success .notification-item-icon {
@@ -319,16 +319,16 @@
 
 .notification-item-action {
     font-size: var(--text-2xs);
-    color: var(--primary);
+    color: var(--id-accent-text);
     text-decoration: none;
     padding: 4px 8px;
     border-radius: 4px;
-    background: color-mix(in srgb, var(--palette-c5f82a) 10%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
     white-space: nowrap;
 }
 
 .notification-item-action:hover {
-    background: color-mix(in srgb, var(--palette-c5f82a) 20%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 20%, transparent);
 }
 
 .notification-item-dismiss {

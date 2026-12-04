@@ -256,12 +256,21 @@ test("section neighbours drive navigation and the default section is protected",
 test("caption style sanitizes colours and clamps size to the supported range", function () {
   g.reset();
   var style = D.captions.style();
-  assert(style.color === "#f8fafc" && style.background === "#111827" && style.size === 20, "defaults");
+  // #3169 — the default is the identity ink/surface pair, resolved at read time.
+  // Without a DOM there is no identity, so an empty string is the honest default;
+  // a literal hex is accepted too when the host provides an identity.
+  assert(/^#[0-9a-f]{3,8}$/i.test(style.color) || style.color === "", "default text colour");
+  assert(/^#[0-9a-f]{3,8}$/i.test(style.background) || style.background === "",
+    "default background");
+  assert(style.size === 20, "default size");
+  var fallbackColor = style.color;
+  var fallbackBackground = style.background;
   D.patch(function (data) {
     data.captions.style = { color: "javascript:alert(1)", background: "red", size: 999 };
   });
   style = D.captions.style();
-  assert(style.color === "#f8fafc" && style.background === "#111827" && style.size === 48, "sanitized");
+  assert(style.color === fallbackColor && style.background === fallbackBackground, "sanitized");
+  assert(style.size === 48, "upper clamp");
   D.patch(function (data) { data.captions.style = { color: "#abc", size: 3 }; });
   style = D.captions.style();
   assert(style.color === "#abc" && style.size === 10, "lower clamp");

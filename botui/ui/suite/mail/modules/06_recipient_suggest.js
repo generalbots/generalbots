@@ -35,9 +35,9 @@
         panel.style.display = "none";
         panel.style.position = "absolute";
         panel.style.zIndex = "var(--id-z-dropdown, 1000)";
-        panel.style.background = "var(--id-surface, #fff)";
-        panel.style.border = "1px solid var(--id-border, #ccc)";
-        panel.style.borderRadius = "var(--id-radius-sm, 4px)";
+        panel.style.background = "var(--id-surface)";
+        panel.style.border = "1px solid var(--id-border)";
+        panel.style.borderRadius = "var(--id-radius-sm)";
         panel.style.maxHeight = "240px";
         panel.style.overflow = "auto";
         panel.style.minWidth = "200px";

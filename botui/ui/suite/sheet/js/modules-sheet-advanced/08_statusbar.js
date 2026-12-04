@@ -40,7 +40,7 @@
     if (existing) { bar = existing; return bar; }
     bar = document.createElement("div");
     bar.className = "ss-status-bar";
-    bar.style.cssText = "display:flex;align-items:center;gap:24px;padding:4px 16px;background:var(--sheet-bg, var(--id-ink));border-top:1px solid var(--sheet-border, var(--id-ink));flex-shrink:0;font-size:12px;color:var(--sheet-muted, var(--id-gray-400));min-height:26px;";
+    bar.style.cssText = "display:flex;align-items:center;gap:24px;padding:4px 16px;background:var(--sheet-bg, var(--id-ink));border-top:1px solid var(--sheet-border, var(--id-ink));flex-shrink:0;font-size: var(--id-text-xs);color:var(--sheet-muted, var(--id-gray-400));min-height:26px;";
     bar.innerHTML =
       '<span class="ss-status-range" style="font-family:monospace;font-weight:600;color:var(--sheet-fg, var(--id-gray-100));min-width:80px;"></span>' +
       '<span class="ss-status-sum">Σ = <b></b></span>' +

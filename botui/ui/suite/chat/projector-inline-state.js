@@ -6,6 +6,17 @@
         lineNumbers: true, wordWrap: false
     };
 
+    // Icon contract (#3167): every control icon is inline SVG from GBIcons,
+    // never an emoji glyph. Falls back to nothing if the set is unavailable.
+    function projectorIcon(name, size) {
+        return window.GBIcons ? window.GBIcons.html(name, size || 16) : "";
+    }
+
+    function setProjectorIcon(id, name, size) {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = projectorIcon(name, size);
+    }
+
     function getMediaElement() {
         return document.querySelector('.projector-video, .projector-audio');
     }
@@ -18,10 +29,10 @@
         projectorState = { ...projectorState, isOpen: true, contentType: data.content_type,
             source: data.source_url, options: data.options || {} };
         title.textContent = data.title || 'Content Viewer';
-        const icons = { 'Video': '🎬', 'Audio': '🎵', 'Image': '🖼️', 'Pdf': '📄',
-            'Presentation': '📊', 'Code': '💻', 'Spreadsheet': '📈', 'Markdown': '📝',
-            'Html': '🌐', 'Document': '📃' };
-        icon.textContent = icons[data.content_type] || '📁';
+        const icons = { 'Video': 'film', 'Audio': 'music', 'Image': 'image', 'Pdf': 'file',
+            'Presentation': 'layout', 'Code': 'terminal', 'Spreadsheet': 'chart', 'Markdown': 'note',
+            'Html': 'globe', 'Document': 'file' };
+        icon.innerHTML = projectorIcon(icons[data.content_type] || 'folder', 20);
         loading.classList.remove('hidden');
         hideAllControls();
         overlay.classList.remove('hidden');
@@ -64,16 +75,16 @@
         video.addEventListener('timeupdate', () => { updateProgress(); updateTimeDisplay(); });
         video.addEventListener('play', () => {
             projectorState.isPlaying = true;
-            document.getElementById('play-pause-btn').textContent = '⏸️';
+            setProjectorIcon('play-pause-btn', 'pause');
         });
         video.addEventListener('pause', () => {
             projectorState.isPlaying = false;
-            document.getElementById('play-pause-btn').textContent = '▶️';
+            setProjectorIcon('play-pause-btn', 'play');
         });
         video.addEventListener('ended', () => {
             if (!projectorState.isLooping) {
                 projectorState.isPlaying = false;
-                document.getElementById('play-pause-btn').textContent = '▶️';
+                setProjectorIcon('play-pause-btn', 'play');
             }
         });
         clearContent(container);
@@ -98,11 +109,11 @@
         audio.addEventListener('timeupdate', () => { updateProgress(); updateTimeDisplay(); });
         audio.addEventListener('play', () => {
             projectorState.isPlaying = true;
-            document.getElementById('play-pause-btn').textContent = '⏸️';
+            setProjectorIcon('play-pause-btn', 'pause');
         });
         audio.addEventListener('pause', () => {
             projectorState.isPlaying = false;
-            document.getElementById('play-pause-btn').textContent = '▶️';
+            setProjectorIcon('play-pause-btn', 'play');
         });
         wrapper.appendChild(audio);
         clearContent(container);
@@ -224,12 +235,12 @@
         const wrapper = document.createElement('div');
         wrapper.style.textAlign = 'center';
         wrapper.style.padding = '40px';
-        wrapper.style.color = 'var(--text-muted, var(--palette-888888))';
+        wrapper.style.color = 'var(--text-muted, var(--id-muted))';
         wrapper.innerHTML = `
-        <div style="font-size: 64px; margin-bottom: 20px;">📁</div>
-        <div style="font-size: 18px; margin-bottom: 10px;">Cannot preview this file type</div>
-        <a href="${data.source_url}" download style="color: var(--accent, var(--palette-667eea)); text-decoration: none;">
-            ⬇️ Download File
+        <div class="projector-generic-icon" aria-hidden="true">${window.GBIcons ? window.GBIcons.html("folder", 56) : ""}</div>
+        <div style="font-size: var(--id-text-lg); margin-bottom: 10px;">Cannot preview this file type</div>
+        <a href="${data.source_url}" download style="color: var(--id-accent-text); text-decoration: none;">
+            <span data-icon="download"></span> Download File
         </a>
     `;
         clearContent(container);
@@ -241,7 +252,7 @@
         const content = document.getElementById('projector-content');
         content.innerHTML = `
         <div class="projector-error">
-            <span class="projector-error-icon">❌</span>
+            <span class="projector-error-icon" aria-hidden="true">${(window.GBIcons ? window.GBIcons.html("alert", 20) : "")}</span>
             <span class="projector-error-message">${message}</span>
         </div>
     `;

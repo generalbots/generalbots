@@ -28,26 +28,26 @@
 }
 
 .gb-desktop-icon:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-ffffff) 9%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-surface-solid) 9%, transparent));
 }
 
 .gb-desktop-icon.selected {
-  background: color-mix(in srgb, var(--palette-84d669) 16%, transparent);
-  border-color: color-mix(in srgb, var(--palette-84d669) 45%, transparent);
+  background: color-mix(in srgb, var(--id-accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--id-accent) 45%, transparent);
 }
 
 .gb-dicon-glyph {
   position: relative;
   width: 38px;
   height: 38px;
-  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--palette-000000) 35%, transparent));
+  filter: drop-shadow(0 2px 5px color-mix(in srgb, var(--id-overlay) 35%, transparent));
 }
 
 .gb-dicon-glyph svg {
   width: 100%;
   height: 100%;
   stroke: currentColor;
-  fill: color-mix(in srgb, var(--palette-ffffff) 6%, transparent);
+  fill: color-mix(in srgb, var(--id-line) 6%, transparent);
 }
 
 .gb-dicon-arrow {
@@ -56,15 +56,15 @@
   bottom: -2px;
   font-size: var(--text-2xs);
   line-height: 1;
-  color: var(--palette-ffffff);
-  background: var(--primary);
+  color: var(--id-muted);
+  background: var(--id-accent);
   border-radius: 50%;
   width: 14px;
   height: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--palette-000000) 40%, transparent);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--id-overlay) 40%, transparent);
 }
 
 .gb-dicon-label {
@@ -73,7 +73,7 @@
   line-height: 1.25;
   text-align: center;
   color: var(--text);
-  text-shadow: 0 1px 3px color-mix(in srgb, var(--palette-000000) 70%, transparent);
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--id-overlay) 70%, transparent);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;

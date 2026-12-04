@@ -7,6 +7,7 @@ drift apart again (the 500s in issue 1683).
 
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -16,7 +17,9 @@ from src.main import app
 from src.services.errors import BackendNotLoadedError
 from src.services.speech_service import get_speech_service
 
-AUTH = {"X-API-Key": settings.api_key}
+# Tests must not depend on the process default key: the app now refuses an
+# empty/placeholder key, so pin an explicit strong value for the request.
+TEST_API_KEY = "0123456789abcdef" * 2
 WAV = b"RIFF\x24\x00\x00\x00WAVEfmt "
 
 
@@ -61,6 +64,10 @@ class FailingSpeechService:
 
 class SpeechRouteTests(unittest.TestCase):
     def setUp(self):
+        self._key = patch.object(settings, "api_key", TEST_API_KEY)
+        self._key.start()
+        self.addCleanup(self._key.stop)
+        self.auth = {"X-API-Key": TEST_API_KEY}
         self.fake = FakeSpeechService()
         app.dependency_overrides[get_speech_service] = lambda: self.fake
         self.client = TestClient(app)
@@ -74,7 +81,7 @@ class SpeechRouteTests(unittest.TestCase):
     def test_generate_persists_wav_and_returns_file_path(self):
         response = self.client.post(
             "/api/speech/generate",
-            headers=AUTH,
+            headers=self.auth,
             json={"prompt": "hello"},
         )
         self.assertEqual(response.status_code, 200, response.text)
@@ -90,7 +97,7 @@ class SpeechRouteTests(unittest.TestCase):
     def test_totext_passes_a_real_file_to_the_service(self):
         response = self.client.post(
             "/api/speech/totext",
-            headers=AUTH,
+            headers=self.auth,
             files={"file": ("note.wav", WAV, "audio/wav")},
         )
         self.assertEqual(response.status_code, 200, response.text)
@@ -102,7 +109,7 @@ class SpeechRouteTests(unittest.TestCase):
     def test_detect_language_accepts_upload(self):
         response = self.client.post(
             "/api/speech/detect_language",
-            headers=AUTH,
+            headers=self.auth,
             files={"file": ("note.ogg", b"OggSfake", "audio/ogg")},
         )
         self.assertEqual(response.status_code, 200, response.text)
@@ -113,7 +120,7 @@ class SpeechRouteTests(unittest.TestCase):
         app.dependency_overrides[get_speech_service] = lambda: FailingSpeechService()
         response = self.client.post(
             "/api/speech/totext",
-            headers=AUTH,
+            headers=self.auth,
             files={"file": ("note.wav", WAV, "audio/wav")},
         )
         self.assertEqual(response.status_code, 503)

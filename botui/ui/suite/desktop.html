@@ -26,7 +26,7 @@
 <link rel="stylesheet" href="/suite/js/chrome.css?v=1" /> <!-- Local JS requirements per AGENTS.md / UI.md -->
 <script src="/suite/js/boot-budget.js"></script> <script>window.GBBootBudget && window.GBBootBudget.init("desktop");</script>
 <script src="/suite/js/office-perf-marks.js?v=1"></script> <!-- #2459 first-party office perf marks (no PII) -->
-<script src="/suite/js/vendor/htmx.min.js"></script> <script src="/suite/js/gb-shared_a.js"></script> <script src="/suite/js/gb-shared_b.js"></script> <script src="/suite/js/gestures.js?v=1"></script> <script src="/suite/js/error-reporter.js?v=2"></script> <script src="/suite/js/gb-icons.js?v=1"></script>
+<script src="/suite/js/vendor/htmx.min.js"></script> <script src="/suite/js/gb-shared_a.js"></script> <script src="/suite/js/gb-shared_b.js"></script> <script src="/suite/js/gestures.js?v=1"></script> <script src="/suite/js/error-reporter.js?v=2"></script> <script src="/suite/js/gb-icons.js?v=2"></script>
 <script src="/suite/js/i18n.js?v=9"></script> <script src="/suite/js/i18n-elements.js?v=1"></script> <script src="/suite/js/app-i18n.js?v=1"></script> <script src="/suite/js/i18n-format.js?v=1"></script> <link rel="stylesheet" href="/suite/css/tour.css?v=1" /> <script src="/suite/js/tour.js?v=2"></script> <script src="/suite/js/security-bootstrap/01_tokens.js?v=6"></script>
 <script src="/suite/js/security-bootstrap/02_interceptors.js?v=6"></script> <script src="/suite/js/security-bootstrap/99_init.js?v=6"></script>
 <script src="/suite/js/htmx-auth.js?v=1"></script>
@@ -248,7 +248,7 @@
 <input type="text" id="setupBotName" data-i18n-placeholder="setup-bot-name-placeholder" class="setup-input" /> </div>
 <div class="setup-form-group"> <label for="setupBotPurpose" data-i18n="setup-bot-purpose">Bot Purpose</label>
 <textarea id="setupBotPurpose" rows="2" data-i18n-placeholder="setup-bot-purpose-placeholder" class="setup-input"></textarea> </div>
-<div class="setup-form-group"> <label for="wizardBotTemplate"><span data-i18n="setup-bot-template">Bot Template</span> <span style="font-weight:400;text-transform:none;color:var(--muted, var(--palette-888888));font-size:var(--text-2xs)" data-i18n="setup-optional">(optional)</span></label>
+<div class="setup-form-group"> <label for="wizardBotTemplate"><span data-i18n="setup-bot-template">Bot Template</span> <span style="font-weight:400;text-transform:none;color:var(--id-muted);font-size:var(--text-2xs)" data-i18n="setup-optional">(optional)</span></label>
 <select id="wizardBotTemplate" class="setup-input" style="appearance:auto"> <option value="" data-i18n="setup-template-scratch">— Start from scratch —</option>
 <optgroup label="Recommended"> <option value="core/default.gbai">Default — starter with greeting &amp; basic tools</option>
 <option value="sales/attendance-crm.gbai">Attendance CRM — customer support with routing</option> <option value="sales/helpdesk.gbai">Helpdesk — ticket creation and resolution</option>

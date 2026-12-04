@@ -210,12 +210,12 @@ body[data-wallpaper="coral"] .workspace-v15 {
 }
 
 .wallpaper-option:hover {
-  border-color: var(--primary);
+  border-color: var(--id-accent);
   transform: translateY(-2px);
 }
 
 .wallpaper-option.active {
-  border-color: var(--primary);
+  border-color: var(--id-accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--palette-3b82f6) 35%, transparent);
 }
 
@@ -247,7 +247,7 @@ body[data-wallpaper="coral"] .workspace-v15 {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--id-accent);
   color: var(--palette-ffffff);
   display: flex;
   align-items: center;

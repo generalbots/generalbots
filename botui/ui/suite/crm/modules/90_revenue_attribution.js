@@ -61,16 +61,16 @@
         var style = document.createElement("style");
         style.id = STYLE_ID;
         style.textContent = [
-            ".crm-attr-panel{margin:.75rem 0;padding:.6rem .8rem;border:1px solid var(--gb-border,var(--palette-d0d7de));border-radius:6px}",
+            ".crm-attr-panel{margin:.75rem 0;padding:.6rem .8rem;border:1px solid var(--gb-border,var(--id-line));border-radius: var(--id-radius-sm)}",
             ".crm-attr-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap}",
             ".crm-attr-title{margin:0;font-size:.95rem;font-weight:600}",
             ".crm-attr-status{font-size:.8rem;opacity:.85;min-height:1.1em}",
-            ".crm-attr-status[data-state=unavailable]{color:var(--gb-danger,var(--palette-cd4242))}",
+            ".crm-attr-status[data-state=unavailable]{color:var(--gb-danger,var(--id-danger-text))}",
             ".crm-attr-total{display:flex;gap:.5rem;align-items:baseline;margin:.4rem 0;flex-wrap:wrap}",
             ".crm-attr-total-label{font-weight:600}",
             ".crm-attr-total-value{font-variant-numeric:tabular-nums}",
             ".crm-attr-table{width:100%;border-collapse:collapse;font-size:.85rem}",
-            ".crm-attr-table th,.crm-attr-table td{text-align:start;padding:.3rem .5rem;border-bottom:1px solid var(--gb-border,var(--palette-d0d7de))}",
+            ".crm-attr-table th,.crm-attr-table td{text-align:start;padding:.3rem .5rem;border-bottom:1px solid var(--gb-border,var(--id-line))}",
             ".crm-attr-amount{font-variant-numeric:tabular-nums}",
             ".crm-attr-unavailable,.crm-attr-empty{margin:.4rem 0 0;font-size:.85rem}"
         ].join("\n");

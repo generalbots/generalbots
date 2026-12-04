@@ -8,15 +8,15 @@
     display: flex;
     height: 100%;
     min-height: 0;
-    background: var(--background, var(--bg-primary, var(--palette-0a0a0f)));
-    color: var(--foreground, var(--text-primary, var(--palette-ffffff)));
+    background: var(--id-paper, var(--bg-primary, var(--id-paper)));
+    color: var(--id-ink, var(--text-primary, var(--id-ink)));
 }
 
 /* Sidebar */
 .research-sidebar {
     width: 280px;
     border-right: 1px solid var(--border);
-    background: var(--card);
+    background: var(--id-surface-solid);
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -48,7 +48,7 @@
 }
 
 .sidebar-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -68,22 +68,22 @@
     gap: 6px;
     padding: 8px 12px;
     border: 1px solid var(--border);
-    border-radius: 20px;
-    background: var(--background);
-    color: var(--foreground);
+    border-radius: var(--id-radius-card);
+    background: var(--id-paper);
+    color: var(--id-ink);
     font-size: var(--text-2xs);
     cursor: pointer;
     transition: all 0.15s;
 }
 
 .focus-btn:hover {
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .focus-btn.active {
-    background: var(--primary);
-    color: var(--primary-foreground);
-    border-color: var(--primary);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    border-color: var(--id-accent);
 }
 
 .research-sidebar.collapsed .focus-btn {
@@ -101,7 +101,7 @@
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     margin: 0 0 12px 0;
     letter-spacing: 0.5px;
 }
@@ -126,15 +126,15 @@
     min-width: 44px;
     min-height: 44px;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     cursor: pointer;
 }
 
 .btn-icon-sm:hover {
-    background: var(--accent);
-    color: var(--foreground);
+    background: var(--id-accent);
+    color: var(--id-ink);
 }
 
 /* Collections */
@@ -149,22 +149,22 @@
     align-items: center;
     gap: 8px;
     padding: 8px 12px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     border: none;
-    color: var(--foreground);
-    font-size: var(--text-xs);
+    color: var(--id-ink);
+    font-size: var(--id-text-xs);
     text-align: left;
     cursor: pointer;
     transition: background 0.15s;
 }
 
 .collection-item:hover {
-    background: var(--accent);
+    background: var(--id-accent);
 }
 
 .collection-icon {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 /* Recent Searches */
@@ -179,10 +179,10 @@
     align-items: center;
     gap: 8px;
     padding: 6px 8px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
     border: none;
-    color: var(--muted-foreground);
+    color: var(--id-muted);
     font-size: var(--text-2xs);
     text-align: left;
     cursor: pointer;
@@ -190,8 +190,8 @@
 }
 
 .recent-item:hover {
-    background: var(--accent);
-    color: var(--foreground);
+    background: var(--id-accent);
+    color: var(--id-ink);
 }
 
 /* Prompts */
@@ -204,18 +204,18 @@
 .prompt-chip {
     padding: 6px 10px;
     border: 1px solid var(--border);
-    border-radius: 14px;
-    background: var(--background);
-    color: var(--foreground);
+    border-radius: var(--id-radius-control);
+    background: var(--id-paper);
+    color: var(--id-ink);
     font-size: var(--text-2xs);
     cursor: pointer;
     transition: all 0.15s;
 }
 
 .prompt-chip:hover {
-    background: var(--primary);
-    color: var(--primary-foreground);
-    border-color: var(--primary);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    border-color: var(--id-accent);
 }
 
 /* Source Categories */

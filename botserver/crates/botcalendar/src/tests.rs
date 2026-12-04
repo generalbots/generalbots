@@ -1,7 +1,6 @@
 use super::*;
 use botschema::{calendar_events, calendars};
 
-
 #[cfg(test)]
 mod calendar_scope_tests {
     use super::*;
@@ -86,7 +85,10 @@ mod calendar_scope_tests {
     fn calendar_insert_names_every_scope_column() {
         let sql = insert_sql(&sample_calendar(fixture_scope()));
         for column in SCOPE_COLUMNS {
-            assert!(sql.contains(column), "calendars insert omits {column}: {sql}");
+            assert!(
+                sql.contains(column),
+                "calendars insert omits {column}: {sql}"
+            );
         }
     }
 
@@ -107,8 +109,10 @@ mod calendar_scope_tests {
     #[test]
     fn shared_schema_exposes_every_scope_column() {
         let selects = [
-            diesel::debug_query::<diesel::pg::Pg, _>(&calendars::table.select(calendars::all_columns))
-                .to_string(),
+            diesel::debug_query::<diesel::pg::Pg, _>(
+                &calendars::table.select(calendars::all_columns),
+            )
+            .to_string(),
             diesel::debug_query::<diesel::pg::Pg, _>(
                 &calendar_events::table.select(calendar_events::all_columns),
             )
@@ -116,10 +120,7 @@ mod calendar_scope_tests {
         ];
         for sql in selects {
             for column in SCOPE_COLUMNS {
-                assert!(
-                    sql.contains(column),
-                    "shared schema omits {column}: {sql}"
-                );
+                assert!(sql.contains(column), "shared schema omits {column}: {sql}");
             }
         }
     }
@@ -133,7 +134,11 @@ mod calendar_scope_tests {
         assert_eq!(scope.org_id, Uuid::nil());
         assert_eq!(scope.bot_id, Uuid::nil());
         assert_eq!(scope.branch_id, Uuid::nil());
-        let sql = insert_sql(&sample_calendar((scope.org_id, scope.bot_id, scope.branch_id)));
+        let sql = insert_sql(&sample_calendar((
+            scope.org_id,
+            scope.bot_id,
+            scope.branch_id,
+        )));
         for column in SCOPE_COLUMNS {
             assert!(sql.contains(column), "nil-scope insert omits {column}");
         }

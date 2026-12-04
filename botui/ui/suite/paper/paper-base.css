@@ -13,8 +13,8 @@
            this the sidebar stacked above the editor and, with a long note
            list, squeezed the canvas to 0px (#2186). */
         flex-direction: row;
-        background: var(--background);
-        color: var(--foreground);
+        background: var(--id-paper);
+        color: var(--id-ink);
     }
 
     /* Sidebar */
@@ -22,7 +22,7 @@
         width: 280px;
         flex: 0 0 280px;
         border-right: 1px solid var(--border);
-        background: var(--card);
+        background: var(--id-surface-solid);
         display: flex;
         flex-direction: column;
         min-height: 0;
@@ -44,7 +44,7 @@
     }
 
     .sidebar-header h2 {
-        font-size: var(--text-lg);
+        font-size: var(--id-text-lg);
         font-weight: 600;
         margin: 0;
     }
@@ -58,15 +58,15 @@
         width: 100%;
         padding: 8px 12px 8px 36px;
         border: 1px solid var(--border);
-        border-radius: 6px;
-        background: var(--background);
-        color: var(--foreground);
-        font-size: var(--text-sm);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-paper);
+        color: var(--id-ink);
+        font-size: var(--id-text-sm);
     }
 
     .sidebar-search input:focus {
         outline: none;
-        border-color: var(--primary);
+        border-color: var(--id-accent);
     }
 
     .sidebar-search .search-icon {
@@ -74,7 +74,7 @@
         left: 28px;
         top: 50%;
         transform: translateY(-50%);
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     .paper-list {
@@ -92,7 +92,7 @@
         font-size: var(--text-2xs);
         font-weight: 600;
         text-transform: uppercase;
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         margin: 0 0 12px 0;
     }
 
@@ -109,20 +109,20 @@
         gap: 4px;
         padding: 12px 8px;
         border: 1px solid var(--border);
-        border-radius: 8px;
-        background: var(--background);
-        color: var(--foreground);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-paper);
+        color: var(--id-ink);
         font-size: var(--text-2xs);
         cursor: pointer;
         transition: all 0.2s;
     }
 
     .template-btn:hover {
-        background: var(--accent);
-        border-color: var(--primary);
+        background: var(--id-accent);
+        border-color: var(--id-accent);
     }
 
     .template-icon {
-        font-size: var(--text-xl);
+        font-size: var(--id-text-xl);
     }
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

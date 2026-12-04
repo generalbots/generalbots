@@ -343,7 +343,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/dashboards/templates", summary: "registered in crates/botdashboards/src/lib.rs" },
     // #2034 — real summaries instead of the module placeholder, so api.find can
     // match intent words (insert, add, update, delete, import, column).
-    ApiEndpoint { method: "POST", path: "/api/database/query", summary: "Run a read-only SQL query (SELECT) against the workspace database" },
+    ApiEndpoint { method: "POST", path: "/api/database/query", summary: "Run SQL as an administrator: a read-only SELECT by default, plain DML only through the intentional write path" },
     ApiEndpoint { method: "GET", path: "/api/database/schema", summary: "Read the database schema: tables, columns and types" },
     ApiEndpoint { method: "POST", path: "/api/database/table", summary: "Create a table from a column list" },
     ApiEndpoint { method: "PUT", path: "/api/database/table/:name", summary: "Alter a table (add, rename or change columns)" },

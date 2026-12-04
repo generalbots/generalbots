@@ -3,7 +3,6 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use base64::{engine::general_purpose, Engine as _};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -22,8 +21,13 @@ use crate::types::{
     ApiResponse, EmailAccountRequest, EmailAccountResponse,
 };
 
-fn encrypt_password(password: &str) -> String {
-    general_purpose::STANDARD.encode(password.as_bytes())
+/// Seals the mailbox password with AES-256-GCM before it reaches the database.
+/// The internal cause is logged, never returned to the client.
+fn encrypt_password(password: &str) -> Result<String, EmailError> {
+    crate::secret_box::seal(password).map_err(|error| {
+        log::error!("Mailbox password could not be encrypted at rest: {error}");
+        EmailError("Could not store the mailbox credential securely".to_string())
+    })
 }
 
 fn escape_html(value: &str) -> String {
@@ -119,7 +123,7 @@ pub async fn add_email_account(
     let encrypted_password = if is_oauth2 {
         String::new()
     } else {
-        encrypt_password(&request.password)
+        encrypt_password(&request.password)?
     };
     let oauth_provider = if is_oauth2 {
         crate::oauth::ZITADEL_PROVIDER.to_string()

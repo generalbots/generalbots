@@ -166,7 +166,7 @@ async function loadMembers(listId) {
             content.innerHTML = members.map(m => '<div class="member-row">'
                 + '<div><div class="member-name">' + escapeHtml(m.name || m.email || 'Unknown') + '</div>'
                 + '<div class="member-email">' + escapeHtml(m.email || '') + '</div></div>'
-                + '<button class="btn-secondary" style="padding:4px 8px;font-size:11px" data-remove-list="' + escapeHtml(String(listId||'')) + '" data-remove-id="' + escapeHtml(String(m.id||'')) + '">Remove</button>'
+                + '<button class="btn-secondary" style="padding:4px 8px;font-size: var(--id-text-xs)" data-remove-list="' + escapeHtml(String(listId||'')) + '" data-remove-id="' + escapeHtml(String(m.id||'')) + '">Remove</button>'
                 + '</div>').join('');
             content.querySelectorAll('[data-remove-list]').forEach(function(btn){
                 btn.addEventListener('click', function(){

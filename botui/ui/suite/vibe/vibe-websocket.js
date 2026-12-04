@@ -29,7 +29,7 @@ function vibeSafeMsg(role, text) {
     var div = document.createElement("div");
     div.textContent = text;
     div.style.cssText =
-        "align-self:center;background:rgba(132,214,105,0.12);color:var(--accent);padding:6px 12px;border-radius:8px;font-size:11px;text-align:center;";
+        "align-self:center;background:rgba(132,214,105,0.12);color:var(--id-accent-text);padding:6px 12px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);text-align:center;";
     box.appendChild(div);
     box.scrollTop = box.scrollHeight;
     return div;
@@ -253,11 +253,18 @@ function vibeSendWs(content) {
 
 function connectTaskProgressWs(taskId) {
     var proto = location.protocol === "https:" ? "wss://" : "ws://";
+    // The progress stream authenticates the subscriber (GHSA-cgrm).
+    var gbToken =
+        window.localStorage.getItem("gb-access-token") ||
+        window.sessionStorage.getItem("gb-access-token") ||
+        "";
+    var gbAuth = gbToken ? "?access_token=" + encodeURIComponent(gbToken) : "";
     var url =
         proto +
         location.host +
         "/ws/task-progress" +
-        (taskId ? "/" + taskId : "");
+        (taskId ? "/" + taskId : "") +
+        gbAuth;
     if (taskProgressWs) {
         try {
             taskProgressWs.close();

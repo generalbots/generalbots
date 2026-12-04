@@ -366,6 +366,17 @@ pub(super) fn share_owner_allowed(
     }
 }
 
+/// A stored share path must be a plain object key (#GHSA-26vj-q3cj-hv5v).
+/// `normalize_path` only drops traversal segments, so quotes and control
+/// characters survived into the recipient's UI. Reject anything that could
+/// escape a rendered attribute instead of trying to escape it later.
+pub(super) fn share_path_allowed(path: &str) -> bool {
+    !path.is_empty()
+        && !path
+            .chars()
+            .any(|c| c.is_control() || c == '"' || c == '\'' || c == '\\')
+}
+
 pub async fn share_folder(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -403,6 +414,12 @@ pub async fn share_folder(
     let path = normalize_path(&req.path);
     if path.is_empty() {
         return Err(err(StatusCode::BAD_REQUEST, "A share path is required"));
+    }
+    if !share_path_allowed(&path) {
+        return Err(err(
+            StatusCode::BAD_REQUEST,
+            "A share path may not contain quotes, backslashes, or control characters",
+        ));
     }
     let recipient_id = req.recipient_id.trim();
     if recipient_id.is_empty() {

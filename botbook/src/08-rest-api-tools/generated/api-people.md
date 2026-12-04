@@ -2,14 +2,13 @@
 
 # API / people
 
-41 routes in the `people` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+54 routes in the `people` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/api/people` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | GET | `/api/people` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | POST | `/api/people` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | PUT | `/api/people` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
@@ -26,12 +25,26 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/people/departments` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | POST | `/api/people/departments` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | PUT | `/api/people/departments` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| DELETE | `/api/people/directory` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| GET | `/api/people/directory` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| PUT | `/api/people/directory` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| DELETE | `/api/people/export` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| GET | `/api/people/export` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| POST | `/api/people/export` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| PUT | `/api/people/export` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| DELETE | `/api/people/export.csv` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| GET | `/api/people/export.csv` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| POST | `/api/people/export.csv` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| PUT | `/api/people/export.csv` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| DELETE | `/api/people/export.zip` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| GET | `/api/people/export.zip` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| POST | `/api/people/export.zip` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
+| PUT | `/api/people/export.zip` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | GET | `/api/people/skills` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | POST | `/api/people/skills` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | PUT | `/api/people/skills` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | DELETE | `/api/people/stats` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | GET | `/api/people/stats` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
-| POST | `/api/people/stats` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | PUT | `/api/people/stats` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | DELETE | `/api/people/teams` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |
 | GET | `/api/people/teams` | schema not modeled | no | `botserver/crates/botpeople/src/list_time_off.rs` |

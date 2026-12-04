@@ -10,8 +10,8 @@
     .usage-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
     .usage-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
     .usage-label { font-size: .78rem; color: var(--muted); margin-bottom: .35rem; display: flex; justify-content: space-between; }
-    .usage-bar { height: 6px; background: var(--bg3); border-radius: 99px; overflow: hidden; margin-bottom: .35rem; }
-    .usage-bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width .5s; }
+    .usage-bar { height: 6px; background: var(--bg3); border-radius: var(--id-radius-pill); overflow: hidden; margin-bottom: .35rem; }
+    .usage-bar-fill { height: 100%; border-radius: var(--id-radius-pill); background: var(--accent); transition: width .5s; }
     .usage-bar-fill.warning { background: var(--palette-fbbf24); }
     .usage-bar-fill.danger { background: var(--id-danger-icon); }
     .usage-value { font-size: .75rem; color: var(--muted); }
@@ -25,7 +25,7 @@
     .upgrade-title { font-size: 1.1rem; font-weight: 800; color: var(--text); }
     .upgrade-desc { font-size: .82rem; color: var(--muted); margin-top: .25rem; line-height: 1.5; }
     .upgrade-features { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
-    .upgrade-feature { font-size: .72rem; background: var(--bg3); color: var(--muted); padding: .2rem .6rem; border-radius: 99px; border: 1px solid var(--border); }
+    .upgrade-feature { font-size: .72rem; background: var(--bg3); color: var(--muted); padding: .2rem .6rem; border-radius: var(--id-radius-pill); border: 1px solid var(--border); }
   </style>
   <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
   <link rel="stylesheet" href="/suite/css/identity-tokens.css" />
@@ -206,8 +206,25 @@
       const totalSpend = (services || []).reduce((sum, s) => sum + (parseFloat(s.amount) || 0), 0);
       document.getElementById('stat-spend').textContent = '$' + totalSpend.toFixed(2);
 
-      const orgName = orgs.length ? orgs[0].name : (window.gbT ? gbT('cloud-no-organization', 'No organization') : 'No organization');
-      document.getElementById('stat-org').innerHTML = '<a href="/organizations" style="color:var(--text);text-decoration:none" title="Manage organizations">' + orgName + (orgs.length > 1 ? ' <small style="color:var(--muted)">+' + (orgs.length-1) + '</small>' : '') + '</a>';
+      const orgName = orgs.length ? orgs[0].name : t('cloud-no-organization', 'No organization');
+      // #GHSA-2vw4-gh5r-3crr — the organization name is anonymous signup input.
+      // Build the node and assign textContent; concatenating it into innerHTML
+      // let a crafted name execute in the super-admin origin.
+      const statOrg = document.getElementById('stat-org');
+      const orgLink = document.createElement('a');
+      orgLink.href = '/organizations';
+      orgLink.style.color = 'var(--text)';
+      orgLink.style.textDecoration = 'none';
+      orgLink.title = 'Manage organizations';
+      orgLink.textContent = orgName === null || orgName === undefined ? '' : String(orgName);
+      if (orgs.length > 1) {
+        const more = document.createElement('small');
+        more.style.color = 'var(--muted)';
+        more.textContent = '+' + (orgs.length - 1);
+        orgLink.appendChild(document.createTextNode(' '));
+        orgLink.appendChild(more);
+      }
+      if (statOrg) statOrg.replaceChildren(orgLink);
 
       // Plan badge
       const currentPlan = orgs.length ? (orgs[0].plan || 'free') : 'free';
@@ -330,8 +347,8 @@
       if (services.length > 0) {
         const recentHtml = services.slice(0, 3).map(s =>
           '<div style="display:flex;align-items:center;gap:.75rem;padding:.75rem 0;border-bottom:1px solid var(--border)">' +
-          '<span style="font-size:.85rem;color:var(--text)">' + (s.name || 'Service') + '</span>' +
-          '<span style="font-size:.72rem;color:var(--muted);margin-left:auto">' + (s.status || 'active') + '</span>' +
+          '<span style="font-size:.85rem;color:var(--text)">' + escapeHtml(s.name || 'Service') + '</span>' +
+          '<span style="font-size:.72rem;color:var(--muted);margin-left:auto">' + escapeHtml(s.status || 'active') + '</span>' +
           '</div>'
         ).join('');
         document.getElementById('recent-services').innerHTML = recentHtml;

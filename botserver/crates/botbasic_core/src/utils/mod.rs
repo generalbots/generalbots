@@ -247,13 +247,19 @@ mod bot_drive_location_tests {
 mod to_array;
 mod org_drive_bucket;
 mod key_for;
+mod drive_path;
 mod resolve_from_scope_row;
 
 #[cfg(test)]
 #[path = "resolve_from_scope_row_tests.rs"]
 mod resolve_from_scope_row_tests;
 
+#[cfg(test)]
+#[path = "drive_path_tests.rs"]
+mod drive_path_tests;
+
 pub use to_array::*;
 pub use org_drive_bucket::*;
 pub use key_for::*;
+pub use drive_path::*;
 pub use resolve_from_scope_row::*;

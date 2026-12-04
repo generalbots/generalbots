@@ -321,7 +321,7 @@ function updateStatusSection(manifest) {
   if (estimatedEl) {
     const gear = estimatedEl.querySelector(".status-gear");
     if (!gear) {
-      estimatedEl.innerHTML = `Estimated: ${estimated} <span class="status-gear">⚙</span>`;
+      estimatedEl.innerHTML = `Estimated: ${estimated} <span class="status-gear">${window.GBIcons ? window.GBIcons.html("settings", 13) : ""}</span>`;
     } else {
       estimatedEl.firstChild.textContent = `Estimated: ${estimated} `;
     }

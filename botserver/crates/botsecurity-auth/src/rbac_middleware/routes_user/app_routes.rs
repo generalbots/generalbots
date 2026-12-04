@@ -126,11 +126,12 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/editor/**", "PUT", ""),
         RoutePermission::new("/api/editor/**", "DELETE", ""),
 
-        // Database
+        // Database grid + row edits (SQL/DDL admin-only, #3171).
         RoutePermission::new("/api/database/**", "GET", ""),
-        RoutePermission::new("/api/database/**", "POST", ""),
-        RoutePermission::new("/api/database/**", "PUT", ""),
-        RoutePermission::new("/api/database/**", "DELETE", ""),
+        RoutePermission::new("/api/database/table/{name}/row", "POST", ""),
+        RoutePermission::new("/api/database/table/{name}/row", "PUT", ""),
+        RoutePermission::new("/api/database/table/{name}/row/{id}", "PUT", ""),
+        RoutePermission::new("/api/database/table/{name}/row/{id}", "DELETE", ""),
 
         // Git
         RoutePermission::new("/api/git/**", "GET", ""),

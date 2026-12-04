@@ -119,7 +119,7 @@ h.staticTest("No hardcoded near-white background remains on the sheet's first to
     "hardcoded near-white fill in the themed row override");
 
   var main = between(TOOLBAR_CSS, ".sheet-toolbar-row-main {", ".sheet-toolbar-row-format {");
-  spanHas(main, "border-bottom: 1px solid var(--sentient-border, var(--palette-cbd5e1));",
-    "first-row base rule is the shipped separator rule");
+  spanHas(main, "border-bottom: 1px solid var(--id-line);",
+    "first-row base rule is the themed separator rule");
   absent(main, ["background:", "background-color:"], "hardcoded first-row background in base CSS");
 });

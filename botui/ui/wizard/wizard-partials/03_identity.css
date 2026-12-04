@@ -81,13 +81,13 @@
 }
 .wiz-engine-label {
   font-family: var(--id-font-mono);
-  font-size: 11px;
+  font-size: var(--id-text-xs);
   font-weight: 600;
   letter-spacing: .06em;
   color: var(--id-ink);
 }
 .wiz-engine-hint {
-  font-size: 12.5px;
+  font-size: var(--id-text-sm);
   color: var(--id-muted);
 }
 
@@ -171,11 +171,11 @@
 }
 .wiz-engine-txt strong {
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--id-text-md);
   letter-spacing: -.2px;
 }
 .wiz-engine-txt span {
-  font-size: 12.5px;
+  font-size: var(--id-text-sm);
   color: var(--id-muted);
   line-height: 1.4;
 }
@@ -190,7 +190,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--id-text-sm);
   font-weight: 500;
 }
 .wiz-engine-sq {
@@ -234,14 +234,14 @@
 }
 .wiz-engine-k {
   font-family: var(--id-font-mono);
-  font-size: 11px;
+  font-size: var(--id-text-xs);
   font-weight: 600;
   letter-spacing: .06em;
   color: var(--id-muted);
 }
 .wiz-engine-dname {
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--id-text-md);
 }
 .wiz-engine-now {
   display: flex;

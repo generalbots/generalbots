@@ -1,5 +1,5 @@
 .chat-sidebar-collapsed-icon:hover {
-    background: color-mix(in srgb, var(--palette-ffffff) 8%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 8%, transparent);
     color: var(--text);
 }
 
@@ -15,10 +15,10 @@
 
 .toolbar-v15 {
     height: 56px;
-    background: var(--glass-bg, color-mix(in srgb, var(--palette-141623) 65%, transparent));
+    background: var(--glass-bg, color-mix(in srgb, var(--id-paper) 65%, transparent));
     backdrop-filter: var(--glass-backdrop, blur(20px) saturate(180%));
     -webkit-backdrop-filter: var(--glass-backdrop, blur(20px) saturate(180%));
-    border-top: 2px solid var(--glass-border-color, color-mix(in srgb, var(--palette-ffffff) 10%, transparent));
+    border-top: 2px solid var(--glass-border-color, color-mix(in srgb, var(--id-line) 10%, transparent));
     display: flex;
     align-items: center;
     padding: 0 12px;
@@ -48,7 +48,7 @@
 }
 
 .toolbar-v15 .taskbar-dock-item:hover {
-    background: color-mix(in srgb, var(--palette-ffffff) 10%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
 }
 
 .toolbar-v15 .taskbar-dock-item.active::after {
@@ -60,8 +60,8 @@
     width: 6px;
     height: 3px;
     border-radius: 2px;
-    background: var(--primary);
-    box-shadow: 0 0 6px var(--primary);
+    background: var(--id-accent);
+    box-shadow: 0 0 6px var(--id-accent);
 }
 
 .toolbar-v15 .taskbar-dock-item svg {
@@ -76,7 +76,7 @@
 }
 
 .toolbar-v15 .taskbar-dock-item.active svg {
-    stroke: var(--primary);
+    stroke: var(--id-accent);
 }
 
 .toolbar-v15 .taskbar-right {
@@ -109,7 +109,7 @@
 }
 
 .toolbar-v15 .taskbar-widget:hover {
-    background: color-mix(in srgb, var(--palette-ffffff) 8%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 8%, transparent);
     color: var(--text);
 }
 
@@ -127,14 +127,14 @@
     position: absolute;
     width: 1000px;
     height: 500px;
-    background: var(--glass-bg, color-mix(in srgb, var(--palette-141623) 78%, transparent));
+    background: var(--glass-bg, color-mix(in srgb, var(--id-paper) 78%, transparent));
     backdrop-filter: var(--glass-backdrop, blur(20px) saturate(180%));
     -webkit-backdrop-filter: var(--glass-backdrop, blur(20px) saturate(180%));
     border-radius: 16px;
-    box-shadow: var(--glass-shadow, 0 12px 48px color-mix(in srgb, var(--palette-000000) 50%, transparent));
+    box-shadow: var(--glass-shadow, 0 12px 48px color-mix(in srgb, var(--id-overlay) 50%, transparent));
     display: flex;
     flex-direction: column;
-    border: 3px solid var(--glass-border-color, color-mix(in srgb, var(--palette-ffffff) 15%, transparent));
+    border: 3px solid var(--glass-border-color, color-mix(in srgb, var(--id-line) 15%, transparent));
     overflow: hidden;
     z-index: var(--z-sticky);
     animation: windowOpenIn 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -156,11 +156,11 @@
 
 .window-header-glass {
     height: 48px;
-    background: color-mix(in srgb, var(--palette-ffffff) 4%, transparent);
+    background: color-mix(in srgb, var(--id-surface-solid) 4%, transparent);
     display: flex;
     align-items: center;
     padding: 0 16px;
-    border-bottom: 2px solid var(--glass-border-color, color-mix(in srgb, var(--palette-ffffff) 12%, transparent));
+    border-bottom: 2px solid var(--glass-border-color, color-mix(in srgb, var(--id-line) 12%, transparent));
     user-select: none;
     cursor: move;
     flex-shrink: 0;
@@ -180,10 +180,10 @@
     transition: all 0.15s;
 }
 
-.window-dot-close { background: var(--palette-ff5f57); }
-.window-dot-close:hover { background: var(--palette-ff3b30); }
-.window-dot-minimize { background: var(--palette-febc2e); }
-.window-dot-minimize:hover { background: var(--palette-f5a623); }
+.window-dot-close { background: var(--id-danger); }
+.window-dot-close:hover { background: var(--id-danger); }
+.window-dot-minimize { background: var(--id-warn); }
+.window-dot-minimize:hover { background: var(--id-warn); }
 
 .window-header-glass .window-title {
     flex: 1;
@@ -206,8 +206,8 @@
 /* Snap layout hints */
 .snap-hint {
     position: fixed;
-    background: color-mix(in srgb, var(--palette-93c5fd) 20%, transparent);
-    border: 2px solid color-mix(in srgb, var(--palette-93c5fd) 50%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 20%, transparent);
+    border: 2px solid color-mix(in srgb, var(--id-accent) 50%, transparent);
     border-radius: 12px;
     z-index: var(--z-blocker);
     pointer-events: none;
@@ -234,8 +234,8 @@
     overflow: hidden;
     background: var(--wall, linear-gradient(135deg,
         var(--bg) 0%,
-        color-mix(in srgb, var(--palette-4c9ee9) 4%, transparent) 30%,
-        color-mix(in srgb, var(--palette-34d399) 3%, transparent) 60%,
+        color-mix(in srgb, var(--id-accent) 4%, transparent) 30%,
+        color-mix(in srgb, var(--id-success) 3%, transparent) 60%,
         var(--bg) 100%
     ));
     position: relative;
@@ -245,7 +245,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: var(--wall-vignette, radial-gradient(ellipse at 20% 50%, color-mix(in srgb, var(--palette-4c9ee9) 8%, transparent) 0%, transparent 50%));
+    background: var(--wall-vignette, radial-gradient(ellipse at 20% 50%, color-mix(in srgb, var(--id-accent) 8%, transparent) 0%, transparent 50%));
     pointer-events: none;
     z-index: var(--z-base);
 }
@@ -281,7 +281,7 @@
 }
 .chat-sidebar-conv-delete:hover,
 .chat-sidebar-conv-delete:focus-visible {
-    background: color-mix(in srgb, var(--palette-e5484d) 16%, transparent);
+    background: color-mix(in srgb, var(--id-danger) 16%, transparent);
     color: var(--error);
     outline: none;
 }
@@ -333,7 +333,7 @@
 }
 .chat-sidebar-conv-lock:hover,
 .chat-sidebar-conv-lock:focus-visible {
-    background: color-mix(in srgb, var(--palette-f59e0b) 18%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 18%, transparent);
     outline: none;
 }
 .chat-sidebar-conv-item.locked {
@@ -344,7 +344,7 @@
     width: 100%;
     margin-top: 6px;
     padding: 6px 10px;
-    border: 1px dashed var(--shell-border, color-mix(in srgb, var(--palette-ffffff) 15%, transparent));
+    border: 1px dashed var(--shell-border, color-mix(in srgb, var(--id-line) 15%, transparent));
     border-radius: 8px;
     background: transparent;
     color: var(--text-secondary);

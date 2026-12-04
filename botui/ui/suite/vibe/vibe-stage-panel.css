@@ -2,7 +2,7 @@
     display: none;
     padding: 16px 20px;
     border-bottom: 1px solid var(--border, var(--id-ink));
-    background: var(--surface, var(--palette-14142a));
+    background: var(--surface, var(--id-surface-solid));
     max-height: 200px;
     overflow-y: auto;
 }
@@ -35,8 +35,8 @@
 
 .vibe-stage-row.done .idx {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
-    border-color: var(--palette-22c55e);
-    color: var(--palette-4ade80);
+    border-color: var(--id-success-line);
+    color: var(--id-success-text);
 }
 
 .vibe-stage-row.skipped .idx {
@@ -45,6 +45,6 @@
 
 .vibe-stage-row.failed .idx {
     background: color-mix(in srgb, var(--id-danger) 15%, transparent);
-    border-color: var(--palette-ef4444);
-    color: var(--palette-f87171);
+    border-color: var(--id-danger-line);
+    color: var(--id-danger-text);
 }

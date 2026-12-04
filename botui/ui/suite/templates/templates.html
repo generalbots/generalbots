@@ -84,7 +84,7 @@
                 <input type="text" name="subject" id="tpl-form-subject" data-i18n-placeholder="templates-subject-placeholder">
             </div>
             <div class="crm-form-group">
-                <label>Body <span style="font-weight:normal;color:var(--text-secondary);font-size:12px">Use {{variable}} for personalization</span></label>
+                <label>Body <span style="font-weight:normal;color:var(--text-secondary);font-size: var(--id-text-xs)">Use {{variable}} for personalization</span></label>
                 <textarea name="body" id="tpl-form-body" rows="8" data-i18n-placeholder="templates-body-placeholder" oninput="previewTemplate()"></textarea>
             </div>
             <div class="crm-form-group">
@@ -95,14 +95,14 @@
             <!-- Live Preview -->
             <div class="tpl-preview-box" id="tpl-preview-box" style="display:none">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                    <strong style="font-size:13px" data-i18n="sources-template-preview">Preview</strong>
-                    <select id="tpl-preview-channel" onchange="previewTemplate()" style="padding:4px 8px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text);font-size:var(--text-2xs)">
+                    <strong style="font-size: var(--id-text-xs)" data-i18n="sources-template-preview">Preview</strong>
+                    <select id="tpl-preview-channel" onchange="previewTemplate()" style="padding:4px 8px;border:1px solid var(--border);border-radius: var(--id-radius-sm);background:var(--surface);color:var(--text);font-size:var(--text-2xs)">
                         <option value="email" data-i18n="attendant-channel-email">Email</option>
                         <option value="whatsapp">WhatsApp</option>
                         <option value="social" data-i18n="nav-social">Social</option>
                     </select>
                 </div>
-                <div id="tpl-preview-content" style="padding:12px;background:var(--surface-active,var(--id-ink));border-radius:6px;font-size:13px;white-space:pre-wrap;max-height:200px;overflow-y:auto"></div>
+                <div id="tpl-preview-content" style="padding:12px;background:var(--surface-active,var(--id-ink));border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);white-space:pre-wrap;max-height:200px;overflow-y:auto"></div>
             </div>
 
             <div class="crm-form-group">
@@ -135,7 +135,7 @@
             <button class="crm-modal-close" onclick="hidePreviewModal()" data-i18n-aria-label="action-close" data-i18n-title="action-close">&times;</button>
         </div>
         <div style="padding:16px">
-            <div id="preview-modal-body" style="padding:16px;background:var(--surface-active,var(--id-ink));border-radius:8px;white-space:pre-wrap;min-height:100px"></div>
+            <div id="preview-modal-body" style="padding:16px;background:var(--surface-active,var(--id-ink));border-radius: var(--id-radius-sm);white-space:pre-wrap;min-height:100px"></div>
         </div>
     </div>
 </div>

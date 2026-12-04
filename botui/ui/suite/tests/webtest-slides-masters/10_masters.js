@@ -70,8 +70,11 @@ test("setMasterToken updates the theme and reports inheriting slides", function 
   var before = theme.flat["color.accent1"];
   var affected = M.setMasterToken("theme_default", "color.accent1", "#abcabc");
   assert(affected.length === 0, "unexpected affected slides on an empty deck");
-  assert(theme.flat["color.accent1"] === "#abcabc", "master token was not written");
-  assert(before !== theme.flat["color.accent1"], "token value did not change");
+  // M.theme() returns a resolved view; re-read it after the write (#3169).
+  assert(M.theme("theme_default").flat["color.accent1"] === "#abcabc",
+    "master token was not written");
+  assert(before !== M.theme("theme_default").flat["color.accent1"],
+    "token value did not change");
   assert(M.canUndo() === true, "mutation did not checkpoint");
   track(s, 0, {});
   assert(JSON.stringify(M.setMasterToken("theme_default", "font.minor", "M")) === '["0"]',

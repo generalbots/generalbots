@@ -209,9 +209,9 @@ pub async fn export_table_csv(
 
     let result = tokio::task::spawn_blocking(move || execute_via_postgres_sync(&db_url, &query))
         .await
-        .map_err(|e| internal_error(&format!("Task join error: {e}")))
+        .map_err(|e| sanitized_error("botdatabase::export_table_csv::join", &e))
         .map_err(|e: (StatusCode, Json<serde_json::Value>)| e)?
-        .map_err(|e| internal_error(&format!("Export failed: {e}")))?;
+        .map_err(|e| sanitized_error("botdatabase::export_table_csv", &e))?;
 
     let (columns, rows) = result;
 

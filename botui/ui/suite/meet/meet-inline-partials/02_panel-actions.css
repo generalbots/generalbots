@@ -28,14 +28,14 @@
         padding: 0.5rem 0.75rem;
         background: var(--bg);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         color: var(--text);
         font-size: 0.875rem;
     }
 
     .chat-form input:focus {
         outline: none;
-        border-color: var(--primary);
+        border-color: var(--id-accent);
     }
 
     .room-controls {
@@ -43,7 +43,7 @@
         justify-content: center;
         align-items: center;
         padding: 1rem;
-        background: color-mix(in srgb, var(--palette-000000) 90%, transparent);
+        background: color-mix(in srgb, var(--id-paper) 90%, transparent);
         gap: 2rem;
     }
 
@@ -62,7 +62,7 @@
         padding: 0.75rem 1rem;
         background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
         border: none;
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         color: white;
         font-size: var(--text-2xs);
         cursor: pointer;
@@ -75,7 +75,7 @@
     }
 
     .control-btn-lg.active {
-        background: var(--primary);
+        background: var(--id-accent);
     }
 
     .control-btn-lg.btn-danger {
@@ -83,7 +83,7 @@
     }
 
     .control-btn-lg.btn-danger:hover {
-        background: var(--palette-dc2626);
+        background: var(--id-danger);
     }
 
     .control-btn-lg.muted {
@@ -112,12 +112,12 @@
     }
 
     .modal::backdrop {
-        background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+        background: color-mix(in srgb, var(--id-paper) 50%, transparent);
     }
 
     .modal-content {
         background: var(--surface);
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         width: 100%;
         max-width: 480px;
         max-height: 90vh;
@@ -160,7 +160,7 @@
         padding: 0.625rem 0.75rem;
         background: var(--bg);
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         color: var(--text);
         font-size: 0.875rem;
     }
@@ -168,7 +168,7 @@
     .form-group input:focus,
     .form-group textarea:focus {
         outline: none;
-        border-color: var(--primary);
+        border-color: var(--id-accent);
     }
 
     .form-group textarea {
@@ -196,8 +196,8 @@
 
     .preview-container {
         position: relative;
-        background: var(--palette-000000);
-        border-radius: 8px;
+        background: var(--id-paper);
+        border-radius: var(--id-radius-sm);
         overflow: hidden;
         aspect-ratio: 16 / 9;
         margin-top: 1rem;
@@ -245,7 +245,7 @@
         padding: 0.5rem;
         background: var(--surface-hover);
         border: none;
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         color: var(--text);
         cursor: pointer;
         transition: background 0.2s;
@@ -270,7 +270,7 @@
         gap: 0.5rem;
         padding: 0.5rem;
         background: var(--surface);
-        border-radius: 9999px;
+        border-radius: var(--id-radius-pill);
         box-shadow: 0 4px 12px var(--id-overlay);
         z-index: var(--z-sticky);
     }

@@ -27,7 +27,7 @@
 
 .integrations-app .integrations-provider-card:hover {
     border-color: var(--integrations-accent);
-    box-shadow: var(--sentient-shadow-md, 0 8px 24px color-mix(in srgb, var(--palette-12261a) 10%, transparent));
+    box-shadow: var(--id-shadow-card-hover);
     transform: translateY(-2px);
 }
 
@@ -47,10 +47,10 @@
     height: 44px;
     flex: 0 0 44px;
     border: 1px solid var(--integrations-border);
-    border-radius: 14px 14px 14px 5px;
+    border-radius: var(--id-radius-control) var(--id-radius-control) var(--id-radius-control) var(--id-radius-sm);
     color: var(--integrations-accent);
     background: var(--integrations-accent-soft);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 800;
     letter-spacing: .04em;
 }
@@ -79,7 +79,7 @@
     min-height: 24px;
     padding: 3px 8px;
     border: 1px solid var(--integrations-border-soft);
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     color: var(--integrations-muted);
     background: var(--integrations-soft);
     font-size: var(--text-2xs);
@@ -103,7 +103,7 @@
     display: block;
     margin: 0;
     overflow: hidden;
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 680;
     letter-spacing: -.015em;
     text-overflow: ellipsis;
@@ -239,19 +239,19 @@
     border-radius: 50%;
     color: var(--integrations-accent);
     background: var(--integrations-accent-soft);
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 800;
 }
 
 .integrations-app .integrations-state h3 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
 }
 
 .integrations-app .integrations-state p {
     max-width: 460px;
     margin: 7px 0 18px;
     color: var(--integrations-muted);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .integrations-app .integrations-state.is-error {
@@ -276,7 +276,7 @@
 .integrations-app .integrations-skeleton-line {
     height: 12px;
     margin-bottom: 13px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: linear-gradient(90deg, var(--integrations-soft), var(--integrations-border-soft), var(--integrations-soft));
     background-size: 220% 100%;
     animation: integrations-shimmer 1.4s ease-in-out infinite;
@@ -286,7 +286,7 @@
     width: 44px;
     height: 44px;
     margin-bottom: 30px;
-    border-radius: 14px;
+    border-radius: var(--id-radius-control);
 }
 
 .integrations-app .integrations-skeleton-line.is-short { width: 42%; }

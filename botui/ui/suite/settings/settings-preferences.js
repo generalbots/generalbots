@@ -168,16 +168,16 @@
           ];
           var html =
             '<table style="width:100%;border-collapse:collapse">' +
-            '<thead><tr style="text-align:left;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-secondary,var(--id-muted));border-bottom:1px solid var(--border,var(--id-ink))">' +
+            '<thead><tr style="text-align:left;font-size: var(--id-text-xs);font-weight:600;text-transform:uppercase;letter-spacing:0.5px;color:var(--text-secondary,var(--id-muted));border-bottom:1px solid var(--border,var(--id-ink))">' +
             '<th style="padding:14px 16px">Component</th>' +
             '<th style="padding:14px 16px">Version</th></tr></thead><tbody>';
           comps.forEach(function (c) {
             var ver = versions[c.id] || "N/A";
             html +=
               '<tr style="border-bottom:1px solid var(--border,#2a2a2a)">' +
-              '<td style="padding:14px 16px;font-size:14px;color:var(--text,var(--id-gray-200))">' +
+              '<td style="padding:14px 16px;font-size: var(--id-text-sm);color:var(--text,var(--id-gray-200))">' +
               escapeHtml(c.name) + "</td>" +
-              '<td style="padding:14px 16px;font-size:14px;font-family:\'Fira Code\',monospace;color:var(--text-secondary,var(--id-gray-400))">' +
+              '<td style="padding:14px 16px;font-size: var(--id-text-sm);font-family:\'Fira Code\',monospace;color:var(--text-secondary,var(--id-gray-400))">' +
               escapeHtml(ver) + "</td></tr>";
           });
           html += "</tbody></table>";

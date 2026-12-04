@@ -101,6 +101,14 @@
     });
   }
 
+  /* #GHSA-pg7j-pqpj-87m3 — view-fragment decode + allowlist lives in
+   * docs-view-html.js; the fallback fails closed (no body inserted). */
+  function viewHtml() {
+    var helper = window.DocsViewHtml;
+    if (helper && typeof helper.decodeFragment === "function") return helper;
+    return { sanitize: escapeHtml, decodeFragment: function () { return ""; } };
+  }
+
   function renderView(doc) {
     var host = document.getElementById("docs-content");
     if (!host) return Promise.resolve();
@@ -127,7 +135,7 @@
       })
       .then(function (html) {
         if (html !== null && html !== undefined) {
-          host.innerHTML = html;
+          host.innerHTML = viewHtml().decodeFragment(html);
           processHtmx(host);
         }
         if (typeof attachEditorHandlers === "function") attachEditorHandlers(host);
@@ -163,7 +171,7 @@
         ? docsT("docs-no-documents-yet", "No documents yet. Click + New.")
         : "No documents yet. Click + New.";
       host.innerHTML =
-        '<div style="padding:14px;color:var(--palette-94a3b8);font-size:12px;">' +
+        '<div style="padding:14px;color:var(--id-muted);font-size: var(--id-text-xs);">' +
         escapeHtml(emptyMsg) +
         "</div>";
       return Promise.resolve();
@@ -206,7 +214,7 @@
       return (
         '<button type="button" class="dc-file-row" data-doc-id="' +
         escapeHtml(item.id) +
-        '" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 4px;border:0;border-radius:6px;background:transparent;color:var(--palette-e2e8f0);font-size:13px;cursor:pointer;">' +
+        '" style="display:block;width:100%;text-align:left;padding:10px 12px;margin:0 0 4px;border:0;border-radius: var(--id-radius-sm);background:transparent;color:var(--id-ink);font-size: var(--id-text-xs);cursor:pointer;">' +
         escapeHtml(title) +
         "</button>"
       );
@@ -233,7 +241,7 @@
       '<article class="docs-doc-view" contenteditable="true" spellcheck="true" ' +
       'data-doc-id="' + escapeHtml(doc.id) + '" ' +
       'data-page-h="1123" style="width:794px;min-height:1123px;padding:96px;">' +
-      (doc.content || "<p><br></p>") +
+      (viewHtml().sanitize(doc.content) || "<p><br></p>") +
       "</article></div>"
     );
   }
@@ -321,7 +329,7 @@
       .catch(function () {
         if (host) {
           host.innerHTML =
-            '<div class="gb-state gb-state-error" style="padding:32px;color:var(--palette-f87171);">' +
+            '<div class="gb-state gb-state-error" style="padding:32px;color:var(--id-danger-text);">' +
             escapeHtml(
               docsT(
                 "docs-shared-unavailable",
@@ -412,6 +420,18 @@
   document.addEventListener("gb:deep-link", function (event) {
     var params = (event && event.detail && event.detail.params) || {};
     if (params.blank === true) startBlank();
+  });
+
+  // The sidebar cards open a saved document through HTMX (hx-get
+  // "/suite/docs/fragments/view-by-id" -> #docs-content). The body arrives
+  // entity-escaped; decode and allowlist it BEFORE insertion so every
+  // afterSwap consumer (editor, TOC, page guides) sees inert, real markup.
+  document.addEventListener("htmx:beforeSwap", function (event) {
+    var detail = event && event.detail;
+    if (!detail || !detail.target || detail.target.id !== "docs-content") return;
+    if (typeof detail.serverResponse !== "string") return;
+    if (detail.serverResponse.indexOf("docs-doc-view") === -1) return;
+    detail.serverResponse = viewHtml().decodeFragment(detail.serverResponse);
   });
 
   document.addEventListener("htmx:afterSwap", function (event) {

@@ -48,7 +48,9 @@
       var name = nameField.control.value.trim();
       if (!name) { M.status(api, "slides-masters-status-name-required", "Please enter a name"); return; }
       var id = M.uid("theme");
-      M.mutate(function (s) { s.themes[id] = { id: id, name: name, flat: M.defaultFlat() }; });
+      M.mutate(function (s) {
+        s.themes[id] = { id: id, name: name, followIdentity: true, flat: M.defaultFlat() };
+      });
       M.status(api, "slides-masters-status-theme-new", "Theme created");
       api.rebuild();
     }, "primary"));
@@ -57,14 +59,17 @@
       M.mutate(function (s) {
         var src = s.themes[id];
         var copyId = M.uid("theme");
-        s.themes[copyId] = { id: copyId, name: src.name + " copy", flat: M.clone(src.flat) };
+        s.themes[copyId] = {
+          id: copyId, name: src.name + " copy", followIdentity: src.followIdentity !== false,
+          flat: M.clone(src.flat)
+        };
       });
       M.status(api, "slides-masters-status-theme-dup", "Theme duplicated");
       api.rebuild();
     }));
     box.appendChild(actions);
 
-    var active = state.themes[picker.control.value] || state.themes[state.master.defaultThemeId];
+    var active = M.view(state.themes[picker.control.value] || state.themes[state.master.defaultThemeId]);
     var grid = document.createElement("div");
     grid.className = "sm-token-grid";
     M.TOKEN_KEYS.forEach(function (key) {

@@ -107,7 +107,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  font-size: 13px;
+  font-size: var(--id-text-sm);
 }
 .install-step-item .install-step-dur {
   margin-left: auto;
@@ -121,7 +121,7 @@
 }
 .install-step-item .install-step-check {
   color: var(--id-muted);
-  font-size: 13px;
+  font-size: var(--id-text-sm);
 }
 .install-step-item .install-step-source {
   font-size: var(--id-text-sm);
@@ -144,7 +144,7 @@
 }
 .install-failure .install-failure-title { color: var(--id-danger-text); }
 .install-failure .install-failure-log { color: var(--id-muted); word-break: break-all; }
-.install-failure .install-failure-tech { color: var(--id-muted); font-size: 12px; word-break: break-word; }
+.install-failure .install-failure-tech { color: var(--id-muted); font-size: var(--id-text-sm); word-break: break-word; }
 .install-failure .install-failure-actions { margin-top: 6px; gap: 8px; }
 
 /* Spinner for current step */
@@ -206,7 +206,7 @@
 }
 .agent-section-label {
   font-family: var(--id-font-mono);
-  font-size: 11px;
+  font-size: var(--id-text-xs);
   font-weight: 600;
   letter-spacing: .06em;
   text-transform: uppercase;

@@ -38,10 +38,10 @@
             const name = item.original_path ? item.original_path.split("/").pop() || item.path : item.path;
             return (
               '<div class="recycle-item">' +
-              '<span class="recycle-icon">🗑</span>' +
+              '<span class="recycle-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("trash", 16) : "") + '</span>' +
               '<span class="recycle-name" title="' + escapeAttr(item.original_path || item.path) + '">' + escapeHtml(name) + "</span>" +
               '<span class="recycle-time">' + (item.deleted_at ? escapeHtml(deletedPrefix + " " + item.deleted_at) : "") + "</span>" +
-              '<button class="recycle-restore" data-id="' + escapeAttr(item.id) + '">↩ ' + escapeHtml(t("recycle-restore", "Restore")) + "</button>" +
+              '<button class="recycle-restore" data-id="' + escapeAttr(item.id) + '">' + (window.GBIcons ? window.GBIcons.html("undo", 14) : "") + ' ' + escapeHtml(t("recycle-restore", "Restore")) + "</button>" +
               "</div>"
             );
           })

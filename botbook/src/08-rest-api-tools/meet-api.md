@@ -1,663 +1,397 @@
 # Meet API 🟡 BETA
 
-> **Video conferencing, webinars, voice channels, and collaborative whiteboard management**
-
----
-
-## Base URL
-
-```
-/api/meet
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
-
-## Endpoints
-
-### Create Room
-
-**`POST /api/meet/create`**
-
-Creates a new video conference room.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | No | Room display name |
-| `max_participants` | integer | No | Maximum allowed participants (default: 50) |
-| `recording_enabled` | boolean | No | Enable automatic recording |
-| `transcription_enabled` | boolean | No | Enable live transcription |
-| `scheduled_at` | string | ISO 8601 | Schedule room for future time |
-| `metadata` | object | No | Custom key-value pairs |
-
-**Response:**
-```json
-{
-  "id": "room_abc123",
-  "name": "Weekly Standup",
-  "url": "https://meet.example.com/room_abc123",
-  "created_at": "2026-06-04T10:00:00Z",
-  "participants": [],
-  "status": "active",
-  "recording_enabled": false,
-  "transcription_enabled": false,
-  "metadata": {}
-}
-```
-
----
-
-### List Rooms
-
-**`GET /api/meet/rooms`**
-
-Returns all rooms accessible to the authenticated user.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `status` | string | No | Filter by status: `active`, `scheduled`, `ended` |
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Results per page (default: 20, max: 100) |
-
-**Response:**
-```json
-{
-  "rooms": [
-    {
-      "id": "room_abc123",
-      "name": "Weekly Standup",
-      "status": "active",
-      "participants_count": 5,
-      "created_at": "2026-06-04T10:00:00Z"
-    }
-  ],
-  "total": 42,
-  "page": 1,
-  "limit": 20
-}
-```
-
----
-
-### Get Room Details
-
-**`GET /api/meet/rooms/:id`**
-
-Returns full details of a specific room.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Room identifier |
-
-**Response:**
-```json
-{
-  "id": "room_abc123",
-  "name": "Weekly Standup",
-  "url": "https://meet.example.com/room_abc123",
-  "status": "active",
-  "created_at": "2026-06-04T10:00:00Z",
-  "scheduled_at": null,
-  "recording_enabled": true,
-  "transcription_enabled": true,
-  "participants": [
-    {
-      "id": "user_001",
-      "name": "João Silva",
-      "joined_at": "2026-06-04T10:01:00Z",
-      "is_muted": false
-    }
-  ],
-  "metadata": {
-    "project": "GeneralBots"
-  }
-}
-```
-
----
-
-### Join Room
-
-**`POST /api/meet/rooms/:id/join`**
-
-Joins an active room and returns connection credentials.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Room identifier |
-| `display_name` | string | No | Name shown to other participants |
-
-**Response:**
-```json
-{
-  "room_id": "room_abc123",
-  "token": "livekit_token_xyz",
-  "url": "wss://livekit.example.com",
-  "participant_id": "part_005",
-  "ice_servers": [
-    {
-      "urls": ["stun:stun.example.com:3478"],
-      "username": "",
-      "credential": ""
-    }
-  ]
-}
-```
-
----
-
-### Room Transcription
-
-**`POST /api/meet/rooms/:id/transcription`**
-
-Manages live transcription for a room.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Room identifier |
-| `action` | string | Yes | `start` or `stop` |
-| `language` | string | No | Transcription language code (default: `pt-BR`) |
-
-**Response:**
-```json
-{
-  "room_id": "room_abc123",
-  "transcription_active": true,
-  "language": "pt-BR",
-  "stream_url": "wss://transcribe.example.com/room_abc123"
-}
-```
-
----
-
-### Generate Token
-
-**`POST /api/meet/token`**
-
-Generates an authentication token for room access.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `room_id` | string | Yes | Room identifier |
-| `identity` | string | Yes | Participant identity |
-| `ttl` | integer | No | Token TTL in seconds (default: 86400) |
-| `role` | string | No | `host` or `participant` (default: `participant`) |
-
-**Response:**
-```json
-{
-  "token": "eyJhbGciOiJIUzI1NiIs...",
-  "expires_at": "2026-06-05T10:00:00Z"
-}
-```
-
----
-
-### Send Invitation
-
-**`POST /api/meet/invite`**
-
-Sends an email or system invitation to join a room.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `room_id` | string | Yes | Room identifier |
-| `recipients` | string[] | Yes | List of email addresses or user IDs |
-| `message` | string | No | Custom invitation message |
-| `scheduled_at` | string | ISO 8601 | Schedule invitation delivery |
-
-**Response:**
-```json
-{
-  "invitations_sent": 3,
-  "recipients": ["user1@example.com", "user2@example.com"],
-  "room_url": "https://meet.example.com/room_abc123"
-}
-```
-
----
-
-### WebSocket Connection
-
-**`GET /api/meet/ws`**
-
-Establishes a WebSocket connection for real-time room events and signaling.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `room_id` | query | Yes | Room to connect to |
-| `token` | query | Yes | Authentication token |
-
-**WebSocket Messages (Server → Client):**
-```json
-{
-  "event": "participant_joined",
-  "data": {
-    "participant_id": "part_005",
-    "name": "João Silva"
-  }
-}
-```
-
-```json
-{
-  "event": "room_ended",
-  "data": {
-    "room_id": "room_abc123",
-    "reason": "host_ended"
-  }
-}
-```
-
----
-
-### Turn Credentials
-
-**`GET /api/meet/turn-credentials`**
-
-Returns TURN/STUN server credentials for NAT traversal.
-
-**Response:**
-```json
-{
-  "ice_servers": [
-    {
-      "urls": ["stun:stun.example.com:3478"]
-    },
-    {
-      "urls": ["turn:turn.example.com:3478"],
-      "username": "user_001",
-      "credential": "temporary_secret",
-      "ttl": 86400
-    }
-  ]
-}
-```
-
----
-
-### Schedule Meeting
-
-**`POST /api/meet/schedule`**
-
-Schedules a meeting for a future time.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Meeting title |
-| `scheduled_at` | string | Yes | ISO 8601 datetime |
-| `duration_minutes` | integer | No | Expected duration |
-| `recurrence` | string | No | `daily`, `weekly`, `monthly`, `none` |
-| `recurrence_end` | string | ISO 8601 | Recurrence end date |
-| `participants` | string[] | No | List of user IDs to invite |
-| `agenda` | string | No | Meeting agenda text |
-
-**Response:**
-```json
-{
-  "id": "room_sch_001",
-  "name": "Project Review",
-  "scheduled_at": "2026-06-10T14:00:00Z",
-  "duration_minutes": 60,
-  "recurrence": "weekly",
-  "recurrence_end": "2026-07-10T14:00:00Z",
-  "participants": ["user_001", "user_002"],
-  "calendar_links": {
-    "google": "https://calendar.google.com/calendar/event?...",
-    "outlook": "https://outlook.live.com/calendar/0/deeplink/compose?..."
-  }
-}
-```
-
----
-
-### Dashboard Statistics
-
-**`GET /api/meet/dashboard/stats`**
-
-Returns aggregated meeting analytics.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `period` | string | No | `day`, `week`, `month` (default: `week`) |
-| `start_date` | string | ISO 8601 | Custom period start |
-| `end_date` | string | ISO 8601 | Custom period end |
-
-**Response:**
-```json
-{
-  "total_meetings": 142,
-  "total_duration_minutes": 8520,
-  "average_participants": 6.3,
-  "total_participants": 895,
-  "peak_hour": "14:00",
-  "busiest_day": "Tuesday",
-  "top_hosts": [
-    {
-      "user_id": "user_001",
-      "name": "João Silva",
-      "meetings_hosted": 28
-    }
-  ]
-}
-```
-
----
-
-### Leave Room
-
-**`POST /api/meet/rooms/:id/leave`**
-
-Removes a participant from a room or ends the room if host.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Room identifier |
-| `participant_id` | string | No | Specific participant to remove (host only) |
-| `end_room` | boolean | No | End room for all participants (host only) |
-
-**Response:**
-```json
-{
-  "room_id": "room_abc123",
-  "action": "left",
-  "remaining_participants": 4
-}
-```
-
----
-
-## Voice Channel API
-
-### Start Voice
-
-**`POST /api/voice/start`**
-
-Starts a voice-only channel for audio conferencing.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | No | Channel name |
-| `max_callers` | integer | No | Maximum callers (default: 20) |
-| `recording` | boolean | No | Record the voice session |
-
-**Response:**
-```json
-{
-  "channel_id": "voice_001",
-  "dial_in_number": "+5511999999999",
-  "pin": "1234",
-  "created_at": "2026-06-04T10:00:00Z"
-}
-```
-
----
-
-### Stop Voice
-
-**`POST /api/voice/stop`**
-
-Terminates an active voice channel.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `channel_id` | string | Yes | Voice channel identifier |
-
-**Response:**
-```json
-{
-  "channel_id": "voice_001",
-  "status": "terminated",
-  "duration_seconds": 3600,
-  "recording_url": "https://storage.example.com/recordings/voice_001.wav"
-}
-```
-
----
-
-## Webinar API
-
-### Create Webinar
-
-**`POST /api/webinar/`**
-
-Creates a new webinar session.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `title` | string | Yes | Webinar title |
-| `description` | string | No | Webinar description |
-| `scheduled_at` | string | Yes | ISO 8601 start time |
-| `duration_minutes` | integer | Yes | Expected duration |
-| `max_attendees` | integer | No | Maximum attendees (default: 100) |
-| `registration_required` | boolean | No | Require registration (default: true) |
-| `recording_enabled` | boolean | No | Record webinar |
-| `panelists` | string[] | No | List of panelist user IDs |
-
-**Response:**
-```json
-{
-  "id": "webinar_001",
-  "title": "Product Launch 2026",
-  "description": "New features overview",
-  "scheduled_at": "2026-06-15T10:00:00Z",
-  "duration_minutes": 90,
-  "max_attendees": 100,
-  "status": "scheduled",
-  "registration_url": "https://meet.example.com/webinar/001/register",
-  "share_url": "https://meet.example.com/webinar/001/live"
-}
-```
-
----
-
-### Get Webinar
-
-**`GET /api/webinar/:id`**
-
-Returns webinar details.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Webinar identifier |
-
-**Response:**
-```json
-{
-  "id": "webinar_001",
-  "title": "Product Launch 2026",
-  "status": "scheduled",
-  "registered_count": 67,
-  "panelists": ["user_001", "user_002"],
-  "stream_url": null,
-  "recording_url": null
-}
-```
-
----
-
-### Start Webinar
-
-**`POST /api/webinar/:id/start`**
-
-Starts the live broadcast for a webinar.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Webinar identifier |
-
-**Response:**
-```json
-{
-  "id": "webinar_001",
-  "status": "live",
-  "stream_started_at": "2026-06-15T10:00:05Z",
-  "stream_url": "https://live.example.com/webinar_001",
-  "panelist_room_url": "https://meet.example.com/room_webinar_panel"
-}
-```
-
----
-
-### End Webinar
-
-**`POST /api/webinar/:id/end`**
-
-Ends the live broadcast and optionally processes recording.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Webinar identifier |
-
-**Response:**
-```json
-{
-  "id": "webinar_001",
-  "status": "ended",
-  "duration_seconds": 5400,
-  "recording_url": "https://storage.example.com/recordings/webinar_001.mp4",
-  "attendees_total": 89,
-  "peak_concurrent": 72
-}
-```
-
----
-
-### Register for Webinar
-
-**`POST /api/webinar/:id/register`**
-
-Registers an attendee for a webinar.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Webinar identifier |
-| `email` | string | Yes | Attendee email |
-| `name` | string | Yes | Attendee name |
-| `company` | string | No | Company name |
-
-**Response:**
-```json
-{
-  "registration_id": "reg_001",
-  "webinar_id": "webinar_001",
-  "email": "joao@example.com",
-  "status": "confirmed",
-  "join_url": "https://meet.example.com/webinar/001/join?token=abc"
-}
-```
-
----
-
-### Join Webinar
-
-**`POST /api/webinar/:id/join`**
-
-Joins a live webinar as attendee or panelist.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Webinar identifier |
-| `role` | string | No | `attendee` or `panelist` (default: `attendee`) |
-
-**Response:**
-```json
-{
-  "webinar_id": "webinar_001",
-  "token": "livekit_token_xyz",
-  "url": "wss://livekit.example.com",
-  "role": "attendee",
-  "features": {
-    "can_speak": false,
-    "can_share_screen": false,
-    "can_chat": true
-  }
-}
-```
-
----
-
-## Whiteboard API
-
-### Whiteboard WebSocket
-
-**`GET /whiteboard/:id/ws`**
-
-Establishes a WebSocket connection for collaborative whiteboard real-time synchronization.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | path | Yes | Whiteboard identifier |
-| `token` | query | Yes | Authentication token |
-
-**WebSocket Messages:**
-```json
-{
-  "event": "draw",
-  "data": {
-    "user_id": "user_001",
-    "shape": {
-      "type": "rectangle",
-      "x": 100,
-      "y": 200,
-      "width": 150,
-      "height": 80,
-      "color": "#3B82F6"
-    }
-  }
-}
-```
-
-```json
-{
-  "event": "cursor",
-  "data": {
-    "user_id": "user_001",
-    "x": 300,
-    "y": 450
-  }
-}
-```
-
----
-
-### Create Whiteboard
-
-**`GET /whiteboard/create/:conversation_id`**
-
-Creates a new whiteboard session linked to a conversation.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `conversation_id` | path | Yes | Conversation identifier to link |
-
-**Response:**
-```json
-{
-  "whiteboard_id": "wb_001",
-  "conversation_id": "conv_abc123",
-  "created_at": "2026-06-04T10:00:00Z",
-  "url": "https://meet.example.com/whiteboard/wb_001",
-  "share_url": "https://meet.example.com/whiteboard/wb_001?share=true"
-}
-```
-
----
-
-## Room Join & Controls (HTMX)
-
-```http
-POST /api/meet/join        # form { user_name, meeting_code, join_video, join_audio } -> room fragment
-POST /api/meet/mute-all    # form { room_id }
-POST /api/voice/toggle     # toggle local microphone state
-```
-
-## See Also
-
-- [Conversations API](conversations-api.md) — session and chat management
-- [Attendance API](attendance-api.md) — queue and attendant operations
-- [Users API](users-api.md) — user and authentication management
-- [WebSocket Format](mcp-format.md) — WebSocket message protocol
+> **The HTTP contract behind the Meet app.** The route list is generated from
+> the router — [API / meet](./generated/api-meet.md) — and the meeting-minutes
+> family from [API / minutes](./generated/api-minutes.md). This page documents
+> the feature gate, the live rooms, the recordings, the transcription stores and
+> the surfaces that are registered but never mounted.
+
+The code is `botserver/crates/botmeet/`, re-exported as `crate::meet`
+(`botserver/src/meet/mod.rs:1`) under the `meet` feature
+(`botserver/Cargo.toml:86`, in `allbutooxmlsdk` at `botserver/Cargo.toml:287`)
+and mounted by
+`botserver/src/main_module/routes/feature_merge_office/sub_routes.rs:74-79`.
+The router is `botserver/crates/botmeet/src/configure.rs:3-184`.
+
+> **The generated page under-reports this family.** Many routes are registered
+> through `ApiUrls` constants (`botserver/crates/botcore/src/urls/users.rs:133-159`)
+> rather than string literals, and `scripts/gen_api_reference.py` only records
+> literal `.route("…")` calls. `/api/meet/create`, `/api/meet/rooms`,
+> `/api/meet/join`, `/api/meet/token` and the voice prefix are therefore absent
+> from the generated table even though they are mounted. The tables below are
+> authoritative for both directions.
+
+## Authentication and tenant scope
+
+| Prefix | Methods | Roles |
+|---|---|---|
+| `/api/meet/**` | GET, POST, PUT, DELETE | any authenticated caller |
+| `/api/ui/meet/**` | GET, POST | any authenticated caller |
+
+(`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/app_routes.rs:253-256`,
+`routes_user/ui.rs:86-87`.) Some routes narrow this themselves:
+
+- `POST /api/meet/token` and `GET /api/meet/turn-credentials` require a verified
+  `AuthenticatedUser` **and** proven room membership
+  (`handle_mute_all.rs:67-117,185-213`, `room_persistence.rs:85-112`). Without an
+  identity, TURN answers STUN-only defaults rather than an error; without
+  membership, the token route answers **403**.
+- Every recording route requires membership, and the mutating ones
+  (`start`, `stop`, `pause`, `resume`, `delete`, `transcribe`) require the room
+  host (`recording_routes.rs:333-409`, `recording_file_routes.rs:113-140`,
+  `recording_transcript_routes.rs:70-80`).
+- Dashboard and schedule derive the tenant from the **signed JWT org claim**;
+  an absent claim falls back to the nil-org bucket
+  (`dashboard.rs:21-23`, `room_persistence.rs:71-80`).
+
+Errors are JSON — `{"error": "…"}` from the room and voice handlers,
+`SafeErrorResponse` (`{code, message}`) from the minutes handlers,
+`{"success": false, "error": "…"}` from the trunk ledger. None of them leak the
+underlying database error.
+
+## A path-syntax defect hides half the room surface
+
+The crate is compiled against **axum 0.7** (`Cargo.toml:331`), whose path
+parameters are written `:id`. `ApiUrls` spells them `{id}`
+(`urls/users.rs:135-146`) and `configure.rs` registers them verbatim for the
+room routes — only the recording routes were converted
+(`configure.rs:12-17` explains the fix). Consequently the following are
+registered as **literal** paths containing `{` and `}` and answer 404 for a real
+identifier:
+
+| Registered literally | Handler |
+|---|---|
+| `GET /api/meet/rooms/{id}` | `get_room` |
+| `POST /api/meet/rooms/{id}/join` | `join_room` |
+| `POST /api/meet/rooms/{id}/leave` | `leave_room` |
+| `POST /api/meet/rooms/{id}/transcription` | `start_transcription` |
+
+The working entry points for the same intents are the HTMX routes
+`POST /api/meet/join` and `POST /api/meet/create`, the fragment
+`GET /api/ui/meet/rooms`, and the recording routes, which do use `:id`.
+
+## Rooms
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| POST | `/api/meet/create` | JSON `CreateMeetingRequest` or a form | `MeetingRoom` JSON, or an HTML room fragment |
+| GET | `/api/meet/rooms` | — | **HTML** room cards, not JSON |
+| GET | `/api/ui/meet/rooms` | — | the same cards through the HTMX alias |
+| GET | `/api/ui/meet/participants` | query `room_id` | HTML participant rows |
+| POST | `/api/meet/join` | form `user_name`, `meeting_code`/`room_id`, `join_video`, `join_audio` | HTML room fragment + `HX-Trigger` |
+| POST | `/api/meet/rooms/{id}/leave` | `{participant_id}` | registered literally; see the defect above |
+
+`CreateMeetingRequest` (`lib.rs:50-55`):
+
+| Field | Required | Meaning |
+|---|---|---|
+| `name` | yes (JSON) | room name |
+| `created_by` | yes (JSON) | free-text creator label; the **persisted** creator comes from the verified claim |
+| `settings` | no | `MeetingSettings` |
+
+Over a plain form the same route reads `title` (or `name`), `created_by`, and the
+presence of the checkboxes `transcription`, `recording`, `ai_assistant` and
+`waiting_room` (`voice_start.rs:127-151`). HTML callers receive an HTML fragment
+with an `HX-Trigger: gb-meet-joined` header; JSON callers receive the room
+object. A malformed body is **422** `{"error": …}`.
+
+`MeetingRoom` (`service/mod.rs:63-73`): `id` (string), `name`, `description`,
+`created_by`, `created_at`, `participants`, `is_recording`, `is_transcribing`,
+`max_participants`, `settings`. Each `Participant` (`service/mod.rs:34-44`) is
+`id`, `name`, `email`, `role` (`host`/`moderator`/`participant`/`bot`), `is_bot`,
+`joined_at`, `is_active`, `has_video`, `has_audio`. There is no ICE list, no
+token and no participant count in this object.
+
+Rooms live in a process-wide map (`service/create_room.rs`). `create` also
+persists a `meeting_rooms` row on a best-effort basis
+(`room_persistence.rs:389-429`, called from `voice_start.rs:225-239`); a failure
+is logged and never fails the request. Joining an unknown code creates the row
+with the caller's org/bot claims and records the membership
+(`handle_meet_join_htmx.rs:22-73`, `join_membership.rs:33-132`).
+
+> **Create and join persist different tenant columns.** `remember_created_room`
+> writes `org_id`, `bot_id` and `branch_id` as the nil UUID
+> (`room_persistence.rs:417-423`), while `record_join_membership` writes the
+> caller's claims (`join_membership.rs:46-47`). `meeting_rooms.org_id` carries a
+> foreign key to `organizations` and the seeded default organization is
+> `…0001`, not nil (`botserver/migrations/6.5.15-org-branches/up.sql:75-77`), so
+> the create-time insert can be rejected; the room then exists only in memory
+> until someone joins.
+
+`POST /api/meet/join` is the route the UI uses
+(`botui/ui/suite/meet/modules/30_room.js:29`). It resolves the code to a stable
+UUIDv5 room id, joins (creating the room when needed) and answers the room
+fragment; a failed membership write is logged, not surfaced.
+
+## Presence and signalling
+
+| Endpoint | Behaviour |
+|---|---|
+| `GET /ws/meet/:room_id` | authenticated signalling socket (`configure.rs:66-69`) |
+| `GET /ws/meet` | bare echo socket; answers `Echo: <text>` (`handle_mute_all.rs:132-167`) |
+| `POST /api/meet/mute-all` | form `{room_id}` → `{"status":"muted"}` or 404 |
+
+The signalling socket carries `join`, `offer`, `answer`, `ice_candidate`,
+`chat_message`, `mute`, `screen_share_start`, `screen_share_stop`, `raise_hand`,
+`reaction` and `leave`; the server emits `user_joined`, `user_left`,
+`participant_list`, the three WebRTC relays, `chat_message`, `muted`,
+`screen_share_*`, `raise_hand`, `reaction` and `error`
+(`signaling.rs:14-98`). The client-supplied `participant_id`/`name` in `join`
+are not trusted: the guard looks the caller up in `meeting_participants` by user
+id (`signaling/guard.rs:126-197`). A room holds at most **25** participants
+(`signaling.rs:10`), and a `join` for a room other than the socket's own is
+refused (`signaling/handler.rs:89-110`).
+
+## Tokens, TURN and voice
+
+| Method | Path | Body/query | Answer |
+|---|---|---|---|
+| POST | `/api/meet/token` | `{"room_id": "…"}` | `{token, room_id, user_id, expires_at}` |
+| GET | `/api/meet/turn-credentials` | `?room_id=…` | `{ice_servers: [{urls, username, credential}]}` |
+| POST | `/api/voice/start` | `{"session_id", "user_id"}` | `{token, status: "started"}` |
+| POST | `/api/voice/stop` | `{"session_id"}` | `{status: "stopped"}` |
+| POST | `/api/voice/toggle` | — | `{status: "toggled"}` (no state change) |
+
+The meeting token is an HMAC-signed JWT minted from the verified identity, valid
+for **900 seconds** (`token.rs:22,132-143`). It carries `room`, `user` and `exp`
+— there is no `identity` or `role` field in the request.
+
+TURN credentials are coturn REST credentials: the username is
+`<expiry>:<room>:<user>` and the password an HMAC over it, valid for **300
+seconds** (`turn.rs:8-10,65-107`). With no authenticated member the answer is a
+STUN-only list (`handle_mute_all.rs:190-198`).
+
+The voice routes do not create a "channel" with a dial-in number or PIN; they
+delegate to the configured voice adapter with a chat `session_id`
+(`voice_start.rs:8-73`). `POST /api/voice/toggle` answers a constant and changes
+nothing (`handle_mute_all.rs:29-31`).
+
+### Telephony trunks
+
+`/api/meet/trunks` is a **process-local ledger**, not a provisioning API:
+creating a trunk stores `{id, name, phone_number, carrier, bot_id, room_id,
+status, created_at}` in a `OnceLock<Mutex<Vec<_>>>`, listing returns the vector
+and deleting removes it (`trunks.rs:64-158`). Carrier activation is described as
+out of band and nothing in the crate performs it; the registry disappears on
+restart. Requests and answers share the `TrunkResponse` wrapper
+(`{success, trunk, trunks, error}`, `trunks.rs:56-62`).
+
+## Recordings
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| POST | `/api/meet/rooms/:id/recording/start` | `{quality?, enable_transcription?, transcription_language?, speaker_diarization?}` | `WebinarRecording` |
+| POST | `/api/meet/rooms/:id/recording/stop` | `{recording_id, start_transcription?}` | `WebinarRecording` |
+| POST | `/api/meet/rooms/:id/recording/:recording_id/pause` | — | `{success, message}` |
+| POST | `/api/meet/rooms/:id/recording/:recording_id/resume` | — | `{success, message}` |
+| GET | `/api/meet/rooms/:id/recordings` | — | `Vec<WebinarRecording>` |
+| GET | `/api/meet/rooms/:id/recordings/:recording_id` | — | `WebinarRecording` |
+| DELETE | `/api/meet/rooms/:id/recordings/:recording_id` | — | `{success, message}` |
+| GET | `/api/meet/rooms/:id/recordings/:recording_id/file` | `?download=1` | `video/webm` bytes |
+| POST | `/api/meet/rooms/:id/recordings/:recording_id/upload` | raw body | `WebinarRecording` |
+
+A room identifier may be a UUID or the human meeting code; a code is converted
+to `UUIDv5(NAMESPACE_OID, code)` so the room page and the API resolve to the same
+row (`recording_file_routes.rs:63-77`). `start` and `stop` take the room from the
+URL and the caller from the session — the legacy `user_id` field is dropped
+(`recording_routes.rs:296-303`).
+
+Uploads are capped at **256 MB** via `DefaultBodyLimit`
+(`configure.rs:47-54`, `recording_file_routes.rs:35`) and the bytes are stored
+in Drive under the recording's key. The file route refuses with **409** until the
+row's status is `ready`, and serves `video/webm` with `attachment` disposition
+only when `download=1` (`recording_file_routes.rs:149-204`). Deleting removes the
+Drive object (best effort), then the row.
+
+`WebinarRecording` (`webinar_api/types/poll_status.rs:66-82`) carries `id`,
+`webinar_id` (here: the room), `status`, `duration_seconds`, `file_size_bytes`,
+`file_url`, `download_url`, `quality`, `started_at`, `ended_at`, `processed_at`,
+`expires_at`, `view_count`, `download_count`. Status is one of `recording`,
+`processing`, `ready`, `failed`, `deleted`, `expired` — not a percentage.
+
+## The two transcription stores
+
+Transcription is split across two writes into **two different tables**:
+
+| Route | Table | Answer |
+|---|---|---|
+| `POST /api/meet/rooms/:id/recordings/:recording_id/transcribe` | `meeting_transcriptions` | `{recording_id, text, language, confidence, created_at}` |
+| `GET /api/meet/rooms/:id/recordings/:recording_id/transcription` | reads `meeting_transcriptions` | the same shape, `confidence: null` |
+| `POST /api/meet/recordings/:id/transcribe` (minutes family) | `meet_transcriptions` | `Transcription` with `segments` and `speakers` |
+
+The first pair reads the audio from Drive, posts it to the shared speech client
+(`crate::stt`), stores the text with the tenant columns of the room and a branch
+taken from the JWT claim, and answers **409** until the recording is ready, **422**
+when no speech was recognised, **502** when the engine fails
+(`recording_transcript_routes.rs:70-235`). Neither route accepts a body.
+
+The minutes route (`botserver/crates/botmeet/src/minutes/handlers.rs:118-217`)
+writes the `meet_*` tables (`minutes/storage.rs:29-208`), which is the older
+minutes module.
+
+### The minutes union reader
+
+The Minutes app reads transcripts from **both** stores in one query:
+`GET /api/minutes/transcripts` unions `meeting_transcriptions` (Meet) with
+`minutes_transcripts` (the Minutes app), scoped by the caller's branch, and tags
+each row `source: "meet" | "minutes"`
+(`botserver/crates/botminutes/src/handlers.rs:48-97`). This is why a recording
+transcribed through the `meeting_transcriptions` route appears in the
+"Transcrições" tab and one transcribed through the minutes route does not.
+
+## Meeting minutes
+
+Mounted by `minutes::handlers::minutes_routes()` (`configure.rs:179`,
+`minutes/handlers/handlers_minutes.rs:219-250`):
+
+| Method | Path | Notes |
+|---|---|---|
+| POST | `/api/meet/recordings` | create a minutes-module recording row (`meet_recordings`) |
+| GET | `/api/meet/recordings/:id` | one row |
+| GET | `/api/meet/recordings/bot/:bot_id` | list, `limit`/`offset`, default 50 |
+| POST | `/api/meet/recordings/:id/transcribe` | STT through BotModels; writes `meet_transcriptions` |
+| POST | `/api/meet/minutes/from/:recording_id` | generate minutes from the transcript |
+| GET | `/api/meet/minutes/:id` | one minute |
+| GET | `/api/meet/minutes/bot/:bot_id` | list |
+| PUT | `/api/meet/minutes/:id` | edit title/summary/points/actions/decisions/attendees |
+| POST | `/api/meet/minutes/:id/finalize` | status → `final` |
+| GET | `/api/meet/minutes/:id/export/pdf` | **501** `not_implemented` |
+| GET | `/api/meet/minutes/:id/signatures` | list |
+| POST | `/api/meet/minutes/:id/sign` | requires identity; status → `signed` when enough signatures |
+
+`MeetingMinute` (`minutes/types.rs:85-101`) is `id`, `bot_id`, `recording_id`,
+`meeting_id`, `title`, `summary`, `key_points`, `action_items`, `decisions`,
+`attendees`, `duration_minutes`, `status` (`draft`/`final`/`signed`), `version`,
+`created_at`, `updated_at`. Generation reads `LLM_URL`, `LLM_KEY` and `LLM_MODEL`
+from the environment (`minutes/handlers.rs:240-265`); with no URL it produces a
+non-LLM minute.
+
+## Dashboard, schedule and the column mismatch
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `/api/meet/dashboard/stats` | `DashboardStats` |
+| GET | `/api/meet/htmx/dashboard/stats` | `{live_count, today_count, week_count, total_hours, total_participants}` |
+| GET | `/api/ui/meet/dashboard/list` | HTML cards |
+| POST | `/api/meet/schedule` | `PersistentRoom` |
+| POST | `/api/meet/htmx/rooms/create` | HTML card |
+
+> **Both paths fail against the shipped schema.** `schedule_meeting` inserts
+> `organization_id`, `title`, `scheduled_at` and `duration_minutes`
+> (`room_persistence.rs:201-218`), and `get_dashboard_stats`/`list_meetings`
+> select `organization_id` (`room_persistence.rs:255-298,331-337`). The table has
+> none of those columns: `meeting_rooms` is `(id, org_id, bot_id, room_code,
+> name, description, created_by, max_participants, is_recording, is_transcribing,
+> status, settings, started_at, ended_at, created_at, updated_at, branch_id)`
+> (`botserver/migrations/6.5.15.1-consolidated/up.sql:1805-1822`,
+> `botschema/src/meet.rs:3-27`, `12-ecosystem-reference/schema/meet.md:70-93`).
+> The query fails, the handler logs it and answers **500** with a sanitised body
+> (`handle_mute_all.rs:230-259`); the HTML list renders an error div.
+> `DashboardQuery.status` is also never applied to the SQL, so the
+> live/upcoming/past tabs would show the same rows even once the columns match.
+> Use the room and recording routes; the dashboard and schedule endpoints are
+> not usable in this build.
+
+`DashboardStats` (`room_persistence.rs:114-122`) declares `total_meetings`,
+`live_meetings`, `scheduled_meetings`, `completed_meetings`,
+`total_participants` and `total_recording_hours`. The HTMX variant reshapes the
+same values and labels `scheduled + live` as "today".
+
+`ScheduleMeetingRequest` (`room_persistence.rs:44-52`) is `title`,
+`description`, `scheduled_at`, `duration_minutes` (default 60), `created_by`,
+`settings`; the repeat/`recurrence` fields do not exist.
+
+## HTML fragments
+
+| Fragment | Content |
+|---|---|
+| `GET /api/ui/meet/rooms` | room cards with a join button (`voice_start.rs:269-302`) |
+| `GET /api/ui/meet/participants` | live participant rows with mute state (`voice_start.rs:378-416`) |
+| `GET /api/ui/meet/recent` | a fixed "No recent meetings" empty state (`handle_mute_all.rs:304-312`) |
+| `GET /api/ui/meet/scheduled` | a fixed "No scheduled meetings" empty state (`handle_mute_all.rs:313-321`) |
+
+The last two are placeholders: they never query the database.
+
+## Webinars and whiteboards are compiled but not mounted
+
+| Surface | State |
+|---|---|
+| `webinar_routes()` — 13 routes under `/api/webinar` (`webinar_api/handlers.rs:22-46`) | **never merged** into any router: the function has no caller outside its own module re-export (`webinar_api/mod.rs:14`). No client calls `/api/webinar`. The handler also hard-codes `organization_id`, `host_id` and participant ids to `Uuid::nil()` (`handlers.rs:167-168,219,229,239,282,295`). |
+| `create_webinar_tables_migration()` (`webinar_api/migrations.rs:1`) | never called; the webinar tables are not created by a migration run. |
+| `whiteboard::create_whiteboard::configure()` — `/whiteboard/create/:conversation_id` and `/whiteboard/:id/ws` (`whiteboard/create_whiteboard.rs:172-179`) | deliberately **not mounted** until the access-control guards have a real-DB test (`whiteboard/mod.rs:1-7`). |
+| `POST /api/conversations/:id/whiteboard/create` and `/collaborate` (`conversations.rs:317-346`) | mounted, but return **501** and point at the unmounted service. |
+
+The Meet app entry in the registry still describes
+"collaborative whiteboards" (`botserver/src/apps/registry/entries.rs:179`), which
+this build does not serve.
+
+## The root-level conversation surface
+
+`configure.rs:79-170` registers a second API under `/conversations/*` —
+create/join/leave, members, messages (send/edit/delete/react/pin/search), calls
+(start/join/leave/mute/unmute), screen share and per-conversation recording and
+whiteboard. Two things make it inert:
+
+- it is merged at the router root, not under `/api`, so the paths are
+  `/conversations/create` and not `/api/conversations/create`;
+- no RBAC row exists for `/conversations/**` (only `/api/conversations/**` at
+  `routes_user/app_routes.rs:100-101`), and RBAC defaults to deny
+  (`rbac_middleware/types.rs:76`, `manager.rs:121-137`), so a request is
+  answered **403** before the handler runs.
+
+No shipped UI calls these paths; they are an API-only surface with no consumer.
+
+## Voice page
+
+`botui/ui/suite/meet/voice.html` + `voice.js` drive the telephony page: it lists
+trunks (`GET /api/meet/trunks`), provisions one (`POST /api/meet/trunks`) and
+starts/stops a voice session (`POST /api/voice/start|stop`) —
+`botui/ui/suite/meet/voice.js:22,53,68,90,105`.
+
+## Not present
+
+Every item below appeared in an earlier revision of this page and has no route,
+column or handler in the crate.
+
+| Claimed | Reality |
+|---|---|
+| create body `max_participants`, `recording_enabled`, `transcription_enabled`, `scheduled_at`, `metadata` | `name`, `created_by`, `settings` |
+| create answers a URL `https://meet.example.com/room_…` and a 201 | no URL is generated; 200 with the room |
+| list rooms as JSON `{rooms, total, page, limit}` | HTML cards; no pagination |
+| `GET /rooms/:id` with nested `participants` mute flags and metadata | literal `{id}` path → 404; the in-memory `MeetingRoom` has no metadata |
+| join answers `token`, `url`, `participant_id`, `ice_servers` | HTML fragment; tokens come from `POST /api/meet/token` |
+| `POST /rooms/:id/transcription` with `{action, language}` → `stream_url` | `start` only, no body, answer `{status:"transcription_started"}` |
+| token body `{room_id, identity, ttl, role}` | `{room_id}`; TTL fixed at 900 s |
+| invite `{recipients, message, scheduled_at}` → `invitations_sent` count | `{room_id, emails}` → `{status, recipients}`; nothing is sent |
+| WS events `participant_joined` / `room_ended` | `user_joined` / `user_left` / `participant_list` / relays; no `room_ended` |
+| TURN answer `ttl: 86400` | 300 s, encoded in the username |
+| schedule `recurrence`, `recurrence_end`, `agenda`, `calendar_links` | none; and the insert names columns the table lacks |
+| dashboard `period`, `average_participants`, `peak_hour`, `busiest_day`, `top_hosts` | six counters; and the query names columns the table lacks |
+| leave body `{participant_id, end_room}` → `remaining_participants` | body has `participant_id`; route is unreachable; deletes from a different map than join writes |
+| voice `{name, max_callers, recording}` → `dial_in_number`, `pin` | `{session_id, user_id}` → adapter token |
+| webinar create/get/start/end/register/join (7 routes) | defined in an unmounted router; no client |
+| whiteboard `GET /whiteboard/create/:conversation_id` and `/whiteboard/:id/ws` | defined in an unmounted router; the REST aliases are 501 |
+| room controls `/api/meet/join` as JSON, `/api/voice/toggle` as a mic state | join is HTMX; toggle is a constant |
+
+## Defects worth knowing
+
+| Symptom | Cause | Evidence |
+|---|---|---|
+| `GET/DELETE` dashboard and `POST /schedule` answer 500 | queries name `organization_id`/`title`/`scheduled_at`/`duration_minutes`; the table has `org_id`/`name` | `room_persistence.rs:201-218,255-298,331-337` vs `migrations/6.5.15.1-consolidated/up.sql:1805-1822` |
+| room detail, join, leave and transcription 404 | `{id}` registered literally on axum 0.7 | `configure.rs:12-17`, `urls/users.rs:135-146` |
+| create may not persist the room | create writes nil org/bot/branch; the org foreign key expects the seeded `…0001` org | `room_persistence.rs:417-423`, `migrations/6.5.15-org-branches/up.sql:75-77` |
+| leave does not remove the participant from the room card/list | `leave_room` edits `SignalingRooms`, `join_room` writes the meeting service | `voice_start.rs:348-350,423-428` |
+| a transcript is missing from the Minutes "Transcrições" tab | the minutes route writes `meet_transcriptions`, the union reader reads `meeting_transcriptions` | `minutes/storage.rs:156-208`, `botminutes/src/handlers.rs:73-90` |
+| `/conversations/*` answers 403 | root-level paths with no RBAC rule and default deny | `configure.rs:79-170`, `routes_user/app_routes.rs:100-101` |
+| webinar endpoints 404 | the router is never merged | `webinar_api/handlers.rs:22-46`, `webinar_api/mod.rs:14` |
+| trunk list resets on restart | process-local `OnceLock<Mutex<Vec<_>>>` | `trunks.rs:64-67` |
+| meeting tokens were rejected (fixed) | signing secret must be stable across restarts | `token.rs:1-22` |
+
+## See also
+
+- [Meet — Video Calls](../07-user-interface/apps/meet.md)
+- [Minutes — Meeting Minutes](../07-user-interface/apps/minutes.md)
+- [Meeting whiteboard user guide](../03-knowledge-ai/whiteboard.md)
+- [Schema: meet](../12-ecosystem-reference/schema/meet.md)
+- [API / meet](./generated/api-meet.md) — generated route list
+- [API / minutes](./generated/api-minutes.md) — the minutes family and its union reader

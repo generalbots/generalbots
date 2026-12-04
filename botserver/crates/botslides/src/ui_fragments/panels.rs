@@ -6,6 +6,9 @@ use axum::{extract::State, response::Html, Json};
 use std::sync::Arc;
 
 pub async fn handle_theme_panel(Json(payload): Json<serde_json::Value>) -> Html<String> {
+    // A field the payload omits shows the documented identity defaults, so the
+    // preview never invents a palette of its own (#3169).
+    let identity = crate::identity::DeckIdentity::default().theme();
     let name = payload
         .get("theme_name")
         .and_then(|v| v.as_str())
@@ -13,31 +16,31 @@ pub async fn handle_theme_panel(Json(payload): Json<serde_json::Value>) -> Html<
     let primary = payload
         .get("primary")
         .and_then(|v| v.as_str())
-        .unwrap_or("#3b82f6");
+        .unwrap_or(identity.colors.primary.as_str());
     let secondary = payload
         .get("secondary")
         .and_then(|v| v.as_str())
-        .unwrap_or("#10b981");
+        .unwrap_or(identity.colors.secondary.as_str());
     let accent = payload
         .get("accent")
         .and_then(|v| v.as_str())
-        .unwrap_or("#f59e0b");
+        .unwrap_or(identity.colors.accent.as_str());
     let bg = payload
         .get("background")
         .and_then(|v| v.as_str())
-        .unwrap_or("#0f172a");
+        .unwrap_or(identity.colors.background.as_str());
     let text = payload
         .get("text")
         .and_then(|v| v.as_str())
-        .unwrap_or("#f8fafc");
+        .unwrap_or(identity.colors.text.as_str());
     let heading_font = payload
         .get("heading_font")
         .and_then(|v| v.as_str())
-        .unwrap_or("Arial");
+        .unwrap_or(identity.fonts.heading.as_str());
     let body_font = payload
         .get("body_font")
         .and_then(|v| v.as_str())
-        .unwrap_or("Helvetica");
+        .unwrap_or(identity.fonts.body.as_str());
     Html(format!(
         r##"<div class="sl-panel" id="theme-panel" style="padding:16px;">
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">

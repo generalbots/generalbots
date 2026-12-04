@@ -1,875 +1,345 @@
 # Tickets API 🟡 BETA
 
-> **Full-featured ticketing system with SLA tracking, canned responses, categories, and comments.**
+> **The HTTP contract behind the Tickets app.** The route list is generated from
+> the router — [API / tickets](./generated/api-tickets.md) — and this page
+> documents the bodies, answers and record model.
 
----
+The code is `botserver/crates/bottickets/`, mounted by
+`botserver/src/main_module/server/server_layers.rs:273-286` under the `tickets`
+feature (`botserver/Cargo.toml:97`). Four routers share one state object:
 
-## Base URL
+| Router | File | Serves |
+|---|---|---|
+| `configure_tickets_routes()` | `botserver/crates/bottickets/src/list_categories.rs:87-106` | JSON ticket, comment, activity, canned, category, SLA and tag routes |
+| `configure_tickets_ui_routes()` | `botserver/crates/bottickets/src/ui/html_escape.rs:114-131` | `/api/ui/tickets/*` HTML fragments |
+| `configure_itsm_routes()` | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs:3-9` | JSON CMDB (`cis`) and KB (`kb`) routes |
+| `configure_itsm_ui_routes()` | `botserver/crates/bottickets/src/itsm/render_kb_list.rs:60-64` | `/api/ui/tickets/{cis,kb}` fragments |
 
-```
-/api/tickets
-```
+> **The generated page over-reports methods.** `scripts/gen_api_reference.py`
+> reads every verb in the 400 characters after a `.route(` call
+> (`scripts/gen_api_reference.py:113-116`), so adjacent registrations lend their
+> methods to the path above. The route tables below are authoritative.
 
-## Authentication
+## Authentication and tenant scope
 
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
+Every method on `/api/tickets/**` is admitted for **any authenticated caller**,
+with no role requirement (`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/rest_routes.rs:158-161`).
+The tenant branch comes from the verified bearer token
+(`crate::scope::branch_from_jwt`); when the token carries no branch claim the
+handlers fall back to the branch of the process's default bot
+(`botserver/crates/bottickets/src/request_scope.rs:14-35`). Every by-id query
+carries `id` **and** `branch_id`, so a ticket from another branch answers `404`,
+never `403` (`scoped_ticket`, same file).
 
----
+Comments, activities, CMDB rows and KB articles are resolved through their
+ticket/branch first, so a foreign UUID cannot be read or written.
 
-## Ticket Management
+## Response conventions
 
-### List Tickets
+| Situation | Answer |
+|---|---|
+| Read or create a record | The resource JSON itself, no envelope |
+| List | A bare array, newest first |
+| Pagination | `limit` (default 50) and `offset` on `/api/tickets`; **no total and no `X-Total-Count`** |
+| Successful delete | `204 No Content` (`change_status.rs:124-144`) |
+| Validation failure | `400` with a **plain-text** body (`(StatusCode, String)`) |
+| Record missing in this branch | `404` with a plain-text body |
+| Database failure | `500` with a plain-text body |
 
-**`GET /api/tickets/`**
+## Record model
 
-Returns all tickets with optional filtering.
+`SupportTicket` is the serialized `support_tickets` row
+(`botserver/crates/bottickets/src/lib.rs:46-75`, schema
+`botschema/src/tickets.rs:1-37`):
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `status` | string | No | Filter: `open`, `in_progress`, `resolved`, `closed` |
-| `priority` | string | No | Filter: `low`, `medium`, `high`, `critical` |
-| `assignee` | string | No | Filter by assignee user ID |
-| `categoryId` | string | No | Filter by category |
-| `search` | string | No | Search in title and description |
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Results per page (default: 50) |
+| Field | Type | Notes |
+|---|---|---|
+| `id`, `org_id`, `bot_id`, `branch_id` | UUID | `branch_id` is nullable in the schema, always set on create |
+| `ticket_number` | string | Generated as `TKT-` plus six digits from the branch row count (`get_bot_context.rs:60-67`) |
+| `subject` | string | Required on create |
+| `description` | string or null | |
+| `status` | string | `open` on create; the app renders `open`, `pending`, `resolved`, `closed` (`ui/html_escape.rs:22-29`) |
+| `priority` | string | `low`, `medium`, `high`, `urgent`; default `medium` (`create_ticket`, `ui/html_escape.rs:11-19`) |
+| `category` | string or null | Free text, not a foreign key to `ticket_categories` |
+| `source` | string | Default `web` |
+| `requester_id` | UUID or null | **Never written** by the create handler |
+| `requester_email`, `requester_name` | string or null | Taken from the create body |
+| `assignee_id` | UUID or null | |
+| `team_id` | UUID or null | **Never written** by any handler |
+| `due_date`, `first_response_at`, `resolved_at`, `closed_at` | timestamp or null | |
+| `satisfaction_rating` | integer or null | No route writes it |
+| `tags` | string array | Stored as `Array<Nullable<Text>>` |
+| `custom_fields` | object | Holds `contact_id` when the ticket is linked to a CRM contact (#3076) |
+| `created_at`, `updated_at` | timestamp | |
+| `record_type` | string | `ticket`, `problem` or `change`; default `ticket` |
 
-**Request:**
-
-```
-GET /api/tickets/?status=open&priority=high&limit=10
-```
-
-**Response:**
-
-```json
-{
-  "tickets": [
-    {
-      "id": "tkt-001",
-      "title": "Login page returning 500 errors",
-      "description": "Multiple users reporting 500 errors when attempting to log in via SSO.",
-      "status": "open",
-      "priority": "high",
-      "categoryId": "cat-bug",
-      "assigneeId": "user-support-01",
-      "reporterId": "user-123",
-      "createdAt": "2026-06-04T08:30:00Z",
-      "updatedAt": "2026-06-04T09:15:00Z",
-      "dueAt": "2026-06-05T17:00:00Z",
-      "commentCount": 3
-    }
-  ],
-  "pagination": {
-    "page": 1,
-    "limit": 10,
-    "total": 24,
-    "totalPages": 3
-  }
-}
-```
-
----
-
-### Create Ticket
-
-**`POST /api/tickets/`**
-
-Creates a new support ticket.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `title` | string | Yes | Ticket title |
-| `description` | string | Yes | Detailed description |
-| `priority` | string | No | `low`, `medium`, `high`, `critical` (default: `medium`) |
-| `categoryId` | string | No | Category identifier |
-| `assigneeId` | string | No | Assignee user ID |
-| `tags` | string[] | No | Tag labels |
-| `dueAt` | string | No | Due date (ISO 8601) |
-
-**Request:**
+One real record, as returned by `GET /api/tickets/:id`:
 
 ```json
 {
-  "title": "Dashboard charts not rendering",
-  "description": "After the latest deploy, the analytics dashboard shows blank charts for all users.",
-  "priority": "high",
-  "categoryId": "cat-bug",
-  "assigneeId": "user-dev-02",
-  "tags": ["frontend", "analytics"],
-  "dueAt": "2026-06-06T17:00:00Z"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "tkt-002",
-  "title": "Dashboard charts not rendering",
-  "description": "After the latest deploy, the analytics dashboard shows blank charts for all users.",
+  "id": "6f0c1a1e-3d0b-4a30-9f5e-6a7b8c9d0e1f",
+  "org_id": "00000000-0000-0000-0000-000000000000",
+  "bot_id": "11111111-1111-1111-1111-111111111111",
+  "ticket_number": "TKT-000123",
+  "subject": "SSO login returns 500",
+  "description": "Multiple users cannot sign in since the last deploy.",
   "status": "open",
   "priority": "high",
-  "categoryId": "cat-bug",
-  "assigneeId": "user-dev-02",
-  "reporterId": "user-123",
-  "tags": ["frontend", "analytics"],
-  "createdAt": "2026-06-04T12:00:00Z",
-  "dueAt": "2026-06-06T17:00:00Z"
+  "category": "Bug Report",
+  "source": "web",
+  "requester_id": null,
+  "requester_email": "ana@example.com",
+  "requester_name": "Ana Costa",
+  "assignee_id": null,
+  "team_id": null,
+  "due_date": "2026-12-05T17:00:00Z",
+  "first_response_at": "2026-12-03T09:00:00Z",
+  "resolved_at": null,
+  "closed_at": null,
+  "satisfaction_rating": null,
+  "tags": ["auth"],
+  "custom_fields": { "contact_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d" },
+  "created_at": "2026-12-03T08:30:00Z",
+  "updated_at": "2026-12-03T09:00:00Z",
+  "branch_id": "22222222-2222-2222-2222-222222222222",
+  "record_type": "ticket"
 }
 ```
 
----
-
-### Get Ticket
-
-**`GET /api/tickets/:id`**
-
-Returns ticket details.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-
-**Request:**
-
-```
-GET /api/tickets/tkt-001
-```
-
-**Response:**
-
-```json
-{
-  "id": "tkt-001",
-  "title": "Login page returning 500 errors",
-  "description": "Multiple users reporting 500 errors when attempting to log in via SSO.",
-  "status": "open",
-  "priority": "high",
-  "categoryId": "cat-bug",
-  "assigneeId": "user-support-01",
-  "reporterId": "user-123",
-  "tags": ["auth", "production"],
-  "createdAt": "2026-06-04T08:30:00Z",
-  "updatedAt": "2026-06-04T09:15:00Z",
-  "dueAt": "2026-06-05T17:00:00Z",
-  "resolvedAt": null,
-  "closedAt": null,
-  "commentCount": 3
-}
-```
-
----
-
-### Update Ticket
-
-**`PUT /api/tickets/:id`**
-
-Updates ticket fields.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-| `title` | string | No | Ticket title |
-| `description` | string | No | Description |
-| `priority` | string | No | Priority level |
-| `categoryId` | string | No | Category |
-| `tags` | string[] | No | Tags |
-| `dueAt` | string | No | Due date |
-
-**Request:**
-
-```json
-{
-  "priority": "critical",
-  "tags": ["auth", "production", "sso"]
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "tkt-001",
-  "priority": "critical",
-  "tags": ["auth", "production", "sso"],
-  "updatedAt": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-### Delete Ticket
-
-**`DELETE /api/tickets/:id`**
-
-Soft-deletes a ticket (sets status to `closed`).
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-
-**Request:**
-
-```
-DELETE /api/tickets/tkt-002
-```
-
-**Response:**
-
-```json
-{
-  "deleted": true,
-  "id": "tkt-002"
-}
-```
-
----
-
-### Get Full Ticket
-
-**`GET /api/tickets/:id/full`**
-
-Returns ticket with all associated data: comments, history, and metadata.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-
-**Request:**
-
-```
-GET /api/tickets/tkt-001/full
-```
-
-**Response:**
-
-```json
-{
-  "id": "tkt-001",
-  "title": "Login page returning 500 errors",
-  "description": "Multiple users reporting 500 errors...",
-  "status": "open",
-  "priority": "high",
-  "category": {
-    "id": "cat-bug",
-    "name": "Bug Report"
-  },
-  "assignee": {
-    "id": "user-support-01",
-    "name": "Maria Santos"
-  },
-  "reporter": {
-    "id": "user-123",
-    "name": "João Silva"
-  },
-  "tags": ["auth", "production"],
-  "comments": [
-    {
-      "id": "cmt-001",
-      "authorId": "user-support-01",
-      "content": "Investigating the SSO endpoint logs.",
-      "createdAt": "2026-06-04T09:00:00Z"
-    }
-  ],
-  "history": [
-    {
-      "action": "created",
-      "userId": "user-123",
-      "at": "2026-06-04T08:30:00Z"
-    },
-    {
-      "action": "assigned",
-      "userId": "user-admin-01",
-      "to": "user-support-01",
-      "at": "2026-06-04T08:45:00Z"
-    }
-  ],
-  "createdAt": "2026-06-04T08:30:00Z",
-  "updatedAt": "2026-06-04T09:15:00Z"
-}
-```
-
----
-
-## Status Transitions
-
-### Assign Ticket
-
-**`PUT /api/tickets/:id/assign`**
-
-Assigns a ticket to a user.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-| `assigneeId` | string | Yes | User ID to assign |
-
-**Request:**
-
-```json
-{
-  "assigneeId": "user-dev-03"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "tkt-001",
-  "assigneeId": "user-dev-03",
-  "updatedAt": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-### Update Status
-
-**`PUT /api/tickets/:id/status`**
-
-Changes the ticket status.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-| `status` | string | Yes | New status: `open`, `in_progress`, `resolved`, `closed` |
-
-**Request:**
-
-```json
-{
-  "status": "in_progress"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "tkt-001",
-  "status": "in_progress",
-  "updatedAt": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-### Resolve Ticket
-
-**`PUT /api/tickets/:id/resolve`**
-
-Marks a ticket as resolved.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-| `resolution` | string | No | Resolution notes |
-
-**Request:**
-
-```json
-{
-  "resolution": "Root cause: expired TLS certificate on SSO provider. Renewed and verified."
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "tkt-001",
-  "status": "resolved",
-  "resolvedAt": "2026-06-04T14:30:00Z",
-  "resolution": "Root cause: expired TLS certificate on SSO provider. Renewed and verified."
-}
-```
-
----
-
-### Close Ticket
-
-**`PUT /api/tickets/:id/close`**
-
-Closes a resolved ticket permanently.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-
-**Request:**
-
-```
-PUT /api/tickets/tkt-001/close
-```
-
-**Response:**
-
-```json
-{
-  "id": "tkt-001",
-  "status": "closed",
-  "closedAt": "2026-06-04T15:00:00Z"
-}
-```
-
----
-
-### Reopen Ticket
-
-**`PUT /api/tickets/:id/reopen`**
-
-Reopens a closed or resolved ticket.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-| `reason` | string | No | Reason for reopening |
-
-**Request:**
-
-```json
-{
-  "reason": "Issue recurred for 3 additional users after initial fix."
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "tkt-001",
-  "status": "open",
-  "reopenCount": 1,
-  "updatedAt": "2026-06-04T16:00:00Z"
-}
-```
-
----
-
-## Comments
-
-### List Comments
-
-**`GET /api/tickets/:id/comments`**
-
-Returns all comments on a ticket.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-
-**Request:**
-
-```
-GET /api/tickets/tkt-001/comments
-```
-
-**Response:**
-
-```json
-[
-  {
-    "id": "cmt-001",
-    "authorId": "user-support-01",
-    "authorName": "Maria Santos",
-    "content": "Investigating the SSO endpoint logs. Found TLS certificate warning.",
-    "isInternal": false,
-    "createdAt": "2026-06-04T09:00:00Z"
-  },
-  {
-    "id": "cmt-002",
-    "authorId": "user-support-01",
-    "authorName": "Maria Santos",
-    "content": "Internal note: certificate expires in 2 days, need renewal.",
-    "isInternal": true,
-    "createdAt": "2026-06-04T09:10:00Z"
-  }
-]
-```
-
----
-
-### Add Comment
-
-**`POST /api/tickets/:id/comments`**
-
-Adds a comment to a ticket.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Ticket identifier (path param) |
-| `content` | string | Yes | Comment text |
-| `isInternal` | boolean | No | Internal note (default: false) |
-
-**Request:**
-
-```json
-{
-  "content": "Certificate has been renewed. SSO login restored. Monitoring for recurrence.",
-  "isInternal": false
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "cmt-003",
-  "authorId": "user-support-01",
-  "authorName": "Maria Santos",
-  "content": "Certificate has been renewed. SSO login restored. Monitoring for recurrence.",
-  "isInternal": false,
-  "createdAt": "2026-06-04T14:30:00Z"
-}
-```
-
----
-
-## Canned Responses
-
-### List Canned Responses
-
-**`GET /api/tickets/canned`**
-
-Returns saved response templates.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "canned-001",
-    "name": "Acknowledged",
-    "content": "Thank you for reporting this issue. We are investigating and will update you within 24 hours.",
-    "categoryId": "cat-bug"
-  },
-  {
-    "id": "canned-002",
-    "name": "Resolved - Fixed in Production",
-    "content": "This issue has been resolved in the latest deployment. Please verify and let us know if the problem persists.",
-    "categoryId": "cat-bug"
-  }
-]
-```
-
----
-
-### Create Canned Response
-
-**`POST /api/tickets/canned`**
-
-Creates a new canned response template.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Template name |
-| `content` | string | Yes | Response content |
-| `categoryId` | string | No | Category association |
-
-**Request:**
-
-```json
-{
-  "name": "Out of Office",
-  "content": "The assigned team member is currently unavailable. Your ticket will be reviewed upon their return.",
-  "categoryId": "cat-general"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "canned-003",
-  "name": "Out of Office",
-  "content": "The assigned team member is currently unavailable. Your ticket will be reviewed upon their return.",
-  "categoryId": "cat-general",
-  "createdAt": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-## Categories
-
-### List Categories
-
-**`GET /api/tickets/categories`**
-
-Returns all ticket categories.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "cat-bug",
-    "name": "Bug Report",
-    "color": "#e74c3c",
-    "ticketCount": 45
-  },
-  {
-    "id": "cat-feature",
-    "name": "Feature Request",
-    "color": "#3498db",
-    "ticketCount": 22
-  },
-  {
-    "id": "cat-general",
-    "name": "General Inquiry",
-    "color": "#95a5a6",
-    "ticketCount": 12
-  }
-]
-```
-
----
-
-### Create Category
-
-**`POST /api/tickets/categories`**
-
-Creates a new ticket category.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Category name |
-| `color` | string | No | Hex color code |
-| `description` | string | No | Category description |
-
-**Request:**
-
-```json
-{
-  "name": "Security",
-  "color": "#e67e22",
-  "description": "Security-related issues and vulnerability reports"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "cat-security",
-  "name": "Security",
-  "color": "#e67e22",
-  "description": "Security-related issues and vulnerability reports",
-  "ticketCount": 0,
-  "createdAt": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-## SLA & Tags
-
-### Get SLA Configuration
-
-**`GET /api/tickets/sla`**
-
-Returns SLA rules and current compliance status.
-
-**Response:**
-
-```json
-{
-  "rules": [
-    {
-      "id": "sla-001",
-      "name": "Critical Response",
-      "priority": "critical",
-      "responseTimeHours": 1,
-      "resolutionTimeHours": 4,
-      "currentlyBreached": 0
-    },
-    {
-      "id": "sla-002",
-      "name": "High Priority",
-      "priority": "high",
-      "responseTimeHours": 4,
-      "resolutionTimeHours": 24,
-      "currentlyBreached": 1
-    },
-    {
-      "id": "sla-003",
-      "name": "Medium Priority",
-      "priority": "medium",
-      "responseTimeHours": 8,
-      "resolutionTimeHours": 72,
-      "currentlyBreached": 0
-    },
-    {
-      "id": "sla-004",
-      "name": "Low Priority",
-      "priority": "low",
-      "responseTimeHours": 24,
-      "resolutionTimeHours": 168,
-      "currentlyBreached": 0
-    }
-  ],
-  "overallCompliance": 96.5
-}
-```
-
----
-
-### List Tags
-
-**`GET /api/tickets/tags`**
-
-Returns all tags used across tickets.
-
-**Response:**
-
-```json
-[
-  { "name": "auth", "ticketCount": 12 },
-  { "name": "frontend", "ticketCount": 18 },
-  { "name": "production", "ticketCount": 31 },
-  { "name": "sso", "ticketCount": 5 },
-  { "name": "analytics", "ticketCount": 7 }
-]
-```
-
----
-
-## Statistics
-
-### Get Ticket Stats
-
-**`GET /api/tickets/stats`**
-
-Returns aggregate ticket statistics.
-
-**Response:**
-
-```json
-{
-  "total": 128,
-  "byStatus": {
-    "open": 24,
-    "in_progress": 12,
-    "resolved": 45,
-    "closed": 47
-  },
-  "byPriority": {
-    "critical": 2,
-    "high": 8,
-    "medium": 30,
-    "low": 14
-  },
-  "avgResolutionTimeHours": 18.4,
-  "avgResponseTimeHours": 2.1,
-  "slaCompliance": 96.5,
-  "lastUpdated": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-### Get Overdue Tickets
-
-**`GET /api/tickets/overdue`**
-
-Returns tickets that have exceeded their SLA or due date.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "tkt-045",
-    "title": "Payment gateway timeout",
-    "priority": "critical",
-    "status": "in_progress",
-    "assigneeId": "user-dev-01",
-    "dueAt": "2026-06-03T17:00:00Z",
-    "overdueByHours": 19,
-    "slaBreached": true
-  }
-]
-```
-
----
-
-## See Also
-
-- [Tasks API](../08-rest-api-tools/tasks-api.md) — Task management linked to tickets
-- [Notifications API](../08-rest-api-tools/notifications-api.md) — Ticket notification delivery
-- [Analytics API](../08-rest-api-tools/analytics-api.md) — Reporting and dashboards
-
----
-
-## ITSM Concepts (CMDB, KB, Record Types)
-
-The Tickets app absorbs the former ITSM app. Every `support_tickets` row carries a
-`record_type` column (`ticket` | `problem` | `change`), enabling Problems/Changes to
-share the same lifecycle as tickets.
-
-> **⚠️ Migration required:** The `record_type` column plus the `ticket_cis` and
-> `ticket_kb_articles` tables come from migration
-> `6.5.33-tickets-itsm-unification`. If your database predates it, run
-> `botserver/migrations/6.5.33-tickets-itsm-unification/up.sql` — otherwise the
-> Tickets list will appear empty (the diesel model queries `record_type`).
-
-### Create/Update with Record Type
-
-```http
-POST /api/tickets
-Content-Type: application/json
-{
-  "subject": "Payment API returning 500s",
-  "record_type": "problem",
-  "priority": "high",
-  "category": "technical"
-}
-```
-
-### Configuration Items (CMDB)
-
-```http
-GET  /api/tickets/cis            # list CIs
-POST /api/tickets/cis            # create CI { name, ci_type, description, status }
-GET  /api/tickets/cis/:id
-PUT  /api/tickets/cis/:id
-DELETE /api/tickets/cis/:id
-```
-
-HTMX fragment: `GET /api/ui/tickets/cis`
-
-### Knowledge Base Articles
-
-```http
-GET  /api/tickets/kb            # list published articles
-POST /api/tickets/kb            # create article { title, body, category, tags, is_published }
-GET  /api/tickets/kb/:id
-PUT  /api/tickets/kb/:id
-DELETE /api/tickets/kb/:id
-```
-
-HTMX fragment: `GET /api/ui/tickets/kb`
-
-### List Fragment (with filters)
-
-The suite list view is served as HTML fragments:
-
-```http
-GET /api/ui/tickets?status=open
-GET /api/ui/tickets?priority=high
-GET /api/ui/tickets?category=billing
-GET /api/ui/tickets?record_type=problem
-GET /api/ui/tickets/:id                 # detail fragment
-GET /api/ui/tickets/:id/comments        # comments fragment
-```
-
-Assign by email/name or UUID:
-
-```http
-PUT /api/tickets/:id/assign
-Content-Type: application/json
-{ "assignee": "team@example.com" }   # or { "assignee_id": "<uuid>" }
-```
-
+## Tickets
+
+`botserver/crates/bottickets/src/get_bot_context.rs` and `change_status.rs`.
+
+| Method | Path | Body / query | Answer |
+|---|---|---|---|
+| GET | `/api/tickets` | `search`, `status`, `priority`, `category`, `assignee_id`, `limit` (50), `offset` | `SupportTicket[]` |
+| POST | `/api/tickets` | `CreateTicketRequest` | `SupportTicket` |
+| GET | `/api/tickets/:id` | — | `SupportTicket` |
+| PUT | `/api/tickets/:id` | `UpdateTicketRequest` | `SupportTicket` |
+| DELETE | `/api/tickets/:id` | — | `204` |
+| GET | `/api/tickets/:id/full` | — | `{ ticket, comments }` |
+| PUT | `/api/tickets/:id/assign` | `{assignee_id}` or `{assignee}` | `SupportTicket` |
+| PUT | `/api/tickets/:id/status` | `{status, resolution?}` | `SupportTicket` |
+| PUT | `/api/tickets/:id/resolve` | no body | `SupportTicket` |
+| PUT | `/api/tickets/:id/close` | no body | `SupportTicket` |
+| PUT | `/api/tickets/:id/reopen` | no body | `SupportTicket` |
+| GET | `/api/tickets/stats` | — | `TicketStats` |
+| GET | `/api/tickets/overdue` | — | `SupportTicket[]` |
+
+`CreateTicketRequest` is `subject` (required), `description`, `priority`,
+`category`, `source`, `requester_email`, `requester_name`, `assignee_id`,
+`tags[]`, `record_type`, `due_date`, `contact_id`
+(`botserver/crates/bottickets/src/lib.rs:153-168`). There is no `title`,
+`status`, `reporter_id` or `comment_count` field, and `status` cannot be chosen
+at creation. The route accepts **JSON or `application/x-www-form-urlencoded`**
+(`get_bot_context.rs:71-86`) because the app posts an HTMX form.
+
+Two inputs are silently lossy rather than rejected:
+
+- `due_date` is parsed with `DateTime::parse_from_rfc3339`
+  (`get_bot_context.rs:103-106`), so a date-only string such as `2026-12-05`
+  fails to parse and the ticket is created with no due date.
+- `contact_id` is copied into `custom_fields.contact_id`; a create, status
+  change and update then mirror the event onto that contact's CRM timeline as
+  a `crm_activities` row (`get_bot_context.rs:3-39`).
+
+`UpdateTicketRequest` is `subject`, `description`, `status`, `priority`,
+`category`, `assignee_id`, `tags[]`, `due_date` — but the handler writes only
+the first seven. `due_date` is accepted and **ignored**, and there is no way to
+change `record_type` after creation (`get_bot_context.rs:252-343`). The list
+accepts a `requester_id` query parameter that no filter uses
+(`lib.rs:219-230`, `get_bot_context.rs:162-213`).
+
+`assign_ticket` accepts either `assignee_id` or a free-text `assignee`, which is
+resolved against `users.email`, `users.username` or a case-insensitive prefix
+match; no match is `404` and an empty string is `400`
+(`get_bot_context.rs:344-414`). A foreign ticket id answers `404` before the
+assignee is looked up.
+
+`DELETE` removes the row (no soft delete); the app's delete button sends the same
+request (`botui/ui/suite/tickets/tickets.js:111`).
+
+## Status transitions
+
+`change_status.rs:3-123`. There is no transition table: the handler writes
+whatever string it is given, in any order, and does not check it against the
+vocabulary — an unknown status is stored verbatim.
+
+| Route | Effect |
+|---|---|
+| `PUT /:id/status` | writes `status`; stamps `resolved_at` for `resolved`, `closed_at` for `closed` |
+| `PUT /:id/resolve` | the same handler with `status = "resolved"` |
+| `PUT /:id/close` | the same handler with `status = "closed"` |
+| `PUT /:id/reopen` | forces `status = "open"` and clears `resolved_at`/`closed_at` |
+
+`ChangeStatusRequest.resolution` exists (`lib.rs:188-191`) but is never read, so
+a resolution note sent to `/status` is discarded. `reopen` returns the ticket;
+there is no reopen counter. Resolving and closing the same ticket repeatedly
+overwrites the timestamps rather than recording a history.
+
+## Comments and activities
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/api/tickets/:id/comments` | — | `TicketComment[]`, oldest first |
+| POST | `/api/tickets/:id/comments` | `{content, is_internal?, author_name?, author_email?}` | `TicketComment` |
+| GET | `/api/tickets/:id/activities` | — | `TicketActivity[]`, oldest first |
+| POST | `/api/tickets/:id/activities` | `{activity_type, description, actor_name, metadata?}` | `TicketActivity` |
+
+`TicketComment` is the row, not a view model: `id`, `ticket_id`, `author_id`,
+`author_name`, `author_email`, `content`, `is_internal`, `attachments`,
+`created_at` (`lib.rs:77-89`). `author_id` is always null — the handler never
+reads the caller's identity — and `attachments` is always `[]`. The first
+non-internal comment stamps `first_response_at` (`change_status.rs:183-188`).
+
+Activities are **derived from comments**, not a table
+(`list_activities.rs:3-69`): each comment becomes a `comment` or `internal_note`
+activity, and the handler appends one `ticket_created` row and, when the ticket
+is assigned, one `ticket_assigned` row. `POST /activities` inserts a
+`ticket_comments` row and echoes the posted type, but the list endpoint derives
+its type from `is_internal`, so a posted `ticket_updated` comes back as
+`comment`. There is no activity table to edit or delete from.
+
+`TicketActivity` is `id`, `ticket_id`, `actor_id`, `actor_name`,
+`activity_type`, `description`, `metadata`, `created_at` (`lib.rs:250-259`).
+There is no `history` array on the ticket and no `GET /api/tickets/:id/history`.
+
+## AI triage suggestion
+
+`GET` or `POST /api/tickets/:id/ai-suggest` (`ai_suggest_for_ticket.rs:3-85`).
+Both verbs run the same handler and the request body is ignored.
+
+The answer is `AiSuggestion`: `ticket_id`, `suggested_category`,
+`suggested_priority`, `suggested_assignee` (always null), `suggested_tags`,
+`similar_tickets` (three branch tickets with a non-null category, newest first),
+`confidence` and `reasoning`.
+
+This is a **keyword classifier, not a model call**: the subject and description
+are lower-cased and matched against five literal groups (authentication,
+billing, error/crash, how-to, feature request), each mapping to a fixed category
+and priority — `Authentication`/`Billing`/`Bug Report` → `high`,
+`How-To`/`Feature Request` → `low`, otherwise `General` with priority `normal`
+(note the vocabulary break: every other route uses `medium`). `confidence` is
+`0.75` when the haystack is longer than 50 characters and `0.5` otherwise.
+
+## Canned responses, categories, SLA policies and tags
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/api/tickets/canned` | — | `TicketCannedResponse[]`, active only, ordered by title |
+| POST | `/api/tickets/canned` | `{title, content, category?, shortcut?}` | `TicketCannedResponse` |
+| GET | `/api/tickets/categories` | — | `TicketCategory[]`, active only, ordered by `sort_order` |
+| POST | `/api/tickets/categories` | `{name, description?, parent_id?, color?, icon?}` | `TicketCategory` |
+| GET | `/api/tickets/sla` | — | `TicketSlaPolicy[]`, active only, ordered by priority |
+| GET | `/api/tickets/tags` | — | `TicketTag[]`, ordered by name |
+
+All four lists are platform-wide: none filters by `branch_id`, unlike every
+other route in the crate (`change_status.rs:311-325`,
+`list_categories.rs:3-86`). `POST /canned` and `POST /categories` take the branch
+from the default-bot context rather than from the caller's token, so they write
+into whichever branch the process considers default.
+
+There is **no update or delete** for canned responses, categories, SLA policies
+or tags, and `color` on a category is only writable at creation. `SLA` is a
+read-only policy list; nothing evaluates it. Compliance, breach counters and
+average response times are not computed — `GET /api/tickets/stats` reports
+`avg_resolution_hours` as a hardcoded `0.0` (`change_status.rs:277-285`).
+
+## Statistics and overdue
+
+`GET /api/tickets/stats` takes no query and answers `TicketStats`
+(`lib.rs:231-239`, `change_status.rs:223-288`):
+
+| Field | Meaning |
+|---|---|
+| `total_tickets` | Row count in the branch |
+| `open_tickets`, `pending_tickets`, `resolved_tickets`, `closed_tickets` | Counts per exact status |
+| `overdue_tickets` | Tickets not `resolved`/`closed` whose `due_date` is in the past |
+| `avg_resolution_hours` | Always `0.0` |
+
+`GET /api/tickets/overdue` returns the same rows as `SupportTicket[]`, ordered by
+`due_date` ascending (`change_status.rs:289-310`). There is no `overdueByHours`,
+`slaBreached` or `byStatus`/`byPriority` object. The HTML card
+`/api/ui/tickets/stats/avg-resolution` does compute a real average from resolved
+rows (`ui/stats_helpers.rs:6`, `ui/handle_stats_by_status.rs:155`); only the JSON
+aggregate hardcodes `0.0`.
+
+## ITSM: configuration items and KB articles
+
+Since migration `6.5.33-tickets-itsm-unification`
+(`botserver/migrations/6.5.33-tickets-itsm-unification/up.sql`) a ticket carries
+`record_type` (`ticket`, `problem`, `change`) and the crate owns two ITSM tables.
+Both JSON families live in `itsm/configure_itsm_routes.rs:3-9` and
+`itsm/list_kb_articles.rs`.
+
+| Method | Path | Body | Answer |
+|---|---|---|---|
+| GET | `/api/tickets/cis` | — | `CiRow[]`, at most 100, ordered by name |
+| POST | `/api/tickets/cis` | `{name, ci_type?, description?, status?}` | `CiRow` |
+| GET | `/api/tickets/cis/:id` | — | `CiRow`, or `404` |
+| PUT | `/api/tickets/cis/:id` | `{name, ci_type?, description?, status?}` | `CiRow`, or `404` |
+| DELETE | `/api/tickets/cis/:id` | — | `204`, or `404` |
+| GET | `/api/tickets/kb` | — | `KbArticleRow[]`, at most 100, ordered by title |
+| POST | `/api/tickets/kb` | `{title, body, category?, tags?, is_published?}` | `KbArticleRow` |
+| GET | `/api/tickets/kb/:id` | — | `KbArticleRow`, or `404` |
+| PUT | `/api/tickets/kb/:id` | the create body | `KbArticleRow`, or `404` |
+| DELETE | `/api/tickets/kb/:id` | — | `204`, or `404` |
+
+`CiRow` is `id`, `name`, `ci_type`, `description`, `status`. A create defaults
+`status` to `operational`, ignores the `metadata` and `owner_id` columns, and
+inserts `org_id` as the nil UUID (`configure_itsm_routes.rs:115-125`) — a defect,
+not a contract. `PUT` and `DELETE` are 404 on a missing row; a create only
+validates that `name` is non-blank.
+
+`KbArticleRow` is `id`, `title`, `body`, `category`, `tags`, `is_published`;
+`is_published` defaults to `true`. The list does **not** filter unpublished rows
+(the UI fragment does), and `author_id` is never written. A create with a blank
+`title` is `400`.
+
+`ITSM` tabs in the app read the two HTML fragments instead of the JSON:
+`GET /api/ui/tickets/cis` and `GET /api/ui/tickets/kb`
+(`itsm/render_kb_list.rs:60-64`). They render a `tickets-table` and a
+`kb-articles-list` respectively, with an `empty-state` block when there are no
+rows.
+
+## Dashboard fragments
+
+These paths answer **HTML**, not JSON, and exist for the Tickets app's HTMX
+regions (`botserver/crates/bottickets/src/ui/html_escape.rs:114-131`):
+
+| Path | Query | Renders |
+|---|---|---|
+| `/api/ui/tickets` | `status`, `priority`, `category`, `record_type` (each optional, `all` means no filter) | the ticket table, at most 50 rows |
+| `/api/ui/tickets/:id` | — | ticket detail |
+| `/api/ui/tickets/:id/comments` | — | comment list |
+| `/api/ui/tickets/cards` | `status` | ticket cards, at most 20 |
+| `/api/ui/tickets/search` | `q` | matching cards, at most 20 |
+| `/api/ui/tickets/count`, `/open-count`, `/overdue-count` | — | single counters |
+| `/api/ui/tickets/stats/by-status`, `/by-priority`, `/avg-resolution`, `/open`, `/urgent`, `/resolved-today`, `/ai-resolved` | — | stat cards |
+| `/api/ui/tickets/ai-suggest` | `POST` form with `subject`, `description` | triage suggestion card |
+
+`/api/ui/tickets/ai-suggest` is the only UI route that takes a POST: it reads the
+two form fields `subject` and `description` (`ui/mod.rs:22-25`,
+`ui/handle_ai_suggest.rs`) so the new-ticket modal can suggest a category before
+the ticket exists.
+
+## Not present
+
+| Claim | Reality |
+|---|---|
+| `GET /api/tickets/` (trailing slash) | The route is `/api/tickets`; Axum matches trailing slashes literally |
+| Paginated envelope `{tickets, pagination}` | A bare array; `limit`/`offset` only |
+| `commentCount`, `categoryId`, `reporterId`, `assignee.name`, `history[]` | None of these fields exist on the row or in any handler |
+| `PUT /:id/assign {assigneeId}` | The field is snake_case: `assignee_id` |
+| `DELETE` answering `{deleted: true}` | `204 No Content` |
+| Soft delete / reopen counter / resolution text | `DELETE` removes the row; `reopen` stores no counter; `resolution` is unread |
+| `GET /api/tickets/tags` returning counts | Rows carry `name` and `color`; no usage count is computed |
+| Category `color` update, canned-response update/delete | No such routes |
+| SLA rules with `responseTimeHours`, compliance percentage | The policy row is `first_response_hours` / `resolution_hours`; nothing evaluates them |
+
+## See also
+
+- [API / tickets](./generated/api-tickets.md) — generated route inventory
+- [Tasks API](./tasks-api.md) — task management linked to tickets through the CRM
+- [Notifications API](./notifications-api.md) — delivery of ticket notifications
+- [CRM API](./crm-api.md) — contact timeline that receives ticket events

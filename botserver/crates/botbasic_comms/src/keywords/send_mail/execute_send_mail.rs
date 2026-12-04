@@ -329,8 +329,6 @@ pub(super) fn track_email(
     };
 
     let log_id = Uuid::new_v4().to_string();
-    let user_id_str = user_id.to_string();
-    let bot_id_str = bot_id.to_string();
     let now = Utc::now();
 
     let query = diesel::sql_query(
@@ -338,8 +336,8 @@ pub(super) fn track_email(
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'email')"
     )
     .bind::<diesel::sql_types::Text, _>(&log_id)
-    .bind::<diesel::sql_types::Text, _>(&user_id_str)
-    .bind::<diesel::sql_types::Text, _>(&bot_id_str)
+    .bind::<diesel::sql_types::Uuid, _>(&user_id)
+    .bind::<diesel::sql_types::Uuid, _>(&bot_id)
     .bind::<diesel::sql_types::Text, _>(message_id)
     .bind::<diesel::sql_types::Text, _>(to)
     .bind::<diesel::sql_types::Text, _>(subject)

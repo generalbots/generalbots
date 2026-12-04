@@ -57,11 +57,11 @@
                         return (
                             '<div style="padding:14px 0;border-bottom:1px solid var(--border,#262b36)">' +
                             '<label style="display:block;font-weight:600;margin-bottom:2px">' + a.label + "</label>" +
-                            '<div style="font-size:12px;color:var(--text-muted,#8b93a7);margin-bottom:8px">' + a.hint + "</div>" +
+                            '<div style="font-size: var(--id-text-xs);color:var(--text-muted,#8b93a7);margin-bottom:8px">' + a.hint + "</div>" +
                             '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-                            '<select class="vibe-agent-select" data-agent="' + a.id + '" data-bot="' + botId + '" style="padding:8px 10px;border:1px solid var(--border,#334155);border-radius:6px;background:var(--bg,#14142a);color:var(--text,#eee);min-width:220px">' + options + "</select>" +
+                            '<select class="vibe-agent-select" data-agent="' + a.id + '" data-bot="' + botId + '" style="padding:8px 10px;border:1px solid var(--border,#334155);border-radius: var(--id-radius-sm);background:var(--bg,#14142a);color:var(--text,#eee);min-width:220px">' + options + "</select>" +
                             '<button type="button" class="btn-primary btn-sm vibe-agent-save" data-agent="' + a.id + '" data-bot="' + botId + '">Assign</button>' +
-                            '<span class="vibe-agent-status" data-status="' + a.id + '" role="status" aria-live="polite" aria-atomic="true" style="font-size:12px;color:var(--text-muted,#8b93a7)"></span>' +
+                            '<span class="vibe-agent-status" data-status="' + a.id + '" role="status" aria-live="polite" aria-atomic="true" style="font-size: var(--id-text-xs);color:var(--text-muted,#8b93a7)"></span>' +
                             "</div></div>"
                         );
                     }).join("");

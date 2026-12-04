@@ -17,6 +17,11 @@ an in-memory approved map, and the gate consumes the matching approval
 runs exactly once and the next identical request prompts again. A destructive
 class always prompts, even when a broader grant exists.
 
+**Always allow** on an ordinary class stores a grant with no expiry
+(`app_permissions.expires_at IS NULL`), so it covers later calls until the grant
+is revoked in Settings. A `NULL` expiry is therefore treated as "never expires",
+not as already expired; payment is the exception and keeps its month-end cap.
+
 Enforcement points: the chat command path (`__api_call__`) and the api/ui
 loopback executor (classified by HTTP method). Manual use of the applications
 is never gated.

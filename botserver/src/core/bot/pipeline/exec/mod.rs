@@ -100,7 +100,11 @@ pub async fn process_message_internal(
         .unwrap_or("")
         .to_string();
     // #2624 — redact secrets before they reach the prompt, history or tools.
-    user_text = context::redact_inbound(&user_text, user_id).await;
+    // #3182 — e-mail addresses arrive as stable tokens; the guard below keeps
+    // the token→address map for exactly this turn (dropped on every exit).
+    let (redacted_text, email_tokens) = context::redact_inbound(&user_text, user_id).await;
+    user_text = redacted_text;
+    let _turn_emails = super::turn_emails::begin(session_id, email_tokens);
     // #2625 — typed prompt-injection signal with telemetry. The detector is a
     // signal, not a boundary; only threat metadata is logged, never the payload.
     let (injection, sanitized) = botsecurity_core::prompt_security::scan_inbound(&user_text);

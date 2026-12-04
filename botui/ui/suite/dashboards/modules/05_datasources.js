@@ -31,12 +31,12 @@
       .map(
         (source) => `
       <div class="data-source-item" data-id="${source.id}">
-        <span class="source-icon">${getSourceIcon(source.source_type)}</span>
+        <span class="source-icon">${window.GBIcons ? window.GBIcons.html(getSourceIcon(source.source_type), 18) : ""}</span>
         <div class="source-info">
           <span class="source-name">${dashEscapeHtml(source.name)}</span>
           <span class="source-type">${source.source_type}</span>
         </div>
-        <button class="btn-icon btn-sm" onclick="removeDataSource('${source.id}')" title="Remove">✕</button>
+        <button class="btn-icon btn-sm" onclick="removeDataSource('${source.id}')" title="Remove">${(window.GBIcons ? window.GBIcons.html("close", 14) : "")}</button>
       </div>
     `,
       )
@@ -45,15 +45,15 @@
 
   function getSourceIcon(sourceType) {
     const icons = {
-      postgresql: "🐘",
-      mysql: "🐬",
-      api: "🔌",
-      csv: "📄",
-      json: "📋",
-      elasticsearch: "🔍",
-      mongodb: "🍃",
+      postgresql: "database",
+      mysql: "database",
+      api: "link",
+      csv: "file",
+      json: "clipboard",
+      elasticsearch: "search",
+      mongodb: "database",
     };
-    return icons[sourceType] || "📊";
+    return icons[sourceType] || "chart";
   }
 
   function showAddDataSourceModal() {

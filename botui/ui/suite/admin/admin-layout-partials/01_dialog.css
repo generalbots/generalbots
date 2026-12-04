@@ -16,14 +16,14 @@ dialog.modal[open] {
     grid-template-columns: 260px 1fr;
     height: 100%;
     min-height: 0;
-    background: var(--bg, var(--bg-primary, var(--palette-0a0a0f)));
-    color: var(--text, var(--text-primary, var(--palette-ffffff)));
+    background: var(--bg, var(--bg-primary, var(--id-paper)));
+    color: var(--text, var(--text-primary, var(--id-ink)));
 }
 
 /* Sidebar */
 .admin-sidebar {
-    background: var(--surface, var(--bg-secondary, var(--palette-12121a)));
-    border-right: 1px solid var(--border, var(--palette-2a2a3a));
+    background: var(--surface, var(--bg-secondary, var(--id-surface-solid)));
+    border-right: 1px solid var(--border, var(--id-line));
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -37,11 +37,11 @@ dialog.modal[open] {
     padding: 20px 16px;
     border-bottom: 1px solid var(--border);
     font-weight: 600;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
 }
 
 .admin-header svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .admin-nav {
@@ -55,7 +55,7 @@ dialog.modal[open] {
     align-items: center;
     gap: 12px;
     padding: 12px 16px;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     text-decoration: none;
     transition: all 0.2s;
@@ -68,8 +68,8 @@ dialog.modal[open] {
 }
 
 .admin-nav .nav-item.active {
-    background: var(--primary);
-    color: white;
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 .admin-nav .nav-item svg {
@@ -87,12 +87,12 @@ dialog.modal[open] {
     gap: 8px;
     color: var(--text-secondary);
     text-decoration: none;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     transition: color 0.2s;
 }
 
 .back-link:hover {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 /* Main Content */
@@ -112,7 +112,7 @@ dialog.modal[open] {
 }
 
 .page-header h1 {
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     font-weight: 700;
     margin: 0 0 8px 0;
 }
@@ -133,7 +133,7 @@ dialog.modal[open] {
 .stat-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 20px;
     display: flex;
     align-items: center;
@@ -143,27 +143,27 @@ dialog.modal[open] {
 .stat-icon {
     width: 48px;
     height: 48px;
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
 .stat-icon.users {
-    background: color-mix(in srgb, var(--palette-3b82f6) 10%, transparent);
-    color: var(--palette-3b82f6);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 .stat-icon.groups {
-    background: color-mix(in srgb, var(--palette-10b981) 10%, transparent);
-    color: var(--palette-10b981);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 .stat-icon.bots {
-    background: color-mix(in srgb, var(--palette-a855f7) 10%, transparent);
-    color: var(--palette-a855f7);
+    background: color-mix(in srgb, var(--id-accent) 10%, transparent);
+    color: var(--id-accent-text);
 }
 .stat-icon.storage {
-    background: color-mix(in srgb, var(--palette-f97316) 10%, transparent);
-    color: var(--palette-f97316);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
+    color: var(--id-warn-text);
 }
 
 .stat-content {
@@ -172,13 +172,13 @@ dialog.modal[open] {
 }
 
 .stat-value {
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     font-weight: 700;
     line-height: 1;
 }
 
 .stat-label {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text-secondary);
     margin-top: 4px;
 }
@@ -189,7 +189,7 @@ dialog.modal[open] {
 }
 
 .section h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0 0 16px 0;
 }
@@ -204,7 +204,7 @@ dialog.modal[open] {
 .action-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 20px;
     display: flex;
     flex-direction: column;
@@ -217,16 +217,16 @@ dialog.modal[open] {
 }
 
 .action-card:hover {
-    border-color: var(--primary);
+    border-color: var(--id-accent);
     background: var(--surface-hover);
 }
 
 .action-card svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .action-card span {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
 }
 @media (prefers-reduced-motion: reduce) {

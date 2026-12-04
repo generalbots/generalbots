@@ -5,24 +5,20 @@ pub use botcorepkg::container::{ContainerSettings, NatRule};
 
 /// Extension trait for PackageManager to handle container operations
 pub trait ContainerOperations {
-    /// Bootstrap a container with all its services and NAT rules
+    /// Bootstrap a container with all its services and NAT rules.
+    ///
+    /// #3113 — creating an instance from a reference host ("clone from a
+    /// remote") is gone: a component container is created from the registry
+    /// contract and provisions itself, so there is no source remote to name.
     fn bootstrap_container(
         &self,
         container_name: &str,
-        source_lxd: Option<&str>,
     ) -> impl std::future::Future<Output = Result<()>> + Send;
 
     /// Cleanup existing socat and proxy devices
     fn cleanup_existing(
         &self,
         container: &str,
-    ) -> impl std::future::Future<Output = Result<()>> + Send;
-
-    /// Copy container from LXD source
-    fn copy_container(
-        &self,
-        source_remote: &str,
-        name: &str,
     ) -> impl std::future::Future<Output = Result<()>> + Send;
 
     /// Add eth0 network to container

@@ -8,7 +8,11 @@
             toggle.addEventListener("click", function () {
                 var dock = q("vibeRunDock");
                 var collapsed = dock.classList.toggle("collapsed");
-                q("vibeRunDockArrow").textContent = collapsed ? "▸" : "▾";
+                var dockArrow = q("vibeRunDockArrow");
+                if (dockArrow) {
+                    dockArrow.innerHTML = window.GBIcons
+                        ? window.GBIcons.html(collapsed ? "chevronRight" : "chevronDown", 13) : "";
+                }
             });
         }
         // Collapsible sections (Sessions / Runs / Team runs).
@@ -19,7 +23,10 @@
                 var open = wrap.style.display !== "none";
                 wrap.style.display = open ? "none" : "";
                 var arrow = h.querySelector(".vibe-rd-arrow");
-                if (arrow) arrow.textContent = open ? "▸" : "▾";
+                if (arrow) {
+                    arrow.innerHTML = window.GBIcons
+                        ? window.GBIcons.html(open ? "chevronRight" : "chevronDown", 13) : "";
+                }
             });
         });
         var previewBtn = q("vibePreviewBtn");

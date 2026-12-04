@@ -10,19 +10,19 @@
         .modal-overlay {
             position: absolute;
             inset: 0;
-            background: color-mix(in srgb, var(--palette-000000) 60%, transparent);
+            background: color-mix(in srgb, var(--id-paper) 60%, transparent);
             backdrop-filter: blur(4px);
         }
 
         .modal-content {
             position: relative;
-            background: var(--surface-color, var(--palette-1e1e2e));
-            border: 1px solid var(--border-color, var(--palette-313244));
-            border-radius: 16px;
+            background: var(--surface-color, var(--id-surface-solid));
+            border: 1px solid var(--border-color, var(--id-line));
+            border-radius: var(--id-radius-panel);
             padding: 24px;
             width: 90%;
             max-width: 480px;
-            box-shadow: 0 16px 64px color-mix(in srgb, var(--palette-000000) 50%, transparent);
+            box-shadow: 0 16px 64px color-mix(in srgb, var(--id-overlay) 50%, transparent);
         }
 
         .modal-header {
@@ -34,9 +34,9 @@
 
         .modal-header h2 {
             margin: 0;
-            font-size: var(--text-xl);
+            font-size: var(--id-text-xl);
             font-weight: 600;
-            color: var(--text-primary, var(--palette-cdd6f4));
+            color: var(--text-primary, var(--id-ink));
         }
 
         .modal-close {
@@ -49,15 +49,15 @@
             justify-content: center;
             background: transparent;
             border: none;
-            border-radius: 6px;
-            color: var(--text-secondary, var(--palette-a6adc8));
-            font-size: var(--text-2xl);
+            border-radius: var(--id-radius-sm);
+            color: var(--text-secondary, var(--id-muted));
+            font-size: var(--id-text-2xl);
             cursor: pointer;
             transition: background 0.15s ease;
         }
 
         .modal-close:hover {
-            background: var(--surface-hover, var(--palette-313244));
+            background: var(--surface-hover, var(--id-fill));
         }
 
         .form-group {
@@ -67,9 +67,9 @@
         .form-group label {
             display: block;
             margin-bottom: 8px;
-            font-size: var(--text-xs);
+            font-size: var(--id-text-xs);
             font-weight: 500;
-            color: var(--text-primary, var(--palette-cdd6f4));
+            color: var(--text-primary, var(--id-ink));
         }
 
         .form-group input,

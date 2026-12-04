@@ -61,7 +61,7 @@
             var indent = depth * 14;
             var row = D.el("div", "vibe-code-file vibe-code-folder");
             row.style.paddingLeft = (6 + indent) + "px";
-            row.innerHTML = '<span class="vibe-arrow">▸</span>' + M.folderIcon() +
+            row.innerHTML = '<span class="vibe-arrow" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("chevronRight", 12) : "") + '</span>' + M.folderIcon() +
                 '<span class="vibe-file-name">' + D.esc(key) + "</span>";
             var arrow = row.querySelector(".vibe-arrow");
             // #1395 — preserve expansion state across loadFiles() re-renders
@@ -71,11 +71,12 @@
             var expanded = !!M.state.expandedFolders[folderPath];
             var childWrap = D.el("div", "vibe-tree-children");
             childWrap.style.display = expanded ? "block" : "none";
-            if (expanded) arrow.textContent = "▾";
+            if (expanded) arrow.innerHTML = window.GBIcons ? window.GBIcons.html("chevronDown", 12) : "";
             row.addEventListener("click", function () {
                 expanded = !expanded;
                 M.state.expandedFolders[folderPath] = expanded;
-                arrow.textContent = expanded ? "▾" : "▸";
+                arrow.innerHTML = window.GBIcons
+                        ? window.GBIcons.html(expanded ? "chevronDown" : "chevronRight", 12) : "";
                 childWrap.style.display = expanded ? "block" : "none";
             });
             list.appendChild(row);

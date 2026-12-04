@@ -391,3 +391,12 @@ people-search-tags-placeholder = vip, パートナー, リード
 # -----------------------------------------------------------------------------
 people-load-error-title = 連絡先を読み込めませんでした
 people-load-error-desc = 連絡先サービスが応答しませんでした。接続を確認して再試行してください。
+
+# -----------------------------------------------------------------------------
+# #3118 — filter-aware People export
+# -----------------------------------------------------------------------------
+people-export-csv = CSV をエクスポート
+people-export-pack = パックをエクスポート (ZIP)
+people-export-done = { $count } 件の連絡先をエクスポートしました
+people-export-failed = エクスポートに失敗しました (HTTP { $status })
+people-export-too-large = このエクスポートは { $count } 件の連絡先を含み、上限 { $max } を超えています

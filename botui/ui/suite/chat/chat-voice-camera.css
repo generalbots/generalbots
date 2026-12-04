@@ -12,20 +12,20 @@
     align-items: center;
     justify-content: center;
     border: 1px solid transparent;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: transparent;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     cursor: pointer;
     transition: background 0.18s ease, color 0.18s ease;
 }
 
 .chat-tool-toggle.camera-toggle:hover {
-    color: var(--text, var(--palette-222222));
-    background: color-mix(in srgb, var(--text, var(--palette-222222)) 7%, transparent);
+    color: var(--text, var(--id-ink));
+    background: color-mix(in srgb, var(--text, var(--id-ink)) 7%, transparent);
 }
 
 .chat-tool-toggle.camera-toggle:focus-visible {
-    outline: 2px solid var(--accent, var(--palette-2563eb));
+    outline: 2px solid var(--id-accent);
     outline-offset: 2px;
 }
 
@@ -39,19 +39,19 @@
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: color-mix(in srgb, var(--palette-0b0b12) 62%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 62%, transparent);
     backdrop-filter: blur(14px) saturate(140%);
     -webkit-backdrop-filter: blur(14px) saturate(140%);
 }
 
 .gb-camera-card {
     width: min(92vw, 560px);
-    border-radius: 22px;
+    border-radius: var(--id-radius-card);
     padding: 14px;
     background: var(--surface, var(--id-surface-solid));
-    color: var(--text, var(--palette-111111));
-    border: 1px solid var(--gb-border, color-mix(in srgb, var(--palette-18181b) 12%, transparent));
-    box-shadow: 0 30px 90px color-mix(in srgb, var(--palette-000000) 40%, transparent);
+    color: var(--text, var(--id-ink));
+    border: 1px solid var(--gb-border, color-mix(in srgb, var(--id-line) 12%, transparent));
+    box-shadow: 0 30px 90px color-mix(in srgb, var(--id-overlay) 40%, transparent);
 }
 
 .gb-camera-head {
@@ -59,7 +59,7 @@
     align-items: center;
     justify-content: space-between;
     font-weight: 600;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     padding: 2px 4px 12px;
 }
 
@@ -67,15 +67,15 @@
     width: 28px;
     height: 28px;
     border: 0;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: transparent;
-    color: var(--gb-muted, var(--palette-71717a));
+    color: var(--gb-muted, var(--id-muted));
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .gb-camera-close:hover {
-    background: color-mix(in srgb, var(--palette-747a7c) 14%, transparent);
+    background: color-mix(in srgb, var(--id-fill) 14%, transparent);
 }
 
 .gb-camera video {
@@ -84,15 +84,15 @@
     max-height: 62vh;
     aspect-ratio: 16 / 9;
     object-fit: cover;
-    border-radius: 14px;
-    background: var(--palette-0b0f17);
+    border-radius: var(--id-radius-control);
+    background: var(--id-paper);
 }
 
 .gb-camera-status {
     padding: 10px 4px 0;
     font-size: var(--text-2xs);
     line-height: 1.4;
-    color: var(--gb-muted, var(--palette-71717a));
+    color: var(--gb-muted, var(--id-muted));
     text-align: center;
 }
 
@@ -107,19 +107,19 @@
 .gb-camera-actions button {
     height: 40px;
     padding: 0 18px;
-    border-radius: 999px;
-    border: 1px solid var(--gb-border, color-mix(in srgb, var(--palette-18181b) 12%, transparent));
+    border-radius: var(--id-radius-pill);
+    border: 1px solid var(--gb-border, color-mix(in srgb, var(--id-line) 12%, transparent));
     background: transparent;
-    color: var(--text, var(--palette-111111));
-    font-size: var(--text-xs);
+    color: var(--text, var(--id-ink));
+    font-size: var(--id-text-xs);
     font-weight: 600;
     cursor: pointer;
 }
 
 .gb-camera-actions .gb-camera-shutter {
     border-color: transparent;
-    background: var(--accent, var(--palette-16a34a));
-    color: var(--id-surface-solid);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 .gb-camera-actions .gb-camera-shutter:hover {
@@ -144,7 +144,7 @@
     padding: 24px;
     background:
         radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--id-success-text) 16%, transparent), transparent 46%),
-        color-mix(in srgb, var(--palette-0b0b12) 72%, transparent);
+        color-mix(in srgb, var(--id-paper) 72%, transparent);
     backdrop-filter: blur(20px) saturate(150%);
     -webkit-backdrop-filter: blur(20px) saturate(150%);
 }
@@ -161,7 +161,7 @@
     align-items: center;
     gap: 18px;
     text-align: center;
-    color: var(--palette-f4f4f5);
+    color: var(--id-muted);
 }
 
 .gb-voice-mode-close {
@@ -171,18 +171,18 @@
     width: 34px;
     height: 34px;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
-    color: var(--palette-f4f4f5);
+    color: var(--id-muted);
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .gb-voice-mode-eyebrow {
     font-size: var(--text-2xs);
     letter-spacing: 0.22em;
     text-transform: uppercase;
-    color: color-mix(in srgb, var(--palette-f4f4f5) 62%, transparent);
+    color: color-mix(in srgb, var(--id-muted) 62%, transparent);
 }
 
 .gb-voice-mode-wave {
@@ -198,8 +198,8 @@
     display: block;
     width: 8px;
     height: 140px;
-    border-radius: 999px;
-    background: var(--accent, var(--palette-22c55e));
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent);
     box-shadow: 0 0 18px color-mix(in srgb, var(--id-success) 35%, transparent);
     transform: scaleY(0.08);
     transform-origin: center;
@@ -207,29 +207,29 @@
 }
 
 .gb-voice-mode[data-phase="speaking"] .gb-voice-mode-bar {
-    background: var(--palette-60a5fa);
-    box-shadow: 0 0 18px color-mix(in srgb, var(--palette-60a5fa) 35%, transparent);
+    background: var(--id-accent);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--id-accent) 35%, transparent);
 }
 
 .gb-voice-mode[data-phase="thinking"] .gb-voice-mode-bar {
-    background: var(--palette-fbbf24);
-    box-shadow: 0 0 18px color-mix(in srgb, var(--palette-fbbf24) 28%, transparent);
+    background: var(--id-warn);
+    box-shadow: 0 0 18px color-mix(in srgb, var(--id-warn) 28%, transparent);
 }
 
 .gb-voice-mode-status {
     font-size: clamp(17px, 2.4vw, 22px);
     font-weight: 500;
     letter-spacing: -0.01em;
-    color: var(--palette-f4f4f5);
+    color: var(--id-muted);
     min-height: 1.4em;
 }
 
 .gb-voice-mode-transcript {
     max-width: 620px;
     min-height: 44px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     line-height: 1.5;
-    color: color-mix(in srgb, var(--palette-f4f4f5) 72%, transparent);
+    color: color-mix(in srgb, var(--id-muted) 72%, transparent);
     display: -webkit-box;
     -webkit-line-clamp: 3;
     -webkit-box-orient: vertical;
@@ -239,11 +239,11 @@
 .gb-voice-mode-end {
     height: 42px;
     padding: 0 26px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     border: 1px solid color-mix(in srgb, var(--id-surface-solid) 22%, transparent);
     background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
-    color: var(--palette-f4f4f5);
-    font-size: var(--text-xs);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
     font-weight: 600;
     cursor: pointer;
 }

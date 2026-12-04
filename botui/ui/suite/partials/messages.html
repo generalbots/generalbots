@@ -4,7 +4,7 @@
         {% if message.is_user %}
         <span class="avatar-user">U</span>
         {% else %}
-        <span class="avatar-bot">🤖</span>
+        <span class="avatar-bot" data-icon="robot" data-icon-size="18"></span>
         {% endif %}
     </div>
     <div class="message-content">
@@ -18,7 +18,7 @@
 {% endfor %}
 {% if messages.is_empty() %}
 <div class="empty-messages">
-    <div class="empty-icon">💬</div>
+    <div class="empty-icon" data-icon="message" data-icon-size="40"></div>
     <p data-i18n="chat-start-conversation">Start a conversation</p>
     <p class="empty-hint" data-i18n="chat-empty-hint">Type a message below or use voice input</p>
 </div>

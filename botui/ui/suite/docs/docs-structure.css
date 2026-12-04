@@ -1,26 +1,26 @@
 /* Docs long-document structure (#2426) — numbering, fields, captions, dialog. */
 
 article.docs-doc-view .gb-num-label {
-    color: var(--palette-0f766e);
+    color: var(--id-accent-text);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     user-select: none;
 }
 
 article.docs-doc-view [data-gb-num-restart="1"] > .gb-num-label {
-    color: var(--palette-b45309);
+    color: var(--id-accent-text);
 }
 
 article.docs-doc-view .gb-field {
     display: inline;
-    color: var(--palette-1d4ed8);
+    color: var(--id-accent-text);
     cursor: pointer;
-    border-bottom: 1px dotted var(--palette-93c5fd);
+    border-bottom: 1px dotted var(--id-accent);
     white-space: nowrap;
 }
 
 article.docs-doc-view .gb-field:hover {
-    background: var(--palette-eff6ff);
+    background: var(--id-accent-soft);
 }
 
 article.docs-doc-view .gb-field-label {
@@ -30,33 +30,33 @@ article.docs-doc-view .gb-field-label {
 article.docs-doc-view .gb-caption {
     margin: 0.6em 0;
     padding: 2px 0;
-    font-size: var(--text-xs);
-    color: var(--palette-334155);
+    font-size: var(--id-text-xs);
+    color: var(--id-text);
     text-align: left;
 }
 
 article.docs-doc-view .gb-caption-prefix {
     font-weight: 700;
-    color: var(--palette-0f172a);
+    color: var(--id-ink);
 }
 
 article.docs-doc-view .gb-structure-list {
     margin: 1em 0 1.4em;
     padding: 10px 14px;
-    border: 1px solid var(--palette-cbd5e1);
-    border-radius: 6px;
-    background: var(--palette-f8fafc);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
 }
 
 article.docs-doc-view .gb-structure-list-title {
     margin: 0 0 6px;
     font-weight: 700;
-    color: var(--palette-0f172a);
+    color: var(--id-ink);
 }
 
 article.docs-doc-view .gb-structure-list-entry {
     margin: 2px 0;
-    font-size: var(--text-sm)
+    font-size: var(--id-text-sm)
 }
 
 .gb-ds-backdrop {
@@ -66,7 +66,7 @@ article.docs-doc-view .gb-structure-list-entry {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--palette-0f172a) 85%, transparent);
+    background: var(--id-overlay);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -77,25 +77,25 @@ article.docs-doc-view .gb-structure-list-entry {
     overflow-y: auto;
     box-sizing: border-box;
     padding: 20px;
-    border: 1px solid var(--palette-334155);
-    border-radius: 12px;
-    color: var(--palette-f8fafc);
-    background: var(--palette-1e293b);
-    box-shadow: 0 24px 60px color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    color: var(--id-ink);
+    background: var(--id-surface-solid);
+    box-shadow: 0 24px 60px color-mix(in srgb, var(--id-overlay) 50%, transparent);
 }
 
 .gb-ds-title {
     margin: 0 0 6px;
-    font-size: var(--text-lg)
+    font-size: var(--id-text-lg)
 }
 
 .gb-ds-note {
     margin: 0 0 12px;
     padding: 8px 10px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
-    color: var(--palette-fbbf24);
-    background: color-mix(in srgb, var(--palette-fbbf24) 10%, transparent);
+    color: var(--id-warn-text);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
 }
 
 .gb-ds-body {
@@ -106,15 +106,15 @@ article.docs-doc-view .gb-structure-list-entry {
 
 .gb-ds-section {
     padding: 10px 12px;
-    border: 1px solid var(--palette-334155);
-    border-radius: 8px;
-    background: var(--palette-0f172a);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-paper);
 }
 
 .gb-ds-section h4 {
     margin: 0 0 8px;
-    font-size: var(--text-xs);
-    color: var(--palette-93c5fd);
+    font-size: var(--id-text-xs);
+    color: var(--id-accent-text);
 }
 
 .gb-ds-level {
@@ -124,7 +124,7 @@ article.docs-doc-view .gb-structure-list-entry {
     gap: 10px;
     margin-bottom: 6px;
     padding-bottom: 6px;
-    border-bottom: 1px solid var(--palette-1e293b);
+    border-bottom: 1px solid var(--id-line-soft);
     font-size: var(--text-2xs)
 }
 
@@ -132,52 +132,52 @@ article.docs-doc-view .gb-structure-list-entry {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: var(--palette-cbd5e1);
+    color: var(--id-muted);
     font-size: var(--text-2xs)
 }
 
 .gb-ds-field input[type="text"],
 .gb-ds-field select {
     padding: 5px 7px;
-    border: 1px solid var(--palette-334155);
-    border-radius: 4px;
-    color: var(--palette-f8fafc);
-    background: var(--palette-1e293b);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    color: var(--id-ink);
+    background: var(--id-surface-solid);
     font-size: var(--text-2xs)
 }
 
 .gb-ds-field input[type="checkbox"] {
-    accent-color: var(--palette-3b82f6);
+    accent-color: var(--id-accent-text);
 }
 
 .gb-ds-btn {
     padding: 6px 11px;
-    border: 1px solid var(--palette-475569);
-    border-radius: 5px;
-    color: var(--palette-e2e8f0);
-    background: var(--palette-334155);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    color: var(--id-ink);
+    background: var(--id-fill);
     cursor: pointer;
     font-size: var(--text-2xs)
 }
 
 .gb-ds-btn:hover {
-    background: var(--palette-475569);
+    background: var(--id-fill);
 }
 
 .gb-ds-primary {
-    border-color: var(--palette-2563eb);
-    color: var(--palette-ffffff);
-    background: var(--palette-2563eb);
+    border-color: var(--id-accent);
+    color: var(--id-on-accent);
+    background: var(--id-accent);
 }
 
 .gb-ds-primary:hover {
-    background: var(--palette-1d4ed8);
+    background: var(--id-accent-hover);
 }
 
 .gb-ds-status {
     min-height: 18px;
     margin-top: 10px;
-    color: var(--palette-6ee7b7);
+    color: var(--id-success-text);
     font-size: var(--text-2xs)
 }
 
@@ -190,6 +190,6 @@ article.docs-doc-view .gb-structure-list-entry {
 .gb-ds-btn:focus-visible,
 .gb-ds-field input:focus-visible,
 .gb-ds-field select:focus-visible {
-    outline: 2px solid var(--palette-93c5fd);
+    outline: 2px solid var(--id-accent);
     outline-offset: 2px;
 }

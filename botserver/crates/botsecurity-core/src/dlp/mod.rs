@@ -141,11 +141,13 @@ mod clean;
 mod with_description;
 mod build_detection_patterns;
 mod redact_content;
+mod email_tokens;
 mod extract_context;
 mod shared;
 
+pub use email_tokens::{EmailTokenMap, EMAIL_TOKEN_CLOSE, EMAIL_TOKEN_OPEN};
 pub use extract_context::*;
-pub use shared::{redact_text, violation_count};
+pub use shared::{redact_text, redact_text_with_email_tokens, violation_count};
 
 #[cfg(test)]
 #[path = "tests.rs"]

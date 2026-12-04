@@ -5,7 +5,7 @@
     padding: 8px;
     cursor: pointer;
     color: var(--text-secondary);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .close-btn:hover {
@@ -20,8 +20,8 @@
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
 }
@@ -32,17 +32,17 @@
 
 .btn-danger {
     padding: 10px 20px;
-    background: var(--palette-ef4444);
+    background: var(--id-danger-icon);
     color: white;
     border: none;
-    border-radius: 8px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
 }
 
 .btn-danger:hover {
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
 }
 
 .btn-sm {
@@ -65,7 +65,7 @@
     width: 32px;
     height: 32px;
     border: 3px solid var(--border);
-    border-top-color: var(--primary);
+    border-top-color: var(--id-accent);
     border-radius: 50%;
     animation: spin 1s linear infinite;
     margin-bottom: 12px;
@@ -87,7 +87,7 @@
 .page-btn {
     padding: 8px 14px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface);
     color: var(--text);
     cursor: pointer;
@@ -98,9 +98,9 @@
 }
 
 .page-btn.active {
-    background: var(--primary);
-    border-color: var(--primary);
-    color: white;
+    background: var(--id-accent);
+    border-color: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 /* Responsive */

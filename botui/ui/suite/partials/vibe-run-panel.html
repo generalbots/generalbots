@@ -6,7 +6,7 @@
     <div class="vibe-rd-handle" id="vibeRunDockToggle" title="Toggle Run Dock">
         <span style="font-size: 14px; display:inline-flex" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="7" cy="18" r="1.6" fill="currentColor" stroke="none"/></svg></span>
         <h3>RUN DOCK</h3>
-        <span id="vibeRunDockArrow" style="color: var(--text-muted)">▾</span>
+        <span id="vibeRunDockArrow" class="vibe-rd-arrow" style="color: var(--text-muted)" aria-hidden="true" data-icon="chevronDown" data-icon-size="13"></span>
     </div>
     <div class="vibe-rd-content">
         <!-- Action row: execution state only; cost/budget is deliberately absent. -->
@@ -27,7 +27,7 @@
              happens in the Chat window (opened by the Chat button), NOT
              mirrored here anymore. -->
         <div class="vibe-rd-section">
-            <h4 class="vibe-rd-collapsible" data-rd-collapse="vibeRunnerLogWrap">// RUNNER LOG <span class="vibe-rd-arrow">▾</span></h4>
+            <h4 class="vibe-rd-collapsible" data-rd-collapse="vibeRunnerLogWrap">// RUNNER LOG <span class="vibe-rd-arrow" aria-hidden="true" data-icon="chevronDown" data-icon-size="13"></span></h4>
             <div id="vibeRunnerLogWrap">
                 <div id="vibeRunnerLogList" class="vibe-runner-log">
                     <div class="vibe-rd-empty">Run events appear here — use the Chat button to talk to the agent.</div>
@@ -70,7 +70,7 @@
 
         <!-- Sessions (resume / fork) -->
         <div class="vibe-rd-section">
-            <h4 class="vibe-rd-collapsible" data-rd-collapse="vibeSessionsWrap">// SESSIONS <span class="vibe-rd-arrow">▾</span></h4>
+            <h4 class="vibe-rd-collapsible" data-rd-collapse="vibeSessionsWrap">// SESSIONS <span class="vibe-rd-arrow" aria-hidden="true" data-icon="chevronDown" data-icon-size="13"></span></h4>
             <div id="vibeSessionsWrap">
                 <div id="vibeSessionsList">
                     <div class="vibe-rd-empty">No sessions yet.</div>
@@ -80,7 +80,7 @@
 
         <!-- Run history -->
         <div class="vibe-rd-section">
-            <h4 class="vibe-rd-collapsible" data-rd-collapse="vibeRunsWrap">// RUNS <span class="vibe-rd-arrow">▾</span></h4>
+            <h4 class="vibe-rd-collapsible" data-rd-collapse="vibeRunsWrap">// RUNS <span class="vibe-rd-arrow" aria-hidden="true" data-icon="chevronDown" data-icon-size="13"></span></h4>
             <div id="vibeRunsWrap">
                 <div id="vibeRunsList">
                     <div class="vibe-rd-empty">No runs yet.</div>
@@ -90,7 +90,7 @@
 
         <!-- Team runs (read-only chips; creation moved to chat) -->
         <div class="vibe-rd-section">
-            <h4 class="vibe-rd-collapsible" data-rd-collapse="vibeTeamsWrap">// TEAM RUNS <span class="vibe-rd-arrow">▾</span></h4>
+            <h4 class="vibe-rd-collapsible" data-rd-collapse="vibeTeamsWrap">// TEAM RUNS <span class="vibe-rd-arrow" aria-hidden="true" data-icon="chevronDown" data-icon-size="13"></span></h4>
             <div id="vibeTeamsWrap">
                 <div id="vibeTeamsList" style="margin-top: 4px">
                     <div class="vibe-rd-empty">No teams yet.</div>

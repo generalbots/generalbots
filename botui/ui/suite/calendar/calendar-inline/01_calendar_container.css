@@ -2,15 +2,15 @@
     .calendar-container {
         display: flex;
         height: calc(100vh - 60px);
-        background: var(--background);
-        color: var(--foreground);
+        background: var(--id-paper);
+        color: var(--id-ink);
     }
 
     /* Sidebar */
     .calendar-sidebar {
         width: 260px;
         border-right: 1px solid var(--border);
-        background: var(--card);
+        background: var(--id-surface-solid);
         display: flex;
         flex-direction: column;
         overflow-y: auto;
@@ -30,7 +30,7 @@
     }
 
     .sidebar-header h2 {
-        font-size: var(--text-lg);
+        font-size: var(--id-text-lg);
         font-weight: 600;
         margin: 0;
     }
@@ -47,10 +47,10 @@
         width: 100%;
         padding: 12px 16px;
         border: none;
-        border-radius: 8px;
-        background: var(--primary);
-        color: var(--primary-foreground);
-        font-size: var(--text-sm);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
+        font-size: var(--id-text-sm);
         font-weight: 500;
         cursor: pointer;
         transition: opacity 0.15s;
@@ -74,7 +74,7 @@
     }
 
     .mini-calendar-title {
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 600;
     }
 
@@ -89,7 +89,7 @@
         text-align: center;
         font-size: var(--text-2xs);
         font-weight: 500;
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         padding: 4px 0;
     }
 
@@ -112,21 +112,21 @@
     }
 
     .mini-day:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .mini-day.other-month {
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     .mini-day.today {
-        background: var(--primary);
-        color: var(--primary-foreground);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
     }
 
     .mini-day.selected {
-        background: var(--accent);
-        border: 2px solid var(--primary);
+        background: var(--id-accent);
+        border: 2px solid var(--id-accent);
     }
 
     .mini-day.has-events::after {
@@ -136,7 +136,7 @@
         width: 4px;
         height: 4px;
         border-radius: 50%;
-        background: var(--primary);
+        background: var(--id-accent);
     }
 
     /* Sidebar Sections */
@@ -149,7 +149,7 @@
         font-size: var(--text-2xs);
         font-weight: 600;
         text-transform: uppercase;
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         margin: 0 0 12px 0;
     }
 
@@ -176,20 +176,20 @@
         align-items: center;
         gap: 10px;
         padding: 8px;
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         cursor: pointer;
         transition: background 0.15s;
     }
 
     .calendar-item:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .calendar-checkbox {
         width: 16px;
         height: 16px;
         border: 2px solid;
-        border-radius: 4px;
+        border-radius: var(--id-radius-sm);
         cursor: pointer;
     }
 
@@ -204,7 +204,7 @@
 
     .calendar-name {
         flex: 1;
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
     }
 
     /* Upcoming Events */
@@ -218,13 +218,13 @@
         display: flex;
         gap: 10px;
         padding: 8px;
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         cursor: pointer;
         transition: background 0.15s;
     }
 
     .upcoming-event:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .upcoming-color {
@@ -239,7 +239,7 @@
     }
 
     .upcoming-title {
-        font-size: var(--text-xs);
+        font-size: var(--id-text-xs);
         font-weight: 500;
         white-space: nowrap;
         overflow: hidden;
@@ -248,7 +248,7 @@
 
     .upcoming-time {
         font-size: var(--text-2xs);
-        color: var(--muted-foreground);
+        color: var(--id-muted);
     }
 
     /* Main Calendar */
@@ -267,7 +267,7 @@
         justify-content: space-between;
         padding: 12px 20px;
         border-bottom: 1px solid var(--border);
-        background: var(--card);
+        background: var(--id-surface-solid);
     }
 
     .header-left {
@@ -279,17 +279,17 @@
     .btn-today {
         padding: 8px 16px;
         border: 1px solid var(--border);
-        border-radius: 6px;
-        background: var(--background);
-        color: var(--foreground);
-        font-size: var(--text-xs);
+        border-radius: var(--id-radius-sm);
+        background: var(--id-paper);
+        color: var(--id-ink);
+        font-size: var(--id-text-xs);
         font-weight: 500;
         cursor: pointer;
         transition: all 0.15s;
     }
 
     .btn-today:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .nav-buttons {
@@ -298,7 +298,7 @@
     }
 
     .current-period {
-        font-size: var(--text-lg);
+        font-size: var(--id-text-lg);
         font-weight: 600;
         margin: 0;
     }
@@ -312,16 +312,16 @@
     .view-selector {
         display: flex;
         border: 1px solid var(--border);
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         overflow: hidden;
     }
 
     .view-btn {
         padding: 8px 16px;
         border: none;
-        background: var(--background);
-        color: var(--foreground);
-        font-size: var(--text-xs);
+        background: var(--id-paper);
+        color: var(--id-ink);
+        font-size: var(--id-text-xs);
         cursor: pointer;
         transition: all 0.15s;
     }
@@ -331,12 +331,12 @@
     }
 
     .view-btn:hover {
-        background: var(--accent);
+        background: var(--id-accent);
     }
 
     .view-btn.active {
-        background: var(--primary);
-        color: var(--primary-foreground);
+        background: var(--id-accent);
+        color: var(--id-on-accent);
     }
 
     /* Calendar Grid */
@@ -364,7 +364,7 @@
     .week-header {
         display: flex;
         border-bottom: 1px solid var(--border);
-        background: var(--card);
+        background: var(--id-surface-solid);
         position: sticky;
         top: 0;
         z-index: 10;
@@ -385,12 +385,12 @@
 
     .day-name {
         font-size: var(--text-2xs);
-        color: var(--muted-foreground);
+        color: var(--id-muted);
         text-transform: uppercase;
     }
 
     .day-number {
-        font-size: var(--text-2xl);
+        font-size: var(--id-text-2xl);
         font-weight: 600;
     }
 

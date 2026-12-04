@@ -208,7 +208,7 @@
         hd.dataset.col = c;
         hd.textContent = g.colName ? g.colName(c) : String.fromCharCode(65 + c);
         hd.style.cssText =
-          "position:absolute;left:" + colX(c) + "px;width:" + colWidth(c) + "px;background:var(--sheet-bg, var(--id-ink));color:var(--sheet-muted, var(--id-gray-400));text-align:center;line-height:" + defaultRow() + "px;font-size:var(--text-xs);" +
+          "position:absolute;left:" + colX(c) + "px;width:" + colWidth(c) + "px;background:var(--sheet-bg, var(--id-ink));color:var(--sheet-muted, var(--id-gray-400));text-align:center;line-height:" + defaultRow() + "px;font-size:var(--id-text-xs);" +
           "border-right:1px solid var(--sheet-border, var(--id-ink));flex-shrink:0;box-sizing:border-box;";
         h.appendChild(hd);
       }
@@ -240,7 +240,7 @@
         node.style.fontStyle = "";
         node.style.textDecoration = "";
         node.style.fontFamily = "";
-        node.style.fontSize = TOUCH_MODE ? "var(--text-sm)" : "12px";
+        node.style.fontSize = TOUCH_MODE ? "var(--id-text-sm)" : "12px";
         node.style.color = "var(--sheet-fg, #f8fafc)";
         node.style.backgroundColor = "var(--sheet-bg, #0f172a)";
         if (g.applyCellStyle) g.applyCellStyle(node, cellData);

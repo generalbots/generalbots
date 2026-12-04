@@ -1,5 +1,21 @@
 use super::*;
 
+/// Log context shared by every sanitized error in this handler.
+const CONTEXT: &str = "botbrowser::api::handle_agent_ws_stream";
+
+/// Builds a `{"type":"error"}` frame whose message is the sanitizer output.
+///
+/// #3179 — the raw error text (which can embed the server-configured LLM
+/// endpoint through `reqwest`'s `Display`) never leaves the process; only the
+/// generic `SafeErrorResponse` does.
+pub(super) fn ws_error_frame(error: &(impl std::fmt::Display + ?Sized)) -> String {
+    serde_json::json!({
+        "type": "error",
+        "message": log_and_sanitize_json(error, CONTEXT, None),
+    })
+    .to_string()
+}
+
 pub(super) async fn handle_agent_ws_stream(
     mut socket: WebSocket,
     sessions: SessionMap,
@@ -49,13 +65,7 @@ pub(super) async fn handle_agent_ws_stream(
         let observation = match agent::observe_page(&session_arc).await {
             Ok(o) => o,
             Err(e) => {
-                if let Err(send_err) = socket
-                    .send(Message::Text(
-                        serde_json::json!({ "type": "error", "message": e.to_string() })
-                            .to_string(),
-                    ))
-                    .await
-                {
+                if let Err(send_err) = socket.send(Message::Text(ws_error_frame(&e))).await {
                     log::warn!("Failed to send observe error to client: {send_err}");
                 }
                 break;
@@ -83,13 +93,7 @@ pub(super) async fn handle_agent_ws_stream(
             match agent::decide_next_action(&observation, &params.goal, None, &llm_config).await {
                 Ok(a) => a,
                 Err(e) => {
-                    if let Err(send_err) = socket
-                        .send(Message::Text(
-                            serde_json::json!({ "type": "error", "message": e.to_string() })
-                                .to_string(),
-                        ))
-                        .await
-                    {
+                    if let Err(send_err) = socket.send(Message::Text(ws_error_frame(&e))).await {
                         log::warn!("Failed to send decide error to client: {send_err}");
                     }
                     break;
@@ -132,7 +136,7 @@ pub(super) async fn handle_agent_ws_stream(
                 if let Err(e) = agent::execute_action(&session_arc, &action.action).await {
                     if let Err(send_err) = socket
                         .send(Message::Text(
-                            serde_json::json!({ "type": "action_error", "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e.to_string(), "botbrowser::api::handle_agent_ws_stream", None) }).to_string(),
+                            serde_json::json!({ "type": "action_error", "error": log_and_sanitize_json(&e, CONTEXT, None) }).to_string(),
                         ))
                         .await
                     {
@@ -164,9 +168,10 @@ pub async fn handle_close(
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, String)> {
     let session = get_session(&sessions, &id, &caller).await?;
     session.close().await.map_err(|e| {
-        (
+        log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_agent_ws_stream::handle_close",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Close failed: {e}"),
         )
     })?;
     let mut map = sessions.lock().await;

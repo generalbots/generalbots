@@ -23,9 +23,10 @@ pub async fn handle_agent(
             "steps": steps,
             "total_steps": steps.len()
         }))),
-        Err(e) => Err((
+        Err(e) => Err(log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_agent",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Agent failed: {e}"),
         )),
     }
 }

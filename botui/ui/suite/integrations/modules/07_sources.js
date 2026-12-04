@@ -144,7 +144,7 @@
             : "";
         return '<article class="integrations-source-card">' +
             '<header class="integrations-source-card-header">' +
-            '<span class="integrations-source-icon" aria-hidden="true">' + (server.enabled ? "🟢" : "⚪") + '</span>' +
+            '<span class="integrations-source-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("dot", 12) : "") + '</span>' +
             '<div><h3>' + namespace.escapeHtml(server.name) + '</h3>' +
             '<p class="integrations-cell-subtext">' + namespace.escapeHtml(namespace.titleCase(server.server_type, "Server")) +
             (server.requires_approval ? " · approval required" : "") + '</p></div>' +

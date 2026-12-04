@@ -35,12 +35,12 @@ function initUptimeTooltips() {
                 background: var(--surface);
                 border: 1px solid var(--border);
                 padding: 0.375rem 0.625rem;
-                border-radius: 4px;
+                border-radius: var(--id-radius-sm);
                 font-size: 0.75rem;
                 color: var(--text);
                 pointer-events: none;
                 z-index: var(--z-dropdown);
-                box-shadow: 0 4px 12px color-mix(in srgb, var(--palette-000000) 15%, transparent);
+                box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 15%, transparent);
             `;
             document.body.appendChild(tooltip);
 

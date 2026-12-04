@@ -120,7 +120,7 @@
       h.setAttribute("role", "columnheader");
       h.setAttribute("aria-colindex", String(c + 1));
       h.textContent = colName(c);
-      h.style.cssText = "position:absolute;left:" + this.colXOf(c) + "px;width:" + this.colWidthOf(c) + "px;background:var(--sheet-bg, var(--sheet-bg, var(--id-ink)));color:var(--sheet-muted, var(--sheet-muted, var(--id-gray-400)));text-align:center;line-height:24px;font-size:11px;border-right:1px solid var(--sheet-border, var(--sheet-border, var(--id-ink)));flex-shrink:0;box-sizing:border-box;";
+      h.style.cssText = "position:absolute;left:" + this.colXOf(c) + "px;width:" + this.colWidthOf(c) + "px;background:var(--sheet-bg, var(--sheet-bg, var(--id-ink)));color:var(--sheet-muted, var(--sheet-muted, var(--id-gray-400)));text-align:center;line-height:24px;font-size: var(--id-text-xs);border-right:1px solid var(--sheet-border, var(--sheet-border, var(--id-ink)));flex-shrink:0;box-sizing:border-box;";
       this.headerRow.appendChild(h);
     }
     this.headerColPool = [];
@@ -139,7 +139,7 @@
       node.setAttribute("role", "gridcell");
       node.contentEditable = "false";
       node.tabIndex = -1;
-      node.style.cssText = "position:absolute;background:var(--sheet-bg, var(--sheet-bg, var(--id-ink)));color:var(--sheet-fg, var(--sheet-fg, var(--id-gray-100)));border-right:1px solid var(--sheet-border, var(--sheet-border, var(--id-ink)));border-bottom:1px solid var(--sheet-border, var(--sheet-border, var(--id-ink)));padding:2px 4px;font-size:12px;overflow:hidden;outline:none;box-sizing:border-box;cursor:pointer;";
+      node.style.cssText = "position:absolute;background:var(--sheet-bg, var(--sheet-bg, var(--id-ink)));color:var(--sheet-fg, var(--sheet-fg, var(--id-gray-100)));border-right:1px solid var(--sheet-border, var(--sheet-border, var(--id-ink)));border-bottom:1px solid var(--sheet-border, var(--sheet-border, var(--id-ink)));padding:2px 4px;font-size: var(--id-text-xs);overflow:hidden;outline:none;box-sizing:border-box;cursor:pointer;";
       node.addEventListener("pointerdown", this.onCellMouseDown.bind(this));
       node.addEventListener("dblclick", this.onCellDblClick.bind(this));
       node.addEventListener("blur", this.onCellBlur.bind(this));

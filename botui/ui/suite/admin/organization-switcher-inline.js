@@ -76,7 +76,7 @@
                 if (this.organizations.length === 0) {
                     list.innerHTML = `
                         <div class="org-empty">
-                            <div class="org-empty-icon">⚠️</div>
+                            <div class="org-empty-icon" aria-hidden="true">${(window.GBIcons ? window.GBIcons.html("alert", 28) : "")}</div>
                             <p>Unable to load organizations</p>
                         </div>
                     `;
@@ -98,7 +98,7 @@
                 if (orgs.length === 0) {
                     list.innerHTML = `
                         <div class="org-empty">
-                            <div class="org-empty-icon">🏢</div>
+                            <div class="org-empty-icon" aria-hidden="true">${(window.GBIcons ? window.GBIcons.html("building", 28) : "")}</div>
                             <p>No organizations found</p>
                         </div>
                     `;

@@ -34,7 +34,7 @@ table.datamap,
 .install-step-item .install-step-dur,
 .install-step-item .install-step-check,
 .install-col-output .log-count { font-size: var(--id-text-base); }
-pre.log { font-size: 12.5px; }
+pre.log { font-size: var(--id-text-sm); }
 
 /* == Step 1: the welcome copy reads like the app's body text ============ */
 .welcome-text { max-width: 62ch; margin: 0 0 var(--id-space-5); }

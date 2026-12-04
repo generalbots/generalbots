@@ -16,7 +16,8 @@ use axum::{
 pub(crate) const DAV_HEADER: &str = "1, 2, 3, calendar-access";
 
 /// Methods every DAV resource answers.
-pub(crate) const ALLOW_HEADER: &str = "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT";
+pub(crate) const ALLOW_HEADER: &str =
+    "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, REPORT";
 
 /// Realm shown in the credential prompt of a calendar client.
 const CALENDAR_REALM: &str = "GeneralBots Calendar";

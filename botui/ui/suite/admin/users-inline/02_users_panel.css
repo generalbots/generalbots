@@ -26,7 +26,7 @@
 }
 
 .panel-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -43,7 +43,7 @@
     border: none;
     background: none;
     color: var(--text-secondary);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     cursor: pointer;
     border-bottom: 2px solid transparent;
     transition: all 0.2s;
@@ -55,8 +55,8 @@
 }
 
 .tab-btn.active {
-    color: var(--primary);
-    border-bottom-color: var(--primary);
+    color: var(--id-accent-text);
+    border-bottom-color: var(--id-accent);
 }
 
 .panel-content {
@@ -69,9 +69,9 @@
 .modal {
     padding: 0;
     border: none;
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     background: var(--surface);
-    box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--palette-000000) 25%, transparent);
+    box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 25%, transparent);
     max-width: 560px;
     width: 90%;
 }
@@ -81,7 +81,7 @@
 }
 
 .modal::backdrop {
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
 }
 
 .modal-header {
@@ -93,7 +93,7 @@
 }
 
 .modal-header h2 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -104,12 +104,12 @@
 }
 
 .warning-icon {
-    color: var(--palette-f59e0b);
+    color: var(--id-warn-text);
     margin-bottom: 16px;
 }
 
 .warning-text {
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text-secondary);
 }
 
@@ -129,13 +129,13 @@
 
 .form-group label {
     display: block;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     margin-bottom: 8px;
 }
 
 .form-group label .required {
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .form-group input,
@@ -143,17 +143,17 @@
     width: 100%;
     padding: 10px 14px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg);
     color: var(--text);
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     box-sizing: border-box;
 }
 
 .form-group input:focus,
 .form-group select:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .checkbox-label {
@@ -161,7 +161,7 @@
     align-items: center;
     gap: 8px;
     cursor: pointer;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
 }
 
 .checkbox-label input {
@@ -175,7 +175,7 @@
     padding: 16px 24px;
     border-top: 1px solid var(--border);
     background: var(--surface-hover);
-    border-radius: 0 0 16px 16px;
+    border-radius: 0 0 var(--id-radius-panel) var(--id-radius-panel);
 }
 
 .close-btn {
@@ -184,7 +184,7 @@
     padding: 8px;
     cursor: pointer;
     color: var(--text-secondary);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
 }
 
 .close-btn:hover {
@@ -199,8 +199,8 @@
     background: var(--surface);
     color: var(--text);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
 }
@@ -211,17 +211,17 @@
 
 .btn-danger {
     padding: 10px 20px;
-    background: var(--palette-ef4444);
+    background: var(--id-danger-icon);
     color: white;
     border: none;
-    border-radius: 8px;
-    font-size: var(--text-sm);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
     cursor: pointer;
 }
 
 .btn-danger:hover {
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
 }
 
 @media (prefers-reduced-motion: reduce) {

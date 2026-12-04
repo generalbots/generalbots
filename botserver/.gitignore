@@ -15,3 +15,5 @@ docs/book
 botserver-installers
 .git-rewrite
 vault-unseal-keys
+# A source module may legitimately be named `targets.rs` (protection/, #3171 batch).
+!**/protection/targets.rs

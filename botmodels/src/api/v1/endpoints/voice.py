@@ -7,12 +7,11 @@ receives a JSON error frame and closes gracefully.
 """
 
 import asyncio
-import hmac
 import json
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from ....core.config import settings
+from ...dependencies import is_valid_api_key
 from ....services.realtime import (
     ENERGY_GATE,
     SILENCE_THRESHOLD_MS,
@@ -75,13 +74,11 @@ async def _authorize(socket: WebSocket) -> bool:
     Policy violation, not an internal error, hence 1008 rather than 1011.
     """
     candidate = _key_from_query(socket)
-    expected = settings.api_key
 
-    if candidate is None:
-        await socket.close(code=1008, reason="Missing API key")
-        return False
-
-    if not hmac.compare_digest(candidate.encode("utf-8"), expected.encode("utf-8")):
+    # One validation point for HTTP and WebSocket auth (GHSA-vgpv): an empty,
+    # short or placeholder configured key rejects every candidate, including a
+    # missing one. A local comparison here could drift from that policy.
+    if not is_valid_api_key(candidate):
         await socket.close(code=1008, reason="Invalid API key")
         return False
 

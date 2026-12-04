@@ -8,19 +8,21 @@
 //! Refusals are sanitized client messages (no internal paths, no engine
 //! detail); a rejected still image never reaches the disk.
 
-use axum::extract::{Path, State};
+use axum::extract::{Extension, Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
 
+use botsecurity_auth::auth_api::types::AuthenticatedUser;
 use uuid::Uuid;
 
 use botsecurity_core::content_disposition::attachment_disposition;
 use botsecurity_core::upload_policy::{self, UploadClass};
 
-use crate::engine::VideoEngine;
 use crate::engine::image_to_video::{ImageToVideoSubmitError, ValidatedStillImage};
+use crate::engine::scope_for;
 use crate::engine::templates;
+use crate::engine::VideoEngine;
 use crate::requests::*;
 use crate::responses::*;
 use crate::routes::AppState;
@@ -50,6 +52,7 @@ struct UploadedImage {
 /// pending run so the caller can poll it or watch the progress WebSocket.
 pub async fn create_image_to_video(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     headers: HeaderMap,
     mut multipart: axum::extract::Multipart,
 ) -> Response {
@@ -58,12 +61,17 @@ pub async fn create_image_to_video(
         return upload_policy::rejection_json(&error, &headers).into_response();
     }
 
+    // The tenant is the verified caller, never a multipart field: a body can
+    // not choose another organization or bot (GHSA-rp5g-2pq5-ghh7).
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection.into_response(),
+    };
+
     let mut template_id = String::new();
     let mut prompt = String::new();
     let mut duration_text = String::new();
     let mut project_text = String::new();
-    let mut bot_text = String::new();
-    let mut organization_text = String::new();
     let mut name_text = String::new();
     let mut image: Option<UploadedImage> = None;
 
@@ -90,8 +98,6 @@ pub async fn create_image_to_video(
             "prompt" => prompt = as_text(&bytes),
             "duration_ms" => duration_text = as_text(&bytes),
             "project_id" => project_text = as_text(&bytes),
-            "bot_id" => bot_text = as_text(&bytes),
-            "organization_id" => organization_text = as_text(&bytes),
             "name" => name_text = as_text(&bytes),
             "image" => {
                 image = Some(UploadedImage {
@@ -100,6 +106,8 @@ pub async fn create_image_to_video(
                     bytes: bytes.to_vec(),
                 })
             }
+            // `bot_id` / `organization_id` are deliberately ignored: the
+            // tenant comes from the verified scope above.
             _ => {}
         }
     }
@@ -139,14 +147,6 @@ pub async fn create_image_to_video(
             Ok(value) => value,
             Err(message) => return bad_request(&message),
         },
-        bot_id: match parse_optional_uuid(&bot_text, "bot_id") {
-            Ok(value) => value,
-            Err(message) => return bad_request(&message),
-        },
-        organization_id: match parse_optional_uuid(&organization_text, "organization_id") {
-            Ok(value) => value,
-            Err(message) => return bad_request(&message),
-        },
         name: Some(name_text),
     };
     let prompt_blank = request
@@ -176,7 +176,7 @@ pub async fn create_image_to_video(
     };
 
     match engine
-        .submit_image_to_video(&request, &still, state.cache.as_ref())
+        .submit_image_to_video(&scope, &request, &still, state.cache.as_ref())
         .await
     {
         Ok(submission) => {
@@ -219,9 +219,23 @@ pub async fn create_image_to_video(
 /// template, prompt, model, cost and duration.
 pub async fn get_image_to_video_run(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(export_id): Path<Uuid>,
 ) -> Response {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection.into_response(),
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    match engine.owned_project_of_export(&scope, export_id).await {
+        Ok(_) => {}
+        Err(diesel::result::Error::NotFound) => return not_found("Render run"),
+        Err(e) => {
+            log::error!("image-to-video run authorization failed for {export_id}: {e}");
+            return internal_error();
+        }
+    }
+
     match engine.get_image_to_video_run(export_id).await {
         Ok(run) => (StatusCode::OK, axum::Json(serde_json::json!(run))).into_response(),
         Err(diesel::result::Error::NotFound) => (
@@ -241,9 +255,24 @@ pub async fn get_image_to_video_run(
 /// Streams the rendered clip as an attachment.
 pub async fn download_export(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(export_id): Path<Uuid>,
 ) -> Response {
+    let scope = match scope_for(&user) {
+        Ok(scope) => scope,
+        Err(rejection) => return rejection.into_response(),
+    };
     let engine = VideoEngine::new(state.conn.clone());
+    // Owner check before the file name is built or the clip is read.
+    match engine.owned_project_of_export(&scope, export_id).await {
+        Ok(_) => {}
+        Err(diesel::result::Error::NotFound) => return not_found("Render run"),
+        Err(e) => {
+            log::error!("Render download authorization failed for {export_id}: {e}");
+            return internal_error();
+        }
+    }
+
     let export = match engine.get_export_status(export_id).await {
         Ok(export) => export,
         Err(diesel::result::Error::NotFound) => {

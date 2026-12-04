@@ -76,7 +76,7 @@ function memCardHtml(item) {
     html += '<span class="mem-kind-badge">' + memEsc(item.kind) + "</span>";
     html += '<button type="button" class="mem-pin-btn' + (item.pinned ? " pinned" : "") +
         '" data-mem-pin="' + memEsc(item.id) + '" aria-pressed="' + (!!item.pinned) +
-        '" aria-label="' + (item.pinned ? "Unpin memory" : "Pin memory") + '">' + (item.pinned ? "★" : "☆") + "</button>";
+        '" aria-label="' + (item.pinned ? "Unpin memory" : "Pin memory") + '">' + (item.pinned ? (window.GBIcons ? window.GBIcons.html("star", 14) : "") : (window.GBIcons ? window.GBIcons.html("starOff", 14) : "")) + "</button>";
     html += "</div>";
     html += '<div class="mem-content">' + memEsc(item.content) + "</div>";
     html += '<div class="mem-meta"><span>' + confidence + "%</span>" +

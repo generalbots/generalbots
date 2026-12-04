@@ -19,18 +19,18 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
     color: var(--text-primary);
 }
 
 .section-icon {
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
 }
 
 .courses-count {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     color: var(--text-secondary);
 }
 
@@ -63,7 +63,7 @@
 .course-card {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     overflow: hidden;
     cursor: pointer;
     transition: all 0.3s ease;
@@ -71,7 +71,7 @@
 
 .course-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 12%, transparent);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 12%, transparent);
 }
 
 .course-thumbnail {
@@ -99,11 +99,11 @@
     top: 12px;
     left: 12px;
     padding: 4px 10px;
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
     color: white;
     font-size: var(--text-2xs);
     font-weight: 600;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
 }
 
 .course-progress-badge {
@@ -111,11 +111,11 @@
     top: 12px;
     right: 12px;
     padding: 4px 10px;
-    background: color-mix(in srgb, var(--palette-000000) 60%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 60%, transparent);
     color: white;
     font-size: var(--text-2xs);
     font-weight: 600;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
 }
 
 .course-content {
@@ -123,7 +123,7 @@
 }
 
 .course-title {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 600;
     margin: 0 0 8px 0;
     color: var(--text-primary);
@@ -161,7 +161,7 @@
 
 .progress-fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--primary-color), var(--palette-10b981));
+    background: linear-gradient(90deg, var(--primary-color), var(--id-accent));
     border-radius: 3px;
     transition: width 0.3s ease;
 }
@@ -187,7 +187,7 @@
     padding: 16px;
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     cursor: pointer;
     transition: all 0.2s ease;
 }
@@ -200,14 +200,14 @@
     width: 80px;
     height: 60px;
     background: linear-gradient(135deg, var(--primary-color), var(--primary-color-dark));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
 .course-list-thumbnail .placeholder-icon {
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     opacity: 0.5;
 }
 
@@ -217,7 +217,7 @@
 }
 
 .course-list-info h4 {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     margin: 0 0 4px 0;
     color: var(--text-primary);
@@ -251,29 +251,29 @@
     padding: 16px;
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     transition: all 0.2s ease;
 }
 
 .mandatory-item.overdue {
-    border-color: var(--palette-dc2626);
-    background: var(--palette-fef2f2);
+    border-color: var(--id-danger-line);
+    background: var(--id-paper);
 }
 
 .mandatory-item.urgent {
-    border-color: var(--palette-f59e0b);
-    background: var(--palette-fffbeb);
+    border-color: var(--id-warn);
+    background: var(--id-fill);
 }
 
 .mandatory-icon {
     width: 48px;
     height: 48px;
     background: var(--bg-tertiary);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
 }
 
 .mandatory-info {
@@ -281,7 +281,7 @@
 }
 
 .mandatory-info h4 {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     margin: 0 0 4px 0;
     color: var(--text-primary);
@@ -295,12 +295,12 @@
 }
 
 .mandatory-due.overdue {
-    color: var(--palette-dc2626);
+    color: var(--id-danger-text);
     font-weight: 600;
 }
 
 .mandatory-due.urgent {
-    color: var(--palette-f59e0b);
+    color: var(--id-warn-text);
     font-weight: 600;
 }
 
@@ -314,7 +314,7 @@
 .certificate-card {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 20px;
     cursor: pointer;
     transition: all 0.2s ease;
@@ -322,7 +322,7 @@
 
 .certificate-card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
 }
 
 .certificate-card-header {
@@ -338,7 +338,7 @@
 
 .certificate-card-header h4 {
     flex: 1;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
     margin: 0;
     color: var(--text-primary);
@@ -351,7 +351,7 @@
 }
 
 .certificate-card-body .cert-score {
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     font-weight: 700;
     color: var(--primary-color);
 }
@@ -376,7 +376,7 @@
     left: 0;
     right: 0;
     bottom: 0;
-    background: color-mix(in srgb, var(--palette-000000) 50%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 50%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -390,7 +390,7 @@
 
 .modal-content {
     background: var(--bg-primary);
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     max-width: 600px;
     width: 100%;
     max-height: 90vh;
@@ -417,7 +417,7 @@
 }
 
 .modal-header h3 {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
     color: var(--text-primary);

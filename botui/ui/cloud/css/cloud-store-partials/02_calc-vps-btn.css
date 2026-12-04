@@ -18,7 +18,7 @@
   display: inline-block;
   margin-top: .35rem;
   padding: .12rem .5rem;
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
   background: var(--accent2, var(--palette-00d4aa));
   color: var(--palette-052e1c);
   font-size: .6rem;
@@ -91,7 +91,7 @@
   font-size: .72rem;
   font-weight: 600;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   background: var(--card);
   color: var(--muted);
   cursor: pointer;
@@ -126,7 +126,7 @@
 /* Comparison box */
 .calc-compare {
   background: var(--bg3);
-  border-radius: 10px;
+  border-radius: var(--id-radius-sm);
   padding: .9rem 1.15rem;
   margin-bottom: .75rem;
 }
@@ -181,7 +181,7 @@
   padding: .5rem .75rem;
   background: color-mix(in srgb, var(--palette-ec4899) 8%, transparent);
   border: 1px solid color-mix(in srgb, var(--palette-ec4899) 20%, transparent);
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   margin-bottom: 1rem;
 }
 
@@ -196,7 +196,7 @@
 .calc-llm-card {
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--id-radius-sm);
   padding: .85rem .65rem;
   cursor: pointer;
   text-align: center;
@@ -256,7 +256,7 @@
   font-size: .68rem;
   font-weight: 600;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: var(--bg3);
   color: var(--muted);
   cursor: pointer;
@@ -339,7 +339,7 @@
   background: var(--accent);
   color: var(--id-surface-solid);
   border: none;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   text-decoration: none;
   cursor: pointer;
   font-family: inherit;

@@ -62,25 +62,27 @@ impl AuthProvider for ApiKeyAuthProvider {
         let key_hash = Self::hash_key(api_key);
         let keys = self.valid_keys.read().await;
 
-        if let Some(info) = keys.get(&key_hash) {
-            let mut user = AuthenticatedUser::new(info.user_id, info.username.clone())
-                .with_roles(info.roles.clone());
+        // Fail closed (GHSA-jvq2): an unknown key is never an identity. The
+        // previous fallback minted an `api-client` service principal for any
+        // value of at least 16 bytes, which unlocked every RBAC-anonymous
+        // route (chat, task fragments) without a real credential.
+        match keys.get(&key_hash) {
+            Some(info) => {
+                let mut user = AuthenticatedUser::new(info.user_id, info.username.clone())
+                    .with_roles(info.roles.clone());
 
-            if let Some(org_id) = info.organization_id {
-                user = user.with_organization(org_id);
+                if let Some(org_id) = info.organization_id {
+                    user = user.with_organization(org_id);
+                }
+
+                for scope in &info.scopes {
+                    user = user.with_metadata("scope", scope);
+                }
+
+                Ok(user)
             }
-
-            for scope in &info.scopes {
-                user = user.with_metadata("scope", scope);
-            }
-
-            return Ok(user);
+            None => Err(AuthError::InvalidApiKey),
         }
-
-        let user = AuthenticatedUser::service("api-client")
-            .with_metadata("api_key_prefix", botlib::text::truncate_at_char_boundary(api_key, 8));
-
-        Ok(user)
     }
 
     fn supports_token_type(&self, _token: &str) -> bool {

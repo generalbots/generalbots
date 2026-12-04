@@ -164,7 +164,7 @@ pub(super) fn wire_element(payload: &serde_json::Value) -> Option<SlideElement> 
                 datasets.push(ChartDataset {
                     label: "Series 1".to_string(),
                     data: vec![1.0, 2.0, 3.0],
-                    color: "#3b82f6".to_string(),
+                    color: crate::identity::DEFAULT_ACCENT.to_string(),
                 });
             }
             if labels.is_empty() {

@@ -163,7 +163,7 @@
   font-size: .72rem;
   background: var(--bg3);
   border: 1px solid var(--border);
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
   padding: .25rem .7rem;
   color: var(--text);
   white-space: nowrap;
@@ -199,7 +199,7 @@
   font-size: .68rem;
   font-weight: 700;
   padding: .2rem .6rem;
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
   text-transform: uppercase;
   letter-spacing: .03em;
 }
@@ -253,7 +253,7 @@
   align-items: center;
   gap: 6px;
   padding: 4px 12px;
-  border-radius: 99px;
+  border-radius: var(--id-radius-pill);
   font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -369,7 +369,7 @@
 .mgmt-payment-card-icon {
   width: 44px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: var(--bg3);
   display: flex;
   align-items: center;

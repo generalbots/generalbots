@@ -30,8 +30,8 @@ function projectInfoHtml(p) {
         ["Updated", p.updated_at ? gbFormatDateTime(new Date(p.updated_at)) : "—"],
     ];
     return (
-        '<div style="padding:14px 16px;font-size:12px;color:var(--text,var(--id-gray-100));min-width:360px;max-width:520px">' +
-        '<div style="font-weight:800;font-size:13px;margin-bottom:10px;border-bottom:1px solid var(--border,var(--id-ink));padding-bottom:8px"><span style="display:inline-flex;vertical-align:-2px;margin-right:5px" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>' +
+        '<div style="padding:14px 16px;font-size: var(--id-text-xs);color:var(--text,var(--id-gray-100));min-width:360px;max-width:520px">' +
+        '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:10px;border-bottom:1px solid var(--border,var(--id-ink));padding-bottom:8px"><span style="display:inline-flex;vertical-align:-2px;margin-right:5px" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>' +
         esc(name) +
         "</div>" +
         '<div id="vibe-pi-tokens" style="margin-bottom:4px">' +
@@ -55,7 +55,7 @@ function projectInfoHtml(p) {
             })
             .join("") +
         '<div id="vibe-pi-history" style="margin-top:10px">' +
-        '<div style="font-weight:800;font-size:12px;margin-bottom:6px">🗂 Run history</div>' +
+        '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:6px">🗂 Run history</div>' +
         '<div id="vibe-pi-runs" style="max-height:180px;overflow-y:auto;border:1px solid var(--border,var(--id-ink));border-radius:6px">' +
         '<div class="vibe-empty" style="padding:10px">Loading history…</div></div></div>' +
         '<div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end">' +
@@ -207,7 +207,7 @@ function showProjectInfo(p) {
     float.className = "vibe-dialog vibe-dialog-float vibe-dialog-host-project";
     float.style.cssText =
         "position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:var(--z-system);background:var(--gb-surface,var(--id-ink));" +
-        "border:1px solid var(--gb-border,var(--id-ink));border-radius:10px;box-shadow:0 12px 40px color-mix(in srgb, var(--id-ink) 40%, transparent);";
+        "border:1px solid var(--gb-border,var(--id-ink));border-radius: var(--id-radius-sm);box-shadow:0 12px 40px color-mix(in srgb, var(--id-ink) 40%, transparent);";
     renderProjectInfoHost(float, target, function () { float.remove(); });
     document.body.appendChild(float);
 }

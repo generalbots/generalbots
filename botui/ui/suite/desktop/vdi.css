@@ -1,17 +1,17 @@
 @import "vdi-extras.css";
 
 :root {
-    --vdi-primary: var(--palette-3b82f6);
-    --vdi-primary-hover: var(--palette-2563eb);
-    --vdi-accent: var(--palette-10b981);
-    --vdi-danger: var(--palette-ef4444);
-    --vdi-warning: var(--palette-f59e0b);
-    --vdi-bg: var(--palette-0f172a);
-    --vdi-bg-card: var(--palette-1e293b);
-    --vdi-bg-hover: var(--palette-334155);
-    --vdi-text: var(--palette-f1f5f9);
-    --vdi-text-muted: var(--palette-94a3b8);
-    --vdi-border: var(--palette-334155);
+    --vdi-primary: var(--id-accent);
+    --vdi-primary-hover: var(--id-accent-hover);
+    --vdi-accent: var(--id-accent);
+    --vdi-danger: var(--id-danger);
+    --vdi-warning: var(--id-warn);
+    --vdi-bg: var(--id-paper);
+    --vdi-bg-card: var(--id-surface-solid);
+    --vdi-bg-hover: var(--id-fill);
+    --vdi-text: var(--id-ink);
+    --vdi-text-muted: var(--id-muted);
+    --vdi-border: var(--id-line);
     --vdi-radius: 8px;
 }
 
@@ -42,7 +42,7 @@
 }
 
 .vdi-title {
-    font-size: var(--text-lg);
+    font-size: var(--id-text-lg);
     font-weight: 600;
     margin: 0;
 }
@@ -62,7 +62,7 @@
     font-size: var(--text-2xs);
     padding: 4px 10px;
     background: var(--vdi-bg);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     color: var(--vdi-accent);
     border: 1px solid var(--vdi-border);
 }
@@ -106,7 +106,7 @@
 }
 
 .vdi-connections-header h2 {
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     font-weight: 500;
     margin: 0;
 }
@@ -114,7 +114,7 @@
 .badge {
     font-size: var(--text-2xs);
     padding: 2px 8px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     background: var(--vdi-bg);
     color: var(--vdi-text-muted);
 }
@@ -147,14 +147,14 @@
 }
 
 .connection-card-name {
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
 }
 
 .connection-card-protocol {
     font-size: var(--text-2xs);
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     background: var(--vdi-primary);
     color: white;
     text-transform: uppercase;
@@ -200,7 +200,7 @@
     inset: 0;
     display: flex;
     flex-direction: column;
-    background: var(--palette-000000);
+    background: var(--id-paper);
 }
 
 .vdi-canvas.hidden {
@@ -227,22 +227,22 @@
 .status-badge {
     font-size: var(--text-2xs);
     padding: 3px 10px;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     font-weight: 500;
 }
 
 .status-connecting {
-    background: color-mix(in srgb, var(--palette-f59e0b) 20%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 20%, transparent);
     color: var(--vdi-warning);
 }
 
 .status-connected {
-    background: color-mix(in srgb, var(--palette-10b981) 20%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 20%, transparent);
     color: var(--vdi-accent);
 }
 
 .status-disconnected {
-    background: color-mix(in srgb, var(--palette-ef4444) 20%, transparent);
+    background: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
     color: var(--vdi-danger);
 }
 
@@ -294,7 +294,7 @@
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: color-mix(in srgb, var(--palette-000000) 60%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 60%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -325,14 +325,14 @@
 
 .modal-header h3 {
     margin: 0;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
 }
 
 .btn-close {
     background: none;
     border: none;
     color: var(--vdi-text-muted);
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     cursor: pointer;
     padding: 0 4px;
 }
@@ -381,23 +381,23 @@
 .toast {
     padding: 10px 16px;
     border-radius: var(--vdi-radius);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     animation: slideIn 0.3s ease;
     max-width: 360px;
 }
 
 .toast-success {
-    background: color-mix(in srgb, var(--palette-10b981) 90%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 90%, transparent);
     color: white;
 }
 
 .toast-error {
-    background: color-mix(in srgb, var(--palette-ef4444) 90%, transparent);
+    background: color-mix(in srgb, var(--id-danger-icon) 90%, transparent);
     color: white;
 }
 
 .toast-info {
-    background: color-mix(in srgb, var(--palette-3b82f6) 90%, transparent);
+    background: color-mix(in srgb, var(--id-accent) 90%, transparent);
     color: white;
 }
 

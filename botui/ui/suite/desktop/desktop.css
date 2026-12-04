@@ -3,8 +3,8 @@
     flex-direction: column;
     height: 100vh;
     height: 100dvh;
-    background: var(--bg-primary, var(--palette-1a1a2e));
-    color: var(--text-primary, var(--palette-e0e0e0));
+    background: var(--bg-primary, var(--id-paper));
+    color: var(--text-primary, var(--id-ink));
 }
 
 .vdi-header {
@@ -12,8 +12,8 @@
     justify-content: space-between;
     align-items: center;
     padding: 0.75rem 1.5rem;
-    background: var(--bg-secondary, var(--palette-16213e));
-    border-bottom: 1px solid var(--border-color, var(--palette-2a2a4a));
+    background: var(--bg-secondary, var(--id-surface-solid));
+    border-bottom: 1px solid var(--border-color, var(--id-line));
 }
 
 .vdi-header h1 {
@@ -23,9 +23,9 @@
 }
 
 .session-badge {
-    background: var(--primary-color, var(--palette-0066cc));
-    color: var(--palette-ffffff);
-    border-radius: 12px;
+    background: var(--primary-color, var(--id-accent));
+    color: var(--id-on-accent);
+    border-radius: var(--id-radius-control);
     padding: 2px 8px;
     font-size: 0.75rem;
     font-weight: 600;
@@ -48,9 +48,9 @@
     gap: 0.5rem;
     margin-bottom: 1.5rem;
     padding: 1rem;
-    background: var(--bg-card, var(--palette-1e1e3a));
-    border-radius: 8px;
-    border: 1px solid var(--border-color, var(--palette-2a2a4a));
+    background: var(--bg-card, var(--id-surface-solid));
+    border-radius: var(--id-radius-sm);
+    border: 1px solid var(--border-color, var(--id-line));
 }
 
 .quick-connect .input-field {
@@ -64,21 +64,21 @@
 }
 
 .connection-card {
-    background: var(--bg-card, var(--palette-1e1e3a));
-    border: 1px solid var(--border-color, var(--palette-2a2a4a));
-    border-radius: 8px;
+    background: var(--bg-card, var(--id-surface-solid));
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-sm);
     padding: 1rem;
     transition: border-color 0.2s;
 }
 
 .connection-card:hover {
-    border-color: var(--primary-color, var(--palette-0066cc));
+    border-color: var(--primary-color, var(--id-accent));
 }
 
 .connection-card.empty-state {
     grid-column: 1 / -1;
     text-align: center;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     padding: 2rem;
 }
 
@@ -98,15 +98,15 @@
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: var(--palette-666666);
+    background: var(--id-fill);
 }
 
-.conn-card-status.online { background: var(--palette-22c55e); }
-.conn-card-status.offline { background: var(--palette-ef4444); }
+.conn-card-status.online { background: var(--id-success); }
+.conn-card-status.offline { background: var(--id-danger-icon); }
 
 .conn-card-details {
     font-size: 0.85rem;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     margin-bottom: 0.75rem;
 }
 
@@ -129,31 +129,31 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.5rem 1rem;
-    background: var(--bg-secondary, var(--palette-16213e));
-    border-bottom: 1px solid var(--border-color, var(--palette-2a2a4a));
+    background: var(--bg-secondary, var(--id-surface-solid));
+    border-bottom: 1px solid var(--border-color, var(--id-line));
 }
 
 .toolbar-btn {
-    background: var(--bg-card, var(--palette-1e1e3a));
-    border: 1px solid var(--border-color, var(--palette-2a2a4a));
-    color: var(--text-primary, var(--palette-e0e0e0));
+    background: var(--bg-card, var(--id-surface-solid));
+    border: 1px solid var(--border-color, var(--id-line));
+    color: var(--text-primary, var(--id-ink));
     padding: 0.4rem 0.75rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     font-size: 0.85rem;
 }
 
 .toolbar-btn:hover {
-    background: var(--primary-color, var(--palette-0066cc));
-    border-color: var(--primary-color, var(--palette-0066cc));
+    background: var(--primary-color, var(--id-accent));
+    border-color: var(--primary-color, var(--id-accent));
 }
 
 .toolbar-select {
-    background: var(--bg-card, var(--palette-1e1e3a));
-    border: 1px solid var(--border-color, var(--palette-2a2a4a));
-    color: var(--text-primary, var(--palette-e0e0e0));
+    background: var(--bg-card, var(--id-surface-solid));
+    border: 1px solid var(--border-color, var(--id-line));
+    color: var(--text-primary, var(--id-ink));
     padding: 0.4rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.85rem;
 }
 
@@ -161,7 +161,7 @@
     flex: 1;
     position: relative;
     overflow: hidden;
-    background: var(--palette-000000);
+    background: var(--id-paper);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -180,7 +180,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: color-mix(in srgb, var(--palette-000000) 70%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 70%, transparent);
     gap: 1rem;
     z-index: 10;
 }
@@ -188,8 +188,8 @@
 .spinner {
     width: 40px;
     height: 40px;
-    border: 3px solid color-mix(in srgb, var(--palette-ffffff) 20%, transparent);
-    border-top-color: var(--primary-color, var(--palette-0066cc));
+    border: 3px solid color-mix(in srgb, var(--id-line) 20%, transparent);
+    border-top-color: var(--primary-color, var(--id-accent));
     border-radius: 50%;
     animation: spin 0.8s linear infinite;
 }
@@ -202,16 +202,16 @@
     display: flex;
     gap: 1.5rem;
     padding: 0.4rem 1rem;
-    background: var(--bg-secondary, var(--palette-16213e));
-    border-top: 1px solid var(--border-color, var(--palette-2a2a4a));
+    background: var(--bg-secondary, var(--id-surface-solid));
+    border-top: 1px solid var(--border-color, var(--id-line));
     font-size: 0.8rem;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: color-mix(in srgb, var(--palette-000000) 60%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 60%, transparent);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -219,9 +219,9 @@
 }
 
 .modal {
-    background: var(--bg-card, var(--palette-1e1e3a));
-    border: 1px solid var(--border-color, var(--palette-2a2a4a));
-    border-radius: 12px;
+    background: var(--bg-card, var(--id-surface-solid));
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-control);
     width: 90%;
     max-width: 500px;
     max-height: 90vh;
@@ -237,7 +237,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem 1.5rem;
-    border-bottom: 1px solid var(--border-color, var(--palette-2a2a4a));
+    border-bottom: 1px solid var(--border-color, var(--id-line));
 }
 
 .modal-header h2 {
@@ -248,7 +248,7 @@
 .modal-close {
     background: none;
     border: none;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     font-size: 1.5rem;
     cursor: pointer;
 }
@@ -262,7 +262,7 @@
     justify-content: flex-end;
     gap: 0.5rem;
     padding: 1rem 1.5rem;
-    border-top: 1px solid var(--border-color, var(--palette-2a2a4a));
+    border-top: 1px solid var(--border-color, var(--id-line));
 }
 
 .form-group {
@@ -279,23 +279,23 @@
 .input-field {
     width: 100%;
     padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border-color, var(--palette-2a2a4a));
-    border-radius: 6px;
-    background: var(--bg-primary, var(--palette-1a1a2e));
-    color: var(--text-primary, var(--palette-e0e0e0));
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-primary, var(--id-paper));
+    color: var(--text-primary, var(--id-ink));
     font-size: 0.9rem;
     box-sizing: border-box;
 }
 
 .input-field:focus {
     outline: none;
-    border-color: var(--primary-color, var(--palette-0066cc));
+    border-color: var(--primary-color, var(--id-accent));
 }
 
 .btn {
     padding: 0.5rem 1rem;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     font-size: 0.9rem;
     font-weight: 500;
@@ -311,60 +311,60 @@
    browser shell use their own --primary-color token; only the colour is
    overridden here — layout, sizing and cursor come from the shared pattern. */
 .btn-primary {
-    background: var(--primary-color, var(--palette-0066cc));
-    color: var(--palette-ffffff);
+    background: var(--primary-color, var(--id-accent));
+    color: var(--id-on-accent);
 }
 
 .btn-primary:hover {
-    background: var(--palette-0052a3);
+    background: var(--id-accent);
 }
 
 .btn-secondary {
-    background: var(--bg-card, var(--palette-1e1e3a));
-    color: var(--text-primary, var(--palette-e0e0e0));
-    border: 1px solid var(--border-color, var(--palette-2a2a4a));
+    background: var(--bg-card, var(--id-surface-solid));
+    color: var(--text-primary, var(--id-ink));
+    border: 1px solid var(--border-color, var(--id-line));
 }
 
 .btn-secondary:hover {
-    background: var(--border-color, var(--palette-2a2a4a));
+    background: var(--border-color, var(--id-line));
 }
 
 .btn-danger {
-    background: var(--palette-ef4444);
-    color: var(--palette-ffffff);
+    background: var(--id-danger-icon);
+    color: var(--id-muted);
 }
 
 .btn-danger:hover {
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
 }
 
 .btn-connect {
-    background: var(--palette-22c55e);
-    color: var(--palette-ffffff);
+    background: var(--id-success);
+    color: var(--id-muted);
     padding: 0.35rem 0.75rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     border: none;
     cursor: pointer;
     font-size: 0.85rem;
 }
 
 .btn-connect:hover {
-    background: var(--palette-16a34a);
+    background: var(--id-success-text);
 }
 
 .btn-remove {
     background: transparent;
-    color: var(--text-secondary, var(--palette-888888));
+    color: var(--text-secondary, var(--id-muted));
     padding: 0.35rem 0.75rem;
-    border-radius: 4px;
-    border: 1px solid var(--border-color, var(--palette-2a2a4a));
+    border-radius: var(--id-radius-sm);
+    border: 1px solid var(--border-color, var(--id-line));
     cursor: pointer;
     font-size: 0.85rem;
 }
 
 .btn-remove:hover {
-    color: var(--palette-ef4444);
-    border-color: var(--palette-ef4444);
+    color: var(--id-danger-text);
+    border-color: var(--id-danger-line);
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

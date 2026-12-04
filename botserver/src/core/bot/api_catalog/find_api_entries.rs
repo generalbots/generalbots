@@ -42,6 +42,12 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
     let mut scored_dc: Vec<(i32, &crate::core::bot::commands_derived::DerivedCommand)> = derived
         .iter()
         .filter(|c| {
+            // #3104 — a platform route is described by its rich catalog entry
+            // (parameters + returned JSON), so the harvested name would only
+            // duplicate it with less information.
+            if platform_route_known(c.method, &c.path) {
+                return false;
+            }
             if endpoint_status(c.method, &c.path) == EndpointStatus::NotImplemented {
                 return false;
             }
@@ -87,6 +93,11 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
     let mut scored_ep: Vec<(i32, &CatalogEndpoint)> = catalog
         .iter()
         .filter_map(|ep| {
+            // #3104 — the importer and the translation workspace answer from
+            // their own tables below, with the parameters and the JSON shape.
+            if platform_route_known(ep.method, ep.path) {
+                return None;
+            }
             if crate::security::user_role::is_admin_only_endpoint(
                 &state.conn,
                 user_id,
@@ -130,6 +141,14 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
     // filter is the same one every other entry uses.
     out.extend(
         migration_matches(state, user_id, &role, query)
+            .into_iter()
+            .take(6),
+    );
+    // #3104 — the translation workspace, declared the same way: a conversation
+    // can detect a language, create a draft, translate it, approve it and read
+    // the budget without the browser.
+    out.extend(
+        translation_matches(state, user_id, &role, query)
             .into_iter()
             .take(6),
     );

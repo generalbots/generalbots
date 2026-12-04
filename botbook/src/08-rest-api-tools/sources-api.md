@@ -1,793 +1,284 @@
 # Sources API 🟡 BETA
 
-> **Unified interface for managing knowledge bases, MCP integrations, and browsing available resources.**
-
----
-
-## Base URL
-
-```
-/api/ui/sources
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
-
-## Knowledge Base (KB) Endpoints
-
-### List Knowledge Bases
-
-**`GET /api/ui/sources/kb/`**
-
-Returns all knowledge base configurations for the authenticated bot.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "kb-001",
-    "name": "Product Manual",
-    "description": "Complete product documentation",
-    "documentCount": 42,
-    "chunkCount": 310,
-    "created_at": "2026-01-15T10:30:00Z",
-    "updated_at": "2026-05-20T14:22:00Z"
-  }
-]
-```
-
----
-
-### Create Knowledge Base
-
-**`POST /api/ui/sources/kb/`**
-
-Creates a new knowledge base bucket for the bot.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Human-readable KB name |
-| `description` | string | No | Description of the KB purpose |
-| `chunkSize` | integer | No | Token chunk size (default: 512) |
-| `chunkOverlap` | integer | No | Overlap between chunks (default: 50) |
-
-**Request:**
-
-```json
-{
-  "name": "Support FAQ",
-  "description": "Frequently asked questions from support tickets",
-  "chunkSize": 512,
-  "chunkOverlap": 50
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "kb-faq-001",
-  "name": "Support FAQ",
-  "description": "Frequently asked questions from support tickets",
-  "documentCount": 0,
-  "chunkCount": 0,
-  "created_at": "2026-06-04T12:00:00Z"
-}
-```
-
----
-
-### Query Knowledge Base
-
-**`POST /api/ui/sources/kb/query`**
-
-Searches a KB with semantic similarity and returns relevant chunks for LLM context injection.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `kbId` | string | Yes | Knowledge base identifier |
-| `query` | string | Yes | Natural language query |
-| `topK` | integer | No | Max results to return (default: 5) |
-| `threshold` | number | No | Min similarity score 0.0–1.0 (default: 0.7) |
-
-**Request:**
-
-```json
-{
-  "kbId": "kb-001",
-  "query": "How do I reset the admin password?",
-  "topK": 3,
-  "threshold": 0.75
-}
-```
-
-**Response:**
-
-```json
-{
-  "results": [
-    {
-      "chunkId": "chunk-101",
-      "documentId": "doc-12",
-      "content": "To reset the admin password, navigate to Settings > Security > Password Reset...",
-      "score": 0.94,
-      "metadata": {
-        "source": "admin-guide.pdf",
-        "page": 14
-      }
-    }
-  ],
-  "queryTimeMs": 42
-}
-```
-
----
-
-### Reindex Knowledge Base
-
-**`POST /api/ui/sources/kb/reindex`**
-
-Triggers a full reindex of all documents in a KB. Useful after bulk uploads or schema changes.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `kbId` | string | Yes | Knowledge base identifier |
-
-**Request:**
-
-```json
-{
-  "kbId": "kb-001"
-}
-```
-
-**Response:**
-
-```json
-{
-  "status": "reindex_started",
-  "kbId": "kb-001",
-  "estimatedChunks": 310
-}
-```
-
----
-
-### Get Knowledge Base Stats
-
-**`GET /api/ui/sources/kb/stats`**
-
-Returns aggregate statistics for a knowledge base.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `kbId` | string | Yes | Knowledge base identifier (query param) |
-
-**Request:**
-
-```
-GET /api/ui/sources/kb/stats?kbId=kb-001
-```
-
-**Response:**
-
-```json
-{
-  "kbId": "kb-001",
-  "name": "Product Manual",
-  "documentCount": 42,
-  "chunkCount": 310,
-  "totalTokens": 158720,
-  "avgChunkTokens": 512,
-  "lastIndexed": "2026-05-20T14:22:00Z",
-  "vectorStoreSizeBytes": 26214400
-}
-```
-
----
-
-### Delete Knowledge Base
-
-**`DELETE /api/ui/sources/kb/:id`**
-
-Permanently removes a knowledge base and all its documents and vectors.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | KB identifier (path param) |
-
-**Request:**
-
-```
-DELETE /api/ui/sources/kb/kb-001
-```
-
-**Response:**
-
-```json
-{
-  "deleted": true,
-  "id": "kb-001"
-}
-```
-
----
-
-## MCP (Model Context Protocol) Endpoints
-
-### Scan MCP Servers
-
-**`POST /api/ui/sources/mcp/scan`**
-
-Scans configured MCP servers and discovers available tools.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `urls` | string[] | No | Specific server URLs to scan (empty = all configured) |
-
-**Request:**
-
-```json
-{
-  "urls": ["http://localhost:8082", "http://10.0.0.5:9000"]
-}
-```
-
-**Response:**
-
-```json
-{
-  "scanned": 2,
-  "discoveredTools": 18,
-  "servers": [
-    {
-      "url": "http://localhost:8082",
-      "name": "local-tools",
-      "toolCount": 12,
-      "status": "healthy"
-    },
-    {
-      "url": "http://10.0.0.5:9000",
-      "name": "data-service",
-      "toolCount": 6,
-      "status": "healthy"
-    }
-  ]
-}
-```
-
----
-
-### List MCP Examples
-
-**`GET /api/ui/sources/mcp/examples`**
-
-Returns example MCP server configurations and usage patterns.
-
-**Response:**
-
-```json
-[
-  {
-    "name": "Filesystem Server",
-    "url": "http://localhost:8082",
-    "description": "Local filesystem access for reading/writing files",
-    "tools": ["read_file", "write_file", "list_directory"]
-  },
-  {
-    "name": "Database Server",
-    "url": "http://localhost:8083",
-    "description": "PostgreSQL query execution and schema inspection",
-    "tools": ["query", "list_tables", "describe_table"]
-  }
-]
-```
-
----
-
-### List All MCP Tools
-
-**`GET /api/ui/sources/mcp/tools`**
-
-Returns a flat list of all tools discovered across all MCP servers.
-
-**Response:**
-
-```json
-[
-  {
-    "server": "local-tools",
-    "name": "read_file",
-    "description": "Read contents of a file",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "path": { "type": "string", "description": "File path" }
-      },
-      "required": ["path"]
-    }
-  },
-  {
-    "server": "data-service",
-    "name": "query",
-    "description": "Execute a SQL query",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "sql": { "type": "string", "description": "SQL statement" }
-      },
-      "required": ["sql"]
-    }
-  }
-]
-```
-
----
-
-### Test MCP Server
-
-**`POST /api/ui/sources/mcp/:name/test`**
-
-Tests connectivity and tool availability for a specific MCP server.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | MCP server name (path param) |
-
-**Request:**
-
-```
-POST /api/ui/sources/mcp/local-tools/test
-```
-
-**Response:**
-
-```json
-{
-  "server": "local-tools",
-  "status": "healthy",
-  "latencyMs": 12,
-  "toolCount": 12,
-  "version": "1.0.3"
-}
-```
-
----
-
-### Get MCP Server Tools
-
-**`GET /api/ui/sources/mcp/:name/tools`**
-
-Returns tools for a specific MCP server.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | MCP server name (path param) |
-
-**Request:**
-
-```
-GET /api/ui/sources/mcp/local-tools/tools
-```
-
-**Response:**
-
-```json
-{
-  "server": "local-tools",
-  "tools": [
-    {
-      "name": "read_file",
-      "description": "Read contents of a file",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "path": { "type": "string" }
-        },
-        "required": ["path"]
-      }
-    },
-    {
-      "name": "write_file",
-      "description": "Write content to a file",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "path": { "type": "string" },
-          "content": { "type": "string" }
-        },
-        "required": ["path", "content"]
-      }
-    }
-  ]
-}
-```
-
----
-
-### Enable/Disable MCP Server
-
-**`POST /api/ui/sources/mcp/:name/enable`**
-
-Enables or disables an MCP server for bot tool usage.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | MCP server name (path param) |
-| `enabled` | boolean | Yes | Whether to enable or disable |
-
-**Request:**
-
-```json
-{
-  "enabled": true
-}
-```
-
-**Response:**
-
-```json
-{
-  "server": "local-tools",
-  "enabled": true,
-  "activeToolCount": 12
-}
-```
-
----
-
-## Browse Endpoints
-
-### List Repositories
-
-**`GET /api/ui/sources/repositories`**
-
-Returns available code repositories.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "repo-1",
-    "name": "botserver",
-    "url": "https://github.com/org/botserver",
-    "branch": "main",
-    "lastSync": "2026-06-04T08:00:00Z"
-  }
-]
-```
-
----
-
-### List Apps
-
-**`GET /api/ui/sources/apps`**
-
-Returns available HTMX applications.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "app-dashboard",
-    "name": "Dashboard",
-    "path": "/apps/dashboard",
-    "description": "Main analytics dashboard"
-  }
-]
-```
-
----
-
-### List Prompts
-
-**`GET /api/ui/sources/prompts`**
-
-Returns saved prompt templates.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "prompt-01",
-    "name": "Summarizer",
-    "template": "Summarize the following text in 3 bullet points:\n\n{{text}}",
-    "variables": ["text"]
-  }
-]
-```
-
----
-
-### List Templates
-
-**`GET /api/ui/sources/templates`**
-
-Returns available email and document templates.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "tpl-welcome",
-    "name": "Welcome Email",
-    "type": "email",
-    "subject": "Welcome to {{company}}"
-  }
-]
-```
-
----
-
-### List News
-
-**`GET /api/ui/sources/news`**
-
-Returns recent news items or changelog entries.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "news-001",
-    "title": "MCP Server Support Added",
-    "date": "2026-06-01",
-    "summary": "New integration with Model Context Protocol servers for extended tool access."
-  }
-]
-```
-
----
-
-### List MCP Servers
-
-**`GET /api/ui/sources/mcp-servers`**
-
-Returns all configured MCP servers with status.
-
-**Response:**
-
-```json
-[
-  {
-    "name": "local-tools",
-    "url": "http://localhost:8082",
-    "enabled": true,
-    "status": "healthy",
-    "toolCount": 12
-  }
-]
-```
-
----
-
-### List LLM Tools
-
-**`GET /api/ui/sources/llm-tools`**
-
-Returns built-in LLM tools available to the bot.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "tool-web-search",
-    "name": "Web Search",
-    "description": "Search the web for information",
-    "enabled": true
-  },
-  {
-    "id": "tool-code-exec",
-    "name": "Code Execution",
-    "description": "Execute Python/JS code in sandbox",
-    "enabled": false
-  }
-]
-```
-
----
-
-### List Models
-
-**`GET /api/ui/sources/models`**
-
-Returns available LLM models.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "gpt-4o",
-    "provider": "openai",
-    "contextWindow": 128000,
-    "maxOutput": 16384
-  },
-  {
-    "id": "claude-sonnet-4-20250514",
-    "provider": "anthropic",
-    "contextWindow": 200000,
-    "maxOutput": 8192
-  }
-]
-```
-
----
-
-### Search Sources
-
-**`GET /api/ui/sources/search`**
-
-Performs a unified search across all sources.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `q` | string | Yes | Search query (query param) |
-| `type` | string | No | Filter by type: `kb`, `mcp`, `app`, `prompt` |
-
-**Request:**
-
-```
-GET /api/ui/sources/search?q=password+reset&type=kb
-```
-
-**Response:**
-
-```json
-{
-  "query": "password reset",
-  "results": [
-    {
-      "type": "kb",
-      "sourceId": "kb-001",
-      "sourceName": "Product Manual",
-      "match": "To reset the admin password, navigate to Settings...",
-      "score": 0.92
-    }
-  ],
-  "totalResults": 1
-}
-```
-
----
-
-### List Mentions
-
-**`GET /api/ui/sources/mentions`**
-
-Returns available mention triggers for bot commands.
-
-**Response:**
-
-```json
-[
-  {
-    "trigger": "@search",
-    "description": "Search knowledge bases",
-    "handler": "kb_search"
-  },
-  {
-    "trigger": "@tool",
-    "description": "Execute an MCP tool",
-    "handler": "mcp_execute"
-  }
-]
-```
-
----
-
-## API Keys
-
-### List API Keys
-
-**`GET /api/ui/sources/api-keys`**
-
-Returns all API keys for the bot.
-
-**Response:**
-
-```json
-[
-  {
-    "id": "key-001",
-    "name": "Production Key",
-    "prefix": "gbo_****_a3f2",
-    "scopes": ["kb:read", "mcp:execute"],
-    "createdAt": "2026-03-10T09:00:00Z",
-    "expiresAt": "2027-03-10T09:00:00Z"
-  }
-]
-```
-
----
-
-### Create API Key
-
-**`POST /api/ui/sources/api-keys`**
-
-Creates a new API key.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Human-readable key name |
-| `scopes` | string[] | Yes | Permission scopes |
-| `expiresInDays` | integer | No | TTL in days (default: 365) |
-
-**Request:**
-
-```json
-{
-  "name": "CI Pipeline Key",
-  "scopes": ["kb:read", "kb:write"],
-  "expiresInDays": 90
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "key-002",
-  "name": "CI Pipeline Key",
-  "key": "gbo_live_k8x2m9p4q1r7...",
-  "prefix": "gbo_****_q1r7",
-  "scopes": ["kb:read", "kb:write"],
-  "createdAt": "2026-06-04T12:00:00Z",
-  "expiresAt": "2026-09-02T12:00:00Z"
-}
-```
-
-> **Note:** The full key is only shown once at creation time.
-
----
-
-### Delete API Key
-
-**`DELETE /api/ui/sources/api-keys/:id`**
-
-Permanently revokes an API key.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | API key identifier (path param) |
-
-**Request:**
-
-```
-DELETE /api/ui/sources/api-keys/key-002
-```
-
-**Response:**
-
-```json
-{
-  "deleted": true,
-  "id": "key-002"
-}
-```
-
----
-
-## Skills & Prompts
-
-```http
-POST /api/ui/skills/install              # { name, bot_id } install a skill
-POST /api/ui/sources/prompts/save        # form { prompt_id, collection, prompt }
-POST /api/ui/sources/mcp/add-from-catalog # form { server_id } add catalog MCP server
-```
-
-## See Also
-
-- [MCP Format](../08-rest-api-tools/mcp-format.md) — Tool definition schema
-- [Tool Definition](../08-rest-api-tools/tool-definition.md) — How tools are defined in BASIC
-- [KB Integration](../08-rest-api-tools/get-integration.md) — Knowledge base injection into LLM context
+> **Knowledge sources, MCP servers, skills, connector registration and the
+> Sources app's own fragments.** The crate is `botserver/crates/botsources/` and
+> the authoritative route table is `botserver/crates/botsources/src/routes.rs:20-169`.
+
+The family is mounted only with the `sources` feature, which `all-apps` includes
+(`botserver/Cargo.toml:119,286-306`), by
+`botserver/src/main_module/routes/feature_merge_platform/channels.rs:49`.
+
+`configure_sources_api_routes` also merges two surfaces that are not knowledge
+sources, so this one mount carries them too
+(`botserver/crates/botsources/src/routes.rs:150-155`):
+
+| Surface | Routes | Paged here |
+|---|---|---|
+| Microsoft 365 / SharePoint / Outlook | `POST /api/m365/auth/url`, `POST /api/m365/auth/exchange`, `GET /api/m365/sites`, `/drives/:site_id`, `/items/:drive_id`, `/mail` (`routes_m365.rs:19-25`) | No — no page does |
+| Sources app pages | `GET /suite/sources`, `/suite/sources/mcp/add`, `/suite/sources/mcp/catalog` (`ui/configure_sources_ui_routes.rs:3-11`) | No |
+
+
+## Why there is no generated page
+
+`scripts/gen_api_reference.py` records the literal inside each `.route("…")`
+call and cannot see a `Router::nest` prefix
+(`scripts/gen_api_reference.py:101-116`). This crate builds every path from a
+constant — `/api/sources/kb`, `/api/sources/mcp`, `/api/sources/skills`,
+`/api/ui/sources`, `/api/integrations` — so the generated reference lists the
+bare paths (`/`, `/query`, `/stats`, …) under unrelated families. The table in
+`routes.rs` is the only complete inventory; the paths below are the real ones.
+
+## Identity and tenant scope
+
+KB routes resolve the caller's bot from the verified branch
+(`resolve_bot_id_for_branch`, `botserver/crates/botsources/src/handlers/kb_handlers/resolve_bot_id.rs:39-75`).
+Resolution fails closed: when no branch claim is present, list, query and stats
+answer an empty collection instead of falling back to a global bot
+(`handlers/kb_handlers/handle_query_knowledge_base.rs:24-34`,
+`handle_get_stats.rs:8-14`). MCP and skill routes take an optional `?bot_id=`
+query parameter and default to `default`.
+
+## Envelopes
+
+The envelopes do not agree:
+
+| Surface | Success | Failure |
+|---|---|---|
+| KB | The typed object, no envelope | Plain text (`(StatusCode, String)`) |
+| MCP | `{"success": true, "data": …, "error": null}` | `{"success": false, "data": null, "error": "<message>"}` |
+| Skills | `{"ok": true, …}` | `{"ok": false, "error": "<message>"}` |
+| Connectors | `{"success": true, …}` | `{"error": "<code>"}` |
+| App fragments | HTML | HTML |
+
+## Knowledge sources — `/api/sources/kb`
+
+A "knowledge base" is not a container here: the rows are **documents** in
+`knowledge_sources`, chunked into `knowledge_chunks`. There is no create-KB
+route and no `name`, `description`, `chunkSize` or `chunkOverlap` field.
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/sources/kb` | `status`, `source_type`, `page` (1), `per_page` (20, max 100) | HTML list fragment |
+| POST | `/api/sources/kb` | multipart: `file`, `collection` (default `default`) | `UploadResponse` JSON |
+| POST | `/api/sources/kb/query` | `QueryRequest` | `QueryResponse` |
+| POST | `/api/sources/kb/reindex` | `{source_ids?, force?}` | `{success, sources_queued, message}` |
+| GET | `/api/sources/kb/stats` | — | Five counters |
+| GET | `/api/sources/kb/:id` | — | HTML detail fragment |
+| DELETE | `/api/sources/kb/:id` | — | Empty HTML on success, error fragment otherwise |
+
+`GET /` is an HTMX fragment, not JSON: it renders `.sources-list` with one
+`.source-item` per row (name, type, chunk count, status) and inline
+`hx-post`/`hx-delete` actions (`handlers/kb_handlers/resolve_bot_id.rs:289-420`).
+A caller that expects JSON here gets markup. Each nested router registers its
+index at `/`, which axum maps to the bare prefix, so the collection paths are
+`/api/sources/kb`, `/api/sources/mcp` and `/api/sources/skills` — no trailing
+slash (`axum-0.7 path_for_nested_route`).
+
+The upload path is the only way a source is created
+(`handlers/kb_handlers/resolve_bot_id.rs:97-287`):
+
+- the body is `multipart/form-data`; `file` is required, `collection` is
+  optional. Declared length and the extension/content-type/magic-byte triple are
+  checked against `UploadClass::KnowledgeBase` before the body is buffered
+  (`upload_policy::check_declared_length`, `validate_upload`).
+- text is extracted, hashed with `compute_content_hash` and split with
+  `chunk_text(&content, 512, 50)` — the chunk size and overlap are constants,
+  not request fields.
+- the answer is `UploadResponse {success, source_id?, message, chunks_created?}`
+  (`botserver/crates/botsources/src/models.rs:111-117`). It is not the source
+  row, and a failed extraction still answers `200` with `success: false`.
+
+`QueryRequest` is `{query, collection?, top_k?, min_score?, include_metadata?}`
+(`models.rs:119-126`). `top_k` defaults to 5 and is capped at 20; `min_score`
+defaults to 0.0. The query is a PostgreSQL full-text rank plus a `LIKE` fallback
+over `knowledge_chunks`, restricted to `status = 'indexed'` rows of the caller's
+bot, ordered by `score DESC` (`handle_query_knowledge_base.rs:44-105`). It is not
+a vector search; `include_metadata` is accepted and ignored, and every result's
+`metadata` is `{}`.
+
+`QueryResponse` is `{results, query, total_results, processing_time_ms}` where
+each result is `{content, source_name, source_id, chunk_index, score, metadata}`.
+An empty or unresolvable query returns `results: []` rather than an error.
+
+`GET /stats` answers
+`{total_sources, total_chunks, indexed_sources, pending_sources, failed_sources}`;
+`pending` folds `pending`, `processing` and `reindexing`
+(`handle_get_stats.rs:44-78`). There is no token count, average chunk size or
+vector-store byte count.
+
+`POST /reindex` does not re-chunk anything: it sets `status = 'reindexing'` for
+the given ids (or every `indexed` row when `source_ids` is absent) and returns
+how many rows were touched (`handle_query_knowledge_base.rs:228-275`).
+
+## MCP servers — `/api/sources/mcp`
+
+MCP servers are rows of `mcp.csv` in the bot's work directory
+(`{bot_id}.gbai/mcp.csv`); the loader reads that file, and writes go back to it.
+`GET` and `POST` answer the `ApiResponse` envelope.
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/sources/mcp` | `?bot_id=` | `McpServerResponse[]` in `data` |
+| POST | `/api/sources/mcp` | `AddMcpServerRequest` | `data` is a confirmation string |
+| POST | `/api/sources/mcp/scan` | `?bot_id=` | `{file, servers_found, lines_processed, errors[], servers[]}` |
+| GET | `/api/sources/mcp/examples` | — | `data: []` |
+| GET | `/api/sources/mcp/tools` | `?bot_id=` | `McpToolResponse[]` |
+| GET | `/api/sources/mcp/:name` | `?bot_id=` | One server, `404` when absent |
+| PUT | `/api/sources/mcp/:name` | `AddMcpServerRequest` | confirmation string |
+| DELETE | `/api/sources/mcp/:name` | `?bot_id=` | confirmation, `404` when absent |
+| POST | `/api/sources/mcp/:name/test` | `?bot_id=` | `{status, message, response_time_ms}` |
+| GET | `/api/sources/mcp/:name/tools` | `?bot_id=` | `McpToolResponse[]`, `404` when absent |
+| GET | `/api/sources/mcp/:name/ui` | `?bot_id=` | UI resource catalog |
+| GET | `/api/sources/mcp/:name/ui/:index` | `?bot_id=` | One UI resource, `404` when absent |
+| POST | `/api/sources/mcp/:name/enable` | `?bot_id=` | confirmation string |
+| POST | `/api/sources/mcp/:name/disable` | `?bot_id=` | confirmation string |
+
+`McpServerResponse` is `{id, name, description, server_type, status, enabled,
+tools_count, source, tags, requires_approval, ui_resources[]}`; it is derived
+from the parsed CSV row, and `source` is the literal `"directory"`
+(`botserver/crates/botsources/src/types.rs:15-46`,
+`handlers/mcp_handlers/handle_list_mcp_servers_json.rs:54-83`).
+
+`AddMcpServerRequest` is `{name, description?, server_type, connection, auth?,
+enabled?, tags?, requires_approval?}` where `connection` is a tagged union —
+`{"type":"stdio","command","args"}`, `{"type":"http","url","timeout"}` or
+`{"type":"websocket","url"}` — and `auth` is `{"type":"none"}`,
+`{"type":"api_key","header","key_env"}` or `{"type":"bearer","token_env"}`
+(`types.rs:58-102`). Only `connection` and `auth` are stored; `tags` and
+`server_type` are written as the connection type (`handle_list_mcp_servers_json.rs:85-148`).
+
+`POST /:name/test` does **not** open a connection. It answers
+`{status: "ok", message: "MCP server '<name>' is reachable", response_time_ms: 45}`
+whenever the server exists in the configuration, and the latency is a constant
+(`handlers/mcp_handlers/handle_disable_mcp_server.rs:51-75`). Treat it as a
+configuration lookup, not a health check.
+
+`GET /tools` merges two unrelated things: every registered BASIC keyword
+(`server_name: "builtin"`, `source: "basic"`) and the enabled MCP servers' tools
+(`source: "mcp"`, name prefixed `server.tool`)
+(`handle_disable_mcp_server.rs:112-152`).
+
+`GET /examples` always answers an empty array
+(`handle_disable_mcp_server.rs:103-111`).
+
+## Skills — `/api/sources/skills`
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/sources/skills` | `?bot_id=` | `{ok, skills}` |
+| POST | `/api/sources/skills` | `{bot_id?, content?, name?}` — `content` is the `SKILL.md` | `{ok, skill: {id, name, description, version, hash}, bot_id}` |
+| DELETE | `/api/sources/skills/:id` | — | `{ok}` |
+| POST | `/api/sources/skills/:id/enable` | — | `{ok, skill, enabled}` |
+| POST | `/api/sources/skills/:id/disable` | — | `{ok, skill, enabled}` |
+| GET | `/api/sources/skills/learned` | `?bot_id=` | `{ok, skills}` |
+| POST | `/api/sources/skills/proposals` | proposal payload | `{ok, …}` |
+| POST | `/api/sources/skills/proposals/accept` | acceptance payload | `{ok, …}` |
+
+The install envelope validates the `SKILL.md` front matter before anything is
+stored and answers `400 {"ok": false, "error": …}` when `content` is missing or
+the package is malformed (`handlers/sources_handlers/handle_skills.rs:70-150`).
+The displayed name comes from the front matter unless `name` overrides it. The
+three `learned`/`proposals` routes are the #3090 learning loop: a proposal is
+derived and reviewed before storage, and editing or deleting a learned skill
+uses the package routes above (`routes.rs:65-79`).
+
+## Sources app fragments — `/api/ui/sources`
+
+This prefix exists for the Sources app. **Most of these routes return HTML**, so
+they are screen fragments, not an integration API.
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `/api/ui/sources/repositories` | HTML list of one static entry (`generalbots`) |
+| POST | `/api/ui/sources/repositories/:id/connect` | JSON confirmation string |
+| POST | `/api/ui/sources/repositories/:id/disconnect` | JSON confirmation string |
+| GET | `/api/ui/sources/apps` | HTML list built from one hardcoded `crm` app |
+| GET | `/api/ui/sources/prompts` | HTML prompt gallery; `?category=` filters |
+| POST | `/api/ui/sources/prompts/save` | `{ok, prompt_id, collection, prompt, message}` |
+| GET | `/api/ui/sources/templates` | HTML list from a static template set |
+| GET | `/api/ui/sources/news` | HTML list of four hardcoded items |
+| GET | `/api/ui/sources/mcp-servers` | HTML list of the parsed `mcp.csv` rows |
+| POST | `/api/ui/sources/mcp/add-from-catalog` | HTML confirmation; form field `server_id` |
+| GET | `/api/ui/sources/llm-tools` | HTML tag cloud (`20` keywords + a "more" counter) |
+| GET | `/api/ui/sources/models` | HTML provider cards from a static catalog |
+| GET | `/api/ui/sources/search` | HTML results; `?q=` matches prompt title/description only |
+| GET | `/api/ui/sources/mentions` | **JSON** array, max 10 items |
+| GET | `/api/ui/sources/api-keys` | HTML BYOK key list |
+| POST | `/api/ui/sources/api-keys` | `{provider, key}` → `{success}` or `{error}` |
+| DELETE | `/api/ui/sources/api-keys/:id` | `{success}` or `{error}` |
+| GET | `/api/ui/sources/accounts` | HTML IMAP account list |
+| POST | `/api/ui/sources/accounts/add` | HTML result |
+| DELETE | `/api/ui/sources/accounts/:id/remove` | HTML result |
+
+Behaviour worth knowing before building on them:
+
+- `repositories`, `apps`, `templates` and `news` are **static**: the repository
+  list is one hardcoded entry, the app list one hardcoded `crm` card and the news
+  list four literal items
+  (`handlers/sources_handlers/handle_list_repositories.rs:3-21,91-118,205-250`).
+  Connect/disconnect verify nothing; they echo the id back.
+- `prompts/save` echoes the submitted fields and stores nothing
+  (`handlers/sources_handlers/mod.rs:22-38`).
+- `search` only scans the prompt gallery's titles and descriptions
+  (`handlers/sources_handlers/handle_models.rs:76-124`).
+- `models` renders a fixed provider list and marks the one matching the
+  configured `llm-provider`/`llm-url` as active; it is not a model catalog
+  (`handle_models.rs:3-73`).
+- `mentions` is the one JSON route here: `{name, display, type, icon,
+  description}` with `type` in `repository`/`app`/`mcp`, drawn from two static
+  lists plus `mcp.csv` (`handle_models.rs:126-199`).
+- `api-keys` is BYOK, not a token API: the list reads `llm-key`, `openai-key`
+  and `anthropic-key` from configuration and shows a masked preview; `POST`
+  writes the submitted `provider`/`key` pair, and `DELETE` clears that config
+  key. There are no scopes, expiries or `gbo_` tokens
+  (`handlers/api_keys_handlers.rs:12-199`).
+
+## Connectors and ETL — `/api/integrations`
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/integrations/connectors/templates` | — | `{…}` template list |
+| GET | `/api/integrations/connectors` | — | `{connectors: [ConnectorResponse]}` |
+| POST | `/api/integrations/connectors` | `ConnectConnectorRequest` | `{success, id, secrets_vaulted}` |
+| POST | `/api/integrations/connectors/:id/connect` | `ConnectConnectorRequest` | same as create |
+| POST | `/api/integrations/connectors/:id/test` | — | live check result |
+| POST | `/api/integrations/connectors/:id/sync` | — | sync result |
+| DELETE | `/api/integrations/connectors/:id/disconnect` | — | result |
+| GET | `/api/integrations/etl` | — | `{jobs: [EtlJobResponse]}` |
+| POST | `/api/integrations/etl` | `CreateEtlJobRequest` | result |
+| POST | `/api/integrations/etl/:id/run` | — | result |
+| DELETE | `/api/integrations/etl/:id` | — | result |
+
+`ConnectorResponse` is `{id, name, type, description, connected, active,
+last_sync, last_test, last_test_status, records_synced}`
+(`botserver/crates/botsources/src/types.rs:209-222`). `POST` validates the
+caller-supplied target (base URL, host/port, endpoint URLs) before storing it and
+refuses with `400 {"error": "connector_target_rejected", "reason": …}`
+(`handlers/integrations_handlers.rs:100-125`). Sensitive auth fields are moved to
+Vault; the row keeps only the path and a sanitized config
+(`integrations_handlers.rs:127-150`).
+
+Three details of that table do not behave as written:
+
+- `POST /api/integrations/connectors` is bound to `handle_connect_connector`,
+  which extracts `Path<Uuid>` for the connector id
+  (`integrations_handlers.rs:86-90`). The path has no `:id` segment, so the
+  extractor rejects the request before the insert: a connector can only be
+  written through `/connectors/:id/connect`. Nothing in the suite calls either
+  verb, so the gap is invisible in the UI.
+- `records_synced` is the literal `0` in the list query; no sync writes it
+  (`integrations_handlers.rs:44-80`).
+- `POST /connectors/:id/sync` only stamps `last_sync_at` and
+  `last_sync_status = 'success'`; it runs no ETL
+  (`integrations_handlers.rs:237-252`).
+
+The connector catalogue itself — providers, actions and auth — is documented in
+[Connectors](../06-channels/connectors/index.md), whose generated pages are
+checked against the seeds.
+
+## See also
+
+- [MCP Format](./mcp-format.md) — tool and server definition schema
+- [Tool Definition](./tool-definition.md) — how tools are declared in BASIC
+- [KB Integration](./get-integration.md) — how retrieval feeds the model
+- [Connectors](../06-channels/connectors/index.md) — provider catalogue

@@ -31,7 +31,7 @@
       shows: [],
       sections: [],
       notes: {},
-      captions: { on: false, style: { color: "#f8fafc", background: "#111827", size: 20 } },
+      captions: { on: false, style: { color: "", background: "", size: 20 } },
       rehearsal: { targets: {}, actual: {}, appliedAt: 0 },
       handouts: { perPage: 4 },
       recording: { active: false, startedAt: 0, duration: 0 }

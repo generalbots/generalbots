@@ -12,7 +12,9 @@ async fn test_email_detection() {
     let result = manager.scan(content).await;
 
     assert!(result.has_sensitive_data());
-    assert!(result.data_types_found().contains(&SensitiveDataType::Email));
+    assert!(result
+        .data_types_found()
+        .contains(&SensitiveDataType::Email));
 }
 
 #[tokio::test]
@@ -23,7 +25,9 @@ async fn test_credit_card_detection() {
     let result = manager.scan(content).await;
 
     assert!(result.has_sensitive_data());
-    assert!(result.data_types_found().contains(&SensitiveDataType::CreditCard));
+    assert!(result
+        .data_types_found()
+        .contains(&SensitiveDataType::CreditCard));
 }
 
 #[tokio::test]
@@ -45,7 +49,9 @@ async fn test_aws_key_detection() {
     let result = manager.scan(content).await;
 
     assert!(result.has_sensitive_data());
-    assert!(result.data_types_found().contains(&SensitiveDataType::AwsAccessKey));
+    assert!(result
+        .data_types_found()
+        .contains(&SensitiveDataType::AwsAccessKey));
 }
 
 #[tokio::test]
@@ -61,7 +67,9 @@ async fn test_jwt_detection() {
     let result = manager.scan(&content).await;
 
     assert!(result.has_sensitive_data());
-    assert!(result.data_types_found().contains(&SensitiveDataType::JwtToken));
+    assert!(result
+        .data_types_found()
+        .contains(&SensitiveDataType::JwtToken));
 }
 
 #[tokio::test]
@@ -109,20 +117,22 @@ async fn test_multiple_matches() {
     let result = manager.scan(content).await;
 
     assert!(result.match_count() >= 3);
-    assert!(result.data_types_found().contains(&SensitiveDataType::Email));
-    assert!(result.data_types_found().contains(&SensitiveDataType::PhoneNumber));
-    assert!(result.data_types_found().contains(&SensitiveDataType::CreditCard));
+    assert!(result
+        .data_types_found()
+        .contains(&SensitiveDataType::Email));
+    assert!(result
+        .data_types_found()
+        .contains(&SensitiveDataType::PhoneNumber));
+    assert!(result
+        .data_types_found()
+        .contains(&SensitiveDataType::CreditCard));
 }
 
 #[tokio::test]
 async fn test_policy_evaluation() {
     let manager = DlpManager::with_defaults().expect("Failed to create manager");
 
-    let policy = DlpPolicy::new(
-        "Block SSN",
-        vec![SensitiveDataType::Ssn],
-        DlpAction::Block,
-    );
+    let policy = DlpPolicy::new("Block SSN", vec![SensitiveDataType::Ssn], DlpAction::Block);
     manager.add_policy(policy).await;
 
     let content = "SSN: 123-45-6789";
@@ -146,19 +156,17 @@ fn test_credit_card_checksum_invalid() {
 
 #[test]
 fn test_severity_levels() {
-    assert_eq!(SensitiveDataType::CreditCard.severity(), DlpSeverity::Critical);
+    assert_eq!(
+        SensitiveDataType::CreditCard.severity(),
+        DlpSeverity::Critical
+    );
     assert_eq!(SensitiveDataType::Email.severity(), DlpSeverity::Medium);
     assert_eq!(SensitiveDataType::IpAddress.severity(), DlpSeverity::Low);
 }
 
 #[test]
 fn test_dlp_match_masking() {
-    let dlp_match = DlpMatch::new(
-        SensitiveDataType::CreditCard,
-        "4111111111111111",
-        0,
-        16,
-    );
+    let dlp_match = DlpMatch::new(SensitiveDataType::CreditCard, "4111111111111111", 0, 16);
 
     let masked = dlp_match.masked_value();
     assert!(masked.starts_with("41"));
@@ -188,7 +196,9 @@ async fn test_custom_pattern() {
     let result = manager.scan(content).await;
 
     assert!(result.has_sensitive_data());
-    assert!(result.data_types_found().contains(&SensitiveDataType::Custom));
+    assert!(result
+        .data_types_found()
+        .contains(&SensitiveDataType::Custom));
 }
 
 #[test]
@@ -273,7 +283,9 @@ async fn a_disabled_manager_scans_nothing() {
     config.enabled = false;
     let manager = DlpManager::new(config).expect("manager");
 
-    let result = manager.scan("card 4111-1111-1111-1111 test@example.com").await;
+    let result = manager
+        .scan("card 4111-1111-1111-1111 test@example.com")
+        .await;
     assert!(!result.has_sensitive_data());
     assert!(!result.blocked);
 }

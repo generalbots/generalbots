@@ -108,7 +108,7 @@ jobs:
           else
             echo "migrations=false" >> "$GITHUB_OUTPUT"
           fi
-          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|botbook_dev_toc|botbook_edition_toc|catalogs|connector_catalog|schema_reference|screen_atlas_i18n|skills_catalog)|build_botbook_(dev_i18n|editions_i18n)|botbook_(guards|reindex)|deploy_botbook(_stage)?|catalog_common|basic_parse|schema_parse)\.(py|sh)$|.*\.md$)'; then
+          if printf '%s\n' "$CHANGED" | grep -qE '^(botbook/|\.github/workflows/ci\.yml$|scripts/(gen_(api_reference|api_ws|basic_reference|botbook_dev_toc|botbook_edition_toc|botbook_redirects|catalogs|connector_catalog|schema_reference|screen_atlas_i18n|skills_catalog)|build_botbook_(dev_i18n|editions_i18n)|botbook_(guards|reindex|redirect_import)|deploy_botbook(_stage)?|catalog_common|basic_parse|schema_parse)\.(py|sh)$|.*\.md$)'; then
             echo "botbook=true" >> "$GITHUB_OUTPUT"
           else
             echo "botbook=false" >> "$GITHUB_OUTPUT"
@@ -918,6 +918,13 @@ jobs:
           set -euo pipefail
           python3 scripts/botbook_guards.py --check
           python3 scripts/botbook_guards.py --self-test
+      - name: BotBook redirect map (#3007)
+        # botbook/redirects.json is the source of truth for retired pages;
+        # redirects.caddy is generated from it. A stale map means a deleted page
+        # 404s or silently returns the home page.
+        run: |
+          set -euo pipefail
+          python3 scripts/gen_botbook_redirects.py --check
       - name: Generated catalogs (#2080)
         # Connector and skills catalogs are derived from code; a stale page
         # means someone edited the generated output instead of the source.

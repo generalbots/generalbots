@@ -205,18 +205,18 @@ pub struct RecordViewRequest {
 
 /// Image-to-video submit request (#3098): pick a template, attach a still
 /// image, optionally prompt the clip and cap its length.
+///
+/// The tenant (organization and creator) is not part of this payload: it comes
+/// from the verified caller scope, so a body can never select another org or
+/// bot (GHSA-rp5g-2pq5-ghh7).
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ImageToVideoSubmitRequest {
     pub template_id: String,
     pub prompt: Option<String>,
     pub duration_ms: Option<i64>,
     /// Existing project to attach the clip to; a project is created when
-    /// omitted.
+    /// omitted. An existing project must belong to the caller.
     pub project_id: Option<Uuid>,
-    /// Tenant scope: the bot whose Drive receives the output and the org the
-    /// project belongs to.
-    pub bot_id: Option<Uuid>,
-    pub organization_id: Option<Uuid>,
     pub name: Option<String>,
 }
 

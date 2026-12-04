@@ -5,7 +5,7 @@
     background: transparent;
     color: var(--text-secondary);
     cursor: pointer;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -54,8 +54,8 @@
 
 .btn-runs {
     padding: 0.4rem 0.9rem;
-    border: 1px solid var(--border-color, color-mix(in srgb, var(--palette-808789) 35%, transparent));
-    border-radius: 6px;
+    border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
+    border-radius: var(--id-radius-sm);
     background: transparent;
     color: var(--text-primary);
     font-size: 0.8125rem;
@@ -74,8 +74,8 @@
 }
 
 .run-card {
-    border: 1px solid var(--border-color, color-mix(in srgb, var(--palette-808789) 35%, transparent));
-    border-radius: 8px;
+    border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
+    border-radius: var(--id-radius-sm);
     padding: 0.75rem 0.9rem;
     background: var(--bg-secondary, transparent);
     display: flex;
@@ -104,17 +104,17 @@
     text-transform: uppercase;
     letter-spacing: 0.04em;
     padding: 0.15rem 0.45rem;
-    border-radius: 999px;
-    background: var(--bg-hover, color-mix(in srgb, var(--palette-808789) 20%, transparent));
+    border-radius: var(--id-radius-pill);
+    background: var(--bg-hover, color-mix(in srgb, var(--id-fill) 20%, transparent));
     color: var(--text-secondary);
     white-space: nowrap;
 }
 
-.run-status-running { background: color-mix(in srgb, var(--palette-22c55e) 16%, transparent); color: var(--palette-2e9e4f); }
-.run-status-paused { background: color-mix(in srgb, var(--palette-f59e0b) 18%, transparent); color: var(--palette-b26b00); }
-.run-status-completed { background: color-mix(in srgb, var(--palette-4f46e5) 16%, transparent); color: var(--palette-4a48b5); }
+.run-status-running { background: color-mix(in srgb, var(--id-success) 16%, transparent); color: var(--id-success-text); }
+.run-status-paused { background: color-mix(in srgb, var(--id-warn) 18%, transparent); color: var(--id-warn-text); }
+.run-status-completed { background: color-mix(in srgb, var(--id-accent) 16%, transparent); color: var(--id-accent-text); }
 .run-status-stopped,
-.run-status-failed { background: color-mix(in srgb, var(--palette-ff3b30) 14%, transparent); color: var(--palette-c0392b); }
+.run-status-failed { background: color-mix(in srgb, var(--id-danger) 14%, transparent); color: var(--id-danger-text); }
 
 .run-progress {
     display: flex;
@@ -157,8 +157,8 @@
 
 .btn-run {
     padding: 0.3rem 0.7rem;
-    border-radius: 5px;
-    border: 1px solid var(--border-color, color-mix(in srgb, var(--palette-808789) 35%, transparent));
+    border-radius: var(--id-radius-sm);
+    border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
     background: transparent;
     color: var(--text-primary);
     font-size: 0.75rem;
@@ -170,12 +170,12 @@
 }
 
 .btn-run-resume {
-    border-color: color-mix(in srgb, var(--palette-22c55e) 50%, transparent);
+    border-color: color-mix(in srgb, var(--id-success-line) 50%, transparent);
 }
 
 .btn-run-stop {
-    border-color: color-mix(in srgb, var(--palette-ff3b30) 45%, transparent);
-    color: var(--palette-c0392b);
+    border-color: color-mix(in srgb, var(--id-danger-line) 45%, transparent);
+    color: var(--id-danger-text);
 }
 
 @media (max-width: 1200px) {

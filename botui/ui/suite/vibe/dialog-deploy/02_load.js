@@ -64,7 +64,7 @@
                 d.textContent = (b.verified ? "🔗 " : "⏳ ") + (b.domain || "?");
                 d.style.flex = "1";
                 d.style.minWidth = "180px";
-                d.style.color = b.verified ? "var(--accent, #84d669)" : "var(--text-muted, #888)";
+                d.style.color = b.verified ? "var(--id-accent, #84d669)" : "var(--text-muted, #888)";
                 d.style.textDecoration = b.verified ? "underline" : "none";
                 d.title = b.verified ? "Open app (domain " + (b.domain || "") + ")" : "Domain not verified yet";
 

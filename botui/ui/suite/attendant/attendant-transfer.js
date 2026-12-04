@@ -11,7 +11,7 @@
                         <div class="status-indicator ${a.status.toLowerCase()}"></div>
                         <div>
                             <div style="font-weight: 500;">${escapeHtml(a.attendant_name)}</div>
-                            <div style="font-size: 12px; color: var(--text-secondary);">${a.preferences} • ${a.channel}</div>
+                            <div style="font-size: var(--id-text-xs); color: var(--text-secondary);">${a.preferences} • ${a.channel}</div>
                         </div>
                     </div>
                 `,
@@ -156,7 +156,7 @@
             async function loadInsights(sessionId) {
                 // Update sentiment (loading state)
                 document.getElementById("sentimentValue").innerHTML =
-                    "😐 Analyzing...";
+                    "Analyzing...";
                 document.getElementById("intentValue").textContent =
                     "Analyzing conversation...";
                 document.getElementById("summaryValue").textContent =
@@ -211,7 +211,7 @@
                                 const sentimentClass = s.overall === 'positive' ? 'sentiment-positive' :
                                                        s.overall === 'negative' ? 'sentiment-negative' : 'sentiment-neutral';
                                 document.getElementById("sentimentValue").innerHTML =
-                                    `<span class="sentiment-indicator ${sentimentClass}">${s.emoji} ${s.overall.charAt(0).toUpperCase() + s.overall.slice(1)}</span>`;
+                                    `<span class="sentiment-indicator ${sentimentClass}">${window.GBIcons ? window.GBIcons.html(s.overall === "positive" ? "trendUp" : s.overall === "negative" ? "trendDown" : "circle", 13) : ""} ${s.overall.charAt(0).toUpperCase() + s.overall.slice(1)}</span>`;
 
                                 // Show warning for high escalation risk
                                 if (s.escalation_risk === 'high') {
@@ -221,7 +221,7 @@
                         }
                     } else {
                         document.getElementById("sentimentValue").innerHTML =
-                            `<span class="sentiment-indicator sentiment-neutral">😐 Neutral</span>`;
+                            `<span class="sentiment-indicator sentiment-neutral">' + (window.GBIcons ? window.GBIcons.html("circle", 13) : "") + ' Neutral</span>`;
                     }
 
                     // Generate smart replies if enabled
@@ -235,7 +235,7 @@
                     console.error("Failed to load insights:", error);
                     // Show fallback data
                     document.getElementById("sentimentValue").innerHTML =
-                        `<span class="sentiment-indicator sentiment-neutral">😐 Neutral</span>`;
+                        `<span class="sentiment-indicator sentiment-neutral">' + (window.GBIcons ? window.GBIcons.html("circle", 13) : "") + ' Neutral</span>`;
                     document.getElementById("summaryValue").textContent =
                         `Customer ${conv?.user_name || "Anonymous"} via ${conv?.channel || "web"}`;
                     loadDefaultReplies();
@@ -341,7 +341,7 @@
                         tipsDiv.className = "ai-insight";
                         tipsDiv.innerHTML = `
                             <div class="insight-header">
-                                <span class="insight-icon">💡</span>
+                                <span class="insight-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("bulb", 16) : "") + '</span>
                                 <span class="insight-label">Tips</span>
                             </div>
                             <div class="insight-value" id="tipsValue"></div>

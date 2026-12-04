@@ -163,17 +163,17 @@ Export All </button>
 <line x1="12" y1="17" x2="12.01" y2="17"></line> </svg>
 <h3 data-i18n="admin-billing-sorry-to-see-you-go">We're sorry to see you go!</h3> <p data-i18n="admin-billing-cancel-consider-options">Before you cancel, would you like to consider any of these options?</p>
 </div> <div class="retention-offers" role="status" aria-live="polite" hx-get="/api/billing/retention-offers" hx-trigger="load" hx-swap="innerHTML">
-<div class="retention-offer"> <div class="offer-icon">💰</div>
+<div class="retention-offer"> <div class="offer-icon" aria-hidden="true" data-icon="coins" data-icon-size="22"></div>
 <div class="offer-details"> <h4>Get 25% off for 3 months</h4>
 <p data-i18n="admin-billing-stay-reduced-rate">Stay with us at a reduced rate</p> </div>
 <button class="btn-secondary" hx-post="/api/billing/accept-offer" hx-vals='{"offer": "discount_25"}' data-i18n="admin-billing-accept-offer"> Accept Offer
 </button> </div>
-<div class="retention-offer"> <div class="offer-icon">⏸️</div>
+<div class="retention-offer"> <div class="offer-icon" aria-hidden="true" data-icon="pause" data-icon-size="22"></div>
 <div class="offer-details"> <h4 data-i18n="admin-billing-pause-your-subscription">Pause your subscription</h4>
 <p data-i18n="admin-billing-pause-up-to-3-months">Take a break for up to 3 months</p> </div>
 <button class="btn-secondary" hx-post="/api/billing/pause" data-i18n="admin-billing-pause-instead"> Pause Instead
 </button> </div>
-<div class="retention-offer"> <div class="offer-icon">📉</div>
+<div class="retention-offer"> <div class="offer-icon" aria-hidden="true" data-icon="trendDown" data-icon-size="22"></div>
 <div class="offer-details"> <h4 data-i18n="admin-billing-downgrade-smaller-plan">Downgrade to a smaller plan</h4>
 <p data-i18n="admin-billing-keep-essential-features">Keep essential features at a lower cost</p> </div>
 <button class="btn-secondary" onclick="showDowngradeOptions()" data-i18n="admin-billing-view-plans"> View Plans

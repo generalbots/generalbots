@@ -141,7 +141,7 @@
         <div id="products-grid" class="products-grid" hx-get="/api/ui/products/items" hx-trigger="load"
              role="region" aria-live="polite" aria-busy="true" aria-label="Products catalog"
              data-gb-states="cards"
-             data-gb-empty-icon="📦"
+             data-gb-empty-icon="package"
              data-gb-empty-title="products-state-empty-title"
              data-gb-empty-title-fallback="No products yet"
              data-gb-empty-desc="products-state-empty-desc"
@@ -185,7 +185,7 @@
             </thead>
             <tbody id="services-table-body" hx-get="/api/ui/products/services" hx-trigger="load" aria-live="polite" aria-busy="true"
                    data-gb-states="table"
-                   data-gb-empty-icon="🛠️"
+                   data-gb-empty-icon="settings"
                    data-gb-empty-title="products-state-empty-services-title"
                    data-gb-empty-title-fallback="No services yet"
                    data-gb-empty-desc="products-state-empty-services-desc"
@@ -231,7 +231,7 @@
             </thead>
             <tbody id="pricelists-table-body" hx-get="/api/ui/products/pricelists" hx-trigger="load" aria-live="polite" aria-busy="true"
                    data-gb-states="table"
-                   data-gb-empty-icon="💲"
+                   data-gb-empty-icon="dollar"
                    data-gb-empty-title="products-state-empty-pricelists-title"
                    data-gb-empty-title-fallback="No price lists yet"
                    data-gb-empty-desc="products-state-empty-pricelists-desc"
@@ -252,7 +252,7 @@
     </div>
 </div>
 
-<div id="products-toast" class="products-toast" role="status" aria-live="polite" style="display:none;position:fixed;right:16px;bottom:16px;z-index:var(--z-system);max-width:360px;padding:12px 14px;border-radius:8px;color:var(--id-surface-solid);background:#323232;box-shadow:0 4px 12px color-mix(in srgb, var(--id-ink) 20%, transparent);font-size:14px;line-height:1.4"></div>
+<div id="products-toast" class="products-toast" role="status" aria-live="polite" style="display:none;position:fixed;right:16px;bottom:16px;z-index:var(--z-system);max-width:360px;padding:12px 14px;border-radius: var(--id-radius-sm);color:var(--id-surface-solid);background:#323232;box-shadow:0 4px 12px color-mix(in srgb, var(--id-ink) 20%, transparent);font-size: var(--id-text-sm);line-height:1.4"></div>
 
 <script src="/suite/js/vendor/htmx-json-enc.js"></script>
 <script>

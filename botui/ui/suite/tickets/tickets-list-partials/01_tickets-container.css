@@ -5,8 +5,8 @@
     display: flex;
     flex-direction: column;
     height: 100%;
-    background: var(--bg-primary, var(--palette-0a0a0a));
-    color: var(--text, var(--palette-f8fafc));
+    background: var(--bg-primary, var(--id-paper));
+    color: var(--text, var(--id-ink));
 }
 
 /* Header */
@@ -15,7 +15,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 16px 24px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
     flex-shrink: 0;
 }
 
@@ -26,12 +26,12 @@
 }
 
 .tickets-header h1 {
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     font-weight: 600;
     margin: 0;
     /* #1317 — the header inherited the window body colour, which washed
        out the toolbar title on light backgrounds. */
-    color: var(--text, var(--text-primary, var(--palette-f8fafc)));
+    color: var(--text, var(--text-primary, var(--id-ink)));
 }
 
 .tickets-tabs {
@@ -43,10 +43,10 @@
     padding: 8px 16px;
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     /* #1317 — the fallback was too faint on the panel background. */
-    color: var(--text-secondary, var(--palette-6b7280));
-    font-size: var(--text-xs);
+    color: var(--text-secondary, var(--id-muted));
+    font-size: var(--id-text-xs);
     font-weight: 500;
     cursor: pointer;
     transition: all 0.15s ease;
@@ -54,11 +54,11 @@
 
 .tickets-tab:hover {
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 .tickets-tab.active {
-    background: var(--accent, var(--palette-d4f505));
+    background: var(--id-accent);
     color: var(--accent-contrast, var(--id-ink));
     font-weight: 600;
 }
@@ -76,8 +76,8 @@
     gap: 8px;
     padding: 8px 12px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 8px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
     min-width: 250px;
 }
 
@@ -90,8 +90,8 @@
     flex: 1;
     background: transparent;
     border: none;
-    color: var(--text, var(--palette-f8fafc));
-    font-size: var(--text-xs);
+    color: var(--text, var(--id-ink));
+    font-size: var(--id-text-xs);
     outline: none;
 }
 
@@ -105,9 +105,9 @@
     right: 150px;
     width: 350px;
     max-height: 400px;
-    background: var(--surface, var(--palette-1a1a1a));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 8px;
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
     box-shadow: var(--shadow-lg);
     overflow-y: auto;
     z-index: var(--z-sticky);
@@ -123,7 +123,7 @@
     display: flex;
     gap: 16px;
     padding: 20px 24px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .tickets-summary .summary-card {
@@ -133,8 +133,8 @@
     gap: 14px;
     padding: 14px 18px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 2%, transparent));
-    border: 1px solid var(--border, var(--palette-2a2a2a));
-    border-radius: 10px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
 }
 
 .summary-icon {
@@ -143,28 +143,28 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     flex-shrink: 0;
 }
 
 .summary-icon.open {
     background: color-mix(in srgb, var(--id-accent) 15%, transparent);
-    color: var(--palette-3b82f6);
+    color: var(--id-accent-text);
 }
 
 .summary-icon.urgent {
     background: color-mix(in srgb, var(--id-danger) 15%, transparent);
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .summary-icon.resolved {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
-    color: var(--palette-22c55e);
+    color: var(--id-success-text);
 }
 
 .summary-icon.ai {
     background: rgba(168, 85, 247, 0.15);
-    color: var(--palette-a855f7);
+    color: var(--id-accent-text);
 }
 
 .summary-info {
@@ -179,25 +179,25 @@
 }
 
 .summary-value {
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     font-weight: 700;
-    color: var(--text, var(--palette-f8fafc));
+    color: var(--text, var(--id-ink));
 }
 
 .summary-value.open {
-    color: var(--palette-3b82f6);
+    color: var(--id-accent-text);
 }
 
 .summary-value.urgent {
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .summary-value.resolved {
-    color: var(--palette-22c55e);
+    color: var(--id-success-text);
 }
 
 .summary-value.ai {
-    color: var(--palette-a855f7);
+    color: var(--id-accent-text);
 }
 
 /* Main Content: List + Detail */
@@ -213,12 +213,12 @@
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    border-right: 1px solid var(--border, var(--palette-2a2a2a));
+    border-right: 1px solid var(--border, var(--id-line));
 }
 
 .tickets-list-header {
     padding: 12px 16px;
-    border-bottom: 1px solid var(--border, var(--palette-2a2a2a));
+    border-bottom: 1px solid var(--border, var(--id-line));
 }
 
 .list-filters {

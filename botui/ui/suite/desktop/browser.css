@@ -2,8 +2,8 @@
     display: flex;
     flex-direction: column;
     height: 100vh;
-    background: var(--bg-primary, var(--palette-1a1a2e));
-    color: var(--text-primary, var(--palette-e0e0e0));
+    background: var(--bg-primary, var(--id-paper));
+    color: var(--text-primary, var(--id-ink));
 }
 
 .browser-header {
@@ -11,8 +11,8 @@
     justify-content: space-between;
     align-items: center;
     padding: 0.75rem 1.5rem;
-    background: var(--bg-secondary, var(--palette-16213e));
-    border-bottom: 1px solid var(--border-color, var(--palette-2a2a4a));
+    background: var(--bg-secondary, var(--id-surface-solid));
+    border-bottom: 1px solid var(--border-color, var(--id-line));
 }
 
 .browser-header h1 {
@@ -22,9 +22,9 @@
 }
 
 .session-id {
-    background: var(--primary-color, var(--palette-0066cc));
-    color: var(--palette-ffffff);
-    border-radius: 12px;
+    background: var(--primary-color, var(--id-accent));
+    color: var(--id-on-accent);
+    border-radius: var(--id-radius-control);
     padding: 2px 8px;
     font-size: 0.75rem;
     font-weight: 600;
@@ -33,8 +33,8 @@
 
 .browser-toolbar {
     padding: 0.5rem 1.5rem;
-    background: var(--bg-card, var(--palette-1e1e3a));
-    border-bottom: 1px solid var(--border-color, var(--palette-2a2a4a));
+    background: var(--bg-card, var(--id-surface-solid));
+    border-bottom: 1px solid var(--border-color, var(--id-line));
 }
 
 .toolbar-row {
@@ -55,15 +55,15 @@
 .btn-sm {
     padding: 0.25rem 0.75rem;
     font-size: 0.8rem;
-    border: 1px solid var(--border-color, var(--palette-3a3a5a));
-    border-radius: 4px;
-    background: var(--bg-secondary, var(--palette-16213e));
-    color: var(--text-primary, var(--palette-e0e0e0));
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary, var(--id-surface-solid));
+    color: var(--text-primary, var(--id-ink));
     cursor: pointer;
 }
 
 .btn-sm:hover {
-    background: var(--primary-color, var(--palette-0066cc));
+    background: var(--primary-color, var(--id-accent));
 }
 
 .agent-toggle {
@@ -89,13 +89,13 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--palette-0d0d1a);
+    background: var(--id-paper);
     position: relative;
     overflow: hidden;
 }
 
 .viewport-status {
-    color: var(--palette-666666);
+    color: var(--id-muted);
     text-align: center;
 }
 
@@ -117,8 +117,8 @@
 
 .browser-sidebar {
     width: 300px;
-    background: var(--bg-secondary, var(--palette-16213e));
-    border-left: 1px solid var(--border-color, var(--palette-2a2a4a));
+    background: var(--bg-secondary, var(--id-surface-solid));
+    border-left: 1px solid var(--border-color, var(--id-line));
     display: flex;
     flex-direction: column;
     overflow-y: auto;
@@ -126,14 +126,14 @@
 
 .sidebar-section {
     padding: 1rem;
-    border-bottom: 1px solid var(--border-color, var(--palette-2a2a4a));
+    border-bottom: 1px solid var(--border-color, var(--id-line));
 }
 
 .sidebar-section h3 {
     font-size: 0.9rem;
     font-weight: 600;
     margin: 0 0 0.5rem 0;
-    color: var(--text-secondary, var(--palette-a0a0b0));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .state-row {
@@ -151,20 +151,20 @@
 
 .log-entry {
     padding: 0.25rem 0;
-    border-bottom: 1px solid var(--border-color, var(--palette-1a1a2e));
+    border-bottom: 1px solid var(--border-color, var(--id-line));
 }
 
 .log-entry .step-num {
-    color: var(--primary-color, var(--palette-0066cc));
+    color: var(--primary-color, var(--id-accent-text));
     font-weight: 600;
 }
 
 .log-entry .step-action {
-    color: var(--palette-4caf50);
+    color: var(--id-success-text);
 }
 
 .log-entry .step-reason {
-    color: var(--text-secondary, var(--palette-a0a0b0));
+    color: var(--text-secondary, var(--id-muted));
 }
 
 .log-empty {
@@ -174,16 +174,16 @@
 }
 
 .btn-danger {
-    background: var(--palette-c0392b);
+    background: var(--id-danger);
     color: white;
     border: none;
     padding: 0.4rem 1rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
 }
 
 .btn-danger:hover {
-    background: var(--palette-e74c3c);
+    background: var(--id-danger);
 }
 
 /* #1843 — shared container/VM tab strip. Agent/VM tabs are green-badged so
@@ -193,8 +193,8 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0.35rem 1.5rem;
-    background: var(--palette-12261a);
-    border-bottom: 1px solid var(--palette-1f4d32);
+    background: var(--id-paper);
+    border-bottom: 1px solid var(--id-success-line);
     overflow-x: auto;
 }
 
@@ -203,7 +203,7 @@
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--palette-4ade80);
+    color: var(--id-success-text);
     white-space: nowrap;
 }
 
@@ -216,7 +216,7 @@
 .vm-tabstrip-hint {
     margin-left: auto;
     font-size: var(--text-2xs);
-    color: var(--palette-86a894);
+    color: var(--id-muted);
     white-space: nowrap;
 }
 
@@ -226,21 +226,21 @@
     gap: 0.35rem;
     max-width: 200px;
     padding: 0.2rem 0.55rem;
-    border: 1px solid var(--palette-2f7d4d);
-    border-radius: 999px;
-    background: var(--palette-0f1f16);
-    color: var(--palette-d7f5e3);
+    border: 1px solid var(--id-success-line);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-paper);
+    color: var(--id-muted);
     font-size: var(--text-2xs);
     cursor: pointer;
 }
 
 .vm-tab:hover {
-    background: var(--palette-173524);
+    background: var(--id-surface-solid);
 }
 
 .vm-tab.active {
-    border-color: var(--palette-22c55e);
-    box-shadow: 0 0 0 1px var(--palette-22c55e) inset;
+    border-color: var(--id-success-line);
+    box-shadow: 0 0 0 1px var(--id-success) inset;
 }
 
 .vm-tab-title {
@@ -257,16 +257,16 @@
 
 .vm-tab-close:hover {
     opacity: 1;
-    color: var(--palette-f87171);
+    color: var(--id-danger-text);
 }
 
 .vm-badge {
     display: inline-flex;
     align-items: center;
     padding: 1px 6px;
-    border-radius: 999px;
-    background: var(--palette-16a34a);
-    color: var(--palette-ffffff);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-success-text);
+    color: var(--id-muted);
     font-size: var(--text-2xs);
     font-weight: 700;
     letter-spacing: 0.04em;
@@ -276,8 +276,8 @@
 
 .vm-tab-shared {
     font-size: var(--text-2xs);
-    color: var(--palette-14532d);
-    background: var(--palette-bbf7d0);
-    border-radius: 999px;
+    color: var(--id-success-text);
+    background: var(--id-success-soft);
+    border-radius: var(--id-radius-pill);
     padding: 1px 5px;
 }

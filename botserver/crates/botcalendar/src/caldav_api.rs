@@ -1,7 +1,6 @@
 use super::*;
 use botschema::{calendar_events, calendars};
 
-
 // The DAV router lives in the `caldav` module; it is re-exported above so the
 // server keeps mounting it through `botcalendar::create_caldav_router`.
 
@@ -238,13 +237,17 @@ pub(crate) async fn caldav_event(
                 })
                 .into_response()
         }
-        None => StatusCode::NOT_FOUND.into_response()
+        None => StatusCode::NOT_FOUND.into_response(),
     }
 }
 
 /// #2893 — pure check for an existing event: it must already belong to the
 /// caller's tenant and live in the calendar named by the path.
-fn existing_event_is_writable(existing: &CalendarEventRecord, scope: &CalendarScope, calendar_id: Uuid) -> bool {
+fn existing_event_is_writable(
+    existing: &CalendarEventRecord,
+    scope: &CalendarScope,
+    calendar_id: Uuid,
+) -> bool {
     calendar_in_scope(existing.org_id, existing.bot_id, existing.branch_id, scope)
         && existing.calendar_id == calendar_id
 }
@@ -276,7 +279,8 @@ async fn ensure_event_writable(
 }
 
 pub(crate) async fn caldav_put_event(
-    State(state): State<Arc<DbPool>>, headers: axum::http::HeaderMap,
+    State(state): State<Arc<DbPool>>,
+    headers: axum::http::HeaderMap,
     Path((calendar_id_str, event_id_str)): Path<(String, String)>,
     body: String,
 ) -> impl IntoResponse {
@@ -353,18 +357,16 @@ pub(crate) async fn caldav_put_event(
     .await;
 
     match result {
-        Ok(Ok(())) => {
-            Response::builder()
-                .status(StatusCode::CREATED)
-                .header("ETag", format!("\"{}\"", Uuid::new_v4()))
-                .body(String::new())
-                .unwrap_or_else(|error| {
-                    log::warn!("Failed to build CalDAV PUT response: {error}");
-                    Response::default()
-                })
-                .into_response()
-        }
-        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        Ok(Ok(())) => Response::builder()
+            .status(StatusCode::CREATED)
+            .header("ETag", format!("\"{}\"", Uuid::new_v4()))
+            .body(String::new())
+            .unwrap_or_else(|error| {
+                log::warn!("Failed to build CalDAV PUT response: {error}");
+                Response::default()
+            })
+            .into_response(),
+        _ => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 
@@ -374,7 +376,12 @@ mod caldav_ownership_tests {
     use crate::scope::CalendarScope;
     use uuid::Uuid;
 
-    fn record(org: Uuid, bot: Uuid, branch: Uuid, calendar: Uuid) -> crate::models::CalendarEventRecord {
+    fn record(
+        org: Uuid,
+        bot: Uuid,
+        branch: Uuid,
+        calendar: Uuid,
+    ) -> crate::models::CalendarEventRecord {
         crate::models::CalendarEventRecord {
             id: Uuid::new_v4(),
             org_id: org,
@@ -405,7 +412,11 @@ mod caldav_ownership_tests {
 
     #[test]
     fn foreign_event_and_reparenting_are_refused() {
-        let scope = CalendarScope { org_id: Uuid::new_v4(), bot_id: Uuid::new_v4(), branch_id: Uuid::new_v4() };
+        let scope = CalendarScope {
+            org_id: Uuid::new_v4(),
+            bot_id: Uuid::new_v4(),
+            branch_id: Uuid::new_v4(),
+        };
         let calendar = Uuid::new_v4();
         let own = record(scope.org_id, scope.bot_id, scope.branch_id, calendar);
         assert!(existing_event_is_writable(&own, &scope, calendar));

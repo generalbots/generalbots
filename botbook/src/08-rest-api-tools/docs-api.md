@@ -1,1247 +1,270 @@
 # Docs API 🟡 BETA
 
-> **Word processor API for creating, editing, and collaborating on rich-text documents with AI assistance, commenting, track changes, and multi-format export.**
-
----
-
-## Base URL
-
-```
-/api/docs
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
-
-## Endpoints
-
-### List Documents
-
-**`GET /api/docs/list`**
-
-Returns a list of all documents accessible to the authenticated user.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Items per page (default: 20) |
-| `sort` | string | No | Sort: `created_at`, `updated_at`, `name` |
-| `order` | string | No | `asc` or `desc` (default: `desc`) |
-
-**Response:**
-```json
-{
-  "documents": [
-    {
-      "id": "uuid-string",
-      "name": "Project Proposal",
-      "word_count": 2450,
-      "page_count": 5,
-      "created_at": "2026-01-15T10:30:00Z",
-      "updated_at": "2026-01-20T14:45:00Z",
-      "has_comments": true,
-      "has_track_changes": false
-    }
-  ],
-  "total": 34
-}
-```
-
----
-
-### Search Documents
-
-**`GET /api/docs/search`**
-
-Full-text search across document content and metadata.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `q` | string | Yes | Search query |
-| `limit` | integer | No | Max results (default: 10) |
-
-**Response:**
-```json
-{
-  "results": [
-    {
-      "id": "uuid-string",
-      "name": "Project Proposal",
-      "match_score": 0.92,
-      "snippet": "...the proposed budget of R$ 50,000 covers...",
-      "match_count": 3
-    }
-  ],
-  "total": 8
-}
-```
-
----
-
-### Search the structured KB (citation-only)
-
-**`GET /api/docs/kb/search?q=<text>&limit=<n>`**
-
-Searches the structure-aware index built from saved Docs documents. Results are
-permission-filtered by the caller's tenant and the document ACL, and contain
-citation identity only — document bytes are never stored in this index and so
-can never be returned here.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `q` | string | Yes | Search query; an empty or whitespace-only value is rejected |
-| `limit` | integer | No | Results per page (default: 10, maximum: 50) |
-
-**Response:**
-```json
-{
-  "hits": [
-    {
-      "id": "0123456789abcdef",
-      "document_id": "contract",
-      "file": "contract.html",
-      "version": "1",
-      "source_ref": { "kind": "clause", "locator": "7.3", "page": 12 },
-      "section": "Termination",
-      "score": 0.75
-    }
-  ]
-}
-```
-
-Validation errors use fixed messages: `query is required` and `limit must be between 1 and 50` (both 400), plus `authentication required` (401). A caller without access simply receives fewer or no hits — there is no "restricted" result that reveals a document exists.
-
----
-
-### Load Document
-
-**`GET /api/docs/load`**
-
-Loads the full document with all content, formatting, and metadata.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Document ID |
-
-**Response:**
-```json
-{
-  "id": "uuid-string",
-  "name": "Project Proposal",
-  "content": {
-    "type": "doc",
-    "content": [
-      {
-        "type": "heading",
-        "attrs": {"level": 1},
-        "content": [{"type": "text", "text": "Project Proposal"}]
-      },
-      {
-        "type": "paragraph",
-        "content": [{"type": "text", "text": "This document outlines the project scope..."}]
-      }
-    ]
-  },
-  "metadata": {
-    "author": "user-uuid",
-    "version": 7,
-    "word_count": 2450,
-    "page_count": 5
-  },
-  "track_changes_enabled": false,
-  "comments_count": 3
-}
-```
-
----
-
-### Save Document
-
-**`POST /api/docs/save`**
-
-Saves document content and metadata.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | No | Document ID (omit for new) |
-| `name` | string | Yes | Document name |
-| `content` | object | Yes | Document content (ProseMirror/JSON format) |
-
-**Request Body:**
-```json
-{
-  "name": "Project Proposal",
-  "content": {
-    "type": "doc",
-    "content": [
-      {
-        "type": "heading",
-        "attrs": {"level": 1},
-        "content": [{"type": "text", "text": "Project Proposal"}]
-      }
-    ]
-  }
-}
-```
-
-**Response:**
-```json
-{
-  "id": "uuid-string",
-  "saved_at": "2026-01-20T15:00:00Z",
-  "version": 8
-}
-```
-
----
-
-### Autosave Document
-
-**`POST /api/docs/autosave`**
-
-Saves document content automatically (debounced, no version increment).
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Document ID |
-| `content` | object | Yes | Document content |
-
-**Response:**
-```json
-{
-  "autosaved": true,
-  "saved_at": "2026-01-20T15:01:00Z"
-}
-```
-
----
-
-### Delete Document
-
-**`POST /api/docs/delete`**
-
-Deletes a document permanently.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Document ID to delete |
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "id": "uuid-string"
-}
-```
-
----
-
-### New Document
-
-**`GET /api/docs/new`**
-
-Creates a new blank document.
-
-**Response:**
-```json
-{
-  "id": "new-uuid-string",
-  "name": "Untitled Document",
-  "content": {
-    "type": "doc",
-    "content": [
-      {"type": "paragraph", "content": []}
-    ]
-  },
-  "created_at": "2026-01-20T15:00:00Z"
-}
-```
-
----
-
-### AI Generate
-
-**`POST /api/docs/ai`**
-
-Generates document content using AI based on a prompt.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `prompt` | string | Yes | Content generation prompt |
-| `document_id` | string | No | Existing document to append to |
-| `length` | string | No | Desired length: `short`, `medium`, `long` |
-
-**Request Body:**
-```json
-{
-  "prompt": "Write a professional project proposal for a mobile app development project",
-  "length": "long"
-}
-```
-
-**Response:**
-```json
-{
-  "content": {
-    "type": "doc",
-    "content": [...]
-  },
-  "word_count": 1200,
-  "generation_time_ms": 4200
-}
-```
-
----
-
-### Get Document by ID
-
-**`GET /api/docs/:id`**
-
-Returns document metadata and content.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string (path) | Yes | Document ID |
-
-**Response:**
-```json
-{
-  "id": "uuid-string",
-  "name": "Project Proposal",
-  "content": {...},
-  "metadata": {
-    "author": "user-uuid",
-    "version": 7,
-    "word_count": 2450
-  }
-}
-```
-
----
-
-### Get Blank Template
-
-**`GET /api/docs/template/blank`**
-
-Returns a blank document template.
-
-**Response:**
-```json
-{
-  "name": "Blank Document",
-  "content": {
-    "type": "doc",
-    "content": [
-      {"type": "paragraph", "content": []}
-    ]
-  }
-}
-```
-
----
-
-### Get Meeting Template
-
-**`GET /api/docs/template/meeting`**
-
-Returns a meeting notes template.
-
-**Response:**
-```json
-{
-  "name": "Meeting Notes",
-  "content": {
-    "type": "doc",
-    "content": [
-      {
-        "type": "heading",
-        "attrs": {"level": 1},
-        "content": [{"type": "text", "text": "Meeting Notes"}]
-      },
-      {
-        "type": "paragraph",
-        "content": [{"type": "text", "text": "Date: \nAttendees: \nLocation: "}]
-      },
-      {
-        "type": "heading",
-        "attrs": {"level": 2},
-        "content": [{"type": "text", "text": "Agenda"}]
-      },
-      {"type": "bulletList", "content": []},
-      {
-        "type": "heading",
-        "attrs": {"level": 2},
-        "content": [{"type": "text", "text": "Action Items"}]
-      },
-      {"type": "bulletList", "content": []}
-    ]
-  }
-}
-```
-
----
-
-### Get Report Template
-
-**`GET /api/docs/template/report`**
-
-Returns a report template with standard sections.
-
-**Response:**
-```json
-{
-  "name": "Report",
-  "content": {
-    "type": "doc",
-    "content": [
-      {
-        "type": "heading",
-        "attrs": {"level": 1},
-        "content": [{"type": "text", "text": "Report Title"}]
-      },
-      {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Executive Summary"}]},
-      {"type": "paragraph", "content": []},
-      {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Introduction"}]},
-      {"type": "paragraph", "content": []},
-      {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Methodology"}]},
-      {"type": "paragraph", "content": []},
-      {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Results"}]},
-      {"type": "paragraph", "content": []},
-      {"type": "heading", "attrs": {"level": 2}, "content": [{"type": "text", "text": "Conclusion"}]},
-      {"type": "paragraph", "content": []}
-    ]
-  }
-}
-```
-
----
-
-### Get Letter Template
-
-**`GET /api/docs/template/letter`**
-
-Returns a formal letter template.
-
-**Response:**
-```json
-{
-  "name": "Formal Letter",
-  "content": {
-    "type": "doc",
-    "content": [
-      {"type": "paragraph", "content": [{"type": "text", "text": "[Your Name]\n[Your Address]\n[City, State ZIP]\n[Date]"}]},
-      {"type": "paragraph", "content": []},
-      {"type": "paragraph", "content": [{"type": "text", "text": "[Recipient Name]\n[Recipient Address]\n[City, State ZIP]"}]},
-      {"type": "paragraph", "content": []},
-      {"type": "paragraph", "content": [{"type": "text", "text": "Dear [Recipient],"}]},
-      {"type": "paragraph", "content": []},
-      {"type": "paragraph", "content": [{"type": "text", "text": "[Body of letter]"}]},
-      {"type": "paragraph", "content": []},
-      {"type": "paragraph", "content": [{"type": "text", "text": "Sincerely,\n[Your Name]"}]}
-    ]
-  }
-}
-```
-
----
-
-### AI Summarize
-
-**`POST /api/docs/ai/summarize`**
-
-Generates a concise summary of the document content.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Document ID |
-| `max_words` | integer | No | Maximum summary length (default: 200) |
-
-**Request Body:**
-```json
-{
-  "id": "uuid-string",
-  "max_words": 150
-}
-```
-
-**Response:**
-```json
-{
-  "summary": "This document proposes a mobile app development project with a budget of R$ 50,000 and a 3-month timeline. Key features include user authentication, real-time notifications, and payment integration.",
-  "word_count": 42
-}
-```
-
----
-
-### AI Expand
-
-**`POST /api/docs/ai/expand`**
-
-Expands selected text with additional detail and elaboration.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `text` | string | Yes | Text to expand |
-| `context` | string | No | Additional context for expansion |
-
-**Request Body:**
-```json
-{
-  "text": "The app will use modern technology.",
-  "context": "Focus on React Native and cloud infrastructure"
-}
-```
-
-**Response:**
-```json
-{
-  "expanded": "The app will leverage React Native for cross-platform development, ensuring consistent user experience across iOS and Android devices. Backend services will be hosted on a scalable cloud infrastructure using containerized microservices, providing high availability and automatic scaling during peak usage periods."
-}
-```
-
----
-
-### AI Improve
-
-**`POST /api/docs/ai/improve`**
-
-Improves writing quality, grammar, and clarity.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `text` | string | Yes | Text to improve |
-| `focus` | string | No | Focus area: `grammar`, `clarity`, `tone`, `all` |
-
-**Request Body:**
-```json
-{
-  "text": "We need to do the thing with the app and make it good for users.",
-  "focus": "clarity"
-}
-```
-
-**Response:**
-```json
-{
-  "improved": "We need to develop the mobile application with a focus on user experience and functionality.",
-  "changes_made": ["Improved sentence clarity", "Removed vague language", "Added specificity"]
-}
-```
-
----
-
-### AI Simplify
-
-**`POST /api/docs/ai/simplify`**
-
-Simplifies complex text for easier comprehension.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `text` | string | Yes | Text to simplify |
-| `reading_level` | string | No | Target level: `elementary`, `intermediate`, `advanced` |
-
-**Request Body:**
-```json
-{
-  "text": "The implementation of the architectural framework necessitates comprehensive utilization of state-of-the-art technological paradigms.",
-  "reading_level": "intermediate"
-}
-```
-
-**Response:**
-```json
-{
-  "simplified": "The framework design requires using the latest technology tools and methods."
-}
-```
-
----
-
-### AI Translate
-
-**`POST /api/docs/ai/translate`**
-
-Translates document content to a target language.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `text` | string | Yes | Text to translate |
-| `target_language` | string | Yes | Target language code |
-| `source_language` | string | No | Source language (auto-detect if omitted) |
-
-**Request Body:**
-```json
-{
-  "text": "Bem-vindos ao nosso aplicativo móvel.",
-  "target_language": "en"
-}
-```
-
-**Response:**
-```json
-{
-  "translated": "Welcome to our mobile application.",
-  "source_language": "pt",
-  "target_language": "en"
-}
-```
-
----
-
-### AI Custom
-
-**`POST /api/docs/ai/custom`**
-
-Applies a custom AI instruction to the document text.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `text` | string | Yes | Text to process |
-| `instruction` | string | Yes | Custom AI instruction |
-
-**Request Body:**
-```json
-{
-  "text": "The project deadline is March 15.",
-  "instruction": "Make this more urgent and add consequences for missing the deadline"
-}
-```
-
-**Response:**
-```json
-{
-  "result": "The project deadline is March 15 — any delay beyond this date will result in additional costs of R$ 5,000 per week and potential loss of the client contract.",
-  "instruction_applied": true
-}
-```
-
----
-
-### Export as PDF
-
-> **Role gate on every export format.** Each export endpoint authorizes the caller against the document's object role before any content is loaded or rendered. A caller without sufficient role receives `403` with `{"error": "Document not found or access denied", "code": "docs_acl_denied", "reason": "..."}` and no document data; unresolved roles and permission-store failures deny as well. A document with no stored grants stays owner-only.
-
-**`GET /api/docs/export/pdf`**
-
-Exports the document as a PDF file.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Document ID |
-
-**Response:**
-```json
-{
-  "download_url": "/api/docs/export/uuid/pdf",
-  "filename": "Project Proposal.pdf",
-  "size_bytes": 156432
-}
-```
-
----
-
-### Export as DOCX
-
-**`GET /api/docs/export/docx`**
-
-Exports the document as a Microsoft Word file.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Document ID |
-
-**Response:**
-```json
-{
-  "download_url": "/api/docs/export/uuid/docx",
-  "filename": "Project Proposal.docx",
-  "size_bytes": 98304
-}
-```
-
----
-
-### Export as Markdown
-
-**`GET /api/docs/export/md`**
-
-Exports the document as Markdown format.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Document ID |
-
-**Response:**
-```json
-{
-  "download_url": "/api/docs/export/uuid/md",
-  "filename": "Project Proposal.md",
-  "content": "# Project Proposal\n\nThis document outlines..."
-}
-```
-
----
-
-### Export as HTML
-
-**`GET /api/docs/export/html`**
-
-Exports the document as a standalone HTML file.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Document ID |
-
-> **Download, not a page.** The export is served as
-> `Content-Disposition: attachment` with `application/octet-stream`, so no
-> browser renders user-authored document markup on the suite origin. It also
-> carries `Content-Security-Policy: sandbox allow-scripts; default-src 'none'`,
-> `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`, and the
-> document title is HTML-escaped before it reaches `<title>` — a stored title or
-> body can never execute as the suite user (#2124). The `md` and `txt` exports
-> are attachments too.
-
-**Response:**
-```json
-{
-  "download_url": "/api/docs/export/uuid/html",
-  "filename": "Project Proposal.html",
-  "size_bytes": 45056
-}
-```
-
----
-
-### Export as Plain Text
-
-**`GET /api/docs/export/txt`**
-
-Exports the document as plain text.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Document ID |
-
-**Response:**
-```json
-{
-  "download_url": "/api/docs/export/uuid/txt",
-  "filename": "Project Proposal.txt",
-  "content": "Project Proposal\n\nThis document outlines..."
-}
-```
-
----
-
-### Import Document
-
-**`POST /api/docs/import`**
-
-Imports a document from an external file format.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `file` | binary | Yes | File to import (docx, odt, rtf, pdf, html, md, txt). A PDF is read into editable paragraphs, one per recovered block, pages kept in reading order (#2254) |
-| `name` | string | No | Document name (default: filename) |
-
-**Response:**
-```json
-{
-  "id": "imported-uuid",
-  "name": "Imported Document",
-  "format_detected": "docx",
-  "word_count": 3200,
-  "imported_at": "2026-01-20T15:05:00Z"
-}
-```
-
----
-
-### Add Comment
-
-**`POST /api/docs/comment`**
-
-Adds a comment to the document at a specific position.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `document_id` | string | Yes | Document ID |
-| `text` | string | Yes | Comment text |
-| `anchor_from` | integer | Yes | Start position in document |
-| `anchor_to` | integer | Yes | End position in document |
-
-**Request Body:**
-```json
-{
-  "document_id": "uuid-string",
-  "text": "Please verify these numbers with the finance team.",
-  "anchor_from": 245,
-  "anchor_to": 280
-}
-```
-
-**Response:**
-```json
-{
-  "comment_id": "comment-uuid",
-  "author": "user-uuid",
-  "created_at": "2026-01-20T15:10:00Z",
-  "text": "Please verify these numbers with the finance team."
-}
-```
-
----
-
-### Reply to Comment
-
-**`POST /api/docs/comment/reply`**
-
-Adds a reply to an existing comment.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `comment_id` | string | Yes | Parent comment ID |
-| `text` | string | Yes | Reply text |
-
-**Request Body:**
-```json
-{
-  "comment_id": "comment-uuid",
-  "text": "Confirmed with finance. Numbers are correct."
-}
-```
-
-**Response:**
-```json
-{
-  "reply_id": "reply-uuid",
-  "comment_id": "comment-uuid",
-  "author": "user-uuid",
-  "text": "Confirmed with finance. Numbers are correct.",
-  "created_at": "2026-01-20T15:15:00Z"
-}
-```
-
----
-
-### Resolve Comment
-
-**`POST /api/docs/comment/resolve`**
-
-Marks a comment thread as resolved.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `comment_id` | string | Yes | Comment ID to resolve |
-
-**Response:**
-```json
-{
-  "resolved": true,
-  "comment_id": "comment-uuid",
-  "resolved_at": "2026-01-20T15:20:00Z",
-  "resolved_by": "user-uuid"
-}
-```
-
----
-
-### Delete Comment
-
-**`POST /api/docs/comment/delete`**
-
-Deletes a comment and all its replies.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `comment_id` | string | Yes | Comment ID to delete |
-
-**Response:**
-```json
-{
-  "deleted": true,
-  "comment_id": "comment-uuid"
-}
-```
-
----
-
-### Get Comments
-
-**`GET /api/docs/comments`**
-
-Returns all comments for a document.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `document_id` | string | Yes | Document ID |
-| `include_resolved` | boolean | No | Include resolved comments (default: false) |
-
-**Response:**
-```json
-{
-  "comments": [
-    {
-      "id": "comment-uuid",
-      "text": "Please verify these numbers with the finance team.",
-      "author": "user-uuid",
-      "author_name": "Ana",
-      "anchor_from": 245,
-      "anchor_to": 280,
-      "created_at": "2026-01-20T15:10:00Z",
-      "resolved": false,
-      "replies": [
-        {
-          "id": "reply-uuid",
-          "text": "Confirmed with finance. Numbers are correct.",
-          "author": "user-uuid-2",
-          "author_name": "Carlos",
-          "created_at": "2026-01-20T15:15:00Z"
-        }
-      ]
-    }
-  ],
-  "total": 5,
-  "unresolved_count": 2
-}
-```
-
----
-
-### Enable Track Changes
-
-**`POST /api/docs/track-changes/enable`**
-
-Enables track changes mode for the document.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `document_id` | string | Yes | Document ID |
-| `enabled` | boolean | Yes | Enable or disable tracking |
-
-**Request Body:**
-```json
-{
-  "document_id": "uuid-string",
-  "enabled": true
-}
-```
-
-**Response:**
-```json
-{
-  "track_changes_enabled": true,
-  "document_id": "uuid-string"
-}
-```
-
----
-
-### Accept/Reject Track Changes
-
-**`POST /api/docs/track-changes/accept-reject`**
-
-Accepts or rejects a specific track change.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `document_id` | string | Yes | Document ID |
-| `change_id` | string | Yes | Track change ID |
-| `action` | string | Yes | `accept` or `reject` |
-
-**Request Body:**
-```json
-{
-  "document_id": "uuid-string",
-  "change_id": "change-uuid",
-  "action": "accept"
-}
-```
-
-**Response:**
-```json
-{
-  "change_id": "change-uuid",
-  "action": "accepted",
-  "document_version": 9
-}
-```
-
----
-
-### Get Track Changes
-
-**`GET /api/docs/track-changes`**
-
-Returns all track changes for a document.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `document_id` | string | Yes | Document ID |
-
-**Response:**
-```json
-{
-  "track_changes_enabled": true,
-  "changes": [
-    {
-      "id": "change-uuid",
-      "type": "insert",
-      "author": "user-uuid",
-      "author_name": "Ana",
-      "position": 245,
-      "content": "additional context",
-      "created_at": "2026-01-20T15:10:00Z",
-      "status": "pending"
-    },
-    {
-      "id": "change-uuid-2",
-      "type": "delete",
-      "author": "user-uuid-2",
-      "author_name": "Carlos",
-      "position": 310,
-      "content": "old text",
-      "created_at": "2026-01-20T15:12:00Z",
-      "status": "pending"
-    }
-  ],
-  "total": 7,
-  "pending_count": 4
-}
-```
-
----
-
-### Generate Table of Contents
-
-**`POST /api/docs/toc/generate`**
-
-Automatically generates a table of contents from document headings.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `document_id` | string | Yes | Document ID |
-
-**Response:**
-```json
-{
-  "toc": [
-    {"level": 1, "title": "Executive Summary", "position": 0},
-    {"level": 2, "title": "Project Scope", "position": 150},
-    {"level": 2, "title": "Timeline", "position": 420},
-    {"level": 3, "title": "Phase 1", "position": 520},
-    {"level": 3, "title": "Phase 2", "position": 680},
-    {"level": 1, "title": "Budget", "position": 900},
-    {"level": 1, "title": "Conclusion", "position": 1200}
-  ],
-  "inserted_at_position": 0
-}
-```
-
----
-
-### Add Footnote
-
-**`POST /api/docs/footnote`**
-
-Adds a footnote to the document.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `document_id` | string | Yes | Document ID |
-| `text` | string | Yes | Footnote text |
-| `position` | integer | Yes | Position in document to attach footnote |
-
-**Request Body:**
-```json
-{
-  "document_id": "uuid-string",
-  "text": "Source: IBGE Census 2026",
-  "position": 450
-}
-```
-
-**Response:**
-```json
-{
-  "footnote_id": "fn-uuid",
-  "number": 1,
-  "text": "Source: IBGE Census 2026",
-  "position": 450
-}
-```
-
----
-
-### Add Endnote
-
-**`POST /api/docs/endnote`**
-
-Adds an endnote to the document.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `document_id` | string | Yes | Document ID |
-| `text` | string | Yes | Endnote text |
-| `position` | integer | Yes | Position in document to attach endnote |
-
-**Request Body:**
-```json
-{
-  "document_id": "uuid-string",
-  "text": "Full methodology available upon request.",
-  "position": 1200
-}
-```
-
-**Response:**
-```json
-{
-  "endnote_id": "en-uuid",
-  "number": 1,
-  "text": "Full methodology available upon request.",
-  "position": 1200
-}
-```
-
----
-
-### Get Styles
-
-**`GET /api/docs/styles`**
-
-Returns available document styles and formatting options.
-
-**Response:**
-```json
-{
-  "paragraph_styles": [
-    {"id": "normal", "name": "Normal", "font": "Calibri", "size": 11},
-    {"id": "heading-1", "name": "Heading 1", "font": "Calibri", "size": 24, "bold": true},
-    {"id": "heading-2", "name": "Heading 2", "font": "Calibri", "size": 18, "bold": true},
-    {"id": "heading-3", "name": "Heading 3", "font": "Calibri", "size": 14, "bold": true},
-    {"id": "quote", "name": "Quote", "font": "Georgia", "size": 12, "italic": true}
-  ],
-  "character_styles": [
-    {"id": "bold", "name": "Bold", "bold": true},
-    {"id": "italic", "name": "Italic", "italic": true},
-    {"id": "underline", "name": "Underline", "underline": true}
-  ],
-  "colors": [
-    {"id": "primary", "hex": "#1a365d"},
-    {"id": "secondary", "hex": "#2d3748"},
-    {"id": "accent", "hex": "#3182ce"}
-  ]
-}
-```
-
----
-
-### Create Custom Style
-
-**`POST /api/docs/style`**
-
-Creates or updates a custom document style.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Style name |
-| `font` | string | No | Font family |
-| `size` | integer | No | Font size in pt |
-| `bold` | boolean | No | Bold text |
-| `italic` | boolean | No | Italic text |
-| `color` | string | No | Text color hex |
-
-**Request Body:**
-```json
-{
-  "name": "Custom Header",
-  "font": "Roboto",
-  "size": 16,
-  "bold": true,
-  "color": "#2d3748"
-}
-```
-
-**Response:**
-```json
-{
-  "style_id": "style-uuid",
-  "name": "Custom Header",
-  "created": true
-}
-```
-
----
-
-### WebSocket Connection
-
-**`GET /api/docs/ws/:doc_id`** (WebSocket)
-
-Real-time collaborative editing WebSocket endpoint.
-
-**Connection:**
-```
-ws://localhost:8080/api/docs/ws/{doc_id}
-```
-
-**Messages sent (client to server):**
-```json
-{
-  "type": "update",
-  "version": 7,
-  "changes": [...]
-}
-```
-
-```json
-{
-  "type": "cursor",
-  "position": 245
-}
-```
-
-**Messages received (server to client):**
-```json
-{
-  "type": "update",
-  "version": 8,
-  "changes": [...],
-  "author": "user-uuid"
-}
-```
-
-```json
-{
-  "type": "cursor",
-  "user": "Ana",
-  "position": 310,
-  "color": "#3182ce"
-}
-```
-
-```json
-{
-  "type": "comment",
-  "comment": {
-    "id": "comment-uuid",
-    "text": "New comment added",
-    "anchor_from": 245,
-    "anchor_to": 280
-  }
-}
-```
-
----
+> **The HTTP contract behind the Docs word processor.** The route list is
+> generated from the router — [API / docs](./generated/api-docs.md) — and this
+> page explains the bodies, the answers and the cases in which a route refuses.
+
+The crate is `botserver/crates/botdocs/`. All `/api/docs/*` handlers derive
+their namespace from the verified owner; the router is mounted with
+`docs_user_middleware` (`botserver/src/docs/user_middleware.rs:17-26`), and a
+request without a verified principal is refused before any handler runs with
+`401 {"error": "authentication required"}`
+(`botserver/crates/botdocs/src/auth.rs:89-115`). The whole family is gated on
+the `docs` feature (`botserver/src/main_module/routes/feature_merge_office/sub_routes.rs:141-214`).
+
+Documents are stored as HTML strings in Drive under the owner's namespace, not
+as ProseMirror JSON. `Document.content` is markup; every renderer converts it.
+
+## Route families
+
+| Family | Routes |
+|---|---|
+| Documents | `GET list`, `GET search`, `GET load`, `GET :id`, `GET new`, `POST new`, `POST save`, `POST autosave`, `POST history`, `POST delete`, `POST open-from-drive` |
+| Anonymous read | `GET /api/docs/shared/:token` |
+| Citation search | `GET /api/docs/kb/search` |
+| AI | `POST ai`, `POST ai/{summarize,expand,improve,spellcheck,review-pair,simplify,translate,custom}` |
+| Export / import | `GET export/{pdf,docx,odt,md,html,txt}`, `POST import`, `GET /api/files/office-preview` |
+| Comments | `POST comment`, `POST comment/{reply,resolve,delete}`, `GET comments` |
+| Track changes | `POST track-changes/enable`, `POST track-changes/{accept-reject,accept-reject-all}`, `GET track-changes` |
+| Structure | `POST toc/generate`, `POST toc/update`, `POST outline`, `POST compare`, `GET :id/ast` |
+| Notes and styles | `POST footnote`, `POST footnote/update`, `POST footnote/delete`, `GET footnotes`, the same four for `endnote`, `POST style`, `POST style/update`, `POST style/delete`, `POST style/apply`, `GET styles` |
+| Templates | `GET template/{blank,meeting,report,letter}` |
+| Collaboration | `GET :id/{collaborators,presence,typing,selections}`, `GET mentions/:user_id`, `GET /ws/docs/:doc_id` |
+
+`GET /api/docs/:id` and the static template paths share the `/api/docs/` prefix;
+Axum resolves the literal segments first, so `template/blank` is never read as
+a document id.
+
+## Document payloads
+
+A `Document` (`botserver/crates/botdocs/src/types_core.rs:220-246`) has
+`id, title, content, owner_id, storage_path, created_at, updated_at,
+collaborators[], version` plus the optional `track_changes, comments, footnotes,
+endnotes, styles, toc` arrays and `track_changes_enabled`. A listing row is a
+smaller `DocumentMetadata`: `id, title, owner_id, created_at, updated_at,
+word_count, storage_type` (`types_core.rs:249-257`).
+
+### List and search
+
+`GET /api/docs/list` reads every document in the caller's namespace, appends the
+documents shared with the caller and answers a **bare JSON array** of
+`DocumentMetadata`, newest first. No `page`, `limit`, `sort` or `order`
+parameter is read (`handlers_api/crud.rs:222-278`).
+
+`GET /api/docs/search?q=<text>` filters that same listing by a case-insensitive
+substring of the **title** and also answers a bare array
+(`handlers_api/crud.rs:280-305`). It does not search body text; the structured
+search is `GET /api/docs/kb/search`.
+
+### Load, save and delete
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/docs/load?id=<id>` | — | `Document`; `400` without `id`, `404` unknown |
+| `GET /api/docs/:id` | — | `Document`; same resolution |
+| `POST /api/docs/save` | `DocsSaveRequest` | `{"id": "…", "success": true}` |
+| `POST /api/docs/autosave` | `DocsSaveRequest` | Same handler, same answer |
+| `POST /api/docs/delete` | `{"id": "…"}` | `{"id": "…", "success": true}` |
+
+`DocsSaveRequest` is `{id?, title?, content, mode?, drive_source?}`
+(`types_core.rs:343-363`). `title` is optional: an empty title keeps the stored
+one, which is what the editor's keystroke autosave relies on. `mode: "append"`
+concatenates `content` to the stored body instead of replacing it. The id
+`"current"` is reserved and answers `400`.
+
+A save by a collaborator writes the owner's copy only when the grant allows
+editing; a commenter or viewer is refused rather than given a divergent private
+copy (`handlers_api/crud.rs:33-71,101-143`). `POST /api/docs/history` takes
+`{"id": "…", "action": "undo"|"redo"}` and returns the restored `Document`, or
+`204` when the in-memory stack has nothing to walk
+(`handlers_api/history.rs:14-61`). That stack lives in process memory: after a
+restart there is nothing to undo.
+
+### Create and open from Drive
+
+`GET /api/docs/new` returns a fresh, unsaved `Document`. `POST /api/docs/new`
+accepts `{title?, content?}` (`CreateDocumentRequest`), persists it and returns
+the `Document` with the id a deep link can open
+(`handlers_api/crud.rs:185-220`).
+
+`POST /api/docs/open-from-drive` accepts `{bucket, path}`. The bucket is only a
+request: it is validated against the caller's tenant before the object is read,
+and a foreign bucket answers `403` (`handlers_api/crud.rs:456-`). Binary office
+formats are converted to HTML; `.txt`, `.md` and `.html` are used as-is.
+
+### Shared link (anonymous)
+
+`GET /api/docs/shared/:token` is the only read side that does not require a
+`DocUser`. A valid token returns
+`{id, title, content, read_only, role, updated_at}` where `read_only` is always
+`true` and `role` is the role recorded on the link. An unknown, wrong-type or
+expired token answers the same `404` — no existence hint
+(`botserver/crates/botdocs/src/shared_link.rs:55-64,91-151`).
+
+### Citation-only KB search
+
+`GET /api/docs/kb/search?q=<text>&limit=<n>` searches the in-process index built
+from saved documents. Hits are permission-filtered by tenant and document ACL
+and contain citation identity only — never document bytes. `q` is required
+(whitespace-only is rejected), `limit` defaults to 10 and is capped at 50; the
+answers are fixed: `query is required`, `limit must be between 1 and 50` (both
+`400`) and `authentication required` (`401`). The body is `{"hits": [...]}`
+with `id, document_id, file, version, source_ref, section, score`
+(`handlers_api/kb_search.rs:103-163`).
+
+## AI
+
+There are two contracts in this family, and they differ.
+
+**`POST /api/docs/ai`** accepts `DocsAiRequest`: optional `command`, `action`,
+`text`, `extra`, `selected_text`, `doc_id`, `prompt`
+(`types_core.rs:317-334`). The editor posts `{id, action, prompt}`. The answer is
+`{"response": "…"}` (`DocsAiResponse`). When no LLM is configured the handler
+still answers `200` with a plain-language explanation of what it could not do;
+it never fabricates a rewrite (`handlers_api/ai.rs:129-198`).
+
+**`POST /api/docs/ai/{summarize,expand,improve,simplify,translate,custom,spellcheck}`**
+accept `AiRequest`: `document_id`, `prompt`, `action`, optional `selected_text`
+and `translate_lang` (`types_core.rs:279-288`). Text actions answer a wrapper
+`{result, content, error?}` where `result` is `"success"` or `"unavailable"`;
+`spellcheck` answers `{corrections: [{from, to}], error?}`. Without a provider
+every non-summarize action returns the input unchanged and sets `error`, and
+`summarize` falls back to a 200-character excerpt
+(`handlers_api/ai.rs:200-330`).
+
+`POST /api/docs/ai/review-pair` returns the review findings type
+(`handlers_api/review_pair.rs`). None of these routes mutates the document.
+
+## Export and import
+
+Each export takes only `?id=<document id>` and streams the file — there is no
+JSON envelope with a `download_url`:
+
+| Route | Content type | Notes |
+|---|---|---|
+| `export/pdf` | `application/pdf` | `html_to_pdf` bytes |
+| `export/docx` | Word package | Honours the preserved `.docx` package; rebuilds from HTML only when that path fails |
+| `export/odt` | ODF package | Built from the HTML model |
+| `export/md` | `text/markdown; charset=utf-8` | `attachment` |
+| `export/txt` | `text/plain; charset=utf-8` | `attachment` |
+| `export/html` | `application/octet-stream` | `attachment` plus a sandbox CSP; the title is escaped |
+
+Every format authorizes the caller against the document's object role before
+content is loaded. A caller without the role gets
+`403 {"error": "Document not found or access denied", "code": "docs_acl_denied",
+"reason": "…"}` and no document data; unresolved roles and permission-store
+failures deny as well (`handlers_api/export.rs:43-360`,
+`handlers_api/export_acl.rs`). A document with no stored grants stays
+owner-only.
+
+`POST /api/docs/import` is `multipart/form-data` with one `file` field. The
+extension, the declared content type and the magic bytes must agree; macro
+parts are stripped before conversion. It returns the created `Document` plus a
+`notices` array when executable parts were removed
+(`handlers_api/import.rs:94-290`, `import_security.rs:258-280`).
+
+`GET /api/files/office-preview` renders an office file for the app's preview
+pane; it is registered by the Docs router
+(`botserver/crates/botdocs/src/lib.rs:67-70`).
+
+## Comments
+
+Bodies are anchored by character offsets, not by a rich-text position object:
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/docs/comment` | `{doc_id, content, position, length}` | `{success: true, comment}` |
+| `POST /api/docs/comment/reply` | `{doc_id, comment_id, content}` | `{success: true}` |
+| `POST /api/docs/comment/resolve` | `{doc_id, comment_id, resolved}` | `{success: true}` |
+| `POST /api/docs/comment/delete` | `{doc_id, comment_id}` | `{success: true}` |
+| `GET /api/docs/comments?doc_id=<id>` | — | `{comments: [DocumentComment]}` |
+
+A `DocumentComment` is `{id, author_id, author_name, content, position, length,
+created_at, updated_at, replies[], resolved}`
+(`types_core.rs:19-42`, `handlers_api/comments.rs:17-240`). The list route reads
+`doc_id` from the query string, not `document_id`.
+
+## Track changes
+
+`POST /api/docs/track-changes/enable` takes `{doc_id, enabled}` and returns
+`{success: true, enabled}`. `accept-reject` takes
+`{doc_id, change_id, accept}` with a **boolean** `accept` (not an
+`action: "accept"` string) and returns `{success: true}`. `accept-reject-all`
+takes `{doc_id, accept}`, requires an admin role, and answers `403` for a
+non-admin or an unresolved caller. `GET /api/docs/track-changes?doc_id=<id>`
+returns `{changes, enabled}` with `TrackChange` rows
+(`types_core.rs:5-16`, `handlers_api/track_changes.rs:99-280`).
+
+## Table of contents, outline, notes and styles
+
+| Route | Body | Answer |
+|---|---|---|
+| `POST /api/docs/toc/generate` | `{doc_id, max_level, show_page_numbers, use_hyperlinks}` | `{toc: TableOfContents}` |
+| `POST /api/docs/toc/update` | `{doc_id}` | Regenerates with the stored options, `{toc}` |
+| `POST /api/docs/outline` | `{doc_id}` | `{items: [OutlineItem]}` |
+| `POST /api/docs/compare` | `{original_doc_id, modified_doc_id}` | `{comparison: DocumentComparison}` |
+| `POST /api/docs/footnote` | `{doc_id, content, position}` | `{success: true, footnote}` |
+| `POST /api/docs/footnote/update` | `{doc_id, footnote_id, content}` | `{success: true}` |
+| `POST /api/docs/footnote/delete` | `{doc_id, footnote_id}` | `{success: true}` |
+| `GET /api/docs/footnotes?doc_id=<id>` | — | `{footnotes: [Footnote]}` |
+| `POST /api/docs/style` | `{doc_id, style}` | `{success: true, style}` |
+| `POST /api/docs/style/apply` | `{doc_id, style_id, position, length}` | `{success, style, position, length}` |
+| `GET /api/docs/styles?doc_id=<id>` | — | `{styles: [DocumentStyle]}` |
+
+The endnote routes mirror the footnote ones. Footnotes are numbered `1, 2, …`
+and endnotes use Roman numerals (`handlers_api/notes.rs:18-70`). TOC entries are
+built from `<h1>`…`<hN>` tags in the stored HTML and carry `text`, `level`,
+`position` (`handlers_api/toc.rs:10-130`); `OutlineItem` adds `id`, `length`
+and `style_name` (`types_core.rs:114-121`). `DocumentComparison` reports
+`differences[]` and a `summary` with `insertions/deletions/modifications/
+total_changes` (`types_core.rs:124-148`). The style body is a full
+`DocumentStyle` object (`id, name, style_type, based_on, next_style` and the
+optional font fields), not a flat `{name, font, size}` record
+(`types_core.rs:78-110`).
+
+`GET /api/docs/:id/ast` is the compact structured read used by agents and chat:
+optional `?tokens=`, `?page=`, `?from=` select a window and a token budget; the
+answer is `AstDocument` with `schema_version, doc_id, version, total_nodes,
+total_pages, returned_nodes, budget_tokens, used_tokens, truncated, next_index,
+nodes` (`handlers_api/ast.rs:63-87,370-`). It applies the same ACL as export.
+
+## Templates
+
+The four template routes return `{id, title, content}` where `content` is HTML
+(`TemplateResponse`, `handlers_api/templates.rs:5-95`). They are not ProseMirror
+documents and they are not persisted: `id` is a freshly generated UUID.
+
+## Collaboration
+
+`GET /api/docs/:id/collaborators|presence|typing|selections` and
+`GET /api/docs/mentions/:user_id` answer collaboration state; the live channel
+is the WebSocket at `/ws/docs/:doc_id`
+(`botserver/crates/botdocs/src/lib.rs:240-241`). The envelope is
+`CollabMessage` — `msg_type, doc_id, user_id, user_name, user_color` plus
+optional `position, length, content, removeLength, format` and timestamp
+(`types_core.rs:151-182`). The frame catalogue is maintained by the generated
+[WebSocket protocol](../07-user-interface/ws-protocol.md); this page does not
+reproduce it.
+
+The app itself is rendered from HTMX fragments under
+`/suite/docs/fragments/*` and `/suite/docs/forms/*`
+(`botserver/crates/botdocs/src/ui_fragments/mod.rs:40-141`). They answer HTML,
+are not part of `/api/docs`, and are the surface the UI uses.
+
+## Errors
+
+| Status | Cause |
+|---|---|
+| `400` | Missing `id`/`doc_id`, reserved id `"current"`, malformed body, invalid KB query |
+| `401` | No verified principal (`{"error": "authentication required"}`) |
+| `403` | Object ACL denied (`code: "docs_acl_denied"`), foreign Drive bucket, non-admin accept-all |
+| `404` | Document, style or share token not found |
+| `413`/`429`/`507` | Admission gate refuses an oversized or over-budget save/export/import (`handlers_api/admission.rs`) |
+| `500` | Storage failure; detail logged and sanitized |
 
 ## See Also
 
-- [Slides API](slides-api.md) - Presentation creation
-- [Paper API](paper-api.md) - Lightweight notes
-- [Video API](video-api.md) - Video editing
-- [Research API](research-api.md) - Research collections
+- [API / docs](./generated/api-docs.md) — generated route inventory
+- [Paper API](paper-api.md) — lightweight notes
+- [Sheets API](sheets-api.md) — spreadsheets
+- [Slides API](slides-api.md) — presentations

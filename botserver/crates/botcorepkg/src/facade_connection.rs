@@ -116,7 +116,7 @@ botserver vault put gbo/llm url=http://{}:8081 local=true",
                 ip, ip, ip
             )
         }
-        "meeting" => {
+        "meet" => {
             format!(
                 r"LiveKit Meeting Server:
 WebSocket: ws://{}:7880

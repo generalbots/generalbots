@@ -20,6 +20,7 @@ fn sample_event(calendar_id: Uuid) -> CalendarEvent {
         location: Some("Room 3".to_string()),
         attendees: vec!["ana@example.com".to_string(), "bo@example.com".to_string()],
         organizer: "owner@example.com".to_string(),
+        sequence: 0,
         reminder_minutes: Some(15),
         recurrence: Some("FREQ=WEEKLY;COUNT=4".to_string()),
         all_day: false,
@@ -98,7 +99,9 @@ fn export_then_import_round_trips_the_core_fields() {
 
 #[test]
 fn import_returns_empty_for_unparsable_input() {
-    assert!(import_from_ical("not an icalendar document", "me@example.com", Uuid::nil()).is_empty());
+    assert!(
+        import_from_ical("not an icalendar document", "me@example.com", Uuid::nil()).is_empty()
+    );
 }
 
 #[test]
@@ -128,7 +131,48 @@ fn record_to_event_maps_attendees_and_the_first_reminder() {
     assert_eq!(event.title, "Standup");
     assert_eq!(event.attendees, vec!["ana@example.com".to_string()]);
     assert_eq!(event.reminder_minutes, Some(15));
-    assert_eq!(event.organizer, "7c9e6679-7425-40de-944b-e07fc1f90ae7");
+    // #3117 — a UUID is not an organizer address; the old mapping exposed
+    // `owner_id`, which no client could reply to.
+    assert!(event.organizer.is_empty());
+    assert_eq!(event.sequence, 0);
+}
+
+#[test]
+fn record_to_event_reads_the_organizer_and_sequence_from_metadata() {
+    let mut record = sample_record(Uuid::new_v4());
+    record.metadata = serde_json::json!({
+        "organizer_email": "owner@example.com",
+        "sequence": 4
+    });
+
+    let event = record_to_event(record);
+
+    assert_eq!(event.organizer, "owner@example.com");
+    assert_eq!(event.sequence, 4);
+}
+
+#[test]
+fn import_keeps_guests_recurrence_and_reminder() {
+    let calendar_id = Uuid::new_v4();
+    let original = sample_event(calendar_id);
+    let ical = export_to_ical(&[original.clone()], "Team");
+
+    let imported = import_from_ical(&ical, "me@example.com", calendar_id);
+    let event = imported.first().expect("event");
+
+    assert_eq!(event.attendees, original.attendees);
+    assert_eq!(event.recurrence, original.recurrence);
+    assert_eq!(event.reminder_minutes, original.reminder_minutes);
+}
+
+#[test]
+fn export_writes_a_nested_valarm_component() {
+    let calendar_id = Uuid::new_v4();
+    let ical = export_to_ical(&[sample_event(calendar_id)], "Team");
+
+    assert!(ical.contains("BEGIN:VALARM"), "{ical}");
+    assert!(ical.contains("TRIGGER:-PT900S"));
+    assert!(!ical.contains("VALARM:-PT"), "a VALARM property is invalid");
 }
 
 #[test]

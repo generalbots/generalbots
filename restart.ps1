@@ -93,7 +93,16 @@ if (-not $botmodelsReady) {
     Push-Location botmodels
     $uvicorn = (Get-Command uvicorn -ErrorAction SilentlyContinue).Source
     if (-not $uvicorn) { $uvicorn = "python"; $uvicornArgs = @("-m", "uvicorn") } else { $uvicornArgs = @() }
-    $botmodelsProcess = Start-Process -PassThru -NoNewWindow -FilePath $uvicorn -ArgumentList ($uvicornArgs + @("src.main:app", "--host", "0.0.0.0", "--port", "8085")) -RedirectStandardOutput "..\botmodels.log" -RedirectStandardError "..\botmodels-err.log"
+    $botmodelsProcess = Start-Process -PassThru -NoNewWindow -FilePath $uvicorn -ArgumentList ($uvicornArgs + @("src.main:app", "--host", "127.0.0.1", "--port", "8085")) -RedirectStandardOutput "..\botmodels.log" -RedirectStandardError "..\botmodels-err.log"
+    # BotModels refuses to start without a usable key (GHSA-vgpv): reuse the
+    # operator's key, otherwise generate a per-run one. Bind loopback only.
+    if (-not $env:API_KEY) { $env:API_KEY = $env:BOTMODELS_API_KEY }
+    if (-not $env:API_KEY) {
+        $keyBytes = New-Object byte[] 24
+        [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($keyBytes)
+        $env:API_KEY = ($keyBytes | ForEach-Object { $_.ToString("x2") }) -join ""
+    }
+    $env:BOTMODELS_API_KEY = $env:API_KEY
     Write-Host "  PID: $($botmodelsProcess.Id)"
     Pop-Location
 }

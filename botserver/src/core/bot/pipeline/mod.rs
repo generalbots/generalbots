@@ -40,6 +40,7 @@ pub mod system_prompt;
 pub mod tool_exec;
 pub mod tool_paths;
 pub mod turn_context;
+pub mod turn_emails;
 pub mod turn_events;
 pub mod turn_hooks;
 pub mod turn_progress;

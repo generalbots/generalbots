@@ -92,7 +92,7 @@ pub async fn check_access_handler(
         return axum::http::StatusCode::NOT_FOUND.into_response();
     };
 
-    if is_public || bot_name == "default" {
+    if is_public {
         return axum::http::StatusCode::OK.into_response();
     }
 

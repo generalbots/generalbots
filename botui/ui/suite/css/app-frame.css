@@ -27,7 +27,7 @@
     font: inherit;
     font-size: var(--text-2xs);
 }
-.gb-app-frame { width: 100%; height: 360px; border: 0; display: block; background: var(--palette-ffffff); }
+.gb-app-frame { width: 100%; height: 360px; border: 0; display: block; background: var(--id-surface-solid); }
 .gb-app-card.expanded .gb-app-frame { height: min(80vh, 900px); }
 .gb-app-poster {
     width: 100%;
@@ -45,7 +45,7 @@
 /* #1680 — mobile full-screen sheet and visible focus. */
 .gb-app-btn:focus-visible,
 .gb-app-poster:focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--id-accent);
     outline-offset: 2px;
 }
 @media (max-width: 640px) {

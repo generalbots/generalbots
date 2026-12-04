@@ -4,7 +4,7 @@
     align-items: center;
     gap: 0.375rem;
     padding: 0.375rem 0.75rem;
-    background: hsl(var(--background));
+    background: var(--id-paper);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm, 6px);
@@ -68,19 +68,19 @@
 .modal-backdrop {
     position: absolute;
     inset: 0;
-    background: hsla(var(--foreground) / 0.4);
+    background: color-mix(in srgb, var(--id-ink) 40%, transparent);
     backdrop-filter: blur(2px);
 }
 
 .modal-content {
     position: relative;
-    background: hsl(var(--card));
+    background: var(--id-surface-solid);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md, 8px);
     padding: 1.5rem;
     width: 100%;
-    box-shadow: var(--sentient-shadow-lg, 0 10px 15px -3px hsla(var(--foreground) / 0.1));
+    box-shadow: var(--id-shadow-float);
 }
 
 .form-group {
@@ -109,7 +109,7 @@
 .status-select {
     width: 100%;
     padding: 0.5rem 0.7rem;
-    background: hsl(var(--background));
+    background: var(--id-paper);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-sm, 6px);

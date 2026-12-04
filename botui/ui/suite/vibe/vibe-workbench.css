@@ -31,13 +31,13 @@ position: absolute;
 box-sizing: border-box;
 min-width: 24px;
 min-height: 20px;
-color: var(--palette-0f172a);
+color: var(--id-ink);
 user-select: none;
 }
 
 .vibe-design-element.rectangle {
 background: var(--id-surface-solid);
-border: 2px solid var(--palette-2563eb);
+border: 2px solid var(--id-accent);
 box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 8%, transparent);
 }
 
@@ -47,10 +47,10 @@ font: 600 15px Inter, system-ui, sans-serif;
 white-space: pre-wrap;
 }
 
-.vibe-design-element.selected { outline: 2px solid var(--palette-0ea5e9); outline-offset: 3px; }
+.vibe-design-element.selected { outline: 2px solid var(--id-accent); outline-offset: 3px; }
 
 .vibe-design-connector {
-stroke: var(--palette-2563eb);
+stroke: var(--id-accent);
 stroke-width: 2;
 fill: none;
 marker-end: url(#vibeArrowhead);
@@ -63,7 +63,7 @@ animation: float 3s ease-in-out infinite;
 
 .vibe-empty-title {
 margin: 0;
-font-size: var(--text-2xl);
+font-size: var(--id-text-2xl);
 font-weight: 800;
 color: var(--text);
 font-family: "Fira Code", monospace;
@@ -71,7 +71,7 @@ font-family: "Fira Code", monospace;
 
 .vibe-empty-desc {
 margin: 0;
-font-size: var(--text-sm);
+font-size: var(--id-text-sm);
 color: var(--text-muted);
 max-width: 440px;
 line-height: 1.6;
@@ -91,7 +91,7 @@ bottom: 24px;
 right: 24px;
 width: 380px;
 background: var(--surface);
-border-radius: 12px;
+border-radius: var(--id-radius-control);
 box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 20%, transparent);
 display: flex;
 flex-direction: column;
@@ -126,7 +126,7 @@ font-size: var(--text-2xs);
 color: var(--text-muted);
 background: var(--surface-hover);
 padding: 2px 6px;
-border-radius: 4px;
+border-radius: var(--id-radius-sm);
 }
 
 .vibe-chat-messages {
@@ -145,9 +145,9 @@ font-family: "Segoe UI", system-ui, sans-serif;
 .vibe-chat-tip {
 align-self: center;
 background: rgba(132, 214, 105, 0.12);
-color: var(--accent);
+color: var(--id-accent-text);
 padding: 8px 14px;
-border-radius: 8px;
+border-radius: var(--id-radius-sm);
 font-size: var(--text-2xs);
 text-align: center;
 }
@@ -164,7 +164,7 @@ align-items: center;
 gap: 8px;
 background: var(--surface-hover);
 padding: 8px 12px;
-border-radius: 20px;
+border-radius: var(--id-radius-card);
 border: 1px solid var(--border);
 }
 
@@ -179,13 +179,13 @@ flex: 1;
 background: transparent;
 border: none;
 color: var(--text);
-font-size: var(--text-xs);
+font-size: var(--id-text-xs);
 outline: none;
 font-family: "Segoe UI", system-ui, sans-serif;
 }
 
 .vibe-chat-send {
-background: var(--accent);
+background: var(--id-accent);
 color: var(--surface);
 width: 44px;
 height: 44px;
@@ -194,7 +194,7 @@ display: flex;
 align-items: center;
 justify-content: center;
 cursor: pointer;
-font-size: var(--text-sm);
+font-size: var(--id-text-sm);
 font-weight: bold;
 border: none;
 }
@@ -206,7 +206,7 @@ inset: 24px;
 z-index: 50;
 background: var(--surface);
 border: 1px solid var(--border);
-border-radius: 8px;
+border-radius: var(--id-radius-sm);
 overflow: hidden;
 box-shadow: 0 16px 48px color-mix(in srgb, var(--id-ink) 50%, transparent);
 }
@@ -218,7 +218,7 @@ right: 16px;
 background: none;
 border: none;
 color: white;
-font-size: var(--text-xl);
+font-size: var(--id-text-xl);
 cursor: pointer;
 z-index: var(--z-sticky);
 }
@@ -236,8 +236,8 @@ z-index: var(--z-sticky);
     width: 90%;
     height: 90%;
     z-index: 80;
-    border: 1px solid var(--border, var(--palette-d8dee9));
-    border-radius: 10px;
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     background: var(--id-surface-solid);
     box-shadow: 0 12px 40px color-mix(in srgb, var(--id-ink) 18%, transparent);
@@ -253,9 +253,9 @@ z-index: var(--z-sticky);
     height: 400px;
     z-index: 80;
     border: 1px solid var(--border, var(--id-ink));
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
-    background: var(--surface, var(--palette-14142a));
+    background: var(--surface, var(--id-surface-solid));
     box-shadow: 0 12px 40px color-mix(in srgb, var(--id-ink) 45%, transparent);
     flex-direction: column;
 }
@@ -280,9 +280,9 @@ z-index: var(--z-sticky);
     width: 520px;
     max-height: 80vh;
     overflow-y: auto;
-    background: var(--bg, var(--palette-1a1a2e));
+    background: var(--bg, var(--id-paper));
     border: 1px solid var(--border, var(--id-ink));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 20px;
 }
 

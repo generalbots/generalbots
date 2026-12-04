@@ -42,6 +42,10 @@ pub fn spawn_imap_sync_worker(pool: DbPool) {
 struct SyncAccount {
     #[diesel(sql_type = SqlUuid)]
     id: Uuid,
+    /// Owner of the mailbox: the only source of the tenant scope an inbound
+    /// scheduling reply is applied in (#3117).
+    #[diesel(sql_type = SqlUuid)]
+    user_id: Uuid,
     #[diesel(sql_type = Text)]
     imap_server: String,
     #[diesel(sql_type = Integer)]
@@ -83,7 +87,7 @@ async fn sync_all_accounts(pool: &DbPool) -> Result<(), String> {
             // The stored credential is not read here: the worker authenticates
             // through `imap_auth::resolve_imap_auth`, which resolves a password
             // or a bearer token and refreshes the latter when it has expired.
-            "SELECT id, imap_server, imap_port, username \
+            "SELECT id, user_id, imap_server, imap_port, username \
              FROM user_email_accounts WHERE is_active = true",
         )
         .load::<SyncAccount>(&mut conn)
@@ -145,7 +149,7 @@ async fn record_sync_outcome(pool: &DbPool, account_id: Uuid, error: Option<&str
 async fn sync_account(pool: DbPool, account: &SyncAccount) -> Result<(), String> {
     // INBOX is the mandatory folder: its failure means the account is
     // unreachable and has to be reported on the account row.
-    let inserted = sync_folder(pool.clone(), account, "INBOX", "INBOX").await?;
+    let inserted = sync_folder(pool.clone(), account, "INBOX", "INBOX", true).await?;
     if inserted > 0 {
         info!("IMAP sync for account {} inserted {inserted} inbox messages", account.id);
     }
@@ -153,11 +157,13 @@ async fn sync_account(pool: DbPool, account: &SyncAccount) -> Result<(), String>
     // #3075 — Sent mail lives in its own mailbox. It was never read, so a
     // message sent from another client stayed invisible in the Mail app. A
     // failure here must not fail the pass: the inbox sync already succeeded.
+    // Sent copies are outbound, so they carry no guest answer to apply.
     let inserted = sync_folder(
         pool,
         account,
         crate::imap_folders::SENT_MAILBOX,
         crate::imap_folders::SENT_FOLDER,
+        false,
     )
     .await;
     match inserted {
@@ -176,14 +182,19 @@ async fn sync_account(pool: DbPool, account: &SyncAccount) -> Result<(), String>
 
 /// Reads one mailbox into `email_messages`, storing it under the canonical
 /// `folder` id (the Sent view queries `Sent`, not the IMAP mailbox name).
+///
+/// `apply_replies` makes inbound scheduling answers effective: the inbox carries
+/// the guest's `METHOD:REPLY` message, Sent copies carry none (#3117).
 async fn sync_folder(
     pool: DbPool,
     account: &SyncAccount,
     mailbox: &str,
     folder: &str,
+    apply_replies: bool,
 ) -> Result<usize, String> {
     let owned = SyncAccount {
         id: account.id,
+        user_id: account.user_id,
         imap_server: account.imap_server.clone(),
         imap_port: account.imap_port,
         username: account.username.clone(),
@@ -192,7 +203,7 @@ async fn sync_folder(
     let folder = folder.to_string();
     tokio::task::spawn_blocking(move || {
         let mut conn = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
-        fetch_and_store(&mut conn, &owned, &mailbox, &folder)
+        fetch_and_store(&mut conn, &owned, &mailbox, &folder, apply_replies)
     })
     .await
     .map_err(|e| format!("IMAP task join error: {e}"))?
@@ -203,6 +214,7 @@ fn fetch_and_store(
     account: &SyncAccount,
     mailbox: &str,
     folder: &str,
+    apply_replies: bool,
 ) -> Result<usize, String> {
     // Password and OAuth2 accounts are resolved in one place so the sync worker
     // and the send path always authenticate the same way.
@@ -238,6 +250,10 @@ fn fetch_and_store(
 
     let now = chrono::Utc::now();
     let mut inserted = 0;
+    // Resolved at most once per pass and only when a calendar part shows up;
+    // the scope comes from the mailbox owner, never from the `.ics`.
+    let mut owner_scope = None;
+    let mut owner_scope_resolved = false;
     for fetch in fetches.iter() {
         let uid = match fetch.uid {
             Some(uid) => uid as i64,
@@ -317,6 +333,20 @@ fn fetch_and_store(
             continue;
         }
         insert_message(conn, &message)?;
+        if apply_replies && crate::poller_replies::has_calendar_part(&parsed) {
+            if !owner_scope_resolved {
+                owner_scope = crate::poller_replies::resolve_reply_scope(conn, account.user_id);
+                owner_scope_resolved = true;
+            }
+            // A guest's answer must move the attendee row; a malformed part is
+            // only logged and the sync continues (#3117).
+            crate::poller_replies::apply_message(
+                conn,
+                owner_scope,
+                message.message_id.as_deref(),
+                raw,
+            );
+        }
         inserted += 1;
     }
 

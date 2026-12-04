@@ -257,12 +257,12 @@
             "</div>" +
             '<div class="recording-item-actions">' +
             (ready
-                ? '<button title="Play" onclick="playRecording(\'' + id + '\')">▶</button>' +
-                  '<button title="Download" onclick="downloadRecording(\'' + id + '\')">⬇</button>' +
+                ? '<button title="Play" onclick="playRecording(\'' + id + '\')">' + (window.GBIcons ? window.GBIcons.html("play", 14) : "") + '</button>' +
+                  '<button title="Download" onclick="downloadRecording(\'' + id + '\')">' + (window.GBIcons ? window.GBIcons.html("download", 14) : "") + '</button>' +
                   '<button title="' + t("meet-recording-transcribe", "Transcribe") +
-                  '" onclick="transcribeRecording(\'' + id + '\')">✎</button>'
+                  '" onclick="transcribeRecording(\'' + id + '\')">' + (window.GBIcons ? window.GBIcons.html("pencil", 14) : "") + '</button>'
                 : "") +
-            '<button class="recording-delete" title="Delete" onclick="deleteRecording(\'' + id + '\')">🗑</button>' +
+            '<button class="recording-delete" title="Delete" onclick="deleteRecording(\'' + id + '\')">' + (window.GBIcons ? window.GBIcons.html("trash", 14) : "") + '</button>' +
             "</div>" +
             "</div>"
         );

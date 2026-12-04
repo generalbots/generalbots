@@ -43,7 +43,7 @@
             hx-target="closest .window-body #task-list"
             hx-swap="innerHTML"
         >
-            <span class="pill-icon">✓</span>
+            <span class="pill-icon" data-icon="check"></span>
             <span class="pill-label" data-i18n="tasks-completed">Complete</span>
             <span class="pill-count" id="count-complete">-</span>
         </button>
@@ -54,7 +54,7 @@
             hx-target="closest .window-body #task-list"
             hx-swap="innerHTML"
         >
-            <span class="pill-icon">📋</span>
+            <span class="pill-icon" data-icon="clipboard"></span>
             <span class="pill-label" data-i18n="tasks-all">All Tasks</span>
             <span class="pill-count" id="count-all">-</span>
         </button>
@@ -65,7 +65,7 @@
             hx-target="closest .window-body #task-list"
             hx-swap="innerHTML"
         >
-            <span class="pill-icon">⚡</span>
+            <span class="pill-icon" data-icon="bolt"></span>
             <span class="pill-label" data-i18n="tasks-active"
                 >Active Intents</span
             >
@@ -78,7 +78,7 @@
             hx-target="closest .window-body #task-list"
             hx-swap="innerHTML"
         >
-            <span class="pill-icon">⏳</span>
+            <span class="pill-icon" data-icon="clock"></span>
             <span class="pill-label" data-i18n="tasks-awaiting"
                 >Awaiting Decision</span
             >
@@ -91,7 +91,7 @@
             hx-target="closest .window-body #task-list"
             hx-swap="innerHTML"
         >
-            <span class="pill-icon">⏸</span>
+            <span class="pill-icon" data-icon="pause"></span>
             <span class="pill-label" data-i18n="tasks-paused">Paused</span>
             <span class="pill-count" id="count-paused">-</span>
         </button>
@@ -102,7 +102,7 @@
             hx-target="closest .window-body #task-list"
             hx-swap="innerHTML"
         >
-            <span class="pill-icon">⚠</span>
+            <span class="pill-icon" data-icon="alert"></span>
             <span class="pill-label" data-i18n="tasks-blocked"
                 >Blocked/Issues</span
             >
@@ -172,7 +172,7 @@
         <aside class="task-detail-panel" id="task-detail-panel">
             <!-- Detail content loaded dynamically -->
             <div class="detail-empty" id="detail-empty">
-                <div class="empty-icon">📋</div>
+                <div class="empty-icon" data-icon="clipboard" data-icon-size="32"></div>
                 <h3 class="empty-title" data-i18n="tasks-select-task">Select a task</h3>
                 <p class="empty-description" data-i18n="tasks-select-task-desc">
                     Click on a task from the list to view details

@@ -29,24 +29,28 @@ pub fn register_observability(components: &mut HashMap<String, ComponentConfig>)
             ],
             // The installer then validates it with Vector itself and fails the
             // install with the validator output.
+            // Vector 0.61 ships the binary and its config under a `bin/` and
+            // `config/` pair inside the archive, while older releases kept it
+            // at the root; resolve whichever exists instead of failing the
+            // whole install on the layout change (#3183).
             post_install_cmds_linux: vec![
-                "{{BIN_PATH}}/vector validate --no-environment {{CONF_PATH}}/monitoring/vector.toml".to_string(),
+                "sh -c 'V={{BIN_PATH}}/vector; [ -x \"$V\" ] || V={{BIN_PATH}}/bin/vector; \"$V\" validate --no-environment {{CONF_PATH}}/monitoring/vector.toml'".to_string(),
             ],
             pre_install_cmds_macos: vec![
                 "mkdir -p {{CONF_PATH}}/monitoring".to_string(),
                 "mkdir -p {{DATA_PATH}}/vector".to_string(),
             ],
             post_install_cmds_macos: vec![
-                "{{BIN_PATH}}/vector validate --no-environment {{CONF_PATH}}/monitoring/vector.toml".to_string(),
+                "sh -c 'V={{BIN_PATH}}/vector; [ -x \"$V\" ] || V={{BIN_PATH}}/bin/vector; \"$V\" validate --no-environment {{CONF_PATH}}/monitoring/vector.toml'".to_string(),
             ],
             pre_install_cmds_windows: vec![],
             post_install_cmds_windows: vec![
-                "{{BIN_PATH}}\\vector.exe validate --no-environment {{CONF_PATH}}\\monitoring\\vector.toml"
+                "if exist {{BIN_PATH}}\\vector.exe ({{BIN_PATH}}\\vector.exe validate --no-environment {{CONF_PATH}}\\monitoring\\vector.toml) else ({{BIN_PATH}}\\bin\\vector.exe validate --no-environment {{CONF_PATH}}\\monitoring\\vector.toml)"
                     .to_string(),
             ],
             env_vars: HashMap::new(),
             data_download_list: Vec::new(),
-            exec_cmd: "{{BIN_PATH}}/vector --config {{CONF_PATH}}/monitoring/vector.toml"
+            exec_cmd: "sh -c 'V={{BIN_PATH}}/vector; [ -x \"$V\" ] || V={{BIN_PATH}}/bin/vector; exec \"$V\" --config {{CONF_PATH}}/monitoring/vector.toml'"
                 .to_string(),
             check_cmd: format!("curl -f -s --connect-timeout 2 -m 5 {health_url} >/dev/null 2>&1"),
             exec_cmd_windows: Some(

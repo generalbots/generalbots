@@ -6,6 +6,7 @@
 (function (window) {
   var C = (window.GBSlidesCharts = window.GBSlidesCharts || {});
   var G = (C.geom = C.geom || {});
+  var S = C.style;
   var U = (G.util = G.util || {});
 
   function shape(tag, attrs, text, children) {
@@ -56,7 +57,7 @@
     if (!ctx.chart.dataLabels) return;
     shapes.push(shape("text", {
       x: Math.round(x), y: Math.round(y - 6), "text-anchor": "middle",
-      "class": "gbch-datalabel", fill: "#334155", "font-size": 10
+      "class": "gbch-datalabel", fill: S.labelColor(), "font-size": S.labelSize()
     }, ctx.format(value)));
   };
 
@@ -74,7 +75,7 @@
     shapes.push(shape("line", {
       x1: Math.round(points[0].x), y1: Math.round(y0),
       x2: Math.round(points[n - 1].x), y2: Math.round(y1),
-      "class": "gbch-trendline", stroke: "#0f172a", "stroke-dasharray": "5 3"
+      "class": "gbch-trendline", stroke: S.titleColor(), "stroke-dasharray": "5 3"
     }));
   };
 
@@ -85,11 +86,11 @@
       var top = point.y - delta, bottom = point.y + delta;
       shapes.push(shape("line", {
         x1: Math.round(point.x), y1: Math.round(top), x2: Math.round(point.x),
-        y2: Math.round(bottom), "class": "gbch-errorbar", stroke: "#0f172a", "stroke-width": 1
+        y2: Math.round(bottom), "class": "gbch-errorbar", stroke: S.titleColor(), "stroke-width": 1
       }));
       shapes.push(shape("line", {
         x1: Math.round(point.x - 3), y1: Math.round(top), x2: Math.round(point.x + 3),
-        y2: Math.round(top), "class": "gbch-errorbar", stroke: "#0f172a", "stroke-width": 1
+        y2: Math.round(top), "class": "gbch-errorbar", stroke: S.titleColor(), "stroke-width": 1
       }));
     });
   };

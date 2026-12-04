@@ -172,10 +172,15 @@
     }
 
     if (spec.icon) {
-      var icon = el("span", "empty-state-icon");
-      icon.setAttribute("aria-hidden", "true");
-      icon.textContent = spec.icon;
-      wrap.appendChild(icon);
+      // #3167 — the empty-state mark is an inline SVG from the shared icon set,
+      // never an emoji glyph. An unknown name renders nothing.
+      var markup = window.GBIcons ? window.GBIcons.html(spec.icon, 32) : "";
+      if (markup) {
+        var icon = el("span", "empty-state-icon");
+        icon.setAttribute("aria-hidden", "true");
+        icon.innerHTML = markup;
+        wrap.appendChild(icon);
+      }
     }
 
     var titleKey = kind === "error" ? spec.errorTitleKey : spec.titleKey;

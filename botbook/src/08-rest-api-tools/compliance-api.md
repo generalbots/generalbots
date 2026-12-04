@@ -1,545 +1,333 @@
 # Compliance API 🟡 BETA
 
-> **ISO 27001 compliance management — security checks, issue tracking, audit trails, training, evidence collection, and reporting.**
-
----
-
-## Base URL
-
-```
-/api/compliance
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header. Audit and evidence endpoints require `compliance_admin` or `admin` role.
-
----
-
-## Endpoints
-
-### Security Checks
-
-**`GET /api/compliance/checks`**
-
-Lists all compliance checks with optional filters.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `status` | string | No | Filter: `pass`, `fail`, `pending`, `skip` |
-| `control` | string | No | ISO 27001 control ID (e.g., `A.8.1.1`) |
-| `category` | string | No | Category filter |
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Items per page (default: 50) |
-
-**Response:**
-
-```json
-{
-  "checks": [
-    {
-      "check_id": "chk_001",
-      "name": "Asset Inventory",
-      "control": "A.8.1.1",
-      "category": "asset-management",
-      "description": "Verify all information assets are inventoried",
-      "status": "pass",
-      "last_checked": "2025-06-04T08:00:00Z",
-      "next_scheduled": "2025-06-11T08:00:00Z",
-      "evidence_count": 3
-    }
-  ],
-  "total": 42,
-  "summary": {
-    "pass": 35,
-    "fail": 4,
-    "pending": 2,
-    "skip": 1
-  }
-}
-```
-
----
-
-**`POST /api/compliance/checks`**
-
-Creates a new compliance check.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Check name |
-| `control` | string | Yes | ISO 27001 control reference |
-| `category` | string | Yes | Check category |
-| `description` | string | No | What this check verifies |
-| `frequency` | string | No | `daily`, `weekly`, `monthly`, `quarterly` |
-| `automated` | boolean | No | Whether check runs automatically (default: false) |
-
-**Request Body:**
-
-```json
-{
-  "name": "Password Policy Enforcement",
-  "control": "A.9.4.3",
-  "category": "access-control",
-  "description": "Verify password complexity and rotation policies are enforced",
-  "frequency": "weekly",
-  "automated": true
-}
-```
-
-**Response:**
-
-```json
-{
-  "check_id": "chk_043",
-  "name": "Password Policy Enforcement",
-  "control": "A.9.4.3",
-  "status": "pending",
-  "created_at": "2025-06-04T09:00:00Z"
-}
-```
-
----
-
-### Get Check Details
-
-**`GET /api/compliance/checks/:check_id`**
-
-Retrieves full details and history for a specific check.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `check_id` | string | Yes | Check ID |
-
-**Response:**
-
-```json
-{
-  "check_id": "chk_001",
-  "name": "Asset Inventory",
-  "control": "A.8.1.1",
-  "category": "asset-management",
-  "description": "Verify all information assets are inventoried",
-  "status": "pass",
-  "frequency": "monthly",
-  "automated": false,
-  "history": [
-    {
-      "date": "2025-06-04T08:00:00Z",
-      "status": "pass",
-      "checked_by": "admin@company.com",
-      "notes": "All 127 assets accounted for in inventory system"
-    },
-    {
-      "date": "2025-05-04T08:00:00Z",
-      "status": "fail",
-      "checked_by": "admin@company.com",
-      "notes": "3 laptops missing from inventory",
-      "issue_id": "iss_012"
-    }
-  ],
-  "evidence_count": 3,
-  "created_at": "2025-01-15T10:00:00Z"
-}
-```
-
----
-
-### Security Issues
-
-**`GET /api/compliance/issues`**
-
-Lists security issues found during compliance checks.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `status` | string | No | `open`, `in_progress`, `resolved`, `accepted` |
-| `severity` | string | No | `critical`, `high`, `medium`, `low` |
-| `control` | string | No | ISO 27001 control ID |
-| `assigned_to` | string | No | Filter by assignee email |
-| `page` | integer | No | Page number |
-| `limit` | integer | No | Items per page |
-
-**Response:**
-
-```json
-{
-  "issues": [
-    {
-      "issue_id": "iss_014",
-      "title": "Unencrypted backup storage",
-      "severity": "critical",
-      "status": "in_progress",
-      "control": "A.10.1.1",
-      "check_id": "chk_015",
-      "assigned_to": "security@company.com",
-      "created_at": "2025-06-01T10:00:00Z",
-      "due_date": "2025-06-15T00:00:00Z",
-      "description": "Backup files stored without encryption at rest"
-    }
-  ],
-  "total": 7,
-  "by_severity": {
-    "critical": 1,
-    "high": 3,
-    "medium": 2,
-    "low": 1
-  }
-}
-```
-
----
-
-**`POST /api/compliance/issues`**
-
-Creates a new security issue.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `title` | string | Yes | Issue title |
-| `severity` | string | Yes | `critical`, `high`, `medium`, `low` |
-| `control` | string | Yes | Related ISO 27001 control |
-| `check_id` | string | No | Related check ID |
-| `assigned_to` | string | No | Assignee email |
-| `due_date` | string | No | ISO 8601 deadline |
-| `description` | string | No | Detailed description |
-
-**Request Body:**
-
-```json
-{
-  "title": "Missing MFA on admin panel",
-  "severity": "high",
-  "control": "A.9.4.2",
-  "check_id": "chk_022",
-  "assigned_to": "devops@company.com",
-  "due_date": "2025-06-20T00:00:00Z",
-  "description": "Administrative panel does not enforce multi-factor authentication"
-}
-```
-
-**Response:**
-
-```json
-{
-  "issue_id": "iss_015",
-  "title": "Missing MFA on admin panel",
-  "severity": "high",
-  "status": "open",
-  "created_at": "2025-06-04T09:30:00Z"
-}
-```
-
----
-
-**`PUT /api/compliance/issues/:issue_id`**
-
-Updates an existing issue (status, assignment, notes).
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `issue_id` | string | Yes | Issue ID |
-| `status` | string | No | New status |
-| `assigned_to` | string | No | Reassign |
-| `severity` | string | No | Escalate/de-escalate |
-| `resolution_notes` | string | No | Notes when resolving |
-
-**Request Body:**
-
-```json
-{
-  "status": "resolved",
-  "resolution_notes": "MFA enabled on all admin accounts via TOTP. Verified on 2025-06-04."
-}
-```
-
-**Response:**
-
-```json
-{
-  "issue_id": "iss_015",
-  "status": "resolved",
-  "resolved_at": "2025-06-04T14:00:00Z",
-  "resolved_by": "admin@company.com"
-}
-```
-
----
-
-### Audit Trail
-
-**`GET /api/compliance/audit`**
-
-Retrieves audit log entries.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `start_date` | string | No | ISO 8601 start (default: 30 days ago) |
-| `end_date` | string | No | ISO 8601 end (default: now) |
-| `action` | string | No | Filter by action type |
-| `actor` | string | No | Filter by user email |
-| `page` | integer | No | Page number |
-| `limit` | integer | No | Items per page |
-
-**Response:**
-
-```json
-{
-  "entries": [
-    {
-      "audit_id": "aud_001",
-      "timestamp": "2025-06-04T14:00:00Z",
-      "actor": "admin@company.com",
-      "action": "issue.resolved",
-      "resource": "iss_015",
-      "details": {
-        "issue_title": "Missing MFA on admin panel",
-        "resolution": "MFA enabled on all admin accounts"
-      },
-      "ip_address": "192.168.1.100"
-    },
-    {
-      "audit_id": "aud_002",
-      "timestamp": "2025-06-04T13:45:00Z",
-      "actor": "security@company.com",
-      "action": "check.completed",
-      "resource": "chk_015",
-      "details": {
-        "result": "fail",
-        "notes": "Backup encryption not configured"
-      },
-      "ip_address": "192.168.1.105"
-    }
-  ],
-  "total": 256
-}
-```
-
----
-
-**`POST /api/compliance/audit`**
-
-Creates a manual audit log entry.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `action` | string | Yes | Action type |
-| `resource` | string | No | Resource ID |
-| `details` | object | No | Action details |
-
-**Request Body:**
-
-```json
-{
-  "action": "policy.reviewed",
-  "resource": "pol_003",
-  "details": {
-    "policy_name": "Data Retention Policy",
-    "review_result": "approved",
-    "next_review_date": "2025-12-01"
-  }
-}
-```
-
-**Response:**
-
-```json
-{
-  "audit_id": "aud_003",
-  "timestamp": "2025-06-04T15:00:00Z",
-  "actor": "admin@company.com",
-  "action": "policy.reviewed"
-}
-```
-
----
-
-### Training
-
-**`POST /api/compliance/training`**
-
-Records a completed training session or enrolls a user.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `user_email` | string | Yes | Trainee email |
-| `training_name` | string | Yes | Training module name |
-| `completed_at` | string | No | ISO 8601 completion time (default: now) |
-| `score` | integer | No | Quiz score (0-100) |
-| `expires_at` | string | No | Certification expiry |
-
-**Request Body:**
-
-```json
-{
-  "user_email": "dev@company.com",
-  "training_name": "Security Awareness 2025",
-  "score": 92,
-  "expires_at": "2026-06-04T00:00:00Z"
-}
-```
-
-**Response:**
-
-```json
-{
-  "training_id": "trn_001",
-  "user_email": "dev@company.com",
-  "training_name": "Security Awareness 2025",
-  "status": "completed",
-  "score": 92,
-  "completed_at": "2025-06-04T15:00:00Z",
-  "expires_at": "2026-06-04T00:00:00Z"
-}
-```
-
----
-
-### Compliance Report
-
-**`GET /api/compliance/report`**
-
-Generates an ISO 27001 compliance report.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `format` | string | No | `json`, `pdf`, `csv` (default: json) |
-| `period` | string | No | `week`, `month`, `quarter`, `year` (default: month) |
-| `include_evidence` | boolean | No | Include evidence links (default: false) |
-
-**Response (json):**
-
-```json
-{
-  "report_id": "rpt_001",
-  "generated_at": "2025-06-04T16:00:00Z",
-  "period": "2025-05-01T00:00:00Z/2025-06-01T00:00:00Z",
-  "summary": {
-    "total_checks": 42,
-    "passed": 35,
-    "failed": 4,
-    "pending": 2,
-    "skipped": 1,
-    "compliance_score": 83.3,
-    "open_issues": 7,
-    "critical_issues": 1
-  },
-  "by_domain": [
-    {
-      "domain": "Access Control (A.9)",
-      "checks": 8,
-      "passed": 7,
-      "score": 87.5
-    },
-    {
-      "domain": "Cryptography (A.10)",
-      "checks": 4,
-      "passed": 2,
-      "score": 50.0
-    }
-  ],
-  "training_status": {
-    "total_employees": 25,
-    "trained": 22,
-    "pending": 3,
-    "coverage_percent": 88.0
-  }
-}
-```
-
----
-
-### Evidence Collection
-
-**`POST /api/compliance/evidence`**
-
-Uploads evidence for a compliance check or issue.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `check_id` | string | Yes | Related check ID |
-| `title` | string | Yes | Evidence title |
-| `type` | string | Yes | `screenshot`, `document`, `log_export`, `config_export`, `certificate` |
-| `file_url` | string | No | URL to uploaded file |
-| `notes` | string | No | Description of evidence |
-
-**Request Body (multipart/form-data):**
-
-```
-check_id: chk_001
-title: Asset inventory export from 2025-06-04
-type: log_export
-notes: Full export from asset management system
-```
-
-**Response:**
-
-```json
-{
-  "evidence_id": "evd_001",
-  "check_id": "chk_001",
-  "title": "Asset inventory export from 2025-06-04",
-  "type": "log_export",
-  "file_url": "/compliance/evidence/evd_001_asset_export.csv",
-  "uploaded_by": "admin@company.com",
-  "uploaded_at": "2025-06-04T16:30:00Z"
-}
-```
-
----
-
-## ISO 27001 Domains
-
-| Domain | Controls | Description |
-|--------|----------|-------------|
-| A.5 | A.5.1 – A.5.23 | Information Security Policies |
-| A.6 | A.6.1 – A.6.3 | Organization of Information Security |
-| A.7 | A.7.1 – A.7.12 | Human Resource Security |
-| A.8 | A.8.1 – A.8.34 | Asset Management |
-| A.9 | A.9.1 – A.9.4 | Access Control |
-| A.10 | A.10.1 – A.10.2 | Cryptography |
-| A.11 | A.11.1 – A.11.2 | Physical and Environmental Security |
-| A.12 | A.12.1 – A.12.4 | Operations Security |
-| A.13 | A.13.1 – A.13.2 | Communications Security |
-| A.14 | A.14.1 – A.14.3 | System Acquisition, Development and Maintenance |
-| A.15 | A.15.1 – A.15.3 | Supplier Relationships |
-| A.16 | A.16.1 – A.16.4 | Information Security Incident Management |
-| A.17 | A.17.1 – A.17.3 | Business Continuity |
-| A.18 | A.18.1 – A.18.2 | Compliance |
-
----
-
-## Response Codes
-
-| Code | Description |
-|------|-------------|
-| 200 | Success |
-| 201 | Created |
-| 204 | No Content |
-| 400 | Bad Request (invalid parameters) |
-| 401 | Unauthorized |
-| 403 | Forbidden (insufficient permissions) |
-| 404 | Resource not found |
-| 500 | Internal Server Error |
-
----
-
-## Compliance Dashboard
-
-Server-rendered HTMX fragments for the admin compliance dashboard:
-
-```http
-GET /api/compliance/dashboard/overview          # score cards + counts
-GET /api/compliance/dashboard/tsc               # Trust Service Criteria grid
-GET /api/compliance/dashboard/failing-controls  # failing control list
-GET /api/compliance/dashboard/evidence          # evidence items
-GET /api/compliance/dashboard/audit-log         # recent audit events
-POST /api/compliance/scan                        # run compliance checks
-GET  /api/compliance/export                      # CSV report download
-```
-
-## See Also
-
+> **Compliance records behind the Compliance app: checks, issues, the audit
+> trail, training, risks, the aggregate report, frameworks/controls/evidence,
+> the legacy dashboard fragments, a scan trigger and a CSV export.**
+
+The crate is `botserver/crates/botcompliance/`. There are three route tables,
+all mounted together by the `compliance` feature
+(`botserver/src/main_module/routes/feature_merge_platform/governance.rs:19-34`):
+
+| Surface | Route table |
+|---|---|
+| JSON API | `botcompliance/src/lib.rs:86-114` (21 route entries, 28 method/path pairs) |
+| Dashboard fragments, scan, export | `botcompliance/src/dashboard/mod.rs:36-45` (7 routes) |
+| Server-rendered pages | `botcompliance/src/ui/handle_compliance_framework_page.rs:230-235` |
+
+## Generated reference
+
+[api-compliance](./generated/api-compliance.md) has 61 rows for the 21 route
+entries of the JSON API. The generator enumerates GET/POST/PUT/DELETE for every
+path it finds
+and adds the `:param` spelling for path segments, so most rows do not exist as
+routes (there is no `PUT /api/compliance/checks` and no `DELETE /api/compliance/controls`,
+for example). The `Inventory: yes` rows and the tables below are the real
+surface; the dashboard and page routes are not in that page at all.
+
+## Access and tenant scope
+
+`rbac_middleware/routes_admin.rs:118-126` registers `/api/compliance/**` for all
+four verbs with an **empty role list**, so any authenticated user passes; a
+regression test pins that non-admin reads stay allowed
+(`rbac_middleware/tests.rs:132-165`). Only one handler adds its own check:
+`POST /api/compliance/audit` refuses everyone except admins, super admins,
+service and bot principals (`handlers/handle_list_audit_logs.rs:49-51,144-148`).
+
+Every table is branch-scoped. Reads and writes resolve the branch from the
+server-minted JWT claims and fall back to the default bot's branch when the
+request carries none (`branch_scope.rs:17-25`). A caller cannot pass a branch:
+there is no `branch_id`/`org_id` request field anywhere.
+
+Two scopes are weaker than that:
+
+- The audit-log reader narrows to the caller's branch **and** org, and only an
+  admin who sets `?all_tenants=true` drops both filters
+  (`handle_list_audit_logs.rs:16-33,69-97`).
+- The seven dashboard/scan/export routes use `branch_id_for(&pool)` — the
+  default bot's branch, not the caller's claims (`dashboard/mod.rs:21-35`). On
+  a multi-tenant server they read and write the default tenant's rows whoever
+  asks.
+
+## Checks — `/api/compliance/checks`
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/compliance/checks` | `check_type`, `status`, `limit` (default 200, clamped 1–200), `offset` | Array of `ComplianceCheckResult` |
+| POST | `/api/compliance/checks` | `RunCheckRequest` | Array of the rows just written |
+| GET | `/api/compliance/checks/:check_id` | UUID | One result, or `null` |
+| POST | `/api/compliance/checks/:check_id/run` | — | One result |
+
+`ComplianceCheckResult` (`types/mod.rs:115-128`):
+
+| Field | Type | Note |
+|---|---|---|
+| `id` | UUID | Row id, or a deterministic id for a derived KYC control. |
+| `framework` | enum | `gdpr`, `soc2`, `iso27001`, `hipaa`, `pci_dss`, `kyc`. |
+| `control_id` | string | From the row's `result` JSON (`storage.rs:169-182`). |
+| `control_name` | string | Same source; empty when the row has no `result`. |
+| `status` | enum | `compliant`, `partial_compliance`, `non_compliant`, `in_progress`, `not_applicable`. |
+| `score` | number | From `result.score`, `0.0` when absent. |
+| `checked_at` | timestamp | Falls back to `created_at`. |
+| `checked_by` | UUID \| null | |
+| `issues` | array | Always empty; no handler joins issues into a check. |
+| `evidence` | string[] | Always empty for stored rows; `kyc_case:<uuid>` for a derived one. |
+| `notes` | string \| null | Only derived KYC controls fill it. |
+
+`POST` accepts `RunCheckRequest {framework, control_ids?}` and **ignores
+`control_ids`**. It inserts a fixed list per framework — three rows for GDPR,
+one each for SOC 2, ISO 27001, HIPAA and PCI DSS — with hard-coded names and
+scores, `status: "compliant"` and a per-framework `score` of 85–100
+(`handlers/handle_list_checks.rs:85-133`). `framework: "kyc"` answers `400`:
+KYC controls are derived from the customer record, not stored
+(`handle_list_checks.rs:95-102`).
+
+`GET /checks` also merges derived KYC controls ahead of the stored rows whenever
+the `check_type` filter is absent or `kyc` (`handle_list_checks.rs:46-64`,
+`kyc_controls.rs:17-24`); the sample is capped at 200 rows in total.
+
+`GET /checks/:id` answers HTTP `200` with the body `null` for an unknown id —
+including another tenant's id, because the lookup filters on the branch
+(`handle_list_checks.rs:142-173`).
+
+`POST /checks/:id/run` does not evaluate anything: it sets `checked_at = now`
+and `status = "in_progress"` and returns the row
+(`handle_list_audit_logs.rs:313-354`). For a derived KYC id it re-reads the
+derived control instead.
+
+## Issues — `/api/compliance/issues`
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/compliance/issues` | `severity`, `status`, `assigned_to` (UUID), `limit` (default 200), `offset` | Array of `ComplianceIssueResult` |
+| POST | `/api/compliance/issues` | `CreateIssueRequest` | The created result |
+| PUT | `/api/compliance/issues/:issue_id` | `UpdateIssueRequest` | The updated result |
+
+`ComplianceIssueResult` is `{id, severity, title, description, remediation,
+due_date, assigned_to, status}` (`types/mod.rs:130-140`). `severity` is
+`low`/`medium`/`high`/`critical`; `assigned_to` is a user **UUID**, not an email.
+
+`POST` requires `title`, `severity` and `description`; `check_id`, `remediation`,
+`due_date` and `assigned_to` are optional. The row is always created with
+`status: "open"` and `org_id`/`bot_id` nil (`handle_list_checks.rs:221-264`).
+
+`PUT` accepts `severity`, `title`, `description`, `remediation`, `due_date`,
+`assigned_to` and `status`. Setting `status: "resolved"` also writes
+`resolved_at`; `resolved_by` is never set, and `resolution_notes` is accepted by
+the request struct but never stored (`handle_list_checks.rs:265-321`). An id
+from another branch answers `404`.
+
+## Audit trail — `/api/compliance/audit` and `/audit-log`
+
+The two paths are the same handler pair (`lib.rs:93-94`).
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | either | `action`, `actor_id` (UUID), `target_type`, `from_date`, `to_date`, `limit` (default 100, clamped 1–500), `offset`, `all_tenants` | Array of `AuditLogEntry` |
+| POST | either | `CreateAuditLogRequest` | The created entry |
+
+`AuditLogEntry` is `{id, timestamp, event_type, user_id, resource_type,
+resource_id, action, result, ip_address, user_agent, metadata}`
+(`types/mod.rs:142-155`). `event_type` is `access`, `modification`, `deletion`,
+`security`, `admin`, `authentication` or `authorization`; `result` is `success`,
+`failure`, `denied` or `error`; `metadata` is a string-to-string map, so a
+nested object fails deserialization.
+
+`POST` requires `event_type`, `resource_type`, `target_type`, `resource_id`,
+`action` and `result`; `ip_address`, `user_agent`, `metadata` and `target_id`
+are optional. The actor is bound from the authenticated principal and the
+timestamp from the server clock — the request cannot set either
+(`handle_list_audit_logs.rs:59-61,150-178`). The insert stores `target_type` as
+`resource_type`, so a body that sets both keeps only `target_type`; `target_id`
+is dropped and `resource_id` is what persists
+(`handle_list_audit_logs.rs:163-178`).
+
+Framework and evidence mutations write this trail themselves
+(`framework_handlers/audit.rs:3-31`), with `org_id`/`bot_id` nil and
+`result: "success"`; those nil-org rows are only visible to an admin's
+`all_tenants` read.
+
+## Training — `/api/compliance/training`
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/compliance/training` | — | Array of `TrainingRecord` |
+| POST | `/api/compliance/training` | `CreateTrainingRequest` | The created record |
+
+`TrainingRecord` is `{id, user_id, training_type, training_name, provider,
+score, passed, completion_date, valid_until, certificate_url}`
+(`types/mod.rs:189-201`). `training_type` is `security_awareness`,
+`data_protection`, `incident_response`, `compliance_overview` or
+`role_specific`.
+
+`POST` requires `user_id` (UUID), `training_type`, `training_name` and `passed`;
+`provider`, `score`, `valid_until` and `certificate_url` are optional.
+`completion_date` is always the server clock — there is no `completed_at` input
+(`handle_list_audit_logs.rs:192-244`). There is no update or delete route, and
+no link from a record to a course, an enrollment or an assignee email.
+
+## Risks — `/api/compliance/risks`
+
+`GET` only, no filters, no create route. It returns `compliance_risk_assessments`
+rows as `{id, title, assessor_id, methodology, overall_risk_score, status,
+started_at, completed_at, next_review_date, notes}` (`storage.rs:315-328`).
+The per-risk `Risk` objects described by the Rust type (`types/mod.rs:172-187`)
+are never stored or returned — the table holds the assessment header only.
+
+## Report — `/api/compliance/report`
+
+`GET`, same query struct as the checks list, but **only `check_type` is read**;
+`status`, `limit` and `offset` are ignored and the stored sample is fixed at the
+first 200 checks by `updated_at` (`handlers/handle_get_report.rs:15-29`).
+
+`ComplianceReport` (`types/mod.rs:226-238`):
+
+| Field | Type | Computation |
+|---|---|---|
+| `generated_at` | timestamp | Request time. |
+| `overall_score` | number | Mean of the per-check `score` values; `0.0` for an empty sample (`storage.rs:184-190`). |
+| `total_controls_checked` | integer | Sample size, including derived KYC controls. |
+| `compliant_controls` | integer | Rows whose parsed status is `compliant`. |
+| `total_issues` | integer | Every issue row of the branch; not filtered by date or status. |
+| `critical_issues`, `high_issues`, `medium_issues`, `low_issues` | integer | Issue counts by severity, summed to `total_issues`. |
+| `results` | array | The same `ComplianceCheckResult` objects the checks list returns. |
+
+There is no period, format or evidence parameter, no per-domain breakdown and
+no training coverage.
+
+## Evidence — `/api/compliance/evidence`
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| POST | `/api/compliance/evidence` | multipart: `file`, `category` | `{success, evidence_id, file_name, category, file_size, uploaded_at}` |
+| POST | `/api/compliance/evidence/attach` | `AttachEvidenceRequest` | Evidence row |
+| POST | `/api/compliance/evidence/:evidence_id/approve` | `{approved_by?: uuid}` | Evidence row |
+| DELETE | `/api/compliance/evidence/:evidence_id` | — | `{ok, id}` |
+
+The multipart route validates the upload before buffering it — declared length,
+extension, declared type and magic bytes against `UploadClass::Evidence`
+(`handlers/handle_get_report.rs:106-157`) — and then returns a generated id
+**without storing anything**. It is a validation endpoint, not a collection.
+
+Real evidence rows come from `attach`: `{control_id, file_path, description?,
+evidence_type?, owner_id?}`. The control is looked up by id only (no branch
+predicate), the row is stored with `status: "draft"` and
+`evidence_type` defaulting to `artifact`, and the mutation is audited
+(`framework_handlers/handle_get_framework.rs:208-261`).
+
+`approve` sets `status: "approved"`, `approved_by` and `approved_at`, scoped to
+the caller's branch; `approved_by` is an optional UUID string in the body
+(`handle_get_framework.rs:262-312`). `DELETE` deletes by id **and** branch and
+answers `404` when no row matched (`handle_delete_evidence.rs:1-32`).
+
+## Frameworks, controls and coverage
+
+| Method | Path | Input | Answer |
+|---|---|---|---|
+| GET | `/api/compliance/frameworks` | `status`, `limit` (default 100) | Array of framework objects with `controls_count` |
+| POST | `/api/compliance/frameworks` | `{name, version?, description?, framework_key?, created_by?}` | Framework object |
+| GET | `/api/compliance/frameworks/:framework_id` | UUID | Framework + controls + coverage |
+| PUT | `/api/compliance/frameworks/:framework_id` | `{name?, version?, description?, status?}` | Framework object |
+| POST | `/api/compliance/frameworks/:framework_id/archive` | — | `{ok, id}` |
+| GET | `/api/compliance/frameworks/:framework_id/export.csv` | — | CSV attachment |
+| POST | `/api/compliance/controls` | `{framework_id, control_id, title, description?, category?, is_mandatory?, created_by?}` | Control object |
+| PUT | `/api/compliance/controls/:control_id` | `{title?, description?, category?, is_mandatory?, status?}` | Control object |
+| GET | `/api/ui/compliance/framework/:name` | name or framework_key | Full HTML page |
+
+A framework object is `{id, name, version, description, framework_key, status,
+created_by, created_at, updated_at}`; `name` is required, `version` defaults to
+`1.0.0`, `framework_key` to the lower-cased name with spaces replaced by
+underscores, and `status` to `active` (`framework_handlers/audit.rs:117-166`).
+`PUT` only accepts `active` or `archived` as a status.
+
+The detail answer adds `controls[]` (each with its `evidence[]` and
+`has_evidence`), `total_controls`, `controls_with_evidence` and
+`coverage_percent`, where coverage counts **approved** evidence only
+(`handle_get_framework.rs:42-74`). `GET` by id and the CSV export look the
+framework up by primary key without a branch predicate; every mutation is
+branch-scoped (`framework_handlers/scope.rs:1-38`).
+
+A control object is `{id, framework_id, control_id, title, description, category,
+is_mandatory, version, status, created_at}`. `POST` requires `control_id` and
+`title`, rejects a duplicate `control_id` inside the same framework with `400`,
+and always stores `version: "1.0.0"`, `status: "active"`
+(`handle_get_framework.rs:82-149`).
+
+The CSV export has a three-line scorecard header and
+`control_id,title,category,mandatory,evidence_count,approved,status` rows, then
+total, covered and coverage lines; the filename is
+`compliance-<framework_key>-<version>.csv`
+(`handle_delete_evidence.rs:37-145`).
+
+## Dashboard fragments, scan and export
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `/api/compliance/dashboard/overview` | HTML cards: score ring, controls passing, evidence items, audit mode |
+| GET | `/api/compliance/dashboard/tsc` | HTML grid of four TSC categories |
+| GET | `/api/compliance/dashboard/failing-controls` | HTML list, at most 25 checks with `status = 'fail'` or null |
+| GET | `/api/compliance/dashboard/evidence` | HTML list from `compliance_evidence`, at most 25 |
+| GET | `/api/compliance/dashboard/audit-log` | HTML list from `compliance_audit_log`, at most 25 |
+| POST | `/api/compliance/scan` | `{ok, checks_run, message}` |
+| GET | `/api/compliance/export` | `compliance-report.csv`, up to 1000 checks |
+
+`scan` runs no scanner. It inserts five rows with fixed types (`vulnerability`,
+`encryption`, `access-control`, `backup`, `patching`) and fixed statuses — the
+first three `pass`, the last two `fail` — and answers the count it attempted
+(`dashboard/actions.rs:3-48`).
+
+`tsc` computes one passing ratio over the branch's checks and prints it on all
+four cards, so Security, Availability, Confidentiality and Integrity always show
+the same numbers (`dashboard/tsc.rs:3-61`). `overview` reports `91` when the
+branch has no checks (`dashboard/overview.rs:52-55`).
+
+## Status vocabularies do not agree
+
+This is the most consequential detail in the family:
+
+| Writer | Stored `status` |
+|---|---|
+| `POST /api/compliance/checks` | `compliant` |
+| `POST /api/compliance/checks/:id/run` | `in_progress` |
+| `POST /api/compliance/scan` | `pass` / `fail` |
+| `GET /dashboard/*` counts | counts `pass` / `fail` |
+| `ComplianceStatus` parser | knows `compliant`, `partial_compliance`, `non_compliant`, `in_progress`, `not_applicable` only |
+
+A scanned row therefore cannot be read back as its stored value:
+`db_check_to_result` falls back to `in_progress` for `pass` and `fail`
+(`storage.rs:200-207`). The dashboard can show `3 / 5` passing while the report
+and the checks tab see five `in_progress` rows.
+
+## What the Compliance app calls
+
+`botui/ui/suite/compliance/compliance.js` reads
+`/api/compliance/checks?limit=200`, `/frameworks`, `/frameworks/:id`,
+`/issues`, `/audit-log`, `/risks`, `/training`, and posts `/checks/:id/run`,
+`/issues`, `/issues/:id`, `/training`, `/frameworks`, `/scan`. Four of those
+calls do not match the request structs:
+
+| Call | Mismatch |
+|---|---|
+| `POST /issues` sends `assignee` (free text) and `status` | `CreateIssueRequest` has no `assignee`; assignment needs `assigned_to` as a UUID. The unknown fields are ignored, so the issue is created unassigned. |
+| `POST /training` sends `{title, assignee, due_date, status}` | The required `user_id`, `training_type`, `training_name` and `passed` are missing, so axum rejects the body before the handler runs. |
+| `PUT /issues/:id` sends `{status}` | Accepted; `resolution_notes` is never sent and would be dropped. |
+| Framework detail opened from the dashboard cards | The cards call `openFramework('iso27001')` etc.; the HTML route resolves by `name` or `framework_key`, so a framework created as "ISO 27001" (key `iso_27001`) does not match `iso27001`. |
+
+## Not present
+
+| Capability | Status |
+|---|---|
+| ISO 27001 / SOC 2 control catalogues, seeded controls, clause text | No seed and no table of clauses; a framework starts empty. |
+| Per-domain or per-control scoring, maturity levels, `compliance_admin` role | Not implemented; access is any authenticated user, with the audit-log POST as the only role check. |
+| Check scheduling, frequencies, due dates, owners | No columns and no scheduler. |
+| Issue comments, attachments, SLA timers, resolution notes | No storage; `resolution_notes` is dropped. |
+| Training enrollment, assignment, completion webhooks | None; only record creation and listing. |
+| Evidence upload storage, file download, retention | The multipart route stores nothing; `file_path` is a string the caller supplies. |
+| PDF report, CSV report of issues/audit, scheduled reports | The report is JSON; the only CSV is the checks export and the framework scorecard. |
+| Cross-tenant dashboard scoping | The seven dashboard/scan/export routes use the default bot's branch. |
+
+## See also
+
+- [Generated REST reference — compliance](./generated/api-compliance.md) — every path the generator found
 - [Legal / LGPD API](./legal-api.md) — data protection and consent
-- [Security API](./security-api.md) — application security endpoints
-- [Audit routes](./generated/api-admin.md) — system-wide audit trails
+- [User Security API](./user-security.md) — sign-in, sessions and access control
+- [Admin routes](./generated/api-admin.md) — system-wide audit trails

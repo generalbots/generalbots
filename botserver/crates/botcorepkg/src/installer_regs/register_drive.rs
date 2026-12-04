@@ -272,7 +272,11 @@ pub fn register_proxy(components: &mut HashMap<String, ComponentConfig>) {
         ComponentConfig {
             name: "proxy".to_string(),
             ports: vec![80, 443],
-            dependencies: Vec::new(),
+            // #3113 — the tenant host names (and the upstream resolution of
+            // them) come from the generated Corefile/zone, so DNS is installed
+            // first; the dependency is declared here, not in the plan order, so
+            // the two cannot drift.
+            dependencies: vec!["dns".to_string()],
             linux_packages: Vec::new(),
             macos_packages: Vec::new(),
             windows_packages: Vec::new(),

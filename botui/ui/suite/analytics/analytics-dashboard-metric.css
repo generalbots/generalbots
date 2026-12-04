@@ -48,7 +48,7 @@
     padding: 0.5rem 1rem;
     background: var(--bg-tertiary);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-primary);
     font-size: 0.875rem;
     cursor: pointer;
@@ -69,7 +69,7 @@
     min-height: 44px;
     background: var(--bg-tertiary);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.2s;
@@ -106,13 +106,13 @@
     padding: 1rem;
     background: var(--bg-primary);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     transition: all 0.2s;
 }
 
 .metric-card:hover {
     border-color: var(--accent-color);
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--id-overlay) 10%, transparent);
 }
 
 .metric-icon {
@@ -121,38 +121,38 @@
     justify-content: center;
     width: 40px;
     height: 40px;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     flex-shrink: 0;
 }
 
 .metric-icon.messages {
-    background: color-mix(in srgb, var(--palette-3b82f6) 15%, transparent);
-    color: var(--palette-3b82f6);
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
 }
 
 .metric-icon.sessions {
     background: color-mix(in srgb, var(--id-success) 15%, transparent);
-    color: var(--palette-22c55e);
+    color: var(--id-success-text);
 }
 
 .metric-icon.response {
-    background: color-mix(in srgb, var(--palette-f59e0b) 15%, transparent);
-    color: var(--palette-f59e0b);
+    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
+    color: var(--id-warn-text);
 }
 
 .metric-icon.tokens {
-    background: color-mix(in srgb, var(--palette-a855f7) 15%, transparent);
-    color: var(--palette-a855f7);
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
 }
 
 .metric-icon.storage {
-    background: color-mix(in srgb, var(--palette-06b6d4) 15%, transparent);
-    color: var(--palette-06b6d4);
+    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    color: var(--id-accent-text);
 }
 
 .metric-icon.errors {
     background: color-mix(in srgb, var(--id-danger-icon) 15%, transparent);
-    color: var(--palette-ef4444);
+    color: var(--id-danger-text);
 }
 
 .metric-content {
@@ -194,7 +194,7 @@
 .chart-panel {
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
@@ -223,7 +223,7 @@
     font-size: 0.75rem;
     background: transparent;
     border: 1px solid var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.2s;

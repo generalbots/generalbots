@@ -129,6 +129,11 @@ pub async fn handle_document_view(Json(payload): Json<serde_json::Value>) -> Htm
         .unwrap_or("");
     let id = payload.get("id").and_then(|v| v.as_str()).unwrap_or("");
     let word_count = content.split_whitespace().count();
+    // #GHSA-pg7j-pqpj-87m3 — the body is authored by any collaborator with
+    // Edit. It is entity-escaped here so the fragment never ships live markup;
+    // the viewer decodes it once and runs it through the client allowlist
+    // before it becomes part of the DOM. Defence in depth, not the only gate.
+    let content = html_escape(content);
     Html(format!(
         r##"<div class="dc-view" id="doc-view" data-id="{id}" data-title="{title}">
 <div class="dc-view-header" style="padding:16px;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;background:#0f172a;">
@@ -142,8 +147,9 @@ pub async fn handle_document_view(Json(payload): Json<serde_json::Value>) -> Htm
 <button hx-post="/suite/docs/modals/find-replace" hx-vals='{{"id":"{id}"}}' hx-target="#docs-modal-container" hx-swap="innerHTML" style="background:#0f172a;color:#f8fafc;border:1px solid #334155;padding:6px 12px;border-radius:4px;cursor:pointer;font-size:12px;">🔍 Buscar</button>
 </div>
 </div>
-<!-- content is the document body authored by this editor; the JSON load path
-     already renders it as HTML, so escaping it here showed raw tags. -->
+<!-- The body is entity-escaped here and decoded + allowlisted by the viewer
+     (docs/docs-view-html.js), so collaborator markup never travels as live
+     HTML and never reaches the DOM unsanitized. -->
 <article class="dc-content docs-doc-view" id="doc-content" data-doc-id="{id}" contenteditable="true" style="padding:48px 64px;line-height:1.8;color:#cbd5e1;font-size:15px;background:#0f172a;min-height:60vh;outline:none;font-family:Georgia,serif;">{content}</article>
 </div>"##,
         id = html_escape(id),

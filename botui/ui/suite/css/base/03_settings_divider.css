@@ -32,7 +32,7 @@
 
 .theme-dropdown:focus {
     outline: none;
-    border-color: var(--primary);
+    border-color: var(--id-accent);
     box-shadow: 0 0 0 3px rgba(212, 245, 5, 0.15);
 }
 
@@ -73,7 +73,7 @@
 }
 
 .theme-option.active {
-    border-color: var(--primary);
+    border-color: var(--id-accent);
     box-shadow: 0 0 0 2px var(--primary-light);
 }
 
@@ -136,7 +136,7 @@
     background: var(--surface);
 }
 .theme-dark .theme-option-dot {
-    background: var(--primary);
+    background: var(--id-accent);
 }
 .theme-dark .theme-option-line {
     background: var(--surface-hover);
@@ -150,7 +150,7 @@
     background: var(--surface);
 }
 .theme-light .theme-option-dot {
-    background: var(--primary);
+    background: var(--id-accent);
 }
 .theme-light .theme-option-line {
     background: var(--surface-hover);

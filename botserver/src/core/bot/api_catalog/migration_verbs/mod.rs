@@ -9,6 +9,13 @@
 
 pub(super) mod catalog;
 
-pub(super) use catalog::{
-    migration_catalog, migration_matches, render_endpoint, MigrationEndpoint, MIGRATION_ENDPOINTS,
-};
+pub(super) use catalog::{migration_declared_routes, migration_matches};
+
+/// Every importer route as `api.find` and `commands.list` render it (#3104).
+/// The table stays private to `catalog`; this projection is the only read.
+pub(super) fn migration_catalog() -> Vec<serde_json::Value> {
+    catalog::MIGRATION_ENDPOINTS
+        .iter()
+        .map(catalog::render_endpoint)
+        .collect()
+}

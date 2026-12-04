@@ -14,7 +14,7 @@
     display: inline-flex;
     align-items: center;
     padding: 4px 10px;
-    background: var(--accent, var(--primary));
+    background: var(--id-accent);
     color: var(--id-on-accent);
     border-radius: 10px;
     font-size: var(--text-2xs);
@@ -51,7 +51,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--accent, var(--primary));
+    color: var(--id-accent-text);
     font-size: var(--text-2xs);
 }
 
@@ -89,8 +89,8 @@
 }
 
 .search-bar:focus-within {
-    border-color: var(--accent, var(--primary));
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--palette-d4f505) 10%, transparent);
+    border-color: var(--id-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--id-accent) 10%, transparent);
 }
 
 .search-bar-icon {
@@ -137,7 +137,7 @@
     width: 24px;
     height: 24px;
     border-radius: 6px;
-    background: var(--accent, var(--primary));
+    background: var(--id-accent);
     color: var(--id-on-accent);
     display: flex;
     align-items: center;
@@ -186,7 +186,7 @@
     min-width: 18px;
     height: 18px;
     padding: 0 5px;
-    background: var(--accent, var(--primary));
+    background: var(--id-accent);
     color: var(--id-on-accent);
     border-radius: 9px;
     font-size: var(--text-2xs);
@@ -236,7 +236,7 @@
     align-items: center;
     gap: 8px;
     padding: 10px 20px;
-    background: var(--accent, var(--primary));
+    background: var(--id-accent);
     color: var(--id-on-accent);
     border: none;
     border-radius: 8px;
@@ -313,7 +313,7 @@
 
 @keyframes pulse-glow {
     0%, 100% {
-        box-shadow: 0 0 0 0 color-mix(in srgb, var(--palette-d4f505) 40%, transparent);
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--id-accent) 40%, transparent);
     }
     50% {
         box-shadow: 0 0 0 8px transparent;

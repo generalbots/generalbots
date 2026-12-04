@@ -1,646 +1,410 @@
 # Email API 🟡 BETA
 
-The Email API provides endpoints for email operations including sending, receiving, and managing email accounts through the Stalwart mail server integration.
+> **The HTTP contract behind the Mail app.** The route list is generated from
+> the router — [API / email](./generated/api-email.md) — and the HTML fragment
+> family from [API / ui](./generated/api-ui.md). This page documents the
+> feature gate, the bodies and the answers.
 
-## Overview
+The code is `botserver/crates/botemail/`, re-exported as `crate::email`
+(`botserver/src/email/mod.rs:1`) and mounted by
+`botserver/src/main_module/server/server_layers.rs:149-182` under the `mail`
+feature (`botserver/Cargo.toml:81`). The router itself is
+`botserver/crates/botemail/src/routes.rs:13-82`.
 
-Email functionality in General Bots is available through:
+> **The generated page over-reports methods.** `scripts/gen_api_reference.py`
+> reads the verbs in the 400 characters after each `.route(` call
+> (`scripts/gen_api_reference.py:113-116`), so a sibling route lends its verb to
+> the path above it. The tables below are authoritative; `POST
+> /api/email/accounts` and `DELETE /api/email/labels`, for example, are not
+> mounted.
 
-1. **REST API** - Documented in this chapter
-2. **BASIC Keywords** - `SEND MAIL` for scripts
-3. **Email Module** - Background processing and IMAP/SMTP integration
+## Two mailboxes, one prefix
 
-## Endpoints
+The prefix serves two different sources, and confusing them is the usual cause
+of "the inbox is empty".
 
-### Send Email
+| Surface | Source | Routes | Used by |
+|---|---|---|---|
+| **Live IMAP read** | opens IMAP per request and fetches `RFC822` | `POST /api/email/list`, `GET /api/email/folders/:account_id` | direct API callers |
+| **Synced store** | `email_messages`, filled by the background poller | `GET /api/ui/email/list`, `/search`, `/thread/:id`, `/unified-list` | every Mail app folder |
 
-**POST** `/api/email/send`
+The poller (`botserver/crates/botemail/src/poller.rs:12-37`) walks every active
+account on a **300-second** interval, fetches INBOX messages newer than the last
+UID and inserts them into `email_messages`, deduplicated per account. A message
+that arrives between passes is visible through `POST /api/email/list` before it
+is visible in the app.
 
-Send an email message.
+## Authentication and tenant scope
 
-**Request:**
+`/api/email/**` is catalogued for GET, POST, PUT and DELETE, and
+`/api/ui/email/**` for GET and POST, all with an empty permission string
+(`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_user/rest_routes.rs:178-181`,
+`routes_user/ui.rs:67-68`): any authenticated caller passes. The RBAC check runs
+before the handler (`routes_user/app_routes.rs` is not involved for this prefix).
+
+Handlers resolve the caller with `extract_user_from_session(&headers)`
+(`botserver/crates/botemail/src/models.rs`), i.e. the session cookie or bearer
+token the auth middleware already validated.
+
+> **Account ids are not ownership-checked on most routes.** `GET
+> /api/email/accounts` filters by `user_id`, but `POST /api/email/list`,
+> `POST /api/email/send`, `POST /api/email/draft`, the bulk routes and
+> `DELETE /api/email/accounts/:id` accept a `account_id`/id and act on it
+> without joining `user_email_accounts.user_id`. Only
+> `POST /api/email/accounts/:id/oauth` verifies ownership
+> (`handlers/accounts.rs:249-266`). Treat the ids as secrets; see the defect
+> table at the end.
+
+## Response envelope and errors
+
+Successful JSON answers use `ApiResponse<T>`
+(`botserver/crates/botemail/src/types.rs:235-240`):
+
 ```json
-{
-  "to": ["recipient@example.com"],
-  "cc": ["cc@example.com"],
-  "bcc": [],
-  "subject": "Meeting Tomorrow",
-  "body": "Hi, just a reminder about our meeting.",
-  "body_type": "text",
-  "attachments": []
-}
+{ "success": true, "data": null, "message": "Email account deleted" }
 ```
 
-**Response:**
-```json
-{
-  "message_id": "msg-abc123",
-  "status": "sent",
-  "timestamp": "2024-01-15T10:30:00Z"
-}
-```
-
-**Body Types:**
-- `text` - Plain text
-- `html` - HTML formatted
-
-### List Emails
-
-**GET** `/api/email/inbox`
-
-Retrieve inbox messages.
-
-**Query Parameters:**
-- `folder` - Folder name (default: INBOX)
-- `limit` - Number of messages (default: 50)
-- `offset` - Pagination offset
-- `unread` - Filter unread only (boolean)
-- `since` - Messages since date (ISO 8601)
-
-**Response:**
-```json
-{
-  "messages": [
-    {
-      "id": "email-001",
-      "from": "sender@example.com",
-      "subject": "Hello",
-      "preview": "Just wanted to say hi...",
-      "date": "2024-01-15T09:00:00Z",
-      "read": false,
-      "has_attachments": false
-    }
-  ],
-  "total": 142,
-  "unread_count": 5
-}
-```
-
-### Get Email
-
-**GET** `/api/email/:id`
-
-Get specific email details.
-
-**Response:**
-```json
-{
-  "id": "email-001",
-  "from": {
-    "name": "John Doe",
-    "email": "john@example.com"
-  },
-  "to": [
-    {
-      "name": "You",
-      "email": "you@example.com"
-    }
-  ],
-  "cc": [],
-  "subject": "Meeting Notes",
-  "body": "Here are the notes from today's meeting...",
-  "body_html": "<p>Here are the notes from today's meeting...</p>",
-  "date": "2024-01-15T09:00:00Z",
-  "read": true,
-  "attachments": [
-    {
-      "id": "att-001",
-      "filename": "notes.pdf",
-      "size": 102400,
-      "content_type": "application/pdf"
-    }
-  ]
-}
-```
-
-### Delete Email
-
-**DELETE** `/api/email/:id`
-
-Delete an email message.
-
-**Response:**
-```json
-{
-  "status": "deleted",
-  "message_id": "email-001"
-}
-```
-
-### Get Attachment
-
-**GET** `/api/email/:id/attachments/:attachment_id`
-
-Download an email attachment.
-
-**Response:** Binary file with appropriate Content-Type header.
-
-### Mark as Read
-
-**PUT** `/api/email/:id/read`
-
-Mark email as read.
-
-**Request:**
-```json
-{
-  "read": true
-}
-```
-
-### Move Email
-
-**PUT** `/api/email/:id/move`
-
-Move email to a different folder.
-
-**Request:**
-```json
-{
-  "folder": "Archive"
-}
-```
-
-### List Folders
-
-**GET** `/api/email/folders`
-
-List available email folders.
-
-**Response:**
-```json
-{
-  "folders": [
-    {
-      "name": "INBOX",
-      "path": "INBOX",
-      "unread_count": 5,
-      "total_count": 142
-    },
-    {
-      "name": "Sent",
-      "path": "Sent",
-      "unread_count": 0,
-      "total_count": 89
-    },
-    {
-      "name": "Drafts",
-      "path": "Drafts",
-      "unread_count": 0,
-      "total_count": 3
-    }
-  ]
-}
-```
-
-### Create Draft
-
-**POST** `/api/email/drafts`
-
-Create an email draft.
-
-**Request:**
-```json
-{
-  "to": ["recipient@example.com"],
-  "subject": "Draft subject",
-  "body": "Draft content..."
-}
-```
-
-**Response:**
-```json
-{
-  "draft_id": "draft-001",
-  "status": "saved"
-}
-```
-
-### Send Draft
-
-**POST** `/api/email/drafts/:id/send`
-
-Send a previously saved draft.
-
-**Response:**
-```json
-{
-  "message_id": "msg-abc123",
-  "status": "sent"
-}
-```
-
-## Email Accounts
-
-### List Accounts
-
-**GET** `/api/email/accounts`
-
-List configured email accounts.
-
-**Response:**
-```json
-{
-  "accounts": [
-    {
-      "id": "account-001",
-      "email": "user@example.com",
-      "provider": "stalwart",
-      "status": "connected"
-    }
-  ]
-}
-```
-
-### Add Account
-
-**POST** `/api/email/accounts`
-
-Add a new email account.
-
-**Request:**
-```json
-{
-  "email": "user@example.com",
-  "imap_server": "imap.example.com",
-  "imap_port": 993,
-  "smtp_server": "smtp.example.com",
-  "smtp_port": 587,
-  "username": "user@example.com",
-  "password": "app-specific-password"
-}
-```
-
-**Response:**
-```json
-{
-  "account_id": "account-002",
-  "status": "connected",
-  "message": "Account added successfully"
-}
-```
-
-## BASIC Integration
-
-Use email in your BASIC scripts:
-
-```basic
-' Simple email
-SEND MAIL "recipient@example.com", "Subject", "Body"
-
-' With variables
-TALK "Who should I email?"
-recipient = HEAR
-
-TALK "What's the subject?"
-subject = HEAR
-
-TALK "What's the message?"
-body = HEAR
-
-SEND MAIL recipient, subject, body
-TALK "Email sent!"
-```
-
-## Configuration
-
-Configure email in `config.csv`:
-
-```csv
-key,value
-smtp-server,smtp.gmail.com
-smtp-port,587
-imap-server,imap.gmail.com
-imap-port,993
-email-username,your-email@gmail.com
-email-password,your-app-password
-email-from,Your Name <your-email@gmail.com>
-```
-
-**Gmail Configuration:**
-- Use App Passwords (not your main password)
-- Enable IMAP in Gmail settings
-- Allow less secure apps or use OAuth
-
-## Stalwart Mail Server
-
-When using the built-in Stalwart mail server:
-
-**Automatic Configuration:**
-- Server runs on standard ports (25, 993, 587)
-- Accounts created through Zitadel integration
-- TLS certificates auto-managed
-
-**Manual Configuration:**
-```csv
-key,value
-stalwart-enabled,true
-stalwart-domain,mail.yourdomain.com
-stalwart-admin-password,secure-password
-```
-
-## Error Handling
-
-| Status Code | Error | Description |
-|-------------|-------|-------------|
-| 400 | `invalid_recipient` | Invalid email address |
-| 401 | `unauthorized` | Authentication required |
-| 403 | `forbidden` | No access to mailbox |
-| 404 | `not_found` | Email not found |
-| 422 | `send_failed` | SMTP delivery failed |
-| 503 | `service_unavailable` | Mail server offline |
-
-## Rate Limits
-
-| Endpoint | Limit |
-|----------|-------|
-| Send | 100/hour per user |
-| Inbox | 300/hour per user |
-| Attachments | 50/hour per user |
-
-## Email Read Tracking
-
-General Bots supports email read tracking via an invisible 1x1 pixel embedded in HTML emails. When enabled, you can track when recipients open your emails.
-
-### Configuration
-
-Enable tracking in `config.csv`:
-
-```csv
-name,value
-email-read-pixel,true
-server-url,https://yourdomain.com
-```
-
-### How It Works
-
-1. When sending an HTML email, a tracking pixel is automatically injected
-2. When the recipient opens the email, their email client loads the pixel
-3. The server records the open event with timestamp and metadata
-4. You can query the tracking status via API or view in the Suite UI
-
-### Tracking Endpoints
-
-#### Serve Tracking Pixel
-
-**GET** `/api/email/tracking/pixel/:tracking_id`
-
-This endpoint is called automatically by email clients when loading the tracking pixel. It returns a 1x1 transparent GIF and records the read event.
-
-**Response:** Binary GIF image (1x1 pixel)
-
-**Headers Set:**
-- `Content-Type: image/gif`
-- `Cache-Control: no-store, no-cache, must-revalidate, max-age=0`
-
-#### Get Tracking Status
-
-**GET** `/api/email/tracking/status/:tracking_id`
-
-Get the read status for a specific sent email.
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "tracking_id": "550e8400-e29b-41d4-a716-446655440000",
-    "to_email": "recipient@example.com",
-    "subject": "Meeting Tomorrow",
-    "sent_at": "2024-01-15T10:30:00Z",
-    "is_read": true,
-    "read_at": "2024-01-15T14:22:00Z",
-    "read_count": 3
-  }
-}
-```
-
-#### List Tracked Emails
-
-**GET** `/api/email/tracking/list`
-
-List all sent emails with their tracking status.
-
-**Query Parameters:**
-- `account_id` - Filter by email account (optional)
-- `limit` - Number of results (default: 50)
-- `offset` - Pagination offset (default: 0)
-- `filter` - Filter by status: `all`, `read`, `unread` (default: all)
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": [
-    {
-      "tracking_id": "550e8400-e29b-41d4-a716-446655440000",
-      "to_email": "recipient@example.com",
-      "subject": "Meeting Tomorrow",
-      "sent_at": "2024-01-15T10:30:00Z",
-      "is_read": true,
-      "read_at": "2024-01-15T14:22:00Z",
-      "read_count": 3
-    },
-    {
-      "tracking_id": "661e8400-e29b-41d4-a716-446655440001",
-      "to_email": "another@example.com",
-      "subject": "Project Update",
-      "sent_at": "2024-01-15T11:00:00Z",
-      "is_read": false,
-      "read_at": null,
-      "read_count": 0
-    }
-  ]
-}
-```
-
-#### Get Tracking Statistics
-
-**GET** `/api/email/tracking/stats`
-
-Get aggregate statistics for email tracking.
-
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "total_sent": 150,
-    "total_read": 98,
-    "read_rate": 65.33,
-    "avg_time_to_read_hours": 4.5
-  }
-}
-```
-
-### Tracking Data Stored
-
-For each tracked email, the following data is recorded:
-
-| Field | Description |
-|-------|-------------|
-| `tracking_id` | Unique ID embedded in the pixel URL |
-| `to_email` | Recipient email address |
-| `subject` | Email subject line |
-| `sent_at` | Timestamp when email was sent |
-| `is_read` | Whether email has been opened |
-| `read_at` | Timestamp of first open |
-| `read_count` | Number of times opened |
-| `first_read_ip` | IP address of first open |
-| `last_read_ip` | IP address of most recent open |
-| `user_agent` | Browser/client user agent string |
-
-### Privacy Considerations
-
-- Email tracking should be used responsibly
-- Consider disclosing tracking in your email footer
-- Some email clients block tracking pixels by default
-- Users may have images disabled, preventing tracking
-- GDPR/LGPD may require consent for tracking
-
-### Suite UI Integration
-
-The Suite email interface shows tracking status:
-
-- **📊 Tracking** folder shows all tracked emails
-- Green checkmarks (✓✓) indicate opened emails
-- Gray checkmarks indicate sent but unread
-- Hover over emails to see open timestamp
-- Statistics panel shows open rates
-
-## Email Click Tracking
-
-HTML campaign emails also wrap every `href` in a tracked link, so a click is
-recorded on the `email_tracking` row (`clicked`, `clicked_at`) and can be read
-back through the campaign metrics endpoints.
-
-### How a tracked link is built
-
-When a campaign email is sent, `botserver/crates/botmarketing/src/email.rs`
-replaces each `href` value with:
-
-```text
-{server-url}/api/marketing/track/click/{tracking_id}?u=<destination>&e=<expiry>&s=<signature>
-```
-
-`u` is the destination (percent-encoded), `e` is a Unix expiry
-(`CLICK_LINK_TTL_SECS`, 30 days) and `s` is a hex HMAC-SHA256 over
-`tracking_id`, campaign, recipient, destination and expiry
-(`botmarketing/src/click_sign.rs`).
-
-### Destination policy
-
-The endpoint never redirects to caller input. A destination is honoured only
-when it was signed into the link and is one of:
-
-| Shape | Example |
+`data` is the payload, `message` a human-readable note or `null`. There is no
+pagination envelope, no `total`, and no error code.
+
+Every handler failure is `EmailError(String)`, rendered as **500 with a
+plain-text body** (`models.rs:176-182`) — invalid ids, missing authentication
+inside the handler, and IMAP/SMTP failures alike. The only 401/403 a caller
+sees come from the RBAC/auth middleware before the handler runs
+(`rbac_middleware/middleware.rs:73-103`).
+
+## Accounts
+
+| Method | Path | Body |
+|---|---|---|
+| GET | `/api/email/accounts` | — |
+| POST | `/api/email/accounts/add` | `EmailAccountRequest` |
+| POST | `/api/email/accounts/:account_id/oauth` | `{ "access_token": "…" }` |
+| DELETE | `/api/email/accounts/:account_id` | — |
+
+`EmailAccountRequest` (`types.rs:86-114`):
+
+| Field | Required | Meaning |
+|---|---|---|
+| `email` | yes | mailbox address, also the SMTP `From` when `display_name` is empty |
+| `username` | yes | IMAP/SMTP login |
+| `imap_server`, `smtp_server` | yes | hosts |
+| `imap_port`, `smtp_port` | no | default 993 / 587 |
+| `password` | password mode | sealed with AES-256-GCM before insert |
+| `auth_mode` | no | `password` (default) or `oauth2` |
+| `oauth_provider` (alias `provider`) | oauth2 | only `zitadel` is accepted for direct creation |
+| `display_name`, `is_primary` | no | `is_primary` clears the flag on the caller's other accounts |
+
+Before a password account is stored the handler opens the mailbox
+(`handlers/accounts.rs:49-118`, 15-second deadline); an unreachable host is
+rejected instead of being saved. An OAuth2 account skips that check and stores
+no password.
+
+`GET /api/email/accounts` answers `ApiResponse<Vec<EmailAccountResponse>>` with
+`id`, `email`, `display_name`, `imap_server`, `imap_port`, `smtp_server`,
+`smtp_port`, `is_primary`, `is_active`, `created_at`, `auth_mode`,
+`last_sync_at` and `last_error` (`types.rs:124-142`). `last_error` is the row
+the app renders as a "Sync error" badge
+(`handlers/accounts.rs:334-340`).
+
+`DELETE` is a soft delete: `is_active = false` (`handlers/accounts.rs:432`).
+The row and its synced messages stay.
+
+### OAuth consent flow
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/email/oauth/start` | `{ "provider": "microsoft"|"google", "email": "…" }` → authorization URL |
+| GET | `/api/email/oauth/callback` | provider redirect; authenticated by its signed `state`, not by a bearer token |
+
+`handlers/oauth.rs:152-180` parses `microsoft|m365|outlook|office365|exchange`
+and `google|gmail` (`oauth.rs:49-58`). `zitadel` has no consent screen — the
+suite session token is attached with `POST /api/email/accounts/:id/oauth`
+instead. The flow needs `MAIL_OAUTH_STATE_SECRET`, or `start` refuses.
+
+## Reading mail
+
+`POST /api/email/list` (`handlers/messages/list_messages.rs:10-165`):
+
+| Field | Default | Note |
+|---|---|---|
+| `account_id` | — | required |
+| `folder` | `INBOX` | mapped through `imap_folder_name`; the raw name is tried when the mapping fails |
+| `limit` | 50 | newest first |
+| `offset` | 0 | skipped from the newest end |
+
+An absent optional mailbox (`sent`, `drafts`, `trash`, `spam`, `archive`, …)
+answers `success: true` with an empty array and the note "Folder is not
+available on this mailbox" (`list_messages.rs:62-77`). Any other missing folder
+is a 500.
+
+Each element is `EmailResponse` (`types.rs:144-158`): `id` (IMAP sequence
+number), `from_name`, `from_email`, `to`, `subject`, `preview` (first three
+lines, cut at 150 characters), `body` (HTML when present, otherwise plain
+text), `date`, `time`, `read`, `folder` and `has_attachments`. `read` is
+hardcoded `false`: IMAP flags are not read on this path.
+
+`GET /api/email/folders/:account_id` returns `FolderInfo[]` — `name`, `path`,
+`unread_count`, `total_count` — from `LIST "" "*"`; both counters are always
+`0` (`handlers/messages/list_folders.rs:48-56`).
+
+## Sending
+
+`POST /api/email/send` (`handlers/messages/send_email.rs:46-421`) takes
+`SendEmailRequest` (`types.rs:170-197`):
+
+| Field | Required | Note |
+|---|---|---|
+| `account_id` | yes | must be active and carry SMTP settings |
+| `to` | yes | comma-separated; each entry may carry a display name |
+| `cc`, `bcc` | no | comma-separated; addresses already in `to` are dropped |
+| `subject` | yes | |
+| `body` | yes | plain text or HTML |
+| `is_html` | yes | selects the body part and whether the pixel is injected |
+| `in_reply_to`, `references` | no | reply threading |
+| `attachments` | no | `[{ "filename", "mime", "content_base64" }]`, standard base64 |
+
+Behaviour worth knowing:
+
+- TLS is chosen from the port: `465` uses implicit TLS, every other port uses
+  STARTTLS (`send_email.rs:283-287`). Using implicit TLS on 587 is the failure
+  this branch avoids.
+- Delivery is retried three times with a short backoff (`send_email.rs:26-44`).
+- A stable `Message-ID` (`<uuid@domain>`) is set so the Sent copy and the IMAP
+  append are the same message and the reply threads.
+- The response is `ApiResponse<()>`; there is no message id or status field.
+- A half-filled account is refused **by field name** before any connection is
+  attempted (`smtp_settings::missing_account_fields`,
+  `send_email.rs:96-110`). The missing names are in the 500 body.
+- On success the send is recorded three times: the CRM timeline
+  (`crm_activity::record_outbound`), a local Sent copy (`sent_store::record_sent`
+  plus an IMAP append) and — when the read pixel is on — the tracking row.
+
+## Drafts
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/api/email/draft` | `SaveDraftRequest`: `account_id`, `to`, `cc`, `bcc`, `subject`, `body` |
+| POST | `/api/email/draft/auto` | `DraftRequest`: the same plus `body_html`, `body_text`, optional `draft_id` |
+| POST | `/api/email/labels` | `{ "name", "color" }` |
+| POST | `/api/email/bulk/add-label` | `{ "ids": [uuid], "label_name": "…" }` (`handlers/messages/mod.rs:43-47`) |
+
+`POST /api/email/draft` always **inserts** a new row and answers
+`{"success": true, "draft_id": "…", "message": "Draft saved successfully"}`
+(`handlers/messages/decrypt_password.rs:41-84`). `POST /api/email/draft/auto`
+is the upsert: with `draft_id` it updates the caller's row, without it inserts
+one, and it answers `{ "id", "updated_at" }`
+(`botserver/crates/botemail/src/draft_handler.rs:38-132`).
+
+There is **no send-draft route** and no draft list route. A draft is only
+readable through the database.
+
+## Bulk operations
+
+All three take `{ "ids": [uuid, …] }` — `BulkMarkReadRequest` adds
+`"is_read": bool` — and rewrite `email_messages`
+(`handlers/messages/archive_emails_bulk.rs:3-78`):
+
+| Path | Effect |
 |---|---|
-| Relative path on the platform domain | `/pricing` |
-| Absolute `http`/`https` URL with a host | `https://shop.example/promo` |
+| `POST /api/email/bulk/archive` | `folder = 'archive'` |
+| `POST /api/email/bulk/mark-read` | `is_read = <body value>` |
+| `POST /api/email/bulk/delete` | `folder = 'trash'` |
 
-Rejected regardless of signature: protocol-relative `//host`, backslashes,
-control characters, and any other scheme (`javascript:`, `data:`, `file:`,
-`mailto:`).
+Nothing is deleted and the id list is not scoped to the caller's accounts.
 
-### Responses
+## Signatures, templates, rules, auto-responder
+
+| Method | Path | Body / answer |
+|---|---|---|
+| GET, POST | `/api/email/signatures` | `CreateSignatureRequest`: `name`, `content_html`, optional `content_plain`, `is_default` |
+| GET | `/api/email/signatures/default` | default signature |
+| GET, PUT, DELETE | `/api/email/signatures/:id` | `UpdateSignatureRequest`: all fields optional |
+| GET | `/api/ui/email/templates` | HTML fragment |
+| GET | `/api/ui/email/rules` | HTML fragment |
+| POST | `/api/ui/email/auto-responder` | form post; saves the autoresponder |
+| GET, POST | `/api/email/templates`, `/api/email/rules` | JSON create (no list route) |
+
+`EmailSignature` is `id`, `name`, `content_html`, `content_text`, `is_default`
+(`types.rs:242-249`). The Mail app loads templates, signatures and rules as
+fragments and saves the autoresponder with a form post
+(`botui/ui/suite/mail/mail.html:153-297`); the JSON `POST` routes exist for
+programmatic creation.
+
+## Follow-up tools
+
+| Method | Path | Body |
+|---|---|---|
+| POST | `/api/email/snooze` | `{ "email_ids": [uuid], "preset": "later-today"|"tomorrow"|"this-weekend"|"next-week" }` |
+| GET | `/api/email/snoozed` | — |
+| POST | `/api/email/flag` | `{ "email_ids": [uuid], "follow_up": "today"|"tomorrow"|"this-week"|"next-week" }` |
+| POST | `/api/email/flag/clear` | a bare email UUID (`Json<Uuid>`) |
+| POST | `/api/email/nudges` | `{ "user_id": uuid }` |
+| POST | `/api/email/nudge/dismiss` | a bare email UUID (`Json<Uuid>`) |
+
+Presets resolve to a future instant (`handlers/snooze.rs:79-108`); an unknown
+preset becomes "one hour from now" rather than an error. An unknown follow-up
+preset stores no date (`handlers/flags.rs:52-62`).
+
+## Read tracking
+
+When `EMAIL_READ_PIXEL` is not `false` — the default is **on**
+(`server_layers.rs:171-177`) — an HTML send injects a 1×1 GIF pointing at
+`{GB_PUBLIC_URL}/api/email/tracking/pixel/{tracking_id}`
+(`handlers/tracking.rs:33-55`). `bot_id` is stored as the nil UUID on every
+row (`send_email.rs:325`).
+
+| Method | Path | Answer |
+|---|---|---|
+| GET | `/api/email/tracking/pixel/:tracking_id` | the 43-byte GIF; records `read_at`, `read_count`, `first_read_ip`, `last_read_ip`, `user_agent` |
+| GET | `/api/email/tracking/status/:tracking_id` | `ApiResponse<TrackingStatusResponse>` |
+| GET | `/api/email/tracking/list` | `ApiResponse<TrackingStatusResponse[]>`; `account_id`, `limit`, `offset`, `filter=all|read|unread` |
+| GET | `/api/email/tracking/stats` | `ApiResponse<TrackingStatsResponse>` |
+
+`TrackingStatusResponse` is `tracking_id`, `to_email`, `subject`, `sent_at`,
+`is_read`, `read_at`, `read_count` (`types.rs:54-63`); the stats are
+`total_sent`, `total_read`, `read_rate` (a percentage) and
+`avg_time_to_read_hours` (nullable). The reader's IP is stored but never logged
+(`tracking.rs:120`).
+
+`/api/email/latest` and `GET /api/email/campaign/:id` are placeholders that
+answer `{"success": false, "message": "Please use the new /api/email/list
+endpoint with account_id"}` (`tracking.rs:337-343`); the `POST` form of the
+campaign path only logs and answers success.
+
+## Chat: `SEND MAIL` and `mail.send`
+
+Two paths send transactional mail outside the Mail app:
+
+| Surface | Entry point |
+|---|---|
+| BASIC | `SEND MAIL to, subject, body [USING account]` ([SEND MAIL](../04-basic-scripting/keyword-send-mail.md)) |
+| Chat catalogue | `mail.send` with `to`, `subject`, `body`, optional `using` (`botserver/src/core/bot/api_catalog/mail_send.rs:32-100`) |
+
+`using` selects a connected Gmail/Outlook account instead of the bot relay
+(`send_for_bot` / `send_using_for_bot`,
+`botserver/crates/botbasic_comms/src/keywords/send_mail/mod.rs:85-128`).
+
+Configuration is resolved in this order, first complete entry wins
+(`.../send_mail/smtp_config.rs:1-191`):
+
+1. Vault `secret/gbo/{bot_id}/email`
+2. Vault `secret/gbo/email`
+3. environment: `MAIL_HOST`/`SMTP_HOST`/`EMAIL_SERVER`, `MAIL_PORT`, `MAIL_USER`,
+   `MAIL_PASS`, `MAIL_FROM`, `MAIL_TLS` (each with `SMTP_*`/`EMAIL_*` aliases)
+
+Field names inside Vault are `smtp_host`, `smtp_port`, `smtp_user`,
+`smtp_password`, `smtp_from`, optional `smtp_tls`; the seed value `none` counts
+as unset. Without `smtp_tls`, 465 is implicit TLS, other ports STARTTLS and a
+loopback host is plaintext.
+
+A missing relay is answered as data, not as a failure
+(`mail_send.rs:90-98`):
+
+```json
+{
+  "success": false,
+  "not_configured": true,
+  "missing": ["smtp_host", "smtp_from"],
+  "message": "…names the settings…"
+}
+```
+
+Every successful send inserts into **`communication_logs`** — `type = 'email'`,
+`message_id`, `recipient`, `subject`, `status = 'sent'`, `timestamp`
+(`botbasic_comms/src/keywords/send_mail/execute_send_mail.rs:314-350`) — and
+into the CRM timeline (`crm_activity::record_outbound`). That table, not
+`sent_email_tracking`, is where the chat send history lives.
+
+## Click tracking on campaign mail
+
+Campaign HTML rewrites every `href` to
+`{server-url}/api/marketing/track/click/{tracking_id}?u=…&e=…&s=…`
+(`botserver/crates/botmarketing/src/email.rs:228`,
+`click_sign.rs:277`). `u` is the percent-encoded destination, `e` a Unix
+expiry (`CLICK_LINK_TTL_SECS` = 30 days, `click_sign.rs:42`) and `s` a
+hex HMAC-SHA256 over tracking id, campaign, recipient, destination and expiry.
+
+Destinations are honoured only when signed and shaped as a relative path or an
+absolute `http`/`https` URL; protocol-relative `//host`, backslashes, control
+characters and every other scheme answer `400`
+(`botmarketing/src/routes.rs:199-292`).
 
 | Condition | Status |
 |---|---|
-| Valid signature, unexpired, safe destination | `302` with `Location: <destination>` |
-| Tampered destination, missing/invalid signature, expired link, unsafe shape | `400` |
-| Tracking id not present in `email_tracking` | `404` |
-| Legacy `…/click/{id}/{destination}` path | `400` (the destination in the path is never read) |
+| valid signature, unexpired, safe destination | `302` |
+| tampered, unsigned, expired or unsafe destination | `400` |
+| unknown tracking id | `404` |
+| legacy `…/click/{id}/{destination}` path | `400` (the path destination is never read) |
 
-The click is recorded whenever the tracking id exists, including requests whose
-redirect is refused. Signatures use `MARKETING_TRACKING_SECRET` when set,
-otherwise a key derived from the persisted SaaS secret, so rotating the secret
-invalidates previously issued links.
+The click is recorded on the `email_tracking` row (`clicked`, `clicked_at`) and
+mirrored to the campaign timeline **only when the link verifies**
+(`routes.rs:192-241`): a forged or unsigned request writes nothing. Rotating
+`MARKETING_TRACKING_SECRET`, or the persisted SaaS secret it falls back to,
+invalidates every previously issued link.
 
+## Stalwart provisioning
 
+`botemail` talks IMAP/SMTP; it does not create mailboxes. The server itself is
+provisioned by `botserver/crates/botcorepkg/`:
 
-1. **Never hardcode credentials** - Use config.csv
-2. **Use App Passwords** - Not main account passwords
-3. **Enable TLS** - Always use encrypted connections
-4. **Audit sending** - Log all outbound emails
+| Module | Object |
+|---|---|
+| `stalwart_config.rs` | renders the complete `conf/email/config.toml` from the tenant defaults |
+| `mail_provision.rs` | DKIM key, signing config, mail domain, service account, DNS records, and the Vault mirror `secret/gbo/email` |
 
-## Database Schema
+The generated configuration declares listeners on **25** (SMTP), **143**
+(IMAP), **465** (submissions, implicit TLS), **993** (IMAPS) and **8025**
+(HTTP/JMAP/admin) (`botcorepkg/src/stalwart_config_inputs.rs:17-28`). Without a
+certificate the server falls back to its self-signed one and still starts.
 
-```sql
--- user_email_accounts
-CREATE TABLE user_email_accounts (
-    id UUID PRIMARY KEY,
-    user_id UUID REFERENCES users(id),
-    email TEXT NOT NULL,
-    imap_server TEXT,
-    smtp_server TEXT,
-    encrypted_password TEXT,
-    created_at TIMESTAMPTZ
-);
+Mailbox accounts are still rows in `user_email_accounts`, created through
+`POST /api/email/accounts/add` or the OAuth flow above.
 
--- email_drafts
-CREATE TABLE email_drafts (
-    id UUID PRIMARY KEY,
-    user_id UUID REFERENCES users(id),
-    recipients JSONB,
-    subject TEXT,
-    body TEXT,
-    attachments JSONB,
-    created_at TIMESTAMPTZ,
-    updated_at TIMESTAMPTZ
-);
-```
+## Not present
 
-## Database Schema
+Removed because no route or handler exists:
 
-```sql
--- user_email_accounts
-CREATE TABLE user_email_accounts (
-    id UUID PRIMARY KEY,
-    user_id UUID REFERENCES users(id),
-    email TEXT NOT NULL,
-    imap_server TEXT,
-    smtp_server TEXT,
-    encrypted_password TEXT,
-    created_at TIMESTAMPTZ
-);
+| Claimed | Reality |
+|---|---|
+| `GET /api/email/inbox` with `limit`/`offset`/`unread`/`since` and a `{messages, total, unread_count}` envelope | `POST /api/email/list` |
+| `GET|DELETE /api/email/:id`, `GET /api/email/:id/attachments/:id` | no by-id message route; the fragment is `GET /api/ui/email/content/:id` and the download is `/api/ui/email/:id/attachment/:index` |
+| `PUT /api/email/:id/read`, `PUT /api/email/:id/move` | no such routes |
+| `GET /api/email/folders` | `/api/email/folders/:account_id` |
+| `POST /api/email/drafts`, `POST /api/email/drafts/:id/send` | `/api/email/draft`, `/api/email/draft/auto`; nothing sends a draft |
+| `POST /api/email/accounts` | `/api/email/accounts/add` |
+| error table with `invalid_recipient`/`send_failed`/`503` and per-endpoint rate limits (100/hour, 300/hour, 50/hour) | errors are plain-text 500s; no per-endpoint email rate limit exists |
+| `body_type: text|html` | `is_html: bool` |
+| `attachments: []` on send | `[{filename, mime, content_base64}]` |
+| tracking fields `success`/`data.tracking_id` at the top of the list route | envelope is `success`/`data` with `TrackingStatusResponse` elements |
+| `email-read-pixel`/`server-url` in `config.csv` | `EMAIL_READ_PIXEL` and `GB_PUBLIC_URL` environment variables |
+| Stalwart on "25, 993, 587" | 25, 143, 465, 993, 8025 |
 
--- email_drafts
-CREATE TABLE email_drafts (
-    id UUID PRIMARY KEY,
-    user_id UUID REFERENCES users(id),
-    recipients JSONB,
-    subject TEXT,
-    body TEXT,
-    attachments JSONB,
-    created_at TIMESTAMPTZ,
-    updated_at TIMESTAMPTZ
-);
+## Known defects (docs-only pass, not fixed)
 
--- sent_email_tracking (for read receipts)
-CREATE TABLE sent_email_tracking (
-    id UUID PRIMARY KEY,
-    tracking_id UUID NOT NULL UNIQUE,
-    bot_id UUID NOT NULL,
-    account_id UUID NOT NULL,
-    from_email VARCHAR(255) NOT NULL,
-    to_email VARCHAR(255) NOT NULL,
-    cc TEXT,
-    bcc TEXT,
-    subject TEXT NOT NULL,
-    sent_at TIMESTAMPTZ NOT NULL,
-    is_read BOOLEAN NOT NULL DEFAULT FALSE,
-    read_at TIMESTAMPTZ,
-    read_count INTEGER NOT NULL DEFAULT 0,
-    first_read_ip VARCHAR(45),
-    last_read_ip VARCHAR(45),
-    user_agent TEXT,
-    created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL
-);
-```
+| Defect | Evidence |
+|---|---|
+| Account ids are not ownership-checked on list/send/draft/bulk/delete | `handlers/accounts.rs:421-448`, `list_messages.rs:24`, `send_email.rs:69-75`, `decrypt_password.rs:46` |
+| Tracking list and stats are not tenant-scoped; stats count every row | `handlers/tracking.rs:229-235`, `307-335` |
+| Tracking rows are stamped `bot_id = nil` | `send_email.rs:325` |
+| `read` is always `false` on the live IMAP read | `list_messages.rs:150` |
+| Folder counters are always `0` | `list_folders.rs:53-54` |
+| `GET /api/email/latest` and `GET /api/email/campaign/:id` are stubs | `tracking.rs:337-343` |
+| Bulk writes are not scoped to the caller's accounts | `archive_emails_bulk.rs:12,37,63` |
+| Mailbox passwords and OAuth tokens are sealed under the platform master key, so rotating `secret/gbo/encryption` (or `MESSAGE_ENCRYPTION_KEY`) makes every stored credential undecryptable | `botemail/src/secret_box.rs:1-15,43-47` |
+
+## Schema
+
+`user_email_accounts`, `email_drafts`, `email_messages` and the rest of the
+crate's tables are in the generated
+[Schema: mail](../12-ecosystem-reference/schema/mail.md). `sent_email_tracking`
+is not modelled in `botschema`: it exists only as a migration
+(`botserver/migrations/6.1.5-01-mail/up.sql:273-292`) and raw SQL in
+`handlers/tracking.rs`, so it has no generated schema page.
 
 ## See Also
 
-- [SEND MAIL Keyword](../04-basic-scripting/keyword-send-mail.md) - BASIC email
-- [CREATE DRAFT Keyword](../04-basic-scripting/keyword-create-draft.md) - Draft creation
-- [Configuration Parameters](../10-configuration-deployment/parameters.md) - email-read-pixel setting
+- [SEND MAIL](../04-basic-scripting/keyword-send-mail.md) — the BASIC keyword
+- [CREATE DRAFT](../04-basic-scripting/keyword-create-draft.md) — draft creation
+- [Email Integration](../03-knowledge-ai/email.md) — the Mail app and triage
+- [Configuration Parameters](../10-configuration-deployment/parameters.md) — runtime settings

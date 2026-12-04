@@ -209,7 +209,7 @@ function renderToolExecHeader(toolExec) {
       .replace(/"/g, "&quot;");
   }
   return '<div class="gb-tool-card gb-tool-done" data-tool-kind="tool-exec">' +
-    '<span class="gb-tool-icon gb-tool-done">✓</span>' +
+    '<span class="gb-tool-icon gb-tool-done" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("check", 14) : "") + '</span>' +
     '<div class="gb-tool-info">' +
     '<div class="gb-tool-name">' + esc(name) + '</div>' +
     (detail ? '<div class="gb-tool-args">' + esc(detail) + '</div>' : '') +

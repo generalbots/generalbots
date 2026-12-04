@@ -2,7 +2,8 @@
  * 00 PALETTE — the sheet's colour contract (#2025)
  *
  * The grid, the chrome and the Rust-rendered fragments used to hard-code
- * `var(--palette-0f172a)` / `var(--palette-f8fafc)` / `var(--palette-334155)` inline, so a bot-filled sheet was painted
+ * `--palette-0f172a` / `--palette-f8fafc` / `--palette-334155`
+ * inline (raw legacy palette values), so a bot-filled sheet was painted
  * dark (light text) no matter which theme the user had chosen — content simply
  * disappeared on light themes.
  *
@@ -15,21 +16,21 @@
 
 :root,
 :root[data-color-scheme="dark"] {
-    --sheet-bg: var(--palette-0f172a);
-    --sheet-bg-elevated: var(--palette-1e293b);
-    --sheet-fg: var(--palette-f8fafc);
-    --sheet-muted: var(--palette-94a3b8);
-    --sheet-border: var(--palette-334155);
+    --sheet-bg: var(--id-paper);
+    --sheet-bg-elevated: var(--id-surface-solid);
+    --sheet-fg: var(--id-ink);
+    --sheet-muted: var(--id-muted);
+    --sheet-border: var(--id-line);
     --sheet-selection: var(--id-accent);
     --sheet-selection-wash: color-mix(in srgb, var(--id-accent) 8%, transparent);
 }
 
 :root[data-color-scheme="light"] {
-    --sheet-bg: var(--palette-ffffff);
-    --sheet-bg-elevated: var(--palette-f6f8fa);
-    --sheet-fg: var(--palette-1f2328);
-    --sheet-muted: var(--palette-59636e);
-    --sheet-border: var(--palette-d0d7de);
+    --sheet-bg: var(--id-paper);
+    --sheet-bg-elevated: var(--id-surface-solid);
+    --sheet-fg: var(--id-ink);
+    --sheet-muted: var(--id-muted);
+    --sheet-border: var(--id-line);
     --sheet-selection: var(--id-accent);
     --sheet-selection-wash: color-mix(in srgb, var(--id-accent) 10%, transparent);
 }

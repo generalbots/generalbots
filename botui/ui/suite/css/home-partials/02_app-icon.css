@@ -17,7 +17,7 @@
     background: linear-gradient(135deg, var(--palette-14b8a6), var(--palette-0d9488));
 }
 .app-icon.analytics {
-    background: linear-gradient(135deg, var(--palette-6366f1), var(--primary));
+    background: linear-gradient(135deg, var(--palette-6366f1), var(--id-accent));
 }
 .app-icon.dashboards {
     background: linear-gradient(135deg, var(--palette-8b5cf6), var(--palette-7c3aed));
@@ -41,7 +41,7 @@
     background: linear-gradient(135deg, var(--success), color-mix(in srgb, var(--success) 82%, black));
 }
 .app-icon.security {
-    background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+    background: linear-gradient(135deg, var(--id-accent), var(--primary-hover));
 }
 .app-icon.monitoring {
     background: linear-gradient(135deg, var(--error), color-mix(in srgb, var(--error) 82%, black));
@@ -156,7 +156,7 @@
 }
 
 .message-content ul li::marker {
-    color: var(--chat-color1, var(--accent, var(--primary)));
+    color: var(--chat-color1, var(--id-accent-text));
 }
 
 /* Nested bullets */
@@ -191,7 +191,7 @@
 /* Lists in bot messages */
 .message.bot .message-content ul li::marker,
 .message.bot .message-content ol li::marker {
-    color: var(--chat-color1, var(--accent, var(--primary)));
+    color: var(--chat-color1, var(--id-accent-text));
 }
 
 /* Paragraphs in messages */
@@ -253,7 +253,7 @@
 .message-content blockquote {
     margin: 12px 0;
     padding-left: 16px;
-    border-left: 3px solid var(--chat-color1, var(--accent, var(--primary)));
+    border-left: 3px solid var(--chat-color1, var(--id-accent));
     font-style: italic;
 }
 

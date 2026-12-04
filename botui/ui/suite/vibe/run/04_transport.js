@@ -209,11 +209,11 @@
         if (isDeploy) {
             msg = "✅ Run completed — <a href=\"#\" data-vibe-open-prod=\"" + attr +
                 "\" data-vibe-open-prod-name=\"" + nameAttr +
-                "\" style=\"color:var(--accent,#84d669);text-decoration:underline\">open " + vibeRunEsc(label) +
+                "\" style=\"color:var(--id-accent-text,#84d669);text-decoration:underline\">open " + vibeRunEsc(label) +
                 "</a> in a new tab (production).";
         } else {
             msg = "✅ Run completed — <a href=\"#\" data-vibe-open-app=\"" + attr +
-                "\" style=\"color:var(--accent,#84d669);text-decoration:underline\">open " + vibeRunEsc(label) +
+                "\" style=\"color:var(--id-accent-text,#84d669);text-decoration:underline\">open " + vibeRunEsc(label) +
                 "</a> in the Browser window (click to refresh).";
         }
         vibeSafeMsg("system", msg);

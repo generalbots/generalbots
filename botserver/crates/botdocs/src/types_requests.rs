@@ -197,6 +197,11 @@ pub struct CompareDocumentsResponse {
     pub comparison: DocumentComparison,
 }
 
+/// Body of `POST /api/docs/open-from-drive`.
+///
+/// `bucket` is the Drive bucket the user picked a file in. It is a *request*,
+/// never an authority: the handler validates it against the caller's tenant
+/// (`botdrive::tenant_access`) and answers `403` for a foreign bucket (#3172).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct OpenFromDriveRequest {
     pub bucket: String,

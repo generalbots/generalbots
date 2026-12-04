@@ -2,7 +2,7 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    background: var(--bg-primary, var(--palette-f5f5f5));
+    background: var(--bg-primary, var(--id-paper));
 }
 
 .page-header {
@@ -11,18 +11,18 @@
     align-items: center;
     padding: 1.5rem 2rem;
     background: white;
-    border-bottom: 1px solid var(--palette-e0e0e0);
+    border-bottom: 1px solid var(--id-line);
 }
 
 .header-left h1 {
     font-size: 1.5rem;
     font-weight: 600;
     margin: 0;
-    color: var(--palette-1a1a1a);
+    color: var(--id-ink);
 }
 
 .header-left .subtitle {
-    color: var(--palette-666666);
+    color: var(--id-muted);
     margin-top: 0.25rem;
     font-size: 0.9rem;
 }
@@ -41,14 +41,14 @@
 .roles-sidebar {
     width: 320px;
     background: white;
-    border-right: 1px solid var(--palette-e0e0e0);
+    border-right: 1px solid var(--id-line);
     display: flex;
     flex-direction: column;
 }
 
 .sidebar-header {
     padding: 1rem;
-    border-bottom: 1px solid var(--palette-e0e0e0);
+    border-bottom: 1px solid var(--id-line);
 }
 
 .sidebar-header h3 {
@@ -60,21 +60,21 @@
 .role-filters select {
     width: 100%;
     padding: 0.5rem;
-    border: 1px solid var(--palette-d8ddde);
-    border-radius: 6px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
     font-size: 0.875rem;
 }
 
 .search-box {
     padding: 0.75rem 1rem;
-    border-bottom: 1px solid var(--palette-e0e0e0);
+    border-bottom: 1px solid var(--id-line);
     display: flex;
     align-items: center;
     gap: 0.5rem;
 }
 
 .search-box svg {
-    color: var(--palette-929798);
+    color: var(--id-muted);
     flex-shrink: 0;
 }
 
@@ -96,35 +96,35 @@
     align-items: center;
     padding: 0.75rem 1rem;
     margin-bottom: 0.25rem;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     transition: all 0.2s;
 }
 
 .role-item:hover {
-    background: var(--palette-f5f5f5);
+    background: var(--id-fill);
 }
 
 .role-item.selected {
-    background: var(--palette-e3f2fd);
-    border-left: 3px solid var(--palette-1976d2);
+    background: var(--id-fill);
+    border-left: 3px solid var(--id-accent);
 }
 
 .role-item-icon {
     width: 36px;
     height: 36px;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;
     margin-right: 0.75rem;
-    background: var(--palette-e8f4fd);
-    color: var(--palette-1976d2);
+    background: var(--id-fill);
+    color: var(--id-accent-text);
 }
 
 .role-item.system .role-item-icon {
-    background: var(--palette-e8f5e9);
-    color: var(--palette-2e7d32);
+    background: var(--id-fill);
+    color: var(--id-success-text);
 }
 
 .role-item-info {
@@ -135,7 +135,7 @@
 .role-item-name {
     font-weight: 500;
     font-size: 0.9rem;
-    color: var(--palette-1a1a1a);
+    color: var(--id-ink);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -143,7 +143,7 @@
 
 .role-item-meta {
     font-size: 0.75rem;
-    color: var(--palette-666666);
+    color: var(--id-muted);
     display: flex;
     gap: 0.5rem;
     margin-top: 0.125rem;
@@ -161,7 +161,7 @@
     align-items: center;
     justify-content: center;
     height: 100%;
-    color: var(--palette-929798);
+    color: var(--id-muted);
     text-align: center;
 }
 
@@ -173,7 +173,7 @@
 .role-detail-placeholder h3 {
     margin: 0 0 0.5rem 0;
     font-size: 1.25rem;
-    color: var(--palette-666666);
+    color: var(--id-muted);
 }
 
 .role-detail-content {

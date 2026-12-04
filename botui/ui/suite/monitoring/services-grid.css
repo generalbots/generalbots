@@ -10,7 +10,7 @@
 }
 
 .meta-item svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .card-actions {
@@ -33,7 +33,7 @@
 
 .card-btn:hover {
     background: var(--surface-hover);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .card-btn:not(:last-child) {
@@ -56,7 +56,7 @@
     background: linear-gradient(90deg, var(--border) 25%, var(--surface-hover) 50%, var(--border) 75%);
     background-size: 200% 100%;
     animation: shimmer 1.5s infinite;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     margin: 1rem;
 }
 
@@ -78,7 +78,7 @@
     height: calc(100vh - 64px);
     background: var(--surface);
     border-left: 1px solid var(--border);
-    box-shadow: -4px 0 20px color-mix(in srgb, var(--palette-000000) 20%, transparent);
+    box-shadow: -4px 0 20px color-mix(in srgb, var(--id-overlay) 20%, transparent);
     z-index: var(--z-header);
     transition: right 0.3s ease;
     display: flex;
@@ -114,7 +114,7 @@
     background: transparent;
     border: none;
     color: var(--text-secondary);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
     transition: all 0.2s ease;
 }
@@ -180,7 +180,7 @@
     justify-content: center;
     gap: 0.5rem;
     padding: 0.625rem;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
@@ -188,8 +188,8 @@
 }
 
 .detail-btn.primary {
-    background: var(--primary);
-    color: white;
+    background: var(--id-accent);
+    color: var(--id-on-accent);
     border: none;
 }
 
@@ -205,7 +205,7 @@
 
 .detail-btn.secondary:hover {
     background: var(--surface-hover);
-    border-color: var(--primary);
+    border-color: var(--id-accent);
 }
 
 .detail-btn.danger {

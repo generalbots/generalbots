@@ -63,7 +63,7 @@ function updateProgressUI(data) {
           <div class="result-progress">
             <div class="result-progress-bar" style="width: ${percent}%"></div>
           </div>
-          <div style="margin-top:8px;font-size:12px;color:var(--sentient-text-muted);">
+          <div style="margin-top:8px;font-size: var(--id-text-xs);color:var(--id-gray-400);">
             Step ${escapeProgressText(data.current_step)}/${escapeProgressText(data.total_steps)} (${percent}%)
           </div>
         </div>
@@ -389,7 +389,7 @@ function addTaskCardToList(taskId, title, status) {
   const cardHtml = `
     <div class="task-card ${statusClass}" data-task-id="${taskId}" onclick="selectTask('${taskId}')">
       <div class="task-card-header">
-        <span class="task-card-icon">📋</span>
+        <span class="task-card-icon">${window.GBIcons ? window.GBIcons.html("clipboard", 16) : ""}</span>
         <span class="task-card-title">${escapeHtml(title)}</span>
       </div>
       <div class="task-card-meta">
@@ -403,8 +403,8 @@ function addTaskCardToList(taskId, title, status) {
         <span class="task-progress-percent">0%</span>
       </div>
       <div class="task-card-actions">
-        <button class="task-action-btn" title="Star">★</button>
-        <button class="task-action-btn" title="Delete">🗑</button>
+        <button class="task-action-btn" title="Star">${window.GBIcons ? window.GBIcons.html("star", 14) : ""}</button>
+        <button class="task-action-btn" title="Delete">${window.GBIcons ? window.GBIcons.html("trash", 14) : ""}</button>
       </div>
     </div>
   `;

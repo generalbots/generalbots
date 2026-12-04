@@ -159,7 +159,7 @@ function renderPricing(){
     var grid=document.getElementById('pricing-grid');
     if(!grid)return;
     var rules=state.branches.flatMap(function(b){return b.pricing_rules||[]});
-    if(rules.length===0){grid.innerHTML='<div class="retail-empty"><div class="retail-empty-icon">💲</div><h3>No Pricing Rules</h3><p>Configure price tiers and branch-specific pricing</p></div>';return}
+    if(rules.length===0){grid.innerHTML='<div class="retail-empty"><div class="retail-empty-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("dollar", 34) : "") + '</div><h3>No Pricing Rules</h3><p>Configure price tiers and branch-specific pricing</p></div>';return}
     grid.innerHTML=rules.map(function(r){
         return '<div class="retail-card"><h4>'+escapeHtml(r.name||'')+'</h4><div class="retail-list-row"><span>Margin</span><span>'+escapeHtml(String(r.margin==null?'':r.margin))+'%</span></div><div class="retail-list-row"><span>Min Margin</span><span>'+escapeHtml(String(r.min_margin==null?'':r.min_margin))+'%</span></div><div class="retail-list-row"><span>Markup</span><span>'+escapeHtml(String(r.markup==null?'':r.markup))+'×</span></div></div>';
     }).join('');

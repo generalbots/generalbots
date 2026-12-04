@@ -26,9 +26,9 @@
     max-width: 1120px;
     height: 86%;
     max-height: 780px;
-    background: var(--surface, var(--palette-14142a));
+    background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, var(--id-ink));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow: 0 24px 80px color-mix(in srgb, var(--id-ink) 60%, transparent);
     overflow: hidden;
     font-family: "Fira Code", Consolas, monospace;
@@ -40,7 +40,7 @@
     justify-content: space-between;
     padding: 10px 16px;
     border-bottom: 1px solid var(--border, var(--id-ink));
-    background: var(--surface-hover, var(--palette-1c1c33));
+    background: var(--surface-hover, var(--id-fill));
     flex-shrink: 0;
 }
 
@@ -58,8 +58,8 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--accent, var(--palette-4a6cf7));
-    box-shadow: 0 0 6px var(--accent, var(--palette-4a6cf7));
+    background: var(--id-accent);
+    box-shadow: 0 0 6px var(--id-accent);
 }
 
 .vibe-dialog-actions {
@@ -72,10 +72,10 @@
     border: none;
     background: transparent;
     color: var(--text-muted, var(--id-muted));
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     cursor: pointer;
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
 }
 
 .vibe-dialog-close:hover {
@@ -93,7 +93,7 @@
     width: 260px;
     flex-shrink: 0;
     border-right: 1px solid var(--border, var(--id-ink));
-    background: var(--bg, var(--palette-12121f));
+    background: var(--bg, var(--id-paper));
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -104,7 +104,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    background: var(--bg, var(--palette-0e0e1a));
+    background: var(--bg, var(--id-paper));
 }
 
 .vibe-dialog-toolbar {
@@ -113,18 +113,18 @@
     gap: 8px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border, var(--id-ink));
-    background: var(--surface, var(--palette-14142a));
+    background: var(--surface, var(--id-surface-solid));
     flex-shrink: 0;
 }
 
 .vibe-btn {
     border: 1px solid var(--border, var(--id-ink));
-    background: var(--surface, var(--palette-1a1a2e));
+    background: var(--surface, var(--id-surface-solid));
     color: var(--text, var(--id-gray-100));
     font-family: "Fira Code", monospace;
     font-size: var(--text-2xs);
     padding: 4px 10px;
-    border-radius: 5px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
 }
 
@@ -161,23 +161,23 @@
 }
 
 .vibe-code-tree-folder {
-    color: var(--palette-eab308);
+    color: var(--id-warn-text);
     filter: drop-shadow(0 0 2px color-mix(in srgb, var(--id-accent) 40%, transparent));
 }
 
 .vibe-code-tree-file {
-    color: var(--palette-9aa4b2);
+    color: var(--id-muted);
 }
 
 .vibe-btn:hover {
-    border-color: var(--accent, var(--palette-4a6cf7));
-    color: var(--accent, var(--palette-4a6cf7));
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
 }
 
 .vibe-btn.primary {
-    background: var(--accent, var(--palette-4a6cf7));
-    border-color: var(--accent, var(--palette-4a6cf7));
-    color: var(--id-surface-solid);
+    background: var(--id-accent);
+    border-color: var(--id-accent);
+    color: var(--id-on-accent);
     font-weight: 600;
 }
 
@@ -187,20 +187,20 @@
 }
 
 .vibe-btn.danger {
-    border-color: var(--palette-f55555);
-    color: var(--palette-f88888);
+    border-color: var(--id-danger-line);
+    color: var(--id-danger-text);
 }
 
 .vibe-btn.danger:hover {
     background: color-mix(in srgb, var(--id-danger) 10%, transparent);
-    color: var(--palette-ff9a9a);
+    color: var(--id-danger-text);
 }
 
 .vibe-input, .vibe-select, .vibe-textarea {
-    background: var(--bg, var(--palette-12121f));
+    background: var(--bg, var(--id-paper));
     color: var(--text, var(--id-gray-100));
     border: 1px solid var(--border, var(--id-ink));
-    border-radius: 5px;
+    border-radius: var(--id-radius-sm);
     font-family: "Fira Code", Consolas, monospace;
     font-size: var(--text-2xs);
     padding: 6px 10px;
@@ -208,7 +208,7 @@
 }
 
 .vibe-input:focus, .vibe-select:focus, .vibe-textarea:focus {
-    border-color: var(--accent, var(--palette-4a6cf7));
+    border-color: var(--id-accent);
 }
 
 .vibe-list {
@@ -219,9 +219,9 @@
 }
 
 .vibe-card {
-    background: var(--surface, var(--palette-14142a));
-    border: 1px solid var(--border, var(--palette-2a2a4a));
-    border-radius: 8px;
+    background: var(--surface, var(--id-surface-solid));
+    border: 1px solid var(--border, var(--id-line));
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
@@ -231,7 +231,7 @@
     justify-content: space-between;
     gap: 8px;
     padding: 7px 10px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     color: var(--text, var(--id-gray-100));
     cursor: pointer;
@@ -239,10 +239,10 @@
 }
 
 .vibe-list-item:hover {
-    background: var(--surface-hover, var(--palette-1c1c33));
+    background: var(--surface-hover, var(--id-fill));
 }
 
 .vibe-list-item.active {
     background: color-mix(in srgb, var(--id-accent) 12%, transparent);
-    border-left-color: var(--accent, var(--palette-4a6cf7));
+    border-left-color: var(--id-accent);
 }

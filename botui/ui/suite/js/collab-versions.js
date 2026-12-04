@@ -164,6 +164,21 @@
       });
   }
 
+  /* #GHSA-pg7j-pqpj-87m3 — a version's content is attacker-influenced (any
+   * collaborator may create one) and every app hands it to an HTML sink. HTML
+   * snapshots are allowlisted here, before any callback sees them; deck JSON and
+   * plain text are left intact so structured restores keep working. Callbacks
+   * still sanitize their own sink (slides-collab.js), so this is depth. */
+  function sanitizeRestoredContent(content) {
+    var value = String(content === null || content === undefined ? "" : content);
+    if (!/^\s*</.test(value)) return content;
+    if (typeof window.docsSanitizeHtml === "function") return window.docsSanitizeHtml(value);
+    if (window.DocsSanitize && typeof window.DocsSanitize.sanitize === "function") {
+      return window.DocsSanitize.sanitize(value);
+    }
+    return value;
+  }
+
   function doRestore(id) {
     var restore = function () {
       // #3058 — restoring used to fetch the old snapshot and hand it to the app
@@ -172,7 +187,7 @@
       // creates the new current version and records the restore in the feed.
       api("/api/collab/versions/" + encodeURIComponent(id) + "/restore", { method: "POST" })
         .then(function (detail) {
-          if (typeof state.onRestore === "function") state.onRestore(detail.content);
+          if (typeof state.onRestore === "function") state.onRestore(sanitizeRestoredContent(detail.content));
           load();
         })
         .catch(function (e) {

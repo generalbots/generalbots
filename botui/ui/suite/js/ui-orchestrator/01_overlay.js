@@ -276,7 +276,7 @@
       stepCard = document.createElement("div");
       stepCard.className = "message bot ui-step-card";
       stepCard.style.cssText =
-        "font-size:12px;color:var(--muted,#888);margin:2px 0;" +
+        "font-size:12px;color:var(--id-muted,#888);margin:2px 0;" +
         "padding:6px 10px;background:var(--surface,#1b1b1f);" +
         "border:1px solid var(--border,#2a2a2e);border-radius:8px;";
       messages.appendChild(stepCard);

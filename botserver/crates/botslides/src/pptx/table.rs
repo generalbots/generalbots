@@ -80,10 +80,11 @@ fn cell_paragraphs(element: &SlideElement, cell: Option<&crate::types::TableCell
         "000000",
     );
     let font = truncate(
-        style
-            .and_then(|value| value.font_family.as_deref())
-            .or(element.style.font_family.as_deref())
-            .unwrap_or("Arial"),
+        &crate::identity::ppt_font(
+            style
+                .and_then(|value| value.font_family.as_deref())
+                .or(element.style.font_family.as_deref()),
+        ),
         80,
     );
     let font = xml_escape(&font);

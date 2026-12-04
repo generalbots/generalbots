@@ -199,6 +199,6 @@ oauth-google-enabled,true
 
 ## See Also
 
-- [Security API](./security-api.md) — Authentication and access control
+- [User Security API](./user-security.md) — sign-in, sessions and access control
 - [User Security](./user-security.md) — User management and permissions
 - [Groups API](./groups-api.md) — Group management

@@ -85,16 +85,16 @@
             <div class="header-actions">
                 <div class="view-toggle">
                     <button class="view-btn active" data-view="dashboard" onclick="switchGoalsView('dashboard')">
-                        <span>📊</span> Dashboard
+                        <span data-icon="chart" aria-hidden="true"></span> Dashboard
                     </button>
                     <button class="view-btn" data-view="tree" onclick="switchGoalsView('tree')">
-                        <span>🌳</span> Tree View
+                        <span data-icon="sitemap" aria-hidden="true"></span> Tree View
                     </button>
                     <button class="view-btn" data-view="list" onclick="switchGoalsView('list')">
-                        <span>📋</span> List
+                        <span data-icon="clipboard" aria-hidden="true"></span> List
                     </button>
                     <button class="view-btn" data-view="runs" onclick="switchGoalsView('runs')">
-                        <span>⚡</span> Runs
+                        <span data-icon="bolt" aria-hidden="true"></span> Runs
                     </button>
                 </div>
                 <button
@@ -205,7 +205,7 @@
                     </div>
                     <button class="btn-runs" id="runs-refresh-btn" type="button"
                             onclick="loadGoalRuns()">
-                        ↻ Refresh
+                        <span data-icon="refresh" aria-hidden="true"></span> Refresh
                     </button>
                 </div>
                 <div id="goal-runs-list" class="runs-list">
@@ -233,7 +233,7 @@
     <!-- Details Panel -->
     <aside class="details-panel collapsed" id="details-panel">
         <button class="panel-toggle" onclick="toggleGoalsPanel()">
-            <span>📋</span>
+            <span data-icon="clipboard" aria-hidden="true"></span>
         </button>
         <div class="panel-content">
             <div id="objective-details">

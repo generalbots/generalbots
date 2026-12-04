@@ -32,14 +32,14 @@
     <div class="kyc-content">
         <div class="kyc-panel active" id="panel-verifications" role="tabpanel" aria-labelledby="kyc-tab-verifications">
             <div class="kyc-grid" id="verifications-grid">
-                <div class="kyc-empty"><div class="kyc-empty-icon">🔍</div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-verification-data">Fetching verification data</p></div>
+                <div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true" data-icon="search" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-verification-data">Fetching verification data</p></div>
             </div>
         </div>
 
         <div class="kyc-panel" id="kyc-panel-signatures" role="tabpanel" aria-labelledby="kyc-tab-signatures" hidden>
             <div class="kyc-table-wrapper">
                 <div style="padding:14px 16px;border-bottom:1px solid var(--border-color,#334155);display:flex;align-items:center;justify-content:space-between">
-                    <h3 style="font-size:14px;font-weight:600;margin:0" data-i18n="kyc-documents-awaiting-signature">Documents Awaiting Signature</h3>
+                    <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="kyc-documents-awaiting-signature">Documents Awaiting Signature</h3>
                     <button type="button" class="kyc-btn" data-kyc-action="refresh-signatures" data-i18n="action-refresh">Refresh</button>
                 </div>
                 <div class="kyc-table-scroll" style="overflow-x:auto">
@@ -52,14 +52,14 @@
             <div id="kyc-signature-pad-area" style="margin-top:16px;display:none">
                 <div class="kyc-table-wrapper">
                     <div style="padding:14px 16px;border-bottom:1px solid var(--border-color,#334155);display:flex;align-items:center;justify-content:space-between">
-                        <h3 style="font-size:14px;font-weight:600;margin:0" data-i18n="kyc-signature-pad-title">Signature Pad</h3>
+                        <h3 style="font-size: var(--id-text-sm);font-weight:600;margin:0" data-i18n="kyc-signature-pad-title">Signature Pad</h3>
                         <div style="display:flex;gap:8px">
                             <button type="button" class="kyc-btn" data-kyc-action="clear-signature" data-i18n="action-clear">Clear</button>
                             <button type="button" class="kyc-btn kyc-btn-primary" data-kyc-action="submit-signature" data-i18n="kyc-action-submit-signature">Submit Signature</button>
                         </div>
                     </div>
                     <div style="padding:16px;display:flex;justify-content:center">
-                        <canvas id="kyc-signature-canvas" width="500" height="200" style="background:var(--palette-0f172a);border-radius:8px;touch-action:none;max-width:100%"></canvas>
+                        <canvas id="kyc-signature-canvas" width="500" height="200" style="background:var(--id-paper);border-radius: var(--id-radius-sm);touch-action:none;max-width:100%"></canvas>
                     </div>
                 </div>
             </div>
@@ -67,7 +67,7 @@
 
         <div class="kyc-panel" id="kyc-panel-certificates" role="tabpanel" aria-labelledby="kyc-tab-certificates" hidden>
             <div class="kyc-grid" id="kyc-certificates-grid">
-                <div class="kyc-empty"><div class="kyc-empty-icon">📜</div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-certificate-data">Fetching certificate data</p></div>
+                <div class="kyc-empty"><div class="kyc-empty-icon" aria-hidden="true" data-icon="files" data-icon-size="34"></div><h3 data-i18n="label-loading">Loading...</h3><p data-i18n="kyc-loading-certificate-data">Fetching certificate data</p></div>
             </div>
         </div>
     </div>

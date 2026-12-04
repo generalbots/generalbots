@@ -28,7 +28,7 @@
     "font:inherit",
     "font-size:.7rem",
     "padding:2px 6px",
-    "border-radius:6px",
+    "border-radius:var(--id-radius-sm)",
     "border:1px solid currentColor",
     "background:transparent",
     "color:inherit",

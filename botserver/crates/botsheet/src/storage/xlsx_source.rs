@@ -135,6 +135,11 @@ pub struct SaveBackTarget {
 
 /// Destination of the save-back write, or `None` when the sheet has no source.
 ///
+/// `bucket`/`path` are the coordinates persisted when the file was opened.
+/// They are request data and carry no authority: a writer must re-authorise
+/// them against the owner's tenant before touching the source
+/// ([`crate::tenant_access::ensure_source_writable`]).
+///
 /// A package that can be patched is written back to the opened file; anything
 /// else goes to the `<name>.gbsheet.xlsx` sibling so a rebuilt workbook never
 /// replaces the original.

@@ -7,7 +7,7 @@ pub(crate) use botcore::shared::sql_guard::sanitize_identifier;
 pub(crate) use botcore::shared::state::AppState;
 pub(crate) use crate::db;
 
-const MAX_QUERY_ROWS: i64 = 10_000;
+const MAX_QUERY_ROWS: usize = 10_000;
 const DEFAULT_PAGE_SIZE: i64 = 100;
 
 #[derive(Deserialize)]
@@ -220,10 +220,14 @@ mod postgres_pool_stash;
 mod insert_row;
 mod add_column;
 mod batch_delete;
+mod query_admin;
+mod sql_policy;
+mod sql_reader_role;
 
 use ddl_validation::*;
 use error_response::*;
 use get_bot_conn_for_env::*;
+use query_admin::*;
 pub use get_schema::*;
 pub use postgres_pool_stash::*;
 pub use insert_row::*;

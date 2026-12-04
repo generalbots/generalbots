@@ -90,24 +90,24 @@
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
           '<div>' +
             '<strong>' + title + "</strong>" +
-            '<div style="font-size:12px;color:var(--text-muted,#8b93a7)">' + desc + "</div>" +
+            '<div style="font-size: var(--id-text-xs);color:var(--text-muted,#8b93a7)">' + desc + "</div>" +
           "</div>" +
           '<span class="badge" data-ai-status="' + escapeHtml(provider) + '">' + label(account.status) + "</span>" +
         "</div>" +
         (linked && account.account_email
-          ? '<div style="font-size:12px;color:var(--text-muted,#8b93a7);margin-top:4px">' + escapeHtml(account.account_email) + (account.plan ? " · " + escapeHtml(account.plan) : "") + "</div>"
+          ? '<div style="font-size: var(--id-text-xs);color:var(--text-muted,#8b93a7);margin-top:4px">' + escapeHtml(account.account_email) + (account.plan ? " · " + escapeHtml(account.plan) : "") + "</div>"
           : "") +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">' +
           '<button type="button" class="btn-primary btn-sm" data-ai-connect="' + escapeHtml(provider) + '"' + (linked ? " hidden" : "") + ">Connect</button>" +
           '<button type="button" class="btn-secondary btn-sm" data-ai-disconnect="' + escapeHtml(provider) + '"' + (linked ? "" : " hidden") + ">Disconnect</button>" +
           (linked
-            ? '<select data-ai-agent="' + escapeHtml(provider) + '" style="padding:8px 10px;border:1px solid var(--border,#334155);border-radius:6px;background:var(--bg,#14142a);color:var(--text,#eee)">' + agentOptions + "</select>" +
+            ? '<select data-ai-agent="' + escapeHtml(provider) + '" style="padding:8px 10px;border:1px solid var(--border,#334155);border-radius: var(--id-radius-sm);background:var(--bg,#14142a);color:var(--text,#eee)">' + agentOptions + "</select>" +
               '<button type="button" class="btn-secondary btn-sm" data-ai-use="' + escapeHtml(provider) + '">Use for Vibe</button>'
             : "") +
         "</div>" +
         (provider === "claude-code" || provider === "codex-cli" || provider === "antigravity"
           ? '<div data-ai-code-row="' + escapeHtml(provider) + '" hidden style="margin-top:10px">' +
-              '<input type="text" data-ai-code="' + escapeHtml(provider) + '" placeholder="Paste the authorization code" style="width:min(520px,100%);padding:8px 10px;border:1px solid var(--border,#334155);border-radius:6px;background:var(--bg,#14142a);color:var(--text,#eee)" />' +
+              '<input type="text" data-ai-code="' + escapeHtml(provider) + '" placeholder="Paste the authorization code" style="width:min(520px,100%);padding:8px 10px;border:1px solid var(--border,#334155);border-radius: var(--id-radius-sm);background:var(--bg,#14142a);color:var(--text,#eee)" />' +
               '<button type="button" class="btn-primary btn-sm" data-ai-submit="' + escapeHtml(provider) + '" style="margin-left:8px">Submit code</button>' +
             "</div>"
           : "") +

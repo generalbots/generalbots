@@ -103,6 +103,9 @@ pub(super) fn unfinished_text(language: &str) -> &'static str {
 
 /// Sends the turn's final text with its end frame (`is_complete`).
 pub(super) async fn send_text(identity: &SessionIdentity<'_>, content: String, reasoning: &str) {
+    // #3182 — an echoed e-mail token becomes the address the person typed.
+    // Only the delivered frame is resolved; the transcript keeps the token.
+    let content = super::super::turn_emails::resolve_text(identity.session_id, &content);
     let final_resp = botlib::models::BotResponse {
         bot_id: identity.bot_uuid.to_string(),
         user_id: identity.user_id.to_string(),

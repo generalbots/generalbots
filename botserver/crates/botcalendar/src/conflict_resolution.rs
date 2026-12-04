@@ -69,10 +69,8 @@ pub fn parse_ics(ics_data: &str) -> Result<Vec<IcsEvent>, String> {
                 .map(|s| s.to_string())
                 .unwrap_or_else(|| "Untitled Event".to_string());
 
-            let start_time = event.property_value("DTSTART")
-                .and_then(parse_ical_dt);
-            let end_time = event.property_value("DTEND")
-                .and_then(parse_ical_dt);
+            let start_time = event.property_value("DTSTART").and_then(parse_ical_dt);
+            let end_time = event.property_value("DTEND").and_then(parse_ical_dt);
 
             let (start, end) = match (start_time, end_time) {
                 (Some(s), Some(e)) => (s, e),
@@ -172,13 +170,7 @@ pub async fn resolve_conflicts(
     let llm_suggestion = if conflicts.is_empty() {
         None
     } else {
-        match call_llm_suggest(
-            &conflicts,
-            &all_alternatives,
-            calendar_id,
-        )
-        .await
-        {
+        match call_llm_suggest(&conflicts, &all_alternatives, calendar_id).await {
             Ok(suggestion) => Some(suggestion),
             Err(e) => {
                 warn!("Failed to get LLM suggestion for conflict resolution: {e}");
@@ -219,7 +211,10 @@ fn generate_time_alternatives(event: &IcsEvent, count: usize) -> Vec<String> {
         Duration::days(2),
     ];
 
-    for offset in offsets.iter().take(count.saturating_sub(alternatives.len()) + 2) {
+    for offset in offsets
+        .iter()
+        .take(count.saturating_sub(alternatives.len()) + 2)
+    {
         let new_start = event.start_time + *offset;
         let new_end = new_start + duration;
 
@@ -251,9 +246,7 @@ async fn call_llm_suggest(
         .map(|c| {
             format!(
                 "- Proposed: \"{}\" conflicts with existing: \"{}\" (overlap: {} min)",
-                c.proposed_event.summary,
-                c.conflicting_event_title,
-                c.overlap_minutes
+                c.proposed_event.summary, c.conflicting_event_title, c.overlap_minutes
             )
         })
         .collect::<Vec<_>>()
@@ -348,9 +341,7 @@ mod tests {
         let ics = "BEGIN:VCALENDAR\nVERSION:2.0\nPRODID:-//Test//EN\nEND:VCALENDAR";
         let result = parse_ics(ics);
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .contains("No VEVENT components found"));
+        assert!(result.unwrap_err().contains("No VEVENT components found"));
     }
 
     #[test]
@@ -370,10 +361,17 @@ mod tests {
     #[test]
     fn test_no_conflicts() {
         let now = Utc::now();
-        let existing = vec![
-            (now + Duration::hours(2), now + Duration::hours(3), "Existing".into()),
-        ];
-        let proposed = vec![test_event("p1", "Proposed", now + Duration::hours(5), now + Duration::hours(6))];
+        let existing = vec![(
+            now + Duration::hours(2),
+            now + Duration::hours(3),
+            "Existing".into(),
+        )];
+        let proposed = vec![test_event(
+            "p1",
+            "Proposed",
+            now + Duration::hours(5),
+            now + Duration::hours(6),
+        )];
 
         let rt = tokio::runtime::Runtime::new().unwrap();
         let result = rt.block_on(resolve_conflicts(&existing, &proposed, None, 15));
@@ -385,19 +383,23 @@ mod tests {
     #[test]
     fn test_direct_conflict() {
         let now = Utc::now();
-        let existing = vec![
-            (now + Duration::hours(2), now + Duration::hours(4), "Existing".into()),
-        ];
-        let proposed = vec![test_event("p1", "Conflicting", now + Duration::hours(3), now + Duration::hours(5))];
+        let existing = vec![(
+            now + Duration::hours(2),
+            now + Duration::hours(4),
+            "Existing".into(),
+        )];
+        let proposed = vec![test_event(
+            "p1",
+            "Conflicting",
+            now + Duration::hours(3),
+            now + Duration::hours(5),
+        )];
 
         let rt = tokio::runtime::Runtime::new().unwrap();
         let result = rt.block_on(resolve_conflicts(&existing, &proposed, None, 0));
         assert!(result.has_conflicts);
         assert_eq!(result.conflicts.len(), 1);
-        assert_eq!(
-            result.conflicts[0].conflicting_event_title,
-            "Existing"
-        );
+        assert_eq!(result.conflicts[0].conflicting_event_title, "Existing");
         assert!(result.conflicts[0].overlap_minutes > 0);
     }
 
@@ -406,8 +408,18 @@ mod tests {
         let now = Utc::now();
         let existing = vec![];
         let proposed = vec![
-            test_event("p1", "Slot 1", now + Duration::hours(3), now + Duration::hours(4)),
-            test_event("p2", "Slot 2", now + Duration::hours(1), now + Duration::hours(2)),
+            test_event(
+                "p1",
+                "Slot 1",
+                now + Duration::hours(3),
+                now + Duration::hours(4),
+            ),
+            test_event(
+                "p2",
+                "Slot 2",
+                now + Duration::hours(1),
+                now + Duration::hours(2),
+            ),
         ];
 
         let rt = tokio::runtime::Runtime::new().unwrap();

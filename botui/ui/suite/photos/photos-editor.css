@@ -4,8 +4,8 @@
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  background: var(--gb-bg, var(--palette-14161c));
-  color: var(--text, var(--palette-dfe2ea));
+  background: var(--gb-bg, var(--id-paper));
+  color: var(--text, var(--id-ink));
   font-family: inherit;
 }
 
@@ -25,7 +25,7 @@
   border-bottom: none;
   border-top: 1px solid var(--win-titlebar-sep, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
   font-size: var(--text-2xs);
-  color: var(--text-secondary, var(--palette-9aa0ac));
+  color: var(--text-secondary, var(--id-muted));
 }
 
 .photo-editor .pe-filename {
@@ -49,8 +49,8 @@
 .photo-editor .pe-btn {
   border: 1px solid var(--win-titlebar-sep, color-mix(in srgb, var(--id-surface-solid) 14%, transparent));
   background: color-mix(in srgb, var(--id-surface-solid) 5%, transparent);
-  color: var(--text, var(--palette-dfe2ea));
-  border-radius: 8px;
+  color: var(--text, var(--id-ink));
+  border-radius: var(--id-radius-sm);
   padding: 5px 10px;
   font-size: var(--text-2xs);
   cursor: pointer;
@@ -61,9 +61,9 @@
 .photo-editor .pe-btn:active { transform: scale(0.96); }
 
 .photo-editor .pe-btn.pe-primary {
-  background: var(--accent, var(--palette-84d669));
+  background: var(--id-accent);
   border-color: transparent;
-  color: var(--palette-10230c);
+  color: var(--id-ink);
   font-weight: 700;
 }
 
@@ -81,7 +81,7 @@
   flex-wrap: wrap;
   padding: 6px 12px;
   font-size: var(--text-2xs);
-  color: var(--text-secondary, var(--palette-9aa0ac));
+  color: var(--text-secondary, var(--id-muted));
   border-bottom: 1px solid var(--win-titlebar-sep, color-mix(in srgb, var(--id-surface-solid) 6%, transparent));
   flex-shrink: 0;
 }
@@ -95,7 +95,7 @@
 
 .photo-editor .pe-adjust input[type="range"] {
   width: 90px;
-  accent-color: var(--accent, var(--palette-84d669));
+  accent-color: var(--id-accent-text);
 }
 
 .photo-editor .pe-canvas-wrap {
@@ -115,15 +115,15 @@
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   box-shadow: 0 6px 24px color-mix(in srgb, var(--id-ink) 40%, transparent);
   background: transparent;
 }
 
 .photo-editor .pe-loading {
   position: absolute;
-  font-size: var(--text-xs);
-  color: var(--text-secondary, var(--palette-9aa0ac));
+  font-size: var(--id-text-xs);
+  color: var(--text-secondary, var(--id-muted));
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

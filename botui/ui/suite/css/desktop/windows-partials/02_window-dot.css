@@ -11,13 +11,13 @@
   transition: opacity 120ms var(--win-open-timing);
 }
 
-.window-dot-close          { background: var(--palette-ff5f57); }
-.window-dot-close:hover    { background: var(--palette-ff3b30); }
-.window-dot-close::after   { content: "✕"; color: var(--palette-4a0000); font-size: var(--text-2xs); font-weight: 700; line-height: 1; }
+.window-dot-close          { background: var(--id-danger); }
+.window-dot-close:hover    { background: var(--id-danger); }
+.window-dot-close::after   { content: "✕"; color: var(--id-danger-text); font-size: var(--text-2xs); font-weight: 700; line-height: 1; }
 
-.window-dot-minimize       { background: var(--palette-febc2e); }
-.window-dot-minimize:hover { background: var(--palette-f5a623); }
-.window-dot-minimize::after{ content: "–"; color: var(--palette-6b4000); font-size: var(--text-2xs); font-weight: 700; line-height: 1; }
+.window-dot-minimize       { background: var(--id-warn); }
+.window-dot-minimize:hover { background: var(--id-warn); }
+.window-dot-minimize::after{ content: "–"; color: var(--id-warn-text); font-size: var(--text-2xs); font-weight: 700; line-height: 1; }
 
 
 .window-header-glass:hover .window-dot::after,
@@ -89,8 +89,8 @@
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  border: 3px solid var(--shell-border, color-mix(in srgb, var(--palette-7d8391) 25%, transparent));
-  border-top-color: var(--accent-color, var(--gb-accent, var(--primary)));
+  border: 3px solid var(--shell-border, color-mix(in srgb, var(--id-line) 25%, transparent));
+  border-top-color: var(--accent-color, var(--gb-accent, var(--id-accent)));
   animation: gbWindowSpin 800ms linear infinite;
 }
 
@@ -137,9 +137,9 @@ body.window-maximized .window-element.window-maximized-target {
   border-radius: 0 0 var(--win-radius, 10px) 0;
   background-color: transparent;
   background-image:
-    linear-gradient(135deg, transparent 30%, var(--win-border-color, color-mix(in srgb, var(--palette-7d8391) 80%, transparent)) 30%, var(--win-border-color, color-mix(in srgb, var(--palette-7d8391) 80%, transparent)) 40%, transparent 40%),
-    linear-gradient(135deg, transparent 48%, var(--win-border-color, color-mix(in srgb, var(--palette-7d8391) 80%, transparent)) 48%, var(--win-border-color, color-mix(in srgb, var(--palette-7d8391) 80%, transparent)) 58%, transparent 58%),
-    linear-gradient(135deg, transparent 66%, var(--win-border-color, color-mix(in srgb, var(--palette-7d8391) 80%, transparent)) 66%, var(--win-border-color, color-mix(in srgb, var(--palette-7d8391) 80%, transparent)) 76%, transparent 76%);
+    linear-gradient(135deg, transparent 30%, var(--win-border-color, color-mix(in srgb, var(--id-fill) 80%, transparent)) 30%, var(--win-border-color, color-mix(in srgb, var(--id-fill) 80%, transparent)) 40%, transparent 40%),
+    linear-gradient(135deg, transparent 48%, var(--win-border-color, color-mix(in srgb, var(--id-fill) 80%, transparent)) 48%, var(--win-border-color, color-mix(in srgb, var(--id-fill) 80%, transparent)) 58%, transparent 58%),
+    linear-gradient(135deg, transparent 66%, var(--win-border-color, color-mix(in srgb, var(--id-fill) 80%, transparent)) 66%, var(--win-border-color, color-mix(in srgb, var(--id-fill) 80%, transparent)) 76%, transparent 76%);
   background-size: 22px 22px;
   background-position: bottom right;
   background-repeat: no-repeat;
@@ -148,7 +148,7 @@ body.window-maximized .window-element.window-maximized-target {
 
 .window-resize-grip:hover,
 .window-resize-grip:focus-visible {
-  background-color: color-mix(in srgb, var(--gb-accent, var(--primary)) 18%, transparent);
+  background-color: color-mix(in srgb, var(--gb-accent, var(--id-accent)) 18%, transparent);
   outline: none;
   opacity: 1;
 }

@@ -52,12 +52,12 @@
     }
 
     .sidebar-item:hover {
-        background: var(--surface-hover, var(--palette-ffffff));
+        background: var(--surface-hover, var(--id-fill));
     }
 
     .sidebar-item.active {
-        background: var(--surface-hover, var(--palette-ffffff));
-        border-left: 3px solid var(--accent);
+        background: var(--surface-hover, var(--id-fill));
+        border-left: 3px solid var(--id-accent);
     }
 
     .sidebar-icon {
@@ -131,7 +131,7 @@
     .desktop-icon:hover {
         box-shadow: 0 4px 12px color-mix(in srgb, var(--id-ink) 10%, transparent);
         transform: translateY(-2px);
-        border-color: var(--accent);
+        border-color: var(--id-accent);
     }
 
     .panel-card-icon {
@@ -205,7 +205,7 @@
     }
 
     .taskbar-item.active {
-        border-bottom-color: var(--accent);
+        border-bottom-color: var(--id-accent);
         background: linear-gradient(
             to bottom,
             transparent 50%,

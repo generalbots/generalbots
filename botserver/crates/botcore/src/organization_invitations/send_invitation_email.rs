@@ -39,7 +39,16 @@ impl InvitationService {
                 Ok(value) => value,
                 Err(_) => String::new(),
             };
-            let from = std::env::var("MAIL_FROM").unwrap_or_else(|_| "notifications@pragmatismo.com.br".to_string());
+            // #3113 — no real domain is baked in: without MAIL_FROM there is
+            // no envelope sender, so the invitation is not delivered (the same
+            // contract as a missing MAIL_HOST).
+            let from = match std::env::var("MAIL_FROM") {
+                Ok(value) => value,
+                Err(_) => {
+                    log::warn!("MAIL_FROM not configured — invitation email not delivered");
+                    return;
+                }
+            };
             if host == "localhost" && user.is_empty() {
                 log::warn!("MAIL_HOST not configured — invitation email not delivered");
                 return;

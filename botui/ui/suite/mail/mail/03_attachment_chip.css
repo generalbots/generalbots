@@ -55,7 +55,7 @@
 }
 
 .flag-icon {
-    color: var(--warning, var(--palette-f59e0b));
+    color: var(--warning, var(--id-warn-text));
     font-size: 0.9rem;
     margin-left: 0.25rem;
 }
@@ -82,11 +82,11 @@
     right: 0;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 0.75rem;
     z-index: 50;
     min-width: 280px;
-    box-shadow: 0 4px 12px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
 }
 
 .filter-row {
@@ -105,7 +105,7 @@
 .filter-date {
     padding: 0.25rem 0.5rem;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.8rem;
     background: var(--bg);
     color: var(--text);
@@ -133,7 +133,7 @@
     padding: 1rem;
     margin-bottom: 0.75rem;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface);
 }
 
@@ -184,10 +184,10 @@
     list-style: none;
     cursor: pointer;
     padding: 4px 10px;
-    background: var(--palette-1e293b);
-    color: var(--palette-f8fafc);
-    border: 1px solid var(--palette-334155);
-    border-radius: 4px;
+    background: var(--id-surface-solid);
+    color: var(--id-muted);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
     font-size: 0.875rem;
 }
 
@@ -198,10 +198,10 @@
     top: 100%;
     left: 0;
     margin-top: 4px;
-    background: var(--palette-0f172a);
-    border: 1px solid var(--palette-334155);
-    border-radius: 4px;
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--palette-000000) 40%, transparent);
+    background: var(--id-paper);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 40%, transparent);
     z-index: var(--z-sticky);
     min-width: 160px;
 }
@@ -212,23 +212,23 @@
     text-align: left;
     padding: 8px 12px;
     background: transparent;
-    color: var(--palette-f8fafc);
+    color: var(--id-muted);
     border: none;
     font-size: 0.875rem;
     cursor: pointer;
 }
 
 .snooze-presets button:hover {
-    background: var(--palette-1e293b);
+    background: var(--id-surface-solid);
 }
 
 .mail-action-btn {
     display: inline-block;
     padding: 4px 10px;
-    background: var(--palette-1e293b);
-    color: var(--palette-f8fafc);
-    border: 1px solid var(--palette-334155);
-    border-radius: 4px;
+    background: var(--id-surface-solid);
+    color: var(--id-muted);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
     font-size: 0.875rem;
     cursor: pointer;
 }
@@ -236,7 +236,7 @@
 .smart-reply-chips {
     margin-top: 16px;
     padding-top: 12px;
-    border-top: 1px solid var(--palette-334155);
+    border-top: 1px solid var(--id-line);
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -245,7 +245,7 @@
 
 .smart-reply-label {
     font-size: 0.75rem;
-    color: var(--palette-94a3b8);
+    color: var(--id-muted);
     text-transform: uppercase;
     letter-spacing: 0.05em;
     width: 100%;
@@ -253,10 +253,10 @@
 }
 
 .smart-reply-chip {
-    background: var(--palette-1e293b);
-    color: var(--palette-f8fafc);
-    border: 1px solid var(--palette-3b82f6);
-    border-radius: 16px;
+    background: var(--id-surface-solid);
+    color: var(--id-muted);
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-panel);
     padding: 6px 14px;
     font-size: 0.8125rem;
     cursor: pointer;
@@ -264,8 +264,8 @@
 }
 
 .smart-reply-chip:hover {
-    background: var(--palette-3b82f6);
-    color: var(--palette-ffffff);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 .nudges-banner {
@@ -273,10 +273,10 @@
 }
 
 .nudge-item {
-    background: var(--palette-7c2d12);
-    color: var(--palette-fef3c7);
-    border: 1px solid var(--palette-b45309);
-    border-radius: 4px;
+    background: var(--id-warn);
+    color: var(--id-warn-text);
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-sm);
     padding: 8px 12px;
     margin-bottom: 4px;
     font-size: 0.8125rem;
@@ -287,8 +287,8 @@
 
 .nudge-item button {
     background: transparent;
-    color: var(--palette-fef3c7);
-    border: 1px solid var(--palette-fef3c7);
+    color: var(--id-warn-text);
+    border: 1px solid var(--id-warn);
     border-radius: 3px;
     padding: 2px 8px;
     font-size: 0.75rem;
@@ -301,9 +301,9 @@
     align-items: center;
     gap: 6px;
     padding: 7px 10px;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     color: var(--text);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
 }
 
@@ -325,15 +325,15 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.03em;
-    border-radius: 999px;
-    background: var(--accent, var(--palette-3b82f6));
-    color: var(--id-surface-solid);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
 }
 
 /* The mailbox could not be reached on the last sync pass, so an empty inbox is
    a failure rather than an absence of mail. The full reason is in the title. */
 #accounts-list .account-item .badge-error {
-    background: var(--palette-dc2626);
+    background: var(--id-danger);
     cursor: help;
 }
 
@@ -348,7 +348,7 @@
 .account-form .oauth-hint {
     margin: 0 0 8px;
     font-size: var(--text-2xs);
-    color: var(--text-muted, var(--palette-94a3b8));
+    color: var(--text-muted, var(--id-muted));
 }
 
 .account-form .oauth-buttons {
@@ -379,11 +379,11 @@
     gap: 8px;
     max-width: 100%;
     padding: 6px 10px;
-    font-size: var(--text-xs, 0.8125rem);
+    font-size: var(--id-text-xs);
     color: var(--text, var(--id-text));
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     cursor: pointer;
 }
 
@@ -400,7 +400,7 @@
 
 .mail-attachment-size {
     flex: none;
-    color: var(--text-muted, var(--palette-94a3b8));
+    color: var(--text-muted, var(--id-muted));
 }
 
 /* A message with no HTML alternative keeps its line breaks. */
@@ -411,7 +411,7 @@
 .mail-item-attachment {
     margin-left: 6px;
     font-size: var(--text-2xs, 0.75rem);
-    color: var(--text-muted, var(--palette-94a3b8));
+    color: var(--text-muted, var(--id-muted));
 }
 
 @media (prefers-reduced-motion: reduce) {

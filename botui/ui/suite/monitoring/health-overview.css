@@ -9,7 +9,7 @@
 .health-overview {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     padding: 1.5rem;
 }
 
@@ -25,7 +25,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-radius: 16px;
+    border-radius: var(--id-radius-panel);
     flex-shrink: 0;
 }
 
@@ -35,7 +35,7 @@
 }
 
 .health-status.degraded .status-icon {
-    background: color-mix(in srgb, var(--palette-f59e0b) 10%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
     color: var(--warning);
 }
 
@@ -62,7 +62,7 @@
 
 .status-badge {
     padding: 0.5rem 1rem;
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     font-size: 0.875rem;
     font-weight: 600;
 }
@@ -73,7 +73,7 @@
 }
 
 .status-badge.degraded {
-    background: color-mix(in srgb, var(--palette-f59e0b) 10%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
     color: var(--warning);
 }
 
@@ -96,7 +96,7 @@
     padding: 1.25rem;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
 }
 
 .stat-icon {
@@ -106,8 +106,8 @@
     align-items: center;
     justify-content: center;
     background: var(--primary-light);
-    color: var(--primary);
-    border-radius: 10px;
+    color: var(--id-accent-text);
+    border-radius: var(--id-radius-sm);
     flex-shrink: 0;
 }
 
@@ -117,13 +117,13 @@
 }
 
 .stat-icon.warning {
-    background: color-mix(in srgb, var(--palette-f59e0b) 10%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
     color: var(--warning);
 }
 
 .stat-icon.info {
     background: var(--primary-light);
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .stat-content {
@@ -148,7 +148,7 @@
 .health-section {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     overflow: hidden;
 }
 
@@ -172,7 +172,7 @@
 }
 
 .section-header h3 svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .section-actions {
@@ -182,7 +182,7 @@
 
 .view-all-link {
     font-size: 0.8125rem;
-    color: var(--primary);
+    color: var(--id-accent-text);
     text-decoration: none;
 }
 
@@ -201,7 +201,7 @@
 .health-check-card {
     background: var(--bg);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
@@ -244,7 +244,7 @@
 
 .check-badge {
     padding: 0.125rem 0.5rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
     text-transform: uppercase;
@@ -256,7 +256,7 @@
 }
 
 .check-badge.degraded {
-    background: color-mix(in srgb, var(--palette-f59e0b) 10%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
     color: var(--warning);
 }
 
@@ -300,7 +300,7 @@
 .health-card {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 1rem;
 }
 
@@ -318,7 +318,7 @@
 
 .health-status-badge {
     padding: 0.25rem 0.5rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: 0.75rem;
     font-weight: 600;
 }
@@ -334,7 +334,7 @@
 }
 
 .health-status-badge.degraded {
-    background: color-mix(in srgb, var(--palette-f59e0b) 10%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 10%, transparent);
     color: var(--warning);
 }
 
@@ -406,12 +406,12 @@
 }
 
 .dependency-stats .stat svg {
-    color: var(--primary);
+    color: var(--id-accent-text);
 }
 
 .dependency-badge {
     padding: 0.125rem 0.5rem;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     font-weight: 600;
 }

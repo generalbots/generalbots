@@ -34,7 +34,7 @@
 }
 
 .crm-kyc-high .crm-kyc-score-value {
-    color: var(--id-danger-icon, var(--id-ink));
+    color: var(--id-danger-icon);
 }
 
 .crm-kyc-medium .crm-kyc-score-value {
@@ -42,7 +42,7 @@
 }
 
 .crm-kyc-low .crm-kyc-score-value {
-    color: var(--id-success, var(--id-accent));
+    color: var(--id-success);
 }
 
 .crm-kyc-reasons {

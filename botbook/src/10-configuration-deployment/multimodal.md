@@ -31,7 +31,7 @@ Add these settings to your bot's `config.csv` file to enable multimodal capabili
 | Key | Default | Description |
 |-----|---------|-------------|
 | `botmodels-enabled` | `false` | Enable botmodels integration |
-| `botmodels-host` | `0.0.0.0` | Host address for botmodels service |
+| `botmodels-host` | `127.0.0.1` | Host address for botmodels service |
 | `botmodels-port` | `8085` | Port for botmodels service |
 | `botmodels-api-key` | — | API key for authentication |
 | `botmodels-https` | `false` | Use HTTPS for connection |
@@ -158,7 +158,7 @@ a fresh install downloads once. The previous defaults (`./models/blip2`,
 ```csv
 key,value
 botmodels-enabled,true
-botmodels-host,0.0.0.0
+botmodels-host,127.0.0.1
 botmodels-port,8085
 botmodels-api-key,your-secret-key
 botmodels-https,false
@@ -234,14 +234,14 @@ HTTP calls return `401` and voice sockets close with code `1008`. The sanctioned
 cd botmodels
 python -m pip install -r requirements.txt
 python scripts/provision_models.py --install
-API_KEY="$BOTMODELS_API_KEY" python -m uvicorn src.main:app --host 0.0.0.0 --port 8085
+API_KEY="$BOTMODELS_API_KEY" python -m uvicorn src.main:app --host 127.0.0.1 --port 8085
 ```
 
 For production with HTTPS:
 
 ```bash
 API_KEY="$BOTMODELS_API_KEY" python -m uvicorn src.main:app \
-    --host 0.0.0.0 \
+    --host 127.0.0.1 \
     --port 8085 \
     --ssl-keyfile key.pem \
     --ssl-certfile cert.pem

@@ -42,16 +42,16 @@ function showToast(message, type = "info", duration = 4000, onClick = null) {
         gap: 10px;
         padding: 12px 16px;
         background: ${bgColors[type] || bgColors.info};
-        border-radius: 10px;
+        border-radius: var(--id-radius-sm);
         color: white;
-        font-size: 14px;
+        font-size: var(--id-text-sm);
         font-weight: 500;
         box-shadow: 0 4px 12px color-mix(in srgb, var(--id-ink) 30%, transparent);
         animation: slideIn 0.3s ease;
     `;
 
   toast.innerHTML = `
-        <span style="font-size: 16px;" aria-hidden="true">${icons[type] || icons.info}</span>
+        <span style="font-size: var(--id-text-base);" aria-hidden="true">${icons[type] || icons.info}</span>
         <span>${message}</span>
     `;
 
@@ -81,12 +81,12 @@ function gbConfirm(message, title) {
     }
     const overlay = document.createElement("div");
     overlay.style.cssText = "position:fixed;inset:0;z-index:var(--z-system);display:flex;align-items:center;justify-content:center;background:color-mix(in srgb, var(--id-ink) 45%, transparent)";
-    overlay.innerHTML = '<div style="background:var(--id-ink);color:var(--id-gray-100);border:1px solid var(--id-ink);border-radius:10px;padding:16px;min-width:280px;max-width:420px;font-size:14px;box-shadow:0 8px 24px color-mix(in srgb, var(--id-ink) 40%, transparent)">' +
+    overlay.innerHTML = '<div style="background:var(--id-ink);color:var(--id-gray-100);border:1px solid var(--id-ink);border-radius: var(--id-radius-sm);padding:16px;min-width:280px;max-width:420px;font-size: var(--id-text-sm);box-shadow:0 8px 24px color-mix(in srgb, var(--id-ink) 40%, transparent)">' +
       '<div style="font-weight:600;margin-bottom:8px">' + String(t).replace(/</g, "&lt;") + '</div>' +
       '<div style="margin-bottom:14px;white-space:pre-wrap">' + String(message).replace(/</g, "&lt;") + '</div>' +
       '<div style="display:flex;gap:8px;justify-content:flex-end">' +
-      '<button data-gb-cancel style="padding:6px 12px;border-radius:6px;border:1px solid var(--id-text);background:var(--id-ink);color:var(--id-gray-100);cursor:pointer">Cancel</button>' +
-      '<button data-gb-ok style="padding:6px 12px;border-radius:6px;border:0;background:var(--id-accent);color:var(--id-surface-solid);cursor:pointer">OK</button>' +
+      '<button data-gb-cancel style="padding:6px 12px;border-radius: var(--id-radius-sm);border:1px solid var(--id-text);background:var(--id-ink);color:var(--id-gray-100);cursor:pointer">Cancel</button>' +
+      '<button data-gb-ok style="padding:6px 12px;border-radius: var(--id-radius-sm);border:0;background:var(--id-accent);color:var(--id-surface-solid);cursor:pointer">OK</button>' +
       '</div></div>';
     const done = (v) => { overlay.remove(); resolve(v); };
     overlay.querySelector("[data-gb-ok]").addEventListener("click", () => done(true));
@@ -120,13 +120,13 @@ function gbPrompt(message, defaultValue, title) {
     }
     const overlay = document.createElement("div");
     overlay.style.cssText = "position:fixed;inset:0;z-index:var(--z-system);display:flex;align-items:center;justify-content:center;background:color-mix(in srgb, var(--id-ink) 45%, transparent)";
-    overlay.innerHTML = '<div style="background:var(--id-ink);color:var(--id-gray-100);border:1px solid var(--id-ink);border-radius:10px;padding:16px;min-width:300px;max-width:420px;font-size:14px;box-shadow:0 8px 24px color-mix(in srgb, var(--id-ink) 40%, transparent)">' +
+    overlay.innerHTML = '<div style="background:var(--id-ink);color:var(--id-gray-100);border:1px solid var(--id-ink);border-radius: var(--id-radius-sm);padding:16px;min-width:300px;max-width:420px;font-size: var(--id-text-sm);box-shadow:0 8px 24px color-mix(in srgb, var(--id-ink) 40%, transparent)">' +
       '<div style="font-weight:600;margin-bottom:8px">' + String(t).replace(/</g, "&lt;") + '</div>' +
       '<div style="margin-bottom:8px;white-space:pre-wrap">' + String(message).replace(/</g, "&lt;") + '</div>' +
-      '<input data-gb-input style="width:100%;box-sizing:border-box;margin-bottom:14px;padding:8px;border-radius:6px;border:1px solid var(--id-text);background:var(--id-ink);color:var(--id-gray-100)" />' +
+      '<input data-gb-input style="width:100%;box-sizing:border-box;margin-bottom:14px;padding:8px;border-radius: var(--id-radius-sm);border:1px solid var(--id-text);background:var(--id-ink);color:var(--id-gray-100)" />' +
       '<div style="display:flex;gap:8px;justify-content:flex-end">' +
-      '<button data-gb-cancel style="padding:6px 12px;border-radius:6px;border:1px solid var(--id-text);background:var(--id-ink);color:var(--id-gray-100);cursor:pointer">Cancel</button>' +
-      '<button data-gb-ok style="padding:6px 12px;border-radius:6px;border:0;background:var(--id-accent);color:var(--id-surface-solid);cursor:pointer">OK</button>' +
+      '<button data-gb-cancel style="padding:6px 12px;border-radius: var(--id-radius-sm);border:1px solid var(--id-text);background:var(--id-ink);color:var(--id-gray-100);cursor:pointer">Cancel</button>' +
+      '<button data-gb-ok style="padding:6px 12px;border-radius: var(--id-radius-sm);border:0;background:var(--id-accent);color:var(--id-surface-solid);cursor:pointer">OK</button>' +
       '</div></div>';
     const input = overlay.querySelector("[data-gb-input]");
     input.value = d;

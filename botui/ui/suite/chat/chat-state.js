@@ -67,40 +67,40 @@ var MessageType = {
 };
 
 var EntityTypes = {
-  lead: { icon: "\u{1F464}", color: "var(--palette-4caf50)", label: "Lead", route: "crm" },
+  lead: { icon: "\u{1F464}", color: "var(--id-success)", label: "Lead", route: "crm" },
   opportunity: {
     icon: "\u{1F4B0}",
-    color: "var(--palette-ff9800)",
+    color: "var(--id-warn)",
     label: "Opportunity",
     route: "crm",
   },
   account: {
     icon: "\u{1F3E2}",
-    color: "var(--palette-0ea5e9)",
+    color: "var(--id-accent)",
     label: "Account",
     route: "crm",
   },
   contact: {
     icon: "\u{1F4C7}",
-    color: "var(--palette-9c27b0)",
+    color: "var(--id-accent)",
     label: "Contact",
     route: "crm",
   },
   invoice: {
     icon: "\u{1F4C4}",
-    color: "var(--palette-f44336)",
+    color: "var(--id-danger)",
     label: "Invoice",
     route: "billing",
   },
   quote: {
     icon: "\u{1F4CB}",
-    color: "var(--palette-64748b)",
+    color: "var(--id-fill)",
     label: "Quote",
     route: "billing",
   },
   case: {
     icon: "\u{1F3AB}",
-    color: "var(--palette-db2777)",
+    color: "var(--id-accent)",
     label: "Case",
     route: "tickets",
   },
@@ -112,7 +112,7 @@ var EntityTypes = {
   },
   service: {
     icon: "\u2699\uFE0F",
-    color: "var(--palette-06b6d4)",
+    color: "var(--id-accent)",
     label: "Service",
     route: "products",
   },
@@ -124,7 +124,7 @@ var EntityTypes = {
   },
   project: {
     icon: "\u{1F4BB}",
-    color: "var(--palette-84d669)",
+    color: "var(--id-accent)",
     label: "Project",
     route: "vibe",
   },

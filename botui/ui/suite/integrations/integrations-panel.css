@@ -7,13 +7,13 @@
 }
 
 .integrations-app .integrations-section-heading h2 {
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
 }
 
 .integrations-app .integrations-section-heading p:not(.integrations-eyebrow) {
     margin: 6px 0 0;
     color: var(--integrations-muted);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
 }
 
 .integrations-app .integrations-connected {
@@ -60,7 +60,7 @@
 .integrations-app .integrations-connected-name {
     display: block;
     color: var(--integrations-text);
-    font-size: var(--text-xs);
+    font-size: var(--id-text-xs);
     font-weight: 680;
 }
 
@@ -76,7 +76,7 @@
     align-items: center;
     gap: 7px;
     padding: 4px 8px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     color: var(--integrations-muted);
     background: var(--integrations-soft);
     font-size: var(--text-2xs);
@@ -118,7 +118,7 @@
     height: 100%;
     padding: 0;
     border: 0;
-    background: color-mix(in srgb, var(--palette-0d1011) 48%, transparent);
+    background: color-mix(in srgb, var(--id-paper) 48%, transparent);
     cursor: default;
     backdrop-filter: blur(3px);
 }
@@ -131,7 +131,7 @@
     border-left: 1px solid var(--integrations-border);
     color: var(--integrations-text);
     background: var(--integrations-elevated);
-    box-shadow: -18px 0 50px color-mix(in srgb, var(--palette-0d1011) 16%, transparent);
+    box-shadow: -18px 0 50px color-mix(in srgb, var(--id-overlay) 16%, transparent);
     animation: integrations-panel-in 180ms ease-out;
 }
 
@@ -146,7 +146,7 @@
 
 .integrations-app .integrations-detail-header h2 {
     margin: 0;
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     letter-spacing: -.02em;
 }
 
@@ -173,12 +173,12 @@
 .integrations-app .integrations-detail-summary .integrations-provider-mark {
     width: 54px;
     height: 54px;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
 }
 
 .integrations-app .integrations-detail-summary h3 {
     margin: 0;
-    font-size: var(--text-2xl);
+    font-size: var(--id-text-2xl);
     letter-spacing: -.02em;
 }
 

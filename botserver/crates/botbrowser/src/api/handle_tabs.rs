@@ -127,9 +127,10 @@ async fn close_session_by_id(
 ) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, String)> {
     let session = get_session(&sessions, &id, caller).await?;
     session.close().await.map_err(|e| {
-        (
+        log_and_sanitize_tuple(
+            &e,
+            "botbrowser::api::handle_tabs::close_session_by_id",
             axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Close failed: {e}"),
         )
     })?;
     sessions.lock().await.remove(&id);

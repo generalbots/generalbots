@@ -16,7 +16,7 @@
 .surface-muted { color: var(--gb-text-muted, var(--text-secondary)); }
 
 .surface-callout {
-    border-left: 3px solid var(--primary);
+    border-left: 3px solid var(--id-accent);
     background: var(--primary-light);
     padding: 8px 10px;
     border-radius: 6px;
@@ -73,16 +73,16 @@
 
 .surface-submit {
     align-self: flex-start;
-    border: 1px solid var(--primary);
-    background: var(--primary);
-    color: var(--palette-ffffff);
+    border: 1px solid var(--id-accent);
+    background: var(--id-accent);
+    color: var(--id-muted);
     border-radius: 6px;
     padding: 6px 12px;
     cursor: pointer;
     font: inherit;
 }
 .surface-submit:disabled { opacity: 0.6; cursor: default; }
-.surface-submit:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.surface-submit:focus-visible { outline: 2px solid var(--id-accent); outline-offset: 2px; }
 
 .surface-plan-steps { padding-left: 20px; }
 .surface-plan-steps li { margin-bottom: 6px; }
@@ -121,7 +121,7 @@
     font: inherit;
     border-bottom: 2px solid transparent;
 }
-.surface-tab[aria-selected="true"] { border-bottom-color: var(--primary); font-weight: 600; }
+.surface-tab[aria-selected="true"] { border-bottom-color: var(--id-accent); font-weight: 600; }
 .surface-tab-panel { padding-top: 8px; }
 
 .surface-fallback {
@@ -142,7 +142,7 @@
 .surface-submit:focus-visible,
 .surface-tab:focus-visible,
 .surface-plan-controls button:focus-visible {
-    outline: 2px solid var(--primary);
+    outline: 2px solid var(--id-accent);
     outline-offset: 2px;
 }
 @media (max-width: 640px) {

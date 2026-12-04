@@ -73,12 +73,12 @@
 }
 
 .db-toolbar .db-btn:hover {
-  background: var(--win-caption-hover, color-mix(in srgb, var(--palette-94a3b8) 12%, transparent));
+  background: var(--win-caption-hover, color-mix(in srgb, var(--id-fill) 12%, transparent));
   color: var(--text);
 }
 
 .db-toolbar .db-btn:focus-visible {
-  outline: 2px solid var(--primary, var(--accent, var(--primary)));
+  outline: 2px solid var(--id-accent, var(--id-accent));
   outline-offset: 1px;
 }
 
@@ -89,15 +89,15 @@
 }
 
 .db-toolbar .db-btn-primary {
-  background: var(--primary, var(--accent, var(--primary)));
+  background: var(--id-accent, var(--id-accent));
   border-color: transparent;
-  color: var(--palette-ffffff);
+  color: var(--id-muted);
   font-weight: 600;
 }
 
 .db-toolbar .db-btn-primary:hover {
   filter: brightness(1.06);
-  color: var(--palette-ffffff);
+  color: var(--id-muted);
 }
 
 .db-toolbar .db-select {

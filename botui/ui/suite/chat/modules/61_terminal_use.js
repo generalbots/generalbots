@@ -38,7 +38,7 @@
 
   function renderTerminalOutput(text) {
     var el = document.createElement("pre");
-    el.style.cssText = "background:var(--palette-0f172a);color:var(--palette-e2e8f0);padding:12px 16px;border-radius:8px;font-size:12px;line-height:1.5;max-height:300px;overflow:auto;margin-top:8px;white-space:pre-wrap;word-break:break-all;";
+    el.style.cssText = "background:var(--id-paper);color:var(--id-muted);padding:12px 16px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);line-height:1.5;max-height:300px;overflow:auto;margin-top:8px;white-space:pre-wrap;word-break:break-all;";
     el.textContent = text;
     return el;
   }
@@ -48,12 +48,12 @@
     if (!cmd) return;
 
     if (!isSafe(cmd)) {
-      cardEl.innerHTML = '<div class="gb-consent-outcome"><span>🚫</span> <span data-i18n="chat-str-command-blocked-destructive-pattern-detected"></span></div>';
+      cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("ban", 16) : "") + '</span> <span data-i18n="chat-str-command-blocked-destructive-pattern-detected"></span></div>';
       sendTerminalResult(action.action_id, { status: "blocked", error: "Command matches a blocked destructive pattern" });
       return;
     }
 
-    cardEl.innerHTML = '<div class="gb-consent-outcome"><span>⏳</span> <span data-i18n="chat-str-recording-approval"></span></div>';
+    cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("clock", 16) : "") + '</span> <span data-i18n="chat-str-recording-approval"></span></div>';
 
     // #1645 — approval is a server-side consent record bound to the action id.
     try {
@@ -61,13 +61,13 @@
         action_id: action.action_id,
       });
     } catch (err) {
-      cardEl.innerHTML = '<div class="gb-consent-outcome"><span>❌</span> <span>' +
+      cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</span> <span>' +
         escapeHtml(err.message) + '</span></div>';
       sendTerminalResult(action.action_id, { status: "error", error: err.message });
       return;
     }
 
-    cardEl.innerHTML = '<div class="gb-consent-outcome"><span>⏳</span> <span data-i18n="chat-str-running"></span></div>';
+    cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("clock", 16) : "") + '</span> <span data-i18n="chat-str-running"></span></div>';
 
     postJson("/api/terminal/exec", {
       command: cmd,
@@ -81,18 +81,20 @@
         // The executor returns the recorded action: {status, result:{...}}.
         var result = response.result || response;
         if (result.status === "failed" || result.status === "error") {
-          cardEl.innerHTML = '<div class="gb-consent-outcome"><span>❌</span> <span>' +
+          cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</span> <span>' +
             escapeHtml(result.error || result.stderr || "Command failed") + '</span></div>';
           sendTerminalResult(action.action_id, { status: "error", error: result.error || result.stderr || "failed" });
           return;
         }
         var output = (result.stdout || "") + (result.stderr ? "\n[stderr]\n" + result.stderr : "");
         var exitCode = result.exit_code != null ? result.exit_code : -1;
-        var statusIcon = exitCode === 0 ? "✅" : "⚠️";
+        var statusIcon = window.GBIcons
+          ? window.GBIcons.html(exitCode === 0 ? "check" : "alert", 16)
+          : "";
         cardEl.innerHTML = "";
         var outcomeDiv = document.createElement("div");
         outcomeDiv.className = "gb-consent-outcome";
-        outcomeDiv.innerHTML = '<span>' + statusIcon + '</span> <span>Exit code: ' + exitCode + '</span>';
+        outcomeDiv.innerHTML = '<span aria-hidden="true">' + statusIcon + '</span> <span>Exit code: ' + exitCode + '</span>';
         cardEl.appendChild(outcomeDiv);
         if (output.trim()) cardEl.appendChild(renderTerminalOutput(output.substring(0, 5000)));
         // #1677 — let the user continue the run's shell interactively.
@@ -118,7 +120,7 @@
         sendTerminalResult(action.action_id, { status: "ok", exit_code: exitCode, output: output.substring(0, 5000) });
       })
       .catch(function (err) {
-        cardEl.innerHTML = '<div class="gb-consent-outcome"><span>❌</span> <span>Failed: ' + escapeHtml(err.message) + '</span></div>';
+        cardEl.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("close", 16) : "") + '</span> <span>Failed: ' + escapeHtml(err.message) + '</span></div>';
         sendTerminalResult(action.action_id, { status: "error", error: err.message });
       });
   }
@@ -174,9 +176,9 @@
 
     var cmdDisplay = action.command.length > 120 ? action.command.substring(0, 117) + "..." : action.command;
     card.innerHTML =
-      '<div class="gb-consent-head"><span class="gb-consent-glyph">💻</span><div class="gb-consent-headings"><div class="gb-consent-title">Terminal Command</div><div class="gb-consent-app">shell</div></div></div>'
-      + '<div class="gb-consent-detail" style="font-family:monospace;font-size:13px;background:var(--palette-0f172a);padding:10px 14px;border-radius:6px;margin-bottom:10px;">' + escapeHtml(action.command) + '</div>'
-      + (action.reason ? '<div style="color:var(--palette-94a3b8);font-size:12px;margin-bottom:10px;">' + escapeHtml(action.reason) + '</div>' : '')
+      '<div class="gb-consent-head"><span class="gb-consent-glyph" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("terminal", 20) : "") + '</span><div class="gb-consent-headings"><div class="gb-consent-title">Terminal Command</div><div class="gb-consent-app">shell</div></div></div>'
+      + '<div class="gb-consent-detail" style="font-family:monospace;font-size: var(--id-text-xs);background:var(--id-paper);padding:10px 14px;border-radius: var(--id-radius-sm);margin-bottom:10px;">' + escapeHtml(action.command) + '</div>'
+      + (action.reason ? '<div style="color:var(--id-muted);font-size: var(--id-text-xs);margin-bottom:10px;">' + escapeHtml(action.reason) + '</div>' : '')
       + '<div class="gb-consent-actions"><button type="button" class="gb-consent-btn primary" data-decision="allow">Run</button><button type="button" class="gb-consent-btn danger" data-decision="deny">Deny</button></div>';
 
     if (window.GBSandbox) {
@@ -198,7 +200,7 @@
         if (window.GBSandbox) GBSandbox.removePending(reqId);
       } else {
         card.classList.add("resolved");
-        card.innerHTML = '<div class="gb-consent-outcome"><span>🚫</span> <span data-i18n="chat-str-denied-by-user"></span></div>';
+        card.innerHTML = '<div class="gb-consent-outcome"><span aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("ban", 16) : "") + '</span> <span data-i18n="chat-str-denied-by-user"></span></div>';
         sendTerminalResult(reqId, { status: "denied" });
         if (window.GBSandbox) GBSandbox.removePending(reqId);
       }
@@ -283,13 +285,13 @@
     if (existing) { existing.remove(); return; }
     var overlay = document.createElement("div");
     overlay.id = "gb-terminal-audit";
-    overlay.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--palette-0f172a) 80%, transparent);z-index:var(--z-system);display:flex;align-items:center;justify-content:center;";
+    overlay.style.cssText = "position:fixed;inset:0;background:color-mix(in srgb, var(--id-paper) 80%, transparent);z-index:var(--z-system);display:flex;align-items:center;justify-content:center;";
     var panel = document.createElement("div");
-    panel.style.cssText = "background:var(--palette-1e293b);border:1px solid #334155;border-radius:12px;width:90%;max-width:760px;max-height:80vh;overflow:auto;padding:20px;color:var(--palette-e2e8f0);font:13px system-ui;";
+    panel.style.cssText = "background:var(--id-surface-solid);border:1px solid #334155;border-radius: var(--id-radius-control);width:90%;max-width:760px;max-height:80vh;overflow:auto;padding:20px;color:var(--id-muted);font:13px system-ui;";
     panel.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">' +
       '<strong>Terminal audit trail</strong>' +
-      '<button id="gbTerminalAuditClose" style="background:#334155;border:none;border-radius:6px;color:var(--palette-f8fafc);padding:6px 12px;cursor:pointer;">Close</button></div>' +
-      '<p style="color:var(--palette-94a3b8);margin:0 0 12px;">Last 50 commands · retained 90 days. Denied requests are listed too.</p>' +
+      '<button id="gbTerminalAuditClose" style="background:#334155;border:none;border-radius: var(--id-radius-sm);color:var(--id-muted);padding:6px 12px;cursor:pointer;">Close</button></div>' +
+      '<p style="color:var(--id-muted);margin:0 0 12px;">Last 50 commands · retained 90 days. Denied requests are listed too.</p>' +
       '<div id="gbTerminalAuditBody">Loading…</div>';
     overlay.appendChild(panel);
     overlay.addEventListener("click", function (e) { if (e.target === overlay) overlay.remove(); });
@@ -308,14 +310,14 @@
       var entries = payload.entries || [];
       var body = panel.querySelector("#gbTerminalAuditBody");
       if (!entries.length) {
-        body.innerHTML = '<p style="color:var(--palette-94a3b8);" data-i18n="chat-str-no-terminal-command-has-been-requested-yet"></p>';
+        body.innerHTML = '<p style="color:var(--id-muted);" data-i18n="chat-str-no-terminal-command-has-been-requested-yet"></p>';
         return;
       }
       body.innerHTML = '<table style="width:100%;border-collapse:collapse;">' +
-        '<thead><tr style="text-align:left;color:var(--palette-94a3b8);"><th style="padding:6px;">When</th><th>Command</th><th>Decision</th><th>Exit</th></tr></thead><tbody>' +
+        '<thead><tr style="text-align:left;color:var(--id-muted);"><th style="padding:6px;">When</th><th>Command</th><th>Decision</th><th>Exit</th></tr></thead><tbody>' +
         entries.map(function (entry) {
           return '<tr style="border-top:1px solid #334155;">' +
-            '<td style="padding:6px;color:var(--palette-94a3b8);">' + escapeHtml(entry.created_at || "") + '</td>' +
+            '<td style="padding:6px;color:var(--id-muted);">' + escapeHtml(entry.created_at || "") + '</td>' +
             '<td style="padding:6px;"><code>' + escapeHtml(entry.command || "") + '</code></td>' +
             '<td style="padding:6px;">' + escapeHtml(entry.decision || "") + '</td>' +
             '<td style="padding:6px;">' + (entry.exit_code == null ? "—" : escapeHtml(String(entry.exit_code))) + '</td>' +

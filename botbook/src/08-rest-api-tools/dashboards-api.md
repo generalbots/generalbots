@@ -1,563 +1,263 @@
 # Dashboards API 🟡 BETA
 
-> **Endpoints for creating, managing, and querying custom dashboards with configurable widgets and data sources.**
-
----
-
-## Base URL
-
-```
-/api/dashboards
-```
-
-## Authentication
-
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
-
----
-
-## Endpoints
-
-### List / Create Dashboards
-
-**`GET /api/dashboards`**
-
-Retrieves all dashboards accessible to the authenticated user.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `page` | integer | No | Page number (default: 1) |
-| `limit` | integer | No | Items per page (default: 20) |
-| `search` | string | No | Filter by dashboard name |
-
-**Response:**
-
-```json
-{
-  "dashboards": [
-    {
-      "id": "dash_abc123",
-      "name": "Sales Overview",
-      "description": "Real-time sales metrics",
-      "created_by": "user_001",
-      "created_at": "2025-06-01T10:00:00Z",
-      "updated_at": "2025-06-03T14:30:00Z",
-      "widget_count": 6,
-      "is_public": true
-    }
-  ],
-  "total": 12,
-  "page": 1,
-  "limit": 20
-}
-```
-
----
-
-**`POST /api/dashboards`**
-
-Creates a new dashboard.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Dashboard name |
-| `description` | string | No | Dashboard description |
-| `is_public` | boolean | No | Visibility (default: false) |
-| `template_id` | string | No | Base template ID |
-
-**Request Body:**
-
-```json
-{
-  "name": "Marketing Analytics",
-  "description": "Campaign performance dashboard",
-  "is_public": true,
-  "template_id": "tmpl_001"
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "dash_xyz789",
-  "name": "Marketing Analytics",
-  "description": "Campaign performance dashboard",
-  "created_by": "user_001",
-  "created_at": "2025-06-04T09:00:00Z",
-  "is_public": true
-}
-```
-
----
-
-### Get Dashboard Templates
-
-**`GET /api/dashboards/templates`**
-
-Returns available dashboard templates.
-
-**Response:**
-
-```json
-{
-  "templates": [
-    {
-      "id": "tmpl_001",
-      "name": "Sales Overview",
-      "description": "Pre-configured sales metrics dashboard",
-      "category": "sales",
-      "widget_count": 8,
-      "preview_url": "/templates/sales-overview/preview.png"
-    },
-    {
-      "id": "tmpl_002",
-      "name": "System Health",
-      "description": "Infrastructure monitoring dashboard",
-      "category": "operations",
-      "widget_count": 5,
-      "preview_url": "/templates/system-health/preview.png"
-    }
-  ]
-}
-```
-
----
-
-### Get / Update / Delete Dashboard
-
-**`GET /api/dashboards/:id`**
-
-Retrieves a single dashboard with its widgets.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Dashboard ID |
-
-**Response:**
-
-```json
-{
-  "id": "dash_abc123",
-  "name": "Sales Overview",
-  "description": "Real-time sales metrics",
-  "created_by": "user_001",
-  "created_at": "2025-06-01T10:00:00Z",
-  "updated_at": "2025-06-03T14:30:00Z",
-  "is_public": true,
-  "widgets": [
-    {
-      "widget_id": "wid_001",
-      "type": "line_chart",
-      "title": "Revenue Trend",
-      "position": { "x": 0, "y": 0, "w": 6, "h": 4 },
-      "data_source_id": "src_001",
-      "config": { "time_range": "30d", "metric": "revenue" }
-    }
-  ]
-}
-```
-
----
-
-**`PUT /api/dashboards/:id`**
-
-Updates an existing dashboard's metadata.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Dashboard ID |
-| `name` | string | No | Updated name |
-| `description` | string | No | Updated description |
-| `is_public` | boolean | No | Updated visibility |
-
-**Request Body:**
-
-```json
-{
-  "name": "Sales Overview v2",
-  "description": "Updated sales metrics with Q2 data",
-  "is_public": false
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "dash_abc123",
-  "name": "Sales Overview v2",
-  "updated_at": "2025-06-04T11:00:00Z"
-}
-```
-
----
-
-**`DELETE /api/dashboards/:id`**
-
-Deletes a dashboard and all associated widgets.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Dashboard ID |
-
-**Response:**
-
-```json
-{
-  "success": true,
-  "message": "Dashboard deleted"
-}
-```
-
----
-
-### Widget Management
-
-**`POST /api/dashboards/:id/widgets`**
-
-Adds a new widget to a dashboard.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Dashboard ID |
-| `type` | string | Yes | Widget type: `line_chart`, `bar_chart`, `pie_chart`, `stat_card`, `table`, `gauge`, `heatmap` |
-| `title` | string | Yes | Widget title |
-| `data_source_id` | string | Yes | Data source to query |
-| `position` | object | No | Grid position `{x, y, w, h}` |
-| `config` | object | No | Widget-specific configuration |
-
-**Request Body:**
-
-```json
-{
-  "type": "stat_card",
-  "title": "Total Revenue",
-  "data_source_id": "src_001",
-  "position": { "x": 0, "y": 0, "w": 3, "h": 2 },
-  "config": {
-    "metric": "revenue",
-    "aggregation": "sum",
-    "time_range": "30d",
-    "format": "currency",
-    "currency": "USD"
-  }
-}
-```
-
-**Response:**
-
-```json
-{
-  "widget_id": "wid_002",
-  "type": "stat_card",
-  "title": "Total Revenue",
-  "dashboard_id": "dash_abc123",
-  "created_at": "2025-06-04T11:00:00Z"
-}
-```
-
----
-
-**`PUT /api/dashboards/:id/widgets/:widget_id`**
-
-Updates an existing widget's configuration.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Dashboard ID |
-| `widget_id` | string | Yes | Widget ID |
-| `title` | string | No | Updated title |
-| `position` | object | No | Updated grid position |
-| `config` | object | No | Updated widget config |
-
-**Request Body:**
-
-```json
-{
-  "title": "Total Revenue (USD)",
-  "config": {
-    "metric": "revenue",
-    "aggregation": "sum",
-    "time_range": "90d",
-    "format": "currency",
-    "currency": "USD"
-  }
-}
-```
-
-**Response:**
-
-```json
-{
-  "widget_id": "wid_002",
-  "title": "Total Revenue (USD)",
-  "updated_at": "2025-06-04T12:00:00Z"
-}
-```
-
----
-
-**`DELETE /api/dashboards/:id/widgets/:widget_id`**
-
-Removes a widget from a dashboard.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Dashboard ID |
-| `widget_id` | string | Yes | Widget ID |
-
-**Response:**
-
-```json
-{
-  "success": true,
-  "message": "Widget removed"
-}
-```
-
----
-
-### Widget Data
-
-**`GET /api/dashboards/:id/widgets/:widget_id/data`**
-
-Fetches the data payload for a specific widget.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Dashboard ID |
-| `widget_id` | string | Yes | Widget ID |
-| `time_range` | string | No | Override time range: `1h`, `24h`, `7d`, `30d`, `90d` |
-| `refresh` | boolean | No | Force cache bypass (default: false) |
-
-**Response (line_chart):**
-
-```json
-{
-  "widget_id": "wid_001",
-  "type": "line_chart",
-  "data": {
-    "labels": ["2025-06-01", "2025-06-02", "2025-06-03", "2025-06-04"],
-    "series": [
-      {
-        "name": "Revenue",
-        "values": [12500, 14200, 13800, 16100]
-      }
-    ]
-  },
-  "generated_at": "2025-06-04T12:00:00Z"
-}
-```
-
-**Response (stat_card):**
-
-```json
-{
-  "widget_id": "wid_002",
-  "type": "stat_card",
-  "data": {
-    "value": 56780.50,
-    "label": "Total Revenue",
-    "format": "currency",
-    "currency": "USD",
-    "change_percent": 12.5,
-    "change_direction": "up"
-  },
-  "generated_at": "2025-06-04T12:00:00Z"
-}
-```
-
----
-
-### Data Sources
-
-**`GET /api/dashboards/sources`**
-
-Lists all configured data sources.
-
-**Response:**
-
-```json
-{
-  "sources": [
-    {
-      "id": "src_001",
-      "name": "Sales Database",
-      "type": "postgresql",
-      "host": "tables.local",
-      "database": "sales",
-      "status": "connected",
-      "last_sync": "2025-06-04T11:55:00Z"
-    },
-    {
-      "id": "src_002",
-      "name": "Analytics API",
-      "type": "rest_api",
-      "endpoint": "https://analytics.internal/api",
-      "status": "connected",
-      "last_sync": "2025-06-04T12:00:00Z"
-    }
-  ]
-}
-```
-
----
-
-**`POST /api/dashboards/sources`**
-
-Registers a new data source.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `name` | string | Yes | Data source name |
-| `type` | string | Yes | Type: `postgresql`, `rest_api`, `csv`, `influxdb` |
-| `config` | object | Yes | Connection details (varies by type) |
-
-**Request Body:**
-
-```json
-{
-  "name": "Inventory DB",
-  "type": "postgresql",
-  "config": {
-    "host": "tables.local",
-    "port": 5432,
-    "database": "inventory",
-    "user": "reader",
-    "password": "s3cur3_p4ss",
-    "ssl": true
-  }
-}
-```
-
-**Response:**
-
-```json
-{
-  "id": "src_003",
-  "name": "Inventory DB",
-  "type": "postgresql",
-  "status": "connected",
-  "created_at": "2025-06-04T12:00:00Z"
-}
-```
-
----
-
-**`POST /api/dashboards/sources/:id/test`**
-
-Tests connectivity to a data source.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Data source ID |
-
-**Response:**
-
-```json
-{
-  "source_id": "src_003",
-  "status": "ok",
-  "latency_ms": 12,
-  "message": "Connection successful"
-}
-```
-
----
-
-**`DELETE /api/dashboards/sources/:id`**
-
-Removes a data source. Dashboards using this source will show errors.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `id` | string | Yes | Data source ID |
-
-**Response:**
-
-```json
-{
-  "success": true,
-  "message": "Data source removed"
-}
-```
-
----
-
-### Ad-hoc Query
-
-**`POST /api/dashboards/query`**
-
-Executes an ad-hoc query against a registered data source.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `source_id` | string | Yes | Data source ID |
-| `query` | string | Yes | SQL or API query |
-| `params` | object | No | Query parameters |
-| `limit` | integer | No | Max rows (default: 100) |
-
-**Request Body:**
-
-```json
-{
-  "source_id": "src_001",
-  "query": "SELECT date_trunc('day', created_at) AS day, SUM(amount) AS revenue FROM orders WHERE created_at > NOW() - INTERVAL '30 days' GROUP BY day ORDER BY day",
-  "limit": 50
-}
-```
-
-**Response:**
-
-```json
-{
-  "source_id": "src_001",
-  "columns": ["day", "revenue"],
-  "rows": [
-    ["2025-06-01T00:00:00Z", 12500.00],
-    ["2025-06-02T00:00:00Z", 14200.50],
-    ["2025-06-03T00:00:00Z", 13800.75]
-  ],
-  "row_count": 3,
-  "execution_time_ms": 45
-}
-```
-
----
-
-## Widget Types
-
-| Type | Description | Config Options |
-|------|-------------|----------------|
-| `line_chart` | Time series line chart | `metric`, `time_range`, `series` |
-| `bar_chart` | Vertical bar chart | `metric`, `aggregation`, `group_by` |
-| `pie_chart` | Circular proportion chart | `metric`, `group_by`, `max_slices` |
-| `stat_card` | Single value KPI card | `metric`, `aggregation`, `format` |
-| `table` | Tabular data grid | `columns`, `sort`, `pagination` |
-| `gauge` | Progress/ratio gauge | `metric`, `min`, `max`, `thresholds` |
-| `heatmap` | Color-intensity matrix | `metric`, `x_axis`, `y_axis` |
-
----
-
-## Response Codes
-
-| Code | Description |
-|------|-------------|
-| 200 | Success |
-| 201 | Created |
-| 204 | No Content (deletion) |
-| 400 | Bad Request (invalid parameters) |
-| 401 | Unauthorized |
-| 403 | Forbidden (insufficient permissions) |
-| 404 | Dashboard / widget / source not found |
-| 500 | Internal Server Error |
-| 502 | Data source connection failed |
-
----
-
-## See Also
-
+> **The HTTP contract behind the Dashboards app.** `botdashboards` stores
+> dashboards, widgets and data-source definitions and answers a query request
+> with a suggested visualisation. The route list is generated from the router —
+> [API / dashboards](./generated/api-dashboards.md) — and this page explains the
+> bodies, the answers and the handlers that are stubs.
+
+The previous version of this page described a complete analytics service:
+pagination envelopes (`total`, `page`, `limit`), templates with preview images,
+widget data computed from a data source, SQL pass-through
+(`POST /query` with a `SELECT`), connection latency, and per-widget caches. The
+router does not do most of that. What exists is 18 method/path pairs, several of
+which are stubs; the JSON samples on that page were invented and are removed.
+
+## Where it runs
+
+| Item | Value | Source |
+|---|---|---|
+| Cargo feature | `dashboards = ["automation", "drive", "cache", "dep:botdashboards"]`, in the default list | `botserver/Cargo.toml:133,300` |
+| Router | `configure_dashboards_routes` | `botserver/crates/botdashboards/src/lib.rs:29-44` |
+| Mount | merged into the office sub-router under `#[cfg(feature = "dashboards")]` | `botserver/src/main_module/routes/feature_merge_office/tail.rs:33-37` |
+| Server-rendered pages | `GET /suite/dashboards`, `/suite/dashboards/new`, `/suite/dashboards/:id` | `botdashboards/src/ui.rs:409-414` |
+| Suite app | `botui/ui/suite/dashboards/dashboards.html` plus nine `modules/*.js` | — |
+
+The `/suite/dashboards*` pages are standalone HTML written by `ui.rs`; they
+fetch the JSON routes below. The suite app is the second consumer.
+
+## Authentication and tenant scope
+
+`/api/dashboards/*` is not in the anonymous allowlist
+(`botserver/crates/botsecurity-auth/src/auth_api/public_routes.rs:21-203`), so
+the global middleware requires a session
+(`botsecurity-auth/src/auth_api/middleware.rs:50-151`). The handlers then do
+**not** use that identity: every tenant-scoped query calls
+`get_default_bot`, wired to `resolve_default_branch`, which returns the branch
+of the bot flagged `is_default_for_branch`, or the nil UUID when no bot is
+flagged (`resolve_default_bot_id.rs:246-260`,
+`feature_routers/resolve_default_branch.rs:3-20`). Consequences:
+
+- Every authenticated caller of a deployment sees the same default branch.
+- The single-row routes (`GET/PUT/DELETE /api/dashboards/:id`, the widget
+  routes, the source routes) filter by **id only** — no branch — so a UUID from
+  another tenant is readable and writable
+  (`handlers/crud.rs:147-151,191-194,254-256`, `handlers/widgets.rs:71-75`).
+- `owner_id`, `org_id` and `bot_id` are written as the nil UUID on create
+  (`handlers/crud.rs:106-121`), so the `owner_id` filter only matches rows the
+  seed or a direct SQL write created.
+
+## Route inventory
+
+| Method | Path | Handler | Answer |
+|---|---|---|---|
+| GET | `/api/dashboards` | `handle_list_dashboards` | bare array of `Dashboard` |
+| POST | `/api/dashboards` | `handle_create_dashboard` | the created `Dashboard` |
+| GET | `/api/dashboards/templates` | `handle_get_templates` | bare array of `Dashboard` |
+| GET | `/api/dashboards/:id` | `handle_get_dashboard` | `Dashboard` or `null` |
+| PUT | `/api/dashboards/:id` | `handle_update_dashboard` | the updated `Dashboard` |
+| DELETE | `/api/dashboards/:id` | `handle_delete_dashboard` | `{"success": true}` |
+| POST | `/api/dashboards/:id/widgets` | `handle_add_widget` | the created `Widget` |
+| PUT | `/api/dashboards/:id/widgets/:widget_id` | `handle_update_widget` | the updated `Widget` |
+| DELETE | `/api/dashboards/:id/widgets/:widget_id` | `handle_delete_widget` | `{"success": true}` |
+| GET | `/api/dashboards/:id/widgets/:widget_id/data` | `handle_get_widget_data` | `{"widget_id", "data": [], "fetched_at"}` |
+| GET | `/api/dashboards/sources` | `handle_list_data_sources` | bare array of `DataSource` |
+| POST | `/api/dashboards/sources` | `handle_create_data_source` | the created `DataSource` |
+| POST | `/api/dashboards/sources/:id/test` | `handle_test_data_source` | `{"success", "message"}` |
+| DELETE | `/api/dashboards/sources/:id` | `handle_delete_data_source` | `{"success": true}` |
+| GET | `/api/dashboards/data-sources` | `handle_list_data_sources` | alias of `/sources` |
+| POST | `/api/dashboards/data-sources` | `handle_create_data_source` | alias of `/sources` |
+| POST | `/api/dashboards/data-sources/test` | `handle_test_data_source_no_id` | `{"success", "message"}` |
+| POST | `/api/dashboards/query` | `handle_conversational_query` | `ConversationalQueryResponse` |
+
+Sources: `botdashboards/src/lib.rs:29-43`; handlers under
+`botdashboards/src/handlers/`.
+
+The generated page lists 36 rows because the route scanner collects every verb
+found in the 400 characters after a `.route("…")` literal, so the chained
+`get(…).post(…)` on the next line attaches `put`/`delete` to the previous path
+(`scripts/gen_api_reference.py:99-118`). `DELETE|PUT /api/dashboards`,
+`GET /api/dashboards/:param/widgets` and the extra `/sources/:param` verbs are
+artefacts; the table above is what the router mounts.
+
+## Dashboard payloads
+
+A `Dashboard` (`types/dashboard.rs:3-20`) carries `id`, `organization_id`
+(populated from `branch_id`), `owner_id`, `name`, `description`, `layout`,
+`widgets[]`, `data_sources[]`, `filters[]`, `refresh_interval`, `is_public`,
+`is_template`, `tags[]`, `created_at`, `updated_at`. `data_sources` is **always
+an empty array**: the conversion never fills it
+(`storage.rs:102-127`).
+
+`layout` defaults to `{columns: 12, row_height: 80, gap: 16}` and optionally
+carries `responsive_breakpoints {mobile, tablet, desktop}`
+(`types/dashboard.rs:21-43`).
+
+### List and search
+
+`GET /api/dashboards` reads `owner_id`, `is_template`, `search`, `limit`
+(default 50) and `offset` (default 0), orders by `created_at DESC` and answers
+a **bare array** — no `total`, no page envelope (`handlers/crud.rs:22-87`).
+`search` is a case-insensitive substring of `name`; `owner_id` must be a UUID.
+`tag` is declared in `ListDashboardsQuery` and **ignored**
+(`types/comparison_type.rs:237-244`, `handlers/crud.rs:42-53`). Widgets and
+filters are loaded per dashboard, so the listing performs three queries per row.
+
+### Create, update, delete
+
+| Route | Body | Behaviour |
+|---|---|---|
+| `POST /api/dashboards` | `CreateDashboardRequest` | `name` required; `description` accepted and **dropped**; `layout`, `is_public`, `tags` written |
+| `PUT /api/dashboards/:id` | `UpdateDashboardRequest` | partial update of `name`, `description`, `layout`, `is_public`, `refresh_interval`, `tags`; `404` when missing |
+| `DELETE /api/dashboards/:id` | — | widgets and filters cascade (`6.0.19-01-dashboards/up.sql:19,51`); `404` when missing |
+
+`CreateDashboardRequest` is `{name, description?, layout?, is_public?, tags?}`
+and `UpdateDashboardRequest` adds `refresh_interval`
+(`types/comparison_type.rs:245-261`). The create handler builds the row with
+`description: None`, `owner_id: Uuid::nil()`, `is_template: false` regardless of
+the body (`handlers/crud.rs:106-121`).
+
+`GET /api/dashboards/:id` answers `null` with status 200 for an unknown id
+instead of `404`: the handler returns `Json<Option<Dashboard>>`
+(`handlers/crud.rs:136-177`).
+
+### Templates
+
+`GET /api/dashboards/templates` returns the dashboards with
+`is_template = true` in the default branch (`handlers/crud.rs:270-300`). Nothing
+in the tree creates such a row: create forces `is_template: false` and the
+sample-data seeder inserts `is_template = false`
+(`botsampledata/src/seed_all_apps/count.rs:126-141`). A fresh deployment
+therefore answers an empty array.
+
+## Widgets
+
+An `AddWidgetRequest` is `{widget_type, title, position, config, data_query?,
+style?}` — `position` and `config` are **required**, `position` being
+`{x, y, width, height}` (`types/comparison_type.rs:262-278`,
+`types/dashboard.rs:54-60`). `UpdateWidgetRequest` makes every field optional
+(`types/comparison_type.rs:271-278`).
+
+| `widget_type` | `widget_type` |
+|---|---|
+| `line_chart` | `table` |
+| `bar_chart` | `kpi` |
+| `pie_chart` | `gauge` |
+| `donut_chart` | `map` |
+| `area_chart` | `text` |
+| `scatter_plot` | `image` |
+| `heatmap` | `iframe` |
+| `filter` | `date_range` |
+
+Source: `types/dashboard.rs:61-128`. The config object is a union of
+`chart_config`, `table_config`, `kpi_config`, `map_config`, `text_content`,
+`image_url` and `iframe_url` (`types/dashboard.rs:129-196`); the old page's
+`metric`/`aggregation`/`time_range` keys exist nowhere.
+
+`GET /api/dashboards/:id/widgets/:widget_id/data` is a **stub**: it echoes the
+widget id, `data: []` and a fresh timestamp, without reading the widget or the
+`data_query` (`handlers/widgets.rs:143-152`). No widget ever receives data from
+this API.
+
+## Data sources
+
+A `DataSource` carries `id`, `organization_id`, `name`, `description`,
+`source_type`, `connection`, `schema`, `refresh_schedule`, `last_sync`,
+`status`, `created_at`, `updated_at` (`types/comparison_type.rs:149-162`).
+
+`DataSourceType` — `postgresql`, `mysql`, `sqlserver`, `oracle`, `mongodb`,
+`bigquery`, `snowflake`, `redshift`, `elasticsearch`, `rest_api`,
+`graphql_api`, `csv`, `excel`, `google_sheets`, `airtable`,
+`internal_tables` (`types/dashboard.rs:163-183,229-276`). An unknown value fails
+deserialization with `400`.
+
+`connection` is `DataSourceConnection`: `host`, `port`, `database`,
+`username`, `password_vault_key`, `ssl`, `url`, `api_key_vault_key`, `headers`,
+`connection_string_vault_key` (`types/comparison_type.rs:184-195`). Secrets are
+stored as **Vault key names**, never as the secret itself.
+
+`POST /api/dashboards/sources/:id/test` opens a **TCP connection** to
+`host:port` (or the host/port parsed from `url`, default port 80) with a 3-second
+timeout and answers `{"success": true, "message": "Connection test successful"}`
+or `{"success": false, "message": "Could not connect to …"}`
+(`handlers/data_sources.rs:94-177`). It does not authenticate, does not run a
+query and reports no latency. An unknown id answers `500`, because the missing
+row maps to a database error and is never checked for `None`
+(`handlers/data_sources.rs:135-162`).
+
+`POST /api/dashboards/data-sources/test` runs the same probe on a body that is
+not persisted (`handlers/data_sources.rs:179-196`). `DELETE` answers
+`{"success": true}` even when no row matched (`handlers/data_sources.rs:198-219`).
+`POST /sources` stores `status: "active"`, an empty schema and no sync schedule
+(`handlers/data_sources.rs:49-92`).
+
+## `POST /api/dashboards/query` is not SQL
+
+The route accepts `{query, data_source_id?, context?}` — a natural-language
+question, not a statement (`types/comparison_type.rs:287-291`). The handler:
+
+1. inserts a `conversational_queries` row with the text and the default branch;
+2. picks a suggested widget type by keyword matching (`trend`/`over time` →
+   line, `compare`/`breakdown` → bar, `distribution`/`share` → pie,
+   `total`/`count`/`sum`/`kpi` → KPI, `table`/`list` → table,
+   `map`/`location` → map, `gauge`/`progress` → gauge, otherwise bar);
+3. answers `{query:{…}, data: [], suggested_visualization,
+   explanation}`.
+
+Source: `handlers/data_sources.rs:221-345`. `data_source_id` and `context` are
+ignored, `generated_query` stays `null` and no SQL is executed. The old page's
+`SELECT … GROUP BY day` request and its `columns`/`rows` answer do not exist.
+
+## Errors
+
+`DashboardsError` maps to `{"error": message}` with `404` (`NotFound`), `401`
+(`Unauthorized`), `400` (`Validation`) or `500` (database, connection, query,
+internal) (`botdashboards/src/error.rs:1-35`). Database variants carry the
+Diesel message verbatim — this family does not call the error sanitizer, unlike
+the docs/vision handlers.
+
+## What the suite app expects
+
+The app and the API disagree in several places; these are observable failures,
+not documentation gaps:
+
+| App behaviour | Result | Source |
+|---|---|---|
+| `hx-get="/api/dashboards?owner=me"` and `?shared=true` | `owner_id` is `Option<Uuid>`, so the query fails deserialization (`400`) | `dashboards.html:12,29` |
+| `POST /api/dashboards/:id/duplicate` | no such route (`404`) | `modules/04_actions.js:59` |
+| `POST /api/dashboards/:id/widgets` without `position` | required field missing (`400`) | `modules/06_widgets.js:46-63` |
+| `loadDataSources` reads `data.data_sources` | the route answers a bare array, so the list is always empty | `modules/05_datasources.js:7-14` |
+| HTMX forms post form-encoded bodies to `Json` handlers | `415 Unsupported Media Type` | `partials/02_data_source.html:22`, `dashboards.html:303` |
+| HTMX `hx-get` of the JSON routes into HTML targets | raw JSON is injected into the page | `dashboards.html:44,60,97` |
+
+## Not present
+
+| Claim from the old page | Reality |
+|---|---|
+| Pagination envelope with `total`, `page`, `limit` | Bare arrays; `limit`/`offset` only |
+| `is_public` visibility with a public read route | `is_public` is stored; no route reads it anonymously |
+| Template preview images and categories | `templates` returns dashboards, no preview or category field |
+| Widget data computed from a source | `…/data` returns `[]` |
+| `POST /query` executing SQL | Natural-language intent + empty data |
+| Source latency and `last_sync` | No probe timing; `last_sync` is never written |
+| Widget cache bypass (`refresh`) | No cache, no parameter |
+| `502` for a failing source | `{"success": false}` with status 200 |
+
+## Defects worth knowing
+
+| Behaviour | Why it matters | Source |
+|---|---|---|
+| Single-row routes filter by id only | A UUID from another tenant is readable, writable and deletable | `handlers/crud.rs:147-151,191-194,254-256` |
+| `description` is dropped on create | The field is accepted and stored as `null` | `handlers/crud.rs:112` |
+| `GET /api/dashboards/:id` answers `null`, not `404` | A client cannot distinguish "missing" from "empty" by status | `handlers/crud.rs:139-176` |
+| `tag` filter is parsed and ignored | A filtered list silently returns everything | `types/comparison_type.rs:239`, `handlers/crud.rs:50-53` |
+| Deleting a source always reports success | A missing row is indistinguishable from a deletion | `handlers/data_sources.rs:209-218` |
+| Data-source test answers `500` for an unknown id | A client error is reported as a server error | `handlers/data_sources.rs:145-155` |
+| Database errors carry the Diesel message | Internal schema detail reaches the caller | `error.rs:22-30` |
+
+## See also
+
+- [API / dashboards](./generated/api-dashboards.md) — generated route table
+- [Analytics API](./analytics-api.md) — the analytics route family
 - [Monitoring API](./monitoring-api.md) — system health and metrics
-- [Analytics API](./analytics-api.md) — deep analytics endpoints
-- [Reports API](./reports-api.md) — static report generation
+- [Reports API](./reports-api.md) — report generation

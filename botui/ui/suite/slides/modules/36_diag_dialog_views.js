@@ -122,7 +122,7 @@ var SD_DIALOG_FALLBACKS = {
         colorLabel.appendChild(ui.el("span", "sl-diag-field-label", t("slides-diagrams-node-color")));
         var color = ui.el("input", "sl-diag-field-color");
         color.type = "color";
-        color.value = /^#[0-9a-f]{6}$/i.test(node.color || "") ? node.color : "#3778c2";
+        color.value = /^#[0-9a-f]{6}$/i.test(node.color || "") ? node.color : "var(--id-accent)";
         color.addEventListener("change", function () {
             node.color = color.value;
             onEdit();

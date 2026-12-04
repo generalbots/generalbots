@@ -2,34 +2,34 @@
 <link rel="stylesheet" href="/suite/meet/meet.css" />
 <style>
   .gb-voice-console { display: grid; gap: 1rem; padding: 1rem; font-family: system-ui; }
-  .gb-voice-card { background: var(--gb-surface, var(--id-surface-solid)); border: 1px solid var(--gb-border, var(--palette-d8ddde)); border-radius: 8px; padding: 1rem; }
+  .gb-voice-card { background: var(--gb-surface, var(--id-surface-solid)); border: 1px solid var(--gb-border, var(--id-line)); border-radius: var(--id-radius-sm); padding: 1rem; }
   .gb-voice-card h3 { margin: 0 0 0.75rem; font-size: 1rem; }
   .gb-voice-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-  .gb-voice-row input, .gb-voice-row select { padding: 0.4rem 0.6rem; border: 1px solid var(--gb-border, var(--palette-d0d0d0)); border-radius: 4px; }
-  .gb-voice-btn { padding: 0.4rem 0.9rem; border: none; border-radius: 4px; background: var(--gb-accent, var(--id-hl-function)); color: var(--id-surface-solid); cursor: pointer; }
+  .gb-voice-row input, .gb-voice-row select { padding: 0.4rem 0.6rem; border: 1px solid var(--gb-border, var(--id-line)); border-radius: var(--id-radius-sm); }
+  .gb-voice-btn { padding: 0.4rem 0.9rem; border: none; border-radius: var(--id-radius-sm); background: var(--gb-accent, var(--id-hl-function)); color: var(--id-surface-solid); cursor: pointer; }
   .gb-voice-btn.danger { background: var(--id-danger); }
   .gb-voice-btn:disabled { opacity: 0.5; cursor: not-allowed; }
   .gb-voice-session-status { font-weight: 600; }
   table.gb-trunk-table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
-  table.gb-trunk-table th, table.gb-trunk-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--gb-border, var(--palette-f0f0f0)); font-size: 0.85rem; }
-  .gb-voice-msg { margin-top: 0.5rem; font-size: 0.85rem; color: var(--gb-text-dim, var(--palette-505658)); }
+  table.gb-trunk-table th, table.gb-trunk-table td { text-align: left; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--gb-border, var(--id-line)); font-size: 0.85rem; }
+  .gb-voice-msg { margin-top: 0.5rem; font-size: 0.85rem; color: var(--gb-text-dim, var(--id-ink)); }
 </style>
 
 <!-- Voice + Telephony Console (#1184) -->
 <div class="gb-voice-console">
   <div class="gb-voice-card">
-    <h3 data-i18n="meet-voice-session">🎙️ Voice Session</h3>
+    <h3><span data-icon="mic" aria-hidden="true"></span> <span data-i18n="meet-voice-session">Voice Session</span></h3>
     <div class="gb-voice-row">
       <input id="voiceSessionId" data-i18n-placeholder="meet-placeholder-session-id" style="width: 16rem" />
-      <button id="voiceStartBtn" class="gb-voice-btn" data-i18n="meet-start-session">▶ Start session</button>
-      <button id="voiceStopBtn" class="gb-voice-btn danger" disabled data-i18n="meet-stop-session">■ Stop session</button>
+      <button id="voiceStartBtn" class="gb-voice-btn"><span data-icon="play" aria-hidden="true"></span> <span data-i18n="meet-start-session">Start session</span></button>
+      <button id="voiceStopBtn" class="gb-voice-btn danger" disabled><span data-icon="stop" aria-hidden="true"></span> <span data-i18n="meet-stop-session">Stop session</span></button>
       <span id="voiceStatus" class="gb-voice-session-status" data-i18n="meet-session-idle">Idle</span>
     </div>
     <div id="voiceMsg" class="gb-voice-msg"></div>
   </div>
 
   <div class="gb-voice-card">
-    <h3 data-i18n="meet-provision-trunk">📞 Provision Telephony Trunk</h3>
+    <h3><span data-icon="mic" aria-hidden="true"></span> <span data-i18n="meet-provision-trunk">Provision Telephony Trunk</span></h3>
     <div class="gb-voice-row">
       <input id="trunkName" data-i18n-placeholder="meet-placeholder-trunk-name" />
       <input id="trunkNumber" data-i18n-placeholder="meet-placeholder-trunk-number" />

@@ -90,7 +90,7 @@
     align-items: center;
     gap: 6px;
     padding: 4px 10px;
-    background: color-mix(in srgb, var(--palette-f59e0b) 15%, transparent);
+    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
     color: var(--warning);
     border-radius: 12px;
     font-size: var(--text-2xs);
@@ -107,7 +107,7 @@
 .detail-progress-text {
     font-size: var(--text-sm);
     font-weight: 600;
-    color: var(--accent, var(--primary));
+    color: var(--id-accent-text);
 }
 
 .detail-progress-bar {
@@ -120,7 +120,7 @@
 
 .detail-progress-bar-fill {
     height: 100%;
-    background: var(--accent, var(--primary));
+    background: var(--id-accent);
     border-radius: 3px;
 }
 
@@ -153,9 +153,9 @@
     margin: 20px;
     padding: 20px;
     background: var(--surface-hover);
-    border: 1px solid var(--accent, var(--primary));
+    border: 1px solid var(--id-accent);
     border-radius: 12px;
-    box-shadow: 0 0 30px color-mix(in srgb, var(--palette-d4f505) 10%, transparent);
+    box-shadow: 0 0 30px color-mix(in srgb, var(--id-accent) 10%, transparent);
 }
 
 .decision-header {
@@ -171,13 +171,13 @@
     justify-content: center;
     width: 24px;
     height: 24px;
-    color: var(--accent, var(--primary));
+    color: var(--id-accent-text);
 }
 
 .decision-label {
     font-size: var(--text-2xs);
     font-weight: 700;
-    color: var(--accent, var(--primary));
+    color: var(--id-accent-text);
     text-transform: uppercase;
     letter-spacing: 0.5px;
 }
@@ -211,14 +211,14 @@
 }
 
 .decision-btn-primary {
-    background: var(--accent, var(--primary));
+    background: var(--id-accent);
     color: var(--id-on-accent);
     border: none;
 }
 
 .decision-btn-primary:hover {
     background: var(--accent-hover, var(--primary-hover));
-    box-shadow: 0 0 15px color-mix(in srgb, var(--palette-d4f505) 30%, transparent);
+    box-shadow: 0 0 15px color-mix(in srgb, var(--id-accent) 30%, transparent);
 }
 
 .decision-btn-secondary {
@@ -287,7 +287,7 @@
     justify-content: center;
     width: 20px;
     height: 20px;
-    color: var(--accent, var(--primary));
+    color: var(--id-accent-text);
 }
 
 .status-item-icon.warning {
@@ -320,7 +320,7 @@
 }
 
 .runtime-item.active {
-    color: var(--accent, var(--primary));
+    color: var(--id-accent-text);
 }
 
 /* ============================================ */

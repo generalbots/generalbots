@@ -21,8 +21,8 @@ transform: translateY(-10px);
 }
 
 .vibe-quick-btn:hover {
-border-color: var(--accent);
-color: var(--accent);
+border-color: var(--id-accent);
+color: var(--id-accent-text);
 background: rgba(132, 214, 105, 0.06);
 transform: translateY(-2px);
 }
@@ -30,7 +30,7 @@ transform: translateY(-2px);
 .vibe-quick-btn {
 padding: 8px 16px;
 border: 1px solid var(--border);
-border-radius: 20px;
+border-radius: var(--id-radius-card);
 background: var(--bg);
 font-size: var(--text-2xs);
 cursor: pointer;
@@ -49,7 +49,7 @@ justify-content: space-between;
 
 .as-logo-section h2 {
 margin: 0;
-font-size: var(--text-md);
+font-size: var(--id-text-md);
 color: var(--text);
 font-weight: 800;
 display: flex;
@@ -61,7 +61,7 @@ gap: 8px;
 display: flex;
 gap: 12px;
 color: var(--text-muted);
-font-size: var(--text-sm);
+font-size: var(--id-text-sm);
 }
 
 .as-logo-icons span {
@@ -93,7 +93,7 @@ right: 24px;
 }
 
 .vibe-canvas-bg {
-background: var(--bg, var(--palette-fdfdfd));
+background: var(--bg, var(--id-paper));
 background-image: radial-gradient(var(--border) 1px, transparent 1px);
 background-size: 20px 20px;
 position: relative;
@@ -118,10 +118,10 @@ float: right;
 }
 
 .vibe-toolbar-btn {
-border: 1px solid var(--accent);
+border: 1px solid var(--id-accent);
 background: transparent;
 color: var(--text);
-border-radius: 4px;
+border-radius: var(--id-radius-sm);
 padding: 2px 8px;
 cursor: pointer;
 margin-right: 12px;
@@ -129,10 +129,10 @@ font-weight: 600;
 }
 
 .vibe-toolbar-btn-primary {
-border: 1px solid var(--accent);
-background: var(--accent);
+border: 1px solid var(--id-accent);
+background: var(--id-accent);
 color: var(--bg);
-border-radius: 4px;
+border-radius: var(--id-radius-sm);
 padding: 2px 8px;
 cursor: pointer;
 margin-right: 12px;
@@ -142,7 +142,7 @@ font-weight: 600;
 .vibe-zoom-btn {
 border: 1px solid var(--border);
 background: var(--bg);
-border-radius: 4px;
+border-radius: var(--id-radius-sm);
 padding: 2px 8px;
 cursor: pointer;
 }
@@ -179,8 +179,8 @@ gap: 6px;
 min-height: 38px;
 padding: 6px 14px;
 background: var(--id-surface-solid);
-border-bottom: 1px solid var(--palette-d8dee9);
-color: var(--palette-334155);
+border-bottom: 1px solid var(--id-line);
+color: var(--id-text);
 position: relative;
 z-index: var(--z-sticky);
 }
@@ -193,10 +193,10 @@ display: none;
 }
 
 .vibe-canvas-toolbar button {
-border: 1px solid var(--palette-cbd5e1);
+border: 1px solid var(--id-line);
 background: var(--id-surface-solid);
-color: var(--palette-334155);
-border-radius: 5px;
+color: var(--id-text);
+border-radius: var(--id-radius-sm);
 padding: 5px 9px;
 font: 600 11px "Fira Code", monospace;
 cursor: pointer;
@@ -204,22 +204,22 @@ cursor: pointer;
 
 .vibe-canvas-toolbar button:hover,
 .vibe-canvas-toolbar button.active {
-border-color: var(--palette-2563eb);
-background: var(--palette-eff6ff);
-color: var(--palette-1d4ed8);
+border-color: var(--id-accent);
+background: var(--id-paper);
+color: var(--id-accent-text);
 }
 
 .vibe-toolbar-separator {
 width: 1px;
 height: 20px;
-background: var(--palette-e2e8f0);
+background: var(--id-fill);
 margin: 0 2px;
 }
 
 .vibe-canvas-save-state {
 margin-left: auto;
 font: 10px "Fira Code", monospace;
-color: var(--palette-64748b);
+color: var(--id-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

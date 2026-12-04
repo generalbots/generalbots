@@ -145,6 +145,16 @@ pub(super) async fn prepare_messages_and_maybe_finish(
         "content": format!("{turn_instruction} {}", super::super::turn_record::RECORDS_ARE_FACTS)
     }));
 
+    // #3182 — when this turn carries e-mail tokens, say what they are so the
+    // model hands them to the tool instead of asking for the address again.
+    let email_instruction = super::super::turn_emails::instruction(session_id);
+    if !email_instruction.is_empty() {
+        messages.push(serde_json::json!({
+            "role": "system",
+            "content": email_instruction,
+        }));
+    }
+
     // #1670 — structured answers and approved plans shape this turn's prompt.
     super::super::turn_context::apply_structured_answers(&parsed, session_id, messages);
 
@@ -277,8 +287,15 @@ pub(super) async fn prepare_messages_and_maybe_finish(
 
 /// #2624 — redact secrets before the user text reaches the prompt, history or
 /// tools. Kept here so `mod.rs` stays under the file-size limit.
-pub(super) async fn redact_inbound(user_text: &str, user_id: uuid::Uuid) -> String {
-    botsecurity_core::dlp::redact_text(
+///
+/// #3182 — an e-mail address becomes a stable token (`⟦email:1⟧`) instead of
+/// `[EMAIL REDACTED]`: the model keeps a value it can pass verbatim to a tool,
+/// and the turn resolves it back to the real address at execution time.
+pub(super) async fn redact_inbound(
+    user_text: &str,
+    user_id: uuid::Uuid,
+) -> (String, botsecurity_core::dlp::EmailTokenMap) {
+    botsecurity_core::dlp::redact_text_with_email_tokens(
         user_text,
         botsecurity_core::dlp::ScanDirection::Inbound,
         Some(user_id),

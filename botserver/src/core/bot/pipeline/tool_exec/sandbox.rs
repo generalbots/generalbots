@@ -274,7 +274,7 @@ fn summary(outcome: &SandboxOutcome) -> String {
 mod tests {
     use serde_json::json;
 
-    use super::{TOOL, command_from_args, is_sandbox_tool, run_override_from_args};
+    use super::{command_from_args, is_sandbox_tool, run_override_from_args, TOOL};
 
     #[test]
     fn a_program_and_argv_become_one_command() {

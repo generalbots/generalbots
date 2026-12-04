@@ -3,7 +3,7 @@
         display: none;
         padding: 0;
         border: none;
-        border-radius: 16px;
+        border-radius: var(--id-radius-panel);
         background: var(--surface);
         box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-ink) 25%, transparent);
         max-width: 480px;
@@ -32,7 +32,7 @@
     }
 
     dialog.modal .modal-header h2 {
-        font-size: var(--text-lg);
+        font-size: var(--id-text-lg);
         font-weight: 600;
         margin: 0;
     }
@@ -44,7 +44,7 @@
         padding: 16px 24px;
         border-top: 1px solid var(--border);
         background: var(--surface-hover);
-        border-radius: 0 0 16px 16px;
+        border-radius: 0 0 var(--id-radius-panel) var(--id-radius-panel);
     }
 
     .loading-state {
@@ -60,7 +60,7 @@
         width: 32px;
         height: 32px;
         border: 3px solid var(--border);
-        border-top-color: var(--primary);
+        border-top-color: var(--id-accent);
         border-radius: 50%;
         animation: spin 1s linear infinite;
         margin-bottom: 12px;
@@ -113,7 +113,7 @@
     }
 
     .settings-header svg {
-        color: var(--primary);
+        color: var(--id-accent-text);
     }
 
     .settings-nav {
@@ -128,11 +128,11 @@
         padding: 12px 16px;
         color: var(--text-secondary);
         text-decoration: none;
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         transition: all 0.2s;
         margin-bottom: 4px;
         font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
-        font-size: var(--text-sm);
+        font-size: var(--id-text-sm);
         font-weight: 400;
     }
 
@@ -142,8 +142,8 @@
     }
 
     .nav-item.active {
-        background: var(--primary);
-        color: white;
+        background: var(--id-accent);
+        color: var(--id-on-accent);
     }
 
     .nav-item.active svg {
@@ -165,7 +165,7 @@
     }
 
     .back-link:hover {
-        color: var(--primary);
+        color: var(--id-accent-text);
     }
 
     .settings-main {
@@ -201,7 +201,7 @@
     .setting-card {
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         padding: 24px;
         margin-bottom: 24px;
     }
@@ -281,7 +281,7 @@
         padding: 10px 14px;
         background: var(--bg);
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         color: var(--text);
         font-size: 0.9375rem;
     }
@@ -290,7 +290,7 @@
     .form-group select:focus,
     .form-group textarea:focus {
         outline: none;
-        border-color: var(--primary);
+        border-color: var(--id-accent);
         box-shadow: 0 0 0 3px color-mix(in srgb, var(--id-accent) 10%, transparent);
     }
 
@@ -310,7 +310,7 @@
         color: var(--text);
         border: 1px solid var(--border);
         padding: 10px 20px;
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         font-weight: 500;
         cursor: pointer;
         transition: all 0.2s;
@@ -325,7 +325,7 @@
         color: white;
         border: none;
         padding: 10px 20px;
-        border-radius: 8px;
+        border-radius: var(--id-radius-sm);
         font-weight: 500;
         cursor: pointer;
     }
@@ -355,10 +355,10 @@
     .settings-hint {
         margin: 10px 0 0;
         padding: 10px 14px;
-        border-radius: 6px;
+        border-radius: var(--id-radius-sm);
         background: color-mix(in srgb, var(--id-accent) 7%, transparent);
         border: 1px solid color-mix(in srgb, var(--id-accent) 20%, transparent);
-        color: var(--text-secondary, var(--palette-9ca3af));
+        color: var(--text-secondary, var(--id-muted));
         font-size: var(--text-2xs);
         line-height: 1.55;
     }
@@ -368,9 +368,9 @@
         align-items: center;
         gap: 10px;
         padding: 10px 12px;
-        border: 1px solid var(--border, var(--palette-334155));
-        border-radius: 8px;
-        background: var(--bg, var(--palette-0f172a));
+        border: 1px solid var(--border, var(--id-line));
+        border-radius: var(--id-radius-sm);
+        background: var(--bg, var(--id-paper));
         min-height: 40px;
     }
 
@@ -378,17 +378,17 @@
         flex: 1;
         font-family: "Fira Code", monospace;
         font-size: var(--text-2xs);
-        color: var(--text, var(--palette-e5e7eb));
+        color: var(--text, var(--id-ink));
         overflow-wrap: anywhere;
     }
 
     .coming-soon-badge {
         flex: 0 0 auto;
         padding: 2px 8px;
-        border-radius: 999px;
+        border-radius: var(--id-radius-pill);
         border: 1px solid color-mix(in srgb, var(--id-accent) 40%, transparent);
         background: color-mix(in srgb, var(--id-accent) 10%, transparent);
-        color: var(--palette-fbbf24);
+        color: var(--id-warn-text);
         font-size: var(--text-2xs);
         font-weight: 600;
         letter-spacing: 0.03em;

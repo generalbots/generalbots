@@ -33,7 +33,7 @@
             width: 100%;
             padding: 10px 12px 10px 36px;
             border: 1px solid var(--border-color);
-            border-radius: 8px;
+            border-radius: var(--id-radius-sm);
             background: var(--bg-primary);
             color: var(--text-primary);
             font-size: 0.875rem;
@@ -71,7 +71,7 @@
             align-items: center;
             gap: 10px;
             padding: 10px 12px;
-            border-radius: 8px;
+            border-radius: var(--id-radius-sm);
             color: var(--text-primary);
             text-decoration: none;
             cursor: pointer;
@@ -98,13 +98,13 @@
             font-size: 0.75rem;
             background: var(--bg-tertiary);
             padding: 2px 8px;
-            border-radius: 10px;
+            border-radius: var(--id-radius-sm);
             color: var(--text-secondary);
         }
 
         .nav-item.active .nav-item-count {
             background: var(--accent-color);
-            color: white;
+            color: var(--id-on-accent);
         }
 
         .group-color {
@@ -159,7 +159,7 @@
             align-items: center;
             gap: 8px;
             padding: 8px 16px;
-            border-radius: 8px;
+            border-radius: var(--id-radius-sm);
             font-size: 0.875rem;
             font-weight: 500;
             cursor: pointer;
@@ -193,7 +193,7 @@
         .view-toggle {
             display: flex;
             background: var(--bg-tertiary);
-            border-radius: 8px;
+            border-radius: var(--id-radius-sm);
             padding: 2px;
         }
 
@@ -203,14 +203,14 @@
             background: transparent;
             color: var(--text-secondary);
             cursor: pointer;
-            border-radius: 6px;
+            border-radius: var(--id-radius-sm);
             transition: all 0.15s ease;
         }
 
         .view-toggle button.active {
             background: var(--bg-primary);
             color: var(--text-primary);
-            box-shadow: 0 1px 2px color-mix(in srgb, var(--palette-000000) 10%, transparent);
+            box-shadow: 0 1px 2px color-mix(in srgb, var(--id-overlay) 10%, transparent);
         }
 
         /* Contacts List */
@@ -269,7 +269,7 @@
             height: 36px;
             border-radius: 50%;
             background: var(--accent-color);
-            color: white;
+            color: var(--id-on-accent);
             display: flex;
             align-items: center;
             justify-content: center;
@@ -313,7 +313,7 @@
         .contact-tag {
             font-size: var(--text-2xs);
             padding: 2px 8px;
-            border-radius: 10px;
+            border-radius: var(--id-radius-sm);
             background: var(--bg-tertiary);
             color: var(--text-secondary);
         }
@@ -324,28 +324,28 @@
             gap: 6px;
             font-size: 0.75rem;
             padding: 4px 10px;
-            border-radius: 12px;
+            border-radius: var(--id-radius-control);
             font-weight: 500;
         }
 
         .contact-status.active {
-            background: var(--palette-dcfce7);
-            color: var(--palette-166534);
+            background: var(--id-fill);
+            color: var(--id-success-text);
         }
 
         .contact-status.lead {
-            background: var(--palette-fef3c7);
-            color: var(--palette-92400e);
+            background: var(--id-warn-soft);
+            color: var(--id-warn-text);
         }
 
         .contact-status.customer {
-            background: var(--palette-dbeafe);
-            color: var(--palette-1e40af);
+            background: var(--id-fill);
+            color: var(--id-accent-text);
         }
 
         .contact-status.prospect {
-            background: var(--palette-f3e8ff);
-            color: var(--palette-7c3aed);
+            background: var(--id-fill);
+            color: var(--id-accent-text);
         }
 
         .contact-status.inactive {
@@ -370,7 +370,7 @@
             background: transparent;
             color: var(--text-secondary);
             cursor: pointer;
-            border-radius: 4px;
+            border-radius: var(--id-radius-sm);
         }
 
         .contact-action-btn:hover {
@@ -383,7 +383,7 @@
         }
 
         .favorite-btn.active {
-            color: var(--palette-f59e0b);
+            color: var(--id-warn-text);
         }
 
 @media (prefers-reduced-motion: reduce) {

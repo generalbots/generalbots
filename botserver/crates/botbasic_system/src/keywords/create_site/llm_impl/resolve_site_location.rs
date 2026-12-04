@@ -30,7 +30,9 @@ pub(super) async fn store_to_drive(
         debug!("S3 not configured, skipping drive storage");
         return Ok(());
     };
-    let key = location.key_for(&format!("{drive_path}/index.html"));
+    let key = location
+        .checked_key_for(&format!("{drive_path}/index.html"))
+        .map_err(|e| format!("invalid site drive path: {e}"))?;
 
     info!("Storing to drive: s3://{}/{key}", location.bucket);
 
@@ -39,7 +41,9 @@ pub(super) async fn store_to_drive(
         .await
         .map_err(|e| format!("Failed to store to drive: {e}"))?;
 
-    let schema_key = location.key_for(&format!("{drive_path}/schema.json"));
+    let schema_key = location
+        .checked_key_for(&format!("{drive_path}/schema.json"))
+        .map_err(|e| format!("invalid site drive path: {e}"))?;
     let schema = r#"{"tables": {}, "version": 1}"#;
 
     s3_client

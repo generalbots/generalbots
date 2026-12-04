@@ -13,7 +13,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
         if (!el) {
             el = document.createElement('div');
             el.id = 'compliance-feedback';
-            el.style.cssText = 'position:fixed;top:16px;right:16px;padding:10px 16px;border-radius:6px;font-size:13px;z-index:var(--z-system);transition:opacity 0.3s';
+            el.style.cssText = 'position:fixed;top:16px;right:16px;padding:10px 16px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);z-index:var(--z-system);transition:opacity 0.3s';
             document.body.appendChild(el);
         }
         el.textContent = msg;
@@ -71,7 +71,7 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("compliance");
                 var pct = fw.coverage_percent || 0;
                 var colorClass = pct >= 80 ? 'green' : pct >= 50 ? 'yellow' : 'red';
                 return '<div class="compliance-framework" style="cursor:pointer" onclick="window._compliance.openFramework(\'' + (fw.name || '').replace(/'/g, '') + '\')">'
-                    + '<div class="compliance-framework-name">' + (fw.name || '') + ' <span style="color:var(--text-secondary);font-weight:400;font-size:11px">v' + (fw.version || '1.0.0') + '</span></div>'
+                    + '<div class="compliance-framework-name">' + (fw.name || '') + ' <span style="color:var(--text-secondary);font-weight:400;font-size: var(--id-text-xs)">v' + (fw.version || '1.0.0') + '</span></div>'
                     + '<div class="compliance-framework-score">' + pct + '% coverage (' + (fw.controls_with_evidence || 0) + '/' + (fw.total_controls || 0) + ' controls)</div>'
                     + '<div class="compliance-framework-bar"><div class="compliance-framework-bar-fill ' + colorClass + '" style="width:' + pct + '%"></div></div>'
                     + '</div>';

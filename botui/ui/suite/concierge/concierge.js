@@ -96,7 +96,7 @@
       '<div class="concierge-history-title">Recent goals</div>' +
       list
         .map(function (h) {
-          return '<div class="concierge-step" data-goal="' + escapeHtml(h.goal) + '"><span class="step-num">↻</span><span>' + escapeHtml(h.goal) + "</span></div>";
+          return '<div class="concierge-step" data-goal="' + escapeHtml(h.goal) + '"><span class="step-num" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("history", 14) : "") + '</span><span>' + escapeHtml(h.goal) + "</span></div>";
         })
         .join("");
     Array.from(box.querySelectorAll("[data-goal]")).forEach(function (el) {

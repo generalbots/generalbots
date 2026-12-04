@@ -135,8 +135,14 @@ pub(crate) async fn create_organization(
 /// `GET /api/cloud/organizations/{org_id}/billing`
 pub(crate) async fn org_billing_portal(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path(org_id): axum::extract::Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    // Billing is tenant-scoped like every other path-org read (#GHSA-p2xh):
+    // a tenant admin may only open their own organization's portal.
+    let mut conn = service.pool().get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id)?;
     // Redirects to Stripe customer billing portal
     let portal_url = format!(
         "{}/api/billing/portal?org_id={}",
@@ -148,10 +154,12 @@ pub(crate) async fn org_billing_portal(
 /// `GET /api/cloud/organizations/{org_id}`
 pub(crate) async fn get_organization(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path(org_id): axum::extract::Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id)?;
 
     let rows: Vec<OrgRow> = diesel::sql_query("SELECT org_id AS id, name FROM organizations WHERE org_id = $1")
         .bind::<diesel::sql_types::Uuid, _>(org_id)
@@ -173,11 +181,13 @@ pub(crate) async fn get_organization(
 /// `PUT /api/cloud/organizations/{org_id}`
 pub(crate) async fn update_organization(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path(org_id): axum::extract::Path<Uuid>,
     Json(body): Json<UpdateOrgBody>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id)?;
 
     if let Some(ref name) = body.name {
         if name.trim().is_empty() {
@@ -202,10 +212,12 @@ pub(crate) async fn update_organization(
 /// `DELETE /api/cloud/organizations/{org_id}`
 pub(crate) async fn delete_organization(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     axum::extract::Path(org_id): axum::extract::Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let mut conn = service.pool().get()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB: {e}")))?;
+    authorize_org_scope(&headers, &mut conn, org_id)?;
 
     // Remove workspace resources and workspaces for this org
     let branch_id: Option<Uuid> = diesel::sql_query("SELECT id FROM branches WHERE org_id = $1 LIMIT 1")

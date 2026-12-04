@@ -30,9 +30,9 @@ function tokenColor(name) {
 
 function getContrastYIQ(color) {
   var rgb = parseColor(color);
-  if (!rgb) return "var(--palette-ffffff)";
+  if (!rgb) return "var(--id-surface-solid)";
   var yiq = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000;
-  return yiq >= 128 ? "var(--palette-000000)" : "var(--palette-ffffff)";
+  return yiq >= 128 ? "var(--id-paper)" : "var(--id-surface-solid)";
 }
 
 function applyThemeData(themeData) {
