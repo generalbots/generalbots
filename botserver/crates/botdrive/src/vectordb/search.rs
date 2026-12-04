@@ -122,11 +122,17 @@ impl UserDriveVectorDB {
             .as_ref()
             .ok_or_else(|| anyhow::anyhow!("Vector DB not initialized"))?;
 
-        let builder = botqdrant::DeletePointsBuilder::new(&self.collection_name)
-            .points(vec![botqdrant::PointId::from(file_id.to_string())]);
-        builder.build(client).await?;
+        // #3204: chunk ids are derived (UUIDv5 of file id + chunk index), so a
+        // file is removed by its payload `id` — this drops every chunk and any
+        // legacy whole-file point.
+        let filter = serde_json::json!({
+            "must": [{"key": "id", "match": {"value": file_id}}]
+        });
+        client
+            .delete_points_by_filter(&self.collection_name, filter)
+            .await?;
 
-        log::debug!("Deleted file from index: {}", file_id);
+        log::debug!("Deleted every chunk of file from index: {}", file_id);
         Ok(())
     }
 

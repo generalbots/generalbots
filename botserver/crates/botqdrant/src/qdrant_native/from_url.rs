@@ -313,6 +313,43 @@ impl QdrantClient {
         }
     }
 
+    /// Delete every point matching a payload filter (#3204).
+    ///
+    /// Chunk point ids are derived from the file id, so removing a file cannot
+    /// enumerate ids; Qdrant's `PointsSelector` accepts a `filter` instead.
+    pub async fn delete_points_by_filter(
+        &self,
+        collection_name: &str,
+        filter: Value,
+    ) -> Result<()> {
+        let url = format!("{}/{}/delete", self.collections_url(), collection_name);
+        let body = json!({ "filter": filter });
+
+        debug!("Deleting by filter from {}", collection_name);
+
+        let response = self
+            .client
+            .post(&url)
+            .json(&body)
+            .send()
+            .await
+            .context("Failed to send delete-by-filter request")?;
+
+        let status = response.status();
+        let text = response.text().await.unwrap_or_else(|e| {
+            log::warn!("Failed to read HTTP response body: {e}");
+            String::new()
+        });
+
+        if status.is_success() {
+            info!("Successfully deleted matching points from {}", collection_name);
+            Ok(())
+        } else {
+            log::error!("Failed to delete points by filter: {} - {}", status, text);
+            Err(anyhow::anyhow!("HTTP {}: {}", status, text))
+        }
+    }
+
     /// Delete points from collection
     pub async fn delete_points(
         &self,

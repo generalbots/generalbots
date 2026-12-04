@@ -1,4 +1,5 @@
 use super::*;
+use crate::drive_vectordb::split_file_into_chunks;
 
 impl VectorDBIndexer {
     pub(crate) async fn index_user_files(&self, user_id: Uuid) -> Result<()> {
@@ -19,38 +20,63 @@ impl VectorDBIndexer {
                 }
 
                 botlog::safe_info!("Indexing {} files for user {}", files.len(), user_id);
+                let workspace = job.workspace.get_path();
 
-                for chunk in files.chunks(self.batch_size) {
-                    for file in chunk {
+                for batch in files.chunks(self.batch_size) {
+                    for file in batch {
                         let mime_type = file.mime_type.as_deref().unwrap_or("");
                         if !FileContentExtractor::should_index(mime_type, file.file_size) {
                             continue;
                         }
 
-                        let text = format!(
-                            "File: {}\nType: {}\n\n{}",
-                            file.file_name, file.file_type, file.content_text
-                        );
+                        // `user_files` carries no extracted text, so read it from
+                        // the materialized work tree when the file is there. A
+                        // file that cannot be read still indexes its header.
+                        let mut document = file.clone();
+                        if document.content_text.trim().is_empty() {
+                            document.content_text = extract_local_text(&workspace, &document).await;
+                        }
 
-                        match self
-                            .embedding_generator
-                            .generate_text_embedding(&text)
-                            .await
-                        {
-                            Ok(embedding) => {
-                                if let Err(e) = drive_db.index_file(file, embedding).await {
-                                    log::error!("Failed to index file {}: {}", file.id, e);
-                                } else {
-                                    info!(" Indexed file: {}", file.file_name);
+                        let file_chunks = split_file_into_chunks(&document);
+                        let total_chunks = file_chunks.len();
+                        let mut embedded = Vec::with_capacity(total_chunks);
+                        for file_chunk in file_chunks {
+                            match self
+                                .embedding_generator
+                                .generate_text_embedding(&file_chunk.embedding_text)
+                                .await
+                            {
+                                Ok(embedding) => embedded.push((file_chunk, embedding)),
+                                Err(e) => {
+                                    // Index the chunks that did embed; the next
+                                    // pass replaces the whole set.
+                                    log::error!(
+                                        "Failed to embed chunk {} of file {}: {}",
+                                        file_chunk.chunk_index,
+                                        document.id,
+                                        e
+                                    );
                                 }
                             }
-                            Err(e) => {
-                                log::error!(
-                                    "Failed to generate embedding for file {}: {}",
-                                    file.id,
-                                    e
-                                );
-                            }
+                        }
+
+                        if embedded.is_empty() {
+                            log::error!(
+                                "No embeddable chunk for file {} - leaving it unindexed",
+                                document.id
+                            );
+                            continue;
+                        }
+
+                        if let Err(e) = drive_db.index_file_chunks(&document, &embedded).await {
+                            log::error!("Failed to index file {}: {}", document.id, e);
+                        } else {
+                            info!(
+                                "Indexed {} of {} chunks: {}",
+                                embedded.len(),
+                                total_chunks,
+                                document.file_name
+                            );
                         }
                     }
 
@@ -309,4 +335,28 @@ impl VectorDBIndexer {
         botlog::safe_info!(" Triggering immediate indexing for user {}", user_id);
         self.index_user_data(user_id, bot_id).await
     }
+}
+
+/// Best-effort text for a `user_files` row from the user's materialized work
+/// tree (#3204). The row itself has no extracted text; an unreadable file
+/// yields an empty string and indexes its header chunk only.
+async fn extract_local_text(workspace: &std::path::Path, file: &FileDocument) -> String {
+    let mime_type = file.mime_type.as_deref().unwrap_or("");
+    let mut candidates = vec![
+        workspace.join(&file.file_path),
+        workspace.join(&file.file_name),
+    ];
+    candidates.dedup();
+
+    for path in candidates {
+        if !path.is_file() {
+            continue;
+        }
+        match FileContentExtractor::extract_text(&path, mime_type).await {
+            Ok(text) if !text.trim().is_empty() => return text,
+            Ok(_) => log::debug!("No text extracted from {}", path.display()),
+            Err(e) => log::debug!("Text extraction failed for {}: {}", path.display(), e),
+        }
+    }
+    String::new()
 }

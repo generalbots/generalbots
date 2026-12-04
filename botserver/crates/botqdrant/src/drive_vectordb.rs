@@ -12,6 +12,8 @@ use crate::re_cache::cached_re;
 
 pub mod scope;
 pub use scope::*;
+pub mod chunks;
+pub use chunks::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileDocument {
@@ -47,6 +49,19 @@ pub struct FileSearchResult {
     pub score: f32,
     pub snippet: String,
     pub highlights: Vec<String>,
+    /// Position of the matched chunk inside the file (#3204). `None` for a
+    /// legacy whole-file point indexed before chunking existed.
+    #[serde(default)]
+    pub chunk_index: Option<usize>,
+    /// Number of chunks written for the file in the last indexing pass.
+    #[serde(default)]
+    pub total_chunks: Option<usize>,
+    /// Offset of the matched chunk in the cleaned file text.
+    #[serde(default)]
+    pub start_char: Option<usize>,
+    /// Exclusive end offset of the matched chunk in the cleaned file text.
+    #[serde(default)]
+    pub end_char: Option<usize>,
 }
 
 pub struct UserDriveVectorDB {
@@ -111,31 +126,88 @@ impl UserDriveVectorDB {
         Ok(())
     }
 
-    pub async fn index_file(&self, file: &FileDocument, embedding: Vec<f32>) -> Result<()> {
-        // Stamp identifiers from trusted server state, never from the document
-        // or the request (#2820). A payload without this stamp is unreadable.
-        let mut payload = match serde_json::to_value(file)? {
-            Value::Object(map) => map,
-            _ => Map::new(),
-        };
-        self.scope.stamp(&mut payload);
+    /// Index a file whose chunks were embedded by the caller (#3204).
+    ///
+    /// Replaces every previous point of the file first, so re-indexing after a
+    /// file shrinks never leaves orphan chunks behind.
+    pub async fn index_file_chunks(
+        &self,
+        file: &FileDocument,
+        chunks: &[(FileChunk, Vec<f32>)],
+    ) -> Result<()> {
+        if chunks.is_empty() {
+            log::debug!("No chunks to index for file: {}", file.id);
+            return Ok(());
+        }
+
+        self.delete_file(&file.id).await?;
+
+        let mut payloads = Vec::with_capacity(chunks.len());
+        for (chunk, embedding) in chunks {
+            let mut payload = match serde_json::to_value(file)? {
+                Value::Object(map) => map,
+                _ => Map::new(),
+            };
+            // The payload identifies the *file* (`id`) plus the slice it holds,
+            // so a chunk is never mistaken for a second copy of the file.
+            payload.insert("content_text".into(), Value::String(chunk.content.clone()));
+            payload.insert("point_type".into(), Value::String("chunk".into()));
+            payload.insert("chunk_index".into(), json!(chunk.chunk_index));
+            payload.insert("total_chunks".into(), json!(chunk.total_chunks));
+            payload.insert("start_char".into(), json!(chunk.start_char));
+            payload.insert("end_char".into(), json!(chunk.end_char));
+            // Stamp identifiers from trusted server state, never from the
+            // document or the request (#2820). A payload without it is unreadable.
+            self.scope.stamp(&mut payload);
+            payloads.push((chunk_point_id(&file.id, chunk.chunk_index), embedding, payload));
+        }
 
         if let Some(client) = self.client.as_ref() {
-            let point = serde_json::json!({
-                "id": file.id,
-                "vector": embedding,
-                "payload": payload
-            });
+            let points = payloads
+                .iter()
+                .map(|(id, embedding, payload)| {
+                    json!({
+                        "id": id,
+                        "vector": embedding,
+                        "payload": payload,
+                    })
+                })
+                .collect::<Vec<_>>();
             client
-                .upsert_points(&self.collection_name, vec![point])
+                .upsert_points(&self.collection_name, points)
                 .await?;
-            log::debug!("Indexed file: {} - {}", file.id, file.file_name);
+            log::debug!(
+                "Indexed {} chunks for file: {} - {}",
+                payloads.len(),
+                file.id,
+                file.file_name
+            );
         } else {
+            // Fallback store: one JSON array per file, mirroring the points.
             let file_path = self.db_path.join(format!("{}.json", file.id));
-            let json = serde_json::to_string_pretty(&payload)?;
+            let payloads = payloads
+                .into_iter()
+                .map(|(_, _, payload)| Value::Object(payload))
+                .collect::<Vec<_>>();
+            let json = serde_json::to_string_pretty(&payloads)?;
             fs::write(file_path, json).await?;
         }
         Ok(())
+    }
+
+    /// Whole-file indexing kept for callers that only have one embedding. It
+    /// writes a single chunk, so no duplicate file-level point exists.
+    pub async fn index_file(&self, file: &FileDocument, embedding: Vec<f32>) -> Result<()> {
+        let end_char = file.content_text.chars().count();
+        let chunk = FileChunk {
+            chunk_index: 0,
+            total_chunks: 1,
+            start_char: 0,
+            end_char,
+            content: file.content_text.clone(),
+            embedding_text: file.content_text.clone(),
+        };
+        self.index_file_chunks(file, &[(chunk, embedding)]).await
     }
 
     pub async fn index_files_batch(&self, files: &[(FileDocument, Vec<f32>)]) -> Result<()> {
@@ -145,203 +217,20 @@ impl UserDriveVectorDB {
         Ok(())
     }
 
-    pub async fn search(
-        &self,
-        query: &FileSearchQuery,
-        query_embedding: Vec<f32>,
-    ) -> Result<Vec<FileSearchResult>> {
-        if let Some(client) = self.client.as_ref() {
-            // One effective Qdrant filter: trusted tenant scope (#2820) plus the
-            // request's per-file conditions (#2819), in a single `must`. The
-            // client-side recheck below only re-validates the stamp/current ACL,
-            // so the two layers compose rather than cancelling each other.
-            let filter = effective_filter(&self.scope, query);
-            let results = client
-                .search_points(&self.collection_name, &query_embedding, query.limit, Some(filter))
-                .await?;
-
-            let mut search_results = Vec::new();
-            for point in results {
-                let payload = match point.get("payload").and_then(|p| p.as_object()) {
-                    Some(obj) => obj.clone(),
-                    None => {
-                        log::warn!("Dropping Qdrant point with no payload object");
-                        continue;
-                    }
-                };
-
-                let get_str = |key: &str| -> String {
-                    payload
-                        .get(key)
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string())
-                        .unwrap_or_else(String::new)
-                };
-
-                let file = FileDocument {
-                    id: get_str("id"),
-                    file_path: get_str("file_path"),
-                    file_name: get_str("file_name"),
-                    file_type: get_str("file_type"),
-                    file_size: payload
-                        .get("file_size")
-                        .and_then(|v| v.as_i64())
-                        .unwrap_or(0) as u64,
-                    bucket: get_str("bucket"),
-                    content_text: get_str("content_text"),
-                    content_summary: payload
-                        .get("content_summary")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string()),
-                    created_at: chrono::Utc::now(),
-                    modified_at: chrono::Utc::now(),
-                    indexed_at: chrono::Utc::now(),
-                    mime_type: payload
-                        .get("mime_type")
-                        .and_then(|v| v.as_str())
-                        .map(|s| s.to_string()),
-                    tags: vec![],
-                };
-
-                // Re-check the stamp and the current ACL before any embedded
-                // text is returned (#2820). Payload claims are not authority.
-                if !self.authorize_chunk(&payload, &file.file_path, &file.bucket) {
-                    log::warn!(
-                        "Dropping Qdrant point '{}': server scope or current ACL rejected it",
-                        file.id
-                    );
-                    continue;
-                }
-
-                let score = point.get("score").and_then(|v| v.as_f64()).unwrap_or(0.0) as f32;
-
-                let snippet = Self::create_snippet(&file.content_text, &query.query_text, 200);
-                let highlights = Self::extract_highlights(&file.content_text, &query.query_text, 3);
-
-                search_results.push(FileSearchResult {
-                    file,
-                    score,
-                    snippet,
-                    highlights,
-                });
-            }
-            Ok(search_results)
-        } else {
-            let mut results = Vec::new();
-            let mut entries = fs::read_dir(&self.db_path).await?;
-            while let Some(entry) = entries.next_entry().await? {
-                if entry.path().extension().and_then(|s| s.to_str()) == Some("json") {
-                    let content = fs::read_to_string(entry.path()).await?;
-                    let value: Value = match serde_json::from_str(&content) {
-                        Ok(v) => v,
-                        Err(e) => {
-                            log::warn!("Skipping unreadable vector JSON: {}", e);
-                            continue;
-                        }
-                    };
-                    let payload = match value.as_object() {
-                        Some(obj) => obj,
-                        None => continue,
-                    };
-                    let file = match serde_json::from_value::<FileDocument>(value.clone()) {
-                        Ok(f) => f,
-                        Err(e) => {
-                            log::warn!("Skipping malformed vector JSON: {}", e);
-                            continue;
-                        }
-                    };
-
-                    if !self.authorize_chunk(payload, &file.file_path, &file.bucket) {
-                        log::warn!(
-                            "Skipping vector JSON '{}': server scope or current ACL rejected it",
-                            file.id
-                        );
-                        continue;
-                    }
-
-                    let query_lower = query.query_text.to_lowercase();
-                    if file.file_name.to_lowercase().contains(&query_lower)
-                        || file.content_text.to_lowercase().contains(&query_lower)
-                    {
-                        let snippet =
-                            Self::create_snippet(&file.content_text, &query.query_text, 200);
-                        let highlights =
-                            Self::extract_highlights(&file.content_text, &query.query_text, 3);
-                        results.push(FileSearchResult {
-                            file,
-                            score: 1.0,
-                            snippet,
-                            highlights,
-                        });
-                    }
-                    if results.len() >= query.limit {
-                        break;
-                    }
-                }
-            }
-            Ok(results)
-        }
-    }
-
-    fn create_snippet(content: &str, query: &str, max_length: usize) -> String {
-        let content_lower = content.to_lowercase();
-        let query_lower = query.to_lowercase();
-        if let Some(pos) = content_lower.find(&query_lower) {
-            // `pos` indexes the lowercased copy, so it is only a byte hint for
-            // `content`: both edges are snapped to char boundaries, otherwise a
-            // query match next to an accented character panics (#1508).
-            let start = botlib::text::char_boundary_at_or_before(
-                content,
-                pos.saturating_sub(max_length / 2),
-            );
-            let end = botlib::text::char_boundary_at_or_before(
-                content,
-                (pos + query.len() + max_length / 2).min(content.len()),
-            );
-            let snippet = &content[start..end];
-            if start > 0 && end < content.len() {
-                format!("...{}...", snippet)
-            } else if start > 0 {
-                format!("...{}", snippet)
-            } else if end < content.len() {
-                format!("{}...", snippet)
-            } else {
-                snippet.to_string()
-            }
-        } else if content.len() > max_length {
-            format!(
-                "{}...",
-                botlib::text::truncate_at_char_boundary(content, max_length)
-            )
-        } else {
-            content.to_string()
-        }
-    }
-
-    fn extract_highlights(content: &str, query: &str, max_highlights: usize) -> Vec<String> {
-        let content_lower = content.to_lowercase();
-        let query_lower = query.to_lowercase();
-        let mut highlights = Vec::new();
-        let mut pos = 0;
-        while let Some(found_pos) = content_lower[pos..].find(&query_lower) {
-            let actual_pos = pos + found_pos;
-            let start = actual_pos.saturating_sub(40);
-            let end = (actual_pos + query.len() + 40).min(content.len());
-            highlights.push(content[start..end].to_string());
-            if highlights.len() >= max_highlights {
-                break;
-            }
-            pos = actual_pos + query.len();
-        }
-        highlights
-    }
-
+    /// Remove every point of a file (#3204).
+    ///
+    /// Chunk ids are derived from the file id, so the removal is a payload
+    /// filter on `id` (the file id carried by every chunk) — this also removes
+    /// legacy whole-file points written before chunking existed.
     pub async fn delete_file(&self, file_id: &str) -> Result<()> {
         if let Some(client) = self.client.as_ref() {
+            let filter = json!({
+                "must": [{"key": "id", "match": {"value": file_id}}]
+            });
             client
-                .delete_points(&self.collection_name, vec![file_id.to_string()])
+                .delete_points_by_filter(&self.collection_name, filter)
                 .await?;
-            log::debug!("Deleted file from index: {}", file_id);
+            log::debug!("Deleted every chunk of file from index: {}", file_id);
         } else {
             let file_path = self.db_path.join(format!("{}.json", file_id));
             if file_path.exists() {
@@ -395,6 +284,7 @@ fn effective_filter(scope: &VectorScope, query: &FileSearchQuery) -> Value {
 
 mod access;
 mod file_content_extractor;
+mod search;
 pub use file_content_extractor::*;
 
 #[cfg(test)]
@@ -440,5 +330,90 @@ mod unit_tests {
             None => false,
         });
         assert!(!matches, "a foreign bucket/tag must yield no results");
+    }
+
+    fn chunk_test_document(content: &str) -> FileDocument {
+        FileDocument {
+            id: "6f1e7f8a-0000-4000-8000-0000000000aa".into(),
+            file_path: "bot.gbai/bot.gbdrive/report.md".into(),
+            file_name: "report.md".into(),
+            file_type: "markdown".into(),
+            file_size: content.len() as u64,
+            bucket: "bot.gbai".into(),
+            content_text: content.into(),
+            content_summary: None,
+            created_at: chrono::Utc::now(),
+            modified_at: chrono::Utc::now(),
+            indexed_at: chrono::Utc::now(),
+            mime_type: Some("text/markdown".into()),
+            tags: Vec::new(),
+        }
+    }
+
+    fn embed_all(chunks: Vec<FileChunk>) -> Vec<(FileChunk, Vec<f32>)> {
+        chunks.into_iter().map(|c| (c, vec![0.0])).collect()
+    }
+
+    async fn stored_chunks(db_path: &std::path::Path, file_id: &str) -> Vec<Value> {
+        let path = db_path.join(format!("{file_id}.json"));
+        if !path.exists() {
+            return Vec::new();
+        }
+        let raw = fs::read_to_string(&path).await.expect("stored chunks");
+        serde_json::from_str(&raw).expect("chunk array")
+    }
+
+    /// Re-indexing must replace the previous chunk set (no orphans), and
+    /// deleting the file must remove every chunk (#3204). Exercised on the
+    /// local fallback store so no Qdrant server is needed.
+    #[tokio::test]
+    async fn reindexing_replaces_chunks_and_delete_removes_them() {
+        let dir = std::env::temp_dir().join(format!("drivevdb-{}", Uuid::new_v4()));
+        fs::create_dir_all(&dir).await.expect("temp dir");
+        let db = UserDriveVectorDB::new(Uuid::new_v4(), Uuid::new_v4(), dir.clone());
+
+        let long_text = (0..20)
+            .map(|i| format!("section {i} {}", "needle haystack ".repeat(20)))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let file = chunk_test_document(&long_text);
+        let chunks = split_file_into_chunks(&file);
+        let expected_chunks = chunks.len();
+        assert!(expected_chunks > 2, "long text must chunk: {expected_chunks}");
+
+        db.index_file_chunks(&file, &embed_all(chunks))
+            .await
+            .expect("first index");
+        let stored = stored_chunks(&dir, &file.id).await;
+        assert_eq!(stored.len(), expected_chunks);
+
+        // A shorter revision must not leave the higher chunk indices behind.
+        let file = chunk_test_document("short revision, still has a needle");
+        db.index_file_chunks(&file, &embed_all(split_file_into_chunks(&file)))
+            .await
+            .expect("re-index");
+        let stored = stored_chunks(&dir, &file.id).await;
+        assert_eq!(stored.len(), 1, "re-index must replace, not append");
+
+        let query = FileSearchQuery {
+            query_text: "needle".into(),
+            bucket: None,
+            file_type: None,
+            date_from: None,
+            date_to: None,
+            tags: Vec::new(),
+            limit: 10,
+        };
+        let found = db.search(&query, vec![0.0]).await.expect("search");
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].chunk_index, Some(0));
+        assert_eq!(found[0].total_chunks, Some(1));
+
+        db.delete_file(&file.id).await.expect("delete");
+        assert!(
+            stored_chunks(&dir, &file.id).await.is_empty(),
+            "delete must remove every chunk of the file"
+        );
+        assert!(db.search(&query, vec![0.0]).await.expect("search").is_empty());
     }
 }

@@ -20,6 +20,21 @@ impl DocumentProcessor {
         DocumentFormat::from_extension(path).is_some()
     }
 
+    /// Chunk text that was extracted elsewhere with the same window, overlap,
+    /// boundary snapping and `MAX_CHUNKS` cap the document path uses (#3204).
+    ///
+    /// `source` only labels the chunk metadata; `start_char`/`end_char` are
+    /// offsets into the *cleaned* text (whitespace collapsed by `clean_text`),
+    /// not into the original file or the caller's raw string. Empty or
+    /// whitespace-only input yields no chunks.
+    pub fn chunk_text(&self, text: &str, source: &Path) -> Vec<TextChunk> {
+        let cleaned = Self::clean_text(text);
+        if cleaned.is_empty() {
+            return Vec::new();
+        }
+        self.create_chunks(&cleaned, source)
+    }
+
     pub async fn process_document(&self, file_path: &Path) -> Result<Vec<TextChunk>> {
         if !file_path.exists() {
             return Err(anyhow::anyhow!("File not found: {}", file_path.display()));
