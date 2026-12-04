@@ -26,6 +26,7 @@ dump.rdb
 .antigravitycli/
 .claude/settings.local.json
 .playwright-mcp/
+.vibe/
 test-results/
 opt/
 __pycache__/
