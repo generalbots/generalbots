@@ -98,6 +98,26 @@ Outstanding / required public DNS:
 4. 443 on SRV1 belongs to the `proxy` container, so Stalwart's web UI is not exposed; IMAP/SMTP/POP3 are.
 5. SRV1 free space is tight (~7 GB) and swap is in use — watch `/var/log/check-disk.log`.
 
+### Mailbox credentials — where they live and how to reset one
+
+A user mailbox has **two** copies of the secret that must agree:
+
+| side | where | notes |
+|---|---|---|
+| product | `user_email_accounts.password_encrypted` (`PROD-GENERALBOTS` → `tables`) | one row per user; either a `v1:` AES envelope or **legacy base64** (short value, no `v1:` prefix = plain base64) |
+| mail server | Stalwart principal credential (`email` container) | hash on the principal; a reset re-hashes whatever you write |
+
+**Symptom of drift:** Mail list/send 500 with `IMAP login failed … [AUTHENTICATIONFAILED]`, `last_error` set, `stale: true` banner; direct check `openssl`/IMAP with the decoded product value also fails.
+
+**Fix (no DB edit):** set Stalwart to the value the product already stores, so both agree.
+1. Decode the product value on the `tables` container (`convert_from(decode(password_encrypted,'base64'),'UTF8')` for legacy rows) and keep it in a temp file on the box.
+2. Reset Stalwart. The REST item route takes the **principal e-mail, not the numeric id**, and basic auth only lists — item reads/writes need a webadmin session token (`sessionStorage.webadmin_state.access_token` after logging into the web UI with `authentication.fallback-admin` from `config.toml`):
+   `PATCH /api/principal/<url-encoded-email>` body `[{"action":"set","field":"secrets","value":"<password>"}]` with `Authorization: Bearer <token>`.
+   WebUI equivalent: Directory → Accounts → account → **Authentication** → **+ Add password** → **Save changes** (the second password-looking field is the OTP Auth URL — leave it empty).
+3. Verify: IMAP 993 login, SMTP 587 STARTTLS login, then `POST /api/email/list` and `/send` as that user (200).
+4. Never write the product row by hand — it is re-encrypted on the next save from Settings › Mail.
+
+Submission is rate-limited to **10 senders/60 s per IP** (`smtp.rate-limit-exceeded`); a burst is closed mid-response (`incomplete response`), not a credential error.
 
 ---
 
