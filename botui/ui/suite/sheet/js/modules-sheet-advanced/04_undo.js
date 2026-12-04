@@ -14,8 +14,106 @@
     return window.SheetAPI || null;
   }
 
-  function t(key, fallback) {
-    if (window.SheetI18n && window.SheetI18n.t) return window.SheetI18n.t(key, fallback);
+  // Who is editing: the collaboration identity the server already trusts for
+  // this tab. Undo is per author (#3210), so every recorded entry is stamped.
+  function me() {
+    try {
+      if (window.GBCollab && window.GBCollab.getUser) {
+        const user = window.GBCollab.getUser();
+        if (user && user.id) return String(user.id);
+      }
+    } catch (error) {
+      if (window.gbLogError) window.gbLogError(error, "sheet-undo:me");
+    }
+    return "local";
+  }
+
+  // The shared engine keeps the LWW register per cell, the per-author stacks,
+  // the stable anchors and the offline queue (js/collab-undo.js).
+  function engine() {
+    const shared = window.GBUndoEngine;
+    if (!shared || typeof shared.configure !== "function") return null;
+    const who = me();
+    if (!shared.__sheetBound) {
+      shared.__sheetBound = true;
+      shared.configure({
+        actor: who,
+        app: "sheet",
+        read: readKey,
+        apply: applyKey,
+        persist: persistKey,
+      });
+    } else if (who !== "local" && shared.actor && shared.actor() === "local") {
+      // The collaboration identity arrives after boot; keep every entry under
+      // the real author instead of the placeholder.
+      shared.setActor(who);
+    }
+    return shared;
+  }
+
+  function cellText(key) {
+    const g = grid();
+    const data = g && g.cells ? g.cells.get(key) : null;
+    if (!data) return "";
+    return data.formula || (data.value != null ? String(data.value) : "");
+  }
+
+  function readKey(key) {
+    return cellText(key);
+  }
+
+  let renderPending = false;
+
+  function applyKey(key, value) {
+    const g = grid();
+    if (!g || !g.cells) return;
+    const text = value == null ? "" : String(value);
+    const isFormula = text.charAt(0) === "=";
+    g.cells.set(key, { value: isFormula ? "" : text, formula: isFormula ? text : undefined });
+    const parts = String(key).split(",");
+    const node = g.bodyInner
+      ? g.bodyInner.querySelector('[data-row="' + parts[0] + '"][data-col="' + parts[1] + '"]')
+      : null;
+    if (node) node.textContent = text;
+    // A bulk undo touches many cells: coalesce the repaint into one pass.
+    if (renderPending) return;
+    renderPending = true;
+    setTimeout(function () {
+      renderPending = false;
+      const current = grid();
+      if (!current) return;
+      current.lastRenderedRange = null;
+      if (typeof current.requestRange === "function") current.requestRange();
+    }, 0);
+  }
+
+  function persistKey(key, value) {
+    const a = api();
+    const parts = String(key).split(",");
+    const row = parseInt(parts[0], 10);
+    const col = parseInt(parts[1], 10);
+    if (!a || isNaN(row) || isNaN(col)) return null;
+    const previous = window.__gbSuspendUndo;
+    window.__gbSuspendUndo = true;
+    try {
+      return a.updateCell(colName(col) + (row + 1), value == null ? "" : String(value));
+    } finally {
+      window.__gbSuspendUndo = previous;
+    }
+  }
+
+  // Pop the newest entry that belongs to this author; a peer's entry (should
+  // one ever land in the stack) is left untouched.
+  function popMine(stack) {
+    const who = me();
+    for (let i = stack.length - 1; i >= 0; i--) {
+      if (!stack[i].author || stack[i].author === who) return stack.splice(i, 1)[0];
+    }
+    return null;
+  }
+
+  function t(key, fallback, params) {
+    if (window.SheetI18n && window.SheetI18n.t) return window.SheetI18n.t(key, fallback, params);
     return fallback || key;
   }
 
@@ -85,9 +183,28 @@
   }
 
   function pushEntry(label, oldSnap, newSnap) {
-    undoStack.push({ label: label, old: oldSnap, new: newSnap });
+    const shared = engine();
+    if (shared && !shared.noteBulk(changesOf({ old: oldSnap, new: newSnap }))) return;
+    const entry = { label: label, old: oldSnap, new: newSnap, author: me() };
+    undoStack.push(entry);
     if (undoStack.length > MAX_UNDO) undoStack.shift();
     redoStack = [];
+  }
+
+  // Flatten a snapshot entry into the engine's {key, before, after} contract,
+  // normalising to the same text the adapter reads back (formula wins).
+  function changesOf(entry) {
+    const changes = [];
+    for (const key in entry.new) {
+      const before = entry.old[key];
+      const after = entry.new[key];
+      changes.push({
+        key: key,
+        before: before === null ? "" : (before.formula || before.value || ""),
+        after: after === null ? "" : (after.formula || after.value || ""),
+      });
+    }
+    return changes;
   }
 
   function persistQuietly(snap) {
@@ -120,7 +237,28 @@
       window.__gbSuspendUndo = false;
     },
     undo: function () {
-      const entry = undoStack.pop();
+      const shared = engine();
+      if (shared) {
+        const other = popMine(undoStack);
+        if (!other) return false;
+        const result = shared.undo();
+        if (!result || !result.ok) {
+          // A peer overwrote the cell since our edit: keep their value.
+          showToast(t("collab-undo-skipped",
+            "A collaborator changed this cell — nothing was undone."));
+          updateButtons();
+          return false;
+        }
+        redoStack.push(other);
+        if (result.skipped && result.skipped.length) {
+          showToast(t("collab-undo-partial",
+            "Undid only your own changes: { $count } cell(s) belong to a collaborator.",
+            { count: result.skipped.length }));
+        }
+        updateButtons();
+        return true;
+      }
+      const entry = popMine(undoStack);
       if (!entry) return false;
       redoStack.push(entry);
       applySnapshot(entry.old);
@@ -129,7 +267,22 @@
       return true;
     },
     redo: function () {
-      const entry = redoStack.pop();
+      const shared = engine();
+      if (shared) {
+        const other = popMine(redoStack);
+        if (!other) return false;
+        const result = shared.redo();
+        if (!result || !result.ok) {
+          showToast(t("collab-undo-skipped",
+            "A collaborator changed this cell — nothing was redone."));
+          updateButtons();
+          return false;
+        }
+        undoStack.push(other);
+        updateButtons();
+        return true;
+      }
+      const entry = popMine(redoStack);
       if (!entry) return false;
       undoStack.push(entry);
       applySnapshot(entry.new);
@@ -138,11 +291,22 @@
       return true;
     },
     canUndo: function () {
-      return undoStack.length > 0;
+      return undoStack.some(function (entry) { return !entry.author || entry.author === me(); });
     },
     canRedo: function () {
-      return redoStack.length > 0;
+      return redoStack.some(function (entry) { return !entry.author || entry.author === me(); });
     },
+    // Consumers outside this module: 04a_undo_keys.js (fill + navigation) and
+    // 19_notes.js (stable comment anchors).
+    grid: grid,
+    api: api,
+    colName: colName,
+    snapshot: snapshot,
+    pushEntry: pushEntry,
+    updateButtons: updateButtons,
+    showToast: showToast,
+    me: me,
+    engine: engine,
   };
 
   function updateButtons() {
@@ -186,7 +350,8 @@
         const newSnap = {};
         newSnap[key] = { value: newValue.startsWith("=") ? "" : newValue, formula: newValue.startsWith("=") ? newValue : (before ? before.formula || "" : "") };
         res.then(function (result) {
-          if (result && result.ok === false) return;
+          // A queued (offline) write still happened locally: keep it undoable.
+          if (result && result.ok === false && !result.queued) return;
           pushEntry("Edit", oldSnap, newSnap);
           updateButtons();
         });
@@ -201,6 +366,8 @@
     if (!toast) {
       toast = document.createElement("div");
       toast.id = id;
+      toast.setAttribute("role", "status");
+      toast.setAttribute("aria-live", "polite");
       toast.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--id-danger);color:var(--id-surface-solid);padding:10px 18px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);z-index:var(--z-system);box-shadow:0 4px 12px color-mix(in srgb, var(--id-ink) 30%, transparent);";
       document.body.appendChild(toast);
     }
@@ -210,154 +377,10 @@
     toast.__timer = setTimeout(function () { toast.style.display = "none"; }, 2600);
   }
 
-  function hasValue(r, c) {
-    const d = grid().cells.get(r + "," + c);
-    return !!(d && (d.value || d.formula));
-  }
-
-  function jumpEdge(dr, dc) {
-    const g = grid();
-    if (!g) return;
-    let r = g.selectedRow || 0;
-    let c = g.selectedCol || 0;
-    const startHas = hasValue(r, c);
-    if (dr !== 0) {
-      if (startHas) {
-        while (r + dr >= 0 && r + dr < g.totalRows && hasValue(r + dr, c)) r += dr;
-      } else {
-        while (r + dr >= 0 && r + dr < g.totalRows && !hasValue(r + dr, c)) r += dr;
-      }
-    }
-    if (dc !== 0) {
-      if (startHas) {
-        while (c + dc >= 0 && c + dc < g.totalCols && hasValue(r, c + dc)) c += dc;
-      } else {
-        while (c + dc >= 0 && c + dc < g.totalCols && !hasValue(r, c + dc)) c += dc;
-      }
-    }
-    g.selectCell(r, c);
-  }
-
-  function fillDirection(dr, dc) {
-    const g = grid();
-    if (!g) return;
-    if (g.selectedRow == null || g.selectedCol == null) return;
-    const sel = window.SheetAdvanced && window.SheetAdvanced.getSelection ? window.SheetAdvanced.getSelection() : null;
-    const r1 = sel ? sel.startRow : g.selectedRow;
-    const c1 = sel ? sel.startCol : g.selectedCol;
-    const r2 = sel ? sel.endRow : g.selectedRow;
-    const c2 = sel ? sel.endCol : g.selectedCol;
-    window.__gbSuspendUndo = true;
-    const keys = [];
-    const updates = [];
-    const rangeKeys = [];
-    for (let r = r1; r <= r2; r++) {
-      for (let c = c1; c <= c2; c++) {
-        rangeKeys.push(r + "," + c);
-      }
-    }
-    const beforeSnapshot = snapshot(rangeKeys);
-    for (let r = r1; r <= r2; r++) {
-      for (let c = c1; c <= c2; c++) {
-        const srcR = r - dr;
-        const srcC = c - dc;
-        if (srcR < 0 || srcC < 0) continue;
-        const src = g.cells.get(srcR + "," + srcC);
-        if (!src) continue;
-        const val = src.formula || (src.value != null ? src.value : "");
-        g.cells.set(r + "," + c, src.formula ? { value: "", formula: src.formula } : { value: src.value != null ? src.value : "" });
-        keys.push(r + "," + c);
-        updates.push(api().updateCell(colName(c) + (r + 1), val));
-      }
-    }
-    Promise.all(updates).then(function () {
-      window.__gbSuspendUndo = false;
-      const s = {};
-      keys.forEach(function (k) {
-        const d = g.cells.get(k);
-        s[k] = d ? { value: d.value != null ? String(d.value) : "", formula: d.formula || "" } : null;
-      });
-      pushEntry(dr !== 0 ? "Fill Down" : "Fill Right", beforeSnapshot, s);
-      g.lastRenderedRange = null;
-      g.requestRange();
-      updateButtons();
-    });
-  }
-
-  function onKeyDown(e) {
-    const g = grid();
-    if (!g) return;
-    if (g.editingCell != null) return;
-    const t = e.target;
-    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
-    const mod = e.ctrlKey || e.metaKey;
-
-    if (mod && e.key.toLowerCase() === "z") {
-      e.preventDefault();
-      if (e.shiftKey) window.SheetUndo.redo();
-      else window.SheetUndo.undo();
-      return;
-    }
-    if (mod && e.key.toLowerCase() === "y") {
-      e.preventDefault();
-      window.SheetUndo.redo();
-      return;
-    }
-    if (mod && e.key.toLowerCase() === "a") {
-      e.preventDefault();
-      const sel = {
-        startRow: 0, startCol: 0, endRow: g.totalRows - 1, endCol: g.totalCols - 1,
-      };
-      if (window.SheetAdvanced && window.SheetAdvanced.setRange) {
-        window.SheetAdvanced.setRange(0, 0, g.totalRows - 1, g.totalCols - 1);
-      }
-      g.selectCell(0, 0);
-      return;
-    }
-    if (mod && e.key.toLowerCase() === "d") {
-      e.preventDefault();
-      fillDirection(1, 0);
-      return;
-    }
-    if (mod && e.key.toLowerCase() === "r") {
-      e.preventDefault();
-      fillDirection(0, 1);
-      return;
-    }
-    if (mod && e.key === "ArrowDown" && !e.shiftKey) { e.preventDefault(); jumpEdge(1, 0); return; }
-    if (mod && e.key === "ArrowUp" && !e.shiftKey) { e.preventDefault(); jumpEdge(-1, 0); return; }
-    if (mod && e.key === "ArrowRight" && !e.shiftKey) { e.preventDefault(); jumpEdge(0, 1); return; }
-    if (mod && e.key === "ArrowLeft" && !e.shiftKey) { e.preventDefault(); jumpEdge(0, -1); return; }
-    if (mod && e.key === "Home") {
-      e.preventDefault();
-      g.selectCell(g.selectedRow, 0);
-      return;
-    }
-    if (mod && e.key === "End") {
-      e.preventDefault();
-      g.selectCell(g.selectedRow, g.totalCols - 1);
-      return;
-    }
-    if (mod && e.key === "PageUp") {
-      e.preventDefault();
-      g.selectCell(Math.max(0, g.selectedRow - 40), g.selectedCol);
-      return;
-    }
-    if (mod && e.key === "PageDown") {
-      e.preventDefault();
-      g.selectCell(Math.min(g.totalRows - 1, g.selectedRow + 40), g.selectedCol);
-      return;
-    }
-  }
-
   function wire() {
     if (!api()) {
       setTimeout(wire, 100);
       return;
-    }
-    if (!document.__saUndoBound) {
-      document.__saUndoBound = true;
-      document.addEventListener("keydown", onKeyDown, true);
     }
     wrapUpdateCell();
     const ub = document.getElementById("undoBtn");

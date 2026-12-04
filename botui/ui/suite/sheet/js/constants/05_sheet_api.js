@@ -28,6 +28,7 @@
     updateCell: function (ref, value, ctx) {
       const p = parseCellRef(ref);
       if (!p) return Promise.resolve(null);
+      const key = p.row + "," + p.col;
       return fetch("/api/sheet/cell", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -39,13 +40,21 @@
           value: value
         })
       }).then(function (r) {
-        if (r.ok) return r.json();  
+        if (r.ok) return r.json();
         return r.json().then(function (body) {
           const out = { ok: false };
           if (body && typeof body.error === "string") out.error = body.error;
           return out;
         }).catch(function () { return { ok: false }; });
-      }).catch(function () { return null; });
+      }).catch(function () {
+        // Offline: keep the edit instead of swallowing it. The queue replays on
+        // reconnect and rebases local intent above this browser's last clock.
+        if (window.GBUndoEngine && typeof window.GBUndoEngine.enqueue === "function") {
+          window.GBUndoEngine.setOnline(false);
+          window.GBUndoEngine.enqueue(key, value == null ? "" : String(value));
+        }
+        return { ok: false, queued: true };
+      });
     },
 
     evaluateFormula: function (formula, ctx) {

@@ -255,8 +255,25 @@
         return "/api/sheet/" + encodeURIComponent(docId) + "/ops?since=" + since;
       },
       opSeqOf: function (op) { return op.seq; },
-      onConnect: function () {},
+      onConnect: function () {
+        var shared = window.GBUndoEngine;
+        if (shared && typeof shared.flush === "function") {
+          shared.setOnline(true);
+          shared.flush().then(function (result) {
+            if (!result || !result.synced) return;
+            var toast = window.SheetUndo && window.SheetUndo.showToast;
+            if (toast) {
+              toast((window.SheetI18n && window.SheetI18n.t
+                ? window.SheetI18n.t("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: result.synced })
+                : "Back online — offline edits merged"));
+            }
+          }).catch(function () {});
+        }
+      },
       onDisconnect: function () {
+        if (window.GBUndoEngine && typeof window.GBUndoEngine.setOnline === "function") {
+          window.GBUndoEngine.setOnline(false);
+        }
         if (window.SheetPresence) window.SheetPresence.clearAll();
       },
       onMessage: function (msg) {
@@ -298,6 +315,15 @@
         const existing = grid.cells.get(key) || {};
         const incoming = msg.content === null || msg.content === undefined ? "" : String(msg.content);
         grid.cells.set(key, Object.assign({}, existing, { value: incoming }));
+        // A peer op wins the cell register: the caller's undo must refuse to
+        // revert it (#3210, mirrors botsheet/src/collaboration/undo.rs).
+        if (window.GBUndoEngine && typeof window.GBUndoEngine.observeRemote === "function") {
+          window.GBUndoEngine.observeRemote(key, {
+            actor: msg.user_id || msg.user_name || "peer",
+            clock: msg.seq,
+            value: incoming
+          });
+        }
         if (grid.lastRenderedRange) {
           const parts = String(grid.lastRenderedRange).split("|")[0].split(":");
           const start = parseInt(parts[0], 10), end = parseInt(parts[1], 10);

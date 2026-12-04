@@ -83,6 +83,7 @@ require("./webtest-office-fidelity/97_browser_toolbar_resolve");
 require("./webtest-office-fidelity/98_integrations_connections_guards");
 require("./webtest-office-fidelity/99_monitoring_partials_route");
 require("./webtest-office-fidelity/100_tour_app_scope");
+require("./webtest-office-fidelity/101_office_per_user_undo");
 require("./webtest-office-fidelity/30_coverage");
 
 harness.finish();

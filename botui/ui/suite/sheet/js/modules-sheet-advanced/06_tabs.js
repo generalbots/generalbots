@@ -115,8 +115,22 @@
     rehydrateGrid();
   }
 
+  // Worksheet add/delete is a structural edit: stable comment anchors on the
+  // following worksheets shift, and anchors on a deleted sheet are orphaned
+  // (#3210, mirrors botsheet/src/collaboration/anchors.rs).
+  function shiftAnchors(kind, index) {
+    const shared = window.GBUndoEngine;
+    if (!shared || typeof shared[kind] !== "function") return;
+    shared[kind](index);
+    const id = window.__LOADED_SHEET && window.__LOADED_SHEET.id;
+    if (id && typeof shared.saveAnchors === "function") shared.saveAnchors(id);
+  }
+
   function addWorksheetClient() {
+    const before = (window.__LOADED_SHEET && window.__LOADED_SHEET.worksheets)
+      ? window.__LOADED_SHEET.worksheets.length : 0;
     api().addWorksheet().then(function () {
+      shiftAnchors("insertSpace", before);
       reloadSheetAfterMutation().then(function () {
         const sheet = window.__LOADED_SHEET;
         if (sheet) switchWorksheetClient(sheet.worksheets.length - 1);
@@ -129,6 +143,7 @@
     if (!sheet || !sheet.worksheets || sheet.worksheets.length <= 1) return;
     if (!(window.GBModal||{confirm:confirm}).confirm(t("sheet-tab-confirm-delete", "Delete worksheet {name}?", { name: sheet.worksheets[i].name }))) return;
     api().deleteWorksheet(i).then(function () {
+      shiftAnchors("deleteSpace", i);
       reloadSheetAfterMutation().then(function (fresh) {
         const current = fresh || window.__LOADED_SHEET;
         if (!current || !current.worksheets || !current.worksheets.length) return;

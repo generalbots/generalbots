@@ -5,6 +5,87 @@
   var MAX = 100;
   var applying = false;
 
+  // Per-author undo (#3210): entries are stamped with the collaboration
+  // identity, and an undo only proceeds while the element still shows the
+  // style/value this author set — a peer's newer edit is never reverted.
+  function me() {
+    try {
+      if (window.GBCollab && window.GBCollab.getUser) {
+        var user = window.GBCollab.getUser();
+        if (user && user.id) return String(user.id);
+      }
+    } catch (error) {
+      if (window.gbLogError) window.gbLogError(error, "slides-undo:me");
+    }
+    return "local";
+  }
+
+  function popMine(stack) {
+    var who = me();
+    for (var i = stack.length - 1; i >= 0; i--) {
+      if (!stack[i].author || stack[i].author === who) return stack.splice(i, 1)[0];
+    }
+    return null;
+  }
+
+  function norm(value) {
+    if (value === null || value === undefined) return "";
+    var text = String(value).trim();
+    if (/^rgba?\(/i.test(text) || /^#[0-9a-f]{3,8}$/i.test(text)) return rgbToHex(text).toLowerCase();
+    return text;
+  }
+
+  function sameStyle(actual, expected) {
+    var keys = Object.keys(expected || {});
+    for (var i = 0; i < keys.length; i++) {
+      if (norm((actual || {})[keys[i]]) !== norm(expected[keys[i]])) return false;
+    }
+    return true;
+  }
+
+  /** True while the element still shows exactly what this author last set. */
+  function stillMine(action, expected) {
+    var el = findElement(action.elementId);
+    if (!el) return false;
+    return sameStyle(readStyle(el, Object.keys(expected || {})), expected);
+  }
+
+  function slidesEngine() {
+    var engine = window.GBUndoEngine;
+    if (!engine || typeof engine.configure !== "function" || typeof engine.enqueue !== "function") return null;
+    var who = me();
+    if (who !== "local" && typeof engine.actor === "function" && engine.actor() === "local") {
+      engine.setActor(who);
+    }
+    engine.configure({
+      actor: who,
+      app: "slides",
+      persist: function (key, value) {
+        var parts = String(key).split(":");
+        var style = {};
+        try { style = JSON.parse(value); } catch (_) { return null; }
+        return fetch("/api/slides/element/update", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            presentation_id: getDeckId(),
+            slide_index: parseInt(parts[0], 10) || 0,
+            element_id: parts.slice(1, -1).join(":"),
+            style: style
+          })
+        }).then(function (r) { return r.ok ? true : Promise.reject(new Error("slides persist " + r.status)); });
+      }
+    });
+    return engine;
+  }
+
+  function queueStyle(elementId, slideIndex, style) {
+    var engine = slidesEngine();
+    if (!engine) return;
+    engine.enqueue(slideIndex + ":" + elementId + ":style", JSON.stringify(style || {}));
+    engine.setOnline(false);
+  }
+
   function getDeckId() {
     return (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "current";
   }
@@ -31,6 +112,8 @@
   }
   function push(action) {
     if (applying || !action) return;
+    if (!action.author) action.author = me();
+    if (action.author !== me()) return;
     undoStack.push(action);
     if (undoStack.length > MAX) undoStack.shift();
     redoStack.length = 0;
@@ -81,10 +164,11 @@
       })
     }).catch(function (err) {
       console.warn("[slides-undo] failed to persist style update", err);
+      queueStyle(el.dataset.id, getSlideIndex(), style);
       if (window.GBToasts && window.GBToasts.show) {
         window.GBToasts.show(
           typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
-          typeof gbT === "function" ? gbT("slides-undo-save-style-failed", "Could not save style change") : "Could not save style change",
+          typeof gbT === "function" ? gbT("collab-offline-queued", "Offline — the change will sync when you reconnect") : "Offline — the change will sync when you reconnect",
           "warning"
         );
       }
@@ -157,11 +241,28 @@
     return payload;
   }
 
-  async function applyStyleAction(action) {
+  async function applyStyleAction(action, expected) {
     var el = findElement(action.elementId);
-    if (!el) return;
+    if (!el) return false;
+    // Guard: another author already changed this element — keep their value.
+    if (expected && !stillMine(action, expected)) {
+      notifySkipped();
+      return false;
+    }
     applyLocalStyle(el, action.style);
     await persistStyle(el, action.style);
+    return true;
+  }
+
+  function notifySkipped() {
+    if (!(window.GBToasts && window.GBToasts.show)) return;
+    window.GBToasts.show(
+      typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
+      typeof gbT === "function"
+        ? gbT("collab-undo-skipped", "A collaborator changed this element — nothing was undone.")
+        : "A collaborator changed this element — nothing was undone.",
+      "warning"
+    );
   }
   async function applyDeleteAction(action) {
     var el = findElement(action.elementId);
@@ -215,13 +316,15 @@
   }
 
   async function doUndo() {
-    if (applying || undoStack.length === 0) return;
-    var action = undoStack.pop();
+    if (applying) return;
+    var action = popMine(undoStack);
+    if (!action) return;
     applying = true;
     try {
       if (action.type === "style") {
-        await applyStyleAction({ elementId: action.elementId, style: action.before });
-        redoStack.push(action);
+        var applied = await applyStyleAction(
+          { elementId: action.elementId, style: action.before }, action.after);
+        if (applied) redoStack.push(action);
       } else if (action.type === "delete") {
         await applyRestoreAction(action);
         redoStack.push(action);
@@ -232,13 +335,15 @@
     }
   }
   async function doRedo() {
-    if (applying || redoStack.length === 0) return;
-    var action = redoStack.pop();
+    if (applying) return;
+    var action = popMine(redoStack);
+    if (!action) return;
     applying = true;
     try {
       if (action.type === "style") {
-        await applyStyleAction({ elementId: action.elementId, style: action.after });
-        undoStack.push(action);
+        var applied = await applyStyleAction(
+          { elementId: action.elementId, style: action.after }, action.before);
+        if (applied) undoStack.push(action);
       } else if (action.type === "delete") {
         await applyDeleteAction(action);
         undoStack.push(action);

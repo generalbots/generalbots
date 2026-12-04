@@ -282,7 +282,20 @@ function initCollab() {
     app: "slides",
     docId: getSlidesPresentationId(),
     collaboratorsEl: document.getElementById("collaborators"),
-    onConnect: function () {},
+    onConnect: function () {
+      if (!window.GBUndoEngine || typeof window.GBUndoEngine.flush !== "function") return;
+      window.GBUndoEngine.setOnline(true);
+      window.GBUndoEngine.flush().then(function (result) {
+        if (!result || !result.synced || !(window.GBToasts && window.GBToasts.show)) return;
+        window.GBToasts.show(
+          typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
+          typeof gbT === "function"
+            ? gbT("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: result.synced })
+            : "Back online — offline edits merged",
+          "success"
+        );
+      }).catch(function () {});
+    },
     onDisconnect: function () {
       if (window.SlidesPresence) window.SlidesPresence.clearAll();
     },
