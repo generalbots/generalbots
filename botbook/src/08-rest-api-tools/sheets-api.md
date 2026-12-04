@@ -19,6 +19,24 @@ installation (`botserver/src/sheet/user_middleware.rs:23-52`).
 > lend their methods to the path above, so the generated page shows `GET` next
 > to paths that only accept `POST`. The table in `routes.rs` is authoritative.
 
+## Table of Contents
+
+- [Route families](#route-families)
+- [Addressing](#addressing)
+- [Document payloads](#document-payloads)
+- [Windows and the oplog](#windows-and-the-oplog)
+- [Cells](#cells)
+- [Structure and data operations](#structure-and-data-operations)
+- [Comments and notes](#comments-and-notes)
+- [Protection](#protection)
+- [Named ranges, array formulas and external links](#named-ranges-array-formulas-and-external-links)
+- [Import, export and print](#import-export-and-print)
+- [AI](#ai)
+- [Other data verbs](#other-data-verbs)
+- [Collaboration](#collaboration)
+- [Errors](#errors)
+- [See Also](#see-also)
+
 ## Route families
 
 | Family | Routes |

@@ -32,4 +32,4 @@ Photos is a **preview** application. Turn on the **Preview** switch in the left 
 
 - [Explorer](./drive.md) - Where the files live
 - [Canvas](./canvas.md) - Creative surface
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

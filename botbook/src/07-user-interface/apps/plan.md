@@ -37,4 +37,4 @@ Plan is a **preview** application. Turn on the **Preview** switch in the left si
 
 - [Goals](./goals.md) - OKR tracking
 - [Project](./project.md) - Phases and deliverables
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

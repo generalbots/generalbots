@@ -14,6 +14,24 @@ all mounted together by the `compliance` feature
 | Dashboard fragments, scan, export | `botcompliance/src/dashboard/mod.rs:36-45` (7 routes) |
 | Server-rendered pages | `botcompliance/src/ui/handle_compliance_framework_page.rs:230-235` |
 
+## Table of Contents
+
+- [Generated reference](#generated-reference)
+- [Access and tenant scope](#access-and-tenant-scope)
+- [Checks — `/api/compliance/checks`](#checks-apicompliancechecks)
+- [Issues — `/api/compliance/issues`](#issues-apicomplianceissues)
+- [Audit trail — `/api/compliance/audit` and `/audit-log`](#audit-trail-apicomplianceaudit-and-audit-log)
+- [Training — `/api/compliance/training`](#training-apicompliancetraining)
+- [Risks — `/api/compliance/risks`](#risks-apicompliancerisks)
+- [Report — `/api/compliance/report`](#report-apicompliancereport)
+- [Evidence — `/api/compliance/evidence`](#evidence-apicomplianceevidence)
+- [Frameworks, controls and coverage](#frameworks-controls-and-coverage)
+- [Dashboard fragments, scan and export](#dashboard-fragments-scan-and-export)
+- [Status vocabularies do not agree](#status-vocabularies-do-not-agree)
+- [What the Compliance app calls](#what-the-compliance-app-calls)
+- [Not present](#not-present)
+- [See also](#see-also)
+
 ## Generated reference
 
 [api-compliance](./generated/api-compliance.md) has 61 rows for the 21 route

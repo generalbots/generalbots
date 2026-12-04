@@ -8,6 +8,30 @@ This comprehensive comparison helps organizations evaluate General Bots against 
 
 <img src="../assets/platform-comparison-summary.svg" alt="Platform Comparison Summary" style="max-height: 450px; width: 100%; object-fit: contain;">
 
+## Table of Contents
+
+- [Executive Summary](#executive-summary)
+- [Complete Platform Comparison](#complete-platform-comparison)
+  - [Deployment & Licensing](#deployment-licensing)
+  - [Productivity Suite](#productivity-suite)
+  - [AI & Intelligence](#ai-intelligence)
+  - [Automation & Integration](#automation-integration)
+  - [Multi-Channel Communication](#multi-channel-communication)
+  - [Developer Experience](#developer-experience)
+  - [Security & Compliance](#security-compliance)
+  - [Agent Platforms (2026)](#agent-platforms-2026)
+- [Cost Analysis (100 Users, Annual)](#cost-analysis-100-users-annual)
+- [Feature Availability by Use Case](#feature-availability-by-use-case)
+  - [Customer Service Bot](#customer-service-bot)
+  - [Internal Automation](#internal-automation)
+  - [Team Collaboration](#team-collaboration)
+- [Migration Complexity](#migration-complexity)
+- [Decision Matrix](#decision-matrix)
+  - [Choose General Bots when you need:](#choose-general-bots-when-you-need)
+  - [Consider alternatives when:](#consider-alternatives-when)
+- [Summary](#summary)
+- [See Also](#see-also)
+
 ## Executive Summary
 
 General Bots uniquely combines self-hosted deployment, open source licensing, native AI integration, and powerful BASIC scripting—capabilities that typically require multiple expensive subscriptions across competing platforms.

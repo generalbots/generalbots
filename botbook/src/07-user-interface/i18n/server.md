@@ -219,6 +219,6 @@ demand.
 
 ## See also
 
-- [Localization (i18n)](./README.md) — catalogue layout and the Fluent subset
+- [Localization (i18n)](./) — catalogue layout and the Fluent subset
 - [i18n Client Runtime](./client.md) — what consumes these endpoints
 - [i18n API](../../08-rest-api-tools/i18n-api.md) — the HTTP reference

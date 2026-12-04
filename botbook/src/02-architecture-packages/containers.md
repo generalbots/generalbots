@@ -7,6 +7,25 @@ bootstrap code calls `incus` directly
 
 > ⚠️ All container commands run on the **host**, not inside a container.
 
+## Table of Contents
+
+- [Prerequisites](#prerequisites)
+- [Automatic setup](#automatic-setup)
+- [Default install set](#default-install-set)
+- [Run contract of a container](#run-contract-of-a-container)
+- [Generated reverse-proxy configuration](#generated-reverse-proxy-configuration)
+  - [Mail administration UI](#mail-administration-ui)
+- [Naming and mounts](#naming-and-mounts)
+- [Common operations](#common-operations)
+- [Limits and snapshots](#limits-and-snapshots)
+- [Troubleshooting](#troubleshooting)
+- [Runtime rules the build enforces](#runtime-rules-the-build-enforces)
+- [Generated DNS configuration](#generated-dns-configuration)
+- [Generated LiveKit configuration](#generated-livekit-configuration)
+- [Migration](#migration)
+- ["Brother mode"](#brother-mode)
+- [See also](#see-also)
+
 ## Prerequisites
 
 ```bash
@@ -357,3 +376,9 @@ incus config device add default incus-sock proxy \
 - [Installation](../01-getting-started/installation.md)
 - [Docker Deployment](./docker-deployment.md) — experimental, no Dockerfile
 - [Infrastructure Design](./infrastructure.md)
+
+## Related
+
+- [Installation](../01-getting-started/installation.md) — the supported install path
+- [Production readiness](../10-configuration-deployment/production-readiness.md) — hardening the containers
+- [Building from source](./building.md) — producing the binary the container runs

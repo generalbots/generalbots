@@ -2,6 +2,26 @@
 
 The IT Helpdesk template provides a complete IT support ticketing system that helps users report problems, track ticket status, and get help with common technical issues.
 
+## Table of Contents
+
+- [Topic: IT Support & Ticket Management](#topic-it-support-ticket-management)
+- [The Code](#the-code)
+- [Sample Dialogs](#sample-dialogs)
+  - [Dialog 1: Creating a Support Ticket](#dialog-1-creating-a-support-ticket)
+  - [Dialog 2: Password Reset](#dialog-2-password-reset)
+  - [Dialog 3: Check Ticket Status](#dialog-3-check-ticket-status)
+  - [Dialog 4: Critical System Issue](#dialog-4-critical-system-issue)
+- [Keywords Used](#keywords-used)
+- [Template Structure](#template-structure)
+- [Create Ticket Tool: create-ticket.bas](#create-ticket-tool-create-ticketbas)
+- [My Tickets Tool: my-tickets.bas](#my-tickets-tool-my-ticketsbas)
+- [Customization Ideas](#customization-ideas)
+  - [Add Knowledge Base Self-Service](#add-knowledge-base-self-service)
+  - [Add Asset Tracking](#add-asset-tracking)
+  - [Add Escalation Rules](#add-escalation-rules)
+  - [Add Satisfaction Survey](#add-satisfaction-survey)
+- [Priority Matrix](#priority-matrix)
+
 ## Topic: IT Support & Ticket Management
 
 This template is perfect for:

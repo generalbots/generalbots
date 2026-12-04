@@ -41,7 +41,7 @@ See also [Knowledge Base](../../03-knowledge-ai/knowledge-base.md) for collectio
 |----------|-------------|
 | [Write Your First Dialog](./write-first-dialog.md) | Create a simple conversation script |
 
-For the full picture, continue with [BASIC Scripting](../../04-basic-scripting/README.md), which documents every keyword.
+For the full picture, continue with [BASIC Scripting](../../04-basic-scripting/), which documents every keyword.
 
 ---
 
@@ -51,7 +51,7 @@ For the full picture, continue with [BASIC Scripting](../../04-basic-scripting/R
 |----------|-------------|
 | [Connect WhatsApp](./connect-whatsapp.md) | Set up the WhatsApp Business integration |
 
-For the other channels, see [Channels](../../06-channels/README.md).
+For the other channels, see [Channels](../../06-channels/).
 
 ---
 
@@ -90,7 +90,7 @@ Desktop applications also carry their own shortcuts — see
 
 - The **Chat** application can answer questions about the Suite itself.
 - Configuration and deployment questions are covered in
-  [Configuration and Deployment](../../10-configuration-deployment/README.md).
+  [Configuration and Deployment](../../10-configuration-deployment/).
 - Bugs and feature requests are covered by
   [Instructions for Logging Issues](../../12-ecosystem-reference/contributing-guidelines.md).
 

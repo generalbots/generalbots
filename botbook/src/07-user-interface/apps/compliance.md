@@ -165,5 +165,5 @@ Compliance is an ISO 27001 information security compliance management system wit
 
 - [Tools](tools.md) — Security dashboard
 - [Admin](admin.md) — System administration
-- [Compliance API](compliance-api.md) — Compliance REST API
+- [Compliance API](../../08-rest-api-tools/compliance-api.md) — Compliance REST API
 - [RBAC Overview](../../09-security/rbac-overview.md) — Role-based access control

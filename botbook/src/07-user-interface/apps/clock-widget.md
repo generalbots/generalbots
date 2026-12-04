@@ -30,4 +30,4 @@ Widgets are excluded from the start menu, so the Clock does not appear in the ap
 
 - [Desktop](./desktop.md) - The shell widgets live on
 - [Timer](./timer.md) - Countdown timer
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

@@ -164,7 +164,7 @@ The interface works on all modern browsers including Chrome 90+, Firefox 88+, Sa
 ## See Also
 
 - [Console Mode](./console-mode.md) - Terminal interface
-- [Chapter 6: BASIC](../04-basic-scripting/README.md) - Dialog scripting
+- [Chapter 6: BASIC](../04-basic-scripting/) - Dialog scripting
 
 ## Next Step
 

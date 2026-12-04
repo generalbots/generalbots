@@ -6,6 +6,19 @@
 
 Docs is the suite's collaborative document editor: rich text, comments, tracked changes and citation support, with AI assistance.
 
+## Table of Contents
+
+- [What the shipped editor exposes](#what-the-shipped-editor-exposes)
+  - [Editing](#editing)
+  - [Structure and content](#structure-and-content)
+  - [Collaboration](#collaboration)
+  - [Sharing](#sharing)
+  - [References and AI](#references-and-ai)
+- [What changed in this page](#what-changed-in-this-page)
+- [Opening it](#opening-it)
+- [When to use something else](#when-to-use-something-else)
+- [See Also](#see-also)
+
 ## What the shipped editor exposes
 
 Verified from the app's own toolbar and module layout (`botui/ui/suite/docs/`).
@@ -109,4 +122,4 @@ Docs is a **preview** application and is additionally gated behind Preview mode 
 - [Slides](./slides.md) - Presentations (in test)
 - [Office fidelity contract](./office-fidelity.md) - What a save preserves in DOCX/PPTX/XLSX
 - [Explorer](./drive.md) - Where documents are stored
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

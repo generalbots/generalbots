@@ -75,3 +75,14 @@ To enable sharding in your deployment:
 4. Configure load balancer routing rules
 
 See [Sharding Architecture](./sharding.md) for detailed setup instructions.
+
+## More pages in this chapter
+
+- [Beginner's Guide: Buying Your First SBC](./buying-guide.md)
+- [Mobile Deployment - Android & HarmonyOS](./mobile.md)
+
+## Related
+
+- [Configuration and deployment](../10-configuration-deployment/) — the settings that follow a sizing decision
+- [Service-level objectives](./slo.md) — what the hardware has to sustain
+- [Scaling and load balancing](../02-architecture-packages/scaling.md) — the application-level counterpart

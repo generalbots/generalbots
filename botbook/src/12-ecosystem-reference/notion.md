@@ -410,7 +410,7 @@ Keep templates as scripts since BASIC templates are more powerful than Notion's 
 
 ## See Also
 
-- [Knowledge Base](../03-knowledge-ai/README.md) - KB configuration
+- [Knowledge Base](../03-knowledge-ai/) - KB configuration
 - [Projects](../03-knowledge-ai/projects.md) - Project management
 - [Template Variables](../04-basic-scripting/template-variables.md) - Dynamic content
 - [Platform Comparison](./comparison-matrix.md) - Full feature comparison

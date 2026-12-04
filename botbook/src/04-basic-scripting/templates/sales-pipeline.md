@@ -2,6 +2,29 @@
 
 The sales pipeline template provides a complete CRM (Customer Relationship Management) system for managing deals, tracking opportunities through sales stages, and generating revenue forecasts.
 
+## Table of Contents
+
+- [Topic: Sales Pipeline & Deal Management](#topic-sales-pipeline-deal-management)
+- [The Code](#the-code)
+- [Sample Dialogs](#sample-dialogs)
+  - [Dialog 1: Creating a New Deal](#dialog-1-creating-a-new-deal)
+  - [Dialog 2: Viewing Pipeline](#dialog-2-viewing-pipeline)
+  - [Dialog 3: Update Deal Stage](#dialog-3-update-deal-stage)
+  - [Dialog 4: Revenue Forecast](#dialog-4-revenue-forecast)
+- [Keywords Used](#keywords-used)
+- [Pipeline Stages](#pipeline-stages)
+- [Department Filtering](#department-filtering)
+- [Template Structure](#template-structure)
+- [Create Deal Tool: create-deal.bas](#create-deal-tool-create-dealbas)
+- [Update Stage Tool: update-stage.bas](#update-stage-tool-update-stagebas)
+- [Forecast Revenue Tool: forecast-revenue.bas](#forecast-revenue-tool-forecast-revenuebas)
+- [Customization Ideas](#customization-ideas)
+  - [Add Deal Scoring](#add-deal-scoring)
+  - [Add Activity Tracking](#add-activity-tracking)
+  - [Add Win/Loss Analysis](#add-winloss-analysis)
+  - [Add Email Integration](#add-email-integration)
+- [Best Practices](#best-practices)
+
 ## Topic: Sales Pipeline & Deal Management
 
 This template is perfect for:

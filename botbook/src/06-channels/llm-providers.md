@@ -2,6 +2,51 @@
 
 General Bots supports multiple Large Language Model (LLM) providers, both cloud-based services and local deployments. This guide helps you choose the right provider for your use case.
 
+## Table of Contents
+
+- [Overview](#overview)
+- [Cloud Providers](#cloud-providers)
+  - [OpenAI (GPT Series)](#openai-gpt-series)
+  - [Anthropic (Claude Series)](#anthropic-claude-series)
+  - [Google (Gemini & Vertex AI)](#google-gemini-vertex-ai)
+  - [xAI (Grok Series)](#xai-grok-series)
+  - [Groq](#groq)
+  - [Mistral AI](#mistral-ai)
+  - [DeepSeek](#deepseek)
+  - [Amazon Bedrock](#amazon-bedrock)
+  - [Azure OpenAI](#azure-openai)
+  - [Cerebras](#cerebras)
+- [The OpenAI-Compatible Tier](#the-openai-compatible-tier)
+  - [`llm-provider` values that exist in code](#llm-provider-values-that-exist-in-code)
+  - [Reference pricing and behaviour](#reference-pricing-and-behaviour)
+  - [Operating caps](#operating-caps)
+  - [Token ceilings](#token-ceilings)
+  - [Streaming](#streaming)
+  - [Open-weight model handlers](#open-weight-model-handlers)
+  - [Zhipu AI (GLM)](#zhipu-ai-glm)
+- [Local Models](#local-models)
+  - [Setting Up Local LLM](#setting-up-local-llm)
+  - [Recommended Local Models](#recommended-local-models)
+  - [Model Download URLs](#model-download-urls)
+  - [Embedding Models](#embedding-models)
+- [Hybrid Configuration](#hybrid-configuration)
+- [Model Selection Guide](#model-selection-guide)
+  - [By Use Case](#by-use-case)
+  - [By Budget](#by-budget)
+- [Configuration Reference](#configuration-reference)
+  - [config.csv Parameters](#configcsv-parameters)
+  - [API Keys](#api-keys)
+- [Security Considerations](#security-considerations)
+- [Performance Optimization](#performance-optimization)
+  - [Caching](#caching)
+  - [Batching](#batching)
+  - [Context Management](#context-management)
+- [Troubleshooting](#troubleshooting)
+  - [Common Issues](#common-issues)
+  - [Logging](#logging)
+- [Model Comparison](#model-comparison)
+- [Next Steps](#next-steps)
+
 ## Overview
 
 LLMs are the intelligence behind General Bots' conversational capabilities. You can configure:
@@ -99,7 +144,7 @@ llm-key,~/.vertex.json
 *Note: The bots will handle the Google OAuth2 JWT authentication internally if you provide the path or the raw JSON to a Service Account.*
 
 **Strengths:**
-- Largest context window (2M tokens)
+- Large context window (the exact size is model-dependent)
 - Native multimodal (text, image, video, audio)
 - Vertex AI support enables enterprise VPC/IAM integration
 
@@ -150,14 +195,14 @@ llm-model,llama-4-scout
 ```
 
 **Strengths:**
-- Fastest inference speeds (500+ tokens/sec)
+- Low-latency inference; the host's operating caps and per-request token ceiling live in `botllm::provider_catalog`
 - Competitive pricing
 - Open-source models
 - Great for real-time applications
 
 **Considerations:**
 - Rate limits on free tier
-- Models may be less capable than GPT-5/Claude
+- The reference model is `llama-4-scout`; the catalog row decides the token ceiling
 
 ### Mistral AI
 
@@ -205,9 +250,9 @@ llm-server-url,https://api.deepseek.com
 ```
 
 **Strengths:**
-- Extremely cost-effective
+- Low list price per million tokens (see the reference pricing table)
 - Strong reasoning (R1 model)
-- Rivals proprietary leaders in performance
+- Open-weight versions can be self-hosted
 - Open-weight versions available (MIT/Apache 2.0)
 
 **Considerations:**
@@ -237,12 +282,12 @@ llm-key,YOUR_BEDROCK_API_KEY
 
 **Strengths:**
 - Native AWS integration
-- Enterprise-grade security
+- Hosted through the Azure OpenAI-compatible endpoint (`azure-gpt5`)
 - Multiple model families in one API
 
 ### Azure OpenAI
 
-Enterprise-grade deployment of OpenAI models hosted on Microsoft Azure.
+OpenAI models reached through Microsoft Azure (`azure-gpt5` in `botllm::provider_catalog`).
 
 | Model | Best For |
 |-------|----------|
@@ -304,8 +349,8 @@ pricing.
 |---|---|---|
 | `openai` | `api.openai.com` | the generic OpenAI-compatible client |
 | `deepinfra` | `api.deepinfra.com` | cheapest of the tier |
-| `cerebras` | `api.cerebras.ai` | fastest; tightest quota |
-| `fireworks` | `api.fireworks.ai` | 99.95% SLA |
+| `cerebras` | `api.cerebras.ai` | lowest operating caps in the tier |
+| `fireworks` | `api.fireworks.ai` | reference pricing, 16 384-token output ceiling |
 | `together` | `api.together.xyz` | flat per-token pricing |
 | `openrouter` | `openrouter.ai` | gateway, carries a routing fee |
 | `requesty` | `router.requesty.ai` | gateway, BYOK included |
@@ -382,7 +427,7 @@ split across two SSE chunks, which otherwise puts `<thi` into the chat.
 
 ### Zhipu AI (GLM)
 
-High-capability bilingual models (English/Chinese) directly competing with state-of-the-art global models.
+Bilingual (English/Chinese) models available through an OpenAI-compatible host.
 
 | Model | Context | Best For | Speed |
 |-------|---------|----------|-------|
@@ -508,12 +553,12 @@ embedding-model,bge-small-en-v1.5
 | Customer support | Claude Sonnet 4.5 | Best at following guidelines |
 | Code generation | DeepSeek-R3, Claude Sonnet 4.5 | Specialized for code |
 | Document analysis | Gemini Pro | 2M context window |
-| Real-time chat | Groq Llama 3.3 | Fastest responses |
+| Real-time chat | Groq Llama 3.3 | Low-latency host |
 | Privacy-sensitive | Local DeepSeek-R3 | No external data transfer |
 | Cost-sensitive | DeepSeek, Local models | Lowest cost per token |
 | Complex reasoning | Claude Opus, Gemini Pro | Best reasoning ability |
 | Real-time research | Grok | Live data access |
-| Long context | Gemini Pro, Claude | Largest context windows |
+| Long context | Gemini Pro, Claude | Large context models |
 
 ### By Budget
 

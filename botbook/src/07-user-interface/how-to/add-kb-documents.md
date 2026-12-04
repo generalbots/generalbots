@@ -8,7 +8,49 @@
 
 <img src="../../assets/07-user-interface/step-flow-4-steps.svg" alt="Add Documents to KB - 4 Step Process" style="max-width: 100%; height: auto;">
 
----
+## Table of Contents
+
+- [Objective](#objective)
+- [Time Required](#time-required)
+- [Prerequisites](#prerequisites)
+- [What is a Knowledge Base?](#what-is-a-knowledge-base)
+- [Supported File Formats](#supported-file-formats)
+- [Step 1: Prepare Your Documents](#step-1-prepare-your-documents)
+  - [1.1 Gather Your Files](#11-gather-your-files)
+  - [1.2 Review Document Quality](#12-review-document-quality)
+  - [1.3 Organize Files (Optional)](#13-organize-files-optional)
+- [Step 2: Upload Files to Knowledge Base](#step-2-upload-files-to-knowledge-base)
+  - [2.1 Open the Drive App](#21-open-the-drive-app)
+  - [2.2 Navigate to Your Bot's KB Folder](#22-navigate-to-your-bots-kb-folder)
+  - [2.3 Upload Your Documents](#23-upload-your-documents)
+  - [2.4 Wait for Upload to Complete](#24-wait-for-upload-to-complete)
+- [Step 3: Index the Knowledge Base](#step-3-index-the-knowledge-base)
+  - [3.1 Automatic Indexing](#31-automatic-indexing)
+  - [3.2 Manual Indexing (If Needed)](#32-manual-indexing-if-needed)
+  - [3.3 Check Indexing Status](#33-check-indexing-status)
+- [Step 4: Test the Knowledge Base](#step-4-test-the-knowledge-base)
+  - [4.1 Open Chat](#41-open-chat)
+  - [4.2 Ask a Question from Your Documents](#42-ask-a-question-from-your-documents)
+  - [4.3 Verify the Response](#43-verify-the-response)
+  - [4.4 Test Different Questions](#44-test-different-questions)
+- [🎉 Congratulations!](#-congratulations)
+- [Troubleshooting](#troubleshooting)
+  - [Problem: Bot doesn't find information from documents](#problem-bot-doesnt-find-information-from-documents)
+  - [Problem: Bot gives wrong information](#problem-bot-gives-wrong-information)
+  - [Problem: "No relevant information found"](#problem-no-relevant-information-found)
+  - [Problem: Upload fails](#problem-upload-fails)
+  - [Problem: PDF text not extracted](#problem-pdf-text-not-extracted)
+- [Best Practices](#best-practices)
+  - [Document Organization](#document-organization)
+  - [Content Guidelines](#content-guidelines)
+  - [Naming Conventions](#naming-conventions)
+- [Advanced: Using KB in Dialogs](#advanced-using-kb-in-dialogs)
+  - [Multiple Knowledge Bases](#multiple-knowledge-bases)
+- [Next Steps](#next-steps)
+- [Quick Reference](#quick-reference)
+  - [Chat Commands](#chat-commands)
+  - [BASIC Keywords](#basic-keywords)
+  - [File Size Limits](#file-size-limits)
 
 ## Objective
 
@@ -498,4 +540,4 @@ HEAR question
 
 ---
 
-*Tutorial 3 of 30 • [Back to How-To Index](./README.md) • Next: Import a Website →*
+*Tutorial 3 of 30 • [Back to How-To Index](./) • Next: Import a Website →*

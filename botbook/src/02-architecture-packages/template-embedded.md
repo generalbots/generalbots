@@ -2,6 +2,20 @@
 
 Ready-to-use templates for home automation, IoT projects, and embedded displays. Copy these templates to your `.gbdialog` folder and customize.
 
+## Table of Contents
+
+- [Template Categories](#template-categories)
+- [thermostat.bas](#thermostatbas)
+- [doorbell.bas](#doorbellbas)
+- [light-control.bas](#light-controlbas)
+- [security.bas](#securitybas)
+- [plant-monitor.bas](#plant-monitorbas)
+- [kiosk.bas](#kioskbas)
+- [Usage](#usage)
+  - [Installing Templates](#installing-templates)
+  - [Customizing](#customizing)
+  - [Combining Templates](#combining-templates)
+
 ## Template Categories
 
 | Template | Use Case | Hardware |

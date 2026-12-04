@@ -20,7 +20,7 @@ The app itself (editor, sidebar, export modal) is documented in
 
 Paths are `const`s, and the generated reference only reads `.route("…")`
 literals — that is why `/api/ui/paper/*` does not appear in
-[the generated table](./generated/README.md). This page is the source for those
+[the generated table](./generated/). This page is the source for those
 routes.
 
 ---
@@ -238,7 +238,7 @@ Verified against the code; each one is a defect, not a design choice.
 ## See Also
 
 - [Paper](../07-user-interface/apps/paper.md) — the editor, sidebar and export UI
-- [Generated REST reference](./generated/README.md) — every route the generator can see
+- [Generated REST reference](./generated/) — every route the generator can see
 - [Docs API](docs-api.md) — rich-text word processor
 - [Slides API](slides-api.md) — presentation creation
 - [Research API](research-api.md) — research collections

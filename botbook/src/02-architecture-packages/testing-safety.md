@@ -347,5 +347,5 @@ jobs:
 ## See Also
 
 - [System Limits](../10-configuration-deployment/system-limits.md) - Rate limiting and resource constraints
-- [Security Policy](../09-security/security-policy.md) - Enforced controls and operator duties
+- [Security Policy](../09-security/security-policy-admin.md) - Enforced controls and operator duties
 - [Building from Source](./building.md) - Compilation guide

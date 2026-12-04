@@ -200,7 +200,7 @@ is its replacement.
 
 ## Related Pages
 
-- [Database](./database.md) — Direct database connections
+- [Database](../../12-ecosystem-reference/dev-tools/database.md) — Direct database connections
 - [Analytics](./analytics.md) — Visualize data from integrations
 - [Admin](./admin.md) — Integration permissions and administration
 

@@ -116,7 +116,7 @@ Storage rules:
 
 Because the bot receives a Drive path, `CLASSIFY IMAGE "inbox/9f3c.jpg"`,
 `GET "inbox/report.pdf"` and any filing keyword work without extra glue. See
-[Multimodal](./multimodal.md) for the classification keywords.
+[Multimodal](../10-configuration-deployment/multimodal.md) for the classification keywords.
 
 ## Sessions and routing
 
@@ -139,6 +139,12 @@ included. Inline keyboard callbacks are routed back to the bot as message text.
 ## See Also
 
 - [Channels](./channels.md) — messaging platform setup
-- [Multimodal](./multimodal.md) — image/audio/video classification keywords
+- [Multimodal](../10-configuration-deployment/multimodal.md) — image/audio/video classification keywords
 - [Teams Channel](./teams-channel.md) — the other BETA chat channel
 - [Permissions Reference](../09-security/permissions-reference.md) — RBAC route permissions
+
+## Related
+
+- [Sessions and channels](../01-getting-started/sessions.md) — how a channel maps to a session
+- [Configuration and deployment](../10-configuration-deployment/) — channel configuration
+- [Channels](./) — the shared webhook and routing layer

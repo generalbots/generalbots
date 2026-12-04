@@ -2,6 +2,57 @@
 
 General Bots uses a directory service component for user authentication and authorization. No passwords are stored internally in General Bots.
 
+## Table of Contents
+
+- [Overview](#overview)
+- [Architecture](#architecture)
+  - [Directory Service Integration](#directory-service-integration)
+  - [No Internal Password Storage](#no-internal-password-storage)
+- [Authentication Flow](#authentication-flow)
+  - [Authentication Architecture](#authentication-architecture)
+  - [User Registration](#user-registration)
+  - [User Login](#user-login)
+  - [Token Validation](#token-validation)
+  - [Accepted Credentials (and what is *not* a credential)](#accepted-credentials-and-what-is-not-a-credential)
+  - [CSRF Signing Secret (#2141)](#csrf-signing-secret-2141)
+- [Directory Service Configuration](#directory-service-configuration)
+  - [Auto-Configuration](#auto-configuration)
+- [Database Schema](#database-schema)
+  - [Users Table (Simplified)](#users-table-simplified)
+  - [User Sessions Table](#user-sessions-table)
+- [Authentication Endpoints](#authentication-endpoints)
+  - [Login Initiation](#login-initiation)
+  - [OAuth Callback](#oauth-callback)
+  - [Logout](#logout)
+  - [Session Validation](#session-validation)
+- [Directory Service Features](#directory-service-features)
+  - [User Management](#user-management)
+  - [Multi-Factor Authentication](#multi-factor-authentication)
+  - [Single Sign-On](#single-sign-on)
+  - [Organizations](#organizations)
+  - [Directory Client Implementation](#directory-client-implementation)
+  - [AuthService](#authservice)
+- [Security Benefits](#security-benefits)
+  - [Centralized Security](#centralized-security)
+  - [No Password Liability](#no-password-liability)
+  - [Advanced Features](#advanced-features)
+- [User Operations](#user-operations)
+  - [Creating Users](#creating-users)
+  - [Getting User Info](#getting-user-info)
+  - [Managing Sessions](#managing-sessions)
+- [Default Users](#default-users)
+- [Groups and Roles](#groups-and-roles)
+  - [Organization Management](#organization-management)
+  - [Role-Based Access](#role-based-access)
+- [Monitoring and Audit](#monitoring-and-audit)
+  - [Directory Service Audit Logs](#directory-service-audit-logs)
+  - [Session Metrics](#session-metrics)
+- [Troubleshooting](#troubleshooting)
+  - [Common Issues](#common-issues)
+- [Best Practices](#best-practices)
+- [Migration from Other Systems](#migration-from-other-systems)
+- [Summary](#summary)
+
 ## Overview
 
 Authentication in General Bots is handled entirely by the directory service, which provides:
@@ -661,3 +712,9 @@ When migrating from password-based systems:
 ## Summary
 
 General Bots' integration with the Directory Service provides enterprise-grade authentication without the complexity and risk of managing passwords internally. All authentication operations are delegated to the Directory Service, while General Bots focuses on session management and bot interactions.
+
+## Related
+
+- [Suite manual](../07-user-interface/suite-manual.md) — the sign-in a user sees
+- [Security](./) — the chapter overview
+- [Permissions reference](./permissions-reference.md) — what the resolved role grants

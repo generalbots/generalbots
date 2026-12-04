@@ -113,5 +113,5 @@ Create different applications that share the same database tables.
 
 ## Next Steps
 
-- [Designer Guide](./designer.md) — All modification commands
+- [Designer](../07-user-interface/apps/designer.md) — Dialog node editor
 - [Data Model](./data-model.md) — Understanding table definitions

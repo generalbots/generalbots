@@ -20,6 +20,23 @@ feature (`botserver/Cargo.toml:143`), which `allbutooxmlsdk` includes
 > `POST /api/attendant/sessions/:id/rate`, for example, are not mounted. The
 > tables below are authoritative.
 
+## Table of Contents
+
+- [Two crates share the word "attendant"](#two-crates-share-the-word-attendant)
+- [Authentication, scope and the RBAC gap](#authentication-scope-and-the-rbac-gap)
+- [Answers and errors](#answers-and-errors)
+- [Queues](#queues)
+- [Sessions](#sessions)
+  - [Attachments](#attachments)
+- [Agents](#agents)
+- [Canned replies, tags and wrap-up codes](#canned-replies-tags-and-wrap-up-codes)
+- [Statistics](#statistics)
+- [HTMX fragments](#htmx-fragments)
+- [AI and queue behaviour this prefix does not have](#ai-and-queue-behaviour-this-prefix-does-not-have)
+- [Not present](#not-present)
+- [Defects worth knowing](#defects-worth-knowing)
+- [See also](#see-also)
+
 ## Two crates share the word "attendant"
 
 The book has two differently spelled crates and they are not two views of one

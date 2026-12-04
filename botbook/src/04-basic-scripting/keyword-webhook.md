@@ -2,6 +2,37 @@
 
 Creates an instant HTTP endpoint for your bot. With WEBHOOK, you can expose any BASIC script as an API endpoint that external systems can call - perfect for integrations, notifications, and building custom APIs with LLM-powered responses.
 
+## Table of Contents
+
+- [Why WEBHOOK?](#why-webhook)
+- [Syntax](#syntax)
+- [Parameters](#parameters)
+- [Request Data Available](#request-data-available)
+- [Examples](#examples)
+  - [1. Simple Status Endpoint](#1-simple-status-endpoint)
+  - [2. WhatsApp Order Notification](#2-whatsapp-order-notification)
+  - [3. WhatsApp Document Delivery](#3-whatsapp-document-delivery)
+  - [4. WhatsApp Support Ticket System](#4-whatsapp-support-ticket-system)
+  - [5. AI-Powered WhatsApp Assistant](#5-ai-powered-whatsapp-assistant)
+  - [6. WhatsApp Broadcast for Promotions](#6-whatsapp-broadcast-for-promotions)
+  - [7. Payment Notification with WhatsApp Receipt](#7-payment-notification-with-whatsapp-receipt)
+  - [8. Appointment Reminder System](#8-appointment-reminder-system)
+  - [9. Form Submission with WhatsApp Follow-up](#9-form-submission-with-whatsapp-follow-up)
+  - [10. Multi-Channel Notification Hub](#10-multi-channel-notification-hub)
+- [Response Handling](#response-handling)
+  - [Simple Response](#simple-response)
+  - [Custom Status Code](#custom-status-code)
+  - [Error Response](#error-response)
+- [WhatsApp Message Formatting](#whatsapp-message-formatting)
+  - [Example with Formatting](#example-with-formatting)
+- [Security Best Practices](#security-best-practices)
+  - [1. Validate Webhook Signatures](#1-validate-webhook-signatures)
+  - [2. Validate Phone Numbers](#2-validate-phone-numbers)
+  - [3. Rate Limiting](#3-rate-limiting)
+- [Use Cases Summary](#use-cases-summary)
+- [Technical Notes](#technical-notes)
+- [See Also](#see-also)
+
 ## Why WEBHOOK?
 
 Traditional API development requires:

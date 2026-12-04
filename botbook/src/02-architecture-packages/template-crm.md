@@ -2,7 +2,42 @@
 
 A comprehensive General Bots template for sales customer relationship management with lead tracking, opportunity management, and sales pipeline automation.
 
----
+## Table of Contents
+
+- [Overview](#overview)
+- [Features](#features)
+- [Package Structure](#package-structure)
+- [Scripts](#scripts)
+- [Data Schema](#data-schema)
+  - [Leads Table](#leads-table)
+  - [Opportunities Table](#opportunities-table)
+  - [Accounts Table](#accounts-table)
+  - [Contacts Table](#contacts-table)
+  - [Activities Table](#activities-table)
+- [Quotes, Orders and Billing](#quotes-orders-and-billing)
+- [Pipeline Stages](#pipeline-stages)
+- [Sample Conversations](#sample-conversations)
+  - [Lead Capture](#lead-capture)
+  - [Lead Qualification (BANT)](#lead-qualification-bant)
+  - [Opportunity Management](#opportunity-management)
+  - [Pipeline Update](#pipeline-update)
+  - [Sales Forecast](#sales-forecast)
+- [Lead Qualification Scoring](#lead-qualification-scoring)
+  - [Scoring Thresholds](#scoring-thresholds)
+- [Lead Nurturing](#lead-nurturing)
+- [Configuration](#configuration)
+- [Scheduled Jobs](#scheduled-jobs)
+- [Email Integration](#email-integration)
+  - [Receiving Emails](#receiving-emails)
+  - [Sending Proposals](#sending-proposals)
+- [AI Features](#ai-features)
+  - [Customer Sentiment Analysis](#customer-sentiment-analysis)
+  - [Data Enrichment](#data-enrichment)
+- [Best Practices](#best-practices)
+- [Troubleshooting](#troubleshooting)
+- [Use Cases](#use-cases)
+- [Integration Points](#integration-points)
+- [See Also](#see-also)
 
 ## Overview
 
@@ -514,4 +549,4 @@ END IF
 
 - [Templates Reference](./templates.md) - Full template list
 - [Template Samples](./template-samples.md) - Example conversations
-- [gbdialog Reference](../04-basic-scripting/README.md) - BASIC scripting guide
+- [gbdialog Reference](../04-basic-scripting/) - BASIC scripting guide

@@ -412,9 +412,30 @@ If the product name doesn't change:
 3. Verify the `name` field in `.product`
 4. Check for syntax errors (missing `=` sign)
 
+## More pages in this chapter
+
+- [n8n Migration Guide](./n8n.md)
+- [Notion Migration Guide](./notion.md)
+- [Zapier and Make Migration Guide](./zapier-make.md)
+- [CLI Reference](./cli-reference.md)
+- [Terminal (suite console)](./dev-tools/terminal.md)
+- [Database (schema browser)](./dev-tools/database.md)
+- [Editor (code editor)](./dev-tools/editor.md)
+- [Unit test coverage by crate](./unit-coverage.md)
+- [Pull Requests](./pull-requests.md)
+- [Community Guidelines](./community.md)
+- [Botpress Migration Guide](./botpress.md)
+- [Código de Conduta do Convênio do Colaborador](./code-of-conduct-pt-br.md)
+- [Dialogflow Migration Guide](./dialogflow.md)
+- [Documentation](./documentation.md)
+- [IDEs](./ide-extensions.md)
+- [Intercom Migration Guide](./intercom.md)
+- [Migrating BotServer to Incus Instances](./incus-migration.md)
+- [Perplexity Migration Guide](./perplexity.md)
+- [Subscription & Billing Guide](./billing.md)
 ## Related Documentation
 
-- [Theme Customization](../07-user-interface/README.md) - Detailed theme configuration
-- [UI Components](../07-user-interface/README.md) - UI customization options
-- [Configuration](../10-configuration-deployment/README.md) - General server configuration
-- [Authentication](../09-security/README.md) - Auth customization for white-label
+- [Theme Customization](../07-user-interface/) - Detailed theme configuration
+- [UI Components](../07-user-interface/) - UI customization options
+- [Configuration](../10-configuration-deployment/) - General server configuration
+- [Authentication](../09-security/) - Auth customization for white-label

@@ -32,4 +32,4 @@ Sticky Notes is a **preview** application. Turn on the **Preview** switch in the
 
 - [Paper](./paper.md) - Documents and richer notes
 - [Workspace](./workspace.md) - Collaborative pages
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

@@ -110,4 +110,4 @@ fields of an alert rule, not configuration keys.
 - [Analytics](./analytics.md) — business metrics, including the Operations view
 - [Admin](./admin.md) — system administration
 - [System Limits](../../10-configuration-deployment/system-limits.md) — the ceilings the gauges can hit
-- [Operations runbooks](../../10-configuration-deployment/operations/README.md) — what to do when a service is down
+- [Operations runbooks](../../10-configuration-deployment/operations/) — what to do when a service is down

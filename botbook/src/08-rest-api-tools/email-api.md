@@ -18,6 +18,28 @@ feature (`botserver/Cargo.toml:81`). The router itself is
 > /api/email/accounts` and `DELETE /api/email/labels`, for example, are not
 > mounted.
 
+## Table of Contents
+
+- [Two mailboxes, one prefix](#two-mailboxes-one-prefix)
+- [Authentication and tenant scope](#authentication-and-tenant-scope)
+- [Response envelope and errors](#response-envelope-and-errors)
+- [Accounts](#accounts)
+  - [OAuth consent flow](#oauth-consent-flow)
+- [Reading mail](#reading-mail)
+- [Sending](#sending)
+- [Drafts](#drafts)
+- [Bulk operations](#bulk-operations)
+- [Signatures, templates, rules, auto-responder](#signatures-templates-rules-auto-responder)
+- [Follow-up tools](#follow-up-tools)
+- [Read tracking](#read-tracking)
+- [Chat: `SEND MAIL` and `mail.send`](#chat-send-mail-and-mailsend)
+- [Click tracking on campaign mail](#click-tracking-on-campaign-mail)
+- [Stalwart provisioning](#stalwart-provisioning)
+- [Not present](#not-present)
+- [Known defects (docs-only pass, not fixed)](#known-defects-docs-only-pass-not-fixed)
+- [Schema](#schema)
+- [See Also](#see-also)
+
 ## Two mailboxes, one prefix
 
 The prefix serves two different sources, and confusing them is the usual cause

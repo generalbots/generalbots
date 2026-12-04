@@ -9,7 +9,24 @@ login/cloud pages (`/cloud/js/i18n-lite.js`). This chapter covers the catalogue
 and the tooling; the two sub-pages cover the
 [server surface](./server.md) and the [client runtime](./client.md).
 
----
+## Table of Contents
+
+- [Where the catalogues live](#where-the-catalogues-live)
+  - [How the loader merges a locale directory](#how-the-loader-merges-a-locale-directory)
+  - [Embedded vs. filesystem loading](#embedded-vs-filesystem-loading)
+- [The supported Fluent subset](#the-supported-fluent-subset)
+  - [Messages and placeholders](#messages-and-placeholders)
+  - [Plural / select blocks](#plural-select-blocks)
+  - [What is *not* supported](#what-is-not-supported)
+  - [What happens when an argument is missing](#what-happens-when-an-argument-is-missing)
+- [Coverage today](#coverage-today)
+- [Tooling](#tooling)
+  - [The CI job](#the-ci-job)
+- [Recipe: add a key](#recipe-add-a-key)
+- [Recipe: add a language](#recipe-add-a-language)
+- [Language-aware bot content](#language-aware-bot-content)
+- [What is deliberately not localized (yet)](#what-is-deliberately-not-localized-yet)
+- [See also](#see-also)
 
 ## Where the catalogues live
 

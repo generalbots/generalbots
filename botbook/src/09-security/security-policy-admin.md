@@ -1,4 +1,4 @@
-# Security Policy 🟡 BETA
+# Security policy (administration) 🟡 BETA
 
 This page separates two things that are easy to confuse: what the software
 enforces in code, and what the operator of a deployment has to provide. Every
@@ -7,7 +7,27 @@ the controls the product does **not** implement, so a security review does not
 credit it with them.
 
 Detail lives in the pages each row points at. This page is the map, not a second
-copy of them.
+copy of them. For the reader-facing half — what these controls mean for the
+person using the suite — see
+[Security policy: what it means for you](./security-policy-users.md).
+
+## Table of Contents
+
+- [What the platform enforces](#what-the-platform-enforces)
+  - [Token signing and the single secret](#token-signing-and-the-single-secret)
+  - [OAuth login flow](#oauth-login-flow)
+  - [Multi-factor authentication](#multi-factor-authentication)
+  - [Security headers](#security-headers)
+  - [CORS](#cors)
+  - [Uploads and malware scanning](#uploads-and-malware-scanning)
+  - [Field-level encryption](#field-level-encryption)
+  - [Audit trail of security decisions](#audit-trail-of-security-decisions)
+  - [Retention that exists](#retention-that-exists)
+- [What the platform does not do](#what-the-platform-does-not-do)
+- [Policies the product cannot decide for you](#policies-the-product-cannot-decide-for-you)
+- [Mechanical gates in CI](#mechanical-gates-in-ci)
+- [Verification](#verification)
+- [See also](#see-also)
 
 ## What the platform enforces
 
@@ -262,9 +282,16 @@ python3 scripts/prod_readiness.py
 
 ## See also
 
+- [Security policy: what it means for you](./security-policy-users.md) — the user-facing half of this page
 - [Complete Permissions Reference](./permissions-reference.md) — route table, roles and permission catalog
 - [User Authentication](./user-auth.md) — login, tokens, sessions, MFA
 - [Input Guardrails](./input-guardrails.md) — SSRF, DLP, injection and file limits, with what is wired
 - [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) — the enforced limits and the 429 body
 - [Security Review Checklist](./security-checklist.md) — the deployment checklist
 - [Compliance Requirements](./compliance-requirements.md) — GDPR, SOC 2 and the audit surfaces
+
+## Related
+
+- [Security](./) — the chapter overview
+- [Production readiness](../10-configuration-deployment/production-readiness.md) — the checklist that applies this policy
+- [User authentication](./user-auth.md) — the enforcement point

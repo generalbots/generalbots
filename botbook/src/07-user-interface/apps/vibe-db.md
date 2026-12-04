@@ -21,7 +21,7 @@ Vibe Database shows the schema of the selected project's database, so you can se
 - After applying a migration that did not behave as expected
 - When reviewing someone else's project and you need its data model quickly
 
-For ad-hoc queries against the platform's own database rather than a Vibe project, use the [Database](./database.md) app.
+For ad-hoc queries against the platform's own database rather than a Vibe project, use the [Database](../../12-ecosystem-reference/dev-tools/database.md) app.
 
 ## Opening it
 
@@ -30,6 +30,6 @@ Turn on the **Preview** switch in the left sidebar, then open **Vibe Database** 
 ## See Also
 
 - [Vibe](./vibe.md) - The project workspace
-- [Database](./database.md) - SQL console for the platform database
+- [Database](../../12-ecosystem-reference/dev-tools/database.md) - SQL console for the platform database
 - [Vibe Deploy](./vibe-deploy.md) - Publishing a project
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

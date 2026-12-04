@@ -11,6 +11,23 @@ of that router exists. The real surface is split across four crates and routes,
 and several of the obvious-looking endpoints are stubs that answer **501**, as
 recorded below.
 
+## Table of Contents
+
+- [Where the surface lives](#where-the-surface-lives)
+  - [Read the generated reference with one caveat](#read-the-generated-reference-with-one-caveat)
+- [Authentication](#authentication)
+  - [Error bodies](#error-bodies)
+- [Password changes](#password-changes)
+- [Two-factor authentication](#two-factor-authentication)
+- [Personal access tokens](#personal-access-tokens)
+- [Sessions](#sessions)
+- [Roles and permissions](#roles-and-permissions)
+- [`/api/settings/security/*` — admin dashboard, mostly sample data](#apisettingssecurity-admin-dashboard-mostly-sample-data)
+- [`/api/security/*` — machine security family](#apisecurity-machine-security-family)
+- [Not present](#not-present)
+- [Defects worth knowing](#defects-worth-knowing)
+- [See also](#see-also)
+
 ## Where the surface lives
 
 | Prefix | Crate | Purpose |

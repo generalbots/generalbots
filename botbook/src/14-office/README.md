@@ -1,6 +1,6 @@
 # Office in the Suite 🟡 PREVIEW — IN TEST
 
-General Bots ships three office applications in the Suite: **Docs** for documents, **Sheet** for spreadsheets and **Slides** for presentations. All three are preview applications: they work, but they are not part of the supported surface, and their behaviour and interface can change. The detailed per-app capability lists live in [Docs](./../07-user-interface/apps/docs.md), [Sheet](./../07-user-interface/apps/sheet.md) and [Slides](./../07-user-interface/apps/slides.md). This chapter describes the path that connects them: asking the assistant for a file, opening the result in an editor, and getting a downloadable file back.
+General Bots ships three office applications in the Suite: **Docs** for documents, **Sheet** for spreadsheets and **Slides** for presentations. All three are preview applications: they work, but they are not part of the supported surface, and their behaviour and interface can change. The detailed per-app capability lists live in [Docs](../07-user-interface/apps/docs.md), [Sheet](../07-user-interface/apps/sheet.md) and [Slides](../07-user-interface/apps/slides.md). This chapter describes the path that connects them: asking the assistant for a file, opening the result in an editor, and getting a downloadable file back.
 
 > **In test.** Do not use these apps as the only copy of a document you cannot afford to lose. Some of the controls described in the app chapters are browser-only previews and are labelled as such in the UI.
 
@@ -45,8 +45,14 @@ Realtime presence — seeing cursors and typing indicators — is separate from 
 
 ## See Also
 
-- [Docs - AI Writing](./../07-user-interface/apps/docs.md)
-- [Sheet - Spreadsheets](./../07-user-interface/apps/sheet.md)
-- [Slides - Presentations](./../07-user-interface/apps/slides.md)
-- [Office Fidelity Contract](./../07-user-interface/apps/office-fidelity.md)
-- [Drive - File Management](./../07-user-interface/apps/drive.md)
+- [Docs - AI Writing](../07-user-interface/apps/docs.md)
+- [Sheet - Spreadsheets](../07-user-interface/apps/sheet.md)
+- [Slides - Presentations](../07-user-interface/apps/slides.md)
+- [Office Fidelity Contract](../07-user-interface/apps/office-fidelity.md)
+- [Drive - File Management](../07-user-interface/apps/drive.md)
+
+## Related
+
+- [Docs](../07-user-interface/apps/docs.md) — the word-processor surface
+- [Office accessibility conformance baseline](../09-security/office-a11y-conformance.md) — the published accessibility gap list
+- [Document processing](../08-rest-api-tools/document-processing.md) — conversion and rendering internals

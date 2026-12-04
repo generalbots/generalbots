@@ -128,3 +128,14 @@ server, which is what `/webhook/*path` provides.
 - [Channel Integrations](./channels.md) - Messaging platform setup
 - [Storage Services](../02-architecture-packages/gbdrive.md) - S3-compatible storage
 - [Directory Services](./directory.md) - User authentication
+
+## More pages in this chapter
+
+- [Console Module (XtreeUI)](./console.md)
+- [Attendance Queue Module](./attendance-queue.md)
+- [Hosting, DNS, and MDA Integration](./hosting-dns.md)
+## Related
+
+- [Sessions and channels](../01-getting-started/sessions.md) — how a conversation is bound to a channel
+- [Environment variables](../10-configuration-deployment/environment-variables.md) — channel credentials and limits
+- [LLM providers](./llm-providers.md) — the model host behind each channel

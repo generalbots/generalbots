@@ -1,8 +1,7 @@
 # Agentic UI Orchestration & Universal Search
 
-Enterprise-grade feature that lets a user drive **any** of the ~80 suite
-applications from the Chat window, and search across **all** applications
-with a single interface.
+Lets a user drive any app registered in `all_apps()` (72 entries today) from
+the Chat window, and search across those applications with a single interface.
 
 ```
 User: "create a new customer named Jeff"

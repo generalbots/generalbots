@@ -171,5 +171,5 @@ Per-application migration to the documented set is tracked in the issue tracker 
 
 ## See Also
 
-- [Apps overview](./README.md) - What the suite contains
-- [Product configuration](../../12-ecosystem-reference/README.md#preview_apps) - The `apps` and `preview_apps` lists
+- [Apps overview](./) - What the suite contains
+- [Product configuration](../../12-ecosystem-reference/#preview_apps) - The `apps` and `preview_apps` lists

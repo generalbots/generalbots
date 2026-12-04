@@ -4,6 +4,39 @@ General Bots integrates with botmodels—a Python service for multimodal AI task
 
 <img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
 
+## Table of Contents
+
+- [Architecture](#architecture)
+- [Configuration](#configuration)
+  - [BotModels Service](#botmodels-service)
+  - [Image Generation](#image-generation)
+  - [Video Generation](#video-generation)
+- [Local open-source model bundle](#local-open-source-model-bundle)
+  - [Better CPU alternatives](#better-cpu-alternatives)
+  - [GPU gate](#gpu-gate)
+  - [Provisioning](#provisioning)
+  - [Model source resolution](#model-source-resolution)
+- [Example Configuration](#example-configuration)
+- [BASIC Keywords](#basic-keywords)
+  - [IMAGE](#image)
+  - [VIDEO](#video)
+  - [AUDIO](#audio)
+  - [SEE](#see)
+- [Starting BotModels](#starting-botmodels)
+- [Media Auto-Task (inbound media → classification → filing)](#media-auto-task-inbound-media-classification-filing)
+  - [When the vision service is unavailable](#when-the-vision-service-is-unavailable)
+  - [Deploying the template](#deploying-the-template)
+- [BotModels API Endpoints](#botmodels-api-endpoints)
+  - [Streaming voice sockets](#streaming-voice-sockets)
+- [Chat attachment ingestion](#chat-attachment-ingestion)
+- [GB7 test scripts](#gb7-test-scripts)
+- [Model Paths](#model-paths)
+- [GPU Acceleration](#gpu-acceleration)
+- [Troubleshooting](#troubleshooting)
+- [Security Considerations](#security-considerations)
+- [Performance Tips](#performance-tips)
+- [See Also](#see-also)
+
 ## Architecture
 
 ```

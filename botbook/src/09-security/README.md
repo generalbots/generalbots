@@ -9,7 +9,7 @@ General Bots implements a comprehensive security model designed for enterprise d
 - **Multi-tenant Architecture**: Support for multiple organizations with complete data isolation
 - **Role-Based Access Control (RBAC)**: Fine-grained permissions at every level
 - **Knowledge Base Security**: Folder-level permissions with Qdrant vector search integration
-- **SOC 2 Type II Compliance**: Enterprise-grade security controls and audit logging
+- **SOC 2 control catalog**: a seeded mapping of Trust Service Criteria controls, with the evidence-collection and reporting modules in `botcompliance`; it is not an audit attestation
 
 ## Security bulletin program
 
@@ -86,13 +86,14 @@ These permissions are enforced during vector search, ensuring users only see con
 - [Multi-Tenant Data Isolation](./multi-tenant-isolation.md) - branch_id scoping rules for all data apps
 - [SOC 2 Compliance](./soc2-compliance.md) - Enterprise compliance controls
 - [Complete Permissions Reference](./permissions-reference.md) - Route table, roles and permission catalog
-- [Security Policy](./security-policy.md) - What the platform enforces, and what the operator must provide
+- [Security Policy](./security-policy-admin.md)
+- [Security policy: what it means for you](./security-policy-users.md) - What the platform enforces, and what the operator must provide
 - [Peer Network Privacy Model](../13-ai-os/peer-network.md) - What the opt-in P2P mesh carries, what helpers can observe, and the no-retention guarantees
 - [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) - The enforced limits, the rate-limiter API and the 429 body (owned by the deployment chapter)
 
 ## Quick Links
 
-- [Authentication & Permissions](../09-security/README.md) - Basic auth setup
+- [Authentication & Permissions](../09-security/) - Basic auth setup
 - [Subscription & Billing](../12-ecosystem-reference/billing.md) - Plan-based access control
 
 ## Best Practices
@@ -428,3 +429,23 @@ lookup.
 | External guest identities / invitations | No `guest` principal exists: grantee types are limited to `user`, `group` and `domain` (`dto.rs:367-369`). Token links permit anonymous *viewing*, but they are bearer capabilities, not guest accounts with an identity. |
 | Watermark / DRM | No document watermark, copy/print restriction or DRM enforcement. The only `brand_watermark` field is a cosmetic option on the generated image-card `CARD` keyword (`botserver/src/basic/keywords/card.rs:155-166`). |
 | Full access audit | `collab_activity` records sharing and editing actions, and a generic `access_logs` table is used by cleanup and SOC 2 evidence queries, but a share-link read (`handle_shared_document`) writes no per-read record. There is no complete "who read what" audit for shared resources. |
+
+## More pages in this chapter
+
+- [Initial Setup & Admin Bootstrap](./initial-setup.md)
+- [Signed Offline Advisory Bundle (air-gapped deployments)](./offline-advisory-bundle.md)
+- [Forum vs. Authoritative Advisory Channel](./forum-advisory-boundary.md)
+- [CVE Issuance Strategy — Decision Record](./cve-issuance-strategy.md)
+- [OSV, VEX and NVD advisory sync](./advisory-feeds-osv-nvd.md)
+- [Advisory subscriptions](./advisory-subscriptions.md)
+- [Production Security Verification (2026-11-06)](./production-verification.md)
+- [Office Accessibility Conformance Baseline (VPAT-style) — Docs, Sheets, Slides](./office-a11y-conformance.md)
+- [Endpoint Security Checklist](./endpoint-checklist.md)
+- [Enterprise Agent Governance](./enterprise-agent-governance.md)
+- [Signed Releases, SBOM and SLSA Provenance](./signed-releases-provenance.md)
+- [User Context vs System Context](./user-system-context.md)
+## Related
+
+- [Suite manual](../07-user-interface/suite-manual.md) — where a user meets the security model
+- [Secrets management](../10-configuration-deployment/secrets-management.md) — keys, tokens and the Vault layout
+- [User authentication](./user-auth.md) — the token and session implementation

@@ -114,3 +114,9 @@ Is it a tool script called by LLM (short, no HEAR)?
 Is it a multi-step dialog (ticket, approval, enrollment)?
   YES → WORKFLOW (#workflow)  ⚗️ when available
 ```
+
+## Related
+
+- [BASIC basics](./basics.md) — the language itself
+- [Security](../09-security/) — what a tool is allowed to touch
+- [.gbdialog dialogs](../02-architecture-packages/gbdialog.md) — how scripts are stored and loaded

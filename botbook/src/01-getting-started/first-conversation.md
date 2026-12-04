@@ -191,3 +191,9 @@ Let the LLM work without trying to control every aspect of the conversation. All
 The Quick Start guide walks you through building your first bot. The Packages chapter explains the package structure in detail. The Tool Definition documentation covers creating sophisticated tools. The Knowledge Base chapter describes document management and indexing.
 
 Remember: Just add documents and tools, and the LLM does the rest!
+
+## Related
+
+- [Suite manual](../07-user-interface/suite-manual.md) — everything else the interface does
+- [Production readiness](../10-configuration-deployment/production-readiness.md) — hardening the demo into a deployment
+- [BASIC basics](../04-basic-scripting/basics.md) — changing what the bot answers

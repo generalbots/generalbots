@@ -342,5 +342,5 @@ END IF
 ## See Also
 
 - [Code Sandbox Architecture](../02-architecture-packages/containers.md) - Technical details
-- [Security Policy](../09-security/security-policy.md) - Sandbox security model
+- [Security Policy](../09-security/security-policy-admin.md) - Sandbox security model
 - [Data Operations](./keywords-data.md) - Alternative data processing keywords

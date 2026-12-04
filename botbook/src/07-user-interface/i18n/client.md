@@ -241,13 +241,13 @@ one value, so it stays in the brand language.
 Bot prompts (`PROMPT-<CHANNEL>.md`), template `start.bas` suggestions and skill
 instructions are content, not chrome: the prompt carries the language contract
 ("answer in the user's language") and the model does the translating at answer
-time. See [What is deliberately not localized](./README.md#what-is-deliberately-not-localized-yet)
+time. See [What is deliberately not localized](./#what-is-deliberately-not-localized-yet)
 and `bottemplates/README.md`.
 
 ---
 
 ## See also
 
-- [Localization (i18n)](./README.md) — catalogue and tooling
+- [Localization (i18n)](./) — catalogue and tooling
 - [i18n Server Surface](./server.md) — the endpoints these loaders call
 - [i18n API](../../08-rest-api-tools/i18n-api.md) — the HTTP reference

@@ -29,5 +29,5 @@ Turn on the **Preview** switch in the left sidebar, then open **Compute Metering
 
 - [Vibe](./vibe.md) - The project workspace
 - [Vibe Metrics](./vibe-metrics.md) - Model cost and tool-call telemetry
-- [Hardware and Scaling](../../11-hardware-scaling/README.md) - Capacity planning
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Hardware and Scaling](../../11-hardware-scaling/) - Capacity planning
+- [Apps overview](./) - Stability classification for the whole suite

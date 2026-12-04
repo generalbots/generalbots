@@ -1,6 +1,9 @@
-# SOC 2 Type II Compliance 🟡 BETA
+# SOC 2 controls, evidence and reporting 🟡 BETA
 
-This guide covers General Bots' SOC 2 Type II compliance implementation, including security controls, audit logging, evidence collection, and compliance reporting.
+This page describes the SOC 2 control catalog the compliance app seeds, the
+modules that collect evidence, and the reports those modules can produce. It is
+a software description, not an audit report: General Bots does not hold a SOC 2
+attestation in this repository, and nothing here should be read as one.
 
 ## Overview
 
@@ -12,9 +15,17 @@ SOC 2 Type II is a security framework developed by the American Institute of CPA
 4. **Confidentiality** - Protection of confidential information
 5. **Privacy** - Personal information handling
 
-General Bots implements controls across all five criteria to ensure enterprise-grade security.
+The platform ships a control catalog for all five criteria and the modules that
+collect evidence for them (`botserver/crates/botcompliance/src/`). Whether an
+organisation's deployment meets a criterion is a matter for its own audit; the
+catalog records the intended control, not the audit result.
 
 ## Trust Service Criteria Implementation
+
+`✅` in the tables below is the seeded `ImplementationStatus::FullyImplemented`
+value from `botcompliance::soc2_controls`. It is data, not a test result:
+`last_tested` and `next_test_due` are unset in the seed, so no external auditor
+has verified any row.
 
 ### Security (Common Criteria)
 
@@ -22,10 +33,10 @@ General Bots implements controls across all five criteria to ensure enterprise-g
 |---------|---------------|--------|
 | CC1.1 - Integrity & Ethics | Code of conduct, security policies | ✅ |
 | CC2.1 - Communication | Security awareness training | ✅ |
-| CC3.1 - Risk Assessment | Quarterly risk assessments | ✅ |
+| CC3.1 - Risk Assessment | Risk register and treatment plans in the catalog | ✅ |
 | CC4.1 - Monitoring | Continuous security monitoring | ✅ |
 | CC5.1 - Control Activities | Access controls, encryption | ✅ |
-| CC6.1 - Logical Access | RBAC, MFA, session management | ✅ |
+| CC6.1 - Logical Access | RBAC and session management; MFA is delegated to the directory service | ✅ |
 | CC7.1 - System Operations | Change management, incident response | ✅ |
 | CC8.1 - Change Management | Documented change procedures | ✅ |
 | CC9.1 - Risk Mitigation | Vendor management, BCP | ✅ |
@@ -36,7 +47,7 @@ General Bots implements controls across all five criteria to ensure enterprise-g
 |---------|---------------|
 | A1.1 - Capacity Management | Auto-scaling, resource monitoring |
 | A1.2 - Recovery Operations | Automated backups, disaster recovery |
-| A1.3 - Recovery Testing | Quarterly DR tests |
+| A1.3 - Recovery Testing | Recovery-test schedule recorded on the control |
 
 ### Processing Integrity
 

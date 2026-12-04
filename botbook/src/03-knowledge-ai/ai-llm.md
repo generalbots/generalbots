@@ -12,7 +12,7 @@ The LLM integration in botserver enables sophisticated conversational experience
 
 ### OpenAI
 
-OpenAI serves as the primary LLM provider with support for multiple model tiers. GPT-5 provides fast, cost-effective responses for straightforward conversations. GPT-5 mini delivers efficient processing for simpler queries. The o3 series offers superior reasoning for complex tasks. Custom fine-tuned models can be used when you have specialized requirements.
+OpenAI is one supported provider; the model is whatever `LLM_MODEL` names. Latency, price and reasoning quality are properties of the provider and model you choose, not of this repository, so the deployment's model list is the authority.
 
 Configuration requires setting your API key and selecting a model:
 
@@ -181,7 +181,11 @@ Choosing the right model involves balancing several factors. Capability requirem
 
 ### Model Comparison
 
-GPT-5 mini offers the fastest responses at the lowest cost, suitable for straightforward questions. Claude Sonnet 4.5 and GPT-5 provide superior reasoning for complex queries with good balance of cost and capability. Local models like Llama variants offer privacy and cost predictability with varying capability levels. Specialized models may excel at particular domains like code or medical content.
+No model is fastest or cheapest for every deployment. The trade-off is the one
+described above: hosted models shift cost and data to the provider, local models
+shift them to your hardware. The list of models a bot may use, and the per-host
+limits, are configuration — see [LLM providers](../06-channels/llm-providers.md)
+for the hosts and their operating caps.
 
 
 ## Integration with Tools
@@ -204,3 +208,9 @@ Debugging LLM interactions requires visibility into prompts and responses. Enabl
 ## See Also
 
 The Context Configuration chapter explains context window management in detail. The LLM Configuration chapter covers all configuration options. The Tool Definition chapter describes creating tools the LLM can invoke. The Knowledge Base chapter explains how documents integrate with LLM context.
+
+## Related
+
+- [Chat](../07-user-interface/apps/chat.md) — where model output reaches the user
+- [Security](../09-security/) — key handling and tenant isolation
+- [LLM providers](../06-channels/llm-providers.md) — the host and limits per provider

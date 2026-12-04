@@ -560,4 +560,4 @@ All endpoints return errors in this format:
 
 - [Workflow Guide](./workflow.md) — Understanding task execution
 - [Examples](./examples.md) — Real-world use cases
-- [Designer Guide](./designer.md) — Modifying apps through conversation
+- [Designer](../07-user-interface/apps/designer.md) — Dialog node editor

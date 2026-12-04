@@ -1,8 +1,8 @@
-# Designer 🟡 PREVIEW - Visual Builder
+# Designer 🟡 PREVIEW — Visual Builder
 
 <img src="../../assets/suite/designer-flow.svg" alt="Designer pipeline flow" style="max-width: 100%; height: auto;">
 
-> **Your no-code bot building studio**
+> **Node-graph editor for bot dialogs (`.bas`)**
 
 <img src="../../assets/suite/designer-screen.svg" alt="Designer Interface Screen" style="max-width: 100%; height: auto;">
 
@@ -10,399 +10,161 @@
 
 ## Overview
 
-Designer is the visual bot builder in General Bots Suite. Create conversation flows, design user interfaces, and build automations without writing code. Designer uses a drag-and-drop interface that makes bot development accessible to everyone.
+Designer is the suite app with id `designer` (`botserver/src/apps/registry/entries.rs`,
+"Low-code app and page designer", `/suite/designer.html`). It edits a bot dialog
+as a graph of BASIC statements: each node is one statement, connections carry the
+execution order, and the graph is exported to `.bas` source.
+
+The page is titled **Dialog Designer** and its header comment names it a
+`.bas Visual Editor` (`botui/ui/suite/designer.html:1-2`). There is no separate
+flow language — the artifact is the BASIC script.
 
 ---
 
-## Features
+## The interface
 
-### Creating a New Flow
+| Region | Element id | What it holds |
+|---|---|---|
+| Toolbar | — | New, Open, Save, Undo, Redo, Validate, Export, Search, Deploy, Magic, History, Edit Text |
+| Toolbox | `.toolbox-panel` | The 16 statement nodes, grouped in five sections |
+| Canvas | `#canvas`, `#canvas-inner` | Node graph and the connection layer (`#connections-layer`) |
+| Properties | `#properties-panel` | Editable fields of the selected node or connection |
+| Magic | `#magic-panel` | AI suggestions for the current graph |
+| Minimap | `#minimap` | Overview of the graph with a viewport rectangle |
+| Status bar | `#node-count`, `#connection-count`, `#zoom-value`, `#save-status` | Node and connection counts, zoom, last save state |
 
-**Step 1: Open Designer**
+Panning and zooming are direct manipulations of the canvas transform; zoom has
+dedicated `#zoom-in` / `#zoom-out` controls. The context menu (`#context-menu`)
+is the secondary action surface for a node or a connection.
 
-1. Click the apps menu (⋮⋮⋮)
-2. Select **Designer**
-3. Click **+ New Flow**
+### Nodes
 
-**Step 2: Configure Flow**
+The toolbox exposes exactly these node types, in five groups
+(`botui/ui/suite/designer.html`, `nodeTemplates` in
+`botui/ui/suite/designer/01_state.js:23-155`):
 
-| Setting | Description |
-|---------|-------------|
-| **Flow Name** | Descriptive title (e.g., "Customer Support") |
-| **Description** | Brief explanation of what the flow does |
-| **Start from** | Blank canvas, Template, or Import from file |
+| Group | Nodes |
+|---|---|
+| Conversation | `TALK` (message), `HEAR` (variable + type: STRING, NUMBER, DATE, EMAIL, PHONE) |
+| Logic | `WAIT` (seconds), `IF` (condition, true/false outputs), `SWITCH` (expression), `FOR EACH` (item variable + collection) |
+| Data | `SET` (variable + expression), `GET` (URL + result variable), `SAVE` (filename + data) |
+| Actions | `SEND MAIL` (to, subject, body), `CALL` (procedure + arguments), `POST` (URL, body, result variable) |
+| Memory | `SET BOT MEMORY`, `GET BOT MEMORY`, `SET USER MEMORY`, `GET USER MEMORY` (key + value/variable) |
 
-**Step 3: Add Components**
+`IF` is the only node with two labelled outputs; `FOR EACH` adds a loop output.
+Nodes are dragged from the toolbox onto the canvas and connected by dragging from
+an output port to an input port.
 
-Drag components from the left panel onto the canvas.
+### Files
 
-**Step 4: Connect Components**
+Open, Save, Validate and Export map to `GET /api/ui/designer/files`,
+`GET /api/ui/designer/load`, `POST /api/ui/designer/save`,
+`POST /api/ui/designer/validate` and `GET /api/ui/designer/export`; the Magic
+panel posts to `/api/ui/designer/magic`. The full route inventory, the router
+that mounts it and the handlers are owned by
+[Designer API](../../08-rest-api-tools/designer-api.md) — do not restate them here.
 
-Click and drag from one component's output to another's input.
+**Deploy** is separate from save: it generates the BASIC source from the graph and
+posts it to `POST /api/files/write` for a named bot bucket, so the dialog becomes
+a script in that bot's `.gbdialog` (`botui/ui/suite/designer-inline-search.js:60-92`).
+**Edit Text** opens the same dialog in the suite text editor
+(`botui/ui/suite/designer-file-context.js:42`). The list, new and edit pages are
+served at `/suite/designer`, `/suite/designer/new` and `/suite/designer/edit/{id}`.
 
----
+### Keyboard
 
-### Component Types
+The handler implements Ctrl/Cmd + `S` (save), `O` (open), `Z` (undo, with Shift
+for redo), `Y` (redo), `C` (copy node), `V` (paste node)
+(`botui/ui/suite/designer/05_history_keyboard.js:48-80`). Undo and redo work on
+an in-memory snapshot stack, so history does not survive a reload.
 
-#### Communication Components
+### Magic
 
-| Component | Icon | Purpose |
-|-----------|------|---------|
-| **Talk** | 💬 | Send a message to the user |
-| **Hear** | 👂 | Wait for user input |
-| **Ask** | ❓ | Ask a question and capture response |
-| **Show** | 🖼️ | Display an image, card, or media |
-| **Menu** | 📋 | Show clickable options |
+The Magic panel sends the current node types, fields, connection count and file
+name to `POST /api/ui/designer/magic` and renders the returned suggestions; when
+the endpoint does not answer with `2xx` the panel falls back to local suggestions
+(`botui/ui/suite/designer/designer-magic.js:11-45`).
 
-**Talk Component Options:**
-- Message text with variations (AI picks randomly)
-- Use AI to personalize
-- Include typing indicator
-- Delay before sending
+### Version history
 
-**Ask Component Options:**
-- Question text
-- Variable name to save response
-- Expected type: Text, Number, Email, Phone, Date, Yes/No, Multiple Choice
-- Validation message for invalid input
-
----
-
-#### Logic Components
-
-| Component | Icon | Purpose |
-|-----------|------|---------|
-| **Branch** | 🔀 | Conditional logic (if/else) |
-| **Loop** | 🔄 | Repeat actions |
-| **Switch** | 🔃 | Multiple conditions |
-| **Wait** | ⏱️ | Pause execution |
-| **End** | 🏁 | End the flow |
-
-**Branch Configuration:**
-- Set condition using variable comparisons
-- Add multiple AND/OR conditions
-- TRUE and FALSE output paths
-
----
-
-#### Action Components
-
-| Component | Icon | Purpose |
-|-----------|------|---------|
-| **Action** | ⚡ | Execute a BASIC keyword |
-| **API Call** | 🌐 | Call external API |
-| **Database** | 🗄️ | Query or update data |
-| **Email** | ✉️ | Send an email |
-| **Set Variable** | 📝 | Store a value |
-
-**Action Error Handling:**
-- Stop flow and show error
-- Continue to error path
-- Retry N times
+The History button opens a panel that lists the saved versions of the current
+file and loads them from the drive copy; it refuses to list versions for a graph
+that has never been saved (`botui/ui/suite/designer-inline-search.js:98-130`).
 
 ---
 
-#### AI Components
+## Chat reachability and current parity
 
-| Component | Icon | Purpose |
-|-----------|------|---------|
-| **AI Chat** | 🤖 | Natural language conversation |
-| **Search KB** | 🔍 | Search knowledge base |
-| **Generate** | ✨ | Generate text with AI |
-| **Classify** | 🏷️ | Categorize user input |
-| **Extract** | 📤 | Extract data from text |
+Designer-style editing is not a separate chat protocol. Editor operations are
+reached through the same declarative command surface as every other suite app:
+the model emits a `{"__api_call__": {...}}` block, discovers a command with
+`api.find`, and executes it with `api.exec` or a curated verb name
+(`botserver/src/core/bot/api_catalog/commands_list/mod.rs:53-62`). There is no
+dedicated BASIC keyword for undo, redo, confirm or track-changes: editor verbs
+live in the API command catalog, not in `botbasic_*`.
 
-**Classify Example Categories:**
-- `support` - Customer needs help with a problem
-- `sales` - Customer interested in buying
-- `billing` - Payment or invoice questions
-- `feedback` - Customer giving feedback
-- `other` - Anything else
+The curated catalog is a set of `AppCommand` entries
+(`botserver/src/apps/commands/app_command.rs:3-24`). Each entry carries an app
+id, name, label, summary, **named parameters with free-text descriptions**, a
+deep link and a single `admin_only` boolean. Verb-to-route bindings live in
+`botserver/src/apps/commands/verb_endpoints/table/office_endpoints.rs`; composite
+Docs and Sheet dispatchers live in
+`botserver/src/core/bot/api_catalog/docs_verbs.rs` and
+`botserver/src/core/bot/api_catalog/sheet_verbs.rs`.
 
----
+Chat-reachable editor verb families today, taken from those bindings and catalog
+entries:
 
-### Working with the Canvas
+| App | Representative verbs |
+|-----|----------------------|
+| Docs | `docs.list`, `docs.create`, `docs.update`, `docs.get`, `docs.save`, `docs.delete`, `docs.search`, `docs.outline`, `docs.collaborators`, `docs.ai`, `docs.footnote.add`, `docs.comment.add`, `docs.track_changes.enable`, `docs.compare`, `docs.toc.generate` |
+| Sheet | `sheet.create`, `sheet.cells.set`, `sheet.get`, `sheet.import`, `sheet.export`, `sheet.chart.create`, `sheet.conditional_format.apply`, `sheet.pivot.create`, `sheet.delete` |
+| Slides | `slides.create`, `slides.get`, `slides.slide.add`, `slides.slide.delete`, `slides.slide.duplicate`, `slides.slide.notes`, `slides.element.add`, `slides.media.add`, `slides.element.delete`, `slides.theme.set`, `slides.export` |
+| Canvas | `canvas.list`, `canvas.get`, `canvas.create` |
 
-#### Navigation
+`sheet.cells.set` additionally accepts `styles`, `formats`, `conditional` and
+`chart`/`charts` and applies them to the same sheet in one call
+(`sheet_verbs.rs:103-115` and `:203-246`).
 
-| Action | How To |
-|--------|--------|
-| **Pan** | Click and drag on empty space |
-| **Zoom in** | Scroll up or click [+] |
-| **Zoom out** | Scroll down or click [-] |
-| **Fit to screen** | Click [⌖] or press `F` |
-| **Select multiple** | Hold Shift and click |
-| **Box select** | Hold Ctrl and drag |
+Full parity with typed operations, scopes, confirmation and undo is **not**
+claimed. Issue #2448 tracks the gap and its acceptance criteria were still
+unverified at the last triage. Concretely, the following are **not** implemented
+in the catalog today:
 
-#### Canvas Controls
+| Requirement (#2448) | Current state in source |
+|---------------------|-------------------------|
+| Typed request/response JSON schema per verb | `AppCommand.params` is `&[(&str, &str)]` — names and free-text descriptions only (`app_command.rs:14-15`); there is no schema field. |
+| Scopes read/write/share/admin, resolved from role and enforced per verb | Only `admin_only: bool` (`app_command.rs:22-23`). The consent classifier derives read/delete/update from the verb suffix, not a per-verb scope (`consent_class.rs:6-13`). |
+| Preview-then-confirm with a diff summary for destructive verbs | The consent gate emits a permission card carrying `{command, params}` detail (`consent_gate.rs:134-154`); no diff summary is generated. |
+| One command undoes the last agent batch | `/api/editor/undo` exists (`endpoint_inventory_editor_email.rs:10`, `crates/boteditor/src/routes.rs:15`) but its stack is recreated on every request (`editor_registry()` in `crates/boteditor/src/handlers/mod.rs:70-72`), so it is not a persistent cross-request or agent-batch undo. |
+| Idempotency keys for batch plans | No idempotency field exists in the command catalog. |
+| Parity CI test (toolbar action mapped to a catalog verb) | No `data-verb` mapping test was found in the source tree. |
 
-| Control | Purpose |
-|---------|---------|
-| **[+] [-]** | Zoom in/out |
-| **[⌖]** | Fit to view |
-| **Grid** | Show/hide grid |
-| **Snap** | Snap to grid |
-| **Auto** | Auto-arrange components |
-
----
-
-### Using Variables
-
-Variables store information during the conversation.
-
-**System Variables (read-only):**
-
-| Variable | Description |
-|----------|-------------|
-| `{{user.name}}` | User's display name |
-| `{{user.email}}` | User's email address |
-| `{{user.phone}}` | User's phone number |
-| `{{channel}}` | Current channel (web, whatsapp, etc) |
-| `{{today}}` | Today's date |
-| `{{now}}` | Current date and time |
-| `{{botName}}` | Name of this bot |
-
-**Flow Variables:** Variables you create using Ask or Set Variable components.
-
-Reference variables with double curly braces: `{{variableName}}`
+A mutating command can still prompt for permission: the `__api_call__` handler
+runs a consent gate that classifies the action by verb suffix and returns a
+pending request or a denial (`api_call/handle.rs:130-184`). This is a permission
+prompt, not the preview-with-diff flow the parity epic requires.
 
 ---
 
-### Testing Your Flow
+## Not in the product
 
-**Preview Mode:**
-
-1. Click **Preview** button
-2. A chat window opens
-3. Test the conversation
-4. Watch the flow highlight active steps
-
-The Preview panel shows:
-- Flow visualization with active step highlighted
-- Test conversation area
-- Current variable values
-- Clear and Reset buttons
+| Capability sometimes attributed to Designer | Status |
+|---|---|
+| Component palette with Ask, Menu, Show, Branch, Loop, End, AI, KB-search, Classify or Extract nodes | Not implemented. The palette is the 16 BASIC statement nodes above. |
+| Chat "Preview" window that runs the flow | Not implemented; Validate checks the graph and Export produces text. |
+| Template gallery (FAQ bot, Support, Sales, Appointment, …) | Not implemented in this app. |
+| Drag-and-drop flow that is stored as JSON instead of `.bas` | Not implemented; Deploy writes BASIC to the bot bucket. |
+| Keyboard shortcuts `T`, `H`, `A`, `B`, `E`, `G`, `F`, `Ctrl+P`, `Ctrl+Enter`, `Ctrl+D`, `Ctrl+E`, `Ctrl+I` | Not handled. Only the six combinations listed under Keyboard are. |
+| `{variableName}` text interpolation inside node fields | Not implemented; values are placed into the generated BASIC verbatim. |
 
 ---
 
-### Deploying Your Flow
-
-When your flow is ready:
-
-1. Click **Deploy**
-2. Choose deployment options:
-   - **Production** or **Staging only**
-   - **Immediate** or **Scheduled**
-3. Configure triggers:
-   - Specific phrases (e.g., "help", "support")
-   - As default fallback
-   - On schedule
-4. Review changes since last deploy
-5. Confirm deployment
-
----
-
-### Templates
-
-Start faster with pre-built templates:
-
-| Template | Description |
-|----------|-------------|
-| **📋 FAQ Bot** | Answer common questions from knowledge base |
-| **🎫 Support** | Ticket creation and tracking |
-| **💰 Sales** | Lead capture and qualification |
-| **📅 Appointment** | Schedule meetings and appointments |
-| **📝 Feedback** | Collect customer feedback |
-| **🚀 Onboarding** | New user welcome and setup guide |
-
----
-
-## Keyboard Shortcuts
-
-### Canvas
-
-| Shortcut | Action |
-|----------|--------|
-| `Space + Drag` | Pan canvas |
-| `Ctrl + +` | Zoom in |
-| `Ctrl + -` | Zoom out |
-| `Ctrl + 0` | Reset zoom |
-| `F` | Fit to screen |
-| `G` | Toggle grid |
-| `Delete` | Delete selected |
-| `Ctrl + D` | Duplicate selected |
-| `Ctrl + Z` | Undo |
-| `Ctrl + Y` | Redo |
-
-### Components
-
-| Shortcut | Action |
-|----------|--------|
-| `T` | Add Talk component |
-| `H` | Add Hear component |
-| `A` | Add Ask component |
-| `B` | Add Branch component |
-| `E` | Edit selected component |
-| `Ctrl + C` | Copy component |
-| `Ctrl + V` | Paste component |
-| `Ctrl + X` | Cut component |
-
-### Flow
-
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl + S` | Save flow |
-| `Ctrl + P` | Preview flow |
-| `Ctrl + Enter` | Deploy flow |
-| `Ctrl + E` | Export flow |
-| `Ctrl + I` | Import flow |
-
----
-
-## Tips & Tricks
-
-### Design Tips
-
-💡 **Keep flows simple** - Break complex flows into smaller sub-flows
-
-💡 **Use descriptive names** - "Ask for Email" is better than "Step 3"
-
-💡 **Add comments** - Right-click any component to add notes
-
-💡 **Test often** - Preview after every few changes
-
-### Organization Tips
-
-💡 **Use folders** to organize related flows
-
-💡 **Version your flows** - Save before major changes
-
-💡 **Use templates** for consistent starting points
-
-💡 **Color-code paths** - Use colors for different intents
-
-### Performance Tips
-
-💡 **Minimize API calls** - Cache results when possible
-
-💡 **Use AI classification early** - Route users quickly
-
-💡 **Set timeouts** - Don't let flows hang indefinitely
-
-💡 **Handle errors** - Always add error paths
-
----
-
-## Troubleshooting
-
-### Flow not triggering
-
-**Possible causes:**
-1. Flow not deployed
-2. Trigger words not matching
-3. Another flow has priority
-
-**Solution:**
-1. Click Deploy and confirm it's active
-2. Check trigger configuration
-3. Review flow priority in settings
-4. Test with exact trigger phrases
-
----
-
-### Variables not working
-
-**Possible causes:**
-1. Typo in variable name
-2. Variable not set yet in flow
-3. Wrong scope
-
-**Solution:**
-1. Check spelling matches exactly (case-sensitive)
-2. Ensure variable is set before being used
-3. Use Preview mode to watch variable values
-4. Check the Variables panel for current values
-
----
-
-### Component errors
-
-**Possible causes:**
-1. Missing required configuration
-2. Invalid connection
-3. Action failed
-
-**Solution:**
-1. Click the red error icon for details
-2. Fill in all required fields
-3. Check that connections make logical sense
-4. Review error logs in Preview mode
-
----
-
-### Preview not matching production
-
-**Possible causes:**
-1. Changes not deployed
-2. Different data in production
-3. External service differences
-
-**Solution:**
-1. Deploy latest changes
-2. Test with same data as production
-3. Check API connections are identical
-4. Review production logs
-
----
-
-## BASIC Integration
-
-Designer flows generate BASIC code. You can view and customize it.
-
-### View Generated Code
-
-Right-click any component and select "View Code":
-
-```botserver/docs/src/07-user-interface/apps/designer-generated.basic
-' Generated from "Customer Support" flow
-
-TALK "Hello! How can I help you today?"
-
-HEAR userMessage AS TEXT
-
-intent = CLASSIFY userMessage INTO ["support", "sales", "billing", "other"]
-
-IF intent = "support" THEN
-    TALK "I'm sorry to hear you're having issues!"
-    HEAR orderNumber AS TEXT "What's your order number?"
-    result = SEARCH KB "order " + orderNumber
-    TALK result.answer
-ELSE IF intent = "sales" THEN
-    ' ... sales flow
-END IF
-```
-
-### Mix Designer and Code
-
-Use the **Code** component to add custom BASIC:
-
-```botserver/docs/src/07-user-interface/apps/designer-custom.basic
-' Custom calculation
-discount = 0
-
-IF userType = "premium" THEN
-    discount = orderTotal * 0.15
-ELSE IF orderTotal > 100 THEN
-    discount = orderTotal * 0.05
-END IF
-
-finalPrice = orderTotal - discount
-```
-
----
-
-## See Also
-
-- [Sources App](./sources.md) - Manage prompts and templates
-- [Chat App](./chat.md) - Test your flows
-- [How To: Write Your First Dialog](../how-to/write-first-dialog.md)
+## See also
+
+- [Sources App](./sources.md) — prompts and templates the bot reads
+- [Chat App](./chat.md) — where the resulting dialog runs
+- [How To: Write Your First Dialog](../how-to/write-first-dialog.md) — the `.bas`
+  source form of the same artifact
+- [App Generation](../../05-multi-agent/app-generation.md) — how apps are
+  generated instead of drawn

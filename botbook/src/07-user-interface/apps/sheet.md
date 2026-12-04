@@ -6,7 +6,36 @@
 
 <img src="../../assets/suite/sheet-screen.svg" alt="Sheet Interface Screen" style="max-width: 100%; height: auto;">
 
----
+## Table of Contents
+
+- [Overview](#overview)
+- [Features](#features)
+  - [Cells](#cells)
+  - [Guardrail refusals and viewport reads](#guardrail-refusals-and-viewport-reads)
+  - [Formulas](#formulas)
+  - [Formula auditing](#formula-auditing)
+  - [Charts](#charts)
+  - [Filters](#filters)
+  - [Sort](#sort)
+  - [Import / Export](#import-export)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
+- [Sheet via Chat](#sheet-via-chat)
+  - [Creating a Sales Report](#creating-a-sales-report)
+  - [Calculating Totals](#calculating-totals)
+  - [Generating a Chart](#generating-a-chart)
+- [API Endpoints](#api-endpoints)
+  - [Create Spreadsheet Request](#create-spreadsheet-request)
+  - [Cell Update Request](#cell-update-request)
+  - [Spreadsheet Response](#spreadsheet-response)
+- [Configuration](#configuration)
+- [Troubleshooting](#troubleshooting)
+  - [A formula returns `#ERROR!`](#a-formula-returns-error)
+  - [A number is treated as text](#a-number-is-treated-as-text)
+  - [Cell formatting is not shown](#cell-formatting-is-not-shown)
+  - [A worksheet cannot be reached](#a-worksheet-cannot-be-reached)
+  - [Import lost part of the file](#import-lost-part-of-the-file)
+  - [Chart is not displayed](#chart-is-not-displayed)
+- [See Also](#see-also)
 
 ## Overview
 

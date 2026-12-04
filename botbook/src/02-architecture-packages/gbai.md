@@ -292,3 +292,9 @@ is [System Limits](../10-configuration-deployment/system-limits.md).
 The `.gbai` architecture keeps bot development simple. No complex frameworks, no build systems, no deployment pipelines. Just organize your files in folders, and botserver handles the rest. Focus on content and conversation, not configuration.
 
 Next: Learn about [.gbdialog Dialogs](./gbdialog.md) for writing conversation scripts.
+
+## Related
+
+- [Drive](../07-user-interface/apps/drive.md) — where the package is stored and edited
+- [Drive configuration](../10-configuration-deployment/drive.md) — the object store behind it
+- [.gbdialog dialogs](./gbdialog.md) — the scripts inside the package

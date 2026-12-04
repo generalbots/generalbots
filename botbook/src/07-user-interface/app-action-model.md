@@ -227,7 +227,7 @@ perform the clicks.
 | Verbs without a binding | The remainder — a curated handler (docs, database, CRM, tax, banking, vibe) executes some; the rest answer with a deep link |
 | Verbs with `admin_only` | 24 |
 | Routes discoverable through `api.find` | 1,335 inventory entries, filtered per role |
-| Generated REST pages | See [Generated REST reference](../08-rest-api-tools/generated/README.md) |
+| Generated REST pages | See [Generated REST reference](../08-rest-api-tools/generated/) |
 
 The honest reading of the numbers: the *surface* is complete for navigation and
 for the 74 generic bindings, and the rest of the 312 verbs are either handled by
@@ -244,6 +244,6 @@ naming a route that already exists in the inventory — never inventing a path.
 - [WebSocket Protocol](./ws-protocol.md) — message types 0–9 and frame shapes.
 - [Agentic UI Orchestration & Universal Search](./agentic-ui-orchestration.md) —
   the plan/execute loop from the UI side.
-- [Suite Apps](./apps/README.md) — per-app surfaces.
+- [Suite Apps](./apps/) — per-app surfaces.
 - [RBAC Overview](../09-security/rbac-overview.md) and
   [Role-Based Tool Access](../09-security/role-based-tools.md) — the role model.

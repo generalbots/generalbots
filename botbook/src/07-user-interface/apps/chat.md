@@ -6,11 +6,41 @@
 
 <img src="../../assets/suite/chat-screen.svg" alt="Chat Interface Screen" style="max-width: 100%; height: auto;">
 
----
+## Table of Contents
+
+- [Overview](#overview)
+- [Features](#features)
+  - [Real-Time Messaging](#real-time-messaging)
+  - [Voice Input](#voice-input)
+  - [Camera](#camera)
+  - [Conversation tabs](#conversation-tabs)
+  - [Attachments](#attachments)
+  - [App availability](#app-availability)
+  - [Localization](#localization)
+  - [Quick Suggestions](#quick-suggestions)
+  - [Response Format Switchers](#response-format-switchers)
+  - [Message History](#message-history)
+  - [Markdown Support](#markdown-support)
+  - [Web answers: dated sources and front pages](#web-answers-dated-sources-and-front-pages)
+- [Keyboard Shortcuts](#keyboard-shortcuts)
+- [API Endpoints](#api-endpoints)
+  - [WebSocket Connection](#websocket-connection)
+  - [REST Endpoints](#rest-endpoints)
+- [Example Conversations](#example-conversations)
+  - [Getting Information](#getting-information)
+  - [Creating Tasks](#creating-tasks)
+  - [Drafting Emails](#drafting-emails)
+- [Accessibility](#accessibility)
+- [Troubleshooting](#troubleshooting)
+  - [Messages Not Sending](#messages-not-sending)
+  - [Voice Not Working](#voice-not-working)
+  - [History Not Loading](#history-not-loading)
+- [On a phone](#on-a-phone)
+- [See Also](#see-also)
 
 ## Overview
 
-Chat is the heart of General Bots Suite - your AI-powered assistant that understands context, remembers conversations, and helps you get things done. Built with WebSocket for real-time communication and HTMX for seamless updates.
+Chat is the conversation surface of the suite: the assistant answers over a WebSocket connection, keeps conversation history and exposes tool and suggestion buttons as the turn proceeds.
 
 ---
 

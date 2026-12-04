@@ -223,3 +223,8 @@ BASIC provides built-in capabilities for common office tasks:
 - [WEBHOOK](./keyword-webhook.md) - Event-driven automation
 - [Templates](./templates.md) - Ready-to-use examples
 
+## Related
+
+- [Multi-agent orchestration](../05-multi-agent/) — the natural-language front end
+- [Configuration and deployment](../10-configuration-deployment/) — running the automations
+- [BASIC scripting](./) — the execution model

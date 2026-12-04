@@ -202,26 +202,13 @@ TALK response
 
 ## Cost Comparison
 
-### Typical Per-User Cloud Licensing
+### Cost
 
-| License Tier | Monthly Cost | 100 Users/Year |
-|--------------|--------------|----------------|
-| Basic | $6/user | $7,200 |
-| Standard | $12.50/user | $15,000 |
-| Premium | $22/user | $26,400 |
-| + AI features | $30/user | $36,000 |
-| **Total Premium + AI** | **$52/user** | **$62,400** |
-
-### General Bots Self-Hosted
-
-| Component | Monthly Cost | Notes |
-|-----------|--------------|-------|
-| Software | $0 | MIT licensed |
-| Infrastructure | $50-200 | Your servers |
-| LLM API (optional) | $50-500 | Pay per use |
-| **Total** | **$100-700** | **Unlimited users** |
-
-For 100 users, General Bots costs roughly 1-2% of typical cloud licensing while providing equivalent or better functionality.
+A self-hosted deployment replaces per-user licences with infrastructure and
+provider costs, but the amount depends on the hardware, the LLM provider and the
+storage you choose. This repository contains no price list and no benchmark
+comparing the two, so no total is quoted here; the architecture pages describe
+the components you would have to size.
 
 ## Migration Approach
 
@@ -235,16 +222,10 @@ Run General Bots alongside existing services during transition. Configure identi
 
 ### Phase 3: Data Migration
 
-Use provided migration tools and APIs:
-
-```basic
-' Example: Migrate files from external storage
-files = GET "https://api.storage.example/files"
-FOR EACH file IN files
-    content = DOWNLOAD file.url
-    WRITE "/" + file.name, content
-NEXT file
-```
+There is no bundled import tool. Files are moved into Drive with the Files API
+(see [Files API](../08-rest-api-tools/files-api.md)) or the desktop client, and
+mail is reached through the IMAP/OAuth connector. Plan the data move as a manual
+step; the connectors cover access, not bulk transfer.
 
 ### Phase 4: Cutover
 
@@ -260,35 +241,35 @@ Redirect DNS, update client configurations, and deprecate cloud subscriptions.
 
 **AI Integration** - Native LLM support without additional licensing. Use any provider or run models locally.
 
-**Automation Power** - BASIC scripting provides more flexibility than visual flow builders with no per-automation limits.
+**Automation** - Automations are BASIC scripts in `.gbdialog`, versioned with the bot, instead of visual flow builders.
 
-**No Vendor Lock-in** - Open standards (IMAP, CalDAV, S3, OIDC) mean your data is always portable.
+**No Vendor Lock-in** - Data lives in open formats and stores (IMAP for mail, S3-compatible Drive storage, PostgreSQL, OIDC for identity).
 
-## Migration Resources
+## Migration resources
 
-General Bots provides tools and documentation for smooth migration:
-
-- **Import utilities** for common data formats
-- **API compatibility layers** for gradual transition
-- **Identity federation** for single sign-on during migration
-- **Data validation tools** to verify migration completeness
+This repository ships the Microsoft 365 and Google Workspace connectors
+(`botm365`, `botemail` OAuth flows) but no bulk import, API-compatibility or
+data-validation tool. A migration is a connector configuration plus a manual
+move of the data; the comparison above is about the target platform, not about a
+turnkey migration product.
 
 ## Summary
 
-General Bots delivers enterprise productivity features without enterprise pricing:
+What the self-hosted deployment actually changes:
 
-- 100% API coverage for core productivity services
-- Self-hosted deployment with full data sovereignty
-- No per-user licensing fees
-- Native AI integration without additional cost
-- More powerful automation with BASIC scripting
-- Open source with full code access
+- data stays in the storage and database you run (Drive, PostgreSQL, Qdrant)
+- no per-user licence fee is charged by General Bots itself
+- the LLM provider is your choice and is billed by that provider
+- automation runs as BASIC scripts in `.gbdialog`, not as visual flows
+- the source is MIT-licensed and inspectable
 
-The choice between cloud and self-hosted depends on organizational priorities. For those valuing control, cost efficiency, and customization, General Bots delivers enterprise-grade productivity without enterprise-grade pricing.
+Whether that is cheaper or more capable than a cloud suite depends on the
+organisation; the tables above list where the two differ, and the linked pages
+say what each feature does.
 
 ## See Also
 
 - [Quick Start](../01-getting-started/quick-start.md) - Deploy in minutes
 - [Keywords Reference](../04-basic-scripting/keywords.md) - Full BASIC reference
-- [REST API Reference](../08-rest-api-tools/README.md) - Complete API documentation
-- [Migration Guide](../12-ecosystem-reference/README.md) - Detailed migration steps
+- [REST API Reference](../08-rest-api-tools/) - Complete API documentation
+- [Migration Guide](../12-ecosystem-reference/) - Detailed migration steps

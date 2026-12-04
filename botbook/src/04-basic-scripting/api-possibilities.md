@@ -253,4 +253,4 @@ Your bot's LLM automatically learns when to use each tool based on what users as
 
 - [Keywords Reference](./keywords.md) - BASIC commands for API calls
 - [HTTP Operations](./keywords-http.md) - GET, POST, PUT, PATCH, DELETE
-- [Tools and Integration](../08-rest-api-tools/README.md) - Building custom tools
+- [Tools and Integration](../08-rest-api-tools/) - Building custom tools

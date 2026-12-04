@@ -36,4 +36,4 @@ Retail is a **preview** application. Turn on the **Preview** switch in the left 
 - [POS](./pos.md) - Point of sale
 - [Products](./products.md) - Catalog, services and price lists
 - [Sales](./sales.md) - Pipeline and forecasting
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

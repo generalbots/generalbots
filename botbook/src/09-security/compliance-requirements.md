@@ -1,5 +1,42 @@
 # Compliance Requirements Checklist 🟡 BETA
 
+## Table of Contents
+
+- [Overview](#overview)
+- [Component Stack](#component-stack)
+- [Compliance Requirements Matrix](#compliance-requirements-matrix)
+  - [Legend](#legend)
+- [Network & Web Server (Caddy)](#network-web-server-caddy)
+- [Identity & Access Management (General Bots Directory)](#identity-access-management-general-bots-directory)
+- [Database (PostgreSQL)](#database-postgresql)
+- [Object Storage (Drive)](#object-storage-drive)
+- [Email Server (Stalwart)](#email-server-stalwart)
+- [Cache (Valkey)](#cache-valkey)
+- [Vector Database (Qdrant)](#vector-database-qdrant)
+- [Operating System (Ubuntu)](#operating-system-ubuntu)
+- [Cross-Component Requirements](#cross-component-requirements)
+  - [Monitoring & Logging](#monitoring-logging)
+  - [Backup & Recovery](#backup-recovery)
+  - [Network Security](#network-security)
+- [Compliance-Specific Requirements](#compliance-specific-requirements)
+  - [GDPR](#gdpr)
+  - [SOC 2](#soc-2)
+  - [ISO 27001](#iso-27001)
+  - [HIPAA](#hipaa)
+  - [LGPD (Brazilian GDPR)](#lgpd-brazilian-gdpr)
+- [Implementation Priority](#implementation-priority)
+  - [High Priority (Critical for Production)](#high-priority-critical-for-production)
+  - [Medium Priority (Required for Compliance)](#medium-priority-required-for-compliance)
+  - [Lower Priority (Enhanced Security)](#lower-priority-enhanced-security)
+- [Verification Checklist](#verification-checklist)
+  - [Weekly Tasks](#weekly-tasks)
+  - [Monthly Tasks](#monthly-tasks)
+  - [Quarterly Tasks](#quarterly-tasks)
+  - [Annual Tasks](#annual-tasks)
+- [Quick Start Implementation](#quick-start-implementation)
+- [Support & Resources](#support-resources)
+- [Document Control](#document-control)
+
 ## Overview
 
 This document provides a comprehensive checklist for security and compliance requirements across multiple frameworks (GDPR, SOC 2, ISO 27001, HIPAA, LGPD) using the actual components deployed in General Bots.
@@ -549,7 +586,7 @@ sudo crontab -e
 - **Internal Security Team**: security@generalbots.org
 - **Compliance Officer**: compliance@generalbots.org
 - **Documentation**: https://docs.generalbots.org
-- **Component Documentation**: See the enforced-control tables in [Security Policy](./security-policy.md)
+- **Component Documentation**: See the enforced-control tables in [Security Policy](./security-policy-admin.md)
 
 ---
 

@@ -2,6 +2,48 @@
 
 General Bots uses a layered approach to configuration and secrets management. The goal is to keep `.env` **minimal** - containing only Vault connection info - while all sensitive data is stored securely in Vault.
 
+## Table of Contents
+
+- [Configuration Layers](#configuration-layers)
+- [What Goes Where?](#what-goes-where)
+  - [.env (Vault Connection ONLY)](#env-vault-connection-only)
+  - [Zitadel (Identity & Access)](#zitadel-identity-access)
+  - [Vault (Service Secrets)](#vault-service-secrets)
+  - [config.csv (Bot Configuration)](#configcsv-bot-configuration)
+- [How Secrets Flow](#how-secrets-flow)
+  - [At Startup](#at-startup)
+  - [At Runtime](#at-runtime)
+- [Setting Up Vault](#setting-up-vault)
+  - [Initial Setup](#initial-setup)
+  - [Storing Secrets](#storing-secrets)
+  - [Automatic Management](#automatic-management)
+  - [Emergency Access](#emergency-access)
+- [Vault Auto-Unseal Options](#vault-auto-unseal-options)
+  - [Comparison Table](#comparison-table)
+  - [Option 1: Secrets File (Default)](#option-1-secrets-file-default)
+  - [Option 2: TPM (Trusted Platform Module)](#option-2-tpm-trusted-platform-module)
+  - [Option 3: HSM (Hardware Security Module)](#option-3-hsm-hardware-security-module)
+  - [Option 4: Transit Auto-Unseal (Second Vault)](#option-4-transit-auto-unseal-second-vault)
+  - [Recommendation by Use Case](#recommendation-by-use-case)
+  - [Quick Cost Summary](#quick-cost-summary)
+- [Migrating from Environment Variables](#migrating-from-environment-variables)
+  - [Before (Old Way)](#before-old-way)
+  - [After (With Vault)](#after-with-vault)
+  - [Migration Script](#migration-script)
+- [Using Vault References in config.csv](#using-vault-references-in-configcsv)
+  - [Syntax](#syntax)
+- [Security Best Practices](#security-best-practices)
+  - [1. Protect init.json](#1-protect-initjson)
+  - [2. Use Token Policies](#2-use-token-policies)
+  - [3. Enable Audit Logging](#3-enable-audit-logging)
+  - [4. Rotate Secrets Regularly](#4-rotate-secrets-regularly)
+  - [5. Backup Vault Data](#5-backup-vault-data)
+- [No UI Needed](#no-ui-needed)
+  - [When Admins Need Access](#when-admins-need-access)
+- [Relationship Summary](#relationship-summary)
+- [Vault Paths Reference](#vault-paths-reference)
+- [Next Steps](#next-steps)
+
 ## Configuration Layers
 
 ```
@@ -852,3 +894,9 @@ the assistant passes them on.
 - [config.csv Format](./config-csv.md) - Bot configuration reference
 - [LLM Configuration](./llm-config.md) - LLM-specific settings
 - [Infrastructure Design](../02-architecture-packages/infrastructure.md) - Full architecture
+
+## Related
+
+- [Installation](../01-getting-started/installation.md) — bringing up Vault with the stack
+- [Configuration and deployment](./) — the operator surface
+- [Service layer](../02-architecture-packages/services.md) — how services read their secrets

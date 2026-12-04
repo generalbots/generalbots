@@ -194,7 +194,18 @@ Read-only `GET` endpoints remain open.
 
 ## Next Steps
 
-- [Designer Guide](./designer.md) — Edit apps through conversation
+- [Designer](../07-user-interface/apps/designer.md) — Dialog node editor
 - [Data Model](./data-model.md) — Understanding tables
 - [Task Workflow](./workflow.md) — How tasks execute
 - [Examples](./examples.md) — Real-world applications
+
+## More pages in this chapter
+
+- [Agent Workspaces](./agent-workspaces.md)
+- [API Reference](./api-reference.md)
+
+## Related
+
+- [AI OS](../13-ai-os/) — agent workspaces and automations
+- [Permissions reference](../09-security/permissions-reference.md) — who may start and read a run
+- [BASIC scripting](../04-basic-scripting/) — the language the agents emit

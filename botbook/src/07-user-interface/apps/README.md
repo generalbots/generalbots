@@ -26,7 +26,7 @@ Explorer (Drive), Sheets, Player, Calculator, Sticky Notes, Photos, Timer, Weath
 JukeBox, the Clock widget and Integrations. Every other app is preview-only. The
 split lives in the app registry (`launcher_visibility` in
 `botserver/src/apps/registry`), which the launchers read; the `.product` file
-mirrors it — see [Product configuration](../../12-ecosystem-reference/README.md#preview_apps)
+mirrors it — see [Product configuration](../../12-ecosystem-reference/#preview_apps)
 for how to promote or hide an app.
 
 ### App manifest consistency

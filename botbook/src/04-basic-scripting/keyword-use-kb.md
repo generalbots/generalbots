@@ -139,5 +139,5 @@ END TRY
 ## See Also
 
 - [CLEAR KB](./keyword-clear-kb.md) - Deactivate collections
-- [Knowledge Base System](../03-knowledge-ai/README.md) - Technical details
+- [Knowledge Base System](../03-knowledge-ai/) - Technical details
 - [Retrieval and RAG](../03-knowledge-ai/hybrid-search.md) - How retrieval works

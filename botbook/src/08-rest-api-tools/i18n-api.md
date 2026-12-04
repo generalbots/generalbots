@@ -40,7 +40,7 @@ List all available locales supported by the system.
 
 The list comes from the loaded catalogue (`botlib/locales/<code>/`), so it grows
 by adding a locale directory — there is no second list to maintain. See
-[Localization (i18n)](../07-user-interface/i18n/README.md).
+[Localization (i18n)](../07-user-interface/i18n/).
 
 ---
 
@@ -193,7 +193,7 @@ document.querySelectorAll('[data-i18n]').forEach(el => {
 
 ## See Also
 
-- [Localization (i18n)](../07-user-interface/i18n/README.md) — catalogue, Fluent subset, tooling
+- [Localization (i18n)](../07-user-interface/i18n/) — catalogue, Fluent subset, tooling
 - [i18n Server Surface](../07-user-interface/i18n/server.md) — resolver and error contract
 - [i18n Client Runtime](../07-user-interface/i18n/client.md) — `window.i18n` and attributes
 - [Admin routes](./generated/api-admin.md) — System configuration

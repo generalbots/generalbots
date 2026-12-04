@@ -1,6 +1,6 @@
-# Templates 🟡 PREVIEW - Content
+# Message Templates 🟡 PREVIEW - Content
 
-> **Reusable content templates**
+> **Reusable channel message templates**
 
 <img src="../../assets/suite/templates-screen.svg" alt="Templates Interface Screen" style="max-width: 100%; height: auto;">
 

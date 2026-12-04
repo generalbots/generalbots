@@ -2,6 +2,29 @@
 
 The Talk to Data template enables natural language queries against your structured data, transforming plain English questions into SQL queries and visualizations. It's like having a data analyst available 24/7.
 
+## Table of Contents
+
+- [Topic: Natural Language Data Analysis](#topic-natural-language-data-analysis)
+- [The Code](#the-code)
+- [Sample Dialogs](#sample-dialogs)
+  - [Dialog 1: Simple Data Query](#dialog-1-simple-data-query)
+  - [Dialog 2: Creating a Visualization](#dialog-2-creating-a-visualization)
+  - [Dialog 3: Time Series Analysis](#dialog-3-time-series-analysis)
+  - [Dialog 4: Latest Orders Notification](#dialog-4-latest-orders-notification)
+- [Keywords Used](#keywords-used)
+- [How It Works](#how-it-works)
+- [Query Tool: query-data.bas](#query-tool-query-databas)
+- [Chart Tool: create-chart.bas](#chart-tool-create-chartbas)
+- [Notify Latest Orders: notify-latest-orders.bas](#notify-latest-orders-notify-latest-ordersbas)
+- [Setting Up Your Data](#setting-up-your-data)
+  - [Connecting to Data Sources](#connecting-to-data-sources)
+  - [Schema Configuration](#schema-configuration)
+- [Customization Ideas](#customization-ideas)
+  - [Add Scheduled Reports](#add-scheduled-reports)
+  - [Add Natural Language Filters](#add-natural-language-filters)
+  - [Add Comparative Analysis](#add-comparative-analysis)
+- [Best Practices](#best-practices)
+
 ## Topic: Natural Language Data Analysis
 
 This template is perfect for:

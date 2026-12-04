@@ -307,3 +307,9 @@ To migrate an existing single-database deployment to sharded:
 6. Decommission original database when empty
 
 See Regional Deployment for multi-region considerations.
+
+## Related
+
+- [Hardware and scaling](./) — the sizing overview
+- [Production readiness](../10-configuration-deployment/production-readiness.md) — the deployment checklist
+- [Scaling and load balancing](../02-architecture-packages/scaling.md) — the application-level view

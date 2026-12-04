@@ -111,4 +111,4 @@ tx.send(ProgressUpdate::new("Loading KB...", 50)).await;
 ## See Also
 
 - [Building from Source](../02-architecture-packages/building.md)
-- [Bot Configuration](../10-configuration-deployment/README.md)
+- [Bot Configuration](../10-configuration-deployment/)

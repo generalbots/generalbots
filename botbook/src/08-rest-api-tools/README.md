@@ -4,6 +4,23 @@ HTTP API for integrating with botserver. The canonical port and prefix table
 lives in [Network Contract](../02-architecture-packages/network-contract.md);
 this chapter covers the endpoint families and their response shapes.
 
+## Table of Contents
+
+- [Base URL](#base-url)
+- [Authentication](#authentication)
+- [Endpoint families](#endpoint-families)
+- [Response shapes are per family](#response-shapes-are-per-family)
+- [Status codes](#status-codes)
+- [Office event stream (#2503)](#office-event-stream-2503)
+  - [JSON endpoints (bearer token required)](#json-endpoints-bearer-token-required)
+  - [Push streams (token in query parameter or cookie)](#push-streams-token-in-query-parameter-or-cookie)
+  - [Operator UAT checklist (#2503)](#operator-uat-checklist-2503)
+- [Approvals and e-signature API (issue #2501)](#approvals-and-e-signature-api-issue-2501)
+  - [Acceptance criteria — honest status](#acceptance-criteria-honest-status)
+- [Quick example](#quick-example)
+- [Chapter contents](#chapter-contents)
+- [See also](#see-also)
+
 ## Base URL
 
 ```
@@ -46,7 +63,7 @@ token are listed in the generated reference with `public`.
 `/api/chat*` routes are the history/session helpers in
 `botserver/src/main_module/routes/chat_handlers.rs`.
 
-The full, code-derived table is [generated](./generated/README.md).
+The full, code-derived table is [generated](./generated/).
 
 ## Response shapes are per family
 
@@ -188,7 +205,7 @@ BASE="http://localhost:8080"   # dev API port
 ## Approvals and e-signature API (issue #2501)
 
 This is the hand-maintained surface for the typed approvals workflow. The
-generated [REST reference](./generated/README.md) does **not** list these
+generated [REST reference](./generated/) does **not** list these
 routes: it derives the `consent` family from `botconsent/src/api.rs` only
 (compare `generated/api-consent.md`, 9 routes), while the approvals router is a
 separate module merged into it. Everything below is traced to source; no
@@ -279,7 +296,7 @@ curl -s http://localhost:8080/api/product \
 
 ## Chapter contents
 
-- [Generated REST reference](./generated/README.md) — every route, from the code
+- [Generated REST reference](./generated/) — every route, from the code
 - [Files API](./files-api.md) — `/api/files/*`
 - [Users API](./users-api.md) — user management
 - [Groups API](./groups-api.md) — groups and membership
@@ -295,3 +312,25 @@ curl -s http://localhost:8080/api/product \
 - [Network Contract](../02-architecture-packages/network-contract.md)
 - [Complete Permissions Reference](../09-security/permissions-reference.md)
 - [WebSocket protocol](../07-user-interface/ws-protocol.md)
+
+## More pages in this chapter
+
+- [OAuth API](./oauth-api.md)
+- [DNS API](./dns-api.md)
+- [Database API](./database-admin-api.md)
+- [Meet API](./meet-api.md)
+- [Video API](./video-api.md)
+- [Workspaces API](./workspaces-api.md)
+- [Tickets API](./tickets-api.md)
+- [Designer API](./designer-api.md)
+- [Creating an LLM REST Server](./llm-rest-server.md)
+- [NVIDIA GPU Setup for Incus Containers](./nvidia-gpu-setup.md)
+- [Open Source Components in GeneralBots Installer](./opensource-components.md)
+- [Whiteboard API](./whiteboard-api.md)
+- [WhatsApp API](./whatsapp-api.md)
+- [Internationalization API](./i18n-api.md)
+## Related
+
+- [First conversation](../01-getting-started/first-conversation.md) — what the endpoints drive
+- [API endpoints and auth](../09-security/api-endpoints.md) — authentication and session handling
+- [Network contract](../02-architecture-packages/network-contract.md) — ports, hosts and routing

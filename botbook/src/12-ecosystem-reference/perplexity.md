@@ -400,7 +400,7 @@ LOOP
 
 ## See Also
 
-- [Knowledge Base](../03-knowledge-ai/README.md) - Building effective KBs
+- [Knowledge Base](../03-knowledge-ai/) - Building effective KBs
 - [USE KB](../04-basic-scripting/keyword-use-kb.md) - Knowledge base keyword
 - [SET CONTEXT](../04-basic-scripting/keyword-set-context.md) - AI configuration
 - [Platform Comparison](./comparison-matrix.md) - Full feature comparison

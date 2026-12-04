@@ -31,41 +31,20 @@ botserver is built in Rust with a modular architecture. Extend it by creating cu
 
 ## Module Structure
 
-| Module | Purpose |
-|--------|---------|
-| `web_server` | HTTP/WebSocket handling |
-| `basic` | BASIC language runtime |
-| `llm` | LLM provider integration |
-| `drive` | Object storage |
-| `shared` | Database models |
+The module inventory, the dependency graph and each crate's responsibility are
+owned by [Module Structure](./crates.md) and
+[Architecture Overview](./architecture.md#module-dependency-graph).
 
-## Creating Custom Keywords
+## Extending the server
 
-```rust
-// In src/basic/keywords/my_keyword.rs
-pub fn my_keyword(context: &mut EvalContext) -> Result<Dynamic, Box<EvalError>> {
-    // Your keyword logic
-    Ok(Dynamic::from("result"))
-}
-```
-
-Register in `keywords/mod.rs` and rebuild.
+A custom keyword, its registration and the rebuild step are documented once, in
+[Creating Custom Keywords](./custom-keywords.md); a new service goes through
+[Service Layer](./services.md).
 
 ## Autonomous Task AI
 
-General Bots enables **autonomous task execution** where the machine does the work:
-
-```
-Human describes intent → AI plans → AI generates → AI deploys → AI monitors
-```
-
-Key concepts:
-- **Intent Compilation** - LLM translates natural language to execution plans
-- **CREATE SITE** - Generates HTMX apps bound to botserver API
-- **.gbdrive** - Cloud-synced workspace for all task files
-- **Autonomous Execution** - System runs plans with approval gates
-
-See [Autonomous Task AI](./autonomous-tasks.md) for complete documentation.
+Intent compilation, generated HTMX apps and the approval gates are documented in
+[Autonomous Task AI](./autonomous-tasks.md).
 
 ## Chapter Contents
 
@@ -96,4 +75,22 @@ Each package type has its own page. All of them live inside a `.gbai` folder:
 ## See Also
 
 - [Installation](../01-getting-started/installation.md) - Getting started
-- [BASIC Reference](../04-basic-scripting/README.md) - Scripting language
+- [BASIC Reference](../04-basic-scripting/) - Scripting language
+
+## More pages in this chapter
+
+- [Kubernetes Deployment](./kubernetes-deployment.md)
+- [The gbapp Philosophy: Let Machines Do Machine Work](./philosophy.md)
+- [Dynamic Plugin Manifest Engine](./dynamic-plugin-manifest.md)
+- [Web Crawler Template (crawler.gbai)](./template-crawler.md)
+- [Adding Dependencies](./dependencies.md)
+- [Example: Creating a New gbapp Virtual Crate](./example-gbapp.md)
+- [Attendance CRM Template (attendance-crm.gbai)](./template-attendance-crm.md)
+- [Template for Creating Templates (template.gbai)](./template-template.md)
+- [Testing and Safety Tooling](./testing-safety.md)
+- [Template: Embedded Devices](./template-embedded.md)
+## Related
+
+- [Quick start](../01-getting-started/quick-start.md) — the shortest path to a running bot
+- [Configuration and deployment](../10-configuration-deployment/) — operating the stack
+- [REST API](../08-rest-api-tools/) — the HTTP surface these modules expose

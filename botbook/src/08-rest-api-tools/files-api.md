@@ -10,6 +10,26 @@ Every path below is mounted in
 block. A path that is not on the generated page is not served; the Drive UI
 calls these routes from `botui/ui/suite/drive/modules/`.
 
+## Table of Contents
+
+- [Authentication and identity](#authentication-and-identity)
+- [Scopes and buckets](#scopes-and-buckets)
+- [Listing and reading](#listing-and-reading)
+- [Writing and mutating](#writing-and-mutating)
+- [Search, recent and favourites](#search-recent-and-favourites)
+- [Opening and exporting](#opening-and-exporting)
+- [Sharing with people](#sharing-with-people)
+- [Public share links](#public-share-links)
+- [Quota](#quota)
+- [File versions](#file-versions)
+- [Trash](#trash)
+- [Local sync](#local-sync)
+- [Admin-only routes](#admin-only-routes)
+- [Errors](#errors)
+- [Limits](#limits)
+- [Examples](#examples)
+- [Next Steps](#next-steps)
+
 ## Authentication and identity
 
 Every route except `GET /api/files/public/{token}` requires a verified session.
@@ -383,3 +403,9 @@ content = requests.post(
 - [.gbdrive File Storage](../02-architecture-packages/gbdrive.md) — bucket layouts, backends, credentials
 - [Document Processing API](./document-processing.md) — convert and merge documents
 - [Backup API](./backup-api.md) — backup and restore
+
+## Related
+
+- [Drive](../07-user-interface/apps/drive.md) — the user surface over these routes
+- [Permissions reference](../09-security/permissions-reference.md) — who may read and write a file
+- [.gbdrive storage](../02-architecture-packages/gbdrive.md) — the storage model behind the API

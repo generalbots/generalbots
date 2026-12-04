@@ -2,7 +2,7 @@
 
 > **What is missing, why it matters, and the order in which it is being fixed.**
 
-> **Not a launcher app.** build plan for the Sheet app, tracked in the issue tracker. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./README.md) classification.
+> **Not a launcher app.** build plan for the Sheet app, tracked in the issue tracker. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./) classification.
 <!-- botbook:not-an-app reason="build plan for the Sheet app, tracked in the issue tracker" -->
 
 This page is the reference for anyone deciding whether to trust Sheet with a real workbook, and for anyone implementing the work. It is deliberately blunt: a spreadsheet that is almost right is worse than one that is obviously incomplete, because a wrong number looks exactly like a right one.
@@ -59,7 +59,25 @@ Tracking issue: [generalbots/generalbots#780](https://github.com/generalbots/gen
 > full font fidelity (family, size, weight, style, decoration) in addition to
 > fill + colour.
 
----
+## Table of Contents
+
+- [What already works well](#what-already-works-well)
+- [The thirty gaps](#the-thirty-gaps)
+  - [Data model](#data-model)
+  - [Formula engine](#formula-engine)
+  - [Rendering](#rendering)
+  - [Interaction](#interaction)
+  - [File fidelity](#file-fidelity)
+  - [Infrastructure](#infrastructure)
+  - [Code health](#code-health)
+- [The plan](#the-plan)
+  - [Phase 1 — Foundation](#phase-1-foundation)
+  - [Phase 2 — Presentation](#phase-2-presentation)
+  - [Phase 3 — Interaction](#phase-3-interaction)
+  - [Phase 4 — Fidelity and infrastructure](#phase-4-fidelity-and-infrastructure)
+- [Enterprise fidelity — open issues (2026-08-15)](#enterprise-fidelity-open-issues-2026-08-15)
+- [Definition of done](#definition-of-done)
+- [See Also](#see-also)
 
 ## What already works well
 

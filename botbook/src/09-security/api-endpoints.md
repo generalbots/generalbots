@@ -2,6 +2,49 @@
 
 This chapter provides a comprehensive reference for the API endpoints exposed by General Bots. The platform offers RESTful endpoints for authentication, session management, user operations, and bot interactions, as well as WebSocket connections for real-time communication.
 
+## Table of Contents
+
+- [Authentication Endpoints](#authentication-endpoints)
+  - [Login](#login)
+  - [Logout](#logout)
+  - [Get Current User](#get-current-user)
+  - [Refresh Token](#refresh-token)
+  - [Bootstrap Admin (First-Time Setup)](#bootstrap-admin-first-time-setup)
+  - [Anonymous Session (Chat)](#anonymous-session-chat)
+- [OAuth Endpoints](#oauth-endpoints)
+  - [OAuth Login](#oauth-login)
+  - [OAuth Callback](#oauth-callback)
+  - [Session Validation](#session-validation)
+- [Session Management](#session-management)
+  - [Current Session Information](#current-session-information)
+  - [Creating Bot Sessions](#creating-bot-sessions)
+  - [Terminating Sessions](#terminating-sessions)
+- [User Management](#user-management)
+  - [Retrieving User Information](#retrieving-user-information)
+  - [Profile Updates](#profile-updates)
+- [Bot Interaction](#bot-interaction)
+  - [WebSocket Communication](#websocket-communication)
+  - [Bot Discovery](#bot-discovery)
+- [Administrative Endpoints](#administrative-endpoints)
+- [Group Management](#group-management)
+- [Rate Limiting](#rate-limiting)
+- [Error Handling](#error-handling)
+- [Cross-Origin Resource Sharing](#cross-origin-resource-sharing)
+- [Health Monitoring](#health-monitoring)
+- [Directory User Management Endpoints](#directory-user-management-endpoints)
+  - [List Users](#list-users)
+  - [Create User](#create-user)
+  - [Assign User to Organization](#assign-user-to-organization)
+  - [Update User Roles](#update-user-roles)
+  - [Delete User](#delete-user)
+- [Group Management Endpoints](#group-management-endpoints)
+  - [List Groups](#list-groups)
+  - [Create Group](#create-group)
+  - [Add Member to Group](#add-member-to-group)
+- [Implementation Status](#implementation-status)
+- [Security Considerations](#security-considerations)
+- [Recommended Practices](#recommended-practices)
+
 ## Authentication Endpoints
 
 Authentication in General Bots is delegated to the Directory Service (Zitadel), which implements industry-standard OAuth2 and OpenID Connect protocols. The authentication endpoints serve as integration points with this external identity provider.

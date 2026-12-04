@@ -390,4 +390,4 @@ All permission-related actions are logged:
 
 - [Subscription & Billing](../12-ecosystem-reference/billing.md)
 - [SOC 2 Compliance](./soc2-compliance.md)
-- [API Authentication](../09-security/README.md)
+- [API Authentication](../09-security/)

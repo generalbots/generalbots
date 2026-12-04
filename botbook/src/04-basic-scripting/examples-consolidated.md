@@ -2,7 +2,17 @@
 
 This document provides complete, production-ready examples demonstrating webhook endpoints and scheduled jobs. All examples use event-driven patterns—no conversation loops.
 
----
+## Table of Contents
+
+- [1. E-Commerce Order Management System](#1-e-commerce-order-management-system)
+- [2. HR Onboarding Automation](#2-hr-onboarding-automation)
+- [3. Daily Business Intelligence Report](#3-daily-business-intelligence-report)
+- [4. Document Processing Pipeline](#4-document-processing-pipeline)
+- [5. Real-time Data Sync (CRM to ERP)](#5-real-time-data-sync-crm-to-erp)
+- [6. Scheduled Lead Nurturing Job](#6-scheduled-lead-nurturing-job)
+- [7. Payment Collection Reminder Job](#7-payment-collection-reminder-job)
+- [8. Appointment Scheduling Webhook](#8-appointment-scheduling-webhook)
+- [See Also](#see-also)
 
 ## 1. E-Commerce Order Management System
 

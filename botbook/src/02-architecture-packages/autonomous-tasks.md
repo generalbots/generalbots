@@ -310,5 +310,5 @@ The dev chat uses the same `user_data` system for history storage.
 ## See Also
 
 - [CREATE SITE](../04-basic-scripting/keyword-create-site.md) - The keyword behind it
-- [REST API](../08-rest-api-tools/README.md) - API reference
+- [REST API](../08-rest-api-tools/) - API reference
 - [HTMX Architecture](../07-user-interface/htmx-architecture.md) - Frontend patterns

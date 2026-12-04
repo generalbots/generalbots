@@ -17,7 +17,7 @@ and the Drive descriptor adapter in
 `botserver/crates/botsettings/src/os_data/snapshot.rs`. The status response is
 static — it performs no host probing — so it cannot drift from the shipped
 behavior. The same surface is summarized in
-[Chapter 9: Security](../09-security/README.md).
+[Chapter 9: Security](../09-security/).
 
 | Capability | Reality in this build |
 |---|---|

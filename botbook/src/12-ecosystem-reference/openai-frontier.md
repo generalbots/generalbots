@@ -66,4 +66,4 @@ Frontier answers "how does a large enterprise govern many agents across many sys
 
 - [Platform Comparison Matrix](./comparison-matrix.md) — full capability-by-capability comparison
 - [OpenClaw and General Bots](./openclaw.md) — the personal-agent counterpoint
-- [Security Policy](../09-security/security-policy.md) — how General Bots handles governance
+- [Security Policy](../09-security/security-policy-admin.md) — how General Bots handles governance

@@ -73,4 +73,4 @@ Presenting from an in-test editor carries a specific kind of risk: the failure i
 - [Sheets](./sheet.md) - Spreadsheets, the most advanced preview app
 - [Office fidelity contract](./office-fidelity.md) - What a save preserves in DOCX/PPTX/XLSX
 - [Meet](./meet.md) - Running the meeting around the presentation
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

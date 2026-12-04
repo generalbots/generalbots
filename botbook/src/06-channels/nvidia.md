@@ -72,5 +72,5 @@ if let Some(gpu) = metrics.gpu_usage {
 
 ## See Also
 
-- [Multimodal Module](./multimodal.md)
+- [Multimodal Configuration](../10-configuration-deployment/multimodal.md)
 - [Time-Series Database](./timeseries.md) - Store GPU metrics over time

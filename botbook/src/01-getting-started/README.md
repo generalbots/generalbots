@@ -131,3 +131,13 @@ No Docker required. No cloud accounts. No API keys to start.
 <div align="center">
   <img src="../assets/gb-logo.svg" alt="General Bots" width="120">
 </div>
+
+## More pages in this chapter
+
+- [Configuring Local Development Access](./local-domains.md)
+
+## Related
+
+- [Suite manual](../07-user-interface/suite-manual.md) — what the signed-in interface offers
+- [Production readiness](../10-configuration-deployment/production-readiness.md) — the administrator checklist before go-live
+- [Architecture overview](../02-architecture-packages/architecture.md) — how the components fit together

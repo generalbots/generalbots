@@ -191,6 +191,6 @@ or Qdrant collection is involved.
 
 ## See Also
 
-- [Knowledge Base System](./README.md) - Architecture overview
+- [Knowledge Base System](./) - Architecture overview
 - [Retrieval and RAG](./hybrid-search.md) - How retrieval works
 - [Vector Collections](./vector-collections.md) - Collection management

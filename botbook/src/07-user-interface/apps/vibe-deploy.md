@@ -37,4 +37,4 @@ Deploying from here publishes real software. If your organisation requires a rev
 - [Vibe](./vibe.md) - The project workspace
 - [Vibe Database](./vibe-db.md) - Schema of the selected project
 - [CI/CD Integration](../../12-ecosystem-reference/ci-cd.md) - Automated delivery for the platform itself
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

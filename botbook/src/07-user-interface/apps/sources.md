@@ -6,7 +6,7 @@
 
 > **Repositories, Apps, Prompts, Templates & MCP Servers**
 
-> **Not a launcher app.** feature-flagged with no catalogue entry, so it cannot be launched today. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./README.md) classification.
+> **Not a launcher app.** feature-flagged with no catalogue entry, so it cannot be launched today. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./) classification.
 <!-- botbook:not-an-app reason="feature-flagged with no catalogue entry, so it cannot be launched today" -->
 
 ---

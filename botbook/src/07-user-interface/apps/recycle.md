@@ -28,4 +28,4 @@ Recycle Bin is a **preview** application. Turn on the **Preview** switch in the 
 
 - [Explorer](./drive.md) - Where files are deleted from
 - [Backup and Recovery](../../12-ecosystem-reference/backup-recovery.md) - What protects you past this point
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

@@ -30,4 +30,4 @@ You can also ask for it in conversation — the assistant can open the knowledge
 
 - [Vibe](./vibe.md) - The project workspace this belongs to
 - [Vibe Metrics](./vibe-metrics.md) - Cost and budget telemetry
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

@@ -32,12 +32,32 @@ Quick reference for all General Bots knowledge and AI capabilities.
 - [Automation](./automation.md) - Scheduled tasks
 - [Email Integration](./email.md) - Email features
 - [Storage and Data](../02-architecture-packages/architecture.md#storage-architecture) - Data persistence
-- [Multi-Channel Support](./channels.md) - Communication channels
+- [Multi-Channel Support](../06-channels/channels.md) - Communication channels
 - [Retrieval and RAG](./hybrid-search.md) - The six retrieval modes and how they work
 - [Memory Management](./memory-management.md) - Context handling
 - [Multi-Agent](./multi-agent-orchestration.md) - Agent coordination
 
 ## See Also
 
-- [BASIC Reference](../04-basic-scripting/README.md) - Scripting
-- [Configuration](../10-configuration-deployment/README.md) - Settings
+- [BASIC Reference](../04-basic-scripting/) - Scripting
+- [Configuration](../10-configuration-deployment/) - Settings
+
+## More pages in this chapter
+
+- [Channel Setup](../06-channels/#inbound-channel-webhooks) - One contract for every channel
+- [Drive Monitor](./drive-monitor.md)
+- [Cargo Feature Map](./feature-map.md)
+- [Multi-Agent Office Suite — Design Document (vision and plan)](./multi-agent-design.md)
+- [Platform Capabilities](./platform-comparison.md)
+- [Project App User Guide](./project-app.md)
+- [What's New](./whats-new.md)
+- [Episodic Memory](./episodic-memory.md)
+- [AI Sheet Cache](./ai-sheet-cache.md)
+- [Intelligent Email Triaging](./intelligent-email-triaging.md)
+- [Enterprise Platform Migration](./m365-comparison.md)
+- [Meeting Whiteboard User Guide](./whiteboard.md)
+## Related
+
+- [Drive](../07-user-interface/apps/drive.md) — where users upload the documents a bot reads
+- [Environment variables](../10-configuration-deployment/environment-variables.md) — embedding and vector settings
+- [REST API](../08-rest-api-tools/) — knowledge and conversation endpoints

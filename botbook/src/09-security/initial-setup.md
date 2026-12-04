@@ -224,5 +224,5 @@ After completing initial setup:
 
 - [User Authentication](./user-auth.md) - Learn about login flows
 - [Complete Permissions Reference](./permissions-reference.md) - Understand role-based access
-- [Security Policy](./security-policy.md) - Configure security options
+- [Security Policy](./security-policy-admin.md) - Configure security options
 - [API Endpoints](./api-endpoints.md) - Integrate with your applications

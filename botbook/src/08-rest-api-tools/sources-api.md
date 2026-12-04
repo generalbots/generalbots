@@ -17,6 +17,17 @@ sources, so this one mount carries them too
 | Microsoft 365 / SharePoint / Outlook | `POST /api/m365/auth/url`, `POST /api/m365/auth/exchange`, `GET /api/m365/sites`, `/drives/:site_id`, `/items/:drive_id`, `/mail` (`routes_m365.rs:19-25`) | No — no page does |
 | Sources app pages | `GET /suite/sources`, `/suite/sources/mcp/add`, `/suite/sources/mcp/catalog` (`ui/configure_sources_ui_routes.rs:3-11`) | No |
 
+## Table of Contents
+
+- [Why there is no generated page](#why-there-is-no-generated-page)
+- [Identity and tenant scope](#identity-and-tenant-scope)
+- [Envelopes](#envelopes)
+- [Knowledge sources — `/api/sources/kb`](#knowledge-sources-apisourceskb)
+- [MCP servers — `/api/sources/mcp`](#mcp-servers-apisourcesmcp)
+- [Skills — `/api/sources/skills`](#skills-apisourcesskills)
+- [Sources app fragments — `/api/ui/sources`](#sources-app-fragments-apiuisources)
+- [Connectors and ETL — `/api/integrations`](#connectors-and-etl-apiintegrations)
+- [See also](#see-also)
 
 ## Why there is no generated page
 

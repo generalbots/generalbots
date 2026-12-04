@@ -80,4 +80,4 @@ Returns `true` if cleared successfully, `false` if KB wasn't loaded.
 ## See Also
 
 - [USE KB](./keyword-use-kb.md) - Load knowledge bases
-- [Knowledge Base System](../03-knowledge-ai/README.md) - Technical details
+- [Knowledge Base System](../03-knowledge-ai/) - Technical details

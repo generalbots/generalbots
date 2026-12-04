@@ -30,4 +30,4 @@ Concierge is a **preview** application. Turn on the **Preview** switch in the le
 
 - [Chat](./chat.md) - The conversational surface
 - [Vibe](./vibe.md) - The agentic project workspace
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

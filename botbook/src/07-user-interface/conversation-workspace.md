@@ -4,6 +4,33 @@ The conversation workspace turns a chat turn into a durable, inspectable run. Pr
 
 Tracking: epic [`#1662`](https://github.com/generalbots/generalbots/issues/1662).
 
+## Table of Contents
+
+- [Architecture](#architecture)
+- [Enabling](#enabling)
+- [Event vocabulary](#event-vocabulary)
+- [Tools](#tools)
+- [Rendering](#rendering)
+  - [Tool results become an answer](#tool-results-become-an-answer)
+  - [Agent VM lifetime](#agent-vm-lifetime)
+  - [Live terminal runs](#live-terminal-runs)
+  - [Takeover](#takeover)
+  - [Attachments from Drive and live artifacts](#attachments-from-drive-and-live-artifacts)
+  - [Consent cards](#consent-cards)
+  - [Inline file previews](#inline-file-previews)
+- [Storage](#storage)
+- [Resume and steering](#resume-and-steering)
+- [Tests and gates](#tests-and-gates)
+- [Quality dashboard](#quality-dashboard)
+- [Tool discovery and manifests](#tool-discovery-and-manifests)
+- [Privacy: locked conversations (#1682)](#privacy-locked-conversations-1682)
+- [Portable skills (#1681)](#portable-skills-1681)
+- [Learned skills (#3090, #3099)](#learned-skills-3090-3099)
+  - [Reviewing in the chat and in Settings](#reviewing-in-the-chat-and-in-settings)
+- [Generated apps for external hosts (#1676)](#generated-apps-for-external-hosts-1676)
+- [Desktop settings and takeover (#1675, #1677)](#desktop-settings-and-takeover-1675-1677)
+- [Visual language (chat surface)](#visual-language-chat-surface)
+
 ## Architecture
 
 ```text
@@ -380,3 +407,9 @@ Rules the design review pinned:
 whenever those files change.
 
 Tracking: [`#1689`](https://github.com/generalbots/generalbots/issues/1689).
+
+## Related
+
+- [Suite manual](./suite-manual.md) — task-by-task use of the shell
+- [Configuration and deployment](../10-configuration-deployment/) — the services the workspace calls
+- [Chat](./apps/chat.md) — the conversation surface itself

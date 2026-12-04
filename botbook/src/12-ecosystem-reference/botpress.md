@@ -457,5 +457,5 @@ customer = FIND "customers", "email = '" + email + "'"
 
 - [Dialog Basics](../04-basic-scripting/basics.md) - Script fundamentals
 - [HEAR Keyword](../04-basic-scripting/keyword-hear.md) - Input validation
-- [Knowledge Base](../03-knowledge-ai/README.md) - RAG configuration
+- [Knowledge Base](../03-knowledge-ai/) - RAG configuration
 - [Platform Comparison](./comparison-matrix.md) - Full comparison

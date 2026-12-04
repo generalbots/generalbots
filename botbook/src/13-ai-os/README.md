@@ -18,9 +18,9 @@ when disabled. Backend entry points are additive namespaces (`/api/agent/*`,
 - [Workspace Tabs](./workspace-tabs.md)
 - [Adaptive Automations](./automations.md)
 - [Skills Marketplace](./marketplace.md)
-- [Memory OS](./memory-os.md)
-- [Consent System](./consent.md)
-- [Unified Settings](./unified-settings.md)
+- [Memory OS internals](./memory-os-internals.md)
+- [Consent system](./consent-system.md)
+- [Settings architecture](./settings-architecture.md)
 - [Peer Network (P2P), Privacy and Data Retention](./peer-network.md)
 - [General Bots OS (laptop appliance)](./appliance.md)
 
@@ -40,3 +40,13 @@ when disabled. Backend entry points are additive namespaces (`/api/agent/*`,
 Model routing (multi-profile fallback, circuit breakers, council mode) lives in
 the `botllm` crate and activates when `GB_LLM_PROFILES` (env or JSON file) is
 present; single-provider deployments continue to work unchanged.
+
+## More pages in this chapter
+
+- [Goal Runs](./goal-runs.md)
+
+## Related
+
+- [Suite manual](../07-user-interface/suite-manual.md) — using the tabbed shell
+- [Permissions reference](../09-security/permissions-reference.md) — the consent and permission model
+- [AI and LLM](../03-knowledge-ai/ai-llm.md) — model routing below the agent layer

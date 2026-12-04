@@ -11,6 +11,20 @@ Authority: `botserver/crates/botsecurity-core/src/` (`validation/`, `dlp/`,
 `botserver/src/main_module/server/run_axum_server_malware_scanner.rs`, and the
 call sites named in each section.
 
+## Table of Contents
+
+- [Where each guard runs](#where-each-guard-runs)
+- [SSRF](#ssrf)
+  - [The wired guard](#the-wired-guard)
+  - [The unused regex validator](#the-unused-regex-validator)
+- [DLP](#dlp)
+  - [E-mail addresses: tokens, not a mask (#3182)](#e-mail-addresses-tokens-not-a-mask-3182)
+- [Prompt injection](#prompt-injection)
+- [File uploads](#file-uploads)
+- [Malware scanning](#malware-scanning)
+- [Certificate pinning](#certificate-pinning)
+- [Practical reading](#practical-reading)
+
 ## Where each guard runs
 
 | Guard | Entry point | Wired? | Call sites |
@@ -279,7 +293,7 @@ logs the violation and accepts instead.
 
 ## Related pages
 
-- [Security Policy](./security-policy.md) — the enforced surface and its gaps.
+- [Security Policy](./security-policy-admin.md) — the enforced surface and its gaps.
 - [Browser Policy and Budgets](./browser-policy.md) — the browsing control plane.
 - [System Limits & Rate Limiting](../10-configuration-deployment/system-limits.md) — request limits.
 - [Security Protection Tools](./protection-tools.md) — host-level ClamAV, audit and IDS tooling, separate from the upload scanner.

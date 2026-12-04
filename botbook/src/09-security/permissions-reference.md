@@ -10,6 +10,53 @@ Authority: `botserver/crates/botsecurity-auth/src/` (`auth_api/`,
 `botschema/src/core/rbac_roles_tables.rs`, and the seed migrations
 `6.0.4-01-core`, `6.5.41-rbac-api-permissions` and `6.9.4-rbac-billing-store`.
 
+## Table of Contents
+
+- [Three layers, one request](#three-layers-one-request)
+- [How one request is decided](#how-one-request-is-decided)
+- [How a role is resolved](#how-a-role-is-resolved)
+- [RBAC tables](#rbac-tables)
+- [Anonymous routes (no session)](#anonymous-routes-no-session)
+- [Role-gated routes](#role-gated-routes)
+- [Admin-only prefixes: database matrix and code baseline](#admin-only-prefixes-database-matrix-and-code-baseline)
+- [Permission Naming Convention](#permission-naming-convention)
+- [Quick Reference by Application](#quick-reference-by-application)
+- [Administration Permissions](#administration-permissions)
+  - [Organization Management](#organization-management)
+  - [User Management](#user-management)
+  - [Group Management](#group-management)
+  - [Role Management](#role-management)
+  - [DNS & Domain Management](#dns-domain-management)
+- [Compliance Permissions](#compliance-permissions)
+- [Security Permissions](#security-permissions)
+- [Mail Permissions](#mail-permissions)
+- [Calendar Permissions](#calendar-permissions)
+- [Drive Permissions](#drive-permissions)
+- [Docs Permissions](#docs-permissions)
+- [Sheet Permissions](#sheet-permissions)
+- [Slides Permissions](#slides-permissions)
+- [Meet Permissions](#meet-permissions)
+- [Chat Permissions](#chat-permissions)
+- [Tasks Permissions](#tasks-permissions)
+- [Bot & AI Permissions](#bot-ai-permissions)
+  - [Bot Management](#bot-management)
+  - [AI Assistant](#ai-assistant)
+  - [Knowledge Base](#knowledge-base)
+  - [Conversations](#conversations)
+- [Analytics & Reporting Permissions](#analytics-reporting-permissions)
+- [Monitoring & System Permissions](#monitoring-system-permissions)
+- [Paper & Research Permissions](#paper-research-permissions)
+- [Integrations Permissions](#integrations-permissions)
+- [Automation Permissions](#automation-permissions)
+- [Designer Permissions](#designer-permissions)
+- [Settings Permissions](#settings-permissions)
+- [Role model seeded by the database](#role-model-seeded-by-the-database)
+  - [Default groups and group → role seeds](#default-groups-and-group-role-seeds)
+- [Querying permissions at runtime](#querying-permissions-at-runtime)
+- [Data-handling guards tied to authorisation](#data-handling-guards-tied-to-authorisation)
+- [Verification](#verification)
+- [See also](#see-also)
+
 ## Three layers, one request
 
 | Layer | Question it answers | Implementation |
@@ -747,5 +794,11 @@ python3 scripts/prod_readiness.py           # security-auth / security-mfa / sec
 - [RBAC Overview](./rbac-overview.md) — the conceptual model and the Settings screens
 - [RBAC Configuration Guide](./rbac-configuration.md) — creating roles, groups and assignments
 - [RBAC & Security Design](./rbac-design.md) — why the design is shaped this way
-- [Security Policy](./security-policy.md) — the enforced controls and operator obligations
+- [Security Policy](./security-policy-admin.md) — the enforced controls and operator obligations
 - [Multi-Tenant Data Isolation](./multi-tenant-isolation.md) — `branch_id` scoping rules
+
+## Related
+
+- [Suite manual](../07-user-interface/suite-manual.md) — where permissions become visible
+- [Configuration and deployment](../10-configuration-deployment/) — the running stack
+- [User authentication](./user-auth.md) — how the role is resolved

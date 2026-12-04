@@ -38,4 +38,4 @@ JukeBox is a **preview** application. Turn on the **Preview** switch in the left
 
 - [Player](./player.md) - Play the result
 - [Video AI](./video.md) - Generated video
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

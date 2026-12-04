@@ -35,4 +35,4 @@ Timer is a **preview** application. Turn on the **Preview** switch in the left s
 
 - [Clock widget](./clock-widget.md) - Desktop clock
 - [Time Clock](./timeclock.md) - Attendance and hours
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

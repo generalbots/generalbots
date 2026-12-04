@@ -2,7 +2,52 @@
 
 This guide covers configuration for SMS messaging in General Bots, supporting multiple providers including Twilio, AWS SNS, Vonage, and MessageBird.
 
----
+## Table of Contents
+
+- [Overview](#overview)
+- [Quick Start](#quick-start)
+  - [Minimal Configuration (Twilio)](#minimal-configuration-twilio)
+  - [Usage in BASIC](#usage-in-basic)
+- [Supported Providers](#supported-providers)
+- [Priority Levels](#priority-levels)
+  - [Priority Behavior by Provider](#priority-behavior-by-provider)
+  - [Default Priority Configuration](#default-priority-configuration)
+- [Twilio Configuration](#twilio-configuration)
+  - [Required Parameters](#required-parameters)
+  - [Priority Handling](#priority-handling)
+  - [Optional Parameters](#optional-parameters)
+  - [Complete Example](#complete-example)
+  - [Getting Twilio Credentials](#getting-twilio-credentials)
+- [AWS SNS Configuration](#aws-sns-configuration)
+  - [AWS IAM Policy](#aws-iam-policy)
+  - [Getting AWS Credentials](#getting-aws-credentials)
+- [Vonage (Nexmo) Configuration](#vonage-nexmo-configuration)
+  - [Getting Vonage Credentials](#getting-vonage-credentials)
+- [MessageBird Configuration](#messagebird-configuration)
+  - [Getting MessageBird Credentials](#getting-messagebird-credentials)
+- [Custom Provider Configuration](#custom-provider-configuration)
+  - [Parameters](#parameters)
+  - [Body Template](#body-template)
+- [Using Multiple Providers](#using-multiple-providers)
+- [BASIC Keyword Usage](#basic-keyword-usage)
+  - [Basic SMS](#basic-sms)
+  - [SMS with Priority](#sms-with-priority)
+  - [SMS with Specific Provider](#sms-with-specific-provider)
+  - [SMS with Error Handling](#sms-with-error-handling)
+  - [Bulk SMS with Priority](#bulk-sms-with-priority)
+  - [Priority-Based Routing Example](#priority-based-routing-example)
+- [Phone Number Formats](#phone-number-formats)
+  - [Formatting in BASIC](#formatting-in-basic)
+- [Best Practices](#best-practices)
+  - [1. Respect Opt-Out](#1-respect-opt-out)
+  - [2. Message Length](#2-message-length)
+  - [3. Rate Limiting](#3-rate-limiting)
+  - [4. Secure Credentials](#4-secure-credentials)
+- [Troubleshooting](#troubleshooting)
+  - [Common Errors](#common-errors)
+  - [Testing](#testing)
+  - [Checking Delivery Status](#checking-delivery-status)
+- [Summary](#summary)
 
 ## Overview
 

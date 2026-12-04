@@ -14,6 +14,42 @@ each channel's own page carries the setup.
 | Microsoft Teams | `botmsteams` | `config.csv` `teams-app-id`; Vault `teams-app-password` | [Teams Channel](./teams-channel.md) |
 | Twilio SMS | `botchannels::twilio_sms` | Vault `twilio-account-sid`, `twilio-auth-token` | [SMS Providers](../10-configuration-deployment/sms-providers.md) |
 
+## Outbound publishing providers
+
+Publishing to a social platform is a second trait, `ChannelProvider`
+(`botserver/crates/botchannels/src/lib.rs:164-174`): `channel_type`,
+`max_text_length`, `supports_images|video|links`, `post`, `validate_credentials`
+and `refresh_token`. Credentials are a `ChannelCredentials` variant
+(`OAuth { access_token, refresh_token, .. }` and the key-based variants) carried
+by a `ChannelAccount`, not `config.csv` keys.
+
+`ChannelManager::register_default_providers()`
+(`botserver/crates/botchannels/src/register_provider.rs:25-42`) is the authority
+for what can actually publish:
+
+| Platform | Provider module | Registered at boot |
+|---|---|---|
+| Bluesky | `botchannels::bluesky` | ✅ |
+| Threads | `botchannels::threads` | ✅ |
+| Discord | `botchannels::discord` | ✅ |
+| Pinterest | `botchannels::pinterest` | ✅ |
+| Snapchat | `botchannels::snapchat` | ✅ |
+| TikTok | `botchannels::tiktok` | ✅ |
+| WeChat | `botchannels::wechat` | ✅ |
+| YouTube | `botchannels::youtube` | ❌ implements the trait, not in `register_default_providers()` |
+| Reddit | `botchannels::reddit` | ❌ implements the trait, not in `register_default_providers()` |
+
+`ChannelType` also carries `Facebook`, `Instagram`, `LinkedIn`, `Twitter`,
+`WhatsApp`, `Telegram` and `TwilioSms`, but only the seven registered providers
+publish through `ChannelManager`. Those platforms are reached another way:
+WhatsApp, Telegram and Teams are chat transports in their own crates
+(`botwhatsapp`, `bottelegram`, `botmsteams`), Instagram posts through
+`botinstagram::adapter` (`post_to_instagram`, `send_instagram_message`) and
+arrives as an inbound webhook, and the `POST TO` keyword family lives in
+`botserver/crates/botbasic_comms/src/keywords/social/`. Read
+[POST TO](../04-basic-scripting/keyword-post-to.md) before assuming a script can
+reach a platform from `ChannelManager` alone.
+
 ## Adding a Channel
 
 A channel is a crate in `botserver/crates/` that implements **one** contract:
@@ -46,7 +82,7 @@ the channel cannot map to chat text returns `Ok(None)`.
 
 A webhook route also needs three registrations before the platform can reach it:
 an anonymous auth path, a CSRF exemption and an anonymous RBAC permission. The
-[chapter index](./README.md#inbound-channel-webhooks) lists them per channel.
+[chapter index](./#inbound-channel-webhooks) lists them per channel.
 
 ## Sending Outside a Conversation
 

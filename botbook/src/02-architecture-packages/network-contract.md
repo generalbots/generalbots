@@ -47,6 +47,6 @@ is the development default. Nothing in this repository binds 8000 or 9000.
 
 ## Related pages
 
-- [REST API chapter](../08-rest-api-tools/README.md) — the endpoint catalog
+- [REST API chapter](../08-rest-api-tools/) — the endpoint catalog
 - [WebSocket protocol](../07-user-interface/ws-protocol.md) — frame contract
 - [Installation](../01-getting-started/installation.md) — how the ports are bound

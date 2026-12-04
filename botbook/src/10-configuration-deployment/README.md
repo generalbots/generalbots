@@ -301,3 +301,15 @@ of these: it uses synthetic stub rows and no live target is contacted.
 <div align="center">
   <img src="../assets/gb-logo.svg" alt="General Bots" width="120">
 </div>
+
+## More pages in this chapter
+
+- [Multimodal Configuration](./multimodal.md)
+- [Domains & Bot Subdomains](./domains-and-subdomains.md)
+- [Integrations OAuth Administration Runbook](./integrations-oauth-admin.md)
+- [OtterIO Storage](./otterio.md)
+## Related
+
+- [Installation](../01-getting-started/installation.md) — installing the stack being configured
+- [Production readiness](./production-readiness.md) — the pre-go-live checklist
+- [Container deployment](../02-architecture-packages/containers.md) — the Incus layout these settings target

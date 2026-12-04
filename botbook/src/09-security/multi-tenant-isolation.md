@@ -4,6 +4,25 @@ This guide documents the tenant-scoping rules that must be applied to every
 data-owning app crate. It was introduced by issue #734 (cross-branch data
 exposure) and is a hard requirement for any new feature that persists rows.
 
+## Table of Contents
+
+- [Tenancy Model](#tenancy-model)
+- [The Canonical Resolver](#the-canonical-resolver)
+  - [The resolver verifies the signature before reading a claim](#the-resolver-verifies-the-signature-before-reading-a-claim)
+  - [One verifier for the whole tree](#one-verifier-for-the-whole-tree)
+  - [Fallback rule](#fallback-rule)
+- [Mandatory Query Scoping (ALL CRUD paths)](#mandatory-query-scoping-all-crud-paths)
+- [Object-Level Authorization (IDOR)](#object-level-authorization-idor)
+  - [CRM by-id endpoints are branch-scoped (#2138)](#crm-by-id-endpoints-are-branch-scoped-2138)
+- [Never trust client-supplied tenant](#never-trust-client-supplied-tenant)
+- [Suite-mode default branch](#suite-mode-default-branch)
+  - [Writes never fall back to the default branch (#2128)](#writes-never-fall-back-to-the-default-branch-2128)
+  - [Object storage namespaces carry the verified owner (#2135)](#object-storage-namespaces-carry-the-verified-owner-2135)
+  - [Slides and Paper persist the verified owner (#2137)](#slides-and-paper-persist-the-verified-owner-2137)
+  - [Plans are owned and the collaboration socket is authenticated (#2136)](#plans-are-owned-and-the-collaboration-socket-is-authenticated-2136)
+- [Covered Apps](#covered-apps)
+- [Adding a New Data App: Checklist](#adding-a-new-data-app-checklist)
+
 ## Tenancy Model
 
 There are three scoping levels. Every table that stores per-tenant business
@@ -131,7 +150,7 @@ payload without a signature (`botcloud` payment cards and vouchers, `botlearn`,
 `botsecurity-auth` platform admin and the Zitadel request authenticator,
 `ai_accounts_chatgpt`). The unverified readers each name the follow-up that must
 remove them; the gate described in
-[Security Policy](./security-policy.md#mechanical-gates-in-ci) fails on any
+[Security Policy](./security-policy-admin.md#mechanical-gates-in-ci) fails on any
 new occurrence.
 
 ### Fallback rule

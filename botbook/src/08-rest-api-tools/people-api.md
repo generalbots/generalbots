@@ -16,6 +16,22 @@ the HTML fragments (`botserver/crates/botpeople/src/ui/html_escape.rs:9-22`).
 > methods to the path above (for example `PUT /api/people/export`). The route
 > tables below are authoritative.
 
+## Table of Contents
+
+- [Two record sets, one prefix](#two-record-sets-one-prefix)
+- [Authentication and tenant scope](#authentication-and-tenant-scope)
+- [Error envelope](#error-envelope)
+- [Directory](#directory)
+- [Directory export](#directory-export)
+- [People (HR)](#people-hr)
+- [Teams](#teams)
+- [Departments](#departments)
+- [Skills](#skills)
+- [Time off](#time-off)
+- [Statistics](#statistics)
+- [Not present](#not-present)
+- [See also](#see-also)
+
 ## Two record sets, one prefix
 
 The People app and the `/api/people` prefix do not share a single table. This is

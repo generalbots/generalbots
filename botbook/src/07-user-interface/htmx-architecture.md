@@ -528,4 +528,4 @@ document.body.addEventListener('htmx:configRequest', (e) => {
 - [HTMX Official Documentation](https://htmx.org/docs/)
 - [HTMX Examples](https://htmx.org/examples/)
 - [Hypermedia Systems (Book)](https://hypermedia.systems/)
-- [Chapter 04: UI Reference](./README.md)
+- [Chapter 04: UI Reference](./)

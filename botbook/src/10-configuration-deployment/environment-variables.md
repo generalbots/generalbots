@@ -4,6 +4,13 @@ Every environment variable the product reads, derived from the source tree. This
 
 Resolution order for most secrets: **Vault → environment → built-in default**. A few desktop/offline paths intentionally read the environment first because no Vault is present. The canonical examples are `.env.example`, `botserver/.env.example` and `botmodels/.env.example`.
 
+## Table of Contents
+
+- [Runtime essentials](#runtime-essentials)
+- [Desktop, appliance and agent VMs](#desktop-appliance-and-agent-vms)
+- [BotModels service](#botmodels-service)
+- [Complete index](#complete-index)
+
 ## Runtime essentials
 
 | Variable | Purpose | Source |
@@ -456,3 +463,8 @@ These are read by the Python BotModels service from its own `.env`; the server r
 | `ZITADEL_CLIENT_ID` | Zitadel OIDC client identifier. | `botserver/src/main_module/routes/security_setup.rs:180` |
 | `ZITADEL_ISSUER_URL` | Zitadel OIDC issuer URL used by the directory service. | `botserver/src/main_module/routes/security_setup.rs:179` |
 
+## Related
+
+- [Installation](../01-getting-started/installation.md) — installing the stack these variables configure
+- [Production readiness](./production-readiness.md) — the pre-go-live checklist
+- [Architecture overview](../02-architecture-packages/architecture.md) — the services each variable reaches

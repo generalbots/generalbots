@@ -19,6 +19,28 @@ under the `contacts` feature
 > (`scripts/gen_api_reference.py:113-116`), so adjacent registrations lend their
 > methods to the path above. The table in `routes.rs` is authoritative.
 
+## Table of Contents
+
+- [Identity and tenant scope](#identity-and-tenant-scope)
+- [Record model](#record-model)
+- [Response conventions](#response-conventions)
+- [Contacts](#contacts)
+- [Accounts](#accounts)
+- [Leads](#leads)
+- [Opportunities and deals](#opportunities-and-deals)
+- [Activities](#activities)
+- [Pipeline stages](#pipeline-stages)
+- [Statistics](#statistics)
+- [Dashboard fragments](#dashboard-fragments)
+- [Audit trail](#audit-trail)
+- [Quotes and orders](#quotes-and-orders)
+- [Not mounted](#not-mounted)
+- [Revenue attribution (#2548)](#revenue-attribution-2548)
+  - [Aggregate report query parameters](#aggregate-report-query-parameters)
+  - [Honest-number semantics](#honest-number-semantics)
+  - [Data-quality notes](#data-quality-notes)
+- [See also](#see-also)
+
 ## Identity and tenant scope
 
 Every handler resolves the branch from the bearer token

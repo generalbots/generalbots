@@ -2,6 +2,53 @@
 
 botserver follows a modular architecture designed for scalability, maintainability, and extensibility. Each module handles specific responsibilities and communicates through well-defined interfaces. This chapter provides a comprehensive tour of the system architecture and how components work together.
 
+## Table of Contents
+
+- [Core Architecture](#core-architecture)
+  - [Platform Overview](#platform-overview)
+  - [Data Flow Architecture](#data-flow-architecture)
+  - [System Architecture](#system-architecture)
+- [Module Dependency Graph](#module-dependency-graph)
+- [Module Organization](#module-organization)
+  - [Data Flow Through Modules](#data-flow-through-modules)
+  - [Core Modules](#core-modules)
+  - [Communication Modules](#communication-modules)
+  - [AI and Knowledge Modules](#ai-and-knowledge-modules)
+  - [Storage and Data Modules](#storage-and-data-modules)
+  - [Processing Modules](#processing-modules)
+  - [Utility Modules](#utility-modules)
+- [Data Flow](#data-flow)
+  - [Request Processing Pipeline](#request-processing-pipeline)
+  - [Storage Architecture](#storage-architecture)
+  - [Process State and Restart Contract](#process-state-and-restart-contract)
+  - [Structure-Aware Knowledge Base — OFFLINE-ONLY](#structure-aware-knowledge-base-offline-only)
+- [Security Architecture](#security-architecture)
+  - [Authentication Flow](#authentication-flow)
+  - [Data Protection](#data-protection)
+  - [Access Control](#access-control)
+- [Deployment Architecture](#deployment-architecture)
+  - [Container Structure](#container-structure)
+  - [Scaling Strategy](#scaling-strategy)
+  - [High Availability](#high-availability)
+- [Performance Optimization](#performance-optimization)
+  - [Caching Strategy](#caching-strategy)
+  - [Async Processing](#async-processing)
+  - [Resource Management](#resource-management)
+- [Monitoring and Observability](#monitoring-and-observability)
+  - [Metrics Collection](#metrics-collection)
+  - [Logging](#logging)
+  - [Health Checks](#health-checks)
+- [Extension Points](#extension-points)
+  - [Plugin System](#plugin-system)
+  - [Webhook Support](#webhook-support)
+  - [API Integration](#api-integration)
+- [Development Workflow](#development-workflow)
+  - [Local Development](#local-development)
+  - [Testing Strategy](#testing-strategy)
+  - [CI/CD Pipeline](#cicd-pipeline)
+- [Future Architecture Plans](#future-architecture-plans)
+  - [Planned Enhancements](#planned-enhancements)
+  - [Performance Goals](#performance-goals)
 
 ## Core Architecture
 
@@ -303,3 +350,9 @@ Future development will expand system capabilities. Microservices migration will
 ### Performance Goals
 
 Performance targets guide optimization efforts. Response times should be sub-100ms for typical requests. The system should support 10,000 or more concurrent users. Uptime should reach 99.99% for production deployments. Elastic scaling should handle traffic spikes automatically. Global CDN integration should improve worldwide access times.
+
+## Related
+
+- [Getting started](../01-getting-started/) — the reader-facing entry point
+- [Configuration and deployment](../10-configuration-deployment/) — the operator surface
+- [Network contract](./network-contract.md) — the ports and routes between these services

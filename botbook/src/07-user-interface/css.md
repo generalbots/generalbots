@@ -419,9 +419,9 @@ Consistent button styling:
 ## See Also
 
 - [Theme Structure](./structure.md) - File organization
-- [Chapter 4: User Interface](../07-user-interface/README.md) - Applying themes to templates
-- [Chapter 6: BASIC](../04-basic-scripting/README.md) - Dynamic theme switching
+- [Chapter 4: User Interface](../07-user-interface/) - Applying themes to templates
+- [Chapter 6: BASIC](../04-basic-scripting/) - Dynamic theme switching
 
 ## Next Step
 
-Return to [Chapter 5 Overview](./README.md) or continue to [Chapter 6: BASIC Dialogs](../04-basic-scripting/README.md).
+Return to [Chapter 5 Overview](./) or continue to [Chapter 6: BASIC Dialogs](../04-basic-scripting/).

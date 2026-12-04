@@ -1,6 +1,6 @@
 # Platform Capabilities 🟡 BETA
 
-General Bots provides a unique combination of capabilities that differentiate it from other AI platforms. This document outlines what makes General Bots suitable for organizations seeking customizable, self-hosted AI automation.
+General Bots combines a self-hosted deployment, a BASIC scripting dialect and an office suite in one codebase. This page lists that combination so a reader can decide whether it fits; it is not a benchmark against other products.
 
 <img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
 
@@ -20,7 +20,7 @@ General Bots runs entirely on your infrastructure. Your data never leaves your s
 
 ### Customization & Extensibility
 
-Build exactly what you need with BASIC scripting and instant API creation:
+Custom endpoints are written as BASIC scripts with the `WEBHOOK` keyword:
 
 ```basic
 ' Create a custom API endpoint
@@ -82,7 +82,7 @@ Supported channels include web chat, WhatsApp Business, Teams, Slack, Telegram, 
 
 ### Database & Integration
 
-Direct database access and unlimited API integrations:
+Scripts reach the database, HTTP APIs and GraphQL endpoints directly:
 
 ```basic
 ' Direct SQL access
@@ -171,5 +171,5 @@ For organizations that need more than a simple chatbot—those requiring custom 
 
 - [Quick Start](../01-getting-started/quick-start.md) - Get running in minutes
 - [Keywords Reference](../04-basic-scripting/keywords.md) - Full BASIC reference
-- [REST API](../08-rest-api-tools/README.md) - API documentation
+- [REST API](../08-rest-api-tools/) - API documentation
 - [Projects](./projects.md) - Team collaboration features

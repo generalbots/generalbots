@@ -9,6 +9,22 @@ The machine-readable copy of every number below lives in `ops/slo.yaml`. That
 file — not this page — is what `scripts/check_slo.py` reads, so a target can
 never drift between the documentation and the gate.
 
+## Table of Contents
+
+- [Status: provisional targets](#status-provisional-targets)
+- [The SLO table](#the-slo-table)
+- [Objective names and metric names](#objective-names-and-metric-names)
+- [Measurement points](#measurement-points)
+- [Cost model](#cost-model)
+- [Load and soak profiles](#load-and-soak-profiles)
+- [How the gate works](#how-the-gate-works)
+- [What a breach means](#what-a-breach-means)
+- [Office large-file memory admission (#2530 / #2531)](#office-large-file-memory-admission-2530-2531)
+  - [Typed refusals](#typed-refusals)
+  - [Cgroup-aware admission](#cgroup-aware-admission)
+  - [Synthetic corpus and the RSS ceiling gate](#synthetic-corpus-and-the-rss-ceiling-gate)
+  - [Runtime evidence: UNVERIFIED](#runtime-evidence-unverified)
+
 ## Status: provisional targets
 
 The targets below are the ones the performance program (#2115) ratified to start

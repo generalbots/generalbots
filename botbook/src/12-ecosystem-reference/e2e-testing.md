@@ -441,6 +441,6 @@ mod my_feature;
 
 ## See Also
 
-- [Testing Overview](./README.md) - Testing strategy and structure
+- [Testing Overview](./) - Testing strategy and structure
 - [Testing](./testing.md) - test suites and how to run them
 - [Test Architecture](./architecture.md) - Design patterns and best practices

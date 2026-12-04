@@ -2,6 +2,25 @@
 
 The education template provides a comprehensive educational institution assistant that helps students and staff with enrollment, course management, schedules, grades, tuition information, and academic support.
 
+## Table of Contents
+
+- [Topic: Educational Institution Assistant](#topic-educational-institution-assistant)
+- [The Code](#the-code)
+- [Sample Dialogs](#sample-dialogs)
+  - [Dialog 1: Course Enrollment](#dialog-1-course-enrollment)
+  - [Dialog 2: Check Grades](#dialog-2-check-grades)
+  - [Dialog 3: Class Schedule](#dialog-3-class-schedule)
+  - [Dialog 4: Tuition Payment](#dialog-4-tuition-payment)
+- [Keywords Used](#keywords-used)
+- [Template Structure](#template-structure)
+- [Enrollment Tool: enrollment.bas](#enrollment-tool-enrollmentbas)
+- [Grades Tool: grades.bas](#grades-tool-gradesbas)
+- [Customization Ideas](#customization-ideas)
+  - [Add Course Recommendations](#add-course-recommendations)
+  - [Add Academic Calendar Integration](#add-academic-calendar-integration)
+  - [Add Advisor Scheduling](#add-advisor-scheduling)
+  - [Add Document Requests](#add-document-requests)
+
 ## Topic: Educational Institution Assistant
 
 This template is perfect for:

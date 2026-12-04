@@ -501,4 +501,4 @@ For server-side monitoring:
 
 ---
 
-*Tutorial 12 of 30 • [Back to How-To Index](./README.md) • Next: Create Custom Reports →*
+*Tutorial 12 of 30 • [Back to How-To Index](./) • Next: Create Custom Reports →*

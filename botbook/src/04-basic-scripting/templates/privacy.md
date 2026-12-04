@@ -2,6 +2,27 @@
 
 The privacy template provides a complete LGPD/GDPR/CCPA-compliant Privacy Rights Center, enabling users to exercise their data protection rights through a conversational interface.
 
+## Table of Contents
+
+- [Topic: Data Privacy & Compliance](#topic-data-privacy-compliance)
+- [The Code](#the-code)
+- [Sample Dialogs](#sample-dialogs)
+  - [Dialog 1: Data Access Request](#dialog-1-data-access-request)
+  - [Dialog 2: Data Deletion Request](#dialog-2-data-deletion-request)
+  - [Dialog 3: Consent Management](#dialog-3-consent-management)
+  - [Dialog 4: Data Export (Portability)](#dialog-4-data-export-portability)
+- [Keywords Used](#keywords-used)
+- [Template Structure](#template-structure)
+- [Data Subject Rights by Regulation](#data-subject-rights-by-regulation)
+- [Response Deadlines](#response-deadlines)
+- [Request Data Tool: request-data.bas](#request-data-tool-request-databas)
+- [Delete Data Tool: delete-data.bas](#delete-data-tool-delete-databas)
+- [Customization Ideas](#customization-ideas)
+  - [Add Identity Verification Options](#add-identity-verification-options)
+  - [Add DPO Escalation](#add-dpo-escalation)
+  - [Add Audit Logging](#add-audit-logging)
+- [Best Practices](#best-practices)
+
 ## Topic: Data Privacy & Compliance
 
 This template is perfect for:

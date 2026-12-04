@@ -2,6 +2,32 @@
 
 botserver installs itself automatically through the bootstrap process. Just run the binary.
 
+## Table of Contents
+
+- [Runtime Dependencies](#runtime-dependencies)
+  - [Verify (recommended)](#verify-recommended)
+  - [Install](#install)
+  - [Runtime matrix](#runtime-matrix)
+  - [Windows and macOS](#windows-and-macos)
+  - [Incus](#incus)
+- [System Requirements](#system-requirements)
+- [Distribution Packages](#distribution-packages)
+  - [Embedded suite UI](#embedded-suite-ui)
+  - [Updating an installation](#updating-an-installation)
+- [Quick Start](#quick-start)
+- [Using Existing Services](#using-existing-services)
+- [Default Ports](#default-ports)
+- [Verify Installation](#verify-installation)
+- [Bot Deployment](#bot-deployment)
+  - [S3 Sync for Development](#s3-sync-for-development)
+- [Memory Optimization](#memory-optimization)
+- [GPU Setup](#gpu-setup)
+- [Deployment Options](#deployment-options)
+  - [Container-on-Host (Brother Mode)](#container-on-host-brother-mode)
+  - [Example: Create Vault and VectorDB](#example-create-vault-and-vectordb)
+- [Troubleshooting](#troubleshooting)
+- [Next Steps](#next-steps)
+
 ## Runtime Dependencies
 
 Before running the botserver binary, you must install required system libraries on the **host system**.
@@ -405,4 +431,10 @@ incus list | grep mycompany
 
 - [Quick Start Guide](./quick-start.md) - Create your first bot
 - [First Conversation](./first-conversation.md) - Test your bot
-- [Configuration Reference](../10-configuration-deployment/README.md) - All settings
+- [Configuration Reference](../10-configuration-deployment/) - All settings
+
+## Related
+
+- [Quick start](./quick-start.md) — the first run after installation
+- [Hardware and scaling](../11-hardware-scaling/) — sizing the host
+- [Container deployment](../02-architecture-packages/containers.md) — running inside Incus

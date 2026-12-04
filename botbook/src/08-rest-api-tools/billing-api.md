@@ -15,6 +15,28 @@ and per-operation rate limits. None of it exists. Billing has no `inv_` prefix:
 ids are UUIDs, every list is a bare JSON array, and `send` writes a timestamp
 without sending mail.
 
+## Table of Contents
+
+- [Mount and feature](#mount-and-feature)
+  - [Default-branch fallback](#default-branch-fallback)
+- [Authentication](#authentication)
+- [JSON API — 15 routes](#json-api-15-routes)
+  - [List parameters](#list-parameters)
+  - [`BillingInvoice`](#billinginvoice)
+  - [Create an invoice](#create-an-invoice)
+  - [Update an invoice](#update-an-invoice)
+  - [Send and void](#send-and-void)
+  - [Delete](#delete)
+  - [Record a payment](#record-a-payment)
+  - [Quotes](#quotes)
+  - [Stats, tax rates and recurring](#stats-tax-rates-and-recurring)
+- [HTML fragments — the Billing app](#html-fragments-the-billing-app)
+  - [Subscription lifecycle is HTML/JSON, not a plan engine](#subscription-lifecycle-is-htmljson-not-a-plan-engine)
+- [Admin page fragments](#admin-page-fragments)
+- [ERP fragments](#erp-fragments)
+- [Errors](#errors)
+- [Not present](#not-present)
+
 ## Mount and feature
 
 | Item | Value | Source |

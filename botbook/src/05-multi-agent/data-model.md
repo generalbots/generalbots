@@ -162,5 +162,5 @@ Query data using the FIND keyword:
 
 ## Next Steps
 
-- [Designer Guide](./designer.md) — Modify tables through conversation
+- [Designer](../07-user-interface/apps/designer.md) — Dialog node editor
 - [Examples](./examples.md) — Real-world data models

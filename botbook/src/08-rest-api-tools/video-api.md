@@ -17,6 +17,29 @@ separately by `botserver/crates/botvideo/src/ui/routes.rs:9-11`.
 > (`scripts/gen_api_reference.py:113-116`), so adjacent registrations lend their
 > methods to neighbouring paths. The tables below are authoritative.
 
+## Table of Contents
+
+- [What the app actually shows](#what-the-app-actually-shows)
+- [Authentication and scope](#authentication-and-scope)
+- [Response conventions](#response-conventions)
+- [Projects](#projects)
+- [Clips](#clips)
+- [Layers, audio and keyframes](#layers-audio-and-keyframes)
+- [Upload and preview](#upload-and-preview)
+- [AI media operations](#ai-media-operations)
+- [Chat editing](#chat-editing)
+- [Templates](#templates)
+- [Export](#export)
+  - [Export progress WebSocket](#export-progress-websocket)
+- [Image to video](#image-to-video)
+  - [Motion template catalog](#motion-template-catalog)
+- [Analytics](#analytics)
+- [CCTV stubs](#cctv-stubs)
+- [Not present](#not-present)
+- [Known defects (docs-only pass, not fixed)](#known-defects-docs-only-pass-not-fixed)
+- [Schema](#schema)
+- [See Also](#see-also)
+
 ## What the app actually shows
 
 `botui/ui/suite/video/video.html:7-91` is an **AI Monitoring** shell:

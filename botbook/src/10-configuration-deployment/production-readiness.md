@@ -61,3 +61,9 @@ python3 scripts/prod_readiness.py --check-markdown # fail when this page drifts
 CI runs it as the `prod-readiness` job in `.github/workflows/ci.yml`: any **FAIL** fails the build, and so does a page that no longer matches the gate output. Regenerate the page instead of editing it.
 
 A **SKIP** row is the to-do list for the program: the owning issue lands the check (a script, a committed baseline or a regression test), and the row flips to **PASS** on the next run without touching this page by hand.
+
+## Related
+
+- [Installation](../01-getting-started/installation.md) — the install this checklist verifies
+- [Hardware and scaling](../11-hardware-scaling/) — sizing before go-live
+- [Observability](../02-architecture-packages/observability.md) — the signals to watch after go-live

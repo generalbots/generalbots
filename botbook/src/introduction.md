@@ -8,14 +8,14 @@
 |-----------|-------|
 | Run a bot NOW | [Quick Start](./01-getting-started/quick-start.md) |
 | Understand the vision | Keep reading below |
-| Write your first script | [Chapter 06: BASIC Dialogs](./04-basic-scripting/README.md) |
-| Add documents to bot | [Chapter 02: Packages](./02-architecture-packages/README.md) |
+| Write your first script | [Chapter 06: BASIC Dialogs](./04-basic-scripting/) |
+| Add documents to bot | [Chapter 02: Packages](./02-architecture-packages/) |
 
 ## The No Forms Movement
 
 <img src="./assets/general-bots-2017.svg" alt="General Bots in 2017" style="max-height: 300px; width: 100%; object-fit: contain;">
 
-Since 2017, Pragmatismo has championed the **No Forms** philosophy. The idea is simple but revolutionary:
+Since 2017, Pragmatismo has championed the **No Forms** philosophy. The idea is simple:
 
 > **People should converse, not fill forms.**
 
@@ -261,8 +261,8 @@ The default bot is ready. Ask it anything. Modify `templates/default.gbai/` to c
 
 1. **No Forms** - Conversations replace forms everywhere
 2. **Simplicity First** - If it needs documentation, it's too complex
-3. **Everything Included** - No external dependencies to manage
-4. **Production Ready** - Secure, scalable, enterprise-grade from day one
+3. **Self-contained stack** - the components bootstrap together instead of being installed by hand
+4. **Deployable** - one binary plus its services; production hardening is a checklist, not a default
 5. **AI Does the Work** - Don't write logic the LLM can handle
 6. **Projections Over Screens** - Show data contextually, not in dashboards
 
@@ -292,9 +292,9 @@ The default bot is ready. Ask it anything. Modify `templates/default.gbai/` to c
 
 ## What's Next?
 
-- **[Chapter 01](./01-getting-started/README.md)** - Install and run your first bot
-- **[Chapter 02](./02-architecture-packages/README.md)** - Understanding packages
-- **[Chapter 06](./04-basic-scripting/README.md)** - Writing BASIC dialogs
+- **[Chapter 01](./01-getting-started/)** - Install and run your first bot
+- **[Chapter 02](./02-architecture-packages/)** - Understanding packages
+- **[Chapter 06](./04-basic-scripting/)** - Writing BASIC dialogs
 - **[Templates](./02-architecture-packages/templates.md)** - Explore example bots
 
 ## Community
@@ -305,7 +305,7 @@ General Bots is open source (MIT) developed by GeneralBots.org and contributors 
 - **Version**: 7.1.2
 - **Status**: Production Ready
 
-Ready to build your bot? Turn to [Chapter 01](./01-getting-started/README.md) and let's go!
+Ready to build your bot? Turn to [Chapter 01](./01-getting-started/) and let's go!
 
 ---
 

@@ -233,6 +233,6 @@ curl -I https://your-domain.com
 ## See Also
 
 - [System Limits](../10-configuration-deployment/system-limits.md) - Resource constraints
-- [Security Policy](./security-policy.md) - Implementation details
+- [Security Policy](./security-policy-admin.md) - Implementation details
 - [Compliance Requirements](./compliance-requirements.md) - Regulatory requirements
-- [Security Policy](./security-policy.md) - Organizational policies
+- [Security Policy](./security-policy-admin.md) - Organizational policies

@@ -25,7 +25,45 @@
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
----
+## Table of Contents
+
+- [Objective](#objective)
+- [Time Required](#time-required)
+- [Prerequisites](#prerequisites)
+- [What is a Dialog?](#what-is-a-dialog)
+- [Step 1: Create the Dialog File](#step-1-create-the-dialog-file)
+  - [1.1 Open the Drive App](#11-open-the-drive-app)
+  - [1.2 Navigate to the Dialog Folder](#12-navigate-to-the-dialog-folder)
+  - [1.3 Create a New File](#13-create-a-new-file)
+- [Step 2: Write the Dialog Code](#step-2-write-the-dialog-code)
+  - [2.1 Open the File for Editing](#21-open-the-file-for-editing)
+  - [2.2 Write Your First Line](#22-write-your-first-line)
+  - [2.3 Add User Input](#23-add-user-input)
+  - [2.4 The Complete First Dialog](#24-the-complete-first-dialog)
+  - [2.5 Save the File](#25-save-the-file)
+- [Step 3: Test Your Dialog](#step-3-test-your-dialog)
+  - [3.1 Open Chat](#31-open-chat)
+  - [3.2 Trigger the Dialog](#32-trigger-the-dialog)
+  - [3.3 Have the Conversation](#33-have-the-conversation)
+- [Step 4: Enhance with Logic](#step-4-enhance-with-logic)
+  - [4.1 Add Input Validation](#41-add-input-validation)
+  - [4.2 Add Menu Options](#42-add-menu-options)
+  - [4.3 Understanding SELECT CASE](#43-understanding-select-case)
+- [Step 5: Remember User Information](#step-5-remember-user-information)
+  - [5.1 Store User Data](#51-store-user-data)
+  - [5.2 Store Bot-Wide Data](#52-store-bot-wide-data)
+- [Complete Example: Support Request Dialog](#complete-example-support-request-dialog)
+- [🎉 Congratulations!](#-congratulations)
+- [Troubleshooting](#troubleshooting)
+  - [Problem: Dialog doesn't start](#problem-dialog-doesnt-start)
+  - [Problem: "Unexpected token" error](#problem-unexpected-token-error)
+  - [Problem: Variable is empty](#problem-variable-is-empty)
+  - [Problem: Bot doesn't remember data](#problem-bot-doesnt-remember-data)
+- [Quick Reference](#quick-reference)
+  - [Essential Keywords](#essential-keywords)
+  - [Common Patterns](#common-patterns)
+- [Next Steps](#next-steps)
+- [Best Practices](#best-practices)
 
 ## Objective
 
@@ -692,4 +730,4 @@ WEND
 
 ---
 
-*Tutorial 5 of 30 • [Back to How-To Index](./README.md) • Next: Store User Information →*
+*Tutorial 5 of 30 • [Back to How-To Index](./) • Next: Store User Information →*

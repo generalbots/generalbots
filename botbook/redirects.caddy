@@ -3,8 +3,12 @@
 # scripts/deploy_botbook_stage.sh. Never hand edit.
 
 redir /02-architecture-packages/summary.html /02-architecture-packages/index.html 301
+redir /03-knowledge-ai/channel-setup.html /06-channels/index.html 301
+redir /03-knowledge-ai/channels.html /06-channels/channels.html 301
 redir /03-knowledge-ai/storage.html /02-architecture-packages/gbdrive.html 301
 redir /03-knowledge-ai/summary.html /03-knowledge-ai/index.html 301
+redir /05-multi-agent/designer.html /07-user-interface/apps/designer.html 301
+redir /06-channels/multimodal.html /10-configuration-deployment/multimodal.html 301
 redir /06-channels/storage.html /02-architecture-packages/gbdrive.html 301
 redir /06-channels/whatsapp-admin-automation.html /06-channels/whatsapp-channel.html 301
 redir /06-channels/whatsapp-examples.html /06-channels/whatsapp-channel.html 301
@@ -12,6 +16,10 @@ redir /06-channels/whatsapp-quick-reference.html /06-channels/whatsapp-channel.h
 redir /06-channels/whatsapp-quick-start.html /06-channels/whatsapp-channel.html 301
 redir /06-channels/whatsapp-troubleshooting.html /06-channels/whatsapp-channel.html 301
 redir /06-channels/whatsapp-webhooks.html /06-channels/whatsapp-channel.html 301
+redir /07-user-interface/apps/compliance-api.html /08-rest-api-tools/compliance-api.html 301
+redir /07-user-interface/apps/database.html /12-ecosystem-reference/dev-tools/database.html 301
+redir /07-user-interface/apps/editor.html /12-ecosystem-reference/dev-tools/editor.html 301
+redir /07-user-interface/apps/terminal.html /12-ecosystem-reference/dev-tools/terminal.html 301
 redir /07-user-interface/monitoring.html /07-user-interface/apps/monitoring.html 301
 redir /08-rest-api-tools/admin-api-full.html /08-rest-api-tools/generated/api-admin.html 301
 redir /08-rest-api-tools/admin-api.html /08-rest-api-tools/generated/api-admin.html 301
@@ -19,10 +27,18 @@ redir /08-rest-api-tools/db-api.html /08-rest-api-tools/database-admin-api.html 
 redir /08-rest-api-tools/group-membership.html /08-rest-api-tools/groups-api.html 301
 redir /08-rest-api-tools/security-api.html /08-rest-api-tools/user-security.html 301
 redir /08-rest-api-tools/storage-api.html /08-rest-api-tools/files-api.html 301
+redir /09-security/office-a11y-conformance-docs.html /09-security/office-a11y-conformance.html 301
+redir /09-security/office-a11y-conformance-sheets.html /09-security/office-a11y-conformance.html 301
+redir /09-security/office-a11y-conformance-slides.html /09-security/office-a11y-conformance.html 301
 redir /09-security/permissions-matrix.html /09-security/permissions-reference.html 301
-redir /09-security/security-features.html /09-security/security-policy.html 301
+redir /09-security/security-features.html /09-security/security-policy-admin.html 301
 redir /09-security/security-matrix.html /09-security/permissions-reference.html 301
+redir /09-security/security-policy.html /09-security/security-policy-admin.html 301
 redir /09-security/system-limits.html /10-configuration-deployment/system-limits.html 301
 redir /10-configuration-deployment/teams-channel.html /06-channels/teams-channel.html 301
 redir /10-configuration-deployment/whatsapp-channel.html /06-channels/whatsapp-channel.html 301
+redir /13-ai-os/consent.html /13-ai-os/consent-system.html 301
+redir /13-ai-os/memory-os.html /13-ai-os/memory-os-internals.html 301
+redir /13-ai-os/unified-settings.html /13-ai-os/settings-architecture.html 301
 redir /admin/deploy/production-readiness.html /10-configuration-deployment/production-readiness.html 301
+redir /dev-edition.html /books.html 301

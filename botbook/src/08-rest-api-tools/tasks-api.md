@@ -13,6 +13,26 @@ and per-operation quotas. None of those routes exist in either router
 `botserver/crates/bottasks/src/task_api/handlers.rs:1-416`); they are listed
 under [Not present](#not-present).
 
+## Table of Contents
+
+- [Where it runs](#where-it-runs)
+- [The generated reference is incomplete here](#the-generated-reference-is-incomplete-here)
+- [Authentication and tenant scope](#authentication-and-tenant-scope)
+- [Route inventory (canonical `tasks` table)](#route-inventory-canonical-tasks-table)
+- [The `tasks` table](#the-tasks-table)
+- [Create a task](#create-a-task)
+- [List and read](#list-and-read)
+- [Update, complete, reopen, delete](#update-complete-reopen-delete)
+- [Execute, cancel and the manifest](#execute-cancel-and-the-manifest)
+- [Manifest, cards, terminal and log](#manifest-cards-terminal-and-log)
+- [The Tasks app fragments](#the-tasks-app-fragments)
+- [Contact-task integration](#contact-task-integration)
+- [Project-task routes that share the prefix](#project-task-routes-that-share-the-prefix)
+- [What the Tasks app actually calls](#what-the-tasks-app-actually-calls)
+- [BASIC keywords](#basic-keywords)
+- [Error shape](#error-shape)
+- [Not present](#not-present)
+
 ## Where it runs
 
 | Item | Value | Source |

@@ -297,7 +297,7 @@ The key is to **trust the system AI** and write less code for more intelligent b
 ## See Also
 
 - [Chapter 1: Quick Start](../01-getting-started/quick-start.md) - Getting started with your first bot
-- [Chapter 2: Bot Architecture](../02-architecture-packages/README.md) - Understanding all components
+- [Chapter 2: Bot Architecture](../02-architecture-packages/) - Understanding all components
 - [Chapter 3: Knowledge Base](../03-knowledge-ai/knowledge-base.md) - Working with KB collections
-- [Chapter 5: Keywords Reference](../07-user-interface/README.md) - Complete BASIC command reference
+- [Chapter 5: Keywords Reference](../07-user-interface/) - Complete BASIC command reference
 - [Chapter 9: Conversation Flow](../03-knowledge-ai/conversation.md) - Advanced dialog patterns

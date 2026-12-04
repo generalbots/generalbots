@@ -296,5 +296,5 @@ is wrong, fix the bot's SMTP configuration; the trigger does not change it.
 
 - [Complete Permissions Reference](./permissions-reference.md) - Full permission reference
 - [Bot Authentication](./bot-auth.md) - Service account setup
-- [Security Policy](./security-policy.md) - Security guidelines
+- [Security Policy](./security-policy-admin.md) - Security guidelines
 - [SET SCHEDULE](../04-basic-scripting/keyword-set-schedule.md) - Scheduled execution

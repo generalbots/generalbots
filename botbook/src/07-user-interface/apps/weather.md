@@ -45,4 +45,4 @@ unavailable, the app falls back to calling Open-Meteo directly.
 
 - [Channels](../../06-channels/channels.md) - Asking the bot for an answer instead
 - [Calendar](./calendar.md) - Planning around the forecast
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

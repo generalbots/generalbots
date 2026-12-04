@@ -199,4 +199,4 @@ are refused. That blocklist does not cover `172.16.0.0/12`, IPv4-mapped IPv6
   app secret setup.
 - [Telegram Channel](./telegram-channel.md) — bot registration.
 - [Teams Channel](./teams-channel.md) — Bot Framework registration.
-- [Security Policy](../09-security/security-policy.md) — the wider enforcement model.
+- [Security Policy](../09-security/security-policy-admin.md) — the wider enforcement model.

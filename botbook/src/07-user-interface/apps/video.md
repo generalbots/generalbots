@@ -8,7 +8,7 @@
 
 ## Overview
 
-Video is an AI-powered camera monitoring system within General Bots Suite. Monitor live camera feeds, detect objects, people, and vehicles in real-time, receive intelligent alerts, and analyze video analytics. Video provides comprehensive surveillance capabilities without requiring specialized hardware.
+Video is an AI-powered camera monitoring system within General Bots Suite. Monitor live camera feeds, detect objects, people, and vehicles in real-time, receive intelligent alerts, and analyze video analytics. Cameras are added by RTSP URL; the detection calls are proxied to the media service, so the quality of detection depends on the model behind it rather than on the camera hardware.
 
 ---
 

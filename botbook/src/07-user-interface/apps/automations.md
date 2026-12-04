@@ -1,6 +1,6 @@
 # Automations 🟡 PREVIEW
 
-> **Preview application.** Usable today, not yet part of the supported surface. See [stability](./README.md#what-is-stable-and-what-is-preview).
+> **Preview application.** Usable today, not yet part of the supported surface. See [stability](./#what-is-stable-and-what-is-preview).
 
 
 <img src="../../assets/suite/automations-screen.svg" alt="Automations Interface Screen" style="max-width: 100%; height: auto;">
@@ -39,4 +39,4 @@ Automations is a **preview** application: it does not appear in the launcher unt
 
 - [Tasks](./tasks.md) - Task management with Autotask execution
 - [Autonomous Tasks](../../02-architecture-packages/autonomous-tasks.md) - How scheduled agents execute
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

@@ -2,7 +2,44 @@
 
 General Bots integrates with hosting providers, DNS services, and Mail Delivery Agents (MDA) for complete platform deployment.
 
----
+## Table of Contents
+
+- [Overview](#overview)
+- [Namecheap Integration](#namecheap-integration)
+  - [Configuration](#configuration)
+  - [Automatic DNS Setup](#automatic-dns-setup)
+  - [BASIC Keywords for DNS](#basic-keywords-for-dns)
+  - [Registrar Adapters](#registrar-adapters)
+  - [Namecheap's zone-replace hazard](#namecheaps-zone-replace-hazard)
+  - [Registrar Configuration](#registrar-configuration)
+  - [Domain Provisioning](#domain-provisioning)
+- [Hosting Options](#hosting-options)
+  - [VPS Providers](#vps-providers)
+  - [GPU / AI Accelerator Providers](#gpu-ai-accelerator-providers)
+  - [Incus Container Deployment](#incus-container-deployment)
+  - [Docker Deployment](#docker-deployment)
+- [MDA (Mail Delivery Agent) Integration](#mda-mail-delivery-agent-integration)
+  - [Built-in Stalwart](#built-in-stalwart)
+  - [Tenant mail defaults](#tenant-mail-defaults)
+  - [Email Configuration](#email-configuration)
+  - [DNS Records for Email](#dns-records-for-email)
+  - [External SMTP](#external-smtp)
+- [AI/LLM Integration](#aillm-integration)
+  - [Supported Providers](#supported-providers)
+  - [Local LLM Setup](#local-llm-setup)
+  - [AI Features](#ai-features)
+- [Complete Deployment Example](#complete-deployment-example)
+  - [1. Provision Server](#1-provision-server)
+  - [2. Configure DNS (Namecheap)](#2-configure-dns-namecheap)
+  - [3. Start botserver](#3-start-botserver)
+  - [4. Terminate TLS at your proxy](#4-terminate-tls-at-your-proxy)
+  - [5. Verify Email](#5-verify-email)
+- [Troubleshooting](#troubleshooting)
+  - [DNS Not Propagating](#dns-not-propagating)
+  - [Email Marked as Spam](#email-marked-as-spam)
+  - [Certificate Errors](#certificate-errors)
+  - [LLM Connection Failed](#llm-connection-failed)
+- [See Also](#see-also)
 
 ## Overview
 

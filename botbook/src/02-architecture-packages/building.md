@@ -2,6 +2,77 @@
 
 This guide covers building botserver from source, including dependencies, feature flags, and platform-specific considerations.
 
+## Table of Contents
+
+- [Quick Start](#quick-start)
+- [Prerequisites](#prerequisites)
+  - [System Requirements](#system-requirements)
+  - [Install Git](#install-git)
+  - [Install Rust](#install-rust)
+  - [System Dependencies](#system-dependencies)
+- [Clone Repository](#clone-repository)
+- [Build Cache with sccache](#build-cache-with-sccache)
+  - [Installation & Configuration](#installation-configuration)
+  - [Ephemeral vs. Persistent Environments](#ephemeral-vs-persistent-environments)
+  - [Monitoring and Maintenance](#monitoring-and-maintenance)
+- [Build Configurations](#build-configurations)
+  - [Minimal Build (Recommended for Server)](#minimal-build-recommended-for-server)
+  - [Standard Build (Requires Desktop GUI Dependencies)](#standard-build-requires-desktop-gui-dependencies)
+  - [Feature-Specific Builds](#feature-specific-builds)
+- [Feature Flags](#feature-flags)
+  - [Feature Details](#feature-details)
+- [Build Profiles](#build-profiles)
+  - [Debug Build](#debug-build)
+  - [Release Build](#release-build)
+- [Platform-Specific Builds](#platform-specific-builds)
+  - [Linux](#linux)
+  - [macOS](#macos)
+  - [Windows](#windows)
+- [Cross-Compilation](#cross-compilation)
+  - [Install Cross-Compilation Tools](#install-cross-compilation-tools)
+  - [Build for Linux from macOS/Windows](#build-for-linux-from-macoswindows)
+  - [Build for Windows from Linux/macOS](#build-for-windows-from-linuxmacos)
+- [Troubleshooting](#troubleshooting)
+  - [Linker Errors (Linux)](#linker-errors-linux)
+  - [OpenSSL Errors](#openssl-errors)
+  - [libsoup-3.0 Dependency Warning](#libsoup-30-dependency-warning)
+  - [PostgreSQL Library Errors](#postgresql-library-errors)
+  - [Out of Memory During Build](#out-of-memory-during-build)
+  - [Linker Errors](#linker-errors)
+- [Common Build Errors](#common-build-errors)
+  - [Error: `linker 'clang' not found`](#error-linker-clang-not-found)
+  - [Error: `could not find native library pq`](#error-could-not-find-native-library-pq)
+  - [Error: `openssl-sys` build failures](#error-openssl-sys-build-failures)
+  - [Error: Out of memory during build](#error-out-of-memory-during-build)
+  - [Error: Submodule references not found](#error-submodule-references-not-found)
+  - [Error: `#[derive(RustEmbed)] folder '$CARGO_MANIFEST_DIR/ui' does not exist`](#error-deriverustembed-folder-cargo_manifest_dirui-does-not-exist)
+  - [Warning: `ignoring invalid dependency 'botserver' which is missing a lib target`](#warning-ignoring-invalid-dependency-botserver-which-is-missing-a-lib-target)
+- [Verify Build](#verify-build)
+- [Development Builds](#development-builds)
+  - [Watch Mode](#watch-mode)
+  - [Check Without Building](#check-without-building)
+- [Testing](#testing)
+  - [Run All Tests](#run-all-tests)
+  - [Run Tests for Specific Module](#run-tests-for-specific-module)
+  - [Run Integration Tests](#run-integration-tests)
+- [Code Quality](#code-quality)
+  - [Format Code](#format-code)
+  - [Lint Code](#lint-code)
+  - [Check Dependencies](#check-dependencies)
+  - [Security Audit](#security-audit)
+  - [Quick Build Check](#quick-build-check)
+- [Build Artifacts](#build-artifacts)
+- [Size Optimization](#size-optimization)
+  - [Strip Binary Manually](#strip-binary-manually)
+  - [Use UPX Compression](#use-upx-compression)
+- [Clean Build](#clean-build)
+- [CI/CD Builds](#cicd-builds)
+  - [GitHub Actions](#github-actions)
+  - [Incus Build](#incus-build)
+- [Installation](#installation)
+- [Quick Reference](#quick-reference)
+- [Next Steps](#next-steps)
+
 ## Quick Start
 
 **For server deployment (no desktop GUI):**
@@ -969,4 +1040,10 @@ After building:
 3. Start botserver and access web interface
 4. Create your first bot from templates
 
-See [Chapter 01: Run and Talk](../01-getting-started/README.md) for next steps.
+See [Chapter 01: Run and Talk](../01-getting-started/) for next steps.
+
+## Related
+
+- [Installation](../01-getting-started/installation.md) — installing the binary instead of building it
+- [Hardware and scaling](../11-hardware-scaling/) — resources a debug build needs
+- [Cargo tools](./cargo-tools.md) — the workspace tooling

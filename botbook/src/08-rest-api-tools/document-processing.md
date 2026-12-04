@@ -15,6 +15,27 @@ the tree, as a fixture in the compliance classifier's own tests
 (`botserver/crates/botcompliance/src/sop_middleware/categorize_tests.rs:52`),
 never as a router. The JSON samples on that page were invented and are removed.
 
+## Table of Contents
+
+- [Where it runs](#where-it-runs)
+- [Authentication and tenant](#authentication-and-tenant)
+- [The four layout routes](#the-four-layout-routes)
+- [Submit body](#submit-body)
+- [Parse options](#parse-options)
+- [What the parser reads](#what-the-parser-reads)
+- [The answer (`DocumentLayout`)](#the-answer-documentlayout)
+- [Page status and failures](#page-status-and-failures)
+- [OCR engine configuration](#ocr-engine-configuration)
+- [Jobs](#jobs)
+- [The chat path](#the-chat-path)
+- [Consumers of a layout](#consumers-of-a-layout)
+- [Import and conversion that already exist](#import-and-conversion-that-already-exist)
+  - [Office conversion and coexistence](#office-conversion-and-coexistence)
+- [Drive handlers that are not mounted](#drive-handlers-that-are-not-mounted)
+- [Not present](#not-present)
+- [Defects worth knowing](#defects-worth-knowing)
+- [See also](#see-also)
+
 ## Where it runs
 
 | Item | Value | Source |

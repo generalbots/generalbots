@@ -42,5 +42,5 @@ The executor described above now runs on the planner-executor-verifier engine
 (`botautomation` crate): plans are typed step graphs, execution is checkpointed
 per step into `agent_spans`, results are verified against the original goal
 with a bounded repair loop, and parallel forks merge automatically with
-conflict gates in chat. See [Chapter 13: AI OS](../13-ai-os/README.md) for the
+conflict gates in chat. See [Chapter 13: AI OS](../13-ai-os/) for the
 snapshot, consent and delivery integrations around this runtime.

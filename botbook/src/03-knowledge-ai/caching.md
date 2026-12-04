@@ -120,17 +120,6 @@ Similarity threshold affects matching precision. High thresholds of 0.95 or abov
 
 The cache component automatically manages memory through LRU (Least Recently Used) eviction policies that remove the oldest accessed entries first. Configurable memory limits prevent unbounded growth. Automatic key expiration cleans up entries that have exceeded their TTL.
 
-## Performance Impact
-
-Typical performance improvements with caching enabled:
-
-| Metric | Without Cache | With Cache | Improvement |
-|--------|--------------|------------|-------------|
-| Response Time | 2-5s | 50-200ms | 10-100x faster |
-| API Calls | Every request | First request only | 90%+ reduction |
-| Token Usage | Full context | Cached response | 95%+ reduction |
-| Cost | $0.02/request | $0.001/request | 95% cost saving |
-
 ## Troubleshooting
 
 ### Cache Not Working
@@ -139,8 +128,8 @@ If caching isn't working as expected, verify that the cache service is running a
 
 ### Clear Cache
 
-Cache is managed automatically through TTL expiration and eviction policies. To clear the cache manually, restart the cache component or use the admin API endpoint `/api/admin/cache/clear`.
+Cache is managed automatically through TTL expiration and eviction policies; there is no separate cache-clear endpoint in the router, so clearing an entry means waiting for its TTL or restarting the cache component.
 
 ## Summary
 
-The semantic caching system in botserver provides intelligent response caching that reduces response latency by 10-100x and cuts API costs by 90% or more. Response quality is maintained through semantic matching that understands query intent rather than requiring exact matches. The system scales automatically with the cache component to handle increasing load. Configure caching based on your bot's needs, monitor performance metrics, and tune parameters for optimal results.
+Cache hits avoid a provider call, so they cost nothing and return immediately; whether that is a meaningful saving depends on how repetitive your traffic is. The cache stores entries in the cache component and is bounded by the TTL and eviction settings above. Tune the threshold per bot rather than assuming a default is right for your content.

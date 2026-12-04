@@ -29,4 +29,4 @@ Turn on the **Preview** switch in the left sidebar, then open **Vibe Metrics** f
 - [Vibe](./vibe.md) - The project workspace
 - [Compute Metering](./vibe-metering.md) - VM-hour usage and limits
 - [Knowledge Graph](./vibe-graph.md) - What the runs actually did
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

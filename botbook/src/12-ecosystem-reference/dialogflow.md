@@ -472,5 +472,5 @@ TALK FILE "/documents/brochure.pdf"
 
 - [HEAR Keyword](../04-basic-scripting/keyword-hear.md) - Input validation (replaces entities)
 - [SET CONTEXT](../04-basic-scripting/keyword-set-context.md) - AI behavior configuration
-- [Knowledge Base](../03-knowledge-ai/README.md) - RAG setup
+- [Knowledge Base](../03-knowledge-ai/) - RAG setup
 - [Platform Comparison](./comparison-matrix.md) - Full feature comparison

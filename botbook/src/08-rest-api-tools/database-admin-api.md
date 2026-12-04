@@ -206,6 +206,6 @@ table is a `404`; a caller without table access is a `403`
 ## Related
 
 - [API / database](./generated/api-database.md) — generated route inventory
-- [Database App](../07-user-interface/apps/database.md) — the suite UI over these routes
+- [Database App](../12-ecosystem-reference/dev-tools/database.md) — the suite UI over these routes
 - [Data Access](../09-security/permissions-reference.md) — how roles and field access are resolved
 - [Storage](../02-architecture-packages/gbdrive.md) — where files live, as opposed to table rows

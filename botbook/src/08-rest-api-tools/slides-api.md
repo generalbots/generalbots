@@ -12,6 +12,22 @@ The crate is `botserver/crates/botslides`. The router is built by
 `/suite/slides/modals/*`, and the collaboration socket at
 `/ws/slides/:presentation_id`.
 
+## Table of Contents
+
+- [Route inventory](#route-inventory)
+- [Authentication and ownership](#authentication-and-ownership)
+- [Presentations](#presentations)
+- [Generation (prompt to deck and poster)](#generation-prompt-to-deck-and-poster)
+  - [Identity snapshot (#3169)](#identity-snapshot-3169)
+- [Slides and elements](#slides-and-elements)
+- [Media](#media)
+- [Collaboration](#collaboration)
+- [Presenter](#presenter)
+- [AI assistant](#ai-assistant)
+- [Import and export](#import-and-export)
+- [Not present](#not-present)
+- [See Also](#see-also)
+
 ## Route inventory
 
 The generated page owns the route list:

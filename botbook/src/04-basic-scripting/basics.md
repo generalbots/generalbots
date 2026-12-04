@@ -88,5 +88,11 @@ END IF
 ## See Also
 
 - [Keywords Reference](./keywords.md) - Complete keyword list
-- [Chapter Overview](./README.md) - Philosophy and introduction
+- [Chapter Overview](./) - Philosophy and introduction
 - [Templates](./templates.md) - Real-world examples
+
+## Related
+
+- [Multi-agent orchestration](../05-multi-agent/) — generating scripts from a request
+- [Configuration and deployment](../10-configuration-deployment/) — where scripts run
+- [Generated BASIC reference](./generated/index.md) — every registered keyword

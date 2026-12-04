@@ -4,7 +4,25 @@
 >
 > *See real conversations and learn how each template works*
 
----
+## Table of Contents
+
+- [How to Use Templates](#how-to-use-templates)
+- [Customer Support (CRM Template)](#customer-support-crm-template)
+  - [Sample Conversation](#sample-conversation)
+  - [What It Can Do](#what-it-can-do)
+- [FAQ Bot (AI Search Template)](#faq-bot-ai-search-template)
+  - [Setup Tips](#setup-tips)
+- [Appointment Booking (Calendar Template)](#appointment-booking-calendar-template)
+- [HR Assistant (Employee Template)](#hr-assistant-employee-template)
+- [Sales Lead Capture](#sales-lead-capture)
+- [IT Helpdesk](#it-helpdesk)
+- [Compliance & Privacy (LGPD/GDPR)](#compliance-privacy-lgpdgdpr)
+- [Broadcast & Announcements](#broadcast-announcements)
+  - [Sample Conversation (Admin)](#sample-conversation-admin)
+- [Talk to Data (Analytics)](#talk-to-data-analytics)
+- [Quick Template Selection Guide](#quick-template-selection-guide)
+- [Need Something Custom?](#need-something-custom)
+- [See Also](#see-also)
 
 ## How to Use Templates
 

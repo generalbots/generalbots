@@ -2,6 +2,19 @@
 
 This document provides a collection of specialized data synchronization tools. Instead of one monolithic sync system, these modular tools can be combined as needed.
 
+## Table of Contents
+
+- [Overview](#overview)
+- [Tool 1: CRM Sync](#tool-1-crm-sync)
+  - [CRM Outbound Sync](#crm-outbound-sync)
+- [Tool 2: ERP Sync](#tool-2-erp-sync)
+- [Tool 3: Inventory Sync](#tool-3-inventory-sync)
+- [Tool 4: Conflict Resolver](#tool-4-conflict-resolver)
+- [Tool 5: Sync Monitor](#tool-5-sync-monitor)
+- [Tool 6: Bulk Sync](#tool-6-bulk-sync)
+- [Configuration](#configuration)
+- [See Also](#see-also)
+
 ## Overview
 
 Data synchronization is split into focused, reusable tools:

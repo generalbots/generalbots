@@ -31,6 +31,6 @@ A remote desktop connection carries credentials and full control of the target m
 ## See Also
 
 - [Browser](./browser.md) - Web sessions inside the suite
-- [Terminal](./terminal.md) - Command line access
-- [Security Policy](../../09-security/security-policy.md) - Access rules
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Terminal](../../12-ecosystem-reference/dev-tools/terminal.md) - Command line access
+- [Security Policy](../../09-security/security-policy-admin.md) - Access rules
+- [Apps overview](./) - Stability classification for the whole suite

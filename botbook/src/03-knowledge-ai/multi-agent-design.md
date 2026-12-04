@@ -11,11 +11,13 @@
 > system as it actually behaves. Where this page and the code disagree, the code
 > is right.
 
-## 🎯 Vision: Beat Microsoft 365, Google Workspace & All AI Competitors
+## 🎯 Vision: one platform for agents and office work
 
-**General Bots = Multi-Agent AI + Complete Office Suite + Research Engine + Banking + Everything**
+**General Bots = multi-agent AI + office suite + research + banking connectors**
 
-This document outlines the complete implementation plan to make General Bots the world's most powerful FREE enterprise platform.
+This page records the original implementation plan for that combination. It is a
+plan, not a statement of what ships: the pages linked above are the ones checked
+against the code.
 
 ---
 

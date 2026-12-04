@@ -207,5 +207,5 @@ Note: Sync controls (`/files/sync/start`, `/files/sync/stop`) communicate with t
 
 - [Complete Permissions Reference](../09-security/permissions-reference.md) - Detailed permission definitions
 - [User Authentication](../09-security/user-auth.md) - Login and session management
-- [REST Endpoints](../08-rest-api-tools/README.md) - Complete API reference
+- [REST Endpoints](../08-rest-api-tools/) - Complete API reference
 - [Suite User Manual](./suite-manual.md) - End-user guide

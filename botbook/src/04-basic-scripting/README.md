@@ -94,3 +94,32 @@ BASIC in General Bots isn't about controlling conversation flow - it's about pro
 ---
 
 *"The beauty of BASIC lies not in what it can do, but in who it enables to do it."*
+
+## More pages in this chapter
+
+- [API Possibilities](./api-possibilities.md)
+- [RUN PYTHON / RUN JAVASCRIPT / RUN BASH](./keyword-run-code.md)
+- [SWITCH](./keyword-switch.md)
+- [Face API Keywords](./keyword-face-api.md)
+- [GOTO Keyword](./keyword-goto.md)
+- [Complete Keyword Reference](./keyword-reference-complete.md)
+- [START MEET / JOIN MEET Keywords](./keyword-start-meet.md)
+- [SYNCHRONIZE](./keyword-synchronize.md)
+- [KB Statistics Keywords](./keywords-kb-statistics.md)
+- [Media & Messaging Keywords](./keywords-media.md)
+- [Enrollment Tool Example](./template-enrollment.md)
+- [start.bas Template](./template-start.md)
+- [generate-summary.bas Template](./template-summary.md)
+- [Data Sync Tools](./tools-data-sync.md)
+- [Default Template](./templates/default.md)
+- [Sales Pipeline Template](./templates/sales-pipeline.md)
+- [ERP Template](./templates/erp.md)
+- [MODEL ROUTE Keywords](./keyword-model-route.md)
+- [USE MCP](./keyword-use-mcp.md)
+- [GPIO & IoT Keywords](./keywords-gpio.md)
+- [Lead Scoring Keywords](./keywords-lead-scoring.md)
+## Related
+
+- [Multi-agent orchestration](../05-multi-agent/) — what the scripts are driving
+- [Production readiness](../10-configuration-deployment/production-readiness.md) — running scripts in production
+- [Custom keywords](../02-architecture-packages/custom-keywords.md) — adding new verbs to the language

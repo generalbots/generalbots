@@ -11,44 +11,43 @@ General Bots 6.1 delivers enterprise-grade AI capabilities with full data sovere
 | **Differentiator** | **What Sets Us Apart** |
 |-------------------|------------------------|
 | **LLM Orchestrator** | Single PROMPT.md per project defines bot personality across all channels and features |
-| **Hybrid AI+Human** | Seamless bot-to-human handoff with AI-assisted attendants |
+| **Hybrid AI+Human** | Bot-to-human handoff with AI-assisted attendants |
 | **True Omnichannel** | WhatsApp, Teams, Instagram, Telegram, Web - ONE codebase, ONE personality |
 | **No Vendor Lock-in** | Self-hosted, export anytime, migrate freely |
-| **Industry-Standard CRM** | Built-in collections, scheduling, follow-ups, sales automation |
+| **Built-in CRM** | Collections, scheduling, follow-ups and sales automation |
 
 ---
 
 ## FEATURE OVERVIEW
 
-| **CAPABILITY** | **WHAT IT DOES** | **BUSINESS IMPACT** | **TIME TO VALUE** |
-|----------------|------------------|---------------------|-------------------|
-| **AI-POWERED CONVERSATIONS** | Multi-channel bot orchestration with any LLM (OpenAI, Anthropic, Groq, local models) | Significant reduction in customer service costs | < 1 hour |
-| **LLM-ASSISTED ATTENDANTS** | Real-time tips, smart replies, message polish, sentiment analysis for human agents | 50% faster response times | Immediate |
-| **TRANSFER TO HUMAN** | Seamless bot-to-human handoff with full context | Hybrid support workflows | 5 minutes |
-| **WHATSAPP ATTENDANT** | Human agents respond via WhatsApp with /commands | Mobile workforce support | Immediate |
-| **KNOWLEDGE BASES** | Vector-indexed document collections with semantic search (Qdrant/FAISS) | Faster information retrieval | 15 minutes |
-| **EMAIL AUTOMATION** | Full IMAP/SMTP integration with intelligent routing | Automated inbox management | 5 minutes |
-| **LLM-ASSISTED BASIC** | Plain English programming with LLM code generation | No programming skills needed | Immediate |
-| **DRIVE INTEGRATION** | S3-compatible storage with automatic document processing | Scalable storage | 2 minutes |
-| **ENTERPRISE SECURITY** | Argon2 hashing, JWT tokens, TLS everywhere | Bank-grade security out of the box | Built-in |
-| **INSTANT THEMING** | CSS-based UI customization | Brand consistency | < 30 seconds |
-| **COMPLIANCE READY** | Built-in attendance, audit logs, GDPR/LGPD/HIPAA support | Regulatory compliance | Pre-configured |
-| **NVIDIA GPU SUPPORT** | CUDA acceleration for LLM operations | Faster AI responses | When available |
-| **OMNICHANNEL** | WhatsApp, Teams, Instagram, Telegram, Slack, Web - ONE codebase | Unified customer engagement | Single deploy |
-| **CALENDAR MANAGEMENT** | Full scheduling, meeting coordination, availability tracking | Efficient scheduling | 3 minutes |
-| **TASK AUTOMATION** | Cron-based scheduling, workflow orchestration | 24/7 automation | 5 minutes |
-| **WHITEBOARD COLLABORATION** | Real-time collaborative drawing and diagramming | Visual team collaboration | Instant |
-| **VIDEO CONFERENCING** | LiveKit WebRTC integration for meetings | High-quality meetings | 10 minutes |
-| **ANALYTICS DASHBOARD** | Real-time metrics, usage patterns, performance monitoring | Data-driven decisions | Built-in |
-| **AUTOMATED REPORTS** | Scheduled reports, custom metrics, export to PDF/Excel | Executive visibility | 2 minutes |
-| **BACKUP & RESTORE** | Automated backups, point-in-time recovery, export as ZIP | Data protection | Automatic |
-| **MONITORING & ALERTS** | System health, performance metrics, custom alerts | High availability | Pre-configured |
-| **DOCUMENT PROCESSING** | OCR, PDF extraction, Excel parsing, image analysis | Document automation | Automatic |
-| **MIGRATION TOOLS** | Import from Office 365, Google Workspace, Slack | Seamless transition | < 1 day |
-| **API GATEWAY** | REST, GraphQL, Webhooks, WebSocket support | Integration ready | Ready |
-| **USER DIRECTORY** | LDAP/AD replacement, SSO, group management | Central authentication | 15 minutes |
-| **VOICE PROCESSING** | Speech-to-text, text-to-speech, voice commands | Voice interfaces | 5 minutes |
-| **CRM AUTOMATIONS** | Follow-ups, collections, scheduling, sales pipelines | Revenue operations | 10 minutes |
+| **CAPABILITY** | **WHAT IT DOES** |
+|---|---|
+| **AI-POWERED CONVERSATIONS** | Multi-channel bot orchestration with any LLM (OpenAI, Anthropic, Groq, local models) |
+| **LLM-ASSISTED ATTENDANTS** | Real-time tips, smart replies, message polish, sentiment analysis for human agents |
+| **TRANSFER TO HUMAN** | Seamless bot-to-human handoff with full context |
+| **WHATSAPP ATTENDANT** | Human agents respond via WhatsApp with /commands |
+| **KNOWLEDGE BASES** | Vector-indexed document collections with semantic search (Qdrant/FAISS) |
+| **EMAIL AUTOMATION** | Full IMAP/SMTP integration with intelligent routing |
+| **LLM-ASSISTED BASIC** | Plain English programming with LLM code generation |
+| **DRIVE INTEGRATION** | S3-compatible storage with automatic document processing |
+| **SECURITY** | JWT sessions, TLS; passwords are delegated to the directory service |
+| **INSTANT THEMING** | CSS-based UI customization |
+| **COMPLIANCE READY** | Built-in attendance, audit logs, GDPR/LGPD/HIPAA support |
+| **NVIDIA GPU SUPPORT** | CUDA acceleration for LLM operations |
+| **OMNICHANNEL** | WhatsApp, Teams, Instagram, Telegram, Slack, Web - ONE codebase |
+| **CALENDAR MANAGEMENT** | Full scheduling, meeting coordination, availability tracking |
+| **TASK AUTOMATION** | Cron-based scheduling, workflow orchestration |
+| **WHITEBOARD COLLABORATION** | Real-time collaborative drawing and diagramming |
+| **VIDEO CONFERENCING** | LiveKit WebRTC integration for meetings |
+| **ANALYTICS DASHBOARD** | Real-time metrics, usage patterns, performance monitoring |
+| **AUTOMATED REPORTS** | Scheduled reports, custom metrics, export to PDF/Excel |
+| **BACKUP & RESTORE** | Automated backups, point-in-time recovery, export as ZIP |
+| **MONITORING & ALERTS** | System health, performance metrics, custom alerts |
+| **DOCUMENT PROCESSING** | OCR, PDF extraction, Excel parsing, image analysis |
+| **API GATEWAY** | REST, GraphQL, Webhooks, WebSocket support |
+| **USER DIRECTORY** | LDAP/AD replacement, SSO, group management |
+| **VOICE PROCESSING** | Speech-to-text, text-to-speech, voice commands |
+| **CRM AUTOMATIONS** | Follow-ups, collections, scheduling, sales pipelines |
 
 ---
 
@@ -56,13 +55,13 @@ General Bots 6.1 delivers enterprise-grade AI capabilities with full data sovere
 
 When conversations transfer from bot to human, the LLM continues working as a copilot:
 
-| **Feature** | **Description** | **Investor Appeal** |
-|-------------|-----------------|---------------------|
-| **Real-time Tips** | AI analyzes customer message and provides actionable tips | "AI copilot for support" |
-| **Message Polish** | One-click grammar and tone improvement | Reduces training costs |
+| **Feature** | **Description** | **Note** |
+|---|---|---|
+| **Real-time Tips** | AI analyzes customer message and provides actionable tips | Tips in the attendant console |
+| **Message Polish** | One-click grammar and tone improvement | Rewrites the draft message |
 | **Smart Replies** | 3 contextual reply suggestions | 50% faster responses |
-| **Auto Summary** | Instant conversation summary on handoff | Faster transfers |
-| **Sentiment Analysis** | Real-time emotional state + escalation warnings | Prevent churn |
+| **Auto Summary** | Instant conversation summary on handoff | Summary on handoff |
+| **Sentiment Analysis** | Real-time emotional state + escalation warnings | Sentiment and escalation warnings |
 
 **WhatsApp Commands for Attendants:**
 ```
@@ -103,58 +102,36 @@ When conversations transfer from bot to human, the LLM continues working as a co
 |--------------------|---------------------------|
 | **Zendesk/Intercom** | Self-hosted, AI-first, no per-seat pricing |
 | **Dialogflow** | Native WhatsApp, human handoff, CRM built-in |
-| **Botpress** | LLM orchestration, multi-channel, enterprise features |
+| **Botpress** | LLM orchestration and multi-channel support |
 | **n8n/Zapier** | Conversational AI, not just workflows |
-| **Custom Development** | 90% faster deployment, proven architecture |
+| **Custom Development** | A working platform instead of a from-scratch build |
 
 ## TECHNICAL ARCHITECTURE
 
-| **COMPONENT** | **TECHNOLOGY** | **PERFORMANCE** |
-|---------------|----------------|-----------------|
-| **Core Runtime** | Rust + Tokio | Millions of concurrent connections |
-| **Database** | PostgreSQL + Diesel | Sub-millisecond queries |
-| **Vector Search** | Qdrant/FAISS | 100M+ documents indexed |
-| **Caching** | Redis + Semantic Cache | 95% cache hit ratio |
-| **Message Queue** | Built-in async channels | Zero latency routing |
-| **File Processing** | Parallel PDF/DOC/Excel extraction + OCR | 1000 docs/minute |
-| **Security Layer** | TLS 1.3 + Argon2 + JWT | Enterprise-grade security |
-| **Video Infrastructure** | LiveKit WebRTC | 4K video, 50ms latency |
-| **Time-Series Metrics** | InfluxDB 3 | 2.5M+ points/sec ingestion |
-| **Backup System** | Incremental snapshots | RPO < 1 hour |
-| **API Gateway** | Axum + Tower middleware | 100K requests/second |
-| **Task Scheduler** | Cron + async workers | Millisecond precision |
+| **COMPONENT** | **TECHNOLOGY** |
+|---|---|
+| **Core Runtime** | Rust + Tokio |
+| **Database** | PostgreSQL + Diesel |
+| **Vector Search** | Qdrant/FAISS |
+| **Caching** | Valkey + semantic cache |
+| **Message Queue** | Built-in async channels |
+| **File Processing** | Parallel PDF/DOC/Excel extraction + OCR |
+| **Security Layer** | TLS + JWT; password verification in the directory service |
+| **Video Infrastructure** | LiveKit WebRTC |
+| **Time-Series Metrics** | InfluxDB 3 |
+| **Backup System** | Incremental snapshots |
+| **API Gateway** | Axum + Tower middleware |
+| **Task Scheduler** | Cron + async workers |
 
-## FEATURE TIERS
+## Build profiles
 
-### Core Edition (Default)
-- UI Server
-- Console Interface
-- Chat functionality
-- Automation engine
-- Task management
-- Drive integration
-- LLM support
-- Redis caching
-- Directory services
-
-### Standard Edition
-- All Core features plus:
-- Email integration (IMAP/SMTP)
-- Calendar management
-- Video meetings (LiveKit)
-- Enhanced automation
-
-### Enterprise Edition
-- All Standard features plus:
-- Compliance monitoring (LGPD/GDPR/HIPAA)
-- Attendance tracking with LLM assist
-- Vector database (Qdrant)
-- NVIDIA GPU acceleration
-- Advanced monitoring
-- gRPC support
-- Multi-channel messaging (WhatsApp, Teams, Instagram)
-- Human handoff with AI copilot
-- CRM automations (collections, scheduling, sales)
+There is no separate "core/standard/enterprise edition": an edition is a named
+bundle of Cargo features in `botserver/Cargo.toml`, and a name that is not in
+`[features]` cannot be built. The bundles that exist today are `default`,
+`minimal`, `minimal-chat`, `lightweight`, `full`, `chat-drive`, `desktop-local`
+and `all-apps` — see [Feature Editions](./03-knowledge-ai/editions.md) for what
+each expands to. Which apps a build exposes is then decided by its `.product`
+file.
 
 ---
 
@@ -206,16 +183,10 @@ General Bots includes built-in compliance templates:
 
 ## QUICK START
 
-```bash
-# Install botserver
-cargo install botserver
-
-# Initialize your deployment
-botserver --init my-company
-
-# Start the server
-botserver --start
-```
+Build or download the binary, run it from the `botserver/` directory, and open
+the suite on port 3000. The binary has no `--init` or `--start` flag; bootstrap
+runs on first start. [Installation](./01-getting-started/installation.md) has the
+exact commands.
 
 ## PLATFORM COMPARISON
 
@@ -282,7 +253,7 @@ Or continue reading for the full journey:
 |------|------|----------|
 | [Quick Start](./01-getting-started/quick-start.md) | 5 min | Developers who want to dive in immediately |
 | [Introduction](./introduction.md) | 10 min | Understanding the "No Forms" philosophy |
-| [Chapter 01](./01-getting-started/README.md) | 15 min | Complete installation and first conversation |
+| [Chapter 01](./01-getting-started/) | 15 min | Complete installation and first conversation |
 
 ---
 
@@ -306,4 +277,4 @@ Or continue reading for the full journey:
   </div>
 </div>
 
-[Chapter 01: Run and Talk →](./01-getting-started/README.md)
+[Chapter 01: Run and Talk →](./01-getting-started/)

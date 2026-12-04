@@ -1,6 +1,6 @@
 # Core Features 🟡 BETA
 
-Technical overview of botserver capabilities. For the complete feature matrix, see [Feature Reference](./README.md).
+Technical overview of botserver capabilities. For the complete feature matrix, see [Feature Reference](./).
 
 ## Multi-Channel Communication
 
@@ -114,6 +114,6 @@ SEND MAIL "team@company.com", "Daily Report", report
 
 ## See Also
 
-- [Feature Reference](./README.md) - Complete feature matrix
+- [Feature Reference](./) - Complete feature matrix
 - [AI and LLM](./ai-llm.md) - AI integration details
 - [Automation](./automation.md) - Scheduling and triggers

@@ -4,6 +4,66 @@ botserver provides a command-line interface for managing components, secrets, an
 
 > ⚠️ **IMPORTANT**: All container create commands (`botserver install ... --container`) must be run from the **host system**, not from inside a container. The botserver binary manages Incus containers from the host level.
 
+## Table of Contents
+
+- [General Usage](#general-usage)
+- [Commands Overview](#commands-overview)
+- [Global Options](#global-options)
+- [Component Management](#component-management)
+  - [Install a Component](#install-a-component)
+  - [Remove a Component](#remove-a-component)
+  - [List Components](#list-components)
+  - [Check Status](#check-status)
+- [Service Control](#service-control)
+  - [Start Services](#start-services)
+  - [Stop Services](#stop-services)
+  - [Restart Services](#restart-services)
+- [Vault Commands](#vault-commands)
+  - [Prerequisites](#prerequisites)
+  - [Migrate Secrets from .env](#migrate-secrets-from-env)
+  - [Store Secrets](#store-secrets)
+  - [Retrieve Secrets](#retrieve-secrets)
+  - [List Secret Paths](#list-secret-paths)
+  - [Health Check](#health-check)
+- [Version Information](#version-information)
+- [Secret Rotation](#secret-rotation)
+  - [Rotate Single Component](#rotate-single-component)
+  - [Rotate All Secrets](#rotate-all-secrets)
+  - [Post-Rotation Checklist](#post-rotation-checklist)
+- [Security Considerations](#security-considerations)
+  - [Current Limitations](#current-limitations)
+  - [Available Components for Rotation](#available-components-for-rotation)
+  - [Best Practices](#best-practices)
+  - [Verification](#verification)
+- [Complete Setup Example](#complete-setup-example)
+- [Secret Paths Reference](#secret-paths-reference)
+  - [gbo/tables](#gbotables)
+  - [gbo/drive](#gbodrive)
+  - [gbo/email](#gboemail)
+  - [gbo/llm](#gbollm)
+  - [gbo/stripe](#gbostripe)
+  - [gbo/cache](#gbocache)
+  - [gbo/directory](#gbodirectory)
+  - [gbo/encryption](#gboencryption)
+- [Troubleshooting](#troubleshooting)
+  - [Vault Connection Issues](#vault-connection-issues)
+  - [Component Installation Fails](#component-installation-fails)
+  - [Missing Dependencies](#missing-dependencies)
+- [Security Best Practices](#security-best-practices)
+  - [Token Management](#token-management)
+  - [File Permissions](#file-permissions)
+  - [Vault Hardening](#vault-hardening)
+  - [Network Security](#network-security)
+  - [Credential Rotation Schedule](#credential-rotation-schedule)
+  - [Incident Response](#incident-response)
+- [Advisory API and `gb audit` 🟢 STABLE (#2723)](#advisory-api-and-gb-audit-stable-2723)
+  - [HTTP API (English)](#http-api-english)
+  - [API de avisos (português)](#api-de-avisos-português)
+  - [CLI (English)](#cli-english)
+  - [CLI (português)](#cli-português)
+  - [Configuration](#configuration)
+  - [Source of truth](#source-of-truth)
+
 ## General Usage
 
 ```bash
@@ -958,3 +1018,9 @@ CSAF/OSV feed documents — the API and `gb audit` never re-author advisory data
 The compiled-in bundle contains only clearly marked example records so a fresh
 installation can validate the schema end to end. In production, point
 `GB_ADVISORY_BUNDLE` at the current rendered, signed bundle from issue #2720.
+
+## Related
+
+- [Quick start](../01-getting-started/quick-start.md) — the first commands a reader runs
+- [Configuration and deployment](../10-configuration-deployment/) — what the commands operate on
+- [Cargo tools](../02-architecture-packages/cargo-tools.md) — the workspace tooling these commands wrap

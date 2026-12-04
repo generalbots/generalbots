@@ -419,4 +419,4 @@ CMD ["npm", "start"]
 
 - [Templates Reference](./templates.md) - Full template list
 - [Template Samples](./template-samples.md) - Example conversations
-- [gbdialog Reference](../04-basic-scripting/README.md) - BASIC scripting guide
+- [gbdialog Reference](../04-basic-scripting/) - BASIC scripting guide

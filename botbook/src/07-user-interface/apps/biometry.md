@@ -40,4 +40,4 @@ Biometry is a **preview** application. Turn on the **Preview** switch in the lef
 - [KYC](./kyc.md) - Know-your-customer workflows
 - [Anti-Fraud](./fraud.md) - Detection and governance
 - [Compliance](./compliance.md) - Controls and evidence
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

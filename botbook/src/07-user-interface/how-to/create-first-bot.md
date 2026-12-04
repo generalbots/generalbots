@@ -478,4 +478,4 @@ Now that you have a working bot, continue learning:
 
 ---
 
-*Tutorial 1 of 30 • [Back to How-To Index](./README.md) • [Next: Your First Conversation →](../../01-getting-started/first-conversation.md)*
+*Tutorial 1 of 30 • [Back to How-To Index](./) • [Next: Your First Conversation →](../../01-getting-started/first-conversation.md)*

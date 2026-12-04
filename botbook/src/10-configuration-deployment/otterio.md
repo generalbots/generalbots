@@ -68,7 +68,7 @@ API contract is the path, not the port.
 
 Uploaded images, attachments and recordings are written to the bot's
 `.gbdrive` prefix and served back through botserver. See
-[Multimodal Module](../06-channels/multimodal.md) for the channel side and the
+[Multimodal Configuration](./multimodal.md) for the channel side and the
 [Files API](../08-rest-api-tools/files-api.md) for download endpoints.
 
 ## Using a different backend

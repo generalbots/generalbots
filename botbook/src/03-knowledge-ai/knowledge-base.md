@@ -105,9 +105,15 @@ by an unconnected crate and have no effect — see
 
 ## Learn More
 
-- **[KB System Architecture](../03-knowledge-ai/README.md)** - Technical deep dive
+- **[KB System Architecture](../03-knowledge-ai/)** - Technical deep dive
 - **[Retrieval and RAG](../03-knowledge-ai/hybrid-search.md)** - How retrieval works
 - **[Document Indexing](../03-knowledge-ai/indexing.md)** - Processing pipeline
 - **[Retrieval and RAG](./hybrid-search.md)** - The `rag-mode` setting and the six retrieval modes
 - **[USE KB Keyword](../04-basic-scripting/keyword-use-kb.md)** - Complete reference
 - **[.gbkb Package](../02-architecture-packages/gbkb.md)** - Folder structure
+
+## Related
+
+- [Drive](../07-user-interface/apps/drive.md) — uploading documents to a bot
+- [Configuration and deployment](../10-configuration-deployment/) — vector and embedding settings
+- [KB and tools](./kb-and-tools.md) — retrieval wired into tool calls

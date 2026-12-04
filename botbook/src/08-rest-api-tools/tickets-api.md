@@ -20,6 +20,22 @@ feature (`botserver/Cargo.toml:97`). Four routers share one state object:
 > (`scripts/gen_api_reference.py:113-116`), so adjacent registrations lend their
 > methods to the path above. The route tables below are authoritative.
 
+## Table of Contents
+
+- [Authentication and tenant scope](#authentication-and-tenant-scope)
+- [Response conventions](#response-conventions)
+- [Record model](#record-model)
+- [Tickets](#tickets)
+- [Status transitions](#status-transitions)
+- [Comments and activities](#comments-and-activities)
+- [AI triage suggestion](#ai-triage-suggestion)
+- [Canned responses, categories, SLA policies and tags](#canned-responses-categories-sla-policies-and-tags)
+- [Statistics and overdue](#statistics-and-overdue)
+- [ITSM: configuration items and KB articles](#itsm-configuration-items-and-kb-articles)
+- [Dashboard fragments](#dashboard-fragments)
+- [Not present](#not-present)
+- [See also](#see-also)
+
 ## Authentication and tenant scope
 
 Every method on `/api/tickets/**` is admitted for **any authenticated caller**,

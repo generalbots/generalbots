@@ -239,4 +239,4 @@ The dev chat widget:
 ## See Also
 
 - [HTMX Architecture](./htmx-architecture.md) - Frontend patterns
-- [REST API](../08-rest-api-tools/README.md) - API reference
+- [REST API](../08-rest-api-tools/) - API reference

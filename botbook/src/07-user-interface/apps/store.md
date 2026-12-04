@@ -33,6 +33,6 @@ The App Store is a **preview** application. Turn on the **Preview** switch in th
 
 ## See Also
 
-- [Product configuration](../../12-ecosystem-reference/README.md#preview_apps) - The `apps` and `preview_apps` lists
+- [Product configuration](../../12-ecosystem-reference/#preview_apps) - The `apps` and `preview_apps` lists
 - [Desktop](./desktop.md) - The shell the store installs into
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

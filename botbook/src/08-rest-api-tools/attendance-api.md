@@ -16,6 +16,22 @@ A second feature, `attendance`, depends on the same crate
 (`botserver/Cargo.toml:166`) but mounts no router: enabling it alone adds the
 crate to the build and no route to the server.
 
+## Table of Contents
+
+- [What is mounted](#what-is-mounted)
+  - [Declared but not in the shipped build](#declared-but-not-in-the-shipped-build)
+- [Authentication and roles](#authentication-and-roles)
+- [Response conventions](#response-conventions)
+- [The queue record](#the-queue-record)
+- [Queue and session routes](#queue-and-session-routes)
+  - [What each handler actually does](#what-each-handler-actually-does)
+- [WebSocket](#websocket)
+- [Webhooks](#webhooks)
+- [LLM assist (compiled out)](#llm-assist-compiled-out)
+- [What the console calls](#what-the-console-calls)
+- [Not present](#not-present)
+- [See also](#see-also)
+
 ## What is mounted
 
 Thirteen paths, sixteen method-and-path pairs, all in the one router:

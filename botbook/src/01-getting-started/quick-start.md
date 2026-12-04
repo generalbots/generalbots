@@ -344,3 +344,9 @@ The LLM understands context, calls tools, searches documents, and maintains conv
    ```
 
 **No programming logic needed - the LLM handles everything!**
+
+## Related
+
+- [First conversation](./first-conversation.md) — what to do once the server answers
+- [Configuration and deployment](../10-configuration-deployment/) — moving beyond the default stack
+- [Building from source](../02-architecture-packages/building.md) — building the binary yourself

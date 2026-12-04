@@ -41,6 +41,22 @@ unreachable over HTTP.
 `/api/products/price-lists`: it is a GET-only HTML fragment registered by
 `configure_misc_routes()` (`botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs:366`).
 
+## Table of Contents
+
+  - [Declared but not mounted](#declared-but-not-mounted)
+- [Authentication, roles and tenant scope](#authentication-roles-and-tenant-scope)
+- [Response conventions](#response-conventions)
+- [Record models](#record-models)
+- [Items](#items)
+- [Services](#services)
+  - [Service tax](#service-tax)
+- [Categories and price lists](#categories-and-price-lists)
+- [Statistics and low stock](#statistics-and-low-stock)
+- [Dashboard fragments](#dashboard-fragments)
+- [What the app calls, and what breaks](#what-the-app-calls-and-what-breaks)
+- [Not present](#not-present)
+- [See also](#see-also)
+
 ## Authentication, roles and tenant scope
 
 `/api/products/**` is authenticated in full; no entry for it exists in the

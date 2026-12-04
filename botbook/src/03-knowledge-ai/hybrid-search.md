@@ -144,3 +144,9 @@ The 2026–2027 direction of retrieval is less about the search call and more ab
 - [Document Indexing](./indexing.md) - How documents get into the index
 - [Vector Collections](./vector-collections.md) - Collection structure
 - [USE KB](../04-basic-scripting/keyword-use-kb.md) - Keyword reference
+
+## Related
+
+- [Knowledge base](./knowledge-base.md) — what is being retrieved
+- [Environment variables](../10-configuration-deployment/environment-variables.md) — the retrieval knobs
+- [Document indexing](./indexing.md) — how the corpus is prepared

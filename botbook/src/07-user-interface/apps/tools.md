@@ -2,7 +2,7 @@
 
 > **Security dashboard & compliance**
 
-> **Not a launcher app.** security dashboard without a catalogue entry. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./README.md) classification.
+> **Not a launcher app.** security dashboard without a catalogue entry. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./) classification.
 <!-- botbook:not-an-app reason="security dashboard without a catalogue entry" -->
 
 <img src="../../assets/suite/tools-screen.svg" alt="Tools Interface Screen" style="max-width: 100%; height: auto;">
@@ -153,5 +153,5 @@ Tools is a comprehensive security dashboard and compliance management system wit
 
 - [Admin](admin.md) — System administration
 - [Compliance](compliance.md) — ISO 27001 compliance
-- [Compliance API](compliance-api.md) — Compliance REST API
+- [Compliance API](../../08-rest-api-tools/compliance-api.md) — Compliance REST API
 - [RBAC Overview](../../09-security/rbac-overview.md) — Role-based access control

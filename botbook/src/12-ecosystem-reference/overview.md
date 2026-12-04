@@ -1,6 +1,6 @@
 # Migration Overview 🟡 BETA
 
-This page has been consolidated with [Migration Concepts](./README.md).
+This page has been consolidated with [Migration Concepts](./).
 
 Please see the main chapter page for:
 
@@ -15,3 +15,9 @@ For specific migration guides:
 - [Google Workspace Migration](./google-workspace.md)
 - [Knowledge Base Migration](./kb-migration.md)
 - [Automation Migration](./automation.md)
+
+## Related
+
+- [Getting started](../01-getting-started/) — the reader-facing entry point
+- [Configuration and deployment](../10-configuration-deployment/) — the operator surface
+- [Module structure](../02-architecture-packages/crates.md) — the crates this reference describes

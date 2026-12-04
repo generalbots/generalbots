@@ -1,5 +1,53 @@
 # KB and TOOL System Documentation 🟡 BETA
 
+## Table of Contents
+
+- [Overview](#overview)
+- [Knowledge Base System](#knowledge-base-system)
+  - [What is a KB?](#what-is-a-kb)
+  - [Folder Structure](#folder-structure)
+  - [KB Loading Process](#kb-loading-process)
+  - [Supported File Types](#supported-file-types)
+  - [USE KB Keyword](#use-kb-keyword)
+  - [CLEAR KB Keyword](#clear-kb-keyword)
+- [Tool System](#tool-system)
+  - [What are Tools?](#what-are-tools)
+  - [Tool Definition](#tool-definition)
+  - [Tool Registration](#tool-registration)
+  - [USE TOOL Keyword](#use-tool-keyword)
+  - [CLEAR TOOLS Keyword](#clear-tools-keyword)
+- [Session Management](#session-management)
+  - [Context Lifecycle](#context-lifecycle)
+  - [Best Practices for KB Management](#best-practices-for-kb-management)
+  - [Best Practices for Tool Management](#best-practices-for-tool-management)
+  - [Performance Considerations](#performance-considerations)
+- [Implementation Details](#implementation-details)
+  - [Vector Database](#vector-database)
+  - [File Processing Pipeline](#file-processing-pipeline)
+  - [Tool Execution Engine](#tool-execution-engine)
+- [Error Handling](#error-handling)
+  - [Common Issues](#common-issues)
+  - [Debugging Approach](#debugging-approach)
+- [Examples](#examples)
+  - [Customer Support Bot](#customer-support-bot)
+  - [Research Assistant](#research-assistant)
+  - [Enterprise Integration](#enterprise-integration)
+- [Security Considerations](#security-considerations)
+  - [KB Security](#kb-security)
+  - [Tool Security](#tool-security)
+  - [Best Practices](#best-practices)
+- [Configuration](#configuration)
+- [Troubleshooting](#troubleshooting)
+  - [KB Issues](#kb-issues)
+  - [Tool Issues](#tool-issues)
+- [Migration Guide](#migration-guide)
+  - [From File-based to Vector Search](#from-file-based-to-vector-search)
+  - [From Static to Dynamic Tools](#from-static-to-dynamic-tools)
+- [See Also](#see-also)
+  - [Documentation](#documentation)
+  - [Further Reading](#further-reading)
+  - [Next Chapter](#next-chapter)
+
 ## Overview
 
 The General Bots system provides four essential keywords for managing Knowledge Bases and Tools dynamically during conversation sessions. The USE KB keyword loads and embeds files from `.gbkb` folders into the vector database. The CLEAR KB keyword removes a knowledge base from the current session. The USE TOOL keyword makes a tool available for the LLM to call. The CLEAR TOOLS keyword removes all tools from the current session. Together, these keywords give you complete control over what information and capabilities your bot has access to at any moment.
@@ -288,3 +336,9 @@ The Pragmatismo blog post on BASIC LLM Tools explains how to extend LLMs with cu
 ### Next Chapter
 
 Continue to Chapter 4 on User Interface to learn about creating bot interfaces that present your knowledge base and tool capabilities to users effectively.
+
+## Related
+
+- [Knowledge base](./knowledge-base.md) — the user-facing overview
+- [Permissions reference](../09-security/permissions-reference.md) — folder-level KB permissions
+- [REST API](../08-rest-api-tools/) — the retrieval endpoints

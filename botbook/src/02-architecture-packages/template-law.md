@@ -346,4 +346,4 @@ This template provides AI-assisted document analysis tools. It does not constitu
 
 - [Templates Reference](./templates.md) - Full template list
 - [Template Samples](./template-samples.md) - Example conversations
-- [gbkb Reference](../03-knowledge-ai/README.md) - Knowledge base guide
+- [gbkb Reference](../03-knowledge-ai/) - Knowledge base guide

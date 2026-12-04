@@ -8,6 +8,27 @@ handlers answer **HTML fragments** for HTMX, and the few JSON answers are small
 do; the earlier version of this page described a REST design (collections with
 pagination, items, saved history, report objects) that is not implemented.
 
+## Table of Contents
+
+- [Where it runs](#where-it-runs)
+- [Authentication and tenant scope](#authentication-and-tenant-scope)
+- [Route inventory](#route-inventory)
+- [Collections](#collections)
+  - [List — `GET /api/ui/research/collections`](#list-get-apiuiresearchcollections)
+  - [Create — `POST /api/ui/research/collections/new`](#create-post-apiuiresearchcollectionsnew)
+  - [Detail — `GET /api/ui/research/collections/:id`](#detail-get-apiuiresearchcollectionsid)
+- [Search — `POST /api/ui/research/search`](#search-post-apiuiresearchsearch)
+- [Recent, trending and prompts](#recent-trending-and-prompts)
+- [Source counts and sources](#source-counts-and-sources)
+- [Save and share](#save-and-share)
+- [Web search — `POST /api/ui/research/web/search`](#web-search-post-apiuiresearchwebsearch)
+  - [Provider chain](#provider-chain)
+- [Web summarize and deep research](#web-summarize-and-deep-research)
+- [History and instant answer](#history-and-instant-answer)
+- [Not present](#not-present)
+- [Defects worth knowing](#defects-worth-knowing)
+- [See also](#see-also)
+
 ## Where it runs
 
 | Item | Value | Source |

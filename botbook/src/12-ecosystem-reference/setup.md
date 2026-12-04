@@ -390,6 +390,6 @@ See [Contributing Guidelines](./contributing-guidelines.md) for:
 ## Next Steps
 
 - Read the Architecture Overview
-- Explore the [BASIC Language Reference](../07-user-interface/README.md)
+- Explore the [BASIC Language Reference](../07-user-interface/)
 - Review [Code Standards](./standards.md)
 - Start with a [good first issue](https://github.com/generalbots/generalbots/labels/good%20first%20issue)

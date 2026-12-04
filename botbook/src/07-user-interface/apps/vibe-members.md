@@ -32,4 +32,4 @@ Adding a member grants access to that project's code, environment and data. Chec
 
 - [Vibe](./vibe.md) - The project workspace
 - [Roles and permissions](../../09-security/rbac-overview.md) - How roles are evaluated
-- [Apps overview](./README.md) - Stability classification for the whole suite
+- [Apps overview](./) - Stability classification for the whole suite

@@ -1,6 +1,6 @@
 # Runbook: deploy and rollback
 
-Alert: `error_rate` burn (see [operations README](./README.md)) or a release
+Alert: `error_rate` burn (see [operations README](./)) or a release
 that must ship. Panel: **Analytics → Operations → Requests by endpoint class**.
 
 ## Trigger

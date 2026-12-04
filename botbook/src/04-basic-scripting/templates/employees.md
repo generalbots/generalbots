@@ -2,6 +2,27 @@
 
 The HR Employees template provides a comprehensive employee management system that helps HR teams manage employee records, organizational structure, and personnel information through a conversational interface.
 
+## Table of Contents
+
+- [Topic: Employee Management & HR Directory](#topic-employee-management-hr-directory)
+- [The Code](#the-code)
+- [Sample Dialogs](#sample-dialogs)
+  - [Dialog 1: Search Employee](#dialog-1-search-employee)
+  - [Dialog 2: Add New Employee](#dialog-2-add-new-employee)
+  - [Dialog 3: View Organization Chart](#dialog-3-view-organization-chart)
+  - [Dialog 4: Emergency Contacts](#dialog-4-emergency-contacts)
+- [Keywords Used](#keywords-used)
+- [Template Structure](#template-structure)
+- [Search Employee Tool: search-employee.bas](#search-employee-tool-search-employeebas)
+- [Add Employee Tool: add-employee.bas](#add-employee-tool-add-employeebas)
+- [Org Chart Tool: org-chart.bas](#org-chart-tool-org-chartbas)
+- [Customization Ideas](#customization-ideas)
+  - [Add Employee Self-Service](#add-employee-self-service)
+  - [Add Birthday Reminders](#add-birthday-reminders)
+  - [Add Anniversary Tracking](#add-anniversary-tracking)
+  - [Add Department Reports](#add-department-reports)
+- [Data Security](#data-security)
+
 ## Topic: Employee Management & HR Directory
 
 This template is perfect for:

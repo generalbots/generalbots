@@ -21,6 +21,27 @@ The router is `botserver/crates/botmeet/src/configure.rs:3-184`.
 > from the generated table even though they are mounted. The tables below are
 > authoritative for both directions.
 
+## Table of Contents
+
+- [Authentication and tenant scope](#authentication-and-tenant-scope)
+- [A path-syntax defect hides half the room surface](#a-path-syntax-defect-hides-half-the-room-surface)
+- [Rooms](#rooms)
+- [Presence and signalling](#presence-and-signalling)
+- [Tokens, TURN and voice](#tokens-turn-and-voice)
+  - [Telephony trunks](#telephony-trunks)
+- [Recordings](#recordings)
+- [The two transcription stores](#the-two-transcription-stores)
+  - [The minutes union reader](#the-minutes-union-reader)
+- [Meeting minutes](#meeting-minutes)
+- [Dashboard, schedule and the column mismatch](#dashboard-schedule-and-the-column-mismatch)
+- [HTML fragments](#html-fragments)
+- [Webinars and whiteboards are compiled but not mounted](#webinars-and-whiteboards-are-compiled-but-not-mounted)
+- [The root-level conversation surface](#the-root-level-conversation-surface)
+- [Voice page](#voice-page)
+- [Not present](#not-present)
+- [Defects worth knowing](#defects-worth-knowing)
+- [See also](#see-also)
+
 ## Authentication and tenant scope
 
 | Prefix | Methods | Roles |
