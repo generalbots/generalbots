@@ -8,7 +8,9 @@
 //! that carries no API token. Its authenticity comes from the HMAC-signed
 //! `state`, verified inside the handler.
 
-use crate::external::{config, crypto, db, engine, routes_files, routes_upload, types::Provider};
+use crate::external::{
+    config, crypto, db, engine, routes_files, routes_gdrive, routes_upload, types::Provider,
+};
 use axum::{
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
@@ -47,6 +49,8 @@ pub fn configure() -> axum::Router<Arc<AppState>> {
         .route("/api/external-drives/sync", post(sync_now))
         .route("/api/external-drives/settings", post(update_settings))
         .route("/api/external-drives/disconnect", post(disconnect))
+        // #3142 — Google Drive file surface: browse, import, export and jobs.
+        .merge(routes_gdrive::configure())
 }
 
 pub(super) fn err(status: StatusCode, message: &str) -> ApiError {

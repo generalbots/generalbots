@@ -24,18 +24,26 @@
 //! Duplicating whole accounts into OtterIO would double the storage and re-create
 //! the sync conflicts the native change feeds exist to avoid.
 
+pub mod access;
 pub mod config;
 pub mod crypto;
 pub mod db;
 pub mod engine;
 pub mod files;
 pub mod gdrive;
+pub mod gdrive_export;
+pub mod gdrive_fetch;
+pub mod gdrive_import;
 pub mod gdrive_upload;
 pub mod onedrive;
 pub mod onedrive_upload;
 pub mod routes;
 pub mod routes_files;
+pub mod routes_gdrive;
+pub mod routes_transfers;
 pub mod routes_upload;
+pub mod surface;
+pub mod transfer_store;
 pub mod types;
 pub mod upload;
 
@@ -45,5 +53,7 @@ pub use types::{Connection, DeltaPage, ExternalFile, Provider, SyncError, SyncRe
 /// does not have to, and safe to call again because every statement is
 /// `IF NOT EXISTS`.
 pub fn ensure_schema(conn: &mut diesel::PgConnection) -> Result<(), String> {
-    db::ensure_schema(conn)
+    db::ensure_schema(conn)?;
+    // #3142 — transfer jobs and the import idempotency ledger.
+    transfer_store::ensure_schema(conn)
 }
