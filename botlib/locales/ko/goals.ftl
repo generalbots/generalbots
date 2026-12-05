@@ -133,7 +133,7 @@ goals-period-title = 기간
 goals-period-custom = 사용자 지정 기간
 goals-period-rolling = 롤링 기간
 goals-period-key = 키
-goals-period-label = 라벨
+goals-period-field-label = 라벨
 goals-period-start = 시작일
 goals-period-end = 종료일
 goals-period-timezone = 시간대
@@ -158,3 +158,55 @@ goals-period-error-key = 키가 유효하지 않거나 이미 사용 중입니�
 goals-period-error-immutable = 기간 키는 변경할 수 없습니다
 goals-period-error-timezone = 알 수 없는 시간대
 goals-period-error-rule = 알 수 없는 롤링 규칙
+
+# #3252 — AI suggestions: dry-run LLM drafts and the typed refusals the API
+# returns as machine codes. The Goals UI maps `code` to these keys.
+goals-ai-title = AI 제안
+goals-ai-dry-run = 초안입니다. 제안을 수락할 때까지 아무것도 생성되지 않습니다.
+goals-ai-source = { $model } 제안
+goals-ai-duplicates-filtered = { $count }개의 제안이 이미 추적 중인 목표와 일치하여 숨겨졌습니다.
+goals-ai-error-not-configured = 이 작업 공간에는 AI 제안이 구성되어 있지 않습니다.
+goals-ai-error-timeout = AI 공급자가 응답하는 데 너무 오래 걸렸습니다. 다시 시도하세요.
+goals-ai-error-invalid-output = AI 응답을 사용할 수 없습니다. 다시 시도하세요.
+goals-ai-error-rate-limited = AI 요청이 너무 많습니다. 잠시 후 다시 시도하세요.
+goals-ai-error-provider = 현재 AI 공급자를 사용할 수 없습니다.
+
+# #3227 — Goals autopilot markers (key results and goal runs).
+# Keys used by botui/ui/suite/goals (badge, legend, run filter). The state
+# names mirror the goal-run API; { $... } placeholders are filled by
+# gbT(key, fallback, params).
+
+goals-autopilot-label = 자동 운전
+goals-autopilot-legend-title = 자동 운전 상태
+goals-autopilot-legend-hint = 상태는 실행 API(상태, 사유, 실패 횟수, 마지막 출력)에서 가져옵니다.
+goals-autopilot-binding-note = 실행이 없는 핵심 결과는 수동으로 유지됩니다.
+goals-autopilot-state-manual = 수동
+goals-autopilot-state-running = 실행 중
+goals-autopilot-state-paused = 일시 정지
+goals-autopilot-state-failed = 실패
+goals-autopilot-state-done = 달성
+goals-autopilot-manual-hint = 사람의 체크인만 사용합니다.
+goals-autopilot-running-hint = AutoTask가 연결되어 실행 중입니다.
+goals-autopilot-paused-hint = 담당자, 실패 한도 또는 킬 스위치로 일시 정지되었습니다.
+goals-autopilot-failed-hint = 마지막 실행이 실패했거나 프로그램이 오래되었습니다.
+goals-autopilot-done-hint = 목표에 도달했습니다.
+goals-autopilot-a11y = 자동 운전: { $state }
+goals-autopilot-open-runs = 실행 탭에서 열기
+goals-autopilot-api-status = API 상태: { $status }
+goals-autopilot-last-run = 마지막 실행: { $when }
+goals-autopilot-failure-count = 실패: { $count }
+goals-autopilot-failure-ratio = 실패: { $count } / { $max }
+goals-autopilot-program-none = 지표 소스
+goals-autopilot-reason-owner = 담당자가 일시 정지함
+goals-autopilot-reason-failure = 반복된 실패로 일시 정지됨
+goals-autopilot-reason-archived = 목표가 보관되어 일시 정지됨
+goals-autopilot-reason-budget = 체크포인트 한도에서 일시 정지됨
+goals-autopilot-reason-stopped = 실행이 중지됨
+goals-autopilot-reason-generic = 사유: { $reason }
+goals-autopilot-unknown = 알 수 없는 실행 상태: { $status }
+goals-autopilot-objective-summary = 자동 운전: { $states }
+goals-autopilot-filter-label = 핵심 결과로 필터링됨: { $title }
+goals-autopilot-filter-empty = 아직 이 핵심 결과를 지원하는 실행이 없습니다.
+goals-autopilot-filter-clear = 필터 해제
+goals-autopilot-filter-applied = 이 핵심 결과로 실행을 필터링했습니다.
+goals-autopilot-last-output = 마지막 출력: { $text }

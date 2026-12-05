@@ -12,7 +12,6 @@
 //! * a concurrent roll that loses the link insert removes the duplicate it just
 //!   wrote instead of leaving two copies.
 
-use chrono::Utc;
 use std::collections::HashMap;
 
 use super::activity::{
@@ -21,7 +20,7 @@ use super::activity::{
 use super::period_custom::{validate_key, validate_label};
 use super::period_handlers::window_from_bounds;
 use super::period_resolve::PeriodResolver;
-use super::period_roll_plan::{plan_roll, RollPlan, RollSource};
+use super::period_roll_plan::{RollPlan, RollSource};
 use super::period_rule::{next_preset, PeriodRule};
 use super::period_store::{self, NewPeriod};
 use super::*;

@@ -133,7 +133,7 @@ goals-period-title = 周期
 goals-period-custom = 自定义周期
 goals-period-rolling = 滚动窗口
 goals-period-key = 键
-goals-period-label = 名称
+goals-period-field-label = 名称
 goals-period-start = 开始日期
 goals-period-end = 结束日期
 goals-period-timezone = 时区
@@ -158,3 +158,55 @@ goals-period-error-key = 键无效或已被使用
 goals-period-error-immutable = 周期键不可更改
 goals-period-error-timezone = 未知时区
 goals-period-error-rule = 未知滚动规则
+
+# #3252 — AI suggestions: dry-run LLM drafts and the typed refusals the API
+# returns as machine codes. The Goals UI maps `code` to these keys.
+goals-ai-title = AI 建议
+goals-ai-dry-run = 仅为草稿。在接受建议之前不会创建任何内容。
+goals-ai-source = 由 { $model } 建议
+goals-ai-duplicates-filtered = { $count } 条建议与已有目标重复，已隐藏。
+goals-ai-error-not-configured = 此工作区未配置 AI 建议。
+goals-ai-error-timeout = AI 提供方响应超时，请重试。
+goals-ai-error-invalid-output = AI 返回内容不可用，请重试。
+goals-ai-error-rate-limited = AI 请求过于频繁，请稍后重试。
+goals-ai-error-provider = AI 提供方当前不可用。
+
+# #3227 — Goals autopilot markers (key results and goal runs).
+# Keys used by botui/ui/suite/goals (badge, legend, run filter). The state
+# names mirror the goal-run API; { $... } placeholders are filled by
+# gbT(key, fallback, params).
+
+goals-autopilot-label = 自动驾驶
+goals-autopilot-legend-title = 自动驾驶状态
+goals-autopilot-legend-hint = 状态来自执行 API：状态、原因、失败次数和最后输出。
+goals-autopilot-binding-note = 没有运行的关键结果保持手动。
+goals-autopilot-state-manual = 手动
+goals-autopilot-state-running = 运行中
+goals-autopilot-state-paused = 已暂停
+goals-autopilot-state-failed = 失败
+goals-autopilot-state-done = 已完成
+goals-autopilot-manual-hint = 仅人工签到。
+goals-autopilot-running-hint = 已绑定 AutoTask 并正在执行。
+goals-autopilot-paused-hint = 由负责人、失败上限或终止开关暂停。
+goals-autopilot-failed-hint = 上次运行失败或程序已过期。
+goals-autopilot-done-hint = 已达到目标。
+goals-autopilot-a11y = 自动驾驶：{ $state }
+goals-autopilot-open-runs = 在“运行”标签中打开
+goals-autopilot-api-status = API 状态：{ $status }
+goals-autopilot-last-run = 上次运行：{ $when }
+goals-autopilot-failure-count = 失败：{ $count }
+goals-autopilot-failure-ratio = 失败：{ $count } / { $max }
+goals-autopilot-program-none = 指标来源
+goals-autopilot-reason-owner = 负责人已暂停
+goals-autopilot-reason-failure = 多次失败后暂停
+goals-autopilot-reason-archived = 目标已归档，因此暂停
+goals-autopilot-reason-budget = 达到检查点上限而暂停
+goals-autopilot-reason-stopped = 运行已停止
+goals-autopilot-reason-generic = 原因：{ $reason }
+goals-autopilot-unknown = 未知运行状态：{ $status }
+goals-autopilot-objective-summary = 自动驾驶：{ $states }
+goals-autopilot-filter-label = 按关键结果筛选：{ $title }
+goals-autopilot-filter-empty = 尚无运行支撑此关键结果。
+goals-autopilot-filter-clear = 清除筛选
+goals-autopilot-filter-applied = 已按此关键结果筛选运行。
+goals-autopilot-last-output = 最后输出：{ $text }

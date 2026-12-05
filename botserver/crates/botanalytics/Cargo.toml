@@ -10,10 +10,13 @@ repository = "https://github.com/generalbots/generalbots"
 [features]
 default = []
 goals = []
-llm = []
 
 [dependencies]
 async-trait = { workspace = true }
+# #3252 — the AI suggestion endpoint resolves `llm-url`/`llm-model`/`llm-key`
+# through the platform secret store (`gbo/llm` plus the tenant path) and speaks
+# the OpenAI-compatible chat-completions contract over reqwest.
+botcoresecrets = { workspace = true }
 botlog = { workspace = true }
 botsecurity-auth = { workspace = true }
 botsecurity-core = { workspace = true }
@@ -28,6 +31,7 @@ csv = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "uuid", "chrono", "serde_json", "numeric"] }
 log = { workspace = true }
 r2d2 = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 serde_urlencoded = { workspace = true }

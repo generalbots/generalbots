@@ -139,16 +139,38 @@ pub struct CreateCheckInRequest {
     pub blockers: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AISuggestRequest {
+    /// Free-text focus of the request ("reduce support first response to 2h").
+    /// The endpoint spends LLM tokens, so the text is bounded before it reaches
+    /// the prompt (`ai_suggest::prompt::MAX_INTENT_CHARS`).
+    #[serde(default, alias = "intent", alias = "prompt")]
     pub context: String,
+    #[serde(default)]
     pub role: Option<String>,
+    #[serde(default)]
     pub department: Option<String>,
+    /// Period the suggestions belong to (`q4-2026`, `current`, a rolling spec).
+    /// Absent means the operative period of today.
+    #[serde(default)]
+    pub period: Option<String>,
+    /// Upper bound on returned suggestions; clamped to 1..=3 server-side.
+    #[serde(default)]
+    pub limit: Option<usize>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct AISuggestion {
     pub objective: ObjectiveTemplate,
     pub key_results: Vec<KeyResultTemplate>,
     pub rationale: String,
+    /// Model id that produced the suggestion (#3252). The old endpoint shipped
+    /// a hard-coded template with no provenance; every suggestion now names its
+    /// source so a client can show it and never mistakes it for a heuristic.
+    #[serde(default)]
+    pub source: String,
+    /// Server-computed rank score in `0..=1` (fit + novelty + completeness).
+    /// The model never invents it, so ordering stays honest across providers.
+    #[serde(default)]
+    pub confidence: f32,
 }

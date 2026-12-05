@@ -133,7 +133,7 @@ goals-period-title = Periods
 goals-period-custom = Custom period
 goals-period-rolling = Rolling window
 goals-period-key = Key
-goals-period-label = Label
+goals-period-field-label = Label
 goals-period-start = Start date
 goals-period-end = End date
 goals-period-timezone = Time zone
@@ -158,3 +158,55 @@ goals-period-error-key = The key is invalid or already in use
 goals-period-error-immutable = The period key cannot be changed
 goals-period-error-timezone = Unknown time zone
 goals-period-error-rule = Unknown rolling rule
+
+# #3252 — AI suggestions: dry-run LLM drafts and the typed refusals the API
+# returns as machine codes. The Goals UI maps `code` to these keys.
+goals-ai-title = AI suggestions
+goals-ai-dry-run = Draft only. Nothing is created until you accept a suggestion.
+goals-ai-source = Suggested by { $model }
+goals-ai-duplicates-filtered = { $count } suggestions matched objectives you already track and were hidden.
+goals-ai-error-not-configured = AI suggestions are not configured for this workspace.
+goals-ai-error-timeout = The AI provider took too long to answer. Try again.
+goals-ai-error-invalid-output = The AI answer was not usable. Try again.
+goals-ai-error-rate-limited = Too many AI requests. Wait a moment and try again.
+goals-ai-error-provider = The AI provider is unavailable right now.
+
+# #3227 — Goals autopilot markers (key results and goal runs).
+# Keys used by botui/ui/suite/goals (badge, legend, run filter). The state
+# names mirror the goal-run API; { $... } placeholders are filled by
+# gbT(key, fallback, params).
+
+goals-autopilot-label = Autopilot
+goals-autopilot-legend-title = Autopilot states
+goals-autopilot-legend-hint = The state comes from the goal-run API: status, reason, failures and last output.
+goals-autopilot-binding-note = A key result without a run stays manual.
+goals-autopilot-state-manual = Manual
+goals-autopilot-state-running = Running
+goals-autopilot-state-paused = Paused
+goals-autopilot-state-failed = Failed
+goals-autopilot-state-done = Done
+goals-autopilot-manual-hint = Human check-ins only.
+goals-autopilot-running-hint = AutoTask bound and executing.
+goals-autopilot-paused-hint = Paused by the owner, a failure budget or a kill switch.
+goals-autopilot-failed-hint = The last run failed or the program is stale.
+goals-autopilot-done-hint = Target reached.
+goals-autopilot-a11y = Autopilot: { $state }
+goals-autopilot-open-runs = Open in the Runs tab
+goals-autopilot-api-status = API status: { $status }
+goals-autopilot-last-run = Last run: { $when }
+goals-autopilot-failure-count = Failures: { $count }
+goals-autopilot-failure-ratio = Failures: { $count } of { $max }
+goals-autopilot-program-none = Metric source
+goals-autopilot-reason-owner = Paused by the owner
+goals-autopilot-reason-failure = Paused after repeated failures
+goals-autopilot-reason-archived = Paused because the objective is archived
+goals-autopilot-reason-budget = Paused at the checkpoint budget
+goals-autopilot-reason-stopped = Run stopped
+goals-autopilot-reason-generic = Reason: { $reason }
+goals-autopilot-unknown = Unknown run status: { $status }
+goals-autopilot-objective-summary = Autopilot: { $states }
+goals-autopilot-filter-label = Filtered by key result: { $title }
+goals-autopilot-filter-empty = No run feeds this key result yet.
+goals-autopilot-filter-clear = Clear filter
+goals-autopilot-filter-applied = Runs filtered by this key result.
+goals-autopilot-last-output = Last output: { $text }

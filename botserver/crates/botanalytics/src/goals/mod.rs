@@ -232,6 +232,9 @@ mod period_roll_plan;
 mod period_roll_run;
 mod period_rule;
 mod period_store;
+// #3252 — the goals router is its own module so the AI suggestion handler does
+// not also own the whole route table.
+mod routes;
 mod run_ledger;
 mod run_ledger_store;
 mod run_policy;
@@ -281,6 +284,8 @@ pub use period_handlers::{
     create_period, get_carry, get_period, list_periods, set_carry, update_period,
 };
 pub use period_roll_run::roll_period;
+// #3252 — the Goals route table (moved out of the AI suggestion handler).
+pub use routes::configure_goals_routes;
 pub use run_ledger::*;
 pub use run_ledger_store::*;
 pub use run_policy::*;

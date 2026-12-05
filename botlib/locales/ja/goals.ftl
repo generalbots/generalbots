@@ -133,7 +133,7 @@ goals-period-title = 期間
 goals-period-custom = カスタム期間
 goals-period-rolling = ローリング期間
 goals-period-key = キー
-goals-period-label = ラベル
+goals-period-field-label = ラベル
 goals-period-start = 開始日
 goals-period-end = 終了日
 goals-period-timezone = タイムゾーン
@@ -158,3 +158,55 @@ goals-period-error-key = キーが無効か、すでに使用されています
 goals-period-error-immutable = 期間キーは変更できません
 goals-period-error-timezone = 不明なタイムゾーン
 goals-period-error-rule = 不明なローリングルール
+
+# #3252 — AI suggestions: dry-run LLM drafts and the typed refusals the API
+# returns as machine codes. The Goals UI maps `code` to these keys.
+goals-ai-title = AI 提案
+goals-ai-dry-run = 下書きのみです。提案を承認するまで何も作成されません。
+goals-ai-source = { $model } による提案
+goals-ai-duplicates-filtered = { $count } 件の提案は既存の目標と一致したため非表示になりました。
+goals-ai-error-not-configured = このワークスペースでは AI 提案が設定されていません。
+goals-ai-error-timeout = AI プロバイダーの応答がタイムアウトしました。もう一度お試しください。
+goals-ai-error-invalid-output = AI の応答を利用できませんでした。もう一度お試しください。
+goals-ai-error-rate-limited = AI リクエストが多すぎます。少し待ってから再度お試しください。
+goals-ai-error-provider = AI プロバイダーは現在利用できません。
+
+# #3227 — Goals autopilot markers (key results and goal runs).
+# Keys used by botui/ui/suite/goals (badge, legend, run filter). The state
+# names mirror the goal-run API; { $... } placeholders are filled by
+# gbT(key, fallback, params).
+
+goals-autopilot-label = オートパイロット
+goals-autopilot-legend-title = オートパイロットの状態
+goals-autopilot-legend-hint = 状態は実行 API（ステータス、理由、失敗回数、最終出力）から取得します。
+goals-autopilot-binding-note = 実行のないキーリザルトは手動のままです。
+goals-autopilot-state-manual = 手動
+goals-autopilot-state-running = 実行中
+goals-autopilot-state-paused = 一時停止
+goals-autopilot-state-failed = 失敗
+goals-autopilot-state-done = 達成
+goals-autopilot-manual-hint = 人のチェックインのみ。
+goals-autopilot-running-hint = AutoTask が紐付き実行中です。
+goals-autopilot-paused-hint = 担当者、失敗上限、またはキルスイッチによる一時停止です。
+goals-autopilot-failed-hint = 直近の実行が失敗したか、プログラムが古い状態です。
+goals-autopilot-done-hint = 目標に到達しました。
+goals-autopilot-a11y = オートパイロット: { $state }
+goals-autopilot-open-runs = 「実行」タブで開く
+goals-autopilot-api-status = API ステータス: { $status }
+goals-autopilot-last-run = 最終実行: { $when }
+goals-autopilot-failure-count = 失敗: { $count }
+goals-autopilot-failure-ratio = 失敗: { $count } / { $max }
+goals-autopilot-program-none = メトリクスソース
+goals-autopilot-reason-owner = 担当者により一時停止
+goals-autopilot-reason-failure = 失敗の繰り返しにより一時停止
+goals-autopilot-reason-archived = 目標がアーカイブ済みのため一時停止
+goals-autopilot-reason-budget = チェックポイント上限で一時停止
+goals-autopilot-reason-stopped = 実行を停止しました
+goals-autopilot-reason-generic = 理由: { $reason }
+goals-autopilot-unknown = 不明な実行ステータス: { $status }
+goals-autopilot-objective-summary = オートパイロット: { $states }
+goals-autopilot-filter-label = キーリザルトで絞り込み: { $title }
+goals-autopilot-filter-empty = このキーリザルトを支える実行はまだありません。
+goals-autopilot-filter-clear = 絞り込みを解除
+goals-autopilot-filter-applied = このキーリザルトで実行を絞り込みました。
+goals-autopilot-last-output = 最終出力: { $text }

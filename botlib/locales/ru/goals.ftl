@@ -133,7 +133,7 @@ goals-period-title = Периоды
 goals-period-custom = Настраиваемый период
 goals-period-rolling = Скользящее окно
 goals-period-key = Ключ
-goals-period-label = Название
+goals-period-field-label = Название
 goals-period-start = Дата начала
 goals-period-end = Дата окончания
 goals-period-timezone = Часовой пояс
@@ -158,3 +158,55 @@ goals-period-error-key = Ключ недействителен или уже и�
 goals-period-error-immutable = Ключ периода нельзя изменить
 goals-period-error-timezone = Неизвестный часовой пояс
 goals-period-error-rule = Неизвестное правило скольжения
+
+# #3252 — AI suggestions: dry-run LLM drafts and the typed refusals the API
+# returns as machine codes. The Goals UI maps `code` to these keys.
+goals-ai-title = ИИ-предложения
+goals-ai-dry-run = Только черновик. Ничего не создаётся, пока вы не примете предложение.
+goals-ai-source = Предложено моделью { $model }
+goals-ai-duplicates-filtered = { $count } предложений совпали с уже отслеживаемыми целями и были скрыты.
+goals-ai-error-not-configured = ИИ-предложения не настроены для этого рабочего пространства.
+goals-ai-error-timeout = Поставщик ИИ слишком долго не отвечал. Повторите попытку.
+goals-ai-error-invalid-output = Ответ ИИ оказался непригодным. Повторите попытку.
+goals-ai-error-rate-limited = Слишком много запросов к ИИ. Подождите немного и повторите.
+goals-ai-error-provider = Поставщик ИИ сейчас недоступен.
+
+# #3227 — Goals autopilot markers (key results and goal runs).
+# Keys used by botui/ui/suite/goals (badge, legend, run filter). The state
+# names mirror the goal-run API; { $... } placeholders are filled by
+# gbT(key, fallback, params).
+
+goals-autopilot-label = Автопилот
+goals-autopilot-legend-title = Состояния автопилота
+goals-autopilot-legend-hint = Состояние берётся из API запусков: статус, причина, ошибки и последний вывод.
+goals-autopilot-binding-note = Ключевой результат без запуска остаётся ручным.
+goals-autopilot-state-manual = Вручную
+goals-autopilot-state-running = Выполняется
+goals-autopilot-state-paused = Пауза
+goals-autopilot-state-failed = Ошибка
+goals-autopilot-state-done = Достигнуто
+goals-autopilot-manual-hint = Только ручные отметки.
+goals-autopilot-running-hint = AutoTask привязан и выполняется.
+goals-autopilot-paused-hint = Пауза по решению владельца, из-за лимита ошибок или выключателя.
+goals-autopilot-failed-hint = Последний запуск завершился ошибкой или программа устарела.
+goals-autopilot-done-hint = Цель достигнута.
+goals-autopilot-a11y = Автопилот: { $state }
+goals-autopilot-open-runs = Открыть во вкладке «Запуски»
+goals-autopilot-api-status = Статус API: { $status }
+goals-autopilot-last-run = Последний запуск: { $when }
+goals-autopilot-failure-count = Ошибки: { $count }
+goals-autopilot-failure-ratio = Ошибки: { $count } из { $max }
+goals-autopilot-program-none = Источник метрики
+goals-autopilot-reason-owner = Пауза по решению владельца
+goals-autopilot-reason-failure = Пауза после повторных ошибок
+goals-autopilot-reason-archived = Пауза, потому что цель в архиве
+goals-autopilot-reason-budget = Пауза на лимите контрольных точек
+goals-autopilot-reason-stopped = Запуск остановлен
+goals-autopilot-reason-generic = Причина: { $reason }
+goals-autopilot-unknown = Неизвестный статус запуска: { $status }
+goals-autopilot-objective-summary = Автопилот: { $states }
+goals-autopilot-filter-label = Фильтр по ключевому результату: { $title }
+goals-autopilot-filter-empty = Ни один запуск пока не питает этот ключевой результат.
+goals-autopilot-filter-clear = Снять фильтр
+goals-autopilot-filter-applied = Запуски отфильтрованы по этому ключевому результату.
+goals-autopilot-last-output = Последний вывод: { $text }

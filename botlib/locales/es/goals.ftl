@@ -133,7 +133,7 @@ goals-period-title = Periodos
 goals-period-custom = Periodo personalizado
 goals-period-rolling = Ventana móvil
 goals-period-key = Clave
-goals-period-label = Nombre
+goals-period-field-label = Nombre
 goals-period-start = Fecha inicial
 goals-period-end = Fecha final
 goals-period-timezone = Zona horaria
@@ -158,3 +158,55 @@ goals-period-error-key = La clave no es válida o ya está en uso
 goals-period-error-immutable = La clave del periodo no se puede cambiar
 goals-period-error-timezone = Zona horaria desconocida
 goals-period-error-rule = Regla móvil desconocida
+
+# #3252 — AI suggestions: dry-run LLM drafts and the typed refusals the API
+# returns as machine codes. The Goals UI maps `code` to these keys.
+goals-ai-title = Sugerencias de IA
+goals-ai-dry-run = Solo borrador. No se crea nada hasta que aceptes una sugerencia.
+goals-ai-source = Sugerido por { $model }
+goals-ai-duplicates-filtered = { $count } sugerencias coincidían con objetivos ya seguidos y se ocultaron.
+goals-ai-error-not-configured = Las sugerencias de IA no están configuradas en este espacio de trabajo.
+goals-ai-error-timeout = El proveedor de IA tardó demasiado en responder. Inténtalo de nuevo.
+goals-ai-error-invalid-output = La respuesta de la IA no se pudo usar. Inténtalo de nuevo.
+goals-ai-error-rate-limited = Demasiadas solicitudes de IA. Espera un momento e inténtalo de nuevo.
+goals-ai-error-provider = El proveedor de IA no está disponible ahora.
+
+# #3227 — Goals autopilot markers (key results and goal runs).
+# Keys used by botui/ui/suite/goals (badge, legend, run filter). The state
+# names mirror the goal-run API; { $... } placeholders are filled by
+# gbT(key, fallback, params).
+
+goals-autopilot-label = Piloto automático
+goals-autopilot-legend-title = Estados del piloto automático
+goals-autopilot-legend-hint = El estado proviene de la API de ejecuciones: estado, motivo, fallos y última salida.
+goals-autopilot-binding-note = Un resultado clave sin ejecución sigue siendo manual.
+goals-autopilot-state-manual = Manual
+goals-autopilot-state-running = En ejecución
+goals-autopilot-state-paused = En pausa
+goals-autopilot-state-failed = Fallido
+goals-autopilot-state-done = Completado
+goals-autopilot-manual-hint = Solo check-ins humanos.
+goals-autopilot-running-hint = AutoTask vinculado y en ejecución.
+goals-autopilot-paused-hint = En pausa por el responsable, por el límite de fallos o por un interruptor.
+goals-autopilot-failed-hint = La última ejecución falló o el programa está desactualizado.
+goals-autopilot-done-hint = Objetivo alcanzado.
+goals-autopilot-a11y = Piloto automático: { $state }
+goals-autopilot-open-runs = Abrir en la pestaña Ejecuciones
+goals-autopilot-api-status = Estado de la API: { $status }
+goals-autopilot-last-run = Última ejecución: { $when }
+goals-autopilot-failure-count = Fallos: { $count }
+goals-autopilot-failure-ratio = Fallos: { $count } de { $max }
+goals-autopilot-program-none = Fuente de métrica
+goals-autopilot-reason-owner = En pausa por el responsable
+goals-autopilot-reason-failure = En pausa tras fallos repetidos
+goals-autopilot-reason-archived = En pausa porque el objetivo está archivado
+goals-autopilot-reason-budget = En pausa en el límite de checkpoints
+goals-autopilot-reason-stopped = Ejecución detenida
+goals-autopilot-reason-generic = Motivo: { $reason }
+goals-autopilot-unknown = Estado de ejecución desconocido: { $status }
+goals-autopilot-objective-summary = Piloto automático: { $states }
+goals-autopilot-filter-label = Filtrado por el resultado clave: { $title }
+goals-autopilot-filter-empty = Ninguna ejecución alimenta este resultado clave todavía.
+goals-autopilot-filter-clear = Quitar filtro
+goals-autopilot-filter-applied = Ejecuciones filtradas por este resultado clave.
+goals-autopilot-last-output = Última salida: { $text }

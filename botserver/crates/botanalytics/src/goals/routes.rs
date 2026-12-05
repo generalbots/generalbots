@@ -1,39 +1,13 @@
+//! The Goals HTTP surface (#3252 moved it out of `ai_suggest.rs`).
+//!
+//! One router for every Goals endpoint: objectives, key results, check-ins,
+//! grading, metric sources, activity, links, comments, alerts, alignment,
+//! templates, periods, AI suggestions, import and export. Handlers stay in
+//! their own modules; this file only wires paths, so the route table is read in
+//! one place.
+
 use super::*;
 
-pub async fn ai_suggest(
-    Json(_req): Json<AISuggestRequest>,
-) -> Result<Json<Vec<AISuggestion>>, GoalsError> {
-    let suggestions = vec![AISuggestion {
-        objective: ObjectiveTemplate {
-            title: "Improve customer satisfaction".to_string(),
-            description: "Enhance customer experience across all touchpoints".to_string(),
-        },
-        key_results: vec![
-            KeyResultTemplate {
-                title: "Increase NPS score".to_string(),
-                metric_type: MetricType::Number,
-                suggested_target: Some(50.0),
-                description: None,
-                start_value: None,
-                unit: None,
-                weight: None,
-                scoring_type: None,
-            },
-            KeyResultTemplate {
-                title: "Reduce support ticket resolution time".to_string(),
-                metric_type: MetricType::Number,
-                suggested_target: Some(24.0),
-                description: None,
-                start_value: None,
-                unit: None,
-                weight: None,
-                scoring_type: None,
-            },
-        ],
-        rationale: "Customer satisfaction directly impacts retention and growth".to_string(),
-    }];
-    Ok(Json(suggestions))
-}
 pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
     Router::new()
         .route(
@@ -120,10 +94,7 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         .route("/api/goals/alignment", get(get_alignment))
         // #3251 — the same forest grouped by the level of each root, with the
         // same optional level/department/team filters.
-        .route(
-            "/api/goals/alignment/by-level",
-            get(get_alignment_by_level),
-        )
+        .route("/api/goals/alignment/by-level", get(get_alignment_by_level))
         // #3253 — the template library: list/create in one collection route,
         // edit/delete on the row, and apply copies the skeleton into a period.
         .route(
@@ -140,10 +111,7 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         // period (with `dry_run` for the preview and a typed per-objective
         // report). The key is immutable; a rollover link makes a second roll
         // idempotent.
-        .route(
-            "/api/goals/periods",
-            get(list_periods).post(create_period),
-        )
+        .route("/api/goals/periods", get(list_periods).post(create_period))
         .route(
             "/api/goals/periods/:key",
             get(get_period).put(update_period),
@@ -153,6 +121,8 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
             get(get_carry).put(set_carry),
         )
         .route("/api/goals/periods/:key/roll", post(roll_period))
+        // #3252 — real AI suggestions: a dry-run LLM draft with provenance
+        // and a deterministic rank score, or a typed refusal. Never a template.
         .route("/api/goals/ai/suggest", post(ai_suggest))
         // #3214 — CSV/JSON import with a dry-run report, idempotent upsert by
         // source key, and an undo token that deletes only what the batch made.
