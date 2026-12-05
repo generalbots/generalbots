@@ -2,7 +2,7 @@
 
 # API / external-drives
 
-14 routes in the `external-drives` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+22 routes in the `external-drives` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -19,8 +19,16 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/external-drives/download/:param/:param` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 | GET | `/api/external-drives/files` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 | POST | `/api/external-drives/files` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
+| GET | `/api/external-drives/gdrive/browse` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_gdrive.rs` |
+| GET | `/api/external-drives/gdrive/drives` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_gdrive.rs` |
+| GET | `/api/external-drives/gdrive/export` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |
+| POST | `/api/external-drives/gdrive/export` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |
+| GET | `/api/external-drives/gdrive/import` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |
+| POST | `/api/external-drives/gdrive/import` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |
 | POST | `/api/external-drives/settings` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 | POST | `/api/external-drives/sync` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
+| GET | `/api/external-drives/transfers` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |
+| GET | `/api/external-drives/transfers/:param` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |
 | GET | `/api/external-drives/upload` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 | POST | `/api/external-drives/upload` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 

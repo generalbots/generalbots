@@ -7,6 +7,8 @@ nullable foreign keys.
 
 ```mermaid
 graph LR
+  goal_runs -.->|key_result_id| okr_key_results
+  goal_runs -->|objective_id| okr_objectives
   okr_activity_log -.->|branch_id| branches
   okr_activity_log -.->|key_result_id| okr_key_results
   okr_activity_log -.->|objective_id| okr_objectives
@@ -33,6 +35,8 @@ graph LR
 
 | From | Column | To | Nullable | Source |
 |---|---|---|---|---|
+| `goal_runs` | `key_result_id` | `okr_key_results` | yes | joinable! |
+| `goal_runs` | `objective_id` | `okr_objectives` | no | joinable! |
 | `okr_activity_log` | `branch_id` | `branches` | yes | joinable! |
 | `okr_activity_log` | `key_result_id` | `okr_key_results` | yes | migrations |
 | `okr_activity_log` | `objective_id` | `okr_objectives` | yes | migrations |

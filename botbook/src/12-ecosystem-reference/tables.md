@@ -2,7 +2,7 @@
 
 # Database Tables
 
-All **308** tables declared in `botschema` are documented in the
+All **309** tables declared in `botschema` are documented in the
 [generated schema reference](./schema/index.md); this page is only its index.
 Regenerate with `python3 scripts/gen_schema_reference.py`.
 
@@ -145,6 +145,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `email_tracking` | `people` | 13 | 6.5.15.1-consolidated | [people](./schema/people-2.md) |
 | `feature_flags` | `email_integration` | 6 | 6.5.29-email-crm-campaigns | [email_integration](./schema/email_integration.md) |
 | `global_email_signatures` | `mail` | 10 | 6.5.23-branch-scope-cleanup | [mail](./schema/mail.md) |
+| `goal_runs` | `goals` | 26 | 6.9.19-goal-run-schedule-policy | [goals](./schema/goals.md) |
 | `hr_clock_entries` | `people` | 12 | 6.5.09-hr-timeclock | [people](./schema/people-2.md) |
 | `hr_holidays` | `people` | 7 | 6.5.09-hr-timeclock | [people](./schema/people-2.md) |
 | `hr_overtime_rules` | `people` | 10 | 6.5.09-hr-timeclock | [people](./schema/people-2.md) |

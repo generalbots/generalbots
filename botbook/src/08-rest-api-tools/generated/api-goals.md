@@ -2,7 +2,7 @@
 
 # API / goals
 
-75 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+81 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -77,10 +77,16 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/goals/runs` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | GET | `/api/goals/runs/:param` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| PATCH | `/api/goals/runs/:param` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| PATCH | `/api/goals/runs/:param/pause` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/pause` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| PATCH | `/api/goals/runs/:param/resume` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/resume` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| PATCH | `/api/goals/runs/:param/schedule` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| PATCH | `/api/goals/runs/:param/stop` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/stop` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| PATCH | `/api/goals/runs/:param/tick` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/tick` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | GET | `/api/goals/templates` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | POST | `/api/goals/templates` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |

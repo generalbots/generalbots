@@ -4,6 +4,56 @@
 
 Part of the [generated database reference](./index.md).
 
+## Table of Contents
+
+- [goal_runs](#goal_runs)
+- [okr_activity_log](#okr_activity_log)
+- [okr_alert_rules](#okr_alert_rules)
+- [okr_alerts](#okr_alerts)
+- [okr_checkins](#okr_checkins)
+- [okr_comments](#okr_comments)
+- [okr_key_results](#okr_key_results)
+- [okr_objectives](#okr_objectives)
+- [okr_templates](#okr_templates)
+
+### goal_runs
+
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.19-goal-run-schedule-policy`
+- Rust source: `botschema/src/goals.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| objective_id | UUID | no | — | FK | okr_objectives.id |
+| key_result_id | UUID | yes | — | FK | okr_key_results.id |
+| user_id | UUID | no | — | — | — |
+| step_value | DECIMAL(15,2) | no | 1 | — | — |
+| interval_seconds | INTEGER | no | 60 | — | — |
+| status | TEXT | no | 'running' | — | — |
+| checkpoints | integer | no | — | — | — |
+| last_value | DECIMAL(15,2) | yes | — | — | — |
+| next_checkpoint_at | TIMESTAMPTZ | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+| instruction | TEXT | yes | — | — | — |
+| program_ref | TEXT | yes | — | — | — |
+| mode | TEXT | no | 'real' | — | — |
+| auto_check_in | BOOLEAN | no | FALSE | — | — |
+| timeout_seconds | INTEGER | no | 120 | — | — |
+| reason | TEXT | yes | — | — | — |
+| last_output | TEXT | yes | — | — | — |
+| last_slot | BIGINT | yes | — | — | — |
+| last_run_at | TIMESTAMPTZ | yes | — | — | — |
+| schedule_mode | TEXT | no | 'interval' | — | — |
+| cron | TEXT | yes | — | — | — |
+| cron_tz | TEXT | no | 'UTC' | — | — |
+| failure_count | INTEGER | no | 0 | — | — |
+| max_failures | INTEGER | no | 3 | — | — |
+
+Indexes: `goal_runs_one_active_per_key_result(key_result_id)`, `idx_goal_runs_status(status, next_checkpoint_at)`
+
+Drift: not found in migrations: `checkpoints`
+
 ### okr_activity_log
 
 - Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.5.23-branch-scope-cleanup`

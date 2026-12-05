@@ -2,7 +2,7 @@
 
 # API / conversations
 
-34 routes in the `conversations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+24 routes in the `conversations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -11,37 +11,27 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | GET | `/api/conversations/:param/autotasks` | schema not modeled | no | `botserver/src/main_module/routes/conversation_autotasks/mod.rs` |
 | POST | `/api/conversations/:param/autotasks` | schema not modeled | no | `botserver/src/main_module/routes/conversation_autotasks/mod.rs` |
-| POST | `/conversations/:param/calls/join` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/calls/leave` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/calls/mute` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/calls/start` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/calls/unmute` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/:param/join` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/join` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/:param/leave` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/leave` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/:param/members` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/members` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/:param/messages` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/messages` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/messages/:param/delete` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/messages/:param/edit` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/:param/messages/:param/pin` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/messages/:param/pin` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/:param/messages/:param/react` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/messages/:param/react` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/:param/messages/search` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/messages/search` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/messages/send` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/recording/start` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/recording/stop` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/screen/share` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/screen/stop` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/:param/whiteboard/collaborate` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/whiteboard/collaborate` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/:param/whiteboard/create` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/:param/whiteboard/create` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
-| GET | `/conversations/create` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
-| POST | `/conversations/create` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/conversations/:param/calls/join` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/calls/leave` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/calls/mute` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/calls/start` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/calls/unmute` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/join` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/leave` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| GET | `/conversations/:param/members` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| GET | `/conversations/:param/messages` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/messages/:param/delete` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/messages/:param/edit` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/messages/:param/pin` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/messages/:param/react` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| GET | `/conversations/:param/messages/search` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/messages/send` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/recording/start` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/recording/stop` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/screen/share` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/screen/stop` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/whiteboard/collaborate` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/:param/whiteboard/create` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
+| POST | `/conversations/create` | registered in crates/botmeet/src/lib.rs | yes | `botserver/src/core/bot/endpoint_inventory_editor_email.rs` |
 
 [All families](./README.md)

@@ -2,14 +2,18 @@
 
 # API / meet
 
-50 routes in the `meet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+55 routes in the `meet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/api/meet/join` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
 | POST | `/api/meet/join` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
+| GET | `/api/meet/mentions` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/mentions` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
+| POST | `/api/meet/mentions/:param/read` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
 | GET | `/api/meet/minutes/:param` | registered in crates/botmeet/src/minutes/handlers.rs | yes | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
 | POST | `/api/meet/minutes/:param` | schema not modeled | no | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
 | PUT | `/api/meet/minutes/:param` | registered in crates/botmeet/src/minutes/handlers.rs | yes | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
@@ -26,6 +30,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/meet/minutes/from/:param` | schema not modeled | no | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
 | POST | `/api/meet/minutes/from/:param` | registered in crates/botmeet/src/minutes/handlers.rs | yes | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
 | PUT | `/api/meet/minutes/from/:param` | schema not modeled | no | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
+| GET | `/api/meet/mute-all` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
 | POST | `/api/meet/mute-all` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
 | GET | `/api/meet/recordings` | schema not modeled | no | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
 | POST | `/api/meet/recordings` | registered in crates/botmeet/src/minutes/handlers.rs | yes | `botserver/crates/botmeet/src/minutes/handlers/handlers_minutes.rs` |
