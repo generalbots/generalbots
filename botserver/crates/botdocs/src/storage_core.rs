@@ -104,6 +104,8 @@ pub fn create_document_with(
     doc
 }
 
+pub use crate::html_entities::decode_html_entities;
+
 pub fn strip_html(html: &str) -> String {
     let mut result = String::new();
     let mut in_tag = false;
@@ -141,10 +143,27 @@ pub fn paragraphs_to_html(paragraphs: &[String]) -> String {
         .join("")
 }
 
+/// Wraps already-escaped inline HTML in `<p>` blocks. Imported DOCX paragraphs
+/// use this so an equation span keeps its place instead of being escaped.
+pub fn paragraphs_inner_html_to_html(paragraphs: &[String]) -> String {
+    paragraphs
+        .iter()
+        .filter(|paragraph| !paragraph.trim().is_empty())
+        .map(|paragraph| format!("<p>{paragraph}</p>"))
+        .collect::<Vec<_>>()
+        .join("")
+}
+
 pub fn html_to_paragraphs(html: &str) -> Vec<String> {
-    parse_html_to_paragraphs(html)
+    // An equation is a separate OMML element, not paragraph text: the patch
+    // path rewrites text runs only, so both the span and its mark are removed
+    // here. Math-only paragraphs disappear, keeping the paragraph index in step
+    // with `ooxml::update_docx_text` (which only visits paragraphs with `w:t`).
+    parse_html_with_math(html)
+        .paragraphs
         .into_iter()
-        .map(|p| p.text)
+        .map(|paragraph| paragraph.text.replace(crate::math_omml::MATH_MARK, ""))
+        .filter(|text| !text.trim().is_empty())
         .collect()
 }
 
@@ -155,6 +174,24 @@ pub struct ParagraphData {
     pub bold: bool,
     pub italic: bool,
     pub underline: bool,
+}
+
+/// Paragraphs plus the equations that were carved out of the HTML.
+#[derive(Default, Clone)]
+pub struct ParsedHtml {
+    pub paragraphs: Vec<ParagraphData>,
+    pub math: Vec<crate::math_omml::MathBlock>,
+}
+
+/// Parses editor HTML keeping equations as blocks. Each equation leaves a
+/// [`crate::math_omml::MATH_MARK`] in its paragraph's text, so paragraph order
+/// and the equation list stay aligned.
+pub fn parse_html_with_math(html: &str) -> ParsedHtml {
+    let (clean, math) = crate::math_omml::extract_equation_spans(html);
+    ParsedHtml {
+        paragraphs: parse_html_to_paragraphs(&clean),
+        math,
+    }
 }
 
 pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
@@ -281,65 +318,6 @@ pub fn parse_html_to_paragraphs(html: &str) -> Vec<ParagraphData> {
     paragraphs
 }
 
-pub fn decode_html_entities(text: &str) -> String {
-    // Numeric entities first, `&amp;` last: decoding `&amp;` early would turn
-    // `&amp;lt;` into `<`, which is not what a single decode means.
-    decode_numeric_entities(text)
-        .replace("&nbsp;", " ")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&apos;", "'")
-        .replace("&amp;", "&")
-}
-
-/// Decodes `&#233;` and `&#xE9;`; anything unrecognised is left untouched.
-fn decode_numeric_entities(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars().peekable();
-
-    while let Some(ch) = chars.next() {
-        if ch != '&' {
-            out.push(ch);
-            continue;
-        }
-        let mut body = String::new();
-        while let Some(&next) = chars.peek() {
-            if next == ';' || body.len() >= 10 {
-                break;
-            }
-            if !(next.is_ascii_alphanumeric() || next == '#') {
-                break;
-            }
-            body.push(next);
-            chars.next();
-        }
-        let terminated = chars.peek() == Some(&';');
-        if terminated {
-            chars.next();
-        }
-        let decoded = body
-            .strip_prefix('#')
-            .and_then(|digits| match digits.strip_prefix(['x', 'X']) {
-                Some(hex) => u32::from_str_radix(hex, 16).ok(),
-                None => digits.parse::<u32>().ok(),
-            })
-            .and_then(char::from_u32);
-        match (decoded, terminated) {
-            (Some(ch), true) => out.push(ch),
-            _ => {
-                out.push('&');
-                out.push_str(&body);
-                if terminated {
-                    out.push(';');
-                }
-            }
-        }
-    }
-    out
-}
-
 pub async fn load_docx_from_drive(
     state: &DocState,
     user_identifier: &str,
@@ -385,12 +363,12 @@ pub async fn load_docx_from_bytes(
 
     let html_content = match crate::ooxml::load_docx_preserving(bytes) {
         Ok(ooxml_doc) => {
-            let texts: Vec<String> = ooxml_doc
+            let paragraphs: Vec<String> = ooxml_doc
                 .paragraphs
                 .iter()
-                .map(|p| p.text.clone())
+                .map(|p| p.html.clone())
                 .collect();
-            paragraphs_to_html(&texts)
+            paragraphs_inner_html_to_html(&paragraphs)
         }
         Err(_) => convert_docx_to_html(bytes)?,
     };

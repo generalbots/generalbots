@@ -9,12 +9,19 @@ pub mod collab_state;
 pub mod collaboration;
 pub mod export_isolation;
 pub mod handlers_api;
+mod html_entities;
 #[cfg(test)]
 #[path = "hostile_corpus_tests.rs"]
 mod hostile_corpus_tests;
 pub mod import_pdf;
 mod import_security;
 pub mod legacy;
+pub mod math_docx;
+pub mod math_omml;
+mod math_omml_mathml;
+mod math_omml_parse;
+mod math_omml_render;
+mod math_omml_scan;
 pub mod ooxml;
 pub mod pdf;
 pub mod preview;

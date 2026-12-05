@@ -4,7 +4,7 @@ use std::io::Cursor;
 use base64::Engine as _;
 use docx_rs::*;
 
-use crate::storage_core::{escape_html, parse_html_to_paragraphs};
+use crate::storage_core::escape_html;
 
 /// Largest image inlined into the editor HTML. Bigger payloads would make the
 /// converted document several megabytes and the editor sluggish.
@@ -135,6 +135,14 @@ fn paragraph_tag(inner: &str, is_heading: bool, heading_level: u8) -> String {
 pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
     let docx = docx_rs::read_docx(bytes).map_err(|e| format!("Failed to parse DOCX: {e}"))?;
     let images = document_images(&docx);
+    // docx-rs does not model OMML at all, so equations are read from the raw
+    // part and appended to their paragraph here. This is the *fallback* path
+    // (`load_docx_preserving` normally wins); the ordered importer is
+    // `math_omml::paragraph_inline_html`.
+    let paragraph_math = crate::ooxml::main_document_xml(bytes)
+        .map(|xml| crate::math_omml::document_paragraph_math(&xml))
+        .unwrap_or_default();
+    let mut paragraph_index = 0usize;
 
     let mut html = String::new();
 
@@ -176,6 +184,13 @@ pub fn convert_docx_to_html(bytes: &[u8]) -> Result<String, String> {
                         _ => {}
                     }
                 }
+
+                if let Some(blocks) = paragraph_math.get(paragraph_index) {
+                    for block in blocks {
+                        para_html.push_str(&block.span_html());
+                    }
+                }
+                paragraph_index += 1;
 
                 if !para_html.is_empty() {
                     push_paragraph(&mut html, &para_html, is_heading, heading_level);
@@ -244,54 +259,62 @@ pub fn convert_html_to_docx(title: &str, html_content: &str) -> Result<Vec<u8>, 
         docx = docx.add_paragraph(Paragraph::new());
     }
 
-    let paragraphs = parse_html_to_paragraphs(&body);
-    for para_data in paragraphs {
+    let parsed = crate::storage_core::parse_html_with_math(&body);
+    let mut math_index = 0usize;
+    for para_data in parsed.paragraphs {
+        let runs = crate::math_docx::runs_with_math(&para_data.text, &mut math_index);
         let mut paragraph = Paragraph::new();
         match para_data.style.as_str() {
             "h1" => {
-                paragraph = paragraph
-                    .style("Heading1")
-                    .add_run(Run::new().add_text(&para_data.text).bold().size(32));
+                paragraph = paragraph.style("Heading1");
+                for run in runs {
+                    paragraph = paragraph.add_run(run.bold().size(32));
+                }
             }
             "h2" => {
-                paragraph = paragraph
-                    .style("Heading2")
-                    .add_run(Run::new().add_text(&para_data.text).bold().size(28));
+                paragraph = paragraph.style("Heading2");
+                for run in runs {
+                    paragraph = paragraph.add_run(run.bold().size(28));
+                }
             }
             "h3" => {
-                paragraph = paragraph
-                    .style("Heading3")
-                    .add_run(Run::new().add_text(&para_data.text).bold().size(24));
+                paragraph = paragraph.style("Heading3");
+                for run in runs {
+                    paragraph = paragraph.add_run(run.bold().size(24));
+                }
             }
             "li" => {
-                paragraph = paragraph
-                    .add_run(Run::new().add_text("• "))
-                    .add_run(Run::new().add_text(&para_data.text));
+                paragraph = paragraph.add_run(Run::new().add_text("• "));
+                for run in runs {
+                    paragraph = paragraph.add_run(run);
+                }
             }
             "blockquote" => {
-                paragraph = paragraph
-                    .indent(Some(720), None, None, None)
-                    .add_run(Run::new().add_text(&para_data.text).italic());
+                paragraph = paragraph.indent(Some(720), None, None, None);
+                for run in runs {
+                    paragraph = paragraph.add_run(run.italic());
+                }
             }
             "code" => {
-                paragraph = paragraph.add_run(
-                    Run::new()
-                        .add_text(&para_data.text)
-                        .fonts(RunFonts::new().ascii("Courier New")),
-                );
+                for run in runs {
+                    paragraph = paragraph.add_run(
+                        run.fonts(RunFonts::new().ascii("Courier New")),
+                    );
+                }
             }
             _ => {
-                let mut run = Run::new().add_text(&para_data.text);
-                if para_data.bold {
-                    run = run.bold();
+                for mut run in runs {
+                    if para_data.bold {
+                        run = run.bold();
+                    }
+                    if para_data.italic {
+                        run = run.italic();
+                    }
+                    if para_data.underline {
+                        run = run.underline("single");
+                    }
+                    paragraph = paragraph.add_run(run);
                 }
-                if para_data.italic {
-                    run = run.italic();
-                }
-                if para_data.underline {
-                    run = run.underline("single");
-                }
-                paragraph = paragraph.add_run(run);
             }
         }
         docx = docx.add_paragraph(paragraph);
@@ -303,7 +326,8 @@ pub fn convert_html_to_docx(title: &str, html_content: &str) -> Result<Vec<u8>, 
     docx.build()
         .pack(&mut buf)
         .map_err(|e| format!("Failed to build DOCX: {e}"))?;
-    Ok(buf.into_inner())
+    // #3195 — each equation left a placeholder run; swap it for the OMML.
+    crate::math_docx::inject_math_into_docx(&buf.into_inner(), &parsed.math)
 }
 
 #[cfg(test)]

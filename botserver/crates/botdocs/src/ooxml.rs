@@ -7,27 +7,58 @@ pub struct OoxmlDocument {
 
 pub struct ParagraphInfo {
     pub text: String,
+    /// Inline HTML of the paragraph: escaped `w:t` text with a `span.docs-eq`
+    /// at each OMML equation's position (#3195).
+    pub html: String,
     pub index: usize,
 }
 
-pub fn load_docx_preserving(bytes: &[u8]) -> Result<OoxmlDocument, String> {
+/// `word/document.xml` of a package as text.
+///
+/// #3195 — the raw part is preferred over the SDK round-trip: reserialising the
+/// document model can reorder attributes or drop elements it does not model,
+/// and an equation must be extracted byte for byte so its export is exact. The
+/// SDK path remains the fallback for packages whose main part is unusual.
+pub fn main_document_xml(bytes: &[u8]) -> Result<String, String> {
+    match raw_document_xml(bytes) {
+        Ok(xml) => Ok(xml),
+        Err(raw_error) => sdk_document_xml(bytes)
+            .map_err(|sdk_error| format!("{raw_error}; SDK fallback also failed: {sdk_error}")),
+    }
+}
+
+fn raw_document_xml(bytes: &[u8]) -> Result<String, String> {
+    use std::io::Read;
+
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes))
+        .map_err(|e| format!("Failed to open DOCX archive: {e}"))?;
+    let mut entry = archive
+        .by_name("word/document.xml")
+        .map_err(|e| format!("word/document.xml not found: {e}"))?;
+    let mut xml = String::new();
+    entry
+        .read_to_string(&mut xml)
+        .map_err(|e| format!("Failed to read word/document.xml: {e}"))?;
+    Ok(xml)
+}
+
+fn sdk_document_xml(bytes: &[u8]) -> Result<String, String> {
     use ooxmlsdk::parts::wordprocessing_document::WordprocessingDocument;
     use ooxmlsdk::sdk::SdkType;
 
     let reader = Cursor::new(bytes);
     let docx =
         WordprocessingDocument::new(reader).map_err(|e| format!("Failed to parse DOCX: {e}"))?;
+    docx.main_document_part()
+        .map_err(|e| format!("Failed to read the main document part: {e}"))?
+        .root_element(&docx)
+        .map_err(|e| format!("Failed to read the document root: {e}"))?
+        .to_xml()
+        .map_err(|e| format!("Failed to serialize the document root: {e}"))
+}
 
-    let xml_str = docx
-        .main_document_part()
-        .ok()
-        .and_then(|part| {
-            part.root_element(&docx)
-                .ok()
-                .and_then(|root| root.to_xml().ok())
-        })
-        .unwrap_or_else(String::new);
-
+pub fn load_docx_preserving(bytes: &[u8]) -> Result<OoxmlDocument, String> {
+    let xml_str = main_document_xml(bytes).unwrap_or_else(|_| String::new());
     let paragraphs = extract_paragraphs(&xml_str);
 
     Ok(OoxmlDocument {
@@ -48,10 +79,14 @@ fn extract_paragraphs(xml: &str) -> Vec<ParagraphInfo> {
             let abs_end = abs_start + p_end_rel + 6;
             let para_content = &xml[abs_start..abs_end];
 
-            let text = extract_text_from_paragraph(para_content);
-            if !text.trim().is_empty() {
+            let html = crate::math_omml::paragraph_inline_html(para_content);
+            let text = crate::storage_core::decode_html_entities(&crate::storage_core::strip_html(
+                &html,
+            ));
+            if !text.trim().is_empty() || html.contains(crate::math_omml::EQ_CLASS) {
                 paragraphs.push(ParagraphInfo {
                     text,
+                    html,
                     index: para_index,
                 });
             }
@@ -63,39 +98,6 @@ fn extract_paragraphs(xml: &str) -> Vec<ParagraphInfo> {
     }
 
     paragraphs
-}
-
-fn extract_text_from_paragraph(para_xml: &str) -> String {
-    let mut text = String::new();
-    let mut pos = 0;
-
-    while let Some(t_start) = para_xml[pos..].find("<w:t") {
-        let abs_start = pos + t_start;
-
-        if let Some(content_start_rel) = para_xml[abs_start..].find('>') {
-            let abs_content_start = abs_start + content_start_rel + 1;
-
-            if let Some(t_end_rel) = para_xml[abs_content_start..].find("</w:t>") {
-                let content = &para_xml[abs_content_start..abs_content_start + t_end_rel];
-                text.push_str(content);
-                pos = abs_content_start + t_end_rel + 6;
-            } else {
-                break;
-            }
-        } else {
-            break;
-        }
-    }
-
-    unescape_xml(&text)
-}
-
-fn unescape_xml(text: &str) -> String {
-    text.replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
 }
 
 fn escape_xml(text: &str) -> String {

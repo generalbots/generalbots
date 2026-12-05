@@ -147,3 +147,37 @@ fn estimate_tokens_is_ceil_chars_over_four() {
     assert_eq!(estimate_tokens("abcd"), 1);
     assert_eq!(estimate_tokens("abcde"), 2);
 }
+
+/// #3195 — an imported/editor equation is exposed as its own node with the raw
+/// OMML, and its MathML body never leaks into the surrounding prose.
+#[test]
+fn equation_span_becomes_equation_node_with_omml() {
+    let html = concat!(
+        "<p>Area: ",
+        r#"<span class="docs-eq docs-eq-inline" contenteditable="false" role="math" data-docs-eq-kind="inline" data-docs-eq-omml="&lt;m:r&gt;&lt;m:t&gt;A&lt;/m:t&gt;&lt;/m:r&gt;" data-docs-eq-tex="A">"#,
+        "<math><mi>A</mi></math></span>",
+        " units.</p>"
+    );
+    let nodes = html_to_ast_nodes(html);
+
+    assert_eq!(nodes.len(), 3, "prose is split around the equation");
+    assert_eq!(nodes[0].kind, "paragraph");
+    assert_eq!(nodes[0].text, "Area:");
+    assert_eq!(nodes[1].kind, "equation");
+    assert_eq!(nodes[1].text, "A");
+    assert_eq!(nodes[1].tokens, estimate_tokens("A"));
+    assert_eq!(nodes[2].text, "units.");
+
+    assert!(nodes[1].math.is_some(), "equation node must carry math");
+    if let Some(math) = nodes[1].math.as_ref() {
+        assert_eq!(math.kind, "inline");
+        assert_eq!(math.latex.as_deref(), Some("A"));
+        assert_eq!(math.omml.as_deref(), Some("<m:r><m:t>A</m:t></m:r>"));
+    }
+    let joined = nodes
+        .iter()
+        .map(|node| node.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(!joined.contains("<math"), "MathML body is not prose");
+}

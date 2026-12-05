@@ -32,12 +32,31 @@ use diesel::sql_types::Text;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
+#[path = "ast_nodes.rs"]
+mod ast_nodes;
+use ast_nodes::*;
+
 /// Schema version of the AST wire format. Bump when the node shape changes.
-pub const AST_SCHEMA_VERSION: u32 = 1;
+pub const AST_SCHEMA_VERSION: u32 = 2;
 /// Default read budget, chosen to match the epic's "under 8k tokens" target.
 pub const DEFAULT_AST_TOKEN_BUDGET: usize = 8_000;
 /// Hard ceiling so an abusive `?tokens=` cannot request an unbounded response.
 pub const MAX_AST_TOKEN_BUDGET: usize = 32_000;
+
+/// Structured description of an equation node. `omml` carries the raw Office
+/// math markup so a client can round-trip it even when the AST flavour is not
+/// known; it never contains author/owner data, only the document's own markup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AstMath {
+    /// `inline` (`m:oMath`) or `display` (`m:oMathPara`).
+    pub kind: String,
+    /// Editor source when the block carried one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latex: Option<String>,
+    /// Raw OMML, capped at [`crate::math_omml::MAX_AST_OMML_CHARS`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub omml: Option<String>,
+}
 
 /// One addressable block in the document. Deliberately contains no author or
 /// owner fields: ids are content-derived and the payload is structural only.
@@ -45,7 +64,7 @@ pub const MAX_AST_TOKEN_BUDGET: usize = 32_000;
 pub struct AstNode {
     /// Stable, deterministic id (`n-<hex>`), safe to use as a patch anchor.
     pub id: String,
-    /// Block kind: `heading1`..`heading6`, `paragraph`, `list-item`, etc.
+    /// Block kind: `heading1`..`heading6`, `paragraph`, `equation`, etc.
     pub kind: String,
     /// 1-based page/section address (a new `h1` starts a new page).
     pub page: u32,
@@ -55,6 +74,9 @@ pub struct AstNode {
     pub text: String,
     /// Estimated token cost of `text` (~4 characters per token).
     pub tokens: usize,
+    /// Equation payload; present only on `kind == "equation"` nodes (#3195).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub math: Option<AstMath>,
 }
 
 /// The compact AST response. It never includes `Document` fields such as
@@ -84,183 +106,6 @@ pub struct AstQuery {
     pub page: Option<u32>,
     /// Start at this node index (cursor from a previous `next_index`).
     pub from: Option<usize>,
-}
-
-/// Pure outcome of applying a token budget to a node slice.
-#[derive(Debug, PartialEq, Eq)]
-struct BudgetedNodes {
-    nodes: Vec<AstNode>,
-    used_tokens: usize,
-    truncated: bool,
-    next_index: Option<usize>,
-}
-
-/// Estimate the token cost of already-extracted plain text. A cheap, pure
-/// proxy (~4 chars/token) keeps the endpoint side-effect free and testable.
-fn estimate_tokens(text: &str) -> usize {
-    text.chars().count().div_ceil(4)
-}
-
-/// Build a deterministic node id. The same `(index, kind, page, text)` always
-/// yields the same id, and no caller identity participates in the hash.
-fn stable_node_id(index: usize, kind: &str, page: u32, text: &str) -> String {
-    fn mix(hash: &mut u64, bytes: &[u8]) {
-        for &byte in bytes {
-            *hash ^= u64::from(byte);
-            *hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-        }
-    }
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325; // FNV-1a offset basis
-    mix(&mut hash, index.to_string().as_bytes());
-    mix(&mut hash, b"|");
-    mix(&mut hash, kind.as_bytes());
-    mix(&mut hash, b"|");
-    mix(&mut hash, page.to_string().as_bytes());
-    mix(&mut hash, b"|");
-    mix(&mut hash, text.as_bytes());
-    format!("n-{hash:016x}")
-}
-
-/// Map a block tag name to its stable `kind`, or `None` for inline/ignored tags.
-fn block_kind(name: &str) -> Option<&'static str> {
-    match name {
-        "h1" => Some("heading1"),
-        "h2" => Some("heading2"),
-        "h3" => Some("heading3"),
-        "h4" => Some("heading4"),
-        "h5" => Some("heading5"),
-        "h6" => Some("heading6"),
-        "p" => Some("paragraph"),
-        "li" => Some("list-item"),
-        "blockquote" => Some("quote"),
-        "pre" => Some("code"),
-        "tr" => Some("table-row"),
-        "div" | "section" | "article" => Some("block"),
-        _ => None,
-    }
-}
-
-/// Push a collected text buffer as a node of the given kind, if non-empty.
-fn push_node(
-    nodes: &mut Vec<AstNode>,
-    text: &mut String,
-    index: &mut usize,
-    kind: &str,
-    page: u32,
-) {
-    let plain = crate::storage::decode_html_entities(text.trim());
-    let plain = plain.trim();
-    if plain.is_empty() {
-        text.clear();
-        return;
-    }
-    nodes.push(AstNode {
-        id: stable_node_id(*index, kind, page, plain),
-        kind: kind.to_string(),
-        page,
-        index: *index,
-        text: plain.to_string(),
-        tokens: estimate_tokens(plain),
-    });
-    *index += 1;
-    text.clear();
-}
-
-/// Parse block-level HTML into flat, page-addressed nodes.
-///
-/// This is a small, dependency-free scanner (the crate has no HTML DOM
-/// parser). Inline tags are dropped, their text is kept; tag *attributes* are
-/// never copied into node text, which is what keeps attribute-carried PII out.
-fn html_to_ast_nodes(html: &str) -> Vec<AstNode> {
-    let mut nodes = Vec::new();
-    let mut text = String::new();
-    let mut open_kind: Option<&'static str> = None;
-    let mut in_tag = false;
-    let mut tag = String::new();
-    let mut page = 1u32;
-    let mut index = 0usize;
-
-    for ch in html.chars() {
-        match ch {
-            '<' if !in_tag => {
-                in_tag = true;
-                tag.clear();
-            }
-            '>' if in_tag => {
-                in_tag = false;
-                let raw = tag.trim();
-                let closing = raw.starts_with('/');
-                let name = raw
-                    .trim_start_matches('/')
-                    .split_whitespace()
-                    .next()
-                    .unwrap_or("")
-                    .to_ascii_lowercase();
-                if let Some(kind) = block_kind(&name) {
-                    if closing {
-                        if open_kind.take().is_some() {
-                            push_node(&mut nodes, &mut text, &mut index, kind, page);
-                        }
-                    } else {
-                        // A new top-level `h1` begins a new page/section. The
-                        // first heading stays on page 1; every later one
-                        // advances the counter *before* its content is pushed
-                        // so heading and body share a page address.
-                        if name == "h1" && !nodes.is_empty() {
-                            page += 1;
-                        }
-                        // Flush stray text before opening a new block.
-                        push_node(&mut nodes, &mut text, &mut index, "paragraph", page);
-                        open_kind = Some(kind);
-                    }
-                }
-            }
-            '<' => tag.push(ch),
-            _ if in_tag => tag.push(ch),
-            _ => text.push(ch),
-        }
-    }
-    push_node(&mut nodes, &mut text, &mut index, "paragraph", page);
-    nodes
-}
-
-/// Pure page filter (`None`/0 means "all pages").
-fn select_page(nodes: Vec<AstNode>, page: Option<u32>) -> Vec<AstNode> {
-    match page {
-        Some(p) if p >= 1 => nodes.into_iter().filter(|n| n.page == p).collect(),
-        _ => nodes,
-    }
-}
-
-/// Pure token-budget predicate. Nodes are taken in document order from `from`
-/// while the cumulative estimate fits the budget. An oversized first node is
-/// still returned once so a caller always makes forward progress; `truncated`
-/// and `next_index` let it page through the rest.
-fn truncate_to_budget(nodes: Vec<AstNode>, budget: usize, from: usize) -> BudgetedNodes {
-    let mut included = Vec::new();
-    let mut used = 0usize;
-    let mut next_index = None;
-    for node in nodes.into_iter().filter(|n| n.index >= from) {
-        if !included.is_empty() && used.saturating_add(node.tokens) > budget {
-            next_index = Some(node.index);
-            break;
-        }
-        used = used.saturating_add(node.tokens);
-        included.push(node);
-    }
-    BudgetedNodes {
-        truncated: next_index.is_some(),
-        nodes: included,
-        used_tokens: used,
-        next_index,
-    }
-}
-
-/// Clamp a caller-supplied budget into the allowed range.
-fn effective_budget(requested: Option<usize>) -> usize {
-    requested
-        .unwrap_or(DEFAULT_AST_TOKEN_BUDGET)
-        .clamp(1, MAX_AST_TOKEN_BUDGET)
 }
 
 /// Resource type of a Docs object in the shared permission store.
