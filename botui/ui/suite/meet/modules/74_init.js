@@ -91,6 +91,7 @@
     function start() {
         MM.mount();
         if (!document.getElementById("meet-messaging")) return;
+        if (typeof MM.initCallBar === "function") MM.initCallBar();
         bindComposer();
         bindThread();
         bindSearch();
@@ -102,6 +103,7 @@
             .then(function () {
                 MM.loadMentionCount();
                 if (typeof MM.startAttention === "function") MM.startAttention();
+                if (typeof MM.redeemPendingLink === "function") MM.redeemPendingLink();
             });
     }
 

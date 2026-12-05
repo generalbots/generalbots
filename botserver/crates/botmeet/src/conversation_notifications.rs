@@ -75,20 +75,20 @@ pub fn record_notifications(
     .map(|row| row.user_id)
     .collect();
 
-    let preferences: HashMap<Uuid, NotificationPreference> = sql_query(
-        "SELECT user_id, mode FROM meet_notification_prefs WHERE conversation_id = $1",
-    )
-    .bind::<DieselUuid, _>(conversation_id)
-    .get_results::<PreferenceRow>(conn)
-    .map_err(|e| internal(&e))?
-    .into_iter()
-    .map(|row| {
-        (
-            row.user_id,
-            NotificationPreference::from_raw(&row.mode).unwrap_or(NotificationPreference::DEFAULT),
-        )
-    })
-    .collect();
+    let preferences: HashMap<Uuid, NotificationPreference> =
+        sql_query("SELECT user_id, mode FROM meet_notification_prefs WHERE conversation_id = $1")
+            .bind::<DieselUuid, _>(conversation_id)
+            .get_results::<PreferenceRow>(conn)
+            .map_err(|e| internal(&e))?
+            .into_iter()
+            .map(|row| {
+                (
+                    row.user_id,
+                    NotificationPreference::from_raw(&row.mode)
+                        .unwrap_or(NotificationPreference::DEFAULT),
+                )
+            })
+            .collect();
 
     let mut followers: Vec<Uuid> = Vec::new();
     let mut muted: Vec<Uuid> = Vec::new();
@@ -243,7 +243,9 @@ pub async fn list_notifications(
             conversation_id: row.conversation_id,
             conversation_name: row.conversation_name,
             message_id: row.message_id,
-            kind: NotificationKind::from_stored(&row.kind).as_str().to_string(),
+            kind: NotificationKind::from_stored(&row.kind)
+                .as_str()
+                .to_string(),
             thread_root_id: row.thread_root_id,
             sender_name: row.sender_name.unwrap_or_default(),
             content: row.content,

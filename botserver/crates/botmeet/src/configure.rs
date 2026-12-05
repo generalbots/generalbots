@@ -186,16 +186,68 @@ fn conversation_routes() -> Router<Arc<AppState>> {
                     .post(attention::set_preference),
             )
             .route(
+                &format!("{base}/:id/calls"),
+                get(call_room::routes::history),
+            )
+            .route(
+                &format!("{base}/:id/calls/active"),
+                get(call_room::routes::active),
+            )
+            .route(
                 &format!("{base}/:id/calls/start"),
-                post(conversations::start_call),
+                post(call_room::routes::start),
             )
             .route(
                 &format!("{base}/:id/calls/join"),
-                post(conversations::join_call),
+                post(call_room::routes::join_active),
             )
             .route(
                 &format!("{base}/:id/calls/leave"),
-                post(conversations::leave_call),
+                post(call_room::routes::leave_active),
+            )
+            .route(
+                &format!("{base}/:id/calls/end"),
+                post(call_room::routes::end_active),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/join"),
+                post(call_room::routes::join),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/leave"),
+                post(call_room::routes::leave),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/end"),
+                post(call_room::routes::end),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/link"),
+                post(call_room::routes::issue_link),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/waiting"),
+                get(call_room::routes::list_waiting),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/waiting/:request_id/:decision"),
+                post(call_room::routes::decide),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/recording"),
+                get(call_room::routes_recording::state_of),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/recording/start"),
+                post(call_room::routes_recording::start),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/recording/stop"),
+                post(call_room::routes_recording::stop),
+            )
+            .route(
+                &format!("{base}/:id/calls/:call_id/recording/transcript"),
+                post(call_room::routes_recording::transcript),
             )
             .route(
                 &format!("{base}/:id/calls/mute"),
@@ -215,11 +267,11 @@ fn conversation_routes() -> Router<Arc<AppState>> {
             )
             .route(
                 &format!("{base}/:id/recording/start"),
-                post(conversations::start_recording),
+                post(call_room::routes_recording::start_active),
             )
             .route(
                 &format!("{base}/:id/recording/stop"),
-                post(conversations::stop_recording),
+                post(call_room::routes_recording::stop_active),
             )
             .route(
                 &format!("{base}/:id/whiteboard/create"),

@@ -119,12 +119,6 @@ pub struct SearchMessagesQuery {
 }
 
 #[derive(Debug, Deserialize)]
-pub struct StartCallRequest {
-    pub call_type: String,
-    pub participants: Option<Vec<Uuid>>,
-}
-
-#[derive(Debug, Deserialize)]
 pub struct ScreenShareRequest {
     pub quality: Option<String>,
     pub audio_included: Option<bool>,
@@ -234,31 +228,6 @@ pub struct ParticipantResponse {
     pub status: String,
     pub joined_at: chrono::DateTime<Utc>,
     pub is_typing: bool,
-}
-
-#[derive(Debug, Serialize)]
-pub struct CallResponse {
-    pub id: Uuid,
-    pub conversation_id: Uuid,
-    pub call_type: String,
-    pub status: String,
-    pub started_by: Uuid,
-    pub participants: Vec<CallParticipant>,
-    pub started_at: chrono::DateTime<Utc>,
-    pub ended_at: Option<chrono::DateTime<Utc>>,
-    pub duration_seconds: Option<i64>,
-    pub recording_url: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct CallParticipant {
-    pub user_id: Uuid,
-    pub username: String,
-    pub status: String,
-    pub is_muted: bool,
-    pub is_video_enabled: bool,
-    pub is_screen_sharing: bool,
-    pub joined_at: chrono::DateTime<Utc>,
 }
 
 #[derive(Debug, Serialize)]

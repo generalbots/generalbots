@@ -70,7 +70,8 @@ pub async fn heartbeat(
         .as_ref()
         .and_then(|request| request.state.as_deref())
         .unwrap_or("online");
-    let presence_state = PresenceState::from_heartbeat(raw).map_err(|error| error_response(&error))?;
+    let presence_state =
+        PresenceState::from_heartbeat(raw).map_err(|error| error_response(&error))?;
     let visible = request
         .as_ref()
         .and_then(|request| request.visible)
@@ -238,22 +239,17 @@ pub async fn set_preference(
     Json(request): Json<NotificationPreferenceRequest>,
 ) -> Result<Json<NotificationPreferenceResponse>, ApiError> {
     let member = member(&state, &user, conversation_id).await?;
-    let mode = NotificationPreference::from_raw(&request.mode)
-        .map_err(|error| error_response(&error))?;
-    conversation_notifications::set_preference(
-        &state.conn,
-        conversation_id,
-        member.user_id,
-        mode,
-    )
-    .await
-    .map(|mode| {
-        Json(NotificationPreferenceResponse {
-            conversation_id,
-            mode: mode.as_str().to_string(),
+    let mode =
+        NotificationPreference::from_raw(&request.mode).map_err(|error| error_response(&error))?;
+    conversation_notifications::set_preference(&state.conn, conversation_id, member.user_id, mode)
+        .await
+        .map(|mode| {
+            Json(NotificationPreferenceResponse {
+                conversation_id,
+                mode: mode.as_str().to_string(),
+            })
         })
-    })
-    .map_err(|error| error_response(&error))
+        .map_err(|error| error_response(&error))
 }
 
 /// The machine code of a notification reason, exposed for the UI's labels.

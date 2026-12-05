@@ -124,52 +124,6 @@ pub async fn get_conversation_members(
     }
 }
 
-pub async fn start_call(
-    State(state): State<Arc<AppState>>,
-    Path(conversation_id): Path<Uuid>,
-    Json(req): Json<StartCallRequest>,
-) -> Result<Json<CallResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    match conversation_calls::start_call(&pool, conversation_id, &req).await {
-        Ok(c) => Ok(Json(c)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn join_call(
-    State(state): State<Arc<AppState>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(conversation_id): Path<Uuid>,
-) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    let user_id = if user.user_id == Uuid::nil() {
-        None
-    } else {
-        Some(user.user_id)
-    };
-    match conversation_calls::join_call(&pool, conversation_id, user_id).await {
-        Ok(r) => Ok(Json(r)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn leave_call(
-    State(state): State<Arc<AppState>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(conversation_id): Path<Uuid>,
-) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    let user_id = if user.user_id == Uuid::nil() {
-        None
-    } else {
-        Some(user.user_id)
-    };
-    match conversation_calls::leave_call(&pool, conversation_id, user_id).await {
-        Ok(r) => Ok(Json(r)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
 pub async fn mute_call(
     State(_state): State<Arc<AppState>>,
     Path(_conversation_id): Path<Uuid>,
@@ -200,7 +154,7 @@ pub async fn start_screen_share(
 ) -> Result<Json<ScreenShareResponse>, (StatusCode, Json<serde_json::Value>)> {
     let pool = state.conn.clone();
     match conversation_calls::start_screen_share(&pool, conversation_id, &req, user.user_id).await {
-        Ok(s) => Ok(Json(s)),
+        Ok(share) => Ok(Json(share)),
         Err(e) => Err(db_err(e)),
     }
 }
@@ -211,28 +165,6 @@ pub async fn stop_screen_share(
 ) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
     let pool = state.conn.clone();
     match conversation_calls::stop_screen_share(&pool, conversation_id).await {
-        Ok(r) => Ok(Json(r)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn start_recording(
-    State(state): State<Arc<AppState>>,
-    Path(conversation_id): Path<Uuid>,
-) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    match conversation_calls::toggle_recording(&pool, conversation_id, true).await {
-        Ok(r) => Ok(Json(r)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn stop_recording(
-    State(state): State<Arc<AppState>>,
-    Path(conversation_id): Path<Uuid>,
-) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    match conversation_calls::toggle_recording(&pool, conversation_id, false).await {
         Ok(r) => Ok(Json(r)),
         Err(e) => Err(db_err(e)),
     }

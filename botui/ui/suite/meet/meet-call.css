@@ -1,0 +1,118 @@
+/* Meet call bar (#3151): start/join/leave a room call, waiting room for the
+   host and the recording indicator. Identity tokens only. */
+.mm-call {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px var(--id-gutter);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+    background: var(--id-surface);
+    font-family: var(--id-font);
+    color: var(--id-text);
+}
+
+.mm-call-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.mm-call-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--id-line);
+    flex: none;
+}
+
+.mm-call-dot.is-live {
+    background: var(--id-success);
+    box-shadow: 0 0 0 3px var(--id-success-soft);
+}
+
+.mm-call-dot.is-recording {
+    background: var(--id-danger);
+    box-shadow: 0 0 0 3px var(--id-danger-soft);
+}
+
+.mm-call-timer {
+    font-family: var(--id-font-mono);
+    color: var(--id-danger-text);
+}
+
+.mm-call-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.mm-call-consent {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.mm-call-policy {
+    font-family: var(--id-font);
+    font-size: var(--id-text-sm);
+    padding: 4px 6px;
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+}
+
+.mm-call-waiting {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 0;
+    border-top: var(--id-stroke) solid var(--id-line);
+}
+
+.mm-call-waiting-title {
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+    color: var(--id-ink);
+}
+
+.mm-call-waiting-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--id-text-sm);
+}
+
+.mm-call-waiting-row .mm-call-waiting-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mm-call-status {
+    margin: 0;
+    min-height: 1em;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.mm-call-status.is-error {
+    color: var(--id-danger-text);
+}
+
+.mm-call-link-field {
+    width: 100%;
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-xs);
+    padding: 4px 6px;
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+}

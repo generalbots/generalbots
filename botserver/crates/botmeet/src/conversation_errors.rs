@@ -41,6 +41,36 @@ pub enum ConversationError {
     InvalidNotificationMode,
     /// Two different messages claimed the same idempotency key.
     IdempotencyConflict,
+    /// A room already hosts an active call; one room, one call (#3151).
+    CallAlreadyActive,
+    /// No call with that id is active in the room.
+    NoActiveCall,
+    /// A signed call link does not belong to this room, call or caller.
+    InvalidCallLink,
+    /// The signed call link passed its expiry.
+    CallLinkExpired,
+    /// The call reached its configured participant limit.
+    CallFull,
+    /// A waiting-room decision from a member without moderator rights.
+    NotModerator,
+    /// The waiting-room request id is unknown or already decided.
+    WaitingRequestUnknown,
+    /// The call does not use a waiting room, so there is no lobby to wait in.
+    WaitingRoomClosed,
+    /// Recording or transcript requested without explicit consent.
+    ConsentRequired,
+    /// The recorder or transcriber is not configured; nothing was recorded.
+    NotConfigured,
+    /// `join_policy` is not `open`, `invite` or `waiting_room`.
+    InvalidJoinPolicy,
+    /// The caller is not a joined participant of that call.
+    NotInCall,
+    /// The call already has a recording in progress.
+    RecordingAlreadyActive,
+    /// No recording exists for that call (or that recording is unknown).
+    RecordingNotFound,
+    /// The recording exists but is still being captured.
+    RecordingNotReady,
     /// A storage/runtime failure. Never carries the driver message.
     Internal,
 }
@@ -64,6 +94,21 @@ impl ConversationError {
             Self::InvalidPresenceState => "invalid_presence_state",
             Self::InvalidNotificationMode => "invalid_notification_mode",
             Self::IdempotencyConflict => "idempotency_conflict",
+            Self::CallAlreadyActive => "call_already_active",
+            Self::NoActiveCall => "no_active_call",
+            Self::InvalidCallLink => "invalid_call_link",
+            Self::CallLinkExpired => "call_link_expired",
+            Self::CallFull => "call_full",
+            Self::NotModerator => "not_moderator",
+            Self::WaitingRequestUnknown => "unknown_waiting_request",
+            Self::WaitingRoomClosed => "waiting_room_closed",
+            Self::ConsentRequired => "consent_required",
+            Self::NotConfigured => "not_configured",
+            Self::InvalidJoinPolicy => "invalid_join_policy",
+            Self::NotInCall => "not_in_call",
+            Self::RecordingAlreadyActive => "recording_already_active",
+            Self::RecordingNotFound => "unknown_recording",
+            Self::RecordingNotReady => "recording_not_ready",
             Self::Internal => "internal_error",
         }
     }
@@ -75,16 +120,30 @@ impl ConversationError {
             }
             Self::InvalidTimestamp
             | Self::InvalidPresenceState
-            | Self::InvalidNotificationMode => StatusCode::BAD_REQUEST,
+            | Self::InvalidNotificationMode
+            | Self::InvalidJoinPolicy => StatusCode::BAD_REQUEST,
             Self::UnknownRoom | Self::NotMember | Self::UnknownParentMessage => {
                 StatusCode::NOT_FOUND
             }
             Self::UnknownMessage => StatusCode::NOT_FOUND,
-            Self::InvalidAttachment(_) => StatusCode::UNPROCESSABLE_ENTITY,
-            Self::EditWindowExpired | Self::NotAuthor | Self::MentionForbidden => {
-                StatusCode::FORBIDDEN
-            }
-            Self::IdempotencyConflict => StatusCode::CONFLICT,
+            Self::WaitingRequestUnknown => StatusCode::NOT_FOUND,
+            Self::InvalidAttachment(_) | Self::ConsentRequired => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::EditWindowExpired
+            | Self::NotAuthor
+            | Self::MentionForbidden
+            | Self::NotModerator
+            | Self::InvalidCallLink
+            | Self::CallLinkExpired => StatusCode::FORBIDDEN,
+            Self::IdempotencyConflict
+            | Self::CallAlreadyActive
+            | Self::NoActiveCall
+            | Self::CallFull
+            | Self::WaitingRoomClosed
+            | Self::NotInCall
+            | Self::RecordingAlreadyActive
+            | Self::RecordingNotReady => StatusCode::CONFLICT,
+            Self::RecordingNotFound => StatusCode::NOT_FOUND,
+            Self::NotConfigured => StatusCode::NOT_IMPLEMENTED,
             Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -107,6 +166,21 @@ impl ConversationError {
             Self::InvalidPresenceState => "meet-error-invalid-presence",
             Self::InvalidNotificationMode => "meet-error-invalid-notification-mode",
             Self::IdempotencyConflict => "meet-error-idempotency",
+            Self::CallAlreadyActive => "meet-error-call-active",
+            Self::NoActiveCall => "meet-error-no-active-call",
+            Self::InvalidCallLink => "meet-error-call-link",
+            Self::CallLinkExpired => "meet-error-call-link-expired",
+            Self::CallFull => "meet-error-call-full",
+            Self::NotModerator => "meet-error-not-moderator",
+            Self::WaitingRequestUnknown => "meet-error-waiting-unknown",
+            Self::WaitingRoomClosed => "meet-error-waiting-closed",
+            Self::ConsentRequired => "meet-error-consent-required",
+            Self::NotConfigured => "meet-error-not-configured",
+            Self::InvalidJoinPolicy => "meet-error-invalid-policy",
+            Self::NotInCall => "meet-error-not-in-call",
+            Self::RecordingAlreadyActive => "meet-error-recording-active",
+            Self::RecordingNotFound => "meet-error-recording-unknown",
+            Self::RecordingNotReady => "meet-error-recording-not-ready",
             Self::Internal => "meet-error-internal",
         }
     }
@@ -186,6 +260,21 @@ mod tests {
             ConversationError::InvalidPresenceState,
             ConversationError::InvalidNotificationMode,
             ConversationError::IdempotencyConflict,
+            ConversationError::CallAlreadyActive,
+            ConversationError::NoActiveCall,
+            ConversationError::InvalidCallLink,
+            ConversationError::CallLinkExpired,
+            ConversationError::CallFull,
+            ConversationError::NotModerator,
+            ConversationError::WaitingRequestUnknown,
+            ConversationError::WaitingRoomClosed,
+            ConversationError::ConsentRequired,
+            ConversationError::NotConfigured,
+            ConversationError::InvalidJoinPolicy,
+            ConversationError::NotInCall,
+            ConversationError::RecordingAlreadyActive,
+            ConversationError::RecordingNotFound,
+            ConversationError::RecordingNotReady,
             ConversationError::Internal,
         ];
         let mut codes = std::collections::HashSet::new();

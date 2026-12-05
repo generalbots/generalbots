@@ -100,7 +100,10 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
         == 0
 }
 
-fn sign_claims(claims: &MeetingClaims, secret: &[u8]) -> Result<String, TokenError> {
+/// Sign any JSON claim set. Call-link tokens (#3151) reuse this so the crate
+/// has exactly one HMAC implementation; they derive their own secret, so a
+/// meeting token can never verify as a call link or the other way round.
+pub(crate) fn sign_json(claims: &serde_json::Value, secret: &[u8]) -> Result<String, TokenError> {
     let payload = serde_json::to_vec(claims)
         .map_err(|e| TokenError::Encoding(format!("claim encode failed: {e}")))?;
     let encoded = URL_SAFE_NO_PAD.encode(payload);
@@ -108,6 +111,50 @@ fn sign_claims(claims: &MeetingClaims, secret: &[u8]) -> Result<String, TokenErr
     mac.update(encoded.as_bytes());
     let signature = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
     Ok(format!("{encoded}.{signature}"))
+}
+
+/// Verify signature, version and expiry of any JSON claim set, returning the
+/// payload untouched. Domain checks (room/user/call) stay with the caller.
+pub(crate) fn verify_json(
+    token: &str,
+    secret: &[u8],
+    now: i64,
+) -> Result<serde_json::Value, TokenError> {
+    let (encoded, signature) = token.split_once('.').ok_or(TokenError::Malformed)?;
+    if encoded.is_empty() || signature.is_empty() {
+        return Err(TokenError::Malformed);
+    }
+    let supplied = URL_SAFE_NO_PAD
+        .decode(signature.as_bytes())
+        .map_err(|e| TokenError::Encoding(format!("signature decode failed: {e}")))?;
+    let mut mac = mac_for(secret)?;
+    mac.update(encoded.as_bytes());
+    if !constant_time_eq(&supplied, &mac.finalize().into_bytes()) {
+        return Err(TokenError::BadSignature);
+    }
+    let payload = URL_SAFE_NO_PAD
+        .decode(encoded.as_bytes())
+        .map_err(|e| TokenError::Encoding(format!("payload decode failed: {e}")))?;
+    let claims: serde_json::Value = serde_json::from_slice(&payload)
+        .map_err(|e| TokenError::Encoding(format!("claim decode failed: {e}")))?;
+    let version = claims.get("v").and_then(|value| value.as_u64());
+    if version != Some(CLAIM_VERSION as u64) {
+        return Err(TokenError::UnsupportedVersion);
+    }
+    let exp = claims
+        .get("exp")
+        .and_then(|value| value.as_i64())
+        .ok_or(TokenError::Malformed)?;
+    if now >= exp {
+        return Err(TokenError::Expired);
+    }
+    Ok(claims)
+}
+
+fn sign_claims(claims: &MeetingClaims, secret: &[u8]) -> Result<String, TokenError> {
+    let value = serde_json::to_value(claims)
+        .map_err(|e| TokenError::Encoding(format!("claim encode failed: {e}")))?;
+    sign_json(&value, secret)
 }
 
 /// Issue a token for `room`/`user` with an explicit clock (used by tests).
@@ -144,28 +191,11 @@ pub fn issue_meeting_token(room: &str, user: &str) -> Result<IssuedToken, TokenE
 
 /// Verify signature, version and expiry, returning the verified claims.
 pub fn verify_at(token: &str, secret: &[u8], now: i64) -> Result<MeetingClaims, TokenError> {
-    let (encoded, signature) = token.split_once('.').ok_or(TokenError::Malformed)?;
-    if encoded.is_empty() || signature.is_empty() {
-        return Err(TokenError::Malformed);
-    }
-    let supplied = URL_SAFE_NO_PAD
-        .decode(signature.as_bytes())
-        .map_err(|e| TokenError::Encoding(format!("signature decode failed: {e}")))?;
-    let mut mac = mac_for(secret)?;
-    mac.update(encoded.as_bytes());
-    if !constant_time_eq(&supplied, &mac.finalize().into_bytes()) {
-        return Err(TokenError::BadSignature);
-    }
-    let payload = URL_SAFE_NO_PAD
-        .decode(encoded.as_bytes())
-        .map_err(|e| TokenError::Encoding(format!("payload decode failed: {e}")))?;
-    let claims: MeetingClaims = serde_json::from_slice(&payload)
+    let value = verify_json(token, secret, now)?;
+    let claims: MeetingClaims = serde_json::from_value(value)
         .map_err(|e| TokenError::Encoding(format!("claim decode failed: {e}")))?;
     if claims.v != CLAIM_VERSION {
         return Err(TokenError::UnsupportedVersion);
-    }
-    if now >= claims.exp {
-        return Err(TokenError::Expired);
     }
     Ok(claims)
 }

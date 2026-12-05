@@ -35,10 +35,7 @@ struct FollowRow {
 
 /// A read marker never moves backwards, whatever a delayed request asks for.
 /// This is the rule the SQL `GREATEST(...)` also enforces under a race.
-pub fn advance_marker(
-    previous: Option<DateTime<Utc>>,
-    requested: DateTime<Utc>,
-) -> DateTime<Utc> {
+pub fn advance_marker(previous: Option<DateTime<Utc>>, requested: DateTime<Utc>) -> DateTime<Utc> {
     match previous {
         Some(previous) if previous > requested => previous,
         _ => requested,

@@ -15,6 +15,7 @@ use std::sync::Arc;
 use botcore::shared::state::AppState;
 use botcore::urls::ApiUrls;
 
+pub mod call_room;
 pub mod conversation_access;
 pub mod conversation_attachments;
 pub mod conversation_attention_handlers;
