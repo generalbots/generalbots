@@ -23,7 +23,7 @@
 
   function ensureDialog() {
     if (dialog && dialog.root.isConnected !== false) return dialog;
-    dialog = C.makeDialog("sheet-rpt-title", "Print and reports - local preview");
+    dialog = C.makeDialog("sheet-rpt-title", "Print and reports");
     TABS.forEach(function (tab) {
       var button = C.element("button", "ss-rpt-tab", C.t(tab.key, tab.fallback));
       button.type = "button";

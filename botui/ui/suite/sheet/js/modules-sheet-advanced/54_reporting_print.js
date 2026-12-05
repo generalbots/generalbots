@@ -333,6 +333,9 @@
 
   function render(container, ctx) {
     container.textContent = "";
+    if (window.SheetReportingExport && typeof window.SheetReportingExport.section === "function") {
+      container.appendChild(window.SheetReportingExport.section(ctx));
+    }
     renderAreas(container, ctx);
     renderSetup(container, ctx);
   }

@@ -23,6 +23,7 @@ pub mod pivot;
 pub mod policy;
 pub mod policy_snapshot;
 pub mod policy_watermark;
+pub mod print_report;
 pub mod resize;
 pub mod validation;
 pub mod window;

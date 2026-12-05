@@ -231,7 +231,7 @@
     root.tabIndex = -1;
 
     var note = element("p", "ss-rpt-local-note", t("sheet-rpt-local-note",
-      "Local only - preview in this browser; not saved to the workbook, exported as PDF, scheduled or delivered."));
+      "Print areas and page setup are saved in this browser. Export PDF renders them on the server."));
     note.setAttribute("data-i18n", "sheet-rpt-local-note");
     var header = element("div", "ss-rpt-header");
     var heading = element("h2", "", t(titleKey, titleFallback));

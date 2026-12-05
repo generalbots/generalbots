@@ -46,6 +46,7 @@ use crate::handlers::named_ranges_csv::{
 use crate::handlers::pivot::handle_pivot;
 use crate::handlers::policy::{handle_append_audit, handle_get_policy, handle_update_policy};
 use crate::handlers::policy_snapshot::{handle_create_snapshot, handle_verify_snapshot};
+use crate::handlers::print_report::handle_print_report;
 use crate::handlers::resize::handle_resize;
 use crate::handlers::validation::{handle_add_note, handle_data_validation, handle_validate_cell};
 use crate::handlers::window::handle_sheet_window;
@@ -68,6 +69,9 @@ pub fn configure_sheet_routes() -> Router<Arc<SheetState>> {
         .route("/api/sheet/load", get(handle_load_sheet))
         .route("/api/sheet/find-replace", post(handle_find_replace))
         .route("/api/sheet/print-preview", post(handle_print_preview))
+        // #3200 — the print-and-report workspace downloads a real PDF: one
+        // print area, page setup and repeated titles, rendered by the server.
+        .route("/api/sheet/print-report", post(handle_print_report))
         .route("/api/sheet/load-from-drive", post(handle_load_from_drive))
         .route(
             "/api/sheet/save",

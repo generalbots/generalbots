@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use botsheet_core::types::CellData;
 
 use super::*;
+use crate::pdf::doc::HEADER_OBJECTS;
 
 fn cell(value: &str) -> CellData {
     CellData {

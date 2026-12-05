@@ -1,9 +1,10 @@
-//! PDF object and page writer.
+//! PDF object and page writer for the whole-workbook export.
 
 use std::collections::HashMap;
 
 use botsheet_core::types::CellData;
 
+use super::doc::PdfDoc;
 use super::options::PdfOptions;
 use super::text::{cell_to_text, column_letter, parse_key, rotated_text_cmd, text_cmd};
 
@@ -28,9 +29,6 @@ const ROWS_PER_PAGE: usize = 48;
 
 const FONT_SIZE: f32 = 8.5;
 
-/// Object numbers of the three structural objects emitted before the pages.
-const HEADER_OBJECTS: u32 = 3;
-
 /// A cell extracted for rendering, sorted into row-major order.
 struct GridCell {
     row: u32,
@@ -38,11 +36,9 @@ struct GridCell {
     value: String,
 }
 
-/// Accumulates PDF objects and emits the final byte stream with a valid
-/// xref table and trailer.
+/// Accumulates the pages of a workbook and emits a valid PDF.
 pub(super) struct PdfWriter {
-    objects: Vec<Vec<u8>>,
-    page_refs: Vec<u32>,
+    doc: PdfDoc,
     page_w: f32,
     page_h: f32,
     col_width: f32,
@@ -68,8 +64,7 @@ impl PdfWriter {
         let rows_per_page = (((page_h - 2.0 * MARGIN - 18.0) / row_height).floor() as usize)
             .clamp(1, ROWS_PER_PAGE * 2);
         Self {
-            objects: Vec::new(),
-            page_refs: Vec::new(),
+            doc: PdfDoc::new(),
             page_w,
             page_h,
             col_width: COL_WIDTH * scale,
@@ -81,24 +76,7 @@ impl PdfWriter {
     }
 
     pub(super) fn page_count(&self) -> usize {
-        self.page_refs.len()
-    }
-
-    /// Pushes an object body and returns its absolute object number.
-    fn push_object(&mut self, body: &[u8]) -> u32 {
-        self.objects.push(body.to_vec());
-        (self.objects.len() as u32) + HEADER_OBJECTS
-    }
-
-    /// Pushes a content stream as a proper `<< /Length >> stream ... endstream`
-    /// object. A bare `BT ... ET` body is not a stream: readers accept the file
-    /// but render a blank page, and text extraction returns nothing (#2150
-    /// SHEET-10 step 3).
-    fn push_stream_object(&mut self, content: &[u8]) -> u32 {
-        let mut body = format!("<< /Length {} >>\nstream\n", content.len()).into_bytes();
-        body.extend_from_slice(content);
-        body.extend_from_slice(b"\nendstream");
-        self.push_object(&body)
+        self.doc.page_count()
     }
 
     /// Renders one worksheet onto as many pages as its grid needs. Rows with
@@ -189,7 +167,8 @@ impl PdfWriter {
 
         stream.push_str("ET");
         stream.push_str(&self.watermark_stream());
-        self.add_page_object(stream.as_bytes())
+        self.doc.add_page(self.page_w, self.page_h, stream.as_bytes())?;
+        Ok(())
     }
 
     /// The classification mark stamped on every page (#3198): light grey, 45°,
@@ -212,20 +191,6 @@ impl PdfWriter {
         )
     }
 
-    fn add_page_object(&mut self, stream: &[u8]) -> Result<(), String> {
-        let stream_obj = self.push_stream_object(stream);
-        let page_body = format!(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] \
-             /Resources << /Font << /F1 3 0 R >> >> /Contents {stream} 0 R >>",
-            w = self.page_w as u32,
-            h = self.page_h as u32,
-            stream = stream_obj,
-        );
-        let page_ref = self.push_object(page_body.as_bytes());
-        self.page_refs.push(page_ref);
-        Ok(())
-    }
-
     pub(super) fn add_blank_page(&mut self, sheet_name: &str) {
         let stream = format!(
             "BT\n/F1 {} Tf\n{} ET\n{}",
@@ -233,59 +198,16 @@ impl PdfWriter {
             text_cmd(MARGIN, self.page_h - MARGIN - 4.0, sheet_name),
             self.watermark_stream()
         );
-        if let Err(e) = self.add_page_object(stream.as_bytes()) {
+        if let Err(e) = self
+            .doc
+            .add_page(self.page_w, self.page_h, stream.as_bytes())
+        {
             log::warn!("blank PDF page emission failed: {e}");
         }
     }
 
-    /// Serializes the object list with the catalog, pages tree, font object,
-    /// xref table and trailer.
     pub(super) fn finish(self) -> Vec<u8> {
-        let mut out: Vec<u8> = Vec::with_capacity(4096);
-        out.extend_from_slice(b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-        let mut offsets: Vec<usize> =
-            Vec::with_capacity(self.objects.len() + HEADER_OBJECTS as usize);
-
-        let mut emit = |out: &mut Vec<u8>, body: &[u8]| -> u32 {
-            let obj_num = (offsets.len() + 1) as u32;
-            offsets.push(out.len());
-            out.extend_from_slice(format!("{obj_num} 0 obj\n").as_bytes());
-            out.extend_from_slice(body);
-            out.extend_from_slice(b"\nendobj\n");
-            obj_num
-        };
-
-        emit(&mut out, b"<< /Type /Catalog /Pages 2 0 R >>");
-        let pages_kids: Vec<String> = self.page_refs.iter().map(|p| format!("{p} 0 R")).collect();
-        let pages_body = format!(
-            "<< /Type /Pages /Kids [{}] /Count {} >>",
-            pages_kids.join(" "),
-            self.page_refs.len()
-        );
-        emit(&mut out, pages_body.as_bytes());
-        emit(
-            &mut out,
-            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
-        );
-        for body in &self.objects {
-            emit(&mut out, body);
-        }
-
-        let xref_offset = out.len();
-        out.extend_from_slice(b"xref\n");
-        out.extend_from_slice(format!("0 {}\n", offsets.len() + 1).as_bytes());
-        out.extend_from_slice(b"0000000000 65535 f \n");
-        for offset in &offsets {
-            out.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
-        }
-        out.extend_from_slice(
-            format!(
-                "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref_offset}\n%%EOF\n",
-                offsets.len() + 1
-            )
-            .as_bytes(),
-        );
-        out
+        self.doc.finish()
     }
 }
 

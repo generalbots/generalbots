@@ -12,6 +12,7 @@ mod find_replace;
 mod named_ranges;
 mod policy;
 mod protection;
+mod report;
 
 pub use array_formulas::*;
 pub use cells::*;
@@ -25,3 +26,4 @@ pub use find_replace::*;
 pub use named_ranges::*;
 pub use policy::*;
 pub use protection::*;
+pub use report::*;

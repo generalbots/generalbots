@@ -8,6 +8,50 @@ pub(super) fn text_cmd(x: f32, y: f32, text: &str) -> String {
     format!("1 0 0 1 {x:.1} {y:.1} Tm ({}) Tj\n", escape_text(text))
 }
 
+/// One positioned text run that selects its own size, so a report page can
+/// mix a title, a repeat band and body rows in one content stream (#3200).
+pub(super) fn sized_text_cmd(x: f32, y: f32, size: f32, text: &str) -> String {
+    format!(
+        "/F1 {size:.1} Tf 1 0 0 1 {x:.1} {y:.1} Tm ({}) Tj\n",
+        escape_text(text)
+    )
+}
+
+/// Like [`sized_text_cmd`], drawn with the bold base font.
+pub(super) fn bold_text_cmd(x: f32, y: f32, size: f32, text: &str) -> String {
+    format!(
+        "/F2 {size:.1} Tf 1 0 0 1 {x:.1} {y:.1} Tm ({}) Tj\n",
+        escape_text(text)
+    )
+}
+
+/// Approximate Helvetica advance width in points at `size` (0.52 em/char).
+pub(super) fn text_width(text: &str, size: f32) -> f32 {
+    text.chars().count() as f32 * size * 0.52
+}
+
+/// Clips `text` to `width` points at `size`. A clipped run ends in `..` so the
+/// reader sees the value is truncated; a run that fits is returned unchanged.
+pub(super) fn fit_text(text: &str, size: f32, width: f32) -> String {
+    if size <= 0.0 || width <= 0.0 {
+        return String::new();
+    }
+    let max_chars = (width / (size * 0.52)).floor() as usize;
+    if max_chars == 0 {
+        return String::new();
+    }
+    let count = text.chars().count();
+    if count <= max_chars {
+        return text.to_string();
+    }
+    if max_chars <= 2 {
+        return text.chars().take(max_chars).collect();
+    }
+    let mut clipped: String = text.chars().take(max_chars - 2).collect();
+    clipped.push_str("..");
+    clipped
+}
+
 /// A text run rotated 45° around its start point, used for the watermark.
 /// The `Tm` operands are the rotation matrix (unit scale), so the glyph size
 /// still comes from `Tf`.

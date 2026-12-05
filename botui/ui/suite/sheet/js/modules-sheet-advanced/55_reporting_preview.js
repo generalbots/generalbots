@@ -108,7 +108,7 @@
     container.textContent = "";
     var source = ctx || contextFromState();
     var note = C.element("p", "ss-rpt-preview-note", t("sheet-rpt-preview-note",
-      "Browser preview only - not a real PDF export; page breaks and layout are approximate."));
+      "Layout preview of the page breaks. Use Export PDF for the server-rendered file."));
     note.setAttribute("data-i18n", "sheet-rpt-preview-note");
     container.appendChild(note);
     var plan = P.paginate(source.area, source.setup);

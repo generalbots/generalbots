@@ -1,21 +1,33 @@
-//! Minimal PDF 1.4 exporter (#788).
+//! Dependency-free PDF exporters (#788, #3200).
 //!
-//! Produces a dependency-free PDF: one A4 page set per worksheet, each grid
-//! rendered as a table of Helvetica text with a repeated header row. TrueType
-//! embedding, colors and vector graphics are intentionally out of scope; the
-//! goal is a faithful, printable snapshot of the data — not a designer layout.
+//! Two entry points share one object writer (`doc`):
 //!
-//! Split by responsibility: `options` (print layout), `writer` (objects and
-//! pages), `text` (content-stream text and cell metrics) and `export` (entry
-//! points).
+//! | Entry point | What it renders |
+//! |-------------|-----------------|
+//! | [`export_pdf`] / [`export_pdf_with`] | every worksheet, whole-grid snapshot |
+//! | [`render_report`] | one print area with page setup, repeated titles, page numbers |
+//!
+//! Both produce a faithful printable snapshot of the data — not a designer
+//! layout: no TrueType embedding, no vector graphics, no color fills.
+//!
+//! Split by responsibility: `doc` (objects/xref), `options` (workbook print
+//! layout), `writer` (whole-grid pages), `report`/`report_layout`/`report_draw`
+//! (range reports) and `text` (content-stream text and metrics).
 
+mod doc;
 mod export;
 mod options;
+mod report;
+mod report_draw;
+mod report_layout;
 mod text;
 mod writer;
 
 pub use export::{export_pdf, export_pdf_with};
 pub use options::PdfOptions;
+pub use report::{
+    render_report, Paper, ReportError, ReportOptions, ReportRange, ScaleMode,
+};
 
 #[cfg(test)]
 mod tests {
