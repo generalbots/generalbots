@@ -81,6 +81,14 @@ function initCollab() {
     if (!id || id === currentDocId) return;
     var hadConnection = !!currentDocId;
     currentDocId = id;
+    // #3209 — the model and review state are server-persisted per document;
+    // follow the same document switch as the collaboration socket.
+    if (window.DocsModel && typeof window.DocsModel.syncFromServer === "function") {
+      window.DocsModel.syncFromServer(id);
+    }
+    if (window.DocsReview && typeof window.DocsReview.syncFromServer === "function") {
+      window.DocsReview.syncFromServer(id);
+    }
     if (typeof bindDocsBadge === "function") {
       try { bindDocsBadge(); } catch (e) {
         window.gbLogError ? gbLogError(e, "bindDocsBadge") : console.error("bindDocsBadge", e);

@@ -308,6 +308,9 @@
     snapshot({ kind: "signoff", prevStatus: state().signOff });
     state().signOff = status;
     persist();
+    // #3209 — the status is server-owned; the local value above is optimistic
+    // and is replaced by the server's answer (or reverted on a rejection).
+    if (typeof NS.syncSignOff === "function") NS.syncSignOff(status, "");
     return true;
   }
   NS.setSignOff = setSignOff;

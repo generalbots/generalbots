@@ -6,6 +6,9 @@
   function hydrate() {
     NS.loadState();
     NS.ensureDoc();
+    // #3209 — adopt the server copy once the active document id is known; the
+    // local state above is only the first paint.
+    NS.syncFromServer();
   }
 
   function boot() {

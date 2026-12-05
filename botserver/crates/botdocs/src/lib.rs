@@ -5,6 +5,7 @@ pub mod approval;
 #[path = "approval_tests.rs"]
 mod approval_tests;
 pub mod auth;
+pub mod collab_state;
 pub mod collaboration;
 pub mod export_isolation;
 pub mod handlers_api;
@@ -107,6 +108,24 @@ pub fn configure_docs_routes() -> Router<Arc<DocState>> {
         .route("/api/docs/:id", get(handle_docs_get_by_id))
         // #2451 — compact, tenant-scoped structured read for the Docs app.
         .route("/api/docs/:id/ast", get(handle_docs_ast))
+        // #3209 — persisted co-editing state: structured model, review state
+        // and the per-role permissions matrix, one sidecar per document.
+        .route(
+            "/api/docs/:id/collab",
+            get(collab_state::handle_get_collab),
+        )
+        .route(
+            "/api/docs/:id/model",
+            get(collab_state::handle_get_model).put(collab_state::handle_put_model),
+        )
+        .route(
+            "/api/docs/:id/review",
+            get(collab_state::handle_get_review).post(collab_state::handle_post_review),
+        )
+        .route(
+            "/api/docs/:id/permissions",
+            get(collab_state::handle_get_permissions).put(collab_state::handle_put_permissions),
+        )
         .route("/api/docs/template/blank", get(handle_template_blank))
         .route("/api/docs/template/meeting", get(handle_template_meeting))
         .route("/api/docs/template/report", get(handle_template_report))

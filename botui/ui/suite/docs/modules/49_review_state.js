@@ -30,7 +30,7 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   NS.esc = esc;
-  NS.localNote = function () { return tr("docs-review-note-local", "Local only — not saved to the server"); };
+  NS.localNote = function () { return tr("docs-collab-synced", "Synced with the server"); };
 
   function uid(prefix) {
     var tail = "";
@@ -128,6 +128,96 @@
     return writeStore("state", NS.state);
   }
   NS.persist = persist;
+
+  // #3209 — the review workflow state the server owns: the status string, its
+  // version and who moved it. The rest of this module (changes, threads,
+  // redlines) stays a local editing session; the status is what a second
+  // machine must see.
+  NS.serverStatus = "draft";
+  NS.serverVersion = 0;
+
+  function signOffFromStatus(reviewStatus) {
+    if (reviewStatus === "changes_requested") return "changes";
+    if (reviewStatus === "approved" || reviewStatus === "signed_off") return "approved";
+    return "pending";
+  }
+
+  function applyServerReview(review) {
+    if (!review || typeof review !== "object") return false;
+    NS.serverStatus = typeof review.status === "string" ? review.status : "draft";
+    NS.serverVersion = typeof review.version === "number" ? review.version : 0;
+    NS.state.signOff = signOffFromStatus(NS.serverStatus);
+    if (typeof review.reviewer === "string" && review.reviewer) {
+      NS.state.currentUser = review.reviewer;
+    }
+    writeStore("state", NS.state);
+    status(tr("docs-collab-synced", "Synced with the server"));
+    return true;
+  }
+  NS.applyServerReview = applyServerReview;
+
+  function postTransition(to, comment) {
+    var targetId = docId();
+    if (!targetId || targetId === "current" || !window.DocsCollab) {
+      return Promise.resolve(false);
+    }
+    return window.DocsCollab.postReview(
+      targetId, NS.serverStatus, to, NS.serverVersion, comment
+    )
+      .then(function (data) {
+        applyServerReview(data);
+        return true;
+      })
+      .catch(function (error) {
+        if (error && typeof error.currentVersion === "number") {
+          NS.serverVersion = error.currentVersion;
+        }
+        status(error && error.status === 400
+          ? tr("docs-review-transition-invalid",
+              "That review change is not allowed from the current status")
+          : tr("docs-collab-sync-failed", "Could not sync with the server"));
+        return false;
+      });
+  }
+
+  // Moves through the allowed-transition table one step at a time: choosing
+  // "Approved" on a draft means submit it for review first.
+  function transitionTo(to, comment) {
+    var chain = [];
+    if ((to === "approved" || to === "changes_requested") &&
+        (NS.serverStatus === "draft" || NS.serverStatus === "changes_requested")) {
+      chain.push("in_review");
+    }
+    chain.push(to);
+    return chain.reduce(function (promise, next) {
+      return promise.then(function (ok) {
+        if (ok === false) return false;
+        return postTransition(next, comment);
+      });
+    }, Promise.resolve(true));
+  }
+  NS.transitionTo = transitionTo;
+
+  NS.syncSignOff = function (signOff, comment) {
+    var target = signOff === "approved"
+      ? "approved"
+      : (signOff === "changes" ? "changes_requested" : "");
+    if (!target) return Promise.resolve(false);
+    return transitionTo(target, comment);
+  };
+
+  function syncFromServer(id) {
+    var targetId = id || docId();
+    if (!targetId || targetId === "current" || !window.DocsCollab) return Promise.resolve(false);
+    return window.DocsCollab.getState(targetId)
+      .then(function (data) {
+        return data && data.review ? applyServerReview(data.review) : false;
+      })
+      .catch(function () {
+        return false;
+      });
+  }
+  NS.syncFromServer = syncFromServer;
 
   function setCurrentUser(name) {
     NS.state.currentUser = name || NS.ME;

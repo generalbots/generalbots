@@ -1,6 +1,8 @@
 # Docs structured document model (#2423) — ja frontend catalog. Identical key sets in all 10 locales.
 
 docs-model-note-local = ローカルのみ — サーバーには保存されません
+docs-collab-synced = サーバーと同期済み
+docs-collab-sync-failed = サーバーと同期できませんでした
 docs-model-title = 構造化ドキュメントモデル
 docs-model-close = 閉じる
 docs-model-open = ドキュメントモデル検査ツール

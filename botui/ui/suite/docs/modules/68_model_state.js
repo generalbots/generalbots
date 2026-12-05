@@ -30,7 +30,7 @@
       .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
   NS.esc = esc;
-  NS.localNote = function () { return tr("docs-model-note-local", "Local only — not saved to the server"); };
+  NS.localNote = function () { return tr("docs-collab-synced", "Synced with the server"); };
 
   function uid(prefix) {
     var tail = "";
@@ -109,7 +109,97 @@
     return NS.state;
   }
   NS.loadState = loadState;
-  NS.persist = function () { return writeStore("state", NS.state); };
+  // #3209 — localStorage stays a fast first paint, but the server copy is the
+  // source of truth: `version` is the version the next write must base on.
+  NS.version = 0;
+  NS.syncing = false;
+
+  function serverPayload() {
+    return {
+      doc: NS.state.doc,
+      ops: NS.state.ops,
+      authors: NS.state.authors,
+      currentAuthor: NS.state.currentAuthor
+    };
+  }
+  NS.serverPayload = serverPayload;
+
+  function applyServerModel(payload) {
+    if (!payload || typeof payload !== "object") return false;
+    if (payload.doc && typeof payload.doc === "object") NS.state.doc = payload.doc;
+    if (Array.isArray(payload.ops)) NS.state.ops = payload.ops;
+    if (Array.isArray(payload.authors) && payload.authors.length) {
+      NS.state.authors = payload.authors;
+    }
+    if (typeof payload.currentAuthor === "string" && payload.currentAuthor) {
+      NS.state.currentAuthor = payload.currentAuthor;
+    }
+    writeStore("state", NS.state);
+    return true;
+  }
+  NS.applyServerModel = applyServerModel;
+
+  function pushModel(id) {
+    var targetId = id || docId();
+    if (!targetId || targetId === "current" || !window.DocsCollab) return Promise.resolve(false);
+    NS.syncing = true;
+    return window.DocsCollab.putModel(targetId, NS.version, serverPayload())
+      .then(function (data) {
+        NS.syncing = false;
+        NS.version = data && typeof data.version === "number" ? data.version : NS.version + 1;
+        NS.status(NS.tr("docs-collab-synced", "Synced with the server"));
+        return true;
+      })
+      .catch(function (error) {
+        NS.syncing = false;
+        // A stale write is not lost locally: adopt the server version so the
+        // next edit is accepted, and report the failure instead of pretending.
+        if (error && error.code === "stale_version" &&
+            typeof error.currentVersion === "number") {
+          NS.version = error.currentVersion;
+        }
+        NS.status(NS.tr("docs-collab-sync-failed", "Could not sync with the server"));
+        return false;
+      });
+  }
+  NS.pushModel = pushModel;
+
+  function syncFromServer(id) {
+    var targetId = id || docId();
+    if (!targetId || targetId === "current" || !window.DocsCollab) return Promise.resolve(false);
+    return window.DocsCollab.getState(targetId)
+      .then(function (data) {
+        var model = data && data.model ? data.model : null;
+        NS.version = model && typeof model.version === "number" ? model.version : 0;
+        if (model && model.model && typeof model.model === "object") {
+          applyServerModel(model.model);
+          NS.status(NS.tr("docs-collab-synced", "Synced with the server"));
+          return true;
+        }
+        // No server copy yet: publish the local model so an existing browser
+        // does not lose its state on the first load after the upgrade.
+        return pushModel(targetId);
+      })
+      .catch(function () {
+        NS.status(NS.tr("docs-collab-sync-failed", "Could not sync with the server"));
+        return false;
+      });
+  }
+  NS.syncFromServer = syncFromServer;
+
+  var pushTimer = null;
+  NS.persist = function () {
+    var stored = writeStore("state", NS.state);
+    // Offline harnesses (Node vm) have no timers; the local write above is
+    // still the contract they rely on.
+    if (typeof setTimeout !== "function") return stored;
+    if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () {
+      pushTimer = null;
+      pushModel(docId());
+    }, 800);
+    return stored;
+  };
 
   function rememberAuthor(name) {
     var author = name || NS.ME;

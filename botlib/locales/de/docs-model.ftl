@@ -1,6 +1,8 @@
 # Docs structured document model (#2423) — de frontend catalog. Identical key sets in all 10 locales.
 
 docs-model-note-local = Nur lokal — nicht auf dem Server gespeichert
+docs-collab-synced = Mit dem Server synchronisiert
+docs-collab-sync-failed = Synchronisierung mit dem Server fehlgeschlagen
 docs-model-title = Strukturiertes Dokumentmodell
 docs-model-close = Schließen
 docs-model-open = Inspektor für Dokumentmodelle

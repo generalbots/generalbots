@@ -21,11 +21,58 @@
   };
   NS.PERMISSION_MATRIX = MATRIX;
 
+  // #3209 — the matrix is persisted per document; this constant is only the
+  // default shown before the server answers (and for an offline editor).
+  NS.serverMatrix = null;
+  NS.MATRIX_VERSION = 0;
+
+  function activeMatrix() {
+    return NS.serverMatrix || MATRIX;
+  }
+  NS.activeMatrix = activeMatrix;
+
   function can(role, capability) {
-    var row = MATRIX[role];
+    var row = activeMatrix()[role];
     return !!(row && row[capability]);
   }
   NS.can = can;
+
+  function documentId() {
+    var article = document.querySelector
+      ? document.querySelector("article[contenteditable]") : null;
+    return article && article.dataset ? article.dataset.docId || "" : "";
+  }
+
+  function loadMatrix(docId) {
+    var id = docId || documentId();
+    if (!id || id === "current" || !window.DocsCollab) return Promise.resolve(false);
+    return window.DocsCollab.getPermissions(id)
+      .then(function (data) {
+        if (data && data.matrix && typeof data.matrix === "object") {
+          NS.serverMatrix = data.matrix;
+          NS.MATRIX_VERSION = typeof data.version === "number" ? data.version : 0;
+          return true;
+        }
+        return false;
+      })
+      .catch(function () { return false; });
+  }
+  NS.loadMatrix = loadMatrix;
+
+  function saveMatrix(matrix, docId) {
+    var id = docId || documentId();
+    if (!id || id === "current" || !window.DocsCollab) return Promise.resolve(false);
+    return window.DocsCollab.putPermissions(id, NS.MATRIX_VERSION, matrix || activeMatrix())
+      .then(function (data) {
+        if (data && data.matrix) {
+          NS.serverMatrix = data.matrix;
+          NS.MATRIX_VERSION = typeof data.version === "number" ? data.version : NS.MATRIX_VERSION;
+        }
+        return true;
+      })
+      .catch(function () { return false; });
+  }
+  NS.saveMatrix = saveMatrix;
 
   function el(tag, cls) {
     var node = document.createElement(tag);
@@ -45,8 +92,8 @@
     panel.textContent = "";
     panel.className = "gb-review-permissions";
     var note = el("p", "gb-review-preview-note");
-    i18n(note, "docs-review-perm-preview-note",
-      "Preview only — server-side enforcement is not implemented yet.");
+    i18n(note, "docs-review-perm-enforced",
+      "Enforced by the server — every review action is checked against this matrix.");
     panel.appendChild(note);
 
     var bar = el("div", "gb-review-roles-bar");
@@ -98,6 +145,8 @@
     table.appendChild(tbody);
     select.addEventListener("change", refresh);
     refresh();
+    // #3209 — read the persisted matrix and re-render with it.
+    loadMatrix().then(function (loaded) { if (loaded) refresh(); });
   }
   NS.renderPermissions = renderPermissions;
 

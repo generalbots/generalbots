@@ -331,7 +331,15 @@ pub async fn delete_document_from_drive(
 ) -> Result<(), String> {
     let base_path = get_user_docs_path(user_identifier);
 
-    for ext in &[".html", ".docx", ".docx.source.json", ".meta.json"] {
+    for ext in &[
+        ".html",
+        ".docx",
+        ".docx.source.json",
+        ".meta.json",
+        // #3209 — the co-editing sidecar goes with the document; leaving it
+        // behind would hand a future document with a reused id stale state.
+        ".collab.json",
+    ] {
         let path = format!("{base_path}/{doc_id}{ext}");
         if let Err(e) = state.drive.delete_object(&state.bucket_name, &path).await {
             log::warn!("Docs delete: failed to remove {path} from drive: {e}");

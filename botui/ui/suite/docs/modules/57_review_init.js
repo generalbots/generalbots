@@ -7,6 +7,7 @@
 
   function hydrate() {
     NS.loadState();
+    NS.syncFromServer();
     NS.applyModeClass(NS.getArticle());
     NS.renderMarkup();
     var suggest = byId("docsReviewSuggestBtn");
