@@ -26,6 +26,8 @@ graph LR
   okr_key_results -.->|branch_id| branches
   okr_key_results -->|objective_id| okr_objectives
   okr_key_results -->|org_id| organizations
+  okr_objective_grades -->|branch_id| branches
+  okr_objective_grades -->|objective_id| okr_objectives
   okr_objectives -.->|branch_id| branches
   okr_objectives -->|org_id| organizations
   okr_objectives -.->|parent_id| okr_objectives
@@ -54,6 +56,8 @@ graph LR
 | `okr_key_results` | `branch_id` | `branches` | yes | joinable! |
 | `okr_key_results` | `objective_id` | `okr_objectives` | no | joinable! |
 | `okr_key_results` | `org_id` | `organizations` | no | migrations |
+| `okr_objective_grades` | `branch_id` | `branches` | no | joinable! |
+| `okr_objective_grades` | `objective_id` | `okr_objectives` | no | joinable! |
 | `okr_objectives` | `branch_id` | `branches` | yes | joinable! |
 | `okr_objectives` | `org_id` | `organizations` | no | migrations |
 | `okr_objectives` | `parent_id` | `okr_objectives` | yes | migrations |

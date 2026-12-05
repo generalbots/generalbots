@@ -2,7 +2,7 @@
 
 # API / external-drives
 
-29 routes in the `external-drives` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+43 routes in the `external-drives` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -33,6 +33,20 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/external-drives/onedrive/shared` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_onedrive.rs` |
 | POST | `/api/external-drives/onedrive/shared` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_onedrive.rs` |
 | POST | `/api/external-drives/settings` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
+| GET | `/api/external-drives/sharepoint/browse` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| POST | `/api/external-drives/sharepoint/browse` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| GET | `/api/external-drives/sharepoint/columns` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| POST | `/api/external-drives/sharepoint/columns` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| POST | `/api/external-drives/sharepoint/export` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint_transfers.rs` |
+| POST | `/api/external-drives/sharepoint/import` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint_transfers.rs` |
+| GET | `/api/external-drives/sharepoint/items` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| POST | `/api/external-drives/sharepoint/items` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| GET | `/api/external-drives/sharepoint/libraries` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| GET | `/api/external-drives/sharepoint/lists` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| POST | `/api/external-drives/sharepoint/lists` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| GET | `/api/external-drives/sharepoint/reconnect` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| POST | `/api/external-drives/sharepoint/reconnect` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
+| GET | `/api/external-drives/sharepoint/sites` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_sharepoint.rs` |
 | POST | `/api/external-drives/sync` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 | GET | `/api/external-drives/transfers` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |
 | GET | `/api/external-drives/transfers/:param` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |

@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **4522**
+- method/path pairs parsed from route literals: **4540**
 - catalog entries: **834**
-- merged routes: **4577**
+- merged routes: **4595**
 - catalog-only (no route literal found): **55**
-- route-only (no catalog summary): **3743**
+- route-only (no catalog summary): **3761**
 - families: **199**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
@@ -89,11 +89,11 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `email` | 74 | [api-email](./api-email.md) |
 | `erp` | 22 | [api-erp](./api-erp.md) |
 | `events` | 19 | [api-events](./api-events.md) |
-| `external-drives` | 29 | [api-external-drives](./api-external-drives.md) |
+| `external-drives` | 43 | [api-external-drives](./api-external-drives.md) |
 | `files` | 65 | [api-files](./api-files.md) |
 | `fraud` | 26 | [api-fraud](./api-fraud.md) |
 | `git` | 17 | [api-git](./api-git.md) |
-| `goals` | 83 | [api-goals](./api-goals.md) |
+| `goals` | 87 | [api-goals](./api-goals.md) |
 | `groups` | 49 | [api-groups](./api-groups.md) |
 | `handoff` | 15 | [api-handoff](./api-handoff.md) |
 | `hr` | 23 | [api-hr](./api-hr.md) |

@@ -2,7 +2,7 @@
 
 # Database Tables
 
-All **309** tables declared in `botschema` are documented in the
+All **310** tables declared in `botschema` are documented in the
 [generated schema reference](./schema/index.md); this page is only its index.
 Regenerate with `python3 scripts/gen_schema_reference.py`.
 
@@ -197,6 +197,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `okr_checkins` | `goals` | 13 | 6.9.17-goal-run-real-work | [goals](./schema/goals.md) |
 | `okr_comments` | `goals` | 11 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
 | `okr_key_results` | `goals` | 19 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
+| `okr_objective_grades` | `goals` | 17 | 6.9.22-objective-grades | [goals](./schema/goals.md) |
 | `okr_objectives` | `goals` | 18 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
 | `okr_templates` | `goals` | 14 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
 | `org_api_keys` | `agents` | 9 | 6.5.83-org-api-keys | [agents](./schema/agents.md) |

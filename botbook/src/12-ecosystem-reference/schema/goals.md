@@ -13,6 +13,7 @@ Part of the [generated database reference](./index.md).
 - [okr_checkins](#okr_checkins)
 - [okr_comments](#okr_comments)
 - [okr_key_results](#okr_key_results)
+- [okr_objective_grades](#okr_objective_grades)
 - [okr_objectives](#okr_objectives)
 - [okr_templates](#okr_templates)
 
@@ -194,6 +195,35 @@ Indexes: `idx_okr_alerts_branch_state(branch_id, state, created_at DESC)`, `idx_
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+
+### okr_objective_grades
+
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.22-objective-grades`
+- Rust source: `botschema/src/goals.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| objective_id | UUID | no | — | PK, FK | okr_objectives.id |
+| period | VARCHAR(50) | no | — | PK | — |
+| org_id | UUID | no | — | — | — |
+| bot_id | UUID | no | '00000000-0000-0000-0000-000000000000' | — | — |
+| branch_id | UUID | no | '00000000-0000-0000-0000-000000000000' | — | — |
+| score_override | numeric | yes | — | — | — |
+| override_reason | TEXT | yes | — | — | — |
+| override_by | UUID | yes | — | — | — |
+| override_at | TIMESTAMPTZ | yes | — | — | — |
+| status_override | VARCHAR(50) | yes | — | — | — |
+| status_reason | TEXT | yes | — | — | — |
+| status_by | UUID | yes | — | — | — |
+| status_at | TIMESTAMPTZ | yes | — | — | — |
+| pinned_grade | numeric | yes | — | — | — |
+| pinned_at | TIMESTAMPTZ | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_okr_objective_grades_branch(branch_id)`
+
+Drift: not found in migrations: `pinned_grade`, `score_override`
 
 ### okr_objectives
 
