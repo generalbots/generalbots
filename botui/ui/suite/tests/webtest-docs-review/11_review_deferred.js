@@ -194,30 +194,31 @@ var S_COMMENTS = "docs/modules/52_review_comments.js";
 var S_COMPARE = "docs/modules/53_review_compare.js";
 var S_PERMS = "docs/modules/55_review_permissions.js";
 
-test("STATIC #2425: local-only review slice performs no server/export round-trip", function () {
+test("STATIC #3209: review state is server-persisted through the collab API", function () {
   [S_STATE, S_MODEL, S_COMPARE].forEach(function (file) {
     var src = readFile(file);
-    assert(src.indexOf("fetch(") < 0, file + " must not call fetch");
+    assert(src.indexOf("fetch(") < 0, file + " must not call fetch directly");
     assert(src.indexOf("XMLHttpRequest") < 0, file + " must not call XHR");
   });
-  assert(readFile(S_STATE).indexOf("Local only") >= 0,
-    "49 labels the surface as local-only so reviewers are not misled");
+  var state = readFile(S_STATE);
+  assert(state.indexOf("DocsCollab.postReview") >= 0,
+    "49 submits review transitions through the collab API");
+  assert(state.indexOf("docs-collab-synced") >= 0,
+    "49 reports server sync instead of a local-only label");
+  assert(state.indexOf("Local only") < 0,
+    "the local-only label is gone now that review state is persisted");
 });
 
-test("STATIC #2425: permission enforcement and DOCX/PDF/notification work is deferred", function () {
+test("STATIC #3209/#2425: permissions are server-enforced and DOCX export work is deferred", function () {
   var perms = readFile(S_PERMS);
-  assert(perms.indexOf("server-side enforcement") >= 0,
-    "permissions dialog states server enforcement is not implemented yet");
-  assert(perms.indexOf("fetch(") < 0, "permissions preview does not call the server");
-  var comments = readFile(S_COMMENTS);
-  assert(comments.indexOf("no notification is sent") >= 0,
-    "comment module states @mention notifications are deferred");
+  assert(perms.indexOf("docs-review-perm-enforced") >= 0,
+    "permissions dialog states that the server enforces the matrix");
+  assert(perms.indexOf("DocsCollab.getPermissions") >= 0,
+    "permissions panel reads the persisted matrix through the collab API");
+  assert(perms.indexOf("fetch(") < 0, "permissions panel never calls fetch directly");
   var model = readFile(S_MODEL);
   assert(model.indexOf("w:ins") < 0 && model.indexOf("w:del") < 0,
     "DOCX w:ins/w:del persistence is deferred, not claimed");
-  var compare = readFile(S_COMPARE);
-  assert(compare.indexOf("deferred") >= 0, "compare module labels DOCX/PDF export as deferred");
-  assert(compare.indexOf("colour-coded") >= 0, "colour-coded author PDF is documented as deferred");
 });
 
 test("STATIC #2425: reply composer is a focus-trapped dialog, never native prompt()", function () {

@@ -46,10 +46,13 @@ pub async fn get_thread(
         // Opening a conversation reads it: the same choice the actions make —
         // the whole conversation, never a single message.
         match conversation {
-            Some((mut summary, messages)) => {
+            Some((mut summary, mut messages)) => {
                 if summary.is_unread() {
                     mark_conversation_read(&pool, &summary)?;
                     summary.unread_count = 0;
+                    for message in &mut messages {
+                        message.is_read = true;
+                    }
                 }
                 Ok((styles, Some((summary, messages))))
             }
