@@ -43,6 +43,10 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("tickets");
         var el = document.querySelector('.ticket-item[data-id="' + ticketId + '"]');
         if (el) el.classList.add("selected");
         htmx.ajax("GET", "/api/ui/tickets/" + ticketId, "#ticket-detail");
+        // #3219 — the Related panel mounts on the same detail surface.
+        document.dispatchEvent(new CustomEvent("ticket:opened", {
+            detail: { id: ticketId }
+        }));
     };
 
     window.changeTicketStatus = function (ticketId, newStatus) {

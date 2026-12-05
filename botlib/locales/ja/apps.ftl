@@ -1311,3 +1311,9 @@ calendar-yearly = 毎年
 label-color = 色
 goals-check-in-saved = チェックインを保存しました。
 goals-check-in-failed = チェックインを保存できませんでした
+
+# #3219 — cross-app entity links: the shared Related panel.
+links-related-title = 関連
+links-related-empty = まだ関連付けられていません。
+links-related-items = 件の関連レコード
+links-open-failed = このリンクを開けませんでした。

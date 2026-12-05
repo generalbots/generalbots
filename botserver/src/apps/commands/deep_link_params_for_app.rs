@@ -90,6 +90,8 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     cmd("project", "project.tasks.list", "List project tasks", "List project phases, tasks and deliverables.", &[("project_id", "optional project")], Some("app://project?project_id={project_id?}"), false),
     cmd("plan", "plan.okrs.list", "List OKRs", "List strategic objectives and key results.", &[], None, false),
     cmd("goals", "goals.okrs.list", "List goals", "List objectives and key results with progress.", &[], Some("app://goals?okr_id={okr_id?}"), false),
+    // #3219 — "what is related to X?" answers from the one entity-link resolver.
+    cmd("goals", "goals.links.related", "Related records", "List the records related to a goal (or any entity link): pass a gb:// link such as gb://goal/<uuid>.", &[("subject", "entity link, e.g. gb://goal/<uuid>")], None, false),
     cmd("minutes", "minutes.list", "List minutes", "List meeting minutes and action items.", &[], Some("app://minutes?minutes_id={minutes_id?}"), false),
     cmd("timeclock", "timeclock.entries", "List time entries", "List time tracking and attendance entries.", &[], Some("app://timeclock?entry_id={entry_id?}"), false),
     cmd("templates", "templates.list", "List templates", "List reusable document and app templates.", &[], Some("app://templates?template_id={template_id?}"), false),
@@ -100,6 +102,7 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     cmd("notepad", "notepad.open", "Open notepad", "Open the plain text notepad.", &[], Some("app://notepad"), false),
     // ——— Business ———
     cmd("crm", "crm.people.list", "List people", "List CRM people/contacts and their pipeline stage.", &[], Some("app://crm?person_id={person_id?}"), false),
+    cmd("crm", "crm.links.related", "Related records", "List the records related to a CRM contact, deal, lead or account: pass a gb:// link such as gb://contact/<uuid>.", &[("subject", "entity link, e.g. gb://contact/<uuid>")], None, false),
     cmd("crm", "crm.people.search", "Search people", "Search people by name and return a deep link to the matched record.", &[("query", "name to search")], Some("app://crm?person_id={person_id?}"), false),
     cmd("crm", "crm.pipeline.forecast", "Sales forecast", "Report the weighted pipeline forecast and funnel conversion rates for the coming months.", &[("periods", "optional number of months ahead (default 3)")], Some("app://crm"), false),
     cmd("crm", "crm.leads.create", "Create lead", "Capture a new lead with contact data and value (creates/links contact and account).", &[("title", "short lead title"), ("first_name", "prospect first name"), ("last_name", "prospect last name"), ("email", "prospect email"), ("company", "prospect company"), ("value", "estimated value"), ("currency", "currency code, default USD")], None, false),

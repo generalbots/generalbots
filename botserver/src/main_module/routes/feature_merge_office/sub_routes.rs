@@ -101,6 +101,10 @@ pub(super) async fn merge_office_sub_routes(
         crate::main_module::routes::unified_search::configure_unified_search_routes()
             .with_state(app_state.clone()),
     );
+    // #3219 — one entity-link resolver and one Related panel for every app.
+    *sub_router = sub_router.clone().merge(
+        crate::apps::links::configure_links_routes().with_state(app_state.clone()),
+    );
     #[cfg(feature = "tasks")]
     {
         *sub_router = sub_router

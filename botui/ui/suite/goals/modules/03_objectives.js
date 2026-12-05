@@ -71,6 +71,10 @@
     renderObjectives();
     renderObjectiveDetails(objective);
     openGoalsPanel();
+    // #3219 — the shared Related panel mounts on the selected objective.
+    document.dispatchEvent(new CustomEvent("goal:opened", {
+      detail: { id: objectiveId },
+    }));
   }
 
   function renderObjectiveDetails(objective) {

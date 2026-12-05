@@ -1312,3 +1312,9 @@ calendar-yearly = Anual
 label-color = Cor
 goals-check-in-saved = Check-in salvo.
 goals-check-in-failed = Não foi possível salvar o check-in
+
+# #3219 — cross-app entity links: the shared Related panel.
+links-related-title = Relacionado
+links-related-empty = Nada vinculado ainda.
+links-related-items = registros vinculados
+links-open-failed = Não foi possível abrir esse link.

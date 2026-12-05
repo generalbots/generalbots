@@ -1314,3 +1314,9 @@ label-color = 색상
 notes-board = 메모 보드
 goals-check-in-saved = 체크인을 저장했습니다.
 goals-check-in-failed = 체크인을 저장하지 못했습니다
+
+# #3219 — cross-app entity links: the shared Related panel.
+links-related-title = 관련
+links-related-empty = 아직 연결된 항목이 없습니다.
+links-related-items = 개의 관련 레코드
+links-open-failed = 링크를 열 수 없습니다.
