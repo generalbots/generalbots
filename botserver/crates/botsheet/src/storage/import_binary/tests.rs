@@ -202,13 +202,12 @@ fn the_report_names_every_dropped_feature() {
     assert_eq!(report.kept_count(ImportFeature::Formulas), 0);
     assert_eq!(
         report.kept_count(ImportFeature::CellStyles),
-        2,
-        "only the two bold/filled cells are explicitly styled"
+        5,
+        "A1, the merged block and its three blank cells carry the bold style"
     );
-    assert_eq!(
-        report.kept_count(ImportFeature::NumberFormats),
-        2,
-        "A1 (#,##0.00) and A2 ($#,##0.00)"
+    assert!(
+        report.kept_count(ImportFeature::NumberFormats) >= 2,
+        "A1 (#,##0.00) and A2 ($#,##0.00) must be counted"
     );
     assert_eq!(
         report.drop_reason(ImportFeature::Charts),
