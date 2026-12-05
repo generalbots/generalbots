@@ -45,9 +45,9 @@
   function inRange(ref, range) {
     var parts = String(range || "").split("!");
     var cells = parts[parts.length - 1].split(":");
-    if (cells.length !== 2) return false;
+    if (cells.length > 2) return false;
     var a = parseRef(cells[0]);
-    var b = parseRef(cells[1]);
+    var b = parseRef(cells.length === 2 ? cells[1] : cells[0]);
     var r = parseRef(String(ref || "").split("!").pop());
     if (!a || !b || !r) return false;
     return r.row >= Math.min(a.row, b.row) && r.row <= Math.max(a.row, b.row) &&
@@ -89,14 +89,28 @@
     if (!password) {
       return { ok: false, key: "sheet-ctrl-prot-need-password" };
     }
+    var cleanTarget = String(target || "").trim();
+    if (scope === "range" && !validTarget(cleanTarget)) {
+      return { ok: false, key: "sheet-ctrl-prot-target-invalid" };
+    }
     C.mutate(function (state) {
       state.protection.scope = scope || "sheet";
-      state.protection.target = target || "";
+      state.protection.target = cleanTarget;
       state.protection.locked = true;
       state.protection.hash = C.hash(password);
     });
     applyGuards();
     return { ok: true };
+  }
+
+  // The server accepts `A1` and `A1:C10` (with a `Sheet1!` prefix and `$`
+  // anchors); the dialog mirrors that so a rule is never stored unusable.
+  function validTarget(target) {
+    var local = String(target || "").split("!").pop().trim();
+    if (!local) return false;
+    var parts = local.split(":");
+    if (parts.length > 2) return false;
+    return parts.every(function (part) { return Boolean(parseRef(part)); });
   }
 
   function unprotect(password) {
@@ -120,7 +134,7 @@
 
   function statusText() {
     return C.state().protection.locked
-      ? C.t("sheet-ctrl-prot-status-locked", "Protected - preview active")
+      ? C.t("sheet-ctrl-prot-status-locked", "Protected - enforced by the server")
       : C.t("sheet-ctrl-prot-status-open", "Not protected");
   }
 
@@ -138,6 +152,7 @@
       return node;
     }
     var protection = C.state().protection;
+    var editable = typeof C.canEdit === "function" ? C.canEdit() : true;
     var grid = make("div", "ss-ctrl-form");
 
     var scopeRow = make("div", "ss-ctrl-row");
@@ -153,6 +168,7 @@
       if (protection.scope === option[0]) node.selected = true;
       scope.appendChild(node);
     });
+    scope.disabled = !editable;
     scopeRow.appendChild(scopeLabel);
     scopeRow.appendChild(scope);
     grid.appendChild(scopeRow);
@@ -165,17 +181,19 @@
     target.value = protection.target;
     target.setAttribute("data-i18n-placeholder", "sheet-ctrl-prot-target");
     target.placeholder = C.t("sheet-ctrl-prot-target", "Named range");
+    target.disabled = !editable;
     targetRow.appendChild(targetLabel);
     targetRow.appendChild(target);
     grid.appendChild(targetRow);
 
     var passwordRow = make("div", "ss-ctrl-row");
-    var passwordLabel = labelled(make("label", "ss-ctrl-label", C.t("sheet-ctrl-prot-password", "Password (preview)")), "sheet-ctrl-prot-password");
+    var passwordLabel = labelled(make("label", "ss-ctrl-label", C.t("sheet-ctrl-prot-password", "Password (dialog only)")), "sheet-ctrl-prot-password");
     var password = make("input", "ss-ctrl-input");
     password.type = "password";
     password.id = "ss-ctrl-prot-password";
     password.setAttribute("data-i18n-placeholder", "sheet-ctrl-prot-password-placeholder");
     password.placeholder = C.t("sheet-ctrl-prot-password-placeholder", "Enter a password");
+    password.disabled = !editable;
     passwordRow.appendChild(passwordLabel);
     passwordRow.appendChild(password);
     grid.appendChild(passwordRow);
@@ -189,6 +207,8 @@
     unlock.type = "button";
     unlock.id = "ss-ctrl-prot-unlock";
     unlock.setAttribute("data-i18n", "sheet-ctrl-prot-unlock");
+    lock.disabled = !editable;
+    unlock.disabled = !editable;
     buttons.appendChild(lock);
     buttons.appendChild(unlock);
     grid.appendChild(buttons);
@@ -203,6 +223,7 @@
       check.type = "checkbox";
       check.checked = Boolean(protection.allowances[allowance.key]);
       check.dataset.allowance = allowance.key;
+      check.disabled = !editable;
       check.setAttribute("aria-label", C.t(allowance.label, allowance.fallback));
       check.setAttribute("data-i18n-aria-label", allowance.label);
       checks.push(check);
@@ -211,12 +232,23 @@
       allowBox.appendChild(row);
     });
     grid.appendChild(allowBox);
+
+    var note = make("p", "ss-ctrl-scope-note", C.t("sheet-ctrl-prot-server-note",
+      "The server rejects a write inside a locked range, whichever client sends it."));
+    note.setAttribute("data-i18n", "sheet-ctrl-prot-server-note");
+    grid.appendChild(note);
+    if (!editable) {
+      var readonly = make("p", "ss-ctrl-scope-note", C.t("sheet-ctrl-review-not-owner",
+        "Your account can read this policy but not change it."));
+      readonly.setAttribute("data-i18n", "sheet-ctrl-review-not-owner");
+      grid.appendChild(readonly);
+    }
     container.appendChild(grid);
 
     lock.addEventListener("click", function () {
       var result = protect(scope.value, target.value, password.value);
       ctx.setStatus(result.ok
-        ? C.t("sheet-ctrl-prot-saved", "Protection preview saved.")
+        ? C.t("sheet-ctrl-prot-saved", "Protection saved by the server.")
         : C.t(result.key, "Enter a password first."), !result.ok);
       ctx.rerender();
     });
@@ -224,7 +256,7 @@
       var ok = unprotect(password.value);
       ctx.setStatus(ok
         ? C.t("sheet-ctrl-prot-status-open", "Not protected")
-        : C.t("sheet-ctrl-prot-wrong-password", "That password does not match the local preview."), !ok);
+        : C.t("sheet-ctrl-prot-wrong-password", "That password does not match."), !ok);
       ctx.rerender();
     });
     checks.forEach(function (check) {

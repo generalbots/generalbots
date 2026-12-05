@@ -1,10 +1,7 @@
 //! Export and import handlers (split from [`super::crud`]).
 
 use crate::auth::{resolve_user_id, SheetUser};
-use crate::export::{
-    export_to_csv, export_to_html, export_to_json, export_to_markdown, export_to_ods,
-    export_to_pdf_data, export_to_pdf_data_with,
-};
+use crate::export::export_to_pdf_data_with;
 use crate::handlers::admission::{admit, sheet_payload_bytes};
 use crate::state::{save_sheet_to_drive, SheetState};
 use crate::storage::import::import_spreadsheet_bytes;
@@ -22,17 +19,6 @@ use botsecurity_core::upload_policy::{self, UploadClass};
 use std::sync::Arc;
 
 use super::import_hardening::audit_hostile_upload;
-
-/// Uniform content-type headers for the download arms; the xlsx arm adds its
-/// fidelity marker on top (an array literal and a `HeaderMap` do not unify).
-fn content_headers(content_type: &'static str) -> axum::http::HeaderMap {
-    let mut headers = axum::http::HeaderMap::new();
-    headers.insert(
-        axum::http::header::CONTENT_TYPE,
-        axum::http::HeaderValue::from_static(content_type),
-    );
-    headers
-}
 
 pub async fn handle_export_sheet(
     State(state): State<Arc<SheetState>>,
@@ -58,6 +44,7 @@ async fn export_sheet_inner(
     Json(req): Json<ExportRequest>,
 ) -> Result<(axum::http::HeaderMap, Vec<u8>), (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
+    let user_name = crate::auth::resolve_user_name(user.as_deref())?;
 
     let session = state
         .sessions
@@ -69,6 +56,21 @@ async fn export_sheet_inner(
                 Json(serde_json::json!({ "error": e })),
             )
         })?;
+    // #3197 — classification, watermark and audit-on-export are enforced here,
+    // before a single byte is produced. `current` resolves to the real workbook
+    // id because the policy is stored per workbook.
+    let (sheet_id, watermark) = {
+        let sheet = session.sheet.read().await;
+        (sheet.id.clone(), super::policy::export_watermark(&sheet.id))
+    };
+    if let Some(error) = super::policy::deny_export(&sheet_id, &req.format) {
+        return Err(error);
+    }
+    if super::policy::audits_exports(&sheet_id) {
+        super::policy::record_export(&sheet_id, &user_name, &req.format)?;
+        super::policy::persist_policy(&state, &user_id, &session).await?;
+    }
+
     let sheet = session.sheet.read().await.clone();
     // #2530 — bound the peak heap of the export that follows; RAII releases it.
     let permit = admit(
@@ -79,89 +81,17 @@ async fn export_sheet_inner(
     .await?;
     log::debug!("sheet export admitted: class={}", permit.class().as_str());
 
-    match req.format.as_str() {
-        "csv" => {
-            let csv = export_to_csv(&sheet);
-            Ok((content_headers("text/csv"), csv.into_bytes()))
+    // #3197 — the workbook policy decides *whether* the export happens; the
+    // renderer only turns the model into bytes.
+    let (mut headers, body) = super::export_render::render_export(&sheet, &req)?;
+    if let Some(watermark) = watermark.as_deref() {
+        if let Ok(value) = axum::http::HeaderValue::from_str(watermark) {
+            headers.insert("x-gb-sheet-watermark", value);
         }
-        "xlsx" => {
-            // #2043 — export takes the same route as save-back: patch the
-            // retained package when one exists so charts, comments,
-            // conditional formats and images survive; rebuild only when there
-            // is nothing to patch, and label the result so the loss is never
-            // silent.
-            let produced = crate::storage::produce_xlsx(&sheet).map_err(|e| {
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::export_import", None)})),
-                )
-            })?;
-            if let Some(reason) = produced.plan.regenerate_reason() {
-                log::warn!(
-                    "sheet export regenerated from the model: {}",
-                    reason.description()
-                );
-            }
-            let mut headers = content_headers(
-                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            );
-            headers.insert(
-                "x-gb-xlsx-fidelity",
-                axum::http::HeaderValue::from_static(produced.plan.as_str()),
-            );
-            headers.insert(
-                "x-gb-xlsx-fidelity-reason",
-                axum::http::HeaderValue::from_static(
-                    produced
-                        .plan
-                        .regenerate_reason()
-                        .map(crate::storage::RegenerateReason::as_str)
-                        .unwrap_or("none"),
-                ),
-            );
-            return Ok((headers, produced.bytes));
-        }
-        "json" => {
-            let json = export_to_json(&sheet);
-            Ok((content_headers("application/json"), json.into_bytes()))
-        }
-        "html" => {
-            let html = export_to_html(&sheet);
-            Ok((content_headers("text/html"), html.into_bytes()))
-        }
-        "ods" => {
-            let ods = export_to_ods(&sheet).map_err(|e| {
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::export_import", None)})),
-                )
-            })?;
-            Ok((
-                content_headers("application/vnd.oasis.opendocument.spreadsheet"),
-                ods,
-            ))
-        }
-        "md" | "markdown" => {
-            let md = export_to_markdown(&sheet);
-            Ok((content_headers("text/markdown"), md.into_bytes()))
-        }
-        "pdf" => {
-            let pdf = export_to_pdf_data(&sheet).map_err(|e| {
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::export_import", None)})),
-                )
-            })?;
-            // Stream the bytes: the download UI saves the response body as a
-            // file, so returning base64 here produced a corrupt PDF. The print
-            // preview builds its own data URL from `export_to_pdf_data_with`.
-            Ok((content_headers("application/pdf"), pdf))
-        }
-        _ => Err((
-            StatusCode::BAD_REQUEST,
-            Json(serde_json::json!({ "error": "Unsupported format" })),
-        )),
+        let stamped = super::policy::stamp_text_export(&req.format, body, watermark);
+        return Ok((headers, stamped));
     }
+    Ok((headers, body))
 }
 
 /// Print preview as an HTML modal with the PDF embedded as a data URL: the
@@ -172,6 +102,7 @@ pub async fn handle_print_preview(
     Json(req): Json<ExportRequest>,
 ) -> Result<Html<String>, (StatusCode, Json<serde_json::Value>)> {
     let user_id = resolve_user_id(user.as_deref())?;
+    let user_name = crate::auth::resolve_user_name(user.as_deref())?;
     let session = state
         .sessions
         .get_or_load(&state, &user_id, &req.id)
@@ -182,6 +113,16 @@ pub async fn handle_print_preview(
                 Json(serde_json::json!({ "error": error })),
             )
         })?;
+    // #3197 — a print preview renders the whole workbook, so it is an export:
+    // the same classification, watermark and audit rules apply.
+    let sheet_id = session.sheet.read().await.id.clone();
+    if let Some(error) = super::policy::deny_export(&sheet_id, &req.format) {
+        return Err(error);
+    }
+    if super::policy::audits_exports(&sheet_id) {
+        super::policy::record_export(&sheet_id, &user_name, &req.format)?;
+        super::policy::persist_policy(&state, &user_id, &session).await?;
+    }
     let sheet = session.sheet.read().await.clone();
     // #2530 — the print preview renders a full PDF; gate it like any export.
     let permit = admit(

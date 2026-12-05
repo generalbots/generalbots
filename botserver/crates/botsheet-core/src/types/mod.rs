@@ -1,5 +1,8 @@
 pub mod collab_message;
 pub mod core;
+pub mod enterprise_policy;
+pub mod enterprise_policy_rules;
+pub mod enterprise_policy_store;
 pub mod media;
 pub mod print_setup;
 pub mod requests;
@@ -9,11 +12,23 @@ pub mod workbook_settings;
 pub mod workbook_settings_store;
 
 pub use core::*;
+pub use enterprise_policy::{
+    codes as policy_codes, AuditEntry, AuditPolicy, ClassificationLevel, ClassificationPolicy,
+    EnterprisePolicy, ExportPolicy, ExternalShare, PolicyAction, PolicyError, PolicyStatus,
+    ProtectionPolicy, ProtectionScope, WatermarkPolicy, DEFAULT_RETENTION_DAYS, MAX_AUDIT_ENTRIES,
+    MAX_HISTORY_ENTRIES, MAX_RETENTION_DAYS, POLICY_VERSION,
+};
+pub use enterprise_policy_rules::{parse_range as parse_policy_range, protection_covers};
+pub use enterprise_policy_store::{
+    embed_policy_in_workbook_json, enterprise_policy, forget_enterprise_policy,
+    policy_from_workbook_bytes, policy_from_workbook_json, set_enterprise_policy,
+    update_enterprise_policy,
+};
 pub use media::SheetImage;
 pub use print_setup::{PrintSetup, PrintTitles};
-pub use rich_text::RichTextRun;
 pub use requests::*;
 pub use requests_feature::*;
+pub use rich_text::RichTextRun;
 pub use workbook_settings::{
     embed_settings_in_workbook_json, settings_from_workbook_bytes, settings_from_workbook_json,
     CalcMode, DateSystem, FormulaLocale, IterativeSettings, Separators, WorkbookSettings,

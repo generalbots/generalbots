@@ -8,7 +8,7 @@ use crate::auth::{resolve_user_id, SheetError, SheetUser};
 use crate::handlers::cascade::batch_response;
 use crate::handlers::cell_ops::{MAX_COLS, MAX_ROWS};
 use crate::handlers::data_ops::apply_inline_conditional_rules;
-use crate::state::{save_sheet_to_drive, SheetState};
+use crate::state::SheetState;
 use crate::types::{CellData, MergedCell, Spreadsheet, Worksheet};
 use axum::extract::{Extension, State};
 use axum::http::StatusCode;
@@ -19,26 +19,6 @@ use chrono::Utc;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
-
-/// `POST /api/sheet/new` body: a title and rows as a JSON array of arrays.
-#[derive(Debug, Clone, Deserialize)]
-pub struct CreateSheetRequest {
-    #[serde(default)]
-    pub title: Option<String>,
-    #[serde(default)]
-    pub rows: Option<Value>,
-    #[serde(default)]
-    pub styles: Option<std::collections::HashMap<String, botsheet_core::types::CellStyle>>,
-    #[serde(default)]
-    pub formats: Option<std::collections::HashMap<String, String>>,
-    /// Optional A1 range to merge in the same call (e.g. "A1:E1", #2155).
-    #[serde(default)]
-    pub merge: Option<String>,
-    /// Conditional rules applied after creation so a cash-flow/timetable can be
-    /// fully styled in one call (#2260/#2263).
-    #[serde(default)]
-    pub conditional: Option<Vec<Value>>,
-}
 
 /// `POST /api/sheet/cells` body: write `values` starting at the A1 `range`.
 ///
@@ -67,7 +47,7 @@ pub struct SetCellsRequest {
 }
 
 /// Sanitized 500 for a failed persistence step: the detail goes to the log.
-fn internal(error: &str) -> SheetError {
+pub(crate) fn internal(error: &str) -> SheetError {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         Json(json!({
@@ -80,7 +60,7 @@ fn internal(error: &str) -> SheetError {
     )
 }
 
-fn bad_request(message: String) -> SheetError {
+pub(crate) fn bad_request(message: String) -> SheetError {
     (StatusCode::BAD_REQUEST, Json(json!({ "error": message })))
 }
 
@@ -92,7 +72,7 @@ fn not_found(message: String) -> SheetError {
 /// (`"[[10,20],[30,40]]"`) instead of sending the array itself. Without this
 /// normalization `row_values` rejects the call and the generated sheet has no
 /// cells at all, which looks like "the numbers did not appear" (#chat-sheets).
-fn parse_grid_value(value: Option<&Value>) -> Result<Option<Value>, String> {
+pub(crate) fn parse_grid_value(value: Option<&Value>) -> Result<Option<Value>, String> {
     let Some(value) = value else {
         return Ok(None);
     };
@@ -184,7 +164,7 @@ fn keep_presentation(cell: &mut CellData, existing: Option<&CellData>) {
 /// Applies A1-keyed styles and number formats to a worksheet that was just
 /// written. Unknown references are skipped: a stale key must never create a
 /// cell that holds no value.
-fn apply_block_presentation(
+pub(crate) fn apply_block_presentation(
     worksheet: &mut Worksheet,
     styles: &Option<std::collections::HashMap<String, botsheet_core::types::CellStyle>>,
     formats: &Option<std::collections::HashMap<String, String>>,
@@ -255,51 +235,6 @@ pub fn build_spreadsheet(
     Ok(sheet)
 }
 
-/// `POST /api/sheet/new` — create a spreadsheet from `{title, rows}`.
-pub async fn handle_create_sheet(
-    State(state): State<Arc<SheetState>>,
-    user: Option<Extension<SheetUser>>,
-    Json(req): Json<CreateSheetRequest>,
-) -> Result<Json<Spreadsheet>, SheetError> {
-    let user_id = resolve_user_id(user.as_deref())?;
-    let rows = parse_grid_value(req.rows.as_ref()).map_err(bad_request)?;
-    let mut sheet =
-        build_spreadsheet(&user_id, req.title.as_deref(), rows.as_ref()).map_err(bad_request)?;
-    let sheet_id = sheet.id.clone();
-    if let Some(ws) = sheet.worksheets.get_mut(0) {
-        apply_block_presentation(ws, &req.styles, &req.formats);
-        apply_inline_conditional_rules(ws, &sheet_id, 0, &req.conditional);
-        if let Some(merge_ref) = req
-            .merge
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            if let Some(((sr, sc), (er, ec))) =
-                botsheet_core::formulas::refs::parse_range_or_single(merge_ref)
-            {
-                let merged = MergedCell {
-                    start_row: sr,
-                    start_col: sc,
-                    end_row: er,
-                    end_col: ec,
-                };
-                let list = ws.merged_cells.get_or_insert_with(Vec::new);
-                if !list.iter().any(|m| {
-                    m.start_row == sr && m.start_col == sc && m.end_row == er && m.end_col == ec
-                }) {
-                    list.push(merged);
-                }
-            }
-        }
-    }
-    sheet.updated_at = Utc::now();
-    save_sheet_to_drive(&state, &user_id, &sheet)
-        .await
-        .map_err(|e| internal(&e))?;
-    Ok(Json(sheet))
-}
-
 /// `POST /api/sheet/cells` — write a block of values from an A1 range. The
 /// answer reports the recalculation (#3231) so a block over the cap names the
 /// cells it left stale, like a single cell update.
@@ -332,6 +267,18 @@ pub async fn handle_set_cells(
         if req.worksheet_index >= sheet.worksheets.len() {
             return Err(bad_request("Invalid worksheet index".to_string()));
         }
+
+        // #3197 — a bulk write used to skip even the worksheet protection the
+        // server already models; both gates run before the first mutation.
+        crate::handlers::policy::guard_block(
+            &sheet,
+            req.worksheet_index,
+            start_row,
+            start_col,
+            grid.len() as u32,
+            grid.iter().map(Vec::len).max().unwrap_or(0) as u32,
+            false,
+        )?;
 
         let mut written = 0usize;
         let mut written_keys: Vec<(u32, u32)> = Vec::with_capacity(grid.len());

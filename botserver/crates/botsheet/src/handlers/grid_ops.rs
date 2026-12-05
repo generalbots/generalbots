@@ -3,7 +3,7 @@ use crate::handlers::cascade::batch_response;
 use crate::handlers::cell_ops::preflight_recalc;
 use crate::handlers::paste_html::{parse_html_table, style_for};
 use crate::state::SheetState;
-use crate::types::{CellData, PasteRequest, ResizeRequest, SaveResponse, TableRequest};
+use crate::types::{CellData, PasteRequest, SaveResponse, TableRequest};
 use axum::{
     extract::{Extension, State},
     http::StatusCode,
@@ -12,7 +12,6 @@ use axum::{
 use botcore::shared::analytics::record_office_recalc_optional;
 use botsheet_core::{dependency_graph::DepGraph, limits::max_recalc_cells};
 use chrono::Utc;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 fn sheet_error(e: String) -> (StatusCode, Json<serde_json::Value>) {
@@ -27,82 +26,6 @@ fn bad_request(msg: &str) -> (StatusCode, Json<serde_json::Value>) {
         StatusCode::BAD_REQUEST,
         Json(serde_json::json!({ "error": msg })),
     )
-}
-
-/// Sets a row height or column width on a worksheet (#786). Both may be sent
-/// in one request; bounds are Excel's grid limits.
-pub async fn handle_resize(
-    State(state): State<Arc<SheetState>>,
-    user: Option<Extension<SheetUser>>,
-    Json(req): Json<ResizeRequest>,
-) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = resolve_user_id(user.as_deref())?;
-
-    let session = state
-        .sessions
-        .get_or_load(&state, &user_id, &req.sheet_id)
-        .await
-        .map_err(sheet_error)?;
-
-    let mut sheet = session.sheet.write().await;
-    if let Err(e) = botsheet_core::state::ensure_write_allowed(&user_id, &sheet) {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({ "error": e })),
-        ));
-    }
-
-    if req.worksheet_index >= sheet.worksheets.len() {
-        return Err(bad_request("Invalid worksheet index"));
-    }
-
-    let worksheet = &mut sheet.worksheets[req.worksheet_index];
-
-    if let (Some(row), Some(height)) = (req.row, req.height) {
-        if row >= crate::handlers::cell_ops::MAX_ROWS {
-            return Err(bad_request("Row out of grid bounds"));
-        }
-        let heights = worksheet.row_heights.get_or_insert_with(HashMap::new);
-        if height == 0 {
-            heights.remove(&row);
-        } else {
-            heights.insert(row, height);
-        }
-    }
-
-    if let (Some(col), Some(width)) = (req.col, req.width) {
-        if col >= crate::handlers::cell_ops::MAX_COLS {
-            return Err(bad_request("Column out of grid bounds"));
-        }
-        let widths = worksheet.column_widths.get_or_insert_with(HashMap::new);
-        if width == 0 {
-            widths.remove(&col);
-        } else {
-            widths.insert(col, width);
-        }
-    }
-
-    sheet.updated_at = Utc::now();
-    state.sessions.record(
-        &session,
-        &state,
-        &user_id,
-        "resize",
-        serde_json::json!({
-            "sheet_id": req.sheet_id,
-            "worksheet_index": req.worksheet_index,
-            "row": req.row,
-            "col": req.col,
-            "height": req.height,
-            "width": req.width,
-        }),
-    );
-
-    Ok(Json(SaveResponse {
-        id: req.sheet_id,
-        success: true,
-        message: Some("Size updated".to_string()),
-    }))
 }
 
 /// Pastes clipboard content into a sheet (#787). The primary flavor is the
@@ -206,6 +129,21 @@ pub async fn handle_paste(
             };
             payloads.push(payload);
         }
+    }
+    // #3197 — paste is a bulk write: the worksheet protection the server
+    // models and the workbook policy both apply before a cell is touched.
+    if let (Some(first), Some(last)) = (paste_roots.first(), paste_roots.last()) {
+        let rows = (first.0.min(last.0)..=first.0.max(last.0)).count() as u32;
+        let cols = (first.1.min(last.1)..=first.1.max(last.1)).count() as u32;
+        crate::handlers::policy::guard_block(
+            &sheet,
+            req.worksheet_index,
+            first.0.min(last.0),
+            first.1.min(last.1),
+            rows,
+            cols,
+            mode == "formats",
+        )?;
     }
     // #2435: price the paste's cascade before any cell is written, so a
     // rejected recalculation cannot leave written-but-stale formulas behind.

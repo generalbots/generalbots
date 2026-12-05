@@ -1,0 +1,111 @@
+//! Byte rendering for the export formats (split from
+//! [`super::export_import`] so that file can hold the admission, policy and
+//! audit gates without passing the 450-line limit).
+//!
+//! Rendering never decides *whether* an export may happen: the caller has
+//! already asked the workbook policy (#3197).
+
+use crate::auth::SheetError;
+use crate::export::{
+    export_to_csv, export_to_html, export_to_json, export_to_markdown, export_to_ods,
+    export_to_pdf_data,
+};
+use crate::types::{ExportRequest, Spreadsheet};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::Json;
+
+/// Uniform content-type headers for the download arms; the xlsx arm adds its
+/// fidelity marker on top (an array literal and a `HeaderMap` do not unify).
+fn content_headers(content_type: &'static str) -> HeaderMap {
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type));
+    headers
+}
+
+fn internal(error: String) -> SheetError {
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(serde_json::json!({
+            "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(
+                &error,
+                "botsheet::handlers::export_render",
+                None
+            ),
+        })),
+    )
+}
+
+/// Renders the workbook in the requested format.
+pub fn render_export(
+    sheet: &Spreadsheet,
+    req: &ExportRequest,
+) -> Result<(HeaderMap, Vec<u8>), SheetError> {
+    match req.format.as_str() {
+        "csv" => {
+            let csv = export_to_csv(sheet);
+            Ok((content_headers("text/csv"), csv.into_bytes()))
+        }
+        "xlsx" => {
+            // #2043 — export takes the same route as save-back: patch the
+            // retained package when one exists so charts, comments,
+            // conditional formats and images survive; rebuild only when there
+            // is nothing to patch, and label the result so the loss is never
+            // silent.
+            let produced = crate::storage::produce_xlsx(sheet).map_err(internal)?;
+            if let Some(reason) = produced.plan.regenerate_reason() {
+                log::warn!(
+                    "sheet export regenerated from the model: {}",
+                    reason.description()
+                );
+            }
+            let mut headers = content_headers(
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            );
+            headers.insert(
+                "x-gb-xlsx-fidelity",
+                HeaderValue::from_static(produced.plan.as_str()),
+            );
+            headers.insert(
+                "x-gb-xlsx-fidelity-reason",
+                HeaderValue::from_static(
+                    produced
+                        .plan
+                        .regenerate_reason()
+                        .map(crate::storage::RegenerateReason::as_str)
+                        .unwrap_or("none"),
+                ),
+            );
+            Ok((headers, produced.bytes))
+        }
+        "json" => {
+            let json = export_to_json(sheet);
+            Ok((content_headers("application/json"), json.into_bytes()))
+        }
+        "html" => {
+            let html = export_to_html(sheet);
+            Ok((content_headers("text/html"), html.into_bytes()))
+        }
+        "ods" => {
+            let ods = export_to_ods(sheet).map_err(internal)?;
+            Ok((
+                content_headers("application/vnd.oasis.opendocument.spreadsheet"),
+                ods,
+            ))
+        }
+        "md" | "markdown" => {
+            let md = export_to_markdown(sheet);
+            Ok((content_headers("text/markdown"), md.into_bytes()))
+        }
+        "pdf" => {
+            let pdf = export_to_pdf_data(sheet).map_err(internal)?;
+            // Stream the bytes: the download UI saves the response body as a
+            // file, so returning base64 here produced a corrupt PDF. The print
+            // preview builds its own data URL from `export_to_pdf_data_with`.
+            Ok((content_headers("application/pdf"), pdf))
+        }
+        _ => Err((
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({ "error": "Unsupported format" })),
+        )),
+    }
+}

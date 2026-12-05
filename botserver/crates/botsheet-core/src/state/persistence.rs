@@ -1,7 +1,8 @@
 use super::*;
 use crate::types::{
-    embed_settings_in_workbook_json, settings_from_workbook_bytes, set_workbook_settings,
-    workbook_settings,
+    embed_policy_in_workbook_json, embed_settings_in_workbook_json, enterprise_policy,
+    policy_from_workbook_bytes, set_enterprise_policy, set_workbook_settings,
+    settings_from_workbook_bytes, workbook_settings,
 };
 
 pub async fn save_sheet_to_drive(
@@ -37,6 +38,10 @@ pub async fn persist_sheet_to_drive(
     let content =
         serde_json::to_string_pretty(sheet).map_err(|e| format!("Serialization error: {e}"))?;
     let content = embed_settings_in_workbook_json(&content, &workbook_settings(&sheet.id))?;
+    // #3197 — the enterprise policy is part of the same document (`policy`
+    // key), so a policy change and a save can never disagree about what is
+    // stored and no new table is needed.
+    let content = embed_policy_in_workbook_json(&content, &enterprise_policy(&sheet.id))?;
 
     drive
         .put_object("gbo", &path, content.into_bytes(), "application/json")
@@ -89,6 +94,7 @@ pub async fn load_sheet_from_drive(
     let sheet: crate::types::Spreadsheet =
         serde_json::from_slice(&bytes).map_err(|e| format!("Failed to parse sheet: {e}"))?;
     set_workbook_settings(&sheet.id, settings_from_workbook_bytes(&bytes));
+    set_enterprise_policy(&sheet.id, policy_from_workbook_bytes(&bytes));
 
     Ok(sheet)
 }
@@ -105,6 +111,7 @@ fn decode_loaded_sheet(
     let mut sheet: crate::types::Spreadsheet =
         serde_json::from_slice(bytes).map_err(|e| format!("Failed to parse sheet: {e}"))?;
     set_workbook_settings(&sheet.id, settings_from_workbook_bytes(bytes));
+    set_enterprise_policy(&sheet.id, policy_from_workbook_bytes(bytes));
 
     if let Some(access) = shared {
         // The collab grant is the source of truth for a shared workbook. Its
@@ -174,10 +181,13 @@ pub async fn load_sheet_by_id(
                 get_user_sheets_path(&access.owner_id),
                 sheet_id
             );
-            let bytes = drive.get_object("gbo", &shared_path).await.map_err(|error| {
-                log::warn!("shared sheet load of {shared_path} failed: {error}");
-                "Sheet not found".to_string()
-            })?;
+            let bytes = drive
+                .get_object("gbo", &shared_path)
+                .await
+                .map_err(|error| {
+                    log::warn!("shared sheet load of {shared_path} failed: {error}");
+                    "Sheet not found".to_string()
+                })?;
             return decode_loaded_sheet(&bytes, sheet_id, user_id, Some(&access));
         }
     };

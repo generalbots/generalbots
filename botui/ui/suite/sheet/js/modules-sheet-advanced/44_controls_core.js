@@ -1,7 +1,30 @@
 "use strict";
 
+// Enterprise controls (#3197).
+//
+// The workspace used to keep every rule in `localStorage`: "protect this range"
+// only greyed out toolbar buttons, the server never saw the policy and another
+// author could overwrite the range. The policy now lives in the workbook JSON
+// and is enforced by the sheet handlers; this module mirrors the server object
+// so the existing tab modules keep working, and pushes every change to
+// `/api/sheet/policy`.
+//
+// Only the fields the server owns are sent (classification, watermark,
+// external sharing, audit retention, protection). Input ranges, range access,
+// link allowlist and snapshot stay browser previews and are marked as such.
+
 (function () {
   var dialogSeq = 0;
+  var cache = null;
+  var provenance = {
+    loaded: false,
+    canEdit: false,
+    enforcement: "server",
+    updatedAt: null,
+    updatedBy: null,
+    history: [],
+    errorCode: "",
+  };
 
   function t(key, fallback, params) {
     if (window.gbT) return window.gbT(key, fallback, params);
@@ -25,6 +48,8 @@
     return "current";
   }
 
+  // Identity of the policy document. It is no longer a storage key: the workbook
+  // JSON is the source of truth and the server is asked on every open.
   function storageKey() {
     return "gb-sheet-controls:" + sheetId();
   }
@@ -44,7 +69,12 @@
   function emptyState() {
     return {
       version: 1,
-      localOnly: true,
+      localOnly: false,
+      enforcedByServer: true,
+      classification: { level: "internal", exportPolicy: "allow" },
+      watermark: { required: false, text: "" },
+      externalShare: "allow",
+      internalDomains: [],
       protection: {
         scope: "sheet",
         target: "",
@@ -52,11 +82,13 @@
         hash: "",
         allowances: defaultAllowances(),
       },
+      audit: { retentionDays: 365, onExport: false, entries: [] },
+      updatedAt: null,
+      updatedBy: null,
+      history: [],
       inputs: [],
       acl: [],
-      classification: { level: "internal", exportPolicy: "allow" },
       links: { allowlist: [], current: [] },
-      audit: { retentionDays: 365, entries: [] },
       snapshot: null,
     };
   }
@@ -68,7 +100,7 @@
       base.protection.scope = parsed.protection.scope || base.protection.scope;
       base.protection.target = parsed.protection.target || "";
       base.protection.locked = Boolean(parsed.protection.locked);
-      base.protection.hash = parsed.protection.hash || "";
+      base.protection.hash = parsed.protection.hash || parsed.protection.passwordHash || "";
       var allowed = parsed.protection.allowances;
       if (allowed && typeof allowed === "object") {
         Object.keys(base.protection.allowances).forEach(function (key) {
@@ -76,13 +108,21 @@
         });
       }
     }
-    if (Array.isArray(parsed.inputs)) base.inputs = parsed.inputs;
-    if (Array.isArray(parsed.acl)) base.acl = parsed.acl;
     if (parsed.classification && typeof parsed.classification === "object") {
       base.classification.level = parsed.classification.level || base.classification.level;
       base.classification.exportPolicy =
         parsed.classification.exportPolicy || base.classification.exportPolicy;
     }
+    if (parsed.watermark && typeof parsed.watermark === "object") {
+      base.watermark.required = Boolean(parsed.watermark.required);
+      base.watermark.text = String(parsed.watermark.text || "");
+    }
+    if (parsed.externalShare === "allow" || parsed.externalShare === "deny") {
+      base.externalShare = parsed.externalShare;
+    }
+    if (Array.isArray(parsed.internalDomains)) base.internalDomains = parsed.internalDomains.slice();
+    if (Array.isArray(parsed.inputs)) base.inputs = parsed.inputs;
+    if (Array.isArray(parsed.acl)) base.acl = parsed.acl;
     if (parsed.links && typeof parsed.links === "object") {
       if (Array.isArray(parsed.links.allowlist)) base.links.allowlist = parsed.links.allowlist;
       if (Array.isArray(parsed.links.current)) base.links.current = parsed.links.current;
@@ -90,29 +130,54 @@
     if (parsed.audit && typeof parsed.audit === "object") {
       var days = Number(parsed.audit.retentionDays);
       if (Number.isFinite(days) && days > 0) base.audit.retentionDays = days;
+      base.audit.onExport = Boolean(parsed.audit.onExport);
       if (Array.isArray(parsed.audit.entries)) base.audit.entries = parsed.audit.entries;
     }
+    base.updatedAt = parsed.updatedAt || null;
+    base.updatedBy = parsed.updatedBy || null;
+    if (Array.isArray(parsed.history)) base.history = parsed.history;
     if (parsed.snapshot && typeof parsed.snapshot === "object") base.snapshot = parsed.snapshot;
     return base;
   }
 
+  // The server subset: exactly what a handler reads. The audit trail and the
+  // provenance are server-owned, so they are never sent back.
+  function wire(state) {
+    var source = state || emptyState();
+    return {
+      version: 1,
+      classification: {
+        level: source.classification.level,
+        exportPolicy: source.classification.exportPolicy,
+      },
+      watermark: {
+        required: Boolean(source.watermark.required),
+        text: String(source.watermark.text || ""),
+      },
+      externalShare: source.externalShare === "deny" ? "deny" : "allow",
+      internalDomains: Array.isArray(source.internalDomains) ? source.internalDomains : [],
+      audit: {
+        retentionDays: Number(source.audit.retentionDays) || 365,
+        onExport: Boolean(source.audit.onExport),
+      },
+      protection: {
+        scope: source.protection.scope,
+        target: source.protection.target,
+        locked: Boolean(source.protection.locked),
+        passwordHash: source.protection.hash || null,
+        allowances: source.protection.allowances,
+      },
+    };
+  }
+
   function state() {
-    try {
-      var raw = localStorage.getItem(storageKey());
-      if (!raw) return emptyState();
-      return normalize(JSON.parse(raw));
-    } catch (error) {
-      return emptyState();
-    }
+    return cache ? normalize(cache) : emptyState();
   }
 
   function save(next) {
-    try {
-      localStorage.setItem(storageKey(), JSON.stringify(next));
-      return true;
-    } catch (error) {
-      return false;
-    }
+    cache = normalize(next);
+    push(cache);
+    return true;
   }
 
   function mutate(fn) {
@@ -120,6 +185,63 @@
     var result = fn(current);
     save(current);
     return result;
+  }
+
+  function push(next) {
+    if (!window.SheetControlsApi || typeof window.SheetControlsApi.savePolicy !== "function") {
+      return Promise.resolve({ ok: false, offline: true });
+    }
+    return window.SheetControlsApi.savePolicy(sheetId(), wire(next)).then(function (result) {
+      if (result && result.ok && result.body && result.body.policy) {
+        apply(result.body);
+      } else if (result) {
+        provenance.errorCode = result.code || "";
+      }
+      return result;
+    });
+  }
+
+  function apply(view) {
+    if (!view || typeof view !== "object") return state();
+    cache = normalize(view.policy || view);
+    provenance.loaded = true;
+    provenance.canEdit = Boolean(view.canEdit);
+    provenance.enforcement = view.enforcement || "server";
+    provenance.updatedAt = view.updatedAt || null;
+    provenance.updatedBy = view.updatedBy || null;
+    provenance.history = Array.isArray(view.history) ? view.history : [];
+    provenance.errorCode = "";
+    return state();
+  }
+
+  function load() {
+    if (!window.SheetControlsApi || typeof window.SheetControlsApi.loadPolicy !== "function") {
+      return Promise.resolve(state());
+    }
+    return window.SheetControlsApi.loadPolicy(sheetId()).then(function (result) {
+      if (result && result.ok) return apply(result.body);
+      provenance.errorCode = (result && result.code) || (result && result.offline ? "offline" : "");
+      return state();
+    });
+  }
+
+  // The form is usable until the server answers; after a load only the owner
+  // may change the policy (the server refuses everyone else with a code).
+  function canEdit() {
+    return !provenance.loaded || provenance.canEdit;
+  }
+
+  function reset() {
+    cache = null;
+    provenance = {
+      loaded: false,
+      canEdit: false,
+      enforcement: "server",
+      updatedAt: null,
+      updatedBy: null,
+      history: [],
+      errorCode: "",
+    };
   }
 
   function hash(value) {
@@ -179,9 +301,9 @@
     header.appendChild(heading);
     header.appendChild(close);
 
-    var note = element("p", "ss-ctrl-local-note", t("sheet-ctrl-local-note",
-      "Local only - policy preview in this browser; no server enforcement, signing or persistence."));
-    note.setAttribute("data-i18n", "sheet-ctrl-local-note");
+    var note = element("p", "ss-ctrl-server-note", t("sheet-ctrl-server-note",
+      "Stored with the workbook and enforced by the server on every write, share and export."));
+    note.setAttribute("data-i18n", "sheet-ctrl-server-note");
 
     var tabs = element("div", "ss-ctrl-tabs");
     tabs.setAttribute("role", "tablist");
@@ -190,8 +312,8 @@
     status.setAttribute("aria-live", "polite");
     status.setAttribute("data-i18n", "sheet-ctrl-status-ready");
     var body = element("div", "ss-ctrl-body");
-    dialog.appendChild(note);
     dialog.appendChild(header);
+    dialog.appendChild(note);
     dialog.appendChild(tabs);
     dialog.appendChild(status);
     dialog.appendChild(body);
@@ -256,6 +378,12 @@
     state: state,
     save: save,
     mutate: mutate,
+    load: load,
+    apply: apply,
+    wire: wire,
+    reset: reset,
+    provenance: function () { return provenance; },
+    canEdit: canEdit,
     hash: hash,
     element: element,
     escapeHtml: escapeHtml,

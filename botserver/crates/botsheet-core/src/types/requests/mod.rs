@@ -10,6 +10,7 @@ mod document;
 mod external_links;
 mod find_replace;
 mod named_ranges;
+mod policy;
 mod protection;
 
 pub use array_formulas::*;
@@ -22,4 +23,5 @@ pub use document::*;
 pub use external_links::*;
 pub use find_replace::*;
 pub use named_ranges::*;
+pub use policy::*;
 pub use protection::*;

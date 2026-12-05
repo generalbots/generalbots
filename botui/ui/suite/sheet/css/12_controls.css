@@ -50,12 +50,44 @@
 }
 
 .ss-ctrl-local-note,
+.ss-ctrl-server-note,
 .ss-ctrl-scope-note {
   margin: 0;
   padding: 8px 16px;
   color: var(--sheet-muted, var(--id-muted));
   font-size: var(--text-2xs);
   background: color-mix(in srgb, var(--id-gray-400) 8%, transparent);
+}
+
+.ss-ctrl-review-badge {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  border-radius: var(--id-radius-sm, 6px);
+  color: var(--id-accent-text, inherit);
+  background: color-mix(in srgb, var(--id-accent) 14%, transparent);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+
+.ss-ctrl-review-list {
+  display: grid;
+  grid-template-columns: minmax(140px, auto) 1fr;
+  gap: 4px 12px;
+  margin: 0 0 12px;
+}
+
+.ss-ctrl-review-value {
+  margin: 0;
+  color: var(--sheet-fg, var(--id-ink));
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.ss-ctrl-review-owner,
+.ss-ctrl-review-history-title {
+  margin: 8px 0 4px;
+  color: var(--sheet-muted, var(--id-muted));
+  font-size: var(--text-2xs);
 }
 
 .ss-ctrl-tabs {

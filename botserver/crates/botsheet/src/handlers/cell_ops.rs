@@ -36,7 +36,7 @@ fn in_bounds(row: u32, col: u32) -> bool {
 /// `locked_cells` narrows that to an explicit list. There is no per-cell
 /// unlock control in the UI yet, so a protected sheet rejects edits until the
 /// user unprotects it (otherwise the Protect button would be decorative).
-fn cell_edit_blocked(
+pub(crate) fn cell_edit_blocked(
     protection: Option<&botsheet_core::types::SheetProtection>,
     row: u32,
     col: u32,
@@ -132,9 +132,15 @@ pub async fn handle_update_cell(
         return Err((
             StatusCode::FORBIDDEN,
             Json(serde_json::json!({
-                "error": "Worksheet is protected; unprotect it before editing cells"
+                "error": "Worksheet is protected; unprotect it before editing cells",
+                "code": botsheet_core::types::policy_codes::WORKSHEET_PROTECTED,
             })),
         ));
+    }
+    // #3197 — the enterprise policy is enforced here, not in the browser: a
+    // range the owner protected rejects the write even from another client.
+    if let Some(error) = crate::handlers::policy::deny_write(&sheet.id, req.row, req.col, false) {
+        return Err(error);
     }
 
     // #2435: refuse the cascade before mutating, avoiding stale written values.
@@ -288,7 +294,6 @@ pub async fn handle_format_cells(
         ));
     }
 
-    let worksheet = &mut sheet.worksheets[req.worksheet_index];
     let (start_row, start_col, end_row, end_col) = botsheet_core::types::bounds_from_request(
         req.range.as_deref(),
         req.start_row,
@@ -296,6 +301,14 @@ pub async fn handle_format_cells(
         req.end_row,
         req.end_col,
     );
+    // #3197 — formatting a protected range needs the `format` allowance; the
+    // check runs before the first cell is mutated.
+    if let Some(error) =
+        crate::handlers::policy::deny_block(&sheet.id, start_row, start_col, end_row, end_col, true)
+    {
+        return Err(error);
+    }
+    let worksheet = &mut sheet.worksheets[req.worksheet_index];
     // The custom-number-format form sends only `format`, with an empty style;
     // overwriting the style with that default would wipe existing fills.
     let has_style = serde_json::to_value(&req.style)

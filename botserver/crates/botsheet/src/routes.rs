@@ -21,7 +21,8 @@ use crate::handlers::comments::{
     handle_add_comment, handle_delete_comment, handle_list_comments, handle_reply_comment,
     handle_resolve_comment,
 };
-use crate::handlers::create::{handle_create_sheet, handle_set_cells};
+use crate::handlers::create::handle_set_cells;
+use crate::handlers::create_sheet::handle_create_sheet;
 use crate::handlers::crud::{
     handle_delete_sheet, handle_get_sheet_by_id, handle_list_sheets, handle_load_from_drive,
     handle_load_sheet, handle_new_sheet, handle_save_sheet, handle_search_sheets,
@@ -36,12 +37,14 @@ use crate::handlers::export_import::{
 };
 use crate::handlers::find_replace::handle_find_replace;
 use crate::handlers::grid_ops::{
-    handle_paste, handle_resize, handle_table_create, handle_table_delete, handle_table_list,
+    handle_paste, handle_table_create, handle_table_delete, handle_table_list,
 };
 use crate::handlers::named_ranges_csv::{
     handle_export_named_ranges_csv, handle_import_named_ranges_csv,
 };
 use crate::handlers::pivot::handle_pivot;
+use crate::handlers::policy::{handle_append_audit, handle_get_policy, handle_update_policy};
+use crate::handlers::resize::handle_resize;
 use crate::handlers::validation::{handle_add_note, handle_data_validation, handle_validate_cell};
 use crate::handlers::window::handle_sheet_window;
 use crate::handlers::worksheets::{
@@ -136,6 +139,13 @@ pub fn configure_sheet_routes() -> Router<Arc<SheetState>> {
         .route("/api/sheet/comments", post(handle_list_comments))
         .route("/api/sheet/protect", post(handle_protect_sheet))
         .route("/api/sheet/unprotect", post(handle_unprotect_sheet))
+        // #3197 — the enterprise policy the sheet UI previews is stored in the
+        // workbook JSON and enforced by the handlers, not by the browser.
+        .route(
+            "/api/sheet/policy",
+            get(handle_get_policy).post(handle_update_policy),
+        )
+        .route("/api/sheet/policy/audit", post(handle_append_audit))
         .route("/api/sheet/lock-cells", post(handle_lock_cells))
         .route("/api/sheet/external-link", post(handle_add_external_link))
         .route(

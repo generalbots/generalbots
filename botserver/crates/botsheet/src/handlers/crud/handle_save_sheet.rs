@@ -369,13 +369,25 @@ pub async fn handle_share_sheet(
         ));
     }
 
+    // #3197 — the external-share rule is enforced here. Whether a grant is
+    // external is derived by the server from the request shape (an e-mail-only
+    // grantee is external until it resolves to an account), never from a flag
+    // the client can simply flip.
+    let real_id = sheet.id.clone();
+    let internal_domains = botsheet_core::types::enterprise_policy(&real_id).internal_domains;
+    let external = crate::handlers::policy::is_external_grant(
+        req.user_id.as_deref(),
+        &req.email,
+        &internal_domains,
+    );
+    if let Some(error) = crate::handlers::policy::deny_share(&real_id, external) {
+        return Err(error);
+    }
+
     // Share by explicit user id when provided, otherwise key the grant by the
     // email so a future email-to-id resolution can migrate it (#789).
     let grant_key = req.user_id.clone().unwrap_or_else(|| req.email.clone());
     sheet.acl.insert(grant_key, req.permission.clone());
-    // #3052 — the dialog posts the placeholder id "current"; the grant must be
-    // stored against the workbook's real id or the shared loader never finds it.
-    let real_id = sheet.id.clone();
 
     // #3051 — the shared loader reads `resource_permissions`, not the workbook
     // ACL, so sharing here alone left the grantee with 404. Persist the same

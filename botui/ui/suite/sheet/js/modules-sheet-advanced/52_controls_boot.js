@@ -1,18 +1,26 @@
 "use strict";
 
+// Enterprise controls dialog (#3197).
+//
+// The dialog is a *client* of the workbook policy: opening it loads the
+// effective policy from `GET /api/sheet/policy`, the review tab shows what the
+// server enforces and who changed it, and only the tabs marked `enforced` write
+// rules the handlers check. Tabs that are still a browser preview say so.
+
 (function () {
   var C = window.SheetControls;
   var dialog = null;
   var opener = null;
-  var activeTab = "protection";
+  var activeTab = "review";
 
   var TABS = [
-    { id: "protection", key: "sheet-ctrl-tab-protection", fallback: "Protection", module: "SheetControlsProtection" },
+    { id: "review", key: "sheet-ctrl-tab-review", fallback: "Effective policy", module: "SheetControlsReview", enforced: true },
+    { id: "protection", key: "sheet-ctrl-tab-protection", fallback: "Protection", module: "SheetControlsProtection", enforced: true },
+    { id: "classification", key: "sheet-ctrl-tab-classification", fallback: "Classification", module: "SheetControlsClassification", enforced: true },
+    { id: "audit", key: "sheet-ctrl-tab-audit", fallback: "Audit trail", module: "SheetControlsAudit", enforced: true },
     { id: "inputs", key: "sheet-ctrl-tab-inputs", fallback: "Input ranges", module: "SheetControlsInputs" },
     { id: "acl", key: "sheet-ctrl-tab-acl", fallback: "Range access", module: "SheetControlsAcl" },
-    { id: "classification", key: "sheet-ctrl-tab-classification", fallback: "Classification", module: "SheetControlsClassification" },
     { id: "links", key: "sheet-ctrl-tab-links", fallback: "External links", module: "SheetControlsLinks" },
-    { id: "audit", key: "sheet-ctrl-tab-audit", fallback: "Audit trail", module: "SheetControlsAudit" },
     { id: "snapshot", key: "sheet-ctrl-tab-snapshot", fallback: "Snapshot", module: "SheetControlsSnapshot" },
   ];
 
@@ -25,7 +33,7 @@
 
   function ensureDialog() {
     if (dialog && dialog.root.isConnected !== false) return dialog;
-    dialog = C.makeDialog("sheet-ctrl-title", "Enterprise controls - local preview");
+    dialog = C.makeDialog("sheet-ctrl-title", "Enterprise controls");
     TABS.forEach(function (tab) {
       var button = C.element("button", "ss-ctrl-tab", C.t(tab.key, tab.fallback));
       button.type = "button";
@@ -48,10 +56,20 @@
     return dialog;
   }
 
+  function currentTab() {
+    return TABS.filter(function (item) { return item.id === activeTab; })[0] || TABS[0];
+  }
+
   function rerender() {
     if (!dialog) return;
     dialog.body.textContent = "";
-    var tab = TABS.filter(function (item) { return item.id === activeTab; })[0] || TABS[0];
+    var tab = currentTab();
+    if (!tab.enforced) {
+      var preview = C.element("p", "ss-ctrl-scope-note", C.t("sheet-ctrl-preview-only",
+        "Preview only - the server does not enforce this tab yet."));
+      preview.setAttribute("data-i18n", "sheet-ctrl-preview-only");
+      dialog.body.appendChild(preview);
+    }
     var module = window[tab.module];
     if (module && typeof module.render === "function") module.render(dialog.body, ctx);
   }
@@ -69,11 +87,27 @@
     if (current && current.focus) current.focus();
   }
 
+  function refreshFromServer() {
+    dialog.setStatus(C.t("sheet-ctrl-review-loading", "Loading the policy from the server..."), false);
+    return C.load().then(function () {
+      var meta = C.provenance ? C.provenance() : null;
+      if (meta && meta.errorCode) {
+        dialog.setStatus(C.t("sheet-ctrl-review-error",
+          "The policy could not be loaded: {code}", { code: meta.errorCode }), true);
+      } else {
+        dialog.setStatus(C.t("sheet-ctrl-status-ready", "Ready."), false);
+      }
+      rerender();
+      return meta;
+    });
+  }
+
   function open(trigger) {
     var built = ensureDialog();
     opener = trigger || document.getElementById("sheetEnterpriseControlsBtn") || null;
     built.root.style.display = "block";
     switchTab(activeTab);
+    refreshFromServer();
     if (built.root.focus) built.root.focus({ preventScroll: true });
     return built.root;
   }
@@ -123,6 +157,8 @@
     switchTab: switchTab,
     relocalize: relocalize,
     rerender: rerender,
+    refreshFromServer: refreshFromServer,
+    currentTab: currentTab,
     tabs: TABS,
   };
 
