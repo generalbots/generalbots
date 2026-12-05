@@ -1,0 +1,333 @@
+//! HTTP surface for live metric sources (#3216).
+//!
+//! * `PUT    /api/goals/key-results/:id/source` — attach or replace the source.
+//! * `DELETE /api/goals/key-results/:id/source` — back to manual.
+//! * `POST   /api/goals/key-results/:id/refresh` — "Sync now".
+//! * `GET    /api/goals/key-results/:id` (in `update_key_result.rs`) refreshes
+//!   when the source is due, bounded by [`RefreshPolicy`].
+//!
+//! A source that fails is reported as a status on a `200`; it never turns a
+//! dashboard read into a `500` and never overwrites the last good value.
+
+use super::activity::ActivityContext;
+use super::activity_read::load_recent_activity;
+use super::metric_pace::derive_pace;
+use super::metric_source::{self, KeyResultDetail, MetricSource, MetricSourceState, SourceKind};
+use super::metric_source_run::resolve_source;
+use super::metric_source_store::{
+    load_metric_source, load_sync_attempts, save_metric_source, store_attempt,
+};
+use super::*;
+
+/// Whether a read is allowed to run the source before answering.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RefreshPolicy {
+    /// Run only when the configured cadence (or the first read) says so.
+    WhenDue,
+    /// Always run; used by "Sync now".
+    Always,
+}
+
+/// Everything a detail read needs, resolved by the handler before blocking.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct DetailRequest {
+    pub org_id: Uuid,
+    pub branch_id: Uuid,
+    pub viewer_id: Uuid,
+    pub actor_id: Uuid,
+    pub is_admin: bool,
+    pub key_result_id: Uuid,
+    pub refresh: RefreshPolicy,
+}
+
+/// Body of `PUT /api/goals/key-results/:id/source`. `expression` carries the
+/// SQL; credentials belong in the bot configuration, never here.
+#[derive(Debug, Clone, Deserialize)]
+pub struct MetricSourceRequest {
+    pub kind: SourceKind,
+    #[serde(default)]
+    pub expression: Option<String>,
+    #[serde(default)]
+    pub refresh_seconds: Option<i64>,
+}
+
+/// `PUT /api/goals/key-results/:id/source` — admin only for `sql`, because the
+/// expression is executed by the server against the bot database.
+pub async fn configure_key_result_source(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
+    Path(key_result_id): Path<Uuid>,
+    Json(request): Json<MetricSourceRequest>,
+) -> Result<Json<MetricSourceState>, GoalsError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let actor_id = user.user_id;
+    let is_admin = user.is_admin();
+    let source = metric_source::normalize_source(
+        request.kind,
+        request.expression,
+        request.refresh_seconds,
+    )
+    .map_err(|error| GoalsError::Validation(error.as_str().to_string()))?;
+    if source.kind == SourceKind::Sql && !is_admin {
+        return Err(GoalsError::Forbidden(
+            "source_kind_requires_admin".to_string(),
+        ));
+    }
+
+    let state = tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|error| GoalsError::Database(error.to_string()))?;
+        let record = load_scoped_key_result(&mut conn, org_id, branch_id, key_result_id)?;
+        conn.transaction::<(), GoalsError, _>(|conn| {
+            save_metric_source(
+                conn,
+                ActivityContext::new(org_id, record.bot_id, branch_id, actor_id),
+                record.objective_id,
+                key_result_id,
+                &source,
+            )
+        })?;
+        let attempts =
+            load_sync_attempts(&mut conn, org_id, branch_id, key_result_id)?;
+        Ok::<_, GoalsError>(build_state(
+            Some(source),
+            &metric_source::summarize_sync(&attempts),
+            record.current_value.to_f64().unwrap_or(0.0),
+            Utc::now(),
+        ))
+    })
+    .await
+    .map_err(|error| GoalsError::Database(error.to_string()))??;
+
+    info!("Configured metric source for key result: {key_result_id}");
+    Ok(Json(state))
+}
+
+/// `DELETE /api/goals/key-results/:id/source` — a manual key result again.
+pub async fn clear_key_result_source(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
+    Path(key_result_id): Path<Uuid>,
+) -> Result<Json<MetricSourceState>, GoalsError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let actor_id = user.user_id;
+    let source = MetricSource::manual();
+
+    let state = tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|error| GoalsError::Database(error.to_string()))?;
+        let record = load_scoped_key_result(&mut conn, org_id, branch_id, key_result_id)?;
+        conn.transaction::<(), GoalsError, _>(|conn| {
+            save_metric_source(
+                conn,
+                ActivityContext::new(org_id, record.bot_id, branch_id, actor_id),
+                record.objective_id,
+                key_result_id,
+                &source,
+            )
+        })?;
+        let attempts =
+            load_sync_attempts(&mut conn, org_id, branch_id, key_result_id)?;
+        Ok::<_, GoalsError>(build_state(
+            None,
+            &metric_source::summarize_sync(&attempts),
+            record.current_value.to_f64().unwrap_or(0.0),
+            Utc::now(),
+        ))
+    })
+    .await
+    .map_err(|error| GoalsError::Database(error.to_string()))??;
+
+    info!("Cleared metric source for key result: {key_result_id}");
+    Ok(Json(state))
+}
+
+/// `POST /api/goals/key-results/:id/refresh` — run the source now.
+pub async fn refresh_key_result_source(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
+    Path(key_result_id): Path<Uuid>,
+) -> Result<Json<KeyResultDetail>, GoalsError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let request = DetailRequest {
+        org_id,
+        branch_id,
+        viewer_id: user.user_id,
+        actor_id: user.user_id,
+        is_admin: user.is_admin(),
+        key_result_id,
+        refresh: RefreshPolicy::Always,
+    };
+    let detail = run_detail(pool, request).await?;
+    info!("Refreshed metric source for key result: {key_result_id}");
+    Ok(Json(detail))
+}
+
+/// Load the key result, refresh it when the policy allows, and return the
+/// detail view. Runs inside `spawn_blocking`; every statement is bounded.
+pub(crate) async fn run_detail(
+    pool: Arc<DbPool>,
+    request: DetailRequest,
+) -> Result<KeyResultDetail, GoalsError> {
+    tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|error| GoalsError::Database(error.to_string()))?;
+        load_detail(&mut conn, &request)
+    })
+    .await
+    .map_err(|error| GoalsError::Database(error.to_string()))?
+}
+
+pub(crate) fn load_detail(
+    conn: &mut PgConnection,
+    request: &DetailRequest,
+) -> Result<KeyResultDetail, GoalsError> {
+    let key_result_id = request.key_result_id;
+    if !super::target_visible(
+        conn,
+        super::ActivityTarget::KeyResult(key_result_id),
+        request.org_id,
+        request.branch_id,
+        request.viewer_id,
+        request.is_admin,
+    )? {
+        return Err(GoalsError::NotFound("Key result not found".to_string()));
+    }
+    let mut record = load_scoped_key_result(conn, request.org_id, request.branch_id, key_result_id)?;
+    let source =
+        load_metric_source(conn, request.org_id, request.branch_id, key_result_id)?;
+    let mut attempts =
+        load_sync_attempts(conn, request.org_id, request.branch_id, key_result_id)?;
+
+    if let Some(source) = &source {
+        let is_sql = source.kind == SourceKind::Sql;
+        if is_sql && request.refresh == RefreshPolicy::Always && !request.is_admin {
+            return Err(GoalsError::Forbidden(
+                "source_kind_requires_admin".to_string(),
+            ));
+        }
+        if is_sql && request.is_admin && refresh_due(&attempts, source, Utc::now()) {
+            let result = resolve_source(conn, source);
+            let context = ActivityContext::new(
+                request.org_id,
+                record.bot_id,
+                request.branch_id,
+                request.actor_id,
+            );
+            conn.transaction::<(), GoalsError, _>(|conn| {
+                store_attempt(conn, context, &record, &result)
+            })?;
+            if let Ok(value) = result {
+                if let Ok(decimal) = BigDecimal::try_from(value) {
+                    record.current_value = decimal;
+                }
+            }
+            attempts = load_sync_attempts(
+                conn,
+                request.org_id,
+                request.branch_id,
+                key_result_id,
+            )?;
+        }
+    }
+
+    let summary = metric_source::summarize_sync(&attempts);
+    let current_value = record.current_value.to_f64().unwrap_or(0.0);
+    let state = build_state(source, &summary, current_value, Utc::now());
+    let (period_start, period_end) =
+        objective_period(conn, request.org_id, request.branch_id, record.objective_id)?;
+    let pace = derive_pace(
+        period_start,
+        period_end,
+        record.start_value.to_f64().unwrap_or(0.0),
+        record.target_value.to_f64().unwrap_or(0.0),
+        current_value,
+        Utc::now().date_naive(),
+    );
+    let recent_activity =
+        load_recent_activity(conn, request.org_id, request.branch_id, None, Some(key_result_id))?;
+
+    Ok(KeyResultDetail {
+        entity: record_to_key_result(record),
+        source: state,
+        pace,
+        recent_activity,
+    })
+}
+
+pub(crate) fn build_state(
+    source: Option<MetricSource>,
+    summary: &metric_source::SyncSummary,
+    current_value: f64,
+    now: DateTime<Utc>,
+) -> MetricSourceState {
+    let refresh_seconds = source
+        .as_ref()
+        .map(|source| source.refresh_seconds)
+        .unwrap_or(metric_source::DEFAULT_REFRESH_SECONDS);
+    let status = match &source {
+        // Nothing to be stale: a manual key result is fed by check-ins.
+        None => metric_source::SourceStatus::Ok,
+        Some(source) if source.kind == SourceKind::Manual => metric_source::SourceStatus::Ok,
+        Some(_) => metric_source::summary_status(summary, refresh_seconds, now),
+    };
+    MetricSourceState {
+        source,
+        status,
+        current_value,
+        last_synced_at: summary.last_success_at,
+        last_checked_at: summary.last_attempt_at,
+        last_error: summary.last_error.clone(),
+    }
+}
+
+fn refresh_due(
+    attempts: &[metric_source::SyncAttempt],
+    source: &MetricSource,
+    now: DateTime<Utc>,
+) -> bool {
+    let cadence = source.refresh_seconds.max(metric_source::MIN_REFRESH_SECONDS);
+    match attempts.first() {
+        None => true,
+        Some(attempt) => now.signed_duration_since(attempt.at).num_seconds() >= cadence,
+    }
+}
+
+fn load_scoped_key_result(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    key_result_id: Uuid,
+) -> Result<KeyResultRecord, GoalsError> {
+    okr_key_results::table
+        .find(key_result_id)
+        .filter(okr_key_results::org_id.eq(org_id))
+        .filter(okr_key_results::branch_id.eq(branch_id))
+        .first::<KeyResultRecord>(conn)
+        .optional()
+        .map_err(|error| GoalsError::Database(error.to_string()))?
+        .ok_or_else(|| GoalsError::NotFound("Key result not found".to_string()))
+}
+
+fn objective_period(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    objective_id: Uuid,
+) -> Result<(Option<NaiveDate>, Option<NaiveDate>), GoalsError> {
+    let period = okr_objectives::table
+        .find(objective_id)
+        .filter(okr_objectives::org_id.eq(org_id))
+        .filter(okr_objectives::branch_id.eq(branch_id))
+        .select((okr_objectives::period_start, okr_objectives::period_end))
+        .first::<(Option<NaiveDate>, Option<NaiveDate>)>(conn)
+        .optional()
+        .map_err(|error| GoalsError::Database(error.to_string()))?;
+    Ok(period.unwrap_or((None, None)))
+}

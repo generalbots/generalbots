@@ -88,6 +88,17 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         )
         .route("/api/goals/key-results/:id/check-in", get(check_in_form).post(create_check_in))
         .route("/api/goals/key-results/:id/history", get(get_check_in_history))
+        // #3216 — live metric sources: attach/clear the SQL that feeds a key
+        // result, and run it now ("Sync now"). SQL is admin-only.
+        .route(
+            "/api/goals/key-results/:id/source",
+            axum::routing::put(configure_key_result_source)
+                .delete(clear_key_result_source),
+        )
+        .route(
+            "/api/goals/key-results/:id/refresh",
+            post(refresh_key_result_source),
+        )
         // #3221 — audit trail and collaboration.
         .route("/api/goals/activity", get(list_activity))
         .route("/api/goals/comments", get(list_comments).post(create_comment))

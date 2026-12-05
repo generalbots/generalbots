@@ -144,6 +144,11 @@ mod import_state;
 mod import_types;
 mod import_undo;
 mod list_objectives;
+mod metric_pace;
+mod metric_source;
+mod metric_source_handlers;
+mod metric_source_run;
+mod metric_source_store;
 mod objective_write;
 mod update_key_result;
 
@@ -159,6 +164,7 @@ pub use dashboard::*;
 pub use import::*;
 pub use import_types::*;
 pub use list_objectives::*;
+pub use metric_source_handlers::*;
 pub use objective_write::*;
 pub use update_key_result::*;
 

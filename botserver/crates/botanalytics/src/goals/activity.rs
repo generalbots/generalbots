@@ -26,6 +26,13 @@ pub(crate) enum OkrActivityType {
     AlignmentChanged,
     CommentAdded,
     CommentDeleted,
+    /// A key result gained, replaced or dropped its live metric source
+    /// (#3216). The descriptor lives in `metadata.source`, because the goals
+    /// schema has no `source_config` column.
+    KeyResultSourceConfigured,
+    /// One metric source resolution attempt (#3216): `metadata.source_success`
+    /// tells a success from a failure, `old_value`/`new_value` carry the value.
+    KeyResultSourceSynced,
     /// One committed import batch (#3214). Its row id is the undo token, so
     /// the row deliberately carries no `objective_id` and survives the undo.
     GoalsImported,
@@ -45,6 +52,8 @@ impl OkrActivityType {
             Self::AlignmentChanged => "alignment_changed",
             Self::CommentAdded => "comment_added",
             Self::CommentDeleted => "comment_deleted",
+            Self::KeyResultSourceConfigured => "key_result_source_configured",
+            Self::KeyResultSourceSynced => "key_result_source_synced",
             Self::GoalsImported => "goals_imported",
             Self::GoalsImportUndone => "goals_import_undone",
         }

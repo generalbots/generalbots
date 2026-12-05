@@ -8,7 +8,8 @@
 use super::activity::{
     insert_activity, key_result_activity_value, ActivityContext, ActivityDraft, OkrActivityType,
 };
-use super::activity_read::{load_recent_activity, WithActivity};
+use super::metric_source::KeyResultDetail;
+use super::metric_source_handlers::{run_detail, DetailRequest, RefreshPolicy};
 use super::*;
 
 pub async fn update_key_result(
@@ -142,52 +143,31 @@ pub async fn delete_key_result(
     Ok(Json(serde_json::json!({ "success": true })))
 }
 
-/// `GET /api/goals/key-results/:id` — the key result plus its latest audit
-/// entries. The goals UI only had list/update/delete, so a detail view had no
-/// way to show what changed.
+/// `GET /api/goals/key-results/:id` — the key result, the source feeding it,
+/// its pace against the objective period and its latest audit entries.
+///
+/// #3216: when the key result has a due SQL source and the caller is an admin,
+/// the read refreshes it first (one bounded, read-only statement). A source
+/// failure is returned as `source.status = failed` with the last good value,
+/// never as an error status.
 pub async fn get_key_result(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
     Path(key_result_id): Path<Uuid>,
-) -> Result<Json<WithActivity<KeyResult>>, GoalsError> {
+) -> Result<Json<KeyResultDetail>, GoalsError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
-    let viewer_id = user.user_id;
-    let is_admin = user.is_admin();
-
-    let (record, recent_activity) = tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-        if !super::target_visible(
-            &mut conn,
-            super::ActivityTarget::KeyResult(key_result_id),
-            org_id,
-            branch_id,
-            viewer_id,
-            is_admin,
-        )? {
-            return Err(GoalsError::NotFound("Key result not found".to_string()));
-        }
-        let record = okr_key_results::table
-            .find(key_result_id)
-            .filter(okr_key_results::org_id.eq(org_id))
-            .filter(okr_key_results::branch_id.eq(branch_id))
-            .first::<KeyResultRecord>(&mut conn)
-            .optional()
-            .map_err(|e| GoalsError::Database(e.to_string()))?
-            .ok_or_else(|| GoalsError::NotFound("Key result not found".to_string()))?;
-        let activity =
-            load_recent_activity(&mut conn, org_id, branch_id, None, Some(key_result_id))?;
-        Ok::<_, GoalsError>((record, activity))
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    Ok(Json(WithActivity {
-        entity: record_to_key_result(record),
-        recent_activity,
-    }))
+    let request = DetailRequest {
+        org_id,
+        branch_id,
+        viewer_id: user.user_id,
+        actor_id: user.user_id,
+        is_admin: user.is_admin(),
+        key_result_id,
+        refresh: RefreshPolicy::WhenDue,
+    };
+    let detail = run_detail(pool, request).await?;
+    Ok(Json(detail))
 }
 
 pub async fn list_key_results(
