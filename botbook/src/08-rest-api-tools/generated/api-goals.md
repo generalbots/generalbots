@@ -2,7 +2,7 @@
 
 # API / goals
 
-81 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+83 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -77,8 +77,10 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/goals/runs` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | GET | `/api/goals/runs/:param` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
-| PATCH | `/api/goals/runs/:param` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| GET | `/api/goals/runs/:param/checkpoints` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| PATCH | `/api/goals/runs/:param/checkpoints` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| POST | `/api/goals/runs/:param/checkpoints` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | PATCH | `/api/goals/runs/:param/pause` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/pause` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | PATCH | `/api/goals/runs/:param/resume` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
