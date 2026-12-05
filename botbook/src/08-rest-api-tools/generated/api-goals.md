@@ -2,7 +2,7 @@
 
 # API / goals
 
-94 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+101 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -27,7 +27,8 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/goals/alerts/evaluate` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | POST | `/api/goals/alerts/evaluate` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | GET | `/api/goals/alignment` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
-| POST | `/api/goals/alignment` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| GET | `/api/goals/alignment/by-level` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| POST | `/api/goals/alignment/by-level` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | DELETE | `/api/goals/comments` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | GET | `/api/goals/comments` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | POST | `/api/goals/comments` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
@@ -38,8 +39,10 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/goals/dashboard` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | PUT | `/api/goals/dashboard` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | GET | `/api/goals/digest` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
-| POST | `/api/goals/digest` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| GET | `/api/goals/export` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| GET | `/api/goals/import` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | POST | `/api/goals/import` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| GET | `/api/goals/import/undo` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | POST | `/api/goals/import/undo` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | DELETE | `/api/goals/key-results/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | GET | `/api/goals/key-results/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
@@ -47,7 +50,6 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/goals/key-results/:param` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | GET | `/api/goals/key-results/:param/check-in` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | POST | `/api/goals/key-results/:param/check-in` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
-| PUT | `/api/goals/key-results/:param/check-in` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | DELETE | `/api/goals/key-results/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | GET | `/api/goals/key-results/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | PUT | `/api/goals/key-results/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
@@ -72,7 +74,6 @@ Base URL: `http://localhost:8080` — see
 | PUT | `/api/goals/objectives/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | GET | `/api/goals/objectives/:param/archive` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | POST | `/api/goals/objectives/:param/archive` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
-| PUT | `/api/goals/objectives/:param/archive` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | GET | `/api/goals/objectives/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | PUT | `/api/goals/objectives/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | DELETE | `/api/goals/objectives/:param/key-results` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
@@ -101,7 +102,13 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/goals/runs/:param/stop` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | PATCH | `/api/goals/runs/:param/tick` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/tick` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
+| DELETE | `/api/goals/templates` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | GET | `/api/goals/templates` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 | POST | `/api/goals/templates` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| PUT | `/api/goals/templates` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| DELETE | `/api/goals/templates/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| POST | `/api/goals/templates/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| PUT | `/api/goals/templates/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
+| POST | `/api/goals/templates/:param/apply` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/ai_suggest.rs` |
 
 [All families](./README.md)
