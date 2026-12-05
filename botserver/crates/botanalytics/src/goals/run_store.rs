@@ -8,6 +8,7 @@
 //! `goal_runs` is not modelled in `botschema` (the #1705 module always used raw
 //! SQL for it), so the column list lives here and in `goal_runs/types.rs`.
 
+use super::goal_schedule::ScheduleMode;
 use super::metric_source::{MetricSource, SourceKind};
 use super::metric_source_run::resolve_source;
 use super::metric_source_store::load_metric_source;
@@ -58,6 +59,18 @@ struct RunDbRow {
     checkpoints: i32,
     #[diesel(sql_type = Nullable<BigInt>)]
     last_slot: Option<i64>,
+    #[diesel(sql_type = diesel::sql_types::Timestamptz)]
+    created_at: DateTime<Utc>,
+    #[diesel(sql_type = Text)]
+    schedule_mode: String,
+    #[diesel(sql_type = Nullable<Text>)]
+    cron: Option<String>,
+    #[diesel(sql_type = Text)]
+    cron_tz: String,
+    #[diesel(sql_type = Integer)]
+    failure_count: i32,
+    #[diesel(sql_type = Integer)]
+    max_failures: i32,
 }
 
 /// Key result scope needed to validate a real run at POST time.
@@ -79,7 +92,8 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
                 k.current_value::double precision AS current_value, \
                 k.target_value::double precision AS target_value, \
                 r.key_result_id, r.user_id, k.org_id, k.branch_id, k.bot_id, \
-                r.checkpoints, r.last_slot \
+                r.checkpoints, r.last_slot, r.created_at, r.schedule_mode, r.cron, \
+                r.cron_tz, r.failure_count, r.max_failures \
          FROM goal_runs r LEFT JOIN okr_key_results k ON k.id = r.key_result_id \
          WHERE r.id = $1::uuid",
     )
@@ -128,6 +142,14 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
         has_metric_source,
         checkpoints: u32::try_from(row.checkpoints.max(0)).unwrap_or(0),
         last_slot: row.last_slot,
+        schedule_mode: ScheduleMode::from_label(&row.schedule_mode),
+        cron: row.cron,
+        cron_tz: row.cron_tz,
+        failure_count: u32::try_from(row.failure_count.max(0)).unwrap_or(0),
+        max_failures: super::run_policy::clamp_max_failures(
+            u32::try_from(row.max_failures.max(0)).unwrap_or(super::run_policy::DEFAULT_MAX_FAILURES),
+        ),
+        created_at: row.created_at,
     }))
 }
 
@@ -198,16 +220,19 @@ pub fn record_run_slot(
                 source,
             )?;
         }
+        let now = Utc::now();
+        let next_due = run.next_due_at(now);
         diesel::sql_query(
             // A checkpoint that was in flight when the operator paused or
             // stopped the run must not resurrect it: the status and reason only
-            // change while the row is still `running`.
+            // change while the row is still `running`. The failure count is the
+            // new streak (`Some(0)` after a success); `NULL` leaves it alone.
             "UPDATE goal_runs \
                 SET checkpoints = $2, last_value = COALESCE($3, last_value), \
                     status = CASE WHEN status = 'running' THEN $4 ELSE status END, \
                     reason = CASE WHEN status = 'running' THEN $5 ELSE reason END, \
-                    last_output = $6, \
-                    next_checkpoint_at = NOW() + ($7 * INTERVAL '1 second'), \
+                    last_output = $6, failure_count = COALESCE($7, failure_count), \
+                    next_checkpoint_at = COALESCE($8, next_checkpoint_at), \
                     updated_at = NOW() \
               WHERE id = $1::uuid",
         )
@@ -217,7 +242,10 @@ pub fn record_run_slot(
         .bind::<Text, _>(status)
         .bind::<Nullable<Text>, _>(outcome.reason.clone())
         .bind::<Nullable<Text>, _>(output)
-        .bind::<Integer, _>(i32::try_from(run.interval_seconds).unwrap_or(i32::MAX))
+        .bind::<Nullable<Integer>, _>(outcome.failure_count.map(|count| {
+            i32::try_from(count).unwrap_or(i32::MAX)
+        }))
+        .bind::<Nullable<diesel::sql_types::Timestamptz>, _>(next_due)
         .execute(conn)?;
         Ok(())
     })
@@ -304,6 +332,29 @@ pub fn key_result_tenancy(
         .get_result::<KeyResultTenancy>(conn)
         .optional()
         .map_err(|error| format!("key result scope read failed: {error}"))
+}
+
+/// Id of the run that currently holds the `running` slot of a key result
+/// (#3225). At most one row may hold it; the partial unique index enforces the
+/// same rule in the database.
+pub fn running_run_for_key_result(
+    conn: &mut PgConnection,
+    key_result: Uuid,
+) -> Result<Option<String>, String> {
+    #[derive(Debug, QueryableByName)]
+    struct RunIdRow {
+        #[diesel(sql_type = Text)]
+        id: String,
+    }
+    diesel::sql_query(
+        "SELECT id::text AS id FROM goal_runs \
+          WHERE key_result_id = $1 AND status = 'running' LIMIT 1",
+    )
+    .bind::<SqlUuid, _>(key_result)
+    .get_result::<RunIdRow>(conn)
+    .optional()
+    .map(|row| row.map(|row| row.id))
+    .map_err(|error| format!("running goal run lookup failed: {error}"))
 }
 
 /// True when a key result already carries a metric source (#3216). A run over

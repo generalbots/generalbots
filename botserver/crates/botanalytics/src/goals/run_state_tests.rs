@@ -11,9 +11,10 @@ use uuid::Uuid;
 
 use super::run_policy::{
     parse_program_ref, slot_for, RunMode, CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO,
-    REASON_DEMO_DISABLED, REASON_DUPLICATE_SLOT, REASON_NO_PROGRAM, REASON_PROGRAM_FAILED,
-    REASON_RUN_TIMEOUT,
+    REASON_DEMO_DISABLED, REASON_DUPLICATE_SLOT, REASON_FAILURE_LIMIT, REASON_NO_PROGRAM,
+    REASON_NOT_DUE, REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT,
 };
+use super::goal_schedule::ScheduleMode;
 use super::run_state::{
     execute_slot, RunSlot, RunStore, RunWork, SlotOutcome, SlotReport, WorkOutcome,
 };
@@ -112,6 +113,12 @@ fn real_run() -> RunSlot {
         has_metric_source: false,
         checkpoints: 0,
         last_slot: None,
+        schedule_mode: ScheduleMode::Interval,
+        cron: None,
+        cron_tz: "UTC".to_string(),
+        failure_count: 0,
+        max_failures: 3,
+        created_at: Utc::now() - chrono::Duration::hours(1),
     }
 }
 
@@ -266,4 +273,107 @@ async fn recorded_output_is_capped_and_a_run_that_is_not_running_is_skipped() {
     let report = tick(&paused, &work, false).await;
     assert!(report.outcome().is_none());
     assert_eq!(work.calls.load(Ordering::SeqCst), 1, "only the first tick ran");
+}
+
+#[tokio::test]
+async fn a_failure_counts_toward_the_configured_policy() {
+    let store = store_with(RunSlot {
+        failure_count: 1,
+        max_failures: 3,
+        ..real_run()
+    });
+    let work = FakeWork::new(WorkOutcome::failure(
+        REASON_PROGRAM_FAILED,
+        "supplier 500".to_string(),
+    ));
+    let report = tick(&store, &work, false).await;
+    let outcome = report.outcome().cloned().unwrap_or_default();
+    assert_eq!(outcome.status, "failed", "below the limit the run retries");
+    assert_eq!(outcome.failure_count, Some(2));
+    assert_eq!(outcome.reason.as_deref(), Some(REASON_PROGRAM_FAILED));
+    assert!(lock(&store.checkins).is_empty(), "a KR must never move");
+}
+
+#[tokio::test]
+async fn reaching_the_failure_limit_pauses_the_run() {
+    let store = store_with(RunSlot {
+        failure_count: 2,
+        max_failures: 3,
+        ..real_run()
+    });
+    let work = FakeWork::new(WorkOutcome::failure(
+        REASON_RUN_TIMEOUT,
+        String::new(),
+    ));
+    let report = tick(&store, &work, false).await;
+    let outcome = report.outcome().cloned().unwrap_or_default();
+    assert_eq!(outcome.status, "paused");
+    assert_eq!(outcome.reason.as_deref(), Some(REASON_FAILURE_LIMIT));
+    assert_eq!(outcome.failure_count, Some(3));
+    assert!(
+        matches!(report, SlotReport::Failed(_)),
+        "the runner must stop retrying"
+    );
+    assert!(lock(&store.checkins).is_empty());
+}
+
+#[tokio::test]
+async fn a_success_resets_the_failure_streak() {
+    let store = store_with(RunSlot {
+        failure_count: 2,
+        max_failures: 3,
+        ..real_run()
+    });
+    let work = FakeWork::new(WorkOutcome::success(r#"{"value": 7}"#.to_string(), None));
+    let report = tick(&store, &work, false).await;
+    let outcome = report.outcome().cloned().unwrap_or_default();
+    assert_eq!(outcome.status, "running");
+    assert_eq!(outcome.failure_count, Some(0));
+    assert_eq!(outcome.reason, None);
+}
+
+#[tokio::test]
+async fn a_cron_run_does_not_fire_before_its_first_occurrence() {
+    let now = Utc::now();
+    let store = store_with(RunSlot {
+        schedule_mode: ScheduleMode::Cron,
+        cron: Some("0 0 1 1 *".to_string()),
+        cron_tz: "UTC".to_string(),
+        created_at: now,
+        ..real_run()
+    });
+    let work = FakeWork::new(WorkOutcome::success("unused".to_string(), None));
+    let report = execute_slot(&store, &work, "run-1", now, false)
+        .await
+        .unwrap_or_else(|error| panic!("engine refused: {error}"));
+    match report {
+        SlotReport::Skipped { reason, .. } => assert_eq!(reason, REASON_NOT_DUE),
+        other => panic!("expected not due, got {other:?}"),
+    }
+    assert_eq!(work.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(store.claims.load(Ordering::SeqCst), 0, "no slot is claimed");
+    assert!(lock(&store.checkins).is_empty());
+}
+
+#[tokio::test]
+async fn a_due_cron_occurrence_runs_once_per_slot() {
+    let now = Utc::now();
+    let store = store_with(RunSlot {
+        schedule_mode: ScheduleMode::Cron,
+        cron: Some("* * * * *".to_string()),
+        cron_tz: "UTC".to_string(),
+        created_at: now - chrono::Duration::minutes(2),
+        ..real_run()
+    });
+    let work = FakeWork::new(WorkOutcome::success(r#"{"value": 1}"#.to_string(), None));
+    let first = tick(&store, &work, false).await;
+    assert!(matches!(first, SlotReport::Recorded(_)));
+    let second = execute_slot(&store, &work, "run-1", now, false)
+        .await
+        .unwrap_or_else(|error| panic!("engine refused: {error}"));
+    match second {
+        SlotReport::Skipped { reason, .. } => assert_eq!(reason, REASON_DUPLICATE_SLOT),
+        other => panic!("expected the same occurrence to be skipped, got {other:?}"),
+    }
+    assert_eq!(work.calls.load(Ordering::SeqCst), 1);
 }

@@ -23,6 +23,7 @@ axum = { workspace = true }
 base64 = { workspace = true }
 bigdecimal = { workspace = true, features = ["serde"] }
 chrono = { workspace = true, features = ["serde", "clock"] }
+chrono-tz = { workspace = true }
 csv = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "uuid", "chrono", "serde_json", "numeric"] }
 log = { workspace = true }

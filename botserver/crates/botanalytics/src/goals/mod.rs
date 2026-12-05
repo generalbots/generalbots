@@ -187,6 +187,7 @@ mod check_in;
 mod check_in_form;
 mod comments;
 mod dashboard;
+mod goal_schedule;
 mod import;
 mod import_apply;
 mod import_model;
@@ -222,6 +223,7 @@ pub use check_in::*;
 pub use check_in_form::*;
 pub use comments::*;
 pub use dashboard::*;
+pub use goal_schedule::*;
 pub use import::*;
 pub use import_types::*;
 pub use links::*;
@@ -232,6 +234,10 @@ pub use run_policy::*;
 pub use run_state::*;
 pub use run_store::*;
 pub use update_key_result::*;
+
+#[cfg(test)]
+#[path = "goal_schedule_tests.rs"]
+mod goal_schedule_tests;
 
 #[cfg(test)]
 #[path = "import_tests.rs"]

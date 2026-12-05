@@ -23,11 +23,12 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
+use super::goal_schedule::{Cadence, ScheduleMode};
 use super::run_policy::{
-    clamp_timeout, next_value, parse_outcome_value, reached, slot_for, truncate_output,
-    ProgramRef, RunMode, CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO, DEFAULT_OUTPUT_CAP,
-    REASON_DEMO_DISABLED, REASON_DUPLICATE_SLOT, REASON_NO_PROGRAM, REASON_NO_TARGET,
-    REASON_NOT_RUNNING, REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT,
+    clamp_timeout, next_value, parse_outcome_value, reached, truncate_output, ProgramRef, RunMode,
+    CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO, DEFAULT_OUTPUT_CAP, REASON_DEMO_DISABLED,
+    REASON_DUPLICATE_SLOT, REASON_FAILURE_LIMIT, REASON_NO_PROGRAM, REASON_NO_TARGET,
+    REASON_NOT_DUE, REASON_NOT_RUNNING, REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT,
 };
 
 /// Snapshot of a run needed to execute one checkpoint.
@@ -52,6 +53,47 @@ pub struct RunSlot {
     pub has_metric_source: bool,
     pub checkpoints: u32,
     pub last_slot: Option<i64>,
+    /// #3225: how the run is scheduled and how often it may fail.
+    pub schedule_mode: ScheduleMode,
+    pub cron: Option<String>,
+    pub cron_tz: String,
+    pub failure_count: u32,
+    pub max_failures: u32,
+    pub created_at: DateTime<Utc>,
+}
+
+impl RunSlot {
+    /// The stored schedule, parsed. A stored expression that no longer parses
+    /// is a hard error: guessing would fire the run at the wrong time.
+    pub fn cadence(&self) -> Result<Cadence, String> {
+        Cadence::new(
+            self.schedule_mode,
+            self.interval_seconds,
+            self.cron.as_deref(),
+            Some(self.cron_tz.as_str()),
+        )
+        .map_err(|error| error.code().to_string())
+    }
+
+    /// Slot this tick may claim. `Ok(None)` means the cron fire is not due yet
+    /// (an interval run is always due). `Err` means the stored schedule is
+    /// unusable ([`CronError::code`]).
+    pub fn due_slot(&self, now: DateTime<Utc>) -> Result<Option<i64>, String> {
+        let cadence = self.cadence()?;
+        Ok(cadence.due_slot(now, self.last_slot, self.created_at))
+    }
+
+    /// When the next checkpoint should be attempted, for `next_checkpoint_at`.
+    #[must_use]
+    pub fn next_due_at(&self, now: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        match self.cadence().ok()? {
+            Cadence::Interval(seconds) => {
+                let seconds = i64::try_from(seconds).ok()?;
+                Some(now + chrono::Duration::seconds(seconds))
+            }
+            Cadence::Cron { expr, tz } => expr.next_fire(tz, now),
+        }
+    }
 }
 
 /// What the injected work reports for one checkpoint.
@@ -90,13 +132,15 @@ impl WorkOutcome {
 /// What the store persists for one checkpoint.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct SlotOutcome {
-    /// `running`, `completed` or `failed`.
+    /// `running`, `completed`, `failed` or `paused`.
     pub status: &'static str,
     pub reason: Option<String>,
     pub value: Option<f64>,
     /// `Some("auto")` / `Some("demo")` when a check-in must be written.
     pub checkin_source: Option<&'static str>,
     pub output: String,
+    /// New consecutive-failure count (`Some(0)` resets after a success).
+    pub failure_count: Option<u32>,
 }
 
 /// Result of one checkpoint attempt.
@@ -163,7 +207,16 @@ where
             reason: REASON_NOT_RUNNING.to_string(),
         });
     }
-    let slot = slot_for(now.timestamp(), run.interval_seconds);
+    let slot = match run.due_slot(now) {
+        Ok(Some(slot)) => slot,
+        Ok(None) => {
+            return Ok(SlotReport::Skipped {
+                status: run.status.clone(),
+                reason: REASON_NOT_DUE.to_string(),
+            });
+        }
+        Err(error) => return Err(format!("goal run schedule is unusable: {error}")),
+    };
     if !store.claim_slot(&run.id, slot).await? {
         return Ok(SlotReport::Skipped {
             status: run.status.clone(),
@@ -174,12 +227,30 @@ where
         RunMode::Demo => demo_outcome(&run, demo_allowed),
         RunMode::Real => real_outcome(&run, work).await,
     };
+    let outcome = apply_failure_policy(&run, outcome);
     store.record(&run, &outcome).await?;
-    if outcome.status == "failed" {
+    if outcome.status == "failed" || outcome.status == "paused" {
         Ok(SlotReport::Failed(outcome))
     } else {
         Ok(SlotReport::Recorded(outcome))
     }
+}
+
+/// Counts consecutive failures. Reaching `max_failures` pauses the run instead
+/// of retrying forever; a success resets the counter. The key result is never
+/// touched here — a pause only stops future attempts.
+fn apply_failure_policy(run: &RunSlot, mut outcome: SlotOutcome) -> SlotOutcome {
+    if outcome.status == "failed" {
+        let failures = run.failure_count.saturating_add(1);
+        outcome.failure_count = Some(failures);
+        if failures >= run.max_failures {
+            outcome.status = "paused";
+            outcome.reason = Some(REASON_FAILURE_LIMIT.to_string());
+        }
+    } else {
+        outcome.failure_count = Some(0);
+    }
+    outcome
 }
 
 /// Demo checkpoint: fixed-step arithmetic, flagged as demo provenance.
@@ -206,6 +277,7 @@ fn demo_outcome(run: &RunSlot, demo_allowed: bool) -> SlotOutcome {
             &format!("demo step: {current} -> {value}"),
             DEFAULT_OUTPUT_CAP,
         ),
+        failure_count: None,
     }
 }
 
@@ -246,6 +318,7 @@ async fn real_outcome<W: RunWork>(run: &RunSlot, work: &W) -> SlotOutcome {
         value,
         checkin_source,
         output: truncate_output(&result.output, DEFAULT_OUTPUT_CAP),
+        failure_count: None,
     }
 }
 
@@ -256,5 +329,6 @@ fn failed(reason: &str, output: String) -> SlotOutcome {
         value: None,
         checkin_source: None,
         output: truncate_output(&output, DEFAULT_OUTPUT_CAP),
+        failure_count: None,
     }
 }

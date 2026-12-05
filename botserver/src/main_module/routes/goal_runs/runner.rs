@@ -8,9 +8,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use botanalytics::goals::REASON_DUPLICATE_SLOT;
-use botanalytics::goals::SlotReport;
+use botanalytics::goals::{Cadence, REASON_DUPLICATE_SLOT, REASON_NOT_DUE, SlotReport};
 use botcore::shared::state::AppState;
+use chrono::Utc;
 
 use super::advance::{agent_context, run_slot, set_agent_step};
 
@@ -20,7 +20,7 @@ const STEP_TIMEOUT_SECS: u64 = 30;
 pub(super) fn spawn_goal_runner(
     state: &Arc<AppState>,
     run_id: String,
-    interval: u64,
+    cadence: Cadence,
     agent_instruction: Option<String>,
     budget: u32,
 ) {
@@ -31,15 +31,19 @@ pub(super) fn spawn_goal_runner(
     let agent_provider: Option<Arc<dyn botlib::traits::LLMProvider>> = None;
     tokio::spawn(async move {
         for _ in 0..budget {
-            tokio::time::sleep(Duration::from_secs(interval)).await;
+            // #3225: the delay comes from the stored schedule — an interval, or
+            // the distance to the next cron occurrence in its own time zone.
+            tokio::time::sleep(Duration::from_secs(cadence.delay_seconds(Utc::now()))).await;
             if let (Some(instruction), Some(provider)) =
                 (agent_instruction.as_deref(), agent_provider.as_ref())
             {
                 apply_agent_step(&state, &run_id, instruction, provider).await;
             }
             match run_slot(&state, &run_id).await {
-                Ok(SlotReport::Skipped { reason, .. }) if reason == REASON_DUPLICATE_SLOT => {
-                    log::debug!("goal run {run_id}: slot already processed");
+                Ok(SlotReport::Skipped { reason, .. })
+                    if reason == REASON_DUPLICATE_SLOT || reason == REASON_NOT_DUE =>
+                {
+                    log::debug!("goal run {run_id}: nothing due yet ({reason})");
                     continue;
                 }
                 Ok(SlotReport::Skipped { status, reason }) => {

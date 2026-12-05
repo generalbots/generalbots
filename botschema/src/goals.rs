@@ -82,9 +82,45 @@ diesel::table! {
 }
 
 
+// #3223/#3225 — long-horizon goal runs. Columns mirror the migrations
+// (6.8.13, 6.8.10, 6.9.17, 6.9.18); the query layer still uses raw SQL because
+// a checkpoint reads a joined key-result snapshot, but the table lives here so
+// the #1497 rule holds: one `table!` source, no local copies.
+diesel::table! {
+    goal_runs (id) {
+
+    id -> Uuid,
+    objective_id -> Uuid,
+    key_result_id -> Nullable<Uuid>,
+    user_id -> Uuid,
+    step_value -> Numeric,
+    interval_seconds -> Int4,
+    status -> Text,
+    checkpoints -> Int4,
+    last_value -> Nullable<Numeric>,
+    next_checkpoint_at -> Nullable<Timestamptz>,
+    created_at -> Timestamptz,
+    updated_at -> Timestamptz,
+    instruction -> Nullable<Text>,
+    program_ref -> Nullable<Text>,
+    mode -> Text,
+    auto_check_in -> Bool,
+    timeout_seconds -> Int4,
+    reason -> Nullable<Text>,
+    last_output -> Nullable<Text>,
+    last_slot -> Nullable<BigInt>,
+    last_run_at -> Nullable<Timestamptz>,
+    schedule_mode -> Text,
+    cron -> Nullable<Text>,
+    cron_tz -> Text,
+    failure_count -> Int4,
+    max_failures -> Int4,
+    }
+}
+
+
 diesel::table! {
     okr_templates (id) {
-
     id -> Uuid,
     org_id -> Uuid,
     bot_id -> Uuid,
@@ -203,6 +239,8 @@ diesel::table! {
 
 diesel::joinable!(okr_alert_rules -> branches (branch_id));
 diesel::joinable!(okr_alerts -> branches (branch_id));
+diesel::joinable!(goal_runs -> okr_objectives (objective_id));
+diesel::joinable!(goal_runs -> okr_key_results (key_result_id));
 diesel::joinable!(okr_objectives -> branches (branch_id));
 diesel::joinable!(okr_key_results -> branches (branch_id));
 diesel::joinable!(okr_key_results -> okr_objectives (objective_id));
@@ -214,6 +252,99 @@ diesel::joinable!(okr_activity_log -> branches (branch_id));
 
 #[cfg(test)]
 mod tests {
+    /// #3225: the schedule/failure-policy columns and the one-active-run rule
+    /// must ship with a reversible migration, and the table must be modelled
+    /// here (#1497) rather than copied into a feature crate.
+    const RUN_UP: &str = include_str!("../../botserver/migrations/6.9.19-goal-run-schedule-policy/up.sql");
+    const RUN_DOWN: &str =
+        include_str!("../../botserver/migrations/6.9.19-goal-run-schedule-policy/down.sql");
+
+    #[test]
+    fn goal_run_schedule_and_failure_policy_are_reversible() {
+        for column in ["schedule_mode", "cron", "cron_tz", "failure_count", "max_failures"] {
+            assert!(
+                RUN_UP.contains(&format!("ADD COLUMN IF NOT EXISTS {column}")),
+                "up.sql must add {column}"
+            );
+            assert!(
+                RUN_DOWN.contains(&format!("DROP COLUMN IF EXISTS {column}")),
+                "down.sql must drop {column}"
+            );
+        }
+        assert!(
+            RUN_UP.contains("CHECK (schedule_mode IN ('interval', 'cron'))"),
+            "the schedule mode is constrained"
+        );
+        assert!(
+            RUN_UP.contains("(schedule_mode = 'cron' AND cron IS NOT NULL)"),
+            "cron mode requires an expression"
+        );
+        assert!(
+            RUN_UP.contains("CHECK (max_failures BETWEEN 1 AND 100)"),
+            "the failure budget is bounded"
+        );
+        assert!(
+            RUN_DOWN.contains("DROP INDEX IF EXISTS goal_runs_one_active_per_key_result"),
+            "down.sql must drop the partial unique index"
+        );
+        for default in ["DEFAULT 'interval'", "DEFAULT 'UTC'", "DEFAULT 3"] {
+            assert!(
+                RUN_UP.contains(default),
+                "existing runs must keep working with {default}"
+            );
+        }
+        assert!(
+            !RUN_UP.contains("last_value"),
+            "the schedule migration must not rewrite a key-result value"
+        );
+        assert!(
+            !RUN_DOWN.contains("status = 'running'"),
+            "rollback must not resurrect duplicate active runs"
+        );
+    }
+
+    #[test]
+    fn one_active_run_per_key_result_is_database_enforced() {
+        assert!(
+            RUN_UP.contains("CREATE UNIQUE INDEX IF NOT EXISTS goal_runs_one_active_per_key_result"),
+            "the index must be unique"
+        );
+        assert!(
+            RUN_UP.contains("WHERE status = 'running' AND key_result_id IS NOT NULL"),
+            "the index is partial: paused and orphan runs may coexist"
+        );
+        assert!(
+            RUN_UP.contains("reason = 'duplicate_active_run'"),
+            "pre-existing duplicates are paused, never silently deleted"
+        );
+    }
+
+    #[test]
+    fn goal_runs_columns_are_declared_once_in_botschema() {
+        let source = include_str!("goals.rs");
+        for column in [
+            ["schedule_", "mode -> Text"].concat(),
+            ["cron -> ", "Nullable<Text>"].concat(),
+            ["cron_", "tz -> Text"].concat(),
+            ["failure_", "count -> Int4"].concat(),
+            ["max_", "failures -> Int4"].concat(),
+            ["last_slot -> ", "Nullable<BigInt>"].concat(),
+        ] {
+            assert!(
+                source.contains(&column),
+                "botschema::goal_runs must model {column}"
+            );
+        }
+        let joinable = ["goal_runs -> okr_", "key_results (key_result_id)"].concat();
+        assert!(
+            source.contains(&joinable),
+            "goal_runs is joinable to its key result"
+        );
+    }
+}
+
+#[cfg(test)]
+mod alignment_tests {
     /// #3231: alignment is `okr_objectives.parent_id` only, so the many-to-many
     /// `okr_alignments` table is no longer part of the schema. Including both
     /// migration files here also keeps the drop reversible: a build fails when

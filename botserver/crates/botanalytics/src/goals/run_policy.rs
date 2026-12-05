@@ -17,6 +17,12 @@ pub const MAX_INTERVAL_SECS: u64 = 24 * 60 * 60;
 /// Hard bound so a goal can never schedule an unbounded number of checkpoints.
 pub const MAX_CHECKPOINTS: u32 = 200;
 
+/// Failure policy bounds (#3225): after `max_failures` consecutive failed
+/// checkpoints the run is paused instead of retrying forever.
+pub const MIN_MAX_FAILURES: u32 = 1;
+pub const MAX_MAX_FAILURES: u32 = 100;
+pub const DEFAULT_MAX_FAILURES: u32 = 3;
+
 /// Wall clock a single checkpoint's work may take when the run does not say.
 pub const DEFAULT_TIMEOUT_SECS: u64 = 120;
 /// Upper bound for one checkpoint: a stuck program never blocks the run forever.
@@ -37,6 +43,10 @@ pub const REASON_RUN_TIMEOUT: &str = "run_timeout";
 pub const REASON_DEMO_DISABLED: &str = "demo_disabled";
 pub const REASON_NO_TARGET: &str = "no_target";
 pub const REASON_SIMULATION_RETIRED: &str = "simulation_retired";
+/// The run was paused because it reached its consecutive-failure budget.
+pub const REASON_FAILURE_LIMIT: &str = "failure_limit";
+/// A cron tick arrived before the scheduled occurrence.
+pub const REASON_NOT_DUE: &str = "not_due";
 
 /// Check-in provenance written by the runner. `manual` is the default for a
 /// human filing a check-in; the runner never uses it.
@@ -143,6 +153,12 @@ pub fn clamp_interval(seconds: u64) -> u64 {
 #[must_use]
 pub fn clamp_timeout(seconds: u64) -> u64 {
     seconds.clamp(1, MAX_TIMEOUT_SECS)
+}
+
+/// Clamps a requested failure budget into the supported range.
+#[must_use]
+pub fn clamp_max_failures(failures: u32) -> u32 {
+    failures.clamp(MIN_MAX_FAILURES, MAX_MAX_FAILURES)
 }
 
 /// Scheduled slot a checkpoint belongs to. Two ticks inside the same interval

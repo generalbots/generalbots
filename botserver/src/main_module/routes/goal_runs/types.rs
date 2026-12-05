@@ -82,6 +82,18 @@ pub(super) struct CreateBody {
     pub(super) demo: Option<bool>,
     #[serde(default)]
     pub(super) timeout_seconds: Option<u64>,
+    /// #3225: `interval` (default) or `cron`.
+    #[serde(default)]
+    pub(super) schedule_mode: Option<String>,
+    /// Five-field cron expression; required (and only allowed) in cron mode.
+    #[serde(default)]
+    pub(super) cron: Option<String>,
+    /// IANA time zone the expression is evaluated in. Defaults to UTC.
+    #[serde(default)]
+    pub(super) cron_tz: Option<String>,
+    /// Consecutive failures before the run pauses (1..=100, default 3).
+    #[serde(default)]
+    pub(super) max_failures: Option<u32>,
 }
 
 #[derive(Debug, diesel::QueryableByName)]
@@ -116,6 +128,16 @@ pub(super) struct RunRow {
     pub(super) last_slot: Option<i64>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
     pub(super) last_run_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub(super) schedule_mode: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub(super) cron: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub(super) cron_tz: String,
+    #[diesel(sql_type = diesel::sql_types::Integer)]
+    pub(super) failure_count: i32,
+    #[diesel(sql_type = diesel::sql_types::Integer)]
+    pub(super) max_failures: i32,
 }
 
 // Columns and FROM are kept apart so callers can add joins/where clauses.
@@ -124,6 +146,7 @@ pub(super) const RUN_COLUMNS: &str =
      r.interval_seconds, r.timeout_seconds, \
      r.step_value::double precision AS step_value, r.last_value::double precision AS last_value, \
      r.reason, r.last_output, r.last_slot, r.last_run_at, \
+     r.schedule_mode, r.cron, r.cron_tz, r.failure_count, r.max_failures, \
      k.target_value::double precision AS target_value";
 pub(super) const RUN_FROM: &str =
     " FROM goal_runs r LEFT JOIN okr_key_results k ON k.id = r.key_result_id ";
@@ -140,6 +163,14 @@ pub(super) struct ResumeRow {
     pub(super) mode: String,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub(super) program_ref: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub(super) schedule_mode: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub(super) cron: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub(super) cron_tz: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    pub(super) key_result_id: Option<Uuid>,
 }
 
 #[derive(Debug, diesel::QueryableByName)]
@@ -180,6 +211,11 @@ pub(super) fn run_json(run: &RunRow) -> Value {
         "last_output": run.last_output,
         "last_slot": run.last_slot,
         "last_run_at": run.last_run_at,
+        "schedule_mode": run.schedule_mode,
+        "cron": run.cron,
+        "cron_tz": run.cron_tz,
+        "failure_count": run.failure_count,
+        "max_failures": run.max_failures,
         // The demo flag is process-wide; surfacing it here is how an operator
         // sees that a run can simulate and that everyone else cannot.
         "demo_enabled": botanalytics::goals::demo_enabled(),
