@@ -9,6 +9,10 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/goals/**", "POST", ""),
         RoutePermission::new("/api/goals/**", "PUT", ""),
         RoutePermission::new("/api/goals/**", "DELETE", ""),
+        // #3225 — PATCH /api/goals/runs/:id/schedule. Missing from the curated
+        // catalogue, so default-deny answered 403 before the handler could
+        // report the typed schedule-locked/validation error.
+        RoutePermission::new("/api/goals/**", "PATCH", ""),
 
         // Settings (user's own settings). #2775 — the
         // /api/settings/security/* handlers (botsettings::security_admin) are

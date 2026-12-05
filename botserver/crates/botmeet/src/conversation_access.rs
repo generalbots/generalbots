@@ -104,7 +104,11 @@ pub async fn scope_for(pool: &DbPool, user: &AuthenticatedUser) -> AccessScope {
     };
     AccessScope {
         user_id: user.user_id,
-        org_id: user.organization_id,
+        // A nil tenant id means "not scoped", not "the zero org": the suite
+        // token carries no organization for a global principal, and rooms
+        // created through a bot store the bot's real org. Keeping `Some(nil)`
+        // here made a member's own room answer unknown_room.
+        org_id: user.organization_id.filter(|id| !id.is_nil()),
         branch_id,
     }
 }
