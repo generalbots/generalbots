@@ -11,8 +11,7 @@ use super::gdrive::{
     transfer::{self, ConflictPolicy},
     ExportFormat,
 };
-use super::routes::{caller_branch, ApiResult};
-use super::routes_gdrive::{authorize_bucket, invalid, surface, validate_prefix};
+use super::routes::{authorize_bucket, caller_branch, invalid, surface, validate_prefix, ApiResult};
 use super::surface::{SurfaceCode, SurfaceError};
 use super::transfer_store::{self, TransferJob};
 use super::{config, gdrive_export, gdrive_import};

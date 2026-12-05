@@ -18,6 +18,9 @@
 //! * [`engine`] — one pass per connection plus the background scheduler.
 //! * [`routes`] — the `/api/external-drives/*` HTTP surface the Drive app's
 //!   External tab consumes.
+//! * [`transfer_rules`] — the questions every provider transfer answers the same
+//!   way (destination safety, idempotency, conflict policy), so the Google Drive
+//!   surface (#3142) and the OneDrive surface (#3143) share one contract.
 //!
 //! Mirroring is deliberately **metadata-only**: rows carry name, path, size,
 //! type and revision, and the bytes are streamed from the provider on demand.
@@ -36,13 +39,18 @@ pub mod gdrive_fetch;
 pub mod gdrive_import;
 pub mod gdrive_upload;
 pub mod onedrive;
+pub mod onedrive_export;
+pub mod onedrive_fetch;
+pub mod onedrive_import;
 pub mod onedrive_upload;
 pub mod routes;
 pub mod routes_files;
 pub mod routes_gdrive;
+pub mod routes_onedrive;
 pub mod routes_transfers;
 pub mod routes_upload;
 pub mod surface;
+pub mod transfer_rules;
 pub mod transfer_store;
 pub mod types;
 pub mod upload;

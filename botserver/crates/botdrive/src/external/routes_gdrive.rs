@@ -1,8 +1,12 @@
 //! Google Drive browse surface: shared drives and folder pages (#3142).
 //!
 //! The transfer handlers live in [`crate::external::routes_transfers`]; this
-//! file owns the read side and the helpers both routers share. Two boundaries
-//! hold for every handler:
+//! file owns the read side. The helpers both provider routers share — typed
+//! failures, parameter validation, tenant bucket authorization and the
+//! destination prefix — live in [`crate::external::routes`], so OneDrive
+//! (#3143) answers a bad request exactly like Google Drive.
+//!
+//! Two boundaries hold for every handler:
 //!
 //! * the caller's branch decides the connection, exactly like the sync routes;
 //! * a GB bucket named in a transfer body is only honored after
@@ -14,13 +18,11 @@ use super::config;
 use super::gdrive::{
     self,
     browse::{BrowseItem, BrowseQuery},
-    transfer,
 };
-use super::routes::{caller_branch, ApiError, ApiResult};
+use super::routes::{caller_branch, surface, ApiResult};
 use super::surface::{SurfaceCode, SurfaceError};
 use axum::{
     extract::{Query, State},
-    http::StatusCode,
     Extension, Json,
 };
 use botcore::shared::state::AppState;
@@ -29,56 +31,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
-/// Turn a typed surface failure into the HTTP answer. Provider detail stays in
-/// the log.
-pub(super) fn surface(error: SurfaceError) -> ApiError {
-    log::warn!(
-        "external drive gdrive: code={} detail={:?}",
-        error.code().code(),
-        error.detail()
-    );
-    (error.status(), Json(error.body()))
-}
-
-pub(super) fn invalid(message: &str) -> ApiError {
-    let mut body = SurfaceError::new(SurfaceCode::InvalidRequest).body();
-    body["error"] = json!(message);
-    (StatusCode::BAD_REQUEST, Json(body))
-}
-
-pub(super) fn authorize_bucket(
-    state: &AppState,
-    user: &AuthenticatedUser,
-    bucket: &str,
-) -> Result<(), ApiError> {
-    let user_id = if user.user_id.is_nil() {
-        "default".to_string()
-    } else {
-        user.user_id.to_string()
-    };
-    let request = crate::tenant_access::BucketRequest::new(&user_id, &state.bucket_name, bucket)
-        .with_email(user.email.as_deref());
-    match crate::tenant_access::authorize(&state.conn, request) {
-        crate::tenant_access::TenantAccess::Allowed => Ok(()),
-        crate::tenant_access::TenantAccess::Denied => Err(surface(SurfaceError::with_detail(
-            SurfaceCode::ProviderDenied,
-            "destination bucket is outside the caller's tenant",
-        ))),
-    }
-}
-
-pub(super) fn validate_prefix(prefix: &str) -> Result<String, ApiError> {
-    if prefix.trim().is_empty() {
-        return Ok(String::new());
-    }
-    transfer::safe_destination_key(prefix, "").map_err(|issue| {
-        let mut body = SurfaceError::new(SurfaceCode::PathRefused).body();
-        body["error"] = json!(issue.code());
-        (StatusCode::BAD_REQUEST, Json(body))
-    })
-}
-
-fn require_configured() -> Result<(), ApiError> {
+fn require_configured() -> Result<(), super::routes::ApiError> {
     match config::client_for(crate::external::types::Provider::GoogleDrive) {
         Some(_) => Ok(()),
         None => Err(surface(SurfaceError::new(SurfaceCode::NotConfigured))),

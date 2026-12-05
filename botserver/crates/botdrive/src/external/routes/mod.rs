@@ -9,7 +9,9 @@
 //! `state`, verified inside the handler.
 
 use crate::external::{
-    config, crypto, db, engine, routes_files, routes_gdrive, routes_upload, types::Provider,
+    config, crypto, db, engine, routes_files, routes_gdrive, routes_onedrive, routes_upload,
+    surface::{SurfaceCode, SurfaceError},
+    transfer_rules, types::Provider,
 };
 use axum::{
     extract::{Query, State},
@@ -51,6 +53,8 @@ pub fn configure() -> axum::Router<Arc<AppState>> {
         .route("/api/external-drives/disconnect", post(disconnect))
         // #3142 — Google Drive file surface: browse, import, export and jobs.
         .merge(routes_gdrive::configure())
+        // #3143 — OneDrive file surface, same shape, plus the reconnect link.
+        .merge(routes_onedrive::configure())
 }
 
 pub(super) fn err(status: StatusCode, message: &str) -> ApiError {
@@ -60,6 +64,62 @@ pub(super) fn err(status: StatusCode, message: &str) -> ApiError {
         message
     );
     (status, Json(serde_json::json!({ "error": message })))
+}
+
+/// Turn a typed surface failure into the HTTP answer. Provider detail stays in
+/// the log; the body carries a stable code plus a provider-neutral sentence, so
+/// one shape serves every external drive.
+pub(super) fn surface(error: SurfaceError) -> ApiError {
+    log::warn!(
+        "external drive surface: code={} detail={:?}",
+        error.code().code(),
+        error.detail()
+    );
+    (error.status(), Json(error.body()))
+}
+
+/// A caller mistake, reported in the same typed shape as a provider failure so
+/// the UI has one error contract.
+pub(super) fn invalid(message: &str) -> ApiError {
+    let mut body = SurfaceError::new(SurfaceCode::InvalidRequest).body();
+    body["error"] = serde_json::json!(message);
+    (StatusCode::BAD_REQUEST, Json(body))
+}
+
+/// Prove the destination bucket belongs to the caller's tenant before any job
+/// is created, so an import cannot be aimed at another tenant's bucket.
+pub(super) fn authorize_bucket(
+    state: &AppState,
+    user: &AuthenticatedUser,
+    bucket: &str,
+) -> Result<(), ApiError> {
+    let user_id = if user.user_id.is_nil() {
+        "default".to_string()
+    } else {
+        user.user_id.to_string()
+    };
+    let request = crate::tenant_access::BucketRequest::new(&user_id, &state.bucket_name, bucket)
+        .with_email(user.email.as_deref());
+    match crate::tenant_access::authorize(&state.conn, request) {
+        crate::tenant_access::TenantAccess::Allowed => Ok(()),
+        crate::tenant_access::TenantAccess::Denied => Err(surface(SurfaceError::with_detail(
+            SurfaceCode::ProviderDenied,
+            "destination bucket is outside the caller's tenant",
+        ))),
+    }
+}
+
+/// Validate a destination prefix, returning its normalized form. Empty is the
+/// bucket root.
+pub(super) fn validate_prefix(prefix: &str) -> Result<String, ApiError> {
+    if prefix.trim().is_empty() {
+        return Ok(String::new());
+    }
+    transfer_rules::safe_destination_key(prefix, "").map_err(|issue| {
+        let mut body = SurfaceError::new(SurfaceCode::PathRefused).body();
+        body["error"] = serde_json::json!(issue.code());
+        (StatusCode::BAD_REQUEST, Json(body))
+    })
 }
 
 /// Decide the tenant branch from a caller's identity and its optional

@@ -94,25 +94,25 @@ impl SurfaceCode {
         )
     }
 
-    /// Generic sentence for the caller. No provider text and no path.
+    /// Generic sentence for the caller. No provider text, no provider name and
+    /// no path: the same sentence serves every external drive (#3143), and the
+    /// machine code is what the UI acts on.
     pub const fn message(self) -> &'static str {
         match self {
-            Self::NotConfigured => "this deployment has no Google Drive OAuth client",
-            Self::NotConnected => "Google Drive is not connected for this workspace",
+            Self::NotConfigured => "this deployment has no OAuth client for this provider",
+            Self::NotConnected => "the external drive is not connected for this workspace",
             Self::ReconnectRequired => {
-                "the Google Drive grant expired or was revoked; reconnect the account"
+                "the provider grant expired or was revoked; reconnect the account"
             }
-            Self::RateLimited => "Google Drive rate-limited the request; retry later",
-            Self::ProviderDenied => "the Google Drive grant does not cover this item",
-            Self::MissingWriteScope => {
-                "the Google Drive grant is read-only; reconnect and allow export"
-            }
-            Self::NotFound => "the Google Drive item does not exist or is not visible",
-            Self::InvalidRequest => "the request is not valid for this Google Drive operation",
+            Self::RateLimited => "the provider rate-limited the request; retry later",
+            Self::ProviderDenied => "the grant does not cover this item",
+            Self::MissingWriteScope => "the grant is read-only; reconnect and allow export",
+            Self::NotFound => "the item does not exist or is not visible",
+            Self::InvalidRequest => "the request is not valid for this operation",
             Self::TooLarge => "the file is above the transfer limit",
             Self::PathRefused => "the destination path is not allowed",
-            Self::Conflict => "the Google Drive file changed since it was read",
-            Self::ProviderError => "Google Drive could not complete the request",
+            Self::Conflict => "the file changed since it was read",
+            Self::ProviderError => "the provider could not complete the request",
             Self::DriveUnavailable => "the General Bots Drive repository is unavailable",
         }
     }

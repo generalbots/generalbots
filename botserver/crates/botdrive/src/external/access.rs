@@ -1,4 +1,5 @@
-//! Resolve a usable Google Drive access token for the file surface (#3142).
+//! Resolve a usable external-drive access token for the file surfaces
+//! (#3142, #3143).
 //!
 //! The browse, import and export handlers all need the same three things: the
 //! stored connection, a token that is not stale, and a shared HTTP client.
@@ -14,7 +15,7 @@ use botcore::shared::state::AppState;
 use uuid::Uuid;
 
 /// A connection that can be used for one request.
-pub struct GdriveAccess {
+pub struct DriveAccess {
     /// The stored connection (scopes decide `can_write`).
     pub connection: Connection,
     /// A fresh access token; never logged or returned.
@@ -23,17 +24,35 @@ pub struct GdriveAccess {
     pub http: reqwest::Client,
 }
 
+/// A Google Drive connection ready for one request.
+pub type GdriveAccess = DriveAccess;
+/// A OneDrive connection ready for one request.
+pub type OnedriveAccess = DriveAccess;
+
 /// Load the Google Drive connection of a branch and return a usable token.
 ///
 /// * no row → `not_connected`;
 /// * row without any token material → `reconnect_required`;
 /// * expired token whose refresh fails → whatever [`engine`] classified, which
 ///   is `reconnect_required` for an auth failure.
-pub async fn gdrive(state: &AppState, branch_id: Uuid) -> Result<GdriveAccess, SurfaceError> {
+pub async fn gdrive(state: &AppState, branch_id: Uuid) -> Result<DriveAccess, SurfaceError> {
+    usable(state, branch_id, Provider::GoogleDrive).await
+}
+
+/// Load the OneDrive connection of a branch, with the same rules.
+pub async fn onedrive(state: &AppState, branch_id: Uuid) -> Result<DriveAccess, SurfaceError> {
+    usable(state, branch_id, Provider::OneDrive).await
+}
+
+async fn usable(
+    state: &AppState,
+    branch_id: Uuid,
+    provider: Provider,
+) -> Result<DriveAccess, SurfaceError> {
     let connection = {
         let mut conn = db::conn(&state.conn)
             .map_err(|e| SurfaceError::with_detail(SurfaceCode::ProviderError, e))?;
-        db::get_connection(&mut conn, branch_id, Provider::GoogleDrive)
+        db::get_connection(&mut conn, branch_id, provider)
             .map_err(|e| SurfaceError::with_detail(SurfaceCode::ProviderError, e))?
             .ok_or_else(|| SurfaceError::new(SurfaceCode::NotConnected))?
     };
@@ -53,7 +72,7 @@ pub async fn gdrive(state: &AppState, branch_id: Uuid) -> Result<GdriveAccess, S
     let token = engine::connection_access_token(&http, &state.conn, branch_id, &connection)
         .await
         .map_err(|error| SurfaceError::from_sync(&error))?;
-    Ok(GdriveAccess {
+    Ok(DriveAccess {
         connection,
         token,
         http,
