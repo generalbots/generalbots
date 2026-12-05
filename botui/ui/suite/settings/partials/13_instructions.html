@@ -1,13 +1,88 @@
 <!-- Settings → Custom instructions (#2568). Same per-user text the assistant
      shell edits: what the assistant should know about you and how it should
      respond, capped at 1500 characters each, plus an enable toggle. Persisted
-     through GET/PUT /api/settings/custom-instructions. -->
+     through GET/PUT /api/settings/custom-instructions.
+
+     #3261 — persona identity: the name, icon or photo and the message-style
+     presets the assistant shows in the conversation header. Same payload as
+     the assistant shell (name, icon, photo, about, response, enabled). -->
 <section id="instructions-section" class="settings-section">
     <div class="section-header">
         <h1 data-i18n="instr-title">Custom instructions</h1>
         <p class="subtitle" data-i18n="instr-subtitle">
             Tell the assistant about yourself and how you want it to respond.
         </p>
+    </div>
+
+    <div class="setting-card" id="persona-identity-card">
+        <div class="card-header">
+            <h2 data-i18n="persona-title">Assistant identity</h2>
+        </div>
+        <p class="setting-desc" style="padding:0 20px 12px;" data-i18n="persona-subtitle">
+            The name and face the assistant shows in the conversation header, in every
+            new conversation.
+        </p>
+        <div class="setting-row" style="align-items:flex-start;gap:16px;flex-wrap:wrap;">
+            <div class="setting-info" style="display:flex;align-items:flex-start;gap:12px;">
+                <span id="persona-face" aria-hidden="true" style="flex:0 0 auto;width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid var(--id-line);border-radius:var(--id-radius-pill);background:var(--id-fill);color:var(--id-accent-text);"></span>
+                <span style="display:block;">
+                    <label class="setting-title" for="persona-name" data-i18n="persona-name">Assistant name</label>
+                    <input id="persona-name" class="input-sm" maxlength="80" autocomplete="off"
+                        data-i18n-placeholder="persona-name-placeholder"
+                        style="display:block;margin-top:6px;min-width:220px;max-width:100%;">
+                </span>
+            </div>
+        </div>
+        <div class="setting-row" style="align-items:flex-start;flex-direction:column;gap:6px;">
+            <div class="setting-info">
+                <span class="setting-title" id="persona-icon-label" data-i18n="persona-icon-label">Icon or photo</span>
+                <span class="setting-desc" id="persona-photo-hint" data-i18n="persona-photo-hint">
+                    A PNG, JPEG or WebP image up to 10 MB. The photo is cropped to a square and
+                    stored with your profile.
+                </span>
+            </div>
+            <div role="group" aria-labelledby="persona-icon-label"
+                style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-bottom:12px;">
+                <button type="button" class="btn btn-secondary btn-sm persona-icon" data-persona-icon="robot"
+                    aria-pressed="false" data-i18n-aria-label="persona-icon-robot" data-i18n-title="persona-icon-robot">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M9 13v2M15 13v2"/></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm persona-icon" data-persona-icon="spark"
+                    aria-pressed="false" data-i18n-aria-label="persona-icon-spark" data-i18n-title="persona-icon-spark">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z"/></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm persona-icon" data-persona-icon="building"
+                    aria-pressed="false" data-i18n-aria-label="persona-icon-building" data-i18n-title="persona-icon-building">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4z"/></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm persona-icon" data-persona-icon="book"
+                    aria-pressed="false" data-i18n-aria-label="persona-icon-book" data-i18n-title="persona-icon-book">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2zM22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm persona-icon" data-persona-icon="shield"
+                    aria-pressed="false" data-i18n-aria-label="persona-icon-shield" data-i18n-title="persona-icon-shield">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 6v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6z"/></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm persona-icon" data-persona-icon="feather"
+                    aria-pressed="false" data-i18n-aria-label="persona-icon-feather" data-i18n-title="persona-icon-feather">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5zM16 8 2 22M17.5 15H9"/></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm persona-icon" data-persona-icon="leaf"
+                    aria-pressed="false" data-i18n-aria-label="persona-icon-leaf" data-i18n-title="persona-icon-leaf">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10zM2 21c0-3 1.85-5.36 5.08-6"/></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm persona-icon" data-persona-icon="compass"
+                    aria-pressed="false" data-i18n-aria-label="persona-icon-compass" data-i18n-title="persona-icon-compass">
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM16.24 7.76l-2.12 6.36-6.36 2.12 2.12-6.36z"/></svg>
+                </button>
+                <label class="btn btn-secondary btn-sm" style="position:relative;overflow:hidden;">
+                    <span id="persona-photo-label" data-i18n="persona-photo-upload">Upload photo</span>
+                    <input id="persona-photo" type="file" accept="image/png,image/jpeg,image/webp"
+                        aria-describedby="persona-photo-hint"
+                        style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;">
+                </label>
+            </div>
+        </div>
     </div>
 
     <div class="setting-card">
@@ -32,6 +107,22 @@
         <textarea id="instr-about" class="instr-textarea" rows="4" maxlength="1500"
             data-i18n-placeholder="instr-about-placeholder"></textarea>
         <span class="instr-counter" id="instr-about-count">0 / 1500</span>
+
+        <div role="group" aria-labelledby="persona-styles-label"
+            style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:12px 0 0;">
+            <span class="instr-label" id="persona-styles-label" style="margin:0;"
+                data-i18n="persona-styles">Start from a style</span>
+            <button type="button" class="btn btn-secondary btn-sm persona-style" data-persona-style="professional"
+                aria-pressed="false" data-i18n="persona-style-professional">Professional</button>
+            <button type="button" class="btn btn-secondary btn-sm persona-style" data-persona-style="friendly"
+                aria-pressed="false" data-i18n="persona-style-friendly">Friendly</button>
+            <button type="button" class="btn btn-secondary btn-sm persona-style" data-persona-style="direct"
+                aria-pressed="false" data-i18n="persona-style-direct">Direct</button>
+            <button type="button" class="btn btn-secondary btn-sm persona-style" data-persona-style="teaching"
+                aria-pressed="false" data-i18n="persona-style-teaching">Teaching</button>
+            <button type="button" class="btn btn-secondary btn-sm persona-style" data-persona-style="technical"
+                aria-pressed="false" data-i18n="persona-style-technical">Technical</button>
+        </div>
 
         <label class="instr-label" for="instr-response" data-i18n="instr-response">
             How should the assistant respond?

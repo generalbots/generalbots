@@ -1,4 +1,11 @@
+"use strict";
+
 (function () {
+    var SWITCH_CACHE_KEY = "gb_user_memory_enabled_cache";
+    var memoryEnabled = true;
+    function t(key, fallback) {
+        return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+    }
     function storageKey() {
         return "gb_user_memory_cache";
     }
@@ -9,13 +16,20 @@
     function save(mem) {
         try { localStorage.setItem(storageKey(), JSON.stringify(mem)); } catch (e) { window.gbLogError ? gbLogError(e, "save") : console.error("save", e); }
     }
+    function loadSwitch() {
+        try { return localStorage.getItem(SWITCH_CACHE_KEY) !== "0"; }
+        catch (e) { return true; }
+    }
+    function saveSwitch(enabled) {
+        try { localStorage.setItem(SWITCH_CACHE_KEY, enabled ? "1" : "0"); } catch (e) { /* private mode */ }
+    }
     function token() {
         return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
     }
     function headers(extra) {
         var h = extra || {};
-        var t = token();
-        if (t) h.Authorization = "Bearer " + t;
+        var value = token();
+        if (value) h.Authorization = "Bearer " + value;
         return h;
     }
     async function serverList() {
@@ -24,10 +38,24 @@
             var response = await fetch("/api/user/memory", { headers: headers() });
             if (!response.ok) return null;
             var payload = await response.json();
-            return Array.isArray(payload.memories) ? payload.memories : [];
+            return {
+                entries: Array.isArray(payload.memories) ? payload.memories : [],
+                // #3261 — GET already reports the master switch; absent means on.
+                enabled: payload.enabled !== false,
+            };
         } catch (e) {
             return null;
         }
+    }
+    async function serverSwitch(enabled) {
+        if (!token()) throw new Error("no session");
+        var response = await fetch("/api/user/memory-settings", {
+            method: "PUT",
+            headers: headers({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ enabled: enabled }),
+        });
+        if (!response.ok) throw new Error("switch failed");
+        return response.json().catch(function () { return {}; });
     }
     async function serverPut(key, value, botId) {
         if (!token()) return;
@@ -51,7 +79,8 @@
     }
     function esc(value) {
         return String(value == null ? "" : value)
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
     }
     function currentBotName() {
         return window.__INITIAL_BOT_NAME__ || "default";
@@ -65,6 +94,66 @@
     var scopeFilter = "all";
     var editing = null;
     var busy = false;
+
+    // #3261 — master switch. Lives in the Memory section the server already
+    // renders; injected here so the shared integrations partial stays untouched.
+    function paintSwitch() {
+        var input = document.getElementById("gbMemoryEnabled");
+        var note = document.getElementById("gbMemoryOffNote");
+        if (input) input.checked = memoryEnabled;
+        if (note) {
+            note.hidden = memoryEnabled;
+            note.style.display = memoryEnabled ? "none" : "";
+        }
+    }
+    function ensureSwitch() {
+        var section = document.getElementById("memory-section");
+        if (!section || document.getElementById("gbMemorySwitchCard")) return;
+        var card = document.createElement("div");
+        card.className = "setting-card";
+        card.id = "gbMemorySwitchCard";
+        card.innerHTML =
+            '<div class="setting-row"><div class="setting-info">' +
+            '<span class="setting-title" id="gbMemorySwitchTitle">' + esc(t("memory-master-title", "Use memory")) + '</span>' +
+            '<span class="setting-desc" id="gbMemorySwitchHint">' +
+            esc(t("memory-master-desc", "When off, the assistant neither reads nor saves memories.")) + '</span></div>' +
+            '<label class="toggle"><input type="checkbox" id="gbMemoryEnabled" role="switch" ' +
+            'aria-labelledby="gbMemorySwitchTitle" aria-describedby="gbMemorySwitchHint"><span class="toggle-slider"></span></label></div>' +
+            '<p class="setting-desc" id="gbMemoryOffNote" hidden style="padding:0 20px 14px;">' +
+            esc(t("memory-master-off-note",
+                "Memory is off: new conversations start with no remembered facts and nothing new is saved. " +
+                "Nothing was deleted — the facts below stay stored and come back when you turn memory on again.")) + '</p>' +
+            '<div class="note" id="gbMemorySwitchStatus" role="status" aria-live="polite" aria-atomic="true" ' +
+            'style="padding:0 20px 12px;"></div>';
+        var first = section.querySelector(".setting-card");
+        if (first) section.insertBefore(card, first);
+        else section.appendChild(card);
+        card.querySelector("#gbMemoryEnabled").addEventListener("change", function () {
+            switchMemory(this.checked);
+        });
+        paintSwitch();
+    }
+    async function switchMemory(next) {
+        var input = document.getElementById("gbMemoryEnabled");
+        var status = document.getElementById("gbMemorySwitchStatus");
+        memoryEnabled = next;
+        paintSwitch();
+        if (input) input.disabled = true;
+        if (status) status.textContent = t("memory-master-saving", "Saving…");
+        try {
+            await serverSwitch(next);
+            saveSwitch(next);
+            if (status) status.textContent = next
+                ? t("memory-master-saved-on", "Memory is on: the assistant reads and saves memories again.")
+                : t("memory-master-saved-off", "Memory is off: nothing is read or saved, stored facts are kept.");
+        } catch (e) {
+            memoryEnabled = !next;
+            paintSwitch();
+            if (status) status.textContent = t("memory-master-failed", "Could not change the memory setting. Try again.");
+        } finally {
+            if (input) { input.disabled = false; input.focus(); }
+        }
+    }
 
     function filteredEntries() {
         return entries.filter(function (e) {
@@ -90,7 +179,9 @@
         if (botName) botName.textContent = currentBotName();
         var items = filteredEntries();
         if (!items.length) {
-            list.innerHTML = '<p class="setting-desc" style="padding:8px 0;">Nothing remembered yet. The assistant adds facts as you chat; search or filter above.</p>';
+            list.innerHTML = '<p class="setting-desc" style="padding:8px 0;">' +
+                esc(t("memory-empty", "Nothing remembered yet. The assistant adds facts as you chat; search or filter above.")) +
+                '</p>';
             return;
         }
         list.innerHTML = items.map(function (e) {
@@ -100,18 +191,18 @@
                 return '<div class="setting-row" data-memory-key="' + esc(e.key) + '" data-memory-bot="' + esc(e.bot_id || "") + '">' +
                     '<div class="setting-info" style="flex:1;">' +
                         '<span class="setting-title">' + esc(e.key) + '</span>' +
-                        '<textarea class="input-sm gb-memory-edit-value" aria-label="Edit memory value" style="width:100%;margin-top:6px;min-height:60px;">' + esc(e.value || "") + '</textarea>' +
+                        '<textarea class="input-sm gb-memory-edit-value" aria-label="' + esc(t("memory-edit-value-aria", "Edit memory value")) + '" style="width:100%;margin-top:6px;min-height:60px;">' + esc(e.value || "") + '</textarea>' +
                         '<div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
-                            '<select class="input-sm gb-memory-edit-scope" aria-label="Memory scope">' +
-                                '<option value="global"' + (e.bot_id ? "" : " selected") + '>Global (all bots)</option>' +
-                                '<option value="bot"' + (e.bot_id ? " selected" : "") + '>Bot-specific</option>' +
+                            '<select class="input-sm gb-memory-edit-scope" aria-label="' + esc(t("memory-scope-aria", "Memory scope")) + '">' +
+                                '<option value="global"' + (e.bot_id ? "" : " selected") + '>' + esc(t("settings-memory-global-all-bots", "Global (all bots)")) + '</option>' +
+                                '<option value="bot"' + (e.bot_id ? " selected" : "") + '>' + esc(t("settings-memory-bot-specific", "Bot-specific")) + '</option>' +
                             '</select>' +
                             '<span class="setting-desc">[' + esc(botLabel(e.bot_id)) + ']</span>' +
                         '</div>' +
                     '</div>' +
                     '<div style="display:flex;gap:8px;align-items:flex-start;">' +
-                        '<button type="button" class="btn btn-primary btn-sm gb-memory-save">Save</button>' +
-                        '<button type="button" class="btn btn-secondary btn-sm gb-memory-cancel">Cancel</button>' +
+                        '<button type="button" class="btn btn-primary btn-sm gb-memory-save">' + esc(t("save", "Save")) + '</button>' +
+                        '<button type="button" class="btn btn-secondary btn-sm gb-memory-cancel">' + esc(t("cancel", "Cancel")) + '</button>' +
                     '</div>' +
                 '</div>';
             }
@@ -122,18 +213,19 @@
                     '<span class="setting-desc" style="margin-left:8px;opacity:.7;">[' + esc(botLabel(e.bot_id)) + ']</span>' +
                 '</div>' +
                 '<div style="display:flex;gap:8px;">' +
-                    '<button type="button" class="btn btn-secondary btn-sm gb-memory-edit">Edit</button>' +
-                    '<button type="button" class="btn btn-secondary btn-sm gb-memory-forget">Forget</button>' +
+                    '<button type="button" class="btn btn-secondary btn-sm gb-memory-edit">' + esc(t("memory-edit", "Edit")) + '</button>' +
+                    '<button type="button" class="btn btn-secondary btn-sm gb-memory-forget">' + esc(t("memory-forget", "Forget")) + '</button>' +
                 '</div>' +
             '</div>';
         }).join("");
     }
     async function refresh() {
-        setSyncStatus("Syncing…");
+        ensureSwitch();
+        setSyncStatus(t("memory-syncing", "Syncing…"));
         var cached = load();
         var remote = await serverList();
         if (remote) {
-            entries = remote.map(function (r) {
+            entries = remote.entries.map(function (r) {
                 return {
                     key: r.key,
                     value: String(r.value || "").substring(0, 2000),
@@ -141,13 +233,17 @@
                     updated_at: r.updated_at || new Date().toISOString(),
                 };
             });
+            memoryEnabled = remote.enabled;
+            saveSwitch(memoryEnabled);
             save(entries);
-            setSyncStatus("Synced");
+            setSyncStatus(t("memory-synced", "Synced"));
         } else {
             entries = Array.isArray(cached) ? cached : [];
-            if (token()) setSyncStatus("Offline");
-            else setSyncStatus("Not signed in");
+            memoryEnabled = loadSwitch();
+            if (token()) setSyncStatus(t("status-offline", "Offline"));
+            else setSyncStatus(t("memory-sync-signed-out", "Not signed in"));
         }
+        paintSwitch();
         var search = document.getElementById("gbMemorySearch");
         if (search) query = search.value.trim();
         var scope = document.getElementById("gbMemoryScope");
@@ -184,7 +280,7 @@
             var newBotId = null;
             if (scopeEl && scopeEl.value === "bot") newBotId = oldBot || null;
             busy = true;
-            setSyncStatus("Syncing…");
+            setSyncStatus(t("memory-syncing", "Syncing…"));
             try {
                 await serverPut(key, value.substring(0, 2000), newBotId);
                 var idx = entries.findIndex(function (en) {
@@ -199,10 +295,10 @@
                 }
                 save(entries);
                 editing = null;
-                setSyncStatus("Synced");
+                setSyncStatus(t("memory-synced", "Synced"));
                 renderList();
             } catch (err) {
-                setSyncStatus("Offline");
+                setSyncStatus(t("status-offline", "Offline"));
             } finally {
                 busy = false;
             }
@@ -214,14 +310,14 @@
             var fKey = fRow.getAttribute("data-memory-key");
             var fBot = fRow.getAttribute("data-memory-bot") || "";
             busy = true;
-            setSyncStatus("Syncing…");
+            setSyncStatus(t("memory-syncing", "Syncing…"));
             var fIdx = entries.findIndex(function (en) {
                 return en.key === fKey && String(en.bot_id || "") === String(fBot || "");
             });
             if (fIdx !== -1) entries.splice(fIdx, 1);
             save(entries);
-            try { await serverDelete(fKey); setSyncStatus("Synced"); }
-            catch (e2) { setSyncStatus("Offline"); }
+            try { await serverDelete(fKey); setSyncStatus(t("memory-synced", "Synced")); }
+            catch (e2) { setSyncStatus(t("status-offline", "Offline")); }
             renderList();
             busy = false;
             return;
@@ -230,8 +326,8 @@
             var ok = await new Promise(function (resolve) {
                 if (window.GBModal && typeof window.GBModal.confirm === "function") {
                     window.GBModal.confirm(
-                        "Forget every remembered fact (server and this browser)?",
-                        "Confirm",
+                        t("memory-clear-confirm", "Forget every remembered fact, on the server and in this browser?"),
+                        t("modal-confirm-title", "Confirm"),
                         function () { resolve(true); },
                         function () { resolve(false); }
                     );
@@ -241,13 +337,13 @@
             });
             if (!ok) return;
             busy = true;
-            setSyncStatus("Syncing…");
+            setSyncStatus(t("memory-syncing", "Syncing…"));
             var all = entries.slice();
             entries = [];
             save(entries);
             for (var k = 0; k < all.length; k++) await serverDelete(all[k].key);
             renderList();
-            setSyncStatus("Synced");
+            setSyncStatus(t("memory-synced", "Synced"));
             busy = false;
         }
     });
@@ -265,5 +361,10 @@
     });
     document.addEventListener("DOMContentLoaded", refresh);
     document.addEventListener("gb-memory-synced", refresh);
+    // The Memory section arrives with the integrations partial; if this module
+    // ran before it, inject the switch as soon as the swap settles.
+    document.addEventListener("htmx:afterSettle", function () {
+        if (!document.getElementById("gbMemorySwitchCard")) ensureSwitch();
+    });
     if (document.readyState !== "loading") refresh();
 })();
