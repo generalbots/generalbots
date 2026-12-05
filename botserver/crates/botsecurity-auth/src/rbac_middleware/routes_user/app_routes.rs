@@ -200,6 +200,18 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/collab/**", "DELETE", ""),
         RoutePermission::new("/api/activity", "GET", ""),
         RoutePermission::new("/api/activity", "POST", ""),
+        // #3219 — cross-app entity links (apps/links/routes.rs): the resolver
+        // filters by org/branch and the subject's visibility, but the prefix
+        // was absent from the default-deny catalogue, so every
+        // `/api/links?subject=gb://…` call answered 403 before the handler.
+        RoutePermission::new("/api/links", "GET", ""),
+        RoutePermission::new("/api/links", "POST", ""),
+        RoutePermission::new("/api/links", "DELETE", ""),
+        RoutePermission::new("/api/links/**", "GET", ""),
+        RoutePermission::new("/api/links/**", "POST", ""),
+        RoutePermission::new("/api/links/**", "DELETE", ""),
+        RoutePermission::new("/api/ui/links", "GET", ""),
+        RoutePermission::new("/api/ui/links/**", "GET", ""),
         // #2538 — site builder (WebA) routes. `/render/**` and `/forms/**` are
         // public-facing; the builder routes are authenticated.
         RoutePermission::new("/apps", "GET", ""),
