@@ -8,7 +8,6 @@ use crate::storage_docx_source::DocxFidelity;
 use crate::types::ExportQuery;
 use crate::utils::html_to_markdown;
 use crate::utils_ooxml::html_to_odt_zip;
-use crate::utils_pdf::html_to_pdf;
 use axum::{
     extract::{ConnectInfo, Query, State},
     http::StatusCode,
@@ -58,7 +57,16 @@ pub async fn handle_export_pdf(
     )
     .await?;
     log::debug!("docs pdf export admitted: {}", permit.class().as_str());
-    let pdf_bytes = html_to_pdf(&doc.content);
+    // #3196 — the export consumes the same deterministic pagination pipeline
+    // the tests drive; `?strict=1` refuses embedded objects it cannot flatten.
+    let options = crate::pdf::PdfOptions {
+        metadata: crate::pdf::PdfMetadata {
+            title: doc.title.clone(),
+            language: String::new(),
+        },
+        strict: query.strict.unwrap_or(false),
+    };
+    let pdf_bytes = crate::pdf::render_pdf(&doc.content, &options).map_err(pdf_export_error)?;
     record_export(&state, "pdf", started).await;
     let client_ip = addr.ip().to_string();
     crate::access_audit::record_export_access_with_ip(
@@ -69,10 +77,36 @@ pub async fn handle_export_pdf(
         Some(client_ip.as_str()),
     );
 
-    Ok((
-        [(axum::http::header::CONTENT_TYPE, "application/pdf")],
-        pdf_bytes,
-    ))
+    let mut headers = crate::export_isolation::download_headers(
+        "application/pdf",
+        &crate::export_isolation::export_filename(&doc.title, "pdf"),
+        None,
+    );
+    if let Ok(value) = axum::http::HeaderValue::from_str(&pdf_bytes.len().to_string()) {
+        headers.insert(axum::http::header::CONTENT_LENGTH, value);
+    }
+
+    Ok((headers, pdf_bytes))
+}
+
+/// Maps a typed PDF failure to its HTTP status (#3196).
+///
+/// A missing document is already reported as 404 by the loader; a block the
+/// strict export refuses is `415 Unsupported Media Type`, with the offending
+/// tag in the body so the client can explain the failure.
+fn pdf_export_error(error: crate::pdf::PdfError) -> (StatusCode, Json<serde_json::Value>) {
+    let status = match error {
+        crate::pdf::PdfError::UnsupportedBlock { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+    };
+    log::warn!("docs pdf export refused: {}", error.message());
+    (
+        status,
+        Json(serde_json::json!({
+            "error": error.message(),
+            "code": "unsupported_block",
+            "tag": error.tag(),
+        })),
+    )
 }
 
 pub async fn handle_export_docx(

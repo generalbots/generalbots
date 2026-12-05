@@ -1,22 +1,67 @@
-//! Structure-aware PDF export for the Docs app.
+//! Structure-aware, tagged PDF export for the Docs app.
 //!
 //! The pipeline is deliberately split so each stage is testable on its own:
 //!
-//! 1. [`blocks`] recovers document structure (headings, lists, page breaks)
-//!    from the editor HTML.
-//! 2. [`layout`] wraps and paginates the blocks into A4 pages.
-//! 3. [`writer`] serialises the pages as a PDF 1.4 stream.
+//! 1. [`blocks`] recovers document structure (headings, lists, tables, images,
+//!    page breaks) from the editor HTML.
+//! 2. [`layout`] wraps and paginates the blocks into A4 pages — the only
+//!    pagination engine of the export path. Nothing here touches PDF bytes.
+//! 3. [`writer`] serialises the pages as a tagged PDF 1.4 document.
 //!
 //! The previous implementation stripped every tag and paginated the resulting
 //! plain text with fixed `90 × 43` characters, which flattened numbering and
-//! ignored page breaks (#2250, #2251).
+//! ignored page breaks (#2250, #2251, #3196).
 
 pub mod blocks;
+pub mod builder;
+pub mod content;
+pub mod flow;
+pub mod image;
 pub mod layout;
+pub mod model;
+pub mod structure;
+pub mod style;
+pub mod table;
+pub mod tags;
+pub mod text;
 pub mod writer;
 
 pub use blocks::{parse_blocks, Block, BlockKind, InlineRun};
 pub use layout::{layout_pages, layout_pages_with_hf, Line, Page, PageFrame, Segment};
+pub use model::PdfMetadata;
+
+/// A filed export failure, mapped to an HTTP status by the handler.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PdfError {
+    /// A block the strict export refuses to flatten silently (415).
+    UnsupportedBlock { tag: String },
+}
+
+impl PdfError {
+    /// Dropped-block tag, for the error body.
+    pub fn tag(&self) -> &str {
+        match self {
+            PdfError::UnsupportedBlock { tag } => tag,
+        }
+    }
+
+    /// Short, client-safe message.
+    pub fn message(&self) -> String {
+        match self {
+            PdfError::UnsupportedBlock { tag } => {
+                format!("The document embeds a <{tag}> object that cannot be exported to PDF")
+            }
+        }
+    }
+}
+
+/// Export options: accessibility metadata plus the strictness switch.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PdfOptions {
+    pub metadata: PdfMetadata,
+    /// Refuse embedded objects instead of drawing a placeholder.
+    pub strict: bool,
+}
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct HeaderFooter {
@@ -48,18 +93,81 @@ impl HeaderFooter {
 ///
 /// Explicit page breaks (`<div class="gb-doc-page-break"></div>` from an
 /// imported .docx, `<hr class="gb-page-break">` from Ctrl+Enter) start a new
-/// page; headings, bold/italic runs and ordered list numbering are preserved.
+/// page; headings, bold/italic runs, ordered list numbering, tables (with a
+/// repeating header row), JPEG images and page numbers are preserved.
 /// Header/footer zones (`.docs-header-zone`/`.docs-footer-zone`) repeat on
 /// every page with `{{page}}`/`{{pages}}` tokens resolved.
 pub fn html_to_pdf(html: &str) -> Vec<u8> {
+    match render_pdf(html, &PdfOptions::default()) {
+        Ok(bytes) => bytes,
+        // The lenient path never refuses a block; this branch is unreachable
+        // unless the strict contract changes. It still yields a valid PDF.
+        Err(error) => {
+            log::error!("docs pdf: lenient render failed: {}", error.message());
+            writer::write_pdf(&[Page::default()])
+        }
+    }
+}
+
+/// Renders editor HTML as a PDF document with explicit metadata, returning a
+/// typed error when `options.strict` refuses an embedded object.
+pub fn render_pdf(html: &str, options: &PdfOptions) -> Result<Vec<u8>, PdfError> {
     let (body, hf) = split_header_footer(html);
     let blocks = parse_blocks(&body);
-    let pages = if hf.is_empty() {
-        layout_pages(&blocks)
+    let metadata = resolve_metadata(html, &blocks, &options.metadata);
+    let pages = if options.strict {
+        layout::layout_or_refuse(&blocks, &hf).map_err(|refused| PdfError::UnsupportedBlock {
+            tag: refused.tag,
+        })?
     } else {
         layout_pages_with_hf(&blocks, &hf)
     };
-    writer::write_pdf(&pages)
+    Ok(writer::write_document(&pages, &metadata))
+}
+
+/// Preferred title/language overcome the defaults only when they are set.
+fn resolve_metadata(html: &str, blocks: &[Block], requested: &PdfMetadata) -> PdfMetadata {
+    let language = if requested.language.trim().is_empty() {
+        detect_language(html).unwrap_or_else(|| "pt-BR".to_string())
+    } else {
+        requested.language.clone()
+    };
+    let title = if requested.title.trim().is_empty() {
+        document_title(html, blocks)
+    } else {
+        requested.title.trim().to_string()
+    };
+    PdfMetadata { title, language }
+}
+
+/// `<html lang="pt-BR">` when the editor kept the document language.
+fn detect_language(html: &str) -> Option<String> {
+    let lower = html.to_ascii_lowercase();
+    let start = lower.find("<html")?;
+    let end = lower[start..].find('>')? + start;
+    let value = tags::attribute_value(&html[start..end], "lang")?;
+    (!value.trim().is_empty()).then_some(value)
+}
+
+/// `<title>` text, or the first textual block as a fallback.
+fn document_title(html: &str, blocks: &[Block]) -> String {
+    let lower = html.to_ascii_lowercase();
+    if let Some(start) = lower.find("<title>") {
+        let from = start + "<title>".len();
+        if let Some(end) = lower[from..].find("</title>") {
+            let raw = &html[from..from + end];
+            let decoded = crate::storage_core::decode_html_entities(raw).trim().to_string();
+            if !decoded.is_empty() {
+                return decoded;
+            }
+        }
+    }
+    blocks
+        .iter()
+        .find(|block| matches!(block.kind, BlockKind::Heading(_) | BlockKind::Paragraph))
+        .map(|block| block.text().trim().to_string())
+        .filter(|text| !text.is_empty())
+        .unwrap_or_default()
 }
 
 fn split_header_footer(html: &str) -> (String, HeaderFooter) {
@@ -74,14 +182,14 @@ fn split_header_footer(html: &str) -> (String, HeaderFooter) {
             return (out, hf);
         };
         let tag = &after[..=end_tag];
-        let class = if tag.contains("docs-header-zone") {
+        let kind = if tag.contains("docs-header-zone") {
             Some("header")
         } else if tag.contains("docs-footer-zone") {
             Some("footer")
         } else {
             None
         };
-        if let Some(kind) = class {
+        if let Some(kind) = kind {
             let Some(close_rel) = after.to_ascii_lowercase().find("</div>") else {
                 out.push_str(after);
                 return (out, hf);

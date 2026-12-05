@@ -311,6 +311,10 @@ pub struct SpellcheckResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExportQuery {
     pub id: String,
+    /// #3196 — `?strict=1` makes the PDF export refuse embedded objects it
+    /// cannot flatten (415) instead of drawing a placeholder for them.
+    #[serde(default)]
+    pub strict: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]
