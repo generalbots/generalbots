@@ -118,14 +118,16 @@ fn preflight_counts_dependents_on_other_worksheets() {
     ];
     let workbook = WorkbookDepGraph::build(&worksheets);
 
-    // The per-sheet estimate sees nothing to recalculate on Data…
+    // The per-sheet estimate sees no dependent on Data; it prices the edited
+    // root itself (the cell that was just written), never the foreign formula.
     let local = preflight_recalc(&worksheets[0], &[(0, 0)]);
-    assert!(matches!(local, Ok(ref estimate) if estimate.cells_to_evaluate == 0));
+    assert!(matches!(local, Ok(ref estimate) if estimate.cells_to_evaluate == 1));
     // …the workbook estimate prices the cross-sheet dependent.
     let workbook_estimate = preflight_recalc_workbook(&worksheets, Some(&workbook), 0, &[(0, 0)]);
+    // The workbook estimate adds the foreign dependent to the edited root.
     assert!(matches!(
         workbook_estimate,
-        Ok(ref estimate) if estimate.cells_to_evaluate == 1
+        Ok(ref estimate) if estimate.cells_to_evaluate == 2
     ));
 }
 
@@ -254,8 +256,10 @@ fn cross_sheet_cycle_is_reported_not_hung() {
     }
     assert_eq!(value_of(&worksheets[0], 0, 0).as_deref(), Some("stale"));
     assert_eq!(value_of(&worksheets[1], 0, 0).as_deref(), Some("stale"));
-    // The cached per-sheet graph is refreshed as well, so later passes see it.
-    assert_eq!(graphs[0].cycles().len(), 1);
+    // The cycle spans two worksheets, so no per-sheet graph can see it: the
+    // cached local graph stays acyclic and only the workbook outcome reports
+    // the two skipped cells.
+    assert_eq!(graphs[0].cycles().len(), 0);
 }
 
 #[test]
