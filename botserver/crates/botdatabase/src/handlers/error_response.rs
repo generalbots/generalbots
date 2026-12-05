@@ -38,14 +38,73 @@ pub(super) fn extract_bot_id(headers: &HeaderMap) -> Result<uuid::Uuid, (StatusC
     }
 
     // Fall back to the default bot when no header is provided so the
-    // database app works without an explicit bot context.
+    // database app works without an explicit bot context. The fallback is
+    // still tenant-scoped and re-authorized: omitting the header must never
+    // select a bot outside the caller's workspace (GHSA-9x26-h36h-xr2j).
+    let bot_id = resolve_default_bot_id(headers)?;
+    authorize_bot_access(headers, bot_id)?;
+    Ok(bot_id)
+}
+
+/// Workspace branch a caller may address when it does not name a bot.
+///
+/// Only a verified, non-nil `branch_id` claim scopes the lookup; a missing
+/// claim (super admin, legacy token) and the nil branch are global scope — the
+/// same rule [`authorize_bot_access`] applies.
+fn effective_branch(claimed: Option<uuid::Uuid>) -> Option<uuid::Uuid> {
+    match claimed {
+        Some(branch) if !branch.is_nil() => Some(branch),
+        _ => None,
+    }
+}
+
+/// Resolves the bot the Database app targets when no `X-Bot-Id` header is sent.
+///
+/// SECURITY (GHSA-9x26-h36h-xr2j): the previous fallback always returned the
+/// platform-wide oldest bot, which belongs to whichever tenant created a bot
+/// first — every other workspace could then read and mutate that tenant's
+/// database by simply omitting the header. A caller bound to a workspace branch
+/// now resolves the oldest bot INSIDE that branch, and the caller re-authorizes
+/// the row against the signed claim, so the fallback cannot cross a tenant.
+fn resolve_default_bot_id(
+    headers: &HeaderMap,
+) -> Result<uuid::Uuid, (StatusCode, Json<serde_json::Value>)> {
+    #[derive(diesel::QueryableByName)]
+    struct BotIdRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: uuid::Uuid,
+    }
+
+    let branch = effective_branch(botcore::shared::tenant::branch_from_claims(headers));
     let pool = db::pool().map_err(|(code, msg)| (code, Json(serde_json::json!({"error": msg}))))?;
     let mut conn = pool
         .get()
         .map_err(|e| internal_error(&format!("Main DB connection error: {e}")))?;
-    let (bot_id, _) = botcore::bot::get_default_bot(&mut conn);
-    Ok(bot_id)
+
+    let row: Option<BotIdRow> = match branch {
+        Some(branch) => diesel::sql_query(
+            "SELECT id FROM bots WHERE is_active = true AND branch_id = $1 \
+             ORDER BY created_at ASC LIMIT 1",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(branch)
+        .get_result(&mut conn)
+        .optional(),
+        None => {
+            diesel::sql_query("SELECT id FROM bots WHERE is_active = true ORDER BY created_at ASC LIMIT 1")
+                .get_result(&mut conn)
+                .optional()
+        }
+    }
+    .map_err(|e| internal_error(&format!("Default bot lookup failed: {e}")))?;
+
+    match row {
+        Some(row) => Ok(row.id),
+        None => Err(error_response(
+            "No bot database is available in this workspace",
+        )),
+    }
 }
+
 /// #1386 — Vibe project context for the Database pane. `X-Vibe-Project: <uuid>`
 /// selects the selected Vibe project's OWN database pair
 /// (`app_{branch}_{project}` / `..._dev`), exactly like the Chat and Terminal
@@ -304,5 +363,31 @@ mod tests {
         assert_eq!(clause(col(None, true)), " DEFAULT gen_random_uuid()");
         assert_eq!(clause(col(None, false)), "");
         assert_eq!(clause(col(Some("'active'"), false)), " DEFAULT 'active'");
+    }
+
+    // GHSA-9x26-h36h-xr2j — the bot fallback used by `/api/database/*` must be
+    // tenant-scoped: only a verified, non-nil branch claim restricts it.
+    #[test]
+    fn effective_branch_scopes_only_a_verified_non_nil_claim() {
+        let own = uuid::Uuid::new_v4();
+        assert_eq!(effective_branch(None), None);
+        assert_eq!(effective_branch(Some(uuid::Uuid::nil())), None);
+        assert_eq!(effective_branch(Some(own)), Some(own));
+    }
+
+    #[test]
+    fn extract_bot_id_rejects_a_malformed_header_before_any_lookup() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "X-Bot-Id",
+            axum::http::HeaderValue::from_static("not-a-uuid"),
+        );
+        match extract_bot_id(&headers) {
+            Ok(id) => panic!("a malformed X-Bot-Id must not resolve a bot: {id}"),
+            Err((status, body)) => {
+                assert_eq!(status, StatusCode::BAD_REQUEST);
+                assert_eq!(body.0["error"], "Invalid X-Bot-Id header");
+            }
+        }
     }
 }
