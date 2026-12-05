@@ -1,33 +1,42 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
-<link rel="stylesheet" href="/suite/goals/goals-objectives.css?v=1" />
+<link rel="stylesheet" href="/suite/goals/goals-objectives.css?v=2" />
 <link rel="stylesheet" href="/suite/goals/goals-runs.css?v=2" />
 <link rel="stylesheet" href="/suite/goals/goals-modal.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-templates.css?v=1" />
+<link rel="stylesheet" href="/suite/goals/goals-a11y.css?v=1" />
 <!-- =============================================================================
      GOALS APP - OKR (Objectives & Key Results) Management
      Respects Theme Manager - No hardcoded theme
+     #3254 — keyboard shortcuts, focus order and the screen-reader contract.
      ============================================================================= -->
 
 <div class="gb-app goals-app" data-gb-app="goals">
     <!-- Sidebar -->
-    <aside class="goals-sidebar">
+    <aside class="goals-sidebar" aria-label="Goals" data-i18n-aria-label="goals-title">
         <div class="sidebar-header">
-            <h2 data-i18n="goals-title">Goals (OKR)</h2>
+            <h1 data-i18n="goals-title">Goals (OKR)</h1>
             <button
                 class="btn-icon"
                 id="new-objective-btn"
+                type="button"
                 title="New Objective"
+                aria-label="New Objective"
+                aria-haspopup="dialog"
+                data-i18n-title="goals-new-objective"
+                data-i18n-aria-label="goals-new-objective"
                 hx-get="/api/ui/goals/new-objective"
                 hx-target="#goals-modal"
                 hx-swap="innerHTML"
             >
-                <span>+</span>
+                <span aria-hidden="true">+</span>
             </button>
         </div>
 
         <div class="period-selector">
             <select
                 id="period-select"
+                aria-label="Period"
+                data-i18n-aria-label="goals-period-label"
                 hx-get="/api/goals/objectives"
                 hx-trigger="change"
                 hx-target="#objectives-list"
@@ -39,11 +48,14 @@
             </select>
         </div>
 
-        <nav class="sidebar-nav">
+        <nav class="sidebar-nav" aria-label="Objectives" data-i18n-aria-label="goals-objectives">
             <div class="nav-section">
-                <h3 data-i18n="goals-objectives">Objectives</h3>
+                <h2 data-i18n="goals-objectives">Objectives</h2>
                 <div
                     id="objectives-list"
+                    role="list"
+                    aria-label="Objectives"
+                    data-i18n-aria-label="goals-objectives-list-label"
                     hx-get="/api/goals/objectives"
                     hx-trigger="load, objectiveCreated from:body, objectiveDeleted from:body"
                     hx-swap="innerHTML"
@@ -56,6 +68,7 @@
         <div class="sidebar-footer">
             <button
                 class="sidebar-btn"
+                type="button"
                 hx-get="/api/goals/alignment"
                 hx-target="#main-content"
                 hx-swap="innerHTML"
@@ -65,50 +78,97 @@
             </button>
             <button
                 class="sidebar-btn"
+                type="button"
                 hx-post="/api/goals/ai/suggest"
                 hx-target="#goals-modal"
                 hx-swap="innerHTML"
             >
                 <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg></span>
-                <span>AI Suggestions</span>
+                <span data-i18n="goals-ai-suggestions">AI Suggestions</span>
             </button>
         </div>
     </aside>
 
     <!-- Main Content -->
-    <main class="goals-main">
+    <main class="goals-main" aria-label="OKR dashboard" data-i18n-aria-label="goals-dashboard">
         <!-- Dashboard Header -->
         <header class="goals-header">
             <div class="header-left">
-                <h1 data-i18n="goals-dashboard">OKR Dashboard</h1>
+                <h2 data-i18n="goals-dashboard">OKR Dashboard</h2>
                 <span class="period-badge" id="current-period">—</span>
             </div>
             <div class="header-actions">
-                <div class="view-toggle">
-                    <button class="view-btn active" data-view="dashboard" onclick="switchGoalsView('dashboard')">
-                        <span data-icon="chart" aria-hidden="true"></span> Dashboard
+                <div class="goals-search">
+                    <span data-icon="search" data-icon-size="14" aria-hidden="true"></span>
+                    <input
+                        id="goals-search"
+                        type="search"
+                        autocomplete="off"
+                        placeholder="Search objectives…"
+                        aria-label="Search objectives"
+                        data-i18n-placeholder="goals-search-placeholder"
+                        data-i18n-aria-label="goals-search-label"
+                    />
+                    <kbd aria-hidden="true">/</kbd>
+                </div>
+                <div class="view-toggle" role="tablist" aria-label="Views" data-i18n-aria-label="goals-views-label">
+                    <button class="view-btn active" type="button" role="tab" id="goals-tab-dashboard" data-view="dashboard" aria-selected="true" aria-controls="dashboard-view" onclick="switchGoalsView('dashboard')">
+                        <span data-icon="chart" aria-hidden="true"></span>
+                        <span data-i18n="goals-view-dashboard">Dashboard</span>
                     </button>
-                    <button class="view-btn" data-view="tree" onclick="switchGoalsView('tree')">
-                        <span data-icon="sitemap" aria-hidden="true"></span> Tree View
+                    <button class="view-btn" type="button" role="tab" id="goals-tab-tree" data-view="tree" aria-selected="false" aria-controls="tree-view" onclick="switchGoalsView('tree')">
+                        <span data-icon="sitemap" aria-hidden="true"></span>
+                        <span data-i18n="goals-view-tree">Tree View</span>
                     </button>
-                    <button class="view-btn" data-view="list" onclick="switchGoalsView('list')">
-                        <span data-icon="clipboard" aria-hidden="true"></span> List
+                    <button class="view-btn" type="button" role="tab" id="goals-tab-list" data-view="list" aria-selected="false" aria-controls="list-view" onclick="switchGoalsView('list')">
+                        <span data-icon="clipboard" aria-hidden="true"></span>
+                        <span data-i18n="goals-view-list">List</span>
                     </button>
-                    <button class="view-btn" data-view="runs" onclick="switchGoalsView('runs')">
-                        <span data-icon="bolt" aria-hidden="true"></span> Runs
+                    <button class="view-btn" type="button" role="tab" id="goals-tab-runs" data-view="runs" aria-selected="false" aria-controls="runs-view" onclick="switchGoalsView('runs')">
+                        <span data-icon="bolt" aria-hidden="true"></span>
+                        <span data-i18n="goals-view-runs">Runs</span>
                     </button>
-                    <button class="view-btn" data-view="templates" onclick="switchGoalsView('templates')">
+                    <button class="view-btn" type="button" role="tab" id="goals-tab-templates" data-view="templates" aria-selected="false" aria-controls="templates-view" onclick="switchGoalsView('templates')">
                         <span data-icon="clipboard" aria-hidden="true"></span>
                         <span data-i18n="goals-templates">Templates</span>
                     </button>
                 </div>
                 <button
+                    class="btn-icon"
+                    id="goals-export-btn"
+                    type="button"
+                    title="Export objectives"
+                    aria-label="Export objectives"
+                    data-i18n-title="goals-export"
+                    data-i18n-aria-label="goals-export"
+                    onclick="window.exportGoalsCsv && window.exportGoalsCsv()"
+                >
+                    <span data-icon="download" data-icon-size="14" aria-hidden="true"></span>
+                </button>
+                <button
+                    class="btn-icon"
+                    id="goals-help-btn"
+                    type="button"
+                    title="Keyboard shortcuts"
+                    aria-label="Keyboard shortcuts"
+                    aria-haspopup="dialog"
+                    aria-keyshortcuts="Shift+?"
+                    data-i18n-title="goals-shortcuts-title"
+                    data-i18n-aria-label="goals-shortcuts-title"
+                    onclick="window.toggleGoalsHelp && window.toggleGoalsHelp()"
+                >
+                    <span aria-hidden="true">?</span>
+                </button>
+                <button
                     class="btn-primary"
+                    type="button"
+                    aria-haspopup="dialog"
                     hx-get="/api/ui/goals/new-objective"
                     hx-target="#goals-modal"
                     hx-swap="innerHTML"
                 >
-                    <span>+</span> New Objective
+                    <span aria-hidden="true">+</span>
+                    <span data-i18n="goals-new-objective">New Objective</span>
                 </button>
             </div>
         </header>
@@ -119,24 +179,24 @@
                 <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></div>
                 <div class="stat-content">
                     <div class="stat-value" id="total-objectives">--</div>
-                    <div class="stat-label">Objectives</div>
+                    <div class="stat-label" data-i18n="goals-objectives">Objectives</div>
                 </div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.5 12.5L21 2"/><path d="M17 6l2.5 2.5"/><path d="M14 9l2.5 2.5"/></svg></div>
                 <div class="stat-content">
                     <div class="stat-value" id="total-krs">--</div>
-                    <div class="stat-label">Key Results</div>
+                    <div class="stat-label" data-i18n="goals-key-results-label">Key Results</div>
                 </div>
             </div>
             <div class="stat-card progress-card">
                 <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 7"/><polyline points="15 7 21 7 21 13"/></svg></div>
                 <div class="stat-content">
                     <div class="stat-value" id="avg-progress">--</div>
-                    <div class="stat-label">Avg Progress</div>
+                    <div class="stat-label" data-i18n="goals-average-progress">Avg Progress</div>
                 </div>
                 <div class="progress-ring" id="progress-ring">
-                    <svg viewBox="0 0 36 36">
+                    <svg viewBox="0 0 36 36" aria-hidden="true">
                         <path class="progress-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
                         <path class="progress-bar" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
                     </svg>
@@ -146,7 +206,7 @@
                 <div class="stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></div>
                 <div class="stat-content">
                     <div class="stat-value at-risk" id="at-risk-count">--</div>
-                    <div class="stat-label">At Risk</div>
+                    <div class="stat-label" data-i18n="goals-at-risk">At Risk</div>
                 </div>
             </div>
         </div>
@@ -154,71 +214,73 @@
         <!-- View Containers -->
         <div id="main-content" class="goals-views">
             <!-- Dashboard View -->
-            <div id="dashboard-view" class="view-container active">
+            <div id="dashboard-view" class="view-container active" role="tabpanel" aria-labelledby="goals-tab-dashboard" tabindex="0">
                 <div class="objectives-grid"
+                    role="list"
+                    aria-label="Objectives"
+                    data-i18n-aria-label="goals-objectives-list-label"
                     hx-get="/api/goals/objectives"
                     hx-trigger="load, objectiveCreated from:body, objectiveUpdated from:body"
                     hx-swap="innerHTML"
                 >
-                    <div class="loading-placeholder">Loading objectives...</div>
+                    <div class="loading-placeholder" data-i18n="goals-loading-objectives">Loading objectives...</div>
                 </div>
             </div>
 
             <!-- Tree View -->
-            <div id="tree-view" class="view-container">
+            <div id="tree-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-tree" tabindex="0">
                 <div
                     class="alignment-tree"
                     hx-get="/api/goals/alignment"
                     hx-trigger="load"
                     hx-swap="innerHTML"
                 >
-                    <div class="loading-placeholder">Loading alignment tree...</div>
+                    <div class="loading-placeholder" data-i18n="goals-loading-alignment">Loading alignment tree...</div>
                 </div>
             </div>
 
             <!-- List View -->
-            <div id="list-view" class="view-container">
-                <div class="objectives-table">
-                    <div class="table-header">
-                        <div class="col-objective">Objective</div>
-                        <div class="col-owner">Owner</div>
-                        <div class="col-progress">Progress</div>
-                        <div class="col-status">Status</div>
-                        <div class="col-krs">Key Results</div>
-                        <div class="col-actions">Actions</div>
+            <div id="list-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-list" tabindex="0">
+                <div class="objectives-table" role="table" aria-label="Objectives" data-i18n-aria-label="goals-objectives-table-label">
+                    <div class="table-header" role="row">
+                        <div class="col-objective" role="columnheader" data-i18n="goals-col-objective">Objective</div>
+                        <div class="col-owner" role="columnheader" data-i18n="goals-col-owner">Owner</div>
+                        <div class="col-progress" role="columnheader" data-i18n="goals-col-progress">Progress</div>
+                        <div class="col-status" role="columnheader" data-i18n="goals-col-status">Status</div>
+                        <div class="col-krs" role="columnheader" data-i18n="goals-col-key-results">Key Results</div>
+                        <div class="col-actions" role="columnheader" data-i18n="goals-col-actions">Actions</div>
                     </div>
-                    <div
-                        class="table-body"
-                        hx-get="/api/goals/objectives?view=list"
-                        hx-trigger="load"
-                        hx-swap="innerHTML"
-                    >
-                        <div class="loading-placeholder">Loading...</div>
+                    <!-- #3254 — rendered client-side from the objectives JSON
+                         (`renderListTable`); the old `hx-get` dumped JSON into
+                         the table body. -->
+                    <div id="objectives-table-body" class="table-body" role="rowgroup">
+                        <div class="loading-placeholder" data-i18n="status-loading">Loading…</div>
                     </div>
                 </div>
             </div>
 
             <!-- Runs View: long-horizon checkpoint runs (#1706) -->
-            <div id="runs-view" class="view-container">
+            <div id="runs-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-runs" tabindex="0">
                 <div class="runs-toolbar">
                     <div>
-                        <h2>Goal Runs</h2>
-                        <p class="runs-hint">
+                        <h2 data-i18n="goals-runs-title">Goal Runs</h2>
+                        <p class="runs-hint" data-i18n="goals-runs-hint">
                             Checkpoint runs executed by the goal runner. Pause freezes the
                             checkpoint count; resume continues from the same value.
                         </p>
                     </div>
                     <button class="btn-runs" id="runs-refresh-btn" type="button"
                             onclick="loadGoalRuns()">
-                        <span data-icon="refresh" aria-hidden="true"></span> Refresh
+                        <span data-icon="refresh" aria-hidden="true"></span>
+                        <span data-i18n="goals-refresh">Refresh</span>
                     </button>
                 </div>
-                <div id="goal-runs-list" class="runs-list">
-                    <div class="loading-placeholder">Loading goal runs...</div>
+                <div id="goal-runs-list" class="runs-list" role="list" aria-label="Goal runs" data-i18n-aria-label="goals-runs-title">
+                    <div class="loading-placeholder" data-i18n="goals-loading-runs">Loading goal runs...</div>
                 </div>
             </div>
             <!-- Templates View: reusable skeletons (#3253) -->
-            <div id="templates-view" class="view-container">
+            <div id="templates-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-templates" tabindex="0">
                 <div class="templates-toolbar">
                     <div>
                         <h2 data-i18n="goals-template-crud-title">Template library</h2>
@@ -240,30 +302,37 @@
         <!-- Empty State -->
         <div id="goals-empty" class="empty-state">
             <div class="empty-state-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg></div>
-            <h2>No Objectives Yet</h2>
-            <p>Create your first objective to start tracking your OKRs</p>
+            <h2 data-i18n="goals-no-objectives">No Objectives Yet</h2>
+            <p data-i18n="goals-no-objectives-hint">Create your first objective to start tracking your OKRs</p>
             <button
                 class="btn-primary"
+                type="button"
+                aria-haspopup="dialog"
                 hx-get="/api/ui/goals/new-objective"
                 hx-target="#goals-modal"
                 hx-swap="innerHTML"
             >
-                <span>+</span> Create Objective
+                <span aria-hidden="true">+</span>
+                <span data-i18n="goals-create-objective">Create Objective</span>
             </button>
         </div>
     </main>
 
     <!-- Details Panel -->
-    <aside class="details-panel collapsed" id="details-panel">
-        <button class="panel-toggle" onclick="toggleGoalsPanel()">
+    <aside class="details-panel collapsed" id="details-panel" aria-label="Objective details" data-i18n-aria-label="goals-details-label">
+        <button class="panel-toggle" type="button" aria-expanded="false" aria-controls="objective-details" aria-label="Objective details" data-i18n-aria-label="goals-details-label" onclick="toggleGoalsPanel()">
             <span data-icon="clipboard" aria-hidden="true"></span>
         </button>
         <div class="panel-content">
             <div id="objective-details">
-                <p class="empty-message">Select an objective to view details</p>
+                <p class="empty-message" data-i18n="goals-select-objective">Select an objective to view details</p>
             </div>
         </div>
     </aside>
+
+    <!-- Polite status region: async results (create, update, delete, search,
+         export, check-in) are announced here. -->
+    <p id="goals-status" class="goals-sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
 
     <!-- Modal Container -->
     <div id="goals-modal" class="modal-container"></div>
@@ -273,14 +342,16 @@
 
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
-<script src="/suite/goals/goals-inline.js?v=2"></script>
-<script src="/suite/goals/modules/01_state_utils.js?v=1"></script>
-<script src="/suite/goals/modules/02_shell.js?v=1"></script>
-<script src="/suite/goals/modules/03_objectives.js?v=1"></script>
-<script src="/suite/goals/modules/04_runs.js?v=1"></script>
-<script src="/suite/goals/modules/05_crud.js?v=2"></script>
+<script src="/suite/goals/goals-inline.js?v=3"></script>
+<script src="/suite/goals/modules/01_state_utils.js?v=2"></script>
+<script src="/suite/goals/modules/02_shell.js?v=2"></script>
+<script src="/suite/goals/modules/03_objectives.js?v=2"></script>
+<script src="/suite/goals/modules/04_runs.js?v=2"></script>
+<script src="/suite/goals/modules/05_crud.js?v=3"></script>
 <script src="/suite/goals/modules/06_boot.js?v=2"></script>
 <script src="/suite/goals/modules/07_links.js?v=1"></script>
 <script src="/suite/goals/modules/08_templates.js?v=1"></script>
+<script src="/suite/goals/modules/09_a11y.js?v=1"></script>
+<script src="/suite/goals/modules/09b_shortcuts.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

@@ -2,7 +2,7 @@
 (function (app) {
   "use strict";
 
-  const { state, escapeHtml, formatDate, humanizeText, openGoalsPanel } = app;
+  const { state, t, escapeHtml, formatDate, humanizeText, openGoalsPanel } = app;
 
 
   async function loadObjectives() {
@@ -14,52 +14,133 @@
         const appEl = document.querySelector(".goals-app");
         if (appEl) appEl.classList.toggle("has-objectives", state.objectives.length > 0);
         renderObjectives();
+        renderListTable();
       }
     } catch (e) {
       console.error("Failed to load objectives:", e);
     }
   }
 
+  function progressPercent(objective) {
+    const value = Number(objective && objective.progress);
+    if (!Number.isFinite(value)) return 0;
+    // The API answers 0–1; older rows occasionally carry 0–100.
+    const percent = value <= 1 ? value * 100 : value;
+    return Math.max(0, Math.min(100, Math.round(percent)));
+  }
+
+  function visibleObjectives() {
+    const query = String(state.search || "").trim();
+    if (!query) return state.objectives;
+    return state.objectives.filter(function (objective) {
+      return typeof app.matches === "function" ? app.matches(objective, query) : true;
+    });
+  }
+
   function renderObjectives() {
     const container = document.getElementById("objectives-list");
     if (!container) return;
 
-    if (state.objectives.length === 0) {
+    const objectives = visibleObjectives();
+
+    if (objectives.length === 0) {
+      // A list with no items would be announced as an empty list.
+      container.removeAttribute("role");
+      const searching = !!String(state.search || "").trim();
+      const title = searching
+        ? t("goals-search-empty", "No objective matches that search.")
+        : t("goals-no-objectives", "No objectives yet");
+      const hint = searching ? "" : t("goals-no-objectives-hint", "Create your first objective to start tracking goals");
+      const action = searching
+        ? ""
+        : `<button class="btn-primary" type="button" onclick="showCreateObjectiveModal()">${escapeHtml(t("goals-create-objective", "Create Objective"))}</button>`;
       container.innerHTML = `
-        <div class="empty-state">
+        <div class="empty-state visible">
           <span class="empty-icon" aria-hidden="true">${window.GBIcons ? window.GBIcons.html("target", 32) : ""}</span>
-          <h3>No objectives yet</h3>
-          <p>Create your first objective to start tracking goals</p>
-          <button class="btn-primary" onclick="showCreateObjectiveModal()">
-            Create Objective
-          </button>
+          <h3>${escapeHtml(title)}</h3>
+          <p>${escapeHtml(hint)}</p>
+          ${action}
         </div>
       `;
       return;
     }
 
-    container.innerHTML = state.objectives
-      .map(
-        (obj) => `
-      <div class="objective-card ${state.selectedObjective?.id === obj.id ? "selected" : ""}"
-           data-id="${obj.id}">
+    container.setAttribute("role", "list");
+    container.innerHTML = objectives
+      .map(function (objective, index) {
+        const selected = state.selectedObjective && state.selectedObjective.id === objective.id;
+        const percent = progressPercent(objective);
+        const owner = humanizeText(objective.owner_name) || t("goals-unassigned", "Unassigned");
+        const label = [objective.title, humanizeText(objective.status), percent + "%"].filter(Boolean).join(", ");
+        return `
+      <div class="objective-card ${selected ? "selected" : ""}"
+           data-id="${escapeHtml(objective.id)}"
+           role="listitem"
+           tabindex="${index === 0 ? "0" : "-1"}"
+           aria-label="${escapeHtml(label)}"
+           ${selected ? 'aria-current="true"' : ""}>
         <div class="objective-header">
-          <h3>${escapeHtml(obj.title)}</h3>
-          <span class="status-badge ${obj.status}">${obj.status}</span>
+          <h3>${escapeHtml(objective.title)}</h3>
+          <span class="status-badge ${escapeHtml(objective.status)}">${escapeHtml(humanizeText(objective.status))}</span>
         </div>
         <div class="objective-progress">
-          <div class="progress-bar">
-            <div class="progress-fill" style="width: ${obj.progress || 0}%"></div>
+          <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
+            <div class="progress-fill" style="width: ${percent}%"></div>
           </div>
-          <span class="progress-text">${obj.progress || 0}%</span>
+          <span class="progress-text">${percent}%</span>
         </div>
         <div class="objective-meta">
-          <span class="owner">${escapeHtml(obj.owner_name || "Unassigned")}</span>
-          <span class="due-date">${formatDate(obj.end_date)}</span>
+          <span class="owner">${escapeHtml(owner)}</span>
+          <span class="due-date">${formatDate(objective.period_end || objective.end_date)}</span>
         </div>
       </div>
-    `,
-      )
+    `;
+      })
+      .join("");
+  }
+
+  // #3254 — the list view used to receive raw JSON from the API. It renders
+  // here as a real table (role=table/row/cell) from the same objectives.
+  function renderListTable() {
+    const body = document.getElementById("objectives-table-body");
+    if (!body) return;
+
+    const objectives = visibleObjectives();
+    if (objectives.length === 0) {
+      // A list with no items would be announced as an empty list.
+      container.removeAttribute("role");
+      const searching = !!String(state.search || "").trim();
+      body.innerHTML = `<p class="empty-message">${escapeHtml(
+        searching
+          ? t("goals-search-empty", "No objective matches that search.")
+          : t("goals-no-objectives", "No objectives yet"),
+      )}</p>`;
+      return;
+    }
+
+    body.innerHTML = objectives
+      .map(function (objective) {
+        const percent = progressPercent(objective);
+        const owner = humanizeText(objective.owner_name) || t("goals-unassigned", "Unassigned");
+        const id = escapeHtml(objective.id);
+        return `
+        <div class="table-row" role="row" data-id="${id}">
+          <div class="col-objective" role="cell">${escapeHtml(objective.title)}</div>
+          <div class="col-owner" role="cell">${escapeHtml(owner)}</div>
+          <div class="col-progress" role="cell">
+            <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
+              <div class="progress-fill" style="width: ${percent}%"></div>
+            </div>
+            <span class="progress-text">${percent}%</span>
+          </div>
+          <div class="col-status" role="cell">${escapeHtml(humanizeText(objective.status))}</div>
+          <div class="col-krs" role="cell">—</div>
+          <div class="col-actions row-actions" role="cell">
+            <button type="button" data-goal-open="${id}" aria-label="${escapeHtml(t("goals-open-objective", "Open objective"))}">…</button>
+          </div>
+        </div>
+      `;
+      })
       .join("");
   }
 
@@ -71,59 +152,80 @@
     renderObjectives();
     renderObjectiveDetails(objective);
     openGoalsPanel();
+    // The list payload carries no key results; load them for the panel and for
+    // the `P` shortcut.
+    hydrateKeyResults(objective);
     // #3219 — the shared Related panel mounts on the selected objective.
     document.dispatchEvent(new CustomEvent("goal:opened", {
       detail: { id: objectiveId },
     }));
   }
 
+  async function hydrateKeyResults(objective) {
+    if (!objective || !objective.id) return;
+    try {
+      const response = await fetch(
+        `/api/goals/objectives/${encodeURIComponent(objective.id)}/key-results`,
+      );
+      if (!response.ok) return;
+      const rows = await response.json();
+      objective.key_results = Array.isArray(rows) ? rows : (rows.key_results || []);
+      if (!state.selectedObjective || state.selectedObjective.id !== objective.id) return;
+      const list = document.getElementById("key-results-list");
+      if (list) list.innerHTML = renderKeyResults(objective.key_results);
+    } catch (e) {
+      console.error("Failed to load key results:", e);
+    }
+  }
+
   function renderObjectiveDetails(objective) {
     const container = document.getElementById("objective-details");
     if (!container) return;
 
+    const percent = progressPercent(objective);
     container.innerHTML = `
       <div class="detail-header">
         <h2>${escapeHtml(objective.title)}</h2>
         <div class="detail-actions">
-          <button class="btn-icon" onclick="editObjective('${objective.id}')" title="Edit" aria-label="Edit objective">
+          <button class="btn-icon" type="button" onclick="editObjective('${escapeHtml(objective.id)}')" title="${escapeHtml(t("goals-edit-objective", "Edit"))}" aria-label="${escapeHtml(t("goals-edit-objective", "Edit objective"))}">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
           </button>
-          <button class="btn-icon" onclick="deleteObjective('${objective.id}')" title="Delete" aria-label="Delete objective">
+          <button class="btn-icon" type="button" onclick="deleteObjective('${escapeHtml(objective.id)}')" title="${escapeHtml(t("goals-delete-objective", "Delete"))}" aria-label="${escapeHtml(t("goals-delete-objective", "Delete objective"))}">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg>
           </button>
         </div>
       </div>
       <div class="detail-body">
         <div class="detail-section">
-          <label>Status</label>
-          <span class="status-badge ${objective.status}">${objective.status}</span>
+          <label>${escapeHtml(t("goals-status-label", "Status"))}</label>
+          <span class="status-badge ${escapeHtml(objective.status)}">${escapeHtml(humanizeText(objective.status))}</span>
         </div>
         <div class="detail-section">
-          <label>Progress</label>
-          <div class="progress-bar large">
-            <div class="progress-fill" style="width: ${objective.progress || 0}%"></div>
+          <label>${escapeHtml(t("goals-progress-label", "Progress"))}</label>
+          <div class="progress-bar large" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
+            <div class="progress-fill" style="width: ${percent}%"></div>
           </div>
-          <span>${objective.progress || 0}%</span>
+          <span>${percent}%</span>
         </div>
         <div class="detail-section">
-          <label>Description</label>
-          <p>${escapeHtml(humanizeText(objective.description) || "No description")}</p>
+          <label>${escapeHtml(t("goals-description-label", "Description"))}</label>
+          <p>${escapeHtml(humanizeText(objective.description) || t("goals-no-description", "No description"))}</p>
         </div>
         <div class="detail-section">
-          <label>Owner</label>
-          <p>${escapeHtml(humanizeText(objective.owner_name) || "Unassigned")}</p>
+          <label>${escapeHtml(t("goals-owner-label", "Owner"))}</label>
+          <p>${escapeHtml(humanizeText(objective.owner_name) || t("goals-unassigned", "Unassigned"))}</p>
         </div>
         <div class="detail-section">
-          <label>Timeline</label>
-          <p>${formatDate(objective.start_date)} - ${formatDate(objective.end_date)}</p>
+          <label>${escapeHtml(t("goals-timeline-label", "Timeline"))}</label>
+          <p>${formatDate(objective.period_start || objective.start_date)} - ${formatDate(objective.period_end || objective.end_date)}</p>
         </div>
         <div class="detail-section">
-          <label>Key Results</label>
-          <div id="key-results-list">
+          <label>${escapeHtml(t("goals-key-results-label", "Key Results"))}</label>
+          <div id="key-results-list" role="list" aria-label="${escapeHtml(t("goals-key-results-label", "Key Results"))}">
             ${renderKeyResults(objective.key_results || [])}
           </div>
-          <button class="btn-secondary btn-sm" onclick="addKeyResult('${objective.id}')">
-            + Add Key Result
+          <button class="btn-secondary btn-sm" type="button" onclick="addKeyResult('${escapeHtml(objective.id)}')">
+            + ${escapeHtml(t("goals-add-key-result", "Add Key Result"))}
           </button>
         </div>
       </div>
@@ -132,20 +234,23 @@
 
   function renderKeyResults(keyResults) {
     if (keyResults.length === 0) {
-      return '<p class="empty-message">No key results defined</p>';
+      return `<p class="empty-message">${escapeHtml(t("goals-no-key-results", "No key results defined"))}</p>`;
     }
 
     return keyResults
       .map(
         (kr) => `
-      <div class="key-result-item">
+      <div class="key-result-item" role="listitem" data-kr-id="${escapeHtml(kr.id)}">
         <div class="kr-header">
           <span class="kr-title">${escapeHtml(humanizeText(kr.title))}</span>
           <span class="kr-progress">${escapeHtml(humanizeText(kr.current_value) || "0")} / ${escapeHtml(humanizeText(kr.target_value) || "100")}</span>
         </div>
-        <div class="progress-bar small">
+        <div class="progress-bar small" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(((kr.current_value || 0) / (kr.target_value || 100)) * 100)}">
           <div class="progress-fill" style="width: ${((kr.current_value || 0) / (kr.target_value || 100)) * 100}%"></div>
         </div>
+        <button class="kr-check-in" type="button" onclick="checkIn('${escapeHtml(kr.id)}')" aria-label="${escapeHtml(t("goals-check-in-label", "Check in"))}">
+          ${escapeHtml(t("goals-check-in-label", "Check in"))}
+        </button>
       </div>
     `,
       )
@@ -155,8 +260,29 @@
   Object.assign(app, {
     loadObjectives,
     renderObjectives,
+    renderListTable,
+    progressPercent,
+    visibleObjectives,
     selectObjective,
+    hydrateKeyResults,
     renderObjectiveDetails,
     renderKeyResults,
   });
+
+  // #3254 — the list view's row action opens the same panel as a card click.
+  document.addEventListener("click", function (event) {
+    const trigger = event.target.closest && event.target.closest("[data-goal-open]");
+    if (trigger) selectObjective(trigger.getAttribute("data-goal-open"));
+  });
+
+  function refreshSelected() {
+    if (state.selectedObjective) hydrateKeyResults(state.selectedObjective);
+  }
+
+  // The fragments dispatch these on `document.body` (non-bubbling), so listen
+  // on the body itself.
+  if (document.body) {
+    document.body.addEventListener("objectiveCreated", refreshSelected);
+    document.body.addEventListener("objectiveUpdated", refreshSelected);
+  }
 })(window.__gbGoals = window.__gbGoals || {});

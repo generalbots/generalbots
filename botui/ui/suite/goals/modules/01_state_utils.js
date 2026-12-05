@@ -7,6 +7,9 @@
     currentView: "dashboard",
     objectives: [],
     selectedObjective: null,
+    // #3254 — the search box filters the rendered objectives; the value lives
+    // here so every render path (sidebar, list table, grid) agrees.
+    search: "",
     filters: {
       status: "all",
       owner: "all",
@@ -14,6 +17,10 @@
     },
   };
 
+
+  function t(key, fallback) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
 
   function escapeHtml(value) {
     if (window.GBShared && window.GBShared.html) return window.GBShared.html.escape(value);
@@ -26,7 +33,7 @@
   }
 
   function formatDate(dateString) {
-    if (!dateString) return "Not set";
+    if (!dateString) return t("goals-date-not-set", "Not set");
     try {
       const date = new Date(dateString);
       return gbFormatDate(date);
@@ -60,8 +67,20 @@
     return text;
   }
 
+  // #3254 — every async result goes through the polite status region, so a
+  // screen reader hears "Objective created" without sighted feedback.
+  function announce(message) {
+    const text = humanizeText(message);
+    if (!text) return;
+    const region = document.getElementById("goals-status");
+    if (!region) return;
+    region.textContent = "";
+    window.setTimeout(function () { region.textContent = text; }, 30);
+  }
+
   function showNotification(message, type) {
     message = humanizeText(message);
+    announce(message);
     if (typeof window.showNotification === "function") {
       window.showNotification(message, type);
     } else if (typeof window.GBAlerts !== "undefined") {
@@ -73,5 +92,5 @@
     }
   }
 
-  Object.assign(app, { state, escapeHtml, formatDate, humanizeText, showNotification });
+  Object.assign(app, { state, t, escapeHtml, formatDate, humanizeText, announce, showNotification });
 })(window.__gbGoals = window.__gbGoals || {});

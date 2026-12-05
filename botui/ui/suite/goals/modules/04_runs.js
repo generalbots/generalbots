@@ -2,7 +2,7 @@
 (function (app) {
   "use strict";
 
-  const { state, escapeHtml, humanizeText, showNotification } = app;
+  const { state, t, escapeHtml, humanizeText, showNotification } = app;
 
 
   const RUNS_POLL_MS = 10000;
@@ -54,8 +54,8 @@
       renderGoalRuns(runs);
     } catch (e) {
       console.error("Failed to load goal runs:", e);
-      container.innerHTML =
-        '<p class="empty-message">Could not load goal runs.</p>';
+      container.innerHTML = '<p class="empty-message">' +
+        escapeHtml(t("goals-runs-load-failed", "Could not load goal runs.")) + "</p>";
     }
   }
 
@@ -64,8 +64,9 @@
     if (!container) return;
 
     if (!runs.length) {
-      container.innerHTML =
-        '<p class="empty-message">No goal runs yet. Runs are created by the agent and API (POST /api/goals/runs).</p>';
+      container.innerHTML = '<p class="empty-message">' +
+        escapeHtml(t("goals-runs-empty", "No goal runs yet. Runs are created by the agent and the API.")) +
+        "</p>";
       return;
     }
 
@@ -78,9 +79,9 @@
         const canResume = run.status === "paused";
         const canStop = run.status === "running" || run.status === "paused";
         return `
-        <article class="run-card" data-run-id="${run.id}">
+        <article class="run-card" role="listitem" data-run-id="${run.id}">
           <header class="run-head">
-            <span class="run-objective">${escapeHtml(run.objective_title || "Objective")}</span>
+            <span class="run-objective">${escapeHtml(run.objective_title || t("goals-runs-objective", "Objective"))}</span>
             <span class="run-status run-status-${escapeHtml(run.status)}">${escapeHtml(run.status)}</span>
           </header>
           <div class="run-progress">
@@ -96,9 +97,9 @@
             <span class="run-id" title="${run.id}">${String(run.id).slice(0, 8)}</span>
           </div>
           <div class="run-actions">
-            ${canPause ? `<button class="btn-run btn-run-pause" onclick="pauseGoalRun('${run.id}')">Pause</button>` : ""}
-            ${canResume ? `<button class="btn-run btn-run-resume" onclick="resumeGoalRun('${run.id}')">Resume</button>` : ""}
-            ${canStop ? `<button class="btn-run btn-run-stop" onclick="stopGoalRun('${run.id}')">Stop</button>` : ""}
+            ${canPause ? `<button class="btn-run btn-run-pause" type="button" onclick="pauseGoalRun('${run.id}')">${escapeHtml(t("goals-runs-pause", "Pause"))}</button>` : ""}
+            ${canResume ? `<button class="btn-run btn-run-resume" type="button" onclick="resumeGoalRun('${run.id}')">${escapeHtml(t("goals-runs-resume", "Resume"))}</button>` : ""}
+            ${canStop ? `<button class="btn-run btn-run-stop" type="button" onclick="stopGoalRun('${run.id}')">${escapeHtml(t("goals-runs-stop", "Stop"))}</button>` : ""}
           </div>
         </article>`;
       })
@@ -114,20 +115,23 @@
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
         showNotification(
-          payload.error || `Could not ${action} the goal run`,
+          payload.error || t("goals-runs-action-failed", "Could not update the goal run."),
           "error",
         );
         return;
       }
       showNotification(
-        { pause: "Goal run paused", resume: "Goal run resumed", stop: "Goal run stopped" }[action] ||
-          "Goal run updated",
+        {
+          pause: t("goals-runs-paused", "Goal run paused."),
+          resume: t("goals-runs-resumed", "Goal run resumed."),
+          stop: t("goals-runs-stopped", "Goal run stopped."),
+        }[action] || t("goals-runs-updated", "Goal run updated."),
         "success",
       );
       await loadGoalRuns();
     } catch (e) {
       console.error(`Failed to ${action} goal run:`, e);
-      showNotification(`Could not ${action} the goal run`, "error");
+      showNotification(t("goals-runs-action-failed", "Could not update the goal run."), "error");
     }
   }
 

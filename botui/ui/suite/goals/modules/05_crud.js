@@ -97,15 +97,15 @@
         body: JSON.stringify(data),
       });
       if (response.ok) {
-        showNotification("Objective created", "success");
+        showNotification(t("goals-objective-created", "Objective created."), "success");
         loadObjectives();
         closeCreateObjectiveModal();
       } else {
-        showNotification("Failed to create objective", "error");
+        showNotification(t("goals-objective-create-failed", "Could not create the objective."), "error");
       }
     } catch (e) {
       console.error("Failed to create objective:", e);
-      showNotification("Failed to create objective", "error");
+      showNotification(t("goals-objective-create-failed", "Could not create the objective."), "error");
     }
   }
 
@@ -127,14 +127,14 @@
         body: JSON.stringify(data),
       });
       if (response.ok) {
-        showNotification("Objective updated", "success");
+        showNotification(t("goals-objective-updated", "Objective updated."), "success");
         loadObjectives();
       } else {
-        showNotification("Failed to update objective", "error");
+        showNotification(t("goals-objective-update-failed", "Could not update the objective."), "error");
       }
     } catch (e) {
       console.error("Failed to update objective:", e);
-      showNotification("Failed to update objective", "error");
+      showNotification(t("goals-objective-update-failed", "Could not update the objective."), "error");
     }
   }
 
@@ -146,16 +146,16 @@
         method: "DELETE",
       });
       if (response.ok) {
-        showNotification("Objective deleted", "success");
+        showNotification(t("goals-objective-deleted", "Objective deleted."), "success");
         state.selectedObjective = null;
         closeGoalsPanel();
         loadObjectives();
       } else {
-        showNotification("Failed to delete objective", "error");
+        showNotification(t("goals-objective-delete-failed", "Could not delete the objective."), "error");
       }
     } catch (e) {
       console.error("Failed to delete objective:", e);
-      showNotification("Failed to delete objective", "error");
+      showNotification(t("goals-objective-delete-failed", "Could not delete the objective."), "error");
     }
   }
 
@@ -184,14 +184,19 @@
         },
       );
       if (response.ok) {
-        showNotification("Key result added", "success");
-        loadObjectives();
+        showNotification(t("goals-key-result-added", "Key result added."), "success");
+        loadObjectives().then(function () {
+          // Refresh the open details panel with the new key result (#3254).
+          if (state.selectedObjective && typeof app.hydrateKeyResults === "function") {
+            app.hydrateKeyResults(state.selectedObjective);
+          }
+        });
       } else {
-        showNotification("Failed to add key result", "error");
+        showNotification(t("goals-key-result-add-failed", "Could not add the key result."), "error");
       }
     } catch (e) {
       console.error("Failed to create key result:", e);
-      showNotification("Failed to add key result", "error");
+      showNotification(t("goals-key-result-add-failed", "Could not add the key result."), "error");
     }
   }
 

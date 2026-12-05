@@ -3,7 +3,7 @@
   "use strict";
 
 
-  const { state } = app;
+  const { state, t } = app;
 
   const loadObjectives = (...args) => app.loadObjectives(...args);
   const selectObjective = (...args) => app.selectObjective(...args);
@@ -12,9 +12,12 @@
   const stopRunsPolling = (...args) => app.stopRunsPolling(...args);
   const loadTemplates = (...args) => app.loadTemplates(...args);
 
+  let searchTimer = null;
+
   function init() {
     loadObjectives();
     bindEvents();
+    bindSearch();
     gbLog.debug("Goals module initialized");
   }
 
@@ -37,6 +40,67 @@
         }
       }
     });
+
+    // #3254 — the grid is swapped by HTMX; keep the active search and the
+    // keyboard list contract applied to the new cards.
+    document.body.addEventListener("htmx:afterSettle", (event) => {
+      const target = event.target;
+      if (!target || !target.classList) return;
+      if (target.classList.contains("objectives-grid")) {
+        filterGrid(state.search);
+      }
+      if (target.classList.contains("objectives-grid") || target.id === "objectives-list") {
+        if (typeof app.ensureRoving === "function") app.ensureRoving(target);
+      }
+    });
+  }
+
+  // #3254 — `/` focuses this field; typing filters the sidebar list, the
+  // dashboard grid and the list table without another round trip.
+  function bindSearch() {
+    const input = document.getElementById("goals-search");
+    if (!input) return;
+    input.addEventListener("input", function () {
+      applySearch(input.value);
+    });
+  }
+
+  function applySearch(rawValue) {
+    state.search = String(rawValue || "").trim();
+    filterGrid(state.search);
+    if (typeof app.renderObjectives === "function") app.renderObjectives();
+    if (typeof app.renderListTable === "function") app.renderListTable();
+    if (searchTimer) window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(function () {
+      if (typeof app.announce === "function") {
+        app.announce(t("goals-search-results", "Objective list updated."));
+      }
+    }, 300);
+  }
+
+  function matches(objective, query) {
+    if (!query) return true;
+    const haystack = [
+      objective.title,
+      objective.owner_name,
+      objective.status,
+      objective.period,
+    ].join(" ").toLowerCase();
+    return haystack.indexOf(query.toLowerCase()) !== -1;
+  }
+
+  // The dashboard grid is server-rendered HTML, so the filter hides cards
+  // instead of re-rendering them.
+  function filterGrid(query) {
+    document.querySelectorAll(".goals-app .objectives-grid .objective-card").forEach(function (card) {
+      const text = card.textContent.toLowerCase();
+      card.hidden = !!query && text.indexOf(query.toLowerCase()) === -1;
+    });
+  }
+
+  function currentPeriod() {
+    const select = document.getElementById("period-select");
+    return (select && select.value) || "annual-" + new Date().getFullYear();
   }
 
 
@@ -51,6 +115,8 @@
       panel.classList.toggle("active", panel.id === `${view}-view`);
     });
 
+    if (typeof app.syncViewTabs === "function") app.syncViewTabs();
+
     if (typeof htmx !== "undefined") {
       const viewContainer = document.getElementById("goals-content");
       if (viewContainer) {
@@ -63,6 +129,11 @@
       startRunsPolling();
     } else {
       stopRunsPolling();
+    }
+
+    // #3254 — the list view renders from the objectives already in memory.
+    if (view === "list" && typeof app.renderListTable === "function") {
+      app.renderListTable();
     }
 
     // #3253 — the gallery is rendered client-side from the JSON API.
@@ -96,6 +167,10 @@
   Object.assign(app, {
     init,
     bindEvents,
+    bindSearch,
+    applySearch,
+    matches,
+    currentPeriod,
     switchGoalsView,
     toggleGoalsPanel,
     openGoalsPanel,

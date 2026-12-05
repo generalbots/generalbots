@@ -1,0 +1,215 @@
+/* #3254 — keyboard and screen-reader surface for the Goals app.
+   Identity tokens only: focus ring, spacing, radii and shadows come from
+   `--id-*`; no ad-hoc colours. */
+
+/* Visually hidden, still announced: the app's polite status region. */
+.goals-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* One focus ring for every interactive element inside the app. The token is a
+   box-shadow value, never an outline. */
+.goals-app :focus-visible,
+.goals-help :focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+/* Header: search, icon buttons, view tabs. */
+.goals-app .header-actions {
+    flex-wrap: wrap;
+}
+
+.goals-app .goals-search {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: var(--id-space-1) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-muted);
+}
+
+.goals-app .goals-search input {
+    border: 0;
+    background: transparent;
+    color: var(--id-ink);
+    font: inherit;
+    font-size: var(--id-text-sm);
+    min-width: 9rem;
+}
+
+.goals-app .goals-search input:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+
+.goals-app .goals-search kbd,
+.goals-help kbd {
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+    padding: 0 var(--id-space-1);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill, transparent);
+}
+
+.goals-app .header-actions .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-muted);
+    cursor: pointer;
+}
+
+.goals-app .header-actions .btn-icon:hover {
+    color: var(--id-ink);
+    background: var(--id-accent-soft);
+}
+
+/* List view: the body is rendered client-side, one grid row per objective. */
+.goals-app .objectives-table .table-body .table-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr 120px 100px 80px 80px;
+    gap: var(--id-space-2);
+    align-items: center;
+    padding: var(--id-space-2) var(--id-space-4);
+    border-bottom: 1px solid var(--id-line);
+}
+
+.goals-app .objectives-table .table-row:last-child {
+    border-bottom: 0;
+}
+
+.goals-app .objectives-table .table-row:hover {
+    background: var(--id-accent-soft);
+}
+
+.goals-app .objectives-table .row-actions {
+    display: flex;
+    gap: var(--id-space-1);
+}
+
+.goals-app .objectives-table .row-actions button {
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-muted);
+    cursor: pointer;
+    padding: 0 var(--id-space-2);
+}
+
+/* The sidebar list renders its own empty state (no objectives, or no match
+   for the current search) and must stay visible inside the nav section. */
+.goals-app #objectives-list .empty-state.visible {
+    display: flex;
+    padding: var(--id-space-4);
+}
+
+/* The objective list behaves as one tab stop: arrow keys move, Enter opens. */
+.goals-app .objective-card:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
+/* Shortcut help overlay. */
+.goals-help {
+    position: fixed;
+    inset: 0;
+    z-index: var(--z-blocker);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--id-space-4);
+    background: var(--id-overlay-heavy);
+}
+
+.goals-help-panel {
+    width: min(34rem, 100%);
+    max-height: 85vh;
+    overflow: auto;
+    padding: var(--id-space-6);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    box-shadow: var(--id-shadow-float);
+}
+
+.goals-help-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-3);
+}
+
+.goals-help-header h2 {
+    margin: 0;
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-lg);
+}
+
+.goals-help-close {
+    border: 0;
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-xl);
+    line-height: 1;
+    cursor: pointer;
+    padding: var(--id-space-1);
+}
+
+.goals-help-hint {
+    margin: var(--id-space-2) 0 var(--id-space-4);
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+.goals-help-section h3 {
+    margin: var(--id-space-4) 0 var(--id-space-2);
+    font-size: var(--id-text-xs);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--id-muted);
+}
+
+.goals-help-keys {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.goals-help-keys li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-3);
+    padding: var(--id-space-1) 0;
+    border-bottom: 1px solid var(--id-line);
+}
+
+.goals-help-keys li:last-child {
+    border-bottom: 0;
+}
+
+.goals-help-combo {
+    display: inline-flex;
+    gap: var(--id-space-1);
+}
