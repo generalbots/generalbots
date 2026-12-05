@@ -25,10 +25,11 @@ use uuid::Uuid;
 
 use super::goal_schedule::{Cadence, ScheduleMode};
 use super::run_policy::{
-    clamp_timeout, next_value, parse_outcome_value, reached, truncate_output, ProgramRef, RunMode,
-    CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO, DEFAULT_OUTPUT_CAP, REASON_DEMO_DISABLED,
-    REASON_DUPLICATE_SLOT, REASON_FAILURE_LIMIT, REASON_NO_PROGRAM, REASON_NO_TARGET,
-    REASON_NOT_DUE, REASON_NOT_RUNNING, REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT,
+    clamp_timeout, next_value, parse_outcome_value, reached, truncate_output, FailureBudget,
+    ProgramRef, RunMode, CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO, DEFAULT_OUTPUT_CAP,
+    REASON_CHECKPOINT_BUDGET, REASON_DEMO_DISABLED, REASON_DUPLICATE_SLOT, REASON_FAILURE_LIMIT,
+    REASON_NO_PROGRAM, REASON_NO_TARGET, REASON_NOT_DUE, REASON_NOT_RUNNING,
+    REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT, MAX_CHECKPOINTS,
 };
 
 /// Snapshot of a run needed to execute one checkpoint.
@@ -46,6 +47,8 @@ pub struct RunSlot {
     pub current_value: Option<f64>,
     pub target_value: Option<f64>,
     pub key_result_id: Option<Uuid>,
+    /// Parent objective, carried so the ledger's activity entry can name it.
+    pub objective_id: Option<Uuid>,
     pub user_id: Uuid,
     pub org_id: Option<Uuid>,
     pub branch_id: Option<Uuid>,
@@ -75,12 +78,22 @@ impl RunSlot {
         .map_err(|error| error.code().to_string())
     }
 
-    /// Slot this tick may claim. `Ok(None)` means the cron fire is not due yet
+    /// Slot this tick may claim. `Ok(None)` means there is nothing new to run
     /// (an interval run is always due). `Err` means the stored schedule is
     /// unusable ([`CronError::code`]).
     pub fn due_slot(&self, now: DateTime<Utc>) -> Result<Option<i64>, String> {
         let cadence = self.cadence()?;
         Ok(cadence.due_slot(now, self.last_slot, self.created_at))
+    }
+
+    /// Most recent cron occurrence at or before `now`. Used only to tell a
+    /// duplicate tick ("this occurrence already ran") from an early tick.
+    #[must_use]
+    pub fn latest_due_slot(&self, now: DateTime<Utc>) -> Option<i64> {
+        let cadence = self.cadence().ok()?;
+        cadence
+            .latest_due(now, self.created_at)
+            .map(|next| next.timestamp())
     }
 
     /// When the next checkpoint should be attempted, for `next_checkpoint_at`.
@@ -130,10 +143,15 @@ impl WorkOutcome {
 }
 
 /// What the store persists for one checkpoint.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct SlotOutcome {
-    /// `running`, `completed`, `failed` or `paused`.
+    /// Run status after the attempt: `running`, `completed` or `paused`.
+    /// A failed attempt below the budget stays `running` so the next scheduled
+    /// slot retries it (#3226).
     pub status: &'static str,
+    /// The attempt itself failed (program error, timeout, missing value).
+    /// The key result is never touched by a failed attempt.
+    pub failed: bool,
     pub reason: Option<String>,
     pub value: Option<f64>,
     /// `Some("auto")` / `Some("demo")` when a check-in must be written.
@@ -141,6 +159,20 @@ pub struct SlotOutcome {
     pub output: String,
     /// New consecutive-failure count (`Some(0)` resets after a success).
     pub failure_count: Option<u32>,
+}
+
+impl Default for SlotOutcome {
+    fn default() -> Self {
+        Self {
+            status: "running",
+            failed: false,
+            reason: None,
+            value: None,
+            checkin_source: None,
+            output: String::new(),
+            failure_count: None,
+        }
+    }
 }
 
 /// Result of one checkpoint attempt.
@@ -169,9 +201,20 @@ impl SlotReport {
 #[async_trait]
 pub trait RunStore: Send + Sync {
     async fn load_run(&self, id: &str) -> Result<Option<RunSlot>, String>;
-    /// Atomically claims `slot`; `false` means another tick already ran it.
+    /// Atomically claims `slot` and opens its ledger row; `false` means another
+    /// tick already ran it.
     async fn claim_slot(&self, id: &str, slot: i64) -> Result<bool, String>;
-    async fn record(&self, run: &RunSlot, outcome: &SlotOutcome) -> Result<(), String>;
+    /// Finishes the ledger row of `slot` and applies the outcome. Idempotent:
+    /// an already finished slot is a no-op, so it cannot write a second
+    /// check-in.
+    async fn record(&self, run: &RunSlot, slot: i64, outcome: &SlotOutcome) -> Result<(), String>;
+    /// Ledger rows of one run, newest first (restart-safe: they come from the
+    /// database, not from this process).
+    async fn list_checkpoints(
+        &self,
+        run_id: &str,
+        limit: i64,
+    ) -> Result<Vec<super::run_ledger::CheckpointEntry>, String>;
 }
 
 /// Execution of the run's real work. Implemented in botserver on top of the
@@ -210,9 +253,22 @@ where
     let slot = match run.due_slot(now) {
         Ok(Some(slot)) => slot,
         Ok(None) => {
+            // A cron tick can be early, or repeat the occurrence that already
+            // ran. The latter is a duplicate slot and must never look like new
+            // work (the ledger/check-in guarantee starts at the claim).
+            let duplicate = match run.last_slot {
+                Some(last) if last > now.timestamp() => true,
+                Some(last) => run.latest_due_slot(now) == Some(last),
+                None => false,
+            };
+            let reason = if duplicate {
+                REASON_DUPLICATE_SLOT
+            } else {
+                REASON_NOT_DUE
+            };
             return Ok(SlotReport::Skipped {
                 status: run.status.clone(),
-                reason: REASON_NOT_DUE.to_string(),
+                reason: reason.to_string(),
             });
         }
         Err(error) => return Err(format!("goal run schedule is unusable: {error}")),
@@ -228,27 +284,38 @@ where
         RunMode::Real => real_outcome(&run, work).await,
     };
     let outcome = apply_failure_policy(&run, outcome);
-    store.record(&run, &outcome).await?;
-    if outcome.status == "failed" || outcome.status == "paused" {
+    store.record(&run, slot, &outcome).await?;
+    if outcome.failed {
         Ok(SlotReport::Failed(outcome))
     } else {
         Ok(SlotReport::Recorded(outcome))
     }
 }
 
-/// Counts consecutive failures. Reaching `max_failures` pauses the run instead
-/// of retrying forever; a success resets the counter. The key result is never
-/// touched here — a pause only stops future attempts.
+/// Counts consecutive failures (#3226). A failure below `max_failures` leaves
+/// the run `running` so the next scheduled slot retries it — the schedule is
+/// the backoff, so retries are bounded by time and by the budget. The attempt
+/// that reaches the budget pauses the run instead of retrying forever, and a
+/// success resets the streak. The key result is never touched here: only a
+/// value-bearing success writes a check-in.
 fn apply_failure_policy(run: &RunSlot, mut outcome: SlotOutcome) -> SlotOutcome {
-    if outcome.status == "failed" {
-        let failures = run.failure_count.saturating_add(1);
-        outcome.failure_count = Some(failures);
-        if failures >= run.max_failures {
-            outcome.status = "paused";
-            outcome.reason = Some(REASON_FAILURE_LIMIT.to_string());
-        }
-    } else {
+    if !outcome.failed {
         outcome.failure_count = Some(0);
+        return outcome;
+    }
+    let budget = FailureBudget::new(run.failure_count, run.max_failures);
+    let after = budget.after_failure();
+    outcome.failure_count = Some(after.failures);
+    if after.exhausted() {
+        outcome.status = "paused";
+        outcome.reason = Some(REASON_FAILURE_LIMIT.to_string());
+    } else if run.checkpoints.saturating_add(1) >= MAX_CHECKPOINTS {
+        // No attempt budget left to retry in: pause rather than leaving a
+        // `running` row no runner will tick again.
+        outcome.status = "paused";
+        outcome.reason = Some(REASON_CHECKPOINT_BUDGET.to_string());
+    } else {
+        outcome.status = "running";
     }
     outcome
 }
@@ -270,6 +337,7 @@ fn demo_outcome(run: &RunSlot, demo_allowed: bool) -> SlotOutcome {
     };
     SlotOutcome {
         status,
+        failed: false,
         reason: None,
         value: Some(value),
         checkin_source: Some(CHECKIN_SOURCE_DEMO),
@@ -314,6 +382,7 @@ async fn real_outcome<W: RunWork>(run: &RunSlot, work: &W) -> SlotOutcome {
     };
     SlotOutcome {
         status,
+        failed: false,
         reason: None,
         value,
         checkin_source,
@@ -324,7 +393,8 @@ async fn real_outcome<W: RunWork>(run: &RunSlot, work: &W) -> SlotOutcome {
 
 fn failed(reason: &str, output: String) -> SlotOutcome {
     SlotOutcome {
-        status: "failed",
+        status: "running",
+        failed: true,
         reason: Some(reason.to_string()),
         value: None,
         checkin_source: None,

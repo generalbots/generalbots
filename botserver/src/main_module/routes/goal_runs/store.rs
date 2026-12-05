@@ -42,15 +42,30 @@ impl RunStore for PgRunStore {
         .map_err(|error| format!("goal run slot claim task failed: {error}"))?
     }
 
-    async fn record(&self, run: &RunSlot, outcome: &SlotOutcome) -> Result<(), String> {
+    async fn record(&self, run: &RunSlot, slot: i64, outcome: &SlotOutcome) -> Result<(), String> {
         let pool = self.pool.clone();
         let run = run.clone();
         let outcome = outcome.clone();
         tokio::task::spawn_blocking(move || {
             let mut conn = pool.get().map_err(|error| error.to_string())?;
-            botanalytics::goals::record_run_slot(&mut conn, &run, &outcome)
+            botanalytics::goals::record_run_slot(&mut conn, &run, slot, &outcome)
         })
         .await
         .map_err(|error| format!("goal run record task failed: {error}"))?
+    }
+
+    async fn list_checkpoints(
+        &self,
+        run_id: &str,
+        limit: i64,
+    ) -> Result<Vec<botanalytics::goals::CheckpointEntry>, String> {
+        let pool = self.pool.clone();
+        let run_id = run_id.to_string();
+        tokio::task::spawn_blocking(move || {
+            let mut conn = pool.get().map_err(|error| error.to_string())?;
+            botanalytics::goals::run_checkpoints(&mut conn, &run_id, limit)
+        })
+        .await
+        .map_err(|error| format!("goal run checkpoints task failed: {error}"))?
     }
 }

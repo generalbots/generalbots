@@ -2,8 +2,11 @@
 //!
 //! Every tick delegates to [`advance::run_slot`], the same engine
 //! `POST /runs/:id/tick` uses. The loop is bounded by its checkpoint budget and
-//! exits when the run stops, fails, completes or is paused (the engine refuses
-//! a non-running run). Only a demo run ever asks the model for a step.
+//! exits when the run stops, completes or is paused (the engine refuses a
+//! non-running run). A failed attempt below `max_failures` keeps the run
+//! `running`: the loop waits for the next scheduled slot and retries there, so
+//! the schedule is the backoff and the failure budget bounds the retries
+//! (#3226). Only a demo run ever asks the model for a step.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -57,10 +60,15 @@ pub(super) fn spawn_goal_runner(
                 }
                 Ok(SlotReport::Failed(outcome)) => {
                     log::warn!(
-                        "goal run {run_id} failed: {}",
-                        outcome.reason.as_deref().unwrap_or("unknown")
+                        "goal run {run_id} attempt failed: {} (consecutive failures: {}, status: {})",
+                        outcome.reason.as_deref().unwrap_or("unknown"),
+                        outcome.failure_count.unwrap_or(0),
+                        outcome.status,
                     );
-                    break;
+                    if outcome.status == "paused" {
+                        break;
+                    }
+                    // Below the budget: retry at the next scheduled slot.
                 }
                 Err(error) => {
                     log::warn!("goal run {run_id} tick failed: {error}");

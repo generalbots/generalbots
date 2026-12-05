@@ -206,6 +206,8 @@ mod metric_source_handlers;
 mod metric_source_run;
 mod metric_source_store;
 mod objective_write;
+mod run_ledger;
+mod run_ledger_store;
 mod run_policy;
 mod run_state;
 mod run_store;
@@ -230,6 +232,8 @@ pub use links::*;
 pub use list_objectives::*;
 pub use metric_source_handlers::*;
 pub use objective_write::*;
+pub use run_ledger::*;
+pub use run_ledger_store::*;
 pub use run_policy::*;
 pub use run_state::*;
 pub use run_store::*;
@@ -244,8 +248,20 @@ mod goal_schedule_tests;
 mod import_tests;
 
 #[cfg(test)]
+#[path = "run_ledger_tests.rs"]
+mod run_ledger_tests;
+
+#[cfg(test)]
 #[path = "run_policy_tests.rs"]
 mod run_policy_tests;
+
+#[cfg(test)]
+#[path = "run_state_test_support.rs"]
+mod run_state_test_support;
+
+#[cfg(test)]
+#[path = "run_state_ledger_tests.rs"]
+mod run_state_ledger_tests;
 
 #[cfg(test)]
 #[path = "run_state_tests.rs"]

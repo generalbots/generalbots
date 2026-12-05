@@ -194,6 +194,10 @@ pub(super) fn run_json(run: &RunRow) -> Value {
         (Some(target), Some(value)) => progress_percent(0.0, target, value),
         _ => 0,
     };
+    let budget = botanalytics::goals::retry_budget(
+        u32::try_from(run.failure_count.max(0)).unwrap_or(0),
+        u32::try_from(run.max_failures.max(0)).unwrap_or(0),
+    );
     json!({
         "id": run.id,
         "status": run.status,
@@ -216,6 +220,8 @@ pub(super) fn run_json(run: &RunRow) -> Value {
         "cron_tz": run.cron_tz,
         "failure_count": run.failure_count,
         "max_failures": run.max_failures,
+        "retries_remaining": budget.retries_remaining(),
+        "failure_budget_exhausted": budget.exhausted(),
         // The demo flag is process-wide; surfacing it here is how an operator
         // sees that a run can simulate and that everyone else cannot.
         "demo_enabled": botanalytics::goals::demo_enabled(),

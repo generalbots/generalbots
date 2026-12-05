@@ -1,148 +1,20 @@
 //! Executed tests for the goal-run checkpoint engine (#3223).
 
-use std::collections::HashSet;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use chrono::Utc;
-use uuid::Uuid;
 
-use super::run_policy::{
-    parse_program_ref, slot_for, RunMode, CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO,
-    REASON_DEMO_DISABLED, REASON_DUPLICATE_SLOT, REASON_FAILURE_LIMIT, REASON_NO_PROGRAM,
-    REASON_NOT_DUE, REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT,
-};
 use super::goal_schedule::ScheduleMode;
-use super::run_state::{
-    execute_slot, RunSlot, RunStore, RunWork, SlotOutcome, SlotReport, WorkOutcome,
+use super::run_policy::{
+    slot_for, CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO, REASON_DEMO_DISABLED,
+    REASON_DUPLICATE_SLOT, REASON_FAILURE_LIMIT, REASON_NO_PROGRAM, REASON_NOT_DUE,
+    REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT,
 };
-
-fn lock<T>(cell: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
-    match cell.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
-    }
-}
-
-#[derive(Default)]
-struct FakeStore {
-    run: Mutex<Option<RunSlot>>,
-    claimed: Mutex<HashSet<i64>>,
-    claims: AtomicUsize,
-    recorded: Mutex<Vec<SlotOutcome>>,
-    checkins: Mutex<Vec<(f64, String)>>,
-}
-
-#[async_trait]
-impl RunStore for FakeStore {
-    async fn load_run(&self, _id: &str) -> Result<Option<RunSlot>, String> {
-        Ok(lock(&self.run).clone())
-    }
-
-    async fn claim_slot(&self, _id: &str, slot: i64) -> Result<bool, String> {
-        self.claims.fetch_add(1, Ordering::SeqCst);
-        Ok(lock(&self.claimed).insert(slot))
-    }
-
-    async fn record(&self, _run: &RunSlot, outcome: &SlotOutcome) -> Result<(), String> {
-        if let (Some(value), Some(source)) = (outcome.value, outcome.checkin_source) {
-            lock(&self.checkins).push((value, source.to_string()));
-        }
-        lock(&self.recorded).push(outcome.clone());
-        Ok(())
-    }
-}
-
-struct FakeWork {
-    outcome: WorkOutcome,
-    delay: Duration,
-    calls: AtomicUsize,
-}
-
-impl FakeWork {
-    fn new(outcome: WorkOutcome) -> Self {
-        Self {
-            outcome,
-            delay: Duration::ZERO,
-            calls: AtomicUsize::new(0),
-        }
-    }
-
-    fn slow(mut self, delay: Duration) -> Self {
-        self.delay = delay;
-        self
-    }
-}
-
-#[async_trait]
-impl RunWork for FakeWork {
-    async fn execute_program(&self, _program: &super::run_policy::ProgramRef) -> WorkOutcome {
-        self.calls.fetch_add(1, Ordering::SeqCst);
-        if !self.delay.is_zero() {
-            tokio::time::sleep(self.delay).await;
-        }
-        self.outcome.clone()
-    }
-
-    async fn resolve_metric_source(&self) -> WorkOutcome {
-        self.calls.fetch_add(1, Ordering::SeqCst);
-        self.outcome.clone()
-    }
-}
-
-fn real_run() -> RunSlot {
-    RunSlot {
-        id: "run-1".to_string(),
-        status: "running".to_string(),
-        mode: RunMode::Real,
-        program_ref: parse_program_ref("tool:restock").ok(),
-        auto_check_in: true,
-        interval_seconds: 60,
-        timeout_seconds: 1,
-        step_value: 1.0,
-        last_value: Some(0.0),
-        current_value: Some(0.0),
-        target_value: Some(100.0),
-        key_result_id: Some(Uuid::new_v4()),
-        user_id: Uuid::new_v4(),
-        org_id: Some(Uuid::new_v4()),
-        branch_id: Some(Uuid::new_v4()),
-        bot_id: Some(Uuid::new_v4()),
-        has_metric_source: false,
-        checkpoints: 0,
-        last_slot: None,
-        schedule_mode: ScheduleMode::Interval,
-        cron: None,
-        cron_tz: "UTC".to_string(),
-        failure_count: 0,
-        max_failures: 3,
-        created_at: Utc::now() - chrono::Duration::hours(1),
-    }
-}
-
-fn demo_run() -> RunSlot {
-    RunSlot {
-        mode: RunMode::Demo,
-        program_ref: None,
-        target_value: Some(10.0),
-        step_value: 3.0,
-        ..real_run()
-    }
-}
-
-fn store_with(run: RunSlot) -> FakeStore {
-    let store = FakeStore::default();
-    *lock(&store.run) = Some(run);
-    store
-}
-
-async fn tick(store: &FakeStore, work: &FakeWork, demo: bool) -> SlotReport {
-    execute_slot(store, work, "run-1", Utc::now(), demo)
-        .await
-        .unwrap_or_else(|error| panic!("engine refused: {error}"))
-}
+use super::run_state::{execute_slot, RunSlot, SlotReport, WorkOutcome};
+use super::run_state_test_support::{
+    demo_run, lock, real_run, store_with, tick, FakeWork,
+};
 
 #[tokio::test]
 async fn demo_off_does_not_simulate_and_leaves_the_kr_alone() {
@@ -150,7 +22,8 @@ async fn demo_off_does_not_simulate_and_leaves_the_kr_alone() {
     let work = FakeWork::new(WorkOutcome::success("unused".to_string(), None));
     let report = tick(&store, &work, false).await;
     let outcome = report.outcome().cloned().unwrap_or_default();
-    assert_eq!(outcome.status, "failed");
+    assert_eq!(outcome.status, "running", "a demo failure retries");
+    assert!(outcome.failed);
     assert_eq!(outcome.reason.as_deref(), Some(REASON_DEMO_DISABLED));
     assert!(outcome.value.is_none());
     assert!(outcome.checkin_source.is_none());
@@ -181,7 +54,8 @@ async fn a_real_run_without_work_is_not_a_simulation() {
     let work = FakeWork::new(WorkOutcome::success("unused".to_string(), None));
     let report = tick(&store, &work, false).await;
     let outcome = report.outcome().cloned().unwrap_or_default();
-    assert_eq!(outcome.status, "failed");
+    assert_eq!(outcome.status, "running", "the run retries within its budget");
+    assert!(outcome.failed);
     assert_eq!(outcome.reason.as_deref(), Some(REASON_NO_PROGRAM));
     assert!(lock(&store.checkins).is_empty());
 }
@@ -195,7 +69,8 @@ async fn a_program_failure_does_not_advance_the_key_result() {
     ));
     let report = tick(&store, &work, false).await;
     let outcome = report.outcome().cloned().unwrap_or_default();
-    assert_eq!(outcome.status, "failed");
+    assert_eq!(outcome.status, "running", "below the budget the run retries");
+    assert!(outcome.failed);
     assert_eq!(outcome.reason.as_deref(), Some(REASON_PROGRAM_FAILED));
     assert!(outcome.value.is_none());
     assert!(lock(&store.checkins).is_empty(), "a KR must not move");
@@ -252,7 +127,8 @@ async fn a_stuck_program_times_out_and_is_recorded_as_failed() {
         .slow(Duration::from_secs(600));
     let report = tick(&store, &work, false).await;
     let outcome = report.outcome().cloned().unwrap_or_default();
-    assert_eq!(outcome.status, "failed");
+    assert_eq!(outcome.status, "running", "a timeout is retried");
+    assert!(outcome.failed);
     assert_eq!(outcome.reason.as_deref(), Some(REASON_RUN_TIMEOUT));
     assert!(outcome.value.is_none());
     assert!(lock(&store.checkins).is_empty());
@@ -288,7 +164,8 @@ async fn a_failure_counts_toward_the_configured_policy() {
     ));
     let report = tick(&store, &work, false).await;
     let outcome = report.outcome().cloned().unwrap_or_default();
-    assert_eq!(outcome.status, "failed", "below the limit the run retries");
+    assert_eq!(outcome.status, "running", "below the limit the run retries");
+    assert!(outcome.failed);
     assert_eq!(outcome.failure_count, Some(2));
     assert_eq!(outcome.reason.as_deref(), Some(REASON_PROGRAM_FAILED));
     assert!(lock(&store.checkins).is_empty(), "a KR must never move");

@@ -12,6 +12,8 @@ use super::goal_schedule::ScheduleMode;
 use super::metric_source::{MetricSource, SourceKind};
 use super::metric_source_run::resolve_source;
 use super::metric_source_store::load_metric_source;
+use super::run_ledger::CheckpointEntry;
+use super::run_ledger_store::{begin_checkpoint, finish_checkpoint, load_checkpoints, note_checkpoint};
 use super::run_policy::{
     clamp_timeout, parse_program_ref, truncate_output, RunMode, DEFAULT_OUTPUT_CAP,
     DEFAULT_TIMEOUT_SECS,
@@ -47,6 +49,8 @@ struct RunDbRow {
     target_value: Option<f64>,
     #[diesel(sql_type = Nullable<SqlUuid>)]
     key_result_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    objective_id: Option<Uuid>,
     #[diesel(sql_type = SqlUuid)]
     user_id: Uuid,
     #[diesel(sql_type = Nullable<SqlUuid>)]
@@ -91,7 +95,7 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
                 r.last_value::double precision AS last_value, \
                 k.current_value::double precision AS current_value, \
                 k.target_value::double precision AS target_value, \
-                r.key_result_id, r.user_id, k.org_id, k.branch_id, k.bot_id, \
+                r.key_result_id, r.objective_id, r.user_id, k.org_id, k.branch_id, k.bot_id, \
                 r.checkpoints, r.last_slot, r.created_at, r.schedule_mode, r.cron, \
                 r.cron_tz, r.failure_count, r.max_failures \
          FROM goal_runs r LEFT JOIN okr_key_results k ON k.id = r.key_result_id \
@@ -135,6 +139,7 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
         current_value: row.current_value,
         target_value: row.target_value,
         key_result_id: row.key_result_id,
+        objective_id: row.objective_id,
         user_id: row.user_id,
         org_id: row.org_id,
         branch_id: row.branch_id,
@@ -153,8 +158,9 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
     }))
 }
 
-/// Claims `slot` in one statement. `false` means the slot is not new (or the
-/// run is no longer running).
+/// Claims `slot` in one statement and opens its ledger row in the same
+/// transaction. `false` means the slot is not new (or the run is no longer
+/// running); no ledger row is written in that case.
 pub fn claim_run_slot(
     conn: &mut PgConnection,
     id: &str,
@@ -166,32 +172,44 @@ pub fn claim_run_slot(
         #[diesel(sql_type = SqlUuid)]
         claimed: Uuid,
     }
-    let claimed = diesel::sql_query(
-        "UPDATE goal_runs \
-            SET last_slot = $2, last_run_at = $3, updated_at = NOW() \
-          WHERE id = $1::uuid AND status = 'running' \
-            AND (last_slot IS NULL OR last_slot < $2) \
-          RETURNING id AS claimed",
-    )
-    .bind::<diesel::sql_types::Text, _>(id)
-    .bind::<BigInt, _>(slot)
-    .bind::<diesel::sql_types::Timestamptz, _>(now)
-    .get_result::<ClaimedRow>(conn)
-    .optional()
-    .map_err(|error| format!("goal run slot claim failed: {error}"))?;
-    Ok(claimed.map(|row| row.claimed).is_some())
+    conn.transaction::<bool, diesel::result::Error, _>(|conn| {
+        let claimed = diesel::sql_query(
+            "UPDATE goal_runs \
+                SET last_slot = $2, last_run_at = $3, updated_at = NOW() \
+              WHERE id = $1::uuid AND status = 'running' \
+                AND (last_slot IS NULL OR last_slot < $2) \
+              RETURNING id AS claimed",
+        )
+        .bind::<diesel::sql_types::Text, _>(id)
+        .bind::<BigInt, _>(slot)
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
+        .get_result::<ClaimedRow>(conn)
+        .optional()?;
+        let Some(row) = claimed else {
+            return Ok(false);
+        };
+        begin_checkpoint(conn, row.claimed, slot, now)?;
+        Ok(true)
+    })
+    .map_err(|error| format!("goal run slot claim failed: {error}"))
 }
 
 /// Persists one checkpoint. A failure never touches a key result; a success
-/// writes a check-in only when the engine demanded one.
+/// writes a check-in only when the engine demanded one. The ledger row of the
+/// claimed slot is finished first: a slot that was already recorded is a no-op,
+/// so a duplicate tick can never write a second check-in.
 pub fn record_run_slot(
     conn: &mut PgConnection,
     run: &RunSlot,
+    slot: i64,
     outcome: &SlotOutcome,
 ) -> Result<(), String> {
     let mut status = outcome.status;
     let next_checkpoints = run.checkpoints.saturating_add(1);
-    if status == "running" && next_checkpoints >= super::run_policy::MAX_CHECKPOINTS {
+    if status == "running"
+        && !outcome.failed
+        && next_checkpoints >= super::run_policy::MAX_CHECKPOINTS
+    {
         status = "completed";
     }
     let output = truncate_output(&outcome.output, DEFAULT_OUTPUT_CAP);
@@ -210,6 +228,12 @@ pub fn record_run_slot(
         _ => None,
     };
     conn.transaction::<(), diesel::result::Error, _>(|conn| {
+        let Some(duration_ms) = finish_checkpoint(conn, &run_id, slot, outcome)? else {
+            // Another writer finished this slot first: nothing to apply.
+            log::warn!("goal run {run_id} slot {slot} was already recorded");
+            return Ok(());
+        };
+        note_checkpoint(conn, run, slot, outcome, Some(duration_ms))?;
         if let Some((value, source, key_result, org, branch, bot)) = check_in {
             write_check_in(
                 conn,
@@ -250,6 +274,15 @@ pub fn record_run_slot(
         Ok(())
     })
     .map_err(|error| format!("goal run record failed: {error}"))
+}
+
+/// Ledger rows of one run, newest first.
+pub fn run_checkpoints(
+    conn: &mut PgConnection,
+    run_id: &str,
+    limit: i64,
+) -> Result<Vec<CheckpointEntry>, String> {
+    load_checkpoints(conn, run_id, limit)
 }
 
 /// Inserts the `source=auto|demo` check-in and moves the key result.

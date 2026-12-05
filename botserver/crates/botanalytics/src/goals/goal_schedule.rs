@@ -273,7 +273,36 @@ impl Cadence {
         }
     }
 
-    /// Slot a tick would claim, or `None` when the cron fire is not due yet.
+    /// Most recent occurrence at or before `now`, searching strictly after
+    /// `floor`.
+    ///
+    /// A tick runs the **latest** due occurrence, not the oldest unprocessed
+    /// one: after downtime the schedule resumes at the occurrence due now
+    /// instead of replaying a backlog in a burst. Two ticks inside the same
+    /// occurrence resolve to the same slot, so the second one is a duplicate
+    /// and never writes a second checkpoint.
+    #[must_use]
+    pub fn latest_due(&self, now: DateTime<Utc>, floor: DateTime<Utc>) -> Option<DateTime<Utc>> {
+        let Self::Cron { expr, tz } = self else {
+            return None;
+        };
+        let mut cursor = floor;
+        let mut latest = None;
+        // Bounded so a very old cursor cannot turn one tick into an unbounded
+        // scan; `next_fire` itself is already bounded by `MAX_SEARCH_MINUTES`.
+        for _ in 0..MAX_SEARCH_MINUTES {
+            let next = expr.next_fire(*tz, cursor)?;
+            if next > now {
+                break;
+            }
+            latest = Some(next);
+            cursor = next;
+        }
+        latest
+    }
+
+    /// Slot a tick would claim, or `None` when there is nothing new to run.
+    /// `Err`-free: an unusable schedule is rejected when the run is loaded.
     #[must_use]
     pub fn due_slot(
         &self,
@@ -283,13 +312,15 @@ impl Cadence {
     ) -> Option<i64> {
         match self {
             Self::Interval(seconds) => Some(super::run_policy::slot_for(now.timestamp(), *seconds)),
-            Self::Cron { expr, tz } => {
-                let cursor = last_slot
+            Self::Cron { .. } => {
+                let floor = last_slot
                     .and_then(|slot| DateTime::<Utc>::from_timestamp(slot, 0))
                     .unwrap_or(created_at);
-                expr.next_fire(*tz, cursor)
-                    .filter(|next| *next <= now)
-                    .map(|next| next.timestamp())
+                let latest = self.latest_due(now, floor)?;
+                if Some(latest.timestamp()) == last_slot {
+                    return None;
+                }
+                Some(latest.timestamp())
             }
         }
     }

@@ -33,6 +33,10 @@ pub(crate) enum OkrActivityType {
     /// One metric source resolution attempt (#3216): `metadata.source_success`
     /// tells a success from a failure, `old_value`/`new_value` carry the value.
     KeyResultSourceSynced,
+    /// One checkpoint a goal run executed (#3226). Actor is the system: the
+    /// row carries the slot, attempt outcome, reason, duration and an output
+    /// excerpt so the activity feed shows what the run actually did.
+    GoalRunAutoRun,
     /// One committed import batch (#3214). Its row id is the undo token, so
     /// the row deliberately carries no `objective_id` and survives the undo.
     GoalsImported,
@@ -54,6 +58,7 @@ impl OkrActivityType {
             Self::CommentDeleted => "comment_deleted",
             Self::KeyResultSourceConfigured => "key_result_source_configured",
             Self::KeyResultSourceSynced => "key_result_source_synced",
+            Self::GoalRunAutoRun => "goal_run_auto_run",
             Self::GoalsImported => "goals_imported",
             Self::GoalsImportUndone => "goals_import_undone",
         }

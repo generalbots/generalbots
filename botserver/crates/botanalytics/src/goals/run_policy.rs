@@ -45,6 +45,11 @@ pub const REASON_NO_TARGET: &str = "no_target";
 pub const REASON_SIMULATION_RETIRED: &str = "simulation_retired";
 /// The run was paused because it reached its consecutive-failure budget.
 pub const REASON_FAILURE_LIMIT: &str = "failure_limit";
+/// The checkpoint budget ran out while the last attempts were failing.
+pub const REASON_CHECKPOINT_BUDGET: &str = "checkpoint_budget";
+/// A checkpoint was in flight when the process stopped; the next claim closes
+/// its ledger row instead of leaving it open forever.
+pub const REASON_INTERRUPTED: &str = "interrupted";
 /// A cron tick arrived before the scheduled occurrence.
 pub const REASON_NOT_DUE: &str = "not_due";
 
@@ -159,6 +164,58 @@ pub fn clamp_timeout(seconds: u64) -> u64 {
 #[must_use]
 pub fn clamp_max_failures(failures: u32) -> u32 {
     failures.clamp(MIN_MAX_FAILURES, MAX_MAX_FAILURES)
+}
+
+/// Retry budget of a run (#3226): `max_failures` consecutive failures are
+/// allowed, each retry happens at the next scheduled slot (the schedule is the
+/// backoff), and the attempt that reaches the budget pauses the run. A success
+/// resets the streak, so the next failure starts from one again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FailureBudget {
+    /// Consecutive failures recorded so far.
+    pub failures: u32,
+    /// Consecutive failures allowed before the run pauses.
+    pub max_failures: u32,
+}
+
+impl FailureBudget {
+    #[must_use]
+    pub fn new(failures: u32, max_failures: u32) -> Self {
+        Self {
+            failures,
+            max_failures: clamp_max_failures(max_failures),
+        }
+    }
+
+    /// The streak after one more failure.
+    #[must_use]
+    pub fn after_failure(self) -> Self {
+        Self {
+            failures: self.failures.saturating_add(1),
+            max_failures: self.max_failures,
+        }
+    }
+
+    /// The streak after a success.
+    #[must_use]
+    pub fn after_success(self) -> Self {
+        Self {
+            failures: 0,
+            max_failures: self.max_failures,
+        }
+    }
+
+    /// Retries left before the next failure pauses the run.
+    #[must_use]
+    pub fn retries_remaining(self) -> u32 {
+        self.max_failures.saturating_sub(self.failures)
+    }
+
+    /// True when one more failure must pause the run.
+    #[must_use]
+    pub fn exhausted(self) -> bool {
+        self.failures >= self.max_failures
+    }
 }
 
 /// Scheduled slot a checkpoint belongs to. Two ticks inside the same interval
