@@ -48,6 +48,18 @@ use botsheet_core::state::{DriveOps, SheetSaveHook, SheetState};
 use botsheet_core::types::Spreadsheet;
 use std::sync::Arc;
 
+/// GHSA-7g4m-qrx4-c49j — a public Drive link resolves bytes by `(bucket, key)`,
+/// never by content, so every save that overwrites the key must revoke the
+/// workbook's live links first. Fail closed: with no pool, or when revocation
+/// fails, the write is refused instead of publishing new bytes to an old link.
+fn revoke_public_links(bucket: &str, key: &str) -> Result<(), String> {
+    let pool = botcore::shared::utils::pool().map_err(|(_, message)| {
+        log::warn!("sheet save-back: public link revocation unavailable: {message}");
+        "Failed to revoke public links for the changed workbook".to_string()
+    })?;
+    botdrive::drive_handlers::revoke_links_for_pool(pool, bucket, key)
+}
+
 pub async fn save_sheet_as_xlsx(
     state: &SheetState,
     user_id: &str,
@@ -66,6 +78,7 @@ pub async fn save_sheet_as_xlsx(
         sheet.id
     );
 
+    revoke_public_links(crate::tenant_access::SHEET_BUCKET, &path)?;
     drive
         .put_object(
             crate::tenant_access::SHEET_BUCKET,
@@ -163,6 +176,7 @@ pub async fn save_workbook_to_drive(
     umya_spreadsheet::writer::xlsx::write_writer(workbook, &mut buf)
         .map_err(|e| format!("Failed to write xlsx: {e}"))?;
 
+    revoke_public_links(crate::tenant_access::SHEET_BUCKET, &path)?;
     drive
         .put_object(
             crate::tenant_access::SHEET_BUCKET,
@@ -257,6 +271,10 @@ pub fn create_save_back_hook(drive: Arc<dyn DriveOps>) -> SheetSaveHook {
         let d = drive.clone();
         let dest_path = target.path.clone();
         let xlsx_bytes = produced.bytes;
+        // GHSA-7g4m-qrx4-c49j — the workbook bytes replace whatever a live
+        // public link resolves for this key, so the link is revoked before the
+        // upload starts. Fail closed: a failed revocation aborts the save-back.
+        revoke_public_links(&bucket, &dest_path)?;
         tokio::spawn(async move {
             if let Err(e) = d
                 .put_object(

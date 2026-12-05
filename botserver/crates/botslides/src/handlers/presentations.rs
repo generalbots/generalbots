@@ -317,16 +317,18 @@ pub async fn handle_save_presentation<D: DriveOps>(
                             exported.fidelity
                         );
                         let sibling = sibling_pptx_path(path);
-                        if let Err(e) = drive
-                            .put_object(
-                                bucket,
-                                &sibling,
-                                exported.bytes,
-                                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-                            )
-                            .await
+                        // GHSA-7g4m-qrx4-c49j — the save-back rewrites this
+                        // key on every save, so its public links go first.
+                        if let Err(e) = crate::storage::write_source_sibling(
+                            drive,
+                            &state.conn,
+                            bucket,
+                            &sibling,
+                            exported.bytes,
+                        )
+                        .await
                         {
-                            log::warn!("slides save-back to {bucket}/{sibling} failed: {e}");
+                            log::warn!("slides save-back skipped: {e}");
                         }
                     }
                     Err(e) => {

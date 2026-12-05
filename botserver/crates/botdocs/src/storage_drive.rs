@@ -57,6 +57,14 @@ const DOC_META_EXTRAS: [&str; 8] = [
     "toc",
 ];
 
+/// GHSA-7g4m-qrx4-c49j — a public Drive link resolves bytes by `(bucket, key)`,
+/// not by content, so a save-back that overwrites the key must first revoke the
+/// file's live links. Fail closed: the save is refused when revocation fails,
+/// otherwise the link would publish the new bytes to its old audience.
+fn revoke_public_links(state: &DocState, key: &str) -> Result<(), String> {
+    botdrive::drive_handlers::revoke_links_for_pool(&state.pool, &state.bucket_name, key)
+}
+
 async fn read_doc_meta(state: &DocState, meta_path: &str) -> serde_json::Value {
     match state.drive.get_object(&state.bucket_name, meta_path).await {
         Ok(bytes) => String::from_utf8(bytes)
@@ -98,6 +106,7 @@ async fn save_document_with_extras(
     let doc_path = format!("{base_path}/{doc_id}.html");
     let meta_path = format!("{base_path}/{doc_id}.meta.json");
 
+    revoke_public_links(state, &doc_path)?;
     state
         .drive
         .put_object(
@@ -158,6 +167,7 @@ async fn save_document_with_extras(
         }
     }
 
+    revoke_public_links(state, &meta_path)?;
     state
         .drive
         .put_object(

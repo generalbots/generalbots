@@ -400,18 +400,36 @@ pub(super) fn mutation_invalidates_link(
             .is_some_and(|rest| rest.starts_with('/'))
 }
 
+/// Message returned to every caller when revocation fails: the write must be
+/// aborted, and the reason never names the object.
+const REVOKE_FAILED: &str = "Failed to revoke public links for changed object";
+
 /// Revoke links bound to `key` before the object changes: a DB failure aborts
 /// the mutation instead of leaving a live link over different bytes. The read
 /// and all revocations share one transaction (partial failure rolls back).
-pub(super) fn revoke_links_for_key(
+pub fn revoke_links_for_key(
     state: &Arc<AppState>,
     bucket: &str,
     key: &str,
 ) -> Result<(), (StatusCode, Json<serde_json::Value>)> {
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &format!("db pool: {e}")))?;
+    revoke_links_for_pool(&state.conn, bucket, key)
+        .map_err(|_| err(StatusCode::INTERNAL_SERVER_ERROR, REVOKE_FAILED))
+}
+
+/// Same fail-closed revocation for callers that hold the process pool but never
+/// an [`AppState`] — the office save-backs (`botdocs`, `botsheet`, `botslides`)
+/// own their state in feature crates. Returning the error is what keeps a
+/// failed revocation from being followed by the write; object keys are never
+/// logged.
+pub fn revoke_links_for_pool(
+    pool: &botlib::db_pool::DbPool,
+    bucket: &str,
+    key: &str,
+) -> Result<(), String> {
+    let mut conn = pool.get().map_err(|e| {
+        botlog::safe_error!("public link revoke failed: connection pool unavailable: {e}");
+        REVOKE_FAILED.to_string()
+    })?;
 
     let outcome: Result<Vec<PublicLinkRow>, diesel::result::Error> = conn.transaction(|tx| {
         let rows = diesel::sql_query(
@@ -432,11 +450,8 @@ pub(super) fn revoke_links_for_key(
         Ok(rows)
     });
     outcome.map_err(|e| {
-        botlog::safe_error!("public link revoke failed for {bucket}/{key}: {e}");
-        err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "Failed to revoke public links for changed object",
-        )
+        botlog::safe_error!("public link revoke failed: {e}");
+        REVOKE_FAILED.to_string()
     })?;
     Ok(())
 }
