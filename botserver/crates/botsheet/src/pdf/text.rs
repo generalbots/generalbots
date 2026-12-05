@@ -8,6 +8,17 @@ pub(super) fn text_cmd(x: f32, y: f32, text: &str) -> String {
     format!("1 0 0 1 {x:.1} {y:.1} Tm ({}) Tj\n", escape_text(text))
 }
 
+/// A text run rotated 45° around its start point, used for the watermark.
+/// The `Tm` operands are the rotation matrix (unit scale), so the glyph size
+/// still comes from `Tf`.
+pub(super) fn rotated_text_cmd(x: f32, y: f32, text: &str) -> String {
+    const DIAGONAL: f32 = 0.707_106_77;
+    format!(
+        "{DIAGONAL:.4} {DIAGONAL:.4} -{DIAGONAL:.4} {DIAGONAL:.4} {x:.1} {y:.1} Tm ({}) Tj\n",
+        escape_text(text)
+    )
+}
+
 /// Escapes PDF string specials and replaces characters outside WinAnsi.
 fn escape_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 8);

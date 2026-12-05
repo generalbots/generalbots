@@ -45,10 +45,12 @@ test("each feature module exposes its documented pure helpers", function () {
   });
 });
 
-test("empty state carries version, local-only marker and one-year audit default", function () {
+test("empty state carries version, the server-enforcement marker and one-year audit default", function () {
   reset();
   var s = c.core.emptyState();
-  assert(s.version === 1 && s.localOnly === true, "empty state metadata wrong");
+  assert(s.version === 1, "empty state version wrong");
+  assert(s.localOnly === false && s.enforcedByServer === true,
+    "the policy is no longer a browser-local preview");
   assert(s.audit.retentionDays === 365, "default retention is not one year");
   assert(s.classification.level === "internal" && s.classification.exportPolicy === "allow",
     "default classification wrong");
@@ -81,7 +83,8 @@ test("inRange resolves A1 bounds, reversed bounds and sheet-qualified refs", fun
   assert(c.protection.inRange("D5", "A1:C10") === false, "outside cell accepted");
   assert(c.protection.inRange("B2", "C10:A1") === true, "reversed range bounds not normalized");
   assert(c.protection.inRange("Sheet2!B2", "Sheet1!A1:C10") === true, "sheet prefix not stripped");
-  assert(c.protection.inRange("A5", "A1") === false, "single-cell range should not match");
+  assert(c.protection.inRange("A1", "A1") === true, "a single-cell range must cover itself");
+  assert(c.protection.inRange("A5", "A1") === false, "a cell outside a single-cell range matched");
   assert(c.protection.inRange("A5", "not-a-range") === false, "malformed range accepted");
 });
 
@@ -384,14 +387,22 @@ test("STATIC: all eight modules register a window.SheetControls namespace", func
   });
 });
 
-test("STATIC: no network primitives in the local-only control modules", function () {
-  var forbidden = ["fetch(", "XMLHttpRequest", "https://", "http://", "WebSocket", "sendBeacon"];
+test("STATIC: only the policy API module carries network primitives", function () {
+  var network = ["fetch(", "XMLHttpRequest", "https://", "http://", "WebSocket", "sendBeacon"];
   h.CONTROL_MODULES.forEach(function (fileName) {
     var source = h.moduleSource(fileName);
-    forbidden.forEach(function (token) {
+    var isApi = fileName === "44a_controls_api.js";
+    network.forEach(function (token) {
+      if (isApi && (token === "fetch(" || token === "XMLHttpRequest")) return;
       assert(source.indexOf(token) === -1, fileName + " contains network primitive " + token);
     });
   });
+});
+
+test("STATIC: the policy API module owns the two policy paths", function () {
+  var source = h.moduleSource("44a_controls_api.js");
+  assert(source.indexOf("/api/sheet/policy") !== -1, "policy path missing");
+  assert(source.indexOf("/api/sheet/policy/audit") !== -1, "audit path missing");
 });
 
 test("STATIC: every sheet-ctrl key used in source exists in the en catalog", function () {
@@ -409,4 +420,152 @@ test("STATIC: every sheet-ctrl key used in source exists in the en catalog", fun
     assert(known[key] === true, key + " missing from en catalog");
     assert(key.indexOf("auto-") === -1, "machine-generated key used: " + key);
   });
+});
+
+// #3197 — the enterprise controls are no longer a browser-local preview: the
+// policy object is read from and written to the server, and the review surface
+// lists what the handlers enforce.
+
+test("wire() carries the server-owned rules only", function () {
+  reset();
+  var state = c.core.emptyState();
+  state.classification.level = "restricted";
+  state.classification.exportPolicy = "deny";
+  state.watermark = { required: true, text: "CONFIDENTIAL" };
+  state.externalShare = "deny";
+  state.internalDomains = ["example.com"];
+  state.audit.retentionDays = 30;
+  state.audit.onExport = true;
+  state.audit.entries = [{ id: "local-only" }];
+  state.history = [{ by: "local-only" }];
+  state.protection.locked = true;
+  state.protection.target = "A1:B2";
+  var wire = c.core.wire(state);
+  assert(wire.classification.level === "restricted", "classification lost");
+  assert(wire.classification.exportPolicy === "deny", "export policy lost");
+  assert(wire.watermark.required === true && wire.watermark.text === "CONFIDENTIAL",
+    "watermark rule lost");
+  assert(wire.externalShare === "deny", "external sharing lost");
+  assert(wire.internalDomains.length === 1, "internal domains lost");
+  assert(wire.audit.retentionDays === 30 && wire.audit.onExport === true, "audit rule lost");
+  assert(wire.protection.locked === true && wire.protection.target === "A1:B2",
+    "protection lost");
+  assert(wire.audit.entries === undefined, "the client must never send the audit trail");
+  assert(wire.history === undefined, "the client must never send provenance");
+  assert(wire.inputs === undefined && wire.acl === undefined && wire.links === undefined,
+    "preview-only tabs must not be sent to the server");
+});
+
+test("apply() adopts the server policy and its provenance", function () {
+  reset();
+  var view = {
+    sheet_id: "s1",
+    enforcement: "server",
+    can_edit: false,
+    updatedAt: "2026-12-04T10:00:00Z",
+    updatedBy: "Alice",
+    history: [{ at: "2026-12-04T10:00:00Z", by: "Alice", summary: "export=Deny" }],
+    policy: {
+      version: 1,
+      classification: { level: "confidential", exportPolicy: "deny" },
+      watermark: { required: true, text: "DO NOT COPY" },
+      externalShare: "deny",
+      internalDomains: ["example.com"],
+      audit: { retentionDays: 30, onExport: true, entries: [{ id: "a1", kind: "export" }] },
+      protection: { scope: "range", target: "A1:C10", locked: true, allowances: { format: false } },
+    },
+  };
+  c.core.apply(view);
+  var state = c.core.state();
+  assert(state.classification.exportPolicy === "deny", "policy not adopted");
+  assert(state.watermark.text === "DO NOT COPY", "watermark not adopted");
+  assert(state.externalShare === "deny", "external sharing not adopted");
+  assert(state.audit.entries.length === 1, "server audit trail not adopted");
+  assert(state.protection.target === "A1:C10" && state.protection.locked === true,
+    "protection not adopted");
+  var meta = c.core.provenance();
+  assert(meta.loaded === true && meta.canEdit === false, "provenance not adopted");
+  assert(meta.updatedBy === "Alice" && meta.history.length === 1, "who changed it missing");
+  assert(c.core.canEdit() === false, "a reader must not be offered the editor");
+  assert(c.classification.writable() === false, "classification form must be read-only");
+});
+
+test("an owner load keeps the form editable", function () {
+  reset();
+  c.core.apply({ policy: c.core.wire(c.core.emptyState()), canEdit: true, enforcement: "server" });
+  assert(c.core.canEdit() === true, "the owner must be able to change the policy");
+  assert(c.classification.writable() === true, "owner form locked");
+});
+
+test("saving without a server stays offline instead of throwing", function () {
+  reset();
+  var result = c.core.save(c.core.emptyState());
+  assert(result === true, "save must keep the local mirror usable offline");
+  assert(c.core.state().enforcedByServer === true, "state lost after an offline save");
+});
+
+test("the review surface lists every enforced rule", function () {
+  reset();
+  var state = c.core.emptyState();
+  state.classification.level = "confidential";
+  state.watermark = { required: true, text: "DO NOT COPY" };
+  state.audit.onExport = true;
+  var rows = c.review.summary(state);
+  var byKey = {};
+  rows.forEach(function (row) { byKey[row.key] = row.value; });
+  ["sheet-ctrl-review-classification", "sheet-ctrl-review-export",
+    "sheet-ctrl-review-watermark", "sheet-ctrl-review-external",
+    "sheet-ctrl-review-retention", "sheet-ctrl-review-on-export",
+    "sheet-ctrl-review-protection"].forEach(function (key) {
+    assert(typeof byKey[key] === "string" && byKey[key].length > 0, key + " missing");
+  });
+  assert(byKey["sheet-ctrl-review-watermark"] === "DO NOT COPY", "watermark value wrong");
+  assert(c.review.updatedText({}) .indexOf("recorded") !== -1, "empty provenance not explained");
+});
+
+test("classification writes the watermark and the external-share rule", function () {
+  reset();
+  assert(c.classification.setWatermark(true, "") === false, "empty required watermark accepted");
+  assert(c.classification.setWatermark(true, "  DO NOT COPY  ") === true, "watermark rejected");
+  assert(c.core.state().watermark.text === "DO NOT COPY", "watermark text not trimmed");
+  assert(c.classification.setExternalShare("maybe") === false, "invalid mode accepted");
+  assert(c.classification.setExternalShare("deny") === true, "deny mode rejected");
+  assert(c.core.state().externalShare === "deny", "external sharing not stored");
+  var domains = c.classification.setExternalDomains(" Example.COM ; @internal.example.com ");
+  assert(domains.join(",") === "example.com,internal.example.com", "domains not normalized");
+});
+
+test("a range protection rule rejects an unusable target", function () {
+  reset();
+  var bad = c.protection.protect("range", "not-a-range", "pw");
+  assert(bad.ok === false && bad.key === "sheet-ctrl-prot-target-invalid",
+    "invalid target accepted");
+  assert(c.core.state().protection.locked === false, "invalid rule unlocked the sheet");
+  var ok = c.protection.protect("range", "Sheet1!$A$1:C10", "pw");
+  assert(ok.ok === true, "absolute, sheet-qualified range rejected");
+});
+
+test("the audit trail is mirrored locally and stamped by the server", function () {
+  reset();
+  c.core.apply({
+    policy: c.core.wire(c.core.emptyState()),
+    canEdit: true,
+    enforcement: "server",
+    updatedBy: "Alice",
+    history: [],
+    updatedAt: "2026-12-04T10:00:00Z",
+  });
+  var called = 0;
+  c.window.SheetControlsApi = {
+    appendAudit: function () { called++; return Promise.resolve({ ok: true }); },
+    loadPolicy: function () { return Promise.resolve({ ok: true }); },
+    savePolicy: function () { return Promise.resolve({ ok: true }); },
+  };
+  try {
+    c.audit.recordEvent("export", "sheet-ctrl-class-export");
+    assert(called === 1, "the server was not asked to record the entry");
+    assert(c.audit.visible().length === 1, "the optimistic entry is missing");
+  } finally {
+    c.window.SheetControlsApi = undefined;
+  }
 });

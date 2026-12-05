@@ -97,6 +97,38 @@
     return "conn-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e4).toString(36);
   }
 
+  // #3198 — a credential reference is resolved by the server, never here. The
+  // answer carries the field names of the secret (or a typed refusal code); the
+  // path and the value never reach this module, and `credentialRef` is never
+  // written into a text slot.
+  function checkReference(reference, ctx) {
+    var client = window.SheetControlsApi || null;
+    if (!client || typeof client.resolveCredential !== "function") {
+      status(ctx, t("sheet-connect-credential-offline",
+        "The server did not answer; the reference can only be checked server-side."), true);
+      return Promise.resolve({ ok: false, offline: true });
+    }
+    return client.resolveCredential(reference).then(function (result) {
+      if (result && result.ok && result.body) {
+        var fields = Array.isArray(result.body.fields) ? result.body.fields.length : 0;
+        status(ctx, t("sheet-connect-credential-valid",
+          "The server resolved the reference: {count} fields available.", { count: fields }), false);
+      } else if (result && result.offline) {
+        status(ctx, t("sheet-connect-credential-offline",
+          "The server did not answer; the reference can only be checked server-side."), true);
+      } else {
+        status(ctx, t("sheet-connect-credential-missing",
+          "The server refused the reference: {code}",
+          { code: result && result.code ? result.code : "unknown" }), true);
+      }
+      return result;
+    });
+  }
+
+  function status(ctx, message, isError) {
+    if (ctx && typeof ctx.setStatus === "function") ctx.setStatus(message, isError);
+  }
+
   function create(fields, editingIdValue, ctx) {
     var valid = validateConnector(fields, ctx.state());
     if (!valid.ok) {
@@ -231,7 +263,12 @@
       reference.input.addEventListener("input", function () { draft.credentialRef = reference.input.value; });
       form.appendChild(reference);
       form.appendChild(U.note("sheet-connect-vault-note",
-        "Reference only - never paste a password or key. Stored as a vault:// reference."));
+        "Reference only - never paste a password or key. The server resolves it; the secret never reaches this page."));
+      var checkRow = U.el("div", "ss-connect-inline");
+      checkRow.appendChild(U.button("sheet-connect-credential-check", "Check reference", function () {
+        checkReference(draft.credentialRef, ctx);
+      }));
+      form.appendChild(checkRow);
     } else {
       var path = U.field("sheet-connect-field-path", "File path or identifier", "text", draft.path);
       path.input.addEventListener("input", function () { draft.path = path.input.value; });
@@ -323,6 +360,7 @@
   window.SheetConnectConnectors = {
     TYPES: TYPES, VAULT_TYPES: VAULT_TYPES,
     validateConnector: validateConnector, configOf: configOf,
+    checkReference: checkReference,
     create: create, remove: remove, activate: activate,
     approve: approve, unapprove: unapproveHost,
     render: render, newDraft: newDraft,

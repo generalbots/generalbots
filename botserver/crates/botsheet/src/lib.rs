@@ -2,6 +2,7 @@ pub use botsheet_core::{formulas, types};
 
 pub mod auth;
 pub mod collaboration;
+pub mod credentials;
 pub mod export;
 pub mod handlers;
 mod import_notice;

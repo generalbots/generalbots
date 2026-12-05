@@ -109,13 +109,13 @@ sheet-ctrl-audit-pruned = 보관 기간 밖의 항목은 숨겨집니다.
 sheet-ctrl-audit-invalid = 1~{max}일을 입력하세요.
 sheet-ctrl-audit-recorded = 편집을 로컬에 기록했습니다.
 sheet-ctrl-audit-all = 모든 셀
-sheet-ctrl-snap-missing = 로컬 스냅샷 미리보기가 없습니다.
-sheet-ctrl-snap-create = 스냅샷 미리보기 만들기
+sheet-ctrl-snap-missing = 아직 서버 스냅샷이 없습니다.
+sheet-ctrl-snap-create = 스냅샷 만들기
 sheet-ctrl-snap-verify = 스냅샷 확인
-sheet-ctrl-snap-match = 해시가 로컬 스냅샷과 일치합니다.
-sheet-ctrl-snap-tampered = 해시 불일치 - 변경이 감지되었습니다.
-sheet-ctrl-snap-hash = 로컬 해시 미리보기
-sheet-ctrl-snap-note = 미리보기 전용: 실제 서명, Vault 자격 증명 사용 또는 서버 저장을 하지 않습니다.
+sheet-ctrl-snap-match = 서명이 현재 정책에 유효합니다.
+sheet-ctrl-snap-tampered = 서명이 현재 정책과 일치하지 않습니다.
+sheet-ctrl-snap-hash = 서명
+sheet-ctrl-snap-note = 서버가 서명하고 통합 문서와 함께 저장합니다. 확인은 저장된 서명과 현재 정책을 비교합니다.
 
 # #3197 - the workbook policy is stored with the document and
 # enforced by the server; the browser only mirrors it.
@@ -161,3 +161,13 @@ sheet-ctrl-audit-server-note = 서버는 각 항목을 사용자의 계정과 �
 sheet-ctrl-audit-retention-saved = 보존 기간이 서버에 저장되었습니다.
 sheet-ctrl-prot-server-note = 잠긴 범위에 대한 쓰기는 어떤 클라이언트든 서버가 거부합니다.
 sheet-ctrl-prot-target-invalid = A1:C10 같은 A1 범위를 입력하세요.
+
+# #3198 - the snapshot is signed and verified by the server.
+sheet-ctrl-snap-signature = 서명
+sheet-ctrl-snap-valid = 서명이 현재 정책에 유효합니다.
+sheet-ctrl-snap-invalid = 서명이 현재 정책과 일치하지 않습니다.
+sheet-ctrl-snap-created = 서버가 스냅샷에 서명했습니다: {signature}
+sheet-ctrl-snap-unsaved = 서버 스냅샷을 만들기 전에 통합 문서를 저장하세요.
+sheet-ctrl-snap-offline = 서버가 응답하지 않았습니다. 서버 서명이 필요합니다.
+sheet-ctrl-snap-create-error = 스냅샷을 만들 수 없습니다: {code}
+sheet-ctrl-snap-verify-error = 스냅샷을 확인할 수 없습니다: {code}

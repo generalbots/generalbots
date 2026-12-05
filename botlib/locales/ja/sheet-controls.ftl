@@ -109,13 +109,13 @@ sheet-ctrl-audit-pruned = 保存期間外のエントリは非表示になりま
 sheet-ctrl-audit-invalid = 1〜{max} 日で入力してください。
 sheet-ctrl-audit-recorded = 編集をローカルに記録しました。
 sheet-ctrl-audit-all = すべてのセル
-sheet-ctrl-snap-missing = ローカルスナップショットのプレビューはありません。
-sheet-ctrl-snap-create = スナップショットのプレビューを作成
+sheet-ctrl-snap-missing = サーバーのスナップショットはまだありません。
+sheet-ctrl-snap-create = スナップショットを作成
 sheet-ctrl-snap-verify = スナップショットを検証
-sheet-ctrl-snap-match = ハッシュはローカルスナップショットと一致します。
-sheet-ctrl-snap-tampered = ハッシュが不一致 - 変更が検出されました。
-sheet-ctrl-snap-hash = ローカルハッシュのプレビュー
-sheet-ctrl-snap-note = プレビューのみ: 実際の署名、Vault 認証情報の使用、サーバー保存は行われません。
+sheet-ctrl-snap-match = 署名は現在のポリシーに対して有効です。
+sheet-ctrl-snap-tampered = 署名が現在のポリシーと一致しません。
+sheet-ctrl-snap-hash = 署名
+sheet-ctrl-snap-note = サーバーが署名し、ブックとともに保存します。検証は保存された署名と現在のポリシーを比較します。
 
 # #3197 - the workbook policy is stored with the document and
 # enforced by the server; the browser only mirrors it.
@@ -161,3 +161,13 @@ sheet-ctrl-audit-server-note = サーバーは各エントリをあなたのア�
 sheet-ctrl-audit-retention-saved = 保存期間をサーバーが保存しました。
 sheet-ctrl-prot-server-note = ロックされた範囲への書き込みは、どのクライアントからでもサーバーが拒否します。
 sheet-ctrl-prot-target-invalid = A1:C10 のような A1 範囲を入力してください。
+
+# #3198 - the snapshot is signed and verified by the server.
+sheet-ctrl-snap-signature = 署名
+sheet-ctrl-snap-valid = 署名は現在のポリシーに対して有効です。
+sheet-ctrl-snap-invalid = 署名が現在のポリシーと一致しません。
+sheet-ctrl-snap-created = サーバーがスナップショットに署名しました: {signature}
+sheet-ctrl-snap-unsaved = サーバーのスナップショットを作成する前にブックを保存してください。
+sheet-ctrl-snap-offline = サーバーが応答しません。サーバー署名が必要です。
+sheet-ctrl-snap-create-error = スナップショットを作成できませんでした: {code}
+sheet-ctrl-snap-verify-error = スナップショットを検証できませんでした: {code}

@@ -42,6 +42,42 @@ pub struct PolicyAuditRequest {
     pub at: Option<DateTime<Utc>>,
 }
 
+/// `POST /api/sheet/policy/snapshot[/verify]` — the workbook whose rules are
+/// signed or checked (#3198).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PolicySnapshotRequest {
+    #[serde(alias = "id")]
+    pub sheet_id: String,
+}
+
+/// Why a verification answered valid or invalid.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SnapshotReason {
+    /// The stored signature matches the current rules.
+    Match,
+    /// The rules changed since the snapshot was signed.
+    Modified,
+    /// The workbook has no snapshot yet.
+    Missing,
+}
+
+/// `POST /api/sheet/policy/snapshot/verify` — the server's verdict, never a
+/// browser-computed flag.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SnapshotVerification {
+    pub sheet_id: String,
+    pub valid: bool,
+    pub reason: SnapshotReason,
+    /// The snapshot record as stored, when there is one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stored: Option<super::super::workbook_snapshot::WorkbookSnapshot>,
+    /// Digest of the rules as they are now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_hash: Option<String>,
+    pub checked_at: DateTime<Utc>,
+}
+
 /// The read-only review payload: the effective policy, its provenance and the
 /// caller's ability to change it.
 #[derive(Debug, Clone, Serialize, Deserialize)]

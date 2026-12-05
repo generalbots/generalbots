@@ -109,13 +109,13 @@ sheet-ctrl-audit-pruned = Les entrées hors de la fenêtre de conservation sont 
 sheet-ctrl-audit-invalid = Saisissez de 1 à {max} jours.
 sheet-ctrl-audit-recorded = Modification enregistrée localement.
 sheet-ctrl-audit-all = Toutes les cellules
-sheet-ctrl-snap-missing = Aucun aperçu d'instantané local.
-sheet-ctrl-snap-create = Créer un aperçu d'instantané
+sheet-ctrl-snap-missing = Aucun instantané du serveur pour l'instant.
+sheet-ctrl-snap-create = Créer un instantané
 sheet-ctrl-snap-verify = Vérifier l'instantané
-sheet-ctrl-snap-match = Le hachage correspond à l'instantané local.
-sheet-ctrl-snap-tampered = Hachage différent - une modification a été détectée.
-sheet-ctrl-snap-hash = Aperçu du hachage local
-sheet-ctrl-snap-note = Aperçu uniquement : aucune signature réelle, aucun usage d'identifiants Vault ni stockage serveur.
+sheet-ctrl-snap-match = La signature est valide pour la politique actuelle.
+sheet-ctrl-snap-tampered = La signature ne correspond pas à la politique actuelle.
+sheet-ctrl-snap-hash = Signature
+sheet-ctrl-snap-note = Signé par le serveur et conservé avec le classeur ; la vérification compare la signature enregistrée à la politique actuelle.
 
 # #3197 - the workbook policy is stored with the document and
 # enforced by the server; the browser only mirrors it.
@@ -161,3 +161,13 @@ sheet-ctrl-audit-server-note = Le serveur enregistre chaque entrée avec votre c
 sheet-ctrl-audit-retention-saved = Fenêtre de conservation enregistrée par le serveur.
 sheet-ctrl-prot-server-note = Le serveur refuse une écriture dans une plage verrouillée, quel que soit le client.
 sheet-ctrl-prot-target-invalid = Saisissez une plage A1, par exemple A1:C10.
+
+# #3198 - the snapshot is signed and verified by the server.
+sheet-ctrl-snap-signature = Signature
+sheet-ctrl-snap-valid = La signature est valide pour la politique actuelle.
+sheet-ctrl-snap-invalid = La signature ne correspond pas à la politique actuelle.
+sheet-ctrl-snap-created = Instantané signé par le serveur : {signature}
+sheet-ctrl-snap-unsaved = Enregistrez le classeur avant de créer un instantané serveur.
+sheet-ctrl-snap-offline = Le serveur n'a pas répondu ; une signature serveur est requise.
+sheet-ctrl-snap-create-error = L'instantané n'a pas pu être créé : {code}
+sheet-ctrl-snap-verify-error = L'instantané n'a pas pu être vérifié : {code}

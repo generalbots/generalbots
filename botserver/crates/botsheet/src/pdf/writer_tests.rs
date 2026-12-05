@@ -27,7 +27,7 @@ fn rows(count: u32) -> HashMap<String, CellData> {
 }
 
 fn options(landscape: bool, scale: f32) -> PdfOptions {
-    PdfOptions { landscape, scale }
+    PdfOptions::new(landscape, scale, None)
 }
 
 #[test]
@@ -183,4 +183,28 @@ fn page_content_is_a_declared_stream() {
     let content_start = pdf.find("stream\nBT").expect("content stream body");
     let content_end = pdf.find("\nendstream").expect("endstream marker");
     assert!(content_end > content_start);
+}
+
+/// #3198 — the classification watermark is part of every rendered page, not a
+/// banner outside the file.
+#[test]
+fn the_watermark_is_rendered_on_every_page() {
+    let mut writer = PdfWriter::new(PdfOptions::new(false, 1.0, Some("CONFIDENTIAL".to_string())));
+    writer.add_worksheet("Sheet1", &rows(4)).expect("worksheet");
+    writer.add_blank_page("Empty");
+    let pdf = String::from_utf8_lossy(&writer.finish()).to_string();
+
+    let pages = pdf.matches("(CONFIDENTIAL) Tj").count();
+    assert_eq!(pages, 2, "each page must carry the watermark: {pdf}");
+    assert!(pdf.contains("0.7071 0.7071"), "watermark is not diagonal");
+    assert!(pdf.starts_with("%PDF-1.4"));
+}
+
+/// A policy that requires no watermark must not add one.
+#[test]
+fn a_policy_without_a_watermark_renders_no_mark() {
+    let mut writer = PdfWriter::new(options(false, 1.0));
+    writer.add_blank_page("Sheet1");
+    let pdf = String::from_utf8_lossy(&writer.finish()).to_string();
+    assert!(!pdf.contains("0.7071 0.7071"), "unexpected watermark: {pdf}");
 }

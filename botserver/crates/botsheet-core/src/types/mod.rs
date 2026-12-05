@@ -10,6 +10,7 @@ pub mod requests_feature;
 pub mod rich_text;
 pub mod workbook_settings;
 pub mod workbook_settings_store;
+pub mod workbook_snapshot;
 
 pub use core::*;
 pub use enterprise_policy::{
@@ -35,4 +36,10 @@ pub use workbook_settings::{
 };
 pub use workbook_settings_store::{
     forget_workbook_settings, set_workbook_settings, workbook_settings,
+};
+pub use workbook_snapshot::{
+    canonical_rules as canonical_snapshot_rules, create as create_workbook_snapshot,
+    digest as snapshot_digest, verify as verify_workbook_snapshot, WorkbookSnapshot,
+    ALGORITHM_HMAC_SHA256, ALGORITHM_SHA256, MIN_SECRET_LEN as MIN_SNAPSHOT_SECRET_LEN,
+    SNAPSHOT_VERSION,
 };

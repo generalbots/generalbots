@@ -3,7 +3,7 @@
 
 sheet-connect-open = Conectividad y actualización de datos
 sheet-connect-title = Conectividad y actualización de datos - vista previa local
-sheet-connect-local-note = Solo local - fuente y actualización simuladas en este navegador; no se guarda en el libro. Sin red, programación, llamada a Vault ni persistencia en servidor.
+sheet-connect-local-note = Vista previa local de la fuente y la actualización; una referencia vault:// la verifica el servidor y nunca se resuelve aquí.
 sheet-connect-close = Cerrar
 sheet-connect-status-ready = Listo.
 sheet-connect-tab-connectors = Conectores
@@ -25,8 +25,8 @@ sheet-connect-field-url = URL de la fuente
 sheet-connect-placeholder-url = https://data.example.com/feed
 sheet-connect-field-pagination = Parámetro de paginación
 sheet-connect-field-vault-ref = Referencia de credencial en Vault
-sheet-connect-placeholder-vault = vault://secret/gbo/...
-sheet-connect-vault-note = Solo referencia - nunca pegue una contraseña o clave. Se guarda como referencia vault://.
+sheet-connect-placeholder-vault = vault://secret/gbo/connectors/...
+sheet-connect-vault-note = Solo referencia - nunca pegue una contraseña o clave. El servidor la resuelve; el secreto nunca llega a esta página.
 sheet-connect-field-path = Ruta o identificador del archivo
 sheet-connect-field-sheet = Nombre de la hoja o rango
 sheet-connect-save = Guardar conector
@@ -161,3 +161,9 @@ sheet-connect-check-note = Comprueba el estado local guardado, la definición y 
 sheet-connect-check-run = Ejecutar comprobación
 sheet-connect-check-pass = PASS - sin valores de credencial en la definición local ni en la exportación simulada.
 sheet-connect-check-fail = FAIL - posible valor de credencial encontrado: { $where }
+
+# #3198 - a vault:// reference is resolved by the server only.
+sheet-connect-credential-check = Verificar referencia
+sheet-connect-credential-valid = El servidor resolvió la referencia: {count} campos disponibles.
+sheet-connect-credential-missing = El servidor rechazó la referencia: {code}
+sheet-connect-credential-offline = El servidor no respondió; la referencia solo puede verificarse en el servidor.

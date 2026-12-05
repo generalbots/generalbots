@@ -62,7 +62,7 @@ fn internal(error: &str) -> SheetError {
 
 /// Resolves the request's sheet id (the grid posts `current` before the first
 /// save) and loads the session, enforcing read access.
-async fn load_session(
+pub(super) async fn load_session(
     state: &Arc<SheetState>,
     user_id: &str,
     requested: &str,
@@ -162,6 +162,15 @@ pub async fn handle_update_policy(
     // can never rewrite history, only request a rule change.
     next.audit.entries = current.audit.entries.clone();
     next.history = current.history.clone();
+    // #3198 — the snapshot is signed by the server; a policy write keeps it,
+    // which is exactly what makes the next verification answer "modified".
+    next.snapshot = current.snapshot.clone();
+    // #3198 — trimming is the server's job: an entry outside the (possibly
+    // shortened) retention window is dropped from the document, not merely
+    // hidden by the review surface.
+    let now = Utc::now();
+    let cutoff = now - chrono::Duration::days(i64::from(next.audit.retention_days));
+    next.audit.entries.retain(|entry| entry.at >= cutoff);
     let summary = current.change_summary(&next);
     let note = req
         .note
@@ -171,11 +180,11 @@ pub async fn handle_update_policy(
         Some(note) => format!("{summary} ({note})"),
         None => summary,
     };
-    next.record_change(&user_name, &summary, Utc::now());
+    next.record_change(&user_name, &summary, now);
     set_enterprise_policy(&sheet_id, next.clone());
     persist_policy(&state, &user_id, &session).await?;
 
-    let view = PolicyView::new(&sheet_id, next.effective(Utc::now()), true);
+    let view = PolicyView::new(&sheet_id, next.effective(now), true);
     Ok(Json(view))
 }
 
@@ -331,33 +340,7 @@ pub fn deny_export(sheet_id: &str, format: &str) -> Option<SheetError> {
         .map(refusal)
 }
 
-/// True when the policy wants every export in the audit trail.
-#[must_use]
-pub fn audits_exports(sheet_id: &str) -> bool {
-    enterprise_policy(sheet_id).audit.on_export
-}
-
-/// The watermark an export must carry, when the policy requires one.
-#[must_use]
-pub fn export_watermark(sheet_id: &str) -> Option<String> {
-    let policy = enterprise_policy(sheet_id);
-    if policy.watermark.required {
-        Some(policy.watermark.text.clone())
-    } else {
-        None
-    }
-}
-
-/// Records an export in the audit trail. Returns the refusal when the policy
-/// makes the export impossible to audit.
-pub fn record_export(sheet_id: &str, who: &str, format: &str) -> Result<(), SheetError> {
-    let now = Utc::now();
-    update_enterprise_policy(sheet_id, |policy| {
-        policy.append_audit("export", who, &format!("format={format}"), now, now)
-    })
-    .map(|_entry| ())
-    .map_err(refusal)
-}
+pub use super::policy_watermark::{audits_exports, export_watermark, record_export, stamp_text_export};
 
 /// Refuses a share grant the external-share rule forbids. `external` is derived
 /// by the server from the request shape: an e-mail-only grantee is external
@@ -393,26 +376,6 @@ pub fn is_external_grant(user_id: Option<&str>, email: &str, internal_domains: &
         .any(|allowed| allowed.eq_ignore_ascii_case(&domain))
 }
 
-/// Stamps the watermark into a text export. Binary formats (xlsx/ods/pdf) keep
-/// their bytes and carry the `x-gb-sheet-watermark` header instead, so the
-/// downloaded file is never corrupted by the rule.
-#[must_use]
-pub fn stamp_text_export(format: &str, body: Vec<u8>, watermark: &str) -> Vec<u8> {
-    let text = String::from_utf8_lossy(&body).to_string();
-    let stamped = match format.to_ascii_lowercase().as_str() {
-        "csv" => format!("{}\r\n\"{}\"\r\n", text.trim_end(), watermark),
-        "md" | "markdown" => format!("{}\n\n---\n\n**{watermark}**\n", text.trim_end()),
-        "html" => match text.rsplit_once("</body>") {
-            Some((head, tail)) => {
-                format!("{head}<footer class=\"gb-watermark\">{watermark}</footer></body>{tail}")
-            }
-            None => format!("{text}<footer class=\"gb-watermark\">{watermark}</footer>"),
-        },
-        _ => return body,
-    };
-    stamped.into_bytes()
-}
-
 #[cfg(test)]
 #[path = "policy_test_support.rs"]
 pub(crate) mod policy_test_support;
@@ -424,3 +387,7 @@ mod policy_tests;
 #[cfg(test)]
 #[path = "policy_export_tests.rs"]
 mod policy_export_tests;
+
+#[cfg(test)]
+#[path = "policy_audit_tests.rs"]
+mod policy_audit_tests;

@@ -8,7 +8,7 @@
 use crate::auth::SheetError;
 use crate::export::{
     export_to_csv, export_to_html, export_to_json, export_to_markdown, export_to_ods,
-    export_to_pdf_data,
+    export_to_pdf_data_with,
 };
 use crate::types::{ExportRequest, Spreadsheet};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -35,10 +35,14 @@ fn internal(error: String) -> SheetError {
     )
 }
 
-/// Renders the workbook in the requested format.
+/// Renders the workbook in the requested format. `watermark` is the text the
+/// workbook policy requires (#3198): the rendered PDF carries it on every page,
+/// text formats get it appended by [`super::policy::stamp_text_export`] and the
+/// caller sets the `x-gb-sheet-watermark` header for every format.
 pub fn render_export(
     sheet: &Spreadsheet,
     req: &ExportRequest,
+    watermark: Option<&str>,
 ) -> Result<(HeaderMap, Vec<u8>), SheetError> {
     match req.format.as_str() {
         "csv" => {
@@ -97,7 +101,7 @@ pub fn render_export(
             Ok((content_headers("text/markdown"), md.into_bytes()))
         }
         "pdf" => {
-            let pdf = export_to_pdf_data(sheet).map_err(internal)?;
+            let pdf = export_to_pdf_data_with(sheet, false, 1.0, watermark).map_err(internal)?;
             // Stream the bytes: the download UI saves the response body as a
             // file, so returning base64 here produced a corrupt PDF. The print
             // preview builds its own data URL from `export_to_pdf_data_with`.

@@ -3,7 +3,7 @@
 
 sheet-connect-open = データ接続と更新
 sheet-connect-title = データ接続と更新 — ローカルプレビュー
-sheet-connect-local-note = ローカルのみ — このブラウザーでシミュレートされたフィードと更新。ブックには保存されません。ネットワーク、スケジュール、Vault 呼び出し、サーバー保存は行いません。
+sheet-connect-local-note = フィードと更新のローカルプレビューです。vault:// 参照はサーバーが確認し、ここでは解決しません。
 sheet-connect-close = 閉じる
 sheet-connect-status-ready = 準備完了。
 sheet-connect-tab-connectors = コネクタ
@@ -25,8 +25,8 @@ sheet-connect-field-url = フィード URL
 sheet-connect-placeholder-url = https://data.example.com/feed
 sheet-connect-field-pagination = ページ分割パラメーター
 sheet-connect-field-vault-ref = Vault 資格情報の参照
-sheet-connect-placeholder-vault = vault://secret/gbo/...
-sheet-connect-vault-note = 参照のみ — パスワードやキーを貼り付けないでください。vault:// 参照として保存されます。
+sheet-connect-placeholder-vault = vault://secret/gbo/connectors/...
+sheet-connect-vault-note = 参照のみ — パスワードやキーを貼り付けないでください。サーバーが解決し、秘密はこのページに届きません。
 sheet-connect-field-path = ファイルのパスまたは識別子
 sheet-connect-field-sheet = シート名または範囲
 sheet-connect-save = コネクタを保存
@@ -161,3 +161,9 @@ sheet-connect-check-note = 保存されたローカル状態、定義、模擬�
 sheet-connect-check-run = セルフチェックを実行
 sheet-connect-check-pass = PASS - ローカル定義と模擬エクスポートに資格情報の値はありません。
 sheet-connect-check-fail = FAIL - 資格情報と思われる値が見つかりました: { $where }
+
+# #3198 - a vault:// reference is resolved by the server only.
+sheet-connect-credential-check = 参照を確認
+sheet-connect-credential-valid = サーバーが参照を解決しました: {count} 個のフィールドが利用可能です。
+sheet-connect-credential-missing = サーバーが参照を拒否しました: {code}
+sheet-connect-credential-offline = サーバーが応答しません。参照はサーバー側でのみ確認できます。

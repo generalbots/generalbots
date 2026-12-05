@@ -13,9 +13,7 @@ use botsheet_core::types::{
 
 use crate::handlers::crud::handle_share_sheet;
 use crate::handlers::export_import::handle_export_sheet;
-use crate::handlers::policy::{
-    handle_append_audit, handle_get_policy, is_external_grant, stamp_text_export,
-};
+use crate::handlers::policy::{handle_append_audit, handle_get_policy, is_external_grant};
 use botsheet_core::types::ShareRequest;
 use chrono::Utc;
 
@@ -267,18 +265,3 @@ fn the_external_grant_derivation_uses_domains_then_the_account_id() {
     assert!(is_external_grant(Some("  "), "bob@example.com", &[]));
 }
 
-#[test]
-fn the_watermark_is_stamped_into_text_exports_only() {
-    let csv = stamp_text_export("csv", b"a,b\r\n1,2\r\n".to_vec(), "SECRET");
-    assert!(String::from_utf8_lossy(&csv).contains("SECRET"));
-    let html = stamp_text_export("html", b"<html><body>x</body></html>".to_vec(), "SECRET");
-    let html = String::from_utf8_lossy(&html).to_string();
-    assert!(html.contains("<footer class=\"gb-watermark\">SECRET</footer></body>"));
-    let md = stamp_text_export("markdown", b"# T\n".to_vec(), "SECRET");
-    assert!(String::from_utf8_lossy(&md).contains("**SECRET**"));
-    // Binary formats keep their bytes: the header carries the watermark.
-    assert_eq!(
-        stamp_text_export("xlsx", b"PK\x03\x04".to_vec(), "SECRET"),
-        b"PK\x03\x04".to_vec()
-    );
-}

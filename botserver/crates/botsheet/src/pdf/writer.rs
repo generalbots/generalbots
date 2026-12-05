@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use botsheet_core::types::CellData;
 
 use super::options::PdfOptions;
-use super::text::{cell_to_text, column_letter, parse_key, text_cmd};
+use super::text::{cell_to_text, column_letter, parse_key, rotated_text_cmd, text_cmd};
 
 /// A4 page size in PostScript points (1 pt = 1/72 inch).
 const PAGE_WIDTH: f32 = 595.0;
@@ -49,6 +49,7 @@ pub(super) struct PdfWriter {
     row_height: f32,
     font_size: f32,
     rows_per_page: usize,
+    watermark: Option<String>,
 }
 
 impl PdfWriter {
@@ -75,6 +76,7 @@ impl PdfWriter {
             row_height,
             font_size: FONT_SIZE * scale,
             rows_per_page,
+            watermark: options.watermark,
         }
     }
 
@@ -186,7 +188,28 @@ impl PdfWriter {
         }
 
         stream.push_str("ET");
+        stream.push_str(&self.watermark_stream());
         self.add_page_object(stream.as_bytes())
+    }
+
+    /// The classification mark stamped on every page (#3198): light grey, 45°,
+    /// behind nothing (PDF has no z-order here) but visually subdued so the grid
+    /// stays readable. Empty when the policy requires no watermark.
+    fn watermark_stream(&self) -> String {
+        let Some(text) = self.watermark.as_deref() else {
+            return String::new();
+        };
+        let text = text.trim();
+        if text.is_empty() {
+            return String::new();
+        }
+        let size = (self.font_size * 4.0).clamp(24.0, 54.0);
+        let x = self.page_w * 0.16;
+        let y = self.page_h * 0.28;
+        format!(
+            "q\n0.72 0.72 0.72 rg\nBT\n/F1 {size:.1} Tf\n{}ET\nQ\n",
+            rotated_text_cmd(x, y, text)
+        )
     }
 
     fn add_page_object(&mut self, stream: &[u8]) -> Result<(), String> {
@@ -205,9 +228,10 @@ impl PdfWriter {
 
     pub(super) fn add_blank_page(&mut self, sheet_name: &str) {
         let stream = format!(
-            "BT\n/F1 {} Tf\n{} ET",
+            "BT\n/F1 {} Tf\n{} ET\n{}",
             self.font_size,
-            text_cmd(MARGIN, self.page_h - MARGIN - 4.0, sheet_name)
+            text_cmd(MARGIN, self.page_h - MARGIN - 4.0, sheet_name),
+            self.watermark_stream()
         );
         if let Err(e) = self.add_page_object(stream.as_bytes()) {
             log::warn!("blank PDF page emission failed: {e}");

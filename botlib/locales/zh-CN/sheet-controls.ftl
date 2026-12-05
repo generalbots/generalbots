@@ -109,13 +109,13 @@ sheet-ctrl-audit-pruned = 保留期限之外的条目将被隐藏。
 sheet-ctrl-audit-invalid = 请输入 1 到 {max} 天。
 sheet-ctrl-audit-recorded = 编辑已记录在本地。
 sheet-ctrl-audit-all = 所有单元格
-sheet-ctrl-snap-missing = 尚无本地快照预览。
-sheet-ctrl-snap-create = 创建快照预览
+sheet-ctrl-snap-missing = 尚无服务器快照。
+sheet-ctrl-snap-create = 创建快照
 sheet-ctrl-snap-verify = 验证快照
-sheet-ctrl-snap-match = 哈希与本地快照匹配。
-sheet-ctrl-snap-tampered = 哈希不匹配 - 检测到更改。
-sheet-ctrl-snap-hash = 本地哈希预览
-sheet-ctrl-snap-note = 仅预览:无真实签名、不使用 Vault 凭据、不存储到服务器。
+sheet-ctrl-snap-match = 签名对当前策略有效。
+sheet-ctrl-snap-tampered = 签名与当前策略不匹配。
+sheet-ctrl-snap-hash = 签名
+sheet-ctrl-snap-note = 由服务器签名并随工作簿保存；验证会将已存储的签名与当前策略进行比较。
 
 # #3197 - the workbook policy is stored with the document and
 # enforced by the server; the browser only mirrors it.
@@ -161,3 +161,13 @@ sheet-ctrl-audit-server-note = 服务器以你的账号和自身时钟记录每�
 sheet-ctrl-audit-retention-saved = 保留期已由服务器保存。
 sheet-ctrl-prot-server-note = 无论哪个客户端发送，服务器都会拒绝写入已锁定范围。
 sheet-ctrl-prot-target-invalid = 请输入 A1 范围，例如 A1:C10。
+
+# #3198 - the snapshot is signed and verified by the server.
+sheet-ctrl-snap-signature = 签名
+sheet-ctrl-snap-valid = 签名对当前策略有效。
+sheet-ctrl-snap-invalid = 签名与当前策略不匹配。
+sheet-ctrl-snap-created = 服务器已为快照签名：{signature}
+sheet-ctrl-snap-unsaved = 在创建服务器快照前请先保存工作簿。
+sheet-ctrl-snap-offline = 服务器未响应；需要服务器签名。
+sheet-ctrl-snap-create-error = 无法创建快照：{code}
+sheet-ctrl-snap-verify-error = 无法验证快照：{code}

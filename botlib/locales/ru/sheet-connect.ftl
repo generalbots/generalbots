@@ -3,7 +3,7 @@
 
 sheet-connect-open = Подключение и обновление данных
 sheet-connect-title = Связи и обновление данных - местный предварительный просмотр
-sheet-connect-local-note = Только локальный - смоделированный канал питания и обновление в этом браузере; не сохранено в рабочем справочнике. Нет сетевых приводов, расписаний, вызова с помощью системы &quot; Хранилище &quot; или стойкости сервера.
+sheet-connect-local-note = Локальный просмотр потока и обновления; ссылка vault:// проверяется сервером и никогда не раскрывается здесь.
 sheet-connect-close = Закрыть
 sheet-connect-status-ready = Готов.
 sheet-connect-tab-connectors = Соединители
@@ -26,7 +26,7 @@ sheet-connect-placeholder-url = https://data.example.com/feed
 sheet-connect-field-pagination = Параметры пагиентации
 sheet-connect-field-vault-ref = Контрольный сигнал хранилища
 sheet-connect-placeholder-vault = Хранилище по адресу: secret/gbo/...
-sheet-connect-vault-note = Только ссылка - никогда не вставляйте пароль или ключ. Сохраняется как хранилище по адресу: election.
+sheet-connect-vault-note = Только ссылка - никогда не вставляйте пароль или ключ. Сервер разрешает её; секрет не попадает на эту страницу.
 sheet-connect-field-path = Путь или идентификатор файла
 sheet-connect-field-sheet = Наименование или диапазон спецификации
 sheet-connect-save = Сохранить соединитель
@@ -161,3 +161,9 @@ sheet-connect-check-note = Проверяет хранимое местное с
 sheet-connect-check-run = Проверьте сами.
 sheet-connect-check-pass = ПАСС - отсутствие данных о квалификации в местном определении или имитирующий экспорт.
 sheet-connect-check-fail = ДАИЛЬ - обнаружена возможная доказательная сила:{ $where }
+
+# #3198 - a vault:// reference is resolved by the server only.
+sheet-connect-credential-check = Проверить ссылку
+sheet-connect-credential-valid = Сервер разрешил ссылку: доступно полей - {count}.
+sheet-connect-credential-missing = Сервер отклонил ссылку: {code}
+sheet-connect-credential-offline = Сервер не ответил; ссылку можно проверить только на сервере.

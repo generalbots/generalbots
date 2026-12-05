@@ -3,7 +3,7 @@
 
 sheet-connect-open = 데이터 연결 및 새로고침
 sheet-connect-title = 데이터 연결 및 새로고침 - 로컬 미리보기
-sheet-connect-local-note = 로컬 전용 - 이 브라우저에서 시뮬레이션된 피드와 새로고침이며 통합 문서에 저장되지 않습니다. 네트워크, 예약, Vault 호출 또는 서버 저장이 없습니다.
+sheet-connect-local-note = 피드와 새로고침의 로컬 미리보기입니다. vault:// 참조는 서버가 확인하며 여기서는 해석하지 않습니다.
 sheet-connect-close = 닫기
 sheet-connect-status-ready = 준비됨.
 sheet-connect-tab-connectors = 커넥터
@@ -25,8 +25,8 @@ sheet-connect-field-url = 피드 URL
 sheet-connect-placeholder-url = https://data.example.com/feed
 sheet-connect-field-pagination = 페이징 매개변수
 sheet-connect-field-vault-ref = Vault 자격 증명 참조
-sheet-connect-placeholder-vault = vault://secret/gbo/...
-sheet-connect-vault-note = 참조만 — 비밀번호나 키를 붙여넣지 마세요. vault:// 참조로 저장됩니다.
+sheet-connect-placeholder-vault = vault://secret/gbo/connectors/...
+sheet-connect-vault-note = 참조만 — 비밀번호나 키를 붙여넣지 마세요. 서버가 해석하며 비밀은 이 페이지에 도달하지 않습니다.
 sheet-connect-field-path = 파일 경로 또는 식별자
 sheet-connect-field-sheet = 시트 이름 또는 범위
 sheet-connect-save = 커넥터 저장
@@ -161,3 +161,9 @@ sheet-connect-check-note = 저장된 로컬 상태, 정의 및 모의 내보내�
 sheet-connect-check-run = 자체 검사 실행
 sheet-connect-check-pass = PASS - 로컬 정의와 모의 내보내기에 자격 증명 값이 없습니다.
 sheet-connect-check-fail = FAIL - 자격 증명 값으로 보이는 항목 발견: { $where }
+
+# #3198 - a vault:// reference is resolved by the server only.
+sheet-connect-credential-check = 참조 확인
+sheet-connect-credential-valid = 서버가 참조를 해석했습니다: {count}개 필드를 사용할 수 있습니다.
+sheet-connect-credential-missing = 서버가 참조를 거부했습니다: {code}
+sheet-connect-credential-offline = 서버가 응답하지 않았습니다. 참조는 서버에서만 확인할 수 있습니다.

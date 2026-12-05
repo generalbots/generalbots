@@ -83,7 +83,8 @@ async fn export_sheet_inner(
 
     // #3197 — the workbook policy decides *whether* the export happens; the
     // renderer only turns the model into bytes.
-    let (mut headers, body) = super::export_render::render_export(&sheet, &req)?;
+    let (mut headers, body) =
+        super::export_render::render_export(&sheet, &req, watermark.as_deref())?;
     if let Some(watermark) = watermark.as_deref() {
         if let Ok(value) = axum::http::HeaderValue::from_str(watermark) {
             headers.insert("x-gb-sheet-watermark", value);
@@ -146,7 +147,8 @@ pub async fn handle_print_preview(
         .and_then(|value| value.trim().trim_end_matches('%').parse::<f32>().ok())
         .map(|value| if value > 10.0 { value / 100.0 } else { value })
         .unwrap_or(1.0);
-    let pdf = export_to_pdf_data_with(&sheet, landscape, scale).map_err(|error| {
+    let watermark = super::policy::export_watermark(&sheet.id);
+    let pdf = export_to_pdf_data_with(&sheet, landscape, scale, watermark.as_deref()).map_err(|error| {
         (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&error, "botsheet::handlers::export_import", None)})),

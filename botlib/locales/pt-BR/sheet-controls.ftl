@@ -109,13 +109,13 @@ sheet-ctrl-audit-pruned = Entradas fora da janela de retenção ficam ocultas.
 sheet-ctrl-audit-invalid = Informe de 1 a {max} dias.
 sheet-ctrl-audit-recorded = Edição registrada localmente.
 sheet-ctrl-audit-all = Todas as células
-sheet-ctrl-snap-missing = Ainda não há prévia de instantâneo local.
-sheet-ctrl-snap-create = Criar prévia de instantâneo
+sheet-ctrl-snap-missing = Ainda não há instantâneo do servidor.
+sheet-ctrl-snap-create = Criar instantâneo
 sheet-ctrl-snap-verify = Verificar instantâneo
-sheet-ctrl-snap-match = O hash corresponde ao instantâneo local.
-sheet-ctrl-snap-tampered = Hash divergente - foi detectada uma alteração.
-sheet-ctrl-snap-hash = Prévia do hash local
-sheet-ctrl-snap-note = Apenas prévia: sem assinatura real, uso de credenciais do Vault ou armazenamento no servidor.
+sheet-ctrl-snap-match = A assinatura é válida para a política atual.
+sheet-ctrl-snap-tampered = A assinatura não corresponde à política atual.
+sheet-ctrl-snap-hash = Assinatura
+sheet-ctrl-snap-note = Assinado pelo servidor e guardado com a pasta de trabalho; a verificação compara a assinatura guardada com a política atual.
 
 # #3197 - the workbook policy is stored with the document and
 # enforced by the server; the browser only mirrors it.
@@ -161,3 +161,13 @@ sheet-ctrl-audit-server-note = O servidor registra cada entrada com a sua conta 
 sheet-ctrl-audit-retention-saved = Janela de retenção salva pelo servidor.
 sheet-ctrl-prot-server-note = O servidor recusa uma escrita dentro de um intervalo bloqueado, qualquer que seja o cliente.
 sheet-ctrl-prot-target-invalid = Informe um intervalo A1, como A1:C10.
+
+# #3198 - the snapshot is signed and verified by the server.
+sheet-ctrl-snap-signature = Assinatura
+sheet-ctrl-snap-valid = A assinatura é válida para a política atual.
+sheet-ctrl-snap-invalid = A assinatura não corresponde à política atual.
+sheet-ctrl-snap-created = Instantâneo assinado pelo servidor: {signature}
+sheet-ctrl-snap-unsaved = Guarde a pasta de trabalho antes de criar um instantâneo no servidor.
+sheet-ctrl-snap-offline = O servidor não respondeu; é necessária uma assinatura do servidor.
+sheet-ctrl-snap-create-error = Não foi possível criar o instantâneo: {code}
+sheet-ctrl-snap-verify-error = Não foi possível verificar o instantâneo: {code}

@@ -3,7 +3,7 @@
 
 sheet-connect-open = Data connectivity and refresh
 sheet-connect-title = Data connectivity and refresh - local preview
-sheet-connect-local-note = Local only - simulated feed and refresh in this browser; not saved to the workbook. No network fetch, scheduling, Vault call or server persistence.
+sheet-connect-local-note = Local preview for the feed and refresh; a vault:// credential reference is checked by the server and is never resolved here.
 sheet-connect-close = Close
 sheet-connect-status-ready = Ready.
 sheet-connect-tab-connectors = Connectors
@@ -25,8 +25,8 @@ sheet-connect-field-url = Feed URL
 sheet-connect-placeholder-url = https://data.example.com/feed
 sheet-connect-field-pagination = Pagination parameter
 sheet-connect-field-vault-ref = Vault credential reference
-sheet-connect-placeholder-vault = vault://secret/gbo/...
-sheet-connect-vault-note = Reference only - never paste a password or key. Stored as a vault:// reference.
+sheet-connect-placeholder-vault = vault://secret/gbo/connectors/...
+sheet-connect-vault-note = Reference only - never paste a password or key. The server resolves it; the secret never reaches this page.
 sheet-connect-field-path = File path or identifier
 sheet-connect-field-sheet = Sheet name or range
 sheet-connect-save = Save connector
@@ -161,3 +161,9 @@ sheet-connect-check-note = Checks the stored local state, definition and a mock 
 sheet-connect-check-run = Run self-check
 sheet-connect-check-pass = PASS - no credential values in the local definition or mock export.
 sheet-connect-check-fail = FAIL - possible credential value found: { $where }
+
+# #3198 - a vault:// reference is resolved by the server only.
+sheet-connect-credential-check = Check reference
+sheet-connect-credential-valid = The server resolved the reference: {count} fields available.
+sheet-connect-credential-missing = The server refused the reference: {code}
+sheet-connect-credential-offline = The server did not answer; the reference can only be checked server-side.

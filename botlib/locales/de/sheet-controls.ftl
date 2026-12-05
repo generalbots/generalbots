@@ -109,13 +109,13 @@ sheet-ctrl-audit-pruned = Einträge außerhalb des Aufbewahrungszeitraums werden
 sheet-ctrl-audit-invalid = Geben Sie 1 bis {max} Tage ein.
 sheet-ctrl-audit-recorded = Änderung lokal aufgezeichnet.
 sheet-ctrl-audit-all = Alle Zellen
-sheet-ctrl-snap-missing = Noch keine lokale Momentaufnahme-Vorschau.
-sheet-ctrl-snap-create = Momentaufnahme-Vorschau erstellen
+sheet-ctrl-snap-missing = Noch keine Server-Momentaufnahme.
+sheet-ctrl-snap-create = Momentaufnahme erstellen
 sheet-ctrl-snap-verify = Momentaufnahme prüfen
-sheet-ctrl-snap-match = Der Hash entspricht der lokalen Momentaufnahme.
-sheet-ctrl-snap-tampered = Hash abweichend - eine Änderung wurde erkannt.
-sheet-ctrl-snap-hash = Lokale Hash-Vorschau
-sheet-ctrl-snap-note = Nur Vorschau: keine echte Signatur, keine Vault-Zugangsdaten und keine Server-Speicherung.
+sheet-ctrl-snap-match = Die Signatur gilt für die aktuelle Richtlinie.
+sheet-ctrl-snap-tampered = Die Signatur entspricht nicht der aktuellen Richtlinie.
+sheet-ctrl-snap-hash = Signatur
+sheet-ctrl-snap-note = Vom Server signiert und mit der Arbeitsmappe gespeichert; die Prüfung vergleicht die gespeicherte Signatur mit der aktuellen Richtlinie.
 
 # #3197 - the workbook policy is stored with the document and
 # enforced by the server; the browser only mirrors it.
@@ -161,3 +161,13 @@ sheet-ctrl-audit-server-note = Der Server erfasst jeden Eintrag mit Ihrem Konto 
 sheet-ctrl-audit-retention-saved = Aufbewahrungsfenster vom Server gespeichert.
 sheet-ctrl-prot-server-note = Der Server lehnt ein Schreiben in einem gesperrten Bereich ab, unabhängig vom Client.
 sheet-ctrl-prot-target-invalid = Geben Sie einen A1-Bereich an, z. B. A1:C10.
+
+# #3198 - the snapshot is signed and verified by the server.
+sheet-ctrl-snap-signature = Signatur
+sheet-ctrl-snap-valid = Die Signatur gilt für die aktuelle Richtlinie.
+sheet-ctrl-snap-invalid = Die Signatur entspricht nicht der aktuellen Richtlinie.
+sheet-ctrl-snap-created = Momentaufnahme vom Server signiert: {signature}
+sheet-ctrl-snap-unsaved = Speichern Sie die Arbeitsmappe, bevor Sie eine Server-Momentaufnahme erstellen.
+sheet-ctrl-snap-offline = Der Server hat nicht geantwortet; eine Server-Signatur ist erforderlich.
+sheet-ctrl-snap-create-error = Die Momentaufnahme konnte nicht erstellt werden: {code}
+sheet-ctrl-snap-verify-error = Die Momentaufnahme konnte nicht geprüft werden: {code}

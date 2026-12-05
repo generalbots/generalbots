@@ -3,7 +3,7 @@
 
 sheet-connect-open = Conectividade e atualização de dados
 sheet-connect-title = Conectividade e atualização de dados - prévia local
-sheet-connect-local-note = Apenas local - feed e atualização simulados neste navegador; não salvo na planilha. Sem rede, agendamento, chamada ao Vault ou persistência no servidor.
+sheet-connect-local-note = Prévia local do feed e da atualização; uma referência vault:// é verificada pelo servidor e nunca resolvida aqui.
 sheet-connect-close = Fechar
 sheet-connect-status-ready = Pronto.
 sheet-connect-tab-connectors = Conectores
@@ -25,8 +25,8 @@ sheet-connect-field-url = URL do feed
 sheet-connect-placeholder-url = https://data.example.com/feed
 sheet-connect-field-pagination = Parâmetro de paginação
 sheet-connect-field-vault-ref = Referência da credencial no Vault
-sheet-connect-placeholder-vault = vault://secret/gbo/...
-sheet-connect-vault-note = Somente referência - nunca cole uma senha ou chave. Armazenado como referência vault://.
+sheet-connect-placeholder-vault = vault://secret/gbo/connectors/...
+sheet-connect-vault-note = Somente referência - nunca cole uma senha ou chave. O servidor resolve; o segredo nunca chega a esta página.
 sheet-connect-field-path = Caminho ou identificador do arquivo
 sheet-connect-field-sheet = Nome da planilha ou intervalo
 sheet-connect-save = Salvar conector
@@ -161,3 +161,9 @@ sheet-connect-check-note = Verifica o estado local salvo, a definição e uma ex
 sheet-connect-check-run = Executar verificação
 sheet-connect-check-pass = PASS - nenhum valor de credencial na definição local ou na exportação simulada.
 sheet-connect-check-fail = FAIL - possível valor de credencial encontrado: { $where }
+
+# #3198 - a vault:// reference is resolved by the server only.
+sheet-connect-credential-check = Verificar referência
+sheet-connect-credential-valid = O servidor resolveu a referência: {count} campos disponíveis.
+sheet-connect-credential-missing = O servidor recusou a referência: {code}
+sheet-connect-credential-offline = O servidor não respondeu; a referência só pode ser verificada no servidor.

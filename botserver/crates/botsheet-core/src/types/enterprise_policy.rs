@@ -264,6 +264,10 @@ pub struct EnterprisePolicy {
     /// Newest last; bounded by [`MAX_HISTORY_ENTRIES`].
     #[serde(default)]
     pub history: Vec<PolicyChange>,
+    /// Server-side signed snapshot of the rules above (#3198). Server-owned:
+    /// an incoming policy payload can never rewrite it.
+    #[serde(default)]
+    pub snapshot: Option<super::workbook_snapshot::WorkbookSnapshot>,
 }
 
 fn policy_version() -> u32 {
@@ -283,6 +287,7 @@ impl Default for EnterprisePolicy {
             updated_at: None,
             updated_by: None,
             history: Vec::new(),
+            snapshot: None,
         }
     }
 }

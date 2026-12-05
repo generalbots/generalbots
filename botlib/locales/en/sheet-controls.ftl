@@ -109,13 +109,13 @@ sheet-ctrl-audit-pruned = Entries outside the retention window are hidden.
 sheet-ctrl-audit-invalid = Enter 1 to {max} days.
 sheet-ctrl-audit-recorded = Edit recorded locally.
 sheet-ctrl-audit-all = All cells
-sheet-ctrl-snap-missing = No local snapshot preview yet.
-sheet-ctrl-snap-create = Create snapshot preview
+sheet-ctrl-snap-missing = No server snapshot yet.
+sheet-ctrl-snap-create = Create snapshot
 sheet-ctrl-snap-verify = Verify snapshot
-sheet-ctrl-snap-match = Hash matches the local snapshot.
-sheet-ctrl-snap-tampered = Hash mismatch - a change was detected.
-sheet-ctrl-snap-hash = Local hash preview
-sheet-ctrl-snap-note = Preview only: no real signature, Vault credential use, or server storage.
+sheet-ctrl-snap-match = Signature is valid for the current policy.
+sheet-ctrl-snap-tampered = Signature does not match the current policy.
+sheet-ctrl-snap-hash = Signature
+sheet-ctrl-snap-note = Signed by the server and stored with the workbook; verification compares the stored signature with the current policy.
 
 # #3197 - the workbook policy is stored with the document and
 # enforced by the server; the browser only mirrors it.
@@ -161,3 +161,13 @@ sheet-ctrl-audit-server-note = The server records each entry with your account a
 sheet-ctrl-audit-retention-saved = Retention window saved by the server.
 sheet-ctrl-prot-server-note = The server rejects a write inside a locked range, whichever client sends it.
 sheet-ctrl-prot-target-invalid = Enter an A1 range such as A1:C10.
+
+# #3198 - the snapshot is signed and verified by the server.
+sheet-ctrl-snap-signature = Signature
+sheet-ctrl-snap-valid = Signature is valid for the current policy.
+sheet-ctrl-snap-invalid = Signature does not match the current policy.
+sheet-ctrl-snap-created = Snapshot signed by the server: {signature}
+sheet-ctrl-snap-unsaved = Save the workbook before creating a server snapshot.
+sheet-ctrl-snap-offline = The server did not answer; a server signature is required.
+sheet-ctrl-snap-create-error = The snapshot could not be created: {code}
+sheet-ctrl-snap-verify-error = The snapshot could not be verified: {code}

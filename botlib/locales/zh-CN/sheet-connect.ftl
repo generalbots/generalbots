@@ -3,7 +3,7 @@
 
 sheet-connect-open = 数据连接和刷新
 sheet-connect-title = 数据连接和刷新 - 本地预览
-sheet-connect-local-note = 仅限本地 — 在此浏览器中模拟数据源和刷新；不保存到工作簿。不进行网络请求、调度、Vault 调用或服务器持久化。
+sheet-connect-local-note = 数据源和刷新的本地预览；vault:// 引用由服务器校验，绝不在此解析。
 sheet-connect-close = 关闭
 sheet-connect-status-ready = 就绪。
 sheet-connect-tab-connectors = 连接器
@@ -25,8 +25,8 @@ sheet-connect-field-url = Feed URL
 sheet-connect-placeholder-url = https://data.example.com/feed
 sheet-connect-field-pagination = 分页参数
 sheet-connect-field-vault-ref = Vault 凭据引用
-sheet-connect-placeholder-vault = vault://secret/gbo/...
-sheet-connect-vault-note = 仅引用 — 切勿粘贴密码或密钥。以 vault:// 引用形式存储。
+sheet-connect-placeholder-vault = vault://secret/gbo/connectors/...
+sheet-connect-vault-note = 仅引用 — 切勿粘贴密码或密钥。由服务器解析；密钥绝不会到达此页面。
 sheet-connect-field-path = 文件路径或标识符
 sheet-connect-field-sheet = 工作表名称或范围
 sheet-connect-save = 保存连接器
@@ -161,3 +161,9 @@ sheet-connect-check-note = 检查存储的本地状态、定义和模拟导出�
 sheet-connect-check-run = 运行自检
 sheet-connect-check-pass = PASS - 本地定义和模拟导出中均无凭据值。
 sheet-connect-check-fail = FAIL - 发现疑似凭据值: { $where }
+
+# #3198 - a vault:// reference is resolved by the server only.
+sheet-connect-credential-check = 校验引用
+sheet-connect-credential-valid = 服务器已解析该引用：{count} 个字段可用。
+sheet-connect-credential-missing = 服务器拒绝了该引用：{code}
+sheet-connect-credential-offline = 服务器未响应；引用只能在服务器端校验。

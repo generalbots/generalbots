@@ -8,6 +8,8 @@ var SUITE_DIR = path.resolve(__dirname, "..", "..");
 var MODULE_DIR = "sheet/js/modules-sheet-advanced/";
 var CONTROL_MODULES = [
   "44_controls_core.js",
+  "44a_controls_api.js",
+  "44b_controls_review.js",
   "45_controls_protection.js",
   "46_controls_inputs.js",
   "47_controls_acl.js",
@@ -102,6 +104,8 @@ function loadControls() {
     document: document,
     storage: storage,
     core: core,
+    api: window.SheetControlsApi,
+    review: window.SheetControlsReview,
     protection: window.SheetControlsProtection,
     inputs: window.SheetControlsInputs,
     acl: window.SheetControlsAcl,
@@ -109,7 +113,11 @@ function loadControls() {
     links: window.SheetControlsLinks,
     audit: window.SheetControlsAudit,
     snapshot: window.SheetControlsSnapshot,
-    reset: function () { storage.clear(); },
+    reset: function () {
+      storage.clear();
+      // #3197 — the policy is no longer browser state: the cache must reset too.
+      if (core && typeof core.reset === "function") core.reset();
+    },
     seed: function (mutator) {
       var next = core.state();
       mutator(next);

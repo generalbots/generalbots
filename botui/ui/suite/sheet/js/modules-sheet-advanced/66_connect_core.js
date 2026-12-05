@@ -218,7 +218,7 @@
     heading.id = "ss-connect-title";
     root.setAttribute("aria-labelledby", heading.id);
     var note = element("p", "ss-connect-local-note", t("sheet-connect-local-note",
-      "Local only - simulated feed and refresh in this browser; not saved to the workbook. No network fetch, scheduling, Vault call or server persistence."));
+      "Local preview for the feed and refresh; a vault:// credential reference is checked by the server and is never resolved here."));
     note.setAttribute("data-i18n", "sheet-connect-local-note");
     var header = element("div", "ss-connect-header");
     var close = element("button", "ss-connect-close", "\u00d7");

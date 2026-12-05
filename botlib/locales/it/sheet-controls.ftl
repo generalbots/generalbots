@@ -109,13 +109,13 @@ sheet-ctrl-audit-pruned = Le voci al di fuori della finestra di conservazione so
 sheet-ctrl-audit-invalid = Inserisci da 1 a {max} giorni.
 sheet-ctrl-audit-recorded = Modifica registrata localmente.
 sheet-ctrl-audit-all = Tutte le celle
-sheet-ctrl-snap-missing = Ancora nessuna anteprima locale.
-sheet-ctrl-snap-create = Crei un'anteprima snapshot
+sheet-ctrl-snap-missing = Nessuna istantanea del server.
+sheet-ctrl-snap-create = Crea istantanea
 sheet-ctrl-snap-verify = Verifica istantanea
-sheet-ctrl-snap-match = Hash corrisponde all'istantanea locale.
-sheet-ctrl-snap-tampered = Hash disallineamento - è stato rilevato un cambiamento.
-sheet-ctrl-snap-hash = Anteprima hash locale
-sheet-ctrl-snap-note = Anteprima: nessuna firma reale, uso credibile del Vault o storage del server.
+sheet-ctrl-snap-match = La firma è valida per la politica corrente.
+sheet-ctrl-snap-tampered = La firma non corrisponde alla politica corrente.
+sheet-ctrl-snap-hash = Firma
+sheet-ctrl-snap-note = Firmata dal server e salvata con la cartella di lavoro; la verifica confronta la firma salvata con la politica corrente.
 
 # #3197 - the workbook policy is stored with the document and
 # enforced by the server; the browser only mirrors it.
@@ -161,3 +161,13 @@ sheet-ctrl-audit-server-note = Il server registra ogni voce con il tuo account e
 sheet-ctrl-audit-retention-saved = Finestra di conservazione salvata dal server.
 sheet-ctrl-prot-server-note = Il server rifiuta una scrittura in un intervallo bloccato, qualunque sia il client.
 sheet-ctrl-prot-target-invalid = Inserisci un intervallo A1, ad esempio A1:C10.
+
+# #3198 - the snapshot is signed and verified by the server.
+sheet-ctrl-snap-signature = Firma
+sheet-ctrl-snap-valid = La firma è valida per la politica corrente.
+sheet-ctrl-snap-invalid = La firma non corrisponde alla politica corrente.
+sheet-ctrl-snap-created = Istantanea firmata dal server: {signature}
+sheet-ctrl-snap-unsaved = Salva la cartella di lavoro prima di creare un'istantanea sul server.
+sheet-ctrl-snap-offline = Il server non ha risposto; è necessaria una firma del server.
+sheet-ctrl-snap-create-error = Impossibile creare l'istantanea: {code}
+sheet-ctrl-snap-verify-error = Impossibile verificare l'istantanea: {code}

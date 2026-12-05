@@ -10,8 +10,10 @@
 // `/api/sheet/policy`.
 //
 // Only the fields the server owns are sent (classification, watermark,
-// external sharing, audit retention, protection). Input ranges, range access,
-// link allowlist and snapshot stay browser previews and are marked as such.
+// external sharing, audit retention, protection). Input ranges, range access
+// and the link allowlist stay browser previews and are marked as such; the
+// snapshot (#3198) is signed and verified by the server and arrives in the
+// same view, so the cache mirrors it like any other server-owned rule.
 
 (function () {
   var dialogSeq = 0;

@@ -109,13 +109,13 @@ sheet-ctrl-audit-pruned = Задние части удерживающего о�
 sheet-ctrl-audit-invalid = Укажите от 1 до {max} дней.
 sheet-ctrl-audit-recorded = Редактировать локальную запись.
 sheet-ctrl-audit-all = Все клетки
-sheet-ctrl-snap-missing = Пока нет местного снимка.
-sheet-ctrl-snap-create = Создать просмотр снимка
+sheet-ctrl-snap-missing = Снимка сервера пока нет.
+sheet-ctrl-snap-create = Создать снимок
 sheet-ctrl-snap-verify = Проверить снимок
-sheet-ctrl-snap-match = Хэш совпадает с местным снимком.
-sheet-ctrl-snap-tampered = Несоответствие хеширования - было обнаружено изменение.
-sheet-ctrl-snap-hash = Предварительный просмотр хеширования на местах
-sheet-ctrl-snap-note = Только просмотр: нет настоящей подписи, не используется хранилище или серверное хранение.
+sheet-ctrl-snap-match = Подпись действительна для текущей политики.
+sheet-ctrl-snap-tampered = Подпись не соответствует текущей политике.
+sheet-ctrl-snap-hash = Подпись
+sheet-ctrl-snap-note = Подписано сервером и сохранено вместе с книгой; проверка сравнивает сохранённую подпись с текущей политикой.
 
 # #3197 - the workbook policy is stored with the document and
 # enforced by the server; the browser only mirrors it.
@@ -161,3 +161,13 @@ sheet-ctrl-audit-server-note = Сервер записывает каждую з
 sheet-ctrl-audit-retention-saved = Окно хранения сохранено сервером.
 sheet-ctrl-prot-server-note = Сервер отклоняет запись в заблокированный диапазон независимо от клиента.
 sheet-ctrl-prot-target-invalid = Введите диапазон A1, например A1:C10.
+
+# #3198 - the snapshot is signed and verified by the server.
+sheet-ctrl-snap-signature = Подпись
+sheet-ctrl-snap-valid = Подпись действительна для текущей политики.
+sheet-ctrl-snap-invalid = Подпись не соответствует текущей политике.
+sheet-ctrl-snap-created = Снимок подписан сервером: {signature}
+sheet-ctrl-snap-unsaved = Сохраните книгу перед созданием снимка на сервере.
+sheet-ctrl-snap-offline = Сервер не ответил; требуется подпись сервера.
+sheet-ctrl-snap-create-error = Не удалось создать снимок: {code}
+sheet-ctrl-snap-verify-error = Не удалось проверить снимок: {code}
