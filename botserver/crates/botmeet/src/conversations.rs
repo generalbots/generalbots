@@ -47,7 +47,15 @@ pub async fn create_conversation(
             Json(serde_json::json!({ "error": "too many participants" })),
         ));
     }
-    match conversation_store::create_conversation(&pool, bot_id, &req, user.user_id).await {
+    match conversation_store::create_conversation(
+        &pool,
+        bot_id,
+        &req,
+        user.user_id,
+        user.organization_id.filter(|id| !id.is_nil()),
+    )
+    .await
+    {
         Ok(c) => Ok(Json(c)),
         Err(e) => Err(db_err(e)),
     }

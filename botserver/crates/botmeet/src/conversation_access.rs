@@ -213,8 +213,12 @@ pub async fn load_room_members(
 ) -> Result<Vec<RoomMember>, ConversationError> {
     let mut conn = pool.get().map_err(|e| log_pool_error(&e))?;
     let rows: Vec<RoomMemberRow> = sql_query(
-        "SELECT user_id, display_name, role FROM meet_conversation_members
-         WHERE conversation_id = $1 AND status = 'active' ORDER BY joined_at",
+        "SELECT m.user_id, m.display_name, m.role,
+                COALESCE(NULLIF(split_part(u.email, '@', 1), ''), NULLIF(u.username, ''))
+                    AS account_name
+         FROM meet_conversation_members m
+         LEFT JOIN users u ON u.id = m.user_id
+         WHERE m.conversation_id = $1 AND m.status = 'active' ORDER BY m.joined_at",
     )
     .bind::<DieselUuid, _>(conversation_id)
     .get_results(&mut conn)
@@ -224,9 +228,13 @@ pub async fn load_room_members(
         .into_iter()
         .map(|row| RoomMember {
             user_id: row.user_id,
+            // Mention resolution needs a human handle: the member row often
+            // stores no display name, and the account's username can be a
+            // UUID, so the e-mail local part is the useful fallback.
             name: row
                 .display_name
                 .filter(|name| !name.trim().is_empty())
+                .or_else(|| row.account_name.filter(|name| !name.trim().is_empty()))
                 .unwrap_or_else(|| row.user_id.to_string()),
             role: MemberRole::from_raw(&row.role),
         })
@@ -239,6 +247,8 @@ struct RoomMemberRow {
     user_id: Uuid,
     #[diesel(sql_type = Nullable<Text>)]
     display_name: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    account_name: Option<String>,
     #[diesel(sql_type = Text)]
     role: String,
 }

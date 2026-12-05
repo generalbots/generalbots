@@ -58,6 +58,7 @@ pub async fn create_conversation(
     bot_id: Uuid,
     req: &CreateConversationRequest,
     creator_id: Uuid,
+    caller_org: Option<Uuid>,
 ) -> Result<ConversationResponse> {
     if !participants_within_limit(req.participants.len()) {
         return Err(anyhow::anyhow!(
@@ -83,8 +84,8 @@ pub async fn create_conversation(
             (id, bot_id, name, description, conversation_type, is_private, created_by,
              org_id, branch_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7,
-            (SELECT org_id FROM bots WHERE id = $2),
-            (SELECT branch_id FROM bots WHERE id = $2))",
+            COALESCE($8, (SELECT org_id FROM bots WHERE id = $2)),
+            CASE WHEN $8 IS NULL THEN (SELECT branch_id FROM bots WHERE id = $2) ELSE NULL END)",
     )
     .bind::<DieselUuid, _>(conversation_id)
     .bind::<DieselUuid, _>(bot_id)
@@ -93,6 +94,7 @@ pub async fn create_conversation(
     .bind::<Text, _>(&conversation_type)
     .bind::<Bool, _>(is_private)
     .bind::<Nullable<DieselUuid>, _>(Some(creator_id))
+    .bind::<Nullable<DieselUuid>, _>(caller_org)
     .execute(&mut conn)?;
 
     // The creator is always a member, including the nil principal used by a
