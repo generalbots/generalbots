@@ -1,0 +1,41 @@
+# #3253 — Goals template library.
+# Keys used by botui/ui/suite/goals (gallery, apply and CRUD) and by the
+# New Objective template picker. One key per line; no placeholders.
+goals-templates = Шаблоны
+goals-templates-hint = Многоразовые заготовки целей для этого рабочего пространства.
+goals-template-crud-title = Библиотека шаблонов
+goals-template-new = Новый шаблон
+goals-template-edit = Изменить шаблон
+goals-template-delete = Удалить шаблон
+goals-template-delete-confirm = Удалить этот шаблон? Уже созданные цели останутся.
+goals-template-apply = Применить
+goals-template-apply-period = Применить к периоду
+goals-template-copy-confirm = Этот шаблон уже применён к этому периоду. Создать независимую копию?
+goals-template-name = Название
+goals-template-description = Описание
+goals-template-category = Категория
+goals-template-period-kind = Период
+goals-template-tags = Теги
+goals-template-tags-help = Через запятую
+goals-template-objective-title = Название цели
+goals-template-objective-description = Описание цели
+goals-template-key-results = Ключевые результаты
+goals-template-key-result-help = название | метрика | цель | вес | оценка
+goals-template-system = Системный
+goals-template-select = Начать с шаблона
+goals-template-none = Пустая цель
+goals-template-usage = Количество использований
+goals-template-empty = Шаблонов пока нет.
+goals-template-save = Сохранить шаблон
+goals-template-cancel = Отмена
+goals-template-saved = Шаблон сохранён.
+goals-template-deleted = Шаблон удалён.
+goals-template-applied = Шаблон применён.
+goals-template-invalid = Шаблон некорректен.
+goals-template-permission = Только создатель или администратор может изменить этот шаблон.
+goals-template-duplicate = Уже применён к этому периоду.
+goals-template-load-failed = Не удалось загрузить шаблоны.
+goals-template-kind-month = Ежемесячный
+goals-template-kind-quarter = Ежеквартальный
+goals-template-kind-half = Полугодовой
+goals-template-kind-annual = Годовой

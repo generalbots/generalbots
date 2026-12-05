@@ -1,0 +1,41 @@
+# #3253 — Goals template library.
+# Keys used by botui/ui/suite/goals (gallery, apply and CRUD) and by the
+# New Objective template picker. One key per line; no placeholders.
+goals-templates = Vorlagen
+goals-templates-hint = Wiederverwendbare Zielgerüste für diesen Arbeitsbereich.
+goals-template-crud-title = Vorlagenbibliothek
+goals-template-new = Neue Vorlage
+goals-template-edit = Vorlage bearbeiten
+goals-template-delete = Vorlage löschen
+goals-template-delete-confirm = Diese Vorlage löschen? Bereits erstellte Ziele bleiben erhalten.
+goals-template-apply = Anwenden
+goals-template-apply-period = Auf Zeitraum anwenden
+goals-template-copy-confirm = Diese Vorlage wurde bereits auf diesen Zeitraum angewendet. Eine unabhängige Kopie erstellen?
+goals-template-name = Name
+goals-template-description = Beschreibung
+goals-template-category = Kategorie
+goals-template-period-kind = Zeitraum
+goals-template-tags = Schlagwörter
+goals-template-tags-help = Kommagetrennt
+goals-template-objective-title = Zieltitel
+goals-template-objective-description = Zielbeschreibung
+goals-template-key-results = Schlüsselergebnisse
+goals-template-key-result-help = Titel | Metrik | Zielwert | Gewicht | Bewertung
+goals-template-system = System
+goals-template-select = Mit einer Vorlage beginnen
+goals-template-none = Leeres Ziel
+goals-template-usage = Nutzungszahl
+goals-template-empty = Noch keine Vorlagen.
+goals-template-save = Vorlage speichern
+goals-template-cancel = Abbrechen
+goals-template-saved = Vorlage gespeichert.
+goals-template-deleted = Vorlage gelöscht.
+goals-template-applied = Vorlage angewendet.
+goals-template-invalid = Die Vorlage ist ungültig.
+goals-template-permission = Nur der Ersteller oder ein Administrator kann diese Vorlage ändern.
+goals-template-duplicate = Bereits auf diesen Zeitraum angewendet.
+goals-template-load-failed = Vorlagen konnten nicht geladen werden.
+goals-template-kind-month = Monatlich
+goals-template-kind-quarter = Vierteljährlich
+goals-template-kind-half = Halbjährlich
+goals-template-kind-annual = Jährlich

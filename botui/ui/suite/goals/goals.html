@@ -2,6 +2,7 @@
 <link rel="stylesheet" href="/suite/goals/goals-objectives.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-runs.css?v=2" />
 <link rel="stylesheet" href="/suite/goals/goals-modal.css?v=1" />
+<link rel="stylesheet" href="/suite/goals/goals-templates.css?v=1" />
 <!-- =============================================================================
      GOALS APP - OKR (Objectives & Key Results) Management
      Respects Theme Manager - No hardcoded theme
@@ -95,6 +96,10 @@
                     </button>
                     <button class="view-btn" data-view="runs" onclick="switchGoalsView('runs')">
                         <span data-icon="bolt" aria-hidden="true"></span> Runs
+                    </button>
+                    <button class="view-btn" data-view="templates" onclick="switchGoalsView('templates')">
+                        <span data-icon="clipboard" aria-hidden="true"></span>
+                        <span data-i18n="goals-templates">Templates</span>
                     </button>
                 </div>
                 <button
@@ -212,6 +217,24 @@
                     <div class="loading-placeholder">Loading goal runs...</div>
                 </div>
             </div>
+            <!-- Templates View: reusable skeletons (#3253) -->
+            <div id="templates-view" class="view-container">
+                <div class="templates-toolbar">
+                    <div>
+                        <h2 data-i18n="goals-template-crud-title">Template library</h2>
+                        <p class="templates-hint" data-i18n="goals-templates-hint">
+                            Reusable objective skeletons for this workspace.
+                        </p>
+                    </div>
+                    <button class="btn-runs" type="button" onclick="createGoalTemplate()">
+                        <span data-icon="clipboard" aria-hidden="true"></span>
+                        <span data-i18n="goals-template-new">New template</span>
+                    </button>
+                </div>
+                <div id="goal-template-gallery" class="template-gallery" role="status" aria-live="polite">
+                    <div class="loading-placeholder" data-i18n="status-loading">Loading…</div>
+                </div>
+            </div>
         </div>
 
         <!-- Empty State -->
@@ -258,5 +281,6 @@
 <script src="/suite/goals/modules/05_crud.js?v=2"></script>
 <script src="/suite/goals/modules/06_boot.js?v=2"></script>
 <script src="/suite/goals/modules/07_links.js?v=1"></script>
+<script src="/suite/goals/modules/08_templates.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

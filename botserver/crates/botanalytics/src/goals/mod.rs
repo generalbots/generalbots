@@ -225,6 +225,13 @@ mod run_state;
 mod run_store;
 mod run_store_write;
 mod scoring;
+mod templates;
+mod templates_apply;
+mod templates_handlers;
+mod templates_plan;
+mod templates_seed;
+mod templates_store;
+mod templates_types;
 mod update_key_result;
 
 pub use activity::*;
@@ -257,6 +264,12 @@ pub use run_policy::*;
 pub use run_state::*;
 pub use run_store::*;
 pub use scoring::ScoringType;
+pub(crate) use templates::*;
+pub(crate) use templates_plan::*;
+pub use templates_apply::*;
+pub use templates_handlers::*;
+pub(crate) use templates_seed::*;
+pub use templates_types::*;
 pub use update_key_result::*;
 
 // #3248 — grading internals are crate visible, not part of the wire API.
@@ -304,3 +317,7 @@ mod run_state_ledger_tests;
 #[cfg(test)]
 #[path = "run_state_tests.rs"]
 mod run_state_tests;
+
+#[cfg(test)]
+#[path = "templates_tests.rs"]
+mod templates_tests;

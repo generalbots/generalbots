@@ -1,0 +1,41 @@
+# #3253 — Goals template library.
+# Keys used by botui/ui/suite/goals (gallery, apply and CRUD) and by the
+# New Objective template picker. One key per line; no placeholders.
+goals-templates = Modelli
+goals-templates-hint = Scheletri di obiettivi riutilizzabili per questo spazio di lavoro.
+goals-template-crud-title = Libreria dei modelli
+goals-template-new = Nuovo modello
+goals-template-edit = Modifica modello
+goals-template-delete = Elimina modello
+goals-template-delete-confirm = Eliminare questo modello? Gli obiettivi già creati restano.
+goals-template-apply = Applica
+goals-template-apply-period = Applica al periodo
+goals-template-copy-confirm = Questo modello è già stato applicato a questo periodo. Creare una copia indipendente?
+goals-template-name = Nome
+goals-template-description = Descrizione
+goals-template-category = Categoria
+goals-template-period-kind = Periodo
+goals-template-tags = Tag
+goals-template-tags-help = Separati da virgola
+goals-template-objective-title = Titolo dell'obiettivo
+goals-template-objective-description = Descrizione dell'obiettivo
+goals-template-key-results = Risultati chiave
+goals-template-key-result-help = titolo | metrica | obiettivo | peso | valutazione
+goals-template-system = Sistema
+goals-template-select = Inizia da un modello
+goals-template-none = Obiettivo vuoto
+goals-template-usage = Conteggio utilizzi
+goals-template-empty = Nessun modello disponibile.
+goals-template-save = Salva modello
+goals-template-cancel = Annulla
+goals-template-saved = Modello salvato.
+goals-template-deleted = Modello eliminato.
+goals-template-applied = Modello applicato.
+goals-template-invalid = Il modello non è valido.
+goals-template-permission = Solo il creatore o un amministratore può modificare questo modello.
+goals-template-duplicate = Già applicato a questo periodo.
+goals-template-load-failed = Impossibile caricare i modelli.
+goals-template-kind-month = Mensile
+goals-template-kind-quarter = Trimestrale
+goals-template-kind-half = Semestrale
+goals-template-kind-annual = Annuale

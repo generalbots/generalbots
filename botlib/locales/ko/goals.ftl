@@ -1,0 +1,41 @@
+# #3253 — Goals template library.
+# Keys used by botui/ui/suite/goals (gallery, apply and CRUD) and by the
+# New Objective template picker. One key per line; no placeholders.
+goals-templates = 템플릿
+goals-templates-hint = 이 작업 공간에서 재사용할 수 있는 목표 골격입니다.
+goals-template-crud-title = 템플릿 라이브러리
+goals-template-new = 새 템플릿
+goals-template-edit = 템플릿 편집
+goals-template-delete = 템플릿 삭제
+goals-template-delete-confirm = 이 템플릿을 삭제할까요? 이미 생성된 목표는 유지됩니다.
+goals-template-apply = 적용
+goals-template-apply-period = 기간에 적용
+goals-template-copy-confirm = 이 템플릿은 이미 이 기간에 적용되었습니다. 독립적인 사본을 만들까요?
+goals-template-name = 이름
+goals-template-description = 설명
+goals-template-category = 분류
+goals-template-period-kind = 기간
+goals-template-tags = 태그
+goals-template-tags-help = 쉼표로 구분
+goals-template-objective-title = 목표 제목
+goals-template-objective-description = 목표 설명
+goals-template-key-results = 핵심 결과
+goals-template-key-result-help = 제목 | 지표 | 목표값 | 가중치 | 평가 방식
+goals-template-system = 시스템
+goals-template-select = 템플릿에서 시작
+goals-template-none = 빈 목표
+goals-template-usage = 사용 횟수
+goals-template-empty = 아직 템플릿이 없습니다.
+goals-template-save = 템플릿 저장
+goals-template-cancel = 취소
+goals-template-saved = 템플릿을 저장했습니다.
+goals-template-deleted = 템플릿을 삭제했습니다.
+goals-template-applied = 템플릿을 적용했습니다.
+goals-template-invalid = 템플릿이 올바르지 않습니다.
+goals-template-permission = 이 템플릿은 작성자 또는 관리자만 변경할 수 있습니다.
+goals-template-duplicate = 이 기간에 이미 적용되었습니다.
+goals-template-load-failed = 템플릿을 불러오지 못했습니다.
+goals-template-kind-month = 월간
+goals-template-kind-quarter = 분기
+goals-template-kind-half = 반기
+goals-template-kind-annual = 연간

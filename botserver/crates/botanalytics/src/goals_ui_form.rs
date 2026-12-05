@@ -1,0 +1,112 @@
+//! The New Objective fragment (#2032, #3253).
+//!
+//! Split out of `goals_ui.rs` when the template picker was added: the fragment
+//! is the only part of the dashboard UI that writes, so it owns its own module
+//! and stays well under the file-size limit.
+
+use axum::{extract::State, response::Html};
+use chrono::{Datelike, Utc};
+use diesel::prelude::*;
+use std::sync::Arc;
+use uuid::Uuid;
+
+use crate::schema::users;
+use crate::{DbPool, GetDefaultBotFn};
+
+pub async fn new_objective_form(
+    State((pool, _)): State<(Arc<DbPool>, GetDefaultBotFn)>,
+) -> Html<String> {
+    let users_list = match tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().ok()?;
+        users::table
+            .select((users::id, users::username))
+            .order(users::username.asc())
+            .load::<(Uuid, String)>(&mut conn)
+            .ok()
+    })
+    .await
+    .ok()
+    .flatten()
+    {
+        Some(users) => users,
+        None => {
+            log::warn!("new objective form: unable to load users list");
+            Vec::new()
+        }
+    };
+
+    let owner_options: String = users_list
+        .iter()
+        .map(|(id, name)| format!(r#"<option value="{id}">{name}</option>"#))
+        .collect();
+
+    // #2032 — the period carries its year, so the form speaks the same
+    // canonical `q2-2026` the sidebar selector sends (the two used to be
+    // `Q2` vs `q2-2025` and could never match).
+    let year = Utc::now().year();
+
+    Html(format!(
+        r##"<div class="modal-header">
+<h3>New Objective</h3>
+<button class="btn-close" type="button" onclick="window.closeModal && window.closeModal()">&times;</button>
+</div>
+<form class="objective-form" hx-post="/api/goals/objectives" hx-swap="none"
+      hx-on::after-request="if(event.detail.successful){{window.closeModal&&window.closeModal();document.body.dispatchEvent(new Event('objectiveCreated'));}}">
+<div class="form-group">
+<label data-i18n="goals-template-select">Start from a template</label>
+<select id="goal-template-select" data-i18n-aria-label="goals-template-select">
+<option value="" data-i18n="goals-template-none">Blank objective</option>
+</select>
+</div>
+<div class="form-group">
+<label>Title</label>
+<input type="text" name="title" placeholder="What do you want to achieve?" required />
+</div>
+<div class="form-group">
+<label>Description</label>
+<textarea name="description" rows="3" placeholder="Describe the objective in detail"></textarea>
+</div>
+<div class="form-group">
+<label>Owner</label>
+<select name="owner_id">
+<option value="">Assign to me (default)</option>
+{owner_options}
+</select>
+</div>
+<div class="form-group">
+<label>Period</label>
+<select name="period" required>
+<option value="q1-{year}">Q1 {year}</option>
+<option value="q2-{year}">Q2 {year}</option>
+<option value="q3-{year}">Q3 {year}</option>
+<option value="q4-{year}">Q4 {year}</option>
+<option value="h1-{year}">H1 {year} (Half Year)</option>
+<option value="h2-{year}">H2 {year} (Half Year)</option>
+<option value="annual-{year}">Annual {year}</option>
+</select>
+</div>
+<div class="form-row">
+<div class="form-group">
+<label>Start Date</label>
+<input type="date" name="period_start" />
+</div>
+<div class="form-group">
+<label>End Date</label>
+<input type="date" name="period_end" />
+</div>
+</div>
+<div class="form-group">
+<label>Visibility</label>
+<select name="visibility">
+<option value="team">Team</option>
+<option value="organization">Organization</option>
+<option value="private">Private</option>
+</select>
+</div>
+<div class="form-actions">
+<button type="button" class="btn btn-secondary" onclick="window.closeModal && window.closeModal()">Cancel</button>
+<button type="submit" class="btn btn-primary">Create Objective</button>
+</div>
+</form>"##
+    ))
+}

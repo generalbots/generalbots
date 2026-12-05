@@ -1,4 +1,7 @@
 pub(crate) use crate::schema::{okr_checkins, okr_key_results, okr_objectives, okr_templates};
+// #3253 — `ScoringType` lives with the scoring rules; the template skeleton
+// carries it, so the type is re-exported here for the wire model.
+pub(crate) use crate::goals::ScoringType;
 pub(crate) use bigdecimal::{BigDecimal, ToPrimitive};
 pub(crate) use chrono::{DateTime, NaiveDate, Utc};
 pub(crate) use diesel::prelude::*;
@@ -74,7 +77,7 @@ pub struct CheckInRecord {
     pub branch_id: Uuid,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable)]
+#[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable)]
 #[diesel(table_name = okr_templates)]
 pub struct TemplateRecord {
     pub id: Uuid,
@@ -129,6 +132,19 @@ pub enum MetricType {
     Boolean,
 }
 
+/// #3253 — the period a template is meant to be applied to. The gallery uses
+/// it to derive a default period (`q4-2026`, `annual-2026`, …) when the caller
+/// does not name one, and the apply endpoint validates it like any other
+/// period label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PeriodKind {
+    Month,
+    Quarter,
+    Half,
+    Annual,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum KRStatus {
@@ -161,7 +177,7 @@ pub enum Confidence {
     High,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct GoalTemplate {
     pub id: Uuid,
     pub organization_id: Uuid,
@@ -172,19 +188,42 @@ pub struct GoalTemplate {
     pub key_result_templates: Vec<KeyResultTemplate>,
     pub is_system: bool,
     pub created_at: DateTime<Utc>,
+    /// #3253 — the skeleton's intended cadence, tags and bookkeeping. All of
+    /// them travel with the template so the gallery can preview an apply
+    /// without a second read.
+    pub period_kind: PeriodKind,
+    pub tags: Vec<String>,
+    pub usage_count: i32,
+    pub created_by: Option<Uuid>,
+    pub updated_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ObjectiveTemplate {
     pub title: String,
+    #[serde(default)]
     pub description: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+/// One key result in a template's skeleton. The first three fields are the
+/// original shape (still what `AI suggest` publishes); the rest were added for
+/// the template library (#3253) so an apply reproduces the full key result —
+/// start value, weight and scoring type — not just a title and a target.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct KeyResultTemplate {
     pub title: String,
     pub metric_type: MetricType,
     pub suggested_target: Option<f64>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub start_value: Option<f64>,
+    #[serde(default)]
+    pub unit: Option<String>,
+    #[serde(default)]
+    pub weight: Option<f32>,
+    #[serde(default)]
+    pub scoring_type: Option<ScoringType>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

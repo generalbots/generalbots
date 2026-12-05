@@ -5,14 +5,15 @@ use axum::{
     Router,
 };
 use bigdecimal::ToPrimitive;
-use chrono::{DateTime, Datelike, Utc};
+use chrono::{DateTime, Utc};
 use diesel::pg::Pg;
 use diesel::prelude::*;
 use serde::Deserialize;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::schema::{okr_checkins, okr_objectives, users};
+use crate::goals_ui_form::new_objective_form;
+use crate::schema::{okr_checkins, okr_objectives};
 use crate::{DbPool, GetDefaultBotFn};
 
 /// #3249 — the dashboard fragments read the live set only: an archived
@@ -72,7 +73,16 @@ pub async fn objectives_list(
                 okr_objectives::visibility,
                 okr_objectives::created_at,
             ))
-            .load::<(Uuid, String, Option<String>, String, String, bigdecimal::BigDecimal, String, DateTime<Utc>)>(&mut conn)
+            .load::<(
+                Uuid,
+                String,
+                Option<String>,
+                String,
+                String,
+                bigdecimal::BigDecimal,
+                String,
+                DateTime<Utc>,
+            )>(&mut conn)
             .ok()
     })
     .await
@@ -131,7 +141,8 @@ pub async fn objectives_list(
 <button class="btn btn-primary" hx-get="/api/ui/goals/new-objective" hx-target="#modal-content">
 Create Objective
 </button>
-</div>"##.to_string(),
+</div>"##
+                .to_string(),
         ),
     }
 }
@@ -286,96 +297,6 @@ pub async fn dashboard_stats(
     }
 }
 
-pub async fn new_objective_form(
-    State((pool, _)): State<(Arc<DbPool>, GetDefaultBotFn)>,
-) -> Html<String> {
-    let users_list = match tokio::task::spawn_blocking(move || {
-        let mut conn = pool.get().ok()?;
-        users::table
-            .select((users::id, users::username))
-            .order(users::username.asc())
-            .load::<(Uuid, String)>(&mut conn)
-            .ok()
-    })
-    .await
-    .ok()
-    .flatten()
-    {
-        Some(users) => users,
-        None => {
-            log::warn!("new objective form: unable to load users list");
-            Vec::new()
-        }
-    };
-
-    let owner_options: String = users_list
-        .iter()
-        .map(|(id, name)| format!(r#"<option value="{id}">{name}</option>"#))
-        .collect();
-
-    // #2032 — the period carries its year, so the form speaks the same
-    // canonical `q2-2026` the sidebar selector sends (the two used to be
-    // `Q2` vs `q2-2025` and could never match).
-    let year = Utc::now().year();
-
-    Html(format!(r##"<div class="modal-header">
-<h3>New Objective</h3>
-<button class="btn-close" type="button" onclick="window.closeModal && window.closeModal()">&times;</button>
-</div>
-<form class="objective-form" hx-post="/api/goals/objectives" hx-swap="none"
-      hx-on::after-request="if(event.detail.successful){{window.closeModal&&window.closeModal();document.body.dispatchEvent(new Event('objectiveCreated'));}}">
-<div class="form-group">
-<label>Title</label>
-<input type="text" name="title" placeholder="What do you want to achieve?" required />
-</div>
-<div class="form-group">
-<label>Description</label>
-<textarea name="description" rows="3" placeholder="Describe the objective in detail"></textarea>
-</div>
-<div class="form-group">
-<label>Owner</label>
-<select name="owner_id">
-<option value="">Assign to me (default)</option>
-{owner_options}
-</select>
-</div>
-<div class="form-group">
-<label>Period</label>
-<select name="period" required>
-<option value="q1-{year}">Q1 {year}</option>
-<option value="q2-{year}">Q2 {year}</option>
-<option value="q3-{year}">Q3 {year}</option>
-<option value="q4-{year}">Q4 {year}</option>
-<option value="h1-{year}">H1 {year} (Half Year)</option>
-<option value="h2-{year}">H2 {year} (Half Year)</option>
-<option value="annual-{year}">Annual {year}</option>
-</select>
-</div>
-<div class="form-row">
-<div class="form-group">
-<label>Start Date</label>
-<input type="date" name="period_start" />
-</div>
-<div class="form-group">
-<label>End Date</label>
-<input type="date" name="period_end" />
-</div>
-</div>
-<div class="form-group">
-<label>Visibility</label>
-<select name="visibility">
-<option value="team">Team</option>
-<option value="organization">Organization</option>
-<option value="private">Private</option>
-</select>
-</div>
-<div class="form-actions">
-<button type="button" class="btn btn-secondary" onclick="window.closeModal && window.closeModal()">Cancel</button>
-<button type="submit" class="btn btn-primary">Create Objective</button>
-</div>
-</form>"##))
-}
-
 pub async fn recent_checkins(
     State((pool, get_default_bot)): State<(Arc<DbPool>, GetDefaultBotFn)>,
 ) -> Html<String> {
@@ -394,7 +315,13 @@ pub async fn recent_checkins(
                 okr_checkins::confidence,
                 okr_checkins::created_at,
             ))
-            .load::<(Uuid, bigdecimal::BigDecimal, Option<String>, Option<String>, DateTime<Utc>)>(&mut conn)
+            .load::<(
+                Uuid,
+                bigdecimal::BigDecimal,
+                Option<String>,
+                Option<String>,
+                DateTime<Utc>,
+            )>(&mut conn)
             .ok()
     })
     .await
@@ -439,7 +366,10 @@ pub fn configure_goals_ui_routes() -> Router<(Arc<DbPool>, GetDefaultBotFn)> {
     Router::new()
         .route("/api/ui/goals/objectives", get(objectives_list))
         .route("/api/ui/goals/objectives/count", get(objectives_count))
-        .route("/api/ui/goals/objectives/active", get(active_objectives_count))
+        .route(
+            "/api/ui/goals/objectives/active",
+            get(active_objectives_count),
+        )
         .route("/api/ui/goals/objectives/at-risk", get(at_risk_count))
         .route("/api/ui/goals/dashboard", get(dashboard_stats))
         .route("/api/ui/goals/progress", get(average_progress))

@@ -1,0 +1,41 @@
+# #3253 — Goals template library.
+# Keys used by botui/ui/suite/goals (gallery, apply and CRUD) and by the
+# New Objective template picker. One key per line; no placeholders.
+goals-templates = 模板
+goals-templates-hint = 可在此工作区重复使用的目标骨架。
+goals-template-crud-title = 模板库
+goals-template-new = 新建模板
+goals-template-edit = 编辑模板
+goals-template-delete = 删除模板
+goals-template-delete-confirm = 删除此模板？已创建的目标会保留。
+goals-template-apply = 应用
+goals-template-apply-period = 应用到周期
+goals-template-copy-confirm = 此模板已应用到该周期。是否创建独立副本？
+goals-template-name = 名称
+goals-template-description = 描述
+goals-template-category = 类别
+goals-template-period-kind = 周期
+goals-template-tags = 标签
+goals-template-tags-help = 逗号分隔
+goals-template-objective-title = 目标标题
+goals-template-objective-description = 目标描述
+goals-template-key-results = 关键结果
+goals-template-key-result-help = 标题 | 指标 | 目标值 | 权重 | 评分方式
+goals-template-system = 系统
+goals-template-select = 从模板开始
+goals-template-none = 空白目标
+goals-template-usage = 使用次数
+goals-template-empty = 还没有模板。
+goals-template-save = 保存模板
+goals-template-cancel = 取消
+goals-template-saved = 模板已保存。
+goals-template-deleted = 模板已删除。
+goals-template-applied = 模板已应用。
+goals-template-invalid = 模板无效。
+goals-template-permission = 只有创建者或管理员可以更改此模板。
+goals-template-duplicate = 已应用到该周期。
+goals-template-load-failed = 无法加载模板。
+goals-template-kind-month = 每月
+goals-template-kind-quarter = 每季度
+goals-template-kind-half = 每半年
+goals-template-kind-annual = 每年

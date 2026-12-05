@@ -1,0 +1,41 @@
+# #3253 — Goals template library.
+# Keys used by botui/ui/suite/goals (gallery, apply and CRUD) and by the
+# New Objective template picker. One key per line; no placeholders.
+goals-templates = テンプレート
+goals-templates-hint = このワークスペースで再利用できる目標のひな形です。
+goals-template-crud-title = テンプレートライブラリ
+goals-template-new = 新しいテンプレート
+goals-template-edit = テンプレートを編集
+goals-template-delete = テンプレートを削除
+goals-template-delete-confirm = このテンプレートを削除しますか？作成済みの目標は残ります。
+goals-template-apply = 適用
+goals-template-apply-period = 期間に適用
+goals-template-copy-confirm = このテンプレートはこの期間に適用済みです。独立したコピーを作成しますか？
+goals-template-name = 名前
+goals-template-description = 説明
+goals-template-category = カテゴリ
+goals-template-period-kind = 期間
+goals-template-tags = タグ
+goals-template-tags-help = カンマ区切り
+goals-template-objective-title = 目標のタイトル
+goals-template-objective-description = 目標の説明
+goals-template-key-results = 主要な結果
+goals-template-key-result-help = タイトル | 指標 | 目標値 | 重み | 評価方法
+goals-template-system = システム
+goals-template-select = テンプレートから開始
+goals-template-none = 空の目標
+goals-template-usage = 使用回数
+goals-template-empty = テンプレートはまだありません。
+goals-template-save = テンプレートを保存
+goals-template-cancel = キャンセル
+goals-template-saved = テンプレートを保存しました。
+goals-template-deleted = テンプレートを削除しました。
+goals-template-applied = テンプレートを適用しました。
+goals-template-invalid = テンプレートが無効です。
+goals-template-permission = このテンプレートを変更できるのは作成者または管理者だけです。
+goals-template-duplicate = この期間には適用済みです。
+goals-template-load-failed = テンプレートを読み込めませんでした。
+goals-template-kind-month = 月次
+goals-template-kind-quarter = 四半期
+goals-template-kind-half = 半期
+goals-template-kind-annual = 年次

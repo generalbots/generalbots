@@ -13,76 +13,26 @@ pub async fn ai_suggest(
                 title: "Increase NPS score".to_string(),
                 metric_type: MetricType::Number,
                 suggested_target: Some(50.0),
+                description: None,
+                start_value: None,
+                unit: None,
+                weight: None,
+                scoring_type: None,
             },
             KeyResultTemplate {
                 title: "Reduce support ticket resolution time".to_string(),
                 metric_type: MetricType::Number,
                 suggested_target: Some(24.0),
+                description: None,
+                start_value: None,
+                unit: None,
+                weight: None,
+                scoring_type: None,
             },
         ],
         rationale: "Customer satisfaction directly impacts retention and growth".to_string(),
     }];
     Ok(Json(suggestions))
-}
-pub async fn list_templates(
-    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
-) -> Result<Json<Vec<GoalTemplate>>, GoalsError> {
-    let (pool, get_bot_context) = state;
-    let (org_id, _bot_id) = get_bot_context();
-
-    let result = tokio::task::spawn_blocking(move || {
-        let mut conn = pool
-            .get()
-            .map_err(|e| GoalsError::Database(e.to_string()))?;
-
-        okr_templates::table
-            .filter(
-                okr_templates::org_id
-                    .eq(org_id)
-                    .or(okr_templates::is_system.eq(true)),
-            )
-            .order(okr_templates::name.asc())
-            .load::<TemplateRecord>(&mut conn)
-            .map_err(|e| GoalsError::Database(e.to_string()))
-    })
-    .await
-    .map_err(|e| GoalsError::Database(e.to_string()))??;
-
-    let templates: Vec<GoalTemplate> = result
-        .into_iter()
-        .map(|t| {
-            let objective_template: ObjectiveTemplate =
-                serde_json::from_value(t.objective_template).unwrap_or(ObjectiveTemplate {
-                    title: String::new(),
-                    description: String::new(),
-                });
-            let key_result_templates: Vec<KeyResultTemplate> =
-                match serde_json::from_value(t.key_result_templates) {
-                    Ok(templates) => templates,
-                    Err(error) => {
-                        log::warn!(
-                            "template {} has invalid key_result_templates: {error}",
-                            t.id
-                        );
-                        Vec::new()
-                    }
-                };
-
-            GoalTemplate {
-                id: t.id,
-                organization_id: t.org_id,
-                name: t.name,
-                description: t.description,
-                category: t.category,
-                objective_template,
-                key_result_templates,
-                is_system: t.is_system,
-                created_at: t.created_at,
-            }
-        })
-        .collect();
-
-    Ok(Json(templates))
 }
 pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
     Router::new()
@@ -168,7 +118,17 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         .route("/api/goals/alerts/evaluate", post(evaluate_goal_alerts))
         .route("/api/goals/digest", get(goals_digest))
         .route("/api/goals/alignment", get(get_alignment))
-        .route("/api/goals/templates", get(list_templates))
+        // #3253 — the template library: list/create in one collection route,
+        // edit/delete on the row, and apply copies the skeleton into a period.
+        .route(
+            "/api/goals/templates",
+            get(list_templates).post(create_template),
+        )
+        .route(
+            "/api/goals/templates/:id",
+            axum::routing::put(update_template).delete(delete_template),
+        )
+        .route("/api/goals/templates/:id/apply", post(apply_template))
         .route("/api/goals/ai/suggest", post(ai_suggest))
         // #3214 — CSV/JSON import with a dry-run report, idempotent upsert by
         // source key, and an undo token that deletes only what the batch made.

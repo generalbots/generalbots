@@ -1,0 +1,41 @@
+# #3253 — Goals template library.
+# Keys used by botui/ui/suite/goals (gallery, apply and CRUD) and by the
+# New Objective template picker. One key per line; no placeholders.
+goals-templates = Plantillas
+goals-templates-hint = Esqueletos de objetivos reutilizables en este espacio de trabajo.
+goals-template-crud-title = Biblioteca de plantillas
+goals-template-new = Nueva plantilla
+goals-template-edit = Editar plantilla
+goals-template-delete = Eliminar plantilla
+goals-template-delete-confirm = ¿Eliminar esta plantilla? Los objetivos ya creados a partir de ella permanecen.
+goals-template-apply = Aplicar
+goals-template-apply-period = Aplicar al período
+goals-template-copy-confirm = Esta plantilla ya se aplicó a este período. ¿Crear una copia independiente?
+goals-template-name = Nombre
+goals-template-description = Descripción
+goals-template-category = Categoría
+goals-template-period-kind = Período
+goals-template-tags = Etiquetas
+goals-template-tags-help = Separadas por comas
+goals-template-objective-title = Título del objetivo
+goals-template-objective-description = Descripción del objetivo
+goals-template-key-results = Resultados clave
+goals-template-key-result-help = título | métrica | meta | peso | puntuación
+goals-template-system = Sistema
+goals-template-select = Comenzar desde una plantilla
+goals-template-none = Objetivo en blanco
+goals-template-usage = Recuento de uso
+goals-template-empty = Aún no hay plantillas.
+goals-template-save = Guardar plantilla
+goals-template-cancel = Cancelar
+goals-template-saved = Plantilla guardada.
+goals-template-deleted = Plantilla eliminada.
+goals-template-applied = Plantilla aplicada.
+goals-template-invalid = La plantilla no es válida.
+goals-template-permission = Solo el creador o un administrador puede cambiar esta plantilla.
+goals-template-duplicate = Ya aplicada a este período.
+goals-template-load-failed = No se pudieron cargar las plantillas.
+goals-template-kind-month = Mensual
+goals-template-kind-quarter = Trimestral
+goals-template-kind-half = Semestral
+goals-template-kind-annual = Anual

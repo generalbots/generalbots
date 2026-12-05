@@ -24,6 +24,9 @@ pub mod goals;
 pub mod goals_ui;
 
 #[cfg(feature = "goals")]
+pub mod goals_ui_form;
+
+#[cfg(feature = "goals")]
 pub mod goals_types;
 
 use std::sync::Arc;

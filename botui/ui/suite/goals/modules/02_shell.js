@@ -10,6 +10,7 @@
   const loadGoalRuns = (...args) => app.loadGoalRuns(...args);
   const startRunsPolling = (...args) => app.startRunsPolling(...args);
   const stopRunsPolling = (...args) => app.stopRunsPolling(...args);
+  const loadTemplates = (...args) => app.loadTemplates(...args);
 
   function init() {
     loadObjectives();
@@ -62,6 +63,11 @@
       startRunsPolling();
     } else {
       stopRunsPolling();
+    }
+
+    // #3253 — the gallery is rendered client-side from the JSON API.
+    if (view === "templates") {
+      loadTemplates();
     }
   }
 

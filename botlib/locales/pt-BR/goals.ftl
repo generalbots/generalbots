@@ -1,0 +1,41 @@
+# #3253 — Goals template library.
+# Keys used by botui/ui/suite/goals (gallery, apply and CRUD) and by the
+# New Objective template picker. One key per line; no placeholders.
+goals-templates = Modelos
+goals-templates-hint = Esqueletos de objetivos reutilizáveis neste espaço de trabalho.
+goals-template-crud-title = Biblioteca de modelos
+goals-template-new = Novo modelo
+goals-template-edit = Editar modelo
+goals-template-delete = Excluir modelo
+goals-template-delete-confirm = Excluir este modelo? Os objetivos já criados a partir dele permanecem.
+goals-template-apply = Aplicar
+goals-template-apply-period = Aplicar ao período
+goals-template-copy-confirm = Este modelo já foi aplicado a este período. Criar uma cópia independente?
+goals-template-name = Nome
+goals-template-description = Descrição
+goals-template-category = Categoria
+goals-template-period-kind = Período
+goals-template-tags = Etiquetas
+goals-template-tags-help = Separadas por vírgula
+goals-template-objective-title = Título do objetivo
+goals-template-objective-description = Descrição do objetivo
+goals-template-key-results = Resultados-chave
+goals-template-key-result-help = título | métrica | meta | peso | pontuação
+goals-template-system = Sistema
+goals-template-select = Começar a partir de um modelo
+goals-template-none = Objetivo em branco
+goals-template-usage = Contagem de uso
+goals-template-empty = Ainda não há modelos.
+goals-template-save = Salvar modelo
+goals-template-cancel = Cancelar
+goals-template-saved = Modelo salvo.
+goals-template-deleted = Modelo excluído.
+goals-template-applied = Modelo aplicado.
+goals-template-invalid = O modelo não é válido.
+goals-template-permission = Somente o criador ou um administrador pode alterar este modelo.
+goals-template-duplicate = Já aplicado a este período.
+goals-template-load-failed = Não foi possível carregar os modelos.
+goals-template-kind-month = Mensal
+goals-template-kind-quarter = Trimestral
+goals-template-kind-half = Semestral
+goals-template-kind-annual = Anual

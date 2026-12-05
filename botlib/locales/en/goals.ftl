@@ -1,0 +1,41 @@
+# #3253 — Goals template library.
+# Keys used by botui/ui/suite/goals (gallery, apply and CRUD) and by the
+# New Objective template picker. One key per line; no placeholders.
+goals-templates = Templates
+goals-templates-hint = Reusable objective skeletons for this workspace.
+goals-template-crud-title = Template library
+goals-template-new = New template
+goals-template-edit = Edit template
+goals-template-delete = Delete template
+goals-template-delete-confirm = Delete this template? Objectives already created from it stay.
+goals-template-apply = Apply
+goals-template-apply-period = Apply to period
+goals-template-copy-confirm = This template was already applied to this period. Create an independent copy?
+goals-template-name = Name
+goals-template-description = Description
+goals-template-category = Category
+goals-template-period-kind = Period
+goals-template-tags = Tags
+goals-template-tags-help = Comma separated
+goals-template-objective-title = Objective title
+goals-template-objective-description = Objective description
+goals-template-key-results = Key results
+goals-template-key-result-help = title | metric | target | weight | scoring
+goals-template-system = System
+goals-template-select = Start from a template
+goals-template-none = Blank objective
+goals-template-usage = Usage count
+goals-template-empty = No templates yet.
+goals-template-save = Save template
+goals-template-cancel = Cancel
+goals-template-saved = Template saved.
+goals-template-deleted = Template deleted.
+goals-template-applied = Template applied.
+goals-template-invalid = The template is not valid.
+goals-template-permission = Only the creator or an admin can change this template.
+goals-template-duplicate = Already applied to this period.
+goals-template-load-failed = Templates could not be loaded.
+goals-template-kind-month = Monthly
+goals-template-kind-quarter = Quarterly
+goals-template-kind-half = Half-yearly
+goals-template-kind-annual = Annual
