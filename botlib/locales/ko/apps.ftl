@@ -1320,3 +1320,18 @@ links-related-title = 관련
 links-related-empty = 아직 연결된 항목이 없습니다.
 links-related-items = 개의 관련 레코드
 links-open-failed = 링크를 열 수 없습니다.
+
+# #3218 — suite-wide goal picker: attach an activity to an objective.
+goals-link-add = 목표에 연결
+goals-link-picker-label = 목표 검색
+goals-link-placeholder = 목표 검색…
+goals-link-empty = 아직 목표가 없습니다.
+goals-link-empty-action = 목표 만들기
+goals-link-empty-search = 검색과 일치하는 목표가 없습니다.
+goals-link-detach = 목표 연결 해제
+goals-link-load-failed = 현재 목표를 사용할 수 없습니다.
+goals-link-saved = 목표가 연결되었습니다.
+goals-link-removed = 목표 연결이 해제되었습니다.
+goals-link-attach-failed = 목표를 연결할 수 없습니다.
+goals-link-detach-failed = 목표 연결을 해제할 수 없습니다.
+chat-link-goal = 목표에 연결

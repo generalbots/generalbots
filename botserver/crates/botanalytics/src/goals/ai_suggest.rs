@@ -101,6 +101,15 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         )
         // #3221 — audit trail and collaboration.
         .route("/api/goals/activity", get(list_activity))
+        // #3218 — one goal picker for every suite activity: the link is an
+        // `entity_links` row (source = activity, target = goal), so the
+        // Related panel and the picker render the same record.
+        .route(
+            "/api/goals/links",
+            get(list_goal_links)
+                .post(create_goal_link)
+                .delete(delete_goal_link),
+        )
         .route("/api/goals/comments", get(list_comments).post(create_comment))
         .route("/api/goals/comments/:id", delete(delete_comment))
         .route("/api/goals/dashboard", get(get_dashboard))

@@ -1320,3 +1320,18 @@ links-related-title = Связано
 links-related-empty = Пока ничего не связано.
 links-related-items = связанных записей
 links-open-failed = Не удалось открыть ссылку.
+
+# #3218 — suite-wide goal picker: attach an activity to an objective.
+goals-link-add = Связать с целью
+goals-link-picker-label = Поиск целей
+goals-link-placeholder = Поиск целей…
+goals-link-empty = Целей пока нет.
+goals-link-empty-action = Создать цель
+goals-link-empty-search = Нет целей, соответствующих запросу.
+goals-link-detach = Отвязать цель
+goals-link-load-failed = Цели сейчас недоступны.
+goals-link-saved = Цель привязана.
+goals-link-removed = Цель отвязана.
+goals-link-attach-failed = Не удалось привязать цель.
+goals-link-detach-failed = Не удалось отвязать цель.
+chat-link-goal = Связать с целью

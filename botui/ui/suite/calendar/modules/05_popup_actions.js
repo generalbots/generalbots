@@ -213,6 +213,10 @@
             var result = baseShow(e, id);
             applyCalendarName(id);
             renderAttendees(id);
+            // #3218 — the shared goal picker mounts on the opened event.
+            document.dispatchEvent(new CustomEvent("calendar:event-opened", {
+                detail: { id: id }
+            }));
             if (window.CalendarRsvp) {
                 window.CalendarRsvp.loadCalendars().then(function () {
                     if (currentId === id) applyCalendarName(id);

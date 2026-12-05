@@ -1,0 +1,248 @@
+//! The real work a goal run performs (#3223).
+//!
+//! A real run either executes a program from the bot's git-owned
+//! `.gbdialog` (`program_ref = tool:<name>`) or resolves the key result's
+//! metric source (#3216). Both paths report a [`WorkOutcome`]; the engine in
+//! `botanalytics::goals::run_state` decides what to persist.
+//!
+//! The program runs through the same `ScriptService` a chat tool uses, so a
+//! goal program is ordinary BASIC (keywords, Drive, mail, sheets) with the run
+//! and key result injected as variables. Its return value is the number the
+//! checkpoint may record: `42`, `{"value": 42}` or a fenced JSON block.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use botanalytics::goals::{
+    resolve_metric_source_value, ProgramRef, RunWork, WorkOutcome, REASON_PROGRAM_FAILED,
+};
+use botcore::shared::state::AppState;
+use diesel::prelude::*;
+use diesel::sql_types::{Nullable, Text, Uuid as SqlUuid};
+use uuid::Uuid;
+
+/// Machine code when the run's key result is gone or has no scope.
+const REASON_CONTEXT_MISSING: &str = "program_context_missing";
+/// Machine code when the referenced `.gbdialog` program does not exist.
+const REASON_PROGRAM_NOT_FOUND: &str = "program_not_found";
+/// Machine code when the bot row behind the run is gone.
+const REASON_BOT_MISSING: &str = "bot_missing";
+
+pub(super) struct BotRunWork {
+    state: Arc<AppState>,
+    run_id: String,
+}
+
+impl BotRunWork {
+    pub(super) fn new(state: Arc<AppState>, run_id: String) -> Self {
+        Self { state, run_id }
+    }
+
+    async fn context(&self) -> Option<ProgramContext> {
+        let pool = self.state.conn.clone();
+        let run_id = self.run_id.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut conn = pool.get().ok()?;
+            load_context(&mut conn, &run_id)
+        })
+        .await
+        .ok()
+        .flatten()
+    }
+}
+
+#[async_trait]
+impl RunWork for BotRunWork {
+    async fn execute_program(&self, program: &ProgramRef) -> WorkOutcome {
+        let Some(context) = self.context().await else {
+            return WorkOutcome::failure(REASON_CONTEXT_MISSING, String::new());
+        };
+        let Some(ref bot_name) = context.bot_name else {
+            return WorkOutcome::failure(REASON_BOT_MISSING, String::new());
+        };
+        let source = match read_program(bot_name, &program.name).await {
+            Some(source) => source,
+            None => return WorkOutcome::failure(REASON_PROGRAM_NOT_FOUND, String::new()),
+        };
+        run_program(self.state.clone(), context, source).await
+    }
+
+    async fn resolve_metric_source(&self) -> WorkOutcome {
+        let Some(context) = self.context().await else {
+            return WorkOutcome::failure(REASON_CONTEXT_MISSING, String::new());
+        };
+        let (Some(org), Some(branch), Some(key_result)) =
+            (context.org_id, context.branch_id, context.key_result_id)
+        else {
+            return WorkOutcome::failure(REASON_CONTEXT_MISSING, String::new());
+        };
+        let pool = self.state.conn.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            let mut conn = pool.get().map_err(|error| error.to_string())?;
+            resolve_metric_source_value(&mut conn, org, branch, key_result)
+        })
+        .await;
+        match result {
+            Ok(Ok(value)) => WorkOutcome::success(format!("metric source value: {value}"), Some(value)),
+            Ok(Err(code)) => WorkOutcome::failure(&code, String::new()),
+            Err(error) => WorkOutcome::failure(
+                REASON_PROGRAM_FAILED,
+                sanitized(&format!("metric source task failed: {error}")),
+            ),
+        }
+    }
+}
+
+/// Run metadata the program reads as variables.
+#[derive(Debug, Clone)]
+struct ProgramContext {
+    bot_id: Uuid,
+    bot_name: Option<String>,
+    user_id: Uuid,
+    org_id: Option<Uuid>,
+    branch_id: Option<Uuid>,
+    key_result_id: Option<Uuid>,
+    objective_id: Uuid,
+}
+
+#[derive(Debug, QueryableByName)]
+struct ContextRow {
+    #[diesel(sql_type = SqlUuid)]
+    objective_id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    user_id: Uuid,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    key_result_id: Option<Uuid>,
+    #[diesel(sql_type = SqlUuid)]
+    bot_id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    org_id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    branch_id: Uuid,
+}
+
+fn load_context(conn: &mut PgConnection, run_id: &str) -> Option<ProgramContext> {
+    let row = diesel::sql_query(
+        "SELECT r.objective_id, r.user_id, r.key_result_id, \
+                k.bot_id, k.org_id, k.branch_id \
+           FROM goal_runs r JOIN okr_key_results k ON k.id = r.key_result_id \
+          WHERE r.id = $1::uuid",
+    )
+    .bind::<Text, _>(run_id)
+    .get_result::<ContextRow>(conn)
+    .optional()
+    .ok()
+    .flatten()?;
+    let bot_name = bot_name_for(conn, row.bot_id);
+    Some(ProgramContext {
+        bot_id: row.bot_id,
+        bot_name,
+        user_id: row.user_id,
+        org_id: Some(row.org_id),
+        branch_id: Some(row.branch_id),
+        key_result_id: row.key_result_id,
+        objective_id: row.objective_id,
+    })
+}
+
+fn bot_name_for(conn: &mut PgConnection, bot_id: Uuid) -> Option<String> {
+    #[derive(Debug, QueryableByName)]
+    struct NameRow {
+        #[diesel(sql_type = Text)]
+        bot_name: String,
+    }
+    diesel::sql_query("SELECT name::text AS bot_name FROM bots WHERE id = $1")
+        .bind::<SqlUuid, _>(bot_id)
+        .get_result::<NameRow>(conn)
+        .optional()
+        .ok()
+        .flatten()
+        .map(|row| row.bot_name)
+}
+
+/// Reads the compiled tool, falling back to the `.bas` source while the
+/// DriveMonitor has not compiled it yet (same order as the event dispatcher).
+async fn read_program(bot_name: &str, tool: &str) -> Option<String> {
+    let relative = format!("{bot_name}.gborg/{bot_name}.gbai/{bot_name}.gbdialog/{tool}.ast");
+    if !crate::core::bot::ws::handler::verify_path_within_workdir(&relative) {
+        log::error!("goal run program path rejected: {relative}");
+        return None;
+    }
+    let work = botcore::shared::utils::get_work_path();
+    let ast = std::path::Path::new(&work).join(&relative);
+    if let Ok(source) = tokio::fs::read_to_string(&ast).await {
+        if !source.trim().is_empty() {
+            return Some(source);
+        }
+    }
+    match tokio::fs::read_to_string(ast.with_extension("bas")).await {
+        Ok(source) => Some(source),
+        Err(error) => {
+            log::warn!("goal run program {bot_name}/{tool} is not available: {error}");
+            None
+        }
+    }
+}
+
+async fn run_program(
+    state: Arc<AppState>,
+    context: ProgramContext,
+    source: String,
+) -> WorkOutcome {
+    let session = botlib::models::UserSession {
+        id: Uuid::new_v4(),
+        user_id: context.user_id,
+        branch_id: context.branch_id.unwrap_or_else(Uuid::nil),
+        bot_id: context.bot_id,
+        org_id: context.org_id,
+        title: "goal run".to_string(),
+        context_data: serde_json::json!({
+            "goal_run": context.objective_id.to_string(),
+        }),
+        current_tool: None,
+        created_at: chrono::Utc::now(),
+        updated_at: chrono::Utc::now(),
+        locked: false,
+        lock_pin_hash: None,
+    };
+    let variables = program_variables(&context);
+    let state_for_script = state.clone();
+    let bot_id = context.bot_id;
+    let outcome = tokio::task::spawn_blocking(move || {
+        let mut service = crate::basic::ScriptService::new(state_for_script.clone(), session);
+        service.load_bot_config_params(&state_for_script, bot_id);
+        for (name, value) in variables {
+            if let Err(error) = service.set_variable(&name, &value) {
+                log::warn!("goal run variable {name} not injected: {error}");
+            }
+        }
+        service.run(&source).map(|value| value.to_string())
+    })
+    .await;
+    match outcome {
+        Ok(Ok(output)) => WorkOutcome::success(output, None),
+        Ok(Err(error)) => WorkOutcome::failure(REASON_PROGRAM_FAILED, sanitized(&error.to_string())),
+        Err(error) => WorkOutcome::failure(
+            REASON_PROGRAM_FAILED,
+            sanitized(&format!("program task failed: {error}")),
+        ),
+    }
+}
+
+fn program_variables(context: &ProgramContext) -> Vec<(String, String)> {
+    let mut variables = vec![
+        ("goal_objective_id".to_string(), context.objective_id.to_string()),
+        ("goal_bot_id".to_string(), context.bot_id.to_string()),
+    ];
+    if let Some(key_result) = context.key_result_id {
+        variables.push(("goal_key_result_id".to_string(), key_result.to_string()));
+    }
+    variables
+}
+
+/// Logs the real error and keeps only the generic message in the run record:
+/// a program error may carry a host path or a connection string.
+fn sanitized(error: &str) -> String {
+    botsecurity_core::error_sanitizer::log_and_sanitize_str(error, "goal_runs::program", None)
+        .message
+}

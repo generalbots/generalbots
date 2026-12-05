@@ -53,6 +53,7 @@ pub async fn create_check_in(
         note: req.note.clone(),
         confidence: req.confidence.as_ref().map(|c| c.to_str().to_string()),
         blockers: req.blockers.clone(),
+        source: "manual".to_string(),
         created_at: now,
         branch_id,
     };

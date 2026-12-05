@@ -13,6 +13,7 @@ goals = []
 llm = []
 
 [dependencies]
+async-trait = { workspace = true }
 botlog = { workspace = true }
 botsecurity-auth = { workspace = true }
 botsecurity-core = { workspace = true }
@@ -32,6 +33,9 @@ serde_urlencoded = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
 uuid = { workspace = true, features = ["serde", "v4"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros", "test-util"] }
 
 [lints]
 workspace = true

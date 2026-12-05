@@ -1320,3 +1320,18 @@ links-related-title = Related
 links-related-empty = Nothing linked yet.
 links-related-items = linked records
 links-open-failed = Could not open that link.
+
+# #3218 — suite-wide goal picker: attach an activity to an objective.
+goals-link-add = Link to objective
+goals-link-picker-label = Search objectives
+goals-link-placeholder = Search objectives…
+goals-link-empty = No objectives yet.
+goals-link-empty-action = Create an objective
+goals-link-empty-search = No objective matches that search.
+goals-link-detach = Unlink objective
+goals-link-load-failed = Objectives are unavailable right now.
+goals-link-saved = Objective linked.
+goals-link-removed = Objective unlinked.
+goals-link-attach-failed = Could not link the objective.
+goals-link-detach-failed = Could not unlink the objective.
+chat-link-goal = Link to goal

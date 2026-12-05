@@ -72,6 +72,7 @@ fn a_checkin_without_confidence_is_recorded_as_medium() {
         note: None,
         confidence: None,
         blockers: None,
+        source: "manual".to_string(),
         created_at: Utc::now(),
         branch_id: Uuid::nil(),
     };

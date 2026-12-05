@@ -65,6 +65,8 @@ pub struct CheckInRecord {
     pub note: Option<String>,
     pub confidence: Option<String>,
     pub blockers: Option<String>,
+    /// `manual` (a human), `import` or `auto`/`demo` from the goal runner.
+    pub source: String,
     pub created_at: DateTime<Utc>,
     pub branch_id: Uuid,
 }
@@ -176,6 +178,8 @@ pub struct CheckIn {
     pub note: String,
     pub confidence: Confidence,
     pub blockers: Option<String>,
+    /// `manual`, `import`, `auto` or `demo`.
+    pub source: String,
     pub created_at: DateTime<Utc>,
 }
 

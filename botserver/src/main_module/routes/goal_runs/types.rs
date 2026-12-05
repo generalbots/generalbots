@@ -1,10 +1,11 @@
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
+use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use uuid::Uuid;
 
-use crate::core::bot::runs::goal_runner::progress_percent;
+use botanalytics::goals::progress_percent;
 
 pub(super) type ApiError = (StatusCode, Json<Value>);
 
@@ -64,12 +65,23 @@ pub(super) struct CreateBody {
     pub(super) key_result_id: Option<Uuid>,
     #[serde(default)]
     pub(super) interval_seconds: Option<u64>,
+    /// Demo-only fixed step. Ignored by a real run.
     #[serde(default)]
     pub(super) step_value: Option<f64>,
-    /// Optional agent instruction: when present and an LLM is configured, the
-    /// model chooses each checkpoint's increment instead of `step_value`.
+    /// Demo-only agent instruction (#1706). Ignored by a real run.
     #[serde(default)]
     pub(super) instruction: Option<String>,
+    /// `tool:<name>` — a program in the bot's git-owned `.gbdialog`.
+    #[serde(default)]
+    pub(super) program_ref: Option<String>,
+    /// Write a `source=auto` check-in when the program reports a value.
+    #[serde(default)]
+    pub(super) auto_check_in: Option<bool>,
+    /// Simulated progress. Refused unless `GB_GOALS_DEMO` is on.
+    #[serde(default)]
+    pub(super) demo: Option<bool>,
+    #[serde(default)]
+    pub(super) timeout_seconds: Option<u64>,
 }
 
 #[derive(Debug, diesel::QueryableByName)]
@@ -78,24 +90,40 @@ pub(super) struct RunRow {
     pub(super) id: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
     pub(super) status: String,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub(super) mode: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub(super) program_ref: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Bool)]
+    pub(super) auto_check_in: bool,
     #[diesel(sql_type = diesel::sql_types::Integer)]
     pub(super) checkpoints: i32,
     #[diesel(sql_type = diesel::sql_types::Integer)]
     pub(super) interval_seconds: i32,
+    #[diesel(sql_type = diesel::sql_types::Integer)]
+    pub(super) timeout_seconds: i32,
     #[diesel(sql_type = diesel::sql_types::Double)]
     pub(super) step_value: f64,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
     pub(super) last_value: Option<f64>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
     pub(super) target_value: Option<f64>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub(super) reason: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub(super) last_output: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::BigInt>)]
+    pub(super) last_slot: Option<i64>,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>)]
+    pub(super) last_run_at: Option<DateTime<Utc>>,
 }
 
-// Columns and FROM are kept apart: `advance` adds extra columns for the tick.
-// Concatenating them after FROM produced 'syntax error at or near ::"' on
-// every checkpoint.
+// Columns and FROM are kept apart so callers can add joins/where clauses.
 pub(super) const RUN_COLUMNS: &str =
-    "SELECT r.id::text AS id, r.status, r.checkpoints, r.interval_seconds, \
+    "SELECT r.id::text AS id, r.status, r.mode, r.program_ref, r.auto_check_in, r.checkpoints, \
+     r.interval_seconds, r.timeout_seconds, \
      r.step_value::double precision AS step_value, r.last_value::double precision AS last_value, \
+     r.reason, r.last_output, r.last_slot, r.last_run_at, \
      k.target_value::double precision AS target_value";
 pub(super) const RUN_FROM: &str =
     " FROM goal_runs r LEFT JOIN okr_key_results k ON k.id = r.key_result_id ";
@@ -108,6 +136,10 @@ pub(super) struct ResumeRow {
     pub(super) checkpoints: i32,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub(super) instruction: Option<String>,
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    pub(super) mode: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub(super) program_ref: Option<String>,
 }
 
 #[derive(Debug, diesel::QueryableByName)]
@@ -126,38 +158,6 @@ pub(super) struct KrValues {
     pub(super) target_value: f64,
 }
 
-#[derive(Debug, diesel::QueryableByName)]
-pub(super) struct TickRow {
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    pub(super) id: String,
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    pub(super) status: String,
-    #[diesel(sql_type = diesel::sql_types::Integer)]
-    pub(super) checkpoints: i32,
-    #[diesel(sql_type = diesel::sql_types::Integer)]
-    pub(super) interval_seconds: i32,
-    #[diesel(sql_type = diesel::sql_types::Double)]
-    pub(super) step_value: f64,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
-    pub(super) last_value: Option<f64>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
-    pub(super) target_value: Option<f64>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
-    pub(super) key_result_id: Option<Uuid>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
-    pub(super) org_id: Option<Uuid>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
-    pub(super) branch_id: Option<Uuid>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
-    pub(super) bot_id: Option<Uuid>,
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    pub(super) user_id: Uuid,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
-    pub(super) start_value: Option<f64>,
-    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Double>)]
-    pub(super) current_value: Option<f64>,
-}
-
 pub(super) fn run_json(run: &RunRow) -> Value {
     let percent = match (run.target_value, run.last_value) {
         (Some(target), Some(value)) => progress_percent(0.0, target, value),
@@ -166,11 +166,22 @@ pub(super) fn run_json(run: &RunRow) -> Value {
     json!({
         "id": run.id,
         "status": run.status,
+        "mode": run.mode,
+        "program_ref": run.program_ref,
+        "auto_check_in": run.auto_check_in,
         "checkpoints": run.checkpoints,
         "interval_seconds": run.interval_seconds,
+        "timeout_seconds": run.timeout_seconds,
         "step_value": run.step_value,
         "last_value": run.last_value,
         "target_value": run.target_value,
         "progress_percent": percent,
+        "reason": run.reason,
+        "last_output": run.last_output,
+        "last_slot": run.last_slot,
+        "last_run_at": run.last_run_at,
+        // The demo flag is process-wide; surfacing it here is how an operator
+        // sees that a run can simulate and that everyone else cannot.
+        "demo_enabled": botanalytics::goals::demo_enabled(),
     })
 }

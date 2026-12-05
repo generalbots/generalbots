@@ -15,6 +15,7 @@ pub mod caps;
 pub mod caps_resolve;
 pub mod code_exec;
 pub mod goal_agent;
+#[cfg(feature = "goals")]
 pub mod goal_runner;
 pub mod group_budget;
 pub mod mention;

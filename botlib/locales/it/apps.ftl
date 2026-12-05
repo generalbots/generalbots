@@ -1320,3 +1320,18 @@ links-related-title = Correlato
 links-related-empty = Ancora nulla collegato.
 links-related-items = record collegati
 links-open-failed = Impossibile aprire il link.
+
+# #3218 — suite-wide goal picker: attach an activity to an objective.
+goals-link-add = Collega a un obiettivo
+goals-link-picker-label = Cerca obiettivi
+goals-link-placeholder = Cerca obiettivi…
+goals-link-empty = Nessun obiettivo ancora.
+goals-link-empty-action = Crea un obiettivo
+goals-link-empty-search = Nessun obiettivo corrisponde alla ricerca.
+goals-link-detach = Scollega obiettivo
+goals-link-load-failed = Gli obiettivi non sono disponibili al momento.
+goals-link-saved = Obiettivo collegato.
+goals-link-removed = Obiettivo scollegato.
+goals-link-attach-failed = Impossibile collegare l’obiettivo.
+goals-link-detach-failed = Impossibile scollegare l’obiettivo.
+chat-link-goal = Collega a un obiettivo

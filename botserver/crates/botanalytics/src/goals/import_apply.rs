@@ -217,6 +217,7 @@ fn insert_check_in(
         note: check_in.note.clone(),
         confidence: check_in.confidence.clone(),
         blockers: check_in.blockers.clone(),
+        source: "import".to_string(),
         created_at: Utc::now(),
         branch_id: context.branch_id,
     };

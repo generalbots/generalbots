@@ -31,6 +31,7 @@ pub mod llm_limits;
 pub mod feature_merge_office;
 pub mod feature_merge_platform;
 pub mod feature_routers;
+#[cfg(feature = "goals")]
 pub mod goal_runs;
 pub mod group_budgets;
 pub mod misc_handlers;

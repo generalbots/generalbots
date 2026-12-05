@@ -1317,3 +1317,18 @@ links-related-title = 関連
 links-related-empty = まだ関連付けられていません。
 links-related-items = 件の関連レコード
 links-open-failed = このリンクを開けませんでした。
+
+# #3218 — suite-wide goal picker: attach an activity to an objective.
+goals-link-add = 目標にリンク
+goals-link-picker-label = 目標を検索
+goals-link-placeholder = 目標を検索…
+goals-link-empty = 目標はまだありません。
+goals-link-empty-action = 目標を作成
+goals-link-empty-search = 検索に一致する目標はありません。
+goals-link-detach = 目標のリンクを解除
+goals-link-load-failed = 現在、目標を利用できません。
+goals-link-saved = 目標をリンクしました。
+goals-link-removed = 目標のリンクを解除しました。
+goals-link-attach-failed = 目標をリンクできませんでした。
+goals-link-detach-failed = 目標のリンクを解除できませんでした。
+chat-link-goal = 目標にリンク

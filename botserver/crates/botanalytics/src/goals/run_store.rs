@@ -1,0 +1,348 @@
+//! PostgreSQL side of a goal-run checkpoint (#3223).
+//!
+//! The engine (`run_state.rs`) is I/O-free; these functions are the only place
+//! that writes the run row, the check-in and the key result. One checkpoint is
+//! one transaction, so a failed check-in insert cannot leave `goal_runs`
+//! claiming a result it does not have.
+//!
+//! `goal_runs` is not modelled in `botschema` (the #1705 module always used raw
+//! SQL for it), so the column list lives here and in `goal_runs/types.rs`.
+
+use super::metric_source::{MetricSource, SourceKind};
+use super::metric_source_run::resolve_source;
+use super::metric_source_store::load_metric_source;
+use super::run_policy::{
+    clamp_timeout, parse_program_ref, truncate_output, RunMode, DEFAULT_OUTPUT_CAP,
+    DEFAULT_TIMEOUT_SECS,
+};
+use super::run_state::{RunSlot, SlotOutcome};
+use super::*;
+use chrono::DateTime;
+use diesel::sql_types::{BigInt, Bool, Double, Integer, Nullable, Text, Uuid as SqlUuid};
+
+#[derive(Debug, QueryableByName)]
+struct RunDbRow {
+    #[diesel(sql_type = Text)]
+    id: String,
+    #[diesel(sql_type = Text)]
+    status: String,
+    #[diesel(sql_type = Text)]
+    mode: String,
+    #[diesel(sql_type = Nullable<Text>)]
+    program_ref: Option<String>,
+    #[diesel(sql_type = Bool)]
+    auto_check_in: bool,
+    #[diesel(sql_type = Integer)]
+    interval_seconds: i32,
+    #[diesel(sql_type = Integer)]
+    timeout_seconds: i32,
+    #[diesel(sql_type = Double)]
+    step_value: f64,
+    #[diesel(sql_type = Nullable<Double>)]
+    last_value: Option<f64>,
+    #[diesel(sql_type = Nullable<Double>)]
+    current_value: Option<f64>,
+    #[diesel(sql_type = Nullable<Double>)]
+    target_value: Option<f64>,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    key_result_id: Option<Uuid>,
+    #[diesel(sql_type = SqlUuid)]
+    user_id: Uuid,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    org_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    branch_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<SqlUuid>)]
+    bot_id: Option<Uuid>,
+    #[diesel(sql_type = Integer)]
+    checkpoints: i32,
+    #[diesel(sql_type = Nullable<BigInt>)]
+    last_slot: Option<i64>,
+}
+
+/// Key result scope needed to validate a real run at POST time.
+#[derive(Debug, QueryableByName)]
+pub struct KeyResultTenancy {
+    #[diesel(sql_type = SqlUuid)]
+    pub org_id: Uuid,
+    #[diesel(sql_type = SqlUuid)]
+    pub branch_id: Uuid,
+}
+
+/// Loads one run joined with its key result. `None` when the run is gone.
+pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot>, String> {
+    let row = diesel::sql_query(
+        "SELECT r.id::text AS id, r.status, r.mode, r.program_ref, r.auto_check_in, \
+                r.interval_seconds, r.timeout_seconds, \
+                r.step_value::double precision AS step_value, \
+                r.last_value::double precision AS last_value, \
+                k.current_value::double precision AS current_value, \
+                k.target_value::double precision AS target_value, \
+                r.key_result_id, r.user_id, k.org_id, k.branch_id, k.bot_id, \
+                r.checkpoints, r.last_slot \
+         FROM goal_runs r LEFT JOIN okr_key_results k ON k.id = r.key_result_id \
+         WHERE r.id = $1::uuid",
+    )
+    .bind::<diesel::sql_types::Text, _>(id)
+    .get_result::<RunDbRow>(conn)
+    .optional()
+    .map_err(|error| format!("goal run load failed: {error}"))?;
+    let Some(row) = row else {
+        return Ok(None);
+    };
+    let program_ref = match row.program_ref.as_deref() {
+        Some(raw) => match parse_program_ref(raw) {
+            Ok(program) => Some(program),
+            Err(error) => {
+                log::warn!("goal run {} has an unusable program ref: {error:?}", row.id);
+                None
+            }
+        },
+        None => None,
+    };
+    let has_metric_source = match (row.org_id, row.branch_id, row.key_result_id) {
+        (Some(org), Some(branch), Some(key_result)) => load_metric_source(conn, org, branch, key_result)
+            .map(|source| source.map(|source| automatable(source.kind)).unwrap_or(false))
+            .unwrap_or(false),
+        _ => false,
+    };
+    Ok(Some(RunSlot {
+        id: row.id,
+        status: row.status,
+        mode: RunMode::from_label(&row.mode),
+        program_ref,
+        auto_check_in: row.auto_check_in,
+        interval_seconds: u64::try_from(row.interval_seconds.max(1)).unwrap_or(1),
+        timeout_seconds: clamp_timeout(
+            u64::try_from(row.timeout_seconds.max(1)).unwrap_or(DEFAULT_TIMEOUT_SECS),
+        ),
+        step_value: row.step_value,
+        last_value: row.last_value,
+        current_value: row.current_value,
+        target_value: row.target_value,
+        key_result_id: row.key_result_id,
+        user_id: row.user_id,
+        org_id: row.org_id,
+        branch_id: row.branch_id,
+        bot_id: row.bot_id,
+        has_metric_source,
+        checkpoints: u32::try_from(row.checkpoints.max(0)).unwrap_or(0),
+        last_slot: row.last_slot,
+    }))
+}
+
+/// Claims `slot` in one statement. `false` means the slot is not new (or the
+/// run is no longer running).
+pub fn claim_run_slot(
+    conn: &mut PgConnection,
+    id: &str,
+    slot: i64,
+    now: DateTime<Utc>,
+) -> Result<bool, String> {
+    #[derive(Debug, QueryableByName)]
+    struct ClaimedRow {
+        #[diesel(sql_type = SqlUuid)]
+        claimed: Uuid,
+    }
+    let claimed = diesel::sql_query(
+        "UPDATE goal_runs \
+            SET last_slot = $2, last_run_at = $3, updated_at = NOW() \
+          WHERE id = $1::uuid AND status = 'running' \
+            AND (last_slot IS NULL OR last_slot < $2) \
+          RETURNING id AS claimed",
+    )
+    .bind::<diesel::sql_types::Text, _>(id)
+    .bind::<BigInt, _>(slot)
+    .bind::<diesel::sql_types::Timestamptz, _>(now)
+    .get_result::<ClaimedRow>(conn)
+    .optional()
+    .map_err(|error| format!("goal run slot claim failed: {error}"))?;
+    Ok(claimed.map(|row| row.claimed).is_some())
+}
+
+/// Persists one checkpoint. A failure never touches a key result; a success
+/// writes a check-in only when the engine demanded one.
+pub fn record_run_slot(
+    conn: &mut PgConnection,
+    run: &RunSlot,
+    outcome: &SlotOutcome,
+) -> Result<(), String> {
+    let mut status = outcome.status;
+    let next_checkpoints = run.checkpoints.saturating_add(1);
+    if status == "running" && next_checkpoints >= super::run_policy::MAX_CHECKPOINTS {
+        status = "completed";
+    }
+    let output = truncate_output(&outcome.output, DEFAULT_OUTPUT_CAP);
+    let run_id = run.id.clone();
+    let check_in = match (
+        outcome.value,
+        outcome.checkin_source,
+        run.key_result_id,
+        run.org_id,
+        run.branch_id,
+        run.bot_id,
+    ) {
+        (Some(value), Some(source), Some(key_result), Some(org), Some(branch), Some(bot)) => {
+            Some((value, source, key_result, org, branch, bot))
+        }
+        _ => None,
+    };
+    conn.transaction::<(), diesel::result::Error, _>(|conn| {
+        if let Some((value, source, key_result, org, branch, bot)) = check_in {
+            write_check_in(
+                conn,
+                run,
+                (org, branch, bot),
+                key_result,
+                value,
+                source,
+            )?;
+        }
+        diesel::sql_query(
+            // A checkpoint that was in flight when the operator paused or
+            // stopped the run must not resurrect it: the status and reason only
+            // change while the row is still `running`.
+            "UPDATE goal_runs \
+                SET checkpoints = $2, last_value = COALESCE($3, last_value), \
+                    status = CASE WHEN status = 'running' THEN $4 ELSE status END, \
+                    reason = CASE WHEN status = 'running' THEN $5 ELSE reason END, \
+                    last_output = $6, \
+                    next_checkpoint_at = NOW() + ($7 * INTERVAL '1 second'), \
+                    updated_at = NOW() \
+              WHERE id = $1::uuid",
+        )
+        .bind::<diesel::sql_types::Text, _>(&run_id)
+        .bind::<Integer, _>(i32::try_from(next_checkpoints).unwrap_or(i32::MAX))
+        .bind::<Nullable<Double>, _>(outcome.value)
+        .bind::<Text, _>(status)
+        .bind::<Nullable<Text>, _>(outcome.reason.clone())
+        .bind::<Nullable<Text>, _>(output)
+        .bind::<Integer, _>(i32::try_from(run.interval_seconds).unwrap_or(i32::MAX))
+        .execute(conn)?;
+        Ok(())
+    })
+    .map_err(|error| format!("goal run record failed: {error}"))
+}
+
+/// Inserts the `source=auto|demo` check-in and moves the key result.
+fn write_check_in(
+    conn: &mut PgConnection,
+    run: &RunSlot,
+    scope: (Uuid, Uuid, Uuid),
+    key_result: Uuid,
+    value: f64,
+    source: &str,
+) -> Result<(), diesel::result::Error> {
+    let (org, branch, bot) = scope;
+    let previous = key_result_current_value(conn, key_result)?;
+    let note = match source {
+        super::run_policy::CHECKIN_SOURCE_DEMO => "goal run demo checkpoint".to_string(),
+        _ => format!(
+            "goal run auto check-in ({})",
+            run.program_ref
+                .as_ref()
+                .map(|program| program.name.clone())
+                .unwrap_or_else(|| "metric source".to_string())
+        ),
+    };
+    diesel::sql_query(
+        "INSERT INTO okr_checkins \
+            (org_id, branch_id, bot_id, key_result_id, user_id, previous_value, new_value, note, source) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+    )
+    .bind::<SqlUuid, _>(org)
+    .bind::<SqlUuid, _>(branch)
+    .bind::<SqlUuid, _>(bot)
+    .bind::<SqlUuid, _>(key_result)
+    .bind::<SqlUuid, _>(run.user_id)
+    .bind::<Nullable<Double>, _>(previous)
+    .bind::<Double, _>(value)
+    .bind::<Text, _>(note)
+    .bind::<Text, _>(source)
+    .execute(conn)?;
+    let key_result_status = match run.target_value {
+        Some(target) if super::run_policy::reached(value, target) => "completed",
+        _ => "in_progress",
+    };
+    diesel::sql_query(
+        "UPDATE okr_key_results SET current_value = $2, status = $3, updated_at = NOW() \
+          WHERE id = $1",
+    )
+    .bind::<SqlUuid, _>(key_result)
+    .bind::<Double, _>(value)
+    .bind::<Text, _>(key_result_status)
+    .execute(conn)?;
+    Ok(())
+}
+
+fn key_result_current_value(
+    conn: &mut PgConnection,
+    key_result: Uuid,
+) -> Result<Option<f64>, diesel::result::Error> {
+    #[derive(Debug, QueryableByName)]
+    struct ValueRow {
+        #[diesel(sql_type = Double)]
+        current_value: f64,
+    }
+    diesel::sql_query(
+        "SELECT current_value::double precision AS current_value \
+         FROM okr_key_results WHERE id = $1",
+    )
+    .bind::<SqlUuid, _>(key_result)
+    .get_result::<ValueRow>(conn)
+    .optional()
+    .map(|row| row.map(|row| row.current_value))
+}
+
+/// Scope of a key result, for POST-time validation.
+pub fn key_result_tenancy(
+    conn: &mut PgConnection,
+    key_result: Uuid,
+) -> Result<Option<KeyResultTenancy>, String> {
+    diesel::sql_query("SELECT org_id, branch_id FROM okr_key_results WHERE id = $1")
+        .bind::<SqlUuid, _>(key_result)
+        .get_result::<KeyResultTenancy>(conn)
+        .optional()
+        .map_err(|error| format!("key result scope read failed: {error}"))
+}
+
+/// True when a key result already carries a metric source (#3216). A run over
+/// such a key result needs no `program_ref`.
+pub fn key_result_has_source(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    key_result: Uuid,
+) -> bool {
+    load_metric_source(conn, org_id, branch_id, key_result)
+        .map(|source| source.map(|source| automatable(source.kind)).unwrap_or(false))
+        .unwrap_or(false)
+}
+
+/// A manual source means "a human files check-ins", so it is not work a run can
+/// do. Sheet/API-command sources are accepted by the API but not wired yet, so
+/// only the read-only SQL source authorizes a run today.
+fn automatable(kind: SourceKind) -> bool {
+    kind.is_resolvable() && !matches!(kind, SourceKind::Manual)
+}
+
+/// Resolves a stored metric source to the number a checkpoint records.
+pub fn resolve_metric_source_value(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    key_result: Uuid,
+) -> Result<f64, String> {
+    let source = load_metric_source(conn, org_id, branch_id, key_result)
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "source_not_configured".to_string())?;
+    resolve_source_for(conn, &source)
+}
+
+fn resolve_source_for(conn: &mut PgConnection, source: &MetricSource) -> Result<f64, String> {
+    if !automatable(source.kind) {
+        // Sheet and API-command sources are accepted by the API but not wired.
+        return Err("source_kind_unsupported".to_string());
+    }
+    resolve_source(conn, source).map_err(|error| error.as_str().to_string())
+}

@@ -1,0 +1,260 @@
+//! One checkpoint of a goal run (#3223).
+//!
+//! This is the state machine the background runner and `POST /runs/:id/tick`
+//! both execute:
+//!
+//! 1. **Load** the run. A run that is not `running` is skipped without work.
+//! 2. **Claim the scheduled slot.** The claim is one atomic conditional update
+//!    (`last_slot < slot`), so a second tick of the same slot returns
+//!    [`SlotReport::Skipped`] and can never write a duplicate check-in.
+//! 3. **Do the work.** A real run executes its program or resolves its metric
+//!    source, bounded by [`clamp_timeout`]; a demo run applies `step_value`
+//!    only when the demo flag is on.
+//! 4. **Record** the outcome. A failure stores `status=failed` and a reason and
+//!    leaves the key result alone. A success writes a check-in only when the
+//!    run has `auto_check_in` **and** the work reported a value — the runner
+//!    never invents a number.
+//!
+//! The database and the program execution are injected
+//! ([`RunStore`] / [`RunWork`]) so this module has no I/O of its own and every
+//! branch is covered by tests with fakes.
+
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use uuid::Uuid;
+
+use super::run_policy::{
+    clamp_timeout, next_value, parse_outcome_value, reached, slot_for, truncate_output,
+    ProgramRef, RunMode, CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO, DEFAULT_OUTPUT_CAP,
+    REASON_DEMO_DISABLED, REASON_DUPLICATE_SLOT, REASON_NO_PROGRAM, REASON_NO_TARGET,
+    REASON_NOT_RUNNING, REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT,
+};
+
+/// Snapshot of a run needed to execute one checkpoint.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunSlot {
+    pub id: String,
+    pub status: String,
+    pub mode: RunMode,
+    pub program_ref: Option<ProgramRef>,
+    pub auto_check_in: bool,
+    pub interval_seconds: u64,
+    pub timeout_seconds: u64,
+    pub step_value: f64,
+    pub last_value: Option<f64>,
+    pub current_value: Option<f64>,
+    pub target_value: Option<f64>,
+    pub key_result_id: Option<Uuid>,
+    pub user_id: Uuid,
+    pub org_id: Option<Uuid>,
+    pub branch_id: Option<Uuid>,
+    pub bot_id: Option<Uuid>,
+    pub has_metric_source: bool,
+    pub checkpoints: u32,
+    pub last_slot: Option<i64>,
+}
+
+/// What the injected work reports for one checkpoint.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkOutcome {
+    pub ok: bool,
+    /// Machine code when `ok` is false (`program_failed`, `run_timeout`, …).
+    pub code: Option<String>,
+    pub output: String,
+    /// Number the work measured, when it reported one.
+    pub value: Option<f64>,
+}
+
+impl WorkOutcome {
+    #[must_use]
+    pub fn success(output: String, value: Option<f64>) -> Self {
+        Self {
+            ok: true,
+            code: None,
+            output,
+            value,
+        }
+    }
+
+    #[must_use]
+    pub fn failure(code: &str, output: String) -> Self {
+        Self {
+            ok: false,
+            code: Some(code.to_string()),
+            output,
+            value: None,
+        }
+    }
+}
+
+/// What the store persists for one checkpoint.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SlotOutcome {
+    /// `running`, `completed` or `failed`.
+    pub status: &'static str,
+    pub reason: Option<String>,
+    pub value: Option<f64>,
+    /// `Some("auto")` / `Some("demo")` when a check-in must be written.
+    pub checkin_source: Option<&'static str>,
+    pub output: String,
+}
+
+/// Result of one checkpoint attempt.
+#[derive(Debug, Clone, PartialEq)]
+pub enum SlotReport {
+    /// Nothing ran: the run is not running, or this slot was already claimed.
+    Skipped { status: String, reason: String },
+    /// Work ran and the run moved (or recorded a result without moving a KR).
+    Recorded(SlotOutcome),
+    /// Work failed; the run is `failed` and the key result is untouched.
+    Failed(SlotOutcome),
+}
+
+impl SlotReport {
+    #[must_use]
+    pub fn outcome(&self) -> Option<&SlotOutcome> {
+        match self {
+            Self::Skipped { .. } => None,
+            Self::Recorded(outcome) | Self::Failed(outcome) => Some(outcome),
+        }
+    }
+}
+
+/// Persistence the engine needs. Implemented over PostgreSQL in
+/// `run_store.rs` and faked in the tests.
+#[async_trait]
+pub trait RunStore: Send + Sync {
+    async fn load_run(&self, id: &str) -> Result<Option<RunSlot>, String>;
+    /// Atomically claims `slot`; `false` means another tick already ran it.
+    async fn claim_slot(&self, id: &str, slot: i64) -> Result<bool, String>;
+    async fn record(&self, run: &RunSlot, outcome: &SlotOutcome) -> Result<(), String>;
+}
+
+/// Execution of the run's real work. Implemented in botserver on top of the
+/// `.gbdialog` tool runner and the metric-source resolver.
+#[async_trait]
+pub trait RunWork: Send + Sync {
+    async fn execute_program(&self, program: &ProgramRef) -> WorkOutcome;
+    async fn resolve_metric_source(&self) -> WorkOutcome;
+}
+
+/// Runs one checkpoint of `run_id` at `now`.
+///
+/// `demo_allowed` is the resolved demo flag: a demo run refuses to simulate
+/// when it is `false`, and a real run never consults it.
+pub async fn execute_slot<S, W>(
+    store: &S,
+    work: &W,
+    run_id: &str,
+    now: DateTime<Utc>,
+    demo_allowed: bool,
+) -> Result<SlotReport, String>
+where
+    S: RunStore,
+    W: RunWork,
+{
+    let run = match store.load_run(run_id).await? {
+        Some(run) => run,
+        None => return Err(format!("goal run not found: {run_id}")),
+    };
+    if run.status != "running" {
+        return Ok(SlotReport::Skipped {
+            status: run.status.clone(),
+            reason: REASON_NOT_RUNNING.to_string(),
+        });
+    }
+    let slot = slot_for(now.timestamp(), run.interval_seconds);
+    if !store.claim_slot(&run.id, slot).await? {
+        return Ok(SlotReport::Skipped {
+            status: run.status.clone(),
+            reason: REASON_DUPLICATE_SLOT.to_string(),
+        });
+    }
+    let outcome = match run.mode {
+        RunMode::Demo => demo_outcome(&run, demo_allowed),
+        RunMode::Real => real_outcome(&run, work).await,
+    };
+    store.record(&run, &outcome).await?;
+    if outcome.status == "failed" {
+        Ok(SlotReport::Failed(outcome))
+    } else {
+        Ok(SlotReport::Recorded(outcome))
+    }
+}
+
+/// Demo checkpoint: fixed-step arithmetic, flagged as demo provenance.
+fn demo_outcome(run: &RunSlot, demo_allowed: bool) -> SlotOutcome {
+    if !demo_allowed {
+        return failed(REASON_DEMO_DISABLED, String::new());
+    }
+    let Some(target) = run.target_value else {
+        return failed(REASON_NO_TARGET, "demo run has no target value".to_string());
+    };
+    let current = run.last_value.or(run.current_value).unwrap_or(0.0);
+    let value = next_value(current, target, run.step_value);
+    let status = if reached(value, target) {
+        "completed"
+    } else {
+        "running"
+    };
+    SlotOutcome {
+        status,
+        reason: None,
+        value: Some(value),
+        checkin_source: Some(CHECKIN_SOURCE_DEMO),
+        output: truncate_output(
+            &format!("demo step: {current} -> {value}"),
+            DEFAULT_OUTPUT_CAP,
+        ),
+    }
+}
+
+/// Real checkpoint: run the program or resolve the metric source, bounded in
+/// time. Never invents a value.
+async fn real_outcome<W: RunWork>(run: &RunSlot, work: &W) -> SlotOutcome {
+    let timeout = std::time::Duration::from_secs(clamp_timeout(run.timeout_seconds));
+    let result = match &run.program_ref {
+        Some(program) => match tokio::time::timeout(timeout, work.execute_program(program)).await {
+            Ok(outcome) => outcome,
+            Err(_) => WorkOutcome::failure(REASON_RUN_TIMEOUT, String::new()),
+        },
+        None if run.has_metric_source => {
+            match tokio::time::timeout(timeout, work.resolve_metric_source()).await {
+                Ok(outcome) => outcome,
+                Err(_) => WorkOutcome::failure(REASON_RUN_TIMEOUT, String::new()),
+            }
+        }
+        None => return failed(REASON_NO_PROGRAM, String::new()),
+    };
+    if !result.ok {
+        let code = result.code.as_deref().unwrap_or(REASON_PROGRAM_FAILED);
+        return failed(code, result.output);
+    }
+    let value = result.value.or_else(|| parse_outcome_value(&result.output));
+    let checkin_source = if run.auto_check_in && run.key_result_id.is_some() && value.is_some() {
+        Some(CHECKIN_SOURCE_AUTO)
+    } else {
+        None
+    };
+    let status = match (run.target_value, value) {
+        (Some(target), Some(value)) if reached(value, target) => "completed",
+        _ => "running",
+    };
+    SlotOutcome {
+        status,
+        reason: None,
+        value,
+        checkin_source,
+        output: truncate_output(&result.output, DEFAULT_OUTPUT_CAP),
+    }
+}
+
+fn failed(reason: &str, output: String) -> SlotOutcome {
+    SlotOutcome {
+        status: "failed",
+        reason: Some(reason.to_string()),
+        value: None,
+        checkin_source: None,
+        output: truncate_output(&output, DEFAULT_OUTPUT_CAP),
+    }
+}

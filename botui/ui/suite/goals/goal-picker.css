@@ -1,0 +1,175 @@
+/* #3218 — the suite-wide goal picker.
+   Tokens only: the chip is the #3219 `.gb-related-chip`, the picker adds the
+   combobox and its empty state. */
+
+.gb-goal-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-1);
+  margin-top: var(--id-space-2);
+  position: relative;
+}
+
+.gb-goal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gb-goal-chip-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+
+.gb-goal-detach {
+  margin-left: calc(var(--id-space-1) * -1);
+  padding: 0 var(--id-space-1);
+  border: var(--id-stroke) solid var(--id-line);
+  border-left: 0;
+  border-radius: 0 var(--id-radius-pill) var(--id-radius-pill) 0;
+  background: var(--id-surface);
+  color: var(--id-muted);
+  font-family: var(--id-font);
+  font-size: var(--id-text-sm);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.gb-goal-detach:hover {
+  background: var(--id-accent-soft);
+  color: var(--id-ink);
+}
+
+.gb-goal-detach:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-goal-chip-item .gb-related-chip {
+  border-radius: var(--id-radius-pill) 0 0 var(--id-radius-pill);
+}
+
+.gb-goal-add {
+  padding: var(--id-space-1) var(--id-space-2);
+  border: var(--id-stroke) dashed var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: transparent;
+  color: var(--id-muted);
+  font-family: var(--id-font);
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+}
+
+.gb-goal-add:hover,
+.gb-goal-add:focus-visible {
+  border-color: var(--id-accent);
+  background: var(--id-accent-soft);
+  color: var(--id-ink);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-goal-popover {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  padding: var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid, var(--id-surface));
+  box-shadow: var(--id-shadow-card);
+  z-index: var(--id-z-dropdown, 1000);
+}
+
+.gb-goal-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface);
+  color: var(--id-ink);
+  font-family: var(--id-font);
+  font-size: var(--id-text-sm);
+}
+
+.gb-goal-search:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-goal-options {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.gb-goal-option {
+  padding: var(--id-space-1) var(--id-space-2);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gb-goal-option[aria-selected="true"],
+.gb-goal-option:hover {
+  background: var(--id-accent-soft);
+  color: var(--id-ink);
+}
+
+.gb-goal-empty {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+
+.gb-goal-create {
+  padding: var(--id-space-1) var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-accent);
+  border-radius: var(--id-radius-pill);
+  background: transparent;
+  color: var(--id-accent);
+  font-family: var(--id-font);
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+}
+
+.gb-goal-create:hover,
+.gb-goal-create:focus-visible {
+  background: var(--id-accent-soft);
+  box-shadow: var(--id-focus);
+  outline: none;
+}
+
+.gb-goal-status {
+  margin: 0;
+  min-height: 1em;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+
+/* Chat: the picker mounts inside a message bubble, under its action bar. */
+.message .gb-goal-picker {
+  flex-basis: 100%;
+}
+
+.message .gb-goal-popover {
+  background: var(--id-surface-solid, var(--id-surface));
+}

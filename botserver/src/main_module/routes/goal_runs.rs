@@ -1,22 +1,26 @@
-//! Long-horizon goal runs (#1705).
+//! Long-horizon goal runs (#1705) that do real work (#3223).
 //!
 //! `POST /api/goals/runs` starts a bounded background runner for one key
-//! result: every `interval_seconds` it advances the value by `step_value`
-//! (clamped at the target), writes an `okr_checkins` row and updates the run.
-//! It stops at the target, after `MAX_CHECKPOINTS`, or on `/stop`.
+//! result. A checkpoint executes the run's program (`.gbdialog` tool) or
+//! resolves its metric source (#3216); a run with neither is refused at POST.
+//! Simulated progress survives only behind the explicit demo flag
+//! (`GB_GOALS_DEMO`, off by default).
 //!
-//! Arithmetic lives in the tested `runs::goal_runner` module. This module keeps
-//! the router, `handlers` (HTTP), `runner` (background loop), `advance` (one
-//! checkpoint applied to the database) and the shared `types` apart.
+//! The engine lives in `botanalytics::goals::run_state` (I/O-free, tested);
+//! this module keeps the router, `handlers` (HTTP), `runner` (background loop),
+//! `advance` (engine wiring), `store` (PostgreSQL), `work` (program/metric
+//! execution) and the shared `types`.
 
 mod advance;
 mod handlers;
 mod runner;
+mod store;
 mod types;
+mod work;
 
 use std::sync::Arc;
 
-use axum::routing::post;
+use axum::routing::{get, post};
 use axum::Router;
 use botcore::shared::state::AppState;
 
@@ -26,6 +30,7 @@ pub fn router() -> Router<Arc<AppState>> {
             "/api/goals/runs",
             post(handlers::create).get(handlers::list),
         )
+        .route("/api/goals/runs/:id", get(handlers::status))
         .route("/api/goals/runs/:id/tick", post(handlers::tick_now))
         .route("/api/goals/runs/:id/stop", post(handlers::stop))
         .route("/api/goals/runs/:id/pause", post(handlers::pause))

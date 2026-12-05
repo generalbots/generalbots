@@ -1,12 +1,6 @@
 use super::*;
 
 #[derive(QueryableByName)]
-struct ViewerIdRow {
-    #[diesel(sql_type = diesel::sql_types::Uuid)]
-    id: Uuid,
-}
-
-#[derive(QueryableByName)]
 struct OwnerNameRow {
     #[diesel(sql_type = diesel::sql_types::Text)]
     name: String,
@@ -21,22 +15,9 @@ pub async fn list_objectives(
     let (org_id, branch_id) = get_bot_context();
     // #3037 — `private` objectives must stay visible only to their owner.
     // The list used to be org/branch scoped only, so any colleague could read
-    // another user's private objective.
-    let mut viewer_ids = vec![user.user_id];
-    // The cloud JWT subject and the `users` primary key are different ids for
-    // directory-backed accounts. Include the row resolved from the verified
-    // email so an objective owned by that row still counts as "mine".
-    if let Some(email) = user.email.as_deref() {
-        if let Ok(mut conn) = pool.get() {
-            let ids = diesel::sql_query("SELECT id FROM users WHERE lower(email) = lower($1)")
-                .bind::<diesel::sql_types::Text, _>(email)
-                .load::<ViewerIdRow>(&mut conn)
-                .unwrap_or_else(|_| Vec::new())
-                .into_iter()
-                .map(|row| row.id);
-            viewer_ids.extend(ids);
-        }
-    }
+    // another user's private objective. The same helper feeds the goal picker
+    // (#3218), so both surfaces agree on who counts as "mine".
+    let viewer_ids = viewer_ids(&pool, &user);
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool

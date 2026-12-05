@@ -74,6 +74,8 @@ diesel::table! {
     #[max_length = 50]
     confidence -> Nullable<Varchar>,
     blockers -> Nullable<Text>,
+    #[max_length = 20]
+    source -> Varchar,
     created_at -> Timestamptz,
     branch_id -> Uuid,
     }

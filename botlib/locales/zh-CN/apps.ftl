@@ -1317,3 +1317,18 @@ links-related-title = 相关
 links-related-empty = 尚未关联任何内容。
 links-related-items = 条相关记录
 links-open-failed = 无法打开该链接。
+
+# #3218 — suite-wide goal picker: attach an activity to an objective.
+goals-link-add = 关联到目标
+goals-link-picker-label = 搜索目标
+goals-link-placeholder = 搜索目标…
+goals-link-empty = 尚无目标。
+goals-link-empty-action = 创建目标
+goals-link-empty-search = 没有匹配该搜索的目标。
+goals-link-detach = 取消关联目标
+goals-link-load-failed = 当前无法获取目标。
+goals-link-saved = 已关联目标。
+goals-link-removed = 已取消关联目标。
+goals-link-attach-failed = 无法关联该目标。
+goals-link-detach-failed = 无法取消关联该目标。
+chat-link-goal = 关联到目标

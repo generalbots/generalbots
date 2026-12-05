@@ -1,0 +1,142 @@
+//! Offline contract tests for the goal picker endpoints (#3218).
+//!
+//! No database: the parser, the visibility rule and the SQL statement shapes
+//! are exercised directly. `entity_links` belongs to migration `6.9.15`, so the
+//! attach/unlink round trip is asserted on the two constants the handlers bind
+//! with the same parameter order — that is the pair that must agree.
+
+use super::*;
+
+fn goal_id() -> Uuid {
+    Uuid::from_u128(0x90a1_b2c3)
+}
+
+#[test]
+fn compact_and_link_subjects_parse_to_the_same_activity() {
+    let compact = parse_subject("ticket:T-42").expect("compact subject");
+    let link = parse_subject("gb://ticket/T-42").expect("link subject");
+    assert_eq!(compact, link);
+    assert_eq!(compact.kind, "ticket");
+    assert_eq!(compact.id, "T-42");
+    assert_eq!(compact.compact(), "ticket:T-42");
+}
+
+#[test]
+fn every_first_wave_surface_is_a_supported_subject() {
+    for kind in [
+        "contact", "person", "deal", "lead", "account", "task", "ticket", "message", "event",
+        "document", "sheet", "project",
+    ] {
+        let subject = parse_subject(&format!("{kind}:abc")).expect("supported kind");
+        assert_eq!(subject.kind, kind);
+    }
+}
+
+#[test]
+fn goals_are_not_activities_and_unknown_kinds_are_refused() {
+    for raw in [
+        "goal:1",
+        "key_result:1",
+        "objective:1",
+        "reminder:1",
+        "http://example.test/x",
+        "gb://ticket",
+        "ticket:",
+        "ticket:../etc/passwd",
+        "ticket:a b",
+        "ticket:ok<script>",
+    ] {
+        assert!(parse_subject(raw).is_err(), "{raw} must be refused");
+    }
+    let long = format!("ticket:{}", "a".repeat(MAX_ID_LEN + 1));
+    assert!(parse_subject(&long).is_err(), "over-long id refused");
+}
+
+#[test]
+fn titles_are_clamped_and_never_empty() {
+    assert_eq!(stored_title(None, "ticket"), "ticket");
+    assert_eq!(stored_title(Some("   "), "task"), "task");
+    assert_eq!(stored_title(Some(" Q3 rollout "), "ticket"), "Q3 rollout");
+    let long = "x".repeat(MAX_TITLE_LEN * 2);
+    assert_eq!(
+        stored_title(Some(&long), "ticket").chars().count(),
+        MAX_TITLE_LEN
+    );
+}
+
+#[test]
+fn an_attach_request_needs_both_a_subject_and_a_goal() {
+    let goal = goal_id().to_string();
+    assert!(parse_pair("ticket:T-1", &goal).is_ok());
+    assert!(parse_pair("gb://event/evt-1", &goal).is_ok());
+    assert!(parse_pair("ticket:T-1", "not-a-uuid").is_err());
+    assert!(parse_pair("nope:T-1", &goal).is_err());
+}
+
+#[test]
+fn a_private_goal_is_never_offered_to_a_colleague() {
+    let owner = Uuid::from_u128(0x1111);
+    let colleague = Uuid::from_u128(0x2222);
+    let owner_ids = [owner];
+    let colleague_ids = [colleague];
+
+    assert!(!goal_visible_to(owner, "private", &colleague_ids, false));
+    assert!(goal_visible_to(owner, "private", &owner_ids, false));
+    // Admins keep their existing oversight (#3037).
+    assert!(goal_visible_to(owner, "private", &colleague_ids, true));
+}
+
+#[test]
+fn team_and_organization_goals_are_offered_to_the_branch() {
+    let owner = Uuid::from_u128(0x1111);
+    let colleague = [Uuid::from_u128(0x2222)];
+    assert!(goal_visible_to(owner, "team", &colleague, false));
+    assert!(goal_visible_to(owner, "organization", &colleague, false));
+}
+
+#[test]
+fn upsert_and_unlink_bind_the_same_pair_in_the_same_order() {
+    // Attach: $1 org, $2 kind, $3 id, $4 source title, $5 target kind,
+    // $6 goal id, $7 goal title, $8 actor.
+    for slot in ["$1", "$2", "$3", "$4", "$5", "$6", "$7", "$8"] {
+        assert!(
+            LINK_UPSERT_SQL.contains(slot),
+            "upsert must bind {slot}: {LINK_UPSERT_SQL}"
+        );
+    }
+    assert!(LINK_UPSERT_SQL.contains("ON CONFLICT"));
+    assert!(
+        LINK_UPSERT_SQL.contains("DO NOTHING"),
+        "attach is idempotent"
+    );
+
+    // Unlink: the same $2/$3 activity and $4 goal, in either direction.
+    assert!(LINK_DELETE_SQL.contains("DELETE FROM entity_links"));
+    assert!(LINK_DELETE_SQL.contains("source_kind = $2 AND source_id = $3"));
+    assert!(LINK_DELETE_SQL.contains("target_kind = $2 AND target_id = $3"));
+    assert!(LINK_DELETE_SQL.contains("target_id = $4"));
+    assert!(
+        !LINK_DELETE_SQL.contains("okr_") && !LINK_DELETE_SQL.contains("DELETE FROM tasks"),
+        "unlink removes only the link row, never the activity"
+    );
+}
+
+#[test]
+fn reads_are_tenant_scoped_and_cover_both_link_directions() {
+    assert!(LINKS_FOR_SUBJECT_SQL.contains("org_id = $1"));
+    assert!(LINKS_FOR_SUBJECT_SQL.contains("source_kind = $2 AND source_id = $3"));
+    assert!(LINKS_FOR_SUBJECT_SQL.contains("target_kind = $2 AND target_id = $3"));
+    assert!(LINKS_FOR_SUBJECT_SQL.contains("UNION ALL"));
+    assert!(
+        LINKS_FOR_SUBJECT_SQL.contains("'goal'"),
+        "only goals are chips"
+    );
+}
+
+#[test]
+fn no_sql_constant_interpolates_a_value() {
+    for sql in [LINKS_FOR_SUBJECT_SQL, LINK_UPSERT_SQL, LINK_DELETE_SQL] {
+        assert!(!sql.contains('{'), "no format interpolation: {sql}");
+        assert!(!sql.contains("format!"), "no format interpolation: {sql}");
+    }
+}

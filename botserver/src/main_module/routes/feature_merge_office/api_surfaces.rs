@@ -60,9 +60,13 @@ pub(super) async fn merge_office_api_surfaces(
         .clone()
         .merge(crate::main_module::routes::subagents::router());
     // #1705 — long-horizon goal runs with automatic checkpoints.
-    *api_router = api_router
-        .clone()
-        .merge(crate::main_module::routes::goal_runs::router());
+    // #3223 — a checkpoint executes real work; the route needs the goals app.
+    #[cfg(feature = "goals")]
+    {
+        *api_router = api_router
+            .clone()
+            .merge(crate::main_module::routes::goal_runs::router());
+    }
     // #3092 — guided import of an external assistant export bundle: dry-run
     // report, apply and verification report.
     *api_router = api_router

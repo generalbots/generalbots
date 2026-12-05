@@ -56,6 +56,7 @@ pub(crate) fn record_to_checkin(record: CheckInRecord) -> CheckIn {
         },
         confidence: Confidence::from_label(record.confidence.as_deref().unwrap_or("medium")),
         blockers: record.blockers,
+        source: record.source,
         created_at: record.created_at,
     }
 }
@@ -162,6 +163,7 @@ mod projection_tests {
             note: None,
             confidence: None,
             blockers: None,
+            source: "manual".to_string(),
             created_at: now(),
             branch_id: Uuid::nil(),
         };

@@ -26,6 +26,49 @@ pub(crate) fn bot_for_branch(pool: &DbPool, branch_id: Uuid) -> Uuid {
         .unwrap_or(Uuid::nil())
 }
 
+#[derive(QueryableByName)]
+struct ViewerIdRow {
+    #[diesel(sql_type = diesel::sql_types::Uuid)]
+    id: Uuid,
+}
+
+/// Every user id that counts as "mine" for objective visibility (#3037).
+///
+/// A directory-backed account has a different cloud JWT subject and `users`
+/// primary key, so the row resolved from the verified email is included too.
+/// One helper for the list and the goal picker keeps both on the same rule.
+pub(crate) fn viewer_ids(pool: &DbPool, user: &AuthenticatedUser) -> Vec<Uuid> {
+    let mut ids = vec![user.user_id];
+    let Some(email) = user.email.as_deref() else {
+        return ids;
+    };
+    let Ok(mut conn) = pool.get() else {
+        info!("goals: viewer id lookup skipped: no database connection");
+        return ids;
+    };
+    match diesel::sql_query("SELECT id FROM users WHERE lower(email) = lower($1)")
+        .bind::<diesel::sql_types::Text, _>(email)
+        .load::<ViewerIdRow>(&mut conn)
+    {
+        Ok(rows) => ids.extend(rows.into_iter().map(|row| row.id)),
+        Err(error) => info!("goals: viewer id lookup failed: {error}"),
+    }
+    ids
+}
+
+/// Whether `owner_id`'s objective with `visibility` may be offered to a viewer.
+///
+/// A private objective stays with its owner; team and organization objectives
+/// are visible inside the branch. Admins keep their existing oversight.
+pub(crate) fn goal_visible_to(
+    owner_id: Uuid,
+    visibility: &str,
+    viewer_ids: &[Uuid],
+    is_admin: bool,
+) -> bool {
+    is_admin || visibility != "private" || viewer_ids.contains(&owner_id)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -105,6 +148,7 @@ mod tests {
             note: Some("Progress update".to_string()),
             confidence: Some("high".to_string()),
             blockers: Some("No blockers".to_string()),
+            source: "manual".to_string(),
             created_at: now,
             branch_id: Uuid::new_v4(),
         };
@@ -153,6 +197,7 @@ mod import_plan_rows;
 mod import_state;
 mod import_types;
 mod import_undo;
+mod links;
 mod list_objectives;
 mod metric_pace;
 mod metric_source;
@@ -160,6 +205,9 @@ mod metric_source_handlers;
 mod metric_source_run;
 mod metric_source_store;
 mod objective_write;
+mod run_policy;
+mod run_state;
+mod run_store;
 mod update_key_result;
 
 pub use activity::*;
@@ -176,11 +224,23 @@ pub use comments::*;
 pub use dashboard::*;
 pub use import::*;
 pub use import_types::*;
+pub use links::*;
 pub use list_objectives::*;
 pub use metric_source_handlers::*;
 pub use objective_write::*;
+pub use run_policy::*;
+pub use run_state::*;
+pub use run_store::*;
 pub use update_key_result::*;
 
 #[cfg(test)]
 #[path = "import_tests.rs"]
 mod import_tests;
+
+#[cfg(test)]
+#[path = "run_policy_tests.rs"]
+mod run_policy_tests;
+
+#[cfg(test)]
+#[path = "run_state_tests.rs"]
+mod run_state_tests;
