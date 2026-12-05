@@ -13,7 +13,10 @@ pub async fn handle_mute_all(
         .unwrap_or_else(|| "default".to_string());
     // #3047 — a real state change, not a blind acknowledgement: an unknown room
     // is a 404 and the roster reflects the muted participants.
-    if service::shared_meeting_service(&state).mute_all(&room).await {
+    if service::shared_meeting_service(&state)
+        .mute_all(&room)
+        .await
+    {
         info!("Muted all participants in room {room}");
         (
             StatusCode::OK,

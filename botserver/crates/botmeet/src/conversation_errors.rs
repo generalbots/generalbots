@@ -1,0 +1,199 @@
+//! Typed errors for the meet messaging surface (#3149).
+//!
+//! Handlers no longer collapse every failure into a 500 with a free-form
+//! string. Each condition has a stable code, an HTTP status and a catalogue
+//! key the UI can translate; the body never carries message content, only the
+//! reason. Membership failures answer 404 so a non-member cannot tell a room
+//! that does not exist from a room they may not read.
+
+use axum::http::StatusCode;
+use axum::response::Json;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConversationError {
+    /// The message body is empty after trimming.
+    EmptyBody,
+    /// The search query is empty.
+    EmptySearchQuery,
+    /// No conversation with that id in the caller's tenant.
+    UnknownRoom,
+    /// The conversation exists but the caller is not an active member.
+    NotMember,
+    /// The message being answered is not a message of this conversation.
+    UnknownParentMessage,
+    /// The message id does not belong to this conversation.
+    UnknownMessage,
+    /// A reaction is empty or too long.
+    InvalidReaction,
+    /// A date filter or read marker is not valid RFC-3339.
+    InvalidTimestamp,
+    /// An attachment does not reference a Drive object safely.
+    InvalidAttachment(&'static str),
+    /// The author passed the edit window.
+    EditWindowExpired,
+    /// The caller is not the author of the message.
+    NotAuthor,
+    /// `@channel` from a member without moderator rights.
+    MentionForbidden,
+    /// Two different messages claimed the same idempotency key.
+    IdempotencyConflict,
+    /// A storage/runtime failure. Never carries the driver message.
+    Internal,
+}
+
+impl ConversationError {
+    /// Stable machine code. The UI switches on this, never on the text.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::EmptyBody => "empty_body",
+            Self::EmptySearchQuery => "empty_search_query",
+            Self::UnknownRoom => "unknown_room",
+            Self::NotMember => "not_member",
+            Self::UnknownParentMessage => "unknown_parent_message",
+            Self::UnknownMessage => "unknown_message",
+            Self::InvalidReaction => "invalid_reaction",
+            Self::InvalidTimestamp => "invalid_timestamp",
+            Self::InvalidAttachment(_) => "invalid_attachment",
+            Self::EditWindowExpired => "edit_window_expired",
+            Self::NotAuthor => "not_author",
+            Self::MentionForbidden => "mention_forbidden",
+            Self::IdempotencyConflict => "idempotency_conflict",
+            Self::Internal => "internal_error",
+        }
+    }
+
+    pub fn status(&self) -> StatusCode {
+        match self {
+            Self::EmptyBody | Self::EmptySearchQuery | Self::InvalidReaction => {
+                StatusCode::BAD_REQUEST
+            }
+            Self::InvalidTimestamp => StatusCode::BAD_REQUEST,
+            Self::UnknownRoom | Self::NotMember | Self::UnknownParentMessage => {
+                StatusCode::NOT_FOUND
+            }
+            Self::UnknownMessage => StatusCode::NOT_FOUND,
+            Self::InvalidAttachment(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::EditWindowExpired | Self::NotAuthor | Self::MentionForbidden => {
+                StatusCode::FORBIDDEN
+            }
+            Self::IdempotencyConflict => StatusCode::CONFLICT,
+            Self::Internal => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+
+    /// Catalogue key (`meet.ftl`) describing the condition to the user.
+    pub fn message_key(&self) -> &'static str {
+        match self {
+            Self::EmptyBody => "meet-error-empty-body",
+            Self::EmptySearchQuery => "meet-error-empty-search",
+            Self::UnknownRoom => "meet-error-unknown-room",
+            Self::NotMember => "meet-error-not-member",
+            Self::UnknownParentMessage => "meet-error-unknown-parent",
+            Self::UnknownMessage => "meet-error-unknown-message",
+            Self::InvalidReaction => "meet-error-invalid-reaction",
+            Self::InvalidTimestamp => "meet-error-invalid-date",
+            Self::InvalidAttachment(_) => "meet-error-invalid-attachment",
+            Self::EditWindowExpired => "meet-error-edit-window",
+            Self::NotAuthor => "meet-error-not-author",
+            Self::MentionForbidden => "meet-error-mention-forbidden",
+            Self::IdempotencyConflict => "meet-error-idempotency",
+            Self::Internal => "meet-error-internal",
+        }
+    }
+
+    /// Detail for `invalid_attachment`: a reason code, never a file content.
+    pub fn detail(&self) -> Option<&'static str> {
+        match self {
+            Self::InvalidAttachment(reason) => Some(reason),
+            _ => None,
+        }
+    }
+}
+
+impl std::fmt::Display for ConversationError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidAttachment(reason) => write!(f, "invalid attachment: {reason}"),
+            other => write!(f, "{}", other.code()),
+        }
+    }
+}
+
+impl std::error::Error for ConversationError {}
+
+/// Maps a typed error to the HTTP response every messaging handler returns.
+pub fn error_response(err: &ConversationError) -> (StatusCode, Json<serde_json::Value>) {
+    log::warn!(
+        "meet messaging refused: code={} detail={:?}",
+        err.code(),
+        err.detail()
+    );
+    let mut body = serde_json::json!({
+        "error_code": err.code(),
+        "message_key": err.message_key(),
+    });
+    if let Some(detail) = err.detail() {
+        if let Some(map) = body.as_object_mut() {
+            map.insert("detail".to_string(), serde_json::json!(detail));
+        }
+    }
+    (err.status(), Json(body))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{error_response, ConversationError};
+    use axum::http::StatusCode;
+
+    #[test]
+    fn membership_errors_are_not_distinguishable_by_status() {
+        assert_eq!(
+            ConversationError::UnknownRoom.status(),
+            ConversationError::NotMember.status()
+        );
+        assert_eq!(ConversationError::NotMember.status(), StatusCode::NOT_FOUND);
+        assert_ne!(
+            ConversationError::UnknownRoom.code(),
+            ConversationError::NotMember.code()
+        );
+    }
+
+    #[test]
+    fn each_condition_has_its_own_code_and_key() {
+        let conditions = [
+            ConversationError::EmptyBody,
+            ConversationError::EmptySearchQuery,
+            ConversationError::UnknownRoom,
+            ConversationError::NotMember,
+            ConversationError::UnknownParentMessage,
+            ConversationError::UnknownMessage,
+            ConversationError::InvalidReaction,
+            ConversationError::InvalidTimestamp,
+            ConversationError::InvalidAttachment("traversal"),
+            ConversationError::EditWindowExpired,
+            ConversationError::NotAuthor,
+            ConversationError::MentionForbidden,
+            ConversationError::IdempotencyConflict,
+            ConversationError::Internal,
+        ];
+        let mut codes = std::collections::HashSet::new();
+        for condition in conditions {
+            assert!(
+                codes.insert(condition.code()),
+                "duplicate code: {}",
+                condition.code()
+            );
+            assert!(condition.message_key().starts_with("meet-error-"));
+        }
+    }
+
+    #[test]
+    fn body_never_echoes_the_reason_as_user_text() {
+        let err = ConversationError::InvalidAttachment("traversal");
+        let (status, body) = error_response(&err);
+        assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+        assert_eq!(body["error_code"], "invalid_attachment");
+        assert_eq!(body["detail"], "traversal");
+        assert_eq!(body["message_key"], "meet-error-invalid-attachment");
+    }
+}

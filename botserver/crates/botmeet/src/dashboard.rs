@@ -124,13 +124,8 @@ pub async fn create_room_htmx(
             let creator = botsecurity_core::tenant::user_id_from_claims(&headers)
                 .and_then(|id| uuid::Uuid::parse_str(&id).ok())
                 .unwrap_or_default();
-            if let Err(e) = room_persistence::remember_created_room(
-                &state,
-                &room.id,
-                &room.name,
-                creator,
-            )
-            .await
+            if let Err(e) =
+                room_persistence::remember_created_room(&state, &room.id, &room.name, creator).await
             {
                 log::warn!("meeting room {} not persisted: {e}", room.id);
             }

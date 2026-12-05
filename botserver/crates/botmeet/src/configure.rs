@@ -47,9 +47,7 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route(
             "/api/meet/rooms/:id/recordings/:recording_id/upload",
             post(recording_file_routes::upload_recording).layer(
-                axum::extract::DefaultBodyLimit::max(
-                    recording_file_routes::MAX_RECORDING_BYTES,
-                ),
+                axum::extract::DefaultBodyLimit::max(recording_file_routes::MAX_RECORDING_BYTES),
             ),
         )
         .route(
@@ -76,109 +74,137 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route(ApiUrls::MEET_RECENT_HTMX, get(recent_meetings))
         .route(ApiUrls::MEET_SCHEDULED_HTMX, get(scheduled_meetings))
         .route(ApiUrls::MEET_DASHBOARD_LIST_HTMX, get(list_meetings_htmx))
-        .route(
-            "/conversations/create",
-            post(conversations::create_conversation),
-        )
-        .route(
-            "/conversations/:id/join",
-            post(conversations::join_conversation),
-        )
-        .route(
-            "/conversations/:id/leave",
-            post(conversations::leave_conversation),
-        )
-        .route(
-            "/conversations/:id/members",
-            get(conversations::get_conversation_members),
-        )
-        .route(
-            "/conversations/:id/messages",
-            get(conversations::get_conversation_messages),
-        )
-        .route(
-            "/conversations/:id/messages/send",
-            post(conversations::send_message),
-        )
-        .route(
-            "/conversations/:id/messages/:message_id/edit",
-            post(conversations::edit_message),
-        )
-        .route(
-            "/conversations/:id/messages/:message_id/delete",
-            post(conversations::delete_message),
-        )
-        .route(
-            "/conversations/:id/messages/:message_id/react",
-            post(conversations::react_to_message),
-        )
-        .route(
-            "/conversations/:id/messages/:message_id/pin",
-            post(conversations::pin_message),
-        )
-        .route(
-            "/conversations/:id/messages/search",
-            get(conversations::search_messages),
-        )
-        .route(
-            "/conversations/:id/calls/start",
-            post(conversations::start_call),
-        )
-        .route(
-            "/conversations/:id/calls/join",
-            post(conversations::join_call),
-        )
-        .route(
-            "/conversations/:id/calls/leave",
-            post(conversations::leave_call),
-        )
-        .route(
-            "/conversations/:id/calls/mute",
-            post(conversations::mute_call),
-        )
-        .route(
-            "/conversations/:id/calls/unmute",
-            post(conversations::unmute_call),
-        )
-        .route(
-            "/conversations/:id/screen/share",
-            post(conversations::start_screen_share),
-        )
-        .route(
-            "/conversations/:id/screen/stop",
-            post(conversations::stop_screen_share),
-        )
-        .route(
-            "/conversations/:id/recording/start",
-            post(conversations::start_recording),
-        )
-        .route(
-            "/conversations/:id/recording/stop",
-            post(conversations::stop_recording),
-        )
-        .route(
-            "/conversations/:id/whiteboard/create",
-            post(conversations::create_whiteboard),
-        )
-        .route(
-            "/conversations/:id/whiteboard/collaborate",
-            post(conversations::collaborate_whiteboard),
-        )
-        .route(
-            ApiUrls::MEET_HTMX_DASHBOARD_STATS,
-            get(dashboard::dashboard_stats_htmx),
-        )
-        .route(
-            ApiUrls::MEET_HTMX_DASHBOARD_LIST,
-            get(dashboard::dashboard_list_htmx),
-        )
-        .route(
-            ApiUrls::MEET_HTMX_ROOM_CREATE,
-            post(dashboard::create_room_htmx),
-        )
         .merge(minutes::handlers::minutes_routes())
         .route("/api/meet/join", post(handle_meet_join_htmx))
         .route("/api/meet/mute-all", post(handle_mute_all))
+        .route(
+            "/api/meet/mentions",
+            get(conversation_message_handlers::list_mentions),
+        )
+        .route(
+            "/api/meet/mentions/:id/read",
+            post(conversation_message_handlers::read_mention),
+        )
         .route("/api/voice/toggle", post(handle_voice_toggle))
         .merge(trunks::trunks_routes())
+        .merge(conversation_routes())
+}
+
+/// Room-scoped messaging routes (#3149).
+///
+/// Registered twice: `/conversations/*` keeps the legacy API working, and
+/// `/api/meet/conversations/*` is the prefix the suite UI reaches through the
+/// botui `/api` proxy. It deliberately avoids `/api/conversations`, which
+/// another crate owns.
+fn conversation_routes() -> Router<Arc<AppState>> {
+    use conversation_message_handlers as messages;
+
+    let mut router: Router<Arc<AppState>> = Router::new();
+    for base in ["/conversations", "/api/meet/conversations"] {
+        router = router
+            .route(base, get(messages::list_conversations))
+            .route(
+                &format!("{base}/create"),
+                post(conversations::create_conversation),
+            )
+            .route(
+                &format!("{base}/:id/join"),
+                post(conversations::join_conversation),
+            )
+            .route(
+                &format!("{base}/:id/leave"),
+                post(conversations::leave_conversation),
+            )
+            .route(
+                &format!("{base}/:id/members"),
+                get(conversations::get_conversation_members),
+            )
+            .route(
+                &format!("{base}/:id/messages"),
+                get(messages::get_messages).post(messages::send_message),
+            )
+            .route(
+                &format!("{base}/:id/messages/send"),
+                post(messages::send_message),
+            )
+            .route(
+                &format!("{base}/:id/messages/:message_id/edit"),
+                post(messages::edit_message),
+            )
+            .route(
+                &format!("{base}/:id/messages/:message_id/delete"),
+                post(messages::delete_message),
+            )
+            .route(
+                &format!("{base}/:id/messages/:message_id/react"),
+                post(messages::react_to_message),
+            )
+            .route(
+                &format!("{base}/:id/messages/:message_id/pin"),
+                post(messages::pin_message),
+            )
+            .route(
+                &format!("{base}/:id/messages/:message_id/attachments"),
+                post(messages::attach_files),
+            )
+            .route(
+                &format!("{base}/:id/search"),
+                get(messages::search_messages),
+            )
+            .route(
+                &format!("{base}/:id/messages/search"),
+                get(messages::search_messages),
+            )
+            .route(&format!("{base}/:id/threads"), get(messages::list_threads))
+            .route(
+                &format!("{base}/:id/threads/:root_id/follow"),
+                post(messages::follow_thread),
+            )
+            .route(&format!("{base}/:id/read"), post(messages::mark_read))
+            .route(
+                &format!("{base}/:id/calls/start"),
+                post(conversations::start_call),
+            )
+            .route(
+                &format!("{base}/:id/calls/join"),
+                post(conversations::join_call),
+            )
+            .route(
+                &format!("{base}/:id/calls/leave"),
+                post(conversations::leave_call),
+            )
+            .route(
+                &format!("{base}/:id/calls/mute"),
+                post(conversations::mute_call),
+            )
+            .route(
+                &format!("{base}/:id/calls/unmute"),
+                post(conversations::unmute_call),
+            )
+            .route(
+                &format!("{base}/:id/screen/share"),
+                post(conversations::start_screen_share),
+            )
+            .route(
+                &format!("{base}/:id/screen/stop"),
+                post(conversations::stop_screen_share),
+            )
+            .route(
+                &format!("{base}/:id/recording/start"),
+                post(conversations::start_recording),
+            )
+            .route(
+                &format!("{base}/:id/recording/stop"),
+                post(conversations::stop_recording),
+            )
+            .route(
+                &format!("{base}/:id/whiteboard/create"),
+                post(conversations::create_whiteboard),
+            )
+            .route(
+                &format!("{base}/:id/whiteboard/collaborate"),
+                post(conversations::collaborate_whiteboard),
+            );
+    }
+    router
 }

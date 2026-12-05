@@ -1,7 +1,7 @@
 use super::guard::{target_in_room, ParticipantIdentity};
 use super::{
-    MAX_PARTICIPANTS_PER_ROOM, OutgoingSignal, ParticipantEntry, ParticipantSocket, SignalMessage,
-    SignalingRooms,
+    OutgoingSignal, ParticipantEntry, ParticipantSocket, SignalMessage, SignalingRooms,
+    MAX_PARTICIPANTS_PER_ROOM,
 };
 use axum::extract::ws::{Message, WebSocket};
 use botcore::shared::state::AppState;
@@ -74,11 +74,9 @@ async fn handle_signaling_socket_inner(
             Ok(s) => s,
             Err(e) => {
                 warn!("Invalid signal room {room_id}: {e}");
-                if let Err(e) = tx.send(
-                    serialize_signal(&OutgoingSignal::Error {
-                        message: format!("Invalid: {e}"),
-                    }),
-                ) {
+                if let Err(e) = tx.send(serialize_signal(&OutgoingSignal::Error {
+                    message: format!("Invalid: {e}"),
+                })) {
                     log::warn!("Signaling room {room_id}: failed to send error signal: {e}");
                 }
                 continue;
@@ -88,12 +86,12 @@ async fn handle_signaling_socket_inner(
         match signal {
             SignalMessage::Join { room_id: jr, .. } => {
                 if jr != room_id {
-                    if let Err(e) = tx.send(
-                        serialize_signal(&OutgoingSignal::Error {
-                            message: "Room ID mismatch".into(),
-                        }),
-                    ) {
-                        log::warn!("Signaling room {room_id}: failed to send room-mismatch error: {e}");
+                    if let Err(e) = tx.send(serialize_signal(&OutgoingSignal::Error {
+                        message: "Room ID mismatch".into(),
+                    })) {
+                        log::warn!(
+                            "Signaling room {room_id}: failed to send room-mismatch error: {e}"
+                        );
                     }
                     continue;
                 }
@@ -104,11 +102,9 @@ async fn handle_signaling_socket_inner(
                     Some(identity) => (identity.id.clone(), identity.name.clone()),
                     None => {
                         warn!("Rejected Join on room {room_id}: no verified identity");
-                        if let Err(e) = tx.send(
-                            serialize_signal(&OutgoingSignal::Error {
-                                message: "Unauthenticated signaling connection".into(),
-                            }),
-                        ) {
+                        if let Err(e) = tx.send(serialize_signal(&OutgoingSignal::Error {
+                            message: "Unauthenticated signaling connection".into(),
+                        })) {
                             log::warn!("Signaling room {room_id}: failed to send auth error: {e}");
                         }
                         continue;
@@ -118,11 +114,9 @@ async fn handle_signaling_socket_inner(
                 let room = guard.entry(room_id.clone()).or_default();
                 if room.participants.len() >= MAX_PARTICIPANTS_PER_ROOM {
                     drop(guard);
-                    if let Err(e) = tx.send(
-                        serialize_signal(&OutgoingSignal::Error {
-                            message: format!("Room full (max {MAX_PARTICIPANTS_PER_ROOM})"),
-                        }),
-                    ) {
+                    if let Err(e) = tx.send(serialize_signal(&OutgoingSignal::Error {
+                        message: format!("Room full (max {MAX_PARTICIPANTS_PER_ROOM})"),
+                    })) {
                         log::warn!("Signaling room {room_id}: failed to send room-full error: {e}");
                     }
                     continue;
@@ -148,20 +142,18 @@ async fn handle_signaling_socket_inner(
                 drop(guard);
 
                 for ep in &existing {
-                    if let Err(e) = tx.send(
-                        serialize_signal(&OutgoingSignal::UserJoined {
-                            participant_id: ep.id.clone(),
-                            participant_name: ep.name.clone(),
-                        }),
-                    ) {
-                        log::warn!("Signaling room {room_id}: failed to send user-joined signal: {e}");
+                    if let Err(e) = tx.send(serialize_signal(&OutgoingSignal::UserJoined {
+                        participant_id: ep.id.clone(),
+                        participant_name: ep.name.clone(),
+                    })) {
+                        log::warn!(
+                            "Signaling room {room_id}: failed to send user-joined signal: {e}"
+                        );
                     }
                 }
-                if let Err(e) = tx.send(
-                    serialize_signal(&OutgoingSignal::ParticipantList {
-                        participants: existing,
-                    }),
-                ) {
+                if let Err(e) = tx.send(serialize_signal(&OutgoingSignal::ParticipantList {
+                    participants: existing,
+                })) {
                     log::warn!("Signaling room {room_id}: failed to send participant list: {e}");
                 }
                 // #3046 — notifying the existing peers here made them offer
@@ -356,7 +348,9 @@ async fn broadcast_to_room(rooms: &SignalingRooms, room_id: &str, exclude_id: &s
         for (pid, p) in &room.participants {
             if pid != exclude_id {
                 if let Err(e) = p.sender.send(message.to_string()) {
-                    log::warn!("Signaling room {room_id}: failed to send to participant {pid}: {e}");
+                    log::warn!(
+                        "Signaling room {room_id}: failed to send to participant {pid}: {e}"
+                    );
                 }
             }
         }

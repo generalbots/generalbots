@@ -164,9 +164,7 @@ pub async fn handle_transcribe_recording(
     let bucket = state.bucket_name.clone();
     let key = recording.recording_path.clone();
     let audio = drive.get_object(&bucket, &key).await.map_err(|e| {
-        log::error!(
-            "Could not read recording {recording_id} from drive for transcription: {e}"
-        );
+        log::error!("Could not read recording {recording_id} from drive for transcription: {e}");
         (
             StatusCode::NOT_FOUND,
             "Recording audio not found in Drive".to_string(),

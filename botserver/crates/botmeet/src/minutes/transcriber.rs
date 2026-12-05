@@ -28,7 +28,9 @@ impl RealSttTranscriber {
         let result = endpoint.transcribe(audio, upload_name, language).await?;
         let full_text = result.text.trim().to_string();
         if full_text.is_empty() {
-            return Err(anyhow!("speech-to-text recognized no speech in the recording"));
+            return Err(anyhow!(
+                "speech-to-text recognized no speech in the recording"
+            ));
         }
 
         let speaker = "speaker-1".to_string();

@@ -122,8 +122,7 @@ impl MeetingService {
             // same participant id replaces its previous entry.
             room.participants.retain(|p| p.id != participant.id);
             room.participants.push(participant.clone());
-            let first_human =
-                room.participants.iter().filter(|p| !p.is_bot).count() == 1;
+            let first_human = room.participants.iter().filter(|p| !p.is_bot).count() == 1;
             (
                 room.is_transcribing && first_human,
                 room.name.clone(),

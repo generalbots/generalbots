@@ -8,32 +8,44 @@ use axum::{
 use futures::{SinkExt, StreamExt};
 use log::{error, info};
 use serde::Deserialize;
-use std::collections::HashMap;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use botcore::urls::ApiUrls;
 use botcore::shared::state::AppState;
+use botcore::urls::ApiUrls;
 
-pub mod transcription;
-pub mod stt;
-pub mod minutes;
-pub mod conversations;
-pub mod conversation_types;
-pub mod conversation_store;
-pub mod conversation_messages;
+pub mod conversation_access;
+pub mod conversation_attachments;
 pub mod conversation_calls;
+pub mod conversation_errors;
+pub mod conversation_mentions;
+pub mod conversation_message_files;
+pub mod conversation_message_handlers;
+pub mod conversation_message_reads;
+pub mod conversation_messages;
+pub mod conversation_notifications;
+pub mod conversation_reads;
+pub mod conversation_search;
+pub mod conversation_store;
+pub mod conversation_threads;
+pub mod conversation_types;
+pub mod conversations;
 pub mod dashboard;
+pub mod join_membership;
+pub mod minutes;
 pub mod recording;
 pub(crate) mod recording_access;
 pub mod recording_file_routes;
 pub mod recording_routes;
 pub mod recording_transcript_routes;
 pub mod room_persistence;
-pub mod join_membership;
 pub mod service;
 pub mod signaling;
+pub mod stt;
 pub mod token;
+pub mod transcription;
+pub mod trunks;
 pub mod turn;
 pub mod turn_config;
 pub mod ui;
@@ -42,7 +54,6 @@ pub mod webinar_api;
 pub mod webinar_types;
 pub mod whiteboard;
 pub mod whiteboard_export;
-pub mod trunks;
 
 use room_persistence::ScheduleMeetingRequest;
 use signaling::SignalingRooms;
@@ -98,11 +109,11 @@ pub struct MuteAllRequest {
 }
 
 mod configure;
-mod voice_start;
 mod handle_meet_join_htmx;
 mod handle_mute_all;
+mod voice_start;
 
 pub use configure::*;
-pub use voice_start::*;
 pub use handle_meet_join_htmx::*;
 pub use handle_mute_all::*;
+pub use voice_start::*;

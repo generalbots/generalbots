@@ -1,0 +1,317 @@
+(function () {
+    "use strict";
+
+    var MM = window.GBMeetMessaging;
+
+    function shell() {
+        return (
+            '<section class="mm-app" id="meet-messaging" data-gb-app="meet-messaging">' +
+            '<aside class="mm-rooms" aria-label="' + MM.escape(MM.t("meet-msg-title", "Messages")) + '">' +
+            '<div class="mm-rooms-head">' +
+            '<h2 data-i18n="meet-msg-title">Messages</h2>' +
+            '<button type="button" class="mm-icon-btn" id="mm-new-room" ' +
+            'data-i18n-title="meet-msg-new-room" data-i18n-aria-label="meet-msg-new-room">+</button>' +
+            "</div>" +
+            '<form class="mm-new-room" id="mm-new-room-form" hidden>' +
+            '<input type="text" id="mm-room-name" maxlength="120" required ' +
+            'data-i18n-placeholder="meet-msg-room-name" />' +
+            '<button type="submit" class="mm-btn" data-i18n="meet-msg-create">Create</button>' +
+            "</form>" +
+            '<ul class="mm-room-list" id="mm-room-list"></ul>' +
+            '<button type="button" class="mm-mentions" id="mm-mentions-btn">' +
+            '<span aria-hidden="true">@</span> ' +
+            '<span data-i18n="meet-msg-mentions">Mentions</span> ' +
+            '<span class="mm-badge" id="mm-mentions-count" hidden>0</span>' +
+            "</button>" +
+            "</aside>" +
+            '<div class="mm-main">' +
+            '<header class="mm-head">' +
+            '<h3 id="mm-room-title"></h3>' +
+            '<span class="mm-room-meta" id="mm-room-meta"></span>' +
+            '<input type="search" id="mm-search" data-i18n-placeholder="meet-msg-search" ' +
+            'data-i18n-aria-label="meet-msg-search" placeholder="Search messages" />' +
+            '<button type="button" class="mm-icon-btn" id="mm-close-search" ' +
+            'data-i18n-title="meet-msg-close" data-i18n-aria-label="meet-msg-close" hidden>' +
+            '<span aria-hidden="true">&times;</span></button>' +
+            "</header>" +
+            '<div class="mm-search-results" id="mm-search-results" hidden></div>' +
+            '<ol class="mm-messages" id="mm-messages" aria-live="polite"></ol>' +
+            '<p class="mm-status" id="mm-status" role="status" aria-live="polite"></p>' +
+            '<form class="mm-composer" id="mm-composer">' +
+            '<textarea id="mm-input" rows="2" data-i18n-placeholder="meet-msg-placeholder" ' +
+            'data-i18n-aria-label="meet-msg-placeholder" placeholder="Write a message"></textarea>' +
+            '<div class="mm-composer-actions">' +
+            '<input type="file" id="mm-file" multiple hidden />' +
+            '<button type="button" class="mm-icon-btn" id="mm-attach" ' +
+            'data-i18n-title="meet-msg-attach" data-i18n-aria-label="meet-msg-attach">' +
+            '<span aria-hidden="true">&#128206;</span></button>' +
+            '<button type="submit" class="mm-btn mm-send" id="mm-send" data-i18n="meet-msg-send">Send</button>' +
+            "</div>" +
+            '<div class="mm-mention-menu" id="mm-mention-menu" hidden></div>' +
+            "</form>" +
+            "</div>" +
+            '<aside class="mm-thread" id="mm-thread" hidden ' +
+            'aria-label="' + MM.escape(MM.t("meet-msg-thread", "Thread")) + '">' +
+            '<header class="mm-thread-head">' +
+            '<h4 data-i18n="meet-msg-thread">Thread</h4>' +
+            '<button type="button" class="mm-icon-btn" id="mm-thread-close" ' +
+            'data-i18n-title="meet-msg-close" data-i18n-aria-label="meet-msg-close">' +
+            '<span aria-hidden="true">&times;</span></button>' +
+            "</header>" +
+            '<div class="mm-thread-tools">' +
+            '<button type="button" class="mm-btn-link" id="mm-thread-follow"></button>' +
+            '<button type="button" class="mm-btn-link" id="mm-thread-mute"></button>' +
+            "</div>" +
+            '<div class="mm-thread-list" id="mm-thread-list"></div>' +
+            '<form class="mm-thread-composer" id="mm-thread-composer">' +
+            '<textarea id="mm-thread-input" rows="2" data-i18n-placeholder="meet-msg-reply" ' +
+            'data-i18n-aria-label="meet-msg-reply" placeholder="Reply in thread"></textarea>' +
+            '<button type="submit" class="mm-btn" data-i18n="meet-msg-send">Send</button>' +
+            "</form>" +
+            "</aside>" +
+            '<aside class="mm-mentions-panel" id="mm-mentions-panel" hidden></aside>' +
+            "</section>"
+        );
+    }
+
+    MM.mount = function () {
+        if (MM.state.mounted) return;
+        var root = document.getElementById("meet-messaging-root");
+        if (!root) return;
+        root.innerHTML = shell();
+        var app = document.getElementById("meet-app");
+        if (app) {
+            var main = app.querySelector("main.meet-main");
+            if (main && main.parentNode) main.parentNode.insertBefore(root, main);
+        }
+        root.hidden = false;
+        MM.state.mounted = true;
+        var translated = document.getElementById("meet-messaging");
+        if (window.__gbI18nShared && translated) {
+            window.__gbI18nShared.translatePage(translated);
+        }
+        bindRoomEvents();
+    };
+
+    function bindRoomEvents() {
+        var newRoom = document.getElementById("mm-new-room");
+        var form = document.getElementById("mm-new-room-form");
+        if (newRoom && form) {
+            newRoom.addEventListener("click", function () {
+                form.hidden = !form.hidden;
+                var input = document.getElementById("mm-room-name");
+                if (input && !form.hidden) input.focus();
+            });
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                createRoom();
+            });
+        }
+        var mentions = document.getElementById("mm-mentions-btn");
+        if (mentions) mentions.addEventListener("click", MM.toggleMentions);
+    }
+
+    function createRoom() {
+        var input = document.getElementById("mm-room-name");
+        var name = input ? input.value.trim() : "";
+        if (!name) return;
+        MM.api("/create", {
+            method: "POST",
+            body: JSON.stringify({ name: name, participants: [], conversation_type: "channel" })
+        })
+            .then(function (room) {
+                if (input) input.value = "";
+                var form = document.getElementById("mm-new-room-form");
+                if (form) form.hidden = true;
+                MM.state.rooms.unshift(room);
+                renderRooms();
+                MM.selectRoom(room.id);
+            })
+            .catch(function (error) {
+                MM.setStatus(MM.errorText(error));
+            });
+    }
+
+    MM.loadRooms = function () {
+        return MM.api("")
+            .then(function (rooms) {
+                MM.state.rooms = Array.isArray(rooms) ? rooms : [];
+                renderRooms();
+                if (!MM.state.roomId && MM.state.rooms.length) {
+                    MM.selectRoom(MM.state.rooms[0].id);
+                }
+            })
+            .catch(function (error) {
+                MM.setStatus(MM.errorText(error));
+            });
+    };
+
+    function renderRooms() {
+        var list = document.getElementById("mm-room-list");
+        if (!list) return;
+        list.innerHTML = "";
+        if (!MM.state.rooms.length) {
+            var empty = document.createElement("li");
+            empty.className = "mm-room-empty";
+            empty.textContent = MM.t("meet-msg-empty-rooms", "No rooms yet");
+            list.appendChild(empty);
+            return;
+        }
+        MM.state.rooms.forEach(function (room) {
+            var item = document.createElement("li");
+            var button = document.createElement("button");
+            button.type = "button";
+            button.className = "mm-room" + (room.id === MM.state.roomId ? " is-active" : "");
+            button.dataset.roomId = room.id;
+            var name = document.createElement("span");
+            name.className = "mm-room-name";
+            name.textContent = room.name;
+            button.appendChild(name);
+            if (room.unread_count > 0) {
+                var badge = document.createElement("span");
+                badge.className = "mm-badge";
+                badge.textContent = String(room.unread_count);
+                badge.setAttribute(
+                    "aria-label",
+                    room.unread_count + " " + MM.t("meet-msg-unread", "unread")
+                );
+                button.appendChild(badge);
+            }
+            button.addEventListener("click", function () {
+                MM.selectRoom(room.id);
+            });
+            item.appendChild(button);
+            list.appendChild(item);
+        });
+    }
+
+    MM.selectRoom = function (roomId) {
+        if (!roomId) return;
+        MM.state.roomId = roomId;
+        MM.state.threadRoot = null;
+        MM.closeThread();
+        MM.closeSearch();
+        MM.closeMentions();
+        renderRooms();
+        var room = MM.roomById(roomId);
+        var title = document.getElementById("mm-room-title");
+        if (title) title.textContent = room ? room.name : "";
+        var meta = document.getElementById("mm-room-meta");
+        if (meta) {
+            meta.textContent = room ? room.conversation_type : "";
+        }
+        MM.loadMembers()
+            .then(function () {
+                return MM.loadMessages();
+            })
+            .then(function () {
+                MM.markRead();
+            })
+            .catch(function (error) {
+                MM.setStatus(MM.errorText(error));
+            });
+    };
+
+    MM.loadMembers = function () {
+        if (!MM.state.roomId) return Promise.resolve([]);
+        return MM.api("/" + MM.state.roomId + "/members")
+            .then(function (members) {
+                MM.state.members = Array.isArray(members) ? members : [];
+                return MM.state.members;
+            })
+            .catch(function () {
+                MM.state.members = [];
+                return [];
+            });
+    };
+
+    MM.markRead = function () {
+        if (!MM.state.roomId) return;
+        MM.api("/" + MM.state.roomId + "/read", {
+            method: "POST",
+            body: JSON.stringify({})
+        })
+            .then(function () {
+                var room = MM.roomById(MM.state.roomId);
+                if (room) room.unread_count = 0;
+                renderRooms();
+            })
+            .catch(function (error) {
+                void error;
+            });
+    };
+
+    MM.loadMentionCount = function () {
+        fetch("/api/meet/mentions?unread=true", {
+            credentials: "same-origin",
+            headers: MM.authHeaders()
+        })
+            .then(function (response) {
+                return response.ok ? response.json() : [];
+            })
+            .then(function (items) {
+                MM.state.mentions = Array.isArray(items) ? items : [];
+                var badge = document.getElementById("mm-mentions-count");
+                if (!badge) return;
+                badge.textContent = String(MM.state.mentions.length);
+                badge.hidden = MM.state.mentions.length === 0;
+            })
+            .catch(function (error) {
+                void error;
+            });
+    };
+
+    MM.toggleMentions = function () {
+        var panel = document.getElementById("mm-mentions-panel");
+        if (!panel) return;
+        if (!panel.hidden) {
+            MM.closeMentions();
+            return;
+        }
+        panel.hidden = false;
+        panel.innerHTML = "";
+        if (!MM.state.mentions.length) {
+            var empty = document.createElement("p");
+            empty.className = "mm-empty";
+            empty.textContent = MM.t("meet-msg-no-mentions", "No mentions");
+            panel.appendChild(empty);
+            return;
+        }
+        MM.state.mentions.forEach(function (item) {
+            var row = document.createElement("button");
+            row.type = "button";
+            row.className = "mm-mention-row";
+            row.innerHTML =
+                '<span class="mm-mention-room">' +
+                MM.escape(item.conversation_name) +
+                "</span><span class=\"mm-mention-text\">" +
+                MM.escape(item.content || "") +
+                "</span>";
+            row.addEventListener("click", function () {
+                fetch("/api/meet/mentions/" + encodeURIComponent(item.id) + "/read", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: MM.authHeaders({ "Content-Type": "application/json" }),
+                    body: "{}"
+                }).catch(function (error) {
+                    void error;
+                });
+                MM.state.mentions = MM.state.mentions.filter(function (other) {
+                    return other.id !== item.id;
+                });
+                var badge = document.getElementById("mm-mentions-count");
+                if (badge) {
+                    badge.textContent = String(MM.state.mentions.length);
+                    badge.hidden = MM.state.mentions.length === 0;
+                }
+                MM.selectRoom(item.conversation_id);
+            });
+            panel.appendChild(row);
+        });
+    };
+
+    MM.closeMentions = function () {
+        var panel = document.getElementById("mm-mentions-panel");
+        if (panel) panel.hidden = true;
+    };
+})();

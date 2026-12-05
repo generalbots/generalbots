@@ -1,0 +1,409 @@
+/* Meet messaging surface (#3149). Identity tokens only — no ad-hoc colors,
+   fonts, radii or shadows. */
+.mm-app {
+    display: grid;
+    grid-template-columns: 240px minmax(0, 1fr);
+    gap: var(--id-gutter);
+    min-height: 420px;
+    max-height: 70vh;
+    margin: var(--id-gutter) 0;
+    font-family: var(--id-font);
+    color: var(--id-text);
+}
+
+.mm-app.mm-thread-open {
+    grid-template-columns: 220px minmax(0, 1fr) 320px;
+}
+
+.mm-rooms,
+.mm-main,
+.mm-thread,
+.mm-mentions-panel {
+    background: var(--id-surface);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    box-shadow: var(--id-shadow-btn);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.mm-rooms-head,
+.mm-head,
+.mm-thread-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px var(--id-gutter);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.mm-rooms-head h2,
+.mm-head h3,
+.mm-thread-head h4 {
+    margin: 0;
+    font-size: var(--id-text-md);
+    color: var(--id-ink);
+    font-weight: 600;
+}
+
+.mm-head h3 {
+    flex: 1;
+}
+
+.mm-new-room {
+    display: flex;
+    gap: 6px;
+    padding: var(--id-gutter);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.mm-new-room input,
+.mm-head input[type="search"],
+.mm-composer textarea,
+.mm-thread-composer textarea,
+.mm-edit textarea {
+    flex: 1;
+    min-width: 0;
+    font-family: var(--id-font);
+    font-size: var(--id-text-base);
+    color: var(--id-ink);
+    background: var(--id-fill);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    padding: 6px 8px;
+}
+
+.mm-head input[type="search"] {
+    max-width: 220px;
+}
+
+.mm-app input:focus,
+.mm-app textarea:focus,
+.mm-app button:focus {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+.mm-room-list {
+    list-style: none;
+    margin: 0;
+    padding: 6px;
+    overflow-y: auto;
+    flex: 1;
+}
+
+.mm-room {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: none;
+    border-radius: var(--id-radius-control);
+    color: var(--id-text);
+    font: inherit;
+    text-align: left;
+    padding: 6px 8px;
+    cursor: pointer;
+}
+
+.mm-room:hover {
+    background: var(--id-fill);
+}
+
+.mm-room.is-active {
+    background: var(--id-accent-soft);
+    color: var(--id-ink);
+}
+
+.mm-room-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mm-badge {
+    min-width: 18px;
+    padding: 0 6px;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    font-size: var(--id-text-xs);
+    line-height: 18px;
+    text-align: center;
+}
+
+.mm-mentions {
+    margin: 6px;
+    padding: 6px 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    color: var(--id-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.mm-messages,
+.mm-thread-list {
+    list-style: none;
+    margin: 0;
+    padding: var(--id-gutter);
+    overflow-y: auto;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.mm-message,
+.mm-thread-message {
+    padding: 8px 10px;
+    border-radius: var(--id-radius-control);
+    border: var(--id-stroke) solid var(--id-line-soft);
+    background: var(--id-paper);
+}
+
+.mm-message.is-highlighted {
+    box-shadow: var(--id-focus);
+}
+
+.mm-message-head {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.mm-author {
+    color: var(--id-ink);
+    font-weight: 600;
+}
+
+.mm-edited {
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.mm-body,
+.mm-thread-text {
+    margin-top: 4px;
+    color: var(--id-text);
+    font-size: var(--id-text-base);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.mm-mention {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    border-radius: var(--id-radius-sm);
+    padding: 0 3px;
+}
+
+.mm-message.is-deleted .mm-body {
+    color: var(--id-muted);
+    font-style: italic;
+}
+
+.mm-attachments,
+.mm-reactions,
+.mm-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.mm-attachment,
+.mm-reaction {
+    font-size: var(--id-text-sm);
+    padding: 2px 8px;
+    border-radius: var(--id-radius-pill);
+    border: var(--id-stroke) solid var(--id-line);
+    background: var(--id-fill);
+    color: var(--id-text);
+}
+
+.mm-reaction {
+    cursor: pointer;
+    font-family: var(--id-font);
+}
+
+.mm-reaction:hover {
+    border-color: var(--id-accent);
+}
+
+.mm-btn,
+.mm-btn-link,
+.mm-icon-btn {
+    font-family: var(--id-font);
+    font-size: var(--id-text-sm);
+    border-radius: var(--id-radius-control);
+    border: var(--id-stroke) solid var(--id-line);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    padding: 4px 10px;
+    cursor: pointer;
+}
+
+.mm-btn {
+    background: var(--id-accent);
+    color: var(--id-on-accent);
+    border-color: var(--id-accent);
+}
+
+.mm-btn:hover {
+    background: var(--id-accent-hover);
+}
+
+.mm-btn-link {
+    padding: 2px 6px;
+    background: transparent;
+    border-color: transparent;
+    color: var(--id-muted);
+}
+
+.mm-btn-link:hover {
+    color: var(--id-ink);
+    background: var(--id-fill);
+}
+
+.mm-danger {
+    color: var(--id-accent-text);
+}
+
+.mm-icon-btn {
+    padding: 2px 8px;
+    font-size: var(--id-text-md);
+    line-height: 1.4;
+}
+
+.mm-composer,
+.mm-thread-composer {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: var(--id-gutter);
+    border-top: var(--id-stroke) solid var(--id-line);
+    position: relative;
+}
+
+.mm-composer-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.mm-mention-menu {
+    position: absolute;
+    bottom: 100%;
+    left: var(--id-gutter);
+    background: var(--id-surface-solid);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    box-shadow: var(--id-shadow-btn);
+    display: flex;
+    flex-direction: column;
+    min-width: 160px;
+    max-height: 180px;
+    overflow-y: auto;
+    z-index: var(--z-dropdown, 20);
+}
+
+.mm-mention-option {
+    text-align: left;
+    padding: 6px 10px;
+    background: transparent;
+    border: none;
+    font: inherit;
+    color: var(--id-text);
+    cursor: pointer;
+}
+
+.mm-mention-option:hover {
+    background: var(--id-accent-soft);
+}
+
+.mm-search-results {
+    border-bottom: var(--id-stroke) solid var(--id-line);
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.mm-search-row,
+.mm-mention-row {
+    display: flex;
+    gap: 8px;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-radius: var(--id-radius-control);
+    padding: 6px 8px;
+    font: inherit;
+    color: var(--id-text);
+    cursor: pointer;
+}
+
+.mm-search-row:hover,
+.mm-mention-row:hover {
+    background: var(--id-fill);
+}
+
+.mm-search-author,
+.mm-mention-room {
+    color: var(--id-ink);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.mm-search-text,
+.mm-mention-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mm-thread-tools {
+    display: flex;
+    gap: 6px;
+    padding: 6px var(--id-gutter);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.mm-mentions-panel {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 260px;
+    max-height: 320px;
+    z-index: var(--z-dropdown, 20);
+}
+
+.mm-empty,
+.mm-status,
+.mm-room-empty {
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+    padding: 6px var(--id-gutter);
+    margin: 0;
+}
+
+.mm-status {
+    min-height: 18px;
+}
+
+.mm-app {
+    position: relative;
+}

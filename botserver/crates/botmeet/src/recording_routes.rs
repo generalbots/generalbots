@@ -180,7 +180,10 @@ async fn load_room_scope(
 
 /// The user who created the room, used to grant the host role to the person
 /// who scheduled the meeting even before any participant row exists (#3049).
-async fn room_creator(state: &Arc<AppState>, target_room: Uuid) -> Result<Option<Uuid>, RouteError> {
+async fn room_creator(
+    state: &Arc<AppState>,
+    target_room: Uuid,
+) -> Result<Option<Uuid>, RouteError> {
     use botschema::meeting_rooms::dsl::{created_by, id, meeting_rooms};
     use diesel::prelude::*;
 
@@ -272,7 +275,10 @@ pub(crate) async fn require_room_member(
 
 /// `WebinarRecording.webinar_id` is mapped from `meeting_recordings.room_id`,
 /// so it is the id of the room that owns the recording.
-pub(crate) async fn recording_room(state: &Arc<AppState>, recording_id: Uuid) -> Result<Uuid, RouteError> {
+pub(crate) async fn recording_room(
+    state: &Arc<AppState>,
+    recording_id: Uuid,
+) -> Result<Uuid, RouteError> {
     service_for(state)
         .get_recording(recording_id)
         .await

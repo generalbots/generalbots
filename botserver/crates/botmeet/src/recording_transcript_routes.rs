@@ -18,9 +18,7 @@ use uuid::Uuid;
 use botcore::shared::state::AppState;
 use botsecurity::auth::AuthenticatedUser;
 
-use crate::recording_file_routes::{
-    conflict, recording_key, resolve_room_id, unavailable,
-};
+use crate::recording_file_routes::{conflict, recording_key, resolve_room_id, unavailable};
 use crate::recording_routes::{
     not_found, recording_error, require_host, require_recording_in_room, require_room_member,
     server_error, service_for, verified_user_id, RouteError,
@@ -31,7 +29,10 @@ use crate::webinar_types::RecordingStatus;
 /// The org, bot and branch that own a room, needed by the transcript row's
 /// tenant columns. The branch is also what the Minutes transcripts reader
 /// scopes on (#3049).
-async fn room_owner(state: &Arc<AppState>, room_id: Uuid) -> Result<(Uuid, Uuid, Uuid), RouteError> {
+async fn room_owner(
+    state: &Arc<AppState>,
+    room_id: Uuid,
+) -> Result<(Uuid, Uuid, Uuid), RouteError> {
     use botschema::meeting_rooms::dsl::{bot_id, branch_id, id, meeting_rooms, org_id};
 
     let pool = state.conn.clone();

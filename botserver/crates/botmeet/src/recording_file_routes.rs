@@ -26,7 +26,7 @@ use botsecurity::auth::AuthenticatedUser;
 
 use crate::recording_routes::{
     not_found, recording_error, require_host, require_recording_in_room, require_room_member,
-    require_room_scope, service_for, server_error, verified_user_id, RouteError,
+    require_room_scope, server_error, service_for, verified_user_id, RouteError,
 };
 use crate::webinar_types::{RecordingStatus, WebinarRecording};
 

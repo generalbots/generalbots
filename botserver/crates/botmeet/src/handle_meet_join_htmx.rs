@@ -44,9 +44,7 @@ pub async fn handle_meet_join_htmx(
         .or(payload.meeting_code)
         .filter(|value| !value.trim().is_empty())
         .unwrap_or_else(|| "default".to_string());
-    let participant_id = authenticated
-        .as_ref()
-        .map(|user| user.user_id.to_string());
+    let participant_id = authenticated.as_ref().map(|user| user.user_id.to_string());
     let code = room.clone();
     let room = room_id_for(&room);
 
@@ -66,8 +64,7 @@ pub async fn handle_meet_join_htmx(
             service.join_room(&room, name.clone(), participant_id).await
         }
     };
-    match joined
-    {
+    match joined {
         Ok(participant) => {
             if let Some(user) = authenticated.as_ref() {
                 if let Err(error) = record_join_membership(&state, &room, user, &name).await {

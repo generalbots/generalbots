@@ -123,7 +123,12 @@ pub async fn handle_export_pdf(
     })
     .await
     .map_err(|e| pdf_internal(e, "botmeet::minutes::spawn"))?
-    .map_err(|_| (StatusCode::NOT_FOUND, Json(SafeErrorResponse::not_found("Resource"))))?;
+    .map_err(|_| {
+        (
+            StatusCode::NOT_FOUND,
+            Json(SafeErrorResponse::not_found("Resource")),
+        )
+    })?;
 
     Err((
         StatusCode::NOT_IMPLEMENTED,

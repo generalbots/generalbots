@@ -3,7 +3,7 @@
 //! conversation_messages, conversation_calls).
 
 use axum::{
-    extract::{Extension, Path, Query, State},
+    extract::{Extension, Path, State},
     http::StatusCode,
     response::Json,
 };
@@ -15,7 +15,9 @@ use botsecurity::auth::AuthenticatedUser;
 
 pub use crate::conversation_types::*;
 
-use crate::{conversation_calls, conversation_messages, conversation_store};
+use crate::conversation_access::{require_member, scope_for};
+use crate::conversation_calls;
+use crate::conversation_store;
 
 fn db_err(e: impl std::fmt::Display) -> (StatusCode, Json<serde_json::Value>) {
     log::error!("Conversation store error: {e}");
@@ -45,7 +47,7 @@ pub async fn create_conversation(
             Json(serde_json::json!({ "error": "too many participants" })),
         ));
     }
-    match conversation_store::create_conversation(&pool, bot_id, &req).await {
+    match conversation_store::create_conversation(&pool, bot_id, &req, user.user_id).await {
         Ok(c) => Ok(Json(c)),
         Err(e) => Err(db_err(e)),
     }
@@ -58,6 +60,23 @@ pub async fn join_conversation(
     Json(req): Json<JoinConversationRequest>,
 ) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
     let pool = state.conn.clone();
+    let scope = scope_for(&pool, &user).await;
+    // #3149 — a private room is invite-only: joining by guessing an id must
+    // fail exactly like reading it, and the answer is "not found".
+    match require_member(&pool, conversation_id, scope).await {
+        Ok(_) => {}
+        Err(crate::conversation_errors::ConversationError::NotMember) => {
+            let private = conversation_store::room_privacy(&pool, conversation_id)
+                .await
+                .map_err(db_err)?;
+            if private.unwrap_or(true) {
+                return Err(crate::conversation_errors::error_response(
+                    &crate::conversation_errors::ConversationError::NotMember,
+                ));
+            }
+        }
+        Err(error) => return Err(crate::conversation_errors::error_response(&error)),
+    }
     let mut req = req;
     req.user_id = user.user_id;
     match conversation_store::join_conversation(&pool, conversation_id, &req).await {
@@ -83,119 +102,16 @@ pub async fn leave_conversation(
 
 pub async fn get_conversation_members(
     State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
     Path(conversation_id): Path<Uuid>,
 ) -> Result<Json<Vec<ParticipantResponse>>, (StatusCode, Json<serde_json::Value>)> {
     let pool = state.conn.clone();
+    let scope = scope_for(&pool, &user).await;
+    if let Err(error) = require_member(&pool, conversation_id, scope).await {
+        return Err(crate::conversation_errors::error_response(&error));
+    }
     match conversation_store::get_conversation_members(&pool, conversation_id).await {
         Ok(members) => Ok(Json(members)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn get_conversation_messages(
-    State(state): State<Arc<AppState>>,
-    Path(conversation_id): Path<Uuid>,
-) -> Result<Json<Vec<MessageResponse>>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    match conversation_messages::get_conversation_messages(&pool, conversation_id).await {
-        Ok(messages) => Ok(Json(messages)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn send_message(
-    State(state): State<Arc<AppState>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(conversation_id): Path<Uuid>,
-    Json(req): Json<SendMessageRequest>,
-) -> Result<Json<MessageResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    let sender_id = if user.user_id == Uuid::nil() {
-        None
-    } else {
-        Some(user.user_id)
-    };
-    let sender_name = if user.username.is_empty() {
-        None
-    } else {
-        Some(user.username.as_str())
-    };
-    match conversation_messages::send_message(&pool, conversation_id, &req, sender_id, sender_name)
-        .await
-    {
-        Ok(m) => Ok(Json(m)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn edit_message(
-    State(state): State<Arc<AppState>>,
-    Path((conversation_id, message_id)): Path<(Uuid, Uuid)>,
-    Json(req): Json<EditMessageRequest>,
-) -> Result<Json<MessageResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    match conversation_messages::edit_message(&pool, conversation_id, message_id, &req).await {
-        Ok(m) => Ok(Json(m)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn delete_message(
-    State(state): State<Arc<AppState>>,
-    Path((conversation_id, message_id)): Path<(Uuid, Uuid)>,
-) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    match conversation_messages::delete_message(&pool, conversation_id, message_id).await {
-        Ok(r) => Ok(Json(r)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn react_to_message(
-    State(state): State<Arc<AppState>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path((conversation_id, message_id)): Path<(Uuid, Uuid)>,
-    Json(req): Json<ReactToMessageRequest>,
-) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    let user_id = if user.user_id == Uuid::nil() {
-        Uuid::new_v4()
-    } else {
-        user.user_id
-    };
-    match conversation_messages::react_to_message(
-        &pool,
-        conversation_id,
-        message_id,
-        user_id,
-        &req.reaction,
-    )
-    .await
-    {
-        Ok(r) => Ok(Json(r)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn pin_message(
-    State(state): State<Arc<AppState>>,
-    Path((conversation_id, message_id)): Path<(Uuid, Uuid)>,
-) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    match conversation_messages::pin_message(&pool, conversation_id, message_id).await {
-        Ok(r) => Ok(Json(r)),
-        Err(e) => Err(db_err(e)),
-    }
-}
-
-pub async fn search_messages(
-    State(state): State<Arc<AppState>>,
-    Path(conversation_id): Path<Uuid>,
-    Query(params): Query<SearchMessagesQuery>,
-) -> Result<Json<Vec<MessageResponse>>, (StatusCode, Json<serde_json::Value>)> {
-    let pool = state.conn.clone();
-    match conversation_messages::search_messages(&pool, conversation_id, &params).await {
-        Ok(messages) => Ok(Json(messages)),
         Err(e) => Err(db_err(e)),
     }
 }

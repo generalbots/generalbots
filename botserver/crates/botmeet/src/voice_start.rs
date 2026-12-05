@@ -116,8 +116,8 @@ struct ParsedCreate {
 
 fn parse_create_request(headers: &HeaderMap, body: &[u8]) -> Result<ParsedCreate, String> {
     if is_json(headers) {
-        let req: CreateMeetingRequest = serde_json::from_slice(body)
-            .map_err(|e| format!("invalid JSON body: {e}"))?;
+        let req: CreateMeetingRequest =
+            serde_json::from_slice(body).map_err(|e| format!("invalid JSON body: {e}"))?;
         return Ok(ParsedCreate {
             name: req.name,
             created_by: req.created_by,
@@ -228,10 +228,7 @@ pub async fn create_meeting(
                 .and_then(|id| uuid::Uuid::parse_str(&id).ok())
                 .unwrap_or_default();
             if let Err(e) = crate::room_persistence::remember_created_room(
-                &state,
-                &room.id,
-                &room.name,
-                creator,
+                &state, &room.id, &room.name, creator,
             )
             .await
             {
@@ -245,7 +242,10 @@ pub async fn create_meeting(
                 let header = axum::http::HeaderValue::from_str(&trigger)
                     .unwrap_or_else(|_| axum::http::HeaderValue::from_static("{}"));
                 (
-                    [(axum::http::header::HeaderName::from_static("hx-trigger"), header)],
+                    [(
+                        axum::http::header::HeaderName::from_static("hx-trigger"),
+                        header,
+                    )],
                     Html(render_room_fragment(&room)),
                 )
                     .into_response()
@@ -397,8 +397,16 @@ pub async fn all_participants(
         .participants
         .iter()
         .map(|participant| {
-            let mute_class = if participant.has_audio { "unmuted" } else { "muted" };
-            let mute_label = if participant.has_audio { "Unmuted" } else { "Muted" };
+            let mute_class = if participant.has_audio {
+                "unmuted"
+            } else {
+                "muted"
+            };
+            let mute_label = if participant.has_audio {
+                "Unmuted"
+            } else {
+                "Muted"
+            };
             format!(
                 r##"<div class="participant-row" data-participant-id="{id}">
             <span class="participant-name">{name}</span>

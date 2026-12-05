@@ -55,13 +55,12 @@ pub async fn record_join_membership(
             .get()
             .map_err(|e| format!("Failed to acquire DB connection: {e}"))?;
 
-        let existing = diesel::sql_query(
-            "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE id = $1",
-        )
-        .bind::<DieselUuid, _>(room)
-        .get_result::<RoomCountRow>(&mut conn)
-        .optional()
-        .map_err(|e| format!("Failed to read meeting room: {e}"))?;
+        let existing =
+            diesel::sql_query("SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE id = $1")
+                .bind::<DieselUuid, _>(room)
+                .get_result::<RoomCountRow>(&mut conn)
+                .optional()
+                .map_err(|e| format!("Failed to read meeting room: {e}"))?;
 
         if existing.map(|row| row.count).unwrap_or(0) == 0 {
             diesel::sql_query(
@@ -85,8 +84,12 @@ pub async fn record_join_membership(
             .bind::<Bool, _>(false)
             .bind::<Text, _>("active")
             .bind::<Jsonb, _>(serde_json::json!({}))
-            .bind::<diesel::sql_types::Nullable<Timestamptz>, _>(Option::<chrono::DateTime<Utc>>::None)
-            .bind::<diesel::sql_types::Nullable<Timestamptz>, _>(Option::<chrono::DateTime<Utc>>::None)
+            .bind::<diesel::sql_types::Nullable<Timestamptz>, _>(
+                Option::<chrono::DateTime<Utc>>::None,
+            )
+            .bind::<diesel::sql_types::Nullable<Timestamptz>, _>(
+                Option::<chrono::DateTime<Utc>>::None,
+            )
             .bind::<Timestamptz, _>(now)
             .bind::<Timestamptz, _>(now)
             .bind::<DieselUuid, _>(Uuid::nil())

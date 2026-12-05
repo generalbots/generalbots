@@ -29,9 +29,30 @@ pub struct LeaveConversationRequest {
 pub struct SendMessageRequest {
     pub content: String,
     pub message_type: Option<String>,
+    /// The message this one answers (threads, #3149).
     pub reply_to: Option<Uuid>,
+    /// Explicit thread root; the server derives it from `reply_to` when absent.
+    pub thread_root_id: Option<Uuid>,
     pub attachments: Option<Vec<String>>,
     pub metadata: Option<serde_json::Value>,
+    /// Idempotency key: a retried send returns the message that already exists.
+    pub client_message_id: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct AttachFilesRequest {
+    pub attachments: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct FollowThreadRequest {
+    pub muted: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct MarkReadRequest {
+    /// Defaults to now when omitted.
+    pub last_read_at: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -46,10 +67,14 @@ pub struct ReactToMessageRequest {
 
 #[derive(Debug, Deserialize)]
 pub struct SearchMessagesQuery {
+    #[serde(alias = "q")]
     pub query: String,
     pub from_date: Option<String>,
     pub to_date: Option<String>,
     pub user_id: Option<Uuid>,
+    pub has_attachment: Option<bool>,
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -79,7 +104,7 @@ pub struct ConversationResponse {
     pub last_message: Option<MessageSummary>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct MessageSummary {
     pub id: Uuid,
     pub sender_id: Uuid,
@@ -96,19 +121,63 @@ pub struct MessageResponse {
     pub content: String,
     pub message_type: String,
     pub reply_to: Option<Uuid>,
+    /// Thread this message belongs to; `None` on a root.
+    pub thread_root_id: Option<Uuid>,
     pub attachments: Vec<String>,
+    /// Mentions resolved against room membership at send time.
+    pub mentions: Vec<MentionResponse>,
     pub reactions: Vec<ReactionResponse>,
+    pub reaction_summary: Vec<ReactionSummary>,
+    /// Replies directly under this root (0 on a reply).
+    pub reply_count: u32,
     pub is_pinned: bool,
     pub is_edited: bool,
+    /// Tombstone: the row survives so replies keep their parent.
+    pub is_deleted: bool,
     pub created_at: chrono::DateTime<Utc>,
     pub updated_at: chrono::DateTime<Utc>,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReactionResponse {
     pub user_id: Uuid,
     pub reaction: String,
     pub timestamp: chrono::DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct ReactionSummary {
+    pub reaction: String,
+    pub count: u32,
+    pub user_ids: Vec<Uuid>,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]
+pub struct MentionResponse {
+    /// `user`, `group` or `channel`.
+    pub kind: String,
+    /// Text written by the author, without the `@`.
+    pub label: String,
+    pub user_ids: Vec<Uuid>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ThreadSummary {
+    pub root_id: Uuid,
+    pub reply_count: u32,
+    pub last_reply_at: Option<chrono::DateTime<Utc>>,
+    pub replier_ids: Vec<Uuid>,
+    /// The caller muted this thread; replies do not raise attention.
+    pub muted: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DeleteMessageResponse {
+    pub success: bool,
+    pub message_key: String,
+    /// Files kept in Drive after the tombstone (reported, never orphaned
+    /// silently).
+    pub retained_attachments: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
