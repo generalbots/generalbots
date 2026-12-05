@@ -73,6 +73,7 @@ mod ai_chat_handler;
 mod bucket_scope;
 mod cached_quota;
 mod delete_bot;
+mod export_admission;
 mod export_archive;
 mod list_files;
 mod list_trash;

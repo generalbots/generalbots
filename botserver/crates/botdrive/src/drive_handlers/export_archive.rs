@@ -215,6 +215,11 @@ pub async fn export_archive(
     }
 
     let sink_cap = EXPORT_MAX_ARCHIVE_BYTES.saturating_add(EXPORT_DIRECTORY_RESERVE_BYTES);
+    // GHSA-6fxx-f4xc-mhrq — the budgets above bound one request, not how many
+    // run at once: without this permit N concurrent exports each hold a sink of
+    // up to `sink_cap` plus the object being read. The gate queues briefly and
+    // then answers 429/507 instead of letting memory pile up.
+    let permit = super::export_admission::admit_export(Some(uid.as_str())).await?;
     let mut archive = zip::ZipWriter::new(BoundedArchive::new(sink_cap));
     let mut source_used: u64 = 0;
     for entry in &entries {
@@ -264,9 +269,10 @@ pub async fn export_archive(
         return Err(archive_budget_error());
     }
     botlog::safe_info!(
-        "exported {} entries from {bucket} as a {} byte archive",
+        "exported {} entries from {bucket} as a {} byte archive (class={})",
         entries.len(),
-        archive_bytes.len()
+        archive_bytes.len(),
+        permit.class().as_str()
     );
 
     let mut response = archive_bytes.into_response();
