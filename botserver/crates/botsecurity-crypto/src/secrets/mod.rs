@@ -157,5 +157,10 @@ mod expose_key;
 mod from_url;
 mod algorithm;
 mod add_api_key;
+mod config_key_registry;
+
+#[cfg(test)]
+mod config_key_registry_tests;
 
 pub use add_api_key::*;
+pub use config_key_registry::*;
