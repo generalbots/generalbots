@@ -319,6 +319,7 @@ mod tests {
                 })
                 .collect(),
             labels: Vec::new(),
+            definition: None,
         }
     }
 

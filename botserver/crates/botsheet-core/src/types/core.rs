@@ -1,3 +1,4 @@
+use super::chart::ChartDefinition;
 use super::media::SheetImage;
 use super::pivot::PivotTable;
 use super::print_setup::PrintSetup;
@@ -389,9 +390,14 @@ pub struct ChartConfig {
     pub options: ChartOptions,
     pub datasets: Vec<ChartDataset>,
     pub labels: Vec<String>,
+    /// Full chart definition (part, anchor, raw type, series, categories,
+    /// title) retained in the model, so a later read never re-parses the
+    /// package (#3193). Absent for charts created from the UI.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub definition: Option<ChartDefinition>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ChartPosition {
     pub row: u32,
     pub col: u32,

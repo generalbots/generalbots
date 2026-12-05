@@ -9,16 +9,34 @@ use quick_xml::events::Event;
 use super::{attr_value, local_name};
 
 pub(crate) struct ParsedSeries {
+    /// Literal name (`<c:tx><c:v>`) when the series names itself inline.
     pub(crate) name: String,
+    /// Reference the series name is read from (`<c:tx><c:strRef><c:f>`).
+    pub(crate) name_ref: String,
+    /// Category reference (`<c:cat><c:strRef|numRef><c:f>`).
     pub(crate) cat_ref: String,
+    /// Value reference (`<c:val><c:numRef|strRef><c:f>`).
     pub(crate) val_ref: String,
+    /// Literal category points (`<c:cat><c:strLit>`).
+    pub(crate) literal_categories: Vec<String>,
+    /// Literal value points (`<c:val><c:numLit>`).
+    pub(crate) literal_values: Vec<f64>,
 }
 
 pub(crate) struct ParsedChart {
+    /// OOXML element as written (e.g. `barChart`).
+    pub(crate) raw_type: String,
+    /// Model family (`bar`, `line`, `pie`).
     pub(crate) chart_type: String,
     pub(crate) title: String,
     pub(crate) legend_pos: Option<String>,
     pub(crate) series: Vec<ParsedSeries>,
+    /// Axis parts are present (`<c:catAx>`, `<c:valAx>`, `<c:dateAx>`).
+    pub(crate) has_axes: bool,
+    /// Data labels are present (`<c:dLbls>`).
+    pub(crate) has_data_labels: bool,
+    /// Shape/fill/text styling is present (`<c:spPr>`, `<c:txPr>`).
+    pub(crate) has_style: bool,
 }
 
 fn map_chart_type(name: &[u8]) -> &'static str {
@@ -45,8 +63,17 @@ fn series_index(stack: &[Vec<u8>]) -> usize {
     stack.iter().filter(|s| s.as_slice() == b"ser").count()
 }
 
-/// Appends decoded text to the title or the series reference that owns the
-/// current element path.
+/// Returns the series that owns the current element path, when there is one.
+fn current_series<'a>(
+    chart: &'a mut ParsedChart,
+    stack: &[Vec<u8>],
+) -> Option<&'a mut ParsedSeries> {
+    let idx = series_index(stack).checked_sub(1)?;
+    chart.series.get_mut(idx)
+}
+
+/// Records decoded text against the title, a series reference or a literal
+/// point, based on the current element path.
 fn append_text(
     chart: &mut ParsedChart,
     stack: &[Vec<u8>],
@@ -65,48 +92,96 @@ fn append_text(
         title_text.push_str(text);
         return;
     }
-    if stack_ends_with(stack, &[b"ser", b"tx", b"strRef", b"f"])
-        || stack_ends_with(stack, &[b"ser", b"tx", b"v"])
-    {
-        let idx = series_index(stack).saturating_sub(1);
-        if let Some(s) = chart.series.get_mut(idx) {
-            s.name.push_str(text);
-        }
+    let target = if stack_ends_with(stack, &[b"ser", b"tx", b"strRef", b"f"]) {
+        Target::NameRef
+    } else if stack_ends_with(stack, &[b"ser", b"tx", b"v"]) {
+        Target::Name
     } else if stack_ends_with(stack, &[b"ser", b"cat", b"strRef", b"f"])
         || stack_ends_with(stack, &[b"ser", b"cat", b"numRef", b"f"])
-        || stack_ends_with(stack, &[b"ser", b"cat", b"strLit", b"pt", b"v"])
+    {
+        Target::CatRef
+    } else if stack_ends_with(stack, &[b"ser", b"cat", b"strLit", b"pt", b"v"])
         || stack_ends_with(stack, &[b"ser", b"cat", b"numLit", b"pt", b"v"])
     {
-        let idx = series_index(stack).saturating_sub(1);
-        if let Some(s) = chart.series.get_mut(idx) {
-            s.cat_ref.push_str(text);
-        }
+        Target::LiteralCategory
     } else if stack_ends_with(stack, &[b"ser", b"val", b"numRef", b"f"])
         || stack_ends_with(stack, &[b"ser", b"val", b"strRef", b"f"])
-        || stack_ends_with(stack, &[b"ser", b"val", b"numLit", b"pt", b"v"])
-        || stack_ends_with(stack, &[b"ser", b"val", b"strLit", b"pt", b"v"])
     {
-        let idx = series_index(stack).saturating_sub(1);
-        if let Some(s) = chart.series.get_mut(idx) {
-            s.val_ref.push_str(text);
+        Target::ValRef
+    } else if stack_ends_with(stack, &[b"ser", b"val", b"numLit", b"pt", b"v"]) {
+        Target::LiteralValue
+    } else {
+        return;
+    };
+
+    let Some(series) = current_series(chart, stack) else {
+        return;
+    };
+    match target {
+        Target::NameRef => series.name_ref.push_str(text),
+        Target::Name => series.name.push_str(text),
+        Target::CatRef => series.cat_ref.push_str(text),
+        Target::ValRef => series.val_ref.push_str(text),
+        Target::LiteralCategory => series.literal_categories.push(text.to_string()),
+        Target::LiteralValue => {
+            if let Ok(value) = text.parse::<f64>() {
+                series.literal_values.push(value);
+            }
         }
     }
+}
+
+enum Target {
+    Name,
+    NameRef,
+    CatRef,
+    ValRef,
+    LiteralCategory,
+    LiteralValue,
+}
+
+fn is_chart_type(name: &[u8]) -> bool {
+    matches!(
+        name,
+        b"barChart"
+            | b"lineChart"
+            | b"pieChart"
+            | b"scatterChart"
+            | b"doughnutChart"
+            | b"areaChart"
+            | b"radarChart"
+            | b"bar3DChart"
+            | b"line3DChart"
+            | b"pie3DChart"
+            | b"colChart"
+            | b"col3DChart"
+            | b"area3DChart"
+            | b"doughnut3DChart"
+    )
+}
+
+fn is_axis(name: &[u8]) -> bool {
+    matches!(name, b"catAx" | b"valAx" | b"dateAx" | b"serAx")
 }
 
 /// Parses a chart part into type/title/legend/series references.
 pub(crate) fn parse_chart(xml: &[u8]) -> ParsedChart {
     let mut chart = ParsedChart {
+        raw_type: "barChart".to_string(),
         chart_type: "bar".to_string(),
         title: String::new(),
         legend_pos: None,
         series: Vec::new(),
+        has_axes: false,
+        has_data_labels: false,
+        has_style: false,
     };
 
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut buf = Vec::new();
     let mut stack: Vec<Vec<u8>> = Vec::new();
     let mut in_title = false;
-    let mut plot_area_seen = false;
+    let mut chart_type_seen = false;
     let mut title_text = String::new();
 
     loop {
@@ -115,38 +190,27 @@ pub(crate) fn parse_chart(xml: &[u8]) -> ParsedChart {
                 let name_q = e.name();
                 let name = local_name(name_q.as_ref());
                 match name {
-                    b"plotArea" => plot_area_seen = true,
                     b"title" => in_title = true,
                     b"ser" => chart.series.push(ParsedSeries {
                         name: String::new(),
+                        name_ref: String::new(),
                         cat_ref: String::new(),
                         val_ref: String::new(),
+                        literal_categories: Vec::new(),
+                        literal_values: Vec::new(),
                     }),
+                    b"dLbls" => chart.has_data_labels = true,
+                    b"spPr" | b"txPr" => chart.has_style = true,
                     _ => {}
                 }
-                if !plot_area_seen
-                    && matches!(
-                        name,
-                        b"barChart"
-                            | b"lineChart"
-                            | b"pieChart"
-                            | b"scatterChart"
-                            | b"doughnutChart"
-                            | b"areaChart"
-                            | b"radarChart"
-                            | b"bar3DChart"
-                            | b"line3DChart"
-                            | b"pie3DChart"
-                            | b"colChart"
-                            | b"col3DChart"
-                            | b"area3DChart"
-                            | b"doughnut3DChart"
-                    )
-                {
-                    // Chart type element appears inside plotArea; remember the
-                    // first one encountered. The plotArea_started flag is set
-                    // when the chart-type element itself is seen.
-                    plot_area_seen = true;
+                if is_axis(name) {
+                    chart.has_axes = true;
+                }
+                if !chart_type_seen && is_chart_type(name) {
+                    // Remember the first chart-type element (it lives inside
+                    // `<c:plotArea>`, beside the axes).
+                    chart_type_seen = true;
+                    chart.raw_type = String::from_utf8_lossy(name).to_string();
                     chart.chart_type = map_chart_type(name).to_string();
                 }
                 stack.push(name.to_vec());
@@ -160,6 +224,14 @@ pub(crate) fn parse_chart(xml: &[u8]) -> ParsedChart {
                             chart.legend_pos = Some(attr_value(&attr));
                         }
                     }
+                }
+                if is_axis(name) {
+                    chart.has_axes = true;
+                }
+                match name {
+                    b"dLbls" => chart.has_data_labels = true,
+                    b"spPr" | b"txPr" => chart.has_style = true,
+                    _ => {}
                 }
             }
             Ok(Event::Text(ref t)) => {

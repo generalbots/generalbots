@@ -6,27 +6,23 @@
 //! Chart XML parsing lives in [`chart_parse`]; range resolution in
 //! [`chart_ranges`].
 
-use crate::types::{ChartConfig, ChartDataset, ChartOptions, ChartPosition, Worksheet};
+use crate::types::{ChartAnchor, ChartConfig, ChartPosition, Worksheet};
 use quick_xml::events::Event;
 use std::collections::HashMap;
 use std::io::Cursor;
-use uuid::Uuid;
 
+mod chart_model;
 mod chart_parse;
 mod chart_ranges;
 
-use self::chart_parse::{parse_chart, ParsedChart};
-use self::chart_ranges::{resolve_range_labels, resolve_range_values, resolve_single_cell};
+use self::chart_model::{build_definition, config_from_definition, ChartLocation};
+use self::chart_parse::parse_chart;
 
 // The chart API resolves a freshly created chart's range with the same
 // reader the imported charts use, so the panel never shows an empty series.
 pub(crate) use self::chart_ranges::{
     resolve_range_labels as resolve_chart_labels, resolve_range_values as resolve_chart_values,
 };
-
-const PALETTE: [&str; 8] = [
-    "#3b82f6", "#ef4444", "#22c55e", "#eab308", "#a855f7", "#06b6d4", "#f97316", "#ec4899",
-];
 
 const DEFAULT_WIDTH: u32 = 300;
 const DEFAULT_HEIGHT: u32 = 180;
@@ -75,18 +71,19 @@ pub fn extract_charts(
             .map(|r| parse_rels(r))
             .unwrap_or_else(HashMap::new);
 
-        let anchored = parse_drawing(drawing_xml, &drawing_rels);
+        let anchored = parse_drawing(drawing_xml, &drawing_rels, &drawing_path);
         if anchored.is_empty() {
             continue;
         }
 
         let mut charts = Vec::new();
-        for (chart_path, position) in anchored {
-            let Some(chart_xml) = files.get(&chart_path) else {
+        for location in anchored {
+            let Some(chart_xml) = files.get(&location.chart_part) else {
                 continue;
             };
             let parsed = parse_chart(chart_xml);
-            charts.push(to_chart_config(&parsed, ws_index, worksheets, position));
+            let definition = build_definition(&parsed, ws_index, worksheets, &location);
+            charts.push(config_from_definition(&definition));
         }
         if !charts.is_empty() {
             result[ws_index] = charts;
@@ -94,61 +91,6 @@ pub fn extract_charts(
     }
 
     Ok(result)
-}
-
-fn to_chart_config(
-    parsed: &ParsedChart,
-    ws_index: usize,
-    worksheets: &[Worksheet],
-    position: ChartPosition,
-) -> ChartConfig {
-    let mut datasets = Vec::new();
-    for (i, series) in parsed.series.iter().enumerate() {
-        let label = if series.name.contains('!') {
-            resolve_single_cell(&series.name, ws_index, worksheets).unwrap_or_else(String::new)
-        } else {
-            series.name.clone()
-        };
-        let data = resolve_range_values(&series.val_ref, ws_index, worksheets);
-        datasets.push(ChartDataset {
-            label,
-            data,
-            color: PALETTE[i % PALETTE.len()].to_string(),
-            background_color: None,
-        });
-    }
-
-    let mut labels = Vec::new();
-    if let Some(first) = parsed.series.first() {
-        labels = resolve_range_labels(&first.cat_ref, ws_index, worksheets);
-    }
-
-    ChartConfig {
-        id: Uuid::new_v4().to_string(),
-        chart_type: parsed.chart_type.clone(),
-        title: parsed.title.clone(),
-        data_range: parsed
-            .series
-            .first()
-            .map(|s| s.val_ref.clone())
-            .unwrap_or_else(String::new),
-        label_range: parsed
-            .series
-            .first()
-            .map(|s| s.cat_ref.clone())
-            .unwrap_or_else(String::new),
-        position,
-        options: ChartOptions {
-            show_legend: parsed.legend_pos.is_some(),
-            show_grid: true,
-            stacked: false,
-            legend_position: parsed.legend_pos.clone(),
-            x_axis_title: None,
-            y_axis_title: None,
-        },
-        datasets,
-        labels,
-    }
 }
 
 fn read_zip_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
@@ -264,8 +206,13 @@ fn normalize_path(base_dir: &str, target: &str) -> Option<String> {
     }
 }
 
-/// Extracts (chart file path, anchor position) pairs from a drawing part.
-fn parse_drawing(xml: &[u8], rels: &HashMap<String, String>) -> Vec<(String, ChartPosition)> {
+/// Extracts chart locations (part, drawing part, anchor and position) from a
+/// drawing part.
+fn parse_drawing(
+    xml: &[u8],
+    rels: &HashMap<String, String>,
+    drawing_part: &str,
+) -> Vec<ChartLocation> {
     struct Anchor {
         from_col: u32,
         from_row: u32,
@@ -358,15 +305,22 @@ fn parse_drawing(xml: &[u8], rels: &HashMap<String, String>) -> Vec<(String, Cha
                                     }
                                     _ => DEFAULT_HEIGHT,
                                 };
-                                out.push((
-                                    path,
-                                    ChartPosition {
+                                out.push(ChartLocation {
+                                    chart_part: path,
+                                    drawing_part: drawing_part.to_string(),
+                                    anchor: ChartAnchor {
+                                        from_row: a.from_row,
+                                        from_col: a.from_col,
+                                        to_row: a.to_row,
+                                        to_col: a.to_col,
+                                    },
+                                    position: ChartPosition {
                                         row: a.from_row,
                                         col: a.from_col,
                                         width: width.max(120),
                                         height: height.max(90),
                                     },
-                                ));
+                                });
                             }
                         }
                     }

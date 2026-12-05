@@ -8,7 +8,7 @@ pub use xlsx::parse_xlsx_to_worksheets;
 
 use crate::types::Spreadsheet;
 use botcore::{ImportSize, WorkClass};
-use botsheet_core::types::ImportReport;
+use botsheet_core::types::{ChartReport, ImportReport, PivotReport, RichTextReport};
 
 use chrono::Utc;
 use std::collections::HashMap;
@@ -108,13 +108,14 @@ pub fn import_spreadsheet_bytes(
     import_spreadsheet_bytes_with_report(bytes, filename, owner_id).map(|(sheet, _)| sheet)
 }
 
-/// Import with the fidelity report of the container format (#3194, #3192).
+/// Import with the fidelity report of the container format (#3194, #3192, #3193).
 ///
 /// Legacy binary workbooks cannot carry every feature into the model; the typed
 /// [`ImportReport`] says which ones made it and which ones were dropped, so the
 /// caller can surface that instead of discarding it silently. OOXML imports
-/// attach the pivot fidelity report when the workbook carries pivot tables.
-/// ODS/CSV imports return `None`: they keep their own fidelity guarantees.
+/// attach the pivot, chart and rich-text fidelity reports when the workbook
+/// carries those features. ODS/CSV imports return `None`: they keep their own
+/// fidelity guarantees.
 pub fn import_spreadsheet_bytes_with_report(
     bytes: &[u8],
     filename: &str,
@@ -138,14 +139,31 @@ pub fn import_spreadsheet_bytes_with_report(
     let mut worksheets = match detected {
         "xlsx" | "xlsm" => {
             let worksheets = parse_xlsx_to_worksheets(bytes, "xlsx")?;
-            // #3192 — pivot tables are modelled now. When the workbook carries
-            // any, the response names which pivot features reached the model
-            // and which survive only as passthrough bytes.
-            if let Some(pivot_report) =
-                botsheet_core::types::PivotReport::from_worksheets(&worksheets)
-            {
+            // #3192/#3193 — pivots, charts and rich text are modelled now. The
+            // response names which features reached the model and which survive
+            // only as passthrough bytes.
+            let mut report = ImportReport::new("xlsx");
+            let mut has_fidelity = false;
+            if let Some(pivot_report) = PivotReport::from_worksheets(&worksheets) {
                 log::info!("xlsx pivot fidelity: {}", pivot_report.summary());
-                import_report = Some(ImportReport::new("xlsx").with_pivots(pivot_report));
+                report = report.with_pivots(pivot_report);
+                has_fidelity = true;
+            }
+            if let Some(chart_report) = ChartReport::from_worksheets(&worksheets) {
+                log::info!("xlsx chart fidelity: {}", chart_report.summary());
+                report = report.with_charts(chart_report);
+                has_fidelity = true;
+            }
+            if let Some(mut rich_text_report) = RichTextReport::from_worksheets(&worksheets) {
+                if super::xlsx_rich_text::has_phonetic_runs(bytes) {
+                    rich_text_report = rich_text_report.with_phonetic(true);
+                }
+                log::info!("xlsx rich-text fidelity: {}", rich_text_report.summary());
+                report = report.with_rich_text(rich_text_report);
+                has_fidelity = true;
+            }
+            if has_fidelity {
+                import_report = Some(report);
             }
             worksheets
         }

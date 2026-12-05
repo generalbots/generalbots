@@ -1,8 +1,11 @@
 pub mod collab_message;
+pub mod chart;
+pub mod chart_report;
 pub mod core;
 pub mod enterprise_policy;
 pub mod enterprise_policy_rules;
 pub mod enterprise_policy_store;
+pub mod fidelity;
 pub mod import_report;
 pub mod media;
 pub mod pivot;
@@ -11,11 +14,15 @@ pub mod print_setup;
 pub mod requests;
 pub mod requests_feature;
 pub mod rich_text;
+pub mod rich_text_report;
 pub mod workbook_settings;
 pub mod workbook_settings_store;
 pub mod workbook_snapshot;
 
 pub use core::*;
+pub use chart::{ChartAnchor, ChartDefinition, ChartPassthrough, ChartSeries};
+pub use chart_report::{ChartFeature, ChartFeatureEntry, ChartReport};
+pub use fidelity::ContentFidelity;
 pub use enterprise_policy::{
     codes as policy_codes, AuditEntry, AuditPolicy, ClassificationLevel, ClassificationPolicy,
     EnterprisePolicy, ExportPolicy, ExternalShare, PolicyAction, PolicyError, PolicyStatus,
@@ -37,7 +44,8 @@ pub use pivot_report::{
 pub use print_setup::{PrintSetup, PrintTitles};
 pub use requests::*;
 pub use requests_feature::*;
-pub use rich_text::RichTextRun;
+pub use rich_text::{assign_stable_spans, utf16_len, RichTextRun, RichTextSpan};
+pub use rich_text_report::{RichTextFeature, RichTextFeatureEntry, RichTextReport};
 pub use workbook_settings::{
     embed_settings_in_workbook_json, settings_from_workbook_bytes, settings_from_workbook_json,
     CalcMode, DateSystem, FormulaLocale, IterativeSettings, Separators, WorkbookSettings,

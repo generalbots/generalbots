@@ -21,6 +21,8 @@ pub mod xlsx_pivots;
 pub mod xlsx_pivots_xml;
 #[cfg(all(test, feature = "xlsx"))]
 mod xlsx_pivots_tests;
+#[cfg(all(test, feature = "xlsx"))]
+mod chart_rich_tests;
 pub mod xlsx_read;
 pub mod xlsx_rename;
 pub mod xlsx_rich_text;

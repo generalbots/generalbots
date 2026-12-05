@@ -6,13 +6,16 @@
 //! report next to the worksheet model: one entry per feature that survived and
 //! one per feature that did not, with the reason.
 //!
-//! An OOXML import attaches the pivot fidelity report (#3192) when the workbook
-//! carries pivot tables, so a save never loses a pivot feature silently.
+//! An OOXML import attaches the pivot (#3192), chart and rich-text (#3193)
+//! fidelity reports when the workbook carries those features, so a save never
+//! loses one silently.
 //!
 //! The type is pure data (no I/O, no parser types), serializable so the import
 //! response can carry it as `import_report`.
 
+use super::chart_report::ChartReport;
 use super::pivot_report::PivotReport;
+use super::rich_text_report::RichTextReport;
 use serde::{Deserialize, Serialize};
 
 /// A workbook feature an import can keep or drop.
@@ -132,6 +135,14 @@ pub struct ImportReport {
     /// naming which pivot features are modelled and which are bytes-only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pivots: Option<PivotReport>,
+    /// Chart fidelity (#3193): present when the workbook carries charts,
+    /// naming which chart features are modelled and which are bytes-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charts: Option<ChartReport>,
+    /// Rich-text fidelity (#3193): present when the workbook carries
+    /// run-formatted cells, naming modelled runs/spans and phonetic passthrough.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rich_text: Option<RichTextReport>,
 }
 
 impl ImportReport {
@@ -142,6 +153,8 @@ impl ImportReport {
             kept: Vec::new(),
             dropped: Vec::new(),
             pivots: None,
+            charts: None,
+            rich_text: None,
         }
     }
 
@@ -149,6 +162,20 @@ impl ImportReport {
     #[must_use]
     pub fn with_pivots(mut self, report: PivotReport) -> Self {
         self.pivots = Some(report);
+        self
+    }
+
+    /// Attaches the chart fidelity report (#3193).
+    #[must_use]
+    pub fn with_charts(mut self, report: ChartReport) -> Self {
+        self.charts = Some(report);
+        self
+    }
+
+    /// Attaches the rich-text fidelity report (#3193).
+    #[must_use]
+    pub fn with_rich_text(mut self, report: RichTextReport) -> Self {
+        self.rich_text = Some(report);
         self
     }
 
@@ -219,7 +246,20 @@ impl ImportReport {
             .as_ref()
             .map(|report| format!(" {}", report.summary()))
             .unwrap_or_default();
-        format!("format={} kept=[{kept}] dropped=[{dropped}]{pivots}", self.format)
+        let charts = self
+            .charts
+            .as_ref()
+            .map(|report| format!(" {}", report.summary()))
+            .unwrap_or_default();
+        let rich_text = self
+            .rich_text
+            .as_ref()
+            .map(|report| format!(" {}", report.summary()))
+            .unwrap_or_default();
+        format!(
+            "format={} kept=[{kept}] dropped=[{dropped}]{pivots}{charts}{rich_text}",
+            self.format
+        )
     }
 }
 

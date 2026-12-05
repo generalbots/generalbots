@@ -95,6 +95,7 @@ pub async fn handle_create_chart(
             }]
         },
         labels,
+        definition: None,
     };
 
     let charts = worksheet.charts.get_or_insert_with(Vec::new);

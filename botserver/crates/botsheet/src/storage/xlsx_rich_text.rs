@@ -6,7 +6,7 @@
 //! `t="s"` cells that reference them) and rebuilds a `"row,col"` -> runs map.
 //! Conservative: a malformed part yields no record, never an error.
 
-use crate::types::RichTextRun;
+use crate::types::{assign_stable_spans, RichTextRun};
 use quick_xml::events::Event;
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -44,6 +44,24 @@ pub fn extract_rich_text_all(bytes: &[u8]) -> HashMap<usize, HashMap<String, Vec
         }
     }
     result
+}
+
+/// True when `xl/sharedStrings.xml` carries phonetic runs (`<rPh>`) the model
+/// does not parse. Their bytes survive the Preserve save path; the import
+/// report names them as passthrough (#3193). A package that cannot be read
+/// simply reports `false`.
+pub fn has_phonetic_runs(bytes: &[u8]) -> bool {
+    let Ok(files) = read_zip_entries(bytes) else {
+        return false;
+    };
+    let Some(shared_strings) = files.get("xl/sharedStrings.xml") else {
+        return false;
+    };
+    contains_marker(shared_strings, b"<rPh") || contains_marker(shared_strings, b":rPh")
+}
+
+fn contains_marker(xml: &[u8], marker: &[u8]) -> bool {
+    !marker.is_empty() && xml.windows(marker.len()).any(|window| window == marker)
 }
 
 /// Parses `sharedStrings.xml`, returning `Some(runs)` for rich entries and
@@ -113,7 +131,12 @@ fn parse_shared_strings(xml: &[u8]) -> Vec<Option<Vec<RichTextRun>>> {
                     runs.push(current.clone());
                 }
                 b"si" => {
-                    out.push(if has_runs { Some(runs.clone()) } else { None });
+                    if has_runs {
+                        assign_stable_spans(&mut runs);
+                        out.push(Some(runs.clone()));
+                    } else {
+                        out.push(None);
+                    }
                 }
                 _ => {}
             },
@@ -204,6 +227,7 @@ fn default_run() -> RichTextRun {
         color: None,
         font: None,
         size: None,
+        span: None,
     }
 }
 

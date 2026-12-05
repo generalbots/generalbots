@@ -2,8 +2,30 @@
 //!
 //! Resolves a chart series reference (`Sheet1!$A$2:$A$5`) against the imported
 //! worksheet model into the numeric values and string labels the renderer needs.
+//! [`resolve_values_checked`] also says whether the reference still resolves, so
+//! a dangling series is reported instead of silently rendering an empty chart
+//! (#3193).
 
 use crate::types::{CellData, Worksheet};
+
+/// Whether a chart series reference still resolves against the workbook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum RangeStatus {
+    /// At least one cell resolved.
+    Ok,
+    /// The reference names a worksheet the model does not contain.
+    MissingSheet,
+    /// The reference names a sheet but the range itself is malformed.
+    MissingRange,
+    /// The range parses but no cell inside it carries a value (deleted data).
+    Empty,
+}
+
+impl RangeStatus {
+    pub(crate) fn is_dangling(self) -> bool {
+        !matches!(self, Self::Ok)
+    }
+}
 
 /// Resolves a chart range reference against the matching worksheet and
 /// returns the cell strings in row-major order.
@@ -12,12 +34,26 @@ pub(crate) fn resolve_range_values(
     default_ws: usize,
     worksheets: &[Worksheet],
 ) -> Vec<f64> {
-    let Some((ws_idx, r0, _c0, r1, c1)) = resolve_ref(range, default_ws, worksheets) else {
-        return Vec::new();
+    resolve_values_checked(range, default_ws, worksheets).0
+}
+
+/// Like [`resolve_range_values`], also reporting why a reference is empty.
+pub(crate) fn resolve_values_checked(
+    range: &str,
+    default_ws: usize,
+    worksheets: &[Worksheet],
+) -> (Vec<f64>, RangeStatus) {
+    let (ws_idx, r0, c0, r1, c1) = match resolve_ref_checked(range, default_ws, worksheets) {
+        Some(Ok(resolved)) => resolved,
+        Some(Err(status)) => return (Vec::new(), status),
+        None => return (Vec::new(), RangeStatus::MissingRange),
     };
+    if worksheets.get(ws_idx).is_none() {
+        return (Vec::new(), RangeStatus::MissingSheet);
+    }
     let mut values = Vec::new();
     for r in r0..=r1 {
-        for c in _c0..=c1 {
+        for c in c0..=c1 {
             let key = format!("{r},{c}");
             if let Some(cell) = worksheets[ws_idx].data.get(&key) {
                 if let Some(num) = parse_number(cell) {
@@ -26,7 +62,12 @@ pub(crate) fn resolve_range_values(
             }
         }
     }
-    values
+    let status = if values.is_empty() {
+        RangeStatus::Empty
+    } else {
+        RangeStatus::Ok
+    };
+    (values, status)
 }
 
 pub(crate) fn resolve_range_labels(
@@ -34,9 +75,13 @@ pub(crate) fn resolve_range_labels(
     default_ws: usize,
     worksheets: &[Worksheet],
 ) -> Vec<String> {
-    let Some((ws_idx, r0, c0, r1, c1)) = resolve_ref(range, default_ws, worksheets) else {
+    let Some(Ok((ws_idx, r0, c0, r1, c1))) = resolve_ref_checked(range, default_ws, worksheets)
+    else {
         return Vec::new();
     };
+    if worksheets.get(ws_idx).is_none() {
+        return Vec::new();
+    }
     let mut labels = Vec::new();
     for r in r0..=r1 {
         for c in c0..=c1 {
@@ -54,19 +99,25 @@ pub(crate) fn resolve_single_cell(
     default_ws: usize,
     worksheets: &[Worksheet],
 ) -> Option<String> {
-    let (ws_idx, r0, _c0, _r1, _c1) = resolve_ref(range, default_ws, worksheets)?;
-    let key = format!("{r0},{_c0}");
-    worksheets[ws_idx]
+    let Ok((ws_idx, r0, c0, _r1, _c1)) = resolve_ref_checked(range, default_ws, worksheets)? else {
+        return None;
+    };
+    let key = format!("{r0},{c0}");
+    worksheets
+        .get(ws_idx)?
         .data
         .get(&key)
         .and_then(|c| c.value.clone())
 }
 
-fn resolve_ref(
+/// Resolves a reference to `(worksheet, r0, c0, r1, c1)`. `Some(Err(status))`
+/// means the reference syntactically resolved to a sheet that is missing; `None`
+/// means the range part is malformed.
+fn resolve_ref_checked(
     range: &str,
     default_ws: usize,
     worksheets: &[Worksheet],
-) -> Option<(usize, u32, u32, u32, u32)> {
+) -> Option<Result<(usize, u32, u32, u32, u32), RangeStatus>> {
     let (sheet_part, cell_part) = match range.split_once('!') {
         Some((s, c)) => (Some(s), c),
         None => (None, range),
@@ -74,15 +125,18 @@ fn resolve_ref(
     let ws_idx = match sheet_part {
         Some(name) => {
             let name = name.trim_matches('\'');
-            worksheets
+            match worksheets
                 .iter()
                 .position(|w| w.name.eq_ignore_ascii_case(name))
-                .unwrap_or(default_ws)
+            {
+                Some(index) => index,
+                None => return Some(Err(RangeStatus::MissingSheet)),
+            }
         }
         None => default_ws,
     };
     let (r0, c0, r1, c1) = parse_range_bounds(cell_part)?;
-    Some((ws_idx, r0, c0, r1, c1))
+    Some(Ok((ws_idx, r0, c0, r1, c1)))
 }
 
 fn parse_range_bounds(range: &str) -> Option<(u32, u32, u32, u32)> {
