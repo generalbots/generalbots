@@ -198,7 +198,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `okr_comments` | `goals` | 11 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
 | `okr_key_results` | `goals` | 19 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
 | `okr_objective_grades` | `goals` | 17 | 6.9.22-objective-grades | [goals](./schema/goals.md) |
-| `okr_objectives` | `goals` | 18 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
+| `okr_objectives` | `goals` | 19 | 6.9.23-objective-archive | [goals](./schema/goals.md) |
 | `okr_templates` | `goals` | 14 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
 | `org_api_keys` | `agents` | 9 | 6.5.83-org-api-keys | [agents](./schema/agents.md) |
 | `org_ips` | `people` | 7 | 6.7.12-missing-feature-tables | [people](./schema/people-2.md) |

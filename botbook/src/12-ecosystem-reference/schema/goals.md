@@ -227,7 +227,7 @@ Drift: not found in migrations: `pinned_grade`, `score_override`
 
 ### okr_objectives
 
-- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.23-objective-archive`
 - Rust source: `botschema/src/goals.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -250,6 +250,9 @@ Drift: not found in migrations: `pinned_grade`, `score_override`
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
+| archived_at | TIMESTAMPTZ | yes | — | — | — |
+
+Indexes: `idx_okr_objectives_archived(org_id, branch_id, archived_at)`, `idx_okr_objectives_parent(parent_id)`
 
 ### okr_templates
 
