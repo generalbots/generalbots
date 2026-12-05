@@ -9,15 +9,19 @@ use uuid::Uuid;
 use chrono::{DateTime, Utc, Duration};
 use diesel::prelude::*;
 
-use crate::api::{base64_url_decode, get_branch_id_from_jwt, is_super_admin};
+use crate::api::{get_branch_id_from_jwt, is_super_admin};
 use crate::SaasService;
 
 mod policy;
 pub(crate) use policy::{
-    generate_voucher_code, voucher_code_with, redemption_rejection, redemption_scope,
+    generate_voucher_code, redemption_rejection, redemption_scope,
     redemption_matches_branch, insert_fields_are_branch_scoped,
     TRIAL_DAYS_RANGE, TRIAL_SUBSCRIPTION_COLUMNS,
 };
+// Only `vouchers_tests` (a child module) builds a code from a seeded RNG; the
+// non-test build generates codes through `generate_voucher_code`.
+#[cfg(test)]
+pub(crate) use policy::voucher_code_with;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable)]
 #[diesel(table_name = crate::schema_ext::cloud_vouchers)]
@@ -76,22 +80,26 @@ pub async fn create_voucher(
         return Err((StatusCode::FORBIDDEN, "Only the SaaS owner can manage vouchers".to_string()));
     }
 
-    let creator_id = if let Some(auth_val) = headers.get("authorization")
+    // The creator is attributed from the token's signed `email` claim, never
+    // from a decoded payload: an unverified read here let any caller claim any
+    // contact row as the voucher's author.
+    let creator_id = headers
+        .get("authorization")
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer "))
-    {
-        let parts: Vec<&str> = auth_val.split('.').collect();
-        if parts.len() == 3 {
-            if let Ok(decoded) = base64_url_decode(parts[1]) {
-                if let Ok(payload) = serde_json::from_slice::<serde_json::Value>(&decoded) {
-                    if let Some(user_email) = payload.get("email").and_then(|v| v.as_str()) {
-                        use crate::schema_ext::crm_contacts::dsl::{crm_contacts, email, id};
-                        crm_contacts.filter(email.eq(user_email)).select(id).first::<Uuid>(&mut conn).ok()
-                    } else { None }
-                } else { None }
-            } else { None }
-        } else { None }
-    } else { None };
+        .and_then(|auth_val| {
+            botsecurity::botsecurity_core::verified_jwt::verify_saas_jwt(auth_val)
+                .ok()
+                .and_then(|verified| verified.email)
+        })
+        .and_then(|user_email| {
+            use crate::schema_ext::crm_contacts::dsl::{crm_contacts, email, id};
+            crm_contacts
+                .filter(email.eq(&user_email))
+                .select(id)
+                .first::<Uuid>(&mut conn)
+                .ok()
+        });
 
     let trial_days = body.trial_days;
     if !TRIAL_DAYS_RANGE.contains(&trial_days) {
@@ -188,31 +196,50 @@ pub async fn redeem_voucher(
     let (scope_org_id, scope_branch_id) = redemption_scope(actual_org_id, user_branch_id)
         .ok_or_else(|| (StatusCode::UNAUTHORIZED, "Invalid redemption scope".to_string()))?;
 
-    // Get contact and organization details from crm_contacts
-    let (ctct_id, _, ctct_name, ctct_email) = if let Some(auth_val) = headers.get("authorization")
+    // Get contact and organization details from crm_contacts. The address comes
+    // from the token's signed `email` claim — the same token the branch check
+    // above verified — never from a decoded payload (GHSA-w75j class).
+    let Some(verified_email) = headers
+        .get("authorization")
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer "))
-    {
-        let parts: Vec<&str> = auth_val.split('.').collect();
-        if parts.len() == 3 {
-            if let Ok(decoded_bytes) = base64_url_decode(parts[1]) {
-                if let Ok(payload) = serde_json::from_slice::<serde_json::Value>(&decoded_bytes) {
-                    if let Some(user_email) = payload.get("email").and_then(|v| v.as_str()) {
-                        use crate::schema_ext::crm_contacts::dsl::{crm_contacts as cc_tbl, email as ce, id as cid, branch_id as c_branch_id, first_name as cfn, last_name as cln};
-                        let c: (Uuid, Uuid, Option<String>, Option<String>, Option<String>) = cc_tbl
-                            .filter(ce.eq(user_email))
-                            .select((cid, c_branch_id, cfn, cln, ce))
-                            .first(&mut conn)
-                            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Lookup user contact: {e}")))?;
+        .and_then(|auth_val| {
+            botsecurity::botsecurity_core::verified_jwt::verify_saas_jwt(auth_val)
+                .ok()
+                .and_then(|verified| verified.email)
+        })
+    else {
+        return Err((StatusCode::UNAUTHORIZED, "Invalid claims".to_string()));
+    };
+    let (ctct_id, _, ctct_name, ctct_email) = {
+        use crate::schema_ext::crm_contacts::dsl::{
+            branch_id as c_branch_id, crm_contacts as cc_tbl, email as ce, first_name as cfn,
+            id as cid, last_name as cln,
+        };
+        let c: (Uuid, Uuid, Option<String>, Option<String>, Option<String>) = cc_tbl
+            .filter(ce.eq(&verified_email))
+            .select((cid, c_branch_id, cfn, cln, ce))
+            .first(&mut conn)
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("Lookup user contact: {e}"),
+                )
+            })?;
 
-                        let name = format!("{} {}", c.2.as_deref().unwrap_or(""), c.3.as_deref().unwrap_or("")).trim().to_string();
-                        (c.0, c.1, if name.is_empty() { "SaaS User".to_string() } else { name }, c.4.unwrap_or_else(String::new))
-                    } else { return Err((StatusCode::UNAUTHORIZED, "Invalid claims".to_string())); }
-                } else { return Err((StatusCode::UNAUTHORIZED, "Invalid JWT".to_string())); }
-            } else { return Err((StatusCode::UNAUTHORIZED, "Invalid payload encoding".to_string())); }
-        } else { return Err((StatusCode::UNAUTHORIZED, "Malformed token".to_string())); }
-    } else {
-        return Err((StatusCode::UNAUTHORIZED, "Missing authorization header".to_string()));
+        let name = format!("{} {}", c.2.as_deref().unwrap_or(""), c.3.as_deref().unwrap_or(""))
+            .trim()
+            .to_string();
+        (
+            c.0,
+            c.1,
+            if name.is_empty() {
+                "SaaS User".to_string()
+            } else {
+                name
+            },
+            c.4.unwrap_or_default(),
+        )
     };
 
     // 2. Lookup voucher code

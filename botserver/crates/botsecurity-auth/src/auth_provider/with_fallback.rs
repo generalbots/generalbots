@@ -80,11 +80,11 @@ impl AuthProviderRegistry {
             }
         }
 
-        if self.fallback_enabled {
-            warn!("All providers failed for API key, using anonymous fallback");
-            return Ok(AuthenticatedUser::anonymous());
-        }
-
+        // A presented API key is a claim of identity: when no provider accepts
+        // it, the request fails closed (GHSA-jvq2). The anonymous fallback is
+        // for a *missing or unparseable* token only — returning `Ok` here made
+        // "wrong key" indistinguishable from "no key" and let the caller carry
+        // on as if it had authenticated.
         Err(AuthError::InvalidApiKey)
     }
 
@@ -111,5 +111,22 @@ impl AuthProviderRegistry {
 impl Default for AuthProviderRegistry {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// GHSA-jvq2 — the fallback exists for a token no provider understands; it must
+/// never turn an unknown API key into an accepted (anonymous) principal.
+#[cfg(test)]
+mod api_key_fallback_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn an_unknown_api_key_never_falls_back_to_anonymous() {
+        let registry = AuthProviderRegistry::new().with_fallback(true);
+        let result = registry.authenticate_api_key("0123456789abcdef").await;
+        assert!(
+            matches!(result, Err(AuthError::InvalidApiKey)),
+            "an unverified key must be rejected, not mapped to a principal"
+        );
     }
 }

@@ -400,12 +400,20 @@ pub(crate) async fn handle_signup(
         let header = base64_url_encode(b"{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
         let now_ts = (chrono::Utc::now() + chrono::Duration::hours(24)).timestamp();
         let jti = botsecurity_auth::jwt::revocation::generate_jti();
-        let payload = base64_url_encode(
-            format!(
-                "{{\"sub\":\"{}\",\"email\":\"{}\",\"org_id\":\"{}\",\"branch_id\":\"{}\",\"bot_id\":\"{}\",\"bucket\":\"{}.gborg\",\"exp\":{},\"jti\":\"{}\"}}",
-                new_bot_id, body.email, org_id, branch_id, new_bot_id, org_slug, now_ts, jti,
-            ).as_bytes()
-        );
+        // Serialized, never interpolated: the address comes from the request, so
+        // a value carrying quotes or JSON members must not be able to add or
+        // replace claims in the signed payload (same class as GHSA-6rm3).
+        let claims = serde_json::json!({
+            "sub": new_bot_id.to_string(),
+            "email": &body.email,
+            "org_id": org_id.to_string(),
+            "branch_id": branch_id.to_string(),
+            "bot_id": new_bot_id.to_string(),
+            "bucket": format!("{org_slug}.gborg"),
+            "exp": now_ts,
+            "jti": jti,
+        });
+        let payload = base64_url_encode(claims.to_string().as_bytes());
         let signed = jwt_sign(&header, &payload, service.config.jwt_secret.as_bytes())
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
         use botcoredirectory::auth_routes::{SESSION_CACHE, SessionUserData, persist_session};

@@ -1,25 +1,18 @@
 //! Token validation and decoding.
+//!
+//! Only credentials that can be settled without I/O are accepted here: a bearer
+//! JWT (signature and `exp` verified) or a session that exists in the session
+//! store. `X-API-Key` is deliberately absent — a shared key can only be checked
+//! against the key store or the directory, which is asynchronous, so it is
+//! validated by the provider chain (`ApiKeyAuthProvider` against its registered
+//! hashes, `ZitadelAuthProvider` against the identity provider). Minting a
+//! principal from the mere length of the header was GHSA-jvq2.
 
 use crate::auth_api::{config::AuthConfig, error::AuthError, types::AuthenticatedUser};
 use tracing::{debug, warn};
 use uuid::Uuid;
 
 use super::super::types::Role;
-
-pub(super) fn validate_api_key_sync(api_key: &str) -> Result<AuthenticatedUser, AuthError> {
-    if api_key.is_empty() {
-        return Err(AuthError::InvalidApiKey);
-    }
-
-    if api_key.len() < 16 {
-        return Err(AuthError::InvalidApiKey);
-    }
-
-    // The prefix is logged and stored, so it must not split a multi-byte
-    // character: the key is caller-supplied and only length-checked (#1508).
-    Ok(AuthenticatedUser::service("api-client")
-        .with_metadata("api_key_prefix", botlib::text::truncate_at_char_boundary(api_key, 8)))
-}
 
 pub(crate) fn validate_bearer_token_sync(
     token: &str,
@@ -216,27 +209,21 @@ pub fn basic_password_as_token(auth_header: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod api_key_prefix_tests {
-    use super::validate_api_key_sync;
+mod api_key_is_not_a_session_tests {
+    use super::validate_bearer_token_sync;
+    use crate::auth_api::{config::AuthConfig, error::AuthError};
 
-    /// The prefix is recorded from a caller-supplied header, so the byte budget
-    /// must not split a character: `&api_key[..8]` aborted the process when the
-    /// eighth byte fell inside one (#1508).
+    /// #1508 kept this list honest: the old `validate_api_key_sync` derived a
+    /// logged prefix with `&api_key[..8]`, which aborted on a multi-byte
+    /// character. The function is gone (GHSA-jvq2), so the only remaining
+    /// property to hold is that an API key cannot be used as a bearer token.
     #[test]
-    fn api_key_prefix_does_not_split_a_character() {
-        let key = "abcdefgçhijklmnopq";
-        let user = validate_api_key_sync(key).expect("the key is at least 16 bytes");
-        let prefix = user
-            .metadata
-            .get("api_key_prefix")
-            .expect("the prefix is recorded");
-        assert!(key.starts_with(prefix), "{prefix}");
-        assert!(prefix.len() <= 8, "{prefix}");
-    }
-
-    /// A short key is still rejected before any prefix is derived.
-    #[test]
-    fn short_api_key_is_rejected() {
-        assert!(validate_api_key_sync("curta").is_err());
+    fn an_api_key_is_not_a_bearer_token() {
+        let config = AuthConfig::default();
+        let key = "0123456789abcdef";
+        assert!(matches!(
+            validate_bearer_token_sync(key, &config),
+            Err(AuthError::InvalidToken)
+        ));
     }
 }
