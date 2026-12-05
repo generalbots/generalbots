@@ -26,6 +26,15 @@
     margin-top: 10px;
 }
 
+/* Local runtime last failure (#3259): the recovery card below the current model. */
+#model-section .mdl-failure {
+    border-left: 3px solid var(--danger, var(--id-danger-text));
+}
+
+#model-section .mdl-failure[hidden] {
+    display: none;
+}
+
 #model-section .mdl-modes {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -101,3 +110,35 @@
     font-size: var(--id-text-xs);
     margin: 6px 0;
 }
+
+/* Subscription agents (#3259): one row per linked AI account. */
+#model-section .mdl-acp-list {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    max-width: 520px;
+}
+
+#model-section .mdl-acp-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border, var(--id-line));
+}
+
+#model-section .mdl-acp-name {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+}
+
+#model-section .mdl-acp-name small {
+    font-size: var(--text-2xs);
+    font-weight: 400;
+    color: var(--text-muted, var(--id-muted));
+}
+

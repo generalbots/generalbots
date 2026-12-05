@@ -1,8 +1,13 @@
 "use strict";
 
 (function () {
-  var AGENTS = ["reasoning", "agentic", "fast"];
+  var VIBE_AGENTS = ["reasoning", "agentic", "fast"];
+  var POLL_MS = 3000;
   var pollTimer = null;
+
+  function t(key, fallback, params) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  }
 
   function token() {
     if (typeof window.getGBAccessToken === "function") {
@@ -30,7 +35,7 @@
         return {};
       }).then(function (body) {
         if (!response.ok) {
-          throw new Error(body.error || body.detail || "HTTP " + response.status);
+          throw new Error(body.error || body.detail || body.message || "HTTP " + response.status);
         }
         return body;
       });
@@ -45,69 +50,111 @@
       .replace(/"/g, "&quot;");
   }
 
-  function label(status) {
+  /* Substitutes "{name}" / "{ $name }" when gbT is unavailable and the
+     fallback string reaches the DOM untouched. */
+  function fill(text, params) {
+    return String(text).replace(/\{\s*\$?([^{}]+?)\s*\}/g, function (token, name) {
+      return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
+    });
+  }
+
+  function statusLabel(status) {
     switch (status) {
-      case "linked": return "Connected";
-      case "connecting": return "Connecting…";
-      case "expired": return "Expired";
-      case "error": return "Connection failed";
-      default: return "Not connected";
+      case "linked": return t("settings-ai-status-linked", "Connected");
+      case "connecting": return t("settings-ai-status-connecting", "Connecting…");
+      case "expired": return t("settings-ai-status-expired", "Expired");
+      case "error": return t("settings-ai-status-error", "Connection failed");
+      default: return t("settings-ai-status-off", "Not connected");
     }
   }
 
-  function status(message) {
+  /* Typed message in the panel status line: kind is "ok", "info" or "warn". */
+  function say(kind, text) {
     var node = document.getElementById("ai-accounts-status");
     if (!node) return;
-    var text = message || "";
-    var isError = /unavailable|failed|error|cannot|no active bot/i.test(text);
-    node.setAttribute("role", isError ? "alert" : "status");
-    node.setAttribute("aria-live", isError ? "assertive" : "polite");
+    var warn = kind === "warn";
+    node.setAttribute("data-kind", kind || "info");
+    node.setAttribute("role", warn ? "alert" : "status");
+    node.setAttribute("aria-live", warn ? "assertive" : "polite");
     node.setAttribute("aria-atomic", "true");
-    node.textContent = text;
+    node.style.color = warn ? "var(--id-danger-text)" : kind === "ok" ? "var(--id-success-text)" : "";
+    node.textContent = text || "";
+  }
+
+  /* Product names stay as they are; the descriptions are translated. */
+  var TITLES = {
+    "claude-code": "Claude Code",
+    "chatgpt-plan": "ChatGPT plan",
+    "codex-cli": "Codex",
+    "antigravity": "Antigravity",
+  };
+
+  /* Only the CLI agents expose a model list (GET /api/ai-accounts/:id/models);
+     the ChatGPT plan runs its own client and has no such list. */
+  var CLI_PROVIDERS = ["claude-code", "codex-cli", "antigravity"];
+
+  function hasModelList(provider) {
+    return CLI_PROVIDERS.indexOf(provider) >= 0;
+  }
+
+  function providerTitle(provider) {
+    return TITLES[provider] || provider;
+  }
+
+  function providerDesc(provider) {
+    switch (provider) {
+      case "claude-code":
+        return t("settings-ai-desc-claude", "Runs the Claude Code CLI inside your agent VM; the credential never leaves it.");
+      case "chatgpt-plan":
+        return t("settings-ai-desc-chatgpt", "Uses your ChatGPT plan through the local OAuth loopback; the token lives in Vault.");
+      case "codex-cli":
+        return t("settings-ai-desc-codex", "Codex CLI subscription flow (setup in progress).");
+      case "antigravity":
+        return t("settings-ai-desc-antigravity", "Antigravity account flow (setup in progress).");
+      default:
+        return t("settings-ai-desc-generic", "AI account subscription.");
+    }
   }
 
   function card(account) {
     var provider = account.provider;
     var linked = account.status === "linked";
-    var agentOptions = AGENTS.map(function (agent) {
-      return '<option value="' + agent + '">' + agent + "</option>";
+    var vibeLabel = {
+      reasoning: t("settings-ai-vibe-reasoning", "Reasoning"),
+      agentic: t("settings-ai-vibe-agentic", "Agentic"),
+      fast: t("settings-ai-vibe-fast", "Fast"),
+    };
+    var agentOptions = VIBE_AGENTS.map(function (agent) {
+      return '<option value="' + agent + '">' + escapeHtml(vibeLabel[agent] || agent) + "</option>";
     }).join("");
-    var title = provider === "claude-code" ? "Claude Code" : provider === "chatgpt-plan" ? "ChatGPT plan" : provider === "codex-cli" ? "Codex" : provider === "antigravity" ? "Antigravity" : provider;
-    var desc = provider === "claude-code"
-      ? "Runs the Claude Code CLI inside your agent VM; the credential never leaves it."
-      : provider === "chatgpt-plan"
-      ? "Uses your ChatGPT plan through the local OAuth loopback; the token lives in Vault."
-      : provider === "codex-cli"
-      ? "Codex CLI subscription flow (setup in progress)."
-      : provider === "antigravity"
-      ? "Antigravity account flow (setup in progress)."
-      : "AI account subscription.";
     return (
-      '<div class="setting-row" data-ai-account="' + escapeHtml(provider) + '" style="display:block;padding:14px 0;border-bottom:1px solid var(--border,#262b36)">' +
+      '<div class="setting-row" data-ai-account="' + escapeHtml(provider) + '" style="display:block;padding:14px 0">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
-          '<div>' +
-            '<strong>' + title + "</strong>" +
-            '<div style="font-size: var(--id-text-xs);color:var(--text-muted,#8b93a7)">' + desc + "</div>" +
+          "<div>" +
+            "<strong>" + escapeHtml(providerTitle(provider)) + "</strong>" +
+            '<div class="setting-desc">' + escapeHtml(providerDesc(provider)) + "</div>" +
           "</div>" +
-          '<span class="badge" data-ai-status="' + escapeHtml(provider) + '">' + label(account.status) + "</span>" +
+          '<span class="badge" data-ai-status="' + escapeHtml(provider) + '">' + escapeHtml(statusLabel(account.status)) + "</span>" +
         "</div>" +
         (linked && account.account_email
-          ? '<div style="font-size: var(--id-text-xs);color:var(--text-muted,#8b93a7);margin-top:4px">' + escapeHtml(account.account_email) + (account.plan ? " · " + escapeHtml(account.plan) : "") + "</div>"
+          ? '<div class="setting-desc">' + escapeHtml(account.account_email) + (account.plan ? " · " + escapeHtml(account.plan) : "") + "</div>"
           : "") +
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px">' +
-          '<button type="button" class="btn-primary btn-sm" data-ai-connect="' + escapeHtml(provider) + '"' + (linked ? " hidden" : "") + ">Connect</button>" +
-          '<button type="button" class="btn-secondary btn-sm" data-ai-disconnect="' + escapeHtml(provider) + '"' + (linked ? "" : " hidden") + ">Disconnect</button>" +
+          '<button type="button" class="btn-primary btn-sm" data-ai-connect="' + escapeHtml(provider) + '"' + (linked ? " hidden" : "") + ">" + escapeHtml(t("action-connect", "Connect")) + "</button>" +
+          '<button type="button" class="btn-secondary btn-sm" data-ai-disconnect="' + escapeHtml(provider) + '"' + (linked ? "" : " hidden") + ">" + escapeHtml(t("action-disconnect", "Disconnect")) + "</button>" +
           (linked
-            ? '<select data-ai-agent="' + escapeHtml(provider) + '" style="padding:8px 10px;border:1px solid var(--border,#334155);border-radius: var(--id-radius-sm);background:var(--bg,#14142a);color:var(--text,#eee)">' + agentOptions + "</select>" +
-              '<button type="button" class="btn-secondary btn-sm" data-ai-use="' + escapeHtml(provider) + '">Use for Vibe</button>'
+            ? '<button type="button" class="btn-secondary btn-sm" data-ai-use-chat="' + escapeHtml(provider) + '" aria-pressed="false">' + escapeHtml(t("settings-ai-use-chat", "Use in chat")) + "</button>" +
+              '<select data-ai-agent="' + escapeHtml(provider) + '" style="padding:8px 10px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);color:var(--id-text)">' + agentOptions + "</select>" +
+              '<button type="button" class="btn-secondary btn-sm" data-ai-use="' + escapeHtml(provider) + '">' + escapeHtml(t("settings-ai-use-for-vibe", "Use for Vibe")) + "</button>"
             : "") +
         "</div>" +
         (provider === "claude-code" || provider === "codex-cli" || provider === "antigravity"
           ? '<div data-ai-code-row="' + escapeHtml(provider) + '" hidden style="margin-top:10px">' +
-              '<input type="text" data-ai-code="' + escapeHtml(provider) + '" placeholder="Paste the authorization code" style="width:min(520px,100%);padding:8px 10px;border:1px solid var(--border,#334155);border-radius: var(--id-radius-sm);background:var(--bg,#14142a);color:var(--text,#eee)" />' +
-              '<button type="button" class="btn-primary btn-sm" data-ai-submit="' + escapeHtml(provider) + '" style="margin-left:8px">Submit code</button>' +
+              '<input type="text" data-ai-code="' + escapeHtml(provider) + '" placeholder="' + escapeHtml(t("settings-ai-code-placeholder", "Paste the authorization code")) + '" style="width:min(520px,100%);padding:8px 10px;border:1px solid var(--id-line);border-radius:var(--id-radius-sm);background:var(--id-surface-solid);color:var(--id-text)" />' +
+              '<button type="button" class="btn-primary btn-sm" data-ai-submit="' + escapeHtml(provider) + '" style="margin-left:8px">' + escapeHtml(t("settings-ai-submit-code", "Submit code")) + "</button>" +
             "</div>"
           : "") +
+        (linked && hasModelList(provider) ? '<div data-ai-models="' + escapeHtml(provider) + '"></div>' : "") +
       "</div>"
     );
   }
@@ -116,14 +163,25 @@
     var root = document.getElementById("ai-accounts-list");
     if (!root) return;
     if (!accounts.length) {
-      root.innerHTML = '<div class="empty-state"><p>No AI account providers are available in this build.</p></div>';
+      root.innerHTML = '<div class="empty-state"><p>' + escapeHtml(t("settings-ai-no-providers", "No AI account providers are available in this build.")) + "</p></div>";
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
       return;
     }
+    var modelPanels = window.GBSettingsAgentModels;
     root.innerHTML = accounts.map(card).join("");
     bind(accounts);
+    accounts.forEach(function (account) {
+      if (!modelPanels || !hasModelList(account.provider)) return;
+      if (account.status !== "linked") modelPanels.forget(account.provider);
+      else modelPanels.mount(account.provider);
+    });
+    if (modelPanels) modelPanels.paintUseInChat();
     var connecting = accounts.some(function (account) { return account.status === "connecting"; });
     if (connecting && !pollTimer) {
-      pollTimer = setInterval(load, 3000);
+      pollTimer = setInterval(load, POLL_MS);
     } else if (!connecting && pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
@@ -132,7 +190,7 @@
 
   function update(provider, nextStatus, message, data) {
     var badge = document.querySelector('[data-ai-status="' + provider + '"]');
-    if (badge) badge.textContent = label(nextStatus);
+    if (badge) badge.textContent = statusLabel(nextStatus);
     var connect = document.querySelector('[data-ai-connect="' + provider + '"]');
     var disconnect = document.querySelector('[data-ai-disconnect="' + provider + '"]');
     if (connect) connect.hidden = nextStatus === "linked";
@@ -141,14 +199,13 @@
     if (row) row.hidden = !(nextStatus === "connecting" || nextStatus === "waiting");
     if (data && (data.device_code || data.auth_code)) {
       var code = data.device_code || data.auth_code;
-      var codeMsg = "Code: " + code + " — open the URL and enter this code in your browser.";
-      status(codeMsg);
+      say("info", fill(t("settings-ai-code-message", "Code: {code} — open the URL and enter this code in your browser.", { code: code }), { code: code }));
     } else if (message) {
-      status(message);
+      say(nextStatus === "error" ? "warn" : "info", message);
     }
     if (data && data.url) {
       var w = window.open(data.url, "_blank", "noopener,noreferrer");
-      if (w) { try { w.opener = null; } catch (e) {} }
+      if (w) { try { w.opener = null; } catch (e) { /* the opener is already null */ } }
     }
   }
 
@@ -165,14 +222,14 @@
       if (connect) {
         connect.addEventListener("click", function () {
           connect.disabled = true;
-          update(provider, "connecting", "Starting the sign-in…");
+          update(provider, "connecting", t("settings-ai-connect-starting", "Starting the sign-in…"));
           json("/api/ai-accounts/" + encodeURIComponent(provider) + "/connect", {
             method: "POST",
             body: "{}",
           })
             .then(function (data) {
               update(provider, data.status || data.state || "connecting", data.message || "", data);
-              if (!pollTimer) pollTimer = setInterval(load, 3000);
+              if (!pollTimer) pollTimer = setInterval(load, POLL_MS);
             })
             .catch(function (error) { update(provider, "error", error.message); })
             .then(function () { connect.disabled = false; });
@@ -185,8 +242,11 @@
             method: "POST",
             body: "{}",
           })
-            .then(function () { load(); })
-            .catch(function (error) { status(error.message); });
+            .then(function () {
+              if (window.GBSettingsAgentModels) window.GBSettingsAgentModels.forget(provider);
+              load();
+            })
+            .catch(function (error) { say("warn", error.message); });
         });
       }
       var submit = document.querySelector('[data-ai-submit="' + provider + '"]');
@@ -205,9 +265,13 @@
               if (input) input.value = "";
               load();
             })
-            .catch(function (error) { status(error.message); })
+            .catch(function (error) { say("warn", error.message); })
             .then(function () { submit.disabled = false; });
         });
+      }
+      var useChat = document.querySelector('[data-ai-use-chat="' + provider + '"]');
+      if (useChat && window.GBSettingsAgentModels) {
+        useChat.addEventListener("click", function () { window.GBSettingsAgentModels.useInChat(provider); });
       }
       var use = document.querySelector('[data-ai-use="' + provider + '"]');
       if (use) {
@@ -216,16 +280,24 @@
           var agent = select ? select.value : "agentic";
           use.disabled = true;
           botId().then(function (id) {
-            if (!id) throw new Error("No active bot; open a bot first.");
+            if (!id) throw new Error(t("settings-ai-no-active-bot", "No active bot; open a bot first."));
             return json("/api/ai-accounts/" + encodeURIComponent(provider) + "/use-for-vibe", {
               method: "POST",
               body: JSON.stringify({ bot_id: id, agent: agent }),
             });
           })
             .then(function (data) {
-              status(data.provider + " assigned to the " + data.agent + " Vibe slot (" + data.model + ").");
+              say("ok", fill(t("settings-ai-vibe-assigned", "{provider} assigned to the {agent} Vibe slot ({model}).", {
+                provider: data.provider,
+                agent: data.agent,
+                model: data.model,
+              }), {
+                provider: data.provider,
+                agent: data.agent,
+                model: data.model,
+              }));
             })
-            .catch(function (error) { status(error.message); })
+            .catch(function (error) { say("warn", error.message); })
             .then(function () { use.disabled = false; });
         });
       }
@@ -240,10 +312,10 @@
         var accounts = data.accounts || [];
         render(accounts);
         var anyLinked = accounts.some(function (account) { return account.status === "linked"; });
-        if (!anyLinked) status("No subscription account is connected yet.");
+        if (!anyLinked) say("info", t("settings-ai-none-connected", "No subscription account is connected yet."));
       })
       .catch(function (error) {
-        root.innerHTML = '<div class="empty-state"><p>AI accounts unavailable: ' + escapeHtml(error.message) + "</p></div>";
+        root.innerHTML = '<div class="empty-state"><p>' + escapeHtml(t("settings-ai-unavailable", "AI accounts unavailable:")) + " " + escapeHtml(error.message) + "</p></div>";
       });
   }
 

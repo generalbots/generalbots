@@ -7,6 +7,35 @@
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
   }
 
+  // Extra engines (settings-model-modes.js): the subscription tab and the local
+  // runtime failure banner (#3259). Absent when that module is not loaded.
+  function ext() {
+    return window.GBSettingsModelExt || null;
+  }
+
+  function extContext() {
+    return {
+      state: state,
+      t: t,
+      esc: esc,
+      json: json,
+      say: say,
+      shortName: shortName,
+      putConfig: putConfig,
+      reload: function () {
+        state.cfg = null;
+        return load();
+      },
+      renderModes: renderModes,
+      renderCurrent: renderCurrent
+    };
+  }
+
+  function subscriptionInUse() {
+    var x = ext();
+    return !!(x && typeof x.active === "function" && x.active());
+  }
+
   function token() {
     if (typeof window.getGBAccessToken === "function") {
       var value = window.getGBAccessToken();
@@ -83,14 +112,18 @@
     var provider = document.getElementById("mdl-provider");
     var warn = document.getElementById("mdl-inconsistent");
     if (!cfg) {
-      if (name) name.textContent = "—";
-      if (scope) scope.textContent = "";
+      if (name) name.textContent = subscriptionInUse() ? t("mdl-acp", "Subscription agent") : "—";
+      if (scope) scope.textContent = subscriptionInUse()
+        ? t("mdl-acp-scope", "In use in the chat, in the isolated space on this computer.")
+        : "";
       if (host) host.textContent = "";
       return;
     }
-    if (name) name.textContent = shortName(cfg.model);
-    if (scope) scope.textContent = scopeText(cfg.endpoint_scope, cfg.endpoint_host);
-    if (host) host.textContent = cfg.provider ? cfg.provider : "";
+    if (name) name.textContent = subscriptionInUse() ? t("mdl-acp", "Subscription agent") : shortName(cfg.model);
+    if (scope) scope.textContent = subscriptionInUse()
+      ? t("mdl-acp-scope", "In use in the chat, in the isolated space on this computer.")
+      : scopeText(cfg.endpoint_scope, cfg.endpoint_host);
+    if (host) host.textContent = subscriptionInUse() ? "" : (cfg.provider ? cfg.provider : "");
     if (provider) provider.textContent = cfg.has_key ? t("mdl-key-stored", "key stored") : "";
     if (warn) warn.hidden = !cfg.inconsistent;
     var restore = document.getElementById("mdl-restore-free");
@@ -109,6 +142,7 @@
     }
     if (id === "local") return t("mdl-local", "On this computer");
     if (id === "own_key") return t("mdl-own", "Your server or provider key");
+    if (id === "acp") return t("mdl-acp", "Subscription agent");
     return t("mdl-free", "Free hosted model");
   }
 
@@ -116,7 +150,11 @@
     var wrap = document.getElementById("mdl-modes");
     if (!wrap) return;
     var current = state.cfg ? state.cfg.mode : "";
+    var x = ext();
+    var subscription = x && typeof x.active === "function" ? x.active() : "";
+    if (subscription) current = subscription;
     var ids = ["local", "own_key", "free"];
+    if (x && x.modes && x.modes.length) ids = ids.concat(x.modes);
     var html = "";
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
@@ -155,6 +193,11 @@
   function renderDetail(mode) {
     var detail = document.getElementById("mdl-detail");
     if (!detail) return;
+    detail.setAttribute("data-detail-mode", mode);
+    var x = ext();
+    if (x && x.modes && x.modes.indexOf(mode) >= 0 && typeof x.render === "function") {
+      return x.render(detail, extContext());
+    }
     if (mode === "own_key") return renderOwnKey(detail);
     if (mode === "local") return renderLocal(detail);
     return renderFree(detail);
@@ -299,6 +342,8 @@
     say(t("mdl-saving", "Saving…"));
     json("/api/llm/config", { method: "PUT", body: JSON.stringify(body) })
       .then(function (data) {
+        var x = ext();
+        if (x && typeof x.clearPreference === "function") x.clearPreference();
         state.cfg = null;
         return load().then(function () {
           if (data && data.restart_required) {
@@ -346,6 +391,8 @@
       state.loaded = true;
       renderCurrent();
       renderModes();
+      var x = ext();
+      if (x && typeof x.renderFailure === "function") x.renderFailure(extContext());
       if (state.cfg) say("");
     }).catch(function (error) {
       if (error && (error.status === 401 || error.status === 403)) {

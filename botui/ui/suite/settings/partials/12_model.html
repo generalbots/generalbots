@@ -1,13 +1,15 @@
 <!-- Settings → Model. Same surface the assistant shell exposes: where the bot
      thinks (this machine / your organization's server or provider key / free
-     hosted model), plus the endpoint, model and key form. Admin-only: the
-     /api/llm/config routes repeat the gate server-side (#2568). -->
+     hosted model / subscription agent), plus the endpoint, model and key form.
+     The subscription tab and the local-runtime failure banner come from
+     settings-model-modes.js (#3259). Admin-only: the /api/llm/config routes
+     repeat the gate server-side (#2568). -->
 <section id="model-section" class="settings-section" data-admin-only="true">
     <div class="section-header">
         <h1 data-i18n="mdl-title">Model</h1>
         <p class="subtitle" data-i18n="mdl-subtitle">
             Where the bot thinks. Choose a model that runs on this machine, your own
-            provider endpoint, or the free hosted model.
+            provider endpoint, the free hosted model, or your subscription agent.
         </p>
     </div>
 
@@ -30,6 +32,19 @@
         </div>
     </div>
 
+    <!-- Local runtime last start failure: /api/llm/config → local_runtime.last_failure.
+         Rendered by settings-model-modes.js; the recovery buttons are never dead
+         (retry the local engine, or switch to the free model). -->
+    <div class="setting-card mdl-failure" id="mdl-local-failure" role="alert" hidden>
+        <p class="mdl-warn" id="mdl-local-failure-text"></p>
+        <div class="mdl-actions">
+            <button type="button" class="btn-secondary btn-sm" id="mdl-local-retry"
+                data-i18n="mdl-local-retry">Try local again</button>
+            <button type="button" class="btn-primary btn-sm" id="mdl-local-use-free"
+                data-i18n="mdl-local-use-free">Use free model</button>
+        </div>
+    </div>
+
     <div class="setting-card">
         <div class="card-header">
             <h2 data-i18n="mdl-where">Where the bot thinks</h2>
@@ -40,3 +55,5 @@
 
     <div class="note" id="mdl-status" role="status" aria-live="polite" aria-atomic="true"></div>
 </section>
+
+<script src="/suite/settings/settings-model-modes.js?v=1"></script>
