@@ -98,6 +98,9 @@ mod tests {
             updated_at: now,
             branch_id: Uuid::new_v4(),
             archived_at: None,
+            level: "individual".to_string(),
+            department_id: None,
+            team_id: None,
         };
 
         assert_eq!(objective.title, "Test Objective");
@@ -184,6 +187,7 @@ mod alerts_pass;
 mod alerts_store;
 mod alerts_types;
 mod alignment;
+mod alignment_edge;
 mod alignment_tree;
 mod archive;
 mod check_in;
@@ -199,6 +203,7 @@ mod grade_handlers;
 mod grade_status;
 mod grade_store;
 mod grade_write;
+mod hierarchy;
 mod import;
 mod import_apply;
 mod import_model;
@@ -240,8 +245,10 @@ pub use ai_suggest::*;
 pub use alerts_handlers::*;
 pub use alerts_pass::spawn_alert_pass;
 pub use alerts_types::*;
-pub(crate) use alignment::ensure_parent_assignment;
-pub use alignment::get_alignment;
+pub(crate) use alignment_edge::{
+    ensure_child_alignment, ensure_children_alignment, ensure_parent_assignment,
+};
+pub use alignment::{get_alignment, get_alignment_by_level};
 pub use archive::*;
 pub use check_in::*;
 pub use check_in_form::*;
@@ -252,6 +259,7 @@ pub use export_types::*;
 pub use goal_schedule::*;
 pub use grade_handlers::*;
 pub use grade_status::GradeSuggestion;
+pub use hierarchy::HierarchyQuery;
 pub use import::*;
 pub use import_types::*;
 pub use links::*;

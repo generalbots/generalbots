@@ -1,7 +1,8 @@
 //! Offline tests for the alignment tree (#3220): nesting, weighted rollup and
 //! the cycle guard. No database — the builder under test is pure.
 
-use super::super::alignment::{ALIGNMENT_CYCLE_SQL, ALIGNMENT_TREE_SQL};
+use super::super::alignment::ALIGNMENT_TREE_SQL;
+use super::super::alignment_edge::ALIGNMENT_CYCLE_SQL;
 use super::*;
 use crate::goals_types::{Objective, ObjectiveStatus, ScoreSource, StatusSource, Visibility};
 use chrono::Utc;
@@ -30,6 +31,9 @@ fn objective(id: u128, parent: Option<u128>, progress: f32, weight: f32) -> Alig
             created_at: now,
             updated_at: now,
             archived_at: None,
+            level: crate::goals_types::HierarchyLevel::Individual,
+            department_id: None,
+            team_id: None,
             score: progress / 100.0,
             score_source: ScoreSource::Derived,
             status_source: StatusSource::Derived,

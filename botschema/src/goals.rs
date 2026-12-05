@@ -28,6 +28,14 @@ diesel::table! {
     // #3249 — reversible lifecycle. `NULL` means live; a timestamp means
     // archived (hidden from the default reads, read-only, restorable).
     archived_at -> Nullable<Timestamptz>,
+    // #3251 — organization hierarchy. `level` is company/department/team/
+    // individual; the two unit ids scope a department/team objective. Existing
+    // rows defaulted to `individual` with both ids NULL, so nothing was
+    // reassigned by the migration.
+    #[max_length = 20]
+    level -> Varchar,
+    department_id -> Nullable<Uuid>,
+    team_id -> Nullable<Uuid>,
     }
 }
 

@@ -1,4 +1,4 @@
-//! Objective alignment tree (#3220).
+//! Objective alignment tree (#3220) and its hierarchy grouping (#3251).
 //!
 //! `get_alignment` used to load only the objectives with `parent_id IS NULL` and
 //! return each one with `children: vec![]`, so a cascaded
@@ -8,15 +8,26 @@
 //! maintains (`create_objective`, `list_objectives?parent_id=`) — and every
 //! parent's progress is the weighted average of its children.
 //!
+//! #3251 adds the level filters and the grouped view: the same CTE binds
+//! `level` / `department_id` / `team_id` in all three places it matches rows
+//! (seed, parent-existence check, recursion), so a filtered read is still one
+//! query and a matching child whose parent was filtered out becomes a root.
+//! `GET /api/goals/alignment/by-level` splits that forest by root level.
+//!
 //! `okr_alignments` (the many-to-many alignment model) was dropped in #3231:
 //! nothing read it, and `okr_objectives.parent_id` is the single alignment
 //! model. Migration `6.9.14-drop-okr-alignments` is the one that removes it.
 
 use super::alignment_tree::build_alignment_forest;
+use super::hierarchy::{group_forest_by_level, HierarchyFilter, HierarchyQuery};
 use super::*;
 use crate::schema::users;
-use diesel::sql_types::{BigInt, Integer, Uuid as SqlUuid};
+use diesel::sql_types::{Integer, Nullable, Text, Uuid as SqlUuid};
 use std::collections::{HashMap, HashSet};
+
+/// Upper bound for one tree read. The forest is a whole-workspace view, so the
+/// page has to be bounded; the recursion itself is capped by `depth < 64`.
+pub(crate) const MAX_TREE_NODES: i64 = 2000;
 
 /// Whole forest for one org/branch, ordered by depth so every root precedes its
 /// descendants.
@@ -27,6 +38,11 @@ use std::collections::{HashMap, HashSet};
 /// and the `depth < 64` cap are a second guard for corrupted data. Rows whose
 /// parent lives in another workspace are treated as roots, so an objective can
 /// never disappear from the tree.
+///
+/// `$3`–`$5` are the #3251 filters (`NULL` = every row). They are applied to
+/// the seed, to the parent-existence check and to the recursive step, so a
+/// filtered parent can never swallow a matching descendant: the descendant
+/// becomes a root instead.
 pub(crate) const ALIGNMENT_TREE_SQL: &str = r#"
 WITH RECURSIVE alignment_tree (id, depth, path) AS (
     SELECT objective.id, 0, ARRAY[objective.id]
@@ -34,6 +50,9 @@ WITH RECURSIVE alignment_tree (id, depth, path) AS (
     WHERE objective.org_id = $1
       AND objective.branch_id = $2
       AND objective.archived_at IS NULL
+      AND ($3::text IS NULL OR objective.level = $3::text)
+      AND ($4::uuid IS NULL OR objective.department_id = $4::uuid)
+      AND ($5::uuid IS NULL OR objective.team_id = $5::uuid)
       AND (
         objective.parent_id IS NULL
         OR NOT EXISTS (
@@ -42,6 +61,9 @@ WITH RECURSIVE alignment_tree (id, depth, path) AS (
               AND parent.org_id = $1
               AND parent.branch_id = $2
               AND parent.archived_at IS NULL
+              AND ($3::text IS NULL OR parent.level = $3::text)
+              AND ($4::uuid IS NULL OR parent.department_id = $4::uuid)
+              AND ($5::uuid IS NULL OR parent.team_id = $5::uuid)
         )
       )
   UNION ALL
@@ -51,30 +73,13 @@ WITH RECURSIVE alignment_tree (id, depth, path) AS (
     WHERE child.org_id = $1
       AND child.branch_id = $2
       AND child.archived_at IS NULL
+      AND ($3::text IS NULL OR child.level = $3::text)
+      AND ($4::uuid IS NULL OR child.department_id = $4::uuid)
+      AND ($5::uuid IS NULL OR child.team_id = $5::uuid)
       AND NOT (child.id = ANY(branch.path))
       AND branch.depth < 64
 )
-SELECT id, depth FROM alignment_tree ORDER BY depth, id
-"#;
-
-/// Counts how often `$2` appears among the ancestors of `$1` (itself included).
-/// Used at write time: the edge child → parent is a cycle exactly when the child
-/// is already an ancestor of the prospective parent. The `path` guard and the
-/// `depth` cap keep the walk finite even when the stored rows already contain a
-/// loop.
-pub(crate) const ALIGNMENT_CYCLE_SQL: &str = r#"
-WITH RECURSIVE ancestors (id, parent_id, depth, path) AS (
-    SELECT objective.id, objective.parent_id, 0, ARRAY[objective.id]
-    FROM okr_objectives objective
-    WHERE objective.id = $1
-  UNION ALL
-    SELECT parent.id, parent.parent_id, branch.depth + 1, branch.path || parent.id
-    FROM okr_objectives parent
-    JOIN ancestors branch ON parent.id = branch.parent_id
-    WHERE branch.depth < 256
-      AND NOT (parent.id = ANY(branch.path))
-)
-SELECT COUNT(*) AS hits FROM ancestors WHERE id = $2
+SELECT id, depth FROM alignment_tree ORDER BY depth, id LIMIT 2000
 "#;
 
 #[derive(QueryableByName)]
@@ -85,28 +90,47 @@ struct AlignmentRow {
     depth: i32,
 }
 
-#[derive(QueryableByName)]
-struct CycleRow {
-    #[diesel(sql_type = BigInt)]
-    hits: i64,
-}
-
 pub async fn get_alignment(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    Query(query): Query<HierarchyQuery>,
 ) -> Result<Json<Vec<AlignmentNode>>, GoalsError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
+    let filter = HierarchyFilter::from_query(&query)?;
 
     let forest = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
-        load_alignment_tree(&mut conn, org_id, branch_id)
+        load_alignment_tree(&mut conn, org_id, branch_id, &filter)
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
     Ok(Json(forest))
+}
+
+/// `GET /api/goals/alignment/by-level` — the same forest, grouped by the level
+/// of each root (#3251). Accepts the same optional `level`/`department_id`/
+/// `team_id` filters as the alignment read.
+pub async fn get_alignment_by_level(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    Query(query): Query<HierarchyQuery>,
+) -> Result<Json<AlignmentHierarchy>, GoalsError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let filter = HierarchyFilter::from_query(&query)?;
+
+    let forest = tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
+        load_alignment_tree(&mut conn, org_id, branch_id, &filter)
+    })
+    .await
+    .map_err(|e| GoalsError::Database(e.to_string()))??;
+
+    Ok(Json(group_forest_by_level(forest)))
 }
 
 /// Fetch the forest (recursive CTE), attach key results and owner names in two
@@ -115,15 +139,25 @@ pub(crate) fn load_alignment_tree(
     conn: &mut PgConnection,
     org_id: Uuid,
     branch_id: Uuid,
+    filter: &HierarchyFilter,
 ) -> Result<Vec<AlignmentNode>, GoalsError> {
+    let level = filter.level_text();
     let rows: Vec<AlignmentRow> = diesel::sql_query(ALIGNMENT_TREE_SQL)
         .bind::<SqlUuid, _>(org_id)
         .bind::<SqlUuid, _>(branch_id)
+        .bind::<Nullable<Text>, _>(level)
+        .bind::<Nullable<SqlUuid>, _>(filter.department_id)
+        .bind::<Nullable<SqlUuid>, _>(filter.team_id)
         .load(conn)
         .map_err(|e| GoalsError::Database(e.to_string()))?;
 
     if rows.is_empty() {
         return Ok(Vec::new());
+    }
+    if i64::try_from(rows.len()).unwrap_or(0) >= MAX_TREE_NODES {
+        log::warn!(
+            "alignment tree for branch {branch_id} reached the node cap ({MAX_TREE_NODES}); deeper objectives are omitted"
+        );
     }
 
     let ids: Vec<Uuid> = rows.iter().map(|row| row.id).collect();
@@ -213,73 +247,4 @@ fn load_owner_names(conn: &mut PgConnection, records: &[ObjectiveRecord]) -> Has
             HashMap::new()
         }
     }
-}
-
-/// Reject a parent assignment that is not a legal edge of the alignment tree.
-///
-/// Called before every insert/update that carries a `parent_id`, so
-/// "A → B → A" fails with a 400 instead of being stored and hanging a later
-/// read.
-pub(crate) fn ensure_parent_assignment(
-    conn: &mut PgConnection,
-    parent_id: Uuid,
-    org_id: Uuid,
-    branch_id: Uuid,
-    child_id: Uuid,
-) -> Result<(), GoalsError> {
-    if parent_id == child_id {
-        return Err(GoalsError::Validation(
-            "an objective cannot be its own parent".to_string(),
-        ));
-    }
-
-    let parent = okr_objectives::table
-        .find(parent_id)
-        .select((
-            okr_objectives::org_id,
-            okr_objectives::branch_id,
-            okr_objectives::archived_at,
-        ))
-        .first::<(Uuid, Uuid, Option<DateTime<Utc>>)>(conn)
-        .optional()
-        .map_err(|e| GoalsError::Database(e.to_string()))?;
-
-    let (parent_org, parent_branch, parent_archived) = match parent {
-        Some(row) => row,
-        None => {
-            return Err(GoalsError::NotFound(
-                "parent objective not found".to_string(),
-            ))
-        }
-    };
-
-    if parent_org != org_id || parent_branch != branch_id {
-        return Err(GoalsError::Validation(
-            "parent objective belongs to another workspace".to_string(),
-        ));
-    }
-    // #3249 — an archived objective is read-only and cannot gain an active
-    // child by a re-parent either.
-    if parent_archived.is_some() {
-        return Err(GoalsError::ArchivedParent {
-            objective_id: child_id,
-            parent_id,
-        });
-    }
-
-    let cycle = diesel::sql_query(ALIGNMENT_CYCLE_SQL)
-        .bind::<SqlUuid, _>(parent_id)
-        .bind::<SqlUuid, _>(child_id)
-        .get_result::<CycleRow>(conn)
-        .map_err(|e| GoalsError::Database(e.to_string()))?
-        .hits
-        > 0;
-
-    if cycle {
-        return Err(GoalsError::Validation(
-            "objective alignment would create a cycle".to_string(),
-        ));
-    }
-
-    Ok(())
 }

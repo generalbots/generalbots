@@ -74,6 +74,26 @@ impl axum::response::IntoResponse for GoalsError {
         if let Some((status, body)) = lifecycle_refusal(&self) {
             return (status, axum::Json(body)).into_response();
         }
+        // #3251 — a refused level or alignment edge is a machine code plus the
+        // reason and both ids. 422: the request is understood and invalid.
+        if let Self::IllegalHierarchy {
+            reason,
+            objective_id,
+            parent_id,
+        } = &self
+        {
+            return (
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                axum::Json(serde_json::json!({
+                    "error": "illegal_hierarchy",
+                    "code": "illegal_hierarchy",
+                    "reason": reason,
+                    "objective_id": objective_id,
+                    "parent_id": parent_id,
+                })),
+            )
+                .into_response();
+        }
         let (status, message) = match self {
             Self::NotFound(msg) => (axum::http::StatusCode::NOT_FOUND, msg),
             Self::Unauthorized(msg) => (axum::http::StatusCode::UNAUTHORIZED, msg),
@@ -96,6 +116,11 @@ impl axum::response::IntoResponse for GoalsError {
             Self::ExportForbidden { .. } => (
                 axum::http::StatusCode::FORBIDDEN,
                 "export_forbidden".to_string(),
+            ),
+            // Handled above; kept for an exhaustive match without a panic.
+            Self::IllegalHierarchy { .. } => (
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                "illegal_hierarchy".to_string(),
             ),
         };
         (status, axum::Json(serde_json::json!({ "error": message }))).into_response()

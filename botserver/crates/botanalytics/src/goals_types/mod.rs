@@ -32,6 +32,14 @@ pub struct ObjectiveRecord {
     /// #3249 — `None` for a live objective; a timestamp once it is archived.
     /// Archiving sets only this column, so everything else stays intact.
     pub archived_at: Option<DateTime<Utc>>,
+    /// #3251 — `company` / `department` / `team` / `individual`. The column is
+    /// `NOT NULL DEFAULT 'individual'`, so a row that predates the hierarchy
+    /// reads as an owner-based individual objective.
+    pub level: String,
+    /// Department a `department`/`team` objective belongs to.
+    pub department_id: Option<Uuid>,
+    /// Team a `team` objective belongs to.
+    pub team_id: Option<Uuid>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
@@ -233,6 +241,23 @@ pub struct AlignmentNode {
     pub children: Vec<AlignmentNode>,
 }
 
+/// #3251 — the alignment forest split by the level of each root. Every level is
+/// present (empty when nothing is rooted there), so a client renders the four
+/// sections without guessing which one is missing.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AlignmentLevelGroup {
+    pub level: HierarchyLevel,
+    /// Roots of this level, each with its (already nested and rolled-up)
+    /// subtree.
+    pub objectives: Vec<AlignmentNode>,
+}
+
+/// `GET /api/goals/alignment/by-level` — the tree grouped by level.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AlignmentHierarchy {
+    pub levels: Vec<AlignmentLevelGroup>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GoalsDashboard {
     pub total_objectives: i64,
@@ -280,108 +305,7 @@ pub enum GoalActivityType {
     ProgressChanged,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct ListObjectivesQuery {
-    pub owner_id: Option<Uuid>,
-    pub status: Option<String>,
-    pub period: Option<String>,
-    pub parent_id: Option<Uuid>,
-    pub limit: Option<i64>,
-    pub offset: Option<i64>,
-    /// #3249 — archived objectives are hidden unless this is `true`.
-    #[serde(default)]
-    pub include_archived: Option<bool>,
-    /// #3249 — the Archived view: only archived rows, regardless of the pair.
-    #[serde(default)]
-    pub archived_only: Option<bool>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CreateObjectiveRequest {
-    pub title: String,
-    pub description: Option<String>,
-    pub period: String,
-    pub period_start: Option<NaiveDate>,
-    pub period_end: Option<NaiveDate>,
-    pub parent_id: Option<Uuid>,
-    pub visibility: Option<Visibility>,
-    /// Share of the parent's progress this objective carries (#3220). Must be
-    /// positive; absent means `1`.
-    #[serde(default)]
-    pub weight: Option<f32>,
-    pub tags: Option<Vec<String>>,
-    pub owner_id: Option<Uuid>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct UpdateObjectiveRequest {
-    pub title: Option<String>,
-    pub description: Option<String>,
-    pub status: Option<ObjectiveStatus>,
-    pub visibility: Option<Visibility>,
-    /// Re-parent the objective. Absent leaves the alignment untouched; the
-    /// edge is validated against cycles before it is stored (#3220).
-    #[serde(default)]
-    pub parent_id: Option<Uuid>,
-    /// Share of the parent's progress this objective carries (#3220). Must be
-    /// positive; absent keeps the stored weight.
-    #[serde(default)]
-    pub weight: Option<f32>,
-    /// Own progress of a leaf objective, 0–100 (#3220). A parent's progress is
-    /// recomputed from its children when the alignment tree is read.
-    #[serde(default)]
-    pub progress: Option<f32>,
-    pub period_start: Option<NaiveDate>,
-    pub period_end: Option<NaiveDate>,
-    pub tags: Option<Vec<String>>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CreateKeyResultRequest {
-    pub title: String,
-    pub description: Option<String>,
-    pub metric_type: MetricType,
-    pub start_value: Option<f64>,
-    pub target_value: f64,
-    pub unit: Option<String>,
-    pub weight: Option<f32>,
-    pub due_date: Option<NaiveDate>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct UpdateKeyResultRequest {
-    pub title: Option<String>,
-    pub description: Option<String>,
-    pub target_value: Option<f64>,
-    pub current_value: Option<f64>,
-    pub weight: Option<f32>,
-    pub due_date: Option<NaiveDate>,
-    pub status: Option<KRStatus>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CreateCheckInRequest {
-    pub new_value: f64,
-    pub note: Option<String>,
-    pub confidence: Option<Confidence>,
-    pub blockers: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AISuggestRequest {
-    pub context: String,
-    pub role: Option<String>,
-    pub department: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AISuggestion {
-    pub objective: ObjectiveTemplate,
-    pub key_results: Vec<KeyResultTemplate>,
-    pub rationale: String,
-}
-
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum GoalsError {
     #[error("Not found: {0}")]
     NotFound(String),
@@ -414,6 +338,17 @@ pub enum GoalsError {
     /// #3249 — archive and restore are owner-or-admin operations.
     #[error("Caller is not the objective owner: {objective_id}")]
     NotOwner { objective_id: Uuid },
+    /// #3251 — the hierarchy contract refused a level or an alignment edge.
+    /// `reason` is a machine label (`unknown_level`, `unit_required`,
+    /// `unit_not_allowed`, `self_parent`, `cross_level`, `cross_department`,
+    /// `cross_team`, `cross_owner`) and the ids name the edge, so the client
+    /// localizes without server prose. Answered as a typed 422.
+    #[error("Illegal hierarchy: {reason}")]
+    IllegalHierarchy {
+        reason: &'static str,
+        objective_id: Option<Uuid>,
+        parent_id: Option<Uuid>,
+    },
     /// #3255 — an export request outside the caller's permission. The scope
     /// names what was refused (`organization` for a non-admin asking for the
     /// whole workspace) and is answered as the typed `export_forbidden` code.
@@ -433,14 +368,18 @@ impl From<diesel::result::Error> for GoalsError {
 
 mod confidence;
 mod from_label;
+mod hierarchy_level;
 pub(crate) mod into_response;
 mod krstatus;
 mod metric_type;
 mod objective;
 mod record_to_objective;
+mod requests;
 mod to_str;
 
+pub use hierarchy_level::*;
 pub use objective::*;
+pub use requests::*;
 pub(crate) use record_to_objective::*;
 
 #[cfg(test)]

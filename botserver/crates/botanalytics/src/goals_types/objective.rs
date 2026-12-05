@@ -30,6 +30,12 @@ pub struct Objective {
     /// archived. An archived objective still carries every field; the client
     /// shows it in the Archived view and offers restore.
     pub archived_at: Option<DateTime<Utc>>,
+    /// #3251 — the hierarchy level of this objective, and the unit it belongs
+    /// to (`department_id`/`team_id` are `None` for company and for an
+    /// owner-based individual objective).
+    pub level: HierarchyLevel,
+    pub department_id: Option<Uuid>,
+    pub team_id: Option<Uuid>,
     /// 0–1 score computed from the key results, or the manual override (#3248).
     pub score: f32,
     /// Where `score` came from.

@@ -26,6 +26,9 @@ pub(crate) fn record_to_objective(record: ObjectiveRecord) -> Objective {
         created_at: record.created_at,
         updated_at: record.updated_at,
         archived_at: record.archived_at,
+        level: HierarchyLevel::from_db(&record.level),
+        department_id: record.department_id,
+        team_id: record.team_id,
         score: crate::goals::score_from_progress(progress),
         score_source: ScoreSource::Derived,
         status_source: StatusSource::Derived,
@@ -102,6 +105,9 @@ mod projection_tests {
             updated_at: now(),
             branch_id: Uuid::nil(),
             archived_at: None,
+            level: "team".to_string(),
+            department_id: Some(Uuid::from_u128(11)),
+            team_id: Some(Uuid::from_u128(12)),
         }
     }
 
@@ -120,6 +126,21 @@ mod projection_tests {
         // Empty tag slots are dropped.
         assert_eq!(objective.tags, vec!["growth"]);
         assert!(objective.parent_id.is_none());
+        // #3251 — the hierarchy level and unit travel with the projection.
+        assert_eq!(objective.level, HierarchyLevel::Team);
+        assert_eq!(objective.department_id, Some(Uuid::from_u128(11)));
+        assert_eq!(objective.team_id, Some(Uuid::from_u128(12)));
+    }
+
+    #[test]
+    fn an_unclassified_record_reads_as_an_individual_objective() {
+        let mut record = objective_record();
+        record.level = "unknown".to_string();
+        record.department_id = None;
+        record.team_id = None;
+        let objective = record_to_objective(record);
+        assert_eq!(objective.level, HierarchyLevel::Individual);
+        assert!(objective.department_id.is_none());
     }
 
     #[test]

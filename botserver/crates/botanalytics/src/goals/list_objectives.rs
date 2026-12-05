@@ -24,6 +24,13 @@ pub async fn list_objectives(
         query.include_archived.unwrap_or(false),
         query.archived_only.unwrap_or(false),
     );
+    // #3251 — the level filter is parsed strictly before the query runs, so a
+    // label the hierarchy does not know (`division`) is a typed 422 instead of
+    // an empty page.
+    let level = match query.level.as_deref() {
+        Some(value) => Some(HierarchyLevel::parse(value)?),
+        None => None,
+    };
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
@@ -62,6 +69,17 @@ pub async fn list_objectives(
         }
         if let Some(parent_id) = query.parent_id {
             db_query = db_query.filter(okr_objectives::parent_id.eq(parent_id));
+        }
+        // #3251 — level and unit filters. They narrow one page like every other
+        // filter; the tree keeps its own bound.
+        if let Some(level) = level {
+            db_query = db_query.filter(okr_objectives::level.eq(level.as_str()));
+        }
+        if let Some(department_id) = query.department_id {
+            db_query = db_query.filter(okr_objectives::department_id.eq(department_id));
+        }
+        if let Some(team_id) = query.team_id {
+            db_query = db_query.filter(okr_objectives::team_id.eq(team_id));
         }
         // #3249 — archived rows leave the active list and can be read back.
         match scope {

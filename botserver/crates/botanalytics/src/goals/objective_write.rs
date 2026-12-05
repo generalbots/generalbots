@@ -9,6 +9,7 @@
 use super::activity::{
     insert_activity, objective_activity_value, ActivityContext, ActivityDraft, OkrActivityType,
 };
+use super::hierarchy::{validate_level_units, HierarchyTarget};
 use super::*;
 use axum::body::Bytes;
 use axum::http::{header, HeaderMap};
@@ -64,6 +65,21 @@ pub async fn create_objective(
         None => Vec::new(),
     };
 
+    // #3251 — the level defaults to `individual`; the unit columns must agree
+    // with it (a company objective owns no unit, a team objective names both
+    // its department and its team).
+    let level = match req.level.as_deref() {
+        Some(value) => HierarchyLevel::parse(value)?,
+        None => HierarchyLevel::Individual,
+    };
+    let objective_id = Uuid::new_v4();
+    validate_level_units(
+        level,
+        req.department_id,
+        req.team_id,
+        Some(objective_id),
+    )?;
+
     let bot_id = bot_for_branch(&pool, branch_id);
     let weight = match req.weight {
         Some(weight) if weight > 0.0 => {
@@ -77,7 +93,7 @@ pub async fn create_objective(
         None => BigDecimal::from(1),
     };
     let new_objective = ObjectiveRecord {
-        id: Uuid::new_v4(),
+        id: objective_id,
         org_id,
         bot_id,
         owner_id,
@@ -101,10 +117,19 @@ pub async fn create_objective(
         updated_at: now,
         branch_id,
         archived_at: None,
+        level: level.as_str().to_string(),
+        department_id: req.department_id,
+        team_id: req.team_id,
     };
 
     let record = new_objective.clone();
-    let child_id = new_objective.id;
+    let child = HierarchyTarget::new(
+        objective_id,
+        level,
+        req.department_id,
+        req.team_id,
+        owner_id,
+    );
     let parent_id = new_objective.parent_id;
 
     tokio::task::spawn_blocking(move || {
@@ -113,9 +138,10 @@ pub async fn create_objective(
             .map_err(|e| GoalsError::Database(e.to_string()))?;
         conn.transaction::<(), GoalsError, _>(|conn| {
             // A parent outside this org/branch, or one that would close an
-            // alignment cycle (A → B → A), is rejected before the row exists.
+            // alignment cycle (A → B → A), is rejected before the row exists;
+            // #3251 also refuses an illegal cross-level/cross-unit edge.
             if let Some(parent_id) = parent_id {
-                ensure_parent_assignment(conn, parent_id, org_id, branch_id, child_id)?;
+                ensure_parent_assignment(conn, parent_id, org_id, branch_id, &child)?;
             }
             diesel::insert_into(okr_objectives::table)
                 .values(&new_objective)
@@ -201,6 +227,38 @@ pub async fn update_objective(
             if let Some(tags) = req.tags {
                 objective.tags = tags.into_iter().map(Some).collect();
             }
+            // #3251 — level and unit changes. A level whose units do not agree
+            // is refused before anything is written, and an existing alignment
+            // edge is re-checked when the child moved level/unit, so an update
+            // cannot leave an illegal edge in the tree either.
+            let mut hierarchy_changed = false;
+            if let Some(level) = req.level.as_deref() {
+                objective.level = HierarchyLevel::parse(level)?.as_str().to_string();
+                hierarchy_changed = true;
+            }
+            if let Some(department_id) = req.department_id {
+                objective.department_id = department_id;
+                hierarchy_changed = true;
+            }
+            if let Some(team_id) = req.team_id {
+                objective.team_id = team_id;
+                hierarchy_changed = true;
+            }
+            let level = HierarchyLevel::from_db(&objective.level);
+            validate_level_units(
+                level,
+                objective.department_id,
+                objective.team_id,
+                Some(objective_id),
+            )?;
+            let child = HierarchyTarget::new(
+                objective_id,
+                level,
+                objective.department_id,
+                objective.team_id,
+                objective.owner_id,
+            );
+
             // Re-parenting is the only way a cycle can enter the tree (the new
             // row of `create_objective` cannot already be an ancestor), so the
             // guard lives here too.
@@ -210,9 +268,30 @@ pub async fn update_objective(
                     parent_id,
                     objective.org_id,
                     objective.branch_id,
-                    objective_id,
+                    &child,
                 )?;
                 objective.parent_id = Some(parent_id);
+            } else if hierarchy_changed {
+                if let Some(parent_id) = objective.parent_id {
+                    ensure_child_alignment(
+                        conn,
+                        parent_id,
+                        objective.org_id,
+                        objective.branch_id,
+                        &child,
+                    )?;
+                }
+            }
+            // The objective may itself be a parent: demoting a company
+            // objective to a team cannot keep children the new level does not
+            // accept.
+            if hierarchy_changed {
+                ensure_children_alignment(
+                    conn,
+                    objective.org_id,
+                    objective.branch_id,
+                    &child,
+                )?;
             }
             if let Some(weight) = req.weight {
                 if weight <= 0.0 {

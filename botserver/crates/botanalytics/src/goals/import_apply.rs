@@ -61,6 +61,11 @@ fn insert_objective(
         // An imported objective is always live; an existing archived row is
         // updated by explicit columns below and keeps its archive timestamp.
         archived_at: None,
+        // #3251 — a CSV row carries no hierarchy, so it lands at the same
+        // owner-based level every pre-hierarchy objective had.
+        level: "individual".to_string(),
+        department_id: None,
+        team_id: None,
     };
     diesel::insert_into(okr_objectives::table)
         .values(&record)

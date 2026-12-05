@@ -28,6 +28,9 @@ fn objective(status: &str) -> ObjectiveRecord {
         updated_at: now,
         branch_id: Uuid::nil(),
         archived_at: None,
+        level: "individual".to_string(),
+        department_id: None,
+        team_id: None,
     }
 }
 

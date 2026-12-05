@@ -137,6 +137,11 @@ pub async fn apply_template(
                 updated_at: now,
                 branch_id,
                 archived_at: None,
+                // #3251 — a template has no level; the applied objective is
+                // owner-based until a write promotes it.
+                level: "individual".to_string(),
+                department_id: None,
+                team_id: None,
             };
             diesel::insert_into(okr_objectives::table)
                 .values(&objective_record)

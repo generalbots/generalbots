@@ -64,6 +64,9 @@ pub(super) fn objective_record(
         updated_at: at(1),
         branch_id: branch(),
         archived_at,
+        level: "individual".to_string(),
+        department_id: None,
+        team_id: None,
     }
 }
 

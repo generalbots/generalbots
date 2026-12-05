@@ -118,6 +118,12 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         .route("/api/goals/alerts/evaluate", post(evaluate_goal_alerts))
         .route("/api/goals/digest", get(goals_digest))
         .route("/api/goals/alignment", get(get_alignment))
+        // #3251 — the same forest grouped by the level of each root, with the
+        // same optional level/department/team filters.
+        .route(
+            "/api/goals/alignment/by-level",
+            get(get_alignment_by_level),
+        )
         // #3253 — the template library: list/create in one collection route,
         // edit/delete on the row, and apply copies the skeleton into a period.
         .route(
