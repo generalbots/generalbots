@@ -389,7 +389,7 @@ zstd = "0.14"
 # requirement once upstream ships a stable release that accepts zip >= 9.
 docx-rs = { path = "3rdparty/docx-rs" }
 ooxmlsdk = { version = "0.15", default-features = false }
-calamine = "0.38"
+calamine = "0.39"
 pdf-extract = { path = "3rdparty/pdf-extract" }
 quick-xml = { version = "0.42", features = ["serialize"] }
 rust_xlsxwriter = "0.102"
