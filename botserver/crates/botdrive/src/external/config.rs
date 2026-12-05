@@ -7,6 +7,10 @@
 //!   `EXTERNAL_DRIVE_ONEDRIVE_TENANT_ID` (defaults to `common`, i.e. any
 //!   consumer tenant — required for multi-tenant installs).
 //! * `EXTERNAL_DRIVE_GOOGLE_CLIENT_ID` / `..._CLIENT_SECRET`.
+//! * `EXTERNAL_DRIVE_SHAREPOINT_CLIENT_ID` / `..._CLIENT_SECRET`; the tenant
+//!   falls back to `EXTERNAL_DRIVE_ONEDRIVE_TENANT_ID` and then `common`. A
+//!   deployment that registers one Entra app for OneDrive and SharePoint keeps
+//!   both grants under the same application.
 //!
 //! When no deployment app is registered, the desktop build falls back to the
 //! managed public clients from [`botlib::managed_oauth`]
@@ -60,6 +64,10 @@ pub fn client_for(provider: Provider) -> Option<ProviderClient> {
             "EXTERNAL_DRIVE_GOOGLE_CLIENT_ID",
             "EXTERNAL_DRIVE_GOOGLE_CLIENT_SECRET",
         ),
+        Provider::SharePoint => (
+            "EXTERNAL_DRIVE_SHAREPOINT_CLIENT_ID",
+            "EXTERNAL_DRIVE_SHAREPOINT_CLIENT_SECRET",
+        ),
     };
 
     if let Some(client_id) = env_non_empty(id_key) {
@@ -69,6 +77,11 @@ pub fn client_for(provider: Provider) -> Option<ProviderClient> {
             tenant_id: match provider {
                 Provider::OneDrive => env_non_empty("EXTERNAL_DRIVE_ONEDRIVE_TENANT_ID")
                     .unwrap_or_else(|| "common".to_string()),
+                // SharePoint is the same Entra application family; a deployment
+                // that pins its tenant pins it once.
+                Provider::SharePoint => env_non_empty("EXTERNAL_DRIVE_SHAREPOINT_TENANT_ID")
+                    .or_else(|| env_non_empty("EXTERNAL_DRIVE_ONEDRIVE_TENANT_ID"))
+                    .unwrap_or_else(|| "common".to_string()),
                 Provider::GoogleDrive => "common".to_string(),
             },
             managed: false,
@@ -76,7 +89,7 @@ pub fn client_for(provider: Provider) -> Option<ProviderClient> {
     }
 
     let managed_provider = match provider {
-        Provider::OneDrive => ManagedProvider::Microsoft,
+        Provider::OneDrive | Provider::SharePoint => ManagedProvider::Microsoft,
         Provider::GoogleDrive => ManagedProvider::Google,
     };
     let client_id = managed_provider.client_id()?;

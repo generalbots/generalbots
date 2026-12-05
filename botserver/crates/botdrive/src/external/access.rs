@@ -28,6 +28,8 @@ pub struct DriveAccess {
 pub type GdriveAccess = DriveAccess;
 /// A OneDrive connection ready for one request.
 pub type OnedriveAccess = DriveAccess;
+/// A SharePoint connection ready for one request (#3144).
+pub type SharepointAccess = DriveAccess;
 
 /// Load the Google Drive connection of a branch and return a usable token.
 ///
@@ -42,6 +44,13 @@ pub async fn gdrive(state: &AppState, branch_id: Uuid) -> Result<DriveAccess, Su
 /// Load the OneDrive connection of a branch, with the same rules.
 pub async fn onedrive(state: &AppState, branch_id: Uuid) -> Result<DriveAccess, SurfaceError> {
     usable(state, branch_id, Provider::OneDrive).await
+}
+
+/// Load the SharePoint connection of a branch (#3144). SharePoint has its own
+/// row because its consent asks for `Sites.*`, which the OneDrive grant must
+/// never request.
+pub async fn sharepoint(state: &AppState, branch_id: Uuid) -> Result<DriveAccess, SurfaceError> {
+    usable(state, branch_id, Provider::SharePoint).await
 }
 
 async fn usable(

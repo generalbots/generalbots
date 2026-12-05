@@ -318,5 +318,6 @@ fn upload_failure(error: UploadError) -> SurfaceError {
         UploadError::Provider(detail) => {
             SurfaceError::with_detail(SurfaceCode::ProviderError, detail)
         }
+        UploadError::Unsupported => SurfaceError::new(SurfaceCode::InvalidRequest),
     }
 }

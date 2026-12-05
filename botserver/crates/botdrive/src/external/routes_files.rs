@@ -183,6 +183,11 @@ pub async fn download_file(
         Provider::GoogleDrive => {
             crate::external::gdrive::download(&http, &access_token, &remote_id).await
         }
+        // A SharePoint file lives inside a drive (library); the id alone is not
+        // addressable, so the generic mirror download never serves it (#3144).
+        Provider::SharePoint => Err(crate::external::types::SyncError::Permanent(
+            "sharepoint files are downloaded through the library browse surface".to_string(),
+        )),
     }
     .map_err(provider_failure)?;
 

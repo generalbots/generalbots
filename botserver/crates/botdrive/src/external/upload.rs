@@ -27,6 +27,9 @@ pub const fn max_upload_bytes(provider: Provider) -> usize {
     let provider_cap = match provider {
         Provider::GoogleDrive => 5 * 1024 * 1024,
         Provider::OneDrive => MAX_UPLOAD_BYTES,
+        // SharePoint libraries are written by the Integrations surface, which
+        // addresses a drive and a library explicitly (#3144).
+        Provider::SharePoint => 0,
     };
     if provider_cap < MAX_UPLOAD_BYTES {
         provider_cap
@@ -85,6 +88,8 @@ pub enum UploadError {
     TooLarge(usize),
     /// The provider rejected the write.
     Provider(String),
+    /// This provider has no file upload through the generic endpoint.
+    Unsupported,
 }
 
 impl UploadError {
@@ -96,6 +101,7 @@ impl UploadError {
             Self::MissingWriteScope => "missing_write_scope",
             Self::TooLarge(_) => "too_large",
             Self::Provider(_) => "provider_error",
+            Self::Unsupported => "unsupported",
         }
     }
 
@@ -111,6 +117,9 @@ impl UploadError {
                 "the file is {size} bytes; it exceeds the single-request upload limit of this drive"
             ),
             Self::Provider(detail) => format!("the provider rejected the upload: {detail}"),
+            Self::Unsupported => {
+                "this drive does not accept file uploads through this endpoint".to_string()
+            }
         }
     }
 }
@@ -156,6 +165,9 @@ pub fn mirror_path(folder: &str, name: &str) -> String {
 /// Prepares the pure request data for one upload. Kept separate from the send
 /// so the URL/body construction is testable without a network.
 pub fn build_target(req: &UploadRequest, granted: &str) -> Result<PreparedUpload, UploadError> {
+    if req.provider == Provider::SharePoint {
+        return Err(UploadError::Unsupported);
+    }
     if req.content.len() > max_upload_bytes(req.provider) {
         return Err(UploadError::TooLarge(req.content.len()));
     }
@@ -196,6 +208,7 @@ pub fn build_target(req: &UploadRequest, granted: &str) -> Result<PreparedUpload
                 body: target.body,
             })
         }
+        Provider::SharePoint => Err(UploadError::Unsupported),
     }
 }
 
@@ -254,6 +267,11 @@ pub async fn send(
         Provider::OneDrive => {
             crate::external::onedrive_upload::parse_upload(&json, &fallback, sent_bytes)
         }
+        Provider::SharePoint => {
+            return Err(SyncError::Permanent(
+                "sharepoint files are written through the library surface".to_string(),
+            ))
+        }
     };
     if remote_id.is_empty() {
         return Err(SyncError::Permanent(
@@ -282,6 +300,9 @@ fn classify_upload_status(status: u16, body: &str, provider: Provider) -> SyncEr
     match provider {
         Provider::GoogleDrive => crate::external::gdrive::classify_status(status, body),
         Provider::OneDrive => crate::external::onedrive::classify_status(status, body),
+        Provider::SharePoint => SyncError::Permanent(format!(
+            "sharepoint refused the upload (HTTP {status})"
+        )),
     }
 }
 

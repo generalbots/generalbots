@@ -94,6 +94,28 @@ pub async fn oauth_callback(
                 }
             }
         }
+        Provider::SharePoint => {
+            match crate::external::onedrive::exchange_code_with_scope(
+                &http,
+                crate::external::onedrive::CodeExchange {
+                    tenant_id: &client.tenant_id,
+                    client_id: &client.client_id,
+                    client_secret: client.client_secret.as_deref(),
+                    redirect_uri: &redirect_uri,
+                    code,
+                    code_verifier: Some(verifier.as_str()),
+                    scopes: provider.scopes(),
+                },
+            )
+            .await
+            {
+                Ok(t) => (t.access_token, t.refresh_token, t.expires_at, t.scope),
+                Err(e) => {
+                    log::warn!("external drive oauth exchange failed: {e}");
+                    return back("external=error&reason=exchange_failed").into_response();
+                }
+            }
+        }
     };
 
     let stored = (|| -> Result<(), String> {

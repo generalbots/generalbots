@@ -53,6 +53,7 @@ fn upload_error(error: UploadError) -> ApiError {
         UploadError::MissingWriteScope => StatusCode::FORBIDDEN,
         UploadError::TooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
         UploadError::Provider(_) => StatusCode::BAD_GATEWAY,
+        UploadError::Unsupported => StatusCode::BAD_REQUEST,
     };
     (
         status,

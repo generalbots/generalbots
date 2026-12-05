@@ -84,6 +84,17 @@ async fn sync_connection_inner(
         Err(e) => return record_failure(pool, branch_id, provider, &connection, report, &e),
     };
 
+    // SharePoint has no change feed: its lists and libraries are read on
+    // demand by the Integrations surface (#3144), so a "sync" is a no-op rather
+    // than a failed pass.
+    if !provider.has_change_feed() {
+        info!(
+            "external drive {}: no change feed; nothing to sync",
+            provider.as_str()
+        );
+        return report;
+    }
+
     let outcome = match provider {
         Provider::OneDrive => {
             run_onedrive(
@@ -107,6 +118,7 @@ async fn sync_connection_inner(
             )
             .await
         }
+        Provider::SharePoint => Ok(None),
     };
 
     match outcome {
@@ -284,6 +296,22 @@ pub async fn connection_access_token(
                 &client.client_id,
                 client.client_secret.as_deref(),
                 refresh,
+            )
+            .await?;
+            (t.access_token, t.refresh_token, t.expires_at)
+        }
+        // SharePoint rides the same Entra token endpoint; only the scope list
+        // differs, and Microsoft requires the refresh to name the grant's own
+        // scopes.
+        Provider::SharePoint => {
+            let scopes = connection.provider.scopes();
+            let t = onedrive::refresh_token_with_scope(
+                http,
+                &client.tenant_id,
+                &client.client_id,
+                client.client_secret.as_deref(),
+                refresh,
+                scopes,
             )
             .await?;
             (t.access_token, t.refresh_token, t.expires_at)

@@ -55,6 +55,8 @@ pub fn configure() -> axum::Router<Arc<AppState>> {
         .merge(routes_gdrive::configure())
         // #3143 — OneDrive file surface, same shape, plus the reconnect link.
         .merge(routes_onedrive::configure())
+        // #3144 — SharePoint sites, libraries and lists, plus row transfers.
+        .merge(crate::external::routes_sharepoint::configure())
 }
 
 pub(super) fn err(status: StatusCode, message: &str) -> ApiError {
@@ -197,7 +199,7 @@ pub(super) fn parse_provider(value: &str) -> Result<Provider, ApiError> {
     Provider::parse(value).ok_or_else(|| {
         err(
             StatusCode::BAD_REQUEST,
-            "provider must be onedrive or gdrive",
+            "provider must be onedrive, gdrive or sharepoint",
         )
     })
 }
@@ -258,6 +260,16 @@ pub async fn connect(
             &redirect_uri,
             &token,
             Some(challenge.as_str()),
+        ),
+        // SharePoint is the same Entra stack, with `Sites.*` scopes instead of
+        // the OneDrive file grant (#3144).
+        Provider::SharePoint => crate::external::onedrive::authorize_url_with_scopes(
+            &client.tenant_id,
+            &client.client_id,
+            &redirect_uri,
+            &token,
+            Some(challenge.as_str()),
+            provider.scopes(),
         ),
     };
     Ok(Json(serde_json::json!({

@@ -20,7 +20,8 @@
 //!   External tab consumes.
 //! * [`transfer_rules`] — the questions every provider transfer answers the same
 //!   way (destination safety, idempotency, conflict policy), so the Google Drive
-//!   surface (#3142) and the OneDrive surface (#3143) share one contract.
+//!   surface (#3142), the OneDrive surface (#3143) and the SharePoint list
+//!   surface (#3144) share one contract.
 //!
 //! Mirroring is deliberately **metadata-only**: rows carry name, path, size,
 //! type and revision, and the bytes are streamed from the provider on demand.
@@ -47,8 +48,13 @@ pub mod routes;
 pub mod routes_files;
 pub mod routes_gdrive;
 pub mod routes_onedrive;
+pub mod routes_sharepoint;
+pub mod routes_sharepoint_transfers;
 pub mod routes_transfers;
 pub mod routes_upload;
+pub mod sharepoint;
+pub mod sharepoint_export;
+pub mod sharepoint_import;
 pub mod surface;
 pub mod transfer_rules;
 pub mod transfer_store;

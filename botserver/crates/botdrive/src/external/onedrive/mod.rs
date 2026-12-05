@@ -22,8 +22,10 @@ pub(crate) mod preview;
 pub(crate) mod write;
 
 pub use auth::{
-    authorize_url, authorize_url_with_pkce, exchange_code, exchange_code_with_pkce, refresh_token,
-    refresh_token_optional_secret, TokenSet,
+    authorize_url, authorize_url_with_pkce, authorize_url_with_scopes, exchange_code,
+    exchange_code_with_pkce, exchange_code_with_scope, refresh_token,
+    refresh_token_optional_secret, refresh_token_with_scope, CodeExchange, TokenSet,
+    ONEDRIVE_SCOPES,
 };
 pub use browse::{
     build_browse_url, build_content_url, build_item_url, build_shared_url, escape_search_term,

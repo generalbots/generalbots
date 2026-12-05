@@ -2253,6 +2253,7 @@ dependencies = [
  "botvision",
  "calamine",
  "chrono",
+ "csv",
  "diesel",
  "dirs 5.0.1",
  "hex",

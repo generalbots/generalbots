@@ -59,6 +59,10 @@ pub fn ensure_schema(conn: &mut diesel::PgConnection) -> Result<(), String> {
             imported_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
             UNIQUE (branch_id, provider, remote_id, destination_bucket)
         )",
+        // #3144 — the version a list row had when it was last written, so a
+        // second export can use it as the conflict guard.
+        "ALTER TABLE external_drive_imports
+            ADD COLUMN IF NOT EXISTS remote_version TEXT",
     ] {
         diesel::sql_query(stmt)
             .execute(conn)
@@ -333,4 +337,106 @@ pub fn record_import(
     .execute(conn)
     .map_err(|e| format!("record imported item: {e}"))?;
     Ok(inserted > 0)
+}
+
+/// One list row already written to a provider (#3144).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RowImport {
+    /// Provider id of the row that was written.
+    pub remote_id: String,
+    /// Version (`eTag`) it had at that moment.
+    pub remote_version: Option<String>,
+}
+
+/// Find the provider row previously written for one CSV row.
+///
+/// The ledger is keyed by the row fingerprint, not the provider id: a CSV row
+/// has no id of its own, so the fingerprint is what makes a re-run update the
+/// same item instead of appending a duplicate.
+pub fn get_row_import(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    provider: &str,
+    fingerprint: &str,
+    destination: &str,
+) -> Result<Option<RowImport>, String> {
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = Text)]
+        destination_key: String,
+        #[diesel(sql_type = Nullable<Text>)]
+        remote_version: Option<String>,
+    }
+    let row: Option<Row> = diesel::sql_query(
+        "SELECT destination_key, remote_version FROM external_drive_imports
+         WHERE branch_id = $1 AND provider = $2 AND remote_id = $3
+           AND destination_bucket = $4",
+    )
+    .bind::<DieselUuid, _>(branch_id)
+    .bind::<Text, _>(provider)
+    .bind::<Text, _>(fingerprint)
+    .bind::<Text, _>(destination)
+    .get_result(conn)
+    .optional()
+    .map_err(|e| format!("lookup row import: {e}"))?;
+    Ok(row.map(|row| RowImport {
+        remote_id: row.destination_key,
+        remote_version: row.remote_version,
+    }))
+}
+
+/// Record a freshly created provider row. `Ok(false)` means a concurrent job
+/// recorded the same fingerprint first, so the caller treats it as a duplicate.
+pub fn record_row_import(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    provider: &str,
+    fingerprint: &str,
+    destination: &str,
+    remote_id: &str,
+    remote_version: Option<&str>,
+) -> Result<bool, String> {
+    let inserted = diesel::sql_query(
+        "INSERT INTO external_drive_imports
+            (branch_id, provider, remote_id, destination_bucket, destination_key,
+             size_bytes, remote_version)
+         VALUES ($1, $2, $3, $4, $5, 0, $6)
+         ON CONFLICT (branch_id, provider, remote_id, destination_bucket) DO NOTHING",
+    )
+    .bind::<DieselUuid, _>(branch_id)
+    .bind::<Text, _>(provider)
+    .bind::<Text, _>(fingerprint)
+    .bind::<Text, _>(destination)
+    .bind::<Text, _>(remote_id)
+    .bind::<Nullable<Text>, _>(remote_version)
+    .execute(conn)
+    .map_err(|e| format!("record row import: {e}"))?;
+    Ok(inserted > 0)
+}
+
+/// Refresh the version of an existing provider row after an update.
+pub fn update_row_import(
+    conn: &mut diesel::PgConnection,
+    branch_id: Uuid,
+    provider: &str,
+    fingerprint: &str,
+    destination: &str,
+    remote_id: &str,
+    remote_version: Option<&str>,
+) -> Result<(), String> {
+    diesel::sql_query(
+        "UPDATE external_drive_imports SET destination_key = $4, remote_version = $5,
+                imported_at = NOW()
+         WHERE branch_id = $1 AND provider = $2 AND remote_id = $3
+           AND destination_bucket = $6",
+    )
+    .bind::<DieselUuid, _>(branch_id)
+    .bind::<Text, _>(provider)
+    .bind::<Text, _>(fingerprint)
+    .bind::<Text, _>(remote_id)
+    .bind::<Nullable<Text>, _>(remote_version)
+    .bind::<Text, _>(destination)
+    .execute(conn)
+    .map_err(|e| format!("update row import: {e}"))?;
+    Ok(())
 }

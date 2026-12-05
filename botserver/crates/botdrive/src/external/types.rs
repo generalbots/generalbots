@@ -17,6 +17,10 @@ pub enum Provider {
     OneDrive,
     /// Google Drive (Drive API v3).
     GoogleDrive,
+    /// Microsoft SharePoint lists and libraries (#3144). A separate connection
+    /// because browsing every site needs `Sites.Read.All`, a grant the OneDrive
+    /// consent deliberately does not request.
+    SharePoint,
 }
 
 impl Provider {
@@ -25,6 +29,7 @@ impl Provider {
         match self {
             Self::OneDrive => "onedrive",
             Self::GoogleDrive => "gdrive",
+            Self::SharePoint => "sharepoint",
         }
     }
 
@@ -33,6 +38,7 @@ impl Provider {
         match self {
             Self::OneDrive => "OneDrive",
             Self::GoogleDrive => "Google Drive",
+            Self::SharePoint => "SharePoint",
         }
     }
 
@@ -42,12 +48,19 @@ impl Provider {
         match value.trim().to_ascii_lowercase().as_str() {
             "onedrive" | "m365" | "o365" => Some(Self::OneDrive),
             "gdrive" | "google_drive" | "googledrive" | "google" => Some(Self::GoogleDrive),
+            "sharepoint" | "share_point" | "sp" => Some(Self::SharePoint),
             _ => None,
         }
     }
 
     /// Every provider, in display order.
-    pub const ALL: [Self; 2] = [Self::OneDrive, Self::GoogleDrive];
+    pub const ALL: [Self; 3] = [Self::OneDrive, Self::GoogleDrive, Self::SharePoint];
+
+    /// True when this provider has a native change feed the sync engine can
+    /// replay. SharePoint is browsed and transferred on demand only.
+    pub const fn has_change_feed(self) -> bool {
+        !matches!(self, Self::SharePoint)
+    }
 
     /// Scopes that allow writing files back (#2047). Google uses the
     /// per-file `drive.file` scope (the least invasive write grant: the app
@@ -57,6 +70,7 @@ impl Provider {
         match self {
             Self::OneDrive => &["Files.ReadWrite.AppFolder"],
             Self::GoogleDrive => &["https://www.googleapis.com/auth/drive.file"],
+            Self::SharePoint => &["Sites.ReadWrite.All"],
         }
     }
 
@@ -81,6 +95,12 @@ impl Provider {
                 "https://www.googleapis.com/auth/drive.readonly",
                 "https://www.googleapis.com/auth/drive.file",
             ],
+            Self::SharePoint => &[
+                "offline_access",
+                "Sites.Read.All",
+                "Sites.ReadWrite.All",
+                "User.Read",
+            ],
         }
     }
 
@@ -97,6 +117,12 @@ impl Provider {
             Self::GoogleDrive => &[
                 "Read every file and folder in Google Drive",
                 "Create files in Google Drive and edit only the files this app created",
+            ],
+            Self::SharePoint => &[
+                "Stay connected and refresh the token without asking again",
+                "Read the sites, lists and libraries this account can access",
+                "Create and update list items and upload files to libraries",
+                "Read the account's name and e-mail",
             ],
         }
     }

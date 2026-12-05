@@ -46,6 +46,12 @@ impl TokenResponse {
     }
 }
 
+/// The scopes the OneDrive consent asks for. Kept in one place because the
+/// authorize request, the code exchange and the refresh must all name the same
+/// list for Microsoft to keep the grant.
+pub const ONEDRIVE_SCOPES: &[&str] =
+    &["offline_access", "Files.Read.All", "Files.ReadWrite.AppFolder", "User.Read"];
+
 /// Build the consent URL the user is sent to.
 ///
 /// `state` is the signed CSRF token that round-trips through the callback.
@@ -67,13 +73,28 @@ pub fn authorize_url_with_pkce(
     // the user's whole drive. Files.ReadWrite.All can be granted in the Entra
     // app registration for broader access, but the request here asks for the
     // minimal set. offline_access is what yields the refresh token.
-    let scopes = [
-        "offline_access",
-        "Files.Read.All",
-        "Files.ReadWrite.AppFolder",
-        "User.Read",
-    ]
-    .join(" ");
+    authorize_url_with_scopes(
+        tenant_id,
+        client_id,
+        redirect_uri,
+        state,
+        code_challenge,
+        ONEDRIVE_SCOPES,
+    )
+}
+
+/// Build a consent URL for an explicit scope list. SharePoint (#3144) needs
+/// `Sites.Read.All`/`Sites.ReadWrite.All`, which the OneDrive consent must not
+/// request; both providers share this builder so the URL shape cannot drift.
+pub fn authorize_url_with_scopes(
+    tenant_id: &str,
+    client_id: &str,
+    redirect_uri: &str,
+    state: &str,
+    code_challenge: Option<&str>,
+    scopes: &[&str],
+) -> String {
+    let scopes = scopes.join(" ");
     let mut url = format!(
         "https://login.microsoftonline.com/{tenant}/oauth2/v2.0/authorize\
 ?client_id={client}&response_type=code&redirect_uri={redirect}&response_mode=query\
@@ -124,20 +145,60 @@ pub async fn exchange_code_with_pkce(
     code: &str,
     code_verifier: Option<&str>,
 ) -> Result<TokenSet, SyncError> {
+    exchange_code_with_scope(
+        http,
+        CodeExchange {
+            tenant_id,
+            client_id,
+            client_secret,
+            redirect_uri,
+            code,
+            code_verifier,
+            scopes: ONEDRIVE_SCOPES,
+        },
+    )
+    .await
+}
+
+/// One authorization-code exchange. A struct keeps the four identity fields
+/// together and the call site readable when two providers share it.
+pub struct CodeExchange<'a> {
+    /// Entra tenant.
+    pub tenant_id: &'a str,
+    /// OAuth application id.
+    pub client_id: &'a str,
+    /// Secret for a confidential client; `None` for PKCE-only clients.
+    pub client_secret: Option<&'a str>,
+    /// Registered redirect URI.
+    pub redirect_uri: &'a str,
+    /// Authorization code from the callback.
+    pub code: &'a str,
+    /// PKCE verifier that matches the challenge sent at authorize time.
+    pub code_verifier: Option<&'a str>,
+    /// Scopes to record on the token request.
+    pub scopes: &'a [&'a str],
+}
+
+/// Exchange a code for an explicit scope list (SharePoint uses its own).
+pub async fn exchange_code_with_scope(
+    http: &reqwest::Client,
+    request: CodeExchange<'_>,
+) -> Result<TokenSet, SyncError> {
+    let scope_list = request.scopes.join(" ");
     let mut form: Vec<(&str, &str)> = vec![
-        ("client_id", client_id),
+        ("client_id", request.client_id),
         ("grant_type", "authorization_code"),
-        ("code", code),
-        ("redirect_uri", redirect_uri),
-        ("scope", "offline_access Files.Read.All User.Read"),
+        ("code", request.code),
+        ("redirect_uri", request.redirect_uri),
+        ("scope", scope_list.as_str()),
     ];
-    if let Some(secret) = client_secret.filter(|value| !value.is_empty()) {
+    if let Some(secret) = request.client_secret.filter(|value| !value.is_empty()) {
         form.push(("client_secret", secret));
     }
-    if let Some(verifier) = code_verifier.filter(|value| !value.is_empty()) {
+    if let Some(verifier) = request.code_verifier.filter(|value| !value.is_empty()) {
         form.push(("code_verifier", verifier));
     }
-    post_token(http, tenant_id, &form).await
+    post_token(http, request.tenant_id, &form).await
 }
 
 /// Refresh an expired access token.
@@ -159,11 +220,33 @@ pub async fn refresh_token_optional_secret(
     client_secret: Option<&str>,
     refresh: &str,
 ) -> Result<TokenSet, SyncError> {
+    refresh_token_with_scope(
+        http,
+        tenant_id,
+        client_id,
+        client_secret,
+        refresh,
+        ONEDRIVE_SCOPES,
+    )
+    .await
+}
+
+/// Refresh a token for an explicit scope list. Microsoft requires the refresh
+/// request to name the same scopes the grant was issued for.
+pub async fn refresh_token_with_scope(
+    http: &reqwest::Client,
+    tenant_id: &str,
+    client_id: &str,
+    client_secret: Option<&str>,
+    refresh: &str,
+    scopes: &[&str],
+) -> Result<TokenSet, SyncError> {
+    let scope_list = scopes.join(" ");
     let mut form: Vec<(&str, &str)> = vec![
         ("client_id", client_id),
         ("grant_type", "refresh_token"),
         ("refresh_token", refresh),
-        ("scope", "offline_access Files.Read.All User.Read"),
+        ("scope", scope_list.as_str()),
     ];
     if let Some(secret) = client_secret.filter(|value| !value.is_empty()) {
         form.push(("client_secret", secret));

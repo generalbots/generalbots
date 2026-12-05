@@ -37,6 +37,9 @@ pub enum SurfaceCode {
     NotFound,
     /// The request itself is wrong.
     InvalidRequest,
+    /// The column mapping cannot address the list (unknown/read-only column,
+    /// required column not mapped, or a CSV header that names none).
+    InvalidMapping,
     /// The payload is above the transfer cap.
     TooLarge,
     /// A caller-supplied path tried to leave the destination.
@@ -61,6 +64,7 @@ impl SurfaceCode {
             Self::MissingWriteScope => "missing_write_scope",
             Self::NotFound => "not_found",
             Self::InvalidRequest => "invalid_request",
+            Self::InvalidMapping => "invalid_mapping",
             Self::TooLarge => "too_large",
             Self::PathRefused => "path_refused",
             Self::Conflict => "version_conflict",
@@ -79,6 +83,7 @@ impl SurfaceCode {
             Self::ProviderDenied | Self::MissingWriteScope => StatusCode::FORBIDDEN,
             Self::NotFound => StatusCode::NOT_FOUND,
             Self::InvalidRequest | Self::PathRefused => StatusCode::BAD_REQUEST,
+            Self::InvalidMapping => StatusCode::UNPROCESSABLE_ENTITY,
             Self::TooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Conflict => StatusCode::CONFLICT,
             Self::ProviderError => StatusCode::BAD_GATEWAY,
@@ -109,6 +114,7 @@ impl SurfaceCode {
             Self::MissingWriteScope => "the grant is read-only; reconnect and allow export",
             Self::NotFound => "the item does not exist or is not visible",
             Self::InvalidRequest => "the request is not valid for this operation",
+            Self::InvalidMapping => "the column mapping does not match this list",
             Self::TooLarge => "the file is above the transfer limit",
             Self::PathRefused => "the destination path is not allowed",
             Self::Conflict => "the file changed since it was read",

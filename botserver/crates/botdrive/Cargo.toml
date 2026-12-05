@@ -39,6 +39,7 @@ regex = { workspace = true }
 zip = { workspace = true }
 calamine = { workspace = true, optional = true }
 pdf-extract = { workspace = true, optional = true }
+csv = { workspace = true }
 tracing = { workspace = true }
 hmac = { workspace = true }
 sha2 = { workspace = true }
