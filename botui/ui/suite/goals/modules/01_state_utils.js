@@ -18,8 +18,10 @@
   };
 
 
-  function t(key, fallback) {
-    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  // `params` is forwarded: the catalog stores placeholders such as
+  // `{ $count }`, and gbT(key, fallback, params) substitutes them (#3227).
+  function t(key, fallback, params) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
   }
 
   function escapeHtml(value) {

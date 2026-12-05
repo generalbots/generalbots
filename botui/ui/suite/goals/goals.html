@@ -4,6 +4,7 @@
 <link rel="stylesheet" href="/suite/goals/goals-modal.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-templates.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-a11y.css?v=1" />
+<link rel="stylesheet" href="/suite/goals/goals-autopilot.css?v=1" />
 <!-- =============================================================================
      GOALS APP - OKR (Objectives & Key Results) Management
      Respects Theme Manager - No hardcoded theme
@@ -56,9 +57,6 @@
                     role="list"
                     aria-label="Objectives"
                     data-i18n-aria-label="goals-objectives-list-label"
-                    hx-get="/api/goals/objectives"
-                    hx-trigger="load, objectiveCreated from:body, objectiveDeleted from:body"
-                    hx-swap="innerHTML"
                 >
                     <div class="loading-placeholder" data-i18n="goals-loading-objectives">Loading objectives...</div>
                 </div>
@@ -145,6 +143,26 @@
                 >
                     <span data-icon="download" data-icon-size="14" aria-hidden="true"></span>
                 </button>
+                <!-- #3227 — legend for the five autopilot states. The body is
+                     rendered by goals/modules/13_autopilot.js (gbT labels). -->
+                <details class="autopilot-popover" id="goals-autopilot-legend">
+                    <summary
+                        class="btn-icon"
+                        title="Autopilot states"
+                        aria-label="Autopilot states"
+                        data-i18n-title="goals-autopilot-legend-title"
+                        data-i18n-aria-label="goals-autopilot-legend-title"
+                    >
+                        <span data-icon="bolt" data-icon-size="14" aria-hidden="true"></span>
+                    </summary>
+                    <div
+                        class="autopilot-legend"
+                        id="goals-autopilot-legend-body"
+                        role="group"
+                        aria-label="Autopilot states"
+                        data-i18n-aria-label="goals-autopilot-legend-title"
+                    ></div>
+                </details>
                 <button
                     class="btn-icon"
                     id="goals-help-btn"
@@ -219,9 +237,6 @@
                     role="list"
                     aria-label="Objectives"
                     data-i18n-aria-label="goals-objectives-list-label"
-                    hx-get="/api/goals/objectives"
-                    hx-trigger="load, objectiveCreated from:body, objectiveUpdated from:body"
-                    hx-swap="innerHTML"
                 >
                     <div class="loading-placeholder" data-i18n="goals-loading-objectives">Loading objectives...</div>
                 </div>
@@ -353,5 +368,8 @@
 <script src="/suite/goals/modules/08_templates.js?v=1"></script>
 <script src="/suite/goals/modules/09_a11y.js?v=1"></script>
 <script src="/suite/goals/modules/09b_shortcuts.js?v=1"></script>
+<script src="/suite/goals/modules/13_autopilot_state.js?v=1"></script>
+<script src="/suite/goals/modules/13b_autopilot_render.js?v=1"></script>
+<script src="/suite/goals/modules/13_autopilot.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

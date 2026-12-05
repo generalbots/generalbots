@@ -15,6 +15,7 @@
         if (appEl) appEl.classList.toggle("has-objectives", state.objectives.length > 0);
         renderObjectives();
         renderListTable();
+        renderDashboardCards();
       }
     } catch (e) {
       console.error("Failed to load objectives:", e);
@@ -68,11 +69,22 @@
     container.setAttribute("role", "list");
     container.innerHTML = objectives
       .map(function (objective, index) {
-        const selected = state.selectedObjective && state.selectedObjective.id === objective.id;
-        const percent = progressPercent(objective);
-        const owner = humanizeText(objective.owner_name) || t("goals-unassigned", "Unassigned");
-        const label = [objective.title, humanizeText(objective.status), percent + "%"].filter(Boolean).join(", ");
-        return `
+        return objectiveCardHtml(objective, index);
+      })
+      .join("");
+  }
+
+  // One card markup shared by the sidebar list and the dashboard grid, so a
+  // status rendered in one is rendered in the other (#3227).
+  function objectiveCardHtml(objective, index) {
+    const selected = state.selectedObjective && state.selectedObjective.id === objective.id;
+    const percent = progressPercent(objective);
+    const owner = humanizeText(objective.owner_name) || t("goals-unassigned", "Unassigned");
+    const label = [objective.title, humanizeText(objective.status), percent + "%"].filter(Boolean).join(", ");
+    const autopilot = typeof app.renderObjectiveSummary === "function"
+      ? app.renderObjectiveSummary(objective.id)
+      : "";
+    return `
       <div class="objective-card ${selected ? "selected" : ""}"
            data-id="${escapeHtml(objective.id)}"
            role="listitem"
@@ -93,10 +105,26 @@
           <span class="owner">${escapeHtml(owner)}</span>
           <span class="due-date">${formatDate(objective.period_end || objective.end_date)}</span>
         </div>
+        ${autopilot}
       </div>
     `;
-      })
-      .join("");
+  }
+
+  // #3227 — the dashboard grid used to receive the raw objectives JSON from an
+  // `hx-get`; it now renders the same cards as the sidebar, from the same data.
+  function renderDashboardCards() {
+    const grid = document.querySelector(".goals-app .objectives-grid");
+    if (!grid) return;
+    grid.removeAttribute("hx-get");
+    grid.removeAttribute("hx-trigger");
+    const objectives = visibleObjectives();
+    if (objectives.length === 0) {
+      grid.innerHTML = `<p class="empty-message">${escapeHtml(
+        t("goals-no-objectives", "No objectives yet"),
+      )}</p>`;
+      return;
+    }
+    grid.innerHTML = objectives.map(objectiveCardHtml).join("");
   }
 
   // #3254 — the list view used to receive raw JSON from the API. It renders
@@ -107,8 +135,8 @@
 
     const objectives = visibleObjectives();
     if (objectives.length === 0) {
-      // A list with no items would be announced as an empty list.
-      container.removeAttribute("role");
+      // A table with no rows would be announced as an empty table.
+      body.removeAttribute("role");
       const searching = !!String(state.search || "").trim();
       body.innerHTML = `<p class="empty-message">${escapeHtml(
         searching
@@ -134,7 +162,7 @@
             <span class="progress-text">${percent}%</span>
           </div>
           <div class="col-status" role="cell">${escapeHtml(humanizeText(objective.status))}</div>
-          <div class="col-krs" role="cell">—</div>
+          <div class="col-krs" role="cell">${typeof app.renderObjectiveSummary === "function" ? app.renderObjectiveSummary(objective.id) : "\u2014"}</div>
           <div class="col-actions row-actions" role="cell">
             <button type="button" data-goal-open="${id}" aria-label="${escapeHtml(t("goals-open-objective", "Open objective"))}">…</button>
           </div>
@@ -171,8 +199,15 @@
       const rows = await response.json();
       objective.key_results = Array.isArray(rows) ? rows : (rows.key_results || []);
       if (!state.selectedObjective || state.selectedObjective.id !== objective.id) return;
+      // #3227 — fetch the objective's runs first, then pair them with the key
+      // results, so the first paint already shows the real autopilot state.
+      if (typeof app.loadRunsFor === "function") {
+        await app.loadRunsFor(objective.id);
+      }
+      if (typeof app.bindForObjective === "function") app.bindForObjective(objective);
       const list = document.getElementById("key-results-list");
       if (list) list.innerHTML = renderKeyResults(objective.key_results);
+      if (typeof app.paintAutopilot === "function") app.paintAutopilot();
     } catch (e) {
       console.error("Failed to load key results:", e);
     }
@@ -215,6 +250,10 @@
           <label>${escapeHtml(t("goals-owner-label", "Owner"))}</label>
           <p>${escapeHtml(humanizeText(objective.owner_name) || t("goals-unassigned", "Unassigned"))}</p>
         </div>
+        <div class="detail-section" data-objective-autopilot="${escapeHtml(objective.id)}">
+          <label>${escapeHtml(t("goals-autopilot-label", "Autopilot"))}</label>
+          ${typeof app.renderObjectiveSummary === "function" ? app.renderObjectiveSummary(objective.id) : ""}
+        </div>
         <div class="detail-section">
           <label>${escapeHtml(t("goals-timeline-label", "Timeline"))}</label>
           <p>${formatDate(objective.period_start || objective.start_date)} - ${formatDate(objective.period_end || objective.end_date)}</p>
@@ -233,9 +272,12 @@
   }
 
   function renderKeyResults(keyResults) {
-    if (keyResults.length === 0) {
+    if (!keyResults || keyResults.length === 0) {
       return `<p class="empty-message">${escapeHtml(t("goals-no-key-results", "No key results defined"))}</p>`;
     }
+    // #3227 — `hydrateKeyResults` binds the runs before this render and
+    // `ingestRuns` rebinds on every poll; rendering never rebinds, so a paint
+    // cannot wipe a state that is already known.
 
     return keyResults
       .map(
@@ -245,6 +287,7 @@
           <span class="kr-title">${escapeHtml(humanizeText(kr.title))}</span>
           <span class="kr-progress">${escapeHtml(humanizeText(kr.current_value) || "0")} / ${escapeHtml(humanizeText(kr.target_value) || "100")}</span>
         </div>
+        ${typeof app.renderKrAutopilot === "function" ? app.renderKrAutopilot(kr) : ""}
         <div class="progress-bar small" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(((kr.current_value || 0) / (kr.target_value || 100)) * 100)}">
           <div class="progress-fill" style="width: ${((kr.current_value || 0) / (kr.target_value || 100)) * 100}%"></div>
         </div>
@@ -260,6 +303,8 @@
   Object.assign(app, {
     loadObjectives,
     renderObjectives,
+    renderDashboardCards,
+    objectiveCardHtml,
     renderListTable,
     progressPercent,
     visibleObjectives,

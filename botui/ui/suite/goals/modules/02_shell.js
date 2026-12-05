@@ -15,7 +15,11 @@
   let searchTimer = null;
 
   function init() {
-    loadObjectives();
+    // #3227 — once the list is known, one pass over the runs fills the
+    // per-objective autopilot summaries on the cards.
+    Promise.resolve(loadObjectives()).then(function () {
+      if (typeof app.primeAutopilot === "function") app.primeAutopilot();
+    });
     bindEvents();
     bindSearch();
     gbLog.debug("Goals module initialized");
@@ -69,6 +73,7 @@
     state.search = String(rawValue || "").trim();
     filterGrid(state.search);
     if (typeof app.renderObjectives === "function") app.renderObjectives();
+    if (typeof app.renderDashboardCards === "function") app.renderDashboardCards();
     if (typeof app.renderListTable === "function") app.renderListTable();
     if (searchTimer) window.clearTimeout(searchTimer);
     searchTimer = window.setTimeout(function () {
@@ -104,8 +109,11 @@
   }
 
 
-  function switchGoalsView(view) {
+  function switchGoalsView(view, options) {
     state.currentView = view;
+    // #3227 — a filter belongs to the click that opened the Runs tab; a plain
+    // tab switch drops it.
+    if (!(options && options.keepFilter)) state.runFilter = null;
 
     document.querySelectorAll(".goals-app .view-btn").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.view === view);

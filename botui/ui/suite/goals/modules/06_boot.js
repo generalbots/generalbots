@@ -20,6 +20,7 @@
     pauseGoalRun,
     resumeGoalRun,
     stopGoalRun,
+    clearGoalRunFilter,
   } = app;
 
 
@@ -40,6 +41,7 @@
   window.pauseGoalRun = pauseGoalRun;
   window.resumeGoalRun = resumeGoalRun;
   window.stopGoalRun = stopGoalRun;
+  window.clearGoalRunFilter = clearGoalRunFilter;
   window.loadGoalsStats = loadGoalsStats;
 
   function loadGoalsStats() {

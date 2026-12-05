@@ -40,18 +40,30 @@
             .then((r) => (r.ok ? r.json() : { runs: [] }))
             .then((d) => {
               const runs = Array.isArray(d) ? d : d.runs || [];
-              return runs.map((run) => ({ ...run, objective_title: obj.title }));
+              return {
+                id: obj.id,
+                runs: runs.map((run) => ({ ...run, objective_title: obj.title })),
+              };
             })
-            .catch(() => []),
+            .catch(() => ({ id: obj.id, runs: [] })),
         ),
       );
       if (seq !== runsRequestSeq) return;  
-      const runs = batches.flat().sort((a, b) => {
-        if (a.status === b.status) return b.checkpoints - a.checkpoints;
-        const rank = { running: 0, paused: 1, completed: 2, stopped: 3, failed: 4 };
-        return (rank[a.status] ?? 9) - (rank[b.status] ?? 9);
+      // #3227 — cache per objective after the sequence check: the key results
+      // are paired with these runs, so a badge never reads another run's state.
+      batches.forEach((batch) => {
+        if (typeof app.ingestRuns === "function") app.ingestRuns(batch.id, batch.runs);
       });
+      const runs = batches
+        .map((batch) => batch.runs)
+        .flat()
+        .sort((a, b) => {
+          if (a.status === b.status) return b.checkpoints - a.checkpoints;
+          const rank = { running: 0, paused: 1, completed: 2, stopped: 3, failed: 4 };
+          return (rank[a.status] ?? 9) - (rank[b.status] ?? 9);
+        });
       renderGoalRuns(runs);
+      if (typeof app.paintAutopilot === "function") app.paintAutopilot();
     } catch (e) {
       console.error("Failed to load goal runs:", e);
       container.innerHTML = '<p class="empty-message">' +
@@ -63,14 +75,23 @@
     const container = document.getElementById("goal-runs-list");
     if (!container) return;
 
+    // #3227 — a click on a key result badge opens this tab filtered to it.
+    const filter = state.runFilter;
+    if (filter && filter.keyResultId && typeof app.runMatchesKeyResult === "function") {
+      runs = runs.filter((run) => app.runMatchesKeyResult(run, filter.keyResultId));
+    }
+    const filterHtml = renderRunFilter(filter);
+
     if (!runs.length) {
-      container.innerHTML = '<p class="empty-message">' +
-        escapeHtml(t("goals-runs-empty", "No goal runs yet. Runs are created by the agent and the API.")) +
+      container.innerHTML = filterHtml + '<p class="empty-message">' +
+        escapeHtml(filter && filter.keyResultId
+          ? t("goals-autopilot-filter-empty", "No run feeds this key result yet.")
+          : t("goals-runs-empty", "No goal runs yet. Runs are created by the agent and the API.")) +
         "</p>";
       return;
     }
 
-    container.innerHTML = runs
+    container.innerHTML = filterHtml + runs
       .map((run) => {
         const last = humanizeText(run.last_value) || "—";
         const target = humanizeText(run.target_value) || "—";
@@ -78,11 +99,16 @@
         const canPause = run.status === "running";
         const canResume = run.status === "paused";
         const canStop = run.status === "running" || run.status === "paused";
+        // #3227 — the state, its label and the reason; the raw API status stays
+        // on the card for operators.
+        const autopilot = typeof app.renderRunAutopilot === "function"
+          ? app.renderRunAutopilot(run)
+          : `<span class="run-status run-status-${escapeHtml(run.status)}">${escapeHtml(run.status)}</span>`;
         return `
-        <article class="run-card" role="listitem" data-run-id="${run.id}">
+        <article class="run-card" role="listitem" data-run-id="${run.id}" data-run-status="${escapeHtml(run.status)}">
           <header class="run-head">
             <span class="run-objective">${escapeHtml(run.objective_title || t("goals-runs-objective", "Objective"))}</span>
-            <span class="run-status run-status-${escapeHtml(run.status)}">${escapeHtml(run.status)}</span>
+            ${autopilot}
           </header>
           <div class="run-progress">
             <div class="progress-bar">
@@ -104,6 +130,23 @@
         </article>`;
       })
       .join("");
+  }
+
+  function renderRunFilter(filter) {
+    if (!filter || !filter.keyResultId) return "";
+    const title = filter.title || t("goals-key-results-label", "Key Results");
+    return '<div class="run-filter" role="status" aria-live="polite">' +
+      '<span>' + escapeHtml(
+        t("goals-autopilot-filter-label", "Filtered by key result: { $title }", { title }),
+      ) + "</span>" +
+      '<button type="button" onclick="window.clearGoalRunFilter && window.clearGoalRunFilter()">' +
+      escapeHtml(t("goals-autopilot-filter-clear", "Clear filter")) + "</button>" +
+      "</div>";
+  }
+
+  function clearGoalRunFilter() {
+    state.runFilter = null;
+    return loadGoalRuns();
   }
 
   async function runAction(runId, action) {
@@ -152,6 +195,8 @@
     stopRunsPolling,
     loadGoalRuns,
     renderGoalRuns,
+    renderRunFilter,
+    clearGoalRunFilter,
     pauseGoalRun,
     resumeGoalRun,
     stopGoalRun,

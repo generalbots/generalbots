@@ -1,0 +1,260 @@
+/* #3227 — Autopilot marks for key results and goal runs.
+   Identity tokens only: colour, spacing, radii and shadows come from
+   `--id-*`; nothing here introduces an ad-hoc colour. */
+
+.goals-app .autopilot-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--id-space-1);
+    padding: 2px var(--id-space-2) 2px var(--id-space-1);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-fill);
+    color: var(--id-muted);
+    font: inherit;
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: none;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.goals-app .autopilot-badge.is-static {
+    cursor: default;
+}
+
+.goals-app .autopilot-badge:hover {
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+}
+
+.goals-app .autopilot-badge-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+}
+
+/* One tone per state. Icon + text carry the meaning; colour is a second cue. */
+.goals-app .autopilot-badge[data-autopilot-state="manual"] {
+    border-color: var(--id-line);
+    color: var(--id-muted);
+}
+
+.goals-app .autopilot-badge[data-autopilot-state="running"] {
+    border-color: var(--id-success-line);
+    background: color-mix(in srgb, var(--id-success) 12%, transparent);
+    color: var(--id-success-text);
+}
+
+.goals-app .autopilot-badge[data-autopilot-state="paused"] {
+    border-color: color-mix(in srgb, var(--id-warn) 35%, transparent);
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+}
+
+.goals-app .autopilot-badge[data-autopilot-state="failed"] {
+    border-color: var(--id-danger-line);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+.goals-app .autopilot-badge[data-autopilot-state="done"] {
+    border-color: color-mix(in srgb, var(--id-accent) 35%, transparent);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+
+/* Details panel: the badge plus the facts the tooltip repeats in text. */
+.goals-app .kr-autopilot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--id-space-1) var(--id-space-2);
+    margin-top: var(--id-space-1);
+}
+
+.goals-app .autopilot-detail {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    line-height: 1.4;
+}
+
+.goals-app .key-result-item {
+    flex-wrap: wrap;
+}
+
+.goals-app .kr-autopilot {
+    flex-basis: 100%;
+}
+
+/* Objective cards and the list table: one chip per state present. */
+.goals-app .autopilot-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--id-space-1);
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.goals-app .autopilot-summary-label {
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--id-muted);
+}
+
+.goals-app .autopilot-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0 4px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    font-variant-numeric: tabular-nums;
+}
+
+.goals-app .autopilot-chip[data-autopilot-state="running"] {
+    border-color: var(--id-success-line);
+    color: var(--id-success-text);
+}
+
+.goals-app .autopilot-chip[data-autopilot-state="paused"] {
+    border-color: color-mix(in srgb, var(--id-warn) 35%, transparent);
+    color: var(--id-warn-text);
+}
+
+.goals-app .autopilot-chip[data-autopilot-state="failed"] {
+    border-color: var(--id-danger-line);
+    color: var(--id-danger-text);
+}
+
+.goals-app .autopilot-chip[data-autopilot-state="done"] {
+    border-color: color-mix(in srgb, var(--id-accent) 35%, transparent);
+    color: var(--id-accent-text);
+}
+
+/* Header popover: the legend for the five states. */
+.goals-app .autopilot-popover {
+    position: relative;
+}
+
+.goals-app .autopilot-popover > summary {
+    list-style: none;
+    cursor: pointer;
+}
+
+.goals-app .autopilot-popover > summary::-webkit-details-marker {
+    display: none;
+}
+
+.goals-app .autopilot-popover[open] > summary {
+    background: var(--id-accent-soft);
+    color: var(--id-ink);
+}
+
+.goals-app .autopilot-legend {
+    position: absolute;
+    right: 0;
+    top: calc(100% + var(--id-space-1));
+    z-index: 40;
+    width: min(22rem, 86vw);
+    padding: var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-float);
+}
+
+.goals-app .autopilot-legend-hint,
+.goals-app .autopilot-legend-foot {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+    line-height: 1.45;
+}
+
+.goals-app .autopilot-legend-foot {
+    margin-top: var(--id-space-2);
+    border-top: 1px solid var(--id-line);
+    padding-top: var(--id-space-2);
+}
+
+.goals-app .autopilot-legend-list {
+    list-style: none;
+    margin: var(--id-space-2) 0 0;
+    padding: 0;
+    display: grid;
+    gap: var(--id-space-2);
+}
+
+.goals-app .autopilot-legend-item {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    align-items: baseline;
+    gap: 0 var(--id-space-2);
+    font-size: var(--id-text-sm);
+    color: var(--id-text);
+}
+
+.goals-app .autopilot-legend-item .autopilot-legend-mark {
+    align-self: center;
+    display: inline-flex;
+    color: var(--id-muted);
+}
+
+.goals-app .autopilot-legend-item[data-autopilot-state="running"] .autopilot-legend-mark {
+    color: var(--id-success-text);
+}
+
+.goals-app .autopilot-legend-item[data-autopilot-state="paused"] .autopilot-legend-mark {
+    color: var(--id-warn-text);
+}
+
+.goals-app .autopilot-legend-item[data-autopilot-state="failed"] .autopilot-legend-mark {
+    color: var(--id-danger-text);
+}
+
+.goals-app .autopilot-legend-item[data-autopilot-state="done"] .autopilot-legend-mark {
+    color: var(--id-accent-text);
+}
+
+.goals-app .autopilot-legend-name {
+    font-weight: 600;
+    color: var(--id-ink);
+}
+
+.goals-app .autopilot-legend-meaning {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+/* Runs tab: the filter chip applied by clicking a key result badge. */
+.goals-app .run-filter {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    margin: 0 0 var(--id-space-3);
+    padding: var(--id-space-1) var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-fill);
+    color: var(--id-text);
+    font-size: var(--id-text-sm);
+}
+
+.goals-app .run-filter button {
+    border: 0;
+    background: transparent;
+    color: var(--id-accent-text);
+    font: inherit;
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+    text-decoration: underline;
+}
+
+.goals-app .run-head .autopilot-badge {
+    flex: 0 0 auto;
+}
