@@ -173,29 +173,45 @@ pub(crate) fn list_rows(
 /// Renders one message: the visible body plus the quoted tail in a closed
 /// `<details>`, so an answer is readable without scrolling through the question.
 fn message_body(message: &StoredMessage) -> String {
-    let Some(markup) = message
+    if let Some(markup) = message
         .body_html
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-    else {
-        let (visible, quoted) = split_quoted_text(message.body_text.as_deref().unwrap_or_default());
-        let mut html = format!(
-            r#"<div class="mail-body-plain">{}</div>"#,
-            escape(&visible)
-        );
-        if let Some(quoted) = quoted {
-            if let Err(e) = write!(
-                html,
-                r#"<details class="thread-quoted"><summary data-i18n="mail-thread-show-quoted">Show quoted text</summary><div class="mail-body-plain">{}</div></details>"#,
-                escape(&quoted)
-            ) {
-                log::warn!("Failed to render quoted text: {e}");
-            }
+    {
+        return render_html_body(markup);
+    }
+    // A message sent through the compose form keeps its HTML in `body_text`
+    // (`body_html` is not filled for every provider). Escaping it showed the
+    // literal tags to the reader, so markup is sanitized instead.
+    let text = message.body_text.as_deref().unwrap_or_default();
+    if looks_like_markup(text) {
+        return render_html_body(text);
+    }
+    let (visible, quoted) = split_quoted_text(text);
+    let mut html = format!(
+        r#"<div class="mail-body-plain">{}</div>"#,
+        escape(&visible)
+    );
+    if let Some(quoted) = quoted {
+        if let Err(e) = write!(
+            html,
+            r#"<details class="thread-quoted"><summary data-i18n="mail-thread-show-quoted">Show quoted text</summary><div class="mail-body-plain">{}</div></details>"#,
+            escape(&quoted)
+        ) {
+            log::warn!("Failed to render quoted text: {e}");
         }
-        return html;
-    };
+    }
+    html
+}
 
+/// True when the stored body carries markup rather than plain text.
+fn looks_like_markup(raw: &str) -> bool {
+    raw.contains('<') && raw.contains('>')
+}
+
+/// Safe HTML body: sanitized, with the quoted tail collapsed.
+fn render_html_body(markup: &str) -> String {
     let sanitized = crate::html_body::sanitize(markup);
     let (visible, quoted) = split_quoted_html(&sanitized);
     let mut html = format!(r#"<div class="mail-body">{visible}</div>"#);

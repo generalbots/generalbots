@@ -212,7 +212,13 @@ pub(crate) fn load_detail(
                 "source_kind_requires_admin".to_string(),
             ));
         }
-        if is_sql && request.is_admin && refresh_due(&attempts, source, Utc::now()) {
+        // "Sync now" must run even inside the configured cadence: the cadence
+        // only gates passive detail reads. Without this the button answered
+        // with the previous attempt (and its stale failure) until the window
+        // elapsed.
+        let refresh_now = request.refresh == RefreshPolicy::Always
+            || refresh_due(&attempts, source, Utc::now());
+        if is_sql && request.is_admin && refresh_now {
             let result = resolve_source(conn, source);
             let context = ActivityContext::new(
                 request.org_id,
