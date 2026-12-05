@@ -39,6 +39,8 @@ pub(super) fn canonical_keys(prefix: &str, sheet_id: &str) -> Vec<String> {
         format!("{prefix}{sheet_id}.json"),
         format!("{prefix}{sheet_id}.meta.json"),
         format!("{prefix}{sheet_id}.xlsx"),
+        // #3208 — the durable oplog mirror belongs to the workbook.
+        format!("{prefix}{sheet_id}.ops.json"),
     ]
 }
 
@@ -71,6 +73,10 @@ fn workbook_ids(keys: &[String], prefix: &str) -> Vec<(String, bool)> {
             if !id.is_empty() && id != "current" {
                 sidecars.insert(id.to_string());
             }
+        } else if name.ends_with(".ops.json") {
+            // #3208 — the durable oplog mirror sits next to the workbook and is
+            // not a document of its own.
+            continue;
         } else if let Some(id) = name.strip_suffix(".json") {
             if !id.is_empty() && id != "current" && seen.insert(id.to_string()) {
                 plain.push(id.to_string());

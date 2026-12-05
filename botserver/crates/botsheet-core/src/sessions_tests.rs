@@ -106,8 +106,7 @@ async fn a_cached_session_is_never_handed_to_another_user() {
 }
 
 #[tokio::test]
-async fn closing_a_sheet_drops_its_live_session() {
-    let state = state();
+async fn closing_a_sheet_drops_its_live_session() {    let state = state();
     save_sheet_to_drive(&state, "u-alice", &sheet("u-alice"))
         .await
         .expect("sheet persisted");
@@ -131,4 +130,55 @@ async fn closing_a_sheet_drops_its_live_session() {
         "Report",
         "close must drop the session so the next load reads Drive again"
     );
+}
+
+/// #3208 — a restart must continue the version counter, never reset it: a
+/// client that holds `seq = N` has to be answered from the durable tail.
+#[tokio::test]
+async fn the_version_cursor_survives_a_restart() {
+    let state = state();
+    save_sheet_to_drive(&state, "u-alice", &sheet("u-alice"))
+        .await
+        .expect("alice's sheet is persisted");
+
+    let live = state
+        .sessions
+        .get_or_load(&state, "u-alice", "s1")
+        .await
+        .expect("loaded");
+    let first = live.record_op(
+        "u-alice",
+        "cell_update",
+        serde_json::json!({ "row": 0, "col": 0, "value": "a", "worksheet_index": 0 }),
+    );
+    let second = live.record_op(
+        "u-bob",
+        "cell_update",
+        serde_json::json!({ "row": 0, "col": 1, "value": "b", "worksheet_index": 0 }),
+    );
+    assert_eq!((first, second), (1, 2), "seq starts at one and moves forward");
+    live.persist_now(&state).await.expect("persisted with its oplog");
+
+    // Simulate a restart: the live session is gone, the workbook and its oplog
+    // mirror stay in Drive.
+    state.sessions.close("s1").await;
+    let reloaded = state
+        .sessions
+        .get_or_load(&state, "u-alice", "s1")
+        .await
+        .expect("reloaded from drive");
+
+    assert_eq!(
+        reloaded.latest_seq(),
+        second,
+        "a restart resumes the counter instead of restarting at zero"
+    );
+    assert_eq!(reloaded.ops_since(0).len(), 2, "the op tail survived");
+    assert!(!reloaded.is_truncated(first), "the cursor is still covered");
+    let third = reloaded.record_op(
+        "u-alice",
+        "cell_update",
+        serde_json::json!({ "row": 1, "col": 0, "value": "c", "worksheet_index": 0 }),
+    );
+    assert_eq!(third, second + 1, "the next write continues the sequence");
 }

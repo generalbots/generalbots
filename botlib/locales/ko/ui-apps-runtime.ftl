@@ -877,3 +877,17 @@ crm-quote-no-product = 카탈로그 제품 없음
 sheet-delete-workbook = 통합 문서 삭제
 sheet-delete-confirm = 공유된 모든 사람에게서 이 통합 문서를 삭제할까요?
 sheet-delete-done = 통합 문서가 삭제되었습니다
+
+# Sheet co-editing version cursor (#3208)
+sheet-conflict-title = 편집하는 동안 이 셀이 변경되었습니다
+sheet-conflict-body = { $cell }: { $actor } 님이 “{ $value }”을(를) 저장했습니다. 편집이 적용되지 않았습니다.
+sheet-conflict-empty = (비어 있음)
+sheet-conflict-someone = 다른 작성자
+sheet-conflict-keep = 내 값 유지
+sheet-conflict-take = 상대 값 사용
+sheet-conflict-merge = 둘 다 병합
+sheet-conflict-took-theirs = 다른 작성자의 값을 유지했습니다.
+sheet-conflict-resolved = 해결됨 — 편집이 저장되었습니다.
+sheet-conflict-unavailable = 셀이 변경되었습니다. 다시 편집하기 전에 새로 고치세요.
+sheet-conflict-peer-updated = 다른 작성자가 이 셀을 먼저 저장했습니다 — 상대 값을 표시합니다
+sheet-collab-reconciled = 놓친 변경 { $count }개를 동기화했습니다

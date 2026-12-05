@@ -682,3 +682,17 @@ crm-quote-no-product = Kein Katalogprodukt
 sheet-delete-workbook = Arbeitsmappe löschen
 sheet-delete-confirm = Diese Arbeitsmappe für alle löschen, mit denen sie geteilt wird?
 sheet-delete-done = Arbeitsmappe gelöscht
+
+# Sheet co-editing version cursor (#3208)
+sheet-conflict-title = Diese Zelle wurde während Ihrer Bearbeitung geändert
+sheet-conflict-body = { $cell }: { $actor } hat „{ $value }“ gespeichert. Ihre Änderung wurde nicht übernommen.
+sheet-conflict-empty = (leer)
+sheet-conflict-someone = Ein anderer Autor
+sheet-conflict-keep = Meine behalten
+sheet-conflict-take = Seine übernehmen
+sheet-conflict-merge = Beide zusammenführen
+sheet-conflict-took-theirs = Der Wert des anderen Autors wurde behalten.
+sheet-conflict-resolved = Gelöst — Ihre Änderung wurde gespeichert.
+sheet-conflict-unavailable = Die Zelle wurde geändert; laden Sie neu, bevor Sie sie erneut bearbeiten.
+sheet-conflict-peer-updated = Ein anderer Autor hat diese Zelle zuerst gespeichert — sein Wert wird angezeigt
+sheet-collab-reconciled = { $count } verpasste Änderung(en) synchronisiert

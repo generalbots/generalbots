@@ -902,3 +902,17 @@ crm-quote-no-product = Nessun prodotto dal catalogo
 sheet-delete-workbook = Elimina cartella
 sheet-delete-confirm = Eliminare questa cartella per tutti coloro con cui è condivisa?
 sheet-delete-done = Cartella eliminata
+
+# Sheet co-editing version cursor (#3208)
+sheet-conflict-title = Questa cella è cambiata mentre la modificavi
+sheet-conflict-body = { $cell }: { $actor } ha salvato “{ $value }”. La tua modifica non è stata applicata.
+sheet-conflict-empty = (vuota)
+sheet-conflict-someone = Un altro autore
+sheet-conflict-keep = Mantieni la mia
+sheet-conflict-take = Usa la sua
+sheet-conflict-merge = Unisci entrambe
+sheet-conflict-took-theirs = Mantenuto il valore dell'altro autore.
+sheet-conflict-resolved = Risolto — la tua modifica è stata salvata.
+sheet-conflict-unavailable = La cella è cambiata; ricarica prima di modificarla di nuovo.
+sheet-conflict-peer-updated = Un altro autore ha salvato questa cella prima — mostro il suo valore
+sheet-collab-reconciled = Sincronizzate { $count } modifica/che persa/e

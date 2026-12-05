@@ -1,5 +1,6 @@
 use crate::auth::{resolve_user_id, resolve_user_name, SheetUser};
-use crate::collaboration::broadcast_sheet_change;
+use crate::collaboration::{broadcast_sheet_change, commit_cell_write, CellKey, WriteOutcome};
+use crate::handlers::cell_conflict::stale_write;
 use crate::formulas::{evaluate_formula, evaluate_formula_in};
 use crate::handlers::cascade::{preflight_recalc_workbook, recalc_after_edit, CascadeOutcome};
 use crate::state::SheetState;
@@ -160,6 +161,25 @@ pub async fn handle_update_cell(
         index,
         &[(req.row, req.col)],
     )?;
+
+    // #3208 — decide the write against the authoritative version before the
+    // cell is touched. A stale cursor returns the version the client missed and
+    // leaves the sheet (and the register) as they were.
+    let stamp = match commit_cell_write(
+        &state,
+        &session,
+        &req.sheet_id,
+        &user_id,
+        CellKey::new(req.worksheet_index, req.row, req.col),
+        Some(req.value.clone()),
+        req.since,
+    )
+    .await
+    {
+        WriteOutcome::Applied(stamp) => stamp,
+        WriteOutcome::Stale(stale) => return Err(stale_write(&stale)),
+    };
+
     let key = format!("{},{}", req.row, req.col);
     let (value, formula, typed) = if req.value.starts_with('=') {
         let result = botsheet_core::engine::evaluate_typed_in(
@@ -215,19 +235,6 @@ pub async fn handle_update_cell(
     let recalc_ms = recalc_started.elapsed().as_secs_f64() * 1000.0;
     record_office_recalc_optional(Some(state.metrics_collector.as_ref()), recalc_ms, "sheet").await;
     sheet.updated_at = Utc::now();
-    state.sessions.record(
-        &session,
-        &state,
-        &user_id,
-        "cell_update",
-        serde_json::json!({
-            "sheet_id": req.sheet_id,
-            "worksheet_index": req.worksheet_index,
-            "row": req.row,
-            "col": req.col,
-            "value": req.value,
-        }),
-    );
 
     broadcast_sheet_change(
         &req.sheet_id,
@@ -237,12 +244,15 @@ pub async fn handle_update_cell(
         req.col,
         &req.value,
         req.worksheet_index,
+        stamp.seq,
     )
     .await;
 
     let message = Some("Cell updated".to_string());
     let response = match recalc_outcome {
-        CascadeOutcome::Sheet(outcome) => CellUpdateResponse::new(req.sheet_id, message, &outcome),
+        CascadeOutcome::Sheet(outcome) => {
+            CellUpdateResponse::new(req.sheet_id, message, &outcome).with_seq(stamp.seq)
+        }
         CascadeOutcome::Workbook(outcome) => {
             let edited_sheet = sheet
                 .worksheets
@@ -256,6 +266,7 @@ pub async fn handle_update_cell(
                 &edited_sheet,
                 &outcome,
             )
+            .with_seq(stamp.seq)
         }
     };
     Ok(Json(response))

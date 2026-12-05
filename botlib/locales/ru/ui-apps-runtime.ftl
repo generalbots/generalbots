@@ -902,3 +902,17 @@ crm-quote-no-product = Нет товара в каталоге
 sheet-delete-workbook = Удалить книгу
 sheet-delete-confirm = Удалить эту книгу для всех, с кем она опубликована?
 sheet-delete-done = Книга удалена
+
+# Sheet co-editing version cursor (#3208)
+sheet-conflict-title = Ячейка изменилась, пока вы её редактировали
+sheet-conflict-body = { $cell }: { $actor } сохранил «{ $value }». Ваше изменение не применено.
+sheet-conflict-empty = (пусто)
+sheet-conflict-someone = Другой автор
+sheet-conflict-keep = Оставить моё
+sheet-conflict-take = Взять его
+sheet-conflict-merge = Объединить оба
+sheet-conflict-took-theirs = Оставлено значение другого автора.
+sheet-conflict-resolved = Решено — ваше изменение сохранено.
+sheet-conflict-unavailable = Ячейка изменилась; перезагрузите перед повторным редактированием.
+sheet-conflict-peer-updated = Другой автор сохранил эту ячейку первым — показано его значение
+sheet-collab-reconciled = Синхронизировано пропущенных изменений: { $count }

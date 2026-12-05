@@ -902,3 +902,17 @@ crm-quote-no-product = No catalog product
 sheet-delete-workbook = Delete workbook
 sheet-delete-confirm = Delete this workbook for everyone it is shared with?
 sheet-delete-done = Workbook deleted
+
+# Sheet co-editing version cursor (#3208)
+sheet-conflict-title = This cell changed while you were editing
+sheet-conflict-body = { $cell }: { $actor } saved “{ $value }”. Your edit was not applied.
+sheet-conflict-empty = (empty)
+sheet-conflict-someone = Another author
+sheet-conflict-keep = Keep mine
+sheet-conflict-take = Take theirs
+sheet-conflict-merge = Merge both
+sheet-conflict-took-theirs = Kept the other author's value.
+sheet-conflict-resolved = Resolved — your edit was saved.
+sheet-conflict-unavailable = The cell changed; reload before editing it again.
+sheet-conflict-peer-updated = Another author saved this cell first — showing their value
+sheet-collab-reconciled = Synced { $count } change(s) you missed

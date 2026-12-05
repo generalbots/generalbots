@@ -682,3 +682,17 @@ crm-quote-no-product = 无目录产品
 sheet-delete-workbook = 删除工作簿
 sheet-delete-confirm = 为所有共享对象删除此工作簿？
 sheet-delete-done = 工作簿已删除
+
+# Sheet co-editing version cursor (#3208)
+sheet-conflict-title = 编辑期间此单元格已更改
+sheet-conflict-body = { $cell }：{ $actor } 保存了“{ $value }”。你的编辑未应用。
+sheet-conflict-empty = (空)
+sheet-conflict-someone = 另一位作者
+sheet-conflict-keep = 保留我的
+sheet-conflict-take = 采用对方的
+sheet-conflict-merge = 合并两者
+sheet-conflict-took-theirs = 已保留另一位作者的值。
+sheet-conflict-resolved = 已解决 — 你的编辑已保存。
+sheet-conflict-unavailable = 单元格已更改；请重新加载后再编辑。
+sheet-conflict-peer-updated = 另一位作者先保存了此单元格 — 正在显示其值
+sheet-collab-reconciled = 已同步你错过的 { $count } 处更改

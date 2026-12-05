@@ -1,12 +1,11 @@
-//! Deterministic merge model for concurrent sheet cell edits (#2447).
+//! Deterministic merge model for concurrent sheet cell edits (#2447, #3208).
 //!
-//! The sheet WebSocket currently applies edits with transport-level
-//! last-write-wins: whichever message happens to arrive last overwrites the
-//! cell, so two clients that disconnect and reconnect can silently lose one
-//! author's edit, and the survivor depends on delivery order. This module
-//! models every cell as an independent **LWW-Register CRDT**: each edit is
-//! tagged with a Lamport clock and a stable actor id, and the winner is chosen
-//! by the total order `(clock, actor, op_id)`.
+//! Every edit is a **LWW-Register** op stamped by the server: `(seq, actor,
+//! op_id)` where `seq` is the sheet-wide version counter and `actor`/`op_id`
+//! break a tie deterministically. Transport delivery order no longer decides
+//! the winner: a client sends its version cursor and a write that lost to a
+//! newer version is rejected as stale and surfaced for resolution
+//! (`collaboration::version`).
 //!
 //! That order makes `CellState::apply` commutative, associative and
 //! idempotent — a join-semilattice — so replicating the same set of ops in any

@@ -12,6 +12,11 @@ pub struct CellUpdateRequest {
     pub row: u32,
     pub col: u32,
     pub value: String,
+    /// Version cursor: the last op `seq` this client applied (#3208). A write
+    /// based on a version older than the cell's committed one is rejected as
+    /// stale instead of overwriting silently.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -242,6 +247,10 @@ pub struct CellUpdateResponse {
     pub message: Option<String>,
     /// Always present: an empty `skipped` list means the pass was complete.
     pub recalc: RecalcReport,
+    /// Sheet version the accepted write took (#3208). The writer advances its
+    /// cursor to it; peers receive the same seq over the collaboration socket.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub seq: Option<u64>,
 }
 
 impl CellUpdateResponse {
@@ -253,6 +262,7 @@ impl CellUpdateResponse {
             success: true,
             message,
             recalc: RecalcReport::from_outcome(outcome),
+            seq: None,
         }
     }
 
@@ -269,7 +279,15 @@ impl CellUpdateResponse {
             success: true,
             message,
             recalc: RecalcReport::from_workbook_outcome(outcome, worksheets, edited_sheet),
+            seq: None,
         }
+    }
+
+    /// Attaches the version the write took, so the client can move its cursor
+    /// forward without a second round-trip (#3208).
+    pub fn with_seq(mut self, seq: u64) -> Self {
+        self.seq = Some(seq);
+        self
     }
 }
 

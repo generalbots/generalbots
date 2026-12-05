@@ -27,7 +27,7 @@ use crate::handlers::create_sheet::handle_create_sheet;
 use crate::handlers::crud::{
     handle_delete_sheet, handle_get_sheet_by_id, handle_list_sheets, handle_load_from_drive,
     handle_load_sheet, handle_new_sheet, handle_save_sheet, handle_search_sheets,
-    handle_share_sheet, handle_sheet_ops,
+    handle_share_sheet, handle_sheet_ops, handle_sheet_version,
 };
 use crate::handlers::data_ops::{
     handle_clear_filter, handle_conditional_format, handle_create_chart, handle_delete_chart,
@@ -134,6 +134,7 @@ pub fn configure_sheet_routes() -> Router<Arc<SheetState>> {
         .route("/api/sheet/:id", get(handle_get_sheet_by_id))
         .route("/api/sheet/:id/window", get(handle_sheet_window))
         .route("/api/sheet/:id/ops", get(handle_sheet_ops))
+        .route("/api/sheet/:id/version", get(handle_sheet_version))
         .route(
             "/api/sheet/:id/collaborators",
             get(handle_get_collaborators),

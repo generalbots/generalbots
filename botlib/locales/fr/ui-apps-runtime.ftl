@@ -682,3 +682,17 @@ crm-quote-no-product = Aucun produit du catalogue
 sheet-delete-workbook = Supprimer le classeur
 sheet-delete-confirm = Supprimer ce classeur pour tous ceux avec qui il est partagé ?
 sheet-delete-done = Classeur supprimé
+
+# Sheet co-editing version cursor (#3208)
+sheet-conflict-title = Cette cellule a changé pendant votre modification
+sheet-conflict-body = { $cell } : { $actor } a enregistré « { $value } ». Votre modification n'a pas été appliquée.
+sheet-conflict-empty = (vide)
+sheet-conflict-someone = Un autre auteur
+sheet-conflict-keep = Garder la mienne
+sheet-conflict-take = Prendre la sienne
+sheet-conflict-merge = Fusionner les deux
+sheet-conflict-took-theirs = La valeur de l'autre auteur a été conservée.
+sheet-conflict-resolved = Résolu — votre modification a été enregistrée.
+sheet-conflict-unavailable = La cellule a changé ; rechargez avant de la modifier à nouveau.
+sheet-conflict-peer-updated = Un autre auteur a enregistré cette cellule en premier — affichage de sa valeur
+sheet-collab-reconciled = { $count } modification(s) manquée(s) synchronisée(s)

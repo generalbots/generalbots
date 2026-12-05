@@ -7,8 +7,10 @@
   var SheetAPI = D.SheetAPI;
   var fallbackVirtualGrid = D.virtualGrid;
 
-  function tr(key, fallback) {
-    return typeof window.gbT === "function" ? (window.gbT(key, fallback) || fallback) : fallback;
+  function tr(key, fallback, params) {
+    if (typeof window.gbT !== "function") return fallback;
+    const text = params ? window.gbT(key, fallback, params) : window.gbT(key, fallback);
+    return text || fallback;
   }
 
   function announce(grid, message) {
@@ -247,12 +249,28 @@
     if (!window.GBCollab) return;
     var inst = activeInstance(scopeBody);
     var gridFn = function () { return activeGrid(inst || scopeBody); };
+    var docId = D.currentSheetId(inst);
+    var SV = window.SheetVersion;
+    function noteReconciled(result) {
+      if (!SV || !result || !result.applied) return;
+      SV.announce(tr(
+        "sheet-collab-reconciled",
+        "Synced { $count } change(s) you missed",
+        { count: result.applied }
+      ));
+    }
+    if (SV) {
+      // #3208 — every full load (boot or opening another workbook) shows the
+      // workbook at its current server version, so the cursor is re-seeded.
+      // A reconnect never re-seeds: it reconciles from the op log instead.
+      SV.refresh(docId);
+    }
     window.GBCollab.connect({
       app: "sheet",
-      docId: D.currentSheetId(inst),
+      docId: docId,
       collaboratorsEl: scopeEl("collaborators", inst || scopeBody),
-      opLogUrl: function (docId, since) {
-        return "/api/sheet/" + encodeURIComponent(docId) + "/ops?since=" + since;
+      opLogUrl: function (id, since) {
+        return "/api/sheet/" + encodeURIComponent(id) + "/ops?since=" + since;
       },
       opSeqOf: function (op) { return op.seq; },
       onConnect: function () {
@@ -269,15 +287,31 @@
             }
           }).catch(function () {});
         }
+        if (!SV) return;
+        if (SV.isStale(docId)) SV.reconcile(docId, gridFn).then(noteReconciled);
+        else if (!SV.hasCursor(docId)) SV.refresh(docId);
       },
       onDisconnect: function () {
+        if (SV) SV.markStale(docId);
         if (window.GBUndoEngine && typeof window.GBUndoEngine.setOnline === "function") {
           window.GBUndoEngine.setOnline(false);
         }
         if (window.SheetPresence) window.SheetPresence.clearAll();
       },
       onMessage: function (msg) {
-        if (!msg || !window.SheetPresence) return;
+        if (!msg) return;
+        // #3208 — a write rejected as stale by the socket path answers with the
+        // authoritative cell; the resolution affordance itself is driven by the
+        // REST write, which knows the rejected local text.
+        if (msg.msg_type === "cell_conflict" && SV) {
+          SV.applyRemote(docId, gridFn(), msg);
+          SV.announce(tr(
+            "sheet-conflict-peer-updated",
+            "Another author saved this cell first — showing their value"
+          ));
+          return;
+        }
+        if (!window.SheetPresence) return;
         if (msg.msg_type === "cursor" || msg.msg_type === "cell_select") {
           window.SheetPresence.cursor(msg);
         }
@@ -291,47 +325,10 @@
         if (window.SheetPresence) window.SheetPresence.sync(users);
       },
       onEdit: function (msg) {
-        var grid = gridFn();
-        if (!msg || !grid) return;
-        if (msg.payload !== undefined && msg.seq !== undefined) {
-          const pl = msg.payload || {};
-          msg.row = pl.row !== undefined ? pl.row : msg.row;
-          msg.col = pl.col !== undefined ? pl.col : msg.col;
-          msg.content = pl.value !== undefined ? pl.value : msg.content;
-        }
-        if (msg.content === undefined || msg.content === null) {
-          msg.content = msg.value !== undefined ? msg.value : msg.content;
-        }
-        let row, col;
-        if (msg.row !== undefined && msg.col !== undefined) {
-          row = msg.row; col = msg.col;
-        } else if (msg.position !== undefined) {
-          row = Math.floor(msg.position / (grid.totalCols || 1));
-          col = msg.position % (grid.totalCols || 1);
-        } else {
-          return;
-        }
-        const key = row + "," + col;
-        const existing = grid.cells.get(key) || {};
-        const incoming = msg.content === null || msg.content === undefined ? "" : String(msg.content);
-        grid.cells.set(key, Object.assign({}, existing, { value: incoming }));
-        // A peer op wins the cell register: the caller's undo must refuse to
-        // revert it (#3210, mirrors botsheet/src/collaboration/undo.rs).
-        if (window.GBUndoEngine && typeof window.GBUndoEngine.observeRemote === "function") {
-          window.GBUndoEngine.observeRemote(key, {
-            actor: msg.user_id || msg.user_name || "peer",
-            clock: msg.seq,
-            value: incoming
-          });
-        }
-        if (grid.lastRenderedRange) {
-          const parts = String(grid.lastRenderedRange).split("|")[0].split(":");
-          const start = parseInt(parts[0], 10), end = parseInt(parts[1], 10);
-          if (row >= start && row < end) {
-            const el = grid.bodyInner && grid.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
-            if (el) el.textContent = incoming;
-          }
-        }
+        // One apply path: the grid only changes when the stamped seq is newer
+        // than the seq already applied to that cell (#3208).
+        if (!SV || !msg) return;
+        SV.applyRemote(docId, gridFn(), msg);
       }
     });
   }

@@ -35,7 +35,7 @@ Turn on **Preview** mode and open Docs, Sheet or Slides from the app menu. You c
 
 ## What is not available yet
 
-Realtime presence — seeing cursors and typing indicators — is separate from true co-editing. There is no supported workflow today for several people to edit the same document or workbook concurrently with conflict-free merging and per-user undo; concurrent cell writes use transport-level last-write-wins. Enterprise controls such as protected ranges, range-level ACLs, classification labels, DLP, retention and scheduled delivery are shown as browser-only policy previews with no server enforcement. These are current limitations of the shipped preview, not settings you can enable. See [Current limitations](./current-limitations.md).
+Realtime presence — seeing cursors and typing indicators — is separate from true co-editing. There is no supported workflow today for several people to edit the same document or workbook concurrently with conflict-free merging and per-user undo. Spreadsheet cell writes are versioned by the server: each accepted edit is stamped with a sheet-wide sequence, a stale write is surfaced for **keep mine / take theirs / merge** instead of overwriting, and a reconnecting client replays only the operations it missed. Text co-editing merge in Docs and Slides is still not implemented. Enterprise controls such as protected ranges, range-level ACLs, classification labels, DLP, retention and scheduled delivery are shown as browser-only policy previews with no server enforcement. These are current limitations of the shipped preview, not settings you can enable. See [Current limitations](./current-limitations.md).
 
 ## Chapter contents
 

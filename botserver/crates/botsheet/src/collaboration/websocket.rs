@@ -1,7 +1,6 @@
 use super::{
     ensure_sweep_started, get_collab_channels, get_mentions, get_presence, get_random_color,
-    get_selections, get_typing, CellKey, CellOp, CellState, MentionNotification, SelectionInfo,
-    TypingIndicator, UserPresence,
+    get_selections, get_typing, MentionNotification, SelectionInfo, TypingIndicator, UserPresence,
 };
 use crate::state::SheetState;
 use crate::types::CollabMessage;
@@ -15,37 +14,13 @@ use axum::{
 use botsheet_core::formulas::cell_to_a1;
 use chrono::Utc;
 use futures_util::{SinkExt, StreamExt};
-use std::collections::HashMap;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::broadcast;
 
 mod websocket_auth;
 
 use self::websocket_auth::{extract_user_from_token, reason_code, unauthorized, WsAuthQuery};
-
-/// Per-sheet cell state; stale/duplicate edits are rejected before overwriting (#2447).
-static MERGE_STATES: OnceLock<RwLock<HashMap<String, CellState>>> = OnceLock::new();
-
-fn merge_states() -> &'static RwLock<HashMap<String, CellState>> {
-    MERGE_STATES.get_or_init(|| RwLock::new(HashMap::new()))
-}
-
-/// Join an incoming edit with the convergent state and return the winning op.
-/// A client `seq` is its version cursor; without one the server assigns one.
-fn stage_cell_edit(
-    state: &mut CellState,
-    actor: &str,
-    cell: CellKey,
-    value: Option<String>,
-    seq_hint: Option<u64>,
-) -> Option<CellOp> {
-    let clock = seq_hint
-        .filter(|seq| *seq > 0)
-        .unwrap_or_else(|| state.max_clock().saturating_add(1));
-    let op = CellOp::new(actor, clock, cell, value);
-    state.apply(op.clone()).then_some(op)
-}
 
 pub async fn handle_sheet_websocket(
     ws: WebSocketUpgrade,
@@ -121,6 +96,7 @@ pub async fn handle_sheet_connection(
         content: None,
         worksheet_index: None,
         seq: None,
+        target_user_id: None,
         timestamp: Utc::now(),
     };
 
@@ -148,6 +124,7 @@ pub async fn handle_sheet_connection(
                     content: None,
                     worksheet_index: None,
                     seq: None,
+                    target_user_id: None,
                     timestamp: Utc::now(),
                 };
                 if let Ok(text) = serde_json::to_string(&snapshot) {
@@ -297,141 +274,40 @@ pub async fn handle_sheet_connection(
                                     }
                                 }
                             }
-                            // Server-authoritative edit (#791): apply intent,
-                            // record the oplog and stamp a monotonic seq for peers.
+                            // Server-authoritative edit (#791): stage against
+                            // the convergent register, record the op and stamp
+                            // the version the peers advance their cursor to
+                            // (#3208).
                             "edit" | "cell_update" => {
                                 if let (Some(row), Some(col), Some(content)) =
                                     (collab_msg.row, collab_msg.col, collab_msg.value.as_ref())
                                 {
-                                    let session = match state_clone
-                                        .sessions
-                                        .get_or_load(&state_clone, &user_id_clone, &sheet_id_clone)
-                                        .await
-                                    {
-                                        Ok(s) => s,
-                                        Err(e) => {
-                                            log::warn!(
-                                                "collab edit on unknown sheet {}: {e}",
-                                                sheet_id_clone
-                                            );
-                                            continue;
-                                        }
-                                    };
-                                    // A live edit is a write: a view-only
-                                    // grant must not be able to mutate cells
-                                    // over the socket (#3053).
-                                    let allowed = {
-                                        let sheet = session.sheet.read().await;
-                                        crate::auth::acl_allows_edit(
-                                            &sheet.owner_id,
-                                            &sheet.acl,
-                                            &user_id_clone,
-                                            &user_name_clone,
-                                        )
-                                    };
-                                    if !allowed {
-                                        log::warn!(
-                                            "refusing sheet edit {row},{col} from {}: grant does not allow editing",
-                                            user_id_clone
-                                        );
-                                        continue;
-                                    }
-                                    let ws_idx = {
-                                        let sheet = session.sheet.read().await;
-                                        let max = sheet.worksheets.len().saturating_sub(1);
-                                        collab_msg.worksheet_index.unwrap_or(0).min(max)
-                                    };
-                                    let winner = {
-                                        let mut states = merge_states().write().await;
-                                        let cells = states
-                                            .entry(sheet_id_clone.clone())
-                                            .or_insert_with(CellState::new);
-                                        stage_cell_edit(
-                                            cells,
-                                            &user_id_clone,
-                                            CellKey::new(ws_idx, row, col),
-                                            Some(content.clone()),
-                                            collab_msg.seq,
-                                        )
-                                    };
-                                    if winner.is_none() {
-                                        log::debug!(
-                                            "dropping stale sheet edit {row},{col}@{ws_idx} from {}",
-                                            user_id_clone
-                                        );
-                                        continue;
-                                    }
-                                    {
-                                        let mut sheet = session.sheet.write().await;
-                                        let key = format!("{row},{col}");
-                                        let entry = sheet.worksheets[ws_idx]
-                                            .data
-                                            .entry(key)
-                                            .or_insert_with(|| crate::types::CellData {
-                                                value: None,
-                                                typed: None,
-                                                formula: None,
-                                                style: None,
-                                                format: None,
-                                                note: None,
-                                                locked: None,
-                                                has_comment: None,
-                                                array_formula_id: None,
-                                            });
-                                        entry.value = Some(content.clone());
-                                        entry.typed =
-                                            Some(botsheet_core::engine::CellValue::parse(content));
-                                        sheet.updated_at = Utc::now();
-                                    }
-                                    // Recalculate dependents (#784) under one short
-                                    // blocking guard — no awaits keeps the future Send.
-                                    let changed = (row, col);
-                                    {
-                                        let mut graphs = match session.dep_graphs.lock() {
-                                            Ok(guard) => guard,
-                                            Err(poisoned) => poisoned.into_inner(),
-                                        };
-                                        let index = collab_msg
-                                            .worksheet_index
-                                            .unwrap_or(0)
-                                            .min(graphs.len().saturating_sub(1));
-                                        let mut sheet = session.sheet.blocking_write();
-                                        let worksheet = &mut sheet.worksheets[index];
-                                        graphs[index].on_edit(worksheet, &[changed]);
-                                        let outcome = graphs[index].recalc_cascade_typed(
-                                            worksheet,
-                                            changed,
-                                            botsheet_core::limits::max_recalc_cells(),
-                                        );
-                                        if !outcome.is_complete() {
-                                            // Peers have no status panel yet: at
-                                            // least make the partial pass explicit.
-                                            log::warn!(
-                                                "collaboration recalc of sheet {} left {} cells \
-                                                 stale ({} over cap, {} cyclic)",
-                                                collab_msg.sheet_id,
-                                                outcome.skipped_total(),
-                                                outcome.skipped_by_cap.len(),
-                                                outcome.skipped_cycles.len()
-                                            );
-                                        }
-                                    }
-                                    let seq = state_clone.sessions.record(
-                                        &session,
+                                    let frame = super::socket_edit::apply_socket_edit(
                                         &state_clone,
-                                        &user_id_clone,
-                                        "cell_update",
-                                        serde_json::json!({
-                                            "row": row,
-                                            "col": col,
-                                            "value": content,
-                                            "worksheet_index":
-                                                collab_msg.worksheet_index.unwrap_or(0),
-                                        }),
-                                    );
-                                    collab_msg.msg_type = "cell_update".to_string();
-                                    collab_msg.value = Some(content.clone()); // #2447 — peers read this
-                                    collab_msg.seq = Some(seq);
+                                        super::socket_edit::SocketEdit {
+                                            sheet_id: &sheet_id_clone,
+                                            user_id: &user_id_clone,
+                                            user_name: &user_name_clone,
+                                            user_color: &user_color_clone,
+                                            row,
+                                            col,
+                                            worksheet_index: collab_msg.worksheet_index,
+                                            content,
+                                            cursor: collab_msg.seq,
+                                        },
+                                    )
+                                    .await;
+                                    if let Some(frame) = frame {
+                                        if let Err(e) = broadcast_tx_clone.send(frame) {
+                                            log::error!(
+                                                "Failed to broadcast sheet edit: {e}"
+                                            );
+                                        }
+                                    }
+                                    // The stamped frame (or the typed conflict)
+                                    // is the only thing peers may see; the raw
+                                    // inbound edit must not be echoed.
+                                    continue;
                                 }
                             }
                             _ => {}
@@ -483,6 +359,7 @@ pub async fn handle_sheet_connection(
         content: None,
         worksheet_index: None,
         seq: None,
+        target_user_id: None,
         timestamp: Utc::now(),
     };
 
@@ -518,16 +395,29 @@ pub async fn handle_sheet_connection(
 
 #[cfg(test)]
 mod tests {
-    use super::{stage_cell_edit, CellKey, CellState};
+    use super::super::merge::{CellKey, CellState};
+    use super::super::{stage, WriteOutcome};
 
+    /// #3208 — an edit frame carries the writer's version cursor, so a write
+    /// that arrived after someone else already advanced the cell is answered
+    /// with the version it missed instead of overwriting it.
     #[test]
-    fn version_hint_rejects_stale_and_duplicate_edits() {
+    fn a_socket_edit_under_an_old_cursor_is_reported_stale() {
         let cell = CellKey::new(0, 1, 2);
         let mut state = CellState::new();
-        assert!(stage_cell_edit(&mut state, "alice", cell, Some("v".into()), Some(9)).is_some());
-        assert!(stage_cell_edit(&mut state, "bob", cell, Some("stale".into()), Some(3)).is_none());
-        assert!(stage_cell_edit(&mut state, "alice", cell, Some("v".into()), Some(9)).is_none());
-        let next = stage_cell_edit(&mut state, "bob", cell, Some("next".into()), None);
-        assert!(next.is_some_and(|op| op.clock > 9));
+        assert!(stage(&mut state, "alice", cell, Some("v".into()), 9, Some(0)).is_applied());
+        match stage(&mut state, "bob", cell, Some("stale".into()), 10, Some(3)) {
+            WriteOutcome::Stale(stale) => {
+                assert_eq!(stale.current_seq, 9);
+                assert_eq!(stale.current_actor, "alice");
+                assert_eq!(stale.current_value.as_deref(), Some("v"));
+            }
+            WriteOutcome::Applied(_) => panic!("an edit under an old cursor must be rejected"),
+        }
+        // Re-sending the exact revision must not win twice either.
+        match stage(&mut state, "alice", cell, Some("v".into()), 9, Some(9)) {
+            WriteOutcome::Stale(_) => {}
+            WriteOutcome::Applied(_) => panic!("the same revision must not win twice"),
+        }
     }
 }

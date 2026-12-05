@@ -1,0 +1,52 @@
+/* #3208 — stale-write resolution bar (keep mine / take theirs / merge). */
+.sheet-conflict-bar {
+  position: fixed;
+  left: 50%;
+  bottom: var(--id-gutter);
+  transform: translateX(-50%);
+  z-index: 9000;
+  width: min(560px, 94vw);
+  padding: var(--id-gutter);
+  border: 1px solid var(--id-warn);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-float);
+  color: var(--id-ink);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-sm);
+}
+.sheet-conflict-head {
+  font-weight: 600;
+  margin-bottom: calc(var(--id-gutter) / 2);
+}
+.sheet-conflict-body {
+  color: var(--id-muted);
+  line-height: 1.4;
+}
+.sheet-conflict-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--id-gutter) / 2);
+  margin-top: var(--id-gutter);
+}
+.sheet-conflict-action {
+  padding: 6px 12px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface);
+  color: var(--id-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.sheet-conflict-action:hover {
+  background: var(--id-accent-soft);
+}
+.sheet-conflict-action.is-primary {
+  border-color: var(--id-accent);
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+}
+.sheet-conflict-action:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}

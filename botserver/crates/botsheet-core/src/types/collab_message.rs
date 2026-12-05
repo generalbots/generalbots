@@ -37,8 +37,13 @@ pub struct CollabMessage {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub worksheet_index: Option<usize>,
     /// Server-assigned monotonic sequence for the sheet session (#791).
+    /// On an inbound edit frame it is the writer's version cursor (#3208).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub seq: Option<u64>,
+    /// Set on a typed `cell_conflict` reply so only the rejected writer reacts
+    /// to it (#3208).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_user_id: Option<String>,
     #[serde(default = "Utc::now", deserialize_with = "deserialize_ws_timestamp")]
     pub timestamp: DateTime<Utc>,
 }

@@ -1,0 +1,262 @@
+"use strict";
+
+/**
+ * Sheet version cursor (#3208).
+ *
+ * The server stamps every accepted cell write with a sheet-wide `seq`. This
+ * module keeps the last `seq` this browser applied (`cursor`), sends it with a
+ * write, applies remote ops exactly once, and surfaces a rejected (stale) write
+ * with keep-mine / take-theirs / merge instead of dropping the edit.
+ */
+(function (window) {
+  var cursors = {};
+  var applied = {};
+  var staleDocs = {};
+  var banner = null;
+
+  function T(key, fallback, params) {
+    return window.gbT ? (window.gbT(key, fallback, params) || fallback) : fallback;
+  }
+  function docKey(docId) { return docId || "current"; }
+
+  function cursor(docId) {
+    return cursors[docKey(docId)] || 0;
+  }
+  function observe(docId, seq) {
+    if (typeof seq !== "number" || !isFinite(seq)) return;
+    var key = docKey(docId);
+    if (seq > (cursors[key] || 0)) cursors[key] = seq;
+  }
+  function reset(docId, seq) {
+    var key = docKey(docId);
+    cursors[key] = typeof seq === "number" && isFinite(seq) ? seq : 0;
+    applied[key] = {};
+    delete staleDocs[key];
+  }
+  function hasCursor(docId) {
+    return Object.prototype.hasOwnProperty.call(cursors, docKey(docId));
+  }
+  function markStale(docId) { staleDocs[docKey(docId)] = true; }
+  function isStale(docId) { return staleDocs[docKey(docId)] === true; }
+
+  function seenSeq(docId, key) {
+    var map = applied[docKey(docId)];
+    return (map && map[key]) || 0;
+  }
+  function markApplied(docId, key, seq) {
+    var doc = docKey(docId);
+    if (!applied[doc]) applied[doc] = {};
+    if (!seq || seq > (applied[doc][key] || 0)) applied[doc][key] = seq;
+  }
+
+  function cellOf(msg) {
+    if (!msg) return null;
+    var payload = msg.payload || {};
+    var row = msg.row !== undefined && msg.row !== null ? msg.row : payload.row;
+    var col = msg.col !== undefined && msg.col !== null ? msg.col : payload.col;
+    if (row === undefined || row === null || col === undefined || col === null) return null;
+    var value = msg.content !== undefined && msg.content !== null ? msg.content : msg.value;
+    if (value === undefined || value === null) value = payload.value;
+    return {
+      row: row,
+      col: col,
+      value: value === undefined || value === null ? "" : String(value),
+      seq: typeof msg.seq === "number" ? msg.seq : 0
+    };
+  }
+
+  function paint(grid, row, col, value) {
+    if (!grid || !grid.bodyInner) return;
+    var rendered = String(grid.lastRenderedRange || "").split("|")[0].split(":");
+    var start = parseInt(rendered[0], 10);
+    var end = parseInt(rendered[1], 10);
+    if (isNaN(start) || isNaN(end) || row < start || row >= end) return;
+    var el = grid.bodyInner.querySelector('[data-row="' + row + '"][data-col="' + col + '"]');
+    if (el) el.textContent = value;
+  }
+
+  /** Applies one server op at most once. Returns true when the grid changed. */
+  function applyRemote(docId, grid, msg) {
+    var cell = cellOf(msg);
+    if (!grid || !cell) return false;
+    var key = cell.row + "," + cell.col;
+    if (cell.seq && cell.seq <= seenSeq(docId, key)) {
+      observe(docId, cell.seq);
+      return false;
+    }
+    var existing = grid.cells.get(key) || {};
+    var merged = Object.assign({}, existing, { value: cell.value });
+    if (cell.seq) merged.__seq = cell.seq;
+    grid.cells.set(key, merged);
+    if (cell.seq) markApplied(docId, key, cell.seq);
+    observe(docId, cell.seq);
+    paint(grid, cell.row, cell.col, cell.value);
+    if (window.GBUndoEngine && typeof window.GBUndoEngine.observeRemote === "function") {
+      window.GBUndoEngine.observeRemote(key, {
+        actor: msg.user_id || msg.user_name || "peer",
+        clock: cell.seq || 0,
+        value: cell.value
+      });
+    }
+    return true;
+  }
+
+  function versionUrl(docId) {
+    return "/api/sheet/" + encodeURIComponent(docId) + "/version";
+  }
+
+  /** Adopts the server version as this browser's cursor (after a full load). */
+  function refresh(docId) {
+    if (!docId) return Promise.resolve(0);
+    return fetch(versionUrl(docId))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        var version = data && typeof data.version === "number" ? data.version : 0;
+        reset(docId, version);
+        return version;
+      });
+  }
+
+  function opsUrl(docId, since) {
+    return "/api/sheet/" + encodeURIComponent(docId) + "/ops?since=" + since;
+  }
+
+  /** Reconciles from the op log after a reconnect: missing ops applied once. */
+  function reconcile(docId, gridFn) {
+    if (!docId) return Promise.resolve({ ok: false });
+    var since = cursor(docId);
+    return fetch(opsUrl(docId, since))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (data) {
+        if (!data) return { ok: false };
+        var grid = typeof gridFn === "function" ? gridFn() : gridFn;
+        if (data.truncated) return reload(docId, data.version);
+        var ops = data.ops || [];
+        var touched = 0;
+        for (var i = 0; i < ops.length; i += 1) {
+          var op = ops[i];
+          if (op.kind !== "cell_update") return reload(docId, data.version);
+          var payload = op.payload || {};
+          if (applyRemote(docId, grid, {
+            row: payload.row,
+            col: payload.col,
+            value: payload.value,
+            seq: op.seq,
+            user_id: op.user_id
+          })) touched += 1;
+        }
+        observe(docId, data.version);
+        // A gap left by a rejected write never carries an op: jump the cursor
+        // to the authoritative version so the next write is not stale forever.
+        if (typeof data.version === "number" && data.version > cursor(docId)) {
+          observe(docId, data.version);
+        }
+        delete staleDocs[docKey(docId)];
+        return { ok: true, applied: touched };
+      });
+  }
+
+  /** The retained tail no longer covers the cursor: reload the workbook. */
+  function reload(docId, version) {
+    delete staleDocs[docKey(docId)];
+    if (typeof window.loadSheet === "function" && docId) {
+      reset(docId, typeof version === "number" ? version : 0);
+      window.loadSheet(docId);
+      return { ok: true, reloaded: true };
+    }
+    return { ok: false, reloaded: false };
+  }
+
+  function ensureBanner() {
+    if (banner && banner.parentNode) return banner;
+    banner = document.createElement("div");
+    banner.id = "sheet-conflict-bar";
+    banner.className = "sheet-conflict-bar";
+    banner.setAttribute("role", "status");
+    banner.setAttribute("aria-live", "polite");
+    document.body.appendChild(banner);
+    return banner;
+  }
+  function hide() {
+    if (banner && banner.parentNode) banner.parentNode.removeChild(banner);
+    banner = null;
+  }
+  function button(label, cls, onClick) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "sheet-conflict-action " + (cls || "");
+    b.textContent = label;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  /**
+   * Shows the resolution affordance for a rejected write.
+   * opts: { docId, ref, mine, conflict, onResolve(kind, value) }
+   */
+  function showConflict(opts) {
+    var conflict = opts.conflict || {};
+    var cell = opts.ref || "";
+    var theirs = conflict.current_value === null || conflict.current_value === undefined
+      ? "" : String(conflict.current_value);
+    var mine = opts.mine === null || opts.mine === undefined ? "" : String(opts.mine);
+    var actor = conflict.current_actor || T("sheet-conflict-someone", "Another author");
+    var bar = ensureBanner();
+    bar.innerHTML = "";
+    var head = document.createElement("div");
+    head.className = "sheet-conflict-head";
+    head.textContent = T("sheet-conflict-title", "This cell changed while you were editing");
+    bar.appendChild(head);
+    var body = document.createElement("div");
+    body.className = "sheet-conflict-body";
+    body.textContent = T(
+      "sheet-conflict-body",
+      "{ $cell }: { $actor } saved “{ $value }”. Your edit was not applied.",
+      { cell: cell, actor: actor, value: theirs || T("sheet-conflict-empty", "(empty)") }
+    );
+    bar.appendChild(body);
+    var actions = document.createElement("div");
+    actions.className = "sheet-conflict-actions";
+    actions.appendChild(button(T("sheet-conflict-keep", "Keep mine"), "is-primary", function () {
+      hide();
+      if (opts.onResolve) opts.onResolve("keep", mine);
+    }));
+    actions.appendChild(button(T("sheet-conflict-take", "Take theirs"), "", function () {
+      hide();
+      if (opts.onResolve) opts.onResolve("take", theirs);
+    }));
+    actions.appendChild(button(T("sheet-conflict-merge", "Merge both"), "", function () {
+      hide();
+      var merged = mine && theirs ? mine + "\n" + theirs : (mine || theirs);
+      if (opts.onResolve) opts.onResolve("merge", merged);
+    }));
+    bar.appendChild(actions);
+    return bar;
+  }
+
+  function announce(message) {
+    if (!message) return;
+    if (window.sheetNotify) { window.sheetNotify(message, false); return; }
+    var live = document.querySelector(".sheet-a11y-live");
+    if (live) live.textContent = message;
+  }
+
+  window.SheetVersion = {
+    cursor: cursor,
+    observe: observe,
+    reset: reset,
+    hasCursor: hasCursor,
+    markStale: markStale,
+    isStale: isStale,
+    markApplied: markApplied,
+    seenSeq: seenSeq,
+    applyRemote: applyRemote,
+    refresh: refresh,
+    reconcile: reconcile,
+    showConflict: showConflict,
+    hideConflict: hide,
+    announce: announce
+  };
+})(window);

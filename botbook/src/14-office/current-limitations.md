@@ -2,11 +2,11 @@
 
 The office apps are in test. This page records what the shipped preview does **not** do today, so you can decide whether a task is safe to put in these editors. It is a description of current behaviour, not a commitment about future work.
 
-## Co-editing is not a supported workflow
+## Co-editing is limited to worksheet cells
 
-You can see other people in a document, spreadsheet or deck: the shared collaboration client connects to app-specific realtime routes, shows presence and cursors, and a conflict panel can surface divergent edits from the server's operation log. That is **presence and review**, not concurrent editing you can rely on.
+You can see other people in a document, spreadsheet or deck: the shared collaboration client connects to app-specific realtime routes, shows presence and cursors, and a conflict panel can surface divergent edits from the server's operation log. Spreadsheet cell writes converge by server version with an explicit resolution step; documents and decks remain **presence and review**, not concurrent editing you can rely on.
 
-- Concurrent spreadsheet cell edits are still applied with transport-level last-write-wins: whichever message arrives last overwrites the cell, and a client that reconnects can lose another author's edit depending on delivery order. A deterministic last-writer-wins register model exists in the spreadsheet crate and is used by the local undo/offline building blocks, but it is not the transport's write path.
+- Concurrent spreadsheet cell edits are versioned by the server: every accepted write is stamped with a sheet-wide sequence and the actor that made it, and the client sends the last version it applied. A write based on an older version is rejected as stale and the editor offers **keep mine / take theirs / merge** instead of overwriting silently; two authors editing the same cell resolve by version, not by delivery order. The operation log is mirrored to Drive, so a reconnect — even after a server restart — replays exactly the operations it missed, and a cursor older than the retained tail reloads the workbook instead of replaying a gap. Structural conflicts (row deletion, merged ranges) and Docs/Slides text merge are unchanged.
 - The document editor's structured model, review state and permissions matrix are stored in browser-scoped storage and are labelled "Local only — not saved to the server". The legacy editor still writes HTML; DOCX/ODT round-trip, server-side operation validation and co-editing merge are not in place.
 - There is no stable-anchor, per-user undo workflow for parallel document review, and no offline merge you can depend on for a workbook or deck.
 

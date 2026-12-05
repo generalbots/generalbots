@@ -8,6 +8,7 @@ var SHEET_UNDO = "botui/ui/suite/sheet/js/modules-sheet-advanced/04_undo.js";
 var SHEET_KEYS = "botui/ui/suite/sheet/js/modules-sheet-advanced/04a_undo_keys.js";
 var SHEET_API = "botui/ui/suite/sheet/js/constants/05_sheet_api.js";
 var SHEET_BOOT = "botui/ui/suite/sheet/js/constants/06_boot.js";
+var SHEET_VERSION = "botui/ui/suite/sheet/js/constants/04b_collab_version.js";
 var SLIDES_UNDO = "botui/ui/suite/slides/modules/09_undo.js";
 var SHEET_TABS = "botui/ui/suite/sheet/js/modules-sheet-advanced/06_tabs.js";
 var SHEET_HTML = "botui/ui/suite/sheet/sheet.html";
@@ -227,7 +228,10 @@ h.staticTest("#3210 the sheet client no longer persists a whole snapshot on undo
 });
 
 h.staticTest("#3210 remote sheet ops win the cell register and failed writes queue", function () {
-  contains(SHEET_BOOT, "GBUndoEngine.observeRemote", "peer op reaches the register");
+  // #3208 moved the single apply path into the version-cursor module; the peer
+  // op still reaches the shared register from there.
+  contains(SHEET_VERSION, "GBUndoEngine.observeRemote", "peer op reaches the register");
+  contains(SHEET_HTML, "js/constants/04b_collab_version.js", "sheet loads the cursor module");
   contains(SHEET_API, "GBUndoEngine.enqueue", "an offline edit is queued, not swallowed");
   contains(SHEET_API, "queued: true", "the caller learns the write was queued");
   contains(SHEET_KEYS, "document.__saUndoKeysBound", "key bindings moved out of 04_undo");

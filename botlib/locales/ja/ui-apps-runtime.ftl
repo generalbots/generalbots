@@ -682,3 +682,17 @@ crm-quote-no-product = カタログ製品なし
 sheet-delete-workbook = ブックを削除
 sheet-delete-confirm = 共有している全員からこのブックを削除しますか？
 sheet-delete-done = ブックを削除しました
+
+# Sheet co-editing version cursor (#3208)
+sheet-conflict-title = 編集中にこのセルが変更されました
+sheet-conflict-body = { $cell }：{ $actor } が「{ $value }」を保存しました。あなたの編集は適用されませんでした。
+sheet-conflict-empty = (空)
+sheet-conflict-someone = 別の作成者
+sheet-conflict-keep = 自分の値を保持
+sheet-conflict-take = 相手の値を使う
+sheet-conflict-merge = 両方を結合
+sheet-conflict-took-theirs = 相手の値を保持しました。
+sheet-conflict-resolved = 解決しました — あなたの編集を保存しました。
+sheet-conflict-unavailable = セルが変更されました。再度編集する前に再読み込みしてください。
+sheet-conflict-peer-updated = 別の作成者がこのセルを先に保存しました — 相手の値を表示しています
+sheet-collab-reconciled = 見逃した変更を { $count } 件同期しました

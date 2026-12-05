@@ -274,6 +274,9 @@ pub async fn handle_load_from_drive(
 mod handle_save_sheet;
 pub use handle_save_sheet::*;
 
+mod sheet_ops;
+pub use sheet_ops::*;
+
 #[cfg(test)]
 mod tests {
     use super::*;

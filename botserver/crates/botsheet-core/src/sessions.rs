@@ -4,23 +4,13 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use chrono::Utc;
-use serde::{Deserialize, Serialize};
 
 use super::state::{
     can_read_sheet, resolve_shared_sheet_access_async, save_sheet_to_drive, SheetState,
 };
+use crate::collab_log::{load_oplog_mirror, oplog_path, OpLog, OplogFile, SheetOp};
 use crate::dependency_graph::DepGraph;
 use crate::types::Spreadsheet;
-
-/// One oplog entry: a single user operation applied to the sheet.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct SheetOp {
-    pub seq: u64,
-    pub user_id: String,
-    pub kind: String,
-    pub payload: serde_json::Value,
-    pub at: i64,
-}
 
 /// A live, in-memory document session (#789). Multiple clients mutate the same
 /// `Arc<SheetSession>`; the version counter and oplog give clients a cheap
@@ -32,7 +22,8 @@ pub struct SheetSession {
     /// on edit so recalculation never rebuilds the full topology (#784).
     pub dep_graphs: std::sync::Mutex<Vec<DepGraph>>,
     pub version: AtomicU64,
-    pub oplog: Mutex<Vec<SheetOp>>,
+    /// Bounded op tail + eviction watermark behind the version cursor (#3208).
+    oplog: OpLog,
     pub last_access: AtomicI64,
     dirty: AtomicBool,
     /// Set by `close` when the workbook is being deleted: a persist that was
@@ -48,7 +39,7 @@ impl SheetSession {
             sheet: tokio::sync::RwLock::new(sheet),
             dep_graphs: std::sync::Mutex::new(graphs),
             version: AtomicU64::new(0),
-            oplog: Mutex::new(Vec::new()),
+            oplog: OpLog::new(),
             last_access: AtomicI64::new(Utc::now().timestamp()),
             dirty: AtomicBool::new(false),
             deleted: AtomicBool::new(false),
@@ -60,27 +51,78 @@ impl SheetSession {
         self.last_access.store(Utc::now().timestamp(), Ordering::Relaxed);
     }
 
-    /// Records an operation and bumps the version. The oplog is bounded to the
-    /// most recent 500 entries to keep memory flat for long-lived documents.
+    /// Reserves the next sheet-wide version number. A write that is later
+    /// rejected as stale still consumes its number: `seq` only ever moves
+    /// forward, so a cursor is never handed the same number twice.
+    pub fn reserve_seq(&self) -> u64 {
+        self.version.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Appends an operation under an already-reserved `seq` (#3208). Keeping
+    /// reservation and logging apart is what lets the REST and WebSocket write
+    /// paths share one authoritative counter.
+    pub fn log_op(&self, seq: u64, user_id: &str, kind: &str, payload: serde_json::Value) {
+        self.oplog.append(seq, user_id, kind, payload);
+    }
+
+    /// Records an operation and bumps the version.
     pub fn record_op(&self, user_id: &str, kind: &str, payload: serde_json::Value) -> u64 {
-        let seq = self.version.fetch_add(1, Ordering::SeqCst) + 1;
-        let op = SheetOp {
-            seq,
-            user_id: user_id.to_string(),
-            kind: kind.to_string(),
-            payload,
-            at: Utc::now().timestamp_millis(),
-        };
-        let mut log = match self.oplog.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        log.push(op);
-        if log.len() > 500 {
-            let excess = log.len() - 500;
-            log.drain(..excess);
-        }
+        let seq = self.reserve_seq();
+        self.log_op(seq, user_id, kind, payload);
         seq
+    }
+
+    /// Seeds a freshly loaded session from its durable mirror (#3208).
+    pub fn restore_ops(&self, file: OplogFile) {
+        let version = self.oplog.restore(file);
+        self.version.store(version, Ordering::SeqCst);
+    }
+
+    /// Highest version this session has handed out.
+    pub fn latest_seq(&self) -> u64 {
+        self.version.load(Ordering::SeqCst)
+    }
+
+    /// Oldest seq still retained in the log (0 when empty).
+    pub fn oldest_seq(&self) -> u64 {
+        self.oplog.oldest_seq()
+    }
+
+    /// True when `since` is older than the tail we kept, meaning the client
+    /// would miss operations and must reload the workbook instead.
+    pub fn is_truncated(&self, since: u64) -> bool {
+        self.oplog.is_truncated(since)
+    }
+
+    /// The bounded tail plus the watermark, for the Drive mirror.
+    pub fn oplog_snapshot(&self) -> OplogFile {
+        self.oplog.snapshot(self.latest_seq())
+    }
+
+    /// Writes the oplog mirror next to the workbook. Best effort: a failed
+    /// mirror only costs the reconnect guarantee, never the edit itself.
+    async fn persist_oplog(&self, state: &SheetState, owner_id: &str, sheet_id: &str) {
+        let Some(drive) = state.drive.as_ref() else {
+            return;
+        };
+        let body = match serde_json::to_vec(&self.oplog_snapshot()) {
+            Ok(body) => body,
+            Err(e) => {
+                log::warn!("sheet {sheet_id} oplog serialization failed: {e}");
+                return;
+            }
+        };
+        if let Err(e) = drive
+            .put_object(
+                "gbo",
+                &oplog_path(owner_id, sheet_id),
+                body,
+                "application/json",
+            )
+            .await
+        {
+            log::warn!("sheet {sheet_id} oplog mirror failed: {e}");
+        }
     }
 
     /// Marks the session dirty and schedules a debounced persist. Consecutive
@@ -120,23 +162,23 @@ impl SheetSession {
             log::debug!("sheet session persist skipped: workbook deleted");
             return Ok(());
         }
-        let owner = {
+        let (owner, snapshot) = {
             let sheet = self.sheet.read().await;
-            sheet.owner_id.clone()
+            (sheet.owner_id.clone(), sheet.clone())
         };
-        let snapshot = self.sheet.read().await.clone();
-        save_sheet_to_drive(state, &owner, &snapshot).await
+        save_sheet_to_drive(state, &owner, &snapshot).await?;
+        // The durable oplog ships with the workbook so a restart resumes the
+        // same version counter and a reconnecting client still finds its ops
+        // (#3208).
+        self.persist_oplog(state, &owner, &snapshot.id).await;
+        Ok(())
     }
 
     /// Returns the ops recorded since `since_seq` (exclusive). A client that
     /// reconnects asks for every op after the last one it applied, making the
     /// oplog the recovery mechanism for collab sessions (#789, #791).
     pub fn ops_since(&self, since_seq: u64) -> Vec<SheetOp> {
-        let log = match self.oplog.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        log.iter().filter(|op| op.seq > since_seq).cloned().collect()
+        self.oplog.ops_since(since_seq)
     }
 
     /// Stops a pending debounced save so a deleted workbook cannot be rewritten.
@@ -294,7 +336,12 @@ impl SessionStore {
         if !super::state::can_read_sheet(user_id, &sheet) {
             return Err("Access denied".to_string());
         }
+        let owner_id = sheet.owner_id.clone();
         let session = SheetSession::new(sheet);
+        // #3208 — a reloaded workbook resumes the version counter and the op
+        // tail from Drive, so `seq` restarts at the last value handed out and a
+        // reconnecting client can still replay what it missed.
+        session.restore_ops(load_oplog_mirror(state, &owner_id, sheet_id).await);
         let mut map = self.sessions.write().await;
         if let Some(existing) = map.get(&key) {
             existing.touch();

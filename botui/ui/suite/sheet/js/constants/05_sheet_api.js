@@ -29,23 +29,44 @@
       const p = parseCellRef(ref);
       if (!p) return Promise.resolve(null);
       const key = p.row + "," + p.col;
+      const sheetId = sheetIdFor(ctx);
+      // #3208 — send the version this browser last applied. The server rejects
+      // a write based on an older version instead of overwriting silently.
+      const body = {
+        sheet_id: sheetId,
+        worksheet_index: wsIndexFor(ctx),
+        row: p.row,
+        col: p.col,
+        value: value
+      };
+      if (window.SheetVersion && window.SheetVersion.hasCursor(sheetId)) {
+        body.since = window.SheetVersion.cursor(sheetId);
+      }
       return fetch("/api/sheet/cell", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          sheet_id: sheetIdFor(ctx),
-          worksheet_index: wsIndexFor(ctx),
-          row: p.row,
-          col: p.col,
-          value: value
-        })
+        body: JSON.stringify(body)
       }).then(function (r) {
         if (r.ok) return r.json();
         return r.json().then(function (body) {
           const out = { ok: false };
           if (body && typeof body.error === "string") out.error = body.error;
+          if (body && body.code === "sheet_write_stale" && body.conflict) {
+            out.stale = true;
+            out.code = body.code;
+            out.conflict = body.conflict;
+          }
           return out;
         }).catch(function () { return { ok: false }; });
+      }).then(function (out) {
+        // The accepted write advanced the sheet version: move the cursor to it
+        // and remember the cell's own version, so a late (older) peer frame
+        // cannot overwrite this edit.
+        if (window.SheetVersion && out && typeof out.seq === "number") {
+          window.SheetVersion.observe(sheetId, out.seq);
+          window.SheetVersion.markApplied(sheetId, key, out.seq);
+        }
+        return out;
       }).catch(function () {
         // Offline: keep the edit instead of swallowing it. The queue replays on
         // reconnect and rebases local intent above this browser's last clock.
@@ -55,6 +76,13 @@
         }
         return { ok: false, queued: true };
       });
+    },
+
+    /** Version of the live workbook, used to seed the client cursor. */
+    sheetVersion: function (id) {
+      return fetch("/api/sheet/" + encodeURIComponent(id) + "/version")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .catch(function () { return null; });
     },
 
     evaluateFormula: function (formula, ctx) {

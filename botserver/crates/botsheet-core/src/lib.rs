@@ -1,4 +1,5 @@
 pub mod chart_data;
+pub mod collab_log;
 pub mod dependency_graph;
 pub mod engine;
 pub mod filter;

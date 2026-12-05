@@ -901,3 +901,17 @@ crm-quote-no-product = Sem produto do catálogo
 sheet-delete-workbook = Excluir planilha
 sheet-delete-confirm = Excluir esta planilha para todos com quem foi compartilhada?
 sheet-delete-done = Planilha excluída
+
+# Sheet co-editing version cursor (#3208)
+sheet-conflict-title = Esta célula mudou enquanto você editava
+sheet-conflict-body = { $cell }: { $actor } salvou “{ $value }”. Sua edição não foi aplicada.
+sheet-conflict-empty = (vazia)
+sheet-conflict-someone = Outro autor
+sheet-conflict-keep = Manter a minha
+sheet-conflict-take = Usar a dele
+sheet-conflict-merge = Mesclar as duas
+sheet-conflict-took-theirs = Mantido o valor do outro autor.
+sheet-conflict-resolved = Resolvido — sua edição foi salva.
+sheet-conflict-unavailable = A célula mudou; recarregue antes de editá-la novamente.
+sheet-conflict-peer-updated = Outro autor salvou esta célula primeiro — mostrando o valor dele
+sheet-collab-reconciled = Sincronizadas { $count } alteração(ões) que você perdeu

@@ -129,6 +129,73 @@
     cell.focus();
   };
 
+  function cellKeyOf(ref) {
+    var p = parseCellRef(ref);
+    return p ? p.row + "," + p.col : null;
+  }
+
+  function applyResolvedValue(grid, cell, ref, value) {
+    var key = cellKeyOf(ref);
+    if (!key) return;
+    var existing = grid.cells.get(key) || {};
+    grid.cells.set(key, Object.assign({}, existing, { value: value }));
+    if (cell) cell.textContent = value;
+    grid.lastRenderedRange = null;
+    if (grid.requestRange) grid.requestRange(typeof D.markSheetRecalc === "function" ? D.markSheetRecalc : undefined);
+  }
+
+  // #3208 — a rejected (stale) write keeps the user's text on screen and offers
+  // a resolution instead of silently reverting it.
+  function showStaleWrite(grid, cell, ref, mine, conflict) {
+    var sheetId = D.currentSheetId(grid.instance || grid);
+    var SV = window.SheetVersion;
+    var key = cellKeyOf(ref);
+    if (!SV || typeof SV.showConflict !== "function") {
+      if (cell) cell.textContent = cell.dataset.origVal || "";
+      var fallback = tr("sheet-conflict-unavailable", "The cell changed; reload before editing it again.");
+      if (window.sheetNotify) window.sheetNotify(fallback, true);
+      announce(grid, fallback);
+      return;
+    }
+    SV.showConflict({
+      docId: sheetId,
+      ref: ref,
+      mine: mine,
+      conflict: conflict,
+      onResolve: function (kind, value) {
+        if (kind === "take") {
+          if (key && typeof conflict.current_seq === "number") {
+            SV.markApplied(sheetId, key, conflict.current_seq);
+            SV.observe(sheetId, conflict.current_seq);
+          }
+          applyResolvedValue(grid, cell, ref, value);
+          SV.announce(tr("sheet-conflict-took-theirs", "Kept the other author's value."));
+          return;
+        }
+        // keep / merge: rebase the write on the version the conflict reported,
+        // then resend it through the normal stamped write path.
+        if (typeof conflict.current_seq === "number") {
+          if (key) SV.markApplied(sheetId, key, conflict.current_seq);
+          SV.observe(sheetId, conflict.current_seq);
+        }
+        D.SheetAPI.updateCell(ref, value, grid.instance || grid)
+          .then(function (res) {
+            if (res && res.stale) {
+              showStaleWrite(grid, cell, ref, value, res.conflict);
+              return;
+            }
+            if (res && res.success !== false) {
+              applyResolvedValue(grid, cell, ref, value);
+              SV.announce(tr("sheet-conflict-resolved", "Resolved — your edit was saved."));
+              return;
+            }
+            if (cell) cell.textContent = value;
+            SV.announce((res && res.error) || tr("status-error", "Error"));
+          });
+      }
+    });
+  }
+
   VirtualGrid.onCellBlur = function (e) {
     var self = this;
     var cell = e.target;
@@ -153,6 +220,10 @@
     }
 
     D.SheetAPI.updateCell(ref, val, self.instance || self).then(function (res) {
+      if (res && res.stale) {
+        showStaleWrite(self, cell, ref, val, res.conflict);
+        return;
+      }
       if (res && res.success) {
         self.lastRenderedRange = null;
         self.requestRange(D.markSheetRecalc);
@@ -169,12 +240,11 @@
       announce(self, message);
     });
 
+    // The REST write above is the single write path: it broadcasts the stamped
+    // `cell_update` to peers. Sending the same edit over the socket too applied
+    // one edit twice (#3208).
     if (window.GBCollab && window.GBCollab.isConnected && window.GBCollab.isConnected()) {
-      const p = parseCellRef(ref);
-      if (p) {
-        window.GBCollab.sendEdit({ row: p.row, col: p.col, content: val, length: val.length });
-        window.GBCollab.sendTypingStop();
-      }
+      window.GBCollab.sendTypingStop();
     }
   };
 

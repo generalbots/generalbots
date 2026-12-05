@@ -234,6 +234,8 @@ pub async fn handle_delete_sheet(
     // #3052 — close the live session BEFORE deleting: `close` used to persist a
     // dirty snapshot after the delete, which recreated the workbook in Drive.
     state.sessions.close(&id).await;
+    // #3208 — the cell register of a deleted workbook must not outlive it.
+    crate::collaboration::forget_merge_state(&id).await;
 
     if let Err(e) = delete_sheet_from_drive(&state, &user_id, &id).await {
         if e == botsheet_core::state::SHEET_NOT_FOUND {
@@ -285,33 +287,6 @@ pub async fn handle_get_sheet_by_id(
     Ok(Json(sheet))
 }
 
-/// Returns the ops after `since` (0 = all) plus the version, so a reconnecting
-/// client can converge with the session state (#789, #791).
-pub async fn handle_sheet_ops(
-    State(state): State<Arc<SheetState>>,
-    user: Option<Extension<SheetUser>>,
-    Path(sheet_id): Path<String>,
-    Query(q): Query<OpsQuery>,
-) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = resolve_user_id(user.as_deref())?;
-    let session = state
-        .sessions
-        .get_or_load(&state, &user_id, &sheet_id)
-        .await
-        .map_err(|e| {
-            (
-                StatusCode::NOT_FOUND,
-                Json(serde_json::json!({ "error": e })),
-            )
-        })?;
-
-    let version = session.version.load(std::sync::atomic::Ordering::SeqCst);
-    Ok(Json(serde_json::json!({
-        "version": version,
-        "ops": session.ops_since(q.since),
-    })))
-}
-
 /// Typed refusal for a caller whose grant does not allow editing (#3053).
 fn acl_denied() -> (StatusCode, Json<serde_json::Value>) {
     (
@@ -324,11 +299,6 @@ fn acl_denied() -> (StatusCode, Json<serde_json::Value>) {
     )
 }
 
-#[derive(serde::Deserialize, Default)]
-pub struct OpsQuery {
-    #[serde(default)]
-    pub since: u64,
-}
 
 pub async fn handle_share_sheet(
     State(state): State<Arc<SheetState>>,
