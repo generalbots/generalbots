@@ -48,6 +48,7 @@
   }
 
   function active() {
+    if (!desktopEdition()) return "";
     return isSubscription(pref()) ? "acp" : "";
   }
 
@@ -269,8 +270,16 @@
       });
   }
 
+  function desktopEdition() {
+    return !!(window.__TAURI_INTERNALS__ || window.GBTAURI);
+  }
+
   window.GBSettingsModelExt = {
-    modes: EXTRA_MODES,
+    // The subscription agent answers through a virtual machine on the user's
+    // computer, so the tab only means something in the desktop edition. In the
+    // browser (cloud) the three server-side modes remain, and the agent switch
+    // stays in the chat engine menu where it is explained.
+    get modes() { return desktopEdition() ? EXTRA_MODES : []; },
     active: active,
     clearPreference: clearPreference,
     render: render,
