@@ -80,8 +80,8 @@ llm-cache-ttl,3600
 Semantic caching matches similar queries, not just identical ones, providing cache hits even when users phrase questions differently:
 
 ```csv
-llm-cache-semantic,true
-llm-cache-threshold,0.95
+llm-cache-semantic,false
+llm-cache-threshold,0.85
 ```
 
 The threshold parameter controls how similar queries must be to trigger a cache hit. A value of 0.95 requires 95% similarity. Lower thresholds produce more cache hits but may return less accurate cached responses.
@@ -132,7 +132,7 @@ llm-server-ctx-size,8192
 llm-server-parallel,8
 llm-server-cont-batching,true
 llm-cache,true
-llm-cache-semantic,true
+llm-cache-semantic,false
 ```
 
 ### Low-Resource Setup

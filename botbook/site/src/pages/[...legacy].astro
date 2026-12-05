@@ -1,0 +1,67 @@
+---
+import { getCollection, render, type CollectionEntry } from "astro:content";
+import Shell from "../layouts/Shell.astro";
+import LegacySidebar from "../components/LegacySidebar.astro";
+
+export async function getStaticPaths() {
+  const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
+  const paths = [];
+  for (const entry of entries) {
+    const slug = entry.data.pageSlug;
+    paths.push({ params: { legacy: slug }, props: { entry } });
+    // Astro 7 resolves a `foo/index` slug through the directory URL (`foo/`),
+    // which has no static path unless we emit it as well. The canonical page
+    // stays at `foo/index.html`; this only keeps the directory route buildable.
+    if (slug.endsWith("/index")) {
+      paths.push({
+        params: { legacy: slug.slice(0, -"/index".length) },
+        props: { entry },
+      });
+    }
+  }
+  return paths;
+}
+
+const { entry } = Astro.props as { entry: CollectionEntry<"docs"> };
+const { Content } = await render(entry);
+const data = entry.data;
+---
+
+<Shell title={`${data.title} · Reference`} description={data.description} active="legacy">
+  <div class="docs-shell">
+    <aside class="sidebar">
+      <LegacySidebar current={data.pageSlug} />
+    </aside>
+
+    <main id="main" class="doc-grid no-rail">
+      <div class="doc-main">
+        <article class="prose">
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <a href="/">BotBook</a>
+            <span class="sep">/</span>
+            <a href="/reference/index.html">Reference</a>
+            <span class="sep">/</span>
+            <span>{data.part}</span>
+          </nav>
+
+          <span hidden data-pagefind-meta="book">Reference</span>
+          <span hidden data-pagefind-meta="part">{data.part}</span>
+
+          <p class="eyebrow">// COMPLETE REFERENCE</p>
+          <h1 class="page-title" data-pagefind-meta="title">{data.title}</h1>
+
+          <div class="page-meta">
+            <span>Chapter {String(data.order).padStart(2, "0")}</span>
+            <span>{data.minutes} min read</span>
+            <span>English</span>
+            <span class="spacer">Stable reference URL</span>
+          </div>
+
+          <div class="prose-body" data-pagefind-body>
+            <Content />
+          </div>
+        </article>
+      </div>
+    </main>
+  </div>
+</Shell>

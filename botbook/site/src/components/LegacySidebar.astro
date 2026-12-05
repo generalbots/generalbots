@@ -1,0 +1,63 @@
+---
+import { legacyNav, shortPart } from "../lib/nav";
+
+interface Props {
+  current?: string;
+}
+const { current } = Astro.props;
+const nav = legacyNav;
+const currentPart =
+  nav.parts.find((part) => part.pages.some((page) => page.pageSlug === current))?.index ?? 0;
+---
+
+<div class="sidebar-edition">
+  <div>
+    <span class="label">// REFERENCE</span>
+    <span class="name">Complete library</span>
+  </div>
+  <span class="count">{nav.parts.length} PARTS</span>
+</div>
+
+<div class="nav-search">
+  <button type="button" data-search-open>
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="11" cy="11" r="7"></circle>
+      <path d="m20 20-3.6-3.6"></path>
+    </svg>
+    Search all books
+  </button>
+</div>
+
+<nav aria-label="Reference chapters">
+  {
+    nav.parts.map((part) => (
+      <details class="nav-group" open={part.index === currentPart}>
+        <summary>
+          <span class="num">{String(part.index).padStart(2, "0")}</span>
+          <span>{shortPart(part.title)}</span>
+          <svg class="chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+            <path d="m9 5 7 7-7 7"></path>
+          </svg>
+        </summary>
+        <div class="pages">
+          {part.index === currentPart ? (
+            part.pages.map((page) => (
+              <a class="nav-link" href={page.href} aria-current={page.pageSlug === current ? "page" : undefined}>
+                {page.title}
+              </a>
+            ))
+          ) : (
+            <a class="nav-link" href={`/reference/index.html#part-${part.index}`}>
+              {part.pages.length} pages →
+            </a>
+          )}
+        </div>
+      </details>
+    ))
+  }
+</nav>
+
+<div class="sidebar-foot">
+  <div>{nav.pageCount} pages · English</div>
+  <div><a href="/books/">All books</a> · <a href="https://generalbots.org">generalbots.org</a></div>
+</div>

@@ -281,6 +281,15 @@ Pix · Boleto · NF-e · NFC-e
 > defined by the tax authorities. Their use here is descriptive of supported
 > file formats and payment methods only.
 
+### 2.8 Feature-comparison references
+
+The feature parity site (`features.generalbots.org`) compares General Bots with
+the strongest product in each category. Competitor names there are used
+nominatively to identify the product being compared; they do not imply
+partnership, sponsorship or endorsement.
+
+Named in the OKR/Goals comparison: **Lattice**, **Betterworks**, **15Five**.
+
 ---
 
 ## 3. How these names are used

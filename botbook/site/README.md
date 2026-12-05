@@ -1,12 +1,14 @@
 # BotBook docs site (Astro)
 
 A custom Astro shell for the General Bots book. It replaces mdBook's page chrome
-with the visual language of `generalbots.org`: graph-paper canvas, Geist
-headlines, mono eyebrows, hairline rules, and the orange accent from
-`DESIGN-SYSTEM.md`.
+with the visual language of **generalbots.org**: the `--id-*` identity tokens from
+`DESIGN-SYSTEM.md` (canvas `#050505`, ink `#ededed`, 1px `#262626` borders,
+Geist / Geist Mono, grayscale accent), the 56px glass header, mono eyebrows,
+hairline rules and the oversized hero card.
 
-**Status:** all four books (Lite, Standard, Ops, Dev) are migrated in English —
-236 pages, 59 parts — before any translation work.
+**Status:** all four books (Lite, Standard, Ops, Dev) are English and live in the
+new shell (236 pages), and the previous book's chapter tree is recovered at its
+original URLs (766 more pages). Pagefind indexes 1,003 pages.
 
 ## Commands
 
@@ -21,77 +23,50 @@ npm run preview  # serve the built site
 
 ## How content is generated
 
-The source of truth stays `botbook/editions/<book>/toc.json`:
+The source of truth stays `botbook/editions/<book>/toc.json` for the four books,
+and `botbook/src/SUMMARY.md` for the recovered reference:
 
 - `scripts/prepare-content.py` writes one Markdown file per page into
-  `src/content/<book>/en/` and a shared nav tree into `src/data/nav.json`.
-- `src/pages/[book]/en/[...slug].astro` renders each page and computes
-  previous/next within its book.
-- Generated content is gitignored. Never edit `src/content/` or `src/data/`;
-  edit the TOC and run `npm run content`.
-
-The English bodies in Standard, Ops and Dev were rebuilt from the legacy
-chapters in a one-time pass: headings, lists, tables and complete code fences
-are kept, each page selects a specific section of its source, and no two pages
-share the same text. `toc.json` is now the source of truth for every page.
+  `src/content/<book>/en/`, a shared nav tree into `src/data/nav.json`, and
+  mirrors `botbook/src/assets` into `public/assets`.
+- `src/pages/[book]/en/[...slug].astro` renders the four editions.
+- `src/pages/[...legacy].astro` renders the recovered book at the original
+  paths (`/01-getting-started/overview.html`, …), rewriting `.md` links to the
+  published `.html` addresses and dropping links to pages the old SUMMARY never
+  published.
+- Generated content is gitignored. Never edit `src/content/`, `src/data/` or
+  `public/assets/`; edit the TOC/SUMMARY and run `npm run content`.
 
 Book names, headlines and landing copy live in `src/lib/books.ts`.
 
 ## URLs
 
-The goal is parity with the current mdBook URLs:
-
 ```text
 /lite/en/00-start-here/what-gb-lite-is.html
-/standard/en/02-talk/chat.html
+/standard/en/04-data/sheet.html
 /ops/en/01-install/cloud-server.html
 /dev/en/01-the-machine/network-contract.html
+/reference/index.html                  # the recovered book
+/01-getting-started/overview.html      # an old address, unchanged
 ```
 
-`astro.config.mjs` sets `build.format: "file"`. Astro emits a landing route as
-`dist/standard/en.html`; `scripts/fix-routes.mjs` moves it to
-`dist/standard/en/index.html` and also creates the `/<book>/` redirect pages
-that point at `/<book>/en/`.
+`astro.config.mjs` sets `build.format: "file"`. `scripts/fix-routes.mjs` moves
+landing routes to `/<path>/index.html` and creates the `/<book>/` redirects.
 
 ## Search
 
 Pagefind indexes only `div.prose-body[data-pagefind-body]`, so the sidebar,
 breadcrumbs and chapter metadata never pollute results. Each result carries the
-book and part labels. The dialog is opened with `Ctrl/Cmd+K`, `/`, or the header
-button, and covers all four books.
+book and part labels. The dialog opens with `Ctrl/Cmd+K`, `/`, or the header
+button.
 
-`pagefind` is pinned to **1.3.0**. The 1.6 prebuilt binary crashes with
-`Illegal instruction` on the Intel Atom x5-Z8350 used for local builds; 1.3.0
-runs on that CPU. CI on newer hardware can move back to the latest release after
-verifying the binary.
-
-## Design references
-
-- `generalbots.org` — grid paper, Geist / Geist Mono, uppercase mono eyebrows,
-  oversized headlines, numbered columns, black CTA, prism accent.
-- `DESIGN-SYSTEM.md` (repo root) — accent `#F28C28`, ink `#2C2C2C`, 4 px spacing,
-  8/12/16 radii, focus ring as `box-shadow: 0 0 0 2px var(--accent-text)`,
-  reduced-motion handling.
-
-Everything is local: fonts and the gear illustration are copied into
-`public/`, with no CDN requests.
-
-## Verification
+## Verify
 
 ```bash
 npm run build
 python3 scripts/verify-site.py
 ```
 
-`verify-site.py` checks the chapter count per book (60/60/60/56), one `<h1>`
-per page, `lang="en"`, every internal link, the Pagefind index, and that no
-placeholder text survived.
-
-## Publishing (not wired yet)
-
-`dist/` is static and can be staged like the current book. Before pointing the
-deploy at it, update the guards that currently assume mdBook output:
-
-- `scripts/deploy_botbook_stage.sh` (`pages >= 780`, `searchindex-*.js`)
-- `scripts/deploy_botbook.py` (root index digest, probe paths)
-- `.github/workflows/ci.yml` (rebuild-and-compare step)
+`verify-site.py` checks 60/60/60/56 edition chapters, the recovered reference
+(≥700 pages), one `h1` per page, `lang=en`, every relative link (resolved
+against the page's own directory) and the Pagefind index.

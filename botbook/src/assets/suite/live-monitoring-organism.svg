@@ -216,7 +216,7 @@
     <!-- Label -->
     <text y="110" text-anchor="middle" fill="#e2e8f0" font-family="system-ui, sans-serif" font-size="16" font-weight="bold">BotServer</text>
     <text y="128" text-anchor="middle" fill="#22c55e" font-family="monospace" font-size="12">● RUNNING</text>
-    <text y="145" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="11">v6.3.1 • Rust</text>
+    <text y="145" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="11">v7.1.2 • Rust</text>
 
     <!-- Heartbeat indicator -->
     <g transform="translate(-40, -100)">

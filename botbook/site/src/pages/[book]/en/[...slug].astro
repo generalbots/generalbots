@@ -6,7 +6,9 @@ import { bookMeta } from "../../../lib/books";
 import { bookNav, neighbours, partNumber, shortPart } from "../../../lib/nav";
 
 export async function getStaticPaths() {
-  const entries = await getCollection("docs");
+  const entries = (await getCollection("docs")).filter(
+    (entry) => entry.data.book !== "legacy",
+  );
   return entries.map((entry) => ({
     params: { book: entry.data.book, slug: entry.data.pageSlug },
     props: { entry },

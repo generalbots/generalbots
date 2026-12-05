@@ -66,16 +66,16 @@ llm-model,../../../../data/llm/DeepSeek-R3-Distill-Qwen-1.5B-Q3_K_M.gguf
 ```csv
 llm-cache,false
 llm-cache-ttl,3600
-llm-cache-semantic,true
-llm-cache-threshold,0.95
+llm-cache-semantic,false
+llm-cache-threshold,0.85
 ```
 
 | Name | Description | Default | Type |
 |------|-------------|---------|------|
 | `llm-cache` | Enable response caching | `false` | Boolean |
 | `llm-cache-ttl` | Cache time-to-live in seconds | `3600` | Number |
-| `llm-cache-semantic` | Use semantic similarity | `true` | Boolean |
-| `llm-cache-threshold` | Similarity threshold for cache hits | `0.95` | Float |
+| `llm-cache-semantic` | Use semantic similarity | `false` | Boolean |
+| `llm-cache-threshold` | Similarity threshold for cache hits | `0.85` | Float |
 
 **Cache Strategy Tips:**
 - Enable for production to reduce API costs
@@ -200,8 +200,8 @@ llm-model,mixtral-8x7b-32768
 ,
 llm-cache,true
 llm-cache-ttl,7200
-llm-cache-semantic,true
-llm-cache-threshold,0.95
+llm-cache-semantic,false
+llm-cache-threshold,0.85
 ,
 episodic-memory-threshold,6
 ,
@@ -286,7 +286,7 @@ Others require restart:
 
 **Cache Not Working**
 - Ensure `llm-cache` is set to `true`
-- Check `llm-cache-threshold` isn't too high (0.95 is usually good)
+- Check `llm-cache-threshold` isn't too high (0.85 is the shipped value)
 - Verify Valkey/Redis is running
 
 ## Quick Model Recommendations

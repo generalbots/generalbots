@@ -2,7 +2,7 @@
 
 ## **OPEN SOURCE ENTERPRISE AI PLATFORM**
 
-General Bots 6.1 delivers enterprise-grade AI capabilities with full data sovereignty. Own your infrastructure, control your data, deploy anywhere.
+General Bots 7.1 delivers enterprise-grade AI capabilities with full data sovereignty. Own your infrastructure, control your data, deploy anywhere.
 
 ---
 

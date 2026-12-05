@@ -4,7 +4,7 @@ import { glob } from "astro/loaders";
 const docs = defineCollection({
   loader: glob({ pattern: "**/*.md", base: "./src/content" }),
   schema: z.object({
-    book: z.enum(["lite", "standard", "ops", "dev"]),
+    book: z.enum(["lite", "standard", "ops", "dev", "legacy"]),
     title: z.string(),
     part: z.string(),
     partIndex: z.number(),

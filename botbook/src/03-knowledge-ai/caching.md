@@ -23,8 +23,8 @@ From `default.gbai/default.gbot/config.csv`:
 ```csv
 llm-cache,false              # Enable/disable LLM response caching
 llm-cache-ttl,3600          # Cache time-to-live in seconds
-llm-cache-semantic,true     # Use semantic similarity for cache matching
-llm-cache-threshold,0.95    # Similarity threshold for cache hits
+llm-cache-semantic,false     # Use semantic similarity for cache matching
+llm-cache-threshold,0.85    # Similarity threshold for cache hits
 ```
 
 ### Configuration Parameters
@@ -33,8 +33,8 @@ llm-cache-threshold,0.95    # Similarity threshold for cache hits
 |-----------|------|---------|-------------|
 | `llm-cache` | boolean | false | Enable/disable LLM response caching |
 | `llm-cache-ttl` | integer | 3600 | Time-to-live for cached entries (in seconds) |
-| `llm-cache-semantic` | boolean | true | Enable semantic similarity matching |
-| `llm-cache-threshold` | float | 0.95 | Similarity threshold for semantic matches (0.0-1.0) |
+| `llm-cache-semantic` | boolean | false | Enable semantic similarity matching |
+| `llm-cache-threshold` | float | 0.85 | Similarity threshold for semantic matches (0.0-1.0) |
 
 ### Embedding Service Configuration
 

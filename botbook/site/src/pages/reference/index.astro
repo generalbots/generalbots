@@ -1,0 +1,34 @@
+---
+import Shell from "../../layouts/Shell.astro";
+import { legacyNav } from "../../lib/nav";
+---
+
+<Shell title="Reference · Complete chapter library" description="The complete chapter library behind the four General Bots books." active="legacy">
+  <main id="main" class="portal-hero" style="padding-bottom:48px">
+    <p class="eyebrow"><b>//</b> COMPLETE REFERENCE</p>
+    <h1 class="hero-headline" style="margin-top:14px">The complete<br /><span class="sweep">chapter library.</span></h1>
+    <p class="hero-lede" style="color:var(--muted)">
+      {legacyNav.pageCount} chapters across {legacyNav.parts.length} parts: the full reference
+      behind the four editions, kept at stable URLs and indexed by the same search.
+    </p>
+
+    <div class="parts-grid" style="margin-top:28px">
+      {
+        legacyNav.parts.map((part) => (
+          <section class="part-card static" id={`part-${part.index}`} style="gap:12px">
+            <span class="n">{String(part.index).padStart(2, "0")} · {part.pages.length} PAGES</span>
+            <span class="t">{part.title.replace(/^Part\s+[IVXLCDM]+\s*[—–-]\s*/i, "")}</span>
+            <span class="p" style="display:flex;flex-direction:column;gap:6px">
+              {part.pages.slice(0, 8).map((page) => (
+                <a href={page.href} style="color:var(--text);text-decoration:none">{page.title} →</a>
+              ))}
+              {part.pages.length > 8 && (
+                <span style="color:var(--muted)">+ {part.pages.length - 8} more in this part</span>
+              )}
+            </span>
+          </section>
+        ))
+      }
+    </div>
+  </main>
+</Shell>

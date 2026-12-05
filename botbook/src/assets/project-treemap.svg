@@ -188,7 +188,7 @@
     <rect x="945" y="360" width="240" height="205" rx="8" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.1)"/>
     <text x="960" y="385" font-family="Arial" font-size="11" font-weight="bold" fill="#fff">Technology Stack</text>
     <text x="960" y="405" font-family="Arial" font-size="8" fill="#888">Language: Rust</text>
-    <text x="960" y="420" font-family="Arial" font-size="8" fill="#888">Web: Actix-Web</text>
+    <text x="960" y="420" font-family="Arial" font-size="8" fill="#888">Web: Axum</text>
     <text x="960" y="435" font-family="Arial" font-size="8" fill="#888">UI: HTMX + Tailwind</text>
     <text x="960" y="450" font-family="Arial" font-size="8" fill="#888">Desktop: Tauri</text>
     <text x="960" y="465" font-family="Arial" font-size="8" fill="#888">DB: PostgreSQL</text>
