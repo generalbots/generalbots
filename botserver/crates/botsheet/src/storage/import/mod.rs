@@ -8,7 +8,7 @@ pub use xlsx::parse_xlsx_to_worksheets;
 
 use crate::types::Spreadsheet;
 use botcore::{ImportSize, WorkClass};
-use botsheet_core::engine::value::CellValue;
+use botsheet_core::types::ImportReport;
 
 use chrono::Utc;
 use std::collections::HashMap;
@@ -104,6 +104,20 @@ pub fn import_spreadsheet_bytes(
     filename: &str,
     owner_id: &str,
 ) -> Result<Spreadsheet, String> {
+    import_spreadsheet_bytes_with_report(bytes, filename, owner_id).map(|(sheet, _)| sheet)
+}
+
+/// Import with the fidelity report of the container format (#3194).
+///
+/// Legacy binary workbooks cannot carry every feature into the model; the typed
+/// [`ImportReport`] says which ones made it and which ones were dropped, so the
+/// caller can surface that instead of discarding it silently. OOXML/ODS/CSV
+/// imports return `None`: they keep their own fidelity guarantees.
+pub fn import_spreadsheet_bytes_with_report(
+    bytes: &[u8],
+    filename: &str,
+    owner_id: &str,
+) -> Result<(Spreadsheet, Option<ImportReport>), String> {
     // #2530 — shared pure budget gate, applied before any parser builds its
     // in-memory workbook/grid. The row dimension is re-checked by the
     // streaming pre-scan in `xlsx.rs` and by the CSV parser once known.
@@ -118,10 +132,16 @@ pub fn import_spreadsheet_bytes(
     let ext = filename.rsplit('.').next().unwrap_or("").to_lowercase();
     let detected = detect_spreadsheet_format(bytes);
 
+    let mut import_report = None;
     let mut worksheets = match detected {
         "xlsx" | "xlsm" => parse_xlsx_to_worksheets(bytes, "xlsx")?,
-        "xls" => super::import_binary::parse_binary_to_worksheets(bytes, "xls")?,
-        "xlsb" => super::import_binary::parse_binary_to_worksheets(bytes, "xlsb")?,
+        "xls" | "xlsb" => {
+            let import = super::import_binary::parse_binary_with_report(bytes, detected)
+                .map_err(|error| error.message())?;
+            log::info!("binary import: {}", import.report.summary());
+            import_report = Some(import.report);
+            import.worksheets
+        }
         "ods" => odf::parse_ods_to_worksheets(bytes)?,
         "csv" => parse_csv_to_worksheets(bytes, b',', "Sheet1")?,
         "tsv" => parse_csv_to_worksheets(bytes, b'\t', "Sheet1")?,
@@ -156,26 +176,29 @@ pub fn import_spreadsheet_bytes(
         log::info!("import refreshed {refreshed} chart series");
     }
 
-    Ok(Spreadsheet {
-        id: Uuid::new_v4().to_string(),
-        name,
-        owner_id: owner_id.to_string(),
-        worksheets,
-        created_at: Utc::now(),
-        updated_at: Utc::now(),
-        named_ranges: None,
-        external_links: super::xlsx_external_links::extract_external_links(bytes),
-        source_bucket: None,
-        source_path: None,
-        // #2043 — retain the uploaded package so a later save patches the
-        // original (charts, comments, conditional formats, images survive)
-        // instead of rebuilding the workbook from the model. `csv`/`tsv` are
-        // plain text with no package to patch.
-        source_bytes: if super::xlsx_source::retains_snapshot(detected) {
-            Some(bytes.to_vec())
-        } else {
-            None
+    Ok((
+        Spreadsheet {
+            id: Uuid::new_v4().to_string(),
+            name,
+            owner_id: owner_id.to_string(),
+            worksheets,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            named_ranges: None,
+            external_links: super::xlsx_external_links::extract_external_links(bytes),
+            source_bucket: None,
+            source_path: None,
+            // #2043 — retain the uploaded package so a later save patches the
+            // original (charts, comments, conditional formats, images survive)
+            // instead of rebuilding the workbook from the model. `csv`/`tsv` are
+            // plain text with no package to patch.
+            source_bytes: if super::xlsx_source::retains_snapshot(detected) {
+                Some(bytes.to_vec())
+            } else {
+                None
+            },
+            acl: HashMap::new(),
         },
-        acl: HashMap::new(),
-    })
+        import_report,
+    ))
 }

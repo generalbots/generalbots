@@ -201,8 +201,8 @@ fn repeats_and_capacity_are_bounded() {
 #[test]
 fn refuses_a_package_with_too_many_entries() {
     let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    let options = zip::write::FileOptions::<()>::default()
-        .compression_method(zip::CompressionMethod::Stored);
+    let options =
+        zip::write::FileOptions::<()>::default().compression_method(zip::CompressionMethod::Stored);
     for index in 0..=MAX_ODS_ENTRIES {
         assert!(
             writer.start_file(format!("f{index}"), options).is_ok(),
@@ -222,8 +222,10 @@ fn patch_cd_uncompressed_size(archive: &mut [u8], entry_name: &str, declared_siz
     let mut offset = 0usize;
     while offset + 46 <= archive.len() {
         if archive[offset..offset + 4] == [0x50, 0x4b, 0x01, 0x02] {
-            let name_len = u16::from_le_bytes([archive[offset + 28], archive[offset + 29]]) as usize;
-            let extra_len = u16::from_le_bytes([archive[offset + 30], archive[offset + 31]]) as usize;
+            let name_len =
+                u16::from_le_bytes([archive[offset + 28], archive[offset + 29]]) as usize;
+            let extra_len =
+                u16::from_le_bytes([archive[offset + 30], archive[offset + 31]]) as usize;
             let comment_len =
                 u16::from_le_bytes([archive[offset + 32], archive[offset + 33]]) as usize;
             let name_start = offset + 46;
@@ -266,7 +268,10 @@ fn refuses_a_content_xml_exceeding_the_size_limit() {
         (MAX_CONTENT_XML_BYTES + 1) as u32
     ));
     let error = parse_ods_to_worksheets(&bytes).expect_err("content.xml cap must be refused");
-    assert!(error.contains("content.xml exceeds the size limit"), "{error}");
+    assert!(
+        error.contains("content.xml exceeds the size limit"),
+        "{error}"
+    );
 }
 
 #[test]

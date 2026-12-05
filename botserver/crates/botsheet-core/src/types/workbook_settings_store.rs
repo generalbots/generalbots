@@ -69,7 +69,10 @@ mod tests {
         };
         set_workbook_settings(id, custom);
         assert_eq!(workbook_settings(id), custom);
-        assert_eq!(workbook_settings("another-sheet"), WorkbookSettings::default());
+        assert_eq!(
+            workbook_settings("another-sheet"),
+            WorkbookSettings::default()
+        );
         forget_workbook_settings(id);
         assert_eq!(workbook_settings(id), WorkbookSettings::default());
     }

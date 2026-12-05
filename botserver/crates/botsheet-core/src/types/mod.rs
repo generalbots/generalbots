@@ -3,6 +3,7 @@ pub mod core;
 pub mod enterprise_policy;
 pub mod enterprise_policy_rules;
 pub mod enterprise_policy_store;
+pub mod import_report;
 pub mod media;
 pub mod print_setup;
 pub mod requests;
@@ -25,6 +26,7 @@ pub use enterprise_policy_store::{
     policy_from_workbook_bytes, policy_from_workbook_json, set_enterprise_policy,
     update_enterprise_policy,
 };
+pub use import_report::{DropReason, DroppedFeature, ImportFeature, ImportReport, KeptFeature};
 pub use media::SheetImage;
 pub use print_setup::{PrintSetup, PrintTitles};
 pub use requests::*;

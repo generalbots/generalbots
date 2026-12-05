@@ -1,144 +1,272 @@
-//! Legacy binary workbook import (`.xls` BIFF8 / `.xlsb`) via calamine (E9).
+//! Legacy binary workbook import (`.xls` BIFF8 / `.xlsb` BIFF12).
 //!
-//! calamine reads cell values and formulas but not styles, merges, charts or
-//! layout, so those features are absent from the model for these formats. The
-//! loops iterate `used_cells()` — O(used cells), not the bounding box.
+//! `calamine` gives values and formulas for both formats, but no styling, no
+//! merged ranges and no layout. This importer therefore runs two passes: the
+//! reader for cell values/formulas, and a narrow record scanner
+//! ([`biff8`] / [`xlsb_layout`]) for the layout the reader ignores. Whatever the
+//! scan cannot recover is listed in the typed [`ImportReport`] instead of being
+//! dropped silently (#3194).
+//!
+//! Memory stays bounded: the upload is checked against the shared import budget
+//! before anything is parsed, the container stream is length-checked before it
+//! is read whole, and per-sheet cells/merges stop at the same caps the OOXML
+//! importer enforces. Every refusal is a typed [`BinaryImportError`].
 
-use botsheet_core::engine::value::CellValue;
-use std::collections::HashMap;
+mod biff8;
+mod biff8_fields;
+mod biff8_palette;
+mod biff8_sheet;
+mod biff8_style;
+mod calamine_cells;
+mod limits;
+#[cfg(test)]
+mod tests;
+mod xlsb_layout;
+mod xlsb_records;
 
-/// Reads a `.xls` or `.xlsb` workbook into the worksheet model.
-pub fn parse_binary_to_worksheets(
+use botsheet_core::types::{DropReason, ImportFeature, ImportReport, Worksheet};
+use calamine_cells::{apply_layout, base_worksheet, sort_dedup};
+use limits::{BinaryImportError, BinaryLimits};
+
+pub use limits::{MAX_IMPORT_CELLS_PER_SHEET, MAX_MERGES_PER_SHEET};
+
+/// The worksheets of a binary workbook plus the report of what survived.
+#[derive(Debug, Clone)]
+pub struct BinaryImport {
+    pub worksheets: Vec<Worksheet>,
+    pub report: ImportReport,
+}
+
+/// Reads a `.xls`/`.xlsb` workbook with the runtime import limits.
+pub fn parse_binary_with_report(
     bytes: &[u8],
     format: &str,
-) -> Result<Vec<crate::types::Worksheet>, String> {
-    use calamine::{open_workbook_from_rs, Xls, Xlsb};
-    use std::io::Cursor;
-
-    let mut worksheets = Vec::new();
-    let cursor = Cursor::new(bytes);
-
-    if format == "xls" {
-        let mut wb: Xls<_> =
-            open_workbook_from_rs(cursor).map_err(|e| format!("Failed to read .xls: {e}"))?;
-        push_sheets(&mut worksheets, &mut wb);
-    } else {
-        let mut wb: Xlsb<_> =
-            open_workbook_from_rs(cursor).map_err(|e| format!("Failed to read .xlsb: {e}"))?;
-        push_sheets(&mut worksheets, &mut wb);
-    }
-
-    if worksheets.is_empty() {
-        return Err("No worksheets found".to_string());
-    }
-    Ok(worksheets)
+) -> Result<BinaryImport, BinaryImportError> {
+    parse_binary_with_limits(bytes, format, &BinaryLimits::from_environment())
 }
 
-fn push_sheets<R, RS>(worksheets: &mut Vec<crate::types::Worksheet>, wb: &mut R)
-where
-    RS: std::io::Read + std::io::Seek,
-    R: calamine::Reader<RS>,
-{
-    for name in wb.sheet_names() {
-        let mut data: HashMap<String, crate::types::CellData> = HashMap::new();
-        if let Ok(range) = wb.worksheet_range(&name) {
-            for (row, col, cell) in range.used_cells() {
-                let (value, typed) = calamine_cell(cell);
-                data.insert(
-                    format!("{row},{col}"),
-                    crate::types::CellData {
-                        value,
-                        typed,
-                        formula: None,
-                        style: None,
-                        format: None,
-                        note: None,
-                        locked: None,
-                        has_comment: None,
-                        array_formula_id: None,
-                    },
-                );
-            }
-        }
-        // Formulas (E9): calamine returns formula strings without the leading
-        // `=`; merge them onto the values above.
-        if let Ok(formulas) = wb.worksheet_formula(&name) {
-            for (row, col, formula) in formulas.used_cells() {
-                if formula.is_empty() {
-                    continue;
-                }
-                let entry = data
-                    .entry(format!("{row},{col}"))
-                    .or_insert_with(empty_cell);
-                entry.formula = Some(format!("={formula}"));
-            }
-        }
-        worksheets.push(crate::types::Worksheet {
-            name,
-            data,
-            column_widths: None,
-            row_heights: None,
-            frozen_rows: None,
-            frozen_cols: None,
-            merged_cells: None,
-            filters: None,
-            hidden_rows: None,
-            validations: None,
-            conditional_formats: None,
-            charts: None,
-            comments: None,
-            protection: None,
-            array_formulas: None,
-            tables: None,
-            hidden_columns: None,
-            sheet_state: None,
-            hyperlinks: None,
-            print_setup: None,
-            autofilter: None,
-            row_page_breaks: None,
-            column_page_breaks: None,
-            images: None,
-            print_areas: None,
-            rich_text: None,
+/// Reads a `.xls`/`.xlsb` workbook with explicit limits (testable boundary).
+pub fn parse_binary_with_limits(
+    bytes: &[u8],
+    format: &str,
+    limits: &BinaryLimits,
+) -> Result<BinaryImport, BinaryImportError> {
+    let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if !limits.admits_bytes(size) {
+        return Err(BinaryImportError::TooManyBytes {
+            bytes: size,
+            limit: limits.max_bytes,
         });
     }
-}
-
-/// A blank cell for formula-only entries (no cached value).
-fn empty_cell() -> crate::types::CellData {
-    crate::types::CellData {
-        value: None,
-        typed: None,
-        formula: None,
-        style: None,
-        format: None,
-        note: None,
-        locked: None,
-        has_comment: None,
-        array_formula_id: None,
+    match format {
+        "xls" => parse_xls(bytes, limits),
+        "xlsb" => parse_xlsb(bytes, limits),
+        other => Err(BinaryImportError::Unreadable {
+            format: "xls",
+            detail: format!("unsupported binary format '{other}'"),
+        }),
     }
 }
 
-/// Maps a calamine `Data` cell to the model's display string + typed value.
-fn calamine_cell(cell: &calamine::Data) -> (Option<String>, Option<CellValue>) {
-    use calamine::Data;
-    match cell {
-        Data::Int(i) => (Some(i.to_string()), Some(CellValue::Number(*i as f64))),
-        Data::Float(f) => (Some(f.to_string()), Some(CellValue::Number(*f))),
-        Data::String(s) => (Some(s.clone()), Some(CellValue::Text(s.clone()))),
-        Data::Bool(b) => (
-            Some(if *b {
-                "TRUE".to_string()
-            } else {
-                "FALSE".to_string()
-            }),
-            Some(CellValue::Bool(*b)),
-        ),
-        Data::DateTime(dt) => (Some(dt.to_string()), Some(CellValue::Number(dt.as_f64()))),
-        Data::DateTimeIso(s) | Data::DurationIso(s) => {
-            (Some(s.clone()), Some(CellValue::Text(s.clone())))
+/// Backwards-compatible entry point: worksheets only, error as a message.
+pub fn parse_binary_to_worksheets(bytes: &[u8], format: &str) -> Result<Vec<Worksheet>, String> {
+    match parse_binary_with_report(bytes, format) {
+        Ok(import) => {
+            log::info!("binary import: {}", import.report.summary());
+            Ok(import.worksheets)
         }
-        Data::Error(e) => (Some(e.to_string()), Some(CellValue::Error(e.to_string()))),
-        Data::Empty => (None, None),
+        Err(error) => Err(error.message()),
     }
 }
+
+fn parse_xls(bytes: &[u8], limits: &BinaryLimits) -> Result<BinaryImport, BinaryImportError> {
+    use calamine::{Reader, Xls};
+
+    let layout = biff8::read(bytes, limits)?;
+    let mut parsed: Xls<_> =
+        calamine::open_workbook_from_rs(std::io::Cursor::new(bytes)).map_err(|error| {
+            BinaryImportError::Unreadable {
+                format: "xls",
+                detail: format!("{error:?}"),
+            }
+        })?;
+
+    let mut worksheets = Vec::new();
+    let mut report = ImportReport::new("xls");
+    let (mut values, mut formulas) = (0usize, 0usize);
+    let (mut styled, mut formatted) = (0usize, 0usize);
+    let (mut merges, mut widths, mut heights, mut hidden) = (0usize, 0usize, 0usize, 0usize);
+    let (mut frozen, mut protected, mut invisible) = (0usize, 0usize, 0usize);
+    for name in parsed.sheet_names() {
+        let mut worksheet = base_worksheet(&mut parsed, &name, limits, &mut values, &mut formulas)?;
+        if let Some(sheet) = layout.sheets.get(&name) {
+            let counts = apply_layout(&mut worksheet, sheet, &layout.styles);
+            styled += counts.styled;
+            formatted += counts.formatted;
+            merges += sheet.merges.len();
+            widths += sheet.column_widths.len();
+            heights += sheet.row_heights.len();
+            hidden += sheet.hidden_rows.len() + sheet.hidden_columns.len();
+            frozen += usize::from(sheet.frozen_rows.is_some() || sheet.frozen_cols.is_some());
+            protected += usize::from(sheet.protection.is_some());
+            invisible += usize::from(sheet.sheet_state.is_some());
+            worksheet.sheet_state = sheet.sheet_state.clone();
+            worksheet.protection = sheet.protection.clone();
+            worksheet.frozen_rows = sheet.frozen_rows;
+            worksheet.frozen_cols = sheet.frozen_cols;
+            if !sheet.merges.is_empty() {
+                worksheet.merged_cells = Some(sheet.merges.clone());
+            }
+            if !sheet.column_widths.is_empty() {
+                worksheet.column_widths = Some(sheet.column_widths.clone());
+            }
+            if !sheet.row_heights.is_empty() {
+                worksheet.row_heights = Some(sheet.row_heights.clone());
+            }
+            if !sheet.hidden_rows.is_empty() {
+                worksheet.hidden_rows = Some(sort_dedup(&sheet.hidden_rows));
+            }
+            if !sheet.hidden_columns.is_empty() {
+                worksheet.hidden_columns = Some(sort_dedup(&sheet.hidden_columns));
+            }
+        }
+        worksheets.push(worksheet);
+    }
+    if worksheets.is_empty() {
+        return Err(BinaryImportError::Unreadable {
+            format: "xls",
+            detail: "no worksheets found".to_string(),
+        });
+    }
+    if layout.charts > 0 {
+        log::info!(
+            "xls import: {} chart substream(s) not modelled",
+            layout.charts
+        );
+    }
+
+    report
+        .keep(ImportFeature::Values, values)
+        .keep(ImportFeature::Formulas, formulas)
+        .keep(ImportFeature::CellStyles, styled)
+        .keep(ImportFeature::NumberFormats, formatted)
+        .keep(ImportFeature::MergedCells, merges)
+        .keep(ImportFeature::ColumnWidths, widths)
+        .keep(ImportFeature::RowHeights, heights)
+        .keep(ImportFeature::HiddenRowsColumns, hidden)
+        .keep(ImportFeature::FrozenPanes, frozen)
+        .keep(ImportFeature::SheetNames, worksheets.len())
+        .keep(ImportFeature::SheetVisibility, invisible)
+        .keep(ImportFeature::Protection, protected);
+    for (feature, reason) in DROPPED_BIFF8 {
+        report.drop_feature(feature, reason);
+    }
+    Ok(BinaryImport { worksheets, report })
+}
+
+fn parse_xlsb(bytes: &[u8], limits: &BinaryLimits) -> Result<BinaryImport, BinaryImportError> {
+    use calamine::{Reader, Xlsb};
+
+    let layout = xlsb_layout::read(bytes, limits)?;
+    let mut parsed: Xlsb<_> = calamine::open_workbook_from_rs(std::io::Cursor::new(bytes))
+        .map_err(|error| BinaryImportError::Unreadable {
+            format: "xlsb",
+            detail: format!("{error:?}"),
+        })?;
+
+    // `calamine` does expose sheet visibility for `.xlsb`, so the model keeps it
+    // even though the record scanner is not needed for it.
+    let visibility: Vec<Option<String>> = parsed
+        .sheets_metadata()
+        .iter()
+        .map(|sheet| match sheet.visible {
+            calamine::SheetVisible::Hidden => Some("hidden".to_string()),
+            calamine::SheetVisible::VeryHidden => Some("veryHidden".to_string()),
+            _ => None,
+        })
+        .collect();
+
+    let mut worksheets = Vec::new();
+    let mut report = ImportReport::new("xlsb");
+    let (mut values, mut formulas, mut merges, mut formatted) = (0usize, 0usize, 0usize, 0usize);
+    let mut invisible = 0usize;
+    for (index, name) in parsed.sheet_names().into_iter().enumerate() {
+        let mut worksheet = base_worksheet(&mut parsed, &name, limits, &mut values, &mut formulas)?;
+        worksheet.sheet_state = visibility.get(index).cloned().flatten();
+        invisible += usize::from(worksheet.sheet_state.is_some());
+        if let Some(part) = layout.sheets.get(&name) {
+            merges += part.merges.len();
+            if !part.merges.is_empty() {
+                worksheet.merged_cells = Some(part.merges.clone());
+            }
+            for &(row, col) in part.cell_formats.keys() {
+                if let Some(code) = layout.format_code(&name, row, col) {
+                    worksheet
+                        .data
+                        .entry(format!("{row},{col}"))
+                        .or_default()
+                        .format = Some(code);
+                    formatted += 1;
+                }
+            }
+        }
+        worksheets.push(worksheet);
+    }
+    if worksheets.is_empty() {
+        return Err(BinaryImportError::Unreadable {
+            format: "xlsb",
+            detail: "no worksheets found".to_string(),
+        });
+    }
+
+    report
+        .keep(ImportFeature::Values, values)
+        .keep(ImportFeature::Formulas, formulas)
+        .keep(ImportFeature::MergedCells, merges)
+        .keep(ImportFeature::NumberFormats, formatted)
+        .keep(ImportFeature::SheetNames, worksheets.len())
+        .keep(ImportFeature::SheetVisibility, invisible);
+    for (feature, reason) in DROPPED_XLSB {
+        report.drop_feature(feature, reason);
+    }
+    Ok(BinaryImport { worksheets, report })
+}
+
+/// Features a BIFF8 import does not carry: the format has them, the model has
+/// no place for them yet.
+const DROPPED_BIFF8: [(ImportFeature, DropReason); 13] = [
+    (ImportFeature::Charts, DropReason::NotModelled),
+    (ImportFeature::Images, DropReason::NotModelled),
+    (ImportFeature::Comments, DropReason::NotModelled),
+    (ImportFeature::Hyperlinks, DropReason::NotModelled),
+    (ImportFeature::RichText, DropReason::NotModelled),
+    (ImportFeature::ConditionalFormats, DropReason::NotModelled),
+    (ImportFeature::DataValidations, DropReason::NotModelled),
+    (ImportFeature::Tables, DropReason::NotInFormat),
+    (ImportFeature::PrintSetup, DropReason::NotModelled),
+    (ImportFeature::ArrayFormulas, DropReason::NotModelled),
+    (ImportFeature::ExternalLinks, DropReason::NotModelled),
+    (ImportFeature::NamedRanges, DropReason::NotModelled),
+    (ImportFeature::PivotTables, DropReason::NotModelled),
+];
+
+/// Features a BIFF12 import does not carry. `calamine` exposes no style, width,
+/// height or pane table for `.xlsb`, so those are absent *by format reader*,
+/// not merely unmodelled.
+const DROPPED_XLSB: [(ImportFeature, DropReason); 15] = [
+    (ImportFeature::CellStyles, DropReason::NotInFormat),
+    (ImportFeature::ColumnWidths, DropReason::NotInFormat),
+    (ImportFeature::RowHeights, DropReason::NotInFormat),
+    (ImportFeature::FrozenPanes, DropReason::NotInFormat),
+    (ImportFeature::HiddenRowsColumns, DropReason::NotInFormat),
+    (ImportFeature::Charts, DropReason::NotModelled),
+    (ImportFeature::Images, DropReason::NotModelled),
+    (ImportFeature::Comments, DropReason::NotModelled),
+    (ImportFeature::Hyperlinks, DropReason::NotModelled),
+    (ImportFeature::RichText, DropReason::NotModelled),
+    (ImportFeature::ConditionalFormats, DropReason::NotModelled),
+    (ImportFeature::DataValidations, DropReason::NotModelled),
+    (ImportFeature::PrintSetup, DropReason::NotModelled),
+    (ImportFeature::ArrayFormulas, DropReason::NotModelled),
+    (ImportFeature::PivotTables, DropReason::NotModelled),
+];

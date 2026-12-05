@@ -3555,6 +3555,7 @@ dependencies = [
  "botsheet-core",
  "botuifragments",
  "calamine",
+ "cfb",
  "chrono",
  "futures-util",
  "hex",

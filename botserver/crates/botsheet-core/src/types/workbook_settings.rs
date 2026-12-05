@@ -84,11 +84,11 @@ impl FormulaLocale {
         if matches!(
             self,
             FormulaLocale::PtBr
-            | FormulaLocale::Es
-            | FormulaLocale::Fr
-            | FormulaLocale::De
-            | FormulaLocale::It
-            | FormulaLocale::Ru
+                | FormulaLocale::Es
+                | FormulaLocale::Fr
+                | FormulaLocale::De
+                | FormulaLocale::It
+                | FormulaLocale::Ru
         ) {
             ','
         } else {
@@ -333,7 +333,10 @@ mod tests {
             "locale",
             "separators",
         ] {
-            assert!(json.contains(&format!("\"{key}\"")), "missing {key}: {json}");
+            assert!(
+                json.contains(&format!("\"{key}\"")),
+                "missing {key}: {json}"
+            );
         }
         assert!(json.contains("\"maxIterations\""));
         assert!(json.contains("\"tolerance\""));
@@ -388,16 +391,14 @@ mod tests {
             },
             ..WorkbookSettings::default()
         };
-        let embedded = match embed_settings_in_workbook_json(
-            r#"{"id":"s1","name":"Book"}"#,
-            &settings,
-        ) {
-            Ok(json) => json,
-            Err(e) => {
-                log::warn!("embedding workbook settings failed: {e}");
-                String::new()
-            }
-        };
+        let embedded =
+            match embed_settings_in_workbook_json(r#"{"id":"s1","name":"Book"}"#, &settings) {
+                Ok(json) => json,
+                Err(e) => {
+                    log::warn!("embedding workbook settings failed: {e}");
+                    String::new()
+                }
+            };
         let restored = settings_from_workbook_json(&embedded);
         assert_eq!(restored, settings);
         assert_eq!(restored.date_system.as_str(), "1904");
@@ -408,7 +409,10 @@ mod tests {
     fn legacy_workbook_json_gets_defaults() {
         let settings = settings_from_workbook_json(r#"{"id":"old"}"#);
         assert_eq!(settings, WorkbookSettings::default());
-        assert_eq!(settings_from_workbook_json("not json"), WorkbookSettings::default());
+        assert_eq!(
+            settings_from_workbook_json("not json"),
+            WorkbookSettings::default()
+        );
     }
 
     #[test]

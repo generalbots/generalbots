@@ -31,10 +31,16 @@ fn the_canonical_document_is_deterministic_and_key_sorted() {
 fn a_rule_change_changes_the_digest() {
     let base = watermarked("CONFIDENTIAL");
     let other = watermarked("RESTRICTED");
-    assert_ne!(digest(&canonical_rules(&base)), digest(&canonical_rules(&other)));
+    assert_ne!(
+        digest(&canonical_rules(&base)),
+        digest(&canonical_rules(&other))
+    );
     let mut level = base.clone();
     level.classification.level = ClassificationLevel::Restricted;
-    assert_ne!(digest(&canonical_rules(&base)), digest(&canonical_rules(&level)));
+    assert_ne!(
+        digest(&canonical_rules(&base)),
+        digest(&canonical_rules(&level))
+    );
 }
 
 #[test]
@@ -86,8 +92,7 @@ fn the_record_round_trips_through_json() {
     let policy = watermarked("CONFIDENTIAL");
     let snapshot = create(&policy, "Alice", Utc::now(), None);
     let encoded = serde_json::to_string(&snapshot).expect("snapshot serializes");
-    let decoded: WorkbookSnapshot =
-        serde_json::from_str(&encoded).expect("snapshot deserializes");
+    let decoded: WorkbookSnapshot = serde_json::from_str(&encoded).expect("snapshot deserializes");
     assert_eq!(decoded, snapshot);
     assert!(encoded.contains("\"createdBy\":\"Alice\""));
 }

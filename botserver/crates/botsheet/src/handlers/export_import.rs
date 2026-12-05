@@ -4,7 +4,7 @@ use crate::auth::{resolve_user_id, SheetUser};
 use crate::export::export_to_pdf_data_with;
 use crate::handlers::admission::{admit, sheet_payload_bytes};
 use crate::state::{save_sheet_to_drive, SheetState};
-use crate::storage::import::import_spreadsheet_bytes;
+use crate::storage::import::import_spreadsheet_bytes_with_report;
 use crate::types::ExportRequest;
 use axum::{
     extract::{Extension, State},
@@ -364,13 +364,17 @@ pub async fn handle_import_sheet(
         &upload_policy::HostileFilePolicy::default(),
     )?;
 
-    let mut sheet =
-        import_spreadsheet_bytes(effective, &upload.filename, &user_id).map_err(|e| {
-            (
-                StatusCode::BAD_REQUEST,
-                Json(serde_json::json!({ "error": e })),
-            )
-        })?;
+    // #3194 — a legacy binary import also returns the typed report of what it
+    // kept and what it dropped; the response carries it as `import_report`.
+    let (mut sheet, import_report) =
+        import_spreadsheet_bytes_with_report(effective, &upload.filename, &user_id).map_err(
+            |e| {
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": e })),
+                )
+            },
+        )?;
 
     sheet.owner_id = user_id.clone();
 
@@ -383,7 +387,7 @@ pub async fn handle_import_sheet(
         ));
     }
 
-    crate::import_notice::with_notices(sheet, notices)
+    crate::import_notice::with_notices_and_report(sheet, notices, import_report)
 }
 
 #[cfg(test)]
