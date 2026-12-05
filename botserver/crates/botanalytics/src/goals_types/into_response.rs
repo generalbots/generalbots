@@ -52,6 +52,56 @@ pub(crate) fn lifecycle_refusal(
     Some((status, body))
 }
 
+/// The machine-readable refusal of the period registry (#3250).
+///
+/// A field-level refusal names the field and a code, never server prose; an
+/// overlap/immutability/not-found refusal carries the key it is about.
+pub(crate) fn period_refusal(
+    error: &GoalsError,
+) -> Option<(axum::http::StatusCode, serde_json::Value)> {
+    use axum::http::StatusCode;
+    let (status, code, extra) = match error {
+        GoalsError::InvalidPeriod { code, field } => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "invalid_period",
+            serde_json::json!({ "reason": code, "field": field }),
+        ),
+        GoalsError::PeriodOverlap { key } => (
+            StatusCode::CONFLICT,
+            "period_overlap",
+            serde_json::json!({ "key": key }),
+        ),
+        GoalsError::PeriodKeyImmutable { key } => (
+            StatusCode::CONFLICT,
+            "period_key_immutable",
+            serde_json::json!({ "key": key }),
+        ),
+        GoalsError::PeriodNotFound { key } => (
+            StatusCode::NOT_FOUND,
+            "period_not_found",
+            serde_json::json!({ "key": key }),
+        ),
+        GoalsError::PeriodExists { key } => (
+            StatusCode::CONFLICT,
+            "period_exists",
+            serde_json::json!({ "key": key }),
+        ),
+        GoalsError::RollRefused { code } => (
+            StatusCode::CONFLICT,
+            "period_roll_refused",
+            serde_json::json!({ "reason": code }),
+        ),
+        _ => return None,
+    };
+    let mut body = serde_json::json!({ "error": code, "code": code });
+    if let (Some(target), Some(source)) = (body.as_object_mut(), extra.as_object()) {
+        for (name, value) in source {
+            target.insert(name.clone(), value.clone());
+        }
+    }
+    Some((status, body))
+}
+
 impl axum::response::IntoResponse for GoalsError {
     fn into_response(self) -> axum::response::Response {
         // #3248 — an illegal status transition is a machine-readable refusal:
@@ -72,6 +122,11 @@ impl axum::response::IntoResponse for GoalsError {
         // explain the refusal, so the UI can localize without the server
         // shipping prose. All are sanitized: no driver/DB text escapes.
         if let Some((status, body)) = lifecycle_refusal(&self) {
+            return (status, axum::Json(body)).into_response();
+        }
+        // #3250 — period refusals are machine codes with the offending field or
+        // key, so the period editor can point at the exact input.
+        if let Some((status, body)) = period_refusal(&self) {
             return (status, axum::Json(body)).into_response();
         }
         // #3251 — a refused level or alignment edge is a machine code plus the
@@ -121,6 +176,31 @@ impl axum::response::IntoResponse for GoalsError {
             Self::IllegalHierarchy { .. } => (
                 axum::http::StatusCode::UNPROCESSABLE_ENTITY,
                 "illegal_hierarchy".to_string(),
+            ),
+            // Handled by `period_refusal` above; kept exhaustive.
+            Self::InvalidPeriod { .. } => (
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid_period".to_string(),
+            ),
+            Self::PeriodOverlap { .. } => (
+                axum::http::StatusCode::CONFLICT,
+                "period_overlap".to_string(),
+            ),
+            Self::PeriodKeyImmutable { .. } => (
+                axum::http::StatusCode::CONFLICT,
+                "period_key_immutable".to_string(),
+            ),
+            Self::PeriodNotFound { .. } => (
+                axum::http::StatusCode::NOT_FOUND,
+                "period_not_found".to_string(),
+            ),
+            Self::PeriodExists { .. } => (
+                axum::http::StatusCode::CONFLICT,
+                "period_exists".to_string(),
+            ),
+            Self::RollRefused { .. } => (
+                axum::http::StatusCode::CONFLICT,
+                "period_roll_refused".to_string(),
             ),
         };
         (status, axum::Json(serde_json::json!({ "error": message }))).into_response()

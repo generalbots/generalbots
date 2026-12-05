@@ -1,3 +1,4 @@
+use super::period_resolve::PeriodResolver;
 use super::*;
 use crate::schema::users;
 use std::collections::HashMap;
@@ -37,6 +38,18 @@ pub async fn list_objectives(
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
 
+        // #3250 — a filter of `current` (or a registered key) resolves through
+        // the same resolver the dashboard and the export use, so every surface
+        // agrees on which period today is in.
+        let period_filter = match query.period.as_deref() {
+            Some(period) => {
+                let resolver =
+                    PeriodResolver::load(&mut conn, org_id, branch_id, Utc::now())?;
+                Some(resolver.resolve_key(period).unwrap_or_else(|| period.to_string()))
+            }
+            None => None,
+        };
+
         let mut db_query = okr_objectives::table
             .filter(okr_objectives::org_id.eq(org_id))
             .filter(okr_objectives::branch_id.eq(branch_id))
@@ -53,7 +66,7 @@ pub async fn list_objectives(
         if let Some(status) = query.status {
             db_query = db_query.filter(okr_objectives::status.eq(status));
         }
-        if let Some(period) = query.period {
+        if let Some(period) = period_filter {
             // #2032 — the sidebar speaks `q2-2026` while older rows stored a
             // bare `Q2`. Match the canonical form first and fall back to the
             // legacy spelling so neither a new row nor an old one disappears

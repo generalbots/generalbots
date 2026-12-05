@@ -354,6 +354,33 @@ pub enum GoalsError {
     /// whole workspace) and is answered as the typed `export_forbidden` code.
     #[error("Export forbidden for scope: {scope}")]
     ExportForbidden { scope: String },
+    /// #3250 — a custom period field the contract refuses. `code` is a machine
+    /// label (`key_required`, `key_charset`, `label_required`, `range_inverted`,
+    /// `timezone_invalid`, `rule_invalid`, `dates_not_allowed_on_rolling`) and
+    /// `field` names the offending payload field, so the client can render a
+    /// field-level error without parsing prose. Answered as a typed 422.
+    #[error("Invalid period field {field}: {code}")]
+    InvalidPeriod {
+        code: &'static str,
+        field: &'static str,
+    },
+    /// #3250 — the new range covers an existing period of the same workspace.
+    /// Typed 409 carrying the blocking key.
+    #[error("Period overlaps existing period {key}")]
+    PeriodOverlap { key: String },
+    /// #3250 — `key` identifies a period forever; a rename is refused.
+    #[error("Period key is immutable: {key}")]
+    PeriodKeyImmutable { key: String },
+    /// #3250 — no registered period carries this key.
+    #[error("Period not found: {key}")]
+    PeriodNotFound { key: String },
+    /// #3250 — a period with this key already exists in the workspace.
+    #[error("Period already exists: {key}")]
+    PeriodExists { key: String },
+    /// #3250 — the rollover itself was refused (for example rolling a rolling
+    /// window, whose bucket is time-derived and must not be copied).
+    #[error("Period roll refused: {code}")]
+    RollRefused { code: &'static str },
     #[error("Database error: {0}")]
     Database(String),
 }
@@ -373,12 +400,14 @@ pub(crate) mod into_response;
 mod krstatus;
 mod metric_type;
 mod objective;
+mod period;
 mod record_to_objective;
 mod requests;
 mod to_str;
 
 pub use hierarchy_level::*;
 pub use objective::*;
+pub use period::*;
 pub use requests::*;
 pub(crate) use record_to_objective::*;
 

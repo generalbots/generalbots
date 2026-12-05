@@ -19,6 +19,7 @@ use super::export_types::{
     GOALS_EXPORT_SCHEMA_VERSION,
 };
 use super::import_parse::normalise_period;
+use super::period_resolve::PeriodResolver;
 use super::*;
 use axum::http::{header, HeaderMap, HeaderValue};
 use axum::response::IntoResponse;
@@ -242,12 +243,12 @@ pub async fn export_goals(
     let format = ExportFormat::from_query(query.format.as_deref())?;
     let scope_kind = ExportScope::from_query(query.scope.as_deref(), user.is_admin())?;
     let include_archived = query.include_archived.unwrap_or(false);
-    let period = query
+    let requested_period = query
         .period
         .as_deref()
         .map(str::trim)
         .filter(|period| !period.is_empty())
-        .map(|period| normalise_period(period).unwrap_or_else(|_| period.to_string()));
+        .map(str::to_string);
 
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
@@ -259,6 +260,19 @@ pub async fn export_goals(
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
+        // #3250 — `current` (and any registered key) resolves through the same
+        // resolver the list and the dashboard use before the row gate runs.
+        let period = match requested_period.as_deref() {
+            Some(raw) => {
+                let resolver = PeriodResolver::load(&mut conn, org_id, branch_id, Utc::now())?;
+                Some(
+                    resolver
+                        .resolve_key(raw)
+                        .unwrap_or_else(|| normalise_period(raw).unwrap_or_else(|_| raw.to_string())),
+                )
+            }
+            None => None,
+        };
         let export_scope = ExportScopeInfo {
             org_id,
             branch_id,

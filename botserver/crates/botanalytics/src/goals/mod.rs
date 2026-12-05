@@ -223,6 +223,15 @@ mod metric_source_handlers;
 mod metric_source_run;
 mod metric_source_store;
 mod objective_write;
+// #3250 — custom/rolling period registry and the cycle rollover.
+mod period_custom;
+mod period_handlers;
+mod period_resolve;
+mod period_roll;
+mod period_roll_plan;
+mod period_roll_run;
+mod period_rule;
+mod period_store;
 mod run_ledger;
 mod run_ledger_store;
 mod run_policy;
@@ -266,6 +275,12 @@ pub use links::*;
 pub use list_objectives::*;
 pub use metric_source_handlers::*;
 pub use objective_write::*;
+// #3250 — only the HTTP handlers are wire API; the resolver, store and roll
+// plan stay crate-visible.
+pub use period_handlers::{
+    create_period, get_carry, get_period, list_periods, set_carry, update_period,
+};
+pub use period_roll_run::roll_period;
 pub use run_ledger::*;
 pub use run_ledger_store::*;
 pub use run_policy::*;

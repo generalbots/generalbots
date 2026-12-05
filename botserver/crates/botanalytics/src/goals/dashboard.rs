@@ -6,10 +6,12 @@
 //! progress/score or the upcoming check-ins. Its key results are excluded too,
 //! because they are aggregated through the objective that owns them.
 
+use super::period_resolve::PeriodResolver;
 use super::*;
 
 pub async fn get_dashboard(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    Query(query): Query<DashboardQuery>,
 ) -> Result<Json<GoalsDashboard>, GoalsError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
@@ -19,12 +21,21 @@ pub async fn get_dashboard(
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
 
-        let live = || {
-            okr_objectives::table
-                .filter(okr_objectives::org_id.eq(org_id))
-                .filter(okr_objectives::branch_id.eq(branch_id))
-                .filter(okr_objectives::archived_at.is_null())
+        // #3250 — the dashboard reads through the same period resolver as the
+        // list and the export: `?period=current` means the same window here.
+        let period_key = match query
+            .period
+            .as_deref()
+            .map(str::trim)
+            .filter(|period| !period.is_empty())
+        {
+            Some(period) => {
+                let resolver = PeriodResolver::load(&mut conn, org_id, branch_id, Utc::now())?;
+                Some(resolver.resolve_key(period).unwrap_or_else(|| period.to_string()))
+            }
+            None => None,
         };
+        let live = || live_objectives(org_id, branch_id, period_key.as_deref());
 
         let total: i64 = live().count().get_result(&mut conn).unwrap_or(0);
 
@@ -129,4 +140,30 @@ pub async fn get_dashboard(
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
     Ok(Json(result))
+}
+
+/// The live objectives of one workspace, optionally narrowed to one period.
+/// Archived rows never contribute to an aggregate (#3249). The optional period
+/// filter resolves to its canonical key before it gets here (#3250).
+fn live_objectives(
+    org_id: Uuid,
+    branch_id: Uuid,
+    period: Option<&str>,
+) -> okr_objectives::BoxedQuery<'static, diesel::pg::Pg> {
+    let mut query = okr_objectives::table
+        .filter(okr_objectives::org_id.eq(org_id))
+        .filter(okr_objectives::branch_id.eq(branch_id))
+        .filter(okr_objectives::archived_at.is_null())
+        .into_boxed();
+    if let Some(period) = period {
+        query = match legacy_period_alias(period) {
+            Some(legacy) => query.filter(
+                okr_objectives::period
+                    .eq(period.to_string())
+                    .or(okr_objectives::period.eq(legacy)),
+            ),
+            None => query.filter(okr_objectives::period.eq(period.to_string())),
+        };
+    }
+    query
 }

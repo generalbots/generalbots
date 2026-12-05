@@ -135,6 +135,24 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
             axum::routing::put(update_template).delete(delete_template),
         )
         .route("/api/goals/templates/:id/apply", post(apply_template))
+        // #3250 — the period registry: define/edit a custom range, register a
+        // rolling rule, read the carry opt-in and roll a cycle into its next
+        // period (with `dry_run` for the preview and a typed per-objective
+        // report). The key is immutable; a rollover link makes a second roll
+        // idempotent.
+        .route(
+            "/api/goals/periods",
+            get(list_periods).post(create_period),
+        )
+        .route(
+            "/api/goals/periods/:key",
+            get(get_period).put(update_period),
+        )
+        .route(
+            "/api/goals/periods/:key/carry",
+            get(get_carry).put(set_carry),
+        )
+        .route("/api/goals/periods/:key/roll", post(roll_period))
         .route("/api/goals/ai/suggest", post(ai_suggest))
         // #3214 — CSV/JSON import with a dry-run report, idempotent upsert by
         // source key, and an undo token that deletes only what the batch made.
