@@ -193,7 +193,7 @@ Regenerate with `python3 scripts/gen_schema_reference.py`.
 | `okr_activity_log` | `goals` | 13 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
 | `okr_alert_rules` | `goals` | 14 | 6.9.16-goals-alerts | [goals](./schema/goals.md) |
 | `okr_alerts` | `goals` | 19 | 6.9.16-goals-alerts | [goals](./schema/goals.md) |
-| `okr_checkins` | `goals` | 12 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
+| `okr_checkins` | `goals` | 13 | 6.9.17-goal-run-real-work | [goals](./schema/goals.md) |
 | `okr_comments` | `goals` | 11 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
 | `okr_key_results` | `goals` | 19 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |
 | `okr_objectives` | `goals` | 18 | 6.5.23-branch-scope-cleanup | [goals](./schema/goals.md) |

@@ -80,7 +80,7 @@ Indexes: `idx_okr_alerts_branch_state(branch_id, state, created_at DESC)`, `idx_
 
 ### okr_checkins
 
-- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.5.23-branch-scope-cleanup`
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.17-goal-run-real-work`
 - Rust source: `botschema/src/goals.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -95,6 +95,7 @@ Indexes: `idx_okr_alerts_branch_state(branch_id, state, created_at DESC)`, `idx_
 | note | TEXT | yes | — | — | — |
 | confidence | VARCHAR(255) | yes | — | — | — |
 | blockers | TEXT | yes | — | — | — |
+| source | TEXT | no | 'manual' | — | — |
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
 
