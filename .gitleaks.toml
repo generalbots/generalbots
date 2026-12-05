@@ -104,6 +104,19 @@ regexTarget = "match"
 regexes = ['''^(TEST_API_KEY|STRONG_KEY) = "0123456789abcdef"$''']
 
 # ---------------------------------------------------------------------------
+# auth API-key regression test — historical fake literal
+# ---------------------------------------------------------------------------
+# The GHSA-jvq2 regression test briefly used `let key = "0123456789abcdef"` to
+# prove an API key is not a bearer token. HEAD uses an obviously non-secret
+# value, but the old bytes remain in history (commit 342d74728) and the full
+# history scan reports them against `main`. Anchored to the exact assignment so
+# no other key-shaped value in that file is suppressed.
+[[allowlists]]
+description = "auth API-key test: the historical fake literal 0123456789abcdef, replaced in HEAD; it signs nothing."
+regexTarget = "match"
+regexes = ['''^key = "0123456789abcdef"$''']
+
+# ---------------------------------------------------------------------------
 # Placeholders that trip the entropy heuristics
 # ---------------------------------------------------------------------------
 [[allowlists]]
