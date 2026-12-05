@@ -4,12 +4,6 @@
 
 Families with fewer than 8 routes, grouped so the book stays navigable. `Inventory` and `Registered in` mean the same as on the family pages.
 
-## `health`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| POST | `/health` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-
 ## `history`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -59,6 +53,14 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | GET | `/learned` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/learned` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
+## `links`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| DELETE | `/api/links` | registered in src/apps/links/routes.rs | yes | `botserver/src/apps/links/routes.rs` |
+| GET | `/api/links` | registered in src/apps/links/routes.rs | yes | `botserver/src/apps/links/routes.rs` |
+| POST | `/api/links` | registered in src/apps/links/routes.rs | yes | `botserver/src/apps/links/routes.rs` |
 
 ## `llm-tools`
 
@@ -271,11 +273,5 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | DELETE | `/query` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | GET | `/query` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/query` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-
-## `r`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/r/:param` | schema not modeled | no | `botserver/crates/botvibe/src/publish/site.rs` |
 
 [All families](./README.md)

@@ -4,6 +4,12 @@
 
 Families with fewer than 8 routes, grouped so the book stays navigable. `Inventory` and `Registered in` mean the same as on the family pages.
 
+## `r`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/r/:param` | schema not modeled | no | `botserver/crates/botvibe/src/publish/site.rs` |
+
 ## `ready`
 
 | Method | Path | Summary | Inventory | Registered in |

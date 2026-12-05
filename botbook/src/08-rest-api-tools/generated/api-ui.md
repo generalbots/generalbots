@@ -2,7 +2,7 @@
 
 # API / ui
 
-274 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+275 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -154,6 +154,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/goals/objectives/at-risk` | registered in crates/botanalytics/src/goals_ui.rs | yes | `botserver/crates/botanalytics/src/goals_ui.rs` |
 | GET | `/api/ui/goals/objectives/count` | registered in crates/botanalytics/src/goals_ui.rs | yes | `botserver/crates/botanalytics/src/goals_ui.rs` |
 | GET | `/api/ui/goals/progress` | registered in crates/botanalytics/src/goals_ui.rs | yes | `botserver/crates/botanalytics/src/goals_ui.rs` |
+| GET | `/api/ui/links` | registered in src/apps/links/routes.rs | yes | `botserver/src/apps/links/routes.rs` |
 | GET | `/api/ui/pages/:param` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | POST | `/api/ui/pages/:param` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
 | GET | `/api/ui/pages/current/blocks` | registered in crates/botworkspaces/src/lib.rs | yes | `botserver/crates/botworkspaces/src/ui_current.rs` |

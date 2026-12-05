@@ -25,6 +25,59 @@ Part of the [generated database reference](./index.md).
 | created_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
 
+### okr_alert_rules
+
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.16-goals-alerts`
+- Rust source: `botschema/src/goals.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | — | — |
+| bot_id | UUID | no | '00000000-0000-0000-0000-000000000000' | — | — |
+| branch_id | UUID | no | '00000000-0000-0000-0000-000000000000' | — | — |
+| objective_id | UUID | yes | — | — | — |
+| key_result_id | UUID | yes | — | — | — |
+| scope | VARCHAR(20) | no | 'key_result' | — | — |
+| rule_kind | VARCHAR(50) | no | — | — | — |
+| threshold_days | INTEGER | yes | — | — | — |
+| channel | VARCHAR(50) | no | 'in_app' | — | — |
+| enabled | BOOLEAN | no | TRUE | — | — |
+| created_by | UUID | yes | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_okr_alert_rules_branch(branch_id, enabled)`, `uq_okr_alert_rules_scope(branch_id, scope, rule_kind, (COALESCE(objective_id, '00000000-0000-0000-0000-000000000000'::uuid)`
+
+### okr_alerts
+
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.16-goals-alerts`
+- Rust source: `botschema/src/goals.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | — | — |
+| bot_id | UUID | no | '00000000-0000-0000-0000-000000000000' | — | — |
+| branch_id | UUID | no | '00000000-0000-0000-0000-000000000000' | — | — |
+| rule_id | UUID | yes | — | — | — |
+| rule_kind | VARCHAR(50) | no | — | — | — |
+| scope | VARCHAR(20) | no | — | — | — |
+| objective_id | UUID | yes | — | — | — |
+| key_result_id | UUID | yes | — | — | — |
+| owner_id | UUID | yes | — | — | — |
+| severity | VARCHAR(20) | no | 'warning' | — | — |
+| code | VARCHAR(100) | no | — | — | — |
+| state | VARCHAR(20) | no | 'open' | — | — |
+| payload | JSONB | no | '{}'::jsonb | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+| acked_at | TIMESTAMPTZ | yes | — | — | — |
+| acked_by | UUID | yes | — | — | — |
+| resolved_at | TIMESTAMPTZ | yes | — | — | — |
+
+Indexes: `idx_okr_alerts_branch_state(branch_id, state, created_at DESC)`, `idx_okr_alerts_key_result(branch_id, key_result_id, created_at DESC)`, `uq_okr_alerts_live(branch_id, rule_kind, scope, (COALESCE(objective_id, '00000000-0000-0000-0000-000000000000'::uuid)`
+
 ### okr_checkins
 
 - Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.5.23-branch-scope-cleanup`

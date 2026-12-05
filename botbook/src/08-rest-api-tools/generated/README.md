@@ -33,12 +33,12 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **4496**
-- catalog entries: **830**
-- merged routes: **4529**
+- method/path pairs parsed from route literals: **4519**
+- catalog entries: **834**
+- merged routes: **4552**
 - catalog-only (no route literal found): **33**
-- route-only (no catalog summary): **3699**
-- families: **198**
+- route-only (no catalog summary): **3718**
+- families: **199**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
 A catalog-only entry is usually a route mounted inside a nested router;
@@ -93,7 +93,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `files` | 65 | [api-files](./api-files.md) |
 | `fraud` | 26 | [api-fraud](./api-fraud.md) |
 | `git` | 17 | [api-git](./api-git.md) |
-| `goals` | 55 | [api-goals](./api-goals.md) |
+| `goals` | 71 | [api-goals](./api-goals.md) |
 | `groups` | 49 | [api-groups](./api-groups.md) |
 | `handoff` | 15 | [api-handoff](./api-handoff.md) |
 | `hr` | 23 | [api-hr](./api-hr.md) |
@@ -132,7 +132,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `search` | 13 | [api-search](./api-search.md) |
 | `security` | 41 | [api-security](./api-security.md) |
 | `settings` | 59 | [api-settings](./api-settings.md) |
-| `sheet` | 109 | [api-sheet](./api-sheet.md) |
+| `sheet` | 112 | [api-sheet](./api-sheet.md) |
 | `slides` | 73 | [api-slides](./api-slides.md) |
 | `social` | 42 | [api-social](./api-social.md) |
 | `suite` | 226 | [api-suite](./api-suite.md) |
@@ -144,7 +144,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `tickets` | 57 | [api-tickets](./api-tickets.md) |
 | `timeclock` | 17 | [api-timeclock](./api-timeclock.md) |
 | `translation` | 30 | [api-translation](./api-translation.md) |
-| `ui` | 274 | [api-ui](./api-ui.md) |
+| `ui` | 275 | [api-ui](./api-ui.md) |
 | `user` | 59 | [api-user](./api-user.md) |
 | `users` | 59 | [api-users](./api-users.md) |
 | `vibe` | 195 | [api-vibe](./api-vibe.md) |
@@ -152,4 +152,4 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `vision` | 10 | [api-vision](./api-vision.md) |
 | `workspaces` | 22 | [api-workspaces](./api-workspaces.md) |
 | `ws` | 12 | [api-ws](./api-ws.md) |
-| `misc (7 routes or fewer, grouped)` | 278 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |
+| `misc (7 routes or fewer, grouped)` | 281 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |
