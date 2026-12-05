@@ -2,7 +2,7 @@
 
 # API / docs
 
-104 routes in the `docs` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+116 routes in the `docs` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -11,8 +11,20 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | GET | `/api/docs/:param` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | GET | `/api/docs/:param/ast` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| PUT | `/api/docs/:param/ast` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| GET | `/api/docs/:param/collab` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| POST | `/api/docs/:param/collab` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| PUT | `/api/docs/:param/collab` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | GET | `/api/docs/:param/collaborators` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| GET | `/api/docs/:param/model` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| POST | `/api/docs/:param/model` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| PUT | `/api/docs/:param/model` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| GET | `/api/docs/:param/permissions` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| PUT | `/api/docs/:param/permissions` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | GET | `/api/docs/:param/presence` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| GET | `/api/docs/:param/review` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| POST | `/api/docs/:param/review` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
+| PUT | `/api/docs/:param/review` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | GET | `/api/docs/:param/selections` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | GET | `/api/docs/:param/typing` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |
 | GET | `/api/docs/ai` | schema not modeled | no | `botserver/crates/botdocs/src/lib.rs` |

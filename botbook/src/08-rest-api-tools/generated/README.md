@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **4469**
+- method/path pairs parsed from route literals: **4496**
 - catalog entries: **830**
-- merged routes: **4502**
+- merged routes: **4529**
 - catalog-only (no route literal found): **33**
-- route-only (no catalog summary): **3672**
+- route-only (no catalog summary): **3699**
 - families: **198**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
@@ -84,7 +84,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `deployment` | 10 | [api-deployment](./api-deployment.md) |
 | `directory` | 67 | [api-directory](./api-directory.md) |
 | `dns` | 14 | [api-dns](./api-dns.md) |
-| `docs` | 104 | [api-docs](./api-docs.md) |
+| `docs` | 116 | [api-docs](./api-docs.md) |
 | `editor` | 12 | [api-editor](./api-editor.md) |
 | `email` | 74 | [api-email](./api-email.md) |
 | `erp` | 22 | [api-erp](./api-erp.md) |
@@ -93,7 +93,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `files` | 65 | [api-files](./api-files.md) |
 | `fraud` | 26 | [api-fraud](./api-fraud.md) |
 | `git` | 17 | [api-git](./api-git.md) |
-| `goals` | 48 | [api-goals](./api-goals.md) |
+| `goals` | 55 | [api-goals](./api-goals.md) |
 | `groups` | 49 | [api-groups](./api-groups.md) |
 | `handoff` | 15 | [api-handoff](./api-handoff.md) |
 | `hr` | 23 | [api-hr](./api-hr.md) |
@@ -132,7 +132,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `search` | 13 | [api-search](./api-search.md) |
 | `security` | 41 | [api-security](./api-security.md) |
 | `settings` | 59 | [api-settings](./api-settings.md) |
-| `sheet` | 103 | [api-sheet](./api-sheet.md) |
+| `sheet` | 109 | [api-sheet](./api-sheet.md) |
 | `slides` | 73 | [api-slides](./api-slides.md) |
 | `social` | 42 | [api-social](./api-social.md) |
 | `suite` | 226 | [api-suite](./api-suite.md) |
@@ -144,7 +144,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `tickets` | 57 | [api-tickets](./api-tickets.md) |
 | `timeclock` | 17 | [api-timeclock](./api-timeclock.md) |
 | `translation` | 30 | [api-translation](./api-translation.md) |
-| `ui` | 272 | [api-ui](./api-ui.md) |
+| `ui` | 274 | [api-ui](./api-ui.md) |
 | `user` | 59 | [api-user](./api-user.md) |
 | `users` | 59 | [api-users](./api-users.md) |
 | `vibe` | 195 | [api-vibe](./api-vibe.md) |
