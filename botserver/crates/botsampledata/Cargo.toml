@@ -19,6 +19,9 @@ uuid = { workspace = true, features = ["serde", "v4"] }
 botcore = { workspace = true }
 botbasic_core = { workspace = true }
 botlib = { workspace = true }
+# Demo mail rows must store the same sealed envelope as the Mail app
+# (GHSA-c5rc-7x8x-v9hr) — never a reversible credential.
+botemail = { workspace = true }
 
 [lints]
 workspace = true

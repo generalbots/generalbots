@@ -299,6 +299,9 @@ pub(crate) fn token_credentials(username: String, token: String) -> MailboxCrede
 /// Loads the authentication material for an account. Password accounts decrypt
 /// the stored password; OAuth2 accounts reuse a valid access token or refresh
 /// it. Shared by the mailbox sync worker and the SMTP send path.
+///
+/// The first read in the process also re-seals credentials that are still
+/// stored as legacy Base64 (GHSA-c5rc-7x8x-v9hr).
 pub fn resolve_credentials(
     conn: &mut diesel::PgConnection,
     account_id: Uuid,
@@ -311,6 +314,10 @@ pub fn resolve_credentials(
     .bind::<diesel::sql_types::Uuid, _>(account_id)
     .get_result::<AccountAuthRow>(conn)
     .map_err(|e| format!("Email account not found: {e}"))?;
+
+    // GHSA-c5rc-7x8x-v9hr — migrate pre-encryption rows on the first read, so
+    // a database or backup leak cannot keep yielding Base64 credentials.
+    crate::credential_migration::backfill_once(conn);
 
     if account.auth_mode != "oauth2" {
         return Ok(MailboxCredentials {

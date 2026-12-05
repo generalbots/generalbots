@@ -54,10 +54,14 @@ fn cipher() -> Result<Aes256Gcm, String> {
 
 /// Seals a password or OAuth token for storage.
 ///
+/// Public so every writer of `user_email_accounts.password_encrypted` /
+/// `*_token_encrypted` (provisioning, sample-data seeding) produces the same
+/// envelope as the Mail app instead of storing a reversible credential.
+///
 /// An empty value stays empty: OAuth2 accounts created before their first
 /// consent carry no secret, and an empty envelope would only add noise to rows
 /// that are already meaningless.
-pub(crate) fn seal(plaintext: &str) -> Result<String, String> {
+pub fn seal(plaintext: &str) -> Result<String, String> {
     if plaintext.is_empty() {
         return Ok(String::new());
     }
@@ -84,11 +88,19 @@ pub(crate) fn seal(plaintext: &str) -> Result<String, String> {
     ))
 }
 
+/// Whether a stored value still uses the pre-encryption format.
+///
+/// Empty values are not legacy credentials (OAuth2 accounts carry no secret
+/// before their first consent), and a sealed envelope never needs a rewrite.
+pub(crate) fn needs_reseal(value: &str) -> bool {
+    !value.is_empty() && !value.starts_with(ENVELOPE_PREFIX)
+}
+
 /// Opens a stored password or OAuth token.
 ///
 /// Legacy Base64 values are still readable so existing rows keep working; they
-/// are migrated to an envelope by the next write. A tampered or unauthentic
-/// envelope returns an error and never plaintext.
+/// are migrated to an envelope by `credential_migration::migrate_legacy_credentials`.
+/// A tampered or unauthentic envelope returns an error and never plaintext.
 pub(crate) fn open(value: &str) -> Result<String, String> {
     if value.is_empty() {
         return Ok(String::new());
@@ -131,7 +143,7 @@ fn open_legacy(value: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{open, seal, ENVELOPE_PREFIX, NONCE_LEN};
+    use super::{needs_reseal, open, seal, ENVELOPE_PREFIX, NONCE_LEN};
     use base64::{engine::general_purpose, Engine as _};
 
     #[test]
@@ -197,6 +209,17 @@ mod tests {
         assert_eq!(open(&legacy).expect("legacy value"), "old-row-password");
         assert_eq!(open("").expect("empty credential"), "");
         assert_eq!(seal("").expect("seal empty"), "");
+    }
+
+    #[test]
+    fn only_unsealed_non_empty_values_need_a_rewrite() {
+        let sealed = seal("needs-no-rewrite").expect("seal");
+        let legacy = general_purpose::STANDARD.encode("rewrite-me");
+
+        assert!(!needs_reseal(&sealed));
+        assert!(!needs_reseal(""));
+        assert!(needs_reseal(&legacy));
+        assert!(needs_reseal("not-base64"));
     }
 
     #[test]

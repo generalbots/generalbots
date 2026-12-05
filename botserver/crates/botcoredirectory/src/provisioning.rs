@@ -178,6 +178,12 @@ impl UserProvisioningService {
         let imap_port: i32 = std::env::var("MAIL_IMAP_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(993);
         let smtp_port: i32 = std::env::var("MAIL_SMTP_PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(587);
         let password = std::env::var("MAIL_PASS").unwrap_or_else(|_| "oauth".to_string());
+        // SECURITY (GHSA-c5rc-7x8x-v9hr): never store a reversible mailbox
+        // credential. Seal with the same AES-256-GCM envelope the Mail app
+        // writes and reads, so provisioning rows are indistinguishable from
+        // accounts created through the UI.
+        let sealed_password = botemail::secret_box::seal(&password)
+            .map_err(|error| anyhow::anyhow!("Failed to seal the mailbox credential: {error}"))?;
 
         diesel::insert_into(user_email_accounts::table)
             .values((
@@ -188,7 +194,7 @@ impl UserProvisioningService {
                 user_email_accounts::smtp_server.eq(smtp_server),
                 user_email_accounts::smtp_port.eq(smtp_port),
                 user_email_accounts::username.eq(&account.username),
-                user_email_accounts::password_encrypted.eq(password),
+                user_email_accounts::password_encrypted.eq(sealed_password),
                 user_email_accounts::is_active.eq(true),
             ))
             .execute(&mut conn)?;
