@@ -116,7 +116,10 @@ pub async fn list_presence(
                 user_id,
                 state: view.state.as_str().to_string(),
                 last_seen_at: view.last_seen_at,
-                visible: view.visible,
+                // The privacy switch is the caller's own business; another
+                // member cannot tell whether someone chose to appear offline
+                // or simply left.
+                visible: user_id != member.user_id || view.visible,
             })
             .collect(),
     ))
