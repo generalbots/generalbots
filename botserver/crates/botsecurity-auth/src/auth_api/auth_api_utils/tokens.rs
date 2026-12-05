@@ -220,7 +220,7 @@ mod api_key_is_not_a_session_tests {
     #[test]
     fn an_api_key_is_not_a_bearer_token() {
         let config = AuthConfig::default();
-        let key = "0123456789abcdef";
+        let key = "not-a-credential";
         assert!(matches!(
             validate_bearer_token_sync(key, &config),
             Err(AuthError::InvalidToken)
