@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use botlib::traits::{BoxFutureUnit, BoxFutureVecU8, DriveRepository};
 
-use crate::state::DocState;
+use crate::state::{DbPool, DocState};
 use crate::storage_core::{
     cache_document_bytes, get_cached_document_bytes, get_user_docs_path, html_to_paragraphs,
 };
@@ -52,6 +52,9 @@ pub(crate) trait DocxSourceStore: Send + Sync + std::fmt::Debug {
 pub(crate) struct DriveDocxSourceStore {
     drive: Arc<dyn DriveRepository>,
     bucket: String,
+    /// GHSA-7g4m-qrx4-c49j — the package is rewritten in place, so its public
+    /// links must be revoked before the new bytes land.
+    pool: Arc<DbPool>,
 }
 
 impl DriveDocxSourceStore {
@@ -59,6 +62,7 @@ impl DriveDocxSourceStore {
         Self {
             drive: Arc::clone(&state.drive),
             bucket: state.bucket_name.clone(),
+            pool: Arc::clone(&state.pool),
         }
     }
 }
@@ -74,9 +78,14 @@ impl DocxSourceStore for DriveDocxSourceStore {
     fn write(&self, key: &str, bytes: Vec<u8>, content_type: &str) -> BoxFutureUnit {
         let drive = Arc::clone(&self.drive);
         let bucket = self.bucket.clone();
+        let pool = Arc::clone(&self.pool);
         let key = key.to_string();
         let content_type = content_type.to_string();
         Box::pin(async move {
+            // GHSA-7g4m-qrx4-c49j — the package overwrites the key an existing
+            // public link resolves. Fail closed: no revocation, no write.
+            botdrive::drive_handlers::revoke_links_for_pool(&pool, &bucket, &key)
+                .map_err(|e| format!("revoke public links: {e}"))?;
             drive
                 .put_object(&bucket, &key, bytes, Some(&content_type))
                 .await

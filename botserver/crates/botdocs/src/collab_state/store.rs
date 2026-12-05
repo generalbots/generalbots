@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use botlib::traits::DriveRepository;
 
-use crate::state::DocState;
+use crate::state::{DbPool, DocState};
 use crate::storage_core::get_user_docs_path;
 
 use super::model::{CollabKey, CollabRecord};
@@ -63,6 +63,9 @@ pub struct DriveCollabStateStore {
     drive: Arc<dyn DriveRepository>,
     bucket: String,
     branch_id: String,
+    /// GHSA-7g4m-qrx4-c49j — the sidecar is a Drive object, so a rewrite has to
+    /// revoke its public links first. The pool is the one the Docs handlers use.
+    pool: Arc<DbPool>,
 }
 
 impl DriveCollabStateStore {
@@ -73,6 +76,7 @@ impl DriveCollabStateStore {
             drive: Arc::clone(&state.drive),
             bucket: state.bucket_name.clone(),
             branch_id: DocState::tenant_uuid(&state.bucket_name).to_string(),
+            pool: Arc::clone(&state.pool),
         }
     }
 }
@@ -105,8 +109,14 @@ impl CollabStateStore for DriveCollabStateStore {
         }
         let drive = Arc::clone(&self.drive);
         let bucket = self.bucket.clone();
+        let pool = Arc::clone(&self.pool);
         let path = record_path(key);
         Box::pin(async move {
+            // GHSA-7g4m-qrx4-c49j — this rewrite replaces the bytes a public
+            // link would resolve, so the link must go first. Fail closed: a
+            // failed revocation means nothing is written.
+            botdrive::drive_handlers::revoke_links_for_pool(&pool, &bucket, &path)
+                .map_err(|e| format!("revoke public links: {e}"))?;
             drive
                 .put_object(&bucket, &path, bytes, Some("application/json"))
                 .await

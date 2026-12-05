@@ -142,6 +142,28 @@ pub async fn save_presentation_pptx<D: DriveOps>(
         .await
 }
 
+/// Write-back of the imported package next to its source. GHSA-7g4m-qrx4-c49j —
+/// a public Drive link resolves bytes by `(bucket, key)`, never by content, so
+/// the links bound to that key are revoked before it is replaced. Fail closed:
+/// the error is returned and the object is left as it was.
+pub async fn write_source_sibling<D: DriveOps>(
+    drive: &D,
+    pool: &botlib::db_pool::DbPool,
+    bucket: &str,
+    key: &str,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    botdrive::drive_handlers::revoke_links_for_pool(pool, bucket, key)?;
+    drive
+        .put_object(
+            bucket,
+            key,
+            bytes,
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        )
+        .await
+}
+
 /// Returns the preserved original package, or `None` for decks imported before
 /// #2041 (JSON only). A read error is treated as "not preserved" and logged at
 /// debug level: the export falls back to regeneration, which is the old
