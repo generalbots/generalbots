@@ -10,7 +10,10 @@ use super::import_plan_rows::PreparedRow;
 use super::*;
 use std::collections::HashMap;
 
-pub(crate) fn unique_title_ids(rows: &[PreparedRow], existing: &[ObjectiveMatch]) -> HashMap<String, Vec<Uuid>> {
+pub(crate) fn unique_title_ids(
+    rows: &[PreparedRow],
+    existing: &[ObjectiveMatch],
+) -> HashMap<String, Vec<Uuid>> {
     let mut titles: HashMap<String, Vec<Uuid>> = HashMap::new();
     for row in rows.iter().filter(|row| row.errors.is_empty()) {
         titles
@@ -39,15 +42,18 @@ pub(crate) fn resolve_parent(
     title_ids: &HashMap<String, Vec<Uuid>>,
     existing_ids: &[Uuid],
 ) -> Result<Uuid, String> {
+    // #3255 — an export names the parent by the parent's `external_id`, which
+    // is the objective UUID text. Resolve that first, so a UUID-shaped external
+    // id of a row created in this same document still matches.
+    if let Some(id) = external_ids.get(&normalise_key_text(raw)) {
+        return Ok(*id);
+    }
     if let Ok(id) = Uuid::parse_str(raw.trim()) {
         return if existing_ids.contains(&id) {
             Ok(id)
         } else {
             Err(format!("parent objective not found: {raw}"))
         };
-    }
-    if let Some(id) = external_ids.get(&normalise_key_text(raw)) {
-        return Ok(*id);
     }
     if let Some(id) = content_ids.get(&objective_source_key(None, raw, period)) {
         return Ok(*id);

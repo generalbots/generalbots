@@ -8,7 +8,7 @@ use super::run_ledger::{LEDGER_FAILED, LEDGER_INTERRUPTED, LEDGER_SUCCEEDED};
 use super::run_policy::{slot_for, REASON_PROGRAM_FAILED};
 use super::run_state::{RunSlot, RunStore, SlotReport, WorkOutcome};
 use super::run_state_test_support::{
-    lock, real_run, store_with, tick_at, tick, FakeStore, FakeWork,
+    lock, real_run, store_with, tick, tick_at, FakeStore, FakeWork,
 };
 
 const INTERVAL: u64 = 60;
@@ -32,7 +32,11 @@ async fn a_duplicate_slot_writes_one_ledger_row_and_one_checkin() {
         }
     }
     assert_eq!(lock(&store.ledger).len(), 1, "one ledger row per slot");
-    assert_eq!(lock(&store.checkins).len(), 1, "a duplicate writes no check-in");
+    assert_eq!(
+        lock(&store.checkins).len(),
+        1,
+        "a duplicate writes no check-in"
+    );
     assert_eq!(work.calls.load(Ordering::SeqCst), 1, "work ran once");
 }
 
@@ -46,15 +50,25 @@ async fn a_failed_slot_retries_and_the_later_success_writes_the_checkin() {
     let now = Utc::now();
     let first = tick_at(&store, &work, now, false).await;
     let first_outcome = first.outcome().cloned().unwrap_or_default();
-    assert_eq!(first_outcome.status, "running", "a failure below the budget retries");
+    assert_eq!(
+        first_outcome.status, "running",
+        "a failure below the budget retries"
+    );
     assert_eq!(first_outcome.failure_count, Some(1));
-    assert!(lock(&store.checkins).is_empty(), "a failed retry never moves the KR");
+    assert!(
+        lock(&store.checkins).is_empty(),
+        "a failed retry never moves the KR"
+    );
 
     let later = now + chrono::Duration::seconds(INTERVAL as i64 + 1);
     let second = tick_at(&store, &work, later, false).await;
     let second_outcome = second.outcome().cloned().unwrap_or_default();
     assert!(matches!(second, SlotReport::Recorded(_)));
-    assert_eq!(second_outcome.failure_count, Some(0), "a success resets the streak");
+    assert_eq!(
+        second_outcome.failure_count,
+        Some(0),
+        "a success resets the streak"
+    );
     assert_eq!(lock(&store.checkins).len(), 1);
 
     let ledger = lock(&store.ledger);
@@ -123,7 +137,10 @@ async fn the_ledger_survives_a_process_restart() {
         ledger: store.ledger.clone(),
         ..Default::default()
     };
-    let rows = restarted.list_checkpoints("run-1", 50).await.unwrap_or_default();
+    let rows = restarted
+        .list_checkpoints("run-1", 50)
+        .await
+        .unwrap_or_default();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].slot, slot_for(now.timestamp(), INTERVAL));
     assert_eq!(rows[0].outcome, LEDGER_SUCCEEDED);

@@ -63,12 +63,9 @@ pub async fn configure_key_result_source(
     let (org_id, branch_id) = get_bot_context();
     let actor_id = user.user_id;
     let is_admin = user.is_admin();
-    let source = metric_source::normalize_source(
-        request.kind,
-        request.expression,
-        request.refresh_seconds,
-    )
-    .map_err(|error| GoalsError::Validation(error.as_str().to_string()))?;
+    let source =
+        metric_source::normalize_source(request.kind, request.expression, request.refresh_seconds)
+            .map_err(|error| GoalsError::Validation(error.as_str().to_string()))?;
     if source.kind == SourceKind::Sql && !is_admin {
         return Err(GoalsError::Forbidden(
             "source_kind_requires_admin".to_string(),
@@ -89,8 +86,7 @@ pub async fn configure_key_result_source(
                 &source,
             )
         })?;
-        let attempts =
-            load_sync_attempts(&mut conn, org_id, branch_id, key_result_id)?;
+        let attempts = load_sync_attempts(&mut conn, org_id, branch_id, key_result_id)?;
         Ok::<_, GoalsError>(build_state(
             Some(source),
             &metric_source::summarize_sync(&attempts),
@@ -130,8 +126,7 @@ pub async fn clear_key_result_source(
                 &source,
             )
         })?;
-        let attempts =
-            load_sync_attempts(&mut conn, org_id, branch_id, key_result_id)?;
+        let attempts = load_sync_attempts(&mut conn, org_id, branch_id, key_result_id)?;
         Ok::<_, GoalsError>(build_state(
             None,
             &metric_source::summarize_sync(&attempts),
@@ -167,7 +162,12 @@ pub async fn refresh_key_result_source(
     let detail = run_detail(pool, request).await?;
     // #3217 — "Sync now" is a refresh, so it re-evaluates the alerts for the
     // key result (a fresh value can cross or clear a threshold).
-    super::alerts_eval::evaluate_key_result_best_effort(&eval_pool, org_id, branch_id, key_result_id);
+    super::alerts_eval::evaluate_key_result_best_effort(
+        &eval_pool,
+        org_id,
+        branch_id,
+        key_result_id,
+    );
     info!("Refreshed metric source for key result: {key_result_id}");
     Ok(Json(detail))
 }
@@ -203,11 +203,10 @@ pub(crate) fn load_detail(
     )? {
         return Err(GoalsError::NotFound("Key result not found".to_string()));
     }
-    let mut record = load_scoped_key_result(conn, request.org_id, request.branch_id, key_result_id)?;
-    let source =
-        load_metric_source(conn, request.org_id, request.branch_id, key_result_id)?;
-    let mut attempts =
-        load_sync_attempts(conn, request.org_id, request.branch_id, key_result_id)?;
+    let mut record =
+        load_scoped_key_result(conn, request.org_id, request.branch_id, key_result_id)?;
+    let source = load_metric_source(conn, request.org_id, request.branch_id, key_result_id)?;
+    let mut attempts = load_sync_attempts(conn, request.org_id, request.branch_id, key_result_id)?;
 
     if let Some(source) = &source {
         let is_sql = source.kind == SourceKind::Sql;
@@ -220,8 +219,8 @@ pub(crate) fn load_detail(
         // only gates passive detail reads. Without this the button answered
         // with the previous attempt (and its stale failure) until the window
         // elapsed.
-        let refresh_now = request.refresh == RefreshPolicy::Always
-            || refresh_due(&attempts, source, Utc::now());
+        let refresh_now =
+            request.refresh == RefreshPolicy::Always || refresh_due(&attempts, source, Utc::now());
         if is_sql && request.is_admin && refresh_now {
             let result = resolve_source(conn, source);
             let context = ActivityContext::new(
@@ -238,12 +237,7 @@ pub(crate) fn load_detail(
                     record.current_value = decimal;
                 }
             }
-            attempts = load_sync_attempts(
-                conn,
-                request.org_id,
-                request.branch_id,
-                key_result_id,
-            )?;
+            attempts = load_sync_attempts(conn, request.org_id, request.branch_id, key_result_id)?;
         }
     }
 
@@ -260,8 +254,13 @@ pub(crate) fn load_detail(
         current_value,
         Utc::now().date_naive(),
     );
-    let recent_activity =
-        load_recent_activity(conn, request.org_id, request.branch_id, None, Some(key_result_id))?;
+    let recent_activity = load_recent_activity(
+        conn,
+        request.org_id,
+        request.branch_id,
+        None,
+        Some(key_result_id),
+    )?;
 
     Ok(KeyResultDetail {
         entity: record_to_key_result(record),
@@ -302,7 +301,9 @@ fn refresh_due(
     source: &MetricSource,
     now: DateTime<Utc>,
 ) -> bool {
-    let cadence = source.refresh_seconds.max(metric_source::MIN_REFRESH_SECONDS);
+    let cadence = source
+        .refresh_seconds
+        .max(metric_source::MIN_REFRESH_SECONDS);
     match attempts.first() {
         None => true,
         Some(attempt) => now.signed_duration_since(attempt.at).num_seconds() >= cadence,

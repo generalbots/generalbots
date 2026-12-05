@@ -4,7 +4,9 @@
 //! seeded lazily per branch, so a fresh goals install alerts without any
 //! configuration while an admin can still replace every rule through the API.
 
-use super::alerts::{scope_ok, AlertChannel, AlertRuleKind, AlertScope, AlertState, ALERT_RULE_KINDS};
+use super::alerts::{
+    scope_ok, AlertChannel, AlertRuleKind, AlertScope, AlertState, ALERT_RULE_KINDS,
+};
 use super::alerts_types::*;
 use super::*;
 

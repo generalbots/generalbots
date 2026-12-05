@@ -7,29 +7,45 @@
 use super::import_model::{KeyResultMatch, ObjectiveMatch};
 use super::import_parse::{
     key_result_source_key, normalise_key_text, normalise_period, objective_source_key,
+    period_bounds,
 };
-use super::import_types::{ImportKeyResultInput, ImportObjectiveInput};
+use super::import_types::{ImportCheckInInput, ImportKeyResultInput, ImportObjectiveInput};
 use super::*;
 use std::collections::HashMap;
 
-const OBJECTIVE_STATUSES: [&str; 7] = [
+const OBJECTIVE_STATUSES: [&str; 8] = [
     "draft",
     "active",
     "on_track",
     "at_risk",
     "behind",
+    // #3255 — the lifecycle label #3248 derives; an exported objective can
+    // carry it, and it must import without a row error.
+    "off_track",
     "completed",
     "cancelled",
 ];
 const VISIBILITIES: [&str; 3] = ["private", "team", "organization"];
 const METRIC_TYPES: [&str; 4] = ["percentage", "number", "currency", "boolean"];
 const CONFIDENCES: [&str; 3] = ["low", "medium", "high"];
+const KEY_RESULT_STATUSES: [&str; 4] = ["not_started", "in_progress", "at_risk", "completed"];
+const SCORING_TYPES: [&str; 4] = ["linear", "percentage", "inverse", "binary"];
+const CHECK_IN_SOURCES: [&str; 4] = ["manual", "import", "auto", "demo"];
 
 pub(crate) struct PreparedCheckIn {
     pub(crate) new_value: f64,
+    pub(crate) previous_value: Option<f64>,
     pub(crate) note: Option<String>,
     pub(crate) confidence: Option<String>,
     pub(crate) blockers: Option<String>,
+    pub(crate) source: String,
+    pub(crate) created_at: DateTime<Utc>,
+    /// Whether the document carried the instant. A history row without one is
+    /// deduped by value alone on a re-import.
+    pub(crate) created_at_provided: bool,
+    /// Only the legacy single `check_in` advances the key result's current
+    /// value; imported history does not (the field already carries it).
+    pub(crate) advance_current: bool,
 }
 
 pub(crate) struct PreparedKeyResult {
@@ -43,8 +59,10 @@ pub(crate) struct PreparedKeyResult {
     pub(crate) unit: Option<String>,
     pub(crate) weight: f64,
     pub(crate) due_date: Option<NaiveDate>,
+    pub(crate) status: String,
+    pub(crate) scoring_type: String,
     pub(crate) external_id: Option<String>,
-    pub(crate) check_in: Option<PreparedCheckIn>,
+    pub(crate) check_ins: Vec<PreparedCheckIn>,
     pub(crate) existing: Option<KeyResultMatch>,
 }
 
@@ -54,11 +72,15 @@ pub(crate) struct PreparedRow {
     pub(crate) title: String,
     pub(crate) description: Option<String>,
     pub(crate) period: String,
+    pub(crate) period_start: Option<NaiveDate>,
+    pub(crate) period_end: Option<NaiveDate>,
     pub(crate) owner_id: Uuid,
     pub(crate) parent_ref: Option<String>,
     pub(crate) status: String,
     pub(crate) visibility: String,
     pub(crate) weight: f64,
+    pub(crate) score_override: Option<f32>,
+    pub(crate) status_override: Option<String>,
     pub(crate) external_id: Option<String>,
     pub(crate) key_results: Vec<PreparedKeyResult>,
     pub(crate) existing: Option<ObjectiveMatch>,
@@ -93,7 +115,13 @@ fn positive(value: Option<f64>, label: &str, errors: &mut Vec<String>) -> f64 {
     }
 }
 
-fn label(raw: Option<&str>, allowed: &[&str], default: &str, what: &str, errors: &mut Vec<String>) -> String {
+fn label(
+    raw: Option<&str>,
+    allowed: &[&str],
+    default: &str,
+    what: &str,
+    errors: &mut Vec<String>,
+) -> String {
     match raw {
         Some(raw) if !raw.trim().is_empty() => {
             let value = raw.trim().to_ascii_lowercase();
@@ -106,6 +134,79 @@ fn label(raw: Option<&str>, allowed: &[&str], default: &str, what: &str, errors:
         }
         _ => default.to_string(),
     }
+}
+
+/// Like [`label`] but `None` stays `None`: used for an override, where a
+/// default would invent a decision the file did not contain.
+fn optional_label(
+    raw: Option<&str>,
+    allowed: &[&str],
+    what: &str,
+    errors: &mut Vec<String>,
+) -> Option<String> {
+    let raw = raw.map(str::trim).filter(|raw| !raw.is_empty())?;
+    let value = raw.to_ascii_lowercase();
+    if allowed.contains(&value.as_str()) {
+        Some(value)
+    } else {
+        errors.push(format!("unsupported {what} \"{raw}\""));
+        None
+    }
+}
+
+/// A manual 0–1 score override. Anything outside the range is a row error, the
+/// same rule the grade endpoint uses (#3248).
+fn score_override(raw: Option<f64>, errors: &mut Vec<String>) -> Option<f32> {
+    let value = finite(raw, "score_override", errors)?;
+    if (0.0..=1.0).contains(&value) {
+        Some(value as f32)
+    } else {
+        errors.push("score_override must be between 0 and 1".to_string());
+        None
+    }
+}
+
+/// One check-in row of the history. `required_value` distinguishes a history
+/// entry (a missing value is an error) from the legacy single `check_in`
+/// (which has always been optional).
+fn prepared_check_in(
+    input: &ImportCheckInInput,
+    errors: &mut Vec<String>,
+    required_value: bool,
+) -> Option<PreparedCheckIn> {
+    let new_value = match finite(input.new_value, "check_in_value", errors) {
+        Some(value) => value,
+        None => {
+            if required_value {
+                errors.push("check-in history entries need a new_value".to_string());
+            }
+            return None;
+        }
+    };
+    let confidence = optional_label(
+        input.confidence.as_deref(),
+        &CONFIDENCES,
+        "check-in confidence",
+        errors,
+    );
+    let source = optional_label(
+        input.source.as_deref(),
+        &CHECK_IN_SOURCES,
+        "check-in source",
+        errors,
+    )
+    .unwrap_or_else(|| "import".to_string());
+    Some(PreparedCheckIn {
+        new_value,
+        previous_value: finite(input.previous_value, "check_in_previous_value", errors),
+        note: clean_text(input.note.as_deref()),
+        confidence,
+        blockers: clean_text(input.blockers.as_deref()),
+        source,
+        created_at: input.created_at.unwrap_or_else(Utc::now),
+        created_at_provided: input.created_at.is_some(),
+        advance_current: false,
+    })
 }
 
 fn owner_for(
@@ -178,6 +279,20 @@ pub(crate) fn prepare_key_result(
         "metric_type",
         errors,
     );
+    let status = label(
+        input.status.as_deref(),
+        &KEY_RESULT_STATUSES,
+        "not_started",
+        "key result status",
+        errors,
+    );
+    let scoring_type = label(
+        input.scoring_type.as_deref(),
+        &SCORING_TYPES,
+        "linear",
+        "scoring_type",
+        errors,
+    );
     let start_value = finite(input.start_value, "start_value", errors).unwrap_or(0.0);
     let target_value = match finite(input.target_value, "target_value", errors) {
         Some(value) => value,
@@ -186,34 +301,22 @@ pub(crate) fn prepare_key_result(
             0.0
         }
     };
-    let current_value = finite(input.current_value, "current_value", errors)
-        .unwrap_or(start_value);
-    let check_in = match input.check_in.as_ref() {
-        Some(check_in) => match finite(check_in.new_value, "check_in_value", errors) {
-            Some(new_value) => {
-                let confidence = match check_in.confidence.as_deref().map(str::trim) {
-                    Some(raw) if !raw.is_empty() => {
-                        let value = raw.to_ascii_lowercase();
-                        if CONFIDENCES.contains(&value.as_str()) {
-                            Some(value)
-                        } else {
-                            errors.push(format!("unsupported check-in confidence \"{raw}\""));
-                            None
-                        }
-                    }
-                    _ => None,
-                };
-                Some(PreparedCheckIn {
-                    new_value,
-                    note: clean_text(check_in.note.as_deref()),
-                    confidence,
-                    blockers: clean_text(check_in.blockers.as_deref()),
-                })
+    let current_value = finite(input.current_value, "current_value", errors).unwrap_or(start_value);
+    // #3255 — a history array wins over the legacy single check-in; only the
+    // latter advances `current_value`, as the import always did.
+    let mut check_ins: Vec<PreparedCheckIn> = input
+        .check_ins
+        .iter()
+        .filter_map(|check_in| prepared_check_in(check_in, errors, true))
+        .collect();
+    if check_ins.is_empty() {
+        if let Some(single) = input.check_in.as_ref() {
+            if let Some(mut prepared) = prepared_check_in(single, errors, false) {
+                prepared.advance_current = true;
+                check_ins.push(prepared);
             }
-            None => None,
-        },
-        None => None,
-    };
+        }
+    }
     let match_found = existing
         .iter()
         .find(|stored| same_key_result(input.external_id.as_deref(), &title, stored))
@@ -233,8 +336,10 @@ pub(crate) fn prepare_key_result(
         unit: clean_text(input.unit.as_deref()),
         weight: positive(input.weight, "key result weight", errors),
         due_date: input.due_date,
+        status,
+        scoring_type,
         external_id: clean_text(input.external_id.as_deref()),
-        check_in,
+        check_ins,
         existing: match_found,
     }
 }
@@ -282,6 +387,11 @@ pub(crate) fn prepare_row(
             )
         })
         .collect();
+    // #3255 — an export carries the stored period bounds; a hand-written
+    // document keeps the bounds derived from the canonical period.
+    let bounds = period_bounds(&period);
+    let period_start = input.period_start.or_else(|| bounds.map(|bounds| bounds.0));
+    let period_end = input.period_end.or_else(|| bounds.map(|bounds| bounds.1));
 
     PreparedRow {
         id,
@@ -289,6 +399,8 @@ pub(crate) fn prepare_row(
         title,
         description: clean_text(input.description.as_deref()),
         period,
+        period_start,
+        period_end,
         owner_id: owner_for(
             input.owner.as_deref(),
             owners,
@@ -297,7 +409,13 @@ pub(crate) fn prepare_row(
             &mut errors,
         ),
         parent_ref: clean_text(input.parent.as_deref()),
-        status: label(input.status.as_deref(), &OBJECTIVE_STATUSES, "draft", "status", &mut errors),
+        status: label(
+            input.status.as_deref(),
+            &OBJECTIVE_STATUSES,
+            "draft",
+            "status",
+            &mut errors,
+        ),
         visibility: label(
             input.visibility.as_deref(),
             &VISIBILITIES,
@@ -306,10 +424,16 @@ pub(crate) fn prepare_row(
             &mut errors,
         ),
         weight: positive(input.weight, "objective weight", &mut errors),
+        score_override: score_override(input.score_override, &mut errors),
+        status_override: optional_label(
+            input.status_override.as_deref(),
+            &OBJECTIVE_STATUSES,
+            "status_override",
+            &mut errors,
+        ),
         external_id,
         key_results,
         existing: match_found,
         errors,
     }
 }
-

@@ -44,7 +44,9 @@ pub async fn upsert_alert_rule(
     Json(request): Json<UpsertAlertRuleRequest>,
 ) -> Result<Json<AlertRule>, GoalsError> {
     if !user.is_admin() {
-        return Err(GoalsError::Forbidden("alert_rules_require_admin".to_string()));
+        return Err(GoalsError::Forbidden(
+            "alert_rules_require_admin".to_string(),
+        ));
     }
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
@@ -66,7 +68,9 @@ pub async fn delete_alert_rule(
     Path(rule_id): Path<Uuid>,
 ) -> Result<Json<serde_json::Value>, GoalsError> {
     if !user.is_admin() {
-        return Err(GoalsError::Forbidden("alert_rules_require_admin".to_string()));
+        return Err(GoalsError::Forbidden(
+            "alert_rules_require_admin".to_string(),
+        ));
     }
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();

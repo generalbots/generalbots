@@ -8,13 +8,11 @@ use chrono::Utc;
 use super::goal_schedule::ScheduleMode;
 use super::run_policy::{
     slot_for, CHECKIN_SOURCE_AUTO, CHECKIN_SOURCE_DEMO, REASON_DEMO_DISABLED,
-    REASON_DUPLICATE_SLOT, REASON_FAILURE_LIMIT, REASON_NO_PROGRAM, REASON_NOT_DUE,
+    REASON_DUPLICATE_SLOT, REASON_FAILURE_LIMIT, REASON_NOT_DUE, REASON_NO_PROGRAM,
     REASON_PROGRAM_FAILED, REASON_RUN_TIMEOUT,
 };
 use super::run_state::{execute_slot, RunSlot, SlotReport, WorkOutcome};
-use super::run_state_test_support::{
-    demo_run, lock, real_run, store_with, tick, FakeWork,
-};
+use super::run_state_test_support::{demo_run, lock, real_run, store_with, tick, FakeWork};
 
 #[tokio::test]
 async fn demo_off_does_not_simulate_and_leaves_the_kr_alone() {
@@ -40,7 +38,10 @@ async fn demo_on_simulates_but_flags_the_checkin_as_demo() {
     assert_eq!(outcome.status, "running");
     assert_eq!(outcome.value, Some(3.0));
     assert_eq!(outcome.checkin_source, Some(CHECKIN_SOURCE_DEMO));
-    assert_eq!(lock(&store.checkins).as_slice(), &[(3.0, "demo".to_string())]);
+    assert_eq!(
+        lock(&store.checkins).as_slice(),
+        &[(3.0, "demo".to_string())]
+    );
 }
 
 #[tokio::test]
@@ -54,7 +55,10 @@ async fn a_real_run_without_work_is_not_a_simulation() {
     let work = FakeWork::new(WorkOutcome::success("unused".to_string(), None));
     let report = tick(&store, &work, false).await;
     let outcome = report.outcome().cloned().unwrap_or_default();
-    assert_eq!(outcome.status, "running", "the run retries within its budget");
+    assert_eq!(
+        outcome.status, "running",
+        "the run retries within its budget"
+    );
     assert!(outcome.failed);
     assert_eq!(outcome.reason.as_deref(), Some(REASON_NO_PROGRAM));
     assert!(lock(&store.checkins).is_empty());
@@ -69,7 +73,10 @@ async fn a_program_failure_does_not_advance_the_key_result() {
     ));
     let report = tick(&store, &work, false).await;
     let outcome = report.outcome().cloned().unwrap_or_default();
-    assert_eq!(outcome.status, "running", "below the budget the run retries");
+    assert_eq!(
+        outcome.status, "running",
+        "below the budget the run retries"
+    );
     assert!(outcome.failed);
     assert_eq!(outcome.reason.as_deref(), Some(REASON_PROGRAM_FAILED));
     assert!(outcome.value.is_none());
@@ -148,7 +155,11 @@ async fn recorded_output_is_capped_and_a_run_that_is_not_running_is_skipped() {
     });
     let report = tick(&paused, &work, false).await;
     assert!(report.outcome().is_none());
-    assert_eq!(work.calls.load(Ordering::SeqCst), 1, "only the first tick ran");
+    assert_eq!(
+        work.calls.load(Ordering::SeqCst),
+        1,
+        "only the first tick ran"
+    );
 }
 
 #[tokio::test]
@@ -178,10 +189,7 @@ async fn reaching_the_failure_limit_pauses_the_run() {
         max_failures: 3,
         ..real_run()
     });
-    let work = FakeWork::new(WorkOutcome::failure(
-        REASON_RUN_TIMEOUT,
-        String::new(),
-    ));
+    let work = FakeWork::new(WorkOutcome::failure(REASON_RUN_TIMEOUT, String::new()));
     let report = tick(&store, &work, false).await;
     let outcome = report.outcome().cloned().unwrap_or_default();
     assert_eq!(outcome.status, "paused");

@@ -141,12 +141,7 @@ pub(crate) fn undo_batch(
         .copied()
         .filter(|id| !present.contains(id))
         .collect();
-    let context = ActivityContext::new(
-        record.org_id,
-        record.bot_id,
-        branch_id,
-        caller_id,
-    );
+    let context = ActivityContext::new(record.org_id, record.bot_id, branch_id, caller_id);
     insert_activity(
         conn,
         ActivityDraft::new(context, OkrActivityType::GoalsImportUndone).metadata(

@@ -248,14 +248,18 @@ fn objective_due_soon_uses_the_period_end() {
         progress_percent: 40.0,
         period_end: Some(date(2026, 3, 8)),
     };
-    let active = objective_signal(&input).map(|(active, _)| active).unwrap_or(false);
+    let active = objective_signal(&input)
+        .map(|(active, _)| active)
+        .unwrap_or(false);
     assert!(active);
 
     let later = ObjectiveSignal {
         period_end: Some(date(2026, 6, 1)),
         ..input
     };
-    let active = objective_signal(&later).map(|(active, _)| active).unwrap_or(true);
+    let active = objective_signal(&later)
+        .map(|(active, _)| active)
+        .unwrap_or(true);
     assert!(!active);
 }
 

@@ -2,10 +2,10 @@
 //! produced by the pure builder and the read query is inspected through
 //! diesel's `debug_query`, which renders the real SQL for PostgreSQL.
 
-use super::*;
 use super::super::activity::{
     build_activity_record, ActivityContext, ActivityDraft, OkrActivityType,
 };
+use super::*;
 use diesel::pg::Pg;
 
 fn context() -> ActivityContext {
@@ -117,7 +117,9 @@ fn activity_reads_are_newest_first_and_paginated() {
 
     let order = sql.find("ORDER BY").unwrap_or(usize::MAX);
     let created = sql.find("\"created_at\" DESC").unwrap_or(usize::MAX);
-    let id = sql.find("\"okr_activity_log\".\"id\" DESC").unwrap_or(usize::MAX);
+    let id = sql
+        .find("\"okr_activity_log\".\"id\" DESC")
+        .unwrap_or(usize::MAX);
     assert!(order < created, "ORDER BY before created_at: {sql}");
     assert!(created < id, "id tiebreaker follows created_at: {sql}");
     assert!(sql.contains("LIMIT"), "limit applied: {sql}");
@@ -130,7 +132,10 @@ fn activity_reads_are_scoped_to_org_and_branch() {
     let sql = diesel::debug_query::<Pg, _>(&scoped_activity_query(Uuid::from_u128(1), branch_id))
         .to_string();
 
-    assert!(sql.contains("\"okr_activity_log\".\"branch_id\" = "), "{sql}");
+    assert!(
+        sql.contains("\"okr_activity_log\".\"branch_id\" = "),
+        "{sql}"
+    );
     assert!(sql.contains(branch_id.to_string().as_str()), "{sql}");
     assert!(sql.contains("\"okr_activity_log\".\"org_id\" = "), "{sql}");
 }
@@ -141,7 +146,10 @@ fn a_private_objective_hides_its_feed_from_colleagues() {
     let colleague = Uuid::from_u128(0x02);
 
     assert!(visible_to("private", owner, owner, false));
-    assert!(visible_to("private", owner, colleague, true), "admin override");
+    assert!(
+        visible_to("private", owner, colleague, true),
+        "admin override"
+    );
     assert!(!visible_to("private", owner, colleague, false));
     assert!(visible_to("team", owner, colleague, false));
     assert!(visible_to("organization", owner, colleague, false));
@@ -150,6 +158,9 @@ fn a_private_objective_hides_its_feed_from_colleagues() {
 #[test]
 fn invalid_json_falls_back_to_the_raw_text() {
     let parsed = parse_stored_json(Some("not json".to_string()));
-    assert_eq!(parsed, Some(serde_json::Value::String("not json".to_string())));
+    assert_eq!(
+        parsed,
+        Some(serde_json::Value::String("not json".to_string()))
+    );
     assert_eq!(parse_stored_json(None), None);
 }

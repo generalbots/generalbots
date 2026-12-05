@@ -10,7 +10,9 @@ use super::activity::{
     insert_activity, key_result_activity_value, objective_activity_value, ActivityContext,
     ActivityDraft, OkrActivityType,
 };
-use super::import_model::{ImportWrite, ResolvedCheckIn, ResolvedKeyResult, ResolvedObjective};
+use super::import_model::{
+    ImportWrite, ResolvedCheckIn, ResolvedGrade, ResolvedKeyResult, ResolvedObjective,
+};
 use super::import_plan::ImportPlan;
 use super::*;
 
@@ -138,9 +140,9 @@ fn insert_key_result(
         current_value: decimal(key_result.current_value),
         unit: key_result.unit.clone(),
         weight: decimal(key_result.weight),
-        status: "not_started".to_string(),
+        status: key_result.status.clone(),
         due_date: key_result.due_date,
-        scoring_type: "linear".to_string(),
+        scoring_type: key_result.scoring_type.clone(),
         created_at: now,
         updated_at: now,
         branch_id: context.branch_id,
@@ -185,6 +187,8 @@ fn update_key_result(
             okr_key_results::current_value.eq(decimal(key_result.current_value)),
             okr_key_results::unit.eq(key_result.unit.clone()),
             okr_key_results::weight.eq(decimal(key_result.weight)),
+            okr_key_results::status.eq(&key_result.status),
+            okr_key_results::scoring_type.eq(&key_result.scoring_type),
             okr_key_results::due_date.eq(key_result.due_date),
             okr_key_results::updated_at.eq(Utc::now()),
         ))
@@ -220,8 +224,8 @@ fn insert_check_in(
         note: check_in.note.clone(),
         confidence: check_in.confidence.clone(),
         blockers: check_in.blockers.clone(),
-        source: "import".to_string(),
-        created_at: Utc::now(),
+        source: check_in.source.clone(),
+        created_at: check_in.created_at,
         branch_id: context.branch_id,
     };
     diesel::insert_into(okr_checkins::table)
@@ -235,6 +239,36 @@ fn insert_check_in(
             .new_value(serde_json::json!({ "value": check_in.new_value.to_string() }))
             .metadata(serde_json::json!({ "import_batch": batch_id })),
     )
+}
+
+/// Restore a manual grading decision carried by an export (#3255). The row is
+/// upserted, so re-importing the same file changes nothing.
+fn insert_grade(
+    conn: &mut PgConnection,
+    grade: &ResolvedGrade,
+    context: ActivityContext,
+    now: DateTime<Utc>,
+) -> Result<(), GoalsError> {
+    let record = GradeRecord {
+        objective_id: grade.objective_id,
+        period: grade.period.clone(),
+        org_id: context.org_id,
+        bot_id: context.bot_id,
+        branch_id: context.branch_id,
+        score_override: grade.score_override.map(decimal),
+        override_reason: Some("imported".to_string()),
+        override_by: Some(context.user_id),
+        override_at: Some(now),
+        status_override: grade.status_override.clone(),
+        status_reason: Some("imported".to_string()),
+        status_by: Some(context.user_id),
+        status_at: Some(now),
+        pinned_grade: None,
+        pinned_at: None,
+        created_at: now,
+        updated_at: now,
+    };
+    save_grade(conn, &record)
 }
 
 /// Write the plan in one transaction: objectives first (without parents, so a
@@ -288,13 +322,20 @@ pub(crate) fn apply_plan(
             }
             ImportWrite::CreateCheckIn(check_in) => {
                 insert_check_in(conn, check_in, context, batch_id)?;
-                diesel::update(okr_key_results::table.find(check_in.key_result_id))
-                    .set((
-                        okr_key_results::current_value.eq(decimal(check_in.new_value)),
-                        okr_key_results::updated_at.eq(Utc::now()),
-                    ))
-                    .execute(conn)?;
+                // Imported history carries the key result's own current value;
+                // only the legacy single check-in advances it.
+                if check_in.advance_current {
+                    diesel::update(okr_key_results::table.find(check_in.key_result_id))
+                        .set((
+                            okr_key_results::current_value.eq(decimal(check_in.new_value)),
+                            okr_key_results::updated_at.eq(Utc::now()),
+                        ))
+                        .execute(conn)?;
+                }
                 batch.created_check_ins.push(check_in.id);
+            }
+            ImportWrite::SaveGrade(grade) => {
+                insert_grade(conn, grade, context, now)?;
             }
             ImportWrite::CreateObjective(_) => {}
         }
@@ -318,4 +359,3 @@ pub(crate) fn apply_plan(
     )?;
     Ok(batch)
 }
-

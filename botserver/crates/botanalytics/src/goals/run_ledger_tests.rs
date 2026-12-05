@@ -3,13 +3,10 @@
 use chrono::Utc;
 
 use super::run_ledger::{
-    checkpoint_page, ledger_outcome, retry_budget, CheckpointEntry, LEDGER_FAILED,
-    LEDGER_INTERRUPTED, LEDGER_PAUSED, LEDGER_SUCCEEDED, MAX_CHECKPOINT_PAGE,
-    DEFAULT_CHECKPOINT_PAGE,
+    checkpoint_page, ledger_outcome, retry_budget, CheckpointEntry, DEFAULT_CHECKPOINT_PAGE,
+    LEDGER_FAILED, LEDGER_INTERRUPTED, LEDGER_PAUSED, LEDGER_SUCCEEDED, MAX_CHECKPOINT_PAGE,
 };
-use super::run_policy::{
-    FailureBudget, MAX_MAX_FAILURES, MIN_MAX_FAILURES,
-};
+use super::run_policy::{FailureBudget, MAX_MAX_FAILURES, MIN_MAX_FAILURES};
 
 fn entry(outcome: &str, value: Option<f64>) -> CheckpointEntry {
     CheckpointEntry {
@@ -62,7 +59,10 @@ fn the_retry_budget_counts_consecutive_failures_and_pauses_at_the_limit() {
     assert!(!one.exhausted());
     let three = one.after_failure().after_failure();
     assert_eq!(three.failures, 3);
-    assert!(three.exhausted(), "the attempt that reaches the budget pauses");
+    assert!(
+        three.exhausted(),
+        "the attempt that reaches the budget pauses"
+    );
     assert!(FailureBudget::new(2, 3).after_failure().exhausted());
     assert_eq!(
         FailureBudget::new(2, 3).after_success().failures,

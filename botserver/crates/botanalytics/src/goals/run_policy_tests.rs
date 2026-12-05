@@ -24,7 +24,10 @@ fn only_the_bots_own_tool_scheme_is_a_program() {
             name: "restock".to_string()
         })
     );
-    assert_eq!(parse_program_ref("  tool:cash-flow_2 ").map(|p| p.name), Ok("cash-flow_2".to_string()));
+    assert_eq!(
+        parse_program_ref("  tool:cash-flow_2 ").map(|p| p.name),
+        Ok("cash-flow_2".to_string())
+    );
     assert_eq!(parse_program_ref(""), Err(ProgramRefError::Empty));
     assert_eq!(
         parse_program_ref("file:/etc/passwd"),

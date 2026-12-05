@@ -304,7 +304,10 @@ pub async fn archive_objective(
     .await
     .map_err(|error| GoalsError::Database(error.to_string()))??;
 
-    info!("Archived objective: {objective_id} (changed={})", outcome.changed);
+    info!(
+        "Archived objective: {objective_id} (changed={})",
+        outcome.changed
+    );
     Ok(Json(outcome))
 }
 
@@ -386,7 +389,10 @@ pub async fn restore_objective(
     .await
     .map_err(|error| GoalsError::Database(error.to_string()))??;
 
-    info!("Restored objective: {objective_id} (changed={})", outcome.changed);
+    info!(
+        "Restored objective: {objective_id} (changed={})",
+        outcome.changed
+    );
     Ok(Json(outcome))
 }
 

@@ -14,7 +14,7 @@
 
 use std::str::FromStr;
 
-use chrono::{DateTime, Datelike, Duration, LocalResult, NaiveDateTime, Timelike, TimeZone, Utc};
+use chrono::{DateTime, Datelike, Duration, LocalResult, NaiveDateTime, TimeZone, Timelike, Utc};
 use chrono_tz::Tz;
 
 use super::run_policy::{clamp_interval, MAX_INTERVAL_SECS};
@@ -72,7 +72,10 @@ pub enum CronError {
     /// `n` fields instead of five.
     FieldCount(usize),
     /// Field `position` (1-based) is malformed; `value` is echoed for logs.
-    Field { position: usize, value: String },
+    Field {
+        position: usize,
+        value: String,
+    },
     /// Syntactically valid but no match inside [`MAX_SEARCH_MINUTES`].
     NoOccurrence,
     /// The time zone name is not an IANA identifier known to chrono-tz.
@@ -210,9 +213,7 @@ impl CronExpr {
                     }
                 }
                 LocalResult::Ambiguous(first, second) => {
-                    let dt = first
-                        .with_timezone(&Utc)
-                        .min(second.with_timezone(&Utc));
+                    let dt = first.with_timezone(&Utc).min(second.with_timezone(&Utc));
                     if dt > after {
                         return Some(dt);
                     }
@@ -358,7 +359,10 @@ fn parse_field(raw: &str, min: u32, max: u32, position: usize) -> Result<Field, 
         let (start, end) = if range == "*" {
             (min, max)
         } else if let Some((start, end)) = range.split_once('-') {
-            (parse_number(start, position, raw)?, parse_number(end, position, raw)?)
+            (
+                parse_number(start, position, raw)?,
+                parse_number(end, position, raw)?,
+            )
         } else {
             let start = parse_number(range, position, raw)?;
             if step == 1 {

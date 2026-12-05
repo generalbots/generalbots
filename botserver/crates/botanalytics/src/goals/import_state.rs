@@ -5,7 +5,7 @@
 //! results, and the `users` row behind each owner reference. Read-only, so it
 //! runs unchanged for a dry run.
 
-use super::import_model::{KeyResultMatch, ObjectiveMatch};
+use super::import_model::{CheckInMatch, KeyResultMatch, ObjectiveMatch};
 use super::*;
 use diesel::sql_types::{Array, Nullable, Text, Uuid as SqlUuid};
 use std::collections::HashMap;
@@ -56,7 +56,10 @@ fn imported_external_ids(
         .map_err(|error| GoalsError::Database(error.to_string()))?;
     Ok(rows
         .into_iter()
-        .filter_map(|row| row.external_id.map(|external_id| (row.entity_id, external_id)))
+        .filter_map(|row| {
+            row.external_id
+                .map(|external_id| (row.entity_id, external_id))
+        })
         .collect())
 }
 
@@ -68,8 +71,7 @@ pub(crate) fn load_existing(
     branch_id: Uuid,
     periods: &[String],
 ) -> Result<ExistingGoals, GoalsError> {
-    let objective_externals =
-        imported_external_ids(conn, org_id, branch_id, "objective_id")?;
+    let objective_externals = imported_external_ids(conn, org_id, branch_id, "objective_id")?;
     let external_ids: Vec<Uuid> = objective_externals.keys().copied().collect();
 
     let mut query = okr_objectives::table
@@ -92,8 +94,7 @@ pub(crate) fn load_existing(
         .map_err(|error| GoalsError::Database(error.to_string()))?;
     let objective_ids: Vec<Uuid> = records.iter().map(|record| record.id).collect();
 
-    let key_result_externals =
-        imported_external_ids(conn, org_id, branch_id, "key_result_id")?;
+    let key_result_externals = imported_external_ids(conn, org_id, branch_id, "key_result_id")?;
     let key_result_records = if objective_ids.is_empty() {
         Vec::new()
     } else {
@@ -105,12 +106,39 @@ pub(crate) fn load_existing(
             .map_err(|error| GoalsError::Database(error.to_string()))?
     };
     let mut key_results: HashMap<Uuid, Vec<KeyResultMatch>> = HashMap::new();
+    // #3255 — one query for every stored check-in of the page, so history
+    // import can tell an already-applied row from a new one.
+    let key_result_ids: Vec<Uuid> = key_result_records.iter().map(|record| record.id).collect();
+    let mut check_ins: HashMap<Uuid, Vec<CheckInMatch>> = HashMap::new();
+    if !key_result_ids.is_empty() {
+        let rows = okr_checkins::table
+            .filter(okr_checkins::org_id.eq(org_id))
+            .filter(okr_checkins::branch_id.eq(branch_id))
+            .filter(okr_checkins::key_result_id.eq_any(&key_result_ids))
+            .select((
+                okr_checkins::key_result_id,
+                okr_checkins::new_value,
+                okr_checkins::created_at,
+            ))
+            .load::<(Uuid, BigDecimal, DateTime<Utc>)>(conn)
+            .map_err(|error| GoalsError::Database(error.to_string()))?;
+        for (key_result_id, new_value, created_at) in rows {
+            check_ins
+                .entry(key_result_id)
+                .or_default()
+                .push(CheckInMatch {
+                    new_value: number(&new_value),
+                    created_at,
+                });
+        }
+    }
     for record in key_result_records {
         key_results
             .entry(record.objective_id)
             .or_default()
             .push(KeyResultMatch {
                 external_id: key_result_externals.get(&record.id).cloned(),
+                check_ins: check_ins.remove(&record.id).unwrap_or_default(),
                 id: record.id,
                 title: record.title,
                 description: record.description,
@@ -121,22 +149,33 @@ pub(crate) fn load_existing(
                 unit: record.unit,
                 weight: number(&record.weight),
                 due_date: record.due_date,
+                status: record.status,
+                scoring_type: record.scoring_type,
             });
     }
 
+    // #3255 — the stored manual grading decision, so re-importing the same
+    // export does not plan the same override again.
+    let grades = load_grades(conn, org_id, branch_id, &objective_ids)?;
+
     let objectives = records
         .into_iter()
-        .map(|record| ObjectiveMatch {
-            external_id: objective_externals.get(&record.id).cloned(),
-            id: record.id,
-            title: record.title,
-            description: record.description,
-            period: record.period,
-            owner_id: record.owner_id,
-            parent_id: record.parent_id,
-            visibility: record.visibility,
-            weight: number(&record.weight),
-            key_results: key_results.remove(&record.id).unwrap_or_default(),
+        .map(|record| {
+            let grade = grades.get(&(record.id, record.period.clone()));
+            ObjectiveMatch {
+                external_id: objective_externals.get(&record.id).cloned(),
+                id: record.id,
+                title: record.title,
+                description: record.description,
+                period: record.period,
+                owner_id: record.owner_id,
+                parent_id: record.parent_id,
+                visibility: record.visibility,
+                weight: number(&record.weight),
+                score_override: grade.and_then(GradeRecord::score_override),
+                status_override: grade.and_then(|grade| grade.status_override.clone()),
+                key_results: key_results.remove(&record.id).unwrap_or_default(),
+            }
         })
         .collect();
     Ok(ExistingGoals { objectives })

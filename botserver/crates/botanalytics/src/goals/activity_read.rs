@@ -55,7 +55,9 @@ pub struct ActivityQuery {
 /// Clamp the requested window: always at least one row, never more than the
 /// cap, never a negative offset.
 pub(crate) fn page_bounds(limit: Option<i64>, offset: Option<i64>) -> (i64, i64) {
-    let limit = limit.unwrap_or(DEFAULT_ACTIVITY_PAGE).clamp(1, MAX_ACTIVITY_PAGE);
+    let limit = limit
+        .unwrap_or(DEFAULT_ACTIVITY_PAGE)
+        .clamp(1, MAX_ACTIVITY_PAGE);
     let offset = offset.unwrap_or(0).max(0);
     (limit, offset)
 }
@@ -139,14 +141,9 @@ pub(crate) fn target_visible(
                 .optional()
                 .map_err(|error| GoalsError::Database(error.to_string()))?;
             match objective_id {
-                Some(objective_id) => objective_visible(
-                    conn,
-                    objective_id,
-                    org_id,
-                    branch_id,
-                    viewer_id,
-                    is_admin,
-                ),
+                Some(objective_id) => {
+                    objective_visible(conn, objective_id, org_id, branch_id, viewer_id, is_admin)
+                }
                 None => Ok(false),
             }
         }

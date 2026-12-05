@@ -190,6 +190,10 @@ mod check_in;
 mod check_in_form;
 mod comments;
 mod dashboard;
+mod export;
+mod export_csv;
+mod export_scope;
+mod export_types;
 mod goal_schedule;
 mod grade_handlers;
 mod grade_status;
@@ -199,6 +203,7 @@ mod import;
 mod import_apply;
 mod import_model;
 mod import_parse;
+mod import_parse_csv;
 mod import_plan;
 mod import_plan_links;
 mod import_plan_rows;
@@ -225,16 +230,18 @@ mod update_key_result;
 pub use activity::*;
 pub use activity_read::*;
 pub use ai_suggest::*;
-pub use alerts_pass::spawn_alert_pass;
 pub use alerts_handlers::*;
+pub use alerts_pass::spawn_alert_pass;
 pub use alerts_types::*;
-pub use archive::*;
 pub(crate) use alignment::ensure_parent_assignment;
 pub use alignment::get_alignment;
+pub use archive::*;
 pub use check_in::*;
 pub use check_in_form::*;
 pub use comments::*;
 pub use dashboard::*;
+pub use export::*;
+pub use export_types::*;
 pub use goal_schedule::*;
 pub use grade_handlers::*;
 pub use grade_status::GradeSuggestion;
@@ -265,6 +272,18 @@ mod goal_schedule_tests;
 #[cfg(test)]
 #[path = "import_tests.rs"]
 mod import_tests;
+
+#[cfg(test)]
+#[path = "export_tests.rs"]
+mod export_tests;
+
+#[cfg(test)]
+#[path = "export_roundtrip_tests.rs"]
+mod export_roundtrip_tests;
+
+#[cfg(test)]
+#[path = "export_test_fixtures.rs"]
+mod export_test_fixtures;
 
 #[cfg(test)]
 #[path = "run_ledger_tests.rs"]

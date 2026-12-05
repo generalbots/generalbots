@@ -65,9 +65,7 @@ pub async fn list_objectives(
         }
         // #3249 — archived rows leave the active list and can be read back.
         match scope {
-            ListScope::Active => {
-                db_query = db_query.filter(okr_objectives::archived_at.is_null())
-            }
+            ListScope::Active => db_query = db_query.filter(okr_objectives::archived_at.is_null()),
             ListScope::Archived => {
                 db_query = db_query.filter(okr_objectives::archived_at.is_not_null())
             }
@@ -164,9 +162,9 @@ fn owner_names(
 }
 
 /// #2032 — `q2-2026` has a legacy twin (`Q2`) written before the year became
-/// part of the period. Returns the legacy spelling so the list can match
-/// either.
-fn legacy_period_alias(period: &str) -> Option<String> {
+/// part of the period. Returns the legacy spelling so the list (and the export
+/// filter, #3255) can match either.
+pub(crate) fn legacy_period_alias(period: &str) -> Option<String> {
     let (head, _year) = period.split_once('-')?;
     let alias = match head.to_ascii_lowercase().as_str() {
         "q1" => "Q1",

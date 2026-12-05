@@ -96,7 +96,10 @@ fn a_restore_is_refused_while_the_parent_is_archived() {
 
 #[test]
 fn a_restore_is_allowed_when_the_parent_is_live() {
-    assert_eq!(decide_restore(Some(archived()), None), RestoreDecision::Apply);
+    assert_eq!(
+        decide_restore(Some(archived()), None),
+        RestoreDecision::Apply
+    );
 }
 
 #[test]
@@ -111,8 +114,8 @@ fn an_archived_objective_refuses_every_write_with_409() {
     assert!(ensure_writable(objective_id, None).is_ok());
 
     let error = GoalsError::ArchivedReadOnly { objective_id };
-    let (status, body) =
-        lifecycle_refusal(&error).map_or((axum::http::StatusCode::OK, serde_json::json!({})), |v| v);
+    let (status, body) = lifecycle_refusal(&error)
+        .map_or((axum::http::StatusCode::OK, serde_json::json!({})), |v| v);
     assert_eq!(status, axum::http::StatusCode::CONFLICT);
     assert_eq!(body["code"], "archived_read_only");
     assert_eq!(body["objective_id"], objective_id.to_string());
@@ -126,8 +129,8 @@ fn the_child_alignment_refusal_carries_the_blocking_ids() {
         objective_id,
         children: vec![child],
     };
-    let (status, body) =
-        lifecycle_refusal(&error).map_or((axum::http::StatusCode::OK, serde_json::json!({})), |v| v);
+    let (status, body) = lifecycle_refusal(&error)
+        .map_or((axum::http::StatusCode::OK, serde_json::json!({})), |v| v);
 
     assert_eq!(status, axum::http::StatusCode::CONFLICT);
     assert_eq!(body["code"], "archive_blocked_by_active_children");
@@ -142,8 +145,8 @@ fn the_restore_refusal_names_the_archived_parent() {
         objective_id,
         parent_id,
     };
-    let (status, body) =
-        lifecycle_refusal(&error).map_or((axum::http::StatusCode::OK, serde_json::json!({})), |v| v);
+    let (status, body) = lifecycle_refusal(&error)
+        .map_or((axum::http::StatusCode::OK, serde_json::json!({})), |v| v);
 
     assert_eq!(status, axum::http::StatusCode::CONFLICT);
     assert_eq!(body["code"], "restore_blocked_by_archived_parent");
@@ -164,8 +167,8 @@ fn only_the_owner_or_an_admin_may_archive() {
     ));
 
     let error = GoalsError::NotOwner { objective_id };
-    let (status, body) =
-        lifecycle_refusal(&error).map_or((axum::http::StatusCode::OK, serde_json::json!({})), |v| v);
+    let (status, body) = lifecycle_refusal(&error)
+        .map_or((axum::http::StatusCode::OK, serde_json::json!({})), |v| v);
     assert_eq!(status, axum::http::StatusCode::FORBIDDEN);
     assert_eq!(body["code"], "not_objective_owner");
 }

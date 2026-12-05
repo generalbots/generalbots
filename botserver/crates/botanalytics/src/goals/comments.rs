@@ -296,9 +296,7 @@ pub async fn create_comment(
                     target
                 }
                 None => requested.ok_or_else(|| {
-                    GoalsError::Validation(
-                        "objective_id or key_result_id is required".to_string(),
-                    )
+                    GoalsError::Validation("objective_id or key_result_id is required".to_string())
                 })?,
             };
 
@@ -306,7 +304,14 @@ pub async fn create_comment(
                 CommentTarget::Objective(id) => ActivityTarget::Objective(id),
                 CommentTarget::KeyResult(id) => ActivityTarget::KeyResult(id),
             };
-            if !target_visible(conn, visibility_target, org_id, branch_id, user_id, is_admin)? {
+            if !target_visible(
+                conn,
+                visibility_target,
+                org_id,
+                branch_id,
+                user_id,
+                is_admin,
+            )? {
                 return Err(GoalsError::NotFound("Goal not found".to_string()));
             }
 

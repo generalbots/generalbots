@@ -68,10 +68,7 @@ fn out_of_range_or_malformed_fields_are_refused() {
     for raw in ["*/0 * * * *", "5-1 * * * *", "abc * * * *", "1,,2 * * * *"] {
         assert!(parse_cron(raw).is_err(), "{raw} must be refused");
     }
-    assert_eq!(
-        parse_cron(&"*".repeat(200)),
-        Err(CronError::TooLong)
-    );
+    assert_eq!(parse_cron(&"*".repeat(200)), Err(CronError::TooLong));
 }
 
 #[test]
@@ -114,7 +111,10 @@ fn a_date_that_never_exists_is_refused() {
         Err(error) => panic!("syntax is valid: {error:?}"),
     };
     assert!(!expr.fires_within_a_year(chrono_tz::UTC, at("2026-12-05T00:00:00Z")));
-    assert_eq!(expr.next_fire(chrono_tz::UTC, at("2026-12-05T00:00:00Z")), None);
+    assert_eq!(
+        expr.next_fire(chrono_tz::UTC, at("2026-12-05T00:00:00Z")),
+        None
+    );
 }
 
 #[test]
@@ -182,10 +182,7 @@ fn a_cadence_requires_an_expression_for_cron_and_reports_its_delay() {
         Ok(cadence) => cadence,
         Err(error) => panic!("cron must parse: {error:?}"),
     };
-    assert_eq!(
-        every_minute.delay_seconds(at("2026-12-05T12:00:30Z")),
-        30
-    );
+    assert_eq!(every_minute.delay_seconds(at("2026-12-05T12:00:30Z")), 30);
     assert_eq!(every_minute.delay_seconds(at("2026-12-05T12:00:59Z")), 1);
     assert!(every_minute.delay_seconds(at("2026-12-05T12:00:00Z")) <= MAX_INTERVAL_SECS);
 }

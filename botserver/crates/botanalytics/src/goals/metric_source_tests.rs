@@ -12,7 +12,12 @@ fn date(year: i32, month: u32, day: u32) -> NaiveDate {
     parsed.unwrap_or_default()
 }
 
-fn attempt(seconds_ago: i64, success: bool, value: Option<f64>, error: Option<&str>) -> SyncAttempt {
+fn attempt(
+    seconds_ago: i64,
+    success: bool,
+    value: Option<f64>,
+    error: Option<&str>,
+) -> SyncAttempt {
     SyncAttempt {
         at: Utc::now() - chrono::Duration::seconds(seconds_ago),
         success,
@@ -41,7 +46,10 @@ fn writes_and_multiple_statements_are_refused() {
     let cases = [
         ("DELETE FROM messages", SourceError::NotSelect),
         ("UPDATE messages SET x = 1", SourceError::NotSelect),
-        ("SELECT 1; DROP TABLE messages", SourceError::SingleStatementOnly),
+        (
+            "SELECT 1; DROP TABLE messages",
+            SourceError::SingleStatementOnly,
+        ),
         ("SELECT 1 -- comment", SourceError::SingleStatementOnly),
         ("SELECT /* hidden */ 1", SourceError::SingleStatementOnly),
         ("SELECT 1)", SourceError::UnbalancedParentheses),
@@ -101,9 +109,15 @@ fn unsupported_kinds_are_refused_until_they_are_wired() {
 #[test]
 fn refresh_cadence_is_clamped() {
     let fast = normalize_source(SourceKind::Manual, None, Some(1));
-    assert_eq!(fast.map(|source| source.refresh_seconds), Ok(MIN_REFRESH_SECONDS));
+    assert_eq!(
+        fast.map(|source| source.refresh_seconds),
+        Ok(MIN_REFRESH_SECONDS)
+    );
     let slow = normalize_source(SourceKind::Manual, None, Some(999_999));
-    assert_eq!(slow.map(|source| source.refresh_seconds), Ok(MAX_REFRESH_SECONDS));
+    assert_eq!(
+        slow.map(|source| source.refresh_seconds),
+        Ok(MAX_REFRESH_SECONDS)
+    );
     let default = normalize_source(SourceKind::Manual, None, None);
     assert_eq!(
         default.map(|source| source.refresh_seconds),
@@ -134,7 +148,10 @@ fn set_returning_functions_and_schemas_are_handled() {
     let relations = relation_names("SELECT * FROM public.messages");
     assert_eq!(relations, vec!["messages"]);
     let function = relation_names("SELECT * FROM generate_series(1, 10) AS series");
-    assert!(function.is_empty(), "a function is not a relation: {function:?}");
+    assert!(
+        function.is_empty(),
+        "a function is not a relation: {function:?}"
+    );
 }
 
 // ─── execution caps and value extraction ────────────────────────────────────
@@ -143,7 +160,10 @@ fn set_returning_functions_and_schemas_are_handled() {
 fn the_wrapped_query_caps_rows_and_reads_the_first_column() {
     let wrapped = wrap_scalar_query("SELECT COUNT(*) FROM messages");
     assert!(wrapped.contains("LIMIT 1"), "one row only: {wrapped}");
-    assert!(wrapped.contains("first_col.value"), "first column: {wrapped}");
+    assert!(
+        wrapped.contains("first_col.value"),
+        "first column: {wrapped}"
+    );
     assert!(wrapped.contains("column_count"), "width check: {wrapped}");
     assert!(wrapped.contains("FROM (SELECT COUNT(*) FROM messages) AS gb_src"));
 }
@@ -156,7 +176,10 @@ fn the_scalar_is_parsed_from_the_text_postgres_returns() {
     assert_eq!(parse_scalar_text(Some("t")), Ok(1.0));
     assert_eq!(parse_scalar_text(Some("false")), Ok(0.0));
     assert_eq!(parse_scalar_text(None), Err(SourceError::NoRows));
-    assert_eq!(parse_scalar_text(Some("many")), Err(SourceError::NotNumeric));
+    assert_eq!(
+        parse_scalar_text(Some("many")),
+        Err(SourceError::NotNumeric)
+    );
     assert_eq!(parse_scalar_text(Some("NaN")), Err(SourceError::OutOfRange));
     assert_eq!(parse_scalar_text(Some("inf")), Err(SourceError::OutOfRange));
 }
@@ -252,10 +275,7 @@ fn pace_compares_the_value_with_the_linear_expectation() {
     assert_eq!(on_track, Some((true, PaceStatus::OnTrack)));
 
     let at_risk = derive_pace(Some(start), Some(end), 0.0, 100.0, 40.0, today);
-    assert_eq!(
-        at_risk.map(|pace| pace.status),
-        Some(PaceStatus::AtRisk)
-    );
+    assert_eq!(at_risk.map(|pace| pace.status), Some(PaceStatus::AtRisk));
 
     let off_track = derive_pace(Some(start), Some(end), 0.0, 100.0, 20.0, today);
     assert_eq!(

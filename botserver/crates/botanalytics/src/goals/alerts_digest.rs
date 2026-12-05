@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use super::alerts::{scope_ok, within_window, AlertRuleKind};
-use super::alerts_eval::{load_last_check_ins, load_key_results, load_objectives};
+use super::alerts_eval::{load_key_results, load_last_check_ins, load_objectives};
 use super::alerts_store::load_enabled_rules;
 use super::alerts_types::*;
 use super::*;
@@ -41,7 +41,8 @@ pub(crate) fn load_digest(
             id: objective.id,
             title: objective.title.clone(),
             status: objective.status.clone(),
-            progress_percent: (objective.progress.to_f32().unwrap_or(0.0) * 100.0).clamp(0.0, 100.0),
+            progress_percent: (objective.progress.to_f32().unwrap_or(0.0) * 100.0)
+                .clamp(0.0, 100.0),
             owner_id: objective.owner_id,
             period_end: objective.period_end,
             href: format!("app://goals?okr_id={}", objective.id),

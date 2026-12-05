@@ -10,12 +10,12 @@
 //! file is still planned, and a dry run never produces a write.
 
 use super::import_model::{
-    key_result_changed, objective_changed, ImportWrite, ObjectiveMatch, ResolvedCheckIn,
-    ResolvedKeyResult, ResolvedObjective,
+    grade_changed, key_result_changed, objective_changed, CheckInMatch, ImportWrite,
+    ObjectiveMatch, ResolvedCheckIn, ResolvedGrade, ResolvedKeyResult, ResolvedObjective,
 };
-use super::import_parse::{normalise_key_text, objective_source_key, period_bounds};
+use super::import_parse::{normalise_key_text, objective_source_key};
 use super::import_plan_links::{resolve_parent, unique_title_ids};
-use super::import_plan_rows::{prepare_row, PreparedRow};
+use super::import_plan_rows::{prepare_row, PreparedCheckIn, PreparedRow};
 use super::import_types::{
     ImportFormat, ImportReport, ImportRowReport, ImportSummary, ParsedDocument,
 };
@@ -81,6 +81,33 @@ pub(crate) fn undo_targets(created: &[Uuid], present: &[Uuid]) -> Vec<Uuid> {
         .collect()
 }
 
+/// Whether a stored check-in is the same history row as the imported one
+/// (#3255). With an instant, both the value and the instant must match; a row
+/// without one is identified by its value alone.
+fn history_contains(stored: &[CheckInMatch], prepared: &PreparedCheckIn) -> bool {
+    stored.iter().any(|existing| {
+        (existing.new_value - prepared.new_value).abs() < 1e-9
+            && (!prepared.created_at_provided || existing.created_at == prepared.created_at)
+    })
+}
+
+/// The check-ins this import must write: every history row of a new key
+/// result, and only the unseen history rows of an existing one. The legacy
+/// single `check_in` (`advance_current`) keeps its documented meaning — it is
+/// recorded when the key result is created, never on an update.
+fn planned_check_ins<'a>(
+    prepared: &'a [PreparedCheckIn],
+    existing: Option<&[CheckInMatch]>,
+) -> Vec<&'a PreparedCheckIn> {
+    match existing {
+        None => prepared.iter().collect(),
+        Some(stored) => prepared
+            .iter()
+            .filter(|check_in| !check_in.advance_current && !history_contains(stored, check_in))
+            .collect(),
+    }
+}
+
 /// Report a row that failed validation without planning any write for it.
 fn failed_row(row: &PreparedRow) -> PlannedRow {
     PlannedRow {
@@ -122,7 +149,15 @@ pub(crate) fn plan_import(
         .map(|(index, input)| {
             let row = input.row.unwrap_or(index + 1).max(1);
             let issues = issues_by_row.remove(&row).unwrap_or_default();
-            prepare_row(input, row, existing, owners, default_owner, is_admin, issues)
+            prepare_row(
+                input,
+                row,
+                existing,
+                owners,
+                default_owner,
+                is_admin,
+                issues,
+            )
         })
         .collect();
 
@@ -173,14 +208,15 @@ pub(crate) fn plan_import(
             },
             None => None,
         };
-        let bounds = period_bounds(&row.period);
         let objective = ResolvedObjective {
             id: row.id,
             title: row.title.clone(),
             description: row.description.clone(),
             period: row.period.clone(),
-            period_start: bounds.map(|bounds| bounds.0),
-            period_end: bounds.map(|bounds| bounds.1),
+            // #3255 — an imported export keeps the stored grading window;
+            // a hand-written row still derives it from the period.
+            period_start: row.period_start,
+            period_end: row.period_end,
             owner_id: row.owner_id,
             parent_id,
             status: row.status.clone(),
@@ -204,6 +240,8 @@ pub(crate) fn plan_import(
                 unit: key_result.unit.clone(),
                 weight: key_result.weight,
                 due_date: key_result.due_date,
+                status: key_result.status.clone(),
+                scoring_type: key_result.scoring_type.clone(),
                 external_id: key_result.external_id.clone(),
             };
             match &key_result.existing {
@@ -211,21 +249,6 @@ pub(crate) fn plan_import(
                     key_results_created += 1;
                     if !dry_run {
                         writes.push(ImportWrite::CreateKeyResult(resolved));
-                        if let Some(check_in) = &key_result.check_in {
-                            check_ins_created += 1;
-                            writes.push(ImportWrite::CreateCheckIn(ResolvedCheckIn {
-                                id: Uuid::new_v4(),
-                                key_result_id: key_result.id,
-                                objective_id: row.id,
-                                previous_value: Some(key_result.start_value),
-                                new_value: check_in.new_value,
-                                note: check_in.note.clone(),
-                                confidence: check_in.confidence.clone(),
-                                blockers: check_in.blockers.clone(),
-                            }));
-                        }
-                    } else if key_result.check_in.is_some() {
-                        check_ins_created += 1;
                     }
                 }
                 Some(stored) => {
@@ -237,6 +260,51 @@ pub(crate) fn plan_import(
                     }
                 }
             }
+            let history = planned_check_ins(
+                &key_result.check_ins,
+                key_result
+                    .existing
+                    .as_ref()
+                    .map(|stored| stored.check_ins.as_slice()),
+            );
+            check_ins_created += history.len();
+            if !dry_run {
+                for check_in in history {
+                    writes.push(ImportWrite::CreateCheckIn(ResolvedCheckIn {
+                        id: Uuid::new_v4(),
+                        key_result_id: key_result.id,
+                        objective_id: row.id,
+                        previous_value: check_in.previous_value.or(if check_in.advance_current {
+                            Some(key_result.start_value)
+                        } else {
+                            None
+                        }),
+                        new_value: check_in.new_value,
+                        note: check_in.note.clone(),
+                        confidence: check_in.confidence.clone(),
+                        blockers: check_in.blockers.clone(),
+                        source: check_in.source.clone(),
+                        created_at: check_in.created_at,
+                        advance_current: check_in.advance_current,
+                    }));
+                }
+            }
+        }
+        let override_present = row.score_override.is_some() || row.status_override.is_some();
+        let override_changed = override_present
+            && match &row.existing {
+                Some(stored) => {
+                    grade_changed(row.score_override, row.status_override.as_deref(), stored)
+                }
+                None => true,
+            };
+        if override_changed && !dry_run {
+            writes.push(ImportWrite::SaveGrade(ResolvedGrade {
+                objective_id: row.id,
+                period: row.period.clone(),
+                score_override: row.score_override.map(f64::from),
+                status_override: row.status_override.clone(),
+            }));
         }
         let (action, objective_id) = match &row.existing {
             None => {

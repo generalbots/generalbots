@@ -70,4 +70,3 @@ pub fn spawn_alert_pass(pool: Arc<DbPool>) {
         });
     });
 }
-

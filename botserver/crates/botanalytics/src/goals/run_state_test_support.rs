@@ -87,9 +87,10 @@ impl RunStore for FakeStore {
     async fn record(&self, run: &RunSlot, slot: i64, outcome: &SlotOutcome) -> Result<(), String> {
         let finished = {
             let mut ledger = lock(&self.ledger);
-            match ledger.iter_mut().find(|row| {
-                row.run_id == run.id && row.slot == slot && row.finished_at.is_none()
-            }) {
+            match ledger
+                .iter_mut()
+                .find(|row| row.run_id == run.id && row.slot == slot && row.finished_at.is_none())
+            {
                 Some(row) => {
                     row.finished_at = Some(Utc::now());
                     row.outcome = ledger_outcome(outcome.failed, outcome.status).to_string();

@@ -371,13 +371,15 @@ pub enum GoalsError {
     /// #3249 — restoring a child whose parent is archived would recreate the
     /// same illegal state.
     #[error("Parent objective {parent_id} of {objective_id} is archived")]
-    ArchivedParent {
-        objective_id: Uuid,
-        parent_id: Uuid,
-    },
+    ArchivedParent { objective_id: Uuid, parent_id: Uuid },
     /// #3249 — archive and restore are owner-or-admin operations.
     #[error("Caller is not the objective owner: {objective_id}")]
     NotOwner { objective_id: Uuid },
+    /// #3255 — an export request outside the caller's permission. The scope
+    /// names what was refused (`organization` for a non-admin asking for the
+    /// whole workspace) and is answered as the typed `export_forbidden` code.
+    #[error("Export forbidden for scope: {scope}")]
+    ExportForbidden { scope: String },
     #[error("Database error: {0}")]
     Database(String),
 }

@@ -59,6 +59,8 @@ fn existing_from_plan(plan: &ImportPlan) -> Vec<ObjectiveMatch> {
                 parent_id: objective.parent_id,
                 visibility: objective.visibility.clone(),
                 weight: objective.weight,
+                score_override: None,
+                status_override: None,
                 key_results: Vec::new(),
             });
         }
@@ -81,6 +83,9 @@ fn existing_from_plan(plan: &ImportPlan) -> Vec<ObjectiveMatch> {
                     unit: key_result.unit.clone(),
                     weight: key_result.weight,
                     due_date: key_result.due_date,
+                    status: key_result.status.clone(),
+                    scoring_type: key_result.scoring_type.clone(),
+                    check_ins: Vec::new(),
                 });
             }
         }
@@ -91,7 +96,11 @@ fn existing_from_plan(plan: &ImportPlan) -> Vec<ObjectiveMatch> {
 #[test]
 fn csv_document_parses_objective_key_results_and_check_in() {
     let document = parse_or_fail(ImportFormat::Csv, CSV);
-    assert!(document.issues.is_empty(), "no row errors: {:?}", document.issues);
+    assert!(
+        document.issues.is_empty(),
+        "no row errors: {:?}",
+        document.issues
+    );
     assert_eq!(document.objectives.len(), 1);
     let objective = &document.objectives[0];
     assert_eq!(objective.title, "Grow ARR");
@@ -114,12 +123,22 @@ fn json_document_parses_nested_key_results_and_references() {
     assert_eq!(objective.external_id.as_deref(), Some("okr-1"));
     assert_eq!(objective.period, "2026-Q2");
     assert_eq!(objective.key_results.len(), 1);
-    assert_eq!(objective.key_results[0].metric_type.as_deref(), Some("number"));
+    assert_eq!(
+        objective.key_results[0].metric_type.as_deref(),
+        Some("number")
+    );
 }
 
 #[test]
 fn periods_normalize_to_the_canonical_form_and_reject_a_bare_quarter() {
-    for raw in ["q2-2026", "Q2 2026", "2026-Q2", "Q2/2026", "q2_2026", " q2.2026 "] {
+    for raw in [
+        "q2-2026",
+        "Q2 2026",
+        "2026-Q2",
+        "Q2/2026",
+        "q2_2026",
+        " q2.2026 ",
+    ] {
         assert_eq!(
             normalise_period(raw),
             Ok("q2-2026".to_string()),
@@ -130,7 +149,10 @@ fn periods_normalize_to_the_canonical_form_and_reject_a_bare_quarter() {
         normalise_period("Annual 2026"),
         Ok("annual-2026".to_string())
     );
-    assert!(normalise_period("Q2").is_err(), "a bare quarter is a row error");
+    assert!(
+        normalise_period("Q2").is_err(),
+        "a bare quarter is a row error"
+    );
     assert_eq!(
         period_bounds("q2-2026"),
         NaiveDate::from_ymd_opt(2026, 4, 1).zip(NaiveDate::from_ymd_opt(2026, 6, 30))
@@ -246,6 +268,8 @@ fn an_external_id_matches_a_renamed_objective_instead_of_creating_one() {
         parent_id: None,
         visibility: "team".to_string(),
         weight: 1.0,
+        score_override: None,
+        status_override: None,
         key_results: vec![KeyResultMatch {
             id: Uuid::from_u128(0xc3),
             external_id: None,
@@ -258,6 +282,9 @@ fn an_external_id_matches_a_renamed_objective_instead_of_creating_one() {
             unit: None,
             weight: 1.0,
             due_date: None,
+            status: "not_started".to_string(),
+            scoring_type: "linear".to_string(),
+            check_ins: Vec::new(),
         }],
     }];
     let plan = plan_import(&document, &existing, &HashMap::new(), actor, true, true);
@@ -268,8 +295,7 @@ fn an_external_id_matches_a_renamed_objective_instead_of_creating_one() {
 
 #[test]
 fn a_non_admin_cannot_import_an_objective_owned_by_someone_else() {
-    let json =
-        r#"{ "objectives": [ { "title": "Grow ARR", "period": "q2-2026", "owner": "cfo@example.com" } ] }"#;
+    let json = r#"{ "objectives": [ { "title": "Grow ARR", "period": "q2-2026", "owner": "cfo@example.com" } ] }"#;
     let document = parse_or_fail(ImportFormat::Json, json);
     let actor = Uuid::from_u128(0xa1);
     let cfo = Uuid::from_u128(0xee);

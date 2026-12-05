@@ -87,6 +87,19 @@ pub struct ImportObjectiveInput {
     pub visibility: Option<String>,
     #[serde(default)]
     pub weight: Option<f64>,
+    /// Explicit period bounds (#3255). An export carries the stored bounds so a
+    /// round trip keeps the same grading window; absent means "derive them from
+    /// the period".
+    #[serde(default, alias = "periodStart")]
+    pub period_start: Option<NaiveDate>,
+    #[serde(default, alias = "periodEnd")]
+    pub period_end: Option<NaiveDate>,
+    /// 0–1 manual score override (#3255), stored in `okr_objective_grades`.
+    #[serde(default, alias = "scoreOverride")]
+    pub score_override: Option<f64>,
+    /// Manual status override label (#3255), stored beside the score override.
+    #[serde(default, alias = "statusOverride")]
+    pub status_override: Option<String>,
     #[serde(default, alias = "key_results", alias = "keyResults")]
     pub key_results: Vec<ImportKeyResultInput>,
     /// 1-based source line/entry, filled by the parser.
@@ -116,10 +129,23 @@ pub struct ImportKeyResultInput {
     pub weight: Option<f64>,
     #[serde(default, alias = "dueDate", alias = "due")]
     pub due_date: Option<NaiveDate>,
+    /// Stored key-result status label (#3255). Absent keeps `not_started`.
+    #[serde(default)]
+    pub status: Option<String>,
+    /// Score model (#3255): `linear`, `percentage`, `inverse` or `binary`.
+    /// Absent keeps `linear`, the value the writer has always used.
+    #[serde(default, alias = "scoringType")]
+    pub scoring_type: Option<String>,
     /// Initial check-in recorded only when the key result is first created, so
     /// a re-import never duplicates progress history.
     #[serde(default, alias = "checkin", alias = "check_in")]
     pub check_in: Option<ImportCheckInInput>,
+    /// Full check-in history (#3255), oldest first. Wins over the single
+    /// `check_in` when both are present. A row whose `(new_value, created_at)`
+    /// pair is already stored for the matched key result is skipped, so
+    /// re-importing the same export writes no duplicates.
+    #[serde(default, alias = "checkIns", alias = "history")]
+    pub check_ins: Vec<ImportCheckInInput>,
     #[serde(default)]
     pub row: Option<usize>,
 }
@@ -128,12 +154,22 @@ pub struct ImportKeyResultInput {
 pub struct ImportCheckInInput {
     #[serde(default, alias = "newValue", alias = "value")]
     pub new_value: Option<f64>,
+    /// Value before the check-in (#3255); absent derives it from the start
+    /// value of a brand-new key result.
+    #[serde(default, alias = "previousValue")]
+    pub previous_value: Option<f64>,
     #[serde(default)]
     pub note: Option<String>,
     #[serde(default)]
     pub confidence: Option<String>,
     #[serde(default)]
     pub blockers: Option<String>,
+    /// `manual`, `import`, `auto` or `demo`. Absent means `import`.
+    #[serde(default)]
+    pub source: Option<String>,
+    /// When the check-in happened (#3255). Absent means "now".
+    #[serde(default, alias = "createdAt", alias = "at")]
+    pub created_at: Option<DateTime<Utc>>,
 }
 
 /// A row-level problem produced by the parser (before any planning).

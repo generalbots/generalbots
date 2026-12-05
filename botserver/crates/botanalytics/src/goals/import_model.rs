@@ -24,6 +24,18 @@ pub(crate) struct KeyResultMatch {
     pub unit: Option<String>,
     pub weight: f64,
     pub due_date: Option<NaiveDate>,
+    pub status: String,
+    pub scoring_type: String,
+    /// Check-ins already stored for this key result (#3255). History import
+    /// dedupes on this snapshot, so a second import writes no duplicates.
+    pub check_ins: Vec<CheckInMatch>,
+}
+
+/// Stored identity of one check-in, enough to recognise a re-imported row.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct CheckInMatch {
+    pub new_value: f64,
+    pub created_at: DateTime<Utc>,
 }
 
 /// One objective and its key results as they exist before the import runs.
@@ -38,6 +50,10 @@ pub(crate) struct ObjectiveMatch {
     pub parent_id: Option<Uuid>,
     pub visibility: String,
     pub weight: f64,
+    /// Manual score/status override already stored (#3255), so a re-import of
+    /// the same export plans no grade write.
+    pub score_override: Option<f32>,
+    pub status_override: Option<String>,
     pub key_results: Vec<KeyResultMatch>,
 }
 
@@ -71,6 +87,8 @@ pub(crate) struct ResolvedKeyResult {
     pub unit: Option<String>,
     pub weight: f64,
     pub due_date: Option<NaiveDate>,
+    pub status: String,
+    pub scoring_type: String,
     pub external_id: Option<String>,
 }
 
@@ -84,6 +102,23 @@ pub(crate) struct ResolvedCheckIn {
     pub note: Option<String>,
     pub confidence: Option<String>,
     pub blockers: Option<String>,
+    /// Provenance stored on the row (`manual`, `import`, …).
+    pub source: String,
+    /// When the check-in happened; an export preserves the original instant.
+    pub created_at: DateTime<Utc>,
+    /// Whether applying this check-in also advances the key result's
+    /// `current_value`. Imported history does not: the imported key result
+    /// already carries its own current value.
+    pub advance_current: bool,
+}
+
+/// A manual grading decision restored by an import (#3255).
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct ResolvedGrade {
+    pub objective_id: Uuid,
+    pub period: String,
+    pub score_override: Option<f64>,
+    pub status_override: Option<String>,
 }
 
 /// One planned database write. The writer buckets these by kind so parents and
@@ -95,6 +130,7 @@ pub(crate) enum ImportWrite {
     CreateKeyResult(ResolvedKeyResult),
     UpdateKeyResult(ResolvedKeyResult),
     CreateCheckIn(ResolvedCheckIn),
+    SaveGrade(ResolvedGrade),
 }
 
 /// Trimmed comparison of optional text: a blank description and a missing one
@@ -118,11 +154,16 @@ fn same_number(left: f64, right: f64) -> bool {
 pub(crate) fn objective_changed(resolved: &ResolvedObjective, existing: &ObjectiveMatch) -> bool {
     !super::import_parse::normalise_key_text(&resolved.title)
         .eq(&super::import_parse::normalise_key_text(&existing.title))
-        || !same_text(resolved.description.as_deref(), existing.description.as_deref())
+        || !same_text(
+            resolved.description.as_deref(),
+            existing.description.as_deref(),
+        )
         || !resolved.period.eq_ignore_ascii_case(&existing.period)
         || resolved.owner_id != existing.owner_id
         || resolved.parent_id != existing.parent_id
-        || !resolved.visibility.eq_ignore_ascii_case(&existing.visibility)
+        || !resolved
+            .visibility
+            .eq_ignore_ascii_case(&existing.visibility)
         || !same_number(resolved.weight, existing.weight)
 }
 
@@ -140,4 +181,31 @@ pub(crate) fn key_result_changed(resolved: &ResolvedKeyResult, existing: &KeyRes
         || !same_text(resolved.unit.as_deref(), existing.unit.as_deref())
         || !same_number(resolved.weight, existing.weight)
         || resolved.due_date != existing.due_date
+        // #3255 — status and score model are part of what an export carries;
+        // an import that would change either is an update, not `unchanged`.
+        || !resolved.status.eq_ignore_ascii_case(&existing.status)
+        || !resolved
+            .scoring_type
+            .eq_ignore_ascii_case(&existing.scoring_type)
+}
+
+/// Whether a manual grading decision would change the stored one (#3255).
+pub(crate) fn grade_changed(
+    score_override: Option<f32>,
+    status_override: Option<&str>,
+    existing: &ObjectiveMatch,
+) -> bool {
+    let score_differs = match (score_override, existing.score_override) {
+        (None, None) => false,
+        (Some(imported), Some(stored)) => !same_number(f64::from(imported), f64::from(stored)),
+        _ => true,
+    };
+    let clean = |value: Option<&str>| {
+        value
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+    };
+    let status_differs = clean(status_override) != clean(existing.status_override.as_deref());
+    score_differs || status_differs
 }

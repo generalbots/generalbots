@@ -35,6 +35,12 @@ pub(crate) fn lifecycle_refusal(
             "not_objective_owner",
             serde_json::json!({ "objective_id": objective_id }),
         ),
+        // #3255 — exporting the whole organization is admin-only.
+        GoalsError::ExportForbidden { scope } => (
+            axum::http::StatusCode::FORBIDDEN,
+            "export_forbidden",
+            serde_json::json!({ "scope": scope }),
+        ),
         _ => return None,
     };
     let mut body = serde_json::json!({ "error": code, "code": code });
@@ -85,6 +91,11 @@ impl axum::response::IntoResponse for GoalsError {
             | Self::NotOwner { .. } => (
                 axum::http::StatusCode::CONFLICT,
                 "archive_lifecycle_refused".to_string(),
+            ),
+            // Handled by `lifecycle_refusal` above; kept exhaustive.
+            Self::ExportForbidden { .. } => (
+                axum::http::StatusCode::FORBIDDEN,
+                "export_forbidden".to_string(),
             ),
         };
         (status, axum::Json(serde_json::json!({ "error": message }))).into_response()

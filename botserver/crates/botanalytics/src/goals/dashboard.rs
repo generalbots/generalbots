@@ -69,7 +69,9 @@ pub async fn get_dashboard(
             .get_result(&mut conn)
             .unwrap_or(0);
 
-        let objectives = match live().select(okr_objectives::progress).load::<BigDecimal>(&mut conn)
+        let objectives = match live()
+            .select(okr_objectives::progress)
+            .load::<BigDecimal>(&mut conn)
         {
             Ok(objectives) => objectives,
             Err(error) => {

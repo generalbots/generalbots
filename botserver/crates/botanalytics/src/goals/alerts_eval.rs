@@ -19,7 +19,6 @@ use super::alerts_store::{bot_for_branch_ids, load_enabled_rules};
 use super::alerts_types::*;
 use super::*;
 
-
 pub(crate) fn load_objectives(
     conn: &mut PgConnection,
     org_id: Uuid,
@@ -104,7 +103,6 @@ fn rule_covers_objective(rule: &AlertRuleRecord, objective: &ObjectiveScope) -> 
             .map(|id| id == objective.id)
             .unwrap_or(true)
 }
-
 
 /// Everything one rule needs to evaluate against a branch snapshot.
 struct RuleContext<'a> {
@@ -348,7 +346,8 @@ pub(crate) fn evaluate_key_result_best_effort(
         log::warn!("alert evaluation skipped: no database connection");
         return;
     };
-    if let Err(error) = evaluate_key_result(&mut conn, org_id, branch_id, key_result_id, Utc::now()) {
+    if let Err(error) = evaluate_key_result(&mut conn, org_id, branch_id, key_result_id, Utc::now())
+    {
         log::warn!("alert evaluation for key result {key_result_id} failed: {error}");
     }
 }

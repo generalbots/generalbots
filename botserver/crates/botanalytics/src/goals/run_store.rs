@@ -13,7 +13,9 @@ use super::metric_source::{MetricSource, SourceKind};
 use super::metric_source_run::resolve_source;
 use super::metric_source_store::load_metric_source;
 use super::run_ledger::CheckpointEntry;
-use super::run_ledger_store::{begin_checkpoint, finish_checkpoint, load_checkpoints, note_checkpoint};
+use super::run_ledger_store::{
+    begin_checkpoint, finish_checkpoint, load_checkpoints, note_checkpoint,
+};
 use super::run_policy::{
     clamp_timeout, parse_program_ref, truncate_output, RunMode, DEFAULT_OUTPUT_CAP,
     DEFAULT_TIMEOUT_SECS,
@@ -120,9 +122,15 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
         None => None,
     };
     let has_metric_source = match (row.org_id, row.branch_id, row.key_result_id) {
-        (Some(org), Some(branch), Some(key_result)) => load_metric_source(conn, org, branch, key_result)
-            .map(|source| source.map(|source| automatable(source.kind)).unwrap_or(false))
-            .unwrap_or(false),
+        (Some(org), Some(branch), Some(key_result)) => {
+            load_metric_source(conn, org, branch, key_result)
+                .map(|source| {
+                    source
+                        .map(|source| automatable(source.kind))
+                        .unwrap_or(false)
+                })
+                .unwrap_or(false)
+        }
         _ => false,
     };
     Ok(Some(RunSlot {
@@ -153,7 +161,8 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
         cron_tz: row.cron_tz,
         failure_count: u32::try_from(row.failure_count.max(0)).unwrap_or(0),
         max_failures: super::run_policy::clamp_max_failures(
-            u32::try_from(row.max_failures.max(0)).unwrap_or(super::run_policy::DEFAULT_MAX_FAILURES),
+            u32::try_from(row.max_failures.max(0))
+                .unwrap_or(super::run_policy::DEFAULT_MAX_FAILURES),
         ),
         created_at: row.created_at,
     }))
@@ -247,14 +256,7 @@ pub fn record_run_slot(
             if archived {
                 log::warn!("goal run {run_id}: objective archived, check-in skipped");
             } else {
-                write_check_in(
-                    conn,
-                    run,
-                    (org, branch, bot),
-                    key_result,
-                    value,
-                    source,
-                )?;
+                write_check_in(conn, run, (org, branch, bot), key_result, value, source)?;
             }
         }
         let now = Utc::now();
@@ -276,20 +278,18 @@ pub fn record_run_slot(
         .bind::<diesel::sql_types::Text, _>(&run_id)
         .bind::<Integer, _>(i32::try_from(next_checkpoints).unwrap_or(i32::MAX))
         .bind::<Nullable<Double>, _>(outcome.value)
-        .bind::<Text, _>(if archived {
-            "paused"
-        } else {
-            status
-        })
+        .bind::<Text, _>(if archived { "paused" } else { status })
         .bind::<Nullable<Text>, _>(if archived {
             Some(REASON_OBJECTIVE_ARCHIVED.to_string())
         } else {
             outcome.reason.clone()
         })
         .bind::<Nullable<Text>, _>(output)
-        .bind::<Nullable<Integer>, _>(outcome.failure_count.map(|count| {
-            i32::try_from(count).unwrap_or(i32::MAX)
-        }))
+        .bind::<Nullable<Integer>, _>(
+            outcome
+                .failure_count
+                .map(|count| i32::try_from(count).unwrap_or(i32::MAX)),
+        )
         .bind::<Nullable<diesel::sql_types::Timestamptz>, _>(next_due)
         .execute(conn)?;
         Ok(())
@@ -350,7 +350,11 @@ pub fn key_result_has_source(
     key_result: Uuid,
 ) -> bool {
     load_metric_source(conn, org_id, branch_id, key_result)
-        .map(|source| source.map(|source| automatable(source.kind)).unwrap_or(false))
+        .map(|source| {
+            source
+                .map(|source| automatable(source.kind))
+                .unwrap_or(false)
+        })
         .unwrap_or(false)
 }
 

@@ -12,8 +12,8 @@
 
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
-use diesel::sql_types::{BigInt, Double, Nullable, Text, Timestamptz};
 use diesel::sql_types::Uuid as SqlUuid;
+use diesel::sql_types::{BigInt, Double, Nullable, Text, Timestamptz};
 use uuid::Uuid;
 
 use super::activity::{build_activity_record, ActivityContext, ActivityDraft, OkrActivityType};

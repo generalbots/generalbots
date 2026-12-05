@@ -15,9 +15,9 @@
 //! same condition never alerts twice. Resolution — the condition clearing —
 //! is what allows a later crossing to insert again.
 
+use super::metric_pace::{derive_pace, PaceStatus};
 use super::*;
 use chrono::Duration;
-use super::metric_pace::{derive_pace, PaceStatus};
 
 /// Every rule kind the evaluator understands.
 pub(crate) const ALERT_RULE_KINDS: [AlertRuleKind; 5] = [
@@ -88,10 +88,7 @@ impl AlertRuleKind {
     pub fn applies_to(self, scope: AlertScope) -> bool {
         match scope {
             AlertScope::KeyResult => true,
-            AlertScope::Objective => matches!(
-                self,
-                Self::AtRisk | Self::OffTrack | Self::DueSoon
-            ),
+            AlertScope::Objective => matches!(self, Self::AtRisk | Self::OffTrack | Self::DueSoon),
         }
     }
 }
@@ -245,7 +242,11 @@ pub(crate) fn key_result_signal(input: &KeyResultSignal<'_>) -> (bool, serde_jso
         && !completed
         && !target_hit;
     let reference = input.last_check_in.unwrap_or(input.created_on);
-    let days_since_check_in = input.today.signed_duration_since(reference).num_days().max(0);
+    let days_since_check_in = input
+        .today
+        .signed_duration_since(reference)
+        .num_days()
+        .max(0);
     let (actual_progress, expected_progress, pace_on_track, pace_off_track) = match &pace {
         Some(pace) => (
             pace.actual_progress,
