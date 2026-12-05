@@ -4,7 +4,7 @@
     var ids = Array.from(selectedEmails);
     fetch("/api/email/bulk/archive", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: mailAuthHeaders(mailSuiteToken()),
       body: JSON.stringify({ ids: ids })
     })
     .then(function(r) { return r.json(); })
@@ -32,7 +32,7 @@
     var ids = Array.from(selectedEmails);
     fetch("/api/email/bulk/mark-read", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: mailAuthHeaders(mailSuiteToken()),
       body: JSON.stringify({ ids: ids, is_read: true })
     })
     .then(function(r) { return r.json(); })
@@ -72,7 +72,7 @@
       var ids = Array.from(selectedEmails);
       fetch("/api/email/bulk/add-label", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: mailAuthHeaders(mailSuiteToken()),
         body: JSON.stringify({ ids: ids, label_name: labelName.trim() })
       })
       .then(function(r) { return r.json(); })
@@ -106,7 +106,7 @@
       var ids = Array.from(selectedEmails);
       fetch("/api/email/bulk/delete", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: mailAuthHeaders(mailSuiteToken()),
         body: JSON.stringify({ ids: ids })
       })
       .then(function(r) { return r.json(); })
@@ -140,7 +140,7 @@
 
     fetch("/api/email/labels", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: mailAuthHeaders(mailSuiteToken()),
       body: JSON.stringify({ name: name, color: color })
     })
     .then(function(r) { return r.json(); })
@@ -172,7 +172,7 @@
 
     fetch("/api/email/signatures", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: mailAuthHeaders(mailSuiteToken()),
       body: JSON.stringify({ name: name, content_html: content, content_plain: content, is_default: false })
     })
     .then(function(r) { return r.json(); })
@@ -207,7 +207,7 @@
 
     fetch("/api/email/rules", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: mailAuthHeaders(mailSuiteToken()),
       body: JSON.stringify({ name: name, condition: condition, action: action })
     })
     .then(function(r) { return r.json(); })
@@ -242,7 +242,7 @@
 
     fetch("/api/email/templates", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: mailAuthHeaders(mailSuiteToken()),
       body: JSON.stringify({ name: name, subject: subject, body: body })
     })
     .then(function(r) { return r.json(); })

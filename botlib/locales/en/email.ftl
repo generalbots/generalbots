@@ -244,3 +244,23 @@ mail-sync-reason-unknown = The mailbox could not be synced. Check the account se
 mail-sync-badge-error = Sync error
 
 mail-send-sent = Email sent: { $id }
+
+# Conversation view (#3232): one row per thread.
+mail-thread-message-count = { $count } messages
+mail-thread-unread-count = { $count } unread
+mail-thread-senders-more = +{ $count } more
+mail-thread-show-quoted = Show quoted text
+mail-thread-empty = No messages in this conversation
+mail-thread-mark-read = Mark read
+mail-thread-mark-unread = Mark unread
+mail-thread-star = Star
+mail-thread-unstar = Unstar
+mail-thread-starred = Starred
+mail-thread-archive = Archive
+mail-thread-actions = Conversation actions
+mail-thread-signin-required = Sign in to change this conversation
+mail-thread-action-failed = The conversation could not be updated
+mail-conversation-empty = No conversations yet
+mail-list-error-title = Unable to load emails
+mail-list-error-desc = There was an error. Please try again later.
+mail-thread-refresh = Refresh conversation

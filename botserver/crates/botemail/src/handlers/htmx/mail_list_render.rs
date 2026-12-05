@@ -1,17 +1,23 @@
-//! Server-rendered message list and mailbox health banner (#3206).
+//! Server-rendered conversation list and mailbox health banner (#3206, #3232).
 //!
-//! The list is served from the local `email_messages` cache. When the last sync
-//! of one of the caller's mailboxes failed, the cache is still the best content
-//! available — but it must be labelled as stale, with the account, the last
-//! successful sync and the reason, instead of looking like a fresh inbox. The
-//! banner also offers a retry that runs one sync pass for that account.
+//! The list is served from the local `email_messages` cache, one row per
+//! conversation (see `crate::conversation`). When the last sync of one of the
+//! caller's mailboxes failed, the cache is still the best content available —
+//! but it must be labelled as stale, with the account, the last successful sync
+//! and the reason, instead of looking like a fresh inbox. The banner also offers
+//! a retry that runs one sync pass for that account.
 
 use axum::response::Html;
 use diesel::prelude::*;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::models::{AppState, EmailSummary};
+use crate::conversation::{build_conversations, Conversation, MessageFacts};
+use crate::conversation_render::{list_rows, styles_from};
+use crate::conversation_store::{
+    account_rows, load_user_messages, StoredMessage, CONVERSATION_SCAN_LIMIT,
+};
+use crate::models::AppState;
 
 /// Sync health of one of the caller's mailboxes.
 pub(crate) struct MailboxState {
@@ -33,66 +39,62 @@ struct HealthRow {
     last_error: Option<String>,
 }
 
-/// Renders the message list for `folder`, prefixed by a stale/error banner when
-/// any of the user's mailboxes failed its last sync.
+/// Which conversations a folder view shows. The conversation itself always
+/// covers every folder of the account; the view only decides which rows appear.
+fn matches_view(conversation: &Conversation, folder: &str) -> bool {
+    match folder.to_ascii_lowercase().as_str() {
+        "sent" => conversation.has_folder("Sent"),
+        "drafts" => conversation.has_folder("Drafts"),
+        "trash" => conversation.has_folder("Trash"),
+        "archive" => conversation.has_folder("archive"),
+        "starred" => conversation.is_flagged,
+        "inbox" => conversation.has_folder("INBOX"),
+        _ => true,
+    }
+}
+
+/// Renders the conversation list for `folder`, prefixed by a stale/error banner
+/// when any of the user's mailboxes failed its last sync.
 pub(crate) async fn render_mail_list(
     state: &Arc<AppState>,
     user_id: Uuid,
     folder: &str,
 ) -> Html<String> {
     let folder = folder.to_string();
-    let folder_db = match folder.as_str() {
-        "sent" => "Sent".to_string(),
-        "drafts" => "Drafts".to_string(),
-        "trash" => "Trash".to_string(),
-        _ => "INBOX".to_string(),
-    };
-
     let pool = state.pool.clone();
     let loaded = tokio::task::spawn_blocking(move || {
-        let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
-        let emails = diesel::sql_query(
-            "SELECT m.id::text AS id, m.from_address AS from_name, \
-                    m.from_address AS from_email, m.subject, \
-                    COALESCE(m.body_text, '') AS preview, \
-                    m.received_at::text AS date, m.is_read AS read, \
-                    m.has_attachments AS has_attachments \
-             FROM email_messages m \
-             JOIN user_email_accounts a ON a.id = m.account_id \
-             WHERE a.user_id = $1 AND m.folder = $2 \
-             ORDER BY m.received_at DESC LIMIT 50",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(user_id)
-        .bind::<diesel::sql_types::Text, _>(&folder_db)
-        .load::<EmailSummary>(&mut db_conn)
-        .map_err(|e| format!("Emails query failed: {e}"))?;
-
+        let messages = load_user_messages(&pool, user_id, CONVERSATION_SCAN_LIMIT)?;
+        let accounts = account_rows(&pool, user_id)?;
+        let mut conn = pool.get().map_err(|error| format!("DB connection error: {error}"))?;
         let health = diesel::sql_query(
             "SELECT id, email, last_sync_at, last_error FROM user_email_accounts \
              WHERE user_id = $1 AND is_active = true \
              ORDER BY is_primary DESC, created_at ASC",
         )
         .bind::<diesel::sql_types::Uuid, _>(user_id)
-        .load::<HealthRow>(&mut db_conn)
-        .map_err(|e| format!("Mailbox health query failed: {e}"))?;
-
-        Ok::<_, String>((emails, health))
+        .load::<HealthRow>(&mut conn)
+        .map_err(|error| format!("Mailbox health query failed: {error}"))?;
+        Ok::<_, String>((messages, accounts, health))
     })
     .await;
 
-    let (emails, health) = match loaded {
+    let (messages, accounts, health) = match loaded {
         Ok(Ok(value)) => value,
         Ok(Err(error)) => {
             log::error!("Email list query error: {error}");
             return Html(empty_state(
+                "mail-list-error-title",
                 "Unable to load emails",
+                "mail-list-error-desc",
                 "There was an error. Please try again later.",
             ));
         }
         Err(error) => {
             log::error!("Email list task error: {error}");
             return Html(empty_state(
+                "mail-list-error-title",
                 "Unable to load emails",
+                "mail-list-error-desc",
                 "There was an error. Please try again later.",
             ));
         }
@@ -108,31 +110,27 @@ pub(crate) async fn render_mail_list(
         })
         .collect();
 
+    let facts: Vec<MessageFacts<'_>> = messages
+        .iter()
+        .map(StoredMessage::facts)
+        .collect();
+    let conversations = build_conversations(&facts);
+    let styles = styles_from(&accounts);
+    let visible: Vec<Conversation> = conversations
+        .into_iter()
+        .filter(|conversation| matches_view(conversation, &folder))
+        .collect();
+
     let mut html = state_marker(&health);
     html.push_str(&banner_html(&health, &folder));
-    for email in &emails {
-        let unread_class = if !email.read { "unread" } else { "" };
-        let attachment_marker = if email.has_attachments {
-            r#"<span class="mail-item-attachment" data-i18n-title="mail-has-attachment" title="Has attachments" aria-hidden="true">&#128206;</span>"#
-        } else {
-            ""
-        };
-        // Headers and previews are attacker-controlled text; escape them before
-        // they become markup.
-        let from_safe = botsecurity_core::validation::sanitize_html(&email.from_name);
-        let subject_safe = botsecurity_core::validation::sanitize_html(&email.subject);
-        let preview_safe = botsecurity_core::validation::sanitize_html(&email.preview);
-        let date_safe = botsecurity_core::validation::sanitize_html(&email.date);
-        use std::fmt::Write;
-        if let Err(e) = write!(html, r##"<div class="mail-item {}" hx-get="/api/ui/email/content/{}" hx-target="#mail-content" hx-swap="innerHTML"><input type="checkbox" class="mail-item-checkbox" data-id="{}" onclick="event.stopPropagation()" style="margin-right: 8px; cursor: pointer;" /><div class="mail-header"><span>{}</span><span class="text-sm text-gray">{}</span></div><div class="mail-subject">{}{}</div><div class="mail-preview">{}</div></div>"##, unread_class, email.id, email.id, from_safe, date_safe, subject_safe, attachment_marker, preview_safe) {
-            log::warn!("Failed to render email list row: {e}");
-        }
-    }
+    html.push_str(&list_rows(&visible, &styles, &folder));
 
-    if emails.is_empty() {
+    if visible.is_empty() {
         html.push_str(&empty_state(
-            &format!("No emails in {folder}"),
+            "mail-state-empty-title",
             "This folder is empty",
+            "mail-state-empty-desc",
+            "New messages arrive here. Write one yourself if you need to start the conversation.",
         ));
     }
 
@@ -205,9 +203,9 @@ pub(crate) fn banner_html(accounts: &[MailboxState], folder: &str) -> String {
     html
 }
 
-fn empty_state(title: &str, description: &str) -> String {
+fn empty_state(title_key: &str, title: &str, description_key: &str, description: &str) -> String {
     format!(
-        r#"<div class="empty-state"><h3>{}</h3><p>{}</p></div>"#,
+        r#"<div class="empty-state"><h3 data-i18n="{title_key}">{}</h3><p data-i18n="{description_key}">{}</p></div>"#,
         botsecurity_core::validation::sanitize_html(title),
         botsecurity_core::validation::sanitize_html(description),
     )
@@ -215,7 +213,8 @@ fn empty_state(title: &str, description: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{banner_html, state_marker, MailboxState};
+    use super::{banner_html, matches_view, state_marker, MailboxState};
+    use crate::conversation::{build_conversations, MessageFacts};
     use uuid::Uuid;
 
     /// The exact row content the production run stored for the rejected mailbox.
@@ -237,6 +236,42 @@ mod tests {
             last_sync_at: Some("2026-12-04T10:00:00+00:00".to_string()),
             last_error: None,
         }
+    }
+
+    fn conversation(folder: &'static str, flagged: bool) -> crate::conversation::Conversation {
+        let facts = [MessageFacts {
+            id: Uuid::new_v4(),
+            account_id: Uuid::nil(),
+            folder,
+            message_id: Some("<a@x.com>"),
+            in_reply_to: None,
+            references: None,
+            subject: "Subject",
+            normalized_subject: "Subject",
+            from_address: "ana@example.com",
+            body_text: Some("body"),
+            received_at: chrono::Utc::now(),
+            is_read: true,
+            is_flagged: flagged,
+            has_attachments: false,
+        }];
+        let mut built = build_conversations(&facts);
+        assert_eq!(built.len(), 1, "one message is one conversation");
+        built.remove(0)
+    }
+
+    #[test]
+    fn a_folder_view_matches_the_conversation_folders() {
+        let sent = conversation("Sent", false);
+        assert!(matches_view(&sent, "sent"));
+        assert!(!matches_view(&sent, "inbox"));
+        assert!(matches_view(&sent, "unified"));
+        assert!(!matches_view(&sent, "starred"));
+
+        let starred = conversation("INBOX", true);
+        assert!(matches_view(&starred, "starred"));
+        assert!(matches_view(&starred, "inbox"));
+        assert!(!matches_view(&starred, "archive"));
     }
 
     #[test]

@@ -46,12 +46,10 @@ use axum::http::StatusCode;
 mod list_emails_htmx;
 mod list_labels_htmx;
 mod list_templates_htmx;
-#[cfg(feature = "mail")]
 mod mail_list_render;
 mod search_emails_htmx;
 
 pub use list_emails_htmx::*;
-#[cfg(feature = "mail")]
 pub(crate) use mail_list_render::render_mail_list;
 pub use list_labels_htmx::*;
 pub use list_templates_htmx::*;

@@ -244,3 +244,23 @@ mail-sync-reason-unknown = Não foi possível sincronizar a caixa. Verifique as 
 mail-sync-badge-error = Erro de sincronização
 
 mail-send-sent = E-mail enviado: { $id }
+
+# Conversation view (#3232): one row per thread.
+mail-thread-message-count = { $count } mensagens
+mail-thread-unread-count = { $count } não lidas
+mail-thread-senders-more = +{ $count } mais
+mail-thread-show-quoted = Mostrar texto citado
+mail-thread-empty = Nenhuma mensagem nesta conversa
+mail-thread-mark-read = Marcar como lida
+mail-thread-mark-unread = Marcar como não lida
+mail-thread-star = Favoritar
+mail-thread-unstar = Remover dos favoritos
+mail-thread-starred = Favorita
+mail-thread-archive = Arquivar
+mail-thread-actions = Ações da conversa
+mail-thread-signin-required = Entre para alterar esta conversa
+mail-thread-action-failed = Não foi possível atualizar a conversa
+mail-conversation-empty = Nenhuma conversa ainda
+mail-list-error-title = Não foi possível carregar os e-mails
+mail-list-error-desc = Ocorreu um erro. Tente novamente mais tarde.
+mail-thread-refresh = Atualizar conversa

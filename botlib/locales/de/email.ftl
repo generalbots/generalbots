@@ -244,3 +244,23 @@ mail-sync-reason-unknown = Das Postfach konnte nicht synchronisiert werden. Prü
 mail-sync-badge-error = Synchronisierungsfehler
 
 mail-send-sent = E-Mail gesendet: { $id }
+
+# Conversation view (#3232): one row per thread.
+mail-thread-message-count = { $count } Nachrichten
+mail-thread-unread-count = { $count } ungelesen
+mail-thread-senders-more = +{ $count } weitere
+mail-thread-show-quoted = Zitierten Text anzeigen
+mail-thread-empty = Keine Nachrichten in dieser Unterhaltung
+mail-thread-mark-read = Als gelesen markieren
+mail-thread-mark-unread = Als ungelesen markieren
+mail-thread-star = Markieren
+mail-thread-unstar = Markierung entfernen
+mail-thread-starred = Markiert
+mail-thread-archive = Archivieren
+mail-thread-actions = Unterhaltungsaktionen
+mail-thread-signin-required = Melde dich an, um diese Unterhaltung zu ändern
+mail-thread-action-failed = Die Unterhaltung konnte nicht aktualisiert werden
+mail-conversation-empty = Noch keine Unterhaltungen
+mail-list-error-title = E-Mails konnten nicht geladen werden
+mail-list-error-desc = Es ist ein Fehler aufgetreten. Bitte später erneut versuchen.
+mail-thread-refresh = Unterhaltung aktualisieren

@@ -244,3 +244,23 @@ mail-sync-reason-unknown = メールボックスを同期できませんでし�
 mail-sync-badge-error = 同期エラー
 
 mail-send-sent = メールを送信しました: { $id }
+
+# Conversation view (#3232): one row per thread.
+mail-thread-message-count = { $count } 件のメッセージ
+mail-thread-unread-count = 未読 { $count } 件
+mail-thread-senders-more = 他 { $count } 人
+mail-thread-show-quoted = 引用テキストを表示
+mail-thread-empty = このスレッドにメッセージはありません
+mail-thread-mark-read = 既読にする
+mail-thread-mark-unread = 未読にする
+mail-thread-star = スターを付ける
+mail-thread-unstar = スターを外す
+mail-thread-starred = スター付き
+mail-thread-archive = アーカイブ
+mail-thread-actions = スレッドの操作
+mail-thread-signin-required = このスレッドを変更するにはサインインしてください
+mail-thread-action-failed = スレッドを更新できませんでした
+mail-conversation-empty = スレッドはまだありません
+mail-list-error-title = メールを読み込めませんでした
+mail-list-error-desc = エラーが発生しました。後でもう一度お試しください。
+mail-thread-refresh = スレッドを更新

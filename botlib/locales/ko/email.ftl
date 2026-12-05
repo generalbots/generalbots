@@ -244,3 +244,23 @@ mail-sync-reason-unknown = 사서함을 동기화하지 못했습니다. 계정 
 mail-sync-badge-error = 동기화 오류
 
 mail-send-sent = 이메일을 보냈습니다: { $id }
+
+# Conversation view (#3232): one row per thread.
+mail-thread-message-count = 메시지 { $count }개
+mail-thread-unread-count = 읽지 않음 { $count }개
+mail-thread-senders-more = { $count }명 더
+mail-thread-show-quoted = 인용된 텍스트 보기
+mail-thread-empty = 이 대화에 메시지가 없습니다
+mail-thread-mark-read = 읽음으로 표시
+mail-thread-mark-unread = 읽지 않음으로 표시
+mail-thread-star = 별표 표시
+mail-thread-unstar = 별표 해제
+mail-thread-starred = 별표 표시됨
+mail-thread-archive = 보관
+mail-thread-actions = 대화 작업
+mail-thread-signin-required = 이 대화를 변경하려면 로그인하세요
+mail-thread-action-failed = 대화를 업데이트할 수 없습니다
+mail-conversation-empty = 아직 대화가 없습니다
+mail-list-error-title = 이메일을 불러올 수 없습니다
+mail-list-error-desc = 오류가 발생했습니다. 나중에 다시 시도하세요.
+mail-thread-refresh = 대화 새로 고침

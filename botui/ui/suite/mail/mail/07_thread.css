@@ -1,0 +1,116 @@
+/* Conversation view (#3232): one row per thread in the list, the thread's
+   messages oldest -> newest in the pane, quoted bodies collapsed. */
+
+.mail-item-thread {
+    position: relative;
+}
+
+.mail-thread-count-label,
+.mail-thread-unread-label {
+    font-size: var(--text-2xs, 0.7rem);
+    color: var(--text-secondary);
+}
+
+.mail-thread-unread-label {
+    font-weight: 600;
+    color: var(--id-accent);
+}
+
+.mail-flag {
+    margin-left: 0.25rem;
+    color: var(--id-accent);
+}
+
+.mail-thread-actions {
+    display: flex;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+
+.mail-item-thread:hover .mail-thread-actions,
+.mail-item-thread:focus-within .mail-thread-actions,
+.thread-header .mail-thread-actions {
+    opacity: 1;
+}
+
+.thread-header-actions {
+    display: flex;
+    gap: 0.25rem;
+    align-items: center;
+}
+
+.mail-thread-action {
+    border: 0;
+    padding: 0.125rem 0.3rem;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--text-secondary);
+    cursor: pointer;
+    line-height: 1;
+}
+
+.mail-thread-action:hover,
+.mail-thread-action:focus-visible {
+    background: var(--surface-hover);
+    color: var(--id-accent);
+}
+
+.thread-view .thread-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.thread-view .thread-heading h2 {
+    margin: 0 0 0.25rem;
+    font-size: 1.05rem;
+}
+
+.thread-message > summary.thread-msg-header {
+    cursor: pointer;
+    list-style: none;
+}
+
+.thread-message > summary.thread-msg-header::-webkit-details-marker {
+    display: none;
+}
+
+.thread-message[open] > summary.thread-msg-header {
+    margin-bottom: 0.5rem;
+}
+
+.thread-message.unread .thread-sender::before {
+    content: "";
+    display: inline-block;
+    width: 0.4rem;
+    height: 0.4rem;
+    margin-right: 0.35rem;
+    border-radius: 50%;
+    background: var(--id-accent);
+    vertical-align: middle;
+}
+
+.thread-quoted {
+    margin-top: 0.5rem;
+    padding-left: 0.5rem;
+    border-left: 2px solid var(--border);
+}
+
+.thread-quoted > summary {
+    cursor: pointer;
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+}
+
+.thread-quoted-body {
+    opacity: 0.85;
+}
+
+.thread-reply {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}

@@ -12,6 +12,11 @@ pub async fn add_label_to_emails_bulk(
 
     tokio::task::spawn_blocking(move || {
         use crate::models::EmailLabelRow;
+
+        // #3232 — a conversation row's id expands to every message of it, so a
+        // label is never applied to half a thread. Resolved before this task
+        // borrows its own connection.
+        let ids = crate::conversation_store::owned_message_ids(&pool, user_id, &request.ids)?;
         let mut db_conn = pool.get().map_err(|e| format!("DB connection error: {e}"))?;
 
         let label_row: Option<EmailLabelRow> = diesel::sql_query(
@@ -44,7 +49,7 @@ pub async fn add_label_to_emails_bulk(
             }
         };
 
-        for msg_id in &request.ids {
+        for msg_id in &ids {
             let assignment_id = Uuid::new_v4();
             diesel::sql_query(
                 "INSERT INTO email_label_assignments (id, email_message_id, label_id, assigned_at)

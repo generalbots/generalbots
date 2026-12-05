@@ -7,6 +7,7 @@ use std::sync::Arc;
 use crate::handlers::*;
 use crate::unified_inbox;
 use crate::threading;
+use crate::thread_actions;
 use crate::search_handler;
 use crate::draft_handler;
 
@@ -58,7 +59,21 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/ui/email/unified-list", get(unified_inbox::list_unified_inbox))
         .route("/api/ui/email/unified-stats", get(unified_inbox::unified_stats))
         .route("/api/ui/email/search-all", get(search_handler::search_emails))
+        // #3232 — one conversation per row; the pane groups by the same
+        // contract and the actions apply to every message of the thread.
         .route("/api/ui/email/thread/:thread_id", get(threading::get_thread))
+        .route(
+            "/api/ui/email/thread/:thread_id/read",
+            post(thread_actions::mark_thread_read),
+        )
+        .route(
+            "/api/ui/email/thread/:thread_id/flag",
+            post(thread_actions::flag_thread),
+        )
+        .route(
+            "/api/ui/email/thread/:thread_id/archive",
+            post(thread_actions::archive_thread),
+        )
         .route("/api/email/draft/auto", post(draft_handler::upsert_draft))
         .route("/api/ui/email/auto-responder", post(htmx::save_auto_responder))
         .route("/api/features/:org_id/enabled", get(integration::get_feature_flags))

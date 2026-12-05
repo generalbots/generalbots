@@ -244,3 +244,23 @@ mail-sync-reason-unknown = 无法同步邮箱。请检查账户设置。
 mail-sync-badge-error = 同步错误
 
 mail-send-sent = 邮件已发送：{ $id }
+
+# Conversation view (#3232): one row per thread.
+mail-thread-message-count = { $count } 封邮件
+mail-thread-unread-count = { $count } 封未读
+mail-thread-senders-more = 另有 { $count } 人
+mail-thread-show-quoted = 显示引用文本
+mail-thread-empty = 此会话中没有邮件
+mail-thread-mark-read = 标记为已读
+mail-thread-mark-unread = 标记为未读
+mail-thread-star = 加星标
+mail-thread-unstar = 取消星标
+mail-thread-starred = 已加星标
+mail-thread-archive = 归档
+mail-thread-actions = 会话操作
+mail-thread-signin-required = 登录后才能更改此会话
+mail-thread-action-failed = 无法更新此会话
+mail-conversation-empty = 还没有会话
+mail-list-error-title = 无法加载邮件
+mail-list-error-desc = 出现错误。请稍后重试。
+mail-thread-refresh = 刷新会话

@@ -1,149 +1,75 @@
+//! `/api/ui/email/thread/:thread_id` — the conversation pane (#3232).
+//!
+//! The list opens a conversation by its derived id, so the pane is grouped by
+//! the same contract the list used: header chain first, normalised subject as
+//! the fallback, always scoped to one account. Re-opening the pane after a sync
+//! therefore shows the new reply inside the same conversation. Opening marks
+//! the whole conversation read — a conversation is read or unread as a unit.
+
 use axum::{
     extract::{Path, State},
     response::IntoResponse,
 };
-use diesel::prelude::*;
+use std::collections::HashMap;
 use std::sync::Arc;
+use uuid::Uuid;
 
-use crate::models::{AppState, EmailAccountBasicRow, EmailMessageRow};
-use crate::models::extract_user_from_session;
-
-const ACCOUNT_COLORS: [&str; 8] = [
-    "#3b82f6", "#ef4444", "#22c55e", "#f59e0b",
-    "#8b5cf6", "#ec4899", "#06b6d4", "#84cc16",
-];
-
-fn color_for_index(idx: usize) -> &'static str {
-    ACCOUNT_COLORS[idx % ACCOUNT_COLORS.len()]
-}
+use crate::conversation::is_conversation_id;
+use crate::conversation_render::{detail_html, empty_state, styles_from};
+use crate::conversation_store::{
+    account_rows, conversation_by_subject, conversation_messages, mark_conversation_read,
+};
+use crate::models::{extract_user_from_session, AppState};
 
 pub async fn get_thread(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
-    Path(thread_subject): Path<String>,
-    axum::extract::Query(params): axum::extract::Query<std::collections::HashMap<String, String>>,
+    Path(thread_id): Path<String>,
+    axum::extract::Query(params): axum::extract::Query<HashMap<String, String>>,
 ) -> Result<axum::response::Html<String>, ThreadError> {
     let user_id = extract_user_from_session(&headers)
         .map_err(|_| ThreadError("Authentication required".into()))?;
-
-    let limit: i64 = params.get("limit").and_then(|v| v.parse().ok()).unwrap_or(50);
-    let offset: i64 = params.get("offset").and_then(|v| v.parse().ok()).unwrap_or(0);
+    let folder = params
+        .get("folder")
+        .cloned()
+        .unwrap_or_else(|| "inbox".to_string());
 
     let pool = state.pool.clone();
-    let subject_clone = thread_subject.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        let mut db = pool.get().map_err(|e| format!("DB pool error: {e}"))?;
-
-        let accounts: Vec<EmailAccountBasicRow> = diesel::sql_query(
-            crate::models::ACTIVE_ACCOUNT_SELECT,
-        )
-        .bind::<diesel::sql_types::Uuid, _>(user_id)
-        .load(&mut db)
-        .map_err(|e| format!("Accounts query failed: {e}"))?;
-
-        let account_map: std::collections::HashMap<uuid::Uuid, (String, String)> = accounts
-            .iter()
-            .enumerate()
-            .map(|(i, a)| {
-                let name = a.display_name.clone().unwrap_or_else(|| a.email.clone());
-                (a.id, (name, color_for_index(i).to_string()))
-            })
-            .collect();
-
-        let acc_ids: Vec<uuid::Uuid> = accounts.iter().map(|a| a.id).collect();
-
-        let messages: Vec<EmailMessageRow> = diesel::sql_query(
-            "SELECT id, account_id, message_id_header, in_reply_to, subject, normalized_subject, \
-             from_address, to_addresses, body_text, body_html, has_attachments, folder, uid, \
-             flags, is_read, is_flagged, received_at, synced_at \
-             FROM email_messages \
-             WHERE account_id = ANY($1) AND normalized_subject = $2 \
-             ORDER BY received_at ASC LIMIT $3 OFFSET $4",
-        )
-        .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(&acc_ids)
-        .bind::<diesel::sql_types::Text, _>(&subject_clone)
-        .bind::<diesel::sql_types::BigInt, _>(limit)
-        .bind::<diesel::sql_types::BigInt, _>(offset)
-        .load(&mut db)
-        .map_err(|e| format!("Thread query failed: {e}"))?;
-
-        Ok::<_, String>((messages, account_map))
-    })
-    .await;
-
-    let (messages, account_map) = result
-        .map_err(|e| ThreadError(format!("Task error: {e}")))?
-        .map_err(ThreadError)?;
-
-    if messages.is_empty() {
-        return Ok(axum::response::Html(
-            r#"<div class="empty-state"><h3>No messages in this thread</h3></div>"#.into(),
-        ));
-    }
-
-    let default_sender = ("Unknown".to_string(), "#6b7280".to_string());
-    let msg_count = messages.len();
-    let mut html = String::from(r#"<div class="thread-view">"#);
-    use std::fmt::Write;
-    if let Err(e) = write!(
-        html,
-        r#"<div class="thread-header"><h3>{} messages</h3>\
-           <p class="text-sm text-gray">Subject: {}</p></div>"#,
-        msg_count,
-        botsecurity_core::validation::sanitize_html(&thread_subject)
-    ) {
-        log::warn!("Failed to render thread header: {e}");
-    }
-
-    for (i, msg) in messages.iter().enumerate() {
-        let (sender, color) = account_map
-            .get(&msg.account_id)
-            .unwrap_or(&default_sender);
-        let date = msg.received_at.format("%b %d, %Y %H:%M").to_string();
-        let body = msg
-            .body_html
-            .as_deref()
-            .or(msg.body_text.as_deref())
-            .unwrap_or("(no content)");
-        let expanded = if i == msg_count - 1 { "expanded" } else { "collapsed" };
-        let preview: String = msg.body_text.as_deref().unwrap_or("").chars().take(100).collect();
-        let toggle = if i == msg_count - 1 { "&#9660;" } else { "&#9654;" };
-        let sender_safe = botsecurity_core::validation::sanitize_html(sender);
-        let from_safe = botsecurity_core::validation::sanitize_html(&msg.from_address);
-        let preview_safe = botsecurity_core::validation::sanitize_html(&preview);
-        // #3075 D5 — an HTML alternative is markup: sanitise it with the body
-        // allowlist instead of escaping every tag.
-        let body_safe = match msg.body_html.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
-            Some(markup) => crate::html_body::sanitize(markup),
-            None => botsecurity_core::validation::sanitize_html(body),
+    let loaded = tokio::task::spawn_blocking(move || -> Result<_, String> {
+        let styles = styles_from(&account_rows(&pool, user_id)?);
+        // The id is the canonical address. A legacy link carried the normalised
+        // subject instead; both end in the same grouped conversation.
+        let conversation = match Uuid::parse_str(&thread_id) {
+            Ok(id) if is_conversation_id(id) => conversation_messages(&pool, user_id, id)?,
+            _ => conversation_by_subject(&pool, user_id, &thread_id)?,
         };
-
-        if let Err(e) = write!(
-            html,
-            r##"<div class="thread-message {expanded}" data-id="{id}">\
-                <div class="thread-msg-header" onclick="this.parentElement.classList.toggle('expanded')">\
-                <span class="account-dot" style="background:{color};"></span>\
-                <span class="thread-sender">{sender}</span>\
-                <span class="thread-from text-sm text-gray">&lt;{from}&gt;</span>\
-                <span class="thread-date text-sm text-gray">{date}</span>\
-                <span class="thread-toggle">{toggle}</span></div>\
-                <div class="thread-msg-preview">{preview}</div>\
-                <div class="thread-msg-body">{body}</div></div>"##,
-            id = msg.id,
-            color = color,
-            sender = sender_safe,
-            from = from_safe,
-            date = date,
-            toggle = toggle,
-            preview = preview_safe,
-            body = body_safe,
-        ) {
-            log::warn!("Failed to render thread message row: {e}");
+        // Opening a conversation reads it: the same choice the actions make —
+        // the whole conversation, never a single message.
+        match conversation {
+            Some((mut summary, messages)) => {
+                if summary.is_unread() {
+                    mark_conversation_read(&pool, &summary)?;
+                    summary.unread_count = 0;
+                }
+                Ok((styles, Some((summary, messages))))
+            }
+            None => Ok((styles, None)),
         }
-    }
+    })
+    .await
+    .map_err(|e| ThreadError(format!("Task error: {e}")))?
+    .map_err(ThreadError)?;
 
-    html.push_str("</div>");
-    Ok(axum::response::Html(html))
+    let (styles, conversation) = loaded;
+    match conversation {
+        Some((summary, messages)) => Ok(axum::response::Html(detail_html(
+            &summary, &messages, &styles, &folder,
+        ))),
+        None => Ok(axum::response::Html(empty_state(
+            "mail-thread-empty",
+            "No messages in this conversation",
+        ))),
+    }
 }
 
 pub struct ThreadError(pub String);
@@ -159,8 +85,14 @@ mod tests {
     use super::*;
 
     #[test]
-    fn test_color_consistency() {
-        assert_eq!(color_for_index(0), color_for_index(8));
-        assert_eq!(color_for_index(3), "#f59e0b");
+    fn a_conversation_id_is_addressable_and_a_subject_is_not() {
+        let conversation = crate::conversation::conversation_id(Uuid::nil(), "h:a@x.com");
+        assert!(is_conversation_id(conversation));
+        assert!(!is_conversation_id(Uuid::new_v4()));
+    }
+
+    #[test]
+    fn the_scan_limit_is_positive() {
+        assert!(crate::conversation_store::CONVERSATION_SCAN_LIMIT > 0);
     }
 }

@@ -244,3 +244,23 @@ mail-sync-reason-unknown = Не удалось синхронизировать 
 mail-sync-badge-error = Ошибка синхронизации
 
 mail-send-sent = Письмо отправлено: { $id }
+
+# Conversation view (#3232): one row per thread.
+mail-thread-message-count = { $count } сообщений
+mail-thread-unread-count = { $count } непрочитанных
+mail-thread-senders-more = +{ $count } ещё
+mail-thread-show-quoted = Показать цитируемый текст
+mail-thread-empty = В этом обсуждении нет сообщений
+mail-thread-mark-read = Отметить как прочитанное
+mail-thread-mark-unread = Отметить как непрочитанное
+mail-thread-star = Добавить в избранное
+mail-thread-unstar = Убрать из избранного
+mail-thread-starred = В избранном
+mail-thread-archive = В архив
+mail-thread-actions = Действия с обсуждением
+mail-thread-signin-required = Войдите, чтобы изменить это обсуждение
+mail-thread-action-failed = Не удалось обновить обсуждение
+mail-conversation-empty = Обсуждений пока нет
+mail-list-error-title = Не удалось загрузить письма
+mail-list-error-desc = Произошла ошибка. Повторите попытку позже.
+mail-thread-refresh = Обновить обсуждение

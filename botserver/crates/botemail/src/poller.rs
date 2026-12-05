@@ -314,7 +314,15 @@ fn fetch_and_store(
             uid,
             folder: folder.to_string(),
             message_id: non_empty(&headers.get_first_value("Message-ID").unwrap_or_else(String::new)),
-            in_reply_to: non_empty(&headers.get_first_value("In-Reply-To").unwrap_or_else(String::new)),
+            // #3232 — a client that omits In-Reply-To still names the parent as
+            // the last id of References; without it the reply starts a new
+            // conversation. The stored value keeps the angle brackets the
+            // Message-ID header carries, so both compare equal after parsing.
+            in_reply_to: crate::conversation::reply_parent(
+                headers.get_first_value("In-Reply-To").as_deref(),
+                headers.get_first_value("References").as_deref(),
+            )
+            .map(|id| format!("<{id}>")),
             subject: subject.clone(),
             normalized_subject: crate::unified_inbox::normalize_subject(&subject),
             from_address,
