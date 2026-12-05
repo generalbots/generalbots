@@ -215,6 +215,14 @@ struct CarryRow {
     carry_over: bool,
 }
 
+/// A one-column projection: `carry_over` is filtered in SQL, so the row type
+/// must not require it (Diesel maps by the columns the query returned).
+#[derive(Debug, QueryableByName)]
+struct CarriedIdRow {
+    #[diesel(sql_type = SqlUuid)]
+    objective_id: Uuid,
+}
+
 /// Every objective of the workspace that opted into a rollover.
 pub(crate) fn carried_objective_ids(
     conn: &mut PgConnection,
@@ -228,7 +236,7 @@ pub(crate) fn carried_objective_ids(
     )
     .bind::<SqlUuid, _>(org_id)
     .bind::<SqlUuid, _>(branch_id)
-    .load::<CarryRow>(conn)
+    .load::<CarriedIdRow>(conn)
     .map_err(|error| GoalsError::Database(error.to_string()))?;
     Ok(rows.into_iter().map(|row| row.objective_id).collect())
 }
