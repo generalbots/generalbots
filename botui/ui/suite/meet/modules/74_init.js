@@ -101,8 +101,8 @@
             })
             .then(function () {
                 MM.loadMentionCount();
+                if (typeof MM.startAttention === "function") MM.startAttention();
             });
-        window.setInterval(MM.loadMentionCount, 30000);
     }
 
     start();

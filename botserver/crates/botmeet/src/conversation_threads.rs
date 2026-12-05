@@ -86,9 +86,16 @@ pub async fn list_thread_summaries(
             .await?;
     let muted =
         crate::conversation_reads::muted_thread_roots(pool, conversation_id, user_id).await?;
+    let marker = crate::conversation_reads::last_read_at(pool, conversation_id, user_id).await?;
     Ok(group_threads(&messages)
         .into_iter()
         .map(|group| crate::conversation_types::ThreadSummary {
+            unread_count: crate::conversation_unread::count_thread_unread(
+                &messages,
+                group.root_id,
+                user_id,
+                marker,
+            ),
             muted: muted.contains(&group.root_id),
             root_id: group.root_id,
             reply_count: group.reply_count,

@@ -19,8 +19,8 @@
             "</form>" +
             '<ul class="mm-room-list" id="mm-room-list"></ul>' +
             '<button type="button" class="mm-mentions" id="mm-mentions-btn">' +
-            '<span aria-hidden="true">@</span> ' +
-            '<span data-i18n="meet-msg-mentions">Mentions</span> ' +
+            '<span aria-hidden="true">&#128276;</span> ' +
+            '<span data-i18n="meet-msg-notifications">Notifications</span> ' +
             '<span class="mm-badge" id="mm-mentions-count" hidden>0</span>' +
             "</button>" +
             "</aside>" +
@@ -28,6 +28,12 @@
             '<header class="mm-head">' +
             '<h3 id="mm-room-title"></h3>' +
             '<span class="mm-room-meta" id="mm-room-meta"></span>' +
+            '<label class="mm-pref"><span data-i18n="meet-msg-notif-pref">Notify</span>' +
+            '<select id="mm-notification-pref">' +
+            '<option value="all" data-i18n="meet-msg-notif-all">All messages</option>' +
+            '<option value="mentions" data-i18n="meet-msg-notif-mentions">Mentions only</option>' +
+            '<option value="muted" data-i18n="meet-msg-notif-muted">Muted</option>' +
+            "</select></label>" +
             '<input type="search" id="mm-search" data-i18n-placeholder="meet-msg-search" ' +
             'data-i18n-aria-label="meet-msg-search" placeholder="Search messages" />' +
             '<button type="button" class="mm-icon-btn" id="mm-close-search" ' +
@@ -35,6 +41,8 @@
             '<span aria-hidden="true">&times;</span></button>' +
             "</header>" +
             '<div class="mm-search-results" id="mm-search-results" hidden></div>' +
+            '<div class="mm-members" id="mm-members" role="list" ' +
+            'data-i18n-aria-label="meet-msg-members"></div>' +
             '<ol class="mm-messages" id="mm-messages" aria-live="polite"></ol>' +
             '<p class="mm-status" id="mm-status" role="status" aria-live="polite"></p>' +
             '<form class="mm-composer" id="mm-composer">' +
@@ -69,7 +77,9 @@
             '<button type="submit" class="mm-btn" data-i18n="meet-msg-send">Send</button>' +
             "</form>" +
             "</aside>" +
-            '<aside class="mm-mentions-panel" id="mm-mentions-panel" hidden></aside>' +
+            '<aside class="mm-mentions-panel" id="mm-mentions-panel" hidden ' +
+            'aria-label="' + MM.escape(MM.t("meet-msg-notifications", "Notifications")) + '" ' +
+            'data-i18n-aria-label="meet-msg-notifications" aria-live="polite"></aside>' +
             "</section>"
         );
     }
@@ -177,6 +187,16 @@
                 );
                 button.appendChild(badge);
             }
+            if (room.mention_count > 0) {
+                var mentionBadge = document.createElement("span");
+                mentionBadge.className = "mm-badge mm-badge-mention";
+                mentionBadge.textContent = "@" + String(room.mention_count);
+                mentionBadge.setAttribute(
+                    "aria-label",
+                    room.mention_count + " " + MM.t("meet-msg-mentions", "mentions")
+                );
+                button.appendChild(mentionBadge);
+            }
             button.addEventListener("click", function () {
                 MM.selectRoom(room.id);
             });
@@ -200,7 +220,7 @@
         if (meta) {
             meta.textContent = room ? room.conversation_type : "";
         }
-        MM.loadMembers()
+        return MM.loadMembers()
             .then(function () {
                 return MM.loadMessages();
             })
@@ -217,6 +237,8 @@
         return MM.api("/" + MM.state.roomId + "/members")
             .then(function (members) {
                 MM.state.members = Array.isArray(members) ? members : [];
+                if (typeof MM.loadPresence === "function") MM.loadPresence();
+                if (typeof MM.heartbeat === "function") MM.heartbeat("online");
                 return MM.state.members;
             })
             .catch(function () {

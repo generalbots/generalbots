@@ -200,12 +200,15 @@ pub async fn send_message(
         return Err(internal(&error));
     }
 
-    conversation_notifications::record_mentions(
+    conversation_notifications::record_notifications(
         &mut conn,
         conversation_id,
         message_id,
         sender_id,
+        req.reply_to,
+        thread,
         &ids,
+        true,
     )?;
 
     let row = load_row(&mut conn, conversation_id, message_id)?;
@@ -323,12 +326,15 @@ pub async fn edit_message(
     .bind::<DieselUuid, _>(conversation_id)
     .execute(&mut conn)
     .map_err(|e| internal(&e))?;
-    conversation_notifications::record_mentions(
+    conversation_notifications::record_notifications(
         &mut conn,
         conversation_id,
         message_id,
         author_id,
+        None,
+        None,
         &recipients,
+        false,
     )?;
     let row = load_row(&mut conn, conversation_id, message_id)?;
     Ok(row_to_response(row, conversation_id))

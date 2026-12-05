@@ -60,3 +60,24 @@ meet-error-not-author = 본인 메시지만 변경할 수 있습니다
 meet-error-mention-forbidden = 모두 멘션은 운영자만 가능합니다
 meet-error-idempotency = 이미 전송된 메시지입니다
 meet-error-internal = 문제가 발생했습니다
+
+# Meet — presence, notifications and read state (#3150)
+meet-msg-members = 멤버
+meet-msg-notifications = 알림
+meet-msg-no-notifications = 알림이 없습니다
+meet-msg-notification-mention = 회원님을 언급했습니다
+meet-msg-notification-reply = 회원님에게 답장했습니다
+meet-msg-notification-thread_reply = 팔로우 중인 스레드에 답장했습니다
+meet-msg-notification-message = 메시지를 보냈습니다
+meet-msg-presence-online = 온라인
+meet-msg-presence-away = 자리 비움
+meet-msg-presence-busy = 다른 용무 중
+meet-msg-presence-in-call = 통화 중
+meet-msg-presence-offline = 오프라인
+meet-msg-notif-pref = 알림
+meet-msg-notif-all = 모든 메시지
+meet-msg-notif-mentions = 멘션만
+meet-msg-notif-muted = 음소거
+meet-error-invalid-presence = 알 수 없는 상태
+meet-error-invalid-notification-mode = 알 수 없는 알림 설정
+meet-msg-thread-unread = 읽지 않은 답장

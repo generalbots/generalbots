@@ -60,3 +60,24 @@ meet-error-not-author = Vous ne pouvez modifier que vos propres messages
 meet-error-mention-forbidden = Seuls les modérateurs peuvent mentionner tout le monde
 meet-error-idempotency = Le message avait déjà été envoyé
 meet-error-internal = Une erreur est survenue
+
+# Meet — presence, notifications and read state (#3150)
+meet-msg-members = Membres
+meet-msg-notifications = Notifications
+meet-msg-no-notifications = Aucune notification
+meet-msg-notification-mention = vous a mentionné
+meet-msg-notification-reply = vous a répondu
+meet-msg-notification-thread_reply = a répondu dans un fil que vous suivez
+meet-msg-notification-message = a publié un message
+meet-msg-presence-online = En ligne
+meet-msg-presence-away = Absent
+meet-msg-presence-busy = Occupé
+meet-msg-presence-in-call = En appel
+meet-msg-presence-offline = Hors ligne
+meet-msg-notif-pref = Notifier
+meet-msg-notif-all = Tous les messages
+meet-msg-notif-mentions = Mentions uniquement
+meet-msg-notif-muted = En sourdine
+meet-error-invalid-presence = État de présence inconnu
+meet-error-invalid-notification-mode = Préférence de notification inconnue
+meet-msg-thread-unread = réponses non lues

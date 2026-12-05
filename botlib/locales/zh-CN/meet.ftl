@@ -60,3 +60,24 @@ meet-error-not-author = 只能修改自己的消息
 meet-error-mention-forbidden = 只有版主可以提及所有人
 meet-error-idempotency = 消息已发送过
 meet-error-internal = 出了点问题
+
+# Meet — presence, notifications and read state (#3150)
+meet-msg-members = 成员
+meet-msg-notifications = 通知
+meet-msg-no-notifications = 暂无通知
+meet-msg-notification-mention = 提到了你
+meet-msg-notification-reply = 回复了你
+meet-msg-notification-thread_reply = 回复了你关注的话题
+meet-msg-notification-message = 发布了一条消息
+meet-msg-presence-online = 在线
+meet-msg-presence-away = 离开
+meet-msg-presence-busy = 忙碌
+meet-msg-presence-in-call = 通话中
+meet-msg-presence-offline = 离线
+meet-msg-notif-pref = 通知
+meet-msg-notif-all = 所有消息
+meet-msg-notif-mentions = 仅提及
+meet-msg-notif-muted = 已静音
+meet-error-invalid-presence = 未知的在线状态
+meet-error-invalid-notification-mode = 未知的通知设置
+meet-msg-thread-unread = 未读回复

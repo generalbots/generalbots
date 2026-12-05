@@ -407,3 +407,88 @@
 .mm-app {
     position: relative;
 }
+
+/* Presence and attention (#3150) — identity tokens only. */
+.mm-pref {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.mm-pref select {
+    font-family: var(--id-font);
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+    background: var(--id-fill);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    padding: 4px 6px;
+}
+
+.mm-members {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px var(--id-gutter);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+    max-height: 84px;
+    overflow-y: auto;
+}
+
+.mm-member {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--id-radius-pill);
+    border: var(--id-stroke) solid var(--id-line);
+    background: var(--id-fill);
+    font-size: var(--id-text-sm);
+    color: var(--id-text);
+}
+
+.mm-member-name {
+    color: var(--id-ink);
+    font-weight: 600;
+}
+
+.mm-member-state {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.mm-presence-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: var(--id-radius-pill);
+    display: inline-block;
+    flex: none;
+    border: var(--id-stroke) solid var(--id-line);
+    background: transparent;
+}
+
+.mm-presence-dot.is-online {
+    background: var(--id-accent);
+    border-color: var(--id-accent);
+}
+
+.mm-presence-dot.is-away,
+.mm-presence-dot.is-busy,
+.mm-presence-dot.is-in-call {
+    background: var(--id-muted);
+    border-color: var(--id-muted);
+}
+
+.mm-presence-dot.is-offline {
+    background: transparent;
+    border-color: var(--id-muted);
+}
+
+.mm-badge-mention {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    border: var(--id-stroke) solid var(--id-accent);
+}
+

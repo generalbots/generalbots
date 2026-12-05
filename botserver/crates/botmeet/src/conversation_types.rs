@@ -55,6 +55,47 @@ pub struct MarkReadRequest {
     pub last_read_at: Option<String>,
 }
 
+/// One presence heartbeat (#3150). `state` defaults to `online` and `visible`
+/// to `true`; an unknown state is refused with `invalid_presence_state`.
+#[derive(Debug, Deserialize)]
+pub struct PresenceHeartbeatRequest {
+    pub state: Option<String>,
+    pub visible: Option<bool>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PresenceResponse {
+    pub user_id: Uuid,
+    /// `online`, `away`, `busy`, `in-call` or `offline`.
+    pub state: String,
+    pub last_seen_at: Option<chrono::DateTime<Utc>>,
+    pub visible: bool,
+}
+
+/// What the caller has read in one room, and what is still waiting.
+#[derive(Debug, Serialize)]
+pub struct ReadStateResponse {
+    pub conversation_id: Uuid,
+    /// `None` until the caller first opens the room.
+    pub last_read_at: Option<chrono::DateTime<Utc>>,
+    pub unread_count: u32,
+    pub mention_count: u32,
+    /// First message the caller has not read, for "jump to first unread".
+    pub first_unread_message_id: Option<Uuid>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct NotificationPreferenceRequest {
+    /// `all`, `mentions` or `muted`.
+    pub mode: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct NotificationPreferenceResponse {
+    pub conversation_id: Uuid,
+    pub mode: String,
+}
+
 #[derive(Debug, Deserialize)]
 pub struct EditMessageRequest {
     pub content: String,
@@ -98,6 +139,8 @@ pub struct ConversationResponse {
     pub is_private: bool,
     pub participant_count: u32,
     pub unread_count: u32,
+    /// Unread mention notifications in this room (the `@` badge).
+    pub mention_count: u32,
     pub created_by: Uuid,
     pub created_at: chrono::DateTime<Utc>,
     pub updated_at: chrono::DateTime<Utc>,
@@ -169,6 +212,8 @@ pub struct ThreadSummary {
     pub replier_ids: Vec<Uuid>,
     /// The caller muted this thread; replies do not raise attention.
     pub muted: bool,
+    /// Replies written by other people after the caller's read marker.
+    pub unread_count: u32,
 }
 
 #[derive(Debug, Serialize)]

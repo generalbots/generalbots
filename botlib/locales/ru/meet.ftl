@@ -60,3 +60,24 @@ meet-error-not-author = Можно изменять только свои соо
 meet-error-mention-forbidden = Упоминать всех могут только модераторы
 meet-error-idempotency = Сообщение уже было отправлено
 meet-error-internal = Что-то пошло не так
+
+# Meet — presence, notifications and read state (#3150)
+meet-msg-members = Участники
+meet-msg-notifications = Уведомления
+meet-msg-no-notifications = Нет уведомлений
+meet-msg-notification-mention = упомянул(а) вас
+meet-msg-notification-reply = ответил(а) вам
+meet-msg-notification-thread_reply = ответил(а) в теме, за которой вы следите
+meet-msg-notification-message = отправил(а) сообщение
+meet-msg-presence-online = В сети
+meet-msg-presence-away = Недоступен
+meet-msg-presence-busy = Занят
+meet-msg-presence-in-call = В звонке
+meet-msg-presence-offline = Не в сети
+meet-msg-notif-pref = Уведомлять
+meet-msg-notif-all = Все сообщения
+meet-msg-notif-mentions = Только упоминания
+meet-msg-notif-muted = Без звука
+meet-error-invalid-presence = Неизвестный статус присутствия
+meet-error-invalid-notification-mode = Неизвестная настройка уведомлений
+meet-msg-thread-unread = непрочитанных ответов

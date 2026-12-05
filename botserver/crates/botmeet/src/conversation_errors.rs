@@ -35,6 +35,10 @@ pub enum ConversationError {
     NotAuthor,
     /// `@channel` from a member without moderator rights.
     MentionForbidden,
+    /// A heartbeat asserted a presence state that does not exist.
+    InvalidPresenceState,
+    /// A notification preference mode is not `all`, `mentions` or `muted`.
+    InvalidNotificationMode,
     /// Two different messages claimed the same idempotency key.
     IdempotencyConflict,
     /// A storage/runtime failure. Never carries the driver message.
@@ -57,6 +61,8 @@ impl ConversationError {
             Self::EditWindowExpired => "edit_window_expired",
             Self::NotAuthor => "not_author",
             Self::MentionForbidden => "mention_forbidden",
+            Self::InvalidPresenceState => "invalid_presence_state",
+            Self::InvalidNotificationMode => "invalid_notification_mode",
             Self::IdempotencyConflict => "idempotency_conflict",
             Self::Internal => "internal_error",
         }
@@ -67,7 +73,9 @@ impl ConversationError {
             Self::EmptyBody | Self::EmptySearchQuery | Self::InvalidReaction => {
                 StatusCode::BAD_REQUEST
             }
-            Self::InvalidTimestamp => StatusCode::BAD_REQUEST,
+            Self::InvalidTimestamp
+            | Self::InvalidPresenceState
+            | Self::InvalidNotificationMode => StatusCode::BAD_REQUEST,
             Self::UnknownRoom | Self::NotMember | Self::UnknownParentMessage => {
                 StatusCode::NOT_FOUND
             }
@@ -96,6 +104,8 @@ impl ConversationError {
             Self::EditWindowExpired => "meet-error-edit-window",
             Self::NotAuthor => "meet-error-not-author",
             Self::MentionForbidden => "meet-error-mention-forbidden",
+            Self::InvalidPresenceState => "meet-error-invalid-presence",
+            Self::InvalidNotificationMode => "meet-error-invalid-notification-mode",
             Self::IdempotencyConflict => "meet-error-idempotency",
             Self::Internal => "meet-error-internal",
         }
@@ -173,6 +183,8 @@ mod tests {
             ConversationError::EditWindowExpired,
             ConversationError::NotAuthor,
             ConversationError::MentionForbidden,
+            ConversationError::InvalidPresenceState,
+            ConversationError::InvalidNotificationMode,
             ConversationError::IdempotencyConflict,
             ConversationError::Internal,
         ];

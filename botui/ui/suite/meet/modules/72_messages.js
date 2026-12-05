@@ -90,6 +90,10 @@
         var author = document.createElement("span");
         author.className = "mm-author";
         author.textContent = message.sender_name;
+        if (typeof MM.presenceDot === "function") {
+            var dot = MM.presenceDot(message.sender_id);
+            if (dot) author.insertBefore(dot, author.firstChild);
+        }
         head.appendChild(author);
         var time = document.createElement("time");
         time.className = "mm-time";
@@ -181,6 +185,16 @@
                         MM.openThread(message.id);
                     });
                     row.appendChild(count);
+                }
+                if (typeof MM.threadUnread === "function") {
+                    var unread = MM.threadUnread(message.id);
+                    if (unread > 0) {
+                        var unreadChip = document.createElement("span");
+                        unreadChip.className = "mm-badge mm-badge-mention";
+                        unreadChip.textContent =
+                            unread + " " + MM.t("meet-msg-thread-unread", "unread replies");
+                        row.appendChild(unreadChip);
+                    }
                 }
             }
             var quick = document.createElement("button");

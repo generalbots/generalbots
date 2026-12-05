@@ -130,6 +130,7 @@ pub async fn create_conversation(
         is_private,
         participant_count: member_ids.len() as u32,
         unread_count: 0,
+        mention_count: 0,
         created_by: creator_id,
         created_at: now,
         updated_at: now,
@@ -159,6 +160,8 @@ struct ConversationListRow {
     participant_count: i64,
     #[diesel(sql_type = diesel::sql_types::Int8)]
     unread_count: i64,
+    #[diesel(sql_type = diesel::sql_types::Int8)]
+    mention_count: i64,
     #[diesel(sql_type = Nullable<diesel::sql_types::Jsonb>)]
     last_message: Option<serde_json::Value>,
 }
@@ -201,6 +204,10 @@ pub async fn list_conversations_for_user(
                     AND (msg.sender_id IS NULL OR msg.sender_id <> $1)
                     AND (rd.last_read_at IS NULL OR msg.created_at > rd.last_read_at)
             ) AS unread_count,
+            (SELECT COUNT(*)::bigint FROM meet_mentions mn
+                WHERE mn.conversation_id = c.id AND mn.user_id = $1
+                    AND mn.read_at IS NULL AND mn.kind = 'mention'
+            ) AS mention_count,
             (SELECT jsonb_build_object(
                         'id', lm.id,
                         'sender_id', COALESCE(lm.sender_id, '00000000-0000-0000-0000-000000000000'::uuid),
@@ -231,6 +238,7 @@ pub async fn list_conversations_for_user(
             is_private: row.is_private,
             participant_count: row.participant_count.max(0) as u32,
             unread_count: row.unread_count.max(0) as u32,
+            mention_count: row.mention_count.max(0) as u32,
             created_by: row.created_by,
             created_at: row.created_at,
             updated_at: row.updated_at,

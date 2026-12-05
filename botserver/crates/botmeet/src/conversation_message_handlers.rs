@@ -289,7 +289,7 @@ pub async fn mark_read(
     Extension(user): Extension<AuthenticatedUser>,
     Path(conversation_id): Path<Uuid>,
     body: Option<Json<MarkReadRequest>>,
-) -> Result<Json<SuccessResponse>, ApiError> {
+) -> Result<Json<crate::conversation_types::ReadStateResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
     let requested_at = body
         .as_ref()
@@ -298,12 +298,12 @@ pub async fn mark_read(
         .map_err(|error| error_response(&error))?;
     conversation_reads::mark_read(&state.conn, conversation_id, member.user_id, at)
         .await
-        .map(|_| {
-            Json(SuccessResponse {
-                success: true,
-                message: None,
-            })
-        })
+        .map_err(|error| error_response(&error))?;
+    // Answer with the authoritative state so two devices converge on the same
+    // numbers instead of each guessing from its own request.
+    conversation_reads::read_state(&state.conn, conversation_id, member.user_id)
+        .await
+        .map(Json)
         .map_err(|error| error_response(&error))
 }
 
@@ -326,11 +326,12 @@ pub async fn list_mentions(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Query(params): Query<MentionQuery>,
-) -> Result<Json<Vec<crate::conversation_notifications::MentionNotification>>, ApiError> {
+) -> Result<Json<Vec<crate::conversation_notifications::NotificationItem>>, ApiError> {
     crate::conversation_notifications::list_notifications(
         &state.conn,
         user.user_id,
         params.unread.unwrap_or(false),
+        None,
     )
     .await
     .map(Json)

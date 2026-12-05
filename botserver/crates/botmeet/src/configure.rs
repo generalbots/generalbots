@@ -97,6 +97,7 @@ pub fn configure() -> Router<Arc<AppState>> {
 /// botui `/api` proxy. It deliberately avoids `/api/conversations`, which
 /// another crate owns.
 fn conversation_routes() -> Router<Arc<AppState>> {
+    use conversation_attention_handlers as attention;
     use conversation_message_handlers as messages;
 
     let mut router: Router<Arc<AppState>> = Router::new();
@@ -160,7 +161,30 @@ fn conversation_routes() -> Router<Arc<AppState>> {
                 &format!("{base}/:id/threads/:root_id/follow"),
                 post(messages::follow_thread),
             )
-            .route(&format!("{base}/:id/read"), post(messages::mark_read))
+            .route(
+                &format!("{base}/:id/read"),
+                get(attention::get_read_state).post(messages::mark_read),
+            )
+            .route(
+                &format!("{base}/:id/presence"),
+                get(attention::list_presence)
+                    .post(attention::heartbeat)
+                    .delete(attention::go_offline),
+            )
+            .route(
+                &format!("{base}/:id/notifications"),
+                get(attention::list_room_notifications),
+            )
+            .route(
+                &format!("{base}/:id/notifications/:notification_id/read"),
+                post(attention::read_room_notification),
+            )
+            .route(
+                &format!("{base}/:id/notification-preference"),
+                get(attention::get_preference)
+                    .put(attention::set_preference)
+                    .post(attention::set_preference),
+            )
             .route(
                 &format!("{base}/:id/calls/start"),
                 post(conversations::start_call),

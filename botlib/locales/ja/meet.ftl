@@ -60,3 +60,24 @@ meet-error-not-author = 自分のメッセージだけ変更できます
 meet-error-mention-forbidden = 全員へのメンションはモデレーターのみです
 meet-error-idempotency = このメッセージは送信済みです
 meet-error-internal = 問題が発生しました
+
+# Meet — presence, notifications and read state (#3150)
+meet-msg-members = メンバー
+meet-msg-notifications = 通知
+meet-msg-no-notifications = 通知はありません
+meet-msg-notification-mention = あなたをメンションしました
+meet-msg-notification-reply = あなたに返信しました
+meet-msg-notification-thread_reply = フォロー中のスレッドに返信しました
+meet-msg-notification-message = メッセージを投稿しました
+meet-msg-presence-online = オンライン
+meet-msg-presence-away = 離席中
+meet-msg-presence-busy = 取り込み中
+meet-msg-presence-in-call = 通話中
+meet-msg-presence-offline = オフライン
+meet-msg-notif-pref = 通知
+meet-msg-notif-all = すべてのメッセージ
+meet-msg-notif-mentions = メンションのみ
+meet-msg-notif-muted = ミュート
+meet-error-invalid-presence = 不明なプレゼンス状態
+meet-error-invalid-notification-mode = 不明な通知設定
+meet-msg-thread-unread = 未読の返信
