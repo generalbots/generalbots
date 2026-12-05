@@ -22,6 +22,7 @@ pub mod conversation_errors;
 pub mod conversation_mentions;
 pub mod conversation_message_files;
 pub mod conversation_message_handlers;
+pub mod conversation_message_reactions;
 pub mod conversation_message_reads;
 pub mod conversation_messages;
 pub mod conversation_notifications;

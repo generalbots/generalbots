@@ -21,6 +21,7 @@ use crate::conversation_access::{require_member, scope_for, MemberRole, RoomMemb
 use crate::conversation_attachments::retained_attachments;
 use crate::conversation_errors::error_response;
 use crate::conversation_message_files;
+use crate::conversation_message_reactions;
 use crate::conversation_message_reads;
 use crate::conversation_messages;
 use crate::conversation_reads;
@@ -172,7 +173,7 @@ pub async fn react_to_message(
     Json(req): Json<ReactToMessageRequest>,
 ) -> Result<Json<Vec<ReactionSummary>>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
-    conversation_messages::toggle_reaction(
+    conversation_message_reactions::toggle_reaction(
         &state.conn,
         conversation_id,
         message_id,

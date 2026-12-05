@@ -21,13 +21,11 @@ use crate::conversation_notifications;
 use crate::conversation_store::{DbPool, PgConnection};
 use crate::conversation_threads::reaction_summaries;
 use crate::conversation_types::{
-    DeleteMessageResponse, EditMessageRequest, MentionResponse, MessageResponse, ReactionSummary,
-    SendMessageRequest,
+    DeleteMessageResponse, EditMessageRequest, MentionResponse, MessageResponse, SendMessageRequest,
 };
 
 /// Authors may edit for this long; afterwards only a moderator delete remains.
 pub const EDIT_WINDOW_MINUTES: i64 = 15;
-pub const MAX_REACTION_LEN: usize = 64;
 pub(crate) const CHANNEL_PAGE_LIMIT: i64 = 200;
 pub(crate) const THREAD_PAGE_LIMIT: i64 = 500;
 
@@ -367,68 +365,6 @@ pub async fn delete_message(
         message_key: "meet-message-deleted".to_string(),
         retained_attachments: retained_attachments(&files),
     })
-}
-
-/// Toggles one reaction and returns the fresh per-emoji counts.
-pub async fn toggle_reaction(
-    pool: &DbPool,
-    conversation_id: Uuid,
-    message_id: Uuid,
-    user_id: Uuid,
-    reaction: &str,
-) -> Result<Vec<ReactionSummary>, ConversationError> {
-    let reaction = reaction.trim();
-    if reaction.is_empty() || reaction.len() > MAX_REACTION_LEN {
-        return Err(ConversationError::InvalidReaction);
-    }
-    let mut conn = pool.get().map_err(|e| internal(&e))?;
-    let exists: i64 = sql_query(
-        "SELECT COUNT(*)::bigint AS c FROM meet_conversation_messages \
-         WHERE id = $1 AND conversation_id = $2 AND is_deleted = FALSE",
-    )
-    .bind::<DieselUuid, _>(message_id)
-    .bind::<DieselUuid, _>(conversation_id)
-    .get_result::<CountRow>(&mut conn)
-    .map_err(|e| internal(&e))?
-    .c;
-    if exists == 0 {
-        return Err(ConversationError::UnknownMessage);
-    }
-    let mine: i64 = sql_query(
-        "SELECT COUNT(*)::bigint AS c FROM meet_conversation_reactions
-         WHERE message_id = $1 AND user_id = $2 AND reaction = $3",
-    )
-    .bind::<DieselUuid, _>(message_id)
-    .bind::<DieselUuid, _>(user_id)
-    .bind::<Text, _>(reaction)
-    .get_result::<CountRow>(&mut conn)
-    .map_err(|e| internal(&e))?
-    .c;
-    if mine > 0 {
-        sql_query(
-            "DELETE FROM meet_conversation_reactions
-             WHERE message_id = $1 AND user_id = $2 AND reaction = $3",
-        )
-        .bind::<DieselUuid, _>(message_id)
-        .bind::<DieselUuid, _>(user_id)
-        .bind::<Text, _>(reaction)
-        .execute(&mut conn)
-        .map_err(|e| internal(&e))?;
-    } else {
-        sql_query(
-            "INSERT INTO meet_conversation_reactions (message_id, user_id, reaction)
-             VALUES ($1, $2, $3) ON CONFLICT (message_id, user_id, reaction) DO NOTHING",
-        )
-        .bind::<DieselUuid, _>(message_id)
-        .bind::<DieselUuid, _>(user_id)
-        .bind::<Text, _>(reaction)
-        .execute(&mut conn)
-        .map_err(|e| internal(&e))?;
-    }
-    let row = load_row(&mut conn, conversation_id, message_id)?;
-    let reactions: Vec<crate::conversation_types::ReactionResponse> =
-        serde_json::from_value(row.reactions).unwrap_or_default();
-    Ok(reaction_summaries(&reactions))
 }
 
 #[derive(diesel::QueryableByName)]
