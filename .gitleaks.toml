@@ -90,6 +90,20 @@ paths = [
 ]
 
 # ---------------------------------------------------------------------------
+# BotModels test keys (#security-scan) — deterministic, not credentials
+# ---------------------------------------------------------------------------
+# The BotModels suites pin an explicit 32-character API key so the tests do not
+# depend on the process default (which is intentionally empty / fail-closed).
+# The value is the fixed literal `"0123456789abcdef" * 2`; it authenticates
+# nothing, is not read from the environment and never reaches a real service.
+# The rule is anchored to this exact assignment, so any other key-shaped value
+# (in these files or anywhere else) is still reported.
+[[allowlists]]
+description = "BotModels unit tests pin the deterministic literal `0123456789abcdef` as TEST_API_KEY/STRONG_KEY; no credential. Anchored to those exact assignments, so any other key-shaped value in these files is still reported."
+regexTarget = "match"
+regexes = ['''^(TEST_API_KEY|STRONG_KEY) = "0123456789abcdef"$''']
+
+# ---------------------------------------------------------------------------
 # Placeholders that trip the entropy heuristics
 # ---------------------------------------------------------------------------
 [[allowlists]]
