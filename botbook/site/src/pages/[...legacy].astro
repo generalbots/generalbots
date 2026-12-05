@@ -5,10 +5,21 @@ import LegacySidebar from "../components/LegacySidebar.astro";
 
 export async function getStaticPaths() {
   const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
-  return entries.map((entry) => ({
-    params: { legacy: entry.data.pageSlug },
-    props: { entry },
-  }));
+  const paths = [];
+  for (const entry of entries) {
+    const slug = entry.data.pageSlug;
+    paths.push({ params: { legacy: slug }, props: { entry } });
+    // Astro 7 resolves a `foo/index` slug through the directory URL (`foo/`),
+    // which has no static path unless we emit it as well. The canonical page
+    // stays at `foo/index.html`; this only keeps the directory route buildable.
+    if (slug.endsWith("/index")) {
+      paths.push({
+        params: { legacy: slug.slice(0, -"/index".length) },
+        props: { entry },
+      });
+    }
+  }
+  return paths;
 }
 
 const { entry } = Astro.props as { entry: CollectionEntry<"docs"> };
