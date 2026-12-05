@@ -163,7 +163,11 @@ pub async fn refresh_key_result_source(
         key_result_id,
         refresh: RefreshPolicy::Always,
     };
+    let eval_pool = pool.clone();
     let detail = run_detail(pool, request).await?;
+    // #3217 — "Sync now" is a refresh, so it re-evaluates the alerts for the
+    // key result (a fresh value can cross or clear a threshold).
+    super::alerts_eval::evaluate_key_result_best_effort(&eval_pool, org_id, branch_id, key_result_id);
     info!("Refreshed metric source for key result: {key_result_id}");
     Ok(Json(detail))
 }

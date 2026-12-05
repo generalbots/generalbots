@@ -1,5 +1,7 @@
 pub(crate) use crate::goals_types::*;
-pub(crate) use crate::schema::{okr_checkins, okr_key_results, okr_objectives, okr_templates};
+pub(crate) use crate::schema::{
+    okr_alert_rules, okr_alerts, okr_checkins, okr_key_results, okr_objectives, okr_templates,
+};
 pub(crate) use crate::{AuthenticatedUser, DbPool, GetBotContextFn};
 pub(crate) use axum::{
     extract::{Path, Query, State},
@@ -127,6 +129,14 @@ mod tests {
 mod activity;
 mod activity_read;
 mod ai_suggest;
+mod alerts;
+mod alerts_apply;
+mod alerts_digest;
+mod alerts_eval;
+mod alerts_handlers;
+mod alerts_pass;
+mod alerts_store;
+mod alerts_types;
 mod alignment;
 mod alignment_tree;
 mod check_in;
@@ -155,6 +165,9 @@ mod update_key_result;
 pub use activity::*;
 pub use activity_read::*;
 pub use ai_suggest::*;
+pub use alerts_pass::spawn_alert_pass;
+pub use alerts_handlers::*;
+pub use alerts_types::*;
 pub(crate) use alignment::ensure_parent_assignment;
 pub use alignment::get_alignment;
 pub use check_in::*;

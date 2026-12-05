@@ -63,7 +63,8 @@ pub fn create_analytics_router(pool: Arc<DbPool>) -> Router {
 pub fn create_goals_api_router(state: (Arc<DbPool>, GetBotContextFn)) -> Router {
     #[cfg(feature = "goals")]
     {
-        use crate::goals::configure_goals_routes;
+        use crate::goals::{configure_goals_routes, spawn_alert_pass};
+        spawn_alert_pass(state.0.clone());
         configure_goals_routes().with_state(state)
     }
     #[cfg(not(feature = "goals"))]

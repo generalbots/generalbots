@@ -21,6 +21,7 @@ pub async fn update_key_result(
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
     let actor_id = user.user_id;
+    let eval_pool = pool.clone();
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
@@ -88,6 +89,15 @@ pub async fn update_key_result(
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
     info!("Updated key result: {} ({})", result.title, result.id);
+    // #3217 — a status/value change is a crossing opportunity: refresh the
+    // alerts for this key result before answering, so the owner sees the alert
+    // in the same round-trip that caused it.
+    super::alerts_eval::evaluate_key_result_best_effort(
+        &eval_pool,
+        org_id,
+        branch_id,
+        key_result_id,
+    );
     Ok(Json(record_to_key_result(result)))
 }
 

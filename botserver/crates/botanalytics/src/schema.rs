@@ -22,6 +22,12 @@ pub use botschema::okr_activity_log;
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::okr_comments;
 
+// Canonical definition lives in `botschema` (#1497). #3217 wired these two
+// orphan-capable tables: rules that decide when a goal is dying and the alerts
+// the crossings produce.
+pub use botschema::okr_alert_rules;
+pub use botschema::okr_alerts;
+
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::dashboards::dashboards;
 

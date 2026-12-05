@@ -104,6 +104,20 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         .route("/api/goals/comments", get(list_comments).post(create_comment))
         .route("/api/goals/comments/:id", delete(delete_comment))
         .route("/api/goals/dashboard", get(get_dashboard))
+        // #3217 — thresholds, reminders and the weekly digest. Rule changes are
+        // admin-only inside the handlers; every query is branch-scoped.
+        .route(
+            "/api/goals/alert-rules",
+            get(list_alert_rules).put(upsert_alert_rule),
+        )
+        .route(
+            "/api/goals/alert-rules/:id",
+            delete(delete_alert_rule),
+        )
+        .route("/api/goals/alerts", get(list_goal_alerts))
+        .route("/api/goals/alerts/:id/ack", post(ack_goal_alert))
+        .route("/api/goals/alerts/evaluate", post(evaluate_goal_alerts))
+        .route("/api/goals/digest", get(goals_digest))
         .route("/api/goals/alignment", get(get_alignment))
         .route("/api/goals/templates", get(list_templates))
         .route("/api/goals/ai/suggest", post(ai_suggest))

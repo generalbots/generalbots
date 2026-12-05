@@ -20,6 +20,7 @@ pub async fn create_check_in(
     let now = Utc::now();
 
     let pool_clone = pool.clone();
+    let eval_pool = pool.clone();
     let previous = tokio::task::spawn_blocking(move || {
         let mut conn = pool_clone.get().ok()?;
         okr_key_results::table
@@ -95,6 +96,15 @@ pub async fn create_check_in(
                 draft = draft.old_value(serde_json::json!({ "value": previous.to_string() }));
             }
             insert_activity(conn, draft)?;
+            // #3217 — a check-in clears the overdue reminder immediately; the
+            // condition ("no check-in for N days") stopped being true.
+            super::alerts_store::clear_check_in_alerts(
+                conn,
+                org_id,
+                branch_id,
+                key_result_id,
+                Utc::now(),
+            )?;
             Ok(())
         })
     })
@@ -102,6 +112,7 @@ pub async fn create_check_in(
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
     info!("Created check-in for key result: {key_result_id}");
+    super::alerts_eval::evaluate_key_result_best_effort(&eval_pool, org_id, branch_id, key_result_id);
     Ok(Json(record_to_checkin(record)))
 }
 

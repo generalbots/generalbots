@@ -142,6 +142,65 @@ diesel::table! {
 }
 
 
+// #3217 — goals alerts and reminders. `okr_alert_rules` is the rule set,
+// `okr_alerts` the crossing history (open / acked / resolved).
+diesel::table! {
+    okr_alert_rules (id) {
+
+    id -> Uuid,
+    org_id -> Uuid,
+    bot_id -> Uuid,
+    branch_id -> Uuid,
+    objective_id -> Nullable<Uuid>,
+    key_result_id -> Nullable<Uuid>,
+    #[max_length = 20]
+    scope -> Varchar,
+    #[max_length = 50]
+    rule_kind -> Varchar,
+    threshold_days -> Nullable<Int4>,
+    #[max_length = 50]
+    channel -> Varchar,
+    enabled -> Bool,
+    created_by -> Nullable<Uuid>,
+    created_at -> Timestamptz,
+    updated_at -> Timestamptz,
+    }
+}
+
+
+diesel::table! {
+    okr_alerts (id) {
+
+    id -> Uuid,
+    org_id -> Uuid,
+    bot_id -> Uuid,
+    branch_id -> Uuid,
+    rule_id -> Nullable<Uuid>,
+    #[max_length = 50]
+    rule_kind -> Varchar,
+    #[max_length = 20]
+    scope -> Varchar,
+    objective_id -> Nullable<Uuid>,
+    key_result_id -> Nullable<Uuid>,
+    owner_id -> Nullable<Uuid>,
+    #[max_length = 20]
+    severity -> Varchar,
+    #[max_length = 100]
+    code -> Varchar,
+    #[max_length = 20]
+    state -> Varchar,
+    payload -> Jsonb,
+    created_at -> Timestamptz,
+    updated_at -> Timestamptz,
+    acked_at -> Nullable<Timestamptz>,
+    acked_by -> Nullable<Uuid>,
+    resolved_at -> Nullable<Timestamptz>,
+    }
+}
+
+
+diesel::joinable!(okr_alert_rules -> branches (branch_id));
+diesel::joinable!(okr_alerts -> branches (branch_id));
 diesel::joinable!(okr_objectives -> branches (branch_id));
 diesel::joinable!(okr_key_results -> branches (branch_id));
 diesel::joinable!(okr_key_results -> okr_objectives (objective_id));
