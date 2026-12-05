@@ -52,6 +52,12 @@
       window.__INITIAL_BOT_NAME__ || "";
   }
 
+  function rememberMode(mode) {
+    if (!mode) return;
+    try { localStorage.setItem("gb-engine-mode", mode); }
+    catch (error) {   }
+  }
+
   function shortModel(model) {
     var value = String(model || "").trim();
     if (!value) return "";
@@ -262,6 +268,7 @@
       ((models && models.tiers) || []).forEach(function (tier) {
         if (tier && tier.id) state.tiers[tier.id] = tier;
       });
+      rememberMode(state.mode);
       pending = null;
       render();
       return state;
@@ -269,10 +276,28 @@
     return pending;
   }
 
+  // The chat fragment is swapped into the desktop shell after this module
+  // runs, and a missing `#chatForm` makes `host()` return null, so the line
+  // would never attach. Watch for the form once, then draw.
+  function whenFormReady(callback) {
+    if (document.getElementById("chatForm")) {
+      callback();
+      return;
+    }
+    var observer = new MutationObserver(function () {
+      if (document.getElementById("chatForm")) {
+        observer.disconnect();
+        callback();
+      }
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    window.setTimeout(function () { observer.disconnect(); }, 30000);
+  }
+
   function mount() {
     if (mounted) return;
     mounted = true;
-    render();
+    whenFormReady(render);
     load();
     document.addEventListener("change", function (event) {
       if (event.target && event.target.id === "modelPicker") render();
