@@ -12,12 +12,13 @@
 //! one key result has at most one `running` run.
 //!
 //! The engine lives in `botanalytics::goals::run_state` (I/O-free, tested);
-//! this module keeps the router, `handlers` (HTTP), `create_rules` (POST
-//! validation), `schedule` (cron input + PATCH), `runner` (background loop),
-//! `advance` (engine wiring), `store` (PostgreSQL), `work` (program/metric
-//! execution) and the shared `types`.
+//! this module keeps the router, `handlers` (HTTP), `checkpoints` (the ledger
+//! read), `create_rules` (POST validation), `schedule` (cron input + PATCH),
+//! `runner` (background loop), `advance` (engine wiring), `store` (PostgreSQL),
+//! `work` (program/metric execution) and the shared `types`.
 
 mod advance;
+mod checkpoints;
 mod create_rules;
 mod handlers;
 mod runner;
@@ -39,6 +40,10 @@ pub fn router() -> Router<Arc<AppState>> {
             post(handlers::create).get(handlers::list),
         )
         .route("/api/goals/runs/:id", get(handlers::status))
+        .route(
+            "/api/goals/runs/:id/checkpoints",
+            get(checkpoints::list),
+        )
         .route("/api/goals/runs/:id/tick", post(handlers::tick_now))
         .route("/api/goals/runs/:id/stop", post(handlers::stop))
         .route("/api/goals/runs/:id/pause", post(handlers::pause))
