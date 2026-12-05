@@ -107,8 +107,11 @@ fn ensure_account(conn: &mut diesel::PgConnection, user_id: Uuid) -> Result<Uuid
     if n == 0 {
         // Generated on the fly — never a hardcoded credential literal in
         // source (the demo inbox only talks to localhost, so the value is
-        // functionally inert, but it must still not be a checked-in secret).
-        let demo_password = Uuid::new_v4().to_string();
+        // functionally inert). Seal it with the Mail app's AES-256-GCM helper
+        // anyway: a demo row must not store a reversible credential either
+        // (GHSA-c5rc-7x8x-v9hr).
+        let sealed_password = botemail::secret_box::seal(&Uuid::new_v4().to_string())
+            .map_err(|error| format!("Failed to seal the demo mailbox credential: {error}"))?;
         sql_query(
             "INSERT INTO user_email_accounts
              (id, user_id, email, display_name, imap_server, imap_port, smtp_server, smtp_port, username, password_encrypted, is_primary, is_active, created_at)
@@ -118,7 +121,7 @@ fn ensure_account(conn: &mut diesel::PgConnection, user_id: Uuid) -> Result<Uuid
         .bind::<SqlUuid, _>(Uuid::new_v4())
         .bind::<SqlUuid, _>(user_id)
         .bind::<Text, _>(DEMO_EMAIL)
-        .bind::<Text, _>(&demo_password)
+        .bind::<Text, _>(&sealed_password)
         .get_result::<UuidRowNamed>(conn)
         .map(|r| r.id)
         .map_err(|e| e.to_string())
