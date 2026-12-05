@@ -3,7 +3,7 @@
 
 use super::super::alignment::{ALIGNMENT_CYCLE_SQL, ALIGNMENT_TREE_SQL};
 use super::*;
-use crate::goals_types::{Objective, ObjectiveStatus, Visibility};
+use crate::goals_types::{Objective, ObjectiveStatus, ScoreSource, StatusSource, Visibility};
 use chrono::Utc;
 use std::collections::HashSet;
 use uuid::Uuid;
@@ -29,6 +29,11 @@ fn objective(id: u128, parent: Option<u128>, progress: f32, weight: f32) -> Alig
             tags: Vec::new(),
             created_at: now,
             updated_at: now,
+            score: progress / 100.0,
+            score_source: ScoreSource::Derived,
+            status_source: StatusSource::Derived,
+            pace: None,
+            grade: None,
         },
         key_results: Vec::new(),
         children: Vec::new(),

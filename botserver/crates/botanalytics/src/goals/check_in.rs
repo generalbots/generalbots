@@ -21,27 +21,50 @@ pub async fn create_check_in(
 
     let pool_clone = pool.clone();
     let eval_pool = pool.clone();
-    let previous = tokio::task::spawn_blocking(move || {
+    // #3248 — a check-in is the moment the key result moves, so the same read
+    // also brings what its score needs (start/target/scoring/weight) and the
+    // objective it belongs to. One row, one query.
+    let target = tokio::task::spawn_blocking(move || {
         let mut conn = pool_clone.get().ok()?;
         okr_key_results::table
             .find(key_result_id)
             .select((
                 okr_key_results::current_value,
                 okr_key_results::objective_id,
+                okr_key_results::start_value,
+                okr_key_results::target_value,
+                okr_key_results::weight,
+                okr_key_results::scoring_type,
             ))
-            .first::<(BigDecimal, Uuid)>(&mut conn)
+            .first::<(BigDecimal, Uuid, BigDecimal, BigDecimal, BigDecimal, String)>(&mut conn)
             .ok()
     })
     .await
     .ok()
     .flatten();
-    let (previous_value, objective_id) = match previous {
-        Some((value, objective_id)) => (Some(value), Some(objective_id)),
+    let (previous_value, objective_id) = match &target {
+        Some((value, objective_id, ..)) => (Some(value.clone()), Some(*objective_id)),
         None => (None, None),
     };
 
     let bot_id = bot_for_branch(&pool, branch_id);
     let new_value = BigDecimal::try_from(req.new_value).unwrap_or_else(|_| BigDecimal::from(0));
+    // The key result's badge follows its own score, so it cannot stay
+    // "not_started" after a check-in moved it.
+    let derived_status = target
+        .as_ref()
+        .map(|(_, _, start, target, weight, scoring)| {
+            let input = KeyResultScoreInput::new(
+                ScoringType::from_label(scoring),
+                start.to_f64().unwrap_or(0.0),
+                target.to_f64().unwrap_or(0.0),
+                new_value.to_f64().unwrap_or(0.0),
+                weight.to_f64().unwrap_or(1.0),
+            );
+            key_result_status_from_score(key_result_score(&input))
+                .to_str()
+                .to_string()
+        });
     let new_checkin = CheckInRecord {
         id: Uuid::new_v4(),
         org_id,
@@ -71,13 +94,22 @@ pub async fn create_check_in(
                 .execute(conn)
                 .map_err(|e| GoalsError::Database(e.to_string()))?;
 
-            diesel::update(okr_key_results::table.find(key_result_id))
-                .set((
-                    okr_key_results::current_value.eq(&new_value),
-                    okr_key_results::updated_at.eq(Utc::now()),
-                ))
-                .execute(conn)
-                .map_err(|e| GoalsError::Database(e.to_string()))?;
+            match &derived_status {
+                Some(status) => diesel::update(okr_key_results::table.find(key_result_id))
+                    .set((
+                        okr_key_results::current_value.eq(&new_value),
+                        okr_key_results::status.eq(status),
+                        okr_key_results::updated_at.eq(Utc::now()),
+                    ))
+                    .execute(conn),
+                None => diesel::update(okr_key_results::table.find(key_result_id))
+                    .set((
+                        okr_key_results::current_value.eq(&new_value),
+                        okr_key_results::updated_at.eq(Utc::now()),
+                    ))
+                    .execute(conn),
+            }
+            .map_err(|e| GoalsError::Database(e.to_string()))?;
 
             let mut draft = ActivityDraft::new(
                 ActivityContext::new(org_id, bot_id, branch_id, user_id),
@@ -106,6 +138,21 @@ pub async fn create_check_in(
                 key_result_id,
                 Utc::now(),
             )?;
+            // #3248 — the objective's score/progress and derived badge are
+            // recomputed in the same transaction, so a check-in can never
+            // leave a stale `progress` behind.
+            if let Some(objective_id) = objective_id {
+                let _ = super::recompute_objective(
+                    conn,
+                    &super::GradeContext {
+                        org_id,
+                        branch_id,
+                        user_id,
+                        today: Utc::now().date_naive(),
+                    },
+                    objective_id,
+                )?;
+            }
             Ok(())
         })
     })
@@ -113,7 +160,12 @@ pub async fn create_check_in(
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
     info!("Created check-in for key result: {key_result_id}");
-    super::alerts_eval::evaluate_key_result_best_effort(&eval_pool, org_id, branch_id, key_result_id);
+    super::alerts_eval::evaluate_key_result_best_effort(
+        &eval_pool,
+        org_id,
+        branch_id,
+        key_result_id,
+    );
     Ok(Json(record_to_checkin(record)))
 }
 

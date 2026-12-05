@@ -90,39 +90,6 @@ pub struct TemplateRecord {
     pub branch_id: Uuid,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Objective {
-    pub id: Uuid,
-    pub organization_id: Uuid,
-    pub owner_id: Uuid,
-    pub owner_name: Option<String>,
-    pub parent_id: Option<Uuid>,
-    pub title: String,
-    pub description: String,
-    pub period: String,
-    pub period_start: Option<NaiveDate>,
-    pub period_end: Option<NaiveDate>,
-    pub status: ObjectiveStatus,
-    pub progress: f32,
-    pub visibility: Visibility,
-    pub weight: f32,
-    pub tags: Vec<String>,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum ObjectiveStatus {
-    Draft,
-    Active,
-    OnTrack,
-    AtRisk,
-    Behind,
-    Completed,
-    Cancelled,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Visibility {
@@ -232,6 +199,9 @@ pub struct GoalsDashboard {
     pub total_key_results: i64,
     pub at_risk_key_results: i64,
     pub average_progress: f32,
+    /// 0–1 mean of the stored objective scores (#3248). `progress` is the last
+    /// recomputed score in percent, so the two always agree.
+    pub average_score: f32,
     pub upcoming_check_ins: Vec<UpcomingCheckIn>,
     pub recent_activity: Vec<GoalActivity>,
 }
@@ -373,6 +343,10 @@ pub enum GoalsError {
     Forbidden(String),
     #[error("Validation error: {0}")]
     Validation(String),
+    /// A status change the lifecycle does not allow (#3248). Answered as a
+    /// typed 400 carrying both ends, so a client can explain the refusal.
+    #[error("Illegal status transition: {from} -> {to}")]
+    InvalidTransition { from: String, to: String },
     #[error("Database error: {0}")]
     Database(String),
 }
@@ -390,9 +364,11 @@ mod from_label;
 mod into_response;
 mod krstatus;
 mod metric_type;
+mod objective;
 mod record_to_objective;
 mod to_str;
 
+pub use objective::*;
 pub(crate) use record_to_objective::*;
 
 #[cfg(test)]

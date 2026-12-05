@@ -41,6 +41,13 @@ pub(crate) enum OkrActivityType {
     /// the row deliberately carries no `objective_id` and survives the undo.
     GoalsImported,
     GoalsImportUndone,
+    /// A human graded an objective (#3248): a manual score/status override.
+    /// The "why" lives in `metadata.reason`, the actor in `user_id` and the
+    /// time in `created_at`.
+    ObjectiveGraded,
+    /// The objective score/progress and/or its derived badge moved because a
+    /// key result changed (#3248). Written by the recompute, never by hand.
+    ProgressChanged,
 }
 
 impl OkrActivityType {
@@ -61,6 +68,8 @@ impl OkrActivityType {
             Self::GoalRunAutoRun => "goal_run_auto_run",
             Self::GoalsImported => "goals_imported",
             Self::GoalsImportUndone => "goals_import_undone",
+            Self::ObjectiveGraded => "objective_graded",
+            Self::ProgressChanged => "progress_changed",
         }
     }
 }
@@ -226,4 +235,3 @@ pub(crate) fn key_result_activity_value(record: &KeyResultRecord) -> serde_json:
         "due_date": record.due_date,
     })
 }
-

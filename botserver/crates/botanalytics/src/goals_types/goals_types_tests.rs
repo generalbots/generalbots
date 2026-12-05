@@ -11,6 +11,7 @@ fn objective_status_labels_round_trip() {
         "on_track",
         "at_risk",
         "behind",
+        "off_track",
         "completed",
         "cancelled",
     ];
@@ -97,10 +98,39 @@ fn goals_errors_map_to_the_published_http_status() {
         (GoalsError::Unauthorized("u".to_string()), 401),
         (GoalsError::Forbidden("f".to_string()), 403),
         (GoalsError::Validation("v".to_string()), 400),
+        (
+            GoalsError::InvalidTransition {
+                from: "completed".to_string(),
+                to: "on_track".to_string(),
+            },
+            400,
+        ),
         (GoalsError::Database("d".to_string()), 500),
     ];
 
     for (error, expected) in cases {
         assert_eq!(status_of(error), expected);
     }
+}
+
+#[tokio::test]
+async fn an_illegal_transition_answers_with_both_ends() {
+    use axum::body::to_bytes;
+    use axum::response::IntoResponse;
+
+    let error = GoalsError::InvalidTransition {
+        from: "completed".to_string(),
+        to: "on_track".to_string(),
+    };
+    let response = error.into_response();
+
+    assert_eq!(response.status().as_u16(), 400);
+    let bytes = to_bytes(response.into_body(), 4096).await;
+    let body = match bytes {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).to_string(),
+        Err(_) => String::new(),
+    };
+    assert!(body.contains("illegal_status_transition"));
+    assert!(body.contains("completed"));
+    assert!(body.contains("on_track"));
 }

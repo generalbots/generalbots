@@ -1,6 +1,7 @@
 pub(crate) use crate::goals_types::*;
 pub(crate) use crate::schema::{
-    okr_alert_rules, okr_alerts, okr_checkins, okr_key_results, okr_objectives, okr_templates,
+    okr_alert_rules, okr_alerts, okr_checkins, okr_key_results, okr_objective_grades,
+    okr_objectives, okr_templates,
 };
 pub(crate) use crate::{AuthenticatedUser, DbPool, GetBotContextFn};
 pub(crate) use axum::{
@@ -188,6 +189,10 @@ mod check_in_form;
 mod comments;
 mod dashboard;
 mod goal_schedule;
+mod grade_handlers;
+mod grade_status;
+mod grade_store;
+mod grade_write;
 mod import;
 mod import_apply;
 mod import_model;
@@ -211,6 +216,7 @@ mod run_ledger_store;
 mod run_policy;
 mod run_state;
 mod run_store;
+mod scoring;
 mod update_key_result;
 
 pub use activity::*;
@@ -226,6 +232,8 @@ pub use check_in_form::*;
 pub use comments::*;
 pub use dashboard::*;
 pub use goal_schedule::*;
+pub use grade_handlers::*;
+pub use grade_status::GradeSuggestion;
 pub use import::*;
 pub use import_types::*;
 pub use links::*;
@@ -237,7 +245,14 @@ pub use run_ledger_store::*;
 pub use run_policy::*;
 pub use run_state::*;
 pub use run_store::*;
+pub use scoring::ScoringType;
 pub use update_key_result::*;
+
+// #3248 — grading internals are crate visible, not part of the wire API.
+pub(crate) use grade_status::*;
+pub(crate) use grade_store::*;
+pub(crate) use grade_write::*;
+pub(crate) use scoring::*;
 
 #[cfg(test)]
 #[path = "goal_schedule_tests.rs"]

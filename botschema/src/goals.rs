@@ -180,6 +180,37 @@ diesel::table! {
 }
 
 
+// #3248 — the human side of OKR grading. The score itself is derived from the
+// key results on every read; this table keeps the manual score/status override
+// (who, when, why) and the grade pinned when a period closed. The key is
+// (objective, period), so a new cycle gets its own row and a closed grade is
+// never rewritten.
+diesel::table! {
+    okr_objective_grades (objective_id, period) {
+
+    objective_id -> Uuid,
+    #[max_length = 50]
+    period -> Varchar,
+    org_id -> Uuid,
+    bot_id -> Uuid,
+    branch_id -> Uuid,
+    score_override -> Nullable<Numeric>,
+    override_reason -> Nullable<Text>,
+    override_by -> Nullable<Uuid>,
+    override_at -> Nullable<Timestamptz>,
+    #[max_length = 50]
+    status_override -> Nullable<Varchar>,
+    status_reason -> Nullable<Text>,
+    status_by -> Nullable<Uuid>,
+    status_at -> Nullable<Timestamptz>,
+    pinned_grade -> Nullable<Numeric>,
+    pinned_at -> Nullable<Timestamptz>,
+    created_at -> Timestamptz,
+    updated_at -> Timestamptz,
+    }
+}
+
+
 // #3217 — goals alerts and reminders. `okr_alert_rules` is the rule set,
 // `okr_alerts` the crossing history (open / acked / resolved).
 diesel::table! {
@@ -249,6 +280,8 @@ diesel::joinable!(okr_checkins -> okr_key_results (key_result_id));
 diesel::joinable!(okr_templates -> branches (branch_id));
 diesel::joinable!(okr_comments -> branches (branch_id));
 diesel::joinable!(okr_activity_log -> branches (branch_id));
+diesel::joinable!(okr_objective_grades -> okr_objectives (objective_id));
+diesel::joinable!(okr_objective_grades -> branches (branch_id));
 
 #[cfg(test)]
 mod tests {

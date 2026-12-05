@@ -1,10 +1,10 @@
 use super::*;
+use crate::schema::users;
+use std::collections::HashMap;
 
-#[derive(QueryableByName)]
-struct OwnerNameRow {
-    #[diesel(sql_type = diesel::sql_types::Text)]
-    name: String,
-}
+/// Upper bound for one page of objectives. The score view is one batched read
+/// per page, so the page itself has to be bounded (#3248).
+const MAX_LISTED_OBJECTIVES: i64 = 200;
 
 pub async fn list_objectives(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
@@ -60,9 +60,11 @@ pub async fn list_objectives(
 
         db_query = db_query.order(okr_objectives::created_at.desc());
 
-        if let Some(limit) = query.limit {
-            db_query = db_query.limit(limit);
-        }
+        let limit = query
+            .limit
+            .unwrap_or(MAX_LISTED_OBJECTIVES)
+            .clamp(1, MAX_LISTED_OBJECTIVES);
+        db_query = db_query.limit(limit);
         if let Some(offset) = query.offset {
             db_query = db_query.offset(offset);
         }
@@ -70,34 +72,74 @@ pub async fn list_objectives(
         let records = db_query
             .load::<ObjectiveRecord>(&mut conn)
             .map_err(|e| GoalsError::Database(e.to_string()))?;
-        // #3037 — record_to_objective has no pool access, so every list row
-        // came back with owner_name None ("Unassigned"). Resolve it here.
-        let mut named = Vec::with_capacity(records.len());
-        for record in records {
-            let name = diesel::sql_query(
-                "SELECT COALESCE(username, email) AS name FROM users WHERE id = $1",
-            )
-            .bind::<diesel::sql_types::Uuid, _>(record.owner_id)
-            .load::<OwnerNameRow>(&mut conn)
-            .ok()
-            .and_then(|rows| rows.into_iter().next().map(|row| row.name));
-            named.push((record, name));
-        }
-        Ok::<_, GoalsError>(named)
+        // #3037/#3248 — owner names and scores are resolved for the whole page
+        // in two batched queries. The previous owner lookup ran one query per
+        // row ("Unassigned" until it succeeded), which is the N+1 this read no
+        // longer allows.
+        let owner_names = owner_names(&mut conn, &records)?;
+        let views = grade_views_for(
+            &mut conn,
+            org_id,
+            branch_id,
+            &records,
+            Utc::now().date_naive(),
+        )?;
+        Ok::<_, GoalsError>((records, owner_names, views))
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
-    let objectives: Vec<Objective> = result
+    let (records, owner_names, views) = result;
+    let objectives: Vec<Objective> = records
         .into_iter()
-        .map(|(record, owner_name)| {
+        .map(|record| {
             let mut obj = record_to_objective(record);
-            obj.owner_name = owner_name;
+            let id = obj.id;
+            obj.owner_name = owner_names.get(&id).cloned();
+            if let Some(view) = views.get(&id) {
+                obj.score = view.score;
+                obj.progress = view.score * 100.0;
+                obj.status = view.status;
+                obj.score_source = view.score_source;
+                obj.status_source = view.status_source;
+                obj.pace = view.pace;
+                obj.grade = view.grade;
+            }
             obj
         })
         .collect();
     Ok(Json(objectives))
 }
+
+/// Owner display names for a page of objectives, in one query.
+fn owner_names(
+    conn: &mut PgConnection,
+    records: &[ObjectiveRecord],
+) -> Result<HashMap<Uuid, String>, GoalsError> {
+    let mut ids: Vec<Uuid> = records.iter().map(|record| record.owner_id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let rows = users::table
+        .filter(users::id.eq_any(ids))
+        .select((users::id, users::username, users::email))
+        .load::<(Uuid, String, String)>(conn)
+        .map_err(|error| GoalsError::Database(error.to_string()))?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, username, email)| {
+            let name = if username.trim().is_empty() {
+                email
+            } else {
+                username
+            };
+            (id, name)
+        })
+        .collect())
+}
+
 /// #2032 — `q2-2026` has a legacy twin (`Q2`) written before the year became
 /// part of the period. Returns the legacy spelling so the list can match
 /// either.
@@ -116,7 +158,6 @@ fn legacy_period_alias(period: &str) -> Option<String> {
     Some(alias.to_string())
 }
 
-
 /// `GET /api/goals/objectives/:id` — the objective plus its latest audit
 /// entries (#3221). The feed is org/branch scoped like every other goals read,
 /// and a private objective stays visible only to its owner (#3037).
@@ -130,7 +171,7 @@ pub async fn get_objective(
     let viewer_id = user.user_id;
     let is_admin = user.is_admin();
 
-    let (record, recent_activity) = tokio::task::spawn_blocking(move || {
+    let (record, recent_activity, view) = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
@@ -152,14 +193,34 @@ pub async fn get_objective(
             .optional()
             .map_err(|e| GoalsError::Database(e.to_string()))?
             .ok_or_else(|| GoalsError::NotFound("Objective not found".to_string()))?;
-        let activity = load_recent_activity(&mut conn, org_id, branch_id, Some(objective_id), None)?;
-        Ok::<_, GoalsError>((record, activity))
+        let activity =
+            load_recent_activity(&mut conn, org_id, branch_id, Some(objective_id), None)?;
+        // One objective: the same bounded batched read the list uses.
+        let mut views = grade_views_for(
+            &mut conn,
+            org_id,
+            branch_id,
+            std::slice::from_ref(&record),
+            Utc::now().date_naive(),
+        )?;
+        let view = views.remove(&objective_id);
+        Ok::<_, GoalsError>((record, activity, view))
     })
     .await
     .map_err(|e| GoalsError::Database(e.to_string()))??;
 
+    let mut objective = record_to_objective(record);
+    if let Some(view) = view {
+        objective.score = view.score;
+        objective.progress = view.score * 100.0;
+        objective.status = view.status;
+        objective.score_source = view.score_source;
+        objective.status_source = view.status_source;
+        objective.pace = view.pace;
+        objective.grade = view.grade;
+    }
     Ok(Json(WithActivity {
-        entity: record_to_objective(record),
+        entity: objective,
         recent_activity,
     }))
 }

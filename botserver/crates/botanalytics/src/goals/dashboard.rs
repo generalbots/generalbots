@@ -103,6 +103,7 @@ pub async fn get_dashboard(
             at_risk_objectives: at_risk,
             total_key_results,
             at_risk_key_results,
+            average_score: round_score(f64::from(avg_progress) / 100.0),
             average_progress: avg_progress,
             upcoming_check_ins,
             recent_activity: vec![],
@@ -113,4 +114,3 @@ pub async fn get_dashboard(
 
     Ok(Json(result))
 }
-

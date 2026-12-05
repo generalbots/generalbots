@@ -1,6 +1,9 @@
 use super::*;
 
 pub(crate) fn record_to_objective(record: ObjectiveRecord) -> Objective {
+    // The stored `progress` is the last computed/overridden score in percent
+    // (#3248); a read that can see the key results replaces both numbers.
+    let progress = record.progress.to_f32().unwrap_or(0.0);
     Objective {
         id: record.id,
         organization_id: record.org_id,
@@ -16,12 +19,17 @@ pub(crate) fn record_to_objective(record: ObjectiveRecord) -> Objective {
         period_start: record.period_start,
         period_end: record.period_end,
         status: ObjectiveStatus::from_label(&record.status),
-        progress: record.progress.to_f32().unwrap_or(0.0),
+        progress,
         visibility: Visibility::from_label(&record.visibility),
         weight: record.weight.to_f32().unwrap_or(1.0),
         tags: record.tags.into_iter().flatten().collect(),
         created_at: record.created_at,
         updated_at: record.updated_at,
+        score: crate::goals::score_from_progress(progress),
+        score_source: ScoreSource::Derived,
+        status_source: StatusSource::Derived,
+        pace: None,
+        grade: None,
     }
 }
 pub(crate) fn record_to_key_result(record: KeyResultRecord) -> KeyResult {
@@ -48,7 +56,10 @@ pub(crate) fn record_to_checkin(record: CheckInRecord) -> CheckIn {
         id: record.id,
         key_result_id: record.key_result_id,
         user_id: record.user_id,
-        previous_value: record.previous_value.and_then(|v| v.to_f64()).unwrap_or(0.0),
+        previous_value: record
+            .previous_value
+            .and_then(|v| v.to_f64())
+            .unwrap_or(0.0),
         new_value: record.new_value.to_f64().unwrap_or(0.0),
         note: match record.note {
             Some(note) => note,

@@ -176,7 +176,14 @@ pub async fn update_objective(
                 objective.description = Some(description);
             }
             if let Some(status) = req.status {
-                objective.status = status.to_str().to_string();
+                // #3248 — the lifecycle has an explicit transition table; a
+                // closed objective cannot be reopened by a status write.
+                validate_transition(ObjectiveStatus::from_label(&objective.status), status)
+                    .map_err(|error| GoalsError::InvalidTransition {
+                        from: error.from.to_str().to_string(),
+                        to: error.to.to_str().to_string(),
+                    })?;
+                objective.status = canonical(status).to_str().to_string();
             }
             if let Some(visibility) = req.visibility {
                 objective.visibility = visibility.to_str().to_string();
@@ -218,8 +225,8 @@ pub async fn update_objective(
                         "objective progress must be between 0 and 100".to_string(),
                     ));
                 }
-                objective.progress =
-                    BigDecimal::try_from(f64::from(progress)).unwrap_or_else(|_| BigDecimal::from(0));
+                objective.progress = BigDecimal::try_from(f64::from(progress))
+                    .unwrap_or_else(|_| BigDecimal::from(0));
             }
             objective.updated_at = Utc::now();
 

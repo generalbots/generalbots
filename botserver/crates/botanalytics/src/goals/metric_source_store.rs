@@ -160,5 +160,20 @@ pub(crate) fn store_attempt(
                 "source_value": result.as_ref().ok().copied(),
                 "source_error": result.as_ref().err().map(|error| error.as_str()),
             })),
-    )
+    )?;
+    // #3248 — a successful sync is a value change like a check-in: recompute
+    // the objective score/progress inside the same transaction.
+    if result.is_ok() {
+        let _ = super::recompute_objective(
+            conn,
+            &super::GradeContext {
+                org_id: context.org_id,
+                branch_id: context.branch_id,
+                user_id: context.user_id,
+                today: Utc::now().date_naive(),
+            },
+            key_result.objective_id,
+        )?;
+    }
+    Ok(())
 }

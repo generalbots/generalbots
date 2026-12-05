@@ -54,8 +54,8 @@ pub async fn update_key_result(
                     BigDecimal::try_from(current_value).unwrap_or_else(|_| BigDecimal::from(0));
             }
             if let Some(weight) = req.weight {
-                kr.weight = BigDecimal::try_from(weight as f64)
-                    .unwrap_or_else(|_| BigDecimal::from(1));
+                kr.weight =
+                    BigDecimal::try_from(weight as f64).unwrap_or_else(|_| BigDecimal::from(1));
             }
             if let Some(due_date) = req.due_date {
                 kr.due_date = Some(due_date);
@@ -80,6 +80,19 @@ pub async fn update_key_result(
                 .key_result(key_result_id)
                 .old_value(before)
                 .new_value(key_result_activity_value(&kr)),
+            )?;
+
+            // #3248 — moving a key result moves the objective score. Refresh
+            // the stored progress/status in the same transaction.
+            let _ = super::recompute_objective(
+                conn,
+                &super::GradeContext {
+                    org_id,
+                    branch_id,
+                    user_id: actor_id,
+                    today: Utc::now().date_naive(),
+                },
+                kr.objective_id,
             )?;
 
             Ok(kr)

@@ -88,6 +88,13 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         )
         .route("/api/goals/key-results/:id/check-in", get(check_in_form).post(create_check_in))
         .route("/api/goals/key-results/:id/history", get(get_check_in_history))
+        // #3248 — grading: derive the 0–1 score from the key results, read a
+        // pace-derived suggestion, and store a validated manual override.
+        .route(
+            "/api/goals/objectives/:id/grade",
+            get(get_objective_grade).put(set_objective_grade),
+        )
+        .route("/api/goals/key-results/:id/grade", get(get_key_result_grade))
         // #3216 — live metric sources: attach/clear the SQL that feeds a key
         // result, and run it now ("Sync now"). SQL is admin-only.
         .route(
