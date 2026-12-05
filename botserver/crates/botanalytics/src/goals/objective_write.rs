@@ -100,6 +100,7 @@ pub async fn create_objective(
         created_at: now,
         updated_at: now,
         branch_id,
+        archived_at: None,
     };
 
     let record = new_objective.clone();
@@ -165,6 +166,9 @@ pub async fn update_objective(
                 .optional()
                 .map_err(|e| GoalsError::Database(e.to_string()))?
                 .ok_or_else(|| GoalsError::NotFound("Objective not found".to_string()))?;
+
+            // #3249 — an archived objective is read-only.
+            ensure_writable(objective_id, objective.archived_at)?;
 
             let before = objective_activity_value(&objective);
             let before_parent = objective.parent_id;

@@ -97,6 +97,7 @@ mod tests {
             created_at: now,
             updated_at: now,
             branch_id: Uuid::new_v4(),
+            archived_at: None,
         };
 
         assert_eq!(objective.title, "Test Objective");
@@ -184,6 +185,7 @@ mod alerts_store;
 mod alerts_types;
 mod alignment;
 mod alignment_tree;
+mod archive;
 mod check_in;
 mod check_in_form;
 mod comments;
@@ -216,6 +218,7 @@ mod run_ledger_store;
 mod run_policy;
 mod run_state;
 mod run_store;
+mod run_store_write;
 mod scoring;
 mod update_key_result;
 
@@ -225,6 +228,7 @@ pub use ai_suggest::*;
 pub use alerts_pass::spawn_alert_pass;
 pub use alerts_handlers::*;
 pub use alerts_types::*;
+pub use archive::*;
 pub(crate) use alignment::ensure_parent_assignment;
 pub use alignment::get_alignment;
 pub use check_in::*;

@@ -78,6 +78,10 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
     Router::new()
         .route("/api/goals/objectives", get(list_objectives).post(create_objective))
         .route("/api/goals/objectives/:id", get(get_objective).put(update_objective).delete(delete_objective))
+        // #3249 — reversible lifecycle: archive hides the objective from the
+        // active views without deleting anything, restore brings it back whole.
+        .route("/api/goals/objectives/:id/archive", post(archive_objective))
+        .route("/api/goals/objectives/:id/restore", post(restore_objective))
         .route("/api/goals/objectives/:id/key-results", get(list_key_results).post(create_key_result))
         // #3221 — first read of the key result itself, with its audit feed.
         .route(

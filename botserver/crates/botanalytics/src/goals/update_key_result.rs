@@ -37,6 +37,9 @@ pub async fn update_key_result(
                 .map_err(|e| GoalsError::Database(e.to_string()))?
                 .ok_or_else(|| GoalsError::NotFound("Key result not found".to_string()))?;
 
+            // #3249 — a key result of an archived objective is read-only.
+            writable_objective(conn, org_id, branch_id, kr.objective_id)?;
+
             let before = key_result_activity_value(&kr);
 
             if let Some(title) = req.title {
@@ -136,6 +139,10 @@ pub async fn delete_key_result(
                 .optional()
                 .map_err(|e| GoalsError::Database(e.to_string()))?
                 .ok_or_else(|| GoalsError::NotFound("Key result not found".to_string()))?;
+
+            // #3249 — deleting a key result is an edit of the objective that
+            // owns it, so an archived objective keeps its key results.
+            writable_objective(conn, org_id, branch_id, record.objective_id)?;
 
             diesel::delete(okr_key_results::table.find(key_result_id))
                 .execute(conn)
@@ -265,16 +272,18 @@ pub async fn create_key_result(
             .map_err(|e| GoalsError::Database(e.to_string()))?;
         conn.transaction::<(), GoalsError, _>(|conn| {
             // A key result may only hang off an objective in the caller's own
-            // org/branch; the previous code trusted the path parameter.
-            okr_objectives::table
+            // org/branch; the previous code trusted the path parameter. #3249 —
+            // an archived objective accepts no new key result.
+            let archived_at = okr_objectives::table
                 .find(objective_id)
                 .filter(okr_objectives::org_id.eq(org_id))
                 .filter(okr_objectives::branch_id.eq(branch_id))
-                .select(okr_objectives::id)
-                .first::<Uuid>(conn)
+                .select(okr_objectives::archived_at)
+                .first::<Option<DateTime<Utc>>>(conn)
                 .optional()
                 .map_err(|e| GoalsError::Database(e.to_string()))?
                 .ok_or_else(|| GoalsError::NotFound("Objective not found".to_string()))?;
+            ensure_writable(objective_id, archived_at)?;
 
             diesel::insert_into(okr_key_results::table)
                 .values(&new_kr)

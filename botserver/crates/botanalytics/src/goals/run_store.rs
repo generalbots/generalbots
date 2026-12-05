@@ -19,6 +19,7 @@ use super::run_policy::{
     DEFAULT_TIMEOUT_SECS,
 };
 use super::run_state::{RunSlot, SlotOutcome};
+use super::run_store_write::{objective_archived, write_check_in, REASON_OBJECTIVE_ARCHIVED};
 use super::*;
 use chrono::DateTime;
 use diesel::sql_types::{BigInt, Bool, Double, Integer, Nullable, Text, Uuid as SqlUuid};
@@ -234,15 +235,27 @@ pub fn record_run_slot(
             return Ok(());
         };
         note_checkpoint(conn, run, slot, outcome, Some(duration_ms))?;
+        // #3249 — an archived objective is frozen. The checkpoint is still
+        // recorded (history), but no auto check-in is written and the run is
+        // paused with `objective_archived` instead of moving a read-only key
+        // result. Restoring the objective lets the operator resume it.
+        let archived = match run.key_result_id {
+            Some(key_result) => objective_archived(conn, key_result)?,
+            None => false,
+        };
         if let Some((value, source, key_result, org, branch, bot)) = check_in {
-            write_check_in(
-                conn,
-                run,
-                (org, branch, bot),
-                key_result,
-                value,
-                source,
-            )?;
+            if archived {
+                log::warn!("goal run {run_id}: objective archived, check-in skipped");
+            } else {
+                write_check_in(
+                    conn,
+                    run,
+                    (org, branch, bot),
+                    key_result,
+                    value,
+                    source,
+                )?;
+            }
         }
         let now = Utc::now();
         let next_due = run.next_due_at(now);
@@ -263,8 +276,16 @@ pub fn record_run_slot(
         .bind::<diesel::sql_types::Text, _>(&run_id)
         .bind::<Integer, _>(i32::try_from(next_checkpoints).unwrap_or(i32::MAX))
         .bind::<Nullable<Double>, _>(outcome.value)
-        .bind::<Text, _>(status)
-        .bind::<Nullable<Text>, _>(outcome.reason.clone())
+        .bind::<Text, _>(if archived {
+            "paused"
+        } else {
+            status
+        })
+        .bind::<Nullable<Text>, _>(if archived {
+            Some(REASON_OBJECTIVE_ARCHIVED.to_string())
+        } else {
+            outcome.reason.clone()
+        })
         .bind::<Nullable<Text>, _>(output)
         .bind::<Nullable<Integer>, _>(outcome.failure_count.map(|count| {
             i32::try_from(count).unwrap_or(i32::MAX)
@@ -283,76 +304,6 @@ pub fn run_checkpoints(
     limit: i64,
 ) -> Result<Vec<CheckpointEntry>, String> {
     load_checkpoints(conn, run_id, limit)
-}
-
-/// Inserts the `source=auto|demo` check-in and moves the key result.
-fn write_check_in(
-    conn: &mut PgConnection,
-    run: &RunSlot,
-    scope: (Uuid, Uuid, Uuid),
-    key_result: Uuid,
-    value: f64,
-    source: &str,
-) -> Result<(), diesel::result::Error> {
-    let (org, branch, bot) = scope;
-    let previous = key_result_current_value(conn, key_result)?;
-    let note = match source {
-        super::run_policy::CHECKIN_SOURCE_DEMO => "goal run demo checkpoint".to_string(),
-        _ => format!(
-            "goal run auto check-in ({})",
-            run.program_ref
-                .as_ref()
-                .map(|program| program.name.clone())
-                .unwrap_or_else(|| "metric source".to_string())
-        ),
-    };
-    diesel::sql_query(
-        "INSERT INTO okr_checkins \
-            (org_id, branch_id, bot_id, key_result_id, user_id, previous_value, new_value, note, source) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-    )
-    .bind::<SqlUuid, _>(org)
-    .bind::<SqlUuid, _>(branch)
-    .bind::<SqlUuid, _>(bot)
-    .bind::<SqlUuid, _>(key_result)
-    .bind::<SqlUuid, _>(run.user_id)
-    .bind::<Nullable<Double>, _>(previous)
-    .bind::<Double, _>(value)
-    .bind::<Text, _>(note)
-    .bind::<Text, _>(source)
-    .execute(conn)?;
-    let key_result_status = match run.target_value {
-        Some(target) if super::run_policy::reached(value, target) => "completed",
-        _ => "in_progress",
-    };
-    diesel::sql_query(
-        "UPDATE okr_key_results SET current_value = $2, status = $3, updated_at = NOW() \
-          WHERE id = $1",
-    )
-    .bind::<SqlUuid, _>(key_result)
-    .bind::<Double, _>(value)
-    .bind::<Text, _>(key_result_status)
-    .execute(conn)?;
-    Ok(())
-}
-
-fn key_result_current_value(
-    conn: &mut PgConnection,
-    key_result: Uuid,
-) -> Result<Option<f64>, diesel::result::Error> {
-    #[derive(Debug, QueryableByName)]
-    struct ValueRow {
-        #[diesel(sql_type = Double)]
-        current_value: f64,
-    }
-    diesel::sql_query(
-        "SELECT current_value::double precision AS current_value \
-         FROM okr_key_results WHERE id = $1",
-    )
-    .bind::<SqlUuid, _>(key_result)
-    .get_result::<ValueRow>(conn)
-    .optional()
-    .map(|row| row.map(|row| row.current_value))
 }
 
 /// Scope of a key result, for POST-time validation.

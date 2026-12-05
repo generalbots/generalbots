@@ -27,6 +27,7 @@ fn objective(status: &str) -> ObjectiveRecord {
         created_at: now,
         updated_at: now,
         branch_id: Uuid::nil(),
+        archived_at: None,
     }
 }
 

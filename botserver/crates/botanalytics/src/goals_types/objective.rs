@@ -26,6 +26,10 @@ pub struct Objective {
     pub tags: Vec<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// #3249 — `null` while the objective is live, a timestamp once it is
+    /// archived. An archived objective still carries every field; the client
+    /// shows it in the Archived view and offers restore.
+    pub archived_at: Option<DateTime<Utc>>,
     /// 0–1 score computed from the key results, or the manual override (#3248).
     pub score: f32,
     /// Where `score` came from.

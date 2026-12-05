@@ -33,6 +33,7 @@ WITH RECURSIVE alignment_tree (id, depth, path) AS (
     FROM okr_objectives objective
     WHERE objective.org_id = $1
       AND objective.branch_id = $2
+      AND objective.archived_at IS NULL
       AND (
         objective.parent_id IS NULL
         OR NOT EXISTS (
@@ -40,6 +41,7 @@ WITH RECURSIVE alignment_tree (id, depth, path) AS (
             WHERE parent.id = objective.parent_id
               AND parent.org_id = $1
               AND parent.branch_id = $2
+              AND parent.archived_at IS NULL
         )
       )
   UNION ALL
@@ -48,6 +50,7 @@ WITH RECURSIVE alignment_tree (id, depth, path) AS (
     JOIN alignment_tree branch ON child.parent_id = branch.id
     WHERE child.org_id = $1
       AND child.branch_id = $2
+      AND child.archived_at IS NULL
       AND NOT (child.id = ANY(branch.path))
       AND branch.depth < 64
 )
@@ -232,12 +235,16 @@ pub(crate) fn ensure_parent_assignment(
 
     let parent = okr_objectives::table
         .find(parent_id)
-        .select((okr_objectives::org_id, okr_objectives::branch_id))
-        .first::<(Uuid, Uuid)>(conn)
+        .select((
+            okr_objectives::org_id,
+            okr_objectives::branch_id,
+            okr_objectives::archived_at,
+        ))
+        .first::<(Uuid, Uuid, Option<DateTime<Utc>>)>(conn)
         .optional()
         .map_err(|e| GoalsError::Database(e.to_string()))?;
 
-    let (parent_org, parent_branch) = match parent {
+    let (parent_org, parent_branch, parent_archived) = match parent {
         Some(row) => row,
         None => {
             return Err(GoalsError::NotFound(
@@ -250,6 +257,14 @@ pub(crate) fn ensure_parent_assignment(
         return Err(GoalsError::Validation(
             "parent objective belongs to another workspace".to_string(),
         ));
+    }
+    // #3249 — an archived objective is read-only and cannot gain an active
+    // child by a re-parent either.
+    if parent_archived.is_some() {
+        return Err(GoalsError::ArchivedParent {
+            objective_id: child_id,
+            parent_id,
+        });
     }
 
     let cycle = diesel::sql_query(ALIGNMENT_CYCLE_SQL)

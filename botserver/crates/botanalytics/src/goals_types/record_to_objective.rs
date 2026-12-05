@@ -25,6 +25,7 @@ pub(crate) fn record_to_objective(record: ObjectiveRecord) -> Objective {
         tags: record.tags.into_iter().flatten().collect(),
         created_at: record.created_at,
         updated_at: record.updated_at,
+        archived_at: record.archived_at,
         score: crate::goals::score_from_progress(progress),
         score_source: ScoreSource::Derived,
         status_source: StatusSource::Derived,
@@ -100,6 +101,7 @@ mod projection_tests {
             created_at: now(),
             updated_at: now(),
             branch_id: Uuid::nil(),
+            archived_at: None,
         }
     }
 

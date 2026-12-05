@@ -89,6 +89,11 @@ pub async fn create_check_in(
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
         conn.transaction::<(), GoalsError, _>(|conn| {
+            // #3249 — an archived objective accepts no check-in, and neither do
+            // the key results it owns. The refusal is a typed 409.
+            if let Some(objective_id) = objective_id {
+                writable_objective(conn, org_id, branch_id, objective_id)?;
+            }
             diesel::insert_into(okr_checkins::table)
                 .values(&new_checkin)
                 .execute(conn)

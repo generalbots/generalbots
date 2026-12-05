@@ -6,6 +6,7 @@ use axum::{
 };
 use bigdecimal::ToPrimitive;
 use chrono::{DateTime, Datelike, Utc};
+use diesel::pg::Pg;
 use diesel::prelude::*;
 use serde::Deserialize;
 use std::sync::Arc;
@@ -13,6 +14,16 @@ use uuid::Uuid;
 
 use crate::schema::{okr_checkins, okr_objectives, users};
 use crate::{DbPool, GetDefaultBotFn};
+
+/// #3249 — the dashboard fragments read the live set only: an archived
+/// objective leaves the list, the counters and the average progress, while its
+/// row and history stay in the database for the Archived view.
+fn live_objectives(branch_id: Uuid) -> okr_objectives::BoxedQuery<'static, Pg> {
+    okr_objectives::table
+        .filter(okr_objectives::branch_id.eq(branch_id))
+        .filter(okr_objectives::archived_at.is_null())
+        .into_boxed()
+}
 
 #[derive(Debug, Deserialize, Default)]
 pub struct ObjectivesQuery {
@@ -30,9 +41,7 @@ pub async fn objectives_list(
         let mut conn = pool.get().ok()?;
         let branch_id = get_default_bot(&mut conn);
 
-        let mut db_query = okr_objectives::table
-            .filter(okr_objectives::branch_id.eq(branch_id))
-            .into_boxed();
+        let mut db_query = live_objectives(branch_id);
 
         if let Some(status) = query.status {
             db_query = db_query.filter(okr_objectives::status.eq(status));
@@ -134,8 +143,7 @@ pub async fn objectives_count(
         let mut conn = pool.get().ok()?;
         let branch_id = get_default_bot(&mut conn);
 
-        okr_objectives::table
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        live_objectives(branch_id)
             .count()
             .get_result::<i64>(&mut conn)
             .ok()
@@ -154,8 +162,7 @@ pub async fn active_objectives_count(
         let mut conn = pool.get().ok()?;
         let branch_id = get_default_bot(&mut conn);
 
-        okr_objectives::table
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        live_objectives(branch_id)
             .filter(okr_objectives::status.eq("active"))
             .count()
             .get_result::<i64>(&mut conn)
@@ -175,8 +182,7 @@ pub async fn at_risk_count(
         let mut conn = pool.get().ok()?;
         let branch_id = get_default_bot(&mut conn);
 
-        okr_objectives::table
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        live_objectives(branch_id)
             .filter(okr_objectives::status.eq("at_risk"))
             .count()
             .get_result::<i64>(&mut conn)
@@ -196,8 +202,7 @@ pub async fn average_progress(
         let mut conn = pool.get().ok()?;
         let branch_id = get_default_bot(&mut conn);
 
-        let objectives = okr_objectives::table
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        let objectives = live_objectives(branch_id)
             .filter(okr_objectives::status.ne("draft"))
             .filter(okr_objectives::status.ne("cancelled"))
             .select(okr_objectives::progress)
@@ -227,28 +232,24 @@ pub async fn dashboard_stats(
         let mut conn = pool.get().ok()?;
         let branch_id = get_default_bot(&mut conn);
 
-        let total: i64 = okr_objectives::table
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        let total: i64 = live_objectives(branch_id)
             .count()
             .get_result(&mut conn)
             .unwrap_or(0);
 
-        let active: i64 = okr_objectives::table
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        let active: i64 = live_objectives(branch_id)
             .filter(okr_objectives::status.eq("active"))
             .count()
             .get_result(&mut conn)
             .unwrap_or(0);
 
-        let at_risk: i64 = okr_objectives::table
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        let at_risk: i64 = live_objectives(branch_id)
             .filter(okr_objectives::status.eq("at_risk"))
             .count()
             .get_result(&mut conn)
             .unwrap_or(0);
 
-        let completed: i64 = okr_objectives::table
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        let completed: i64 = live_objectives(branch_id)
             .filter(okr_objectives::status.eq("completed"))
             .count()
             .get_result(&mut conn)

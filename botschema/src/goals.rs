@@ -25,6 +25,9 @@ diesel::table! {
     created_at -> Timestamptz,
     updated_at -> Timestamptz,
     branch_id -> Uuid,
+    // #3249 — reversible lifecycle. `NULL` means live; a timestamp means
+    // archived (hidden from the default reads, read-only, restorable).
+    archived_at -> Nullable<Timestamptz>,
     }
 }
 
@@ -282,6 +285,10 @@ diesel::joinable!(okr_comments -> branches (branch_id));
 diesel::joinable!(okr_activity_log -> branches (branch_id));
 diesel::joinable!(okr_objective_grades -> okr_objectives (objective_id));
 diesel::joinable!(okr_objective_grades -> branches (branch_id));
+
+#[cfg(test)]
+#[path = "goals_archive_tests.rs"]
+mod archive_tests;
 
 #[cfg(test)]
 mod tests {

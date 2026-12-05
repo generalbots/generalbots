@@ -48,6 +48,11 @@ pub(crate) enum OkrActivityType {
     /// The objective score/progress and/or its derived badge moved because a
     /// key result changed (#3248). Written by the recompute, never by hand.
     ProgressChanged,
+    /// The objective entered the archive (#3249). Nothing was deleted: the row,
+    /// its key results, check-ins and grade stay in place.
+    ObjectiveArchived,
+    /// The objective left the archive (#3249), with everything it kept.
+    ObjectiveRestored,
 }
 
 impl OkrActivityType {
@@ -70,6 +75,8 @@ impl OkrActivityType {
             Self::GoalsImportUndone => "goals_import_undone",
             Self::ObjectiveGraded => "objective_graded",
             Self::ProgressChanged => "progress_changed",
+            Self::ObjectiveArchived => "objective_archived",
+            Self::ObjectiveRestored => "objective_restored",
         }
     }
 }
@@ -215,6 +222,7 @@ pub(crate) fn objective_activity_value(record: &ObjectiveRecord) -> serde_json::
         "visibility": record.visibility,
         "weight": record.weight,
         "tags": record.tags,
+        "archived_at": record.archived_at,
     })
 }
 

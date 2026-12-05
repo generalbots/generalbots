@@ -26,6 +26,9 @@ pub struct ObjectiveRecord {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub branch_id: Uuid,
+    /// #3249 — `None` for a live objective; a timestamp once it is archived.
+    /// Archiving sets only this column, so everything else stays intact.
+    pub archived_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Selectable, Insertable, AsChangeset)]
@@ -246,6 +249,12 @@ pub struct ListObjectivesQuery {
     pub parent_id: Option<Uuid>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+    /// #3249 — archived objectives are hidden unless this is `true`.
+    #[serde(default)]
+    pub include_archived: Option<bool>,
+    /// #3249 — the Archived view: only archived rows, regardless of the pair.
+    #[serde(default)]
+    pub archived_only: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -347,6 +356,28 @@ pub enum GoalsError {
     /// typed 400 carrying both ends, so a client can explain the refusal.
     #[error("Illegal status transition: {from} -> {to}")]
     InvalidTransition { from: String, to: String },
+    /// #3249 — an archived objective is read-only. Every write path (edit,
+    /// key result, check-in, grade) refuses with this typed 409.
+    #[error("Objective is archived: {objective_id}")]
+    ArchivedReadOnly { objective_id: Uuid },
+    /// #3249 — archiving a parent while an active child still aligns to it
+    /// would leave an active objective under an archived one. The refusal names
+    /// the blocking children.
+    #[error("Objective has active aligned children: {objective_id}")]
+    ActiveChildren {
+        objective_id: Uuid,
+        children: Vec<Uuid>,
+    },
+    /// #3249 — restoring a child whose parent is archived would recreate the
+    /// same illegal state.
+    #[error("Parent objective {parent_id} of {objective_id} is archived")]
+    ArchivedParent {
+        objective_id: Uuid,
+        parent_id: Uuid,
+    },
+    /// #3249 — archive and restore are owner-or-admin operations.
+    #[error("Caller is not the objective owner: {objective_id}")]
+    NotOwner { objective_id: Uuid },
     #[error("Database error: {0}")]
     Database(String),
 }
@@ -361,7 +392,7 @@ impl From<diesel::result::Error> for GoalsError {
 
 mod confidence;
 mod from_label;
-mod into_response;
+pub(crate) mod into_response;
 mod krstatus;
 mod metric_type;
 mod objective;

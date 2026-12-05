@@ -39,6 +39,11 @@ pub(crate) fn recompute_objective(
     else {
         return Ok(None);
     };
+    // #3249 — an archived objective is frozen: a background recompute must not
+    // rewrite its progress/status or pin a grade behind an archived row.
+    if objective.archived_at.is_some() {
+        return Ok(None);
+    }
     let key_results =
         load_objective_key_results(conn, context.org_id, context.branch_id, objective_id)?;
     let mut record = match load_grade(
@@ -78,6 +83,8 @@ pub(crate) fn write_grade(
 ) -> Result<ObjectiveGradeView, GoalsError> {
     let objective = load_objective(conn, context.org_id, context.branch_id, objective_id)?
         .ok_or_else(|| GoalsError::NotFound("Objective not found".to_string()))?;
+    // #3249 — grading an archived objective is a write on a read-only row.
+    ensure_writable(objective_id, objective.archived_at)?;
     let key_results =
         load_objective_key_results(conn, context.org_id, context.branch_id, objective_id)?;
     let mut record = match load_grade(

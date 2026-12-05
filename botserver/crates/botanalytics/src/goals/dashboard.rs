@@ -1,5 +1,10 @@
 //! Goals dashboard aggregate (#2075), split out of `update_key_result.rs` when
 //! the audit trail (#3221) pushed that file toward the 450-line limit.
+//!
+//! #3249 — every aggregate here reads the **live** set only: an archived
+//! objective contributes nothing to the totals, the badge counts, the average
+//! progress/score or the upcoming check-ins. Its key results are excluded too,
+//! because they are aggregated through the objective that owns them.
 
 use super::*;
 
@@ -14,32 +19,43 @@ pub async fn get_dashboard(
             .get()
             .map_err(|e| GoalsError::Database(e.to_string()))?;
 
-        let total: i64 = okr_objectives::table
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
-            .count()
-            .get_result(&mut conn)
-            .unwrap_or(0);
+        let live = || {
+            okr_objectives::table
+                .filter(okr_objectives::org_id.eq(org_id))
+                .filter(okr_objectives::branch_id.eq(branch_id))
+                .filter(okr_objectives::archived_at.is_null())
+        };
 
-        let completed: i64 = okr_objectives::table
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        let total: i64 = live().count().get_result(&mut conn).unwrap_or(0);
+
+        let completed: i64 = live()
             .filter(okr_objectives::status.eq("completed"))
             .count()
             .get_result(&mut conn)
             .unwrap_or(0);
 
-        let at_risk: i64 = okr_objectives::table
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
+        let at_risk: i64 = live()
             .filter(okr_objectives::status.eq("at_risk"))
             .count()
             .get_result(&mut conn)
             .unwrap_or(0);
 
+        // The key-result aggregates belong to the live objectives only.
+        let mut live_objective_ids: Vec<Uuid> =
+            match live().select(okr_objectives::id).load(&mut conn) {
+                Ok(ids) => ids,
+                Err(error) => {
+                    log::warn!("goals dashboard objective id query failed: {error}");
+                    Vec::new()
+                }
+            };
+        live_objective_ids.sort_unstable();
+        live_objective_ids.dedup();
+
         let total_key_results: i64 = okr_key_results::table
             .filter(okr_key_results::org_id.eq(org_id))
             .filter(okr_key_results::branch_id.eq(branch_id))
+            .filter(okr_key_results::objective_id.eq_any(&live_objective_ids))
             .count()
             .get_result(&mut conn)
             .unwrap_or(0);
@@ -47,16 +63,13 @@ pub async fn get_dashboard(
         let at_risk_key_results: i64 = okr_key_results::table
             .filter(okr_key_results::org_id.eq(org_id))
             .filter(okr_key_results::branch_id.eq(branch_id))
+            .filter(okr_key_results::objective_id.eq_any(&live_objective_ids))
             .filter(okr_key_results::status.eq("at_risk"))
             .count()
             .get_result(&mut conn)
             .unwrap_or(0);
 
-        let objectives = match okr_objectives::table
-            .filter(okr_objectives::org_id.eq(org_id))
-            .filter(okr_objectives::branch_id.eq(branch_id))
-            .select(okr_objectives::progress)
-            .load::<BigDecimal>(&mut conn)
+        let objectives = match live().select(okr_objectives::progress).load::<BigDecimal>(&mut conn)
         {
             Ok(objectives) => objectives,
             Err(error) => {
@@ -75,6 +88,7 @@ pub async fn get_dashboard(
         let upcoming_krs = match okr_key_results::table
             .filter(okr_key_results::org_id.eq(org_id))
             .filter(okr_key_results::branch_id.eq(branch_id))
+            .filter(okr_key_results::objective_id.eq_any(&live_objective_ids))
             .filter(okr_key_results::due_date.is_not_null())
             .order(okr_key_results::due_date.asc())
             .limit(5)

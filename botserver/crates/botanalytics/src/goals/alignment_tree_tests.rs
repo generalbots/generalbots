@@ -29,6 +29,7 @@ fn objective(id: u128, parent: Option<u128>, progress: f32, weight: f32) -> Alig
             tags: Vec::new(),
             created_at: now,
             updated_at: now,
+            archived_at: None,
             score: progress / 100.0,
             score_source: ScoreSource::Derived,
             status_source: StatusSource::Derived,

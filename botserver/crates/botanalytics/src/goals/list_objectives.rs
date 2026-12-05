@@ -18,6 +18,12 @@ pub async fn list_objectives(
     // another user's private objective. The same helper feeds the goal picker
     // (#3218), so both surfaces agree on who counts as "mine".
     let viewer_ids = viewer_ids(&pool, &user);
+    // #3249 — the default list is the live set; `include_archived=true` widens
+    // it and `archived_only=true` is the Archived view.
+    let scope = ListScope::from_query(
+        query.include_archived.unwrap_or(false),
+        query.archived_only.unwrap_or(false),
+    );
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
@@ -57,6 +63,16 @@ pub async fn list_objectives(
         if let Some(parent_id) = query.parent_id {
             db_query = db_query.filter(okr_objectives::parent_id.eq(parent_id));
         }
+        // #3249 — archived rows leave the active list and can be read back.
+        match scope {
+            ListScope::Active => {
+                db_query = db_query.filter(okr_objectives::archived_at.is_null())
+            }
+            ListScope::Archived => {
+                db_query = db_query.filter(okr_objectives::archived_at.is_not_null())
+            }
+            ListScope::All => {}
+        }
 
         db_query = db_query.order(okr_objectives::created_at.desc());
 
@@ -72,6 +88,13 @@ pub async fn list_objectives(
         let records = db_query
             .load::<ObjectiveRecord>(&mut conn)
             .map_err(|e| GoalsError::Database(e.to_string()))?;
+        // #3249 — the SQL narrows the page; this is the final gate, so an
+        // archived row can never leak into the active views even if the filter
+        // above is ever changed.
+        let records: Vec<ObjectiveRecord> = records
+            .into_iter()
+            .filter(|record| scope.contains(record.archived_at))
+            .collect();
         // #3037/#3248 — owner names and scores are resolved for the whole page
         // in two batched queries. The previous owner lookup ran one query per
         // row ("Unassigned" until it succeeded), which is the N+1 this read no

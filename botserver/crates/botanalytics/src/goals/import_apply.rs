@@ -56,6 +56,9 @@ fn insert_objective(
         created_at: now,
         updated_at: now,
         branch_id: context.branch_id,
+        // An imported objective is always live; an existing archived row is
+        // updated by explicit columns below and keeps its archive timestamp.
+        archived_at: None,
     };
     diesel::insert_into(okr_objectives::table)
         .values(&record)
