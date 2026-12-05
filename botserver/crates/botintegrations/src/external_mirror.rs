@@ -151,6 +151,7 @@ fn kind_action_prefix(kind: Provider) -> &'static str {
     match kind {
         Provider::GoogleDrive => "drive",
         Provider::OneDrive => "onedrive",
+        Provider::SharePoint => "sharepoint",
     }
 }
 
@@ -173,5 +174,6 @@ mod tests {
     fn action_names_are_stripped_before_dispatch() {
         assert_eq!(kind_action_prefix(Provider::GoogleDrive), "drive");
         assert_eq!(kind_action_prefix(Provider::OneDrive), "onedrive");
+        assert_eq!(kind_action_prefix(Provider::SharePoint), "sharepoint");
     }
 }
