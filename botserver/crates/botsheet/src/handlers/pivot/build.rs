@@ -134,5 +134,6 @@ pub(super) fn build_pivot_worksheet(
         images: None,
         print_areas: None,
         rich_text: None,
+        pivots: None,
     }
 }

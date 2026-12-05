@@ -97,6 +97,7 @@ fn parse_ods_xml(xml_content: &str) -> Result<Vec<crate::types::Worksheet>, Stri
                         images: None,
                         print_areas: None,
                         rich_text: None,
+                        pivots: None,
                     });
                 }
                 "table:table-row" if in_table => {
@@ -175,6 +176,7 @@ fn parse_ods_xml(xml_content: &str) -> Result<Vec<crate::types::Worksheet>, Stri
             images: None,
             print_areas: None,
             rich_text: None,
+            pivots: None,
         });
     }
 

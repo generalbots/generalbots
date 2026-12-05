@@ -80,6 +80,7 @@ pub async fn add_worksheet(
         images: None,
         print_areas: None,
         rich_text: None,
+        pivots: None,
     };
     sheet.worksheets.push(ws);
     sheet.updated_at = Utc::now();

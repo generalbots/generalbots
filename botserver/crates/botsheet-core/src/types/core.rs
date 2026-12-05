@@ -1,4 +1,5 @@
 use super::media::SheetImage;
+use super::pivot::PivotTable;
 use super::print_setup::PrintSetup;
 use super::rich_text::RichTextRun;
 use chrono::{DateTime, Utc};
@@ -266,6 +267,11 @@ pub struct Worksheet {
     /// Rich-text runs keyed by `"row,col"` (0-based), run-formatted cells only (E6).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rich_text: Option<HashMap<String, Vec<RichTextRun>>>,
+    /// Pivot tables anchored to this sheet (#3192). Definitions are parsed
+    /// into the model; the package parts stay in `source_bytes` so the
+    /// Preserve save path writes them back byte-identical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pivots: Option<Vec<PivotTable>>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

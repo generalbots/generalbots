@@ -364,8 +364,9 @@ pub async fn handle_import_sheet(
         &upload_policy::HostileFilePolicy::default(),
     )?;
 
-    // #3194 — a legacy binary import also returns the typed report of what it
-    // kept and what it dropped; the response carries it as `import_report`.
+    // #3194/#3192 — an import with extra fidelity information (binary drops,
+    // pivot tables) returns the typed report; the response carries it as
+    // `import_report`.
     let (mut sheet, import_report) =
         import_spreadsheet_bytes_with_report(effective, &upload.filename, &user_id).map_err(
             |e| {

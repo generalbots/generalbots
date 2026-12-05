@@ -79,6 +79,31 @@ pub fn render_export(
                         .unwrap_or("none"),
                 ),
             );
+            // #3192 — pivot tables are modelled but only the Preserve path can
+            // re-emit their package parts; a Regenerate save drops them and
+            // says so here instead of losing them silently.
+            if let Some(report) =
+                botsheet_core::types::PivotReport::from_worksheets(&sheet.worksheets)
+            {
+                let preserved = produced.plan == crate::storage::XlsxPlan::Preserve;
+                if !preserved {
+                    log::warn!(
+                        "sheet export regenerated without {} pivot table(s): {}",
+                        report.pivots,
+                        report.summary()
+                    );
+                }
+                headers.insert(
+                    "x-gb-xlsx-pivots",
+                    HeaderValue::from_static(if preserved { "preserved" } else { "dropped" }),
+                );
+                headers.insert(
+                    "x-gb-xlsx-pivot-badge",
+                    HeaderValue::from_static(report.badge()),
+                );
+            } else {
+                headers.insert("x-gb-xlsx-pivots", HeaderValue::from_static("none"));
+            }
             Ok((headers, produced.bytes))
         }
         "json" => {

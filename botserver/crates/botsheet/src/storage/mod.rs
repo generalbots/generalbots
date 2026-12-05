@@ -15,6 +15,12 @@ pub mod xlsx_normalize;
 pub mod xlsx_passthrough;
 #[cfg(test)]
 mod xlsx_passthrough_tests;
+#[cfg(feature = "xlsx")]
+pub mod xlsx_pivots;
+#[cfg(feature = "xlsx")]
+pub mod xlsx_pivots_xml;
+#[cfg(all(test, feature = "xlsx"))]
+mod xlsx_pivots_tests;
 pub mod xlsx_read;
 pub mod xlsx_rename;
 pub mod xlsx_rich_text;
@@ -233,6 +239,17 @@ pub fn create_save_back_hook(drive: Arc<dyn DriveOps>) -> SheetSaveHook {
                 target.path,
                 reason.description()
             );
+            // #3192 — a rebuilt package carries no pivot parts; name the loss
+            // instead of dropping the pivots silently.
+            if let Some(report) =
+                botsheet_core::types::PivotReport::from_worksheets(&sheet.worksheets)
+            {
+                log::warn!(
+                    "sheet save-back lost {} pivot table(s) on regenerate: {}",
+                    report.pivots,
+                    report.summary()
+                );
+            }
         }
 
         let d = drive.clone();

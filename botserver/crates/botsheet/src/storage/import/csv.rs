@@ -1,4 +1,3 @@
-use crate::types::Spreadsheet;
 use botcore::{ImportSize, WorkClass};
 use std::collections::HashMap;
 
@@ -79,5 +78,6 @@ pub fn parse_csv_to_worksheets(
         images: None,
         print_areas: None,
         rich_text: None,
+        pivots: None,
     }])
 }

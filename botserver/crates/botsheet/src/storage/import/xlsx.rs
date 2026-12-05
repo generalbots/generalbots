@@ -144,7 +144,7 @@ pub fn parse_xlsx_to_worksheets(
                     // #2530 — fail closed before the per-cell allocations push
                     // RSS past the admission ceiling. Count only cells that
                     // would be retained (the empty/no-formula check below).
-                    ensure_within_cell_cap(data.len(), sheet.get_name())?;
+                    ensure_within_cell_cap(data.len(), sheet.name())?;
                     let cell = cell.as_ref();
                     let value = cell.value().to_string();
                     let formula = if cell.formula().is_empty() {
@@ -240,6 +240,7 @@ pub fn parse_xlsx_to_worksheets(
                     images: super::super::xlsx_layout::extract_images(sheet),
                     print_areas: None,
                     rich_text: None,
+                    pivots: None,
                 });
             }
 
@@ -310,6 +311,12 @@ pub fn parse_xlsx_to_worksheets(
                         ws.comments = Some(comments);
                     }
                 }
+
+                // Pivot tables (#3192): umya drops `xl/pivotTables/*` and
+                // `xl/pivotCache/*` on read, so parse them from the raw package
+                // and attach each definition to the sheet that owns it.
+                #[cfg(feature = "xlsx")]
+                super::super::xlsx_pivots::attach_pivots(bytes, &mut worksheets);
 
                 return Ok(worksheets);
             }

@@ -6,9 +6,13 @@
 //! report next to the worksheet model: one entry per feature that survived and
 //! one per feature that did not, with the reason.
 //!
+//! An OOXML import attaches the pivot fidelity report (#3192) when the workbook
+//! carries pivot tables, so a save never loses a pivot feature silently.
+//!
 //! The type is pure data (no I/O, no parser types), serializable so the import
 //! response can carry it as `import_report`.
 
+use super::pivot_report::PivotReport;
 use serde::{Deserialize, Serialize};
 
 /// A workbook feature an import can keep or drop.
@@ -114,7 +118,8 @@ pub struct DroppedFeature {
     pub reason: DropReason,
 }
 
-/// The report returned beside the worksheets of a binary import.
+/// The report returned beside the worksheets of an import that has extra
+/// fidelity information: binary drops (#3194) and pivot fidelity (#3192).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ImportReport {
     /// Container format that produced the report (`xls`, `xlsb`, …).
@@ -123,6 +128,10 @@ pub struct ImportReport {
     pub kept: Vec<KeptFeature>,
     /// Features that were dropped, with the reason.
     pub dropped: Vec<DroppedFeature>,
+    /// Pivot fidelity (#3192): present when the workbook carries pivot tables,
+    /// naming which pivot features are modelled and which are bytes-only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pivots: Option<PivotReport>,
 }
 
 impl ImportReport {
@@ -132,7 +141,15 @@ impl ImportReport {
             format: format.to_string(),
             kept: Vec::new(),
             dropped: Vec::new(),
+            pivots: None,
         }
+    }
+
+    /// Attaches the pivot fidelity report (#3192).
+    #[must_use]
+    pub fn with_pivots(mut self, report: PivotReport) -> Self {
+        self.pivots = Some(report);
+        self
     }
 
     /// Records that `count` occurrences of `feature` reached the model.
@@ -197,7 +214,12 @@ impl ImportReport {
             .map(|entry| format!("{}({})", entry.feature.as_str(), entry.reason.as_str()))
             .collect::<Vec<_>>()
             .join(",");
-        format!("format={} kept=[{kept}] dropped=[{dropped}]", self.format)
+        let pivots = self
+            .pivots
+            .as_ref()
+            .map(|report| format!(" {}", report.summary()))
+            .unwrap_or_default();
+        format!("format={} kept=[{kept}] dropped=[{dropped}]{pivots}", self.format)
     }
 }
 

@@ -420,6 +420,7 @@ pub async fn handle_evaluate_formula(
                     images: None,
                     print_areas: None,
                     rich_text: None,
+                    pivots: None,
                 },
             )));
         }

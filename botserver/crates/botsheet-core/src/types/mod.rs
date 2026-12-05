@@ -5,6 +5,8 @@ pub mod enterprise_policy_rules;
 pub mod enterprise_policy_store;
 pub mod import_report;
 pub mod media;
+pub mod pivot;
+pub mod pivot_report;
 pub mod print_setup;
 pub mod requests;
 pub mod requests_feature;
@@ -28,6 +30,10 @@ pub use enterprise_policy_store::{
 };
 pub use import_report::{DropReason, DroppedFeature, ImportFeature, ImportReport, KeptFeature};
 pub use media::SheetImage;
+pub use pivot::{PivotAggregation, PivotAxis, PivotField, PivotPart, PivotSource, PivotSourceStatus, PivotTable};
+pub use pivot_report::{
+    PivotFeature, PivotFeatureEntry, PivotFidelity, PivotReport,
+};
 pub use print_setup::{PrintSetup, PrintTitles};
 pub use requests::*;
 pub use requests_feature::*;

@@ -56,6 +56,7 @@ pub fn create_new_spreadsheet(owner_id: &str) -> Spreadsheet {
             images: None,
             print_areas: None,
             rich_text: None,
+            pivots: None,
         }],
         created_at: Utc::now(),
         updated_at: Utc::now(),
@@ -107,12 +108,13 @@ pub fn import_spreadsheet_bytes(
     import_spreadsheet_bytes_with_report(bytes, filename, owner_id).map(|(sheet, _)| sheet)
 }
 
-/// Import with the fidelity report of the container format (#3194).
+/// Import with the fidelity report of the container format (#3194, #3192).
 ///
 /// Legacy binary workbooks cannot carry every feature into the model; the typed
 /// [`ImportReport`] says which ones made it and which ones were dropped, so the
-/// caller can surface that instead of discarding it silently. OOXML/ODS/CSV
-/// imports return `None`: they keep their own fidelity guarantees.
+/// caller can surface that instead of discarding it silently. OOXML imports
+/// attach the pivot fidelity report when the workbook carries pivot tables.
+/// ODS/CSV imports return `None`: they keep their own fidelity guarantees.
 pub fn import_spreadsheet_bytes_with_report(
     bytes: &[u8],
     filename: &str,
@@ -134,7 +136,19 @@ pub fn import_spreadsheet_bytes_with_report(
 
     let mut import_report = None;
     let mut worksheets = match detected {
-        "xlsx" | "xlsm" => parse_xlsx_to_worksheets(bytes, "xlsx")?,
+        "xlsx" | "xlsm" => {
+            let worksheets = parse_xlsx_to_worksheets(bytes, "xlsx")?;
+            // #3192 — pivot tables are modelled now. When the workbook carries
+            // any, the response names which pivot features reached the model
+            // and which survive only as passthrough bytes.
+            if let Some(pivot_report) =
+                botsheet_core::types::PivotReport::from_worksheets(&worksheets)
+            {
+                log::info!("xlsx pivot fidelity: {}", pivot_report.summary());
+                import_report = Some(ImportReport::new("xlsx").with_pivots(pivot_report));
+            }
+            worksheets
+        }
         "xls" | "xlsb" => {
             let import = super::import_binary::parse_binary_with_report(bytes, detected)
                 .map_err(|error| error.message())?;
