@@ -5,19 +5,30 @@
 //! - Creating connection pools to bot-specific databases
 //! - Ensuring bot databases exist and are properly initialized
 //! - Syncing bot databases on server startup
+//!
+//! #3281 — a tenant pool is admitted through the deployment-wide
+//! [`ConnectionBudget`]: requesting a pool the budget cannot hold is refused
+//! with `db_connection_budget_exhausted` instead of silently opening more
+//! connections, and the pool cache is LRU-bounded so inactive tenants hand
+//! their connections back.
 
 use diesel::prelude::*;
 use diesel::r2d2::{ConnectionManager, Pool};
 use log::info;
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 
+use crate::db_budget::{ConnectionBudget, PoolCache};
+
+mod naming;
 
 /// Cache for bot database connection pools
 pub struct BotDatabaseManager {
     /// Main database pool (for accessing bots table)
     main_pool: DbPool,
-    /// Cached connection pools for bot databases
-    bot_pools: Arc<RwLock<HashMap<Uuid, DbPool>>>,
+    /// Budget-aware, LRU-bounded cache of per-bot pools (#3281)
+    pools: Arc<PoolCache<Uuid>>,
+    /// Deployment-wide connection ledger this manager charges against
+    budget: Arc<ConnectionBudget>,
     /// Base connection URL (without database name)
     base_url: String,
 }
@@ -41,35 +52,36 @@ struct DbExists {
 }
 
 impl BotDatabaseManager {
-    /// Create a new BotDatabaseManager
+    /// Create a new BotDatabaseManager charged against the process-wide
+    /// connection budget.
     pub fn new(main_pool: DbPool, database_url: &str) -> Self {
+        Self::with_budget(main_pool, database_url, Arc::clone(crate::db_budget::global()))
+    }
+
+    /// Create a manager charged against a specific budget (tests and
+    /// non-default deployments).
+    pub fn with_budget(
+        main_pool: DbPool,
+        database_url: &str,
+        budget: Arc<ConnectionBudget>,
+    ) -> Self {
         let base_url = Self::extract_base_url(database_url);
         Self {
             main_pool,
-            bot_pools: Arc::new(RwLock::new(HashMap::new())),
+            pools: Arc::new(PoolCache::new(Arc::clone(&budget), "bot")),
+            budget,
             base_url,
         }
     }
 
-    /// Extract base URL without database name
-    /// Converts "postgres://user:pass@host:port/dbname" to "postgres://user:pass@host:port"
-    fn extract_base_url(database_url: &str) -> String {
-        if let Some(last_slash_pos) = database_url.rfind('/') {
-            // Check if there's a query string
-            let db_part = &database_url[last_slash_pos..];
-            if let Some(query_pos) = db_part.find('?') {
-                // Keep query string, just remove db name
-                format!(
-                    "{}{}",
-                    &database_url[..last_slash_pos],
-                    &db_part[query_pos..]
-                )
-            } else {
-                database_url[..last_slash_pos].to_string()
-            }
-        } else {
-            database_url.to_string()
-        }
+    /// The ledger this manager charges tenant pools against.
+    pub fn budget(&self) -> &Arc<ConnectionBudget> {
+        &self.budget
+    }
+
+    /// Number of tenant pools currently cached.
+    pub fn cached_pool_count(&self) -> usize {
+        self.pools.len()
     }
 
     /// Get the database name for a specific bot
@@ -91,20 +103,35 @@ impl BotDatabaseManager {
         Ok(result.and_then(|info| info.database_name))
     }
 
-    /// Get or create a connection pool to a bot's specific database
+    /// Get or create a connection pool to a bot's specific database.
+    ///
+    /// A pool the deployment budget cannot hold is refused with the typed
+    /// [`crate::db_budget::ConnectionBudgetError`] (reachable through
+    /// `db_connection_budget_exhausted`), after the cache has had one chance
+    /// to reclaim an idle pool.
     pub fn get_bot_pool(
         &self,
         bot_id: Uuid,
     ) -> Result<DbPool, Box<dyn std::error::Error + Send + Sync>> {
-        // Check cache first
-        {
-            let pools = self.bot_pools.read().map_err(|e| format!("Lock error: {}", e))?;
-            if let Some(pool) = pools.get(&bot_id) {
-                return Ok(<DbPool as Clone>::clone(pool));
-            }
+        if let Some(pool) = self.pools.get(&bot_id) {
+            return Ok(pool);
         }
 
-        // Get bot info (including name) from database
+        let db_name = self.resolve_database_name(bot_id)?;
+        let connections = self.budget.policy().tenant_pool_connections;
+        let pool = self.pools.get_or_create(bot_id, connections, || {
+            self.create_pool_for_database(&db_name)
+                .map_err(|error| error.to_string())
+        })?;
+
+        Ok(pool)
+    }
+
+    /// Resolves the bot's database name, creating the database on demand.
+    fn resolve_database_name(
+        &self,
+        bot_id: Uuid,
+    ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
         let mut conn = self.main_pool.get()?;
         let bot_info: Option<BotDatabaseInfo> = sql_query(
             "SELECT b.id, b.name, b.database_name, br.slug AS branch_slug \
@@ -116,30 +143,25 @@ impl BotDatabaseManager {
         .optional()?;
 
         let bot_info = bot_info.ok_or_else(|| format!("Bot {} not found or not active", bot_id))?;
+        drop(conn);
 
-        // Ensure bot has a database, create if needed
         let branch_slug = bot_info.branch_slug.as_deref().unwrap_or("default");
-        let db_name = if let Some(name) = bot_info.database_name {
-            name
-        } else {
-            // Bot doesn't have a database configured, create it now
-            info!("Bot {} ({}) has no database, creating now", bot_info.name, bot_id);
-            self.ensure_bot_has_database(bot_id, &bot_info.name, branch_slug)?
-        };
-
-        // Create new pool
-        let pool = self.create_pool_for_database(&db_name)?;
-
-        // Cache it
-        {
-            let mut pools = self.bot_pools.write().map_err(|e| format!("Lock error: {}", e))?;
-            pools.insert(bot_id, pool.clone());
+        match bot_info.database_name {
+            Some(name) => Ok(name),
+            None => {
+                info!(
+                    "Bot {} ({}) has no database, creating now",
+                    bot_info.name, bot_id
+                );
+                self.ensure_bot_has_database(bot_id, &bot_info.name, branch_slug)
+            }
         }
-
-        Ok(pool)
     }
 
-    /// Create a connection pool for a specific database
+    /// Create a connection pool for a specific database.
+    ///
+    /// `max_size` comes from the same policy that charges the budget, so a
+    /// pool can never reserve fewer connections than it is able to open.
     fn create_pool_for_database(
         &self,
         database_name: &str,
@@ -147,8 +169,12 @@ impl BotDatabaseManager {
         let database_url = format!("{}/{}", self.base_url, database_name);
         let manager = ConnectionManager::<PgConnection>::new(&database_url);
 
+        let max_size = u32::try_from(self.budget.policy().tenant_pool_connections)
+            .unwrap_or(5)
+            .max(1);
+
         Pool::builder()
-            .max_size(5) // Smaller pool for per-bot databases
+            .max_size(max_size)
             .min_idle(Some(0))
             .connection_timeout(std::time::Duration::from_secs(5))
             .idle_timeout(Some(std::time::Duration::from_secs(300)))
@@ -209,28 +235,6 @@ impl BotDatabaseManager {
 
         info!("Created database: {}", safe_db_name);
         Ok(true) // Newly created
-    }
-
-    /// Generate a database name for a bot: bot_{branch_slug}_{bot_name}
-    /// #1386 — the `_dev` suffix is reserved for Vibe dev-twin databases:
-    /// a bot named `{bot}-dev` (the twin) naturally resolves to
-    /// `bot_{branch}_{bot}_dev`, never colliding with the production bot.
-    pub fn generate_database_name(branch_slug: &str, bot_name: &str) -> String {
-        let clean = |s: &str| -> String {
-            s.replace(['-', ' '], "_")
-                .to_lowercase()
-                .chars()
-                .filter(|c| c.is_alphanumeric() || *c == '_')
-                .collect::<String>()
-        };
-        format!("bot_{}_{}", clean(branch_slug), clean(bot_name))
-    }
-
-    /// #1386 — true when a bot name is reserved for the Vibe dev-twin
-    /// convention (`{bot}-dev`). Manually created bots must not take these
-    /// names, or the twin's per-environment database isolation breaks.
-    pub fn is_reserved_dev_bot_name(bot_name: &str) -> bool {
-        bot_name.ends_with("-dev") || bot_name == "dev"
     }
 
     /// Ensure a bot has a database and update the bots table if needed
@@ -327,18 +331,15 @@ impl BotDatabaseManager {
         Ok(())
     }
 
-    /// Clear cached pool for a bot (useful when database is recreated)
+    /// Clear cached pool for a bot (useful when database is recreated).
+    /// Dropping the pool returns its connections to the deployment budget.
     pub fn clear_bot_pool_cache(&self, bot_id: Uuid) {
-        if let Ok(mut pools) = self.bot_pools.write() {
-            let _: Option<_> = pools.remove(&bot_id);
-        }
+        self.pools.remove(&bot_id);
     }
 
-    /// Clear all cached pools
+    /// Clear all cached pools, returning every connection to the budget.
     pub fn clear_all_pool_caches(&self) {
-        if let Ok(mut pools) = self.bot_pools.write() {
-            std::collections::HashMap::clear(&mut pools);
-        }
+        self.pools.clear();
     }
 
 }
@@ -381,59 +382,6 @@ impl botlib::traits::BotDatabaseService for BotDatabaseManager {
 
 use diesel::sql_query;
 use diesel::PgConnection;
-use std::collections::HashMap;
 use uuid::Uuid;
 use crate::shared::utils::DbPool;
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_extract_base_url() {
-        assert_eq!(
-            BotDatabaseManager::extract_base_url("postgres://user:pass@localhost:5432/mydb"),
-            "postgres://user:pass@localhost:5432"
-        );
-
-        assert_eq!(
-            BotDatabaseManager::extract_base_url("postgres://user:pass@localhost:5432/mydb?sslmode=require"),
-            "postgres://user:pass@localhost:5432?sslmode=require"
-        );
-
-        assert_eq!(
-            BotDatabaseManager::extract_base_url("postgres://user:pass@localhost/mydb"),
-            "postgres://user:pass@localhost"
-        );
-    }
-
-    #[test]
-    fn test_generate_database_name() {
-        assert_eq!(
-            BotDatabaseManager::generate_database_name("default", "my-bot"),
-            "bot_default_my_bot"
-        );
-        assert_eq!(
-            BotDatabaseManager::generate_database_name("branch1", "My Bot 2"),
-            "bot_branch1_my_bot_2"
-        );
-
-        assert_eq!(
-            BotDatabaseManager::generate_database_name("prod", "test@bot!"),
-            "bot_prod_testbot"
-        );
-    }
-
-    #[test]
-    fn test_reserved_dev_bot_names() {
-        assert!(BotDatabaseManager::is_reserved_dev_bot_name("mybot-dev"));
-        assert!(BotDatabaseManager::is_reserved_dev_bot_name("dev"));
-        assert!(!BotDatabaseManager::is_reserved_dev_bot_name("developer"));
-        assert!(!BotDatabaseManager::is_reserved_dev_bot_name("mybot"));
-        // Twin naming convention: `{bot}-dev` produces `{bot}_dev` in the DB name.
-        assert_eq!(
-            BotDatabaseManager::generate_database_name("default", "mybot-dev"),
-            "bot_default_mybot_dev"
-        );
-    }
-}

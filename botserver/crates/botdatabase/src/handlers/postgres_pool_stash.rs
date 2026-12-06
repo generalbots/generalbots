@@ -1,6 +1,7 @@
 use super::sql_policy;
 use super::sql_reader_role;
 use super::*;
+use botcore::db_budget::{self, ConnectionBudgetError, ConnectionPermit, PoolKey};
 use botsecurity_core::error_sanitizer::log_and_sanitize_tuple;
 
 /// Logs the full failure server-side and answers with the sanitized text, so a
@@ -16,32 +17,86 @@ pub(super) fn sanitized_error(
     (status, Json(serde_json::json!({ "error": message })))
 }
 
+/// Why a tenant read did not run. The budget variant carries the typed
+/// refusal so the endpoint answers `503 db_connection_budget_exhausted`
+/// instead of a generic internal error (#3281).
+#[derive(Debug)]
+pub(super) enum ReadFailure {
+    Budget(ConnectionBudgetError),
+    Failed(String),
+}
+
+impl std::fmt::Display for ReadFailure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Budget(error) => error.fmt(f),
+            Self::Failed(message) => f.write_str(message),
+        }
+    }
+}
+
+/// Idle read-only clients kept per tenant database.
+///
+/// Every stashed client holds one budget permit for as long as it is cached,
+/// so a read-only checkpoint is counted against the same deployment budget as
+/// the r2d2 pools (#3281). The cap keeps a single tenant from stashing a
+/// connection per request.
+const MAX_IDLE_READERS_PER_DATABASE: usize = 2;
+
+struct StashedReader {
+    client: postgres::Client,
+    /// Released only when the cached client is dropped.
+    _permit: ConnectionPermit,
+}
+
 /// Process-lifetime cache of idle per-bot postgres connections, so the SQL
 /// runner reuses a connection instead of opening a fresh TCP connection
 /// (plus auth handshake) for every query. Keyed by the resolved per-bot
 /// database URL, which is stable within a process lifetime. `postgres::Client`
 /// is `Send` but not `Sync`, so connections are moved in/out of the stash
 /// rather than shared.
-pub(super) fn postgres_pool_stash(
-) -> &'static std::sync::Mutex<std::collections::HashMap<String, Vec<postgres::Client>>> {
+fn postgres_pool_stash() -> &'static std::sync::Mutex<
+    std::collections::HashMap<String, Vec<StashedReader>>,
+> {
     static STASH: std::sync::OnceLock<
-        std::sync::Mutex<std::collections::HashMap<String, Vec<postgres::Client>>>,
+        std::sync::Mutex<std::collections::HashMap<String, Vec<StashedReader>>>,
     > = std::sync::OnceLock::new();
     STASH.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
-pub(super) fn checkout_postgres_client(db_url: &str) -> Option<postgres::Client> {
+
+fn checkout_postgres_client(db_url: &str) -> Option<StashedReader> {
     postgres_pool_stash()
         .lock()
         .ok()
         .and_then(|mut stash| stash.get_mut(db_url).and_then(|conns| conns.pop()))
 }
-pub(super) fn checkin_postgres_client(db_url: &str, client: postgres::Client) {
+
+fn checkin_postgres_client(db_url: &str, reader: StashedReader) {
     if let Ok(mut stash) = postgres_pool_stash().lock() {
         let conns = stash.entry(db_url.to_string()).or_default();
-        // Cap idle connections per database to avoid unbounded growth.
-        if conns.len() < 8 {
-            conns.push(client);
+        if conns.len() < MAX_IDLE_READERS_PER_DATABASE {
+            conns.push(reader);
         }
+        // Otherwise `reader` is dropped here and its budget permit released.
+    }
+}
+
+/// Opens a read-only client after the budget admits it. The permit lives as
+/// long as the client, whether it is checked out or idle in the stash.
+fn open_postgres_client(db_url: &str) -> Result<StashedReader, ReadFailure> {
+    let db_name = db_budget::database_name_from_url(db_url).ok_or_else(|| {
+        ReadFailure::Failed("Could not derive the tenant database name".to_string())
+    })?;
+    let permit = db_budget::global()
+        .reserve(&PoolKey::reader(&db_name), 1)
+        .map_err(ReadFailure::Budget)?;
+    match postgres::Client::connect(db_url, postgres::NoTls) {
+        Ok(client) => Ok(StashedReader {
+            client,
+            _permit: permit,
+        }),
+        // `permit` drops here: a failed connect never leaks capacity.
+        Err(error) => Err(ReadFailure::Failed(format!("Connection failed: {error}"))),
     }
 }
 
@@ -69,21 +124,24 @@ pub(super) fn checkin_postgres_client(db_url: &str, client: postgres::Client) {
 pub(super) fn execute_via_postgres_sync(
     db_url: &str,
     query: &str,
-) -> Result<(Vec<String>, Vec<serde_json::Value>), String> {
-    sql_policy::classify_read(query).map_err(|e| e.message())?;
+) -> Result<(Vec<String>, Vec<serde_json::Value>), ReadFailure> {
+    sql_policy::classify_read(query).map_err(|e| ReadFailure::Failed(e.message()))?;
 
-    let mut client = match checkout_postgres_client(db_url) {
-        Some(client) => client,
-        None => postgres::Client::connect(db_url, postgres::NoTls)
-            .map_err(|e| format!("Connection failed: {e}"))?,
+    let reader = match checkout_postgres_client(db_url) {
+        Some(reader) => reader,
+        None => open_postgres_client(db_url)?,
     };
+    let StashedReader {
+        mut client,
+        _permit: permit,
+    } = reader;
 
     // DDL/DCL: must run before BEGIN TRANSACTION READ ONLY.
-    sql_reader_role::ensure_reader_role(&mut client, db_url)?;
+    sql_reader_role::ensure_reader_role(&mut client, db_url).map_err(ReadFailure::Failed)?;
 
     client
         .batch_execute("BEGIN TRANSACTION READ ONLY")
-        .map_err(|e| format!("Could not start a read-only transaction: {e}"))?;
+        .map_err(|e| ReadFailure::Failed(format!("Could not start a read-only transaction: {e}")))?;
 
     if let Err(error) = client.batch_execute(sql_reader_role::SET_READER_ROLE_SQL) {
         // The role or its grants were revoked: retry the setup on the next
@@ -91,16 +149,16 @@ pub(super) fn execute_via_postgres_sync(
         // role in the meantime.
         sql_reader_role::invalidate_setup(db_url);
         let _ = client.batch_execute("ROLLBACK");
-        return Err(format!(
+        return Err(ReadFailure::Failed(format!(
             "Could not assume the read-only database role: {error}"
-        ));
+        )));
     }
 
     let messages = match client.simple_query(query) {
         Ok(messages) => messages,
         Err(e) => {
             let _ = client.batch_execute("ROLLBACK");
-            return Err(format!("Query failed: {e}"));
+            return Err(ReadFailure::Failed(format!("Query failed: {e}")));
         }
     };
 
@@ -111,10 +169,18 @@ pub(super) fn execute_via_postgres_sync(
     // unknown, so it is dropped (a fresh one is opened on the next request).
     match client.batch_execute("ROLLBACK") {
         Ok(()) => {
-            checkin_postgres_client(db_url, client);
+            checkin_postgres_client(
+                db_url,
+                StashedReader {
+                    client,
+                    _permit: permit,
+                },
+            );
             Ok((columns, rows))
         }
-        Err(e) => Err(format!("Could not close the read-only transaction: {e}")),
+        Err(e) => Err(ReadFailure::Failed(format!(
+            "Could not close the read-only transaction: {e}"
+        ))),
     }
 }
 
@@ -217,7 +283,7 @@ pub(super) async fn execute_via_postgres(
                 pk_column,
             }))
         }
-        Err(e) => Err(sanitized_error("botdatabase::table_read", &e)),
+        Err(e) => Err(read_failure_response(&e)),
     }
 }
 
@@ -273,7 +339,7 @@ pub async fn execute_query(
                     is_mutation: false,
                     duration_ms: duration,
                 })),
-                Err(e) => Err(sanitized_error("botdatabase::execute_query::read", &e)),
+                Err(e) => Err(read_failure_response(&e)),
             }
         }
     }

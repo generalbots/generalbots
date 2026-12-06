@@ -211,7 +211,7 @@ pub async fn export_table_csv(
         .await
         .map_err(|e| sanitized_error("botdatabase::export_table_csv::join", &e))
         .map_err(|e: (StatusCode, Json<serde_json::Value>)| e)?
-        .map_err(|e| sanitized_error("botdatabase::export_table_csv", &e))?;
+        .map_err(|e| read_failure_response(&e))?;
 
     let (columns, rows) = result;
 

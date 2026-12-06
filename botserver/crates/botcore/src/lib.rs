@@ -12,6 +12,7 @@ pub mod error_budget;
 pub mod automation;
 pub mod bootstrap;
 pub mod bot_database;
+pub mod db_budget;
 pub mod project_db;
 pub mod features;
 pub mod i18n;

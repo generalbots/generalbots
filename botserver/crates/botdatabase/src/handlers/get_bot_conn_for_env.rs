@@ -22,8 +22,11 @@ pub(super) fn get_bot_conn_for_env(
     } else {
         get_bot_pool_for_env(state, bot_id, env)?
     };
-    pool.get()
-        .map_err(|e| internal_error(&format!("Database connection error: {e}")))
+    pool.get().map_err(|e| {
+        // #3281 — a checkout timeout is an observable acquisition failure.
+        botcore::db_budget::global().note_checkout_failure();
+        internal_error(&format!("Database connection error: {e}"))
+    })
 }
 pub(super) async fn get_bot_database_url(
     state: &AppState,

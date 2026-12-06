@@ -19,4 +19,8 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route("/api/database/table/:name", put(handlers::alter_table).delete(handlers::drop_table))
         .route("/api/database/table/:name/column", post(handlers::add_column))
         .route("/api/database/table/:name/foreign-keys", get(handlers::get_foreign_keys))
+        .route(
+            "/api/database/pool-budget",
+            get(handlers::pool_budget_snapshot),
+        )
 }

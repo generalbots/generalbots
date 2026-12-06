@@ -46,11 +46,21 @@ fn client_with_tls_paths(
         .map_err(|e| anyhow::anyhow!("could not build mTLS client: {e}"))
 }
 
+/// `max_size` of the process-wide main pool, derived from the deployment
+/// connection policy (#3281) so the pool that serves chat/login/history can
+/// never take connections the budget reserved for tenant pools.
+fn main_pool_size() -> u32 {
+    let policy = crate::db_budget::ConnectionPolicy::from_env();
+    u32::try_from(policy.main_pool_connections)
+        .unwrap_or(50)
+        .max(1)
+}
+
 pub fn create_conn() -> Result<DbPool, anyhow::Error> {
     let database_url = database_url_with_mtls()?;
     let manager = ConnectionManager::<PgConnection>::new(database_url);
     Pool::builder()
-        .max_size(50)
+        .max_size(main_pool_size())
         .min_idle(Some(0))
         .connection_timeout(std::time::Duration::from_secs(5))
         .idle_timeout(Some(std::time::Duration::from_secs(300)))
@@ -62,7 +72,7 @@ pub async fn create_conn_async() -> Result<DbPool, anyhow::Error> {
     let database_url = database_url_with_mtls()?;
     let manager = ConnectionManager::<PgConnection>::new(database_url);
     Pool::builder()
-        .max_size(50)
+        .max_size(main_pool_size())
         .min_idle(Some(0))
         .connection_timeout(std::time::Duration::from_secs(5))
         .idle_timeout(Some(std::time::Duration::from_secs(300)))
