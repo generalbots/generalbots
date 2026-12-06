@@ -218,6 +218,14 @@ pub async fn run_llm_tool_call(
             return super::sandbox::run_tool(identity, tool_args).await;
         }
 
+        // Programmatic tool calling (#3097): one bounded program instead of a
+        // narration per call. Every call inside it is authorized against the
+        // session's tool associations and executed on the selected sandbox
+        // backend; only the structured report is handed back to the model.
+        if super::code_exec::is_code_tool(&raw_tool_name) {
+            return super::code_exec::run_tool(identity, tool_args).await;
+        }
+
         // Native infrastructure tools (#1582) have no per-bot `.ast`: the
         // workspace executor is available to every bot with an agent VM.
         // Their output goes straight to the sink, so capture it for the

@@ -107,6 +107,10 @@ pub struct SandboxOutcome {
     pub artifacts: Vec<SandboxArtifact>,
     pub wall_time_ms: u64,
     pub timed_out: bool,
+    /// True when a captured stream was cut at [`MAX_OUTPUT_CHARS`], so a reader
+    /// can tell a complete result from a clipped window.
+    #[serde(default)]
+    pub truncated: bool,
     /// The guard's refusal text, identical on every backend.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refusal: Option<String>,
@@ -154,6 +158,7 @@ impl SandboxOutcome {
             artifacts: Vec::new(),
             wall_time_ms: 0,
             timed_out: false,
+            truncated: false,
             refusal: None,
             message: None,
         }
@@ -178,6 +183,8 @@ impl SandboxOutcome {
         outcome.exit_code = capture.exit_code;
         outcome.stdout = clip(&capture.stdout);
         outcome.stderr = clip(&capture.stderr);
+        outcome.truncated = capture.stdout.chars().count() > MAX_OUTPUT_CHARS
+            || capture.stderr.chars().count() > MAX_OUTPUT_CHARS;
         outcome.artifacts = capture.artifacts;
         outcome.wall_time_ms = capture.wall_time_ms;
         outcome.timed_out = capture.timed_out;
@@ -251,6 +258,7 @@ impl SandboxOutcome {
             "artifacts": self.artifacts.iter().map(SandboxArtifact::to_json).collect::<Vec<_>>(),
             "wall_time_ms": self.wall_time_ms,
             "timed_out": self.timed_out,
+            "truncated": self.truncated,
             "refusal": self.refusal,
             "message": self.message,
         })
@@ -374,6 +382,31 @@ mod tests {
         assert_eq!(clip("short"), "short");
         let long = "a".repeat(20_000);
         assert_eq!(clip(&long).chars().count(), super::MAX_OUTPUT_CHARS);
+    }
+
+    #[test]
+    fn a_clipped_stream_is_flagged_so_a_reader_knows_it_is_partial() {
+        let mut capture = capture();
+        assert!(
+            !SandboxOutcome::executed(
+                SandboxBackendKind::Local,
+                "true",
+                "configured",
+                None,
+                capture.clone()
+            )
+            .truncated
+        );
+        capture.stdout = "a".repeat(super::MAX_OUTPUT_CHARS + 1);
+        let clipped = SandboxOutcome::executed(
+            SandboxBackendKind::Local,
+            "true",
+            "configured",
+            None,
+            capture,
+        );
+        assert!(clipped.truncated);
+        assert_eq!(clipped.to_json()["truncated"], true);
     }
 
     #[test]

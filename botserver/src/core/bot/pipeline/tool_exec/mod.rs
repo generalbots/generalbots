@@ -9,10 +9,14 @@
 //! sandbox backend instead (`sandbox`), and the three layers that pick that
 //! backend live in `sandbox_settings`.
 //!
+//! A tool call that names `code_exec` runs a bounded `gbcode/1` program — many
+//! gated tool calls in one step — through the same sandbox (`code_exec`).
+//!
 //! Split out of a single 751-line file: the public surface (`run_tool_exec`,
 //! `run_llm_tool_call`, the placeholder and greeting gates) is unchanged.
 
 mod args_log;
+mod code_exec;
 mod direct;
 mod envelope;
 mod is_placeholder_value;
