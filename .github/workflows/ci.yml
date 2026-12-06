@@ -757,6 +757,16 @@ jobs:
           python3 scripts/check_doc_ips.py --self-test
           python3 scripts/check_doc_ips.py
 
+      # #3274 — BotBook speaks as one product: General Bots / GeneralBots.org /
+      # info@generalbots.org. The old company name may not return as owner,
+      # author, support desk or example tenant; the shipped legacy bundle id is
+      # the single tolerated literal.
+      - name: "Guard: BotBook product identity (#3274)"
+        run: |
+          set -euo pipefail
+          python3 scripts/check_botbook_identity.py --self-test
+          python3 scripts/check_botbook_identity.py
+
       # #2459 — the four office metric hooks were once exported but never
       # called, so /metrics silently showed no samples. This gate fails when a
       # hook loses its definition or its last production call site, when the
