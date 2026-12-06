@@ -12,11 +12,13 @@ use std::collections::HashMap;
 /// The shared-string table, plus the state needed to append during a merge.
 pub(crate) struct SharedStrings {
     index_of: HashMap<String, usize>,
+    /// Stored (XML-escaped) text of every existing entry, in index order.
+    texts: Vec<String>,
     /// Number of existing unique entries (the index the first append takes).
     pub(crate) unique: usize,
     /// New escaped strings appended during this merge, in order.
     pub(crate) appended: Vec<String>,
-    /// Whether the package carries a `sharedStrings.xml` table at all. Without
+    /// Whether the package carries a usable `sharedStrings.xml` table. Without
     /// one there is no part to append to, so text cells stay inline strings.
     has_table: bool,
 }
@@ -24,31 +26,48 @@ pub(crate) struct SharedStrings {
 impl SharedStrings {
     pub(crate) fn from_xml(xml: Option<&str>) -> Self {
         let mut index_of = HashMap::new();
+        let mut texts = Vec::new();
         let mut unique = 0usize;
-        if let Some(xml) = xml {
+        // A table without its closing tag cannot be appended to; treat it as
+        // absent so text cells fall back to inline strings instead of making
+        // the save fail later (#3265).
+        let usable = xml.is_some_and(|xml| xml.contains("<sst") && xml.contains("</sst>"));
+        if let Some(xml) = xml.filter(|_| usable) {
             let si_re = crate::re_cache::cached_re!(r"(?s)<si>(.*?)</si>");
             let t_re = crate::re_cache::cached_re!(r"(?s)<t(?: [^>]*)?>(.*?)</t>");
-            if let (Some(si_re), Some(t_re)) = (si_re, t_re) {
+            if let Some(si_re) = si_re {
                 for si in si_re.captures_iter(xml) {
                     let mut text = String::new();
-                    if let Some(body) = si.get(1) {
+                    if let (Some(body), Some(t_re)) = (si.get(1), t_re) {
                         for t in t_re.captures_iter(body.as_str()) {
                             if let Some(m) = t.get(1) {
                                 text.push_str(m.as_str());
                             }
                         }
                     }
-                    index_of.entry(text).or_insert(unique);
+                    index_of.entry(text.clone()).or_insert(unique);
+                    texts.push(text);
                     unique += 1;
                 }
             }
         }
         SharedStrings {
             index_of,
+            texts,
             unique,
             appended: Vec::new(),
-            has_table: xml.is_some(),
+            has_table: usable,
         }
+    }
+
+    /// True when the package has a table new strings can be appended to.
+    pub(crate) fn has_table(&self) -> bool {
+        self.has_table
+    }
+
+    /// The stored (XML-escaped) text at `index`, for the dirty-cell comparison.
+    pub(crate) fn text_at(&self, index: usize) -> Option<&str> {
+        self.texts.get(index).map(String::as_str)
     }
 
     /// Returns the index for `escaped`, appending it when it is new. Returns

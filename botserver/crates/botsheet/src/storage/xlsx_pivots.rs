@@ -194,7 +194,10 @@ fn build_fields(
         fields.push(PivotField {
             axis: PivotAxis::Data,
             index: data_field.index,
-            name: data_field.name.clone().or_else(|| name_of(data_field.index)),
+            name: data_field
+                .name
+                .clone()
+                .or_else(|| name_of(data_field.index)),
             aggregation: Some(data_field.aggregation),
         });
     }
@@ -271,13 +274,7 @@ fn sheet_parts(workbook: &[u8], rels: &HashMap<String, String>) -> HashMap<Strin
         let Some(part) = normalize_path("xl", target) else {
             continue;
         };
-        sheets.insert(
-            part,
-            SheetRef {
-                index,
-                name,
-            },
-        );
+        sheets.insert(part, SheetRef { index, name });
     }
     sheets
 }

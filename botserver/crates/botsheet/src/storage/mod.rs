@@ -1,12 +1,18 @@
 #[cfg(feature = "xlsx")]
 pub mod chart_read;
+#[cfg(all(test, feature = "xlsx"))]
+mod chart_rich_tests;
 pub mod drive_ops;
 #[cfg(feature = "xlsx")]
 pub mod format_codes;
 pub mod import;
 pub mod import_binary;
 pub mod import_ods;
+mod xlsx_cell_emit;
+mod xlsx_cell_patch;
 pub mod xlsx_comments;
+#[cfg(test)]
+mod xlsx_dirty_patch_tests;
 pub mod xlsx_external_links;
 pub mod xlsx_layout;
 pub mod xlsx_layout_patch;
@@ -17,12 +23,10 @@ pub mod xlsx_passthrough;
 mod xlsx_passthrough_tests;
 #[cfg(feature = "xlsx")]
 pub mod xlsx_pivots;
-#[cfg(feature = "xlsx")]
-pub mod xlsx_pivots_xml;
 #[cfg(all(test, feature = "xlsx"))]
 mod xlsx_pivots_tests;
-#[cfg(all(test, feature = "xlsx"))]
-mod chart_rich_tests;
+#[cfg(feature = "xlsx")]
+pub mod xlsx_pivots_xml;
 pub mod xlsx_read;
 pub mod xlsx_rename;
 pub mod xlsx_rich_text;
@@ -45,7 +49,7 @@ pub use xlsx_write::{
 };
 
 use botsheet_core::state::{DriveOps, SheetSaveHook, SheetState};
-use botsheet_core::types::Spreadsheet;
+use botsheet_core::types::{SheetSaveOutcome, Spreadsheet};
 use std::sync::Arc;
 
 /// GHSA-7g4m-qrx4-c49j — a public Drive link resolves bytes by `(bucket, key)`,
@@ -223,7 +227,7 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
 pub fn create_save_back_hook(drive: Arc<dyn DriveOps>) -> SheetSaveHook {
     Arc::new(move |sheet: &Spreadsheet| {
         let Some(target) = save_back_target(sheet) else {
-            return Ok(());
+            return Ok(SheetSaveOutcome::default());
         };
 
         // #3173 — the working copy carries the source coordinates, which are
@@ -267,6 +271,23 @@ pub fn create_save_back_hook(drive: Arc<dyn DriveOps>) -> SheetSaveHook {
                 );
             }
         }
+        // #3265 — a degraded passthrough names the parts it could not keep; the
+        // save still succeeds and the response carries the same report.
+        if produced.report.is_degraded() {
+            log::warn!(
+                "sheet save-back of {} degraded: {} ({})",
+                target.path,
+                produced.report.summary(),
+                produced.report.warning_codes()
+            );
+        }
+        let outcome = if produced.plan == XlsxPlan::Preserve {
+            SheetSaveOutcome::preserved(produced.report)
+        } else {
+            // A rebuilt workbook writes every cell; there is no passthrough
+            // report to name.
+            SheetSaveOutcome::default()
+        };
 
         let d = drive.clone();
         let dest_path = target.path.clone();
@@ -289,6 +310,6 @@ pub fn create_save_back_hook(drive: Arc<dyn DriveOps>) -> SheetSaveHook {
             }
         });
 
-        Ok(())
+        Ok(outcome)
     })
 }

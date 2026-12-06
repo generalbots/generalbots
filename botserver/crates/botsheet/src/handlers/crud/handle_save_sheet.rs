@@ -179,19 +179,33 @@ pub async fn handle_save_sheet(
     sheet.worksheets = req.worksheets;
     sheet.updated_at = Utc::now();
 
-    if let Err(e) = save_sheet_to_drive(&state, &user_id, &sheet).await {
-        return Err((
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(
-                serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None)}),
-            ),
-        ));
-    }
+    let outcome = match save_sheet_to_drive(&state, &user_id, &sheet).await {
+        Ok(outcome) => outcome,
+        Err(e) => {
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(
+                    serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None)}),
+                ),
+            ));
+        }
+    };
 
     // #2043 — name the file the save-back actually writes: the opened file
     // when it can be patched, the sibling when it cannot.
     let target = crate::storage::save_back_target(&sheet);
-    let message = crate::storage::save_back_message(target.as_ref());
+    let mut message = crate::storage::save_back_message(target.as_ref());
+    // #3265 — a preserved package only rewrites the cells the save changed;
+    // name how many cells were kept verbatim and which parts degraded.
+    if let Some(report) = outcome.passthrough.as_ref() {
+        message.push_str(" — ");
+        message.push_str(&report.summary());
+        if report.is_degraded() {
+            message.push_str(" (");
+            message.push_str(&report.warning_codes());
+            message.push(')');
+        }
+    }
     Ok(Json(SaveResponse {
         id: sheet.id.clone(),
         success: true,
@@ -298,7 +312,6 @@ fn acl_denied() -> (StatusCode, Json<serde_json::Value>) {
         })),
     )
 }
-
 
 pub async fn handle_share_sheet(
     State(state): State<Arc<SheetState>>,

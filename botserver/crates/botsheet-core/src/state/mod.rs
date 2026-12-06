@@ -53,7 +53,10 @@ pub(crate) fn record_recalc_duration(duration_ms: f64) {
 
 /// Post-save hook that runs after `save_sheet_to_drive` persists the JSON.
 /// Used by the `botsheet` crate to export back to the original xlsx in Drive.
-pub type SheetSaveHook = Arc<dyn Fn(&Spreadsheet) -> Result<(), String> + Send + Sync>;
+/// It returns what the xlsx export did (which cells were preserved verbatim and
+/// which were re-emitted), so the save response can name it (#3265).
+pub type SheetSaveHook =
+    Arc<dyn Fn(&Spreadsheet) -> Result<crate::types::SheetSaveOutcome, String> + Send + Sync>;
 
 #[derive(Clone)]
 pub struct SheetState {

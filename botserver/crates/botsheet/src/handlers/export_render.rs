@@ -22,6 +22,11 @@ fn content_headers(content_type: &'static str) -> HeaderMap {
     headers
 }
 
+/// Numeric fidelity counter as an ASCII header value (#3265).
+fn header_number(value: usize) -> HeaderValue {
+    HeaderValue::try_from(value.to_string()).unwrap_or_else(|_| HeaderValue::from_static("0"))
+}
+
 fn internal(error: String) -> SheetError {
     (
         StatusCode::INTERNAL_SERVER_ERROR,
@@ -79,6 +84,26 @@ pub fn render_export(
                         .unwrap_or("none"),
                 ),
             );
+            // #3265 — the Preserve path rewrites only the cells the save
+            // changed; publish how many were kept byte-identical and how many
+            // were re-emitted, plus the typed degradations.
+            headers.insert(
+                "x-gb-cells-preserved",
+                header_number(produced.report.cells_preserved),
+            );
+            headers.insert(
+                "x-gb-cells-reemitted",
+                header_number(produced.report.cells_reemitted),
+            );
+            headers.insert(
+                "x-gb-passthrough-warnings",
+                header_number(produced.report.warnings.len()),
+            );
+            if produced.report.is_degraded() {
+                if let Ok(codes) = HeaderValue::try_from(produced.report.warning_codes()) {
+                    headers.insert("x-gb-passthrough-warning-codes", codes);
+                }
+            }
             // #3192 — pivot tables are modelled but only the Preserve path can
             // re-emit their package parts; a Regenerate save drops them and
             // says so here instead of losing them silently.

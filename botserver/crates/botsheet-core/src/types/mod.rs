@@ -1,6 +1,6 @@
-pub mod collab_message;
 pub mod chart;
 pub mod chart_report;
+pub mod collab_message;
 pub mod core;
 pub mod enterprise_policy;
 pub mod enterprise_policy_rules;
@@ -8,6 +8,7 @@ pub mod enterprise_policy_store;
 pub mod fidelity;
 pub mod import_report;
 pub mod media;
+pub mod passthrough_report;
 pub mod pivot;
 pub mod pivot_report;
 pub mod print_setup;
@@ -19,10 +20,9 @@ pub mod workbook_settings;
 pub mod workbook_settings_store;
 pub mod workbook_snapshot;
 
-pub use core::*;
 pub use chart::{ChartAnchor, ChartDefinition, ChartPassthrough, ChartSeries};
 pub use chart_report::{ChartFeature, ChartFeatureEntry, ChartReport};
-pub use fidelity::ContentFidelity;
+pub use core::*;
 pub use enterprise_policy::{
     codes as policy_codes, AuditEntry, AuditPolicy, ClassificationLevel, ClassificationPolicy,
     EnterprisePolicy, ExportPolicy, ExternalShare, PolicyAction, PolicyError, PolicyStatus,
@@ -35,12 +35,16 @@ pub use enterprise_policy_store::{
     policy_from_workbook_bytes, policy_from_workbook_json, set_enterprise_policy,
     update_enterprise_policy,
 };
+pub use fidelity::ContentFidelity;
 pub use import_report::{DropReason, DroppedFeature, ImportFeature, ImportReport, KeptFeature};
 pub use media::SheetImage;
-pub use pivot::{PivotAggregation, PivotAxis, PivotField, PivotPart, PivotSource, PivotSourceStatus, PivotTable};
-pub use pivot_report::{
-    PivotFeature, PivotFeatureEntry, PivotFidelity, PivotReport,
+pub use passthrough_report::{
+    PassthroughReport, PassthroughWarning, PassthroughWarningCode, SheetSaveOutcome,
 };
+pub use pivot::{
+    PivotAggregation, PivotAxis, PivotField, PivotPart, PivotSource, PivotSourceStatus, PivotTable,
+};
+pub use pivot_report::{PivotFeature, PivotFeatureEntry, PivotFidelity, PivotReport};
 pub use print_setup::{PrintSetup, PrintTitles};
 pub use requests::*;
 pub use requests_feature::*;

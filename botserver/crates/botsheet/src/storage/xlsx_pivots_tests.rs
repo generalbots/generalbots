@@ -8,7 +8,7 @@ use super::xlsx_pivots::extract_pivots;
 use crate::storage::import::import_spreadsheet_bytes_with_report;
 use crate::storage::{import_spreadsheet_bytes, produce_xlsx, XlsxPlan};
 use botsheet_core::types::{
-    PivotAggregation, PivotAxis, PivotFidelity, PivotFeature, PivotSourceStatus,
+    PivotAggregation, PivotAxis, PivotFeature, PivotFidelity, PivotSourceStatus,
 };
 use std::io::{Cursor, Read, Write};
 
@@ -32,10 +32,7 @@ fn parts(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
     for index in 0..archive.len() {
         let mut file = archive.by_index(index).expect("entry");
-        let name = file
-            .name()
-            .map(|name| name.to_string())
-            .unwrap_or_default();
+        let name = file.name().map(|name| name.to_string()).unwrap_or_default();
         let mut content = Vec::new();
         file.read_to_end(&mut content).expect("read");
         out.push((name, content));

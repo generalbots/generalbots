@@ -132,9 +132,10 @@ impl ChartReport {
             &mut features,
             ChartFeature::Categories,
             count_of(&definitions, |chart| {
-                chart.series.iter().any(|series| {
-                    series.categories_ref.is_some() || !series.categories.is_empty()
-                })
+                chart
+                    .series
+                    .iter()
+                    .any(|series| series.categories_ref.is_some() || !series.categories.is_empty())
             }),
         );
         push_modelled(

@@ -1,9 +1,7 @@
 //! Tests for the chart fidelity report (#3193).
 
 use super::*;
-use crate::types::chart::{
-    ChartAnchor, ChartDefinition, ChartPassthrough, ChartSeries,
-};
+use crate::types::chart::{ChartAnchor, ChartDefinition, ChartPassthrough, ChartSeries};
 use crate::types::core::{ChartConfig, ChartOptions, ChartPosition, Worksheet};
 
 fn definition(title: &str, dangling: bool) -> ChartDefinition {
@@ -32,7 +30,11 @@ fn definition(title: &str, dangling: bool) -> ChartDefinition {
             categories_ref: Some("Planilha1!$B$1:$E$1".to_string()),
             values_ref: Some("Planilha1!$B$2:$E$2".to_string()),
             categories: vec!["Jan".to_string(), "Fev".to_string()],
-            values: if dangling { Vec::new() } else { vec![110.0, 150.0] },
+            values: if dangling {
+                Vec::new()
+            } else {
+                vec![110.0, 150.0]
+            },
             dangling,
         }],
         passthrough: ChartPassthrough {

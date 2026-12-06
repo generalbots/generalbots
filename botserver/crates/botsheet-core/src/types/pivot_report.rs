@@ -168,7 +168,9 @@ impl PivotReport {
         push_modelled(
             &mut features,
             PivotFeature::SourceRange,
-            count_of(&pivots, |pivot| pivot.source.status == PivotSourceStatus::Ok),
+            count_of(&pivots, |pivot| {
+                pivot.source.status == PivotSourceStatus::Ok
+            }),
         );
         push_passthrough(
             &mut features,

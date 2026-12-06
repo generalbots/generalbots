@@ -4,9 +4,54 @@
 //! widths, row heights, hidden rows, merged cells and frozen panes. Every step
 //! is best-effort — a structure that cannot be located leaves that part of the
 //! document unchanged rather than erroring.
+//!
+//! Since #3265 a step is also **dirty-only**: when the source already encodes
+//! exactly the model's layout, the fragment is left byte-identical instead of
+//! being re-serialized. That is what keeps an untouched save of a real workbook
+//! (one whose widths/heights/merges were imported) identical to the source.
 
 use crate::types::Worksheet;
 use std::collections::BTreeMap;
+
+use super::xlsx_cell_emit::{parse_attributes, starts_tag, tag_end};
+
+/// The `name="value"` attribute lookup used by the layout comparisons.
+fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    parse_attributes(tag)
+        .into_iter()
+        .find(|(key, _)| *key == name)
+        .map(|(_, value)| value)
+}
+
+/// The layout the source `<cols>` block already encodes, per 0-based column.
+fn existing_cols(xml: &str) -> Option<BTreeMap<u32, (Option<u32>, bool)>> {
+    let re = crate::re_cache::cached_re!(r"(?s)<cols\b[^>]*>.*?</cols>")?;
+    let block = re.find(xml)?.as_str().to_string();
+    let mut columns = BTreeMap::new();
+    let mut index = 0usize;
+    while let Some(offset) = block[index..].find("<col") {
+        let at = index + offset;
+        if !starts_tag(&block[at..], "col") {
+            index = at + 4;
+            continue;
+        }
+        let Ok(end) = tag_end(&block, at) else {
+            break;
+        };
+        let tag = &block[at..=end];
+        let min = attr(tag, "min").and_then(|value| value.parse::<u32>().ok());
+        let max = attr(tag, "max").and_then(|value| value.parse::<u32>().ok());
+        let width = attr(tag, "width").and_then(|value| value.parse::<u32>().ok());
+        let hidden = matches!(attr(tag, "hidden"), Some("1") | Some("true"));
+        if let (Some(min), Some(max)) = (min, max) {
+            for column in min..=max {
+                columns.insert(column.saturating_sub(1), (width, hidden));
+            }
+        }
+        index = end + 1;
+    }
+    Some(columns)
+}
 
 /// Patches a worksheet XML document with the model's layout state.
 pub fn patch_layout(xml: &str, ws: &Worksheet) -> String {
@@ -33,6 +78,10 @@ fn patch_cols(xml: &str, ws: &Worksheet) -> String {
         }
     }
     if targets.is_empty() {
+        return xml.to_string();
+    }
+    // #3265 — the source already carries this layout: leave the bytes alone.
+    if existing_cols(xml).as_ref() == Some(&targets) {
         return xml.to_string();
     }
     let mut cols = String::from("<cols>");
@@ -95,6 +144,10 @@ fn patch_row(xml: &str, row: u32, height: Option<u32>, hidden: bool) -> String {
     let Some(m) = re.find(xml) else {
         return xml.to_string();
     };
+    // #3265 — the source row already has this height/hidden state.
+    if row_open_matches(m.as_str(), height, hidden) {
+        return xml.to_string();
+    }
     let replacement = rewrite_row_open(m.as_str(), height, hidden);
     let mut out = String::with_capacity(xml.len() + replacement.len());
     out.push_str(&xml[..m.start()]);
@@ -135,6 +188,57 @@ fn strip_attr(tag: &str, name: &str) -> String {
     re.replace_all(tag, "").to_string()
 }
 
+/// True when a `<row>` opening tag already encodes this height/hidden state.
+fn row_open_matches(open: &str, height: Option<u32>, hidden: bool) -> bool {
+    let existing_hidden = matches!(attr(open, "hidden"), Some("1") | Some("true"));
+    if existing_hidden != hidden {
+        return false;
+    }
+    let existing_height = attr(open, "ht").and_then(|value| value.parse::<f64>().ok());
+    match height {
+        Some(wanted) => existing_height == Some(f64::from(wanted)),
+        None => existing_height.is_none(),
+    }
+}
+
+/// The merge references the source `<mergeCells>` block already declares.
+fn existing_merge_refs(xml: &str) -> Option<Vec<String>> {
+    let block_re = crate::re_cache::cached_re!(r"(?s)<mergeCells\b[^>]*>.*?</mergeCells>")?;
+    let block = block_re.find(xml)?.as_str().to_string();
+    let ref_re = crate::re_cache::cached_re!(r#"<mergeCell\b[^>]*\bref="([^"]*)""#)?;
+    Some(
+        ref_re
+            .captures_iter(&block)
+            .map(|capture| capture[1].to_string())
+            .collect(),
+    )
+}
+
+/// True when the source `<pane>` element already encodes this freeze.
+fn pane_matches(
+    xml: &str,
+    xsplit: Option<u32>,
+    ysplit: Option<u32>,
+    top_left: &str,
+    active_pane: &str,
+) -> bool {
+    let Some(re) = crate::re_cache::cached_re!(r"<pane\b[^>]*/>") else {
+        return false;
+    };
+    let Some(found) = re.find(xml) else {
+        return false;
+    };
+    let tag = found.as_str();
+    let same = |name: &str, wanted: Option<u32>| {
+        attr(tag, name).and_then(|value| value.parse::<u32>().ok()) == wanted
+    };
+    same("xSplit", xsplit)
+        && same("ySplit", ysplit)
+        && attr(tag, "topLeftCell") == Some(top_left)
+        && attr(tag, "activePane") == Some(active_pane)
+        && attr(tag, "state") == Some("frozen")
+}
+
 /// Rewrites the `<mergeCells>` block.
 fn patch_merges(xml: &str, ws: &Worksheet) -> String {
     let Some(merges) = ws.merged_cells.as_ref() else {
@@ -144,6 +248,7 @@ fn patch_merges(xml: &str, ws: &Worksheet) -> String {
         return xml.to_string();
     }
     let mut block = format!(r#"<mergeCells count="{}">"#, merges.len());
+    let mut refs: Vec<String> = Vec::with_capacity(merges.len());
     for m in merges {
         let start = format!(
             "{}{}",
@@ -155,9 +260,19 @@ fn patch_merges(xml: &str, ws: &Worksheet) -> String {
             super::xlsx_write::get_col_letter(m.end_col + 1),
             m.end_row + 1
         );
+        refs.push(format!("{start}:{end}"));
         block.push_str(&format!(r#"<mergeCell ref="{start}:{end}"/>"#));
     }
     block.push_str("</mergeCells>");
+
+    // #3265 — the source already declares the same merges: bytes untouched.
+    if let Some(mut existing) = existing_merge_refs(xml) {
+        existing.sort();
+        refs.sort();
+        if existing == refs {
+            return xml.to_string();
+        }
+    }
 
     if let Some(re) = crate::re_cache::cached_re!(r"(?s)<mergeCells\b[^>]*>.*?</mergeCells>") {
         if re.is_match(xml) {
@@ -203,6 +318,17 @@ fn patch_frozen(xml: &str, ws: &Worksheet) -> String {
     pane.push_str(&format!(
         r#" topLeftCell="{top_left}" activePane="{active_pane}" state="frozen"/>"#
     ));
+
+    // #3265 — the source already freezes this pane: bytes untouched.
+    if pane_matches(
+        xml,
+        (frozen_cols > 0).then_some(frozen_cols),
+        (frozen_rows > 0).then_some(frozen_rows),
+        &top_left,
+        active_pane,
+    ) {
+        return xml.to_string();
+    }
 
     if let Some(re) = crate::re_cache::cached_re!(r#"<pane\b[^>]*/>"#) {
         if re.is_match(xml) {

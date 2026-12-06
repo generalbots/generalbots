@@ -71,13 +71,19 @@ fn report_of(pivots: Vec<PivotTable>) -> PivotReport {
 
 #[test]
 fn aggregation_tokens_map_to_the_ooxml_subtotal_attribute() {
-    assert_eq!(PivotAggregation::from_subtotal("sum"), PivotAggregation::Sum);
+    assert_eq!(
+        PivotAggregation::from_subtotal("sum"),
+        PivotAggregation::Sum
+    );
     assert_eq!(PivotAggregation::from_subtotal(""), PivotAggregation::Sum);
     assert_eq!(
         PivotAggregation::from_subtotal("count"),
         PivotAggregation::Count
     );
-    assert_eq!(PivotAggregation::from_subtotal("7"), PivotAggregation::StandardDeviation);
+    assert_eq!(
+        PivotAggregation::from_subtotal("7"),
+        PivotAggregation::StandardDeviation
+    );
     assert_eq!(
         PivotAggregation::from_subtotal("average"),
         PivotAggregation::Average
@@ -90,7 +96,8 @@ fn aggregation_tokens_map_to_the_ooxml_subtotal_attribute() {
 }
 
 #[test]
-fn fields_are_grouped_by_axis_and_keep_their_aggregation() {    let pivot = pivot();
+fn fields_are_grouped_by_axis_and_keep_their_aggregation() {
+    let pivot = pivot();
     let rows: Vec<&PivotField> = pivot.fields_on(PivotAxis::Row).collect();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].name.as_deref(), Some("Region"));
@@ -115,11 +122,26 @@ fn no_pivots_means_no_report() {
 fn the_report_separates_modelled_from_passthrough_features() {
     let report = report_of(vec![pivot()]);
     assert_eq!(report.pivots, 1);
-    assert_eq!(report.fidelity(PivotFeature::Definition), Some(PivotFidelity::Modelled));
-    assert_eq!(report.fidelity(PivotFeature::SourceRange), Some(PivotFidelity::Modelled));
-    assert_eq!(report.fidelity(PivotFeature::RowFields), Some(PivotFidelity::Modelled));
-    assert_eq!(report.fidelity(PivotFeature::DataFields), Some(PivotFidelity::Modelled));
-    assert_eq!(report.fidelity(PivotFeature::Aggregations), Some(PivotFidelity::Modelled));
+    assert_eq!(
+        report.fidelity(PivotFeature::Definition),
+        Some(PivotFidelity::Modelled)
+    );
+    assert_eq!(
+        report.fidelity(PivotFeature::SourceRange),
+        Some(PivotFidelity::Modelled)
+    );
+    assert_eq!(
+        report.fidelity(PivotFeature::RowFields),
+        Some(PivotFidelity::Modelled)
+    );
+    assert_eq!(
+        report.fidelity(PivotFeature::DataFields),
+        Some(PivotFidelity::Modelled)
+    );
+    assert_eq!(
+        report.fidelity(PivotFeature::Aggregations),
+        Some(PivotFidelity::Modelled)
+    );
     assert_eq!(
         report.fidelity(PivotFeature::CacheDefinition),
         Some(PivotFidelity::Passthrough)
@@ -183,8 +205,16 @@ fn a_dangling_source_is_reported_not_dropped() {
     );
     assert_eq!(report.badge(), "pivots:degraded");
     assert_eq!(report.warnings.len(), 1);
-    assert!(report.warnings[0].contains("PivotTable1"), "{:?}", report.warnings);
-    assert!(report.warnings[0].contains("missing_sheet"), "{:?}", report.warnings);
+    assert!(
+        report.warnings[0].contains("PivotTable1"),
+        "{:?}",
+        report.warnings
+    );
+    assert!(
+        report.warnings[0].contains("missing_sheet"),
+        "{:?}",
+        report.warnings
+    );
 }
 
 #[test]
@@ -225,11 +255,7 @@ fn the_feature_catalogue_marks_what_the_model_owns() {
         PivotFeature::Subtotals,
         PivotFeature::LayoutStyles,
     ] {
-        assert!(
-            !feature.is_modelled(),
-            "{} is bytes-only",
-            feature.as_str()
-        );
+        assert!(!feature.is_modelled(), "{} is bytes-only", feature.as_str());
     }
     assert_eq!(PivotAxis::Row.as_str(), "row");
     assert_eq!(PivotFidelity::Passthrough.as_str(), "passthrough");

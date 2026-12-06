@@ -55,7 +55,11 @@ fn runs_with_stable_spans_are_modelled() {
         report.fidelity(RichTextFeature::Spans),
         Some(ContentFidelity::Modelled)
     );
-    assert!(report.summary().contains("formatting=1"), "{}", report.summary());
+    assert!(
+        report.summary().contains("formatting=1"),
+        "{}",
+        report.summary()
+    );
 }
 
 #[test]
@@ -65,10 +69,7 @@ fn a_run_outside_the_cell_text_is_reported_not_panicked() {
     let runs = vec![
         run("Hello", false),
         RichTextRun {
-            span: Some(RichTextSpan {
-                start: 12,
-                end: 17,
-            }),
+            span: Some(RichTextSpan { start: 12, end: 17 }),
             ..run("world", false)
         },
     ];
@@ -102,7 +103,11 @@ fn phonetic_runs_are_named_as_passthrough() {
         Some(ContentFidelity::Passthrough)
     );
     assert_eq!(report.badge(), "rich_text:partial");
-    assert!(report.summary().contains("phonetic=1"), "{}", report.summary());
+    assert!(
+        report.summary().contains("phonetic=1"),
+        "{}",
+        report.summary()
+    );
 }
 
 #[test]

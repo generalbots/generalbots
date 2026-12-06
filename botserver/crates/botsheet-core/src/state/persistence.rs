@@ -9,15 +9,16 @@ pub async fn save_sheet_to_drive(
     state: &SheetState,
     user_id: &str,
     sheet: &crate::types::Spreadsheet,
-) -> Result<(), String> {
+) -> Result<crate::types::SheetSaveOutcome, String> {
     persist_sheet_to_drive(state, user_id, sheet).await?;
 
-    // Post-save hook (xlsx export back to original bucket/path)
-    if let Some(ref hook) = state.on_save {
-        hook(sheet)?;
+    // Post-save hook (xlsx export back to original bucket/path). The hook
+    // reports which cells the passthrough kept verbatim and which it re-emitted
+    // (#3265); a save without a package has no report.
+    match state.on_save {
+        Some(ref hook) => hook(sheet),
+        None => Ok(crate::types::SheetSaveOutcome::default()),
     }
-
-    Ok(())
 }
 
 /// Persists a sheet's JSON + listing sidecar WITHOUT firing the on-save xlsx

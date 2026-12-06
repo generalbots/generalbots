@@ -44,7 +44,12 @@ fn chart_and_rich_text_package() -> Vec<u8> {
     workbook.save_to_buffer().expect("save workbook")
 }
 
-fn import(bytes: &[u8]) -> (crate::types::Spreadsheet, botsheet_core::types::ImportReport) {
+fn import(
+    bytes: &[u8],
+) -> (
+    crate::types::Spreadsheet,
+    botsheet_core::types::ImportReport,
+) {
     let (sheet, report) =
         crate::storage::import_spreadsheet_bytes_with_report(bytes, "fixture.xlsx", "owner")
             .expect("import");
@@ -55,7 +60,10 @@ fn import(bytes: &[u8]) -> (crate::types::Spreadsheet, botsheet_core::types::Imp
 fn chart_fixture_round_trips_into_the_model() {
     let bytes = chart_and_rich_text_package();
     let (sheet, _) = import(&bytes);
-    let charts = sheet.worksheets[0].charts.as_ref().expect("charts modelled");
+    let charts = sheet.worksheets[0]
+        .charts
+        .as_ref()
+        .expect("charts modelled");
     let definition = charts[0].definition.as_ref().expect("chart definition");
 
     assert_eq!(definition.title, "Vendas por Mês");
@@ -104,7 +112,10 @@ fn rich_text_runs_keep_formatting_and_offsets() {
     assert_eq!(runs[0].text, "Receita");
     assert_eq!(runs[0].bold, Some(true));
     assert_eq!(runs[1].bold, None);
-    assert_eq!(runs[0].span.map(|span| (span.start, span.end)), Some((0, 7)));
+    assert_eq!(
+        runs[0].span.map(|span| (span.start, span.end)),
+        Some((0, 7))
+    );
     assert_eq!(
         runs[1].span.map(|span| (span.start, span.end)),
         Some((7, 13)),
@@ -197,7 +208,10 @@ fn a_chart_pointing_at_deleted_data_is_reported_not_panicked() {
     assert!(report.is_degraded());
     assert_eq!(report.badge(), "charts:degraded");
     assert!(
-        report.warnings.iter().any(|warning| warning.contains("chart1.xml")),
+        report
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("chart1.xml")),
         "{:?}",
         report.warnings
     );

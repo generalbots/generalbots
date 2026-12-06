@@ -284,10 +284,7 @@ mod tests {
         assert_eq!(definition.page_fields, vec![3]);
         assert_eq!(definition.data_fields.len(), 1);
         assert_eq!(definition.data_fields[0].index, 2);
-        assert_eq!(
-            definition.data_fields[0].aggregation,
-            PivotAggregation::Sum
-        );
+        assert_eq!(definition.data_fields[0].aggregation, PivotAggregation::Sum);
         assert_eq!(
             definition.data_fields[0].name.as_deref(),
             Some("Sum of Amount")
@@ -308,7 +305,10 @@ mod tests {
         assert_eq!(cache.sheet.as_deref(), Some("Data"));
         assert_eq!(cache.range.as_deref(), Some("A1:D10"));
         assert!(!cache.external);
-        assert_eq!(cache.field_names, vec!["Region", "Quarter", "Amount", "Year"]);
+        assert_eq!(
+            cache.field_names,
+            vec!["Region", "Quarter", "Amount", "Year"]
+        );
         assert!(cache.grouped, "a grouped cache field is bytes-only");
     }
 

@@ -69,6 +69,10 @@ impl XlsxPlan {
 pub struct ProducedXlsx {
     pub bytes: Vec<u8>,
     pub plan: XlsxPlan,
+    /// What the Preserve patch did with the modelled cells (#3265): how many
+    /// were kept byte-identical, how many were re-emitted and which parts could
+    /// not be carried forward. Empty for a regenerated workbook.
+    pub report: botsheet_core::types::PassthroughReport,
 }
 
 /// Formats whose original package is worth retaining for save-back.
@@ -110,15 +114,20 @@ pub fn produce_xlsx(sheet: &Spreadsheet) -> Result<ProducedXlsx, String> {
                 .source_bytes
                 .as_deref()
                 .ok_or_else(|| "no source package to patch".to_string())?;
-            let bytes = super::xlsx_passthrough::merge_into_original(original, sheet)?;
+            let outcome = super::xlsx_passthrough::merge_into_original_report(original, sheet)?;
             Ok(ProducedXlsx {
-                bytes,
+                bytes: outcome.bytes,
                 plan: XlsxPlan::Preserve,
+                report: outcome.report,
             })
         }
         plan @ XlsxPlan::Regenerate(_) => {
             let bytes = super::xlsx_write::convert_to_xlsx(sheet)?;
-            Ok(ProducedXlsx { bytes, plan })
+            Ok(ProducedXlsx {
+                bytes,
+                plan,
+                report: botsheet_core::types::PassthroughReport::new(),
+            })
         }
     }
 }
