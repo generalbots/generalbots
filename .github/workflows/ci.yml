@@ -1019,6 +1019,27 @@ jobs:
           DOCS_DEPLOY_PASSWORD: ${{ secrets.DOCS_DEPLOY_PASSWORD }}
         run: /tmp/botbook-deploy-venv/bin/python scripts/deploy_botbook.py
 
+      # #3274 — docs.generalbots.org serves the Astro build (botbook/site/dist),
+      # not the mdBook output, and nothing rebuilt it, so the site kept the old
+      # identity for days after the source was fixed. The steps below are
+      # best effort on purpose: a bundler regression must not stop the mdBook
+      # publish above, but a green run refreshes the pages that are actually
+      # served. Node is preinstalled on ubuntu-latest, so no action is added.
+      - name: Build the Astro site
+        continue-on-error: true
+        working-directory: botbook/site
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Publish the Astro site
+        continue-on-error: true
+        env:
+          DOCS_DEPLOY_HOST: ${{ secrets.DOCS_DEPLOY_HOST }}
+          DOCS_DEPLOY_USER: ${{ secrets.DOCS_DEPLOY_USER }}
+          DOCS_DEPLOY_PASSWORD: ${{ secrets.DOCS_DEPLOY_PASSWORD }}
+        run: /tmp/botbook-deploy-venv/bin/python scripts/deploy_botbook_astro.py
+
   migrate:
     name: Fresh-database migration run
     needs: [changes]
