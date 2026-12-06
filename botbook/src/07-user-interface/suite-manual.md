@@ -1082,7 +1082,7 @@ You: Help me with tasks
 
 ---
 
-*© General Bots - Built with ❤️ and AI*
+*© GeneralBots.org - Built with ❤️ and AI*
 
 *For the latest documentation, visit the [online manual](../07-user-interface/)*
 

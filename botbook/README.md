@@ -387,7 +387,7 @@ We welcome contributions! See our [Contributing Guidelines](https://github.com/g
 - **NO ASCII art** - Use SVG diagrams only
 - **Official icons** - Use icons from botui/ui/suite/assets/icons/
 - **Version 7.1.2** - Always reference 7.1.2
-- **GIT WORKFLOW** - ALWAYS push to ALL repositories (github, pragmatismo)
+- **GIT WORKFLOW** - ALWAYS push to ALL repositories (github, alm)
 
 ---
 
@@ -397,7 +397,7 @@ General Bots is licensed under the **MIT License**.
 
 This program is free software, released under the MIT License. You may use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, subject to the conditions in the LICENSE file. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 
-Copyright (c) generalbots.org. All rights reserved.
+Copyright (c) GeneralBots.org. All rights reserved.
 
 ---
 

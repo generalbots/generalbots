@@ -217,7 +217,7 @@ ssh pi@mybot.local
 
 ```bash
 # Quick install
-curl -fsSL https://get.generalbots.com | bash
+curl -fsSL https://get.generalbots.org | bash
 
 # Or use the deploy script
 git clone https://github.com/generalbots/generalbots.git

@@ -62,7 +62,7 @@ directly. The build-time license check is in
 
 | Field | Description |
 |-------|-------------|
-| **Copyright** | © 2024 General Bots |
+| **Copyright** | © 2024 GeneralBots.org |
 | **License** | Open source / Commercial |
 | **Website** | General Bots official site |
 | **Documentation** | Technical documentation |

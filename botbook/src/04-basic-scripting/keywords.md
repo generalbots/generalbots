@@ -1,6 +1,6 @@
 # Keyword Reference 🟡 BETA
 
-This section lists every BASIC keyword implemented in the GeneralBots engine. Each keyword page includes:
+This section lists every BASIC keyword implemented in the General Bots engine. Each keyword page includes:
 
 * **Syntax** – Exact command format
 * **Parameters** – Expected arguments

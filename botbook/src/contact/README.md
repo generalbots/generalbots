@@ -9,16 +9,11 @@ General Bots has been powering conversational AI solutions since 2018. We're her
 For technical support and documentation:
 - **Documentation**: [https://generalbots.org](https://generalbots.org)
 - **GitHub**: [https://github.com/GeneralBots](https://github.com/GeneralBots)
-- **Email**: support@generalbots.org
+- **Email**: info@generalbots.org
 
 ### Business Inquiries
 
-Interested in implementing General Bots for your organization?
-
-**Pragmatismo Inovações Ltda.**  
-Avenida Rio Branco, 177, Sala 201 a 2201  
-Rio de Janeiro - Brasil  
-CNPJ: 40.293.841/0001-59  
+Interested in implementing General Bots for your organization? Contact GeneralBots.org:
 
 📞 **Phone**: +55 21 4040-2160 (24h)  
 📧 **Email**: info@generalbots.org  
@@ -33,7 +28,7 @@ Want to see General Bots in action? Our team can demonstrate:
 - Multi-channel deployment
 - Enterprise automation
 
-[Schedule a meeting](https://calendly.com/pragmatismo) to explore how General Bots can transform your business operations.
+[Schedule a meeting](mailto:info@generalbots.org) to explore how General Bots can transform your business operations.
 
 ### Data Protection
 
@@ -58,7 +53,7 @@ General Bots is open source and we welcome contributions:
 ---
 
 *General Bots® - Enterprise conversational AI platform*  
-*Copyright © 2016-2025 Pragmatismo Inovações Ltda.*
+*Copyright © 2016-2025 GeneralBots.org.*
 
 ---
 

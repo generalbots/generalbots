@@ -606,7 +606,7 @@
    - [ML API](./08-rest-api-tools/ml-api.md)
    - [Notifications API](./08-rest-api-tools/notifications-api.md)
    - [NVIDIA GPU Setup for Incus Containers](./08-rest-api-tools/nvidia-gpu-setup.md)
-   - [Open Source Components in GeneralBots Installer](./08-rest-api-tools/opensource-components.md)
+   - [Open Source Components in General Bots Installer](./08-rest-api-tools/opensource-components.md)
    - [Reports API](./08-rest-api-tools/reports-api.md)
    - [User Security API](./08-rest-api-tools/user-security.md)
    - [Whiteboard API](./08-rest-api-tools/whiteboard-api.md)

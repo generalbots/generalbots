@@ -9,7 +9,7 @@ in the repository's `SECURITY.md` and the security report.
 
 ## Scope
 
-- `chat.pragmatismo.com.br` public edge (DNS, TLS, headers, auth gates,
+- `chat.generalbots.org` public edge (DNS, TLS, headers, auth gates,
   WebSocket handshake, external ports).
 - `srv1` / `srv2` hosts and every Incus container (listeners, firewall,
   service authentication, configuration).
@@ -87,14 +87,14 @@ takes effect with the next binary deployment.
 
 ```bash
 # Headers
-curl -sS -D - -o /dev/null https://chat.pragmatismo.com.br/ \
+curl -sS -D - -o /dev/null https://chat.generalbots.org/ \
   | grep -Ei 'content-security-policy|strict-transport-security|x-frame-options|x-content-type-options|referrer-policy|permissions-policy'
 
 # Unauthenticated API
-curl -sS -o /dev/null -w '%{http_code}\n' https://chat.pragmatismo.com.br/api/bots
+curl -sS -o /dev/null -w '%{http_code}\n' https://chat.generalbots.org/api/bots
 
 # Health
-curl -sS -o /dev/null -w '%{http_code}\n' https://chat.pragmatismo.com.br/api/health
+curl -sS -o /dev/null -w '%{http_code}\n' https://chat.generalbots.org/api/health
 ```
 
 Full evidence, per-finding detail and the residual-risk register are in

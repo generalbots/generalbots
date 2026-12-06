@@ -1815,7 +1815,7 @@
       "fr": "General Bots utilise un composant de service d'annuaire pour l'authentification et l'autorisation des utilisateurs. Aucun mot de passe n'est stocké en interne dans General Bots.",
       "de": "General Bots verwendet eine Verzeichnisdienstkomponente zur Benutzerauthentifizierung und -autorisierung. In General Bots werden intern keine Passwörter gespeichert.",
       "it": "General Bots utilizza un componente del servizio directory per l'autenticazione e l'autorizzazione degli utenti. Nessuna password viene memorizzata internamente in General Bots.",
-      "ja": "一般的なボットは、ユーザーの認証と認可にディレクトリ サービス コンポーネントを使用します。 General Bot にはパスワードが内部的に保存されません。",
+      "ja": "一般的なボットは、ユーザーの認証と認可にディレクトリ サービス コンポーネントを使用します。 General Bots にはパスワードが内部的に保存されません。",
       "ko": "General Bots는 사용자 인증 및 권한 부여를 위해 디렉터리 서비스 구성 요소를 사용합니다. 일반 봇에는 내부적으로 비밀번호가 저장되지 않습니다.",
       "ru": "General Bots использует компонент службы каталогов для аутентификации и авторизации пользователей. Никакие пароли не хранятся внутри General Bots.",
       "zh-cn": "一般机器人使用目录服务组件进行用户身份验证和授权。通用机器人内部不存储密码。"
@@ -1959,7 +1959,7 @@
       "fr": "General Bots utilise un composant de service d'annuaire pour l'authentification et l'autorisation des utilisateurs. Aucun mot de passe n'est stocké en interne dans General Bots.",
       "de": "General Bots verwendet eine Verzeichnisdienstkomponente zur Benutzerauthentifizierung und -autorisierung. In General Bots werden intern keine Passwörter gespeichert.",
       "it": "General Bots utilizza un componente del servizio directory per l'autenticazione e l'autorizzazione degli utenti. Nessuna password viene memorizzata internamente in General Bots.",
-      "ja": "一般的なボットは、ユーザーの認証と認可にディレクトリ サービス コンポーネントを使用します。 General Bot にはパスワードが内部的に保存されません。",
+      "ja": "一般的なボットは、ユーザーの認証と認可にディレクトリ サービス コンポーネントを使用します。 General Bots にはパスワードが内部的に保存されません。",
       "ko": "General Bots는 사용자 인증 및 권한 부여를 위해 디렉터리 서비스 구성 요소를 사용합니다. 일반 봇에는 내부적으로 비밀번호가 저장되지 않습니다.",
       "ru": "General Bots использует компонент службы каталогов для аутентификации и авторизации пользователей. Никакие пароли не хранятся внутри General Bots.",
       "zh-cn": "一般机器人使用目录服务组件进行用户身份验证和授权。通用机器人内部不存储密码。"

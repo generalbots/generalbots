@@ -325,7 +325,7 @@ curl -s http://localhost:8080/api/product \
 - [Designer API](./designer-api.md)
 - [Creating an LLM REST Server](./llm-rest-server.md)
 - [NVIDIA GPU Setup for Incus Containers](./nvidia-gpu-setup.md)
-- [Open Source Components in GeneralBots Installer](./opensource-components.md)
+- [Open Source Components in General Bots Installer](./opensource-components.md)
 - [Whiteboard API](./whiteboard-api.md)
 - [WhatsApp API](./whatsapp-api.md)
 - [Internationalization API](./i18n-api.md)

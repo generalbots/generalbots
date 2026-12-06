@@ -192,8 +192,6 @@ Quick lookup for General Bots terms. If you're lost, start here.
 
 **POST** - BASIC keyword to make HTTP POST requests to external APIs.
 
-**Pragmatismo** - Brazilian software company that created and maintains General Bots.
-
 ---
 
 ## Q

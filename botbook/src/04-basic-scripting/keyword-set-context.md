@@ -67,5 +67,5 @@ TALK "Support mode activated. Please describe your issue."
 
 ## Summary
 
-`SET_CONTEXT` is a key command for managing dynamic behavior in GeneralBots.  
+`SET_CONTEXT` is a key command for managing dynamic behavior in General Bots.  
 It enables flexible, modular workflows by allowing scripts to switch between operational modes seamlessly.

@@ -13,7 +13,7 @@ Add to `config.csv`:
 ```csv
 influxdb-url,http://localhost:8086
 influxdb-token,your-token
-influxdb-org,pragmatismo
+influxdb-org,generalbots
 influxdb-bucket,metrics
 ```
 
@@ -22,7 +22,7 @@ Or environment variables:
 ```bash
 INFLUXDB_URL=http://localhost:8086
 INFLUXDB_TOKEN=your-token
-INFLUXDB_ORG=pragmatismo
+INFLUXDB_ORG=generalbots
 INFLUXDB_BUCKET=metrics
 ```
 

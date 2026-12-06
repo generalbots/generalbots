@@ -231,9 +231,9 @@ exact commands.
 - Active Directory
 - OAuth/OIDC SSO
 
-## ABOUT PRAGMATISMO
+## ABOUT GENERAL BOTS
 
-Pragmatismo develops General Bots as an open-source platform for enterprise AI and automation. Our focus is on delivering practical, production-ready solutions that organizations can deploy and customize to meet their specific needs.
+General Bots is an open-source platform for enterprise AI and automation, maintained by its contributors and published at GeneralBots.org. The focus is practical, production-ready solutions that organizations can deploy and customize to meet their specific needs.
 
 **Repository:** [github.com/generalbots/generalbots](https://github.com/generalbots/generalbots)
 

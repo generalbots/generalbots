@@ -253,7 +253,7 @@ https://www.postgresql.org/download/windows/
 ## Clone Repository
 
 ```bash
-git clone --recursive https://github.com/GeneralBots/gb.git
+git clone --recursive https://github.com/GeneralBots/generalbots.git
 cd gb
 ```
 
@@ -757,7 +757,7 @@ git submodule update --init --recursive
 
 Or re-clone with submodules:
 ```bash
-git clone --recursive https://github.com/GeneralBots/gb.git
+git clone --recursive https://github.com/GeneralBots/generalbots.git
 ```
 
 ### Error: `#[derive(RustEmbed)] folder '$CARGO_MANIFEST_DIR/ui' does not exist`
@@ -985,7 +985,7 @@ source \$HOME/.cargo/env
 
 # Build botserver
 incus exec botserver-build -- bash -c "
-git clone --recursive https://github.com/GeneralBots/gb.git /build
+git clone --recursive https://github.com/GeneralBots/generalbots.git /build
 cd /build
 source \$HOME/.cargo/env
 cargo build --release --no-default-features

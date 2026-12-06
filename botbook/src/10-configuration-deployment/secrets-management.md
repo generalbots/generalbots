@@ -266,7 +266,7 @@ vault kv put gbo/vectordb \
 # Observability (InfluxDB)
 vault kv put gbo/observability \
   url=http://localhost:8086 \
-  org=pragmatismo \
+  org=generalbots \
   bucket=metrics \
   token=your-influx-token
 
@@ -274,7 +274,7 @@ vault kv put gbo/observability \
 vault kv put gbo/vdi \
   default-host=desktop.internal.example \
   default-port=5900 \
-  default-name=Pragmatismo Desktop
+  default-name=General Bots Desktop
 ```
 
 ### Automatic Management

@@ -237,7 +237,7 @@ Android) can read and write the calendars of a bot:
 |---------|-------|
 | Server URL | `https://<host>/.well-known/caldav` (redirects to `/caldav`) |
 | Username | Your account address (the value is not checked against the token) |
-| Password | A GeneralBots token for your account |
+| Password | A General Bots token for your account |
 | Authentication | Basic |
 
 Supported operations: discovery (`PROPFIND`), event queries by time range and
@@ -290,7 +290,7 @@ Tasks with due dates automatically appear on your calendar. When you complete a 
 3. Verify calendar is enabled in sidebar
 4. Wait a few minutes for sync
 5. In an external client, confirm the server URL is `/.well-known/caldav` and
-   the password is a GeneralBots token
+   the password is a General Bots token
 
 ### Can't Create Events
 

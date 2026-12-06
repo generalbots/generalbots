@@ -105,7 +105,7 @@ This creates a full-fledged enrollment system with:
 The system automatically generates a REST API endpoint that is called by LLM as a tool:
 
 ```
-GET http://api.pragmatismo.cloud/llm-server/dialogs/enrollment?birthday=...&name=...
+GET http://localhost:8080/llm-server/dialogs/enrollment?birthday=...&name=...
 ```
 
 ## Generated Tool Schemas

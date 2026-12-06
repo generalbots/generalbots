@@ -78,7 +78,7 @@ Type your General Bots address in the address bar and press **Enter**.
 💡 **Tip**: Your URL will look something like:
 - `http://localhost:3000` (suite, development)
 - `https://bots.yourcompany.com` (production)
-- `https://app.pragmatismo.cloud` (cloud hosted)
+- `https://cloud.generalbots.org` (cloud hosted)
 
 ### 1.3 Log In (If Required)
 

@@ -114,10 +114,10 @@ botserver install <component> [--container] [--tenant <name>]
 botserver install vault
 
 # Install vault in an Incus container with tenant name (run on HOST)
-botserver install vault --container --tenant pragmatismo
+botserver install vault --container --tenant generalbots
 
 # Install vector database (run on HOST)
-botserver install vector_db --container --tenant pragmatismo
+botserver install vector_db --container --tenant generalbots
 ```
 
 **Example: Create Vault and VectorDB containers**
@@ -534,15 +534,15 @@ After rotating secrets, follow this checklist:
 
 ```bash
 # 1. Update PostgreSQL
-incus exec pragmatismo-tables -- psql -U postgres -c "ALTER USER postgres WITH PASSWORD 'new-password';"
+incus exec generalbots-tables -- psql -U postgres -c "ALTER USER postgres WITH PASSWORD 'new-password';"
 
 # 2. Update OtterIO (create new user, migrate data, delete old)
-incus exec pragmatismo-drive -- oc admin user add local newkey newsecret
-incus exec pragmatismo-drive -- oc admin policy attach local readwrite --user newkey
+incus exec generalbots-drive -- oc admin user add local newkey newsecret
+incus exec generalbots-drive -- oc admin policy attach local readwrite --user newkey
 
 # 3. Update Valkey/Redis
-incus exec pragmatismo-cache -- redis-cli CONFIG SET requirepass 'new-password'
-incus exec pragmatismo-cache -- redis-cli CONFIG REWRITE
+incus exec generalbots-cache -- redis-cli CONFIG SET requirepass 'new-password'
+incus exec generalbots-cache -- redis-cli CONFIG REWRITE
 
 # 4. Update Zitadel (via admin console)
 # Navigate to: Settings > OAuth > Applications > Update Secret
@@ -633,13 +633,13 @@ Here's a complete workflow to set up Vault and migrate secrets.
 
 ```bash
 # 1. Install Vault in a container (run on HOST)
-botserver install vault --container --tenant pragmatismo
+botserver install vault --container --tenant generalbots
 
 # 2. Install Vector DB for embeddings (run on HOST)
-botserver install vector_db --container --tenant pragmatismo
+botserver install vector_db --container --tenant generalbots
 
 # 3. Get Vault container IP
-incus list pragmatismo-vault
+incus list generalbots-vault
 
 # 4. Set environment variables
 export VAULT_ADDR=http://<vault-ip>:8200
@@ -774,13 +774,13 @@ Encryption keys.
 
 ```bash
 # Check if Vault is running
-incus exec pragmatismo-vault -- systemctl status vault
+incus exec generalbots-vault -- systemctl status vault
 
 # Check Vault seal status
-incus exec pragmatismo-vault -- vault status
+incus exec generalbots-vault -- vault status
 
 # Unseal Vault if sealed
-incus exec pragmatismo-vault -- vault operator unseal <unseal-key>
+incus exec generalbots-vault -- vault operator unseal <unseal-key>
 ```
 
 ### Component Installation Fails

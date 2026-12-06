@@ -112,7 +112,7 @@ User: What does this company do?
 
 Bot:  Based on the website content:
       
-      Pragmatismo provides enterprise AI solutions 
+      General Bots provides enterprise AI solutions 
       including:
       
       • General Bots platform
@@ -137,7 +137,7 @@ User: How can I contact them?
 
 Bot:  Contact information from the website:
       
-      📧 Email: contact@generalbots.org
+      📧 Email: info@generalbots.org
       📍 Location: São Paulo, Brazil
       🌐 Website: generalbots.org
       

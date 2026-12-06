@@ -1,12 +1,12 @@
-# Open Source Components in GeneralBots Installer 🟡 BETA
+# Open Source Components in General Bots Installer 🟡 BETA
 
-This article lists all open-source components integrated into the GeneralBots system through the `PackageManager` installer. Each component is registered automatically and downloaded from verified open-source repositories, ensuring transparency, security, and extensibility throughout the platform.
+This article lists all open-source components integrated into the General Bots system through the `PackageManager` installer. Each component is registered automatically and downloaded from verified open-source repositories, ensuring transparency, security, and extensibility throughout the platform.
 
 ---
 
 ## Core Infrastructure
 
-The foundation of GeneralBots relies on several battle-tested open-source infrastructure components that handle data persistence, caching, and search capabilities.
+The foundation of General Bots relies on several battle-tested open-source infrastructure components that handle data persistence, caching, and search capabilities.
 
 ### PostgreSQL (Tables)
 
@@ -28,7 +28,7 @@ The vector similarity search engine Qdrant, available from [qdrant/qdrant](https
 
 ## AI and LLM Components
 
-GeneralBots incorporates cutting-edge AI components that enable local inference and intelligent processing without requiring external API dependencies.
+General Bots incorporates cutting-edge AI components that enable local inference and intelligent processing without requiring external API dependencies.
 
 ### LLaMA.cpp (LLM Server)
 
@@ -46,7 +46,7 @@ The platform includes a comprehensive suite of networking components that handle
 
 ### Stalwart Mail Server
 
-For email functionality, GeneralBots integrates the Stalwart mail server from [stalwartlabs/stalwart](https://github.com/stalwartlabs/stalwart). This full-featured mail server supports SMTP, IMAP, and POP3 protocols, operating under the AGPLv3 license.
+For email functionality, General Bots integrates the Stalwart mail server from [stalwartlabs/stalwart](https://github.com/stalwartlabs/stalwart). This full-featured mail server supports SMTP, IMAP, and POP3 protocols, operating under the AGPLv3 license.
 
 ### Caddy (Proxy)
 
@@ -60,7 +60,7 @@ Internal and external name resolution is handled by CoreDNS from [coredns/coredn
 
 ## Identity and Collaboration
 
-Managing user identity and enabling team collaboration requires robust tooling, which GeneralBots provides through these integrated components.
+Managing user identity and enabling team collaboration requires robust tooling, which General Bots provides through these integrated components.
 
 ### Zitadel (Directory)
 
@@ -78,7 +78,7 @@ Continuous integration pipelines are executed by the Forgejo Runner from [forgej
 
 ## Productivity Tools
 
-GeneralBots includes a suite of productivity applications that enable users to communicate, collaborate, and create content.
+General Bots includes a suite of productivity applications that enable users to communicate, collaborate, and create content.
 
 ### LiveKit (Meeting)
 
@@ -126,4 +126,4 @@ operator verification command is documented in
 
 ## Summary
 
-Every component integrated into GeneralBots is fully open-source, ensuring that users have complete transparency into the system's operation. This commitment to open-source software provides security through community review, extensibility through standard interfaces, and freedom from vendor lock-in. Together, these components form a cohesive ecosystem that supports AI automation, secure communication, persistent storage, and seamless collaboration.
+Every component integrated into General Bots is fully open-source, ensuring that users have complete transparency into the system's operation. This commitment to open-source software provides security through community review, extensibility through standard interfaces, and freedom from vendor lock-in. Together, these components form a cohesive ecosystem that supports AI automation, secure communication, persistent storage, and seamless collaboration.

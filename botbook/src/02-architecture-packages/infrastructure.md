@@ -343,7 +343,7 @@ For time-series metrics:
 # config.csv
 observability-provider,influxdb
 observability-url,http://localhost:8086
-observability-org,pragmatismo
+observability-org,generalbots
 observability-bucket,metrics
 ```
 
@@ -370,7 +370,7 @@ source = '''
 type = "influxdb_metrics"
 inputs = ["parse_logs"]
 endpoint = "http://localhost:8086"
-org = "pragmatismo"
+org = "generalbots"
 bucket = "metrics"
 ```
 

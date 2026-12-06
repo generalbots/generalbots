@@ -15,7 +15,7 @@
 
 <img src="./assets/general-bots-2017.svg" alt="General Bots in 2017" style="max-height: 300px; width: 100%; object-fit: contain;">
 
-Since 2017, Pragmatismo has championed the **No Forms** philosophy. The idea is simple:
+Since 2017, General Bots has championed the **No Forms** philosophy. The idea is simple:
 
 > **People should converse, not fill forms.**
 
@@ -280,7 +280,7 @@ The default bot is ready. Ask it anything. Modify `templates/default.gbai/` to c
 
 ## A Brief History
 
-**2017** - Pragmatismo launches General Bots with the No Forms manifesto. The vision: conversational interfaces should replace traditional forms in enterprise software.
+**2017** - General Bots is launched with the No Forms manifesto. The vision: conversational interfaces should replace traditional forms in enterprise software.
 
 **2018-2020** - Node.js implementation gains traction. Hundreds of bots deployed across banking, healthcare, education, and government sectors in Brazil and beyond.
 

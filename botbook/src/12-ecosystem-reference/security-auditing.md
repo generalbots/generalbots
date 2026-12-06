@@ -416,7 +416,7 @@ chmod +x security-audit.sh
 If you discover a security vulnerability in botserver:
 
 1. **Do NOT** create a public GitHub issue
-2. Email security@generalbots.ai with details
+2. Email security@generalbots.org with details
 3. Include steps to reproduce
 4. Allow 90 days for fix before disclosure
 
