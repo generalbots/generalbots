@@ -10,7 +10,7 @@
 //! credential values are never read for publication.
 
 use botlib::i18n::Locale;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 use super::capabilities::Capability;
 use super::platform::{
@@ -36,11 +36,20 @@ pub fn row(
         })
         .collect();
 
+    let delivery = profile.delivery_path();
+    let delivery_label = if super::adapter_compiled(profile) {
+        delivery.label()
+    } else {
+        "unavailable".to_string()
+    };
+
     PlatformMatrixRow {
         platform: profile.id.to_string(),
         name,
         transport: profile.transport,
         adapter: profile.adapter,
+        end_to_end: delivery.is_end_to_end() && super::adapter_compiled(profile),
+        delivery: delivery_label,
         connection,
         capabilities,
         limits: effective.limits,
@@ -66,22 +75,35 @@ pub fn matrix(
         .iter()
         .map(|profile| json!(row(profile, connection(profile), locale)))
         .collect();
+    let pending: Vec<Value> = roster::PENDING_PLATFORMS
+        .iter()
+        .map(|profile| {
+            json!({
+                "platform": profile.id,
+                "name": profile.localized_name(locale),
+                "transport": profile.transport,
+                "delivery": profile.delivery_path().label(),
+                "credential_fields": profile.credential_fields,
+            })
+        })
+        .collect();
 
     json!({
         "platforms": rows,
+        "pending": pending,
         "summary": summary(),
         "columns": columns(),
         "credentials": credentials(),
     })
 }
 
-/// Where an operator writes a channel credential, published with the matrix so
-/// the published document says how to connect a channel, not only what it can
-/// do. No value is ever published — only the shape.
+/// Where an operator writes a channel credential: the bot's Vault entry, with
+/// the credential on the adapter's own key. The published document says how to
+/// connect a channel, not only what it can do, and no value is ever published.
 pub fn credentials() -> Value {
     json!({
         "vault_path": super::credentials::VAULT_PATH_PATTERN,
-        "field_pattern": "{platform}-{field}",
+        "key": "the credential_fields entry, verbatim",
     })
 }
 
@@ -99,23 +121,30 @@ pub fn platform_row(
 /// The published column list, so a UI renders the matrix in the same order the
 /// gateway plans in.
 pub fn columns() -> Value {
-    json!(
-        Capability::ALL
-            .into_iter()
-            .map(|capability| json!({
-                "capability": capability.as_str(),
-                "label_key": capability.label_key(),
-                "degradation_key": capability.degradation(),
-            }))
-            .collect::<Vec<Value>>()
-    )
+    json!(Capability::ALL
+        .into_iter()
+        .map(|capability| json!({
+            "capability": capability.as_str(),
+            "label_key": capability.label_key(),
+            "degradation_key": capability.degradation(),
+        }))
+        .collect::<Vec<Value>>())
 }
 
 /// Counts of the roster, so the published matrix states its own breadth.
+///
+/// Three numbers, because they answer three different questions and the
+/// gateway must not blur them: `platforms_deliverable` is what the matrix
+/// publishes, `platforms_end_to_end` is the subset whose answer path runs the
+/// bot pipeline today, and `platforms_pending` is what the build does not
+/// deliver at all. `platforms_documented` is the deliverable set — the roster
+/// documents no row the matrix cannot describe.
 pub fn summary() -> Value {
-    let total = roster::PLATFORMS.len();
     let deliverable = roster::deliverable_platforms().count();
     let pending = roster::pending_platforms().count();
+    let end_to_end = roster::deliverable_platforms()
+        .filter(|profile| profile.delivery_path().is_end_to_end())
+        .count();
     let generic = roster::deliverable_platforms()
         .filter(|profile| matches!(profile.adapter, AdapterKind::Generic))
         .count();
@@ -127,9 +156,11 @@ pub fn summary() -> Value {
         .count();
 
     json!({
-        "platforms_documented": total,
+        "platforms_documented": deliverable,
         "platforms_deliverable": deliverable,
+        "platforms_end_to_end": end_to_end,
         "platforms_pending": pending,
+        "platforms_total": deliverable + pending,
         "adapters_built_in": builtin,
         "adapters_feature_gated": feature,
         "adapters_generic": generic,
@@ -156,8 +187,8 @@ mod tests {
         let platforms = published["platforms"].as_array().expect("rows");
         assert_eq!(platforms.len(), roster::PLATFORMS.len());
         assert!(
-            platforms.len() >= 20,
-            "the gateway documents at least 20 platforms, found {}",
+            platforms.len() >= 19,
+            "the gateway documents at least 19 platforms, found {}",
             platforms.len()
         );
     }
@@ -214,33 +245,76 @@ mod tests {
     #[test]
     fn the_published_matrix_names_the_vault_path_and_no_value() {
         let credentials = credentials();
-        assert_eq!(
-            credentials["vault_path"],
-            "secret/gbo/{org}/{branch}/{bot}/{platform}"
-        );
-        assert_eq!(credentials["field_pattern"], "{platform}-{field}");
+        assert_eq!(credentials["vault_path"], "secret/gbo/{org}/{branch}/{bot}");
+        assert_eq!(credentials["key"], "the credential_fields entry, verbatim");
     }
 
     #[test]
     fn the_summary_states_the_breadth_of_the_roster() {
         let summary = summary();
-        assert!(summary["platforms_documented"].as_u64().unwrap_or_default() >= 20);
-        assert_eq!(
-            summary["platforms_documented"].as_u64().unwrap_or_default(),
-            summary["platforms_deliverable"]
-                .as_u64()
-                .unwrap_or_default()
-        );
+        let documented = summary["platforms_documented"].as_u64().unwrap_or_default();
+        let deliverable = summary["platforms_deliverable"]
+            .as_u64()
+            .unwrap_or_default();
+        let pending = summary["platforms_pending"].as_u64().unwrap_or_default();
+        let end_to_end = summary["platforms_end_to_end"].as_u64().unwrap_or_default();
+        let total = summary["platforms_total"].as_u64().unwrap_or_default();
+        assert_eq!(documented, deliverable, "documented == deliverable");
+        assert_eq!(documented, roster::PLATFORMS.len() as u64);
+        assert_eq!(pending, roster::PENDING_PLATFORMS.len() as u64);
+        assert_eq!(total, documented + pending);
+        // The four channel-crate families are compiled by `all-apps` and the
+        // socket carries web; every other published row is the generic
+        // transport, which has no inbound-to-answer wiring yet, so it must not
+        // be counted as end to end.
+        assert_eq!(end_to_end, 5);
+        assert!(end_to_end < documented, "the honest count is smaller");
         assert_eq!(
             summary["adapters_built_in"].as_u64().unwrap_or_default()
                 + summary["adapters_feature_gated"]
                     .as_u64()
                     .unwrap_or_default()
                 + summary["adapters_generic"].as_u64().unwrap_or_default(),
-            summary["platforms_deliverable"]
-                .as_u64()
-                .unwrap_or_default()
+            deliverable
         );
+    }
+
+    /// A pending platform is published with its true status instead of being
+    /// hidden: `voice` has no telephony transport, so its row says `none`.
+    #[test]
+    fn a_pending_platform_is_published_without_a_delivery_path() {
+        let published = matrix(&|_| ConnectionState::Ready, &locale());
+        let pending = published["pending"].as_array().expect("pending rows");
+        assert_eq!(pending.len(), roster::PENDING_PLATFORMS.len());
+        let voice = pending
+            .iter()
+            .find(|row| row["platform"] == "voice")
+            .expect("voice is a published pending row");
+        assert_eq!(voice["delivery"], "none");
+    }
+
+    /// Every published row names how it is delivered, and the end-to-end flag
+    /// agrees with that path. A row whose adapter is not compiled in this build
+    /// publishes `unavailable` instead of promising a transport.
+    #[test]
+    fn every_published_row_names_its_delivery_path() {
+        let published = matrix(&|_| ConnectionState::Ready, &locale());
+        for row in published["platforms"].as_array().expect("rows") {
+            let delivery = row["delivery"].as_str().unwrap_or_default();
+            let connection = row["connection"].as_str().unwrap_or_default();
+            if connection == "adapter_unavailable" {
+                assert_eq!(delivery, "unavailable", "{}", row["platform"]);
+                continue;
+            }
+            assert_ne!(delivery, "none", "published row without a path");
+            assert_ne!(delivery, "unavailable", "published row without a path");
+            let end_to_end = row["end_to_end"].as_bool().unwrap_or(false);
+            assert_eq!(
+                end_to_end,
+                delivery == "socket" || delivery.starts_with("channel-crate:"),
+                "{delivery} disagrees with end_to_end"
+            );
+        }
     }
 
     #[test]
@@ -249,7 +323,7 @@ mod tests {
         let published = row(profile, ConnectionState::Ready, &locale());
         assert_eq!(
             published.credential_fields,
-            vec!["bot-token", "webhook-secret"]
+            vec!["telegram-bot-token", "telegram-webhook-secret"]
         );
     }
 

@@ -341,6 +341,42 @@ mod tests {
         assert!(contract("carrier-pigeon").is_none());
     }
 
+    /// Every credential a contract references must be a declared credential key
+    /// of its platform (#3103). A contract that reads an undeclared key sends
+    /// with a credential the matrix never told the operator to write, and the
+    /// gateway reports the channel as missing credentials forever.
+    #[test]
+    fn every_contract_credential_is_declared_by_its_row() {
+        for platform in super::super::roster::deliverable_platforms() {
+            if !matches!(
+                platform.adapter,
+                super::super::platform::AdapterKind::Generic
+            ) {
+                continue;
+            }
+            let contract = contract(platform.id).expect("contract");
+            let mut fields: Vec<String> = vec![
+                contract.token_field.to_string(),
+                contract.server_field.to_string(),
+            ];
+            for (_, template) in contract
+                .const_fields
+                .iter()
+                .chain(contract.const_headers.iter())
+            {
+                fields.extend(super::super::http_json::placeholders(template));
+            }
+            for field in fields.into_iter().filter(|field| !field.is_empty()) {
+                let key = platform.credential_key(&field);
+                assert!(
+                    platform.credential_fields.contains(&key.as_str()),
+                    "{} reads {key}, which its roster row does not declare",
+                    platform.id
+                );
+            }
+        }
+    }
+
     /// A contract must never carry a credential value: the token field is a
     /// name, the URL a template.
     #[test]

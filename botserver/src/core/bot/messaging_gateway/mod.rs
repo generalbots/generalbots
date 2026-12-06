@@ -1,25 +1,32 @@
-//! Broad messaging gateway (#3094).
+//! Broad messaging gateway (#3094, #3103).
 //!
-//! One botserver process hosts every channel the gateway documents: 24
-//! messaging platforms behind a single registry, a single per-chat session
-//! store and a single delivery planner. A channel adapter arrives, normalises
-//! what the platform sent into a turn, the gateway binds the turn to its chat
-//! and the pipeline answers; on the way out the planner applies the platform's
-//! capability matrix and ceilings and records a localized note for whatever it
-//! refuses to send.
+//! One botserver process hosts every channel the gateway documents: 19
+//! messaging platforms with a delivery path in a default build, behind a single
+//! registry, a single per-chat session store and a single delivery planner; the
+//! platforms this build does not deliver are published as pending instead of
+//! being counted. A channel adapter arrives, normalises what the platform sent
+//! into a turn, the gateway binds the turn to its chat and the pipeline
+//! answers; on the way out the planner applies the platform's capability matrix
+//! and ceilings and records a localized note for whatever it refuses to send.
+//!
+//! Each row names the component that actually sends the answer
+//! ([`platform::DeliveryPath`]): the socket for the web chat, a channel crate
+//! for the four webhook families, the gateway's own JSON transport for the
+//! rest. The published matrix carries that per row, so "documented" and "the
+//! gateway sends it" are never confused.
 //!
 //! The pieces:
 //!
 //! | module | responsibility |
 //! |---|---|
-//! | [`roster`] | the documented platform set and its lookup |
+//! | [`roster`] | the documented platform set, its pending rows and its lookup |
 //! | [`capabilities`], [`matrices`], [`limits`] | the capability vocabulary and the documented facts |
 //! | [`session`] | per-chat identity: one session and one sender per chat |
 //! | [`turn`] | the inbound and outbound shapes adapters speak |
 //! | [`delivery`] | what a turn may send, and what degrades |
 //! | [`degradation`] | the localized note a sender reads |
 //! | [`credentials`] | Vault-only channel credentials |
-//! | [`adapter`], [`contracts`] | the transport contract and the generic JSON transport |
+//! | [`adapter`], [`contracts`] | the delivery route, the transport contract and the generic JSON transport |
 //! | [`publish`] | the published capability matrix |
 //! | [`routes`] | the HTTP surface that publishes it |
 //!
@@ -144,18 +151,30 @@ pub fn gateway() -> &'static Gateway {
     GATEWAY.get_or_init(Gateway::new)
 }
 
-/// Whether the platform has a delivery adapter compiled into this build.
+/// Whether the platform has a delivery path compiled into this build.
 ///
-/// The roster documents a Cargo feature per platform; `cfg!` resolves it at
-/// compile time, so a lean build never reports a channel it did not compile.
+/// The answer is read from the row's [`DeliveryPath`](platform::DeliveryPath),
+/// not from a second table: a `channel-crate:<name>` row resolves through the
+/// Cargo feature its adapter lives behind with `cfg!`, and everything else is
+/// decided by the adapter kind alone. A lean build therefore never reports a
+/// channel it did not compile, and a build-scoped matrix can never publish
+/// `ready` for a row the planner would refuse with `adapter-unavailable`.
 pub fn adapter_compiled(profile: &platform::PlatformProfile) -> bool {
-    match profile.id {
-        "web" | "voice" => true,
+    match profile.delivery_path() {
+        platform::DeliveryPath::Socket | platform::DeliveryPath::GatewayHttp => true,
+        platform::DeliveryPath::ChannelCrate(_) => channel_crate_compiled(profile.id),
+        platform::DeliveryPath::None => false,
+    }
+}
+
+/// Whether the Cargo feature behind a channel crate was compiled in.
+fn channel_crate_compiled(platform: &str) -> bool {
+    match platform {
         "telegram" => cfg!(feature = "telegram"),
         "whatsapp" => cfg!(feature = "whatsapp"),
         "instagram" => cfg!(feature = "instagram"),
         "msteams" => cfg!(feature = "msteams"),
-        _ => matches!(profile.adapter, platform::AdapterKind::Generic),
+        _ => false,
     }
 }
 

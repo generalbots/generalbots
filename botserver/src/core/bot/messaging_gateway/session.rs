@@ -118,10 +118,10 @@ pub struct ChatSessionRecord {
 
 /// Bounded, per-chat session table.
 ///
-/// The bound is what keeps a gateway that fronts 24 platforms from growing
-/// without limit: when the table is full the least recently active chat is
-/// dropped, and because both identifiers are pure functions of the key the
-/// evicted chat resolves to exactly the same session when it comes back.
+/// The bound is what keeps a gateway that fronts every documented platform
+/// from growing without limit: when the table is full the least recently active
+/// chat is dropped, and because both identifiers are pure functions of the key
+/// the evicted chat resolves to exactly the same session when it comes back.
 pub struct ChatSessionStore {
     entries: Mutex<HashMap<String, ChatSessionRecord>>,
     max_entries: usize,

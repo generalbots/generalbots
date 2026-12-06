@@ -31,11 +31,12 @@ pub enum Transport {
 /// Which implementation delivers a turn to a platform in THIS build.
 ///
 /// The published matrix reports this verbatim, so a build that did not
-/// compile a channel still says so instead of advertising it.
+/// compile a channel still says so instead of advertising it. The component
+/// that actually sends a turn is [`PlatformProfile::delivery_path`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AdapterKind {
-    /// Ships in the botserver binary for every build (`web`, `voice`).
+    /// Ships in the botserver binary for every build (`web`).
     BuiltIn,
     /// Adapter lives in its own crate behind a Cargo feature; the feature name
     /// is published so an operator knows what to enable.
@@ -46,12 +47,47 @@ pub enum AdapterKind {
     None,
 }
 
-impl AdapterKind {
-    /// Whether the gateway can deliver to the platform in this build.
+/// Which component sends a turn on this platform in THIS build (#3103).
+///
+/// The published matrix carries this per row, because "the gateway documents
+/// the platform" and "the gateway's transport sends it" are different claims.
+/// An operator reading a row sees the answer path, not an adapter name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DeliveryPath {
+    /// The suite socket carries the turn: the bot's answer is written to the
+    /// open WebSocket of the chat, so the platform is the browser itself.
+    Socket,
+    /// A channel crate owns the send path: its own webhook receives the turn
+    /// and its adapter sends the answer. The gateway plans the capabilities
+    /// but does not transport the turn.
+    ChannelCrate(&'static str),
+    /// The gateway's own generic JSON/HTTP transport sends the turn with the
+    /// platform's [`SendContract`](super::adapter::SendContract).
+    GatewayHttp,
+    /// No delivery path exists in this build.
+    None,
+}
+
+impl DeliveryPath {
+    /// Whether some component can send the bot's answer to the platform.
     pub const fn is_deliverable(self) -> bool {
+        !matches!(self, Self::None)
+    }
+
+    /// Whether the answer path is wired end to end today: the socket and the
+    /// channel crates run the bot pipeline on an inbound turn. The generic
+    /// transport has an adapter but no inbound-to-answer wiring yet.
+    pub const fn is_end_to_end(self) -> bool {
+        matches!(self, Self::Socket | Self::ChannelCrate(_))
+    }
+
+    /// The stable label the published matrix carries.
+    pub fn label(self) -> String {
         match self {
-            Self::BuiltIn | Self::Feature { .. } | Self::Generic => true,
-            Self::None => false,
+            Self::Socket => "socket".to_string(),
+            Self::ChannelCrate(name) => format!("channel-crate:{name}"),
+            Self::GatewayHttp => "gateway-http".to_string(),
+            Self::None => "none".to_string(),
         }
     }
 }
@@ -86,9 +122,31 @@ impl PlatformProfile {
         translated
     }
 
-    /// Vault field name of one credential: `{platform}-{field}`.
-    pub fn credential_field(&self, field: &str) -> String {
+    /// Vault/config key of one credential field of a generic platform:
+    /// `{platform}-{field}`. Only the gateway's own JSON transport uses this
+    /// convention; a channel crate reads its own literal keys, which is why the
+    /// roster declares the resolved key instead of a bare field name.
+    pub fn credential_key(&self, field: &str) -> String {
         format!("{}-{field}", self.id)
+    }
+
+    /// Which component sends a turn on this platform in this build.
+    ///
+    /// The answer is derived from the adapter kind *and* the transport: a
+    /// built-in adapter is only a delivery path on the socket. `voice` is the
+    /// case that matters — the built-in voice adapter is a placeholder, there is
+    /// no telephony transport in the tree, and the published matrix must not
+    /// claim a call the server cannot place.
+    pub const fn delivery_path(&self) -> DeliveryPath {
+        match self.adapter {
+            AdapterKind::BuiltIn => match self.transport {
+                Transport::Socket => DeliveryPath::Socket,
+                _ => DeliveryPath::None,
+            },
+            AdapterKind::Feature(name) => DeliveryPath::ChannelCrate(name),
+            AdapterKind::Generic => DeliveryPath::GatewayHttp,
+            AdapterKind::None => DeliveryPath::None,
+        }
     }
 }
 
@@ -177,6 +235,11 @@ pub struct PlatformMatrixRow {
     pub name: String,
     pub transport: Transport,
     pub adapter: AdapterKind,
+    /// Which component sends the turn in this build: `socket`,
+    /// `channel-crate:<name>`, `gateway-http` or `none`.
+    pub delivery: String,
+    /// `true` when that path runs the bot pipeline on an inbound turn today.
+    pub end_to_end: bool,
     pub connection: ConnectionState,
     pub capabilities: Vec<CapabilityEntry>,
     pub limits: DeliveryLimits,

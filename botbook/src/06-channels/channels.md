@@ -7,12 +7,102 @@ each channel's own page carries the setup.
 
 ## Supported Channels
 
-| Channel | Crate | Credentials | Page |
-|---|---|---|---|
-| WhatsApp | `botwhatsapp` | Vault `whatsapp_api_key`; `config.csv` `whatsapp-phone-number-id` | [WhatsApp Channel](./whatsapp-channel.md) |
-| Telegram | `bottelegram` | Vault `telegram-bot-token`, `telegram-webhook-secret` | [Telegram Channel](./telegram-channel.md) |
-| Microsoft Teams | `botmsteams` | `config.csv` `teams-app-id`; Vault `teams-app-password` | [Teams Channel](./teams-channel.md) |
-| Twilio SMS | `botchannels::twilio_sms` | Vault `twilio-account-sid`, `twilio-auth-token` | [SMS Providers](../10-configuration-deployment/sms-providers.md) |
+The gateway registry is `PLATFORMS` in
+`botserver/src/core/bot/messaging_gateway/roster.rs`. Every row names the
+component that actually sends the bot's answer (`DeliveryPath` in
+`botserver/src/core/bot/messaging_gateway/platform.rs`), because "the platform is
+documented" and "the gateway sends its replies" are different claims. A platform
+this build cannot deliver is published as *pending* and is never counted.
+
+### Delivered end to end
+
+The answer path runs the bot pipeline on the inbound turn and sends the reply on
+the platform.
+
+| Platform | Channel id | Sent by | Credentials (exact keys) | Page |
+|---|---|---|---|---|
+| Web Chat | `web` | Suite socket (`core/bot/ws/`) | — | [Chat](../07-user-interface/apps/chat.md) |
+| Telegram | `telegram` | `bottelegram` | `telegram-bot-token`, `telegram-webhook-secret` | [Telegram Channel](./telegram-channel.md) |
+| WhatsApp | `whatsapp` | `botwhatsapp` | `whatsapp-phone-number-id`, `whatsapp-api-key`, `whatsapp-verify-token`, `whatsapp-app-secret` | [WhatsApp Channel](./whatsapp-channel.md) |
+| Instagram | `instagram` | `botinstagram` | `instagram-access-token`, `instagram-page-id`, `instagram-app-secret`, `instagram-verify-token` | — |
+| Microsoft Teams | `msteams` | `botmsteams` | `teams-app-id`, `teams-app-password`, `teams-tenant-id` | [Teams Channel](./teams-channel.md) |
+
+These four crates compile in a default build: the `whatsapp`, `telegram`,
+`instagram` and `msteams` Cargo features are listed in `all-apps`, which
+`default` enables (`botserver/Cargo.toml`). A lean build that leaves one out
+reports `adapter_unavailable` for that row instead of advertising it.
+
+### Gateway transport, not wired to the answer pipeline
+
+The rows below have a send transport in the binary
+(`botserver/src/core/bot/messaging_gateway/http_json.rs`, one `SendContract` per
+platform in `contracts.rs`) and the planner reports it, but no inbound-to-answer
+caller drives it yet: `POST /api/channels/{platform}/inbound` admits the turn to
+its per-chat session, and `POST /api/channels/{platform}/plan` previews the
+delivery, but a bot reply on these platforms is **not** sent by the current
+build. Treat them as prepared transports, not as connected channels.
+
+| Platform | Channel id | Credentials (exact keys) |
+|---|---|---|
+| Facebook Messenger | `messenger` | `messenger-access-token`, `messenger-verify-token`, `messenger-app-secret` |
+| Slack | `slack` | `slack-bot-token`, `slack-signing-secret`, `slack-app-id` |
+| Discord | `discord` | `discord-bot-token`, `discord-client-id`, `discord-client-secret`, `discord-public-key` |
+| Matrix | `matrix` | `matrix-access-token`, `matrix-server-url` |
+| Google Chat | `googlechat` | `googlechat-access-token`, `googlechat-service-account` |
+| LINE | `line` | `line-access-token`, `line-channel-secret` |
+| Viber | `viber` | `viber-auth-token`, `viber-sender-id` |
+| WeChat | `wechat` | `wechat-app-id`, `wechat-app-secret` |
+| KakaoTalk | `kakao` | `kakao-access-token` |
+| Zalo | `zalo` | `zalo-access-token`, `zalo-app-secret` |
+| Threema | `threema` | `threema-gateway-secret`, `threema-from-id` |
+| Wire | `wire` | `wire-access-token`, `wire-client-id` |
+| Rocket.Chat | `rocketchat` | `rocketchat-auth-token`, `rocketchat-user-id`, `rocketchat-server-url` |
+| Mattermost | `mattermost` | `mattermost-access-token`, `mattermost-server-url` |
+
+### Published as pending
+
+`PENDING_PLATFORMS` in the same file holds the families with no delivery path in
+a default build. They are published with their status and are not counted as
+reachable.
+
+| Platform | Channel id | Why it is pending |
+|---|---|---|
+| Voice | `voice` | No telephony transport exists in the tree. The built-in `VoiceAdapter` is a placeholder that logs and returns success, so no call can be placed. Voice *notes* still travel as audio attachments. |
+| Email | `email` | Mail leaves through `SEND MAIL` (SMTP) and arrives through IMAP indexing (`botemail`, `botbasic_comms`), not through a gateway adapter. |
+| SMS | `sms` | Delivered by the `botchannels::twilio_sms` provider, not through a gateway adapter; see [SMS Providers](../10-configuration-deployment/sms-providers.md). |
+| Signal | `signal` | No bot send API and no adapter; the gateway cannot deliver a turn. |
+| Mastodon | `mastodon` | No gateway adapter; posting is a `botchannels` provider concern. |
+
+### What the published matrix reports
+
+`GET /api/channels/matrix` and `GET /api/channels/matrix/{platform}`
+(`botserver/src/core/bot/messaging_gateway/routes.rs`) publish one row per
+deliverable platform plus a `pending` array and a `summary`:
+
+| Field | Meaning |
+|---|---|
+| `delivery` | `socket`, `channel-crate:<name>` or `gateway-http` for a deliverable row; `unavailable` when this build did not compile the adapter; the `pending` array carries `none` |
+| `end_to_end` | `true` only for `socket` and `channel-crate:*`: the answer path runs the bot pipeline today |
+| `connection` | `ready`, `missing_credentials`, `adapter_unavailable` or `unknown` |
+| `capabilities` | voice, images, files, threads, reactions, typing, streaming — the platform fact intersected with the adapter compiled in and the credentials present |
+| `credential_fields` | the exact keys the adapter reads; no value is ever published |
+| `summary` | `platforms_documented` (== `platforms_deliverable`), `platforms_end_to_end`, `platforms_pending`, `platforms_total` |
+
+A channel with no credentials reports `missing_credentials` and every
+capability as `no`; a turn on it degrades with the localized
+`channel-gateway-degrade-no-credentials` note instead of failing. A turn for a
+platform this build cannot reach carries
+`channel-gateway-degrade-adapter-unavailable`. Both notes live in
+`botlib/locales/*/channels-gateway.ftl`.
+
+Credentials are written to the bot's own Vault entry, `secret/gbo/{org}/{branch}/{bot}`,
+under the key in `credential_fields` — the same key the adapter reads. The
+gateway reads them through `ConfigManager`, so no credential ever lives in this
+repository or in a log line. A channel that keeps its credentials only in a
+crate's own secret entry (the WhatsApp `{bot}/whatsapp` entry, which takes
+precedence at send time) is reported `missing_credentials` by the matrix,
+because the matrix reads the configuration keys; see
+[WhatsApp Channel](./whatsapp-channel.md#credentials) for the two layouts.
 
 ## Outbound publishing providers
 
@@ -59,11 +149,12 @@ A channel is a crate in `botserver/crates/` that implements **one** contract:
 pub trait ChannelAdapter: Send + Sync + Debug { .. }
 ```
 
-There is a single entry point, `botlib::traits::ChannelAdapter`. The web and
-voice runtime adapters and the Telegram, Instagram and Teams adapters all
-implement it, so anything holding `Arc<dyn ChannelAdapter>` can drive any
-transport. Per-channel crates re-export the trait
-(`pub use botlib::traits::ChannelAdapter;`) instead of declaring their own.
+There is a single entry point, `botlib::traits::ChannelAdapter`. The web
+runtime adapter and the Telegram, Instagram and Teams adapters implement it, so
+anything holding `Arc<dyn ChannelAdapter>` can drive those transports. The
+built-in voice adapter is a placeholder: there is no telephony transport, which
+is why `voice` is published as pending above. Per-channel crates re-export the
+trait (`pub use botlib::traits::ChannelAdapter;`) instead of declaring their own.
 
 A new channel therefore:
 
@@ -75,7 +166,7 @@ A new channel therefore:
    connection-tracking methods and the voice-session methods. The defaults
    return an explicit "not supported" error instead of pretending to work;
 4. mounts its routes on the `Router` the botserver builds, with the
-   credentials read from Vault under `secret/gbo/{org}/{branch}/{bot}/{channel}`.
+   credentials read from the bot's Vault entry, `secret/gbo/{org}/{branch}/{bot}`.
 
 Inbound webhooks normalise their payload through `receive_message`; anything
 the channel cannot map to chat text returns `Ok(None)`.

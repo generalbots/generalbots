@@ -117,8 +117,7 @@ async fn plan(
     guards.release_answer(&key, &request.turn_id);
     guards.end_typing(&key, &request.turn_id);
 
-    let adapter = adapter::adapter_for(&platform, bot_id, state.conn.clone())
-        .map(|adapter| serde_json::json!({ "platform": adapter.platform() }));
+    let route = adapter::route_for(&platform, bot_id, state.conn.clone());
 
     Json(serde_json::json!({
         "plan": plan.clone(),
@@ -128,7 +127,7 @@ async fn plan(
         "session_owned": super::guards::owns_session(&key, outbound.session_id),
         "typing_raised": typing,
         "duplicate_answer_refused": duplicate,
-        "adapter": adapter,
+        "delivery": route.label(),
         "chats_tracked": super::gateway().sessions().len(),
     }))
 }

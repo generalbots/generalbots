@@ -1,18 +1,24 @@
-//! Channel credentials for the messaging gateway (#3094).
+//! Channel credentials for the messaging gateway (#3094, #3103).
 //!
-//! Every credential a channel needs lives in Vault under
-//! `secret/gbo/{org}/{branch}/{bot}/{platform}` and is read through
+//! Every credential a channel needs lives in the bot's Vault entry —
+//! `secret/gbo/{org}/{branch}/{bot}` — under the exact key the adapter reads
+//! (`telegram-bot-token`, `slack-bot-token`, …), and is read through
 //! `ConfigManager`, which is Vault-first for sensitive keys and never falls
 //! back to a value in the repository. This module only names the fields: it
 //! logs a field *name* when a read fails and never a value, and a failure to
 //! read is always a `None` rather than an error carrying the response body.
+//!
+//! A channel crate that keeps its own Vault sub-entry (the WhatsApp module
+//! reads `{bot}/whatsapp`) still declares its configuration keys here, because
+//! the matrix answers "is this channel configured?" with the same keys the
+//! adapter falls back to.
 
 use botcore::config::ConfigManager;
 use botcore::shared::utils::DbPool;
 use uuid::Uuid;
 
-/// Path of a channel secret inside the KV mount.
-pub const VAULT_PATH_PATTERN: &str = "secret/gbo/{org}/{branch}/{bot}/{platform}";
+/// Path of a channel secret inside the KV mount: the bot's own entry.
+pub const VAULT_PATH_PATTERN: &str = "secret/gbo/{org}/{branch}/{bot}";
 
 /// Vault-first reader for one bot's channel credentials.
 pub struct ChannelCredentialReader {
@@ -63,10 +69,7 @@ mod tests {
     /// The published pattern tells an operator where to write a credential
     /// without the source having to know any tenant id.
     #[test]
-    fn the_published_pattern_documents_the_org_and_the_channel() {
-        assert_eq!(
-            VAULT_PATH_PATTERN,
-            "secret/gbo/{org}/{branch}/{bot}/{platform}"
-        );
+    fn the_published_pattern_documents_the_org_and_the_bot() {
+        assert_eq!(VAULT_PATH_PATTERN, "secret/gbo/{org}/{branch}/{bot}");
     }
 }

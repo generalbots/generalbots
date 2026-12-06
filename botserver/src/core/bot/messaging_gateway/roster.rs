@@ -6,11 +6,19 @@
 //! effective matrix a bot gets is `platform.capabilities` intersected with the
 //! adapter compiled in and the credentials in Vault.
 //!
-//! `PLATFORMS` is the documented roster: every row in it is deliverable in a
-//! default build, so the published documented count can never exceed it.
-//! Transport families that still need their own adapter live in
-//! `PENDING_PLATFORMS`: they are published as pending, never as reachable, and
-//! a channel id that resolves to one degrades with a clear reason.
+//! `PLATFORMS` is the documented roster: every row in it has a delivery path in
+//! a default build, so the published documented count can never exceed it. Each
+//! row also names *which* component sends the turn (`DeliveryPath`): the socket
+//! for `web`, the channel crate for `telegram`/`whatsapp`/`instagram`/`msteams`,
+//! the gateway's own JSON transport for the rest. Transport families that still
+//! need their own adapter live in `PENDING_PLATFORMS`: they are published as
+//! pending, never as reachable, and a channel id that resolves to one degrades
+//! with a clear reason.
+//!
+//! `credential_fields` are the exact configuration keys the adapter reads — not
+//! a prettified description of them. The matrix uses the same list to decide
+//! whether a channel is connected, so a working channel can never be reported
+//! as missing a credential (the key it checks is the key the adapter reads).
 //!
 //! Adding a platform is one row here plus, when the platform has a JSON or
 //! form-encoded send API, one `SendContract` in `contracts.rs`. Nothing else in
@@ -42,7 +50,7 @@ pub const UNKNOWN_PLATFORM: PlatformProfile = PlatformProfile {
 
 /// Every platform the gateway documents and can deliver to in a default build.
 /// The order is the published order.
-pub const PLATFORMS: [PlatformProfile; 20] = [
+pub const PLATFORMS: [PlatformProfile; 19] = [
     PlatformProfile {
         id: "web",
         name: "Web Chat",
@@ -54,16 +62,6 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         credential_fields: &[],
     },
     PlatformProfile {
-        id: "voice",
-        name: "Voice",
-        name_key: "channel-gateway-platform-voice",
-        transport: Transport::Voice,
-        adapter: AdapterKind::BuiltIn,
-        capabilities: MATRIX_CALL,
-        limits: LIMITS_CALL,
-        credential_fields: &[],
-    },
-    PlatformProfile {
         id: "telegram",
         name: "Telegram",
         name_key: "channel-gateway-platform-telegram",
@@ -71,7 +69,9 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Feature("telegram"),
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
-        credential_fields: &["bot-token", "webhook-secret"],
+        // `bottelegram` reads these literal keys; the webhook secret is a
+        // mandatory gate, so a bot without it cannot receive a turn at all.
+        credential_fields: &["telegram-bot-token", "telegram-webhook-secret"],
     },
     PlatformProfile {
         id: "whatsapp",
@@ -81,7 +81,12 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Feature("whatsapp"),
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["api-key", "verify-token", "phone-number-id"],
+        credential_fields: &[
+            "whatsapp-phone-number-id",
+            "whatsapp-api-key",
+            "whatsapp-verify-token",
+            "whatsapp-app-secret",
+        ],
     },
     PlatformProfile {
         id: "instagram",
@@ -91,7 +96,12 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Feature("instagram"),
         capabilities: MATRIX_INSTAGRAM,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["access-token", "page-id", "app-secret"],
+        credential_fields: &[
+            "instagram-access-token",
+            "instagram-page-id",
+            "instagram-app-secret",
+            "instagram-verify-token",
+        ],
     },
     PlatformProfile {
         id: "messenger",
@@ -101,7 +111,11 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["access-token", "verify-token", "app-secret"],
+        credential_fields: &[
+            "messenger-access-token",
+            "messenger-verify-token",
+            "messenger-app-secret",
+        ],
     },
     PlatformProfile {
         id: "msteams",
@@ -111,7 +125,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Feature("msteams"),
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
-        credential_fields: &["app-id", "app-secret", "tenant-id", "bot-id"],
+        credential_fields: &["teams-app-id", "teams-app-password", "teams-tenant-id"],
     },
     PlatformProfile {
         id: "slack",
@@ -121,7 +135,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
-        credential_fields: &["bot-token", "signing-secret", "app-id"],
+        credential_fields: &["slack-bot-token", "slack-signing-secret", "slack-app-id"],
     },
     PlatformProfile {
         id: "discord",
@@ -131,7 +145,12 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
-        credential_fields: &["bot-token", "client-id", "client-secret", "public-key"],
+        credential_fields: &[
+            "discord-bot-token",
+            "discord-client-id",
+            "discord-client-secret",
+            "discord-public-key",
+        ],
     },
     PlatformProfile {
         id: "matrix",
@@ -141,7 +160,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
-        credential_fields: &["access-token", "server-url"],
+        credential_fields: &["matrix-access-token", "matrix-server-url"],
     },
     PlatformProfile {
         id: "googlechat",
@@ -151,7 +170,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
-        credential_fields: &["access-token", "service-account"],
+        credential_fields: &["googlechat-access-token", "googlechat-service-account"],
     },
     PlatformProfile {
         id: "line",
@@ -161,7 +180,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["access-token", "channel-secret"],
+        credential_fields: &["line-access-token", "line-channel-secret"],
     },
     PlatformProfile {
         id: "viber",
@@ -171,7 +190,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["auth-token", "sender-id"],
+        credential_fields: &["viber-auth-token", "viber-sender-id"],
     },
     PlatformProfile {
         id: "wechat",
@@ -181,7 +200,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_WECHAT,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["app-id", "app-secret"],
+        credential_fields: &["wechat-app-id", "wechat-app-secret"],
     },
     PlatformProfile {
         id: "kakao",
@@ -191,7 +210,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_KAKAO,
         limits: LIMITS_CHAT,
-        credential_fields: &["access-token"],
+        credential_fields: &["kakao-access-token"],
     },
     PlatformProfile {
         id: "zalo",
@@ -201,7 +220,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["access-token", "app-secret"],
+        credential_fields: &["zalo-access-token", "zalo-app-secret"],
     },
     PlatformProfile {
         id: "threema",
@@ -211,7 +230,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_THREEMA,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["gateway-secret", "from-id"],
+        credential_fields: &["threema-gateway-secret", "threema-from-id"],
     },
     PlatformProfile {
         id: "wire",
@@ -221,7 +240,7 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["access-token", "client-id"],
+        credential_fields: &["wire-access-token", "wire-client-id"],
     },
     PlatformProfile {
         id: "rocketchat",
@@ -231,7 +250,11 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
-        credential_fields: &["auth-token", "user-id", "server-url"],
+        credential_fields: &[
+            "rocketchat-auth-token",
+            "rocketchat-user-id",
+            "rocketchat-server-url",
+        ],
     },
     PlatformProfile {
         id: "mattermost",
@@ -241,14 +264,34 @@ pub const PLATFORMS: [PlatformProfile; 20] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
-        credential_fields: &["access-token", "server-url"],
+        credential_fields: &["mattermost-access-token", "mattermost-server-url"],
     },
 ];
 
 /// Transport families the gateway publishes as pending. A row here is never
 /// counted as documented: the roster and the matrix must agree, so a platform
-/// with no deliverable adapter in a default build stays out of `PLATFORMS`.
-pub const PENDING_PLATFORMS: [PlatformProfile; 4] = [
+/// with no delivery path in a default build stays out of `PLATFORMS`.
+///
+/// `voice` is here because the tree has no telephony transport: the built-in
+/// `VoiceAdapter` is a placeholder that logs and returns success, so publishing
+/// it as a callable channel would promise a call the server cannot place. Voice
+/// *notes* still travel as audio attachments on the platforms that take them.
+///
+/// `email` and `sms` are here because neither is routed through the gateway:
+/// mail leaves through `SEND MAIL` (SMTP) and the IMAP indexing path, SMS
+/// through the `botchannels::twilio_sms` provider. Both work; neither is a
+/// gateway adapter, and the matrix does not count them.
+pub const PENDING_PLATFORMS: [PlatformProfile; 5] = [
+    PlatformProfile {
+        id: "voice",
+        name: "Voice",
+        name_key: "channel-gateway-platform-voice",
+        transport: Transport::Voice,
+        adapter: AdapterKind::None,
+        capabilities: MATRIX_CALL,
+        limits: LIMITS_CALL,
+        credential_fields: &[],
+    },
     PlatformProfile {
         id: "email",
         name: "Email",
@@ -257,15 +300,11 @@ pub const PENDING_PLATFORMS: [PlatformProfile; 4] = [
         adapter: AdapterKind::None,
         capabilities: MATRIX_MAIL,
         limits: LIMITS_MAIL,
-        credential_fields: &[
-            "smtp-host",
-            "smtp-port",
-            "smtp-user",
-            "smtp-password",
-            "imap-host",
-            "imap-port",
-            "from-address",
-        ],
+        // No gateway adapter, so the gateway declares no key: mail credentials
+        // belong to the mailbox configuration `SEND MAIL` and IMAP indexing
+        // read, and publishing a guess here would send an operator to a key
+        // nothing reads.
+        credential_fields: &[],
     },
     PlatformProfile {
         id: "sms",
@@ -275,7 +314,9 @@ pub const PENDING_PLATFORMS: [PlatformProfile; 4] = [
         adapter: AdapterKind::None,
         capabilities: MATRIX_TEXT,
         limits: LIMITS_TEXT,
-        credential_fields: &["account-sid", "auth-token", "from-number"],
+        // Twilio credentials belong to the `botchannels::twilio_sms` provider,
+        // not to the gateway.
+        credential_fields: &[],
     },
     PlatformProfile {
         id: "signal",
@@ -285,7 +326,7 @@ pub const PENDING_PLATFORMS: [PlatformProfile; 4] = [
         adapter: AdapterKind::None,
         capabilities: MATRIX_SIGNAL,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["account", "device-id"],
+        credential_fields: &[],
     },
     PlatformProfile {
         id: "mastodon",
@@ -295,7 +336,7 @@ pub const PENDING_PLATFORMS: [PlatformProfile; 4] = [
         adapter: AdapterKind::None,
         capabilities: MATRIX_MASTODON,
         limits: LIMITS_CHAT,
-        credential_fields: &["access-token", "instance-url"],
+        credential_fields: &[],
     },
 ];
 
@@ -322,14 +363,17 @@ pub fn normalize_platform_id(id: &str) -> String {
 ///
 /// The published matrix iterates `PLATFORMS`, which is already the deliverable
 /// set; the filter stays as a compile-time invariant, not a runtime selection.
+/// It reads the delivery path rather than the adapter kind, so a built-in
+/// adapter on a transport that does not exist (a stub) can never be counted.
 pub fn deliverable_platforms() -> impl Iterator<Item = &'static PlatformProfile> {
     PLATFORMS
         .iter()
-        .filter(|profile| profile.adapter.is_deliverable())
+        .filter(|profile| profile.delivery_path().is_deliverable())
 }
 
-/// Platforms whose delivery is not implemented in this build, with the reason
-/// the published matrix shows.
+/// Platforms whose delivery is not implemented in this build. The published
+/// matrix lists them separately with their true status, so a reader sees the
+/// full documented set without any pending row being counted as reachable.
 pub fn pending_platforms() -> impl Iterator<Item = &'static PlatformProfile> {
     PENDING_PLATFORMS.iter()
 }

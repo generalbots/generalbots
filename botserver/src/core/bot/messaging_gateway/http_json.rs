@@ -60,7 +60,7 @@ impl HttpJsonAdapter {
         if field.is_empty() {
             return None;
         }
-        let key = self.profile.credential_field(field);
+        let key = self.profile.credential_key(field);
         self.credentials.read(&self.bot_id, &key)
     }
 
@@ -172,7 +172,7 @@ impl GatewayAdapter for HttpJsonAdapter {
         let token = match self.token() {
             Some(token) => token,
             None => {
-                let field = self.profile.credential_field(&self.contract.token_field);
+                let field = self.profile.credential_key(&self.contract.token_field);
                 return Err(format!(
                     "gateway: {} has no {field} credential in Vault",
                     self.platform()
@@ -255,7 +255,7 @@ fn resolve_literal(value: &str, literals: &[(String, String)]) -> String {
 }
 
 /// The `{field}` names a literal template references, in order.
-fn placeholders(template: &str) -> Vec<String> {
+pub(super) fn placeholders(template: &str) -> Vec<String> {
     let mut names = Vec::new();
     let mut rest = template;
     while let Some(open) = rest.find('{') {
