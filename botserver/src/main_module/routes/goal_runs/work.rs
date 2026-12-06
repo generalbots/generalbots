@@ -9,6 +9,12 @@
 //! goal program is ordinary BASIC (keywords, Drive, mail, sheets) with the run
 //! and key result injected as variables. Its return value is the number the
 //! checkpoint may record: `42`, `{"value": 42}` or a fenced JSON block.
+//!
+//! #3224 — there is no goals-private program store. A reference resolves to
+//! `{bot}.gbdialog/{name}.bas` and nothing else: a missing file is
+//! `program_missing`, a reference outside the repository (or a copy that only
+//! exists in the legacy private store) is `program_not_in_repo` and is never
+//! executed.
 
 use std::sync::Arc;
 
@@ -16,6 +22,7 @@ use async_trait::async_trait;
 use botanalytics::goals::{
     resolve_metric_source_value, ProgramRef, RunWork, WorkOutcome, REASON_PROGRAM_FAILED,
 };
+use botautotask::program::{ProgramName, REASON_PROGRAM_MISSING, REASON_PROGRAM_NOT_IN_REPO};
 use botcore::shared::state::AppState;
 use diesel::prelude::*;
 use diesel::sql_types::{Nullable, Text, Uuid as SqlUuid};
@@ -23,8 +30,6 @@ use uuid::Uuid;
 
 /// Machine code when the run's key result is gone or has no scope.
 const REASON_CONTEXT_MISSING: &str = "program_context_missing";
-/// Machine code when the referenced `.gbdialog` program does not exist.
-const REASON_PROGRAM_NOT_FOUND: &str = "program_not_found";
 /// Machine code when the bot row behind the run is gone.
 const REASON_BOT_MISSING: &str = "bot_missing";
 
@@ -60,9 +65,34 @@ impl RunWork for BotRunWork {
         let Some(ref bot_name) = context.bot_name else {
             return WorkOutcome::failure(REASON_BOT_MISSING, String::new());
         };
-        let source = match read_program(bot_name, &program.name).await {
+        let name = match ProgramName::parse_for_bot(&program.name, bot_name) {
+            Ok(name) => name,
+            Err(error) => {
+                log::warn!(
+                    "goal run {} refused program '{}': {error}",
+                    self.run_id,
+                    program.name
+                );
+                return WorkOutcome::failure(error.code(), String::new());
+            }
+        };
+        let source = match read_program(bot_name, &name).await {
             Some(source) => source,
-            None => return WorkOutcome::failure(REASON_PROGRAM_NOT_FOUND, String::new()),
+            None => {
+                // The file is not in the materialized `.gbdialog`. Before
+                // reporting it missing, prove it is not sitting in the legacy
+                // goals-private store the epic explicitly rejects: such a copy
+                // is reported and never executed.
+                if private_program_exists(&self.state, context.bot_id, bot_name, &name).await {
+                    log::warn!(
+                        "goal run {} program '{}' exists only in the goals-private store; refusing to execute it",
+                        self.run_id,
+                        name.as_str()
+                    );
+                    return WorkOutcome::failure(REASON_PROGRAM_NOT_IN_REPO, String::new());
+                }
+                return WorkOutcome::failure(REASON_PROGRAM_MISSING, String::new());
+            }
         };
         run_program(self.state.clone(), context, source).await
     }
@@ -162,26 +192,78 @@ fn bot_name_for(conn: &mut PgConnection, bot_id: Uuid) -> Option<String> {
 
 /// Reads the compiled tool, falling back to the `.bas` source while the
 /// DriveMonitor has not compiled it yet (same order as the event dispatcher).
-async fn read_program(bot_name: &str, tool: &str) -> Option<String> {
-    let relative = format!("{bot_name}.gborg/{bot_name}.gbai/{bot_name}.gbdialog/{tool}.ast");
+/// `name` is already validated, so the relative path is a flat repo file.
+async fn read_program(bot_name: &str, name: &ProgramName) -> Option<String> {
+    let relative = format!(
+        "{bot_name}.gborg/{bot_name}.gbai/{bot_name}.gbdialog/{}",
+        name.file_name()
+    );
     if !crate::core::bot::ws::handler::verify_path_within_workdir(&relative) {
         log::error!("goal run program path rejected: {relative}");
         return None;
     }
     let work = botcore::shared::utils::get_work_path();
-    let ast = std::path::Path::new(&work).join(&relative);
+    let bas = std::path::Path::new(&work).join(&relative);
+    let ast = bas.with_extension("ast");
     if let Ok(source) = tokio::fs::read_to_string(&ast).await {
         if !source.trim().is_empty() {
             return Some(source);
         }
     }
-    match tokio::fs::read_to_string(ast.with_extension("bas")).await {
+    match tokio::fs::read_to_string(&bas).await {
         Ok(source) => Some(source),
         Err(error) => {
-            log::warn!("goal run program {bot_name}/{tool} is not available: {error}");
+            log::warn!(
+                "goal run program {bot_name}/{} is not available: {error}",
+                name.as_str()
+            );
             None
         }
     }
+}
+
+/// Locations of the goals-private program store the epic rejects (#3222
+/// decision 2). A program found here is reported, never executed: it is not a
+/// bot source and `git_bot_monitor` never materializes it.
+const PRIVATE_STORE_PREFIXES: [&str; 2] = ["/goals/programs/", "/goals/"];
+
+/// True when the program exists only in the legacy goals-private Drive store.
+async fn private_program_exists(
+    state: &Arc<AppState>,
+    bot_id: Uuid,
+    bot_name: &str,
+    name: &ProgramName,
+) -> bool {
+    let Some(drive) = state.drive.clone() else {
+        return false;
+    };
+    let pool = state.conn.clone();
+    let bot = bot_name.to_string();
+    let location = tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().map_err(|e| e.to_string())?;
+        Ok::<_, String>(botbasic_core::utils::bot_drive_location_for(&mut conn, bot_id))
+    })
+    .await;
+    let Ok(Ok(location)) = location else {
+        return false;
+    };
+    for prefix in PRIVATE_STORE_PREFIXES {
+        let key = format!(
+            "{}{}.gbdrive{prefix}{}.bas",
+            location.bot_prefix,
+            bot,
+            name.as_str()
+        );
+        match drive.object_exists(&location.bucket, &key).await {
+            Ok(true) => return true,
+            Ok(false) => {}
+            Err(error) => log::warn!(
+                "goal run private-store probe failed for {}/{key}: {error}",
+                location.bucket
+            ),
+        }
+    }
+    false
 }
 
 async fn run_program(

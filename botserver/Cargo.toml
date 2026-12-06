@@ -92,7 +92,9 @@ calendar = ["automation", "drive", "cache", "dep:botcalendar", "botcore/calendar
 tasks = ["automation", "drive", "cache", "dep:cron", "dep:bottasks"]
 project = ["automation", "drive", "cache", "dep:botproject"]
 plan = ["automation", "drive", "cache", "dep:botplan", "botcore/plan"]
-goals = ["automation", "drive", "cache", "analytics", "botanalytics/goals", "botcore/goals"]
+# #3224 — goal runs resolve their program through the AutoTask program
+# contract (git-owned `.gbdialog`, flat `{name}.bas`, typed refusals).
+goals = ["automation", "drive", "cache", "analytics", "botanalytics/goals", "botcore/goals", "dep:botautotask"]
 workspaces = ["automation", "drive", "cache", "dep:botworkspaces"]
 tickets = ["automation", "drive", "cache", "dep:bottickets"]
 billing = ["automation", "drive", "cache", "dep:botbilling"]
