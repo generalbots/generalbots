@@ -7,9 +7,10 @@
 //! the provenance — `author: agent` and `learned-from: <run id>` — and a
 //! marker line opens the body, so the origin is visible without parsing.
 
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::run_trace::{ExecutedStep, StepOutcome};
+use super::run_trace::ExecutedStep;
 
 /// Value written into the `author:` front-matter key of every learned skill.
 pub const LEARNED_AUTHOR: &str = "agent";
@@ -36,6 +37,28 @@ pub struct LearnedSkill {
     pub run_id: String,
     /// Full `SKILL.md` document, front-matter included.
     pub markdown: String,
+}
+
+/// Where a learned skill came from. The proposal carries it before anything is
+/// written, and a stored skill reports the same values from its front-matter,
+/// so provenance survives the round-trip through the store.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Provenance {
+    /// Id of the run the procedure was observed in.
+    pub run_id: String,
+    /// Who derived the skill: always [`LEARNED_AUTHOR`].
+    pub derived_by: String,
+}
+
+impl LearnedSkill {
+    /// Provenance recorded in this skill's front-matter.
+    #[must_use]
+    pub fn provenance(&self) -> Provenance {
+        Provenance {
+            run_id: self.run_id.clone(),
+            derived_by: self.author.clone(),
+        }
+    }
 }
 
 /// Reads one front-matter value from a `SKILL.md` document.
@@ -185,6 +208,7 @@ fn clip(value: &str, limit: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::skills_learning::run_trace::StepOutcome;
 
     fn step(order: u32, tool: &str, summary: &str) -> ExecutedStep {
         ExecutedStep {

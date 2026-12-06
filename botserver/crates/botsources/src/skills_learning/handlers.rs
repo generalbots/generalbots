@@ -24,11 +24,12 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 use crate::handlers::sources_handlers::{bot_uuid, db_error, SkillQuery};
+use crate::skills_learning::candidate::{check_acceptance, learn_from_run, LearnOutcome};
 use crate::skills_learning::learned_skill::{
     content_hash, parse_markdown, LearnedSkill, LEARNED_AUTHOR,
 };
 use crate::skills_learning::run_trace::{
-    derive_proposal, skill_id_from_task, LearnError, RunTrace, SkillProposal, MIN_LEARNED_STEPS,
+    skill_id_from_task, LearnError, RunTrace, SkillProposal, MIN_LEARNED_STEPS,
 };
 use crate::state::AppState;
 
@@ -74,7 +75,12 @@ fn stored_skill(row: &StoredSkillRow) -> Option<LearnedSkill> {
     if skill.description.trim().is_empty() {
         skill.description = row.description.clone().unwrap_or_else(Default::default);
     }
-    if let Ok(column) = row.version.clone().unwrap_or_else(Default::default).parse::<u32>() {
+    if let Ok(column) = row
+        .version
+        .clone()
+        .unwrap_or_else(Default::default)
+        .parse::<u32>()
+    {
         skill.version = skill.version.max(column);
     }
     Some(skill)
@@ -124,9 +130,23 @@ pub async fn propose_skill(
         Ok(existing) => existing,
         Err(error) => return db_error("existing skill read", error),
     };
-    let proposal = match derive_proposal(&payload.run, existing.as_ref()) {
-        Ok(proposal) => proposal,
-        Err(error) => return proposal_error(&error),
+    let (proposal, score) = match learn_from_run(&payload.run, existing.as_ref()) {
+        LearnOutcome::Nothing { reason } => {
+            return (
+                StatusCode::OK,
+                Json(json!({
+                    "ok": true,
+                    "learned": false,
+                    "bot_id": bot_id,
+                    "reason": {
+                        "code": reason.code(),
+                        "message": reason.to_string(),
+                    },
+                    "note": "this run teaches nothing reusable; nothing was stored",
+                })),
+            )
+        }
+        LearnOutcome::Candidate { proposal, score } => (*proposal, score),
     };
     let mut value = match serde_json::to_value(&proposal) {
         Ok(value) => value,
@@ -134,12 +154,15 @@ pub async fn propose_skill(
     };
     if let Some(object) = value.as_object_mut() {
         object.insert("diff_text".into(), json!(proposal.diff.render()));
+        object.insert("score".into(), json!(score));
     }
     (
         StatusCode::OK,
         Json(json!({
             "ok": true,
+            "learned": true,
             "bot_id": bot_id,
+            "score": score,
             "proposal": value,
             "note": "nothing is stored yet: review the diff, then accept or discard it",
         })),
@@ -177,28 +200,12 @@ pub async fn accept_proposal(
         Ok(stored) => stored,
         Err(error) => return db_error("stored skill read", error),
     };
-    // The proposal must describe the version it was derived from: accepting a
-    // stale rewrite would silently drop a newer one.
-    match &stored {
-        Some(skill) => {
-            if proposal.previous_version != Some(skill.version)
-                || proposal.version != skill.version.saturating_add(1)
-            {
-                return proposal_error(&LearnError::VersionNotIncreasing {
-                    proposed: proposal.version,
-                    stored: skill.version,
-                });
-            }
-        }
-        None => {
-            if proposal.previous_version.is_some() || proposal.version != 1 {
-                return proposal_error(&LearnError::VersionNotIncreasing {
-                    proposed: proposal.version,
-                    stored: 0,
-                });
-            }
-        }
-    }
+    // A duplicate, a stale rewrite or a first proposal for an existing skill
+    // never reaches the store.
+    let score = match check_acceptance(proposal, stored.as_ref()) {
+        Ok(score) => score,
+        Err(error) => return proposal_error(&error),
+    };
     let result = diesel::sql_query(
         "INSERT INTO bot_skills (bot_id, skill_id, name, description, content, content_hash, version, enabled, installed_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, NOW())
@@ -227,6 +234,7 @@ pub async fn accept_proposal(
         Json(json!({
             "ok": true,
             "bot_id": bot_id,
+            "score": score,
             "skill": {
                 "id": proposal.skill_id,
                 "name": proposal.name,
@@ -335,7 +343,7 @@ fn proposal_error(error: &LearnError) -> (StatusCode, Json<Value>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::skills_learning::run_trace::{ExecutedStep, StepOutcome};
+    use crate::skills_learning::run_trace::{derive_proposal, ExecutedStep, StepOutcome};
 
     fn trace(step_count: u32) -> RunTrace {
         let steps = (1..=step_count)

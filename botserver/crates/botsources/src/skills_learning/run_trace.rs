@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::diff::{line_diff, SkillDiff};
-use super::learned_skill::{render_markdown, LearnedSkill, LEARNED_AUTHOR};
+use super::learned_skill::{render_markdown, LearnedSkill, Provenance, LEARNED_AUTHOR};
 
 /// A run shorter than this is not a procedure worth remembering.
 pub const MIN_LEARNED_STEPS: usize = 3;
@@ -79,6 +79,33 @@ pub enum LearnError {
     VersionNotIncreasing { proposed: u32, stored: u32 },
     #[error("the proposal markdown is not a valid skill document")]
     UnreadableMarkdown,
+    #[error("the run called no tool, so there is no procedure to reuse")]
+    NoToolsUsed,
+    #[error(
+        "skill {skill_id} v{version} already stores this procedure, so there is nothing to learn"
+    )]
+    DuplicateProposal { skill_id: String, version: u32 },
+}
+
+impl LearnError {
+    /// Stable machine-readable code for this reason. The HTTP response and the
+    /// chat surface both carry it, so a caller can branch without parsing the
+    /// human message.
+    #[must_use]
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::TooFewSteps { .. } => "too_few_steps",
+            Self::TooManySteps { .. } => "too_many_steps",
+            Self::MissingTask => "missing_task",
+            Self::UnusableTask => "unusable_task",
+            Self::MissingSummary { .. } => "missing_summary",
+            Self::NotAgentAuthored => "not_agent_authored",
+            Self::VersionNotIncreasing { .. } => "version_not_increasing",
+            Self::UnreadableMarkdown => "unreadable_markdown",
+            Self::NoToolsUsed => "no_tools_used",
+            Self::DuplicateProposal { .. } => "duplicate_proposal",
+        }
+    }
 }
 
 /// A skill the agent proposes to learn, before anything is written.
@@ -117,6 +144,15 @@ impl SkillProposal {
     #[must_use]
     pub fn is_agent_authored(&self) -> bool {
         self.author == LEARNED_AUTHOR
+    }
+
+    /// Where this proposal came from, in the shape a stored skill reports.
+    #[must_use]
+    pub fn provenance(&self) -> Provenance {
+        Provenance {
+            run_id: self.run_id.clone(),
+            derived_by: self.author.clone(),
+        }
     }
 }
 
@@ -186,6 +222,11 @@ pub fn derive_proposal(
         if step.summary.trim().is_empty() {
             return Err(LearnError::MissingSummary { order: step.order });
         }
+    }
+    // A run that never called a tool is a conversation, not a procedure: there
+    // is nothing a later session could reuse.
+    if trace.steps.iter().all(|step| step.tool.trim().is_empty()) {
+        return Err(LearnError::NoToolsUsed);
     }
     let skill_id = match existing {
         Some(skill) => skill.skill_id.clone(),
