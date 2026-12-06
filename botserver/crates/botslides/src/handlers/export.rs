@@ -39,9 +39,11 @@ pub async fn handle_export_presentation<D: DriveOps>(
         ));
     }
 
-    // #2041 — tells the client whether the PPTX was written back into the
-    // preserved original package or regenerated for a structural edit.
+    // #2041/#3270 — tells the client whether the PPTX was written back into
+    // the preserved original package or regenerated for a structural edit, and
+    // why when it was regenerated.
     let mut fidelity: Option<&'static str> = None;
+    let mut fidelity_reason: Option<&'static str> = None;
     let (content_type, body): (&'static str, axum::body::Body) = match req.format.as_str() {
         "html" => (
             "text/html",
@@ -84,6 +86,7 @@ pub async fn handle_export_presentation<D: DriveOps>(
                         )
                     })?;
             fidelity = Some(exported.fidelity);
+            fidelity_reason = exported.reason;
             (
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                 axum::body::Body::from(exported.bytes),
@@ -140,6 +143,12 @@ pub async fn handle_export_presentation<D: DriveOps>(
         headers.insert(
             "x-gb-pptx-fidelity",
             axum::http::HeaderValue::from_static(fidelity),
+        );
+        // The same vocabulary the sheet export uses: a machine reason, `none`
+        // when the package was preserved (#3270).
+        headers.insert(
+            "x-gb-pptx-fidelity-reason",
+            axum::http::HeaderValue::from_static(fidelity_reason.unwrap_or("none")),
         );
     }
     Ok((headers, body))

@@ -1,0 +1,51 @@
+# =============================================================================
+# General Bots — de — Ergebnis von Speichern/Export in der Office-Suite (#3270)
+# Platzhalter ({path}, {count}, {reason}, {code}, {fidelity}) bleiben erhalten.
+# =============================================================================
+
+office-save-title-saved = Gespeichert
+office-save-title-degraded = Mit einer Warnung gespeichert
+office-save-title-failed = Speichern fehlgeschlagen
+office-save-title-exported = Exportiert
+office-save-title-export-degraded = Mit einer Warnung exportiert
+
+office-save-target-in-place = In der Datei selbst gespeichert: {path}
+office-save-target-copy = Als Kopie gespeichert: {path} (die geöffnete Datei bleibt unverändert)
+office-save-target-model-only = Nur in General Bots gespeichert — für dieses Element gibt es keine Drive-Datei zu aktualisieren.
+office-save-target-unknown = Der Server hat nicht angegeben, welche Datei geschrieben wurde.
+office-save-export-file = Datei: {path}
+
+office-save-fidelity-preserved = Treue: erhalten — das Originalpaket blieb bestehen
+office-save-fidelity-regenerated = Treue: neu erzeugt — aus dem Editor-Modell neu aufgebaut
+office-save-fidelity-regenerated-theme = Treue: neu erzeugt — neu aufgebaut, Originaldesign beibehalten
+office-save-fidelity-in-place = Treue: in der Datei — die geöffnete Datei wurde geändert
+office-save-fidelity-html = Treue: HTML-Kopie — kein Office-Paket
+office-save-fidelity-model-only = Treue: nur das Editor-Modell
+office-save-fidelity-not-written = Treue: nicht in Drive geschrieben
+office-save-fidelity-unknown = Treue: {fidelity}
+
+office-save-reason = Grund: {reason}
+office-save-reason-structural-change = die Folienstruktur hat sich geändert
+office-save-reason-text-patch-failed = das Originalpaket konnte nicht geändert werden
+office-save-reason-source-unreadable = das Originalpaket konnte nicht gelesen werden
+office-save-reason-no-source-package = es wurde kein Originalpaket aufbewahrt
+office-save-reason-write-failed = die Drive-Datei konnte nicht geschrieben werden
+office-save-reason-export-failed = der Export konnte nicht erzeugt werden
+office-save-reason-bucket-not-writable = der Quell-Bucket ist nicht beschreibbar
+office-save-reason-no-snapshot = es wurde keine Quellarbeitsmappe aufbewahrt
+office-save-reason-non-ooxml-source = die Quelldatei ist kein OOXML-Paket
+
+office-save-cells-preserved = Byte-identisch erhaltene Zellen: {count}
+office-save-cells-reemitted = Neu ausgegebene Zellen: {count}
+
+office-save-warning-degraded = Einige Formatierungen der Quelle können verloren gehen.
+office-save-warning-not-written = Der Editor-Inhalt wurde gespeichert, aber die Drive-Datei nicht aktualisiert.
+office-save-warning-html-only = Die geöffnete Office-Datei wurde nicht aktualisiert; nur die General-Bots-Kopie wurde geändert.
+office-save-warning-rich-text-flattened = Rich Text wurde zu reinem Text reduziert.
+office-save-warning-formula-structure-lost = Die gemeinsame/Matrix-Struktur der Formel ging verloren.
+office-save-warning-worksheet-not-patched = Ein Arbeitsblattteil blieb unverändert; seine Zellen können vom Editor abweichen.
+office-save-warning-unknown = Warnung: {code}
+office-save-more-warnings = und {count} weitere Warnung(en)
+
+office-save-dismiss = Speicherhinweis schließen
+office-save-no-report = Der Server hat kein Speicherergebnis gemeldet.

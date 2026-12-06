@@ -142,6 +142,11 @@ pub struct ExportedPptx {
     /// (rebuilt from the model) or `regenerated+theme` (rebuilt, but the
     /// author's theme was carried over).
     pub fidelity: &'static str,
+    /// Machine-readable cause when `fidelity` is not `preserved`:
+    /// `structural_change`, `text_patch_failed`, `source_unreadable` or
+    /// `no_source_package`. The save/export responses publish it so a client
+    /// never has to guess why the package was rebuilt (#3270).
+    pub reason: Option<&'static str>,
 }
 
 /// Export a deck as PPTX, preferring the preserved original package.
@@ -151,6 +156,7 @@ pub async fn export_presentation_pptx<D: DriveOps>(
     presentation: &Presentation,
 ) -> Result<ExportedPptx, String> {
     let original = load_presentation_pptx(drive, user_id, &presentation.id).await;
+    let mut reason: Option<&'static str> = None;
 
     if let Some(original) = original.as_deref() {
         match load_pptx_preserving(original) {
@@ -163,6 +169,7 @@ pub async fn export_presentation_pptx<D: DriveOps>(
                         return Ok(ExportedPptx {
                             bytes,
                             fidelity: "preserved",
+                            reason: None,
                         })
                     }
                     Ok(PreservedPptx::Regenerate) => {
@@ -170,12 +177,14 @@ pub async fn export_presentation_pptx<D: DriveOps>(
                             "slides export: structural change in {} — rebuilding the package",
                             presentation.id
                         );
+                        reason = Some("structural_change");
                     }
                     Err(error) => {
                         log::warn!(
                             "slides export: could not patch {} into the original package: {error}",
                             presentation.id
                         );
+                        reason = Some("text_patch_failed");
                     }
                 }
             }
@@ -184,6 +193,7 @@ pub async fn export_presentation_pptx<D: DriveOps>(
                     "slides export: preserved package for {} is unreadable: {error}",
                     presentation.id
                 );
+                reason = Some("source_unreadable");
             }
         }
     }
@@ -194,11 +204,13 @@ pub async fn export_presentation_pptx<D: DriveOps>(
             return Ok(ExportedPptx {
                 bytes: merged,
                 fidelity: "regenerated+theme",
+                reason: Some(reason.unwrap_or("no_source_package")),
             });
         }
     }
     Ok(ExportedPptx {
         bytes: regenerated,
         fidelity: "regenerated",
+        reason: Some(reason.unwrap_or("no_source_package")),
     })
 }

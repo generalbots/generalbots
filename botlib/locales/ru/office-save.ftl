@@ -1,0 +1,51 @@
+# =============================================================================
+# General Bots — ru — Результат сохранения/экспорта в офисном пакете (#3270)
+# Заполнители ({path}, {count}, {reason}, {code}, {fidelity}) сохраняются.
+# =============================================================================
+
+office-save-title-saved = Сохранено
+office-save-title-degraded = Сохранено с предупреждением
+office-save-title-failed = Не удалось сохранить
+office-save-title-exported = Экспортировано
+office-save-title-export-degraded = Экспортировано с предупреждением
+
+office-save-target-in-place = Записано в сам файл: {path}
+office-save-target-copy = Записано как копия: {path} (открытый файл не изменён)
+office-save-target-model-only = Сохранено только в General Bots — у этого элемента нет файла в Drive для обновления.
+office-save-target-unknown = Сервер не сообщил, какой файл был записан.
+office-save-export-file = Файл: {path}
+
+office-save-fidelity-preserved = Точность: сохранена — исходный пакет оставлен без изменений
+office-save-fidelity-regenerated = Точность: пересоздана — пакет собран заново из модели редактора
+office-save-fidelity-regenerated-theme = Точность: пересоздана — пакет собран заново, исходная тема сохранена
+office-save-fidelity-in-place = Точность: в самом файле — открытый файл был изменён
+office-save-fidelity-html = Точность: HTML-копия — без пакета Office
+office-save-fidelity-model-only = Точность: только модель редактора
+office-save-fidelity-not-written = Точность: не записано в Drive
+office-save-fidelity-unknown = Точность: {fidelity}
+
+office-save-reason = Причина: {reason}
+office-save-reason-structural-change = изменилась структура слайдов
+office-save-reason-text-patch-failed = не удалось изменить исходный пакет
+office-save-reason-source-unreadable = не удалось прочитать исходный пакет
+office-save-reason-no-source-package = исходный пакет не был сохранён
+office-save-reason-write-failed = не удалось записать файл в Drive
+office-save-reason-export-failed = не удалось создать экспорт
+office-save-reason-bucket-not-writable = исходный бакет недоступен для записи
+office-save-reason-no-snapshot = исходная книга не была сохранена
+office-save-reason-non-ooxml-source = исходный файл не является пакетом OOXML
+
+office-save-cells-preserved = Ячеек сохранено байт-в-байт: {count}
+office-save-cells-reemitted = Ячеек записано заново: {count}
+
+office-save-warning-degraded = Часть исходного форматирования может быть потеряна.
+office-save-warning-not-written = Содержимое редактора сохранено, но файл в Drive не обновлён.
+office-save-warning-html-only = Открытый файл Office не обновлён; изменена только копия в General Bots.
+office-save-warning-rich-text-flattened = Форматированный текст был приведён к простому тексту.
+office-save-warning-formula-structure-lost = Общая/матричная структура формулы потеряна.
+office-save-warning-worksheet-not-patched = Часть листа не была изменена; её ячейки могут не совпадать с редактором.
+office-save-warning-unknown = Предупреждение: {code}
+office-save-more-warnings = и ещё {count} предупреждений
+
+office-save-dismiss = Закрыть уведомление о сохранении
+office-save-no-report = Сервер не сообщил результат сохранения.

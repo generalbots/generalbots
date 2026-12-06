@@ -65,8 +65,20 @@
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ presentation_id: id, title: String(value || "") })
+    }).then(function (response) {
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }).then(function (saved) {
+      // #3270 — renaming still rewrites the .gbslides.pptx sibling; show what
+      // was written instead of dropping the fidelity report on the floor.
+      if (window.GBOfficeSaveNotice) {
+        window.GBOfficeSaveNotice.show(saved, { app: "slides", dedupe: true });
+      }
     }).catch(function (err) {
       console.error("[gb-slides] Rename failed:", err);
+      if (window.GBOfficeSaveNotice) {
+        window.GBOfficeSaveNotice.show({ success: false, message: err && err.message ? err.message : null }, { app: "slides" });
+      }
       if (window.GBToasts && window.GBToasts.show) {
         window.GBToasts.show("Slides", "Could not rename presentation", "error");
       }

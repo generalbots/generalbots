@@ -44,3 +44,7 @@ mod insert_slide_tests;
 #[cfg(test)]
 #[path = "route_contract_tests.rs"]
 mod route_contract_tests;
+
+#[cfg(test)]
+#[path = "save_report_tests.rs"]
+mod save_report_tests;

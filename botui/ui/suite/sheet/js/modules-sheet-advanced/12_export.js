@@ -81,6 +81,7 @@
 
   function exportFormat(format, ext) {
     const id = currentSheetId();
+    let exportHeaders = null;
     if (!isExportableId(id)) {
       showToast((typeof window.gbT === "function" ? window.gbT("sheet-export-no-sheet", "Save or open a sheet before exporting") : "Save or open a sheet before exporting"), false);
       return Promise.resolve();
@@ -97,6 +98,9 @@
         if (!r.ok) {
           return readErrorMessage(r).then(function (msg) { throw new Error(msg); });
         }
+        // #3270 — the export names the package fidelity and the cells it
+        // preserved; keep the headers for the visible notice.
+        exportHeaders = r.headers;
         return r.blob();
       })
       .then(function (blob) {
@@ -106,11 +110,18 @@
         const filename = slug(currentName()) + "." + ext;
         download(blob, filename);
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "export", format);
-        showToast((typeof window.gbT === "function" ? window.gbT("sheet-exported", "Exported") : "Exported") + " " + filename, true);
+        if (window.GBOfficeSaveNotice && exportHeaders) {
+          window.GBOfficeSaveNotice.fromHeaders(exportHeaders, { filename: filename, app: "sheet" });
+        } else {
+          showToast((typeof window.gbT === "function" ? window.gbT("sheet-exported", "Exported") : "Exported") + " " + filename, true);
+        }
       })
       .catch(function (err) {
         const msg = (err && err.message) ? String(err.message) : "Export failed";
         showToast(msg, false);
+        if (window.GBOfficeSaveNotice) {
+          window.GBOfficeSaveNotice.show({ success: false, message: msg }, { kind: "export", app: "sheet" });
+        }
       });
   }
 

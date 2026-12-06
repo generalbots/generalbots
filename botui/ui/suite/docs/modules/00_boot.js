@@ -232,7 +232,24 @@
     })
       .then(function (response) {
         if (!response.ok) throw new Error("http " + response.status);
-        status("All changes saved", false);
+        return response.json();
+      })
+      .then(function (saved) {
+        // #3270 — title saves go through the same write-back path; name the
+        // written file instead of a bare "saved".
+        var degraded = false;
+        if (window.GBOfficeSaveNotice) {
+          window.GBOfficeSaveNotice.show(saved, { app: "docs", dedupe: true });
+        }
+        if (window.GBOfficeOutcome) {
+          degraded = window.GBOfficeOutcome.isDegraded(window.GBOfficeOutcome.normalize(saved));
+        }
+        status(
+          degraded
+            ? docsT("office-save-title-degraded", "Saved with a warning")
+            : docsT("docs-all-changes-saved", "All changes saved"),
+          false
+        );
         markActiveDocPersisted();
         if (typeof window.docsRefreshSidebar === "function") {
           try { window.docsRefreshSidebar(); } catch (e) {

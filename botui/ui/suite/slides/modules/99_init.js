@@ -179,6 +179,19 @@ function slidesInit() {
     loadNewBlankDeck();
   }
   initCollab();
+  // #3270 — the deck title posts to /api/slides/save through htmx; show the
+  // write target and fidelity it returns instead of dropping the response.
+  if (!window.__gbSlidesSaveNoticeBound) {
+    window.__gbSlidesSaveNoticeBound = true;
+    document.addEventListener('htmx:afterRequest', function (event) {
+      var detail = event.detail || {};
+      var elt = detail.elt;
+      if (!elt || elt.id !== 'presTitle') return;
+      if (window.GBOfficeSaveNotice) {
+        window.GBOfficeSaveNotice.fromXhr(detail.xhr, { app: 'slides' });
+      }
+    });
+  }
   if (!window.__gbSlidesDeepLinkBound) {
     window.__gbSlidesDeepLinkBound = true;
     document.addEventListener('gb:deep-link', function (event) {

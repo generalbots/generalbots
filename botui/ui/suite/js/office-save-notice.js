@@ -1,0 +1,303 @@
+"use strict";
+/*
+ * #3270 — one shared save/export outcome notice for the office suite
+ * (Docs, Sheet, Slides).
+ *
+ * The backend names the object a save wrote, whether it patched the opened file
+ * or wrote a copy, and the fidelity that was achieved. This module renders that
+ * response in a dismissible status region (`role="status"`,
+ * `aria-live="polite"`) so a degraded save is never silent and a failed write
+ * is never shown as a success.
+ *
+ * Every user-facing string goes through `gbT()` with a key in
+ * `botlib/locales/<locale>/office-save.ftl`; colours and spacing come from the
+ * identity tokens in `botui/ui/suite/identity/tokens.css`.
+ * The response shape is normalised by `office-save-outcome.js`.
+ */
+(function () {
+  var HOST_ID = "officeSaveStatus";
+  var STYLE_ID = "gb-office-save-style";
+  var MAX_LISTED_WARNINGS = 4;
+  var styleInjected = false;
+
+  function outcome() {
+    return window.GBOfficeOutcome;
+  }
+
+  function t(key, fallback, params) {
+    var text = fallback || key;
+    if (typeof window.gbT === "function") {
+      text = window.gbT(key, fallback || key, params);
+    } else if (params) {
+      Object.keys(params).forEach(function (name) {
+        text = String(text).split("{" + name + "}").join(String(params[name]));
+      });
+    }
+    return String(text);
+  }
+
+  function ensureStyle() {
+    if (styleInjected) return;
+    styleInjected = true;
+    if (document.getElementById(STYLE_ID)) return;
+    var style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent =
+      ".gb-office-save{display:flex;flex-direction:column;gap:2px;padding:6px 12px;" +
+      "border-top:1px solid var(--id-line);background:var(--id-paper);color:var(--id-ink);" +
+      "font-size:var(--id-text-xs);line-height:1.45;}" +
+      ".gb-office-save[hidden]{display:none;}" +
+      ".gb-office-save.is-warn{border-left:3px solid var(--id-warn);background:var(--id-warn-soft);}" +
+      ".gb-office-save.is-error{border-left:3px solid var(--id-danger);background:var(--id-danger-soft);}" +
+      ".gb-office-save.is-ok{border-left:3px solid var(--id-success);}" +
+      ".gb-office-save-head{display:flex;align-items:center;justify-content:space-between;gap:8px;}" +
+      ".gb-office-save-head strong{font-weight:600;}" +
+      ".gb-office-save-dismiss{background:none;border:0;color:var(--id-muted);cursor:pointer;" +
+      "font-size:var(--id-text-sm);line-height:1;padding:2px 6px;border-radius:var(--id-radius-sm);}" +
+      ".gb-office-save-dismiss:hover{color:var(--id-ink);}" +
+      ".gb-office-save-line{color:var(--id-muted);}" +
+      ".gb-office-save-line.is-warn{color:var(--id-warn-text);}" +
+      ".gb-office-save-line.is-error{color:var(--id-danger-text);}";
+    var parent = document.head || document.body;
+    if (parent) parent.appendChild(style);
+  }
+
+  function clearChildren(node) {
+    while (node.firstChild) node.removeChild(node.firstChild);
+  }
+
+  function addLine(container, text, className) {
+    if (!text) return;
+    var line = document.createElement("div");
+    line.className = "gb-office-save-line" + (className ? " " + className : "");
+    line.textContent = text;
+    container.appendChild(line);
+  }
+
+  function titleFor(state) {
+    if (!state.ok) return t("office-save-title-failed", "Save failed");
+    var degraded = outcome().isDegraded(state);
+    if (state.kind === "export") {
+      return degraded
+        ? t("office-save-title-export-degraded", "Exported with a warning")
+        : t("office-save-title-exported", "Exported");
+    }
+    return degraded
+      ? t("office-save-title-degraded", "Saved with a warning")
+      : t("office-save-title-saved", "Saved");
+  }
+
+  function targetLine(state) {
+    if (state.kind === "export") {
+      return state.filename
+        ? t("office-save-export-file", "File: {path}", { path: state.filename })
+        : null;
+    }
+    if (state.target) {
+      var path = state.target.path || state.target.bucket || "";
+      if (!path) return null;
+      return state.target.in_place
+        ? t("office-save-target-in-place", "Written in place: {path}", { path: path })
+        : t("office-save-target-copy", "Written as a copy: {path} (the opened file is unchanged)", { path: path });
+    }
+    if (state.ok && state.fidelity === "model_only") {
+      return t("office-save-target-model-only", "Saved in General Bots only — this item has no Drive file to update.");
+    }
+    if (state.ok && state.kind !== "export" && !state.message) {
+      return t("office-save-target-unknown", "The server did not report which file was written.");
+    }
+    return null;
+  }
+
+  function fidelityLine(state) {
+    if (!state.fidelity) return null;
+    var entry = outcome().FIDELITY_KEYS[state.fidelity];
+    if (!entry) {
+      return t("office-save-fidelity-unknown", "Fidelity: {fidelity}", { fidelity: state.fidelity });
+    }
+    return t(entry[0], entry[1]);
+  }
+
+  function reasonLine(state) {
+    if (!state.reason) return null;
+    var entry = outcome().REASON_KEYS[state.reason];
+    var text = entry
+      ? t(entry[0], entry[1])
+      : t("office-save-warning-unknown", "Warning: {code}", { code: state.reason });
+    return t("office-save-reason", "Why: {reason}", { reason: text });
+  }
+
+  function warningLine(state) {
+    if (!state.ok) return null;
+    if (state.fidelity === "not_written") {
+      return t("office-save-warning-not-written", "The editor content was saved, but the Drive file was not updated.");
+    }
+    if (state.fidelity === "html" && state.target && state.target.in_place === false) {
+      return t("office-save-warning-html-only", "The opened Office file was not updated; only the General Bots copy changed.");
+    }
+    if (outcome().isDegraded(state)) {
+      return t("office-save-warning-degraded", "Some formatting from the source may be lost.");
+    }
+    return null;
+  }
+
+  function render(host, state, opts) {
+    if (!host) return null;
+    var options = opts || {};
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-live", "polite");
+    host.setAttribute("aria-atomic", "true");
+    host.className = "gb-office-save " + (!state.ok ? "is-error" : outcome().isDegraded(state) ? "is-warn" : "is-ok");
+
+    var signature = [
+      state.kind,
+      state.ok,
+      state.fidelity,
+      state.reason,
+      state.target ? state.target.path : "",
+      state.target && state.target.in_place,
+      state.preserved,
+      state.reemitted,
+      state.warningCount,
+      state.message,
+      state.filename
+    ].join("|");
+    if (options.dedupe && host.getAttribute("data-gb-office-signature") === signature) {
+      return state;
+    }
+    host.setAttribute("data-gb-office-signature", signature);
+
+    ensureStyle();
+    clearChildren(host);
+
+    var head = document.createElement("div");
+    head.className = "gb-office-save-head";
+    var title = document.createElement("strong");
+    title.textContent = titleFor(state);
+    head.appendChild(title);
+
+    var dismiss = document.createElement("button");
+    dismiss.setAttribute("type", "button");
+    dismiss.className = "gb-office-save-dismiss";
+    var dismissLabel = t("office-save-dismiss", "Dismiss save notice");
+    dismiss.setAttribute("aria-label", dismissLabel);
+    dismiss.setAttribute("title", dismissLabel);
+    dismiss.textContent = "×";
+    dismiss.addEventListener("click", function () {
+      host.hidden = true;
+      clearChildren(host);
+      host.removeAttribute("data-gb-office-signature");
+    });
+    head.appendChild(dismiss);
+    host.appendChild(head);
+
+    var body = document.createElement("div");
+    body.className = "gb-office-save-body";
+    host.appendChild(body);
+
+    if (!state.ok) {
+      addLine(body, state.message || t("office-save-no-report", "The server did not report a save outcome."), "is-error");
+      addLine(body, reasonLine(state), "is-error");
+      host.hidden = false;
+      return state;
+    }
+
+    addLine(body, targetLine(state), null);
+    addLine(body, fidelityLine(state), null);
+    addLine(body, reasonLine(state), outcome().isDegraded(state) ? "is-warn" : null);
+
+    if (state.preserved !== null) {
+      addLine(body, t("office-save-cells-preserved", "Cells kept byte-identical: {count}", { count: state.preserved }), null);
+    }
+    if (state.reemitted !== null) {
+      addLine(body, t("office-save-cells-reemitted", "Cells re-emitted: {count}", { count: state.reemitted }), null);
+    }
+
+    var remaining = state.warningCount - Math.min(state.warnings.length, MAX_LISTED_WARNINGS);
+    state.warnings.slice(0, MAX_LISTED_WARNINGS).forEach(function (code) {
+      var entry = outcome().WARNING_KEYS[code];
+      addLine(
+        body,
+        entry ? t(entry[0], entry[1]) : t("office-save-warning-unknown", "Warning: {code}", { code: code }),
+        "is-warn"
+      );
+    });
+    if (remaining > 0) {
+      addLine(body, t("office-save-more-warnings", "and {count} more warning(s)", { count: remaining }), "is-warn");
+    }
+
+    addLine(body, warningLine(state), "is-warn");
+    if (state.message) addLine(body, state.message, null);
+
+    host.hidden = false;
+    return state;
+  }
+
+  function resolveHost(opts) {
+    var options = opts || {};
+    var host = document.getElementById(options.hostId || HOST_ID);
+    if (host) return host;
+    host = document.createElement("div");
+    host.id = options.hostId || HOST_ID;
+    host.className = "gb-office-save";
+    host.setAttribute("role", "status");
+    host.setAttribute("aria-live", "polite");
+    host.hidden = true;
+    if (document.body) document.body.appendChild(host);
+    return host;
+  }
+
+  function show(input, opts) {
+    var options = opts || {};
+    if (!outcome()) return null;
+    var state = outcome().normalize(input, options);
+    return render(resolveHost(options), state, options);
+  }
+
+  function fromXhr(xhr, opts) {
+    var options = opts || {};
+    var body = null;
+    try {
+      body = xhr && xhr.responseText ? JSON.parse(xhr.responseText) : null;
+    } catch (error) {
+      body = null;
+    }
+    if (!body) body = {};
+    if (xhr && xhr.status >= 400) {
+      body.success = false;
+      body.message = body.error || body.message || ("HTTP " + xhr.status);
+    }
+    return show(body, options);
+  }
+
+  function fromHeaders(headers, opts) {
+    var options = opts || {};
+    var get = function (name) {
+      if (!headers) return null;
+      if (typeof headers.get === "function") return headers.get(name);
+      return headers[name] || null;
+    };
+    var warnings = get("x-gb-passthrough-warning-codes");
+    var body = {
+      success: true,
+      fidelity:
+        get("x-gb-pptx-fidelity") || get("x-gb-xlsx-fidelity") || get("x-gb-docx-fidelity") || null,
+      reason: get("x-gb-pptx-fidelity-reason") || get("x-gb-xlsx-fidelity-reason") || null,
+      cells_preserved: get("x-gb-cells-preserved"),
+      cells_reemitted: get("x-gb-cells-reemitted"),
+      passthrough_warning_count: get("x-gb-passthrough-warnings"),
+      warnings: warnings ? String(warnings).split(",") : [],
+      message: null
+    };
+    if (body.reason === "none") body.reason = null;
+    return show(body, Object.assign({ kind: "export" }, options));
+  }
+
+  window.GBOfficeSaveNotice = {
+    HOST_ID: HOST_ID,
+    show: show,
+    fromXhr: fromXhr,
+    fromHeaders: fromHeaders,
+    render: render
+  };
+})();

@@ -2,7 +2,9 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 mod requests;
+mod save_report;
 pub use requests::*;
+pub use save_report::*;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CollaborationCursor {

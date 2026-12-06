@@ -57,8 +57,22 @@ function scheduleSave(id, content) {
         if (!r.ok) throw new Error("http " + r.status);
         return r.json();
       })
-      .then(function () {
-        setSaveStatus("All changes saved", false);
+      .then(function (saved) {
+        // #3270 — the response names the file that was written and its
+        // fidelity; a degraded save must never look like a green check.
+        var degraded = false;
+        if (window.GBOfficeSaveNotice) {
+          window.GBOfficeSaveNotice.show(saved, { app: "docs", dedupe: true });
+        }
+        if (window.GBOfficeOutcome) {
+          degraded = window.GBOfficeOutcome.isDegraded(window.GBOfficeOutcome.normalize(saved));
+        }
+        setSaveStatus(
+          degraded
+            ? docsT("office-save-title-degraded", "Saved with a warning")
+            : docsT("docs-all-changes-saved", "All changes saved"),
+          false
+        );
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("docs", "save");
         if (window.GBOfflineDraft) window.GBOfflineDraft.clear(docDraftKey(docId));
         if (window.GBCollabActivity) {

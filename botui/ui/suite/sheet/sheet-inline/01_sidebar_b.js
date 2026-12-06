@@ -23,6 +23,12 @@ function saveSheet(arg) {
             return j;
         });
     }).then(function(j) {
+        // #3270 — the save response names the file written and the fidelity
+        // achieved. Show that instead of a bare "✓ Sheet saved" toast.
+        if (window.GBOfficeSaveNotice) {
+          window.GBOfficeSaveNotice.show(j || {}, { app: "sheet", dedupe: true });
+        }
+        if (j && j.success === false) return;
         if (j && j.id) {
             if (ctx.inst) {
                 ctx.inst.sheetId = j.id;
@@ -32,12 +38,13 @@ function saveSheet(arg) {
             if (window.__LOADED_SHEET) window.__LOADED_SHEET.id = j.id;
         }
         if (typeof window.gbPerfSignal === "function") window.gbPerfSignal("sheet", "save");
-        var notif = document.createElement('div');
-        notif.style.cssText = 'position:fixed;bottom:20px;right:20px;background:var(--id-success);color:white;padding:10px 20px;border-radius: var(--id-radius-sm);font-size: var(--id-text-xs);z-index:var(--z-system);box-shadow:0 4px 12px color-mix(in srgb, var(--id-ink) 30%, transparent);';
-        notif.textContent = (typeof window.gbT === "function" ? window.gbT("sheet-saved", "✓ Sheet saved") : "✓ Sheet saved");
-        document.body.appendChild(notif);
-        setTimeout(function() { notif.remove(); }, 2000);
     }).catch(function(err) {
+        if (window.GBOfficeSaveNotice) {
+          window.GBOfficeSaveNotice.show(
+            { success: false, message: (err && err.message) ? err.message : null },
+            { app: "sheet" }
+          );
+        }
         sheetNotify('Save failed: ' + (err && err.message ? err.message : 'unknown error'), true);
     });
 }

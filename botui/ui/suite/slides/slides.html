@@ -196,6 +196,7 @@
         <div class="slides-content" id="slides-content" style="flex:1;display:flex;flex-direction:column;background:var(--id-ink);overflow:auto;min-height:0;">
         </div>
     </div>
+    <div class="gb-office-save" id="officeSaveStatus" role="status" aria-live="polite" aria-atomic="true" hidden></div>
     <div class="modal-host" id="slides-modal-container"></div>
 </div>
 <script src="/suite/slides/modules/99_mobile.js"></script>
@@ -218,6 +219,8 @@
 <script src="/suite/js/collab-conflict.js"></script>
 <script src="/suite/js/collab-share.js"></script>
 <script src="/suite/js/auth-guard.js"></script>
+<script src="/suite/js/office-save-outcome.js"></script> <!-- #3270: normalises save/export responses -->
+<script src="/suite/js/office-save-notice.js"></script> <!-- #3270: save target + fidelity notice -->
 <script src="/suite/docs/docs-sanitize.js"></script> <!-- #GHSA-pg7j: allowlist for restored deck HTML -->
 <script src="/suite/slides/modules/00_identity.js"></script>
 <script src="/suite/slides/modules/01_state.js"></script>

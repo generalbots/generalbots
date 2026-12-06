@@ -234,6 +234,7 @@ window.GBSlidesExport = function (event) {
     return false;
   }
 
+  var exportHeaders = null;
   fetch("/api/slides/export", {
     method: "POST",
     headers: headers,
@@ -241,6 +242,9 @@ window.GBSlidesExport = function (event) {
   })
     .then(function (response) {
       if (!response.ok) throw new Error("HTTP " + response.status);
+      // #3270 — the PPTX export reports whether the package was preserved or
+      // rebuilt (and why) in headers; show it once the file is handed over.
+      exportHeaders = response.headers;
       return response.blob();
     })
     .then(function (blob) {
@@ -251,9 +255,21 @@ window.GBSlidesExport = function (event) {
       link.click();
       link.remove();
       setTimeout(function () { URL.revokeObjectURL(link.href); }, 4000);
+      if (window.GBOfficeSaveNotice && exportHeaders) {
+        window.GBOfficeSaveNotice.fromHeaders(exportHeaders, {
+          filename: "presentation." + format,
+          app: "slides"
+        });
+      }
       closeExportModal();
     })
     .catch(function (error) {
+      if (window.GBOfficeSaveNotice) {
+        window.GBOfficeSaveNotice.show(
+          { success: false, message: error.message },
+          { kind: "export", app: "slides" }
+        );
+      }
       if (window.GBToasts && GBToasts.show) GBToasts.show("Export", error.message, "error");
     });
   return false;

@@ -1,0 +1,52 @@
+# =============================================================================
+# General Bots — en — Office save/export outcome (#3270)
+# English is the source of truth: every key must be mirrored in all locales.
+# Placeholders ({path}, {count}, {reason}, {code}, {fidelity}) are preserved.
+# =============================================================================
+
+office-save-title-saved = Saved
+office-save-title-degraded = Saved with a warning
+office-save-title-failed = Save failed
+office-save-title-exported = Exported
+office-save-title-export-degraded = Exported with a warning
+
+office-save-target-in-place = Written in place: {path}
+office-save-target-copy = Written as a copy: {path} (the opened file is unchanged)
+office-save-target-model-only = Saved in General Bots only — this item has no Drive file to update.
+office-save-target-unknown = The server did not report which file was written.
+office-save-export-file = File: {path}
+
+office-save-fidelity-preserved = Fidelity: preserved — the original package was kept
+office-save-fidelity-regenerated = Fidelity: regenerated — rebuilt from the editor model
+office-save-fidelity-regenerated-theme = Fidelity: regenerated — rebuilt, original theme kept
+office-save-fidelity-in-place = Fidelity: in place — the opened file was patched
+office-save-fidelity-html = Fidelity: HTML copy — no Office package
+office-save-fidelity-model-only = Fidelity: editor model only
+office-save-fidelity-not-written = Fidelity: not written to Drive
+office-save-fidelity-unknown = Fidelity: {fidelity}
+
+office-save-reason = Why: {reason}
+office-save-reason-structural-change = the slide structure changed
+office-save-reason-text-patch-failed = the original package could not be patched
+office-save-reason-source-unreadable = the original package could not be read
+office-save-reason-no-source-package = no original package was retained
+office-save-reason-write-failed = the Drive file could not be written
+office-save-reason-export-failed = the export could not be produced
+office-save-reason-bucket-not-writable = the source bucket is not writable
+office-save-reason-no-snapshot = no source workbook was retained
+office-save-reason-non-ooxml-source = the source file is not an OOXML package
+
+office-save-cells-preserved = Cells kept byte-identical: {count}
+office-save-cells-reemitted = Cells re-emitted: {count}
+
+office-save-warning-degraded = Some formatting from the source may be lost.
+office-save-warning-not-written = The editor content was saved, but the Drive file was not updated.
+office-save-warning-html-only = The opened Office file was not updated; only the General Bots copy changed.
+office-save-warning-rich-text-flattened = Rich text was flattened to plain text.
+office-save-warning-formula-structure-lost = The formula's shared/array structure was lost.
+office-save-warning-worksheet-not-patched = A worksheet part was left untouched; its cells may not match the editor.
+office-save-warning-unknown = Warning: {code}
+office-save-more-warnings = and {count} more warning(s)
+
+office-save-dismiss = Dismiss save notice
+office-save-no-report = The server did not report a save outcome.

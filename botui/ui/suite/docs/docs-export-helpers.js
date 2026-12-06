@@ -142,6 +142,7 @@ function GBDocsExport(format, id, opts) {
     var fetchOptions = { headers: headers };
     if (options.signal) fetchOptions.signal = options.signal;
     if (typeof options.onStart === "function") options.onStart();
+    var exportFidelity = null;
     fetch("/api/docs/export/" + encodeURIComponent(format) + "?id=" + encodeURIComponent(id), fetchOptions)
         .then(function (response) {
             if (response.status === 401 || response.status === 403) {
@@ -150,13 +151,25 @@ function GBDocsExport(format, id, opts) {
                 throw denial;
             }
             if (!response.ok) throw new Error("HTTP " + response.status);
+            // #3270 — the DOCX export says whether the stored package was
+            // patched or rebuilt; carry that into the visible notice.
+            if (response.headers && typeof response.headers.get === "function") {
+                exportFidelity = response.headers.get("x-gb-docx-fidelity");
+            }
             return response.blob();
         })
         .then(function (blob) {
             var title = (document.getElementById("docTitle") && document.getElementById("docTitle").value) ||
                 "document";
             var slug = title.replace(/[^\w\-]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "document";
-            gbDocsSaveBlob(blob, slug + "." + format);
+            var filename = slug + "." + format;
+            gbDocsSaveBlob(blob, filename);
+            if (window.GBOfficeSaveNotice) {
+                window.GBOfficeSaveNotice.fromHeaders(
+                    exportFidelity ? { "x-gb-docx-fidelity": exportFidelity } : {},
+                    { filename: filename, app: "docs" }
+                );
+            }
             settle("success");
         })
         .catch(function (error) {

@@ -271,7 +271,9 @@
   }
 
   function desktopEdition() {
-    return !!(window.__TAURI_INTERNALS__ || window.GBTAURI);
+    // GBTAURI is a wrapper that exists in the browser too; only the Tauri
+    // runtime injected by the desktop app proves the VM is actually present.
+    return !!window.__TAURI_INTERNALS__;
   }
 
   window.GBSettingsModelExt = {

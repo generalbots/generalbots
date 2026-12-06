@@ -265,6 +265,8 @@
         </div>
     </div>
 
+    <div class="gb-office-save" id="officeSaveStatus" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+
     <div class="docs-status-bar" style="display:flex;justify-content:space-between;padding:6px 16px;background:var(--id-paper);border-top:1px solid var(--id-line);color:var(--id-muted);font-size:var(--text-2xs);">
         <span style="display:flex;align-items:center;gap:12px;">
             <span class="save-status" id="saveStatus" role="status" aria-live="polite" style="color:var(--id-muted);" data-i18n="docs-all-changes-saved">All changes saved</span>
@@ -297,6 +299,8 @@
 <script src="/suite/js/auth-guard.js"></script>
 <script src="/suite/docs/docs-sanitize.js"></script> <!-- #2840: shared HTML sanitizer for document bodies -->
 <script src="/suite/docs/docs-view-html.js"></script> <!-- #GHSA-pg7j: decode + allowlist server view fragments -->
+<script src="/suite/js/office-save-outcome.js"></script> <!-- #3270: normalises save/export responses -->
+<script src="/suite/js/office-save-notice.js"></script> <!-- #3270: names the written file and its fidelity -->
 <script src="/suite/docs/modules/00a_i18n.js"></script>
 <script src="/suite/docs/modules/01_state.js"></script>
 <script src="/suite/docs/modules/02_save.js"></script>

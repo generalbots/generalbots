@@ -70,9 +70,19 @@ function openSlidesVersions() {
                 body: JSON.stringify({ id: sid, name: deck.name, slides: deck.slides, theme: deck.theme })
             }).then(function (r) {
                 if (!r.ok) throw new Error("HTTP " + r.status);
+                return r.json();
+            }).then(function (saved) {
+                // #3270 — a restored deck rewrites the .gbslides.pptx sibling;
+                // surface the write target and the fidelity it achieved.
+                if (window.GBOfficeSaveNotice) {
+                    window.GBOfficeSaveNotice.show(saved, { app: "slides", dedupe: true });
+                }
                 if (window.loadDeckById) window.loadDeckById(sid);
             }).catch(function (e) {
                 applyHtml(content);
+                if (window.GBOfficeSaveNotice) {
+                    window.GBOfficeSaveNotice.show({ success: false, message: e.message }, { app: "slides" });
+                }
                 if (window.gbToast) window.gbToast("Restore could not be saved: " + e.message);
             });
         }
