@@ -189,6 +189,20 @@ pub fn save_back_message(target: Option<&SaveBackTarget>) -> String {
     }
 }
 
+/// Save-response message for any save path: the written file (when there is
+/// one) plus, for a preserved package, how many cells were kept byte-identical
+/// and how many were re-emitted (#3265). `None` leaves the file message alone.
+pub fn save_message(
+    target: Option<&SaveBackTarget>,
+    report: Option<&botsheet_core::types::PassthroughReport>,
+) -> String {
+    let mut message = save_back_message(target);
+    if let Some(report) = report {
+        message.push_str(&report.message_suffix());
+    }
+    message
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

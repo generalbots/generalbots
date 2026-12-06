@@ -13,6 +13,8 @@ mod xlsx_cell_patch;
 pub mod xlsx_comments;
 #[cfg(test)]
 mod xlsx_dirty_patch_tests;
+#[cfg(test)]
+mod xlsx_dirty_rich_tests;
 pub mod xlsx_external_links;
 pub mod xlsx_layout;
 pub mod xlsx_layout_patch;
@@ -41,7 +43,7 @@ pub mod xlsx_write_charts;
 pub use import::*;
 pub use xlsx_read::load_xlsx_from_bytes;
 pub use xlsx_source::{
-    plan_for, produce_xlsx, retains_snapshot, save_back_message, save_back_target,
+    plan_for, produce_xlsx, retains_snapshot, save_back_message, save_back_target, save_message,
     RegenerateReason, SaveBackTarget, XlsxPlan,
 };
 pub use xlsx_write::{

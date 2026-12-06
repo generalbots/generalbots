@@ -48,7 +48,8 @@ impl SheetSession {
     }
 
     pub fn touch(&self) {
-        self.last_access.store(Utc::now().timestamp(), Ordering::Relaxed);
+        self.last_access
+            .store(Utc::now().timestamp(), Ordering::Relaxed);
     }
 
     /// Reserves the next sheet-wide version number. A write that is later
@@ -153,25 +154,30 @@ impl SheetSession {
     }
 
     /// Writes the current state to Drive; runs the xlsx save-back hook too.
-    pub async fn persist_now(&self, state: &SheetState) -> Result<(), String> {
+    /// Returns what the passthrough did with the modelled cells (#3265) so the
+    /// plain save response can name the counters.
+    pub async fn persist_now(
+        &self,
+        state: &SheetState,
+    ) -> Result<crate::types::SheetSaveOutcome, String> {
         // A deleted workbook must stay deleted: a debounced save scheduled
         // before the delete used to recreate `.json` + sidecar seconds later,
         // which is why `delete` reported success while the sheet still loaded
         // (#3052).
         if self.deleted.load(Ordering::SeqCst) {
             log::debug!("sheet session persist skipped: workbook deleted");
-            return Ok(());
+            return Ok(crate::types::SheetSaveOutcome::default());
         }
         let (owner, snapshot) = {
             let sheet = self.sheet.read().await;
             (sheet.owner_id.clone(), sheet.clone())
         };
-        save_sheet_to_drive(state, &owner, &snapshot).await?;
+        let outcome = save_sheet_to_drive(state, &owner, &snapshot).await?;
         // The durable oplog ships with the workbook so a restart resumes the
         // same version counter and a reconnecting client still finds its ops
         // (#3208).
         self.persist_oplog(state, &owner, &snapshot.id).await;
-        Ok(())
+        Ok(outcome)
     }
 
     /// Returns the ops recorded since `since_seq` (exclusive). A client that
@@ -398,7 +404,9 @@ impl SessionStore {
                 .filter(|key| key_targets_sheet(key.as_str(), sheet_id))
                 .cloned()
                 .collect();
-            keys.into_iter().filter_map(|key| map.remove(&key)).collect()
+            keys.into_iter()
+                .filter_map(|key| map.remove(&key))
+                .collect()
         };
         for session in removed {
             session.deleted.store(true, Ordering::SeqCst);

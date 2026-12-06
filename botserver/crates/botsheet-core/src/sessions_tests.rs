@@ -106,7 +106,8 @@ async fn a_cached_session_is_never_handed_to_another_user() {
 }
 
 #[tokio::test]
-async fn closing_a_sheet_drops_its_live_session() {    let state = state();
+async fn closing_a_sheet_drops_its_live_session() {
+    let state = state();
     save_sheet_to_drive(&state, "u-alice", &sheet("u-alice"))
         .await
         .expect("sheet persisted");
@@ -156,8 +157,14 @@ async fn the_version_cursor_survives_a_restart() {
         "cell_update",
         serde_json::json!({ "row": 0, "col": 1, "value": "b", "worksheet_index": 0 }),
     );
-    assert_eq!((first, second), (1, 2), "seq starts at one and moves forward");
-    live.persist_now(&state).await.expect("persisted with its oplog");
+    assert_eq!(
+        (first, second),
+        (1, 2),
+        "seq starts at one and moves forward"
+    );
+    live.persist_now(&state)
+        .await
+        .expect("persisted with its oplog");
 
     // Simulate a restart: the live session is gone, the workbook and its oplog
     // mirror stay in Drive.

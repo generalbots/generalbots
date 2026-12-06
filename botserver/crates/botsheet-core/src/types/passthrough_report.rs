@@ -143,6 +143,20 @@ impl PassthroughReport {
         }
         codes.join(",")
     }
+
+    /// The ` — cells preserved=N re-emitted=M warnings=W (codes)` suffix a save
+    /// response appends to its message, so every save path names the same
+    /// counters (#3265).
+    #[must_use]
+    pub fn message_suffix(&self) -> String {
+        let mut suffix = format!(" — {}", self.summary());
+        if self.is_degraded() {
+            suffix.push_str(" (");
+            suffix.push_str(&self.warning_codes());
+            suffix.push(')');
+        }
+        suffix
+    }
 }
 
 /// What `save_sheet_to_drive` did besides persisting the JSON working copy.

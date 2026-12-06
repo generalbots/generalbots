@@ -1,0 +1,183 @@
+//! Inline rich-text passthrough tests (#3265 follow-up).
+//!
+//! openpyxl writes `CellRichText` as `t="inlineStr"` with `<r><rPr>…<t>` runs.
+//! umya's cell reader keeps only the LAST run's `<t>`, so the imported model text
+//! is one run, not the concatenation. The comparator must accept that (the runs
+//! are not modelled for inline strings) and preserve the source bytes instead of
+//! re-emitting a flattened cell — while a real text edit still warns.
+
+use botsheet_core::engine::value::CellValue;
+use botsheet_core::types::{PassthroughReport, PassthroughWarningCode};
+use std::io::{Cursor, Read, Write};
+
+const CONTENT_TYPES: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">"#,
+    r#"<Default Extension="xml" ContentType="application/xml"/>"#,
+    r#"<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>"#,
+    r#"<Override PartName="/xl/workbook.xml" "#,
+    r#"ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>"#,
+    r#"<Override PartName="/xl/worksheets/sheet1.xml" "#,
+    r#"ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
+    r#"<Override PartName="/xl/styles.xml" "#,
+    r#"ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>"#,
+    r#"</Types>"#
+);
+
+const PACKAGE_RELS: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
+    r#"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>"#,
+    r#"</Relationships>"#
+);
+
+const WORKBOOK: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" "#,
+    r#"xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">"#,
+    r#"<sheets><sheet name="Report" sheetId="1" r:id="rId1"/></sheets></workbook>"#
+);
+
+const WORKBOOK_RELS: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
+    r#"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>"#,
+    r#"<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
+    r#"</Relationships>"#
+);
+
+/// Exactly the shape openpyxl 3.1 writes for a bold + italic `CellRichText`
+/// cell (inline string with runs), a numeric cell and a merged range.
+const SHEET: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+    r#"<dimension ref="A1:B2"/>"#,
+    r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is>"#,
+    r#"<r><rPr><b val="1"/></rPr><t>Bold</t></r>"#,
+    r#"<r><rPr><i val="1"/></rPr><t>Italic</t></r>"#,
+    r#"</is></c></row>"#,
+    r#"<row r="2"><c r="B2" t="n"><v>7</v></c></row></sheetData>"#,
+    r#"<mergeCells count="1"><mergeCell ref="A1:B1"/></mergeCells>"#,
+    r#"</worksheet>"#
+);
+
+fn rich_text_package() -> Vec<u8> {
+    let mut buffer = Cursor::new(Vec::new());
+    {
+        let mut writer = zip::ZipWriter::new(&mut buffer);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        let entries: [(&str, &[u8]); 7] = [
+            ("[Content_Types].xml", CONTENT_TYPES.as_bytes()),
+            ("_rels/.rels", PACKAGE_RELS.as_bytes()),
+            ("xl/workbook.xml", WORKBOOK.as_bytes()),
+            ("xl/_rels/workbook.xml.rels", WORKBOOK_RELS.as_bytes()),
+            ("xl/worksheets/sheet1.xml", SHEET.as_bytes()),
+            ("xl/styles.xml", br#"<styleSheet/>"#),
+            ("docProps/app.xml", br#"<Properties/>"#),
+        ];
+        for (name, data) in entries {
+            writer.start_file(name, options).expect("entry");
+            writer.write_all(data).expect("write");
+        }
+        writer.finish().expect("finish");
+    }
+    buffer.into_inner()
+}
+
+fn part(bytes: &[u8], name: &str) -> Vec<u8> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut file = archive.by_name(name).expect("part");
+    let mut content = Vec::new();
+    file.read_to_end(&mut content).expect("read");
+    content
+}
+
+/// (a) An untouched imported inline rich-text cell is preserved byte-identically:
+/// umya keeps only the last run's text, yet the cell must not be re-emitted or
+/// warned about.
+#[test]
+fn untouched_inline_rich_text_survives_the_import_round_trip() {
+    let package = rich_text_package();
+    let sheet =
+        crate::storage::import_spreadsheet_bytes(&package, "rich.xlsx", "owner").expect("import");
+    assert_eq!(sheet.worksheets.len(), 1, "the workbook still opens");
+    assert!(
+        sheet.worksheets[0].data.contains_key("0,0"),
+        "the rich-text cell reached the model"
+    );
+
+    let produced = crate::storage::produce_xlsx(&sheet).expect("save");
+    assert_eq!(produced.plan, crate::storage::XlsxPlan::Preserve);
+    let saved_sheet = part(&produced.bytes, "xl/worksheets/sheet1.xml");
+    assert_eq!(
+        String::from_utf8_lossy(&saved_sheet),
+        SHEET,
+        "the worksheet (runs and merged range included) must stay byte-identical"
+    );
+    assert_eq!(produced.report.cells_reemitted, 0, "nothing was re-emitted");
+    assert_eq!(
+        produced.report.cells_preserved, 2,
+        "both cells are verbatim"
+    );
+    assert!(
+        !produced.report.is_degraded(),
+        "no warning for an untouched rich-text cell: {:?}",
+        produced.report.warnings
+    );
+}
+
+/// (b) A genuine text edit still can't keep the runs; the save succeeds and
+/// names `rich_text_flattened`.
+#[test]
+fn edited_inline_rich_text_still_reports_rich_text_flattened() {
+    let package = rich_text_package();
+    let mut sheet =
+        crate::storage::import_spreadsheet_bytes(&package, "rich.xlsx", "owner").expect("import");
+    let cell = sheet.worksheets[0]
+        .data
+        .get_mut("0,0")
+        .expect("the rich-text cell");
+    cell.typed = Some(CellValue::Text("Changed".to_string()));
+    cell.value = Some("Changed".to_string());
+
+    let produced = crate::storage::produce_xlsx(&sheet).expect("the save must succeed");
+    let bytes = part(&produced.bytes, "xl/worksheets/sheet1.xml");
+    let worksheet = String::from_utf8_lossy(&bytes);
+    assert!(worksheet.contains("Changed"), "the edited text was written");
+    assert!(
+        !worksheet.contains("<rPr>"),
+        "the edited cell carries flattened text, not runs"
+    );
+    assert!(
+        produced.report.warnings.iter().any(|warning| warning.code
+            == PassthroughWarningCode::RichTextFlattened
+            && warning.reference == "A1"),
+        "{:?}",
+        produced.report.warnings
+    );
+}
+
+/// (c) The plain save response message carries the same counters as the
+/// save-back path.
+#[test]
+fn plain_save_message_carries_the_passthrough_counts() {
+    let mut report = PassthroughReport::new();
+    report.cells_preserved = 7;
+    report.cells_reemitted = 2;
+    report.warn(
+        PassthroughWarningCode::RichTextFlattened,
+        "xl/worksheets/sheet1.xml",
+        "A1",
+        "inline runs flattened",
+    );
+    assert_eq!(
+        crate::storage::save_message(None, Some(&report)),
+        "Sheet saved successfully — cells preserved=7 re-emitted=2 warnings=1 (rich_text_flattened)"
+    );
+    assert_eq!(
+        crate::storage::save_message(None, None),
+        "Sheet saved successfully",
+        "a save without a package keeps the old message"
+    );
+}

@@ -329,9 +329,10 @@ fn child_body<'a>(element: &'a str, name: &str) -> Option<&'a str> {
     None
 }
 
-/// Concatenated text of every `<t>` run inside an `<is>` body.
-fn inline_text(body: &str) -> String {
-    let mut out = String::new();
+/// Concatenated text of every `<t>` run inside an `<is>` body, escaped exactly
+/// as stored.
+fn inline_runs(body: &str) -> Vec<String> {
+    let mut runs = Vec::new();
     let mut index = 0usize;
     while let Some(offset) = body[index..].find("<t") {
         let at = index + offset;
@@ -349,10 +350,32 @@ fn inline_text(body: &str) -> String {
         let Some(close) = body[end + 1..].find("</t>") else {
             break;
         };
-        out.push_str(&body[end + 1..end + 1 + close]);
+        runs.push(body[end + 1..end + 1 + close].to_string());
         index = end + 1 + close + 4;
     }
-    out
+    runs
+}
+
+/// Concatenated text of every `<t>` run inside an `<is>` body.
+fn inline_text(body: &str) -> String {
+    inline_runs(body).concat()
+}
+
+/// True when the model's flattened text is what the source runs spell out.
+///
+/// The model cannot represent inline run formatting (only shared strings carry
+/// `rich_text` runs, #3193), so a run-formatted cell is compared on text alone.
+/// umya's inline reader keeps only the **last** `<t>` of an `<is>` cell (and
+/// trims it), so a single run's text — whitespace-normalized — is accepted too:
+/// the runs are preserved verbatim, never re-emitted from the flattened text.
+fn inline_text_matches(body: &str, text: &str) -> bool {
+    let escaped = xml_escape(text);
+    if inline_text(body) == escaped {
+        return true;
+    }
+    inline_runs(body)
+        .iter()
+        .any(|run| *run == escaped || run.trim() == escaped.trim())
 }
 
 /// True when the source `<c>` already stores exactly what the model asks for.
@@ -397,7 +420,7 @@ fn matches_source(
                     .and_then(|index| shared.text_at(index))
                     .is_some_and(|stored| stored == escaped.as_str()),
                 Some("inlineStr") => {
-                    child_body(raw, "is").is_some_and(|is| inline_text(is) == escaped)
+                    child_body(raw, "is").is_some_and(|is| inline_text_matches(is, text))
                 }
                 None => value.is_some_and(|v| v == escaped.as_str()),
                 Some(_) => false,

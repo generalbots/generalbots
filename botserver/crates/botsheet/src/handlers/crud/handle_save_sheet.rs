@@ -87,18 +87,24 @@ pub async fn handle_save_sheet(
                         sheet.name = name.to_string();
                     }
                     sheet.updated_at = Utc::now();
-                    if let Err(e) = save_sheet_to_drive(&state, &user_id, &sheet).await {
-                        return Err((
-                            StatusCode::INTERNAL_SERVER_ERROR,
-                            Json(
-                                serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None) }),
-                            ),
-                        ));
-                    }
+                    let outcome = match save_sheet_to_drive(&state, &user_id, &sheet).await {
+                        Ok(outcome) => outcome,
+                        Err(e) => {
+                            return Err((
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                Json(
+                                    serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None) }),
+                                ),
+                            ));
+                        }
+                    };
                     return Ok(Json(SaveResponse {
                         id: sheet_id.to_string(),
                         success: true,
-                        message: Some("Sheet saved".to_string()),
+                        message: Some(crate::storage::save_message(
+                            None,
+                            outcome.passthrough.as_ref(),
+                        )),
                     }));
                 }
             };
@@ -113,18 +119,26 @@ pub async fn handle_save_sheet(
                 }
                 sheet.updated_at = Utc::now();
             }
-            if let Err(e) = session.persist_now(&state).await {
-                return Err((
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(
-                        serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None)}),
-                    ),
-                ));
-            }
+            let outcome = match session.persist_now(&state).await {
+                Ok(outcome) => outcome,
+                Err(e) => {
+                    return Err((
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(
+                            serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None)}),
+                        ),
+                    ));
+                }
+            };
             return Ok(Json(SaveResponse {
                 id: sheet_id.to_string(),
                 success: true,
-                message: Some("Sheet saved".to_string()),
+                // #3265 — the plain (session flush) save names the passthrough
+                // counters exactly like the full-snapshot save does.
+                message: Some(crate::storage::save_message(
+                    None,
+                    outcome.passthrough.as_ref(),
+                )),
             }));
         }
 
@@ -134,18 +148,24 @@ pub async fn handle_save_sheet(
             .unwrap_or_else(|| "Untitled Spreadsheet".to_string());
         sheet.updated_at = Utc::now();
         let sheet_id = sheet.id.clone();
-        if let Err(e) = save_sheet_to_drive(&state, &user_id, &sheet).await {
-            return Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(
-                    serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None)}),
-                ),
-            ));
-        }
+        let outcome = match save_sheet_to_drive(&state, &user_id, &sheet).await {
+            Ok(outcome) => outcome,
+            Err(e) => {
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(
+                        serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::crud", None)}),
+                    ),
+                ));
+            }
+        };
         return Ok(Json(SaveResponse {
             id: sheet_id,
             success: true,
-            message: Some("Sheet saved".to_string()),
+            message: Some(crate::storage::save_message(
+                None,
+                outcome.passthrough.as_ref(),
+            )),
         }));
     }
 
@@ -194,18 +214,9 @@ pub async fn handle_save_sheet(
     // #2043 — name the file the save-back actually writes: the opened file
     // when it can be patched, the sibling when it cannot.
     let target = crate::storage::save_back_target(&sheet);
-    let mut message = crate::storage::save_back_message(target.as_ref());
     // #3265 — a preserved package only rewrites the cells the save changed;
     // name how many cells were kept verbatim and which parts degraded.
-    if let Some(report) = outcome.passthrough.as_ref() {
-        message.push_str(" — ");
-        message.push_str(&report.summary());
-        if report.is_degraded() {
-            message.push_str(" (");
-            message.push_str(&report.warning_codes());
-            message.push(')');
-        }
-    }
+    let message = crate::storage::save_message(target.as_ref(), outcome.passthrough.as_ref());
     Ok(Json(SaveResponse {
         id: sheet.id.clone(),
         success: true,
