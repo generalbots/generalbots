@@ -11,7 +11,9 @@ use async_trait::async_trait;
 
 use super::context::{ExistingGoals, ExistingKeyResult, ExistingObjective};
 use super::prompt::PromptContext;
-use super::provider::{LlmConfigSource, Prompt, ProviderFailure, SuggestionProvider};
+use super::provider::{
+    CompletionShape, LlmConfigSource, Prompt, ProviderFailure, SuggestionProvider,
+};
 
 /// Config source with no environment and no Vault.
 #[derive(Debug, Default)]
@@ -91,7 +93,11 @@ impl SuggestionProvider for FakeProvider {
         "fake"
     }
 
-    async fn complete(&self, _prompt: &Prompt) -> Result<String, ProviderFailure> {
+    async fn complete(
+        &self,
+        _prompt: &Prompt,
+        _shape: CompletionShape,
+    ) -> Result<String, ProviderFailure> {
         self.calls.fetch_add(1, Ordering::SeqCst);
         let answer = self.next_answer();
         if answer.is_empty() {
@@ -115,7 +121,11 @@ impl SuggestionProvider for SlowProvider {
         "fake"
     }
 
-    async fn complete(&self, _prompt: &Prompt) -> Result<String, ProviderFailure> {
+    async fn complete(
+        &self,
+        _prompt: &Prompt,
+        _shape: CompletionShape,
+    ) -> Result<String, ProviderFailure> {
         tokio::time::sleep(Duration::from_millis(200)).await;
         Ok("{}".to_string())
     }
@@ -169,5 +179,66 @@ pub fn prompt_context<'a>(
         department: Some("Customer Success"),
         intent,
         existing,
+    }
+}
+
+/// A provider whose answer depends on the requested shape, recording each
+/// shape it saw. This is how the tests pin the "retry without
+/// `response_format`" fallback.
+#[derive(Debug)]
+pub struct ShapeProvider {
+    structured: String,
+    plain: String,
+    shapes: Arc<Mutex<Vec<CompletionShape>>>,
+}
+
+impl ShapeProvider {
+    pub fn new(structured: &str, plain: &str) -> Self {
+        Self {
+            structured: structured.to_string(),
+            plain: plain.to_string(),
+            shapes: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    pub fn shapes(&self) -> Vec<CompletionShape> {
+        match self.shapes.lock() {
+            Ok(guard) => guard.clone(),
+            Err(poisoned) => poisoned.into_inner().clone(),
+        }
+    }
+
+    fn answer(&self, shape: CompletionShape) -> Result<String, ProviderFailure> {
+        let answer = match shape {
+            CompletionShape::Structured => &self.structured,
+            CompletionShape::Plain => &self.plain,
+        };
+        if answer.is_empty() {
+            return Err(ProviderFailure::EmptyBody);
+        }
+        Ok(answer.clone())
+    }
+}
+
+#[async_trait]
+impl SuggestionProvider for ShapeProvider {
+    fn model_id(&self) -> &str {
+        "shape-model"
+    }
+
+    fn provider_id(&self) -> &str {
+        "fake"
+    }
+
+    async fn complete(
+        &self,
+        _prompt: &Prompt,
+        shape: CompletionShape,
+    ) -> Result<String, ProviderFailure> {
+        match self.shapes.lock() {
+            Ok(mut guard) => guard.push(shape),
+            Err(poisoned) => poisoned.into_inner().push(shape),
+        }
+        self.answer(shape)
     }
 }

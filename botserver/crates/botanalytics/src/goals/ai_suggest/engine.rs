@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 use super::contract::{interpret, Interpreted};
 use super::errors::AiSuggestError;
 use super::prompt::{build_prompt, repair_prompt, PromptContext};
-use super::provider::{ProviderFailure, SuggestionProvider};
+use super::provider::{CompletionShape, ProviderFailure, SuggestionProvider};
 
 /// Budget of one provider call.
 pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(25);
@@ -166,37 +166,107 @@ pub(crate) struct SuggestOutcome {
     pub cached: bool,
 }
 
+/// Why one provider call produced no text, split so the engine can retry the
+/// *shape* (empty answer) apart from a real provider failure (refuse now).
+enum CallFailure {
+    Provider(AiSuggestError),
+    Empty,
+}
+
 async fn call(
     provider: &dyn SuggestionProvider,
     prompt: &super::provider::Prompt,
+    shape: CompletionShape,
     timeout: Duration,
-) -> Result<String, AiSuggestError> {
-    match tokio::time::timeout(timeout, provider.complete(prompt)).await {
-        Err(_) => Err(AiSuggestError::Timeout {
+) -> Result<String, CallFailure> {
+    match tokio::time::timeout(timeout, provider.complete(prompt, shape)).await {
+        Err(_) => Err(CallFailure::Provider(AiSuggestError::Timeout {
             seconds: timeout.as_secs(),
-        }),
-        Ok(Err(ProviderFailure::HttpStatus(status))) => Err(AiSuggestError::ProviderError {
-            status: Some(status),
-        }),
-        Ok(Err(ProviderFailure::Transport(_))) => {
-            Err(AiSuggestError::ProviderError { status: None })
+        })),
+        Ok(Err(ProviderFailure::HttpStatus(status))) => {
+            Err(CallFailure::Provider(AiSuggestError::ProviderError {
+                status: Some(status),
+            }))
         }
-        Ok(Err(ProviderFailure::EmptyBody)) => Err(AiSuggestError::InvalidOutput {
-            reason: "empty_response",
-            attempts: 1,
-        }),
+        Ok(Err(ProviderFailure::ErrorPayload(status))) => {
+            Err(CallFailure::Provider(AiSuggestError::ProviderError {
+                status: Some(status),
+            }))
+        }
+        Ok(Err(ProviderFailure::Transport(_))) => {
+            Err(CallFailure::Provider(AiSuggestError::ProviderError {
+                status: None,
+            }))
+        }
+        Ok(Err(ProviderFailure::EmptyBody)) => Err(CallFailure::Empty),
+        Ok(Ok(text)) if text.trim().is_empty() => Err(CallFailure::Empty),
         Ok(Ok(text)) => Ok(text),
     }
 }
 
+/// One attempt with the requested shape, mapping an empty answer to `None` so
+/// the caller can decide whether another shape is worth trying.
+async fn attempt(
+    provider: &dyn SuggestionProvider,
+    prompt: &super::provider::Prompt,
+    shape: CompletionShape,
+    timeout: Duration,
+) -> Result<Option<String>, AiSuggestError> {
+    match call(provider, prompt, shape, timeout).await {
+        Ok(text) => Ok(Some(text)),
+        Err(CallFailure::Empty) => Ok(None),
+        Err(CallFailure::Provider(error)) => Err(error),
+    }
+}
+
+/// Fetches the model answer and interprets it.
+///
+/// Structured mode first. When that mode yields nothing at all (some gateways
+/// reject `response_format` or burn the whole budget on reasoning), the same
+/// prompt is retried once in [`CompletionShape::Plain`]. A contract rejection
+/// uses the existing repair retry, also in plain shape. Only "no text after
+/// both shapes" is `empty_response`.
 async fn fetch(
     provider: &dyn SuggestionProvider,
     context: &PromptContext<'_>,
     timeout: Duration,
     limit: usize,
 ) -> Result<(String, Interpreted), AiSuggestError> {
+    // One budget for the whole fetch: the shape fallback and the repair retry
+    // share the 25 s, they do not each get a fresh one.
+    match tokio::time::timeout(timeout, fetch_attempts(provider, context, timeout, limit)).await {
+        Ok(result) => result,
+        Err(_) => Err(AiSuggestError::Timeout {
+            seconds: timeout.as_secs(),
+        }),
+    }
+}
+
+async fn fetch_attempts(
+    provider: &dyn SuggestionProvider,
+    context: &PromptContext<'_>,
+    timeout: Duration,
+    limit: usize,
+) -> Result<(String, Interpreted), AiSuggestError> {
     let prompt = build_prompt(context);
-    let first = call(provider, &prompt, timeout).await?;
+    let first = match attempt(provider, &prompt, CompletionShape::Structured, timeout).await? {
+        Some(text) => text,
+        None => {
+            log::info!(
+                "goals ai suggest: structured completion empty; retrying without response_format"
+            );
+            match attempt(provider, &prompt, CompletionShape::Plain, timeout).await? {
+                Some(text) => text,
+                None => {
+                    return Err(AiSuggestError::InvalidOutput {
+                        reason: "empty_response",
+                        attempts: 2,
+                    })
+                }
+            }
+        }
+    };
+
     match interpret(&first, context.existing, provider.model_id(), limit) {
         Ok(interpreted) => Ok((first, interpreted)),
         Err(rejected) => {
@@ -205,7 +275,16 @@ async fn fetch(
                 rejected.reason()
             );
             let repair = repair_prompt(&prompt, &first, rejected.reason());
-            let second = call(provider, &repair, timeout).await?;
+            let second = attempt(provider, &repair, CompletionShape::Plain, timeout).await?;
+            let second = match second {
+                Some(text) => text,
+                None => {
+                    return Err(AiSuggestError::InvalidOutput {
+                        reason: "empty_response",
+                        attempts: 2,
+                    })
+                }
+            };
             match interpret(&second, context.existing, provider.model_id(), limit) {
                 Ok(interpreted) => Ok((second, interpreted)),
                 Err(rejected_again) => Err(AiSuggestError::InvalidOutput {

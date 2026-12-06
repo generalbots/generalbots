@@ -13,7 +13,10 @@ use super::engine::{
     suggest, RateLimiter, SuggestionCache, CACHE_CAPACITY, CACHE_TTL, RATE_LIMIT_WINDOW,
 };
 use super::errors::AiSuggestError;
-use super::test_support::{prompt_context, valid_answer, FakeProvider, SlowProvider};
+use super::provider::CompletionShape;
+use super::test_support::{
+    prompt_context, valid_answer, FakeProvider, ShapeProvider, SlowProvider,
+};
 
 fn fresh_cache() -> SuggestionCache {
     SuggestionCache::new(CACHE_TTL, CACHE_CAPACITY)
@@ -283,4 +286,72 @@ async fn a_provider_that_never_answers_is_a_typed_timeout() {
     };
     assert_eq!(error.code(), super::errors::CODE_TIMEOUT);
     assert_eq!(error.status(), StatusCode::GATEWAY_TIMEOUT);
+}
+
+#[tokio::test]
+async fn an_empty_structured_answer_retries_without_response_format() {
+    // The live gateway rejected/imitated the structured mode: an empty first
+    // answer, a valid plain answer. The engine must retry the plain shape and
+    // return a suggestion instead of `empty_response`.
+    let existing = super::context::ExistingGoals::default();
+    let context = prompt_context("reduce support first response to 2h", "q4-2026", &existing);
+    let answer = valid_answer("Cut the support first response time");
+    let provider = ShapeProvider::new("", answer.as_str());
+
+    let outcome = match suggest(
+        &provider,
+        &fresh_cache(),
+        &fresh_limiter(5),
+        uuid::Uuid::from_u128(8),
+        &context,
+        Duration::from_millis(500),
+        3,
+        Instant::now(),
+    )
+    .await
+    {
+        Ok(outcome) => outcome,
+        Err(error) => panic!("the plain retry must succeed, got {}", error.log_line()),
+    };
+
+    assert_eq!(
+        provider.shapes(),
+        vec![CompletionShape::Structured, CompletionShape::Plain],
+        "the fallback must drop response_format on the second call"
+    );
+    assert_eq!(outcome.suggestions.len(), 1);
+    assert_eq!(outcome.suggestions[0].source, "shape-model");
+}
+
+#[tokio::test]
+async fn empty_after_both_shapes_is_the_typed_empty_response() {
+    let existing = super::context::ExistingGoals::default();
+    let context = prompt_context("reduce first response time", "q4-2026", &existing);
+    let provider = ShapeProvider::new("", "");
+
+    let error = match suggest(
+        &provider,
+        &fresh_cache(),
+        &fresh_limiter(5),
+        uuid::Uuid::from_u128(9),
+        &context,
+        Duration::from_millis(500),
+        3,
+        Instant::now(),
+    )
+    .await
+    {
+        Ok(_) => panic!("no text after both shapes must refuse"),
+        Err(error) => error,
+    };
+
+    assert_eq!(provider.shapes().len(), 2);
+    assert_eq!(error.code(), super::errors::CODE_INVALID_OUTPUT);
+    match error {
+        AiSuggestError::InvalidOutput { reason, attempts } => {
+            assert_eq!(reason, "empty_response");
+            assert_eq!(attempts, 2);
+        }
+        other => panic!("unexpected refusal {}", other.log_line()),
+    }
 }

@@ -8,7 +8,7 @@
 //! | `MAX_INTENT_CHARS` | 500 | the free-text focus is a sentence, not a document |
 //! | `MAX_CONTEXT_CHARS` | 2400 | the existing-objectives summary is a hint, not a report |
 //! | `MAX_PROMPT_CHARS` | 3200 | hard cap of the whole user message |
-//! | `MAX_OUTPUT_TOKENS` | 900 | one objective plus 3–6 key results fit easily |
+//! | `MAX_OUTPUT_TOKENS` | 2400 | one objective plus 3–6 key results, with room for a reasoning pass |
 //!
 //! The summary lists titles only — no owner emails, no metric SQL, no drive
 //! paths — so the prompt never carries tenant secrets. The org/branch ids are
@@ -24,7 +24,13 @@ pub(crate) const MAX_CONTEXT_CHARS: usize = 2_400;
 /// Hard cap of the whole user message.
 pub(crate) const MAX_PROMPT_CHARS: usize = 3_200;
 /// Completion budget requested from the provider.
-pub(crate) const MAX_OUTPUT_TOKENS: u32 = 900;
+///
+/// Reasoning models (e.g. `nvidia/nemotron-3.5-lightning` behind
+/// `ai-gateway.kilo.ai`) spend this budget on `reasoning_content` **before**
+/// producing `content`; a 900-token cap ended the answer empty in production.
+/// 2400 leaves room for the reasoning pass plus the JSON draft, still far below
+/// a document-sized budget.
+pub(crate) const MAX_OUTPUT_TOKENS: u32 = 2400;
 /// Key results the contract requires per objective.
 pub(crate) const MIN_KEY_RESULTS: usize = 3;
 /// Key results the contract accepts per objective.

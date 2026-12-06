@@ -14,6 +14,14 @@
 //!   chat pipeline (OpenAI, DeepInfra, Cerebras, Fireworks, Together,
 //!   OpenRouter, Requesty and a local llama.cpp) speaks. Tests pass a fake
 //!   implementation, so no test ever spends a real model call.
+//!
+//! Completion shapes: the first call asks for structured JSON
+//! (`response_format: {"type":"json_object"}`). Some gateways either reject
+//! that mode or answer with an empty `content` while the text sits in
+//! `reasoning_content`; [`read_completion`] accepts both fields, and the engine
+//! retries once with [`CompletionShape::Plain`] when the structured answer is
+//! genuinely empty. `empty_response` therefore means "nothing usable after both
+//! shapes", not "this gateway does not know response_format".
 
 use std::collections::HashMap;
 use std::time::Duration;
@@ -29,6 +37,15 @@ pub struct Prompt {
     pub user: String,
 }
 
+/// How the completion is requested.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CompletionShape {
+    /// Structured JSON mode: sends `response_format: {"type":"json_object"}`.
+    Structured,
+    /// Plain completion: no `response_format`, the prompt carries the schema.
+    Plain,
+}
+
 /// Why a provider call produced no text.
 ///
 /// The variants deliberately carry no body: a provider body can echo the
@@ -39,7 +56,10 @@ pub enum ProviderFailure {
     Transport(&'static str),
     /// The provider answered with a non-success status.
     HttpStatus(u16),
-    /// The provider answered, but without assistant text.
+    /// The provider answered `2xx` with an error envelope (`{"error": ...}`),
+    /// as some gateways do instead of a non-2xx status.
+    ErrorPayload(u16),
+    /// The provider answered `2xx`, but with no assistant text in any field.
     EmptyBody,
 }
 
@@ -48,6 +68,7 @@ impl std::fmt::Display for ProviderFailure {
         match self {
             Self::Transport(reason) => write!(formatter, "transport error ({reason})"),
             Self::HttpStatus(status) => write!(formatter, "provider status {status}"),
+            Self::ErrorPayload(status) => write!(formatter, "provider error payload ({status})"),
             Self::EmptyBody => formatter.write_str("empty assistant body"),
         }
     }
@@ -63,8 +84,12 @@ pub trait SuggestionProvider: Send + Sync + std::fmt::Debug {
     /// which backend answered.
     fn provider_id(&self) -> &str;
 
-    /// One non-streaming completion.
-    async fn complete(&self, prompt: &Prompt) -> Result<String, ProviderFailure>;
+    /// One non-streaming completion in the requested shape.
+    async fn complete(
+        &self,
+        prompt: &Prompt,
+        shape: CompletionShape,
+    ) -> Result<String, ProviderFailure>;
 }
 
 /// Resolved LLM endpoint. `Debug` is manual so the key never reaches a log.
@@ -288,6 +313,45 @@ impl OpenAiCompatibleProvider {
     }
 }
 
+/// Reads the assistant text out of a chat-completions payload.
+///
+/// The first non-empty of `message.content`, `message.reasoning_content`,
+/// `message.reasoning`, `choice.reasoning_content` or the legacy
+/// `choice.text` wins: reasoning models on some gateways leave `content` empty
+/// and put the whole answer (or its usable tail) in the reasoning field, which
+/// is exactly the live failure this endpoint hit.
+///
+/// A `2xx` payload carrying an `error` member is a provider failure, not an
+/// empty answer: the refusal then says `ai_provider_error`, not
+/// `empty_response`. Only a payload with no text in any field is
+/// [`ProviderFailure::EmptyBody`].
+pub(crate) fn read_completion(
+    payload: &serde_json::Value,
+    status: u16,
+) -> Result<String, ProviderFailure> {
+    if payload.get("error").is_some_and(|error| !error.is_null()) {
+        return Err(ProviderFailure::ErrorPayload(status));
+    }
+    let choice = &payload["choices"][0];
+    let message = &choice["message"];
+    let candidates = [
+        &message["content"],
+        &message["reasoning_content"],
+        &message["reasoning"],
+        &choice["reasoning_content"],
+        &choice["text"],
+    ];
+    for candidate in candidates {
+        if let Some(text) = candidate.as_str() {
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                return Ok(trimmed.to_string());
+            }
+        }
+    }
+    Err(ProviderFailure::EmptyBody)
+}
+
 #[async_trait]
 impl SuggestionProvider for OpenAiCompatibleProvider {
     fn model_id(&self) -> &str {
@@ -298,16 +362,29 @@ impl SuggestionProvider for OpenAiCompatibleProvider {
         "openai-compatible"
     }
 
-    async fn complete(&self, prompt: &Prompt) -> Result<String, ProviderFailure> {
-        let body = serde_json::json!({
+    async fn complete(
+        &self,
+        prompt: &Prompt,
+        shape: CompletionShape,
+    ) -> Result<String, ProviderFailure> {
+        let mut body = serde_json::json!({
             "model": self.endpoint.model,
             "messages": [
                 { "role": "system", "content": prompt.system },
                 { "role": "user", "content": prompt.user },
             ],
             "temperature": 0.2,
+            // Reasoning models spend this budget on `reasoning_content` before
+            // any `content` exists; 900 was enough to end the answer empty on
+            // ai-gateway.kilo.ai. The prompt budget documents the larger cap.
             "max_tokens": super::prompt::MAX_OUTPUT_TOKENS,
+            // Same trick the chat helper uses: models that know the flag skip
+            // the reasoning pass for extraction; others ignore it.
+            "chat_template_kwargs": { "thinking": false },
         });
+        if shape == CompletionShape::Structured {
+            body["response_format"] = serde_json::json!({ "type": "json_object" });
+        }
         let mut request = self
             .client
             .post(&self.endpoint.url)
@@ -324,24 +401,19 @@ impl SuggestionProvider for OpenAiCompatibleProvider {
             ProviderFailure::Transport("request")
         })?;
         let status = response.status();
+        let status_code = status.as_u16();
         if !status.is_success() {
-            log::warn!(
-                "goals ai suggest: provider answered status {}",
-                status.as_u16()
-            );
-            return Err(ProviderFailure::HttpStatus(status.as_u16()));
+            log::warn!("goals ai suggest: provider answered status {status_code}");
+            return Err(ProviderFailure::HttpStatus(status_code));
         }
-        let payload: serde_json::Value = response.json().await.map_err(|error| {
-            log::warn!("goals ai suggest: provider payload unreadable: {error}");
+        let raw = response.text().await.map_err(|error| {
+            log::warn!("goals ai suggest: provider body unreadable: {error}");
             ProviderFailure::EmptyBody
         })?;
-        let text = payload["choices"][0]["message"]["content"]
-            .as_str()
-            .unwrap_or_default()
-            .trim();
-        if text.is_empty() {
-            return Err(ProviderFailure::EmptyBody);
-        }
-        Ok(text.to_string())
+        let payload: serde_json::Value = serde_json::from_str(&raw).map_err(|_| {
+            log::warn!("goals ai suggest: provider body is not JSON (status {status_code})");
+            ProviderFailure::EmptyBody
+        })?;
+        read_completion(&payload, status_code)
     }
 }

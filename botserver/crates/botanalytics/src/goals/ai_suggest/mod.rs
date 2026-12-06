@@ -258,3 +258,5 @@ mod tests_contract;
 mod tests_engine;
 #[cfg(test)]
 mod tests_prompt;
+#[cfg(test)]
+mod tests_provider;
