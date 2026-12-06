@@ -1,0 +1,155 @@
+//! #3268 — what the PPTX preserve path did with the editor model.
+//!
+//! A save used to report only the fidelity (`preserved` / `regenerated`): the
+//! caller could tell that the package was rebuilt, but not which edit forced
+//! it, and a refused patch looked exactly like a clean one. The report below is
+//! the typed counterpart: how many paragraphs were left byte-identical, how
+//! many were re-emitted or inserted, and one machine code per edit the patch
+//! could not express.
+//!
+//! The vocabulary mirrors `botdocs` (`preserved`, `re_emitted`, `warnings`, a
+//! `warning_codes()` string) and `botsheet` (`PassthroughReport`), so the three
+//! office apps answer the same question the same way.
+
+use serde::{Deserialize, Serialize};
+
+/// One typed reason the PPTX patch could not write an edit into the original
+/// package. A warning is never a silent degradation: the caller must report it
+/// and must keep the source package untouched.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "code", rename_all = "snake_case")]
+pub enum PptxPatchWarning {
+    /// The editor holds a different number of slides than the package. Adding
+    /// or deleting a slide needs part surgery (fresh `slideN.xml`, rels and
+    /// `[Content_Types].xml` wiring) that this path does not perform.
+    SlideCountChanged { source: usize, model: usize },
+    /// The model's slides are the source slides in another order: patching by
+    /// position would rewrite every paragraph of every slide.
+    SlideOrderChanged { slide: usize },
+    /// A slide holds a different number of text shapes than the package. A
+    /// shape was added or deleted; its XML cannot be derived from the model.
+    ShapeCountChanged {
+        slide: usize,
+        source: usize,
+        model: usize,
+    },
+    /// The model gained content the patch path does not model (a picture, a
+    /// table, a chart). Keeping the package would drop it silently.
+    ElementAdded { slide: usize, kind: String },
+    /// The shape lives inside a `p:grpSp`: its offsets are in group
+    /// coordinates, so a model rectangle cannot be written into them.
+    GroupedShapeGeometry { slide: usize, shape: usize },
+    /// The paragraph changed but has no `<a:t>` run (an equation, a field, an
+    /// empty placeholder); writing here would have to guess.
+    ParagraphUnanchored { part: String, paragraph: usize },
+    /// A new paragraph has no source paragraph to borrow its formatting from.
+    ParagraphInsertUnanchored { part: String },
+    /// The model's table shape differs from the package table (a row or column
+    /// was added/removed). Grid surgery needs validation of `a:gridCol`,
+    /// `gridSpan`/`rowSpan` and the cell list.
+    TableStructureChanged { slide: usize, table: usize },
+    /// The table cell changed but has no `<a:t>` run to write into.
+    TableCellUnanchored {
+        slide: usize,
+        table: usize,
+        row: usize,
+        column: usize,
+    },
+}
+
+impl PptxPatchWarning {
+    /// Stable machine-readable label (response, export headers, logs).
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::SlideCountChanged { .. } => "slide_count_changed",
+            Self::SlideOrderChanged { .. } => "slide_order_changed",
+            Self::ShapeCountChanged { .. } => "shape_count_changed",
+            Self::ElementAdded { .. } => "element_added",
+            Self::GroupedShapeGeometry { .. } => "grouped_shape_geometry",
+            Self::ParagraphUnanchored { .. } => "paragraph_unanchored",
+            Self::ParagraphInsertUnanchored { .. } => "paragraph_insert_unanchored",
+            Self::TableStructureChanged { .. } => "table_structure_changed",
+            Self::TableCellUnanchored { .. } => "table_cell_unanchored",
+        }
+    }
+}
+
+/// What a preserve attempt did with the modelled paragraphs.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PptxPatchReport {
+    /// Slide parts whose XML was rewritten.
+    pub slides_patched: usize,
+    /// Modelled paragraphs (a shape paragraph or a table cell) left
+    /// byte-identical to the source because the model did not change them.
+    pub preserved: usize,
+    /// Modelled paragraphs rewritten or inserted into their `<a:p>`.
+    pub re_emitted: usize,
+    /// Edits the patch refused to write. Any entry here means the source
+    /// package was left untouched (#3268).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<PptxPatchWarning>,
+}
+
+impl PptxPatchReport {
+    /// An empty report: nothing modelled, nothing patched.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// A refused patch: nothing was written, the reason travels as a warning.
+    pub fn refused(warning: PptxPatchWarning) -> Self {
+        Self {
+            slides_patched: 0,
+            preserved: 0,
+            re_emitted: 0,
+            warnings: vec![warning],
+        }
+    }
+
+    /// Records one paragraph kept byte-identical to the source.
+    pub fn preserve_paragraph(&mut self) {
+        self.preserved = self.preserved.saturating_add(1);
+    }
+
+    /// Records one paragraph rewritten or inserted.
+    pub fn reemit_paragraph(&mut self) {
+        self.re_emitted = self.re_emitted.saturating_add(1);
+    }
+
+    /// Records one patched slide part.
+    pub fn patched_slide(&mut self) {
+        self.slides_patched = self.slides_patched.saturating_add(1);
+    }
+
+    /// Records a typed refusal. The first refusal is the one that stops the
+    /// patch; later ones are still kept so a client can see every edit that is
+    /// not represented in the package.
+    pub fn warn(&mut self, warning: PptxPatchWarning) {
+        self.warnings.push(warning);
+    }
+
+    /// True when the patch refused the edit and the package must not be
+    /// rewritten.
+    pub fn is_refused(&self) -> bool {
+        !self.warnings.is_empty()
+    }
+
+    /// Comma-separated machine codes, for logs and the export headers.
+    pub fn warning_codes(&self) -> String {
+        self.warnings
+            .iter()
+            .map(PptxPatchWarning::code)
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
+    /// Machine-built sentence naming the counts; the UI shows it verbatim.
+    pub fn summary(&self) -> String {
+        format!(
+            "{} paragraph(s) preserved, {} re-emitted, {} warning(s)",
+            self.preserved,
+            self.re_emitted,
+            self.warnings.len()
+        )
+    }
+}

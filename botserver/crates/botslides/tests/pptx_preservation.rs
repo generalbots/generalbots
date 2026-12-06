@@ -1,5 +1,5 @@
-//! #2041 — saving a deck must not lose the parts the editor model does not
-//! represent (theme, masters, layouts, notes, charts, media).
+//! #2041/#3268 — saving a deck must not lose the parts the editor model does
+//! not represent (theme, masters, layouts, notes, charts, media).
 //!
 //! These tests exercise the whole round-trip with no external services: the
 //! package goes in, the model comes out of the importer, and the save path
@@ -9,8 +9,10 @@ use std::io::{Cursor, Read, Write};
 
 use botslides::ooxml::load_pptx_preserving;
 use botslides::pptx::{
-    load_pptx, preserve_pptx_text, slide_paragraphs, PreservedPptx, SourceTexts,
+    load_pptx, model_slides, preserve_pptx, slide_paragraphs, ModelSlide, ModelShape,
+    PreservedPptx, SourceTexts,
 };
+use botslides::ooxml::GeometryPx;
 
 fn fixture() -> Option<Vec<u8>> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
@@ -24,7 +26,10 @@ fn parts(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
     for index in 0..archive.len() {
         let mut file = archive.by_index(index).expect("entry");
-        let name = file.name().map(|name| name.to_string()).unwrap_or_else(|_| String::new());
+        let name = file
+            .name()
+            .map(|name| name.to_string())
+            .unwrap_or_else(|_| String::new());
         let mut content = Vec::new();
         file.read_to_end(&mut content).expect("read");
         out.push((name, content));
@@ -67,13 +72,36 @@ fn source_of(original: &[u8]) -> SourceTexts {
     SourceTexts::of(&load_pptx_preserving(original).expect("parse"))
 }
 
+/// One model slide holding a single text box with `paragraphs`.
+fn model_of(paragraphs: &[&str]) -> Vec<ModelSlide> {
+    vec![ModelSlide {
+        shapes: vec![ModelShape {
+            paragraphs: paragraphs.iter().map(|line| line.to_string()).collect(),
+            rect: GeometryPx {
+                x: 0.0,
+                y: 0.0,
+                width: 400.0,
+                height: 100.0,
+            },
+        }],
+        tables: Vec::new(),
+        pictures: 0,
+        charts: 0,
+        other: Vec::new(),
+    }]
+}
+
 #[test]
 fn unchanged_text_returns_the_original_bytes() {
     let original = sample_pptx("Rice and Beans");
     let source = source_of(&original);
-    let model = source.paragraphs.clone();
-    match preserve_pptx_text(&original, &source, &model).expect("preserve") {
-        PreservedPptx::Unchanged(bytes) => assert_eq!(bytes, original),
+    let model = model_of(&["Rice and Beans"]);
+    match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert_eq!(bytes, original);
+            assert_eq!(report.preserved, 1);
+            assert_eq!(report.re_emitted, 0);
+        }
         other => panic!("expected unchanged, got {other:?}"),
     }
 }
@@ -82,9 +110,10 @@ fn unchanged_text_returns_the_original_bytes() {
 fn edited_text_patches_only_the_slide_part() {
     let original = sample_pptx("Beans");
     let source = source_of(&original);
-    let model = vec![vec!["Beans and rice".to_string()]];
-    match preserve_pptx_text(&original, &source, &model).expect("preserve") {
-        PreservedPptx::Patched(bytes) => {
+    let model = model_of(&["Beans and rice"]);
+    match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Patched(bytes, report) => {
+            assert_eq!(report.re_emitted, 1);
             assert!(
                 part(&bytes, "ppt/slides/slide1.xml").contains("Beans and rice"),
                 "the edit must reach the slide XML"
@@ -95,27 +124,40 @@ fn edited_text_patches_only_the_slide_part() {
 }
 
 #[test]
-fn structural_changes_ask_for_regeneration() {
+fn an_added_paragraph_is_patched_not_regenerated() {
     let original = sample_pptx("One");
     let source = source_of(&original);
-    // A second paragraph cannot be patched positionally.
-    let model = vec![vec!["One".to_string(), "Two".to_string()]];
-    assert_eq!(
-        preserve_pptx_text(&original, &source, &model).expect("preserve"),
-        PreservedPptx::Regenerate
-    );
+    let model = model_of(&["One", "Two"]);
+    match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Patched(bytes, report) => {
+            let xml = part(&bytes, "ppt/slides/slide1.xml");
+            assert!(xml.contains(">One<") && xml.contains(">Two<"), "{xml}");
+            assert_eq!(report.preserved, 1);
+            assert_eq!(report.re_emitted, 1);
+        }
+        other => panic!("an added paragraph must patch, got {other:?}"),
+    }
 }
 
 #[test]
-fn unaligned_but_identical_text_keeps_the_original() {
+fn a_shape_added_by_the_editor_is_refused() {
     let original = sample_pptx("One");
     let source = source_of(&original);
-    // The model reports the same visible text split differently (a blank line,
-    // a wrapped run): nothing was edited, so the file must not be rebuilt.
-    let model = vec![vec!["One".to_string(), String::new()]];
-    match preserve_pptx_text(&original, &source, &model).expect("preserve") {
-        PreservedPptx::Unchanged(bytes) => assert_eq!(bytes, original),
-        other => panic!("expected the original back, got {other:?}"),
+    let mut model = model_of(&["One"]);
+    model[0].shapes.push(ModelShape {
+        paragraphs: vec!["New box".to_string()],
+        rect: GeometryPx {
+            x: 0.0,
+            y: 200.0,
+            width: 400.0,
+            height: 100.0,
+        },
+    });
+    match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "shape_count_changed");
+        }
+        other => panic!("expected a typed refusal, got {other:?}"),
     }
 }
 
@@ -128,19 +170,28 @@ fn real_deck_round_trips() {
     };
     let parsed = load_pptx_preserving(&original).expect("fixture must parse");
     let source = SourceTexts::of(&parsed);
+    let imported = load_pptx(&original).expect("import must parse");
+    let model = model_slides(&imported);
 
-    match preserve_pptx_text(&original, &source, &source.paragraphs).expect("untouched") {
-        PreservedPptx::Unchanged(bytes) => assert_eq!(bytes, original),
+    match preserve_pptx(&original, &source, &model).expect("untouched") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert_eq!(bytes, original);
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+        }
         other => panic!("untouched save must return the source, got {other:?}"),
     }
 
-    let mut model = source.paragraphs.clone();
-    let Some(first) = model.first_mut().and_then(|slide| slide.first_mut()) else {
+    let mut edited = model_slides(&imported);
+    let Some(first) = edited
+        .first_mut()
+        .and_then(|slide| slide.shapes.first_mut())
+        .and_then(|shape| shape.paragraphs.first_mut())
+    else {
         return; // a deck without text cannot exercise the text patch
     };
     *first = format!("{first} (edited)");
-    let patched = match preserve_pptx_text(&original, &source, &model).expect("patched") {
-        PreservedPptx::Patched(bytes) => bytes,
+    let patched = match preserve_pptx(&original, &source, &edited).expect("patched") {
+        PreservedPptx::Patched(bytes, _) => bytes,
         other => panic!("a text edit must patch, got {other:?}"),
     };
     let before = parts(&original);
@@ -156,8 +207,8 @@ fn real_deck_round_trips() {
 }
 
 /// The canvas model comes from the importer, not from the preserving scan. The
-/// two must agree on slide order and paragraph counts, otherwise the first save
-/// of an untouched deck rebuilds it and the fidelity is lost again.
+/// two must agree on slide order, paragraph counts and rectangles, otherwise
+/// the first save of an untouched deck rebuilds it.
 #[test]
 fn the_imported_model_saves_without_a_rebuild() {
     let Some(original) = fixture() else {
@@ -166,27 +217,18 @@ fn the_imported_model_saves_without_a_rebuild() {
     let parsed = load_pptx_preserving(&original).expect("fixture must parse");
     let source = SourceTexts::of(&parsed);
     let imported = load_pptx(&original).expect("import must parse");
-    let model: Vec<Vec<String>> = imported.slides.iter().map(slide_paragraphs).collect();
     assert_eq!(
-        source.paragraphs.len(),
-        model.len(),
+        source.paragraphs,
+        imported.slides.iter().map(slide_paragraphs).collect::<Vec<_>>(),
         "the model and the package must hold the same slides"
     );
-    let counts: Vec<String> = source
-        .paragraphs
-        .iter()
-        .zip(model.iter())
-        .enumerate()
-        .filter(|(_, (source_slide, model_slide))| source_slide != model_slide)
-        .map(|(index, (source_slide, model_slide))| {
-            format!(
-                "slide {index}: source {source_slide:?} model {model_slide:?}"
-            )
-        })
-        .collect();
-    match preserve_pptx_text(&original, &source, &model).expect("untouched") {
-        PreservedPptx::Unchanged(bytes) => assert_eq!(bytes, original),
-        other => panic!("an untouched import must save the source, got {other:?}\n{counts:#?}"),
+    let model = model_slides(&imported);
+    match preserve_pptx(&original, &source, &model).expect("untouched") {
+        PreservedPptx::Unchanged(bytes, report) => {
+            assert_eq!(bytes, original);
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+        }
+        other => panic!("an untouched import must save the source, got {other:?}"),
     }
 }
 
@@ -200,23 +242,33 @@ fn an_edit_of_an_imported_deck_patches_one_slide() {
     let parsed = load_pptx_preserving(&original).expect("fixture must parse");
     let source = SourceTexts::of(&parsed);
     let imported = load_pptx(&original).expect("import must parse");
-    let mut model: Vec<Vec<String>> = imported.slides.iter().map(slide_paragraphs).collect();
+    let mut model = model_slides(&imported);
 
     let Some((slide_index, edited)) = model
         .iter()
-        .position(|slide| slide.len() > 1)
+        .position(|slide| {
+            slide
+                .shapes
+                .iter()
+                .any(|shape| shape.paragraphs.len() > 1)
+        })
         .and_then(|slide_index| {
-            model[slide_index].last_mut().map(|paragraph| {
-                *paragraph = format!("{paragraph} (edited)");
-                (slide_index, paragraph.clone())
-            })
+            model[slide_index]
+                .shapes
+                .iter_mut()
+                .find(|shape| shape.paragraphs.len() > 1)
+                .and_then(|shape| shape.paragraphs.last_mut())
+                .map(|paragraph| {
+                    *paragraph = format!("{paragraph} (edited)");
+                    (slide_index, paragraph.clone())
+                })
         })
     else {
         return;
     };
 
-    let patched = match preserve_pptx_text(&original, &source, &model).expect("patched") {
-        PreservedPptx::Patched(bytes) => bytes,
+    let patched = match preserve_pptx(&original, &source, &model).expect("patched") {
+        PreservedPptx::Patched(bytes, _) => bytes,
         other => panic!("an edited import must patch, got {other:?}"),
     };
 

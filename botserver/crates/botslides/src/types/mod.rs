@@ -1,8 +1,10 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
+mod patch_report;
 mod requests;
 mod save_report;
+pub use patch_report::*;
 pub use requests::*;
 pub use save_report::*;
 

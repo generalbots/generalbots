@@ -1,16 +1,35 @@
 //! Package-level access to a `.pptx` for the preserving save path (#2041).
 //!
 //! Import builds the canvas model from the uploaded file, but the file itself
-//! is what a save writes back: text edits are patched into the original parts,
-//! everything else stays as the author saved it. This module reads the
-//! paragraphs of each slide (in presentation order) and writes edited text back
-//! into the package without re-authoring it.
+//! is what a save writes back: text, paragraph and rectangle edits are patched
+//! into the original parts, everything else stays as the author saved it. This
+//! module reads each slide (in presentation order) as shapes with their
+//! paragraphs and geometry (#3268) and writes an edited model back into the
+//! package without re-authoring it.
 
+pub mod paragraphs;
 pub mod patch;
+pub mod plan;
 pub mod scan;
+pub mod table;
 
-pub use patch::{rewrite_package, update_pptx_text};
-pub use scan::{paragraph_texts, shape_blocks};
+pub use patch::{rewrite_package, update_pptx_parts, PatchedPackage};
+pub use plan::{
+    CellEdit, GeometryPx, ParagraphOp, ShapePatch, SlidePatch, TablePatch,
+};
+pub use scan::{paragraph_texts, scan_shapes, shape_blocks};
+
+#[cfg(test)]
+#[path = "patch_tests.rs"]
+mod patch_tests;
+
+#[cfg(test)]
+#[path = "scan_tests.rs"]
+mod scan_tests;
+
+#[cfg(test)]
+#[path = "table_tests.rs"]
+mod table_tests;
 
 use std::io::{Cursor, Read};
 
@@ -27,10 +46,19 @@ pub struct SlideInfo {
     /// Part name inside the package (`ppt/slides/slide7.xml`), in presentation
     /// order — the address a patch must use.
     pub part_name: String,
+    /// Visible shape text of the slide, one entry per paragraph.
     pub texts: Vec<String>,
+    /// The slide's shapes, in document order, with paragraphs and geometry.
+    pub shapes: Vec<scan::Shape>,
+    /// The slide's native tables, in document order.
+    pub tables: Vec<table::TableFrame>,
+    /// Pictures of the slide — content the patch path does not model.
+    pub pictures: usize,
+    /// Chart references of the slide — content the patch path does not model.
+    pub charts: usize,
 }
 
-/// Reads the original package and the visible paragraph text of every slide.
+/// Reads the original package, every slide's shapes and their visible text.
 pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
     let parts = slide_part_names(bytes)?;
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("open pptx: {e}"))?;
@@ -43,10 +71,15 @@ pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
         let mut content = Vec::new();
         file.read_to_end(&mut content)
             .map_err(|e| format!("read {part_name}: {e}"))?;
+        let xml = String::from_utf8_lossy(&content);
         slides.push(SlideInfo {
             index,
             part_name: part_name.clone(),
-            texts: paragraph_texts(&String::from_utf8_lossy(&content)),
+            texts: paragraph_texts(&xml),
+            shapes: scan_shapes(&xml),
+            tables: table::scan_tables(&xml),
+            pictures: scan::count_pictures(&xml),
+            charts: scan::count_charts(&xml),
         });
     }
 
@@ -103,6 +136,7 @@ mod tests {
         assert_eq!(parsed.slides.len(), 2);
         assert_eq!(parsed.slides[0].part_name, "ppt/slides/slide2.xml");
         assert_eq!(parsed.slides[0].texts, vec!["Second file".to_string()]);
-        assert_eq!(parsed.slides[1].texts, vec!["First file".to_string()]);
+        assert_eq!(parsed.slides[1].part_name, "ppt/slides/slide1.xml");
+        assert_eq!(parsed.slides[1].shapes.len(), 1);
     }
 }

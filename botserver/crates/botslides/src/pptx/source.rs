@@ -1,0 +1,66 @@
+//! The original package as the preserve path aligns it (#3268).
+//!
+//! `SourceTexts` is the model's mirror image: presentation order, one entry per
+//! slide, with that slide's shapes (paragraphs + rectangle) and native tables.
+//! Import and the patch both read it, so the two sides can never disagree about
+//! which shape a paragraph belongs to.
+
+use crate::ooxml::scan::Shape;
+use crate::ooxml::table::TableFrame;
+use crate::ooxml::OoxmlPresentation;
+
+/// One slide of the original package, in presentation order.
+pub struct SourceSlide {
+    /// Slide part name (`ppt/slides/slideN.xml`) — the address a patch uses,
+    /// because file-name order is not presentation order.
+    pub part: String,
+    /// Visible shape text of the slide, one entry per paragraph.
+    pub texts: Vec<String>,
+    /// The slide's shapes, in document order.
+    pub shapes: Vec<Shape>,
+    /// The slide's native tables, in document order.
+    pub tables: Vec<TableFrame>,
+    /// Pictures of the slide (content the patch path does not model).
+    pub pictures: usize,
+    /// Chart references of the slide (content the patch path does not model).
+    pub charts: usize,
+}
+
+/// What the original package says, slide by slide.
+pub struct SourceTexts {
+    pub slides: Vec<SourceSlide>,
+    /// Flattened visible paragraphs per slide (the pre-#3268 contract).
+    pub paragraphs: Vec<Vec<String>>,
+    /// Slide part names in presentation order.
+    pub parts: Vec<String>,
+}
+
+impl SourceTexts {
+    pub fn of(parsed: &OoxmlPresentation) -> Self {
+        Self {
+            slides: parsed
+                .slides
+                .iter()
+                .map(|slide| SourceSlide {
+                    part: slide.part_name.clone(),
+                    texts: slide.texts.clone(),
+                    shapes: slide.shapes.clone(),
+                    tables: slide.tables.clone(),
+                    pictures: slide.pictures,
+                    charts: slide.charts,
+                })
+                .collect(),
+            paragraphs: parsed
+                .slides
+                .iter()
+                .map(|slide| slide.texts.clone())
+                .collect(),
+            parts: parsed
+                .slides
+                .iter()
+                .map(|slide| slide.part_name.clone())
+                .collect(),
+        }
+    }
+}
+

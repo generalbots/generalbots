@@ -1,0 +1,112 @@
+//! Choosing between the preserved package and a rebuild (#2041/#3270/#3268).
+//!
+//! The export result carries the fidelity, the machine reason, the patch
+//! counters and whether the patch was refused, so every caller (the download
+//! route and the save-back) can report the same facts without guessing.
+
+use crate::ooxml::load_pptx_preserving;
+use crate::storage::{load_presentation_pptx, DriveOps};
+use crate::types::{PptxPatchReport, Presentation};
+
+use super::merge::keep_original_theme;
+use super::model::model_slides;
+use super::preserve::{preserve_pptx, PreservedPptx};
+use super::source::SourceTexts;
+
+/// Export result with the fidelity that was used, the patch counts and whether
+/// a patch was refused, so the API can report all three.
+pub struct ExportedPptx {
+    pub bytes: Vec<u8>,
+    /// `preserved` (original package, optionally patched), `regenerated`
+    /// (rebuilt from the model) or `regenerated+theme` (rebuilt, but the
+    /// author's theme was carried over).
+    pub fidelity: &'static str,
+    /// Machine-readable cause when `fidelity` is not `preserved`:
+    /// `structural_change`, `patch_refused`, `text_patch_failed`,
+    /// `source_unreadable` or `no_source_package`. The save/export responses
+    /// publish it so a client never has to guess why the package was rebuilt
+    /// (#3270).
+    pub reason: Option<&'static str>,
+    /// What the patch did (or refused to do) with the modelled paragraphs.
+    pub patch: PptxPatchReport,
+    /// True when the preserve path refused the edit: nothing was written and
+    /// the caller must leave the source package untouched (#3268).
+    pub refused: bool,
+}
+
+/// Export a deck as PPTX, preferring the preserved original package.
+pub async fn export_presentation_pptx<D: DriveOps>(
+    drive: &D,
+    user_id: &str,
+    presentation: &Presentation,
+) -> Result<ExportedPptx, String> {
+    let original = load_presentation_pptx(drive, user_id, &presentation.id).await;
+    let mut reason: Option<&'static str> = None;
+    let mut patch = PptxPatchReport::new();
+    let mut refused = false;
+
+    if let Some(original) = original.as_deref() {
+        match load_pptx_preserving(original) {
+            Ok(parsed) => {
+                let source = SourceTexts::of(&parsed);
+                let model = model_slides(presentation);
+                match preserve_pptx(original, &source, &model) {
+                    Ok(PreservedPptx::Unchanged(bytes, report))
+                    | Ok(PreservedPptx::Patched(bytes, report)) => {
+                        return Ok(ExportedPptx {
+                            bytes,
+                            fidelity: "preserved",
+                            reason: None,
+                            patch: report,
+                            refused: false,
+                        })
+                    }
+                    Ok(PreservedPptx::Refused(report)) => {
+                        log::warn!(
+                            "slides export: patch refused for {} ({}) — the package is left untouched",
+                            presentation.id,
+                            report.warning_codes()
+                        );
+                        reason = Some("patch_refused");
+                        refused = true;
+                        patch = report;
+                    }
+                    Err(error) => {
+                        log::warn!(
+                            "slides export: could not patch {} into the original package: {error}",
+                            presentation.id
+                        );
+                        reason = Some("text_patch_failed");
+                    }
+                }
+            }
+            Err(error) => {
+                log::warn!(
+                    "slides export: preserved package for {} is unreadable: {error}",
+                    presentation.id
+                );
+                reason = Some("source_unreadable");
+            }
+        }
+    }
+
+    let regenerated = crate::pptx::export_to_pptx(presentation)?;
+    if let Some(original) = original.as_deref() {
+        if let Some(merged) = keep_original_theme(&regenerated, original) {
+            return Ok(ExportedPptx {
+                bytes: merged,
+                fidelity: "regenerated+theme",
+                reason: Some(reason.unwrap_or("no_source_package")),
+                patch,
+                refused,
+            });
+        }
+    }
+    Ok(ExportedPptx {
+        bytes: regenerated,
+        fidelity: "regenerated",
+        reason: Some(reason.unwrap_or("no_source_package")),
+        patch,
+        refused,
+    })
+}

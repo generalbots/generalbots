@@ -1,0 +1,214 @@
+//! Byte-level contract of the slide patch (#3268): which bytes may change and
+//! which must not.
+
+use std::io::{Cursor, Read, Write};
+
+use super::plan::{GeometryPx, ParagraphOp, ShapePatch, SlidePatch};
+use super::update_pptx_parts;
+use zip::write::SimpleFileOptions;
+use zip::CompressionMethod;
+
+fn text_shape(x: i64, y: i64, cx: i64, cy: i64, paragraphs: &[&str]) -> String {
+    let body: String = paragraphs
+        .iter()
+        .map(|text| {
+            format!(
+                "<a:p><a:pPr marL=\"228600\" lvl=\"1\"/><a:r><a:rPr b=\"1\" sz=\"2000\"/><a:t>{text}</a:t></a:r></a:p>"
+            )
+        })
+        .collect();
+    format!(
+        "<p:sp><p:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm></p:spPr>\
+         <p:txBody><a:bodyPr/>{body}</p:txBody></p:sp>"
+    )
+}
+
+fn slide_xml(shapes: &[String]) -> String {
+    format!(
+        "<p:sld><p:cSld><p:spTree>{}</p:spTree></p:cSld></p:sld>",
+        shapes.join("")
+    )
+}
+
+fn package(entries: &[(&str, &str)]) -> Vec<u8> {
+    let mut buf = Cursor::new(Vec::new());
+    {
+        let mut zip = zip::ZipWriter::new(&mut buf);
+        let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        for (name, content) in entries {
+            zip.start_file(*name, options).expect("entry");
+            zip.write_all(content.as_bytes()).expect("write");
+        }
+        zip.finish().expect("finish");
+    }
+    buf.into_inner()
+}
+
+fn part(bytes: &[u8], name: &str) -> String {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+    let mut content = String::new();
+    archive
+        .by_name(name)
+        .expect("part")
+        .read_to_string(&mut content)
+        .expect("read");
+    content
+}
+
+fn shape_count(xml: &str) -> usize {
+    xml.matches("<a:p>").count()
+}
+
+#[test]
+fn only_the_planned_part_changes() {
+    let one = slide_xml(&[text_shape(0, 0, 5_080_000, 1_270_000, &["One"])]);
+    let two = slide_xml(&[text_shape(0, 0, 5_080_000, 1_270_000, &["Two"])]);
+    let original = package(&[
+        ("ppt/slides/slide1.xml", &one),
+        ("ppt/slides/slide2.xml", &two),
+        ("ppt/theme/theme1.xml", "<a:theme/>"),
+    ]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide2.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: vec![ParagraphOp::Rewrite {
+                index: 0,
+                text: "Two edited".to_string(),
+            }],
+            geometry: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+
+    assert_eq!(patched.slides_patched, 1);
+    assert_eq!(part(&patched.bytes, "ppt/slides/slide1.xml"), one);
+    assert_eq!(part(&patched.bytes, "ppt/theme/theme1.xml"), "<a:theme/>");
+    assert!(part(&patched.bytes, "ppt/slides/slide2.xml").contains("Two edited"));
+}
+
+#[test]
+fn an_inserted_paragraph_inherits_its_neighbour_formatting() {
+    let xml = slide_xml(&[text_shape(
+        0,
+        0,
+        5_080_000,
+        1_270_000,
+        &["First", "Second"],
+    )]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: vec![ParagraphOp::Insert {
+                anchor: 0,
+                after: true,
+                text: "Inserted".to_string(),
+            }],
+            geometry: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    let content = part(&patched.bytes, "ppt/slides/slide1.xml");
+
+    assert_eq!(shape_count(&content), 3, "one paragraph was added");
+    let inserted = content
+        .split("</a:p>")
+        .find(|chunk| chunk.contains("Inserted"))
+        .expect("the new paragraph");
+    assert!(
+        inserted.contains("<a:pPr marL=\"228600\" lvl=\"1\"/>"),
+        "the new bullet keeps the paragraph properties: {inserted}"
+    );
+    assert!(
+        inserted.contains("<a:rPr b=\"1\" sz=\"2000\"/>"),
+        "the new run keeps the run properties: {inserted}"
+    );
+    let order: Vec<usize> = ["First", "Inserted", "Second"]
+        .iter()
+        .map(|text| content.find(text).expect("text present"))
+        .collect();
+    assert!(order[0] < order[1] && order[1] < order[2], "model order kept");
+}
+
+#[test]
+fn a_removed_paragraph_leaves_the_others_verbatim() {
+    let kept_first = "<a:p><a:r><a:t>First</a:t></a:r></a:p>";
+    let kept_last = "<a:p><a:r><a:t>Last</a:t></a:r></a:p>";
+    let xml = slide_xml(&[format!(
+        "<p:sp><p:txBody>{kept_first}<a:p><a:r><a:t>Gone</a:t></a:r></a:p>{kept_last}</p:txBody></p:sp>"
+    )]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: vec![ParagraphOp::Remove { index: 1 }],
+            geometry: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    let content = part(&patched.bytes, "ppt/slides/slide1.xml");
+
+    assert!(!content.contains("Gone"), "{content}");
+    assert!(content.contains(kept_first), "the other paragraphs stay: {content}");
+    assert!(content.contains(kept_last));
+}
+
+#[test]
+fn a_moved_shape_writes_only_the_rectangle_numbers() {
+    let xml = slide_xml(&[text_shape(
+        127_000,
+        254_000,
+        5_080_000,
+        1_270_000,
+        &["Text"],
+    )]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: Vec::new(),
+            // Pixels: 50/20 at 200x100 (the source is 10/20 at 400x100).
+            geometry: Some(GeometryPx {
+                x: 50.0,
+                y: 20.0,
+                width: 200.0,
+                height: 100.0,
+            }),
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    let content = part(&patched.bytes, "ppt/slides/slide1.xml");
+
+    assert!(content.contains("<a:off x=\"635000\" y=\"254000\"/>"), "{content}");
+    assert!(content.contains("<a:ext cx=\"2540000\" cy=\"1270000\"/>"), "{content}");
+    assert!(content.contains("<a:t>Text</a:t>"), "text untouched");
+}
+
+#[test]
+fn a_plan_that_resolves_to_nothing_keeps_the_package() {
+    let xml = slide_xml(&[text_shape(0, 0, 5_080_000, 1_270_000, &["Same"])]);
+    let original = package(&[("ppt/slides/slide1.xml", &xml)]);
+    let plan = SlidePatch {
+        part: "ppt/slides/slide1.xml".to_string(),
+        shapes: vec![ShapePatch {
+            shape: 0,
+            paragraphs: vec![ParagraphOp::Rewrite {
+                index: 0,
+                text: "Same".to_string(),
+            }],
+            geometry: None,
+        }],
+        tables: Vec::new(),
+    };
+    let patched = update_pptx_parts(&original, &[plan]).expect("patch");
+    assert_eq!(patched.slides_patched, 0);
+    assert_eq!(patched.bytes, original, "an unchanged save keeps the bytes");
+}

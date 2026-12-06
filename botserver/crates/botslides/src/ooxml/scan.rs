@@ -6,12 +6,50 @@
 //! saved deck is corrupted. Both sides therefore walk the XML with the same
 //! code and the same rule: a paragraph counts only when it carries visible
 //! text, and its runs are addressed by byte range.
+//!
+//! Since #3268 the scan also reports, per shape, the byte ranges of its
+//! geometry (`a:off`/`a:ext`) and whether it lives inside a `p:grpSp`, so a
+//! moved text box can be written back into the original package and a grouped
+//! one can be refused instead of silently flattened.
 
+#[derive(Debug, Clone)]
 pub struct Paragraph {
     /// Unescaped concatenation of every `<a:t>` run in the paragraph.
     pub text: String,
     /// Byte ranges of the run *contents* (not the tags) inside the scanned XML.
     pub runs: Vec<(usize, usize)>,
+    /// Byte range of the whole `<a:p …>…</a:p>` element.
+    pub start: usize,
+    pub end: usize,
+}
+
+/// The rectangle of one shape, as the package holds it.
+#[derive(Debug, Clone)]
+pub struct ShapeGeometry {
+    /// Byte ranges of the `x` and `y` attribute *values* of `<a:off>`.
+    pub off: ((usize, usize), (usize, usize)),
+    /// Byte ranges of the `cx` and `cy` attribute *values* of `<a:ext>`.
+    pub ext: ((usize, usize), (usize, usize)),
+    /// The current rectangle in EMU: x, y, cx, cy.
+    pub emu: (i64, i64, i64, i64),
+}
+
+/// One `<p:sp>` of a slide, in document order.
+#[derive(Debug, Clone)]
+pub struct Shape {
+    pub start: usize,
+    pub end: usize,
+    /// Import turns this shape into a text element (visible text, or an
+    /// explicit `txBox="1"` box); otherwise it becomes a plain shape element.
+    pub text_shape: bool,
+    /// Visible paragraphs, in document order — the model's alignment unit.
+    pub paragraphs: Vec<Paragraph>,
+    /// `None` when the shape has no readable `a:xfrm`; geometry is then left
+    /// untouched instead of being guessed.
+    pub geometry: Option<ShapeGeometry>,
+    /// Nested inside a `p:grpSp`: its offsets are group coordinates, so a
+    /// model rectangle must not be written here (#3268).
+    pub grouped: bool,
 }
 
 /// Every paragraph of a slide (or of a shape fragment) in document order.
@@ -19,16 +57,15 @@ pub fn paragraphs(xml: &str) -> Vec<Paragraph> {
     paragraphs_between(xml, 0, xml.len())
 }
 
-/// Paragraphs that live in shapes (`p:sp`) — the text the editor model can
-/// represent. Table cells, chart frames and SmartArt are addressed by their own
-/// parts, so their paragraphs are neither extracted nor patched: they stay
-/// byte-identical in the saved package.
-pub fn shape_paragraphs(xml: &str) -> Vec<Paragraph> {
-    let mut out = Vec::new();
-    for (start, end) in shape_blocks(xml) {
-        out.extend(paragraphs_between(xml, start, end));
-    }
-    out
+/// Pictures (`p:pic`) of a slide: content the shape scan does not model, so a
+/// picture added by the editor makes the patch refuse instead of dropping it.
+pub fn count_pictures(xml: &str) -> usize {
+    block_ranges(xml, "<p:pic", "</p:pic>").len()
+}
+
+/// Chart references (`c:chart`) of a slide, counted the same way.
+pub fn count_charts(xml: &str) -> usize {
+    xml.matches("<c:chart ").count()
 }
 
 /// Byte ranges of every shape (`p:sp`) in the XML, in document order.
@@ -38,28 +75,67 @@ pub fn shape_paragraphs(xml: &str) -> Vec<Paragraph> {
 /// plain `find("<p:sp")` would also match `p:spPr` and swallow the following
 /// shapes into one fragment.
 pub fn shape_blocks(xml: &str) -> Vec<(usize, usize)> {
+    block_ranges(xml, "<p:sp", "</p:sp>")
+}
+
+/// Byte ranges of every block that opens with `open` and closes with `close`,
+/// in document order. `find_open` rejects longer names sharing the prefix, so
+/// `<p:spPr>` is not a shape and `<a:trPr>` is not a table row.
+fn block_ranges(xml: &str, open: &str, close: &str) -> Vec<(usize, usize)> {
     let mut out = Vec::new();
     let mut cursor = 0;
-    while let Some(start) = find_open(xml, cursor, "<p:sp") {
-        let Some(close) = xml[start..].find("</p:sp>") else {
+    while let Some(start) = find_open(xml, cursor, open) {
+        let Some(offset) = xml[start..].find(close) else {
             break;
         };
-        let end = start + close + "</p:sp>".len();
+        let end = start + offset + close.len();
         out.push((start, end));
         cursor = end;
     }
     out
 }
 
+/// Every shape of a slide, with its visible paragraphs and its geometry.
+pub fn scan_shapes(xml: &str) -> Vec<Shape> {
+    shape_blocks(xml)
+        .into_iter()
+        .map(|(start, end)| {
+            let block = &xml[start..end];
+            let paragraphs: Vec<Paragraph> = paragraphs_between(xml, start, end)
+                .into_iter()
+                .filter(|paragraph| !paragraph.text.trim().is_empty())
+                .collect();
+            let text_shape = !paragraphs.is_empty() || block.contains("txBox=\"1\"");
+            Shape {
+                start,
+                end,
+                text_shape,
+                paragraphs,
+                geometry: shape_geometry(xml, start, end),
+                grouped: group_depth_before(xml, start) > 0,
+            }
+        })
+        .collect()
+}
+
 /// The visible paragraph texts, trimmed, in document order. Empty paragraphs
 /// are formatting artifacts the editor model cannot represent, so they are
 /// dropped here — and skipped by the patch for the same reason.
+///
+/// Only paragraphs inside shapes are returned: table cells, chart frames and
+/// SmartArt are addressed by their own parts, so they are neither extracted
+/// nor patched into the shape text the editor model holds.
 pub fn paragraph_texts(xml: &str) -> Vec<String> {
-    shape_paragraphs(xml)
-        .into_iter()
-        .map(|paragraph| paragraph.text.trim().to_string())
-        .filter(|text| !text.is_empty())
-        .collect()
+    let mut out = Vec::new();
+    for (start, end) in shape_blocks(xml) {
+        for paragraph in paragraphs_between(xml, start, end) {
+            let text = paragraph.text.trim();
+            if !text.is_empty() {
+                out.push(text.to_string());
+            }
+        }
+    }
+    out
 }
 
 fn paragraphs_between(xml: &str, from: usize, to: usize) -> Vec<Paragraph> {
@@ -116,7 +192,89 @@ fn scan_paragraph(xml: &str, start: usize, end: usize) -> Paragraph {
         cursor = content_end + "</a:t>".len();
     }
 
-    Paragraph { text, runs }
+    Paragraph {
+        text,
+        runs,
+        start,
+        end,
+    }
+}
+
+/// The rectangle of a shape block, addressed by the byte ranges of the four
+/// numbers that carry it, so a patch rewrites only `x`, `y`, `cx` and `cy`.
+fn shape_geometry(xml: &str, start: usize, end: usize) -> Option<ShapeGeometry> {
+    let block = &xml[start..end];
+    let xfrm = find_open(block, 0, "<a:xfrm")?;
+    let xfrm_close = block[xfrm..].find("</a:xfrm>")? + xfrm;
+    let xfrm_xml = &block[xfrm..xfrm_close];
+    let off = find_open(xfrm_xml, 0, "<a:off")?;
+    let ext = find_open(xfrm_xml, 0, "<a:ext")?;
+    let off_x = attribute_value_range(xfrm_xml, off, "x")?;
+    let off_y = attribute_value_range(xfrm_xml, off, "y")?;
+    let ext_cx = attribute_value_range(xfrm_xml, ext, "cx")?;
+    let ext_cy = attribute_value_range(xfrm_xml, ext, "cy")?;
+
+    let shift = |range: (usize, usize)| (start + xfrm + range.0, start + xfrm + range.1);
+    let x = parse_emu(xfrm_xml, off_x)?;
+    let y = parse_emu(xfrm_xml, off_y)?;
+    let cx = parse_emu(xfrm_xml, ext_cx)?;
+    let cy = parse_emu(xfrm_xml, ext_cy)?;
+
+    Some(ShapeGeometry {
+        off: (shift(off_x), shift(off_y)),
+        ext: (shift(ext_cx), shift(ext_cy)),
+        emu: (x, y, cx, cy),
+    })
+}
+
+/// Byte range of an attribute value inside the opening tag that starts at
+/// `tag_start`. `None` when the tag does not carry the attribute.
+fn attribute_value_range(xml: &str, tag_start: usize, name: &str) -> Option<(usize, usize)> {
+    let tag_end = xml[tag_start..].find('>')? + tag_start;
+    let tag = &xml[tag_start..tag_end];
+    let needle = format!("{name}=\"");
+    // `tag.find` is relative to the opening tag; every range this module
+    // reports is absolute, so the tag's own offset goes back in.
+    let value_start = tag.find(&needle)? + needle.len() + tag_start;
+    let value_end = xml[value_start..tag_end].find('"')? + value_start;
+    Some((value_start, value_end))
+}
+
+fn parse_emu(xml: &str, range: (usize, usize)) -> Option<i64> {
+    xml.get(range.0..range.1)?.trim().parse::<i64>().ok()
+}
+
+/// How many `p:grpSp` blocks are open at `position`.
+///
+/// Only used to decide whether a shape's offsets are slide coordinates or
+/// group coordinates; a malformed package simply reads as ungrouped.
+fn group_depth_before(xml: &str, position: usize) -> usize {
+    let mut depth: usize = 0;
+    let mut cursor = 0;
+    while cursor < position {
+        let next_open = find_open(xml, cursor, "<p:grpSp");
+        let next_close = xml[cursor..]
+            .find("</p:grpSp>")
+            .map(|offset| cursor + offset);
+        match (next_open, next_close) {
+            (Some(open), close) if open < close.unwrap_or(usize::MAX) => {
+                if open >= position {
+                    break;
+                }
+                depth = depth.saturating_add(1);
+                cursor = open + "<p:grpSp".len();
+            }
+            (_, Some(close)) => {
+                if close >= position {
+                    break;
+                }
+                depth = depth.saturating_sub(1);
+                cursor = close + "</p:grpSp>".len();
+            }
+            _ => break,
+        }
+    }
+    depth
 }
 
 pub fn unescape_xml(text: &str) -> String {
@@ -133,63 +291,4 @@ pub fn escape_xml(text: &str) -> String {
         .replace('>', "&gt;")
         .replace('"', "&quot;")
         .replace('\'', "&apos;")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn shape(paragraphs: &str) -> String {
-        format!("<p:sp><p:txBody>{paragraphs}</p:txBody></p:sp>")
-    }
-
-    #[test]
-    fn paragraphs_are_scanned_without_their_properties() {
-        let xml = shape(
-            "<a:p><a:pPr algn=\"ctr\"/><a:r><a:t>One</a:t></a:r></a:p>\
-             <a:p><a:r><a:t>Two</a:t></a:r></a:p>",
-        );
-        assert_eq!(
-            paragraph_texts(&xml),
-            vec!["One".to_string(), "Two".to_string()]
-        );
-    }
-
-    #[test]
-    fn empty_paragraphs_are_dropped_consistently() {
-        let xml = shape(
-            "<a:p><a:r><a:t>Kept</a:t></a:r></a:p>\
-             <a:p><a:r><a:t>   </a:t></a:r></a:p>",
-        );
-        assert_eq!(paragraph_texts(&xml), vec!["Kept".to_string()]);
-        assert_eq!(shape_paragraphs(&xml).len(), 2);
-    }
-
-    #[test]
-    fn table_text_is_not_part_of_the_model() {
-        let xml = format!(
-            "{}<p:graphicFrame><a:tbl><a:tr><a:tc><a:txBody>\
-             <a:p><a:r><a:t>Cell</a:t></a:r></a:p>\
-             </a:txBody></a:tc></a:tr></a:tbl></p:graphicFrame>",
-            shape("<a:p><a:r><a:t>Body</a:t></a:r></a:p>")
-        );
-        assert_eq!(paragraph_texts(&xml), vec!["Body".to_string()]);
-        assert_eq!(paragraphs(&xml).len(), 2, "the scan sees both paragraphs");
-    }
-
-    #[test]
-    fn table_cells_are_not_mistaken_for_text_runs() {
-        let xml = shape("<a:p><a:r><a:t>Cell</a:t></a:r></a:p>");
-        let scanned = shape_paragraphs(&xml);
-        assert_eq!(scanned.len(), 1);
-        assert_eq!(scanned[0].runs.len(), 1);
-        let (start, end) = scanned[0].runs[0];
-        assert_eq!(&xml[start..end], "Cell");
-    }
-
-    #[test]
-    fn entities_survive_a_round_trip() {
-        let text = "Rice & beans <fresh> \"daily\"";
-        assert_eq!(unescape_xml(&escape_xml(text)), text);
-    }
 }

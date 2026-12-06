@@ -9,6 +9,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::patch_report::PptxPatchReport;
+
 /// Where a save actually landed.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SaveTargetInfo {
@@ -42,6 +44,12 @@ pub struct PresentationSaveResponse {
     /// Machine-readable cause when `fidelity` is not `preserved`/`in_place`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// #3268 — counts and typed refusals of the PPTX patch: how many
+    /// paragraphs were preserved, how many re-emitted, and every edit the
+    /// patch could not write into the original package. Absent for a save that
+    /// never touched a PowerPoint package.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub patch: Option<PptxPatchReport>,
 }
 
 impl PresentationSaveResponse {
@@ -54,6 +62,7 @@ impl PresentationSaveResponse {
             target: None,
             fidelity: Some("model_only".to_string()),
             reason: None,
+            patch: None,
         }
     }
 
@@ -68,6 +77,7 @@ impl PresentationSaveResponse {
             target: None,
             fidelity: Some("not_written".to_string()),
             reason: Some(reason.to_string()),
+            patch: None,
         }
     }
 
@@ -86,6 +96,13 @@ impl PresentationSaveResponse {
             target: Some(target),
             fidelity: Some(fidelity.to_string()),
             reason: reason.map(str::to_string),
+            patch: None,
         }
+    }
+
+    /// #3268 — attaches the patch report (counts + typed refusals) to a save.
+    pub fn with_patch(mut self, patch: PptxPatchReport) -> Self {
+        self.patch = Some(patch);
+        self
     }
 }

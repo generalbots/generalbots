@@ -3,7 +3,9 @@
 //! the serialised contract the suite UI renders, so a rename of a field or a
 //! dropped `skip_serializing_if` fails here before a user sees a silent save.
 
-use crate::types::{PresentationSaveResponse, SaveTargetInfo};
+use crate::types::{
+    PptxPatchReport, PptxPatchWarning, PresentationSaveResponse, SaveTargetInfo,
+};
 
 fn value(response: &PresentationSaveResponse) -> serde_json::Value {
     serde_json::to_value(response).expect("save response serialises")
@@ -78,4 +80,58 @@ fn a_deck_without_a_drive_source_is_modelled_not_written() {
     assert!(body.get("target").is_none());
     assert!(body.get("reason").is_none());
     assert_eq!(body["success"].as_bool(), Some(true));
+}
+
+#[test]
+fn a_preserved_save_reports_the_patch_counts() {
+    let mut report = PptxPatchReport::new();
+    report.preserve_paragraph();
+    report.preserve_paragraph();
+    report.reemit_paragraph();
+    report.patched_slide();
+    let response = PresentationSaveResponse::wrote_target(
+        "deck-5".to_string(),
+        SaveTargetInfo {
+            bucket: "bot.gbai".to_string(),
+            path: "deck.gbslides.pptx".to_string(),
+            in_place: false,
+        },
+        "preserved",
+        None,
+        "Saved to deck.gbslides.pptx".to_string(),
+    )
+    .with_patch(report);
+
+    let body = value(&response);
+    assert_eq!(body["patch"]["preserved"].as_u64(), Some(2));
+    assert_eq!(body["patch"]["re_emitted"].as_u64(), Some(1));
+    assert_eq!(body["patch"]["slides_patched"].as_u64(), Some(1));
+    assert!(
+        body["patch"].get("warnings").is_none(),
+        "a clean patch carries no warning list"
+    );
+}
+
+#[test]
+fn a_refused_patch_names_its_code_and_writes_nothing() {
+    let report = PptxPatchReport::refused(PptxPatchWarning::TableStructureChanged {
+        slide: 0,
+        table: 1,
+    });
+    let response = PresentationSaveResponse::write_failed(
+        "deck-6".to_string(),
+        "patch_refused",
+        "Presentation saved, but the Drive copy was not updated (patch_refused)".to_string(),
+    )
+    .with_patch(report);
+
+    let body = value(&response);
+    assert_eq!(body["fidelity"].as_str(), Some("not_written"));
+    assert_eq!(body["reason"].as_str(), Some("patch_refused"));
+    assert!(body.get("target").is_none(), "nothing was written");
+    assert_eq!(
+        body["patch"]["warnings"][0]["code"].as_str(),
+        Some("table_structure_changed")
+    );
+    assert_eq!(body["patch"]["re_emitted"].as_u64(), Some(0));
 }

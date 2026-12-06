@@ -7,7 +7,7 @@
 use crate::auth::SlidesUser;
 use crate::storage::{create_new_presentation, load_presentation_by_id, save_presentation_to_drive, DriveOps};
 use crate::types::{
-    PresentationSaveResponse, SavePresentationRequest, SaveTargetInfo,
+    PptxPatchReport, PresentationSaveResponse, SavePresentationRequest, SaveTargetInfo,
 };
 use crate::SlidesState;
 use axum::{
@@ -120,6 +120,8 @@ pub async fn handle_save_presentation<D: DriveOps>(
     // written plus its fidelity; `write_failure` holds why it could not be.
     let mut write_back: Option<(SaveTargetInfo, &'static str, Option<&'static str>)> = None;
     let mut write_failure: Option<(&'static str, String)> = None;
+    // #3268 — what the PPTX patch preserved, re-emitted or refused.
+    let mut patch: Option<PptxPatchReport> = None;
 
     if let Some(drive) = &state.drive {
         if let Err(e) = save_presentation_to_drive(drive, &storage_owner, &presentation).await {
@@ -163,41 +165,61 @@ pub async fn handle_save_presentation<D: DriveOps>(
                     "the source bucket is not the bot drive bucket".to_string(),
                 ));
             } else {
-                // #2041 — save-back keeps the original package when only text
-                // changed; a structural edit regenerates and says so.
+                // #2041/#3268 — save-back keeps the original package for the
+                // edits the patch can express (text, paragraph add/remove,
+                // moved text box, table cell) and refuses the rest instead of
+                // re-authoring the deck behind the user's back.
                 match crate::pptx::export_presentation_pptx(drive, &storage_owner, &presentation)
                     .await
                 {
                     Ok(exported) => {
                         let fidelity = exported.fidelity;
                         let reason = exported.reason;
-                        log::info!(
-                            "slides save-back {bucket}/{path}: {fidelity} package (reason: {})",
-                            reason.unwrap_or("none")
-                        );
-                        let sibling = sibling_pptx_path(path);
-                        let target = SaveTargetInfo {
-                            bucket: bucket.to_string(),
-                            path: sibling.clone(),
-                            // The original object is never replaced: the
-                            // exported package always lands on the sibling.
-                            in_place: false,
-                        };
-                        // GHSA-7g4m-qrx4-c49j — the save-back rewrites this
-                        // key on every save, so its public links go first.
-                        match crate::storage::write_source_sibling(
-                            drive,
-                            &state.conn,
-                            bucket,
-                            &sibling,
-                            exported.bytes,
-                        )
-                        .await
-                        {
-                            Ok(()) => write_back = Some((target, fidelity, reason)),
-                            Err(e) => {
-                                log::warn!("slides save-back skipped: {e}");
-                                write_failure = Some(("write_failed", e));
+                        let warning_codes = exported.patch.warning_codes();
+                        patch = Some(exported.patch);
+                        if exported.refused {
+                            // A refused patch never writes a package: the
+                            // source stays untouched and the response names
+                            // every edit it could not represent.
+                            log::warn!(
+                                "slides save-back refused for {bucket}/{path} ({warning_codes}); the source package is untouched"
+                            );
+                            write_failure = Some((
+                                "patch_refused",
+                                format!(
+                                    "the original package cannot hold this edit ({warning_codes})"
+                                ),
+                            ));
+                        } else {
+                            log::info!(
+                                "slides save-back {bucket}/{path}: {fidelity} package (reason: {})",
+                                reason.unwrap_or("none")
+                            );
+                            let sibling = sibling_pptx_path(path);
+                            let target = SaveTargetInfo {
+                                bucket: bucket.to_string(),
+                                path: sibling.clone(),
+                                // The original object is never replaced: the
+                                // exported package always lands on the sibling.
+                                in_place: false,
+                            };
+                            // GHSA-7g4m-qrx4-c49j — the save-back rewrites
+                            // this key on every save, so its public links go
+                            // first.
+                            match crate::storage::write_source_sibling(
+                                drive,
+                                &state.conn,
+                                bucket,
+                                &sibling,
+                                exported.bytes,
+                            )
+                            .await
+                            {
+                                Ok(()) => write_back = Some((target, fidelity, reason)),
+                                Err(e) => {
+                                    log::warn!("slides save-back skipped: {e}");
+                                    write_failure = Some(("write_failed", e));
+                                }
                             }
                         }
                     }
@@ -240,7 +262,12 @@ pub async fn handle_save_presentation<D: DriveOps>(
             Some("Presentation saved successfully".to_string()),
         ),
     };
-    Ok(Json(response))
+    // #3268 — the counters and the typed warnings travel with the save, not
+    // only in a server log.
+    match patch {
+        Some(patch) => Ok(Json(response.with_patch(patch))),
+        None => Ok(Json(response)),
+    }
 }
 
 #[cfg(test)]

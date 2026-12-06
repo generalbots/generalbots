@@ -7,14 +7,18 @@
 //! XML, so the crate needs no OOXML SDK to read or write a deck.
 //!
 //! A deck imported from an uploaded `.pptx` is saved back into that same
-//! package (see `preserve`): text edits patch the original slide XML, so theme,
-//! masters, layouts, notes, charts and media survive a save (#2041).
+//! package (see `preserve`): text, paragraph, rectangle and table-cell edits
+//! patch the original slide XML, so theme, masters, layouts, notes, charts and
+//! media survive a save (#2041, #3268).
 mod chart;
 mod export;
 mod import;
 mod merge;
+mod model;
 pub(crate) mod order;
 mod preserve;
+mod preserve_export;
+mod source;
 mod static_parts;
 mod table;
 
@@ -22,9 +26,13 @@ mod table;
 #[path = "export_tests.rs"]
 mod export_tests;
 
+#[cfg(test)]
+#[path = "preserve_tests.rs"]
+mod preserve_tests;
+
 pub use export::export_to_pptx;
 pub use import::load_pptx;
-pub use preserve::{
-    export_presentation_pptx, preserve_pptx_text, slide_paragraphs, ExportedPptx, PreservedPptx,
-    SourceTexts,
-};
+pub use model::{model_slides, slide_paragraphs, ModelShape, ModelSlide, ModelTable};
+pub use preserve::{preserve_pptx, PreservedPptx};
+pub use preserve_export::{export_presentation_pptx, ExportedPptx};
+pub use source::{SourceSlide, SourceTexts};

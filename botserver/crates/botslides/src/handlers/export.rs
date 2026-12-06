@@ -44,6 +44,7 @@ pub async fn handle_export_presentation<D: DriveOps>(
     // why when it was regenerated.
     let mut fidelity: Option<&'static str> = None;
     let mut fidelity_reason: Option<&'static str> = None;
+    let mut patch: Option<crate::types::PptxPatchReport> = None;
     let (content_type, body): (&'static str, axum::body::Body) = match req.format.as_str() {
         "html" => (
             "text/html",
@@ -87,6 +88,9 @@ pub async fn handle_export_presentation<D: DriveOps>(
                     })?;
             fidelity = Some(exported.fidelity);
             fidelity_reason = exported.reason;
+            // #3268 — the export headers mirror the patch counters, so a client
+            // that only sees the downloaded file still knows what happened.
+            patch = Some(exported.patch);
             (
                 "application/vnd.openxmlformats-officedocument.presentationml.presentation",
                 axum::body::Body::from(exported.bytes),
@@ -151,5 +155,25 @@ pub async fn handle_export_presentation<D: DriveOps>(
             axum::http::HeaderValue::from_static(fidelity_reason.unwrap_or("none")),
         );
     }
+    if let Some(patch) = patch {
+        headers.insert("x-gb-pptx-preserved", header_number(patch.preserved));
+        headers.insert("x-gb-pptx-re-emitted", header_number(patch.re_emitted));
+        headers.insert("x-gb-pptx-warnings", header_number(patch.warnings.len()));
+        let codes = patch.warning_codes();
+        headers.insert(
+            "x-gb-pptx-warning-codes",
+            header_value(if codes.is_empty() { "none" } else { codes.as_str() }),
+        );
+    }
     Ok((headers, body))
+}
+
+/// A header value from a machine code/count; an invalid one degrades to `none`
+/// instead of failing the download.
+fn header_value(value: &str) -> axum::http::HeaderValue {
+    axum::http::HeaderValue::from_str(value).unwrap_or_else(|_| axum::http::HeaderValue::from_static("none"))
+}
+
+fn header_number(count: usize) -> axum::http::HeaderValue {
+    header_value(&count.to_string())
 }
