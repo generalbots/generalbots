@@ -9,10 +9,8 @@
 //! The two writes are admin-only, the same class as a schema change or a
 //! connector write: they add skills, memories and files to a bot. A regular
 //! session sees a shorter manifest and is refused server-side when it tries one
-//! (see [`super::migration_scope`] and the dispatch in `mod.rs`). The reads
-//! stay open, so any session can still list what an import did.
-
-use super::*;
+//! (the executor applies the catalog's admin flag in `platform_routes.rs`). The
+//! reads stay open, so any session can still list what an import did.
 
 use botcore::shared::state::AppState;
 use serde_json::{json, Value};
@@ -31,9 +29,18 @@ pub struct MigrationEndpoint {
     pub(super) admin_only: bool,
 }
 
-/// The importer REST surface: one upload that only plans, one apply that
-/// writes, and the two reads that report what happened.
+/// The importer REST surface: the inventory that documents the accepted shape,
+/// one upload that only plans, one apply that writes, and the three reads that
+/// report what happened.
 pub const MIGRATION_ENDPOINTS: &[MigrationEndpoint] = &[
+    MigrationEndpoint {
+        method: "GET",
+        path: "/api/migration/inventory",
+        summary: "what a migration import can carry: accepted bundle shape, the four sections, their target and limit, the item statuses and the refusal codes",
+        params: &[],
+        returns: "{format, version, layout:[entry], sections:[{kind, entry, target, limit, description}], limits:{bundle_bytes, messages_per_conversation}, statuses:[{status, phase, meaning}], refusals:[{code, when}], reasons:[{code, when}], flow:[endpoint]}",
+        admin_only: false,
+    },
     MigrationEndpoint {
         method: "POST",
         path: "/api/migration/import",
@@ -43,7 +50,7 @@ pub const MIGRATION_ENDPOINTS: &[MigrationEndpoint] = &[
             ("bundle_base64", "the export bundle (.zip) as base64"),
             ("filename", "the bundle's file name, as the browser sent it"),
         ],
-        returns: "{import_id, phase:\"dry-run\", dry_run:{phase, source, bundle_sha256, bundle_bytes, planned_at, items:[{kind, source_key, label, status, fingerprint, bytes, reason, target}], counts, totals:{total, new, duplicate, rejected, imported, skipped, failed, bytes}}}",
+        returns: "{import_id, phase:\"dry-run\", dry_run:{phase, source, bundle_sha256, bundle_bytes, planned_at, items:[{kind, source_key, label, status, reason, reason_code, fingerprint, bytes, target}], counts, totals:{total, new, duplicate, rejected, imported, skipped, failed, bytes}}}",
         admin_only: true,
     },
     MigrationEndpoint {
@@ -165,14 +172,17 @@ mod tests {
     #[test]
     fn the_importer_surface_is_declared_with_params_and_shape() {
         let catalog: Vec<Value> = MIGRATION_ENDPOINTS.iter().map(render_endpoint).collect();
-        assert_eq!(catalog.len(), 5, "five importer routes");
+        assert_eq!(catalog.len(), 6, "six importer routes");
         for entry in &catalog {
             assert!(entry["method"].is_string());
             assert!(entry["path"]
                 .as_str()
                 .is_some_and(|path| path.starts_with("/api/migration/")));
-            assert!(entry["params"].as_array().is_some_and(|p| !p.is_empty()));
+            let params = entry["params"].as_array().cloned().unwrap_or_default();
             assert!(entry["returns"].is_string());
+            if entry["method"] == "POST" {
+                assert!(!params.is_empty(), "a write declares its parameters");
+            }
         }
     }
 

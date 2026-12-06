@@ -84,6 +84,66 @@ pub enum ItemStatus {
     Failed,
 }
 
+/// Why an item did not reach its target: a stable code, so a client branches on
+/// the reason instead of matching prose, and a report in one locale reads the
+/// same as in another.
+///
+/// The human sentence ([`super::plan::ItemReport::reason`]) explains the code;
+/// it is authored by the importer, never copied from a driver or a store, so it
+/// cannot leak an internal error string to the client.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ReasonCode {
+    /// The same identity is already present; the apply skips it.
+    AlreadyPresent,
+    /// The bundle carries more items of this kind than one import accepts.
+    LimitReached,
+    /// The bundle's section or entry could not be read.
+    UnreadableSection,
+    /// The entry is present but is not the document the importer expects.
+    InvalidItem,
+    /// A part the bundle declared is absent (a missing file or package).
+    MissingPart,
+    /// A declared path, slug or name is not a safe single value.
+    UnsafePath,
+    /// The item exceeds the accepted length or message count.
+    TooLarge,
+    /// The target database refused this item.
+    StoreFailed,
+    /// The target Drive refused this item.
+    DriveFailed,
+}
+
+impl ReasonCode {
+    /// Stable machine-readable name used in the report and the audit record.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ReasonCode::AlreadyPresent => "already-present",
+            ReasonCode::LimitReached => "limit-reached",
+            ReasonCode::UnreadableSection => "unreadable-section",
+            ReasonCode::InvalidItem => "invalid-item",
+            ReasonCode::MissingPart => "missing-part",
+            ReasonCode::UnsafePath => "unsafe-path",
+            ReasonCode::TooLarge => "too-large",
+            ReasonCode::StoreFailed => "store-failed",
+            ReasonCode::DriveFailed => "drive-failed",
+        }
+    }
+
+    /// Every code, in the order the inventory lists them.
+    pub const ALL: [ReasonCode; 9] = [
+        ReasonCode::AlreadyPresent,
+        ReasonCode::LimitReached,
+        ReasonCode::UnreadableSection,
+        ReasonCode::InvalidItem,
+        ReasonCode::MissingPart,
+        ReasonCode::UnsafePath,
+        ReasonCode::TooLarge,
+        ReasonCode::StoreFailed,
+        ReasonCode::DriveFailed,
+    ];
+}
+
 impl ItemStatus {
     /// Stable machine-readable name used in reports and in the audit record.
     pub fn as_str(self) -> &'static str {
@@ -213,5 +273,8 @@ pub struct BundleDefect {
     pub kind: ItemKind,
     pub source_key: String,
     pub label: String,
+    /// Stable code the report carries beside the sentence.
+    pub reason_code: ReasonCode,
+    /// Importer-authored sentence explaining the code.
     pub reason: String,
 }

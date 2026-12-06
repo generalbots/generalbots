@@ -157,7 +157,7 @@ pub fn isolation_check(
         .conn
         .get()
         .map_err(|error| super::api_error_internal("migration report: pool", error))?;
-    let mut check = IsolationCheck {
+    let check = IsolationCheck {
         sessions_in_scope: paired_count(
             &mut conn,
             "SELECT count(*)::bigint AS value FROM user_sessions \
@@ -258,6 +258,7 @@ mod tests {
             fingerprint: "f".to_string(),
             bytes,
             reason: None,
+            reason_code: None,
             target: None,
         }
     }

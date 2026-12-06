@@ -10,8 +10,8 @@
 use std::io::Cursor;
 
 use super::bundle::{
-    BundleDefect, ItemKind, SkillSource, SkillToolSource, MAX_LABEL, MAX_SLUG, MAX_TEXT,
-    MAX_TOOL_NAME,
+    BundleDefect, ItemKind, ReasonCode, SkillSource, SkillToolSource, MAX_LABEL, MAX_SLUG,
+    MAX_TEXT, MAX_TOOL_NAME,
 };
 use super::bundle_keys::sha256_hex;
 use super::parse::{clipped, entry_bytes, is_safe_segment, MAX_SKILLS, MAX_SKILL_TOOLS};
@@ -49,7 +49,8 @@ pub(super) fn parse_skills(
             defects.push(defect(
                 &declared.slug,
                 &declared.slug,
-                "skill limit reached".to_string(),
+                ReasonCode::LimitReached,
+                "skill limit reached",
             ));
             continue;
         }
@@ -57,7 +58,8 @@ pub(super) fn parse_skills(
             defects.push(defect(
                 &declared.slug,
                 &declared.slug,
-                "skill slug is not a safe name".to_string(),
+                ReasonCode::UnsafePath,
+                "skill slug is not a safe name",
             ));
             continue;
         }
@@ -65,7 +67,8 @@ pub(super) fn parse_skills(
             defects.push(defect(
                 &declared.slug,
                 &declared.slug,
-                "skill manifest is missing from the bundle".to_string(),
+                ReasonCode::MissingPart,
+                "skill manifest is missing from the bundle",
             ));
             continue;
         };
@@ -73,7 +76,8 @@ pub(super) fn parse_skills(
             defects.push(defect(
                 &declared.slug,
                 &declared.slug,
-                "skill manifest is not valid JSON".to_string(),
+                ReasonCode::InvalidItem,
+                "skill manifest is not valid JSON",
             ));
             continue;
         };
@@ -84,7 +88,8 @@ pub(super) fn parse_skills(
             defects.push(defect(
                 &declared.slug,
                 &declared.slug,
-                "skill slug does not match its manifest".to_string(),
+                ReasonCode::InvalidItem,
+                "skill slug does not match its manifest",
             ));
             continue;
         }
@@ -92,7 +97,8 @@ pub(super) fn parse_skills(
             defects.push(defect(
                 &declared.slug,
                 &declared.slug,
-                "skill has no name".to_string(),
+                ReasonCode::InvalidItem,
+                "skill has no name",
             ));
             continue;
         }
@@ -103,7 +109,8 @@ pub(super) fn parse_skills(
                 defects.push(defect(
                     &declared.slug,
                     &declared.slug,
-                    "tool limit reached".to_string(),
+                    ReasonCode::LimitReached,
+                    "tool limit reached",
                 ));
                 break;
             }
@@ -111,7 +118,8 @@ pub(super) fn parse_skills(
                 defects.push(defect(
                     &declared.slug,
                     &tool.name,
-                    "tool name is not a safe name".to_string(),
+                    ReasonCode::UnsafePath,
+                    "tool name is not a safe name",
                 ));
                 broken = true;
                 continue;
@@ -120,7 +128,8 @@ pub(super) fn parse_skills(
                 defects.push(defect(
                     &declared.slug,
                     &tool.name,
-                    "tool source exceeds the accepted length".to_string(),
+                    ReasonCode::TooLarge,
+                    "tool source exceeds the accepted length",
                 ));
                 broken = true;
                 continue;
@@ -135,7 +144,8 @@ pub(super) fn parse_skills(
             defects.push(defect(
                 &declared.slug,
                 &declared.slug,
-                "skill has no usable tool".to_string(),
+                ReasonCode::InvalidItem,
+                "skill has no usable tool",
             ));
             continue;
         }
@@ -150,11 +160,12 @@ pub(super) fn parse_skills(
     out
 }
 
-fn defect(source_key: &str, label: &str, reason: String) -> BundleDefect {
+fn defect(source_key: &str, label: &str, reason_code: ReasonCode, reason: &str) -> BundleDefect {
     BundleDefect {
         kind: ItemKind::Skill,
         source_key: format!("skill-{source_key}"),
         label: clipped(label, MAX_LABEL),
-        reason,
+        reason_code,
+        reason: reason.to_string(),
     }
 }

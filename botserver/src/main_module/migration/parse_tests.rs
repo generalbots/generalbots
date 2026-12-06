@@ -3,7 +3,7 @@
 //! The fixtures are built with `zip` itself, so the archive is a real archive:
 //! a defect in the reader cannot be hidden by a hand-written container.
 
-use super::super::bundle::{BUNDLE_FORMAT, BUNDLE_VERSION};
+use super::super::bundle::{BUNDLE_FORMAT, BUNDLE_VERSION, ReasonCode};
 use super::{is_safe_path, parse_bundle};
 use std::io::Write;
 
@@ -153,7 +153,7 @@ fn a_bundle_without_a_history_section_still_parses() {
 }
 
 #[test]
-fn an_unknown_format_is_refused_before_anything_is_read() {
+fn an_unknown_format_is_refused_with_its_own_code() {
     let bytes = bundle(&[(
         "manifest.json",
         serde_json::to_vec(&serde_json::json!({ "format": "other", "version": 1 }))
@@ -161,7 +161,7 @@ fn an_unknown_format_is_refused_before_anything_is_read() {
     )]);
     assert_eq!(
         parse_bundle(&bytes).err().map(|error| error.code()),
-        Some("error-file-content-mismatch")
+        Some("error-migration-bundle-unsupported")
     );
 }
 
@@ -174,14 +174,26 @@ fn a_newer_version_is_refused_rather_than_guessed_at() {
     )]);
     assert_eq!(
         parse_bundle(&bytes).err().map(|error| error.code()),
-        Some("error-file-content-mismatch")
+        Some("error-migration-bundle-unsupported")
     );
 }
 
 #[test]
-fn a_missing_manifest_is_refused() {
+fn a_missing_manifest_has_its_own_code() {
     let bytes = bundle(&[("conversations.jsonl", b"{}\n".to_vec())]);
-    assert!(parse_bundle(&bytes).is_err());
+    assert_eq!(
+        parse_bundle(&bytes).err().map(|error| error.code()),
+        Some("error-migration-bundle-unreadable")
+    );
+}
+
+#[test]
+fn a_manifest_that_is_not_json_has_its_own_code() {
+    let bytes = bundle(&[("manifest.json", b"not json".to_vec())]);
+    assert_eq!(
+        parse_bundle(&bytes).err().map(|error| error.code()),
+        Some("error-migration-bundle-unreadable")
+    );
 }
 
 #[test]
@@ -213,6 +225,7 @@ fn a_skill_whose_slug_disagrees_with_its_manifest_is_refused_as_an_item() {
     };
     assert_eq!(parsed.bundle.skills.len(), 0);
     assert_eq!(parsed.defects.len(), 1);
+    assert_eq!(parsed.defects[0].reason_code, ReasonCode::InvalidItem);
     assert!(parsed.defects[0].reason.contains("does not match"));
 }
 
@@ -238,7 +251,7 @@ fn a_tool_name_that_is_not_a_single_segment_is_refused() {
         parsed
             .defects
             .iter()
-            .any(|defect| defect.reason.contains("tool name"))
+            .any(|defect| defect.reason_code == ReasonCode::UnsafePath)
     );
 }
 
@@ -263,7 +276,7 @@ fn a_traversal_file_path_is_refused_as_an_item_not_as_the_bundle() {
             .defects
             .iter()
             .any(|defect| defect.kind == super::super::bundle::ItemKind::File
-                && defect.reason.contains("escapes"))
+                && defect.reason_code == ReasonCode::UnsafePath)
     );
     assert!(!is_safe_path("../../etc/passwd"));
     assert!(!is_safe_path("/etc/passwd"));

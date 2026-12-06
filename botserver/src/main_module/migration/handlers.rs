@@ -7,6 +7,7 @@
 //!
 //! | Endpoint | What it does |
 //! |----------|--------------|
+//! | `GET /api/migration/inventory` | the accepted bundle shape and budgets |
 //! | `POST /api/migration/import` | upload + dry-run report, nothing written |
 //! | `POST /api/migration/import/{id}/apply` | applies, returns the verification report |
 //! | `GET /api/migration/import/{id}/report` | the verification report, downloadable |
@@ -57,11 +58,19 @@ pub struct ImportApplyRequest {
 /// The routes of the importer, to be merged into the API router.
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
+        .route("/api/migration/inventory", get(inventory))
         .route("/api/migration/import", post(upload))
         .route("/api/migration/imports", get(history))
         .route("/api/migration/import/:import_id/apply", post(apply))
         .route("/api/migration/import/:import_id/report", get(report))
         .route("/api/migration/import/:import_id/audit", get(audit_events))
+}
+
+/// What an import can carry: the accepted shape, the four sections with their
+/// target and budget, the item statuses and the refusal codes. It describes the
+/// contract, never this tenant's data, so it needs no scope and writes nothing.
+async fn inventory() -> Response {
+    Json(super::contract::inventory()).into_response()
 }
 
 /// Upload a bundle and answer with its dry-run report. Nothing is written to
@@ -92,12 +101,13 @@ async fn upload(
         let (status, body) = botsecurity_core::upload_policy::rejection_json(&error, &headers);
         return (status, body).into_response();
     }
-    // A bundle the importer cannot read is refused here, so nothing unusable
-    // ever reaches the tenant's Drive.
+    // A bundle the importer cannot read is refused here, with the importer's
+    // own typed code (unsupported shape vs unreadable manifest vs gate), so
+    // nothing unusable ever reaches the tenant's Drive.
     let parsed = match parse_bundle(&bytes) {
         Ok(parsed) => parsed,
         Err(error) => {
-            let (status, body) = botsecurity_core::upload_policy::rejection_json(&error, &headers);
+            let (status, body) = error.response(&headers);
             return (status, body).into_response();
         }
     };

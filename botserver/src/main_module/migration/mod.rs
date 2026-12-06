@@ -45,18 +45,24 @@
 //! * `report` — the verification report and the cross-tenant check;
 //!   `spot_checks` the read-back comparison of each object type.
 //! * `audit` — the append-only audit records.
+//! * `path` — the single definition of a safe path and a bounded string.
+//! * `refusal` — why a bundle cannot be imported at all, as a typed code.
+//! * `contract` — the inventory of what an import accepts (documented shape).
 //! * `handlers` — the HTTP surface.
 
 mod apply;
 mod audit;
 mod bundle;
 mod bundle_keys;
+mod contract;
 mod drive_write;
 mod handlers;
 mod identity;
 mod parse;
 mod parse_skills;
+mod path;
 mod plan;
+mod refusal;
 mod report;
 mod scope;
 mod spot_checks;
@@ -66,12 +72,16 @@ pub use apply::{apply_bundle, record_dry_run, ApplyOutcome};
 pub use audit::{audit_key, list_audit_records, read_audit_record, write_record, AuditRecord};
 pub use bundle::{
     BundleDefect, ConversationSource, FileSource, ImportBundle, ImportItem, ItemKind, ItemStatus,
-    MemorySource, MessageSource, SkillSource, SkillToolSource, BUNDLE_FORMAT, BUNDLE_VERSION,
+    MemorySource, MessageSource, ReasonCode, SkillSource, SkillToolSource, BUNDLE_FORMAT,
+    BUNDLE_VERSION,
 };
+pub use contract::inventory;
 pub use handlers::{router, ImportUploadRequest};
 pub use identity::{file_index_path, file_name, file_path, memory_key, tool_name};
 pub use parse::{is_safe_path, parse_bundle, read_file_bytes, ParsedBundle};
+pub use path::{clipped, is_safe_segment};
 pub use plan::{plan_bundle, DryRunPlan, ItemReport, KindCounts, Totals};
+pub use refusal::{BundleRefusal, CODE_UNREADABLE, CODE_UNSUPPORTED};
 pub use report::{counts, isolation_check, totals, SpotCheck, VerificationReport};
 pub use scope::TenantScope;
 
@@ -116,6 +126,14 @@ pub fn api_error_internal<E: std::fmt::Display>(context: &str, error: E) -> ApiE
 pub fn command_catalog() -> Vec<Value> {
     vec![
         serde_json::json!({
+            "name": "migration_import_inventory",
+            "method": "GET",
+            "path": "/api/migration/inventory",
+            "params": [],
+            "returns": "the accepted bundle format/version, the four sections with their target and limit, the item statuses and the refusal codes",
+            "description": "List what a migration import can carry before preparing an export.",
+        }),
+        serde_json::json!({
             "name": "migration_import_upload",
             "method": "POST",
             "path": "/api/migration/import",
@@ -154,8 +172,9 @@ pub fn command_catalog() -> Vec<Value> {
 /// `__ui_plan__` can drive the importer through the desktop app.
 pub fn automation_instructions() -> Vec<String> {
     vec![
-        "Migration import (web): POST /api/migration/import with the base64 bundle, \
-         read the dry-run report, then POST /api/migration/import/{id}/apply and \
+        "Migration import (web): GET /api/migration/inventory lists the accepted bundle \
+         shape first; then POST /api/migration/import with the base64 bundle, read the \
+         dry-run report, then POST /api/migration/import/{id}/apply and \
          GET /api/migration/import/{id}/report for the verification JSON."
             .to_string(),
     ]

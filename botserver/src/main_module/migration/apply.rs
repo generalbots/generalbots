@@ -16,14 +16,14 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use super::audit::{self, AuditRecord, EVENT_APPLIED, EVENT_DRY_RUN};
-use super::bundle::ItemStatus;
+use super::bundle::{ItemStatus, ReasonCode};
 use super::drive_write;
 use super::parse;
 use super::plan::{self, DryRunPlan, ItemReport};
 use super::report::{self, TenantSummary, VerificationReport};
 use super::scope::TenantScope;
 use super::spot_checks;
-use super::{ApiError, api_error};
+use super::ApiError;
 
 /// What one import run produced.
 #[derive(Debug, Clone, Serialize)]
@@ -43,6 +43,43 @@ struct ItemUpdate {
     status: ItemStatus,
     target: Option<String>,
     reason: Option<String>,
+    reason_code: Option<ReasonCode>,
+}
+
+/// One item's failure: the stable code the report carries, the sentence the
+/// operator reads, and the detail that stays in the server log. A driver or a
+/// store error is never copied into the report.
+#[derive(Debug, Clone)]
+struct Why {
+    code: ReasonCode,
+    reason: &'static str,
+    detail: String,
+}
+
+impl Why {
+    fn store(detail: String) -> Self {
+        Self {
+            code: ReasonCode::StoreFailed,
+            reason: "the target database refused this item",
+            detail,
+        }
+    }
+
+    fn drive(detail: String) -> Self {
+        Self {
+            code: ReasonCode::DriveFailed,
+            reason: "the target Drive refused this item",
+            detail,
+        }
+    }
+
+    fn missing(detail: String) -> Self {
+        Self {
+            code: ReasonCode::MissingPart,
+            reason: "the item's bytes are missing from the stored bundle",
+            detail,
+        }
+    }
 }
 
 /// Applies a stored bundle, and writes both the verification report and the
@@ -140,21 +177,25 @@ fn seed_updates(plan: &DryRunPlan) -> HashMap<String, ItemUpdate> {
                 status: ItemStatus::New,
                 target: None,
                 reason: None,
+                reason_code: None,
             },
             ItemStatus::Duplicate => ItemUpdate {
                 status: ItemStatus::Skipped,
                 target: item.target.clone(),
-                reason: Some("already imported by an earlier run".to_string()),
+                reason: Some("already present in this workspace".to_string()),
+                reason_code: Some(ReasonCode::AlreadyPresent),
             },
             ItemStatus::Rejected => ItemUpdate {
                 status: ItemStatus::Rejected,
                 target: None,
                 reason: item.reason.clone(),
+                reason_code: item.reason_code.or(Some(ReasonCode::InvalidItem)),
             },
             ItemStatus::Imported | ItemStatus::Skipped | ItemStatus::Failed => ItemUpdate {
                 status: ItemStatus::Skipped,
                 target: item.target.clone(),
                 reason: Some("nothing to do".to_string()),
+                reason_code: Some(ReasonCode::AlreadyPresent),
             },
         };
         updates.insert(item.source_key.clone(), update);
@@ -162,7 +203,8 @@ fn seed_updates(plan: &DryRunPlan) -> HashMap<String, ItemUpdate> {
     updates
 }
 
-/// Walks every item. Each item is isolated: nothing here returns early.
+/// Walks every item. Each item is isolated: nothing here returns early, and
+/// every failure becomes that item's typed reason instead of aborting the run.
 async fn apply_items(
     state: &Arc<AppState>,
     scope: &TenantScope,
@@ -181,7 +223,8 @@ async fn apply_items(
             &key,
             &parsed.bundle.source,
             conversation,
-        );
+        )
+        .map_err(Why::store);
         record(updates, key, outcome, |session| session.to_string());
     }
     for memory in &parsed.bundle.memories {
@@ -189,7 +232,7 @@ async fn apply_items(
         if updates.get(&key).map(|update| update.status) != Some(ItemStatus::New) {
             continue;
         }
-        let outcome = super::store::write_memory(state, scope, memory);
+        let outcome = super::store::write_memory(state, scope, memory).map_err(Why::store);
         record(updates, key, outcome, |written| written);
     }
     for skill in &parsed.bundle.skills {
@@ -197,16 +240,18 @@ async fn apply_items(
         if updates.get(&key).map(|update| update.status) != Some(ItemStatus::New) {
             continue;
         }
-        let mut drive_error: Option<String> = None;
+        let mut drive_error: Option<Why> = None;
         for tool in &skill.tools {
             if let Err(error) = drive_write::put_skill_tool(state, scope, skill, tool).await {
-                drive_error = Some(error);
+                drive_error = Some(Why::drive(error));
                 break;
             }
         }
         let outcome = match drive_error {
-            Some(error) => Err(error),
-            None => super::store::write_skill(state, scope, skill).map(|names| names.join(",")),
+            Some(why) => Err(why),
+            None => super::store::write_skill(state, scope, skill)
+                .map(|names| names.join(","))
+                .map_err(Why::store),
         };
         record(updates, key, outcome, |written| written);
     }
@@ -220,25 +265,25 @@ async fn apply_items(
         let file_bytes = match parse::read_file_bytes(bytes, &file.path) {
             Ok(file_bytes) => file_bytes,
             Err(error) => {
-                record_failure(updates, key, error.code().to_string());
+                record_failure(updates, key, Why::missing(error.code().to_string()));
                 continue;
             }
         };
         if let Err(error) = drive_write::put_file(state, scope, file, file_bytes).await {
-            record_failure(updates, key, error);
+            record_failure(updates, key, Why::drive(error));
             continue;
         }
-        let outcome = super::store::write_file_index(state, scope, file);
+        let outcome = super::store::write_file_index(state, scope, file).map_err(Why::store);
         record(updates, key, outcome, |written| written);
     }
 }
 
 /// Records one item's outcome. A failure never propagates: it becomes the
-/// item's status and its reason.
+/// item's status and its typed reason.
 fn record<T, F>(
     updates: &mut HashMap<String, ItemUpdate>,
     key: String,
-    outcome: Result<T, String>,
+    outcome: Result<T, Why>,
     target: F,
 ) where
     F: FnOnce(T) -> String,
@@ -249,18 +294,24 @@ fn record<T, F>(
                 update.status = ItemStatus::Imported;
                 update.target = Some(target(written));
                 update.reason = None;
+                update.reason_code = None;
             }
             None => log::warn!("import item {key} disappeared from the plan"),
         },
-        Err(error) => record_failure(updates, key, error),
+        Err(why) => record_failure(updates, key, why),
     }
 }
 
-fn record_failure(updates: &mut HashMap<String, ItemUpdate>, key: String, reason: String) {
-    log::warn!("import item {key} failed: {reason}");
+fn record_failure(updates: &mut HashMap<String, ItemUpdate>, key: String, why: Why) {
+    log::warn!(
+        "import item {key} failed ({}): {}",
+        why.code.as_str(),
+        why.detail
+    );
     if let Some(update) = updates.get_mut(&key) {
         update.status = ItemStatus::Failed;
-        update.reason = Some(reason);
+        update.reason = Some(why.reason.to_string());
+        update.reason_code = Some(why.code);
         update.target = None;
     }
 }
@@ -283,6 +334,9 @@ fn rebuild(plan: &DryRunPlan, updates: &HashMap<String, ItemUpdate>) -> Vec<Item
                 reason: update
                     .and_then(|update| update.reason.clone())
                     .or_else(|| item.reason.clone()),
+                reason_code: update
+                    .and_then(|update| update.reason_code)
+                    .or(item.reason_code),
                 target: update
                     .and_then(|update| update.target.clone())
                     .or_else(|| item.target.clone()),
@@ -360,14 +414,11 @@ fn api_error_internal<E: std::fmt::Display>(context: &str, error: E) -> ApiError
     )
 }
 
-fn api_error_storage(
-    context: &str,
-    error: botsecurity_core::upload_policy::UploadError,
-) -> ApiError {
+fn api_error_storage(context: &str, error: super::refusal::BundleRefusal) -> ApiError {
     log::warn!("{context}: {}", error.code());
-    api_error(
-        &botcore::i18n::Locale::default(),
-        axum::http::StatusCode::BAD_REQUEST,
-        "error-http-400",
-    )
+    error.api_error()
 }
+
+#[cfg(test)]
+#[path = "apply_tests.rs"]
+mod tests;

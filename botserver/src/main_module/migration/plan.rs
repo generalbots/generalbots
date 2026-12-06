@@ -14,7 +14,7 @@ use serde_json::Value;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use super::bundle::{BundleDefect, ImportBundle, ImportItem, ItemKind, ItemStatus};
+use super::bundle::{BundleDefect, ImportBundle, ImportItem, ItemKind, ItemStatus, ReasonCode};
 use super::identity;
 use super::parse::{MAX_CONVERSATIONS, MAX_FILES, MAX_MEMORIES, MAX_SKILLS, ParsedBundle};
 use super::scope::TenantScope;
@@ -34,6 +34,10 @@ pub struct ItemReport {
     /// nothing to explain.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// The stable code behind [`Self::reason`], so a client branches on the
+    /// code instead of matching prose.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason_code: Option<ReasonCode>,
     /// What the item resolved to in GB7: a session id, a memory key, a tool
     /// name or a Drive key.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -171,7 +175,7 @@ pub fn plan_bundle(
                 }
             }
         };
-        items.push(ItemReport {
+        let mut report = ItemReport {
             kind: item.kind,
             source_key: item.source_key,
             label: item.label,
@@ -179,8 +183,14 @@ pub fn plan_bundle(
             fingerprint: item.fingerprint,
             bytes: item.bytes,
             reason: None,
+            reason_code: None,
             target,
-        });
+        };
+        if report.status == ItemStatus::Duplicate {
+            report.reason = Some("already present in this workspace".to_string());
+            report.reason_code = Some(ReasonCode::AlreadyPresent);
+        }
+        items.push(report);
     }
     for defect in &parsed.defects {
         items.push(defect_item(defect));
@@ -302,6 +312,7 @@ fn defect_item(defect: &BundleDefect) -> ItemReport {
         fingerprint: String::new(),
         bytes: 0,
         reason: Some(defect.reason.clone()),
+        reason_code: Some(defect.reason_code),
         target: None,
     }
 }
@@ -324,6 +335,7 @@ fn apply_limits(items: &mut [ItemReport]) {
             if accepted > limit {
                 item.status = ItemStatus::Rejected;
                 item.reason = Some(format!("bundle exceeds the {limit} {kind:?} limit"));
+                item.reason_code = Some(ReasonCode::LimitReached);
             }
         }
     }
@@ -355,6 +367,7 @@ mod tests {
             fingerprint: "f".to_string(),
             bytes: 10,
             reason: None,
+            reason_code: None,
             target: None,
         }
     }
@@ -399,6 +412,7 @@ mod tests {
                 fingerprint: "f".to_string(),
                 bytes: 1,
                 reason: None,
+                reason_code: None,
                 target: None,
             })
             .collect();

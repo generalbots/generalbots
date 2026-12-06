@@ -17,9 +17,11 @@ use sha2::{Digest, Sha256};
 
 use super::bundle::{
     BUNDLE_FORMAT, BUNDLE_VERSION, BundleDefect, ConversationSource, FileSource, ImportBundle,
-    ItemKind, MAX_PATH, MAX_SOURCE_KEY, MemorySource,
+    ItemKind, ReasonCode, MAX_PATH, MAX_SOURCE_KEY, MemorySource,
 };
 use super::parse_skills::parse_skills;
+use super::refusal::BundleRefusal;
+pub use super::path::{clipped, is_safe_path, is_safe_segment};
 
 /// Largest archive the importer accepts on its own, before the handler's class
 /// cap. Both gates exist: the class cap protects the request, this one
@@ -88,15 +90,18 @@ struct MemoryDocument {
 }
 
 /// Reads a bundle. A refusal here means *nothing* was imported: the archive
-/// itself is unusable (unreadable, oversized, hostile, or not a bundle).
-pub fn parse_bundle(bytes: &[u8]) -> Result<ParsedBundle, UploadError> {
+/// itself is unusable (unreadable, oversized, hostile, or not a shape this
+/// importer reads). The refusal carries its own stable code, so a caller can
+/// tell "unsupported bundle shape" apart from "hostile archive".
+pub fn parse_bundle(bytes: &[u8]) -> Result<ParsedBundle, BundleRefusal> {
     if bytes.is_empty() {
-        return Err(UploadError::Empty);
+        return Err(UploadError::Empty.into());
     }
     if bytes.len() > MAX_BUNDLE_BYTES {
         return Err(UploadError::TooLarge {
             max: MAX_BUNDLE_BYTES,
-        });
+        }
+        .into());
     }
     // The shared structural gate: entry count, uncompressed size, unsafe entry
     // names, nested archives, macros and encryption.
@@ -118,31 +123,37 @@ pub fn parse_bundle(bytes: &[u8]) -> Result<ParsedBundle, UploadError> {
         &structural,
     )?;
 
-    let mut archive =
-        zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| UploadError::ArchiveUnsafe {
+    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| {
+        BundleRefusal::from(UploadError::ArchiveUnsafe {
             reason: "bundle is not a readable archive",
-        })?;
+        })
+    })?;
     if archive.len() > MAX_ARCHIVE_ENTRIES {
         return Err(UploadError::ArchiveUnsafe {
             reason: "bundle declares too many entries",
-        });
+        }
+        .into());
     }
 
-    let manifest_bytes = entry_bytes(&mut archive, "manifest.json")?;
+    let manifest_bytes = entry_bytes(&mut archive, "manifest.json").map_err(|_| {
+        BundleRefusal::UnreadableManifest {
+            reason: "manifest.json is missing",
+        }
+    })?;
     let manifest: Manifest =
-        serde_json::from_slice(&manifest_bytes).map_err(|_| UploadError::ArchiveUnsafe {
-            reason: "bundle manifest is not valid JSON",
+        serde_json::from_slice(&manifest_bytes).map_err(|_| BundleRefusal::UnreadableManifest {
+            reason: "manifest.json is not valid JSON",
         })?;
     if manifest.format != BUNDLE_FORMAT {
-        return Err(UploadError::TypeMismatch {
-            expected: BUNDLE_FORMAT.to_string(),
-            detected: manifest.format.clone(),
+        return Err(BundleRefusal::UnsupportedShape {
+            declared_format: clipped(&manifest.format, super::bundle::MAX_LABEL),
+            declared_version: manifest.version,
         });
     }
     if manifest.version != BUNDLE_VERSION {
-        return Err(UploadError::TypeMismatch {
-            expected: BUNDLE_VERSION.to_string(),
-            detected: manifest.version.to_string(),
+        return Err(BundleRefusal::UnsupportedShape {
+            declared_format: clipped(&manifest.format, super::bundle::MAX_LABEL),
+            declared_version: manifest.version,
         });
     }
 
@@ -184,7 +195,8 @@ fn parse_conversations(
             kind: ItemKind::Conversation,
             source_key: "conversation-document".to_string(),
             label: "conversations.jsonl".to_string(),
-            reason: "conversation history could not be read".to_string(),
+                        reason_code: ReasonCode::UnreadableSection,
+reason: "conversation history could not be read".to_string(),
         });
         return Vec::new();
     };
@@ -193,7 +205,8 @@ fn parse_conversations(
             kind: ItemKind::Conversation,
             source_key: "conversation-document".to_string(),
             label: "conversations.jsonl".to_string(),
-            reason: "conversation history is not UTF-8".to_string(),
+                        reason_code: ReasonCode::InvalidItem,
+reason: "conversation history is not UTF-8".to_string(),
         });
         return Vec::new();
     };
@@ -204,7 +217,8 @@ fn parse_conversations(
                 kind: ItemKind::Conversation,
                 source_key: format!("conversation-line-{index}"),
                 label: clipped(line, super::bundle::MAX_LABEL),
-                reason: "conversation limit reached".to_string(),
+                                reason_code: ReasonCode::LimitReached,
+reason: "conversation limit reached".to_string(),
             });
             continue;
         }
@@ -220,13 +234,15 @@ fn parse_conversations(
                 kind: ItemKind::Conversation,
                 source_key: conversation.source_key(),
                 label: clipped(&conversation.title, super::bundle::MAX_LABEL),
-                reason: format!("more than {MAX_CONVERSATION_MESSAGES} messages"),
+                                reason_code: ReasonCode::TooLarge,
+reason: format!("more than {MAX_CONVERSATION_MESSAGES} messages"),
             }),
             Err(_) => defects.push(BundleDefect {
                 kind: ItemKind::Conversation,
                 source_key: format!("conversation-line-{index}"),
                 label: clipped(trimmed, super::bundle::MAX_LABEL),
-                reason: "conversation is not valid JSON".to_string(),
+                                reason_code: ReasonCode::InvalidItem,
+reason: "conversation is not valid JSON".to_string(),
             }),
         }
     }
@@ -246,7 +262,8 @@ fn parse_memories(
             kind: ItemKind::Memory,
             source_key: "memory-document".to_string(),
             label: "memories.json".to_string(),
-            reason: "memory document could not be read".to_string(),
+                        reason_code: ReasonCode::UnreadableSection,
+reason: "memory document could not be read".to_string(),
         });
         return Vec::new();
     };
@@ -255,7 +272,8 @@ fn parse_memories(
             kind: ItemKind::Memory,
             source_key: "memory-document".to_string(),
             label: "memories.json".to_string(),
-            reason: "memory document is not valid JSON".to_string(),
+                        reason_code: ReasonCode::UnreadableSection,
+reason: "memory document is not valid JSON".to_string(),
         });
         return Vec::new();
     };
@@ -266,7 +284,8 @@ fn parse_memories(
                 kind: ItemKind::Memory,
                 source_key: memory.source_key(),
                 label: clipped(&memory.key, super::bundle::MAX_LABEL),
-                reason: "memory limit reached".to_string(),
+                                reason_code: ReasonCode::LimitReached,
+reason: "memory limit reached".to_string(),
             });
             continue;
         }
@@ -275,7 +294,8 @@ fn parse_memories(
                 kind: ItemKind::Memory,
                 source_key: memory.source_key(),
                 label: clipped(&memory.key, super::bundle::MAX_LABEL),
-                reason: "memory has no key or no value".to_string(),
+                                reason_code: ReasonCode::InvalidItem,
+reason: "memory has no key or no value".to_string(),
             });
             continue;
         }
@@ -284,7 +304,8 @@ fn parse_memories(
                 kind: ItemKind::Memory,
                 source_key: memory.source_key(),
                 label: clipped(&memory.key, super::bundle::MAX_LABEL),
-                reason: "memory exceeds the accepted length".to_string(),
+                                reason_code: ReasonCode::TooLarge,
+reason: "memory exceeds the accepted length".to_string(),
             });
             continue;
         }
@@ -306,7 +327,8 @@ fn parse_files(
                 kind: ItemKind::File,
                 source_key: format!("file-{}", declared.path),
                 label: clipped(&declared.path, super::bundle::MAX_LABEL),
-                reason: "file limit reached".to_string(),
+                                reason_code: ReasonCode::LimitReached,
+reason: "file limit reached".to_string(),
             });
             continue;
         }
@@ -315,7 +337,8 @@ fn parse_files(
                 kind: ItemKind::File,
                 source_key: format!("file-{}", declared.path),
                 label: clipped(&declared.path, super::bundle::MAX_LABEL),
-                reason: "file path escapes the bundle".to_string(),
+                                reason_code: ReasonCode::UnsafePath,
+reason: "file path escapes the bundle".to_string(),
             });
             continue;
         }
@@ -327,7 +350,8 @@ fn parse_files(
                     kind: ItemKind::File,
                     source_key: format!("file-{}", declared.path),
                     label: clipped(&declared.path, super::bundle::MAX_LABEL),
-                    reason: "file is missing from the bundle".to_string(),
+                                        reason_code: ReasonCode::MissingPart,
+reason: "file is missing from the bundle".to_string(),
                 });
                 continue;
             }
@@ -338,51 +362,6 @@ fn parse_files(
             sha256: sha256_of(&bytes),
             bytes: bytes.len() as u64,
         });
-    }
-    out
-}
-
-/// A path inside the bundle: relative, bounded, and free of `..`, absolute
-/// prefixes, backslashes and control characters.
-pub fn is_safe_path(value: &str) -> bool {
-    if value.is_empty() || value.len() > MAX_PATH {
-        return false;
-    }
-    if value.contains('\\') || value.contains('\0') {
-        return false;
-    }
-    if value.starts_with('/') || value.starts_with("./") {
-        return false;
-    }
-    if value.chars().any(|character| character.is_control()) {
-        return false;
-    }
-    value.split('/').all(|segment| {
-        !segment.is_empty() && segment != "." && segment != ".." && is_safe_segment(segment)
-    })
-}
-
-/// A single path segment: one component, bounded, no traversal.
-pub fn is_safe_segment(value: &str) -> bool {
-    !value.is_empty()
-        && value.len() <= MAX_PATH
-        && !value.contains('/')
-        && !value.contains('\\')
-        && !value.contains('\0')
-        && value != "."
-        && value != ".."
-        && value.chars().all(|character| !character.is_control())
-}
-
-/// Bounded copy: a declared string can never exceed the column or key it lands
-/// in, so a hostile bundle cannot overflow the report either.
-pub fn clipped(value: &str, max: usize) -> String {
-    let mut out = String::new();
-    for character in value.chars() {
-        if out.len() >= max {
-            break;
-        }
-        out.push(character);
     }
     out
 }
