@@ -21,7 +21,9 @@ import argparse
 import re
 import sys
 
-from catalog_common import SKILLS, SKILL_BEGIN, SKILL_END, SKILLS_PAGE, anchor, cell, read
+from catalog_common import (
+    SKILLS, SKILL_BEGIN, SKILL_END, SKILLS_PAGE, anchor, cell, insert_toc, read,
+)
 
 SKILL_CATEGORY_ORDER = [
     "automation", "business", "content", "data", "design", "documentation",
@@ -171,6 +173,10 @@ def main() -> int:
     if args.report:
         return report()
     body, _, _ = build_skills()
+    # The page on disk carries the generated table of contents (`insert_toc`),
+    # the same transform `gen_catalogs.py` applies before writing; comparing the
+    # raw body reported it stale on every run (#3274 follow-up).
+    body = insert_toc(body)
     stale = not SKILLS_PAGE.is_file() or read(SKILLS_PAGE) != body
     if args.check:
         if stale:
