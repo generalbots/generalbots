@@ -5,21 +5,41 @@
   const { state, t, escapeHtml, formatDate, humanizeText, openGoalsPanel } = app;
 
 
+  // #3251 — the request carries the header filters (level, period, status); the
+  // search stays client-side.
   async function loadObjectives() {
     try {
-      const response = await fetch("/api/goals/objectives");
-      if (response.ok) {
-        const data = await response.json();
-        state.objectives = Array.isArray(data) ? data : (data.objectives || []);
-        const appEl = document.querySelector(".goals-app");
-        if (appEl) appEl.classList.toggle("has-objectives", state.objectives.length > 0);
-        renderObjectives();
-        renderListTable();
-        renderDashboardCards();
+      const url = typeof app.objectivesQuery === "function"
+        ? app.objectivesQuery()
+        : "/api/goals/objectives";
+      const response = await fetch(url);
+      if (!response.ok) {
+        renderObjectivesLoadFailed();
+        return;
       }
+      const data = await response.json();
+      state.objectives = Array.isArray(data) ? data : (data.objectives || []);
+      const appEl = document.querySelector(".goals-app");
+      if (appEl) appEl.classList.toggle("has-objectives", state.objectives.length > 0);
+      renderObjectives();
+      renderListTable();
+      renderDashboardCards();
     } catch (e) {
+      renderObjectivesLoadFailed();
       console.error("Failed to load objectives:", e);
     }
+  }
+
+  // No objectives are invented to fill the grid: a failed read says so in the
+  // three surfaces the objectives appear in.
+  function renderObjectivesLoadFailed() {
+    const message = t("goals-objectives-load-failed", "Objectives could not be loaded.");
+    const sidebar = document.getElementById("objectives-list");
+    if (sidebar) sidebar.innerHTML = `<p class="empty-message">${escapeHtml(message)}</p>`;
+    const grid = document.querySelector(".goals-app .objectives-grid");
+    if (grid) grid.innerHTML = `<p class="empty-message">${escapeHtml(message)}</p>`;
+    const body = document.getElementById("objectives-table-body");
+    if (body) body.innerHTML = `<p class="empty-message">${escapeHtml(message)}</p>`;
   }
 
   function progressPercent(objective) {
@@ -48,10 +68,20 @@
       // A list with no items would be announced as an empty list.
       container.removeAttribute("role");
       const searching = !!String(state.search || "").trim();
-      const title = searching
-        ? t("goals-search-empty", "No objective matches that search.")
-        : t("goals-no-objectives", "No objectives yet");
-      const hint = searching ? "" : t("goals-no-objectives-hint", "Create your first objective to start tracking goals");
+      const level = typeof app.normalizeLevel === "function"
+        ? app.normalizeLevel(state.filters && state.filters.level)
+        : "";
+      // #3251 — a filtered level explains itself ("No company objectives yet")
+      // instead of claiming the workspace has no objectives.
+      const title = typeof app.objectivesEmptyMessage === "function"
+        ? app.objectivesEmptyMessage()
+        : (searching ? t("goals-search-empty", "No objective matches that search.")
+          : t("goals-no-objectives", "No objectives yet"));
+      const hint = searching
+        ? ""
+        : level
+          ? t("goals-level-empty-hint", "Clear the level filter or create an objective at this level.")
+          : t("goals-no-objectives-hint", "Create your first objective to start tracking goals");
       const action = searching
         ? ""
         : `<button class="btn-primary" type="button" onclick="showCreateObjectiveModal()">${escapeHtml(t("goals-create-objective", "Create Objective"))}</button>`;
@@ -80,7 +110,9 @@
     const selected = state.selectedObjective && state.selectedObjective.id === objective.id;
     const percent = progressPercent(objective);
     const owner = humanizeText(objective.owner_name) || t("goals-unassigned", "Unassigned");
-    const label = [objective.title, humanizeText(objective.status), percent + "%"].filter(Boolean).join(", ");
+    const level = typeof app.levelLabel === "function" ? app.levelLabel(objective.level) : "";
+    const label = [objective.title, level, humanizeText(objective.status), percent + "%"]
+      .filter(Boolean).join(", ");
     const autopilot = typeof app.renderObjectiveSummary === "function"
       ? app.renderObjectiveSummary(objective.id)
       : "";
@@ -103,6 +135,7 @@
         </div>
         <div class="objective-meta">
           <span class="owner">${escapeHtml(owner)}</span>
+          ${level ? `<span class="objective-level" data-level="${escapeHtml(objective.level)}">${escapeHtml(level)}</span>` : ""}
           <span class="due-date">${formatDate(objective.period_end || objective.end_date)}</span>
         </div>
         ${autopilot}
@@ -120,7 +153,9 @@
     const objectives = visibleObjectives();
     if (objectives.length === 0) {
       grid.innerHTML = `<p class="empty-message">${escapeHtml(
-        t("goals-no-objectives", "No objectives yet"),
+        typeof app.objectivesEmptyMessage === "function"
+          ? app.objectivesEmptyMessage()
+          : t("goals-no-objectives", "No objectives yet"),
       )}</p>`;
       return;
     }
@@ -137,10 +172,9 @@
     if (objectives.length === 0) {
       // A table with no rows would be announced as an empty table.
       body.removeAttribute("role");
-      const searching = !!String(state.search || "").trim();
       body.innerHTML = `<p class="empty-message">${escapeHtml(
-        searching
-          ? t("goals-search-empty", "No objective matches that search.")
+        typeof app.objectivesEmptyMessage === "function"
+          ? app.objectivesEmptyMessage()
           : t("goals-no-objectives", "No objectives yet"),
       )}</p>`;
       return;
@@ -236,6 +270,21 @@
           <span class="status-badge ${escapeHtml(objective.status)}">${escapeHtml(humanizeText(objective.status))}</span>
         </div>
         <div class="detail-section">
+          <label>${escapeHtml(t("goals-level-label", "Level"))}</label>
+          <p>
+            <span class="objective-level" data-level="${escapeHtml(objective.level || "individual")}">${escapeHtml(typeof app.levelLabel === "function" ? app.levelLabel(objective.level) : "")}</span>
+            <span class="detail-hint">${escapeHtml(typeof app.levelHelp === "function" ? app.levelHelp(objective.level) : "")}</span>
+          </p>
+        </div>
+        ${objective.department_id || objective.team_id ? `
+        <div class="detail-section" data-objective-units>
+          <label>${escapeHtml(t("goals-level-units-label", "Units"))}</label>
+          <p class="detail-units">${[
+            objective.department_id ? `${escapeHtml(t("goals-level-field-department", "Department"))}: <code>${escapeHtml(objective.department_id)}</code>` : "",
+            objective.team_id ? `${escapeHtml(t("goals-level-field-team", "Team"))}: <code>${escapeHtml(objective.team_id)}</code>` : "",
+          ].filter(Boolean).join(" \u00b7 ")}</p>
+        </div>` : ""}
+        <div class="detail-section">
           <label>${escapeHtml(t("goals-progress-label", "Progress"))}</label>
           <div class="progress-bar large" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${percent}">
             <div class="progress-fill" style="width: ${percent}%"></div>
@@ -303,6 +352,7 @@
   Object.assign(app, {
     loadObjectives,
     renderObjectives,
+    renderObjectivesLoadFailed,
     renderDashboardCards,
     objectiveCardHtml,
     renderListTable,

@@ -13,8 +13,17 @@
     filters: {
       status: "all",
       owner: "all",
-      period: "current",
+      // "" = every period; the sidebar selector writes `q4-2026` and friends.
+      period: "",
+      // #3251 — "all" or one of company/department/team/individual; it narrows
+      // the objectives request (`objectivesQuery`).
+      level: "all",
     },
+    // #3251 — the last `GET /api/goals/alignment/by-level` answer, its id index
+    // and the failure flag the by-level view renders.
+    hierarchy: null,
+    hierarchyIndex: {},
+    hierarchyError: "",
   };
 
 

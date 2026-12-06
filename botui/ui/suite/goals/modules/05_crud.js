@@ -45,16 +45,10 @@
     });
   }
 
+  // #3251 — the create form is the server fragment (it owns the owner list,
+  // the period list and the template picker); `14d_objective_form` adds the
+  // hierarchy block and turns its submit into the JSON write.
   function showCreateObjectiveModal() {
-    const modal = document.getElementById("create-objective-modal");
-    if (modal) {
-      if (modal.showModal) {
-        modal.showModal();
-      } else {
-        modal.classList.add("open");
-      }
-      return;
-    }
     const host = document.getElementById("goals-modal");
     if (host && window.htmx && typeof window.htmx.ajax === "function") {
       window.htmx.ajax("GET", "/api/ui/goals/new-objective", {
@@ -63,29 +57,44 @@
       });
       return;
     }
+    if (typeof app.openObjectiveForm === "function" && app.openObjectiveForm(null)) {
+      return;
+    }
     gbAsk(t("goals-enter-objective-title", "Enter objective title:")).then(function (title) {
-      if (title) { createObjective({ title, period: currentPeriodValue() }); }
+      if (title) { createObjective({ title, period: currentPeriodValue(), level: "individual" }); }
     });
   }
 
   function currentPeriodValue() {
     const select = document.getElementById("period-select");
-    return (select && select.value) || "annual-" + new Date().getFullYear();
+    const value = (select && select.value) || "";
+    // #3251 — the selector can be on "all" (every period); a new objective
+    // still needs a concrete period key.
+    if (value && value !== "all") return value;
+    return "q" + (Math.floor(new Date().getMonth() / 3) + 1) + "-" + new Date().getFullYear();
   }
 
   function closeCreateObjectiveModal() {
-    const modal = document.getElementById("create-objective-modal");
-    if (modal) {
-      if (modal.close) {
-        modal.close();
-      } else {
-        modal.classList.remove("open");
-      }
-    }
     const host = document.getElementById("goals-modal");
     if (host) {
       host.innerHTML = "";
       host.classList.remove("open");
+    }
+  }
+
+  // The typed refusal of a write: `code` names the contract and `reason` names
+  // the field rule (`unit_required`, `unit_not_allowed`), so the form can
+  // explain it without parsing server prose.
+  async function readRefusal(response) {
+    try {
+      const body = await response.json();
+      return {
+        status: response.status,
+        code: (body && (body.code || body.error)) || null,
+        reason: (body && body.reason) || null,
+      };
+    } catch (e) {
+      return { status: response.status, code: null, reason: null };
     }
   }
 
@@ -98,21 +107,32 @@
       });
       if (response.ok) {
         showNotification(t("goals-objective-created", "Objective created."), "success");
-        loadObjectives();
         closeCreateObjectiveModal();
-      } else {
+        loadObjectives();
+        if (document.body) document.body.dispatchEvent(new Event("objectiveCreated"));
+        return { ok: true };
+      }
+      const refusal = await readRefusal(response);
+      // A hierarchy refusal is rendered on the form field by the caller.
+      if (refusal.code !== "illegal_hierarchy") {
         showNotification(t("goals-objective-create-failed", "Could not create the objective."), "error");
       }
+      return Object.assign({ ok: false }, refusal);
     } catch (e) {
       console.error("Failed to create objective:", e);
       showNotification(t("goals-objective-create-failed", "Could not create the objective."), "error");
+      return { ok: false, status: 0, code: null, reason: null };
     }
   }
 
+  // #3251 — editing opens the same level block instead of a title-only prompt.
   async function editObjective(objectiveId) {
     const objective = state.objectives.find((o) => o.id === objectiveId);
     if (!objective) return;
 
+    if (typeof app.openObjectiveForm === "function" && app.openObjectiveForm(objective)) {
+      return;
+    }
     const newTitle = await gbAsk(t("goals-edit-objective-title", "Edit objective title:"), objective.title);
     if (newTitle && newTitle !== objective.title) {
       updateObjective(objectiveId, { title: newTitle });
@@ -128,13 +148,20 @@
       });
       if (response.ok) {
         showNotification(t("goals-objective-updated", "Objective updated."), "success");
+        closeCreateObjectiveModal();
         loadObjectives();
-      } else {
+        if (document.body) document.body.dispatchEvent(new Event("objectiveUpdated"));
+        return { ok: true };
+      }
+      const refusal = await readRefusal(response);
+      if (refusal.code !== "illegal_hierarchy") {
         showNotification(t("goals-objective-update-failed", "Could not update the objective."), "error");
       }
+      return Object.assign({ ok: false }, refusal);
     } catch (e) {
       console.error("Failed to update objective:", e);
       showNotification(t("goals-objective-update-failed", "Could not update the objective."), "error");
+      return { ok: false, status: 0, code: null, reason: null };
     }
   }
 
@@ -150,6 +177,7 @@
         state.selectedObjective = null;
         closeGoalsPanel();
         loadObjectives();
+        if (document.body) document.body.dispatchEvent(new Event("objectiveDeleted"));
       } else {
         showNotification(t("goals-objective-delete-failed", "Could not delete the objective."), "error");
       }

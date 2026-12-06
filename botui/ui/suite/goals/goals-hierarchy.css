@@ -1,0 +1,330 @@
+/* #3251 — goals hierarchy: the header level filter, the four by-level sections
+   and the flat alignment list. Tokens only (`--id-*`); no colour, radius or
+   shadow literal lives here. */
+
+/* ---------------------------------------------------------- level filter */
+.goals-app .goals-level-filter {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
+
+.goals-app .goals-level-filter-label {
+    white-space: nowrap;
+}
+
+.goals-app .goals-level-filter select {
+    padding: 0.35rem 0.5rem;
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.goals-app .goals-level-filter select:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+/* -------------------------------------------------------- hierarchy view */
+.goals-app .hierarchy-view {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-6);
+}
+
+.goals-app .hierarchy-status {
+    margin: 0;
+}
+
+.goals-app .hierarchy-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-3);
+    padding: var(--id-space-4);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+}
+
+.goals-app .hierarchy-section-title {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    margin: 0;
+    font-size: var(--id-text-lg);
+    color: var(--id-ink);
+}
+
+.goals-app .hierarchy-count {
+    display: inline-flex;
+    min-width: 1.5rem;
+    justify-content: center;
+    padding: 0 0.35rem;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+}
+
+.goals-app .hierarchy-tree,
+.goals-app .hierarchy-children {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.goals-app .hierarchy-children {
+    margin-left: var(--id-space-5);
+    border-left: var(--id-stroke) solid var(--id-line-soft);
+    padding-left: var(--id-space-3);
+}
+
+.goals-app .hierarchy-node {
+    margin: 0;
+}
+
+.goals-app .hierarchy-node:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+    border-radius: var(--id-radius-sm);
+}
+
+.goals-app .hierarchy-node-row {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: 0.35rem 0.5rem;
+    border-radius: var(--id-radius-sm);
+    cursor: pointer;
+}
+
+.goals-app .hierarchy-node-row:hover {
+    background: var(--id-fill);
+}
+
+.goals-app .hierarchy-toggle {
+    width: 0.7rem;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+    line-height: 1;
+}
+
+.goals-app .hierarchy-toggle::before {
+    content: "\25BE";
+}
+
+.goals-app .hierarchy-node[aria-expanded="false"] > .hierarchy-node-row > .hierarchy-toggle::before {
+    content: "\25B8";
+}
+
+.goals-app .hierarchy-toggle.is-leaf::before {
+    content: "";
+}
+
+.goals-app .hierarchy-node-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--id-ink);
+    font-size: var(--id-text-base);
+}
+
+.goals-app .hierarchy-node-status,
+.goals-app .alignment-status {
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-fill);
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+    font-weight: 500;
+}
+
+.goals-app .hierarchy-node-score,
+.goals-app .alignment-score {
+    min-width: 3rem;
+    text-align: right;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+    font-variant-numeric: tabular-nums;
+}
+
+/* Every status the API emits, distinct by colour only. */
+.goals-app [data-status="on_track"],
+.goals-app [data-status="completed"] {
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
+}
+
+.goals-app [data-status="at_risk"],
+.goals-app [data-status="behind"] {
+    background: var(--id-warn-soft);
+    color: var(--id-warn-text);
+}
+
+.goals-app [data-status="off_track"],
+.goals-app [data-status="cancelled"] {
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+}
+
+/* ------------------------------------------------------ empty and errors */
+.goals-app .hierarchy-empty,
+.goals-app .hierarchy-hint {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+.goals-app .hierarchy-error {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--id-space-2);
+    padding: var(--id-space-4);
+    border: var(--id-stroke) solid var(--id-danger-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-danger-soft);
+}
+
+.goals-app .hierarchy-error-title {
+    margin: 0;
+    color: var(--id-danger-text);
+    font-weight: 600;
+}
+
+.goals-app .hierarchy-error-hint {
+    margin: 0;
+    color: var(--id-text);
+    font-size: var(--id-text-sm);
+}
+
+/* ------------------------------------------------------- alignment list */
+.goals-app .hierarchy-alignment {
+    padding: var(--id-space-4);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-paper);
+}
+
+.goals-app .hierarchy-alignment h3 {
+    margin: 0 0 var(--id-space-2);
+    font-size: var(--id-text-lg);
+    color: var(--id-ink);
+}
+
+.goals-app .alignment-list {
+    list-style: none;
+    margin: var(--id-space-3) 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+}
+
+.goals-app .alignment-item {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: 0.2rem 0;
+}
+
+.goals-app .alignment-item[data-depth="1"] {
+    padding-left: var(--id-space-4);
+}
+
+.goals-app .alignment-item[data-depth="2"] {
+    padding-left: var(--id-space-8);
+}
+
+.goals-app .alignment-item[data-depth="3"] {
+    padding-left: calc(var(--id-space-8) + var(--id-space-4));
+}
+
+.goals-app .alignment-open {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    border: 0;
+    background: transparent;
+    color: var(--id-ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.goals-app .alignment-open:hover {
+    color: var(--id-accent-text);
+    text-decoration: underline;
+}
+
+.goals-app .alignment-open:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+    border-radius: var(--id-radius-sm);
+}
+
+.goals-app .alignment-level {
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.goals-app .alignment-empty {
+    color: var(--id-muted);
+    font-size: var(--id-text-sm);
+}
+
+/* ------------------------------------ level chip on cards and details */
+.goals-app .objective-level {
+    padding: 0.1rem 0.45rem;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    font-size: var(--id-text-xs);
+    font-weight: 500;
+}
+
+.goals-app .detail-hint {
+    display: block;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.goals-app .detail-units code {
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-xs);
+}
+
+/* ------------------------------------------------------- form additions */
+.goals-app .form-help {
+    margin: 0;
+    color: var(--id-muted);
+    font-size: var(--id-text-xs);
+}
+
+.goals-app .goal-field-error {
+    margin: 0 0 var(--id-space-3);
+    padding: var(--id-space-2) var(--id-space-3);
+    border: var(--id-stroke) solid var(--id-danger-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-danger-soft);
+    color: var(--id-danger-text);
+    font-size: var(--id-text-sm);
+}
+
+.goals-app .goal-field-error[hidden] {
+    display: none;
+}
+
+.goals-app .form-group[hidden] {
+    display: none;
+}

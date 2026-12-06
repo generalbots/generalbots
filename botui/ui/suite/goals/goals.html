@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="/suite/goals/goals-templates.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-a11y.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-autopilot.css?v=2" />
+<link rel="stylesheet" href="/suite/goals/goals-hierarchy.css?v=1" />
 <!-- =============================================================================
      GOALS APP - OKR (Objectives & Key Results) Management
      Respects Theme Manager - No hardcoded theme
@@ -38,14 +39,11 @@
                 id="period-select"
                 aria-label="Period"
                 data-i18n-aria-label="goals-period-label"
-                hx-get="/api/goals/objectives"
-                hx-trigger="change"
-                hx-target="#objectives-list"
-                hx-swap="innerHTML"
-                hx-include="this"
             >
                 <!-- #2032 — the options carry the current year and are built in
-                     goals/modules/06_boot.js; the markup used to freeze 2025. -->
+                     goals/modules/06_boot.js; the markup used to freeze 2025.
+                     #3251 — the selector narrows the same request as the level
+                     filter (it used to `hx-get` raw JSON into the sidebar). -->
             </select>
         </div>
 
@@ -67,9 +65,8 @@
             <button
                 class="sidebar-btn"
                 type="button"
-                hx-get="/api/goals/alignment"
-                hx-target="#main-content"
-                hx-swap="innerHTML"
+                data-view-link="tree"
+                onclick="window.switchGoalsView && window.switchGoalsView('tree')"
             >
                 <span class="btn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span>
                 <span data-i18n="goals-alignment">Alignment</span>
@@ -96,6 +93,18 @@
                 <span class="period-badge" id="current-period">—</span>
             </div>
             <div class="header-actions">
+                <!-- #3251 — level filter: narrows /api/goals/objectives?level=…
+                     and composes with the period selector and the search box. -->
+                <label class="goals-level-filter" for="goals-level-filter">
+                    <span class="goals-level-filter-label" data-i18n="goals-level-label">Level</span>
+                    <select id="goals-level-filter">
+                        <option value="all" data-i18n="goals-level-all">All levels</option>
+                        <option value="company" data-i18n="goals-level-company">Company</option>
+                        <option value="department" data-i18n="goals-level-department">Department</option>
+                        <option value="team" data-i18n="goals-level-team">Team</option>
+                        <option value="individual" data-i18n="goals-level-individual">Individual</option>
+                    </select>
+                </label>
                 <div class="goals-search">
                     <span data-icon="search" data-icon-size="14" aria-hidden="true"></span>
                     <input
@@ -249,16 +258,27 @@
                 </div>
             </div>
 
-            <!-- Tree View -->
+            <!-- Tree View: four labelled level sections (#3251) -->
             <div id="tree-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-tree" tabindex="0">
+                <p id="hierarchy-status" class="hierarchy-status goals-sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
                 <div
-                    class="alignment-tree"
-                    hx-get="/api/goals/alignment"
-                    hx-trigger="load"
-                    hx-swap="innerHTML"
+                    class="alignment-tree hierarchy-view"
+                    id="goals-hierarchy-sections"
+                    role="region"
+                    aria-label="Hierarchy"
+                    data-i18n-aria-label="goals-hierarchy-region"
                 >
-                    <div class="loading-placeholder" data-i18n="goals-loading-alignment">Loading alignment tree...</div>
+                    <div class="loading-placeholder" data-i18n="goals-hierarchy-loading">Loading hierarchy…</div>
                 </div>
+                <!-- #3251 — the flat alignment list stays available under the
+                     sections; it is the same forest in depth-first order. -->
+                <section class="hierarchy-alignment" id="goals-alignment" aria-labelledby="goals-alignment-heading">
+                    <h3 id="goals-alignment-heading" data-i18n="goals-alignment-list">Alignment list</h3>
+                    <p class="hierarchy-hint" data-i18n="goals-alignment-list-hint">
+                        Every objective in the forest, in tree order.
+                    </p>
+                    <ul class="alignment-list" id="goals-alignment-items"></ul>
+                </section>
             </div>
 
             <!-- List View -->
@@ -378,5 +398,9 @@
 <script src="/suite/goals/modules/13_autopilot_state.js?v=2"></script>
 <script src="/suite/goals/modules/13b_autopilot_render.js?v=2"></script>
 <script src="/suite/goals/modules/13_autopilot.js?v=2"></script>
+<script src="/suite/goals/modules/14_hierarchy_model.js?v=1"></script>
+<script src="/suite/goals/modules/14b_hierarchy_view.js?v=1"></script>
+<script src="/suite/goals/modules/14c_hierarchy_boot.js?v=1"></script>
+<script src="/suite/goals/modules/14d_objective_form.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

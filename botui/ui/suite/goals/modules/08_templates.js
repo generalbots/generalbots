@@ -15,7 +15,11 @@
 
   function currentPeriod() {
     const select = document.getElementById("period-select");
-    return (select && select.value) || "annual-" + new Date().getFullYear();
+    const value = (select && select.value) || "";
+    // #3251 — "all" is a filter, not a period key; applying a template needs a
+    // concrete period.
+    if (value && value !== "all") return value;
+    return "q" + (Math.floor(new Date().getMonth() / 3) + 1) + "-" + new Date().getFullYear();
   }
 
   function ask(message, fallback) {

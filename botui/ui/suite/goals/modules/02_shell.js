@@ -90,6 +90,11 @@
       objective.owner_name,
       objective.status,
       objective.period,
+      // #3251 — search by level ("company", "team") and by unit id.
+      typeof app.levelLabel === "function" ? app.levelLabel(objective.level) : "",
+      objective.level,
+      objective.department_id,
+      objective.team_id,
     ].join(" ").toLowerCase();
     return haystack.indexOf(query.toLowerCase()) !== -1;
   }
@@ -105,7 +110,11 @@
 
   function currentPeriod() {
     const select = document.getElementById("period-select");
-    return (select && select.value) || "annual-" + new Date().getFullYear();
+    const value = (select && select.value) || "";
+    // #3251 — "all" is a filter, never a period: a write/export still needs the
+    // canonical key of the period on screen.
+    if (value && value !== "all") return value;
+    return "q" + (Math.floor(new Date().getMonth() / 3) + 1) + "-" + new Date().getFullYear();
   }
 
 
@@ -147,6 +156,12 @@
     // #3253 — the gallery is rendered client-side from the JSON API.
     if (view === "templates") {
       loadTemplates();
+    }
+
+    // #3251 — the Tree tab renders `GET /api/goals/alignment/by-level` itself;
+    // it used to receive the raw alignment JSON through `hx-get`.
+    if (view === "tree" && typeof app.loadHierarchy === "function") {
+      app.loadHierarchy();
     }
   }
 
