@@ -80,6 +80,8 @@ pub fn get_from_env(path: &str) -> Result<HashMap<String, String>> {
             secrets.insert("smtp_user".into(), String::new());
             secrets.insert("smtp_password".into(), String::new());
             secrets.insert("smtp_from".into(), String::new());
+            // Signing key of the mailbox consent `state` parameter (#3242).
+            secrets.insert("oauth_state_secret".into(), String::new());
         }
         "llm" | "gbo/llm" | "system/llm" => {
             secrets.insert("url".into(), String::new());
@@ -87,6 +89,9 @@ pub fn get_from_env(path: &str) -> Result<HashMap<String, String>> {
             secrets.insert("openai_key".into(), String::new());
             secrets.insert("anthropic_key".into(), String::new());
             secrets.insert("ollama_url".into(), String::new());
+            // Model key the e2e evaluator may use (#3242). CI normally supplies
+            // it directly; a deployed rig reads it from here.
+            secrets.insert("eval_key".into(), String::new());
         }
         "encryption" | "gbo/encryption" | "system/encryption" => {
             secrets.insert("master_key".into(), String::new());
@@ -95,6 +100,10 @@ pub fn get_from_env(path: &str) -> Result<HashMap<String, String>> {
             secrets.insert("url".into(), String::new());
             secrets.insert("app_id".into(), String::new());
             secrets.insert("app_secret".into(), String::new());
+            // TURN shared secret and static credential (#3242): both are
+            // credentials, both stay empty until Vault holds them.
+            secrets.insert("turn_secret".into(), String::new());
+            secrets.insert("turn_credential".into(), String::new());
         }
         "vectordb" | "gbo/vectordb" | "system/vectordb" => {
             secrets.insert("url".into(), String::new());
@@ -117,6 +126,8 @@ pub fn get_from_env(path: &str) -> Result<HashMap<String, String>> {
         "security" | "gbo/security" | "system/security" => {
             secrets.insert("require_auth".into(), "true".into());
             secrets.insert("anonymous_paths".into(), String::new());
+            // Token internal callers present as X-Internal-Token (#3242).
+            secrets.insert("internal_token".into(), String::new());
         }
         "cloud" | "gbo/cloud" | "system/cloud" => {
             secrets.insert("region".into(), "us-east-1".into());
@@ -126,12 +137,31 @@ pub fn get_from_env(path: &str) -> Result<HashMap<String, String>> {
         "app" | "gbo/app" | "system/app" => {
             secrets.insert("url".into(), String::new());
             secrets.insert("environment".into(), "development".into());
+            // Optional GitHub token for the desktop updater (#3242).
+            secrets.insert("github_token".into(), String::new());
         }
         "jwt" | "gbo/jwt" | "system/jwt" => {
             secrets.insert("secret".into(), String::new());
         }
         "models" | "gbo/models" | "system/models" => {
             secrets.insert("url".into(), String::new());
+            // BotModels service credential (#3242): per-bot overrides stay in
+            // the bot settings, the installation-wide key lives here.
+            secrets.insert("api_key".into(), String::new());
+            secrets.insert("acestep_api_key".into(), String::new());
+        }
+        "stripe" | "gbo/stripe" | "system/stripe" => {
+            // Stripe credentials were already migrated to `secret/gbo/stripe`
+            // (#3242); nothing is stored in the repository or the environment.
+            secrets.insert("secret_key".into(), String::new());
+        }
+        "agent" | "gbo/agent" | "system/agent" => {
+            // Pepper behind the org API-key hashes (#3242).
+            secrets.insert("api_key_hash_pepper".into(), String::new());
+        }
+        "research" | "gbo/research" | "system/research" => {
+            // Optional TinyFish web-search key (#3242).
+            secrets.insert("tinyfish_api_key".into(), String::new());
         }
         "peer" | "gbo/peer" | "system/peer" => {
             // #1968 — peer-node settings live in Vault `secret/gbo/peer`.
@@ -188,6 +218,9 @@ mod tests {
         "app",
         "jwt",
         "models",
+        "stripe",
+        "agent",
+        "research",
         "peer",
         "vdi",
     ];

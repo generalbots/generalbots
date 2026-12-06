@@ -31,11 +31,29 @@ pub struct TurnConfig {
 }
 
 impl TurnConfig {
+    /// Resolves the live TURN configuration.
+    ///
+    /// The URL and realm are settings; the shared secret is a credential and
+    /// comes from Vault `secret/gbo/meet` field `turn_secret` (#3242). The old
+    /// `MEET_TURN_SECRET` process variable is ignored, so an unconfigured
+    /// deployment cleanly degrades to the public STUN servers below instead of
+    /// signing credentials with a value nobody provisioned.
     pub fn from_env() -> Self {
         Self {
             turn_url: std::env::var("MEET_TURN_URL").ok(),
-            turn_secret: std::env::var("MEET_TURN_SECRET").ok(),
+            turn_secret: turn_secret_from_vault(),
             turn_realm: std::env::var("MEET_TURN_REALM").ok(),
+        }
+    }
+}
+
+/// The TURN shared secret, or `None` when Vault has none (STUN-only mode).
+fn turn_secret_from_vault() -> Option<String> {
+    match botcoresecrets::resolve_blocking("MEET_TURN_SECRET") {
+        Ok(secret) => Some(secret),
+        Err(e) => {
+            log::debug!("{e}");
+            None
         }
     }
 }

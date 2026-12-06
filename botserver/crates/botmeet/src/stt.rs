@@ -43,11 +43,21 @@ pub struct SttResult {
     pub confidence: Option<f64>,
 }
 
-fn env_non_empty(key: &str) -> Option<String> {
-    std::env::var(key)
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
+/// The installation-wide BotModels credential (#3242).
+///
+/// Vault only: `secret/gbo/system/models` field `api_key`. A per-bot
+/// `botmodels-api-key` setting still wins where one is configured; the old
+/// `BOTMODELS_API_KEY` process variable is ignored. A missing value logs the
+/// sanitized position and leaves the caller on [`DEFAULT_KEY`], which is what an
+/// unconfigured local BotModels expects.
+fn botmodels_api_key_from_vault() -> Option<String> {
+    match botcoresecrets::resolve_blocking("BOTMODELS_API_KEY") {
+        Ok(key) => Some(key),
+        Err(e) => {
+            log::debug!("{e}");
+            None
+        }
+    }
 }
 
 /// Accepts a bare host (`botmodels`), a host:port pair or a full URL and
@@ -92,8 +102,8 @@ pub fn upload_name_for(key: &str) -> String {
 }
 
 impl SttEndpoint {
-    /// Bot config wins (`botmodels-host`/`-port`/`-api-key`), the process
-    /// environment is the fallback, then the local default. Returns `None`
+    /// Bot config wins (`botmodels-host`/`-port`/`-api-key`), the Vault key is
+    /// the installation-wide credential, then the local default. Returns `None`
     /// only when the bot explicitly disables BotModels.
     pub fn resolve(state: &AppState, bot_id: Uuid) -> Option<Self> {
         let cfg = ConfigManager::new(state.conn.clone());
@@ -126,7 +136,7 @@ impl SttEndpoint {
             .get_config(&bot_id, "botmodels-api-key", None)
             .ok()
             .filter(|key| !key.trim().is_empty())
-            .or_else(|| env_non_empty("BOTMODELS_API_KEY"))
+            .or_else(botmodels_api_key_from_vault)
             .unwrap_or_else(|| DEFAULT_KEY.to_string());
 
         Some(Self {
@@ -137,11 +147,12 @@ impl SttEndpoint {
 
     /// Resolution for callers that only have the process configuration (the
     /// live-room transcription service is constructed without an AppState).
-    /// #3243 — the installer owns the endpoint; no `BOTMODELS_*` env read.
+    /// #3243 — the installer owns the endpoint; the credential is the Vault one
+    /// (#3242), never a `BOTMODELS_*` process variable.
     pub fn from_env() -> Self {
         Self {
             base_url: botcore::config::botmodels_base_url(),
-            api_key: env_non_empty("BOTMODELS_API_KEY").unwrap_or_else(|| DEFAULT_KEY.to_string()),
+            api_key: botmodels_api_key_from_vault().unwrap_or_else(|| DEFAULT_KEY.to_string()),
         }
     }
 

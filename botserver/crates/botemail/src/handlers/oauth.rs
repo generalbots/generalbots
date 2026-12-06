@@ -7,8 +7,10 @@
 //!
 //! The pending flow travels in a signed `state` parameter, so the callback can
 //! trust the user and mailbox it carries without keeping a server-side session.
-//! The signature uses `MAIL_OAUTH_STATE_SECRET`; when that is not configured the
-//! flow refuses to start rather than trusting an unsigned state.
+//! The signature uses the mail OAuth state secret from Vault
+//! (`secret/gbo/email` field `oauth_state_secret`, #3242); when that is not
+//! configured the flow refuses to start rather than trusting an unsigned state.
+//! The old `MAIL_OAUTH_STATE_SECRET` environment variable is no longer read.
 
 use axum::{
     extract::{Query, State},
@@ -55,10 +57,13 @@ pub struct OAuthStartResponse {
     pub url: String,
 }
 
-fn state_secret() -> Option<String> {
-    std::env::var("MAIL_OAUTH_STATE_SECRET")
-        .ok()
-        .filter(|value| !value.is_empty())
+/// The signing key of the consent `state` parameter (#3242).
+///
+/// Vault only: `secret/gbo/email` field `oauth_state_secret`. The failure text
+/// is the [`SecretError`](botcoresecrets::SecretError) text, which names the
+/// path and the key and never the value.
+fn state_secret() -> Result<String, String> {
+    botcoresecrets::resolve_blocking("MAIL_OAUTH_STATE_SECRET").map_err(|e| e.to_string())
 }
 
 /// Builds the absolute callback URI the provider must redirect to. It has to
@@ -175,11 +180,13 @@ pub async fn start_mail_oauth(
     if email.is_empty() {
         return Err(EmailError("The mailbox address is required".to_string()));
     }
-    let Some(secret) = state_secret() else {
-        return Err(EmailError(
-            "MAIL_OAUTH_STATE_SECRET is not configured, so the consent flow cannot be signed"
-                .to_string(),
-        ));
+    let secret = match state_secret() {
+        Ok(secret) => secret,
+        Err(e) => {
+            return Err(EmailError(format!(
+                "{e}, so the consent flow cannot be signed"
+            )))
+        }
     };
     // Only the client id is needed here; the secret is used by the callback
     // when the authorization code is exchanged.
@@ -223,9 +230,9 @@ pub async fn mail_oauth_callback(
         )
         .into_response();
     };
-    let Some(secret) = state_secret() else {
-        return EmailError("MAIL_OAUTH_STATE_SECRET is not configured".to_string())
-            .into_response();
+    let secret = match state_secret() {
+        Ok(secret) => secret,
+        Err(e) => return EmailError(e).into_response(),
     };
     let Some((user_id, provider_name, email, redirect_uri)) = verify_state(&signed_state, &secret)
     else {

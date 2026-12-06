@@ -9,12 +9,30 @@ pub struct TurnConfig {
 }
 
 impl TurnConfig {
+    /// Resolves the static TURN endpoint handed to browsers.
+    ///
+    /// URL, username and STUN URL are settings; the credential is a secret and
+    /// comes from Vault `secret/gbo/meet` field `turn_credential` (#3242). The
+    /// old `TURN_CREDENTIAL` process variable is ignored: an unconfigured
+    /// deployment advertises STUN only rather than shipping an unmanaged
+    /// password.
     pub fn from_env() -> Self {
         Self {
             turn_url: std::env::var("TURN_URL").ok(),
             turn_username: std::env::var("TURN_USERNAME").ok(),
-            turn_credential: std::env::var("TURN_CREDENTIAL").ok(),
+            turn_credential: turn_credential_from_vault(),
             stun_url: std::env::var("STUN_URL").ok(),
+        }
+    }
+}
+
+/// The static TURN credential, or `None` when Vault has none.
+fn turn_credential_from_vault() -> Option<String> {
+    match botcoresecrets::resolve_blocking("TURN_CREDENTIAL") {
+        Ok(credential) => Some(credential),
+        Err(e) => {
+            log::debug!("{e}");
+            None
         }
     }
 }

@@ -79,16 +79,35 @@ pub fn api_base() -> Option<String> {
     None
 }
 
-/// Client credentials for a Zitadel token refresh. The directory client is the
-/// one already configured for this installation; secrets are never logged or
-/// echoed back to the caller.
-pub fn client_credentials() -> Option<(String, String)> {
-    let client_id = std::env::var("ZITADEL_CLIENT_ID").ok()?;
-    let client_secret = std::env::var("ZITADEL_CLIENT_SECRET").ok()?;
-    if client_id.is_empty() || client_secret.is_empty() {
-        return None;
-    }
-    Some((client_id, client_secret))
+/// Client credentials for a Zitadel token refresh.
+///
+/// Vault only: `secret/gbo/directory` fields `client_id` and `client_secret`
+/// (#3242). The client id is not itself a secret, but reading the pair from one
+/// record keeps a deployment from mixing an id with a foreign secret. The
+/// former `ZITADEL_CLIENT_SECRET` environment variable is ignored; the error
+/// names the path and the key, never the value.
+pub fn client_credentials() -> Result<(String, String), botcoresecrets::SecretError> {
+    use botcoresecrets::SecretError;
+
+    let fields = botcoresecrets::read_path_blocking("ZITADEL_CLIENT_SECRET", DIRECTORY_PATH)?;
+    let client_id = non_empty(fields.get("client_id")).ok_or_else(|| {
+        SecretError::not_configured("ZITADEL_CLIENT_ID", DIRECTORY_PATH, "client_id")
+    })?;
+    let client_secret = non_empty(fields.get("client_secret")).ok_or_else(|| {
+        SecretError::not_configured("ZITADEL_CLIENT_SECRET", DIRECTORY_PATH, "client_secret")
+    })?;
+    Ok((client_id, client_secret))
+}
+
+/// The Vault path that holds the directory record.
+const DIRECTORY_PATH: &str = "gbo/directory";
+
+/// A present, non-blank field.
+fn non_empty(value: Option<&String>) -> Option<String> {
+    value
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
 }
 
 /// Validation shared by the HTTP handler and the storage call. Runs before any

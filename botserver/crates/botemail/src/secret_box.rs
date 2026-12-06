@@ -3,8 +3,9 @@
 //! Mailbox passwords and OAuth access/refresh tokens used to be stored as
 //! reversible Base64, so a database, replica or backup leak exposed every
 //! reusable credential. They are now sealed with AES-256-GCM under the platform
-//! master key maintained by `botsecurity-crypto` (Vault `secret/gbo/encryption`,
-//! `MESSAGE_ENCRYPTION_KEY` or the development `JWT_SECRET` fallback).
+//! master key maintained by `botsecurity-crypto` — Vault
+//! `secret/gbo/encryption` field `master_key` (#3242); no environment variable
+//! can supply or replace it.
 //!
 //! Envelope layout: `v1:<standard-base64(nonce || ciphertext || tag)>`, where
 //! `nonce` is 12 fresh random bytes per seal operation. The GCM tag

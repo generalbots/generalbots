@@ -123,3 +123,7 @@ pub use configure::*;
 pub use handle_meet_join_htmx::*;
 pub use handle_mute_all::*;
 pub use voice_start::*;
+
+#[cfg(test)]
+#[path = "secret_resolution_tests.rs"]
+mod secret_resolution_tests;

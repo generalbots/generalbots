@@ -38,3 +38,7 @@ mod poller_replies;
 
 pub use models::*;
 pub use types::*;
+
+#[cfg(test)]
+#[path = "secret_resolution_tests.rs"]
+mod secret_resolution_tests;

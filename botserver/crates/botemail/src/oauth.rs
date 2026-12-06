@@ -5,11 +5,14 @@
 //! obtained from the provider. This module owns the provider endpoints, the
 //! consent URL, the authorization-code exchange and the refresh flow.
 //!
-//! Client credentials are read from the environment:
+//! Client credentials for the consumer providers are read from the environment
+//! (their owner is the Integrations catalog, #3235):
 //!
 //! * `MAIL_OAUTH_MICROSOFT_CLIENT_ID` / `MAIL_OAUTH_MICROSOFT_CLIENT_SECRET`
 //! * `MAIL_OAUTH_GOOGLE_CLIENT_ID` / `MAIL_OAUTH_GOOGLE_CLIENT_SECRET`
-//! * `ZITADEL_CLIENT_ID` / `ZITADEL_CLIENT_SECRET`
+//!
+//! The suite-backed provider is different: its client id/secret come from Vault
+//! `secret/gbo/directory` (#3242), never from `ZITADEL_CLIENT_*`.
 //!
 //! The redirect URI must be registered with the provider and point back at the
 //! callback route (`/api/email/oauth/callback`).
@@ -113,7 +116,10 @@ impl MailOAuthProvider {
         }
     }
 
-    /// Reads the client credentials for this provider from the environment.
+    /// Reads the client credentials for this provider.
+    ///
+    /// Microsoft and Google still resolve their own provider variables; the
+    /// suite-backed Zitadel provider reads `secret/gbo/directory` (#3242).
     #[must_use]
     pub fn credentials(self) -> Option<(String, String)> {
         let (id_key, secret_key) = match self {
@@ -125,7 +131,10 @@ impl MailOAuthProvider {
                 "MAIL_OAUTH_GOOGLE_CLIENT_ID",
                 "MAIL_OAUTH_GOOGLE_CLIENT_SECRET",
             ),
-            Self::Zitadel => return client_credentials(),
+            // #3242 — Vault only; `ZITADEL_CLIENT_SECRET` in the environment is
+            // ignored. A refusal here surfaces as "no client credentials".
+            Self::Zitadel => return client_credentials().ok(),
+
         };
         let client_id = std::env::var(id_key).ok()?;
         let client_secret = std::env::var(secret_key).ok()?;

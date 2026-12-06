@@ -157,19 +157,17 @@ impl SecretsManager {
                 return (url, token, default_org);
             }
         }
-        // No Vault secret: fall back to env, then to the local self-hosted
-        // Forgejo on port 4747 (no remote host is hardcoded).
+        // No Vault secret. The token has no environment fallback any more
+        // (#3242): a missing `secret/gbo/alm::token` means "not authenticated",
+        // never "use the value a unit file happened to export". The URL keeps
+        // its aliases because it is a setting, not a credential.
         let url = std::env::var("FORGEJO_URL")
             .ok()
             .or_else(|| std::env::var("ALM_URL").ok())
             .filter(|s| !s.is_empty())
             .unwrap_or_else(|| "http://localhost:4747".to_string());
-        let token = std::env::var("FORGEJO_TOKEN")
-            .ok()
-            .or_else(|| std::env::var("ALM_TOKEN").ok())
-            .unwrap_or_else(String::new);
         let default_org = std::env::var("FORGEJO_DEFAULT_ORG").ok().unwrap_or_else(String::new);
-        (url, token, default_org)
+        (url, String::new(), default_org)
     }
 
     /// Vibe runtime endpoints (Caddy admin API + Vibe API base URL).
@@ -403,38 +401,17 @@ pub fn app_runtime() -> (String, String) {
         })
 }
 
-/// Vault-first internal API token resolver: `secret/gbo/system/security` → env.
-/// Every internal caller (X-Internal-Token) resolves through this single
-/// function so the token can live in Vault instead of the systemd unit.
+/// Vault-only internal API token resolver: `secret/gbo/system/security` field
+/// `internal_token` (#3242). Every internal caller (X-Internal-Token) resolves
+/// through this single function, so the token lives in Vault and nowhere else —
+/// an `INTERNAL_API_TOKEN` exported in a unit file is ignored.
 pub fn internal_api_token() -> String {
-    if let Ok(token) = std::env::var("INTERNAL_API_TOKEN") {
-        if !token.is_empty() {
-            return token;
+    match crate::resolve::resolve_blocking("INTERNAL_API_TOKEN") {
+        Ok(token) => token,
+        Err(e) => {
+            // Sanitized: the error names the path and the key, never a value.
+            log::debug!("{e}");
+            String::new()
         }
     }
-    let sm = match SecretsManager::get() {
-        Ok(sm) => sm,
-        Err(_) => return String::new(),
-    };
-    let self_owned = sm.clone();
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build();
-        let result = if let Ok(rt) = rt {
-            rt.block_on(async move {
-                self_owned
-                    .get_secret(SecretPaths::SECURITY)
-                    .await
-                    .ok()
-                    .and_then(|s| s.get("internal_token").cloned())
-            })
-        } else {
-            None
-        };
-        if let Err(e) = tx.send(result) { log::warn!("secrets sync read: could not deliver result to caller: {e}"); }
-    });
-    rx.recv_timeout(std::time::Duration::from_secs(5))
-        .ok()
-        .flatten()
-        .unwrap_or_else(String::new)
 }

@@ -22,6 +22,9 @@ botsecurity-core = { workspace = true }
 # calendar crate's reply parser instead of leaving it unread.
 botcalendar = { workspace = true }
 botsecurity-crypto = { workspace = true }
+# #3242 — the mail OAuth state secret and the directory client secret resolve
+# from Vault through the one resolver; the environment is no longer read.
+botcoresecrets = { workspace = true }
 aes-gcm = { workspace = true }
 rand = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "r2d2", "chrono", "uuid", "serde_json"] }
