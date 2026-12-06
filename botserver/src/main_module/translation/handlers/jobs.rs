@@ -1,9 +1,11 @@
-//! Writing endpoints for the translation workspace (#3096): creating a draft
-//! from a document or a chat turn, translating it, editing one segment,
-//! approving the result into a version and restoring an older version.
+//! Writing endpoints for the translation workspace (#3096): starting a job,
+//! editing one segment, approving the result into a version and restoring an
+//! older version.
 //!
-//! Every write is scoped to the caller, charges its cost to the caller's budget
-//! and answers a sanitized error when the model or the database refuses.
+//! A start is idempotent: the request is fingerprinted (owner, text, target,
+//! mode and terminology), so sending it twice answers the job the first call
+//! created instead of translating — and charging — a second time. The typed
+//! refusals of a start live in `job`; the run itself lives in `handlers::run`.
 
 use axum::extract::{Path, State};
 use axum::response::Json;
@@ -15,19 +17,15 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
-use super::{
-    bad_request, budget_exhausted, internal, model_failed, not_found, owner_key,
-    provider_unavailable, unauthorized, ApiError,
-};
-use crate::main_module::translation::budget;
+use super::{internal, not_found, owner_key, refused, unauthorized, ApiError};
 use crate::main_module::translation::detect;
-use crate::main_module::translation::engine;
 use crate::main_module::translation::glossary;
+use crate::main_module::translation::job;
 use crate::main_module::translation::sanitize;
 use crate::main_module::translation::segments;
 use crate::main_module::translation::store;
 use crate::main_module::translation::store_glossary;
-use crate::main_module::translation::store_spend;
+use crate::main_module::translation::store_job;
 use crate::main_module::translation::store_versions;
 use crate::main_module::translation::strategy;
 use crate::main_module::translation::types::{
@@ -35,9 +33,9 @@ use crate::main_module::translation::types::{
 };
 use crate::security::auth::AuthenticatedUser;
 
-/// How a draft is created: a document body, a chat turn, or both.
+/// How a job is started: a document body, a chat turn, or both.
 #[derive(Debug, Deserialize)]
-pub struct CreateDraftBody {
+pub struct StartBody {
     #[serde(default)]
     pub title: String,
     #[serde(default)]
@@ -46,12 +44,13 @@ pub struct CreateDraftBody {
     pub source_language: Option<String>,
     #[serde(default)]
     pub target_language: Option<String>,
+    /// `fast` (default) or `faithful`; `faithful` needs terminology.
+    #[serde(default)]
+    pub mode: Option<String>,
     #[serde(default)]
     pub strategy: Option<String>,
     #[serde(default)]
     pub bot_id: Option<Uuid>,
-    #[serde(default)]
-    pub session_id: Option<Uuid>,
     #[serde(default)]
     pub glossary_ids: Vec<String>,
     /// Terminology for this request only; nothing is written to a glossary.
@@ -62,36 +61,49 @@ pub struct CreateDraftBody {
     pub max_cost_micro: Option<i64>,
 }
 
-/// `POST /api/translation/jobs` — turn a document or a chat turn into a
-/// segmented draft.
+/// `POST /api/translation/jobs` — start a job: sanitize and segment the source,
+/// detect its language, queue the run and answer the job a client polls.
 pub async fn create_draft(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
-    Json(body): Json<CreateDraftBody>,
+    Json(body): Json<StartBody>,
 ) -> Result<Json<Value>, ApiError> {
     let owner = owner_key(&user).ok_or_else(unauthorized)?;
+    let mode = job::JobMode::parse(body.mode.as_deref()).map_err(refused)?;
     let text = sanitize::sanitize_text(&body.text);
     if sanitize::is_blank(&text) {
-        return Err(bad_request(
-            "translation_empty_source",
+        return Err(refused(job::Refusal::bad(
+            job::reason::EMPTY_SOURCE,
             "The text to translate is empty",
-        ));
+        )));
     }
     if text.chars().count() > MAX_SOURCE_CHARS {
-        return Err(bad_request(
-            "translation_source_too_long",
+        return Err(refused(job::Refusal::bad(
+            job::reason::SOURCE_TOO_LONG,
             "The text to translate is too long",
-        ));
+        )));
     }
+    let target_language =
+        job::validate_target(body.target_language.as_deref().unwrap_or("en")).map_err(refused)?;
     let chosen = match body.strategy.as_deref() {
         Some(label) => strategy::Strategy::from_label(label).ok_or_else(|| {
-            bad_request(
-                "translation_unknown_strategy",
+            refused(job::Refusal::bad(
+                job::reason::UNKNOWN_STRATEGY,
                 "This translation strategy does not exist",
-            )
+            ))
         })?,
-        None => strategy::Strategy::default(),
+        None => mode.default_strategy(),
     };
+    // A faithful run exists to protect terminology, so starting one without a
+    // glossary would deliver something the caller did not ask for.
+    let has_terms = !body.glossary_ids.is_empty() || !body.overrides.is_empty();
+    if mode.requires_terms() && !has_terms {
+        return Err(refused(job::Refusal::unsupported(
+            job::reason::GLOSSARY_REQUIRED,
+            "A faithful translation needs a glossary or at least one term",
+            Vec::new(),
+        )));
+    }
     let detected = detect::detect(&text);
     let source_language = body
         .source_language
@@ -99,18 +111,12 @@ pub async fn create_draft(
         .filter(|value| !value.trim().is_empty())
         .unwrap_or(detected.language.as_str())
         .to_string();
-    let target_language = body
-        .target_language
-        .as_deref()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or("en")
-        .to_string();
     let slices: Vec<String> = segments::split(&text);
     if slices.len() > MAX_SEGMENTS {
-        return Err(bad_request(
-            "translation_too_many_segments",
+        return Err(refused(job::Refusal::bad(
+            job::reason::TOO_MANY_SEGMENTS,
             "The text splits into too many segments to review",
-        ));
+        )));
     }
     let bot_id = body.bot_id.unwrap_or_else(Uuid::nil).to_string();
     let title = if body.title.trim().is_empty() {
@@ -119,138 +125,56 @@ pub async fn create_draft(
     } else {
         body.title.chars().take(MAX_TITLE_CHARS).collect()
     };
+    let idempotency_key = job::fingerprint(
+        &owner,
+        &text,
+        &target_language,
+        mode,
+        &body.glossary_ids,
+        &body.overrides,
+    );
     let mut conn = state
         .conn
         .get()
-        .map_err(|error| internal(error, "translation draft create: pool"))?;
-    // The glossary selection is validated here, so a draft can never reference a
+        .map_err(|error| internal(error, "translation job start: pool"))?;
+    // The glossary selection is validated here, so a job can never reference a
     // glossary the caller does not own.
     let owned = store_glossary::count_owned(&mut conn, &owner, &body.glossary_ids)
-        .map_err(|error| internal(error, "translation draft create: glossary"))?;
+        .map_err(|error| internal(error, "translation job start: glossary"))?;
     if owned != body.glossary_ids.len() {
-        return Err(bad_request(
-            "translation_glossary_not_found",
+        return Err(refused(job::Refusal::bad(
+            job::reason::GLOSSARY_NOT_FOUND,
             "One of the selected glossaries does not exist",
-        ));
+        )));
     }
-    let new = store::NewDraft {
-        owner_id: owner,
+    let new = store_job::NewRun {
+        owner_id: owner.clone(),
         bot_id,
         title,
         source_language,
         target_language,
+        mode,
         strategy: chosen,
         glossary_ids: body.glossary_ids,
+        idempotency_key,
     };
-    let job_id = store::insert_draft(&mut conn, &new, &slices)
-        .map_err(|error| internal(error, "translation draft create"))?;
-    let draft = store::load_draft(&mut conn, &new.owner_id, &job_id)
-        .map_err(|error| internal(error, "translation draft create: read back"))?;
-    match draft {
-        Some(draft) => Ok(Json(json!({
-            "draft": draft,
-            "detected": {
-                "language": detected.language,
-                "label": detected.label,
-                "confidence": detected.confidence,
-            },
-        }))),
-        None => Err(not_found()),
-    }
-}
-
-/// One translation run.
-#[derive(Debug, Deserialize)]
-pub struct TranslateBody {
-    #[serde(default)]
-    pub overrides: Vec<glossary::GlossaryTerm>,
-    #[serde(default)]
-    pub session_id: Option<Uuid>,
-    #[serde(default)]
-    pub max_cost_micro: Option<i64>,
-}
-
-/// `POST /api/translation/jobs/:job_id/translate` — translate every segment
-/// still waiting, charging the run against the caller's budget.
-pub async fn translate_draft(
-    State(state): State<Arc<AppState>>,
-    Extension(user): Extension<AuthenticatedUser>,
-    Path(job_id): Path<String>,
-    Json(body): Json<TranslateBody>,
-) -> Result<Json<Value>, ApiError> {
-    let owner = owner_key(&user).ok_or_else(unauthorized)?;
-    let mut conn = state
-        .conn
-        .get()
-        .map_err(|error| internal(error, "translation run: pool"))?;
-    let draft = store::load_draft(&mut conn, &owner, &job_id)
-        .map_err(|error| internal(error, "translation run: draft read"))?;
-    let Some(draft) = draft else {
-        return Err(not_found());
-    };
-    let pending = store::load_pending(&mut conn, &owner, &job_id)
-        .map_err(|error| internal(error, "translation run: segments"))?;
-    if pending.is_empty() {
-        return Ok(Json(json!({
-            "draft": draft,
-            "cost_micro": 0,
-            "latency_ms": 0,
-            "glossary_applied": [],
-            "glossary_misses": [],
-            "translated": 0,
-        })));
-    }
-    let terms =
-        store_glossary::load_job_terms(&mut conn, &owner, &draft.glossary_ids, &body.overrides)
-            .map_err(|error| internal(error, "translation run: glossary"))?;
-    let plan = engine::Plan {
-        job_id: draft.id.clone(),
-        owner_id: owner.clone(),
-        bot_id: Uuid::parse_str(&draft.bot_id).unwrap_or_else(|_| Uuid::nil()),
-        user_id: user.user_id,
-        session_id: body.session_id.unwrap_or_else(Uuid::nil),
-        source_language: draft.source_language.clone(),
-        target_language: draft.target_language.clone(),
-        strategy: draft.strategy,
-        terms,
-    };
-    let pricing = budget::Pricing::from_env();
-    let cap = budget::cap_for(body.max_cost_micro.unwrap_or(0), budget::cap_from_env());
-    let mut ledger = budget::CostLedger::new(cap);
-    let report = match engine::translate(&state, &plan, &pending, &mut ledger, &pricing).await {
-        Ok(report) => report,
-        Err(error) => return Err(run_error(error)),
-    };
-    let mut applied: Vec<String> = Vec::new();
-    let mut misses: Vec<String> = Vec::new();
-    for segment in &report.segments {
-        store::save_translation(&mut conn, &job_id, segment)
-            .map_err(|error| internal(error, "translation run: save"))?;
-        for term in &segment.glossary_hits {
-            if !applied.contains(term) {
-                applied.push(term.clone());
-            }
-        }
-        for term in &segment.glossary_misses {
-            if !misses.contains(term) {
-                misses.push(term.clone());
-            }
-        }
-    }
-    store::add_job_cost(&mut conn, &job_id, report.cost_micro)
-        .map_err(|error| internal(error, "translation run: cost"))?;
-    store_spend::charge_spend(&mut conn, &owner, report.cost_micro)
-        .map_err(|error| internal(error, "translation run: budget"))?;
-    let draft = store::load_draft(&mut conn, &owner, &job_id)
-        .map_err(|error| internal(error, "translation run: read back"))?
+    let started = store_job::start(&mut conn, &new, &slices)
+        .map_err(|error| internal(error, "translation job start"))?;
+    let draft = store::load_draft(&mut conn, &owner, &started.job_id)
+        .map_err(|error| internal(error, "translation job start: read back"))?
+        .ok_or_else(not_found)?;
+    let run = store_job::load_run(&mut conn, &owner, &started.job_id)
+        .map_err(|error| internal(error, "translation job start: state"))?
         .ok_or_else(not_found)?;
     Ok(Json(json!({
         "draft": draft,
-        "cost_micro": report.cost_micro,
-        "latency_ms": report.latency_ms,
-        "glossary_applied": applied,
-        "glossary_misses": misses,
-        "translated": report.segments.len(),
+        "job": run,
+        "created": started.created,
+        "detected": {
+            "language": detected.language,
+            "label": detected.label,
+            "confidence": detected.confidence,
+        },
     })))
 }
 
@@ -353,17 +277,5 @@ pub async fn restore_version(
     match draft {
         Some(draft) => Ok(Json(json!({ "version": restored, "draft": draft }))),
         None => Err(not_found()),
-    }
-}
-
-/// Maps an engine failure to the response the client receives.
-fn run_error(error: engine::EngineError) -> ApiError {
-    match error {
-        engine::EngineError::NoProvider => provider_unavailable(),
-        engine::EngineError::Model => model_failed(),
-        engine::EngineError::Budget {
-            cap_micro,
-            spent_micro,
-        } => budget_exhausted(cap_micro, spent_micro),
     }
 }

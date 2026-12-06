@@ -16,24 +16,6 @@ use super::engine::{PendingSegment, TranslatedSegment};
 use super::strategy::Strategy;
 use super::types::{status, Draft, DraftSummary, Segment};
 
-/// New draft, before any segment exists.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct NewDraft {
-    pub owner_id: String,
-    pub bot_id: String,
-    pub title: String,
-    pub source_language: String,
-    pub target_language: String,
-    pub strategy: Strategy,
-    pub glossary_ids: Vec<String>,
-}
-
-#[derive(QueryableByName)]
-struct IdRow {
-    #[diesel(sql_type = Text)]
-    id: String,
-}
-
 #[derive(QueryableByName)]
 struct JobRow {
     #[diesel(sql_type = Text)]
@@ -120,52 +102,6 @@ struct PendingRow {
     position: i32,
     #[diesel(sql_type = Text)]
     source: String,
-}
-
-/// Creates the draft and its segments in one call.
-pub fn insert_draft(
-    conn: &mut PgConnection,
-    draft: &NewDraft,
-    sources: &[String],
-) -> Result<String, diesel::result::Error> {
-    let id = diesel::sql_query(
-        "INSERT INTO translation_jobs \
-         (owner_id, bot_id, title, source_language, target_language, strategy, status, \
-          glossary_ids, current_version) \
-         VALUES ($1, $2, $3, $4, $5, $6, 'draft', $7, 0) \
-         RETURNING id::text AS id",
-    )
-    .bind::<Text, _>(&draft.owner_id)
-    .bind::<Text, _>(&draft.bot_id)
-    .bind::<Text, _>(&draft.title)
-    .bind::<Text, _>(&draft.source_language)
-    .bind::<Text, _>(&draft.target_language)
-    .bind::<Text, _>(draft.strategy.as_str())
-    .bind::<Text, _>(join_ids(&draft.glossary_ids))
-    .get_result::<IdRow>(conn)?
-    .id;
-    insert_segments(conn, &id, sources)?;
-    Ok(id)
-}
-
-/// One row per source slice, in reading order.
-fn insert_segments(
-    conn: &mut PgConnection,
-    job_id: &str,
-    sources: &[String],
-) -> Result<(), diesel::result::Error> {
-    let job = parse_uuid(job_id)?;
-    for (position, source) in sources.iter().enumerate() {
-        let position = i32::try_from(position).unwrap_or(i32::MAX);
-        diesel::sql_query(
-            "INSERT INTO translation_segments (job_id, position, source_text) VALUES ($1, $2, $3)",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(job)
-        .bind::<Integer, _>(position)
-        .bind::<Text, _>(source)
-        .execute(conn)?;
-    }
-    Ok(())
 }
 
 /// The draft with its segments, or `None` when it is not the caller's.
@@ -410,9 +346,4 @@ pub fn split_stored_hits(hits: &str) -> Vec<String> {
 
 fn split_ids(ids: &str) -> Vec<String> {
     split_stored_hits(ids)
-}
-
-/// Glossary ids are stored newline separated for the same reason.
-fn join_ids(ids: &[String]) -> String {
-    ids.join("\n")
 }

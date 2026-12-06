@@ -9,6 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 pub use super::glossary::GlossaryTerm;
+pub use super::job::JobMode;
 pub use super::strategy::Strategy;
 
 /// Longest source text one draft accepts, in characters.
@@ -25,6 +26,20 @@ pub mod status {
     pub const PENDING: &str = "pending";
     pub const TRANSLATED: &str = "translated";
     pub const EDITED: &str = "edited";
+}
+
+/// Run states, persisted verbatim in `translation_jobs.state`. This axis is
+/// independent of `status` above: `status` belongs to the reviewer (`draft` or
+/// `approved`) while this one says what the engine is doing with the job.
+pub mod run_state {
+    pub const QUEUED: &str = "queued";
+    pub const RUNNING: &str = "running";
+    pub const DONE: &str = "done";
+    pub const FAILED: &str = "failed";
+    pub const CANCELLED: &str = "cancelled";
+
+    /// Every state, so a client can render the whole lifecycle.
+    pub const ALL: &[&str] = &[QUEUED, RUNNING, DONE, FAILED, CANCELLED];
 }
 
 /// One segment: the source slice and the translation under review.
@@ -119,4 +134,38 @@ pub struct BudgetReport {
     pub spent_micro: i64,
     pub remaining_micro: i64,
     pub cap_reached: bool,
+}
+
+/// Why a run stopped without a result: the typed reason a client branches on
+/// plus the workspace's own explanation. A provider's message never lands here.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobFailure {
+    pub reason: String,
+    pub message: String,
+}
+
+/// One job as the status endpoint reports it: what the engine is doing, what it
+/// spent and which terminal state it reached.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobRun {
+    pub id: String,
+    /// One of `run_state::ALL`.
+    pub state: String,
+    pub mode: JobMode,
+    pub source_language: String,
+    pub target_language: String,
+    /// Present only when the run failed or was cancelled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<JobFailure>,
+    pub cost_micro: i64,
+    pub segment_count: i32,
+    pub translated_count: i32,
+    /// Glossary terms the finished segments honoured, once each.
+    pub glossary_applied: Vec<String>,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+    pub updated_at: String,
 }

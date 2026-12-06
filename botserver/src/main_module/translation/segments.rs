@@ -74,7 +74,6 @@ fn sentences(line: &str) -> Vec<String> {
         let ends = match chars.peek() {
             None => true,
             Some(next) => next.is_whitespace() && !decimal && !abbreviation,
-            Some(_) => false,
         };
         if ends {
             let piece = current.trim().to_string();

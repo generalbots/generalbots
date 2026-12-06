@@ -3,13 +3,13 @@
 //! Every route is authenticated, scoped to the caller and answers either the
 //! JSON the workspace UI needs or a sanitized error: the cause of a failure is
 //! logged, the client receives a machine-readable code and a generic message.
-//! The router is mounted by the driver next to the other `/api` feature
-//! routers, and the api command catalog entry for the workspace lives in the
-//! same registration the driver performs.
+//! `router()` is merged into the main `/api` router in `routes::api_setup`, and
+//! the api command catalog entry for the workspace is registered there too.
 
 pub mod glossary;
 pub mod jobs;
 pub mod read;
+pub mod run;
 pub mod stream;
 
 use axum::http::StatusCode;
@@ -20,6 +20,7 @@ use botcore::shared::state::AppState;
 use serde_json::{json, Value};
 use std::sync::Arc;
 
+use crate::main_module::translation::job;
 use crate::security::auth::AuthenticatedUser;
 
 /// Error body shape shared by every handler in the workspace.
@@ -37,8 +38,11 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/translation/jobs/:job_id", get(read::get_draft))
         .route(
             "/api/translation/jobs/:job_id/translate",
-            post(jobs::translate_draft),
+            post(run::translate_draft),
         )
+        .route("/api/translation/jobs/:job_id/status", get(run::status))
+        .route("/api/translation/jobs/:job_id/cancel", post(run::cancel))
+        .route("/api/translation/jobs/:job_id/result", get(run::result))
         .route(
             "/api/translation/jobs/:job_id/approve",
             post(jobs::approve_draft),
@@ -110,6 +114,35 @@ pub fn not_found() -> ApiError {
             "error": "Translation draft not found",
             "code": "translation_not_found",
         })),
+    )
+}
+
+/// 400 or 422, for a request the workspace will not start. The typed reason is
+/// echoed so a client can branch on it, and an unsupported target lists what
+/// the workspace would have accepted.
+pub fn refused(refusal: job::Refusal) -> ApiError {
+    let status = if refusal.unprocessable {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::BAD_REQUEST
+    };
+    let mut body = json!({
+        "code": refusal.code,
+        "reason": refusal.reason,
+        "error": refusal.message,
+    });
+    if !refusal.allowed.is_empty() {
+        body["allowed"] = json!(refusal.allowed);
+    }
+    (status, Json(body))
+}
+
+/// 409, for an action the job's current state does not allow. The state is
+/// echoed so the client can show what the run really reached.
+pub fn conflict(code: &str, state: &str, message: &str) -> ApiError {
+    (
+        StatusCode::CONFLICT,
+        Json(json!({ "code": code, "state": state, "error": message })),
     )
 }
 

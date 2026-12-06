@@ -21,6 +21,7 @@ use super::engine::{
 };
 use super::prompt;
 use super::store;
+use super::{job, store_job};
 
 /// Budget position, streamed so the client can show what a run is costing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -61,14 +62,46 @@ pub async fn run_stream(
 ) -> StreamReceiver {
     let (sender, receiver) = tokio::sync::mpsc::channel::<StreamEvent>(16);
     let failure = sender.clone();
+    let owner_id = plan.owner_id.clone();
+    let job_id = plan.job_id.clone();
     tokio::spawn(async move {
-        if let Err(error) = drive(state, plan, pending, ledger, pricing, sender).await {
+        let outcome = drive(state.clone(), plan, pending, ledger, pricing, sender).await;
+        settle(&state, &owner_id, &job_id, &outcome);
+        if let Err(error) = outcome {
             let _ = failure
                 .send(StreamEvent::Failed(error.code().to_string()))
                 .await;
         }
     });
     receiver
+}
+
+/// Records how a streamed run ended, so a status request after the stream
+/// closed reports the state the engine reached instead of `running` forever.
+fn settle(state: &Arc<AppState>, owner_id: &str, job_id: &str, outcome: &Result<(), EngineError>) {
+    let mut conn = match state.conn.get() {
+        Ok(conn) => conn,
+        Err(error) => {
+            log::warn!("translation: cannot reach the database to settle the run: {error}");
+            return;
+        }
+    };
+    let settled = match outcome {
+        Ok(()) => store_job::mark_done(&mut conn, owner_id, job_id),
+        Err(error) => {
+            let reason = job::reason_from_engine(error);
+            store_job::mark_failed(
+                &mut conn,
+                owner_id,
+                job_id,
+                reason,
+                job::failure_message(reason),
+            )
+        }
+    };
+    if let Err(error) = settled {
+        log::warn!("translation: run state could not be settled: {error}");
+    }
 }
 
 async fn drive(

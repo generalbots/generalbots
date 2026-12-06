@@ -16,6 +16,9 @@
 //!   model output, on a reviewer's edit and in an approved version.
 //! - **Drafts and versions** (`store`, `store_versions`) keep every approval as
 //!   a numbered snapshot that stays restorable.
+//! - **The run lifecycle** (`job`, `store_job`) queues a start request, moves
+//!   it through running to done, failed or cancelled, records a typed reason
+//!   on every stop, and answers a repeated request with the job it already has.
 //! - **Budget** (`budget`) prices a run from the deployment's rates and stops
 //!   it at the caller's cap.
 //! - **The engine** (`engine`, `engine_stream`) resolves the same per-bot
@@ -34,11 +37,13 @@ pub mod engine;
 pub mod engine_stream;
 pub mod glossary;
 pub mod handlers;
+pub mod job;
 pub mod prompt;
 pub mod sanitize;
 pub mod segments;
 pub mod store;
 pub mod store_glossary;
+pub mod store_job;
 pub mod store_spend;
 pub mod store_versions;
 pub mod strategy;
@@ -46,6 +51,6 @@ pub mod types;
 
 pub use handlers::router;
 pub use types::{
-    BudgetReport, Draft, DraftSummary, Glossary, GlossaryTerm, Segment, Strategy, Version,
-    VersionDetail,
+    BudgetReport, Draft, DraftSummary, Glossary, GlossaryTerm, JobFailure, JobMode, JobRun,
+    Segment, Strategy, Version, VersionDetail,
 };

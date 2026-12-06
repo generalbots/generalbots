@@ -23,12 +23,15 @@ use std::sync::Arc;
 
 use botcore::shared::state::AppState;
 
-use super::{internal, not_found, owner_key, unauthorized, ApiError};
+use super::{conflict, internal, not_found, owner_key, unauthorized, ApiError};
 use crate::main_module::translation::budget;
 use crate::main_module::translation::engine::Plan;
 use crate::main_module::translation::engine_stream::{self, StreamEvent};
+use crate::main_module::translation::job;
 use crate::main_module::translation::store;
 use crate::main_module::translation::store_glossary;
+use crate::main_module::translation::store_job;
+use crate::main_module::translation::types::run_state;
 use crate::security::auth::AuthenticatedUser;
 
 /// The stream a browser keeps open for one run.
@@ -69,6 +72,25 @@ pub async fn stream_draft(
     };
     if pending.is_empty() {
         return Err(failed(done_now()));
+    }
+    // A stream is a run like any other: it may only start from a queued state
+    // and a cancel or a failure makes it a conflict, not a second run.
+    match store_job::load_run(&mut conn, &owner, &job_id) {
+        Ok(Some(run)) => {
+            if !job::can_transition(&run.state, run_state::RUNNING) {
+                let error = conflict(
+                    job::conflict_code(&run.state),
+                    &run.state,
+                    "This translation job has already finished",
+                );
+                return Err(failed(error));
+            }
+            if let Err(error) = store_job::mark_running(&mut conn, &owner, &job_id) {
+                return Err(failed(internal(error, "translation stream: mark running")));
+            }
+        }
+        Ok(None) => return Err(not_found().into_response()),
+        Err(error) => return Err(failed(internal(error, "translation stream: job read"))),
     }
     let terms = match store_glossary::load_job_terms(&mut conn, &owner, &draft.glossary_ids, &[]) {
         Ok(terms) => terms,

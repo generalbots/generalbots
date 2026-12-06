@@ -350,6 +350,9 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
     // Public catalog API — no auth required (before auth middleware)
     api_router = api_router.merge(super::catalog::configure_catalog_routes());
 
+    // #3096 — translation workspace: jobs, glossaries, reviewable drafts.
+    api_router = api_router.merge(crate::main_module::translation::router());
+
     api_router
 }
 

@@ -176,6 +176,46 @@ pub fn catalog() -> Vec<(String, String)> {
         .collect()
 }
 
+/// Every supported target tag, for a refusal that lists the alternatives.
+#[must_use]
+pub fn targets() -> Vec<String> {
+    LANGUAGES
+        .iter()
+        .map(|(tag, _)| (*tag).to_string())
+        .collect()
+}
+
+/// Resolves a requested target tag to one the workspace supports, or `None`.
+///
+/// A client may send a regional variant (`en-GB`, `pt-br`, `zh-hans`) or a bare
+/// language (`pt`, `zh`); both resolve to the tag the workspace translates
+/// into, so a supported request is never refused for its spelling.
+#[must_use]
+pub fn resolve_target(value: &str) -> Option<String> {
+    let folded = value.trim().to_ascii_lowercase().replace('_', "-");
+    if folded.is_empty() {
+        return None;
+    }
+    if let Some((tag, _)) = LANGUAGES
+        .iter()
+        .find(|(tag, _)| tag.to_ascii_lowercase() == folded)
+    {
+        return Some((*tag).to_string());
+    }
+    // A regional variant keeps its base language: `en-GB` is translated into
+    // the workspace's English, not refused for the missing `en-GB` entry.
+    let base = folded.split('-').next().unwrap_or_default();
+    let alias = match base {
+        "zh" => "zh-cn",
+        "pt" => "pt-br",
+        other => other,
+    };
+    LANGUAGES
+        .iter()
+        .find(|(tag, _)| tag.to_ascii_lowercase() == alias)
+        .map(|(tag, _)| (*tag).to_string())
+}
+
 /// Script detection: the family a text is written in decides the language
 /// before any marker is counted.
 fn script_language(text: &str) -> Option<&'static str> {
@@ -271,5 +311,24 @@ mod tests {
             .any(|(tag, label)| tag == "pt-BR" && label.contains("Portuguese")));
         assert_eq!(label_for("und"), "Undetermined");
         assert_eq!(label_for("xx"), "xx");
+    }
+
+    #[test]
+    fn a_target_resolves_from_its_tag_variant_or_base_language() {
+        assert_eq!(resolve_target("en"), Some("en".to_string()));
+        assert_eq!(resolve_target("PT-br"), Some("pt-BR".to_string()));
+        assert_eq!(resolve_target("pt_BR"), Some("pt-BR".to_string()));
+        assert_eq!(resolve_target("pt"), Some("pt-BR".to_string()));
+        assert_eq!(resolve_target("zH"), Some("zh-CN".to_string()));
+        assert_eq!(resolve_target("zh-Hans"), Some("zh-CN".to_string()));
+        assert_eq!(resolve_target("en-GB"), Some("en".to_string()));
+        assert_eq!(resolve_target("es-419"), Some("es".to_string()));
+        assert_eq!(resolve_target("  ja  "), Some("ja".to_string()));
+        assert_eq!(resolve_target("tlh"), None);
+        assert_eq!(resolve_target(""), None);
+        assert_eq!(resolve_target("   "), None);
+        let targets = targets();
+        assert_eq!(targets.len(), catalog().len());
+        assert!(targets.iter().any(|tag| tag == "pt-BR"));
     }
 }
