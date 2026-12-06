@@ -290,7 +290,7 @@ async fn stream_llm_response_inner(
                     && handle_api_call(identity, &llm_target, &full_response, user_text, rx).await
                 {
                     {
-                        let mut sm = state.session_manager.lock().await;
+                        let sm = state.session_manager.clone();
                         // The actual user-facing reply was persisted inside
                         // handle_api_call (marker, composed answer, ...); do
                         // not store the raw __api_call__ envelope here.
@@ -312,7 +312,7 @@ async fn stream_llm_response_inner(
                     let locale = botcore::i18n::locale_for_user_pool(&state.conn, user_id);
                     let err_msg = super::llm_empty_message(&locale);
                     {
-                        let mut sm = state.session_manager.lock().await;
+                        let sm = state.session_manager.clone();
                         if let Err(e) = sm.save_message(session_id, user_id, 2, &err_msg, 2) {
                             log::warn!("stream: empty-response notice not persisted: {e}");
                         }
@@ -396,7 +396,7 @@ async fn stream_llm_response_inner(
                         super::llm_empty_message(&locale)
                     };
                     {
-                        let mut sm = state.session_manager.lock().await;
+                        let sm = state.session_manager.clone();
                         if let Err(e) = sm.save_message(session_id, user_id, 2, &saved, 2) {
                             log::warn!("stream: empty-response notice not persisted: {e}");
                         }
@@ -510,7 +510,7 @@ async fn stream_llm_response_inner(
                             },
                         )
                     };
-                    let mut sm = state.session_manager.lock().await;
+                    let sm = state.session_manager.clone();
                     if let Err(e) = sm.save_message(session_id, user_id, 2, &store_content, 2) {
                         log::warn!("stream: turn not persisted: {e}");
                     }
@@ -533,7 +533,7 @@ async fn stream_llm_response_inner(
         None => {
             let fallback = format!("Recebi: \"{user_text}\"");
             {
-                let mut sm = state.session_manager.lock().await;
+                let sm = state.session_manager.clone();
                 if let Err(e) = sm.save_message(session_id, user_id, 2, &fallback, 2) {
                     log::warn!("stream: fallback not persisted: {e}");
                 }

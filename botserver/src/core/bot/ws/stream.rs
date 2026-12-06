@@ -74,18 +74,19 @@ pub async fn process_llm_response(
         return;
     }
 
-    let env_key = std::env::var("LLM_KEY").unwrap_or(Default::default());
-    let env_model = std::env::var("LLM_MODEL").unwrap_or(Default::default());
+    // #3243 — the deployment defaults come from Settings → Model, not from the
+    // `LLM_KEY`/`LLM_MODEL` environment.
+    let fallback_key = botcore::config::llm_key();
+    let fallback_model = botcore::config::llm_model();
     info!(
         "stream: bot_llm_provider.is_some={}, fallback_key_len={}",
         bot_llm_provider.is_some(),
-        env_key.len()
+        fallback_key.len()
     );
     match bot_llm_provider.or_else(|| {
-        state
-            .llm_provider
-            .clone()
-            .map(move |p| (p, env_key.clone(), env_model.clone()))
+        state.llm_provider.clone().map(move |p| {
+            (p, fallback_key.clone(), fallback_model.clone())
+        })
     }) {
         Some((llm, llm_key, llm_model)) => {
             // #1948 — keep owned copies of the resolved provider so the title
@@ -140,7 +141,7 @@ pub async fn process_llm_response(
                         },
                     )
                 };
-                let mut sm = state.session_manager.lock().await;
+                let sm = state.session_manager.clone();
                 if let Err(e) = sm.save_message(session_id, user_id, 2, &store_content, 2) {
                     log::warn!("stream: final answer persistence failed: {e}");
                 }
@@ -151,7 +152,7 @@ pub async fn process_llm_response(
             // considered, and an existing (possibly user-set) title is never
             // overwritten.
             let is_first_exchange = {
-                let mut sm = state.session_manager.lock().await;
+                let sm = state.session_manager.clone();
                 sm.get_conversation_history(session_id, user_id, Some(3))
                     .map(|history| history.len() <= 2)
                     .unwrap_or(false)
@@ -180,7 +181,7 @@ pub async fn process_llm_response(
                                 .take(80)
                                 .collect();
                             if !cleaned.trim().is_empty() {
-                                let mut sm = state.session_manager.lock().await;
+                                let sm = state.session_manager.clone();
                                 if let Err(e) =
                                     sm.ensure_title_from_message(session_id, user_id, &cleaned)
                                 {
@@ -199,7 +200,7 @@ pub async fn process_llm_response(
             info!("No LLM provider");
             let fallback = format!("Recebi: \"{}\"", user_text);
             {
-                let mut sm = state.session_manager.lock().await;
+                let sm = state.session_manager.clone();
                 if let Err(e) = sm.save_message(session_id, user_id, 2, &fallback, 2) {
                     log::warn!("stream: fallback persistence failed: {e}");
                 }

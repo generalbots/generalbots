@@ -13,18 +13,14 @@ use super::KbSearchResult;
 mod payload_scope;
 pub use payload_scope::*;
 
+// #3243 — the Qdrant endpoint and key come from the installer/Vault
+// (`gbo/vectordb`), never from `QDRANT_URL`/`VECTORDB_URL`.
 fn get_vectordb_url() -> String {
-    std::env::var("QDRANT_URL")
-        .ok()
-        .or_else(|| std::env::var("VECTORDB_URL").ok())
-        .unwrap_or_else(|| "http://127.0.0.1:6333".to_string())
+    botcore::config::vectordb_url()
 }
 
 fn get_vectordb_api_key() -> String {
-    std::env::var("QDRANT_API_KEY")
-        .ok()
-        .or_else(|| std::env::var("VECTORDB_API_KEY").ok())
-        .unwrap_or(Default::default())
+    botcore::config::vectordb_api_key()
 }
 
 #[cfg(any(feature = "research", feature = "llm"))]

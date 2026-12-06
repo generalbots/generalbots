@@ -353,7 +353,7 @@ pub(crate) async fn respond_in_answer_mode(
             if let Err(e) = sink.send_bot_response(&resp).await {
                 log::warn!("answer mode: response frame not delivered: {e}");
             }
-            let mut sm = state.session_manager.lock().await;
+            let sm = state.session_manager.clone();
             if let Err(e) = sm.save_message(session_id, user_id, 2, &resp.content, 2) {
                 log::warn!("answer mode: answer not persisted: {e}");
             }

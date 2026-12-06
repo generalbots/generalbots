@@ -346,7 +346,7 @@ pub(super) async fn run(
         let notice = format!("Run stopped — {}.", RunBudget::describe(&breach));
         // Persist the stopping message so the run reads the same after a
         // reconnect or on another device.
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         if let Err(e) = sm.save_message(session_id, user_id, 2, &notice, 2) {
             log::warn!("turn cap notice persistence failed: {e}");
         }

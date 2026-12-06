@@ -1594,6 +1594,7 @@ dependencies = [
  "anyhow",
  "axum 0.7.9",
  "base64 0.22.1",
+ "botcore",
  "botsecurity-core",
  "chromiumoxide",
  "chrono",
@@ -2828,6 +2829,7 @@ name = "botmonitoring"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
+ "botcore",
  "botlib",
  "botsecurity-auth",
  "chrono",
@@ -2932,6 +2934,7 @@ version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
  "base64 0.22.1",
+ "botcore",
  "botlib",
  "botllm",
  "botsecurity-core",

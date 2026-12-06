@@ -23,10 +23,14 @@ pub(super) async fn append_conversation_history(
         .and_then(|v| v.parse().ok())
         .unwrap_or(10);
 
-    let mut sm = state.session_manager.lock().await;
-    if let Ok(history) =
-        sm.get_conversation_history_raw(session_id, user_id, Some(history_limit), None)
-    {
+    // The history read is blocking Diesel work; run it on the blocking pool so
+    // a long conversation does not pin a runtime worker (#3280). The manager is
+    // shared without a global lock, so other sessions keep streaming meanwhile.
+    let history = botcoresession::run_session_task(&state.session_manager, move |manager| {
+        manager.get_conversation_history_raw(session_id, user_id, Some(history_limit), None)
+    })
+    .await;
+    if let Ok(history) = history {
         for (role, stored, _) in history.iter() {
             let content = super::turn_record::replay(role, stored);
             let api_role = match role.as_str() {

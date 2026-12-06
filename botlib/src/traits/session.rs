@@ -35,33 +35,33 @@ pub trait KnowledgeBase: Send + Sync + Debug {
     fn index_document(&self, doc_id: &str, content: &str) -> BoxFutureUnit;
 }
 
-pub trait SessionManagerService: Send + Debug {
+pub trait SessionManagerService: Send + Sync + Debug {
     fn get_session_by_id(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
     ) -> Result<Option<crate::models::UserSession>, String>;
 
     fn get_or_create_user_session(
-        &mut self,
+        &self,
         user_id: uuid::Uuid,
         bot_id: uuid::Uuid,
         session_title: &str,
     ) -> Result<Option<crate::models::UserSession>, String>;
 
     fn get_or_create_anonymous_user(
-        &mut self,
+        &self,
         user_id: Option<uuid::Uuid>,
     ) -> Result<uuid::Uuid, String>;
 
     fn create_session(
-        &mut self,
+        &self,
         user_id: uuid::Uuid,
         bot_id: uuid::Uuid,
         session_title: &str,
     ) -> Result<crate::models::UserSession, String>;
 
     fn get_or_create_session_by_id(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         user_id: uuid::Uuid,
         bot_id: uuid::Uuid,
@@ -69,7 +69,7 @@ pub trait SessionManagerService: Send + Debug {
     ) -> Result<crate::models::UserSession, String>;
 
     fn save_message(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         user_id: uuid::Uuid,
         role: i32,
@@ -81,7 +81,7 @@ pub trait SessionManagerService: Send + Debug {
     /// usage report to price counted tokens; implementations without usage
     /// accounting may keep the no-op default (#1712).
     fn record_message_model(
-        &mut self,
+        &self,
         _session_id: uuid::Uuid,
         _model: &str,
     ) -> Result<(), String> {
@@ -91,7 +91,7 @@ pub trait SessionManagerService: Send + Debug {
     /// Records the engine type and provider on the latest assistant message
     /// for per-engine usage grouping.
     fn record_message_engine(
-        &mut self,
+        &self,
         _session_id: uuid::Uuid,
         _engine: &str,
         _provider: &str,
@@ -100,7 +100,7 @@ pub trait SessionManagerService: Send + Debug {
     }
 
     fn get_conversation_history(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         user_id: uuid::Uuid,
         limit: Option<i64>,
@@ -111,7 +111,7 @@ pub trait SessionManagerService: Send + Debug {
     /// "show more…" control. The default delegates to the un-paged method and
     /// ignores the offset.
     fn get_conversation_history_paged(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         user_id: uuid::Uuid,
         limit: Option<i64>,
@@ -123,19 +123,19 @@ pub trait SessionManagerService: Send + Debug {
 
     /// Total number of stored message rows for a conversation. Used to decide
     /// whether older pages remain. Default returns 0 (no "show more" offered).
-    fn count_conversation_messages(&mut self, _session_id: uuid::Uuid) -> Result<i64, String> {
+    fn count_conversation_messages(&self, _session_id: uuid::Uuid) -> Result<i64, String> {
         Ok(0)
     }
 
     /// Returns the first user message of a conversation (decrypted) — used as
     /// the human-readable title in chat history listings. `None` when the
     /// session has no user messages yet.
-    fn get_first_user_message(&mut self, session_id: uuid::Uuid) -> Result<Option<String>, String>;
+    fn get_first_user_message(&self, session_id: uuid::Uuid) -> Result<Option<String>, String>;
 
     /// Deletes a conversation and its messages when it belongs to `owner_id`.
     /// Returns `false` when the session is missing or owned by someone else.
     fn delete_session(
-        &mut self,
+        &self,
         _session_id: uuid::Uuid,
         _owner_id: uuid::Uuid,
     ) -> Result<bool, String> {
@@ -147,7 +147,7 @@ pub trait SessionManagerService: Send + Debug {
     /// attachments itself.  The model-facing methods strip metadata; this one
     /// does not.
     fn get_conversation_history_raw(
-        &mut self,
+        &self,
         _session_id: uuid::Uuid,
         _user_id: uuid::Uuid,
         _limit: Option<i64>,
@@ -159,7 +159,7 @@ pub trait SessionManagerService: Send + Debug {
     /// #2562 — Truncates a conversation from a given message index, deleting
     /// all messages at or after that index. Returns the number of rows removed.
     fn truncate_from(
-        &mut self,
+        &self,
         _session_id: uuid::Uuid,
         _owner_id: uuid::Uuid,
         _from_index: i32,
@@ -171,7 +171,7 @@ pub trait SessionManagerService: Send + Debug {
     /// when the session is missing, owned by someone else, or the title is
     /// empty after trimming.
     fn rename_session(
-        &mut self,
+        &self,
         _session_id: uuid::Uuid,
         _owner_id: uuid::Uuid,
         _new_title: &str,
@@ -182,7 +182,7 @@ pub trait SessionManagerService: Send + Debug {
     /// Names a conversation from its first user turn when it has no meaningful
     /// title yet. Returns `true` when a title was written.
     fn ensure_title_from_message(
-        &mut self,
+        &self,
         _session_id: uuid::Uuid,
         _owner_id: uuid::Uuid,
         _content: &str,
@@ -197,24 +197,24 @@ pub trait SessionManagerService: Send + Debug {
     ) -> Result<String, String>;
 
     fn update_session_context(
-        &mut self,
+        &self,
         session_id: &uuid::Uuid,
         user_id: &uuid::Uuid,
         context_data: String,
     ) -> Result<(), String>;
 
     fn get_user_sessions(
-        &mut self,
+        &self,
         user_id: uuid::Uuid,
     ) -> Result<Vec<crate::models::UserSession>, String>;
 
     fn update_user_id(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         new_user_id: uuid::Uuid,
     ) -> Result<(), String>;
 
-    fn mark_waiting(&mut self, session_id: uuid::Uuid);
+    fn mark_waiting(&self, session_id: uuid::Uuid);
 
     fn active_count(&self) -> usize;
 }

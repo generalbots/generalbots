@@ -55,7 +55,7 @@ pub async fn handle_truncate(
 
     // Verify ownership.
     let owner = {
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         sm.get_session_by_id(session_id)
             .map_err(|e| db_error("load session", e))?
     };

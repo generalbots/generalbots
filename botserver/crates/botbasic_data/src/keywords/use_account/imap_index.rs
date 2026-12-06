@@ -47,8 +47,9 @@ pub(super) async fn index_imap_account_emails(
         return;
     }
 
-    let qdrant_url = std::env::var("QDRANT_URL")
-        .unwrap_or_else(|_| std::env::var("VECTORDB_URL").unwrap_or_else(|_| "http://127.0.0.1:6333".to_string()));
+    // #3243 — endpoint and key come from `gbo/vectordb`, not `QDRANT_URL`/
+    // `VECTORDB_URL`.
+    let qdrant_url = botcore::config::vectordb_url();
 
     let qdrant_client = match botqdrant::QdrantClient::from_url(&qdrant_url).build() {
         Ok(c) => c,

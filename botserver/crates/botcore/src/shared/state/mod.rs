@@ -101,7 +101,10 @@ pub struct AppState {
     pub conn: DbPool,
     pub database_url: String,
     pub bot_database_manager: Arc<dyn botlib::traits::BotDatabaseService>,
-    pub session_manager: Arc<tokio::sync::Mutex<dyn botlib::traits::SessionManagerService>>,
+    /// #3280 — shared, internally synchronized session manager. There is no
+    /// process-wide lock here: the manager itself takes `&self` and keeps its
+    /// in-memory maps under per-map locks, so unrelated sessions never queue.
+    pub session_manager: Arc<dyn botlib::traits::SessionManagerService>,
     pub metrics_collector: crate::shared::analytics::MetricsCollector,
     pub channels: Arc<tokio::sync::Mutex<HashMap<String, Arc<dyn botlib::traits::ChannelAdapter>>>>,
     pub response_channels: Arc<tokio::sync::Mutex<HashMap<String, mpsc::Sender<BotResponse>>>>,

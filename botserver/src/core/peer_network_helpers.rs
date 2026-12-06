@@ -12,9 +12,9 @@ fn env_non_empty(key: &str) -> Option<String> {
 }
 
 fn default_data_dir() -> Option<PathBuf> {
+    // #3243 — `DATA_DIR` is gone: the installer owns the stack layout.
     env_non_empty(ENV_DATA_DIR)
         .map(PathBuf::from)
-        .or_else(|| env_non_empty("DATA_DIR").map(|dir| PathBuf::from(dir).join("peer")))
         .or_else(|| {
             env_non_empty("BOTSERVER_STACK_PATH")
                 .map(|dir| PathBuf::from(dir).join("conf").join("peer"))

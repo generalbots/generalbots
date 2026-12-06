@@ -20,13 +20,9 @@ impl QdrantConfig {
                     .get_config(bot_id, "vectordb-url", None)
                     .unwrap_or_else(|_| "".to_string());
                 let url = if url.is_empty() {
-                    match std::env::var("VECTORDB_URL") {
-                        Ok(value) => value,
-                        Err(e) => {
-                            log::warn!("VECTORDB_URL is not set or invalid: {e}");
-                            String::new()
-                        }
-                    }
+                    // #3243 — Vault (`gbo/vectordb`) or the installer default,
+                    // never `VECTORDB_URL`.
+                    crate::config::vectordb_url()
                 } else {
                     url
                 };

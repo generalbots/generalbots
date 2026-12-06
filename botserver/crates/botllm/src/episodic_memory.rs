@@ -29,7 +29,7 @@ async fn process_episodic_memory(
         std::sync::LazyLock::new(|| tokio::sync::Mutex::new(HashSet::new()));
 
     let sessions = {
-        let mut session_manager = state.session_manager.lock().await;
+        let session_manager = state.session_manager.clone();
         session_manager.get_user_sessions(Uuid::nil())?
     };
     for session in sessions {
@@ -59,7 +59,7 @@ async fn process_episodic_memory(
         }
         let session_id = session.id;
         let history = {
-            let mut session_manager = state.session_manager.lock().await;
+            let session_manager = state.session_manager.clone();
             session_manager.get_conversation_history(session.id, session.user_id, None)?
         };
 
@@ -184,7 +184,7 @@ let llm_provider = state.llm_provider.clone();
         );
 
         {
-            let mut session_manager = state.session_manager.lock().await;
+            let session_manager = state.session_manager.clone();
             session_manager.save_message(session.id, session.user_id, 9, &summarized, 1)?;
         }
 

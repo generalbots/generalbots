@@ -47,6 +47,21 @@ pub async fn scaffold_project_workspace(
     framework: Option<&str>,
     description: Option<&str>,
 ) -> Result<ScaffoldSource, String> {
+    let settings = crate::llm_client::resolve_llm(None, None, None);
+    scaffold_with_settings(key, project_name, project_type, framework, description, &settings).await
+}
+
+/// Same scaffold with the LLM choice supplied by the caller. #3243 — the
+/// settings come from **Settings → Model** (the caller resolves them once), so
+/// a test can pin an unreachable endpoint without touching the environment.
+async fn scaffold_with_settings(
+    key: &str,
+    project_name: &str,
+    project_type: &str,
+    framework: Option<&str>,
+    description: Option<&str>,
+    settings: &crate::llm_client::LlmSettings,
+) -> Result<ScaffoldSource, String> {
     log::info!(
         "Vibe scaffold: entering for {key} type={project_type} desc={}",
         description.map(str::len).unwrap_or(0)
@@ -63,7 +78,8 @@ pub async fn scaffold_project_workspace(
     }
     let is_bot = project_type.eq_ignore_ascii_case("bot");
     if !is_bot {
-        if let Some(files) = llm_scaffold(project_name, project_type, framework, description).await
+        if let Some(files) =
+            llm_scaffold(project_name, project_type, framework, description, settings).await
         {
             match write_files(key, &files) {
                 Ok(()) => {
@@ -110,10 +126,10 @@ async fn llm_scaffold(
     project_type: &str,
     framework: Option<&str>,
     description: Option<&str>,
+    settings: &crate::llm_client::LlmSettings,
 ) -> Option<serde_json::Map<String, serde_json::Value>> {
-    let settings = crate::llm_client::resolve_llm(None, None, None);
     if settings.url.is_empty() || settings.key.is_empty() {
-        warn!("Vibe scaffold: no LLM configured (LLM_URL/LLM_KEY), using template");
+        warn!("Vibe scaffold: no LLM configured in Settings > Model, using template");
         return None;
     }
     let fw = framework.unwrap_or("").trim();
@@ -137,7 +153,7 @@ async fn llm_scaffold(
     );
     let result = tokio::time::timeout(
         Duration::from_secs(SCAFFOLD_TIMEOUT_SECS),
-        crate::llm_client::chat_completion(&settings, system, &prompt),
+        crate::llm_client::chat_completion(settings, system, &prompt),
     )
     .await;
     let raw = match result {
@@ -282,20 +298,26 @@ mod tests {
         let tmp =
             std::env::temp_dir().join(format!("vibe-scaffold-test-{}", uuid::Uuid::new_v4()));
         std::env::set_var("VIBE_WORKSPACE_ROOT", &tmp);
-        // The Vault-backed resolve_llm (llm_client.rs) can supply credentials
-        // even with LLM_URL/LLM_KEY unset, which would send this test's
-        // scaffold call to the real LLM (slow, environment-dependent). A
-        // guaranteed-invalid LLM_URL forces the documented template fallback
-        // deterministically.
-        let previous_llm = std::env::var_os("LLM_URL");
-        std::env::set_var("LLM_URL", "http://127.0.0.1:9");
-        let previous_key = std::env::var_os("LLM_KEY");
-        std::env::set_var("LLM_KEY", "test-no-key");
+        // #3243 — the LLM choice comes from Settings → Model, so the test pins
+        // an unreachable endpoint through the settings parameter instead of
+        // writing `LLM_URL`/`LLM_KEY` into the process environment.
+        let settings = crate::llm_client::LlmSettings {
+            url: "http://127.0.0.1:9".to_string(),
+            model: "test-model".to_string(),
+            key: "test-no-key".to_string(),
+        };
 
         let key = "calc";
-        let source =
-            scaffold_project_workspace(key, "Calculator", "apps", Some("node"), None).await
-                .expect("scaffold");
+        let source = scaffold_with_settings(
+            key,
+            "Calculator",
+            "apps",
+            Some("node"),
+            None,
+            &settings,
+        )
+        .await
+        .expect("scaffold");
         assert_eq!(source, ScaffoldSource::Template);
         let entries = crate::harness::list_rel(key, "", 0).expect("list");
         assert!(
@@ -304,21 +326,20 @@ mod tests {
         );
 
         // Second call is a no-op (workspace populated).
-        let source =
-            scaffold_project_workspace(key, "Calculator", "apps", Some("node"), None).await
-                .expect("re-scaffold");
+        let source = scaffold_with_settings(
+            key,
+            "Calculator",
+            "apps",
+            Some("node"),
+            None,
+            &settings,
+        )
+        .await
+        .expect("re-scaffold");
         assert_eq!(source, ScaffoldSource::Existing);
 
         let _ = std::fs::remove_dir_all(&tmp);
         crate::harness::restore_workspace_root(previous);
-        match previous_llm {
-            Some(v) => std::env::set_var("LLM_URL", v),
-            None => std::env::remove_var("LLM_URL"),
-        }
-        match previous_key {
-            Some(v) => std::env::set_var("LLM_KEY", v),
-            None => std::env::remove_var("LLM_KEY"),
-        }
     }
 
     #[test]

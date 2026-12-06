@@ -68,7 +68,7 @@ fn guess_mime_type(file_name: &str) -> String {
 
 /// The registered engine, or the placeholder that reports "not configured".
 fn layout_engine() -> Box<dyn botvision::LayoutOcrEngine> {
-    match ReqwestOcrEngine::from_env() {
+    match ReqwestOcrEngine::from_stack() {
         Some(engine) => Box::new(engine),
         None => Box::new(MissingEngine),
     }

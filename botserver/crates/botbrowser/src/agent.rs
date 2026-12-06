@@ -18,8 +18,8 @@ use parse_action::parse_action_from_json;
 pub const MAX_AGENT_STEPS: usize = 20;
 /// Budget used when a caller does not specify one.
 const DEFAULT_AGENT_STEPS: usize = 10;
-/// Process-local llama.cpp endpoint shipped with the stack; used only when the
-/// operator has not configured `LLM_URL`.
+/// Process-local llama.cpp endpoint shipped with the stack; used only when
+/// **Settings → Model** has no endpoint.
 const DEFAULT_LLM_URL: &str = "http://127.0.0.1:8081/v1/chat/completions";
 
 #[cfg(test)]
@@ -44,14 +44,20 @@ impl LlmConfig {
         }
     }
 
-    /// LLM settings come only from server-controlled environment variables
-    /// (populated from Vault at boot). Request data is never consulted (#2883).
+    /// LLM settings come only from **Settings → Model** (#3243); request data
+    /// is never consulted (#2883).
     pub fn from_server_config() -> Self {
-        let url = non_empty_env("LLM_URL").unwrap_or_else(|| DEFAULT_LLM_URL.to_string());
-        let key = non_empty_env("LLM_KEY")
-            .or_else(|| non_empty_env("OPENAI_API_KEY"))
-            .unwrap_or_else(String::new);
-        let model = non_empty_env("LLM_MODEL").unwrap_or_else(|| "default".to_string());
+        let configured = botcore::config::llm_url();
+        let url = if configured.trim().is_empty() {
+            DEFAULT_LLM_URL.to_string()
+        } else {
+            configured
+        };
+        let key = botcore::config::llm_key();
+        let model = match botcore::config::llm_model().trim() {
+            "" => "default".to_string(),
+            model => model.to_string(),
+        };
         Self::new(&url, &key, &model)
     }
 
@@ -69,13 +75,6 @@ impl LlmConfig {
         }
         Self::from_server_config()
     }
-}
-
-fn non_empty_env(name: &str) -> Option<String> {
-    std::env::var(name)
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

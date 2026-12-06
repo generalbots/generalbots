@@ -24,7 +24,7 @@ async fn deliver_and_save(
     if let Err(e) = identity.sink.send_bot_response(&delivered).await {
         log::warn!("api_call: {context} reply not delivered: {e}");
     }
-    let mut sm = identity.state.session_manager.lock().await;
+    let sm = identity.state.session_manager.clone();
     if let Err(e) = sm.save_message(identity.session_id, identity.user_id, 2, &resp.content, 2) {
         log::warn!("api_call: {context} reply not saved: {e}");
     }

@@ -139,13 +139,11 @@ impl ReqwestOcrEngine {
     /// How long one engine call may take: a multi-page scan is slow.
     pub const ENGINE_TIMEOUT_SECS: u64 = 180;
 
-    /// Builds the engine from the process environment. `None` when no address
-    /// is configured — the layout parser then degrades per page instead of
-    /// failing the document.
-    pub fn from_env() -> Option<Self> {
-        let base_url = std::env::var("BOTMODELS_HOST")
-            .ok()
-            .or_else(|| std::env::var("BOTMODELS_URL").ok())?;
+    /// Builds the engine from the installer-owned BotModels endpoint. The
+    /// address is the stack default or the per-bot `botmodels-host` — never
+    /// `BOTMODELS_HOST`/`BOTMODELS_PORT` (#3243).
+    pub fn from_stack() -> Option<Self> {
+        let base_url = botcore::config::botmodels_base_url();
         let api_key = std::env::var("BOTMODELS_API_KEY")
             .ok()
             .filter(|key| !key.trim().is_empty());
@@ -160,10 +158,7 @@ impl ReqwestOcrEngine {
         } else if host.is_empty() {
             String::new()
         } else {
-            let port = std::env::var("BOTMODELS_PORT")
-                .ok()
-                .filter(|port| !port.trim().is_empty())
-                .unwrap_or_else(|| "8085".to_string());
+            let port = botcore::config::botmodels_port();
             let host = if host == "0.0.0.0" {
                 "127.0.0.1".to_string()
             } else {

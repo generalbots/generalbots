@@ -275,7 +275,9 @@ impl FaceApiService {
         let image_bytes = self.get_image_bytes(image).await?;
 
         // Check if AWS credentials are configured
-        let aws_region = std::env::var("AWS_REGION").unwrap_or_else(|_| "us-east-1".to_string());
+        // #3243 — the AWS integration settings own the region; `AWS_REGION` is
+        // no longer read from the service unit.
+        let aws_region = botcore::config::aws_region();
         let _aws_key = std::env::var("AWS_ACCESS_KEY_ID")
             .map_err(|_| FaceApiError::ConfigError("AWS_ACCESS_KEY_ID not configured".to_string()))?;
         let _aws_secret = std::env::var("AWS_SECRET_ACCESS_KEY")

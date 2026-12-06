@@ -35,8 +35,7 @@ impl SessionManager {
         Self {
             pool,
             master_key,
-            sessions: HashMap::new(),
-            waiting_for_input: HashSet::new(),
+            state: SessionRegistry::default(),
             branch_id: Uuid::nil(),
             #[cfg(feature = "cache")]
             redis: redis_client,
@@ -52,8 +51,7 @@ impl SessionManager {
         Self {
             pool,
             master_key,
-            sessions: HashMap::new(),
-            waiting_for_input: HashSet::new(),
+            state: SessionRegistry::default(),
             branch_id: Uuid::nil(),
             #[cfg(feature = "cache")]
             redis: redis_client,
@@ -61,33 +59,28 @@ impl SessionManager {
     }
 
     pub fn provide_input(
-        &mut self,
+        &self,
         session_id: Uuid,
         input: String,
     ) -> Result<Option<String>, Box<dyn Error + Send + Sync>> {
         botlog::safe_trace!("SessionManager.provide_input called for session {}", session_id);
-        let sess = if let Some(existing) = self.sessions.get(&session_id) {
-            let mut sess = existing.clone();
-            sess.data = input;
-            sess
-        } else {
-            SessionData {
-                id: session_id,
-                user_id: None,
-                data: input,
-            }
-        };
-        self.sessions.insert(session_id, sess);
-        self.waiting_for_input.remove(&session_id);
+        // Only this conversation's cell is locked; another session's entry is
+        // never touched, so a slow turn elsewhere cannot queue this one.
+        let cell = self.state.entry(session_id);
+        match cell.lock() {
+            Ok(mut sess) => sess.data = input,
+            Err(poisoned) => poisoned.into_inner().data = input,
+        }
+        self.state.waiting().remove(&session_id);
         Ok(Some("user_input".to_string()))
     }
 
-    pub fn mark_waiting(&mut self, session_id: Uuid) {
-        self.waiting_for_input.insert(session_id);
+    pub fn mark_waiting(&self, session_id: Uuid) {
+        self.state.waiting().insert(session_id);
     }
 
     pub fn get_session_by_id(
-        &mut self,
+        &self,
         session_id: Uuid,
     ) -> Result<Option<UserSession>, Box<dyn Error + Send + Sync>> {
         let mut conn = self.pool.get()?;
@@ -99,7 +92,7 @@ impl SessionManager {
     }
 
     pub fn get_user_session(
-        &mut self,
+        &self,
         uid: Uuid,
         bid: Uuid,
     ) -> Result<Option<UserSession>, Box<dyn Error + Send + Sync>> {
@@ -114,7 +107,7 @@ impl SessionManager {
     }
 
     pub fn get_or_create_user_session(
-        &mut self,
+        &self,
         uid: Uuid,
         bid: Uuid,
         session_title: &str,
@@ -126,7 +119,7 @@ impl SessionManager {
     }
 
     pub fn get_or_create_anonymous_user(
-        &mut self,
+        &self,
         uid: Option<Uuid>,
     ) -> Result<Uuid, Box<dyn Error + Send + Sync>> {
         let mut conn = self.pool.get()?;
@@ -157,7 +150,7 @@ impl SessionManager {
     }
 
     pub fn create_session(
-        &mut self,
+        &self,
         uid: Uuid,
         bid: Uuid,
         session_title: &str,
@@ -166,7 +159,7 @@ impl SessionManager {
     }
 
     pub fn create_session_with_id(
-        &mut self,
+        &self,
         session_id: Uuid,
         uid: Uuid,
         bid: Uuid,
@@ -203,7 +196,7 @@ impl SessionManager {
     }
 
     pub fn get_or_create_session_by_id(
-        &mut self,
+        &self,
         session_id: Uuid,
         uid: Uuid,
         bid: Uuid,
@@ -219,7 +212,7 @@ impl SessionManager {
     /// turn. A title that was already set (automatically or by the user) is
     /// never overwritten, so a later rename wins.
     pub fn ensure_title_from_message(
-        &mut self,
+        &self,
         sess_id: Uuid,
         owner_id: Uuid,
         content: &str,
@@ -256,7 +249,7 @@ impl SessionManager {
     }
 
     pub fn save_message(
-        &mut self,
+        &self,
         sess_id: Uuid,
         uid: Uuid,
         ro: i32,
@@ -311,7 +304,7 @@ impl SessionManager {
     /// located by the highest message index, which is the reply that was saved
     /// immediately before this call.
     pub fn record_message_model(
-        &mut self,
+        &self,
         sess_id: Uuid,
         model: &str,
     ) -> Result<(), Box<dyn Error + Send + Sync>> {
@@ -334,7 +327,7 @@ impl SessionManager {
     /// Records the engine type and provider on the latest assistant message so
     /// the usage summary can group costs by subscription/api_key/local/free.
     pub fn record_message_engine(
-        &mut self,
+        &self,
         sess_id: Uuid,
         engine: &str,
         provider: &str,
@@ -357,7 +350,7 @@ impl SessionManager {
     }
 
     pub fn update_session_context(
-        &mut self,
+        &self,
         session_id: &Uuid,
         user_id: &Uuid,
         context_data: String,

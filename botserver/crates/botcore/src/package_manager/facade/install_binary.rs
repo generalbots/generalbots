@@ -117,7 +117,7 @@ impl PackageManager {
             .iter()
             .any(|cmd| cmd.contains("{{PLATFORM_DOMAIN}}"))
         {
-            botcorepkg::infra_defaults::InfraDefaults::from_env(self.base_path.as_path()).platform_domain
+            botcorepkg::infra_defaults::InfraDefaults::from_stack(self.base_path.as_path()).platform_domain
         } else {
             String::new()
         };

@@ -108,19 +108,19 @@ impl SttEndpoint {
             return None;
         }
 
+        // #3243 — the port is the per-bot setting or the installer default.
         let port = cfg
             .get_config(&bot_id, "botmodels-port", Some(DEFAULT_PORT))
             .ok()
             .filter(|port| !port.trim().is_empty())
-            .or_else(|| env_non_empty("BOTMODELS_PORT"))
-            .unwrap_or_else(|| DEFAULT_PORT.to_string());
+            .unwrap_or_else(|| botcore::config::botmodels_port().to_string());
 
+        // #3243 — the host is the per-bot setting; the installer default
+        // applies when the bot does not name one.
         let host = cfg
             .get_config(&bot_id, "botmodels-host", None)
             .ok()
-            .filter(|host| !host.trim().is_empty())
-            .or_else(|| env_non_empty("BOTMODELS_HOST"))
-            .or_else(|| env_non_empty("BOTMODELS_URL"));
+            .filter(|host| !host.trim().is_empty());
 
         let api_key = cfg
             .get_config(&bot_id, "botmodels-api-key", None)
@@ -135,13 +135,12 @@ impl SttEndpoint {
         })
     }
 
-    /// Resolution for callers that only have the process environment (the
+    /// Resolution for callers that only have the process configuration (the
     /// live-room transcription service is constructed without an AppState).
+    /// #3243 — the installer owns the endpoint; no `BOTMODELS_*` env read.
     pub fn from_env() -> Self {
-        let port = env_non_empty("BOTMODELS_PORT").unwrap_or_else(|| DEFAULT_PORT.to_string());
-        let host = env_non_empty("BOTMODELS_HOST").or_else(|| env_non_empty("BOTMODELS_URL"));
         Self {
-            base_url: normalize_base(host.as_deref(), &port),
+            base_url: botcore::config::botmodels_base_url(),
             api_key: env_non_empty("BOTMODELS_API_KEY").unwrap_or_else(|| DEFAULT_KEY.to_string()),
         }
     }

@@ -58,7 +58,7 @@ pub struct LocalSessionManager(pub botcoresession::SessionManager);
 
 impl botlib::traits::SessionManagerService for LocalSessionManager {
     fn get_session_by_id(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
     ) -> Result<Option<botlib::models::UserSession>, String> {
         to_lib_session_opt(
@@ -68,7 +68,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
         )
     }
     fn get_or_create_user_session(
-        &mut self,
+        &self,
         user_id: uuid::Uuid,
         bot_id: uuid::Uuid,
         session_title: &str,
@@ -80,7 +80,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
         )
     }
     fn get_or_create_anonymous_user(
-        &mut self,
+        &self,
         user_id: Option<uuid::Uuid>,
     ) -> Result<uuid::Uuid, String> {
         self.0
@@ -88,7 +88,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .map_err(|e| e.to_string())
     }
     fn create_session(
-        &mut self,
+        &self,
         user_id: uuid::Uuid,
         bot_id: uuid::Uuid,
         session_title: &str,
@@ -100,7 +100,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
         )
     }
     fn get_or_create_session_by_id(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         user_id: uuid::Uuid,
         bot_id: uuid::Uuid,
@@ -113,7 +113,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
         )
     }
     fn save_message(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         user_id: uuid::Uuid,
         role: i32,
@@ -128,18 +128,18 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .save_message(session_id, user_id, role, content, message_type)
             .map_err(|e| e.to_string())
     }
-    fn record_message_model(&mut self, session_id: uuid::Uuid, model: &str) -> Result<(), String> {
+    fn record_message_model(&self, session_id: uuid::Uuid, model: &str) -> Result<(), String> {
         self.0
             .record_message_model(session_id, model)
             .map_err(|e| e.to_string())
     }
-    fn record_message_engine(&mut self, session_id: uuid::Uuid, engine: &str, provider: &str) -> Result<(), String> {
+    fn record_message_engine(&self, session_id: uuid::Uuid, engine: &str, provider: &str) -> Result<(), String> {
         self.0
             .record_message_engine(session_id, engine, provider)
             .map_err(|e| e.to_string())
     }
     fn get_conversation_history(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         user_id: uuid::Uuid,
         limit: Option<i64>,
@@ -149,7 +149,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .map_err(|e| e.to_string())
     }
     fn get_conversation_history_paged(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         user_id: uuid::Uuid,
         limit: Option<i64>,
@@ -159,18 +159,18 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .get_conversation_history_paged(session_id, user_id, limit, offset)
             .map_err(|e| e.to_string())
     }
-    fn count_conversation_messages(&mut self, session_id: uuid::Uuid) -> Result<i64, String> {
+    fn count_conversation_messages(&self, session_id: uuid::Uuid) -> Result<i64, String> {
         self.0
             .count_conversation_messages(session_id)
             .map_err(|e| e.to_string())
     }
-    fn get_first_user_message(&mut self, session_id: uuid::Uuid) -> Result<Option<String>, String> {
+    fn get_first_user_message(&self, session_id: uuid::Uuid) -> Result<Option<String>, String> {
         self.0
             .get_first_user_message(session_id)
             .map_err(|e| e.to_string())
     }
     fn get_conversation_history_raw(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         user_id: uuid::Uuid,
         limit: Option<i64>,
@@ -181,7 +181,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .map_err(|e| e.to_string())
     }
     fn truncate_from(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         owner_id: uuid::Uuid,
         from_index: i32,
@@ -191,7 +191,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .map_err(|e| e.to_string())
     }
     fn delete_session(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         owner_id: uuid::Uuid,
     ) -> Result<bool, String> {
@@ -200,7 +200,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .map_err(|e| e.to_string())
     }
     fn rename_session(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         owner_id: uuid::Uuid,
         new_title: &str,
@@ -210,7 +210,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .map_err(|e| e.to_string())
     }
     fn ensure_title_from_message(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         owner_id: uuid::Uuid,
         content: &str,
@@ -230,7 +230,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .map_err(|e| e.to_string())
     }
     fn update_session_context(
-        &mut self,
+        &self,
         session_id: &uuid::Uuid,
         user_id: &uuid::Uuid,
         context_data: String,
@@ -240,13 +240,13 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .map_err(|e| e.to_string())
     }
     fn get_user_sessions(
-        &mut self,
+        &self,
         user_id: uuid::Uuid,
     ) -> Result<Vec<botlib::models::UserSession>, String> {
         to_lib_session_vec(self.0.get_user_sessions(user_id).map_err(|e| e.to_string()))
     }
     fn update_user_id(
-        &mut self,
+        &self,
         session_id: uuid::Uuid,
         new_user_id: uuid::Uuid,
     ) -> Result<(), String> {
@@ -254,7 +254,7 @@ impl botlib::traits::SessionManagerService for LocalSessionManager {
             .update_user_id(session_id, new_user_id)
             .map_err(|e| e.to_string())
     }
-    fn mark_waiting(&mut self, session_id: uuid::Uuid) {
+    fn mark_waiting(&self, session_id: uuid::Uuid) {
         self.0.mark_waiting(session_id)
     }
     fn active_count(&self) -> usize {

@@ -54,7 +54,7 @@ pub(super) fn spawn(job: BackgroundJob) {
         };
         // Saved directly, not through `persist`: another tool's model-only
         // scope in this session at this moment must not swallow the result.
-        let mut sessions = state.session_manager.lock().await;
+        let sessions = state.session_manager.clone();
         if let Err(e) = sessions.save_message(session_id, user_id, 2, &message, 2) {
             botlog::safe_warn!("failed to save background result for {session_id}: {e}");
         }

@@ -172,10 +172,11 @@ async fn create(
     .flatten()
     .or_else(|| {
         state.llm_provider.clone().map(|provider| {
+            // #3243 — Settings → Model, never `LLM_MODEL`/`LLM_KEY`.
             (
                 provider,
-                std::env::var("LLM_MODEL").unwrap_or(Default::default()),
-                std::env::var("LLM_KEY").unwrap_or(Default::default()),
+                botcore::config::llm_key(),
+                botcore::config::llm_model(),
             )
         })
     });

@@ -16,8 +16,6 @@ use super::runtime_ctl;
 /// choice and the three picker tiers (`llm-model-<tier>`).
 pub const ROUTING_KEYS: [&str; 5] =
     ["llm-model", "llm-url", "llm-model-fast", "llm-model-balanced", "llm-model-quality"];
-/// Environment overrides that win over every stored setting.
-const ROUTING_ENV: [&str; 2] = ["LLM_URL", "LLM_MODEL"];
 
 fn is_loopback_url(url: &str) -> bool {
     let low = url.to_ascii_lowercase();
@@ -26,10 +24,12 @@ fn is_loopback_url(url: &str) -> bool {
 
 /// Whether any setting sends turns to the engine on this machine: a model
 /// file name (`.gguf`) in the main choice or a tier, or a loopback endpoint.
+/// Only the routing keys count — a stray name in the map cannot steer it.
 pub fn routes_to_local(choices: &HashMap<String, String>) -> bool {
     choices.iter().any(|(key, value)| {
         let value = value.trim();
-        !value.is_empty()
+        ROUTING_KEYS.contains(&key.as_str())
+            && !value.is_empty()
             && (runtime_ctl::is_local_model_name(value) || (key.ends_with("url") || key.ends_with("URL")) && is_loopback_url(value))
     })
 }
@@ -41,10 +41,11 @@ pub fn should_release(choices: &HashMap<String, String>) -> bool {
     chosen && !routes_to_local(choices)
 }
 
-/// The routing settings as stored now, plus the environment overrides.
+/// The routing settings as stored now. #3243 — `LLM_URL`/`LLM_MODEL` no longer
+/// override them: Settings → Model is the single choice.
 pub fn stored_choices(config: &botcore::config::ConfigManager) -> HashMap<String, String> {
     let nil = uuid::Uuid::nil();
-    let mut choices: HashMap<String, String> = ROUTING_KEYS
+    ROUTING_KEYS
         .iter()
         .map(|key| {
             (
@@ -55,13 +56,7 @@ pub fn stored_choices(config: &botcore::config::ConfigManager) -> HashMap<String
                 }),
             )
         })
-        .collect();
-    for name in ROUTING_ENV {
-        if let Ok(value) = std::env::var(name) {
-            choices.insert(name.to_string(), value);
-        }
-    }
-    choices
+        .collect()
 }
 
 /// Stop this install's chat engine when no setting routes to it. Waits for

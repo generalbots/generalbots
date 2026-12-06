@@ -178,7 +178,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
             // model together with the stopped one, and it answered both.
             let kept = super::message_meta::stopped_answer(&content_buffer, &attempt_reasoning);
             {
-                let mut sm = state.session_manager.lock().await;
+                let sm = state.session_manager.clone();
                 if let Err(e) = sm.save_message(session_id, user_id, 2, &kept, 2) {
                     log::warn!("attempt: stopped answer not persisted: {e}");
                 }
@@ -347,7 +347,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                                 session_id_s
                             );
                             {
-                                let mut sm = state.session_manager.lock().await;
+                                let sm = state.session_manager.clone();
                                 if let Err(e) = sm.save_message(session_id, user_id, 2, &notice, 2) {
                                     log::warn!("attempt: cap notice not persisted: {e}");
                                 }

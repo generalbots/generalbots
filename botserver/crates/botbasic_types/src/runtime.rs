@@ -14,7 +14,7 @@ pub trait BasicRuntime: Send + Sync + std::fmt::Debug {
     fn web_adapter(&self) -> Arc<dyn botlib::traits::ChannelAdapter>;
     fn drive_repository(&self) -> Option<Arc<dyn botlib::traits::DriveRepository>>;
     fn config_value(&self, key: &str) -> Option<String>;
-    fn session_manager(&self) -> Arc<tokio::sync::Mutex<dyn botlib::traits::SessionManagerService>>;
+    fn session_manager(&self) -> Arc<dyn botlib::traits::SessionManagerService>;
     fn update_session_user(&self, session_id: Uuid, user_id: Uuid) -> Result<(), String>;
     fn send_message(&self, response: &botlib::models::BotResponse) -> Result<(), String>;
     fn execute_script(&self, user: UserSession, script: &str) -> Result<String, String>;

@@ -127,14 +127,10 @@ pub(super) async fn search_qdrant_with_real_embeddings(
     bot_id: uuid::Uuid,
     db_pool: &botbasic_types::types::DbPool,
 ) -> Result<Vec<serde_json::Value>, String> {
-    let qdrant_url = std::env::var("QDRANT_URL")
-        .ok()
-        .or_else(|| std::env::var("VECTORDB_URL").ok())
-        .unwrap_or_else(|| "http://127.0.0.1:6333".to_string());
-    let api_key = std::env::var("QDRANT_API_KEY")
-        .ok()
-        .or_else(|| std::env::var("VECTORDB_API_KEY").ok())
-        .unwrap_or_else(String::new);
+    // #3243 — endpoint and key come from `gbo/vectordb`, not `QDRANT_URL`/
+    // `VECTORDB_URL`.
+    let qdrant_url = botcore::config::vectordb_url();
+    let api_key = botcore::config::vectordb_api_key();
 
     // Fail closed: no verified bot scope means no Qdrant request at all.
     let Some(scope_filter) = filter_for_bot(Some(bot_id)) else {

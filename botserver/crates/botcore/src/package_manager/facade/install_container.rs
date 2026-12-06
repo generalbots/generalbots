@@ -134,8 +134,11 @@ impl PackageManager {
         // pipeline config is rendered on the host and pushed before the binary
         // is downloaded and the service starts.
         if component.name == "observability" {
-            botcorepkg::observability_config::push_container_vector_config(&container_name)
-                .map_err(|error| {
+            botcorepkg::observability_config::push_container_vector_config(
+                &container_name,
+                &self.base_path,
+            )
+            .map_err(|error| {
                     anyhow::anyhow!(
                         "cannot write the Vector pipeline config into {container_name}: {error}"
                     )

@@ -130,11 +130,10 @@ impl ConfigGap {
     }
 }
 
-/// Where the LLM settings come from. Production reads environment + Vault;
-/// tests inject an in-memory source so neither is touched.
+/// Where the LLM settings come from. Production reads the Vault secrets the
+/// installer and **Settings → Model** write (#3243); tests inject an in-memory
+/// source so neither is touched. The environment is not a source.
 pub(crate) trait LlmConfigSource {
-    /// Read one environment variable, trimmed, empty as `None`.
-    fn env(&self, name: &str) -> Option<String>;
     /// Read all fields of one Vault path, `None` when Vault is unavailable.
     fn vault(&self, path: &str) -> Option<HashMap<String, String>>;
 }
@@ -143,8 +142,6 @@ pub(crate) trait LlmConfigSource {
 const CENTRAL_LLM_PATH: &str = "gbo/llm";
 
 fn pick(
-    source: &dyn LlmConfigSource,
-    env_name: &str,
     central: Option<&HashMap<String, String>>,
     central_field: &str,
     tenant: Option<&HashMap<String, String>>,
@@ -154,14 +151,9 @@ fn pick(
         let trimmed = value.trim();
         (!trimmed.is_empty()).then(|| trimmed.to_string())
     };
-    source
-        .env(env_name)
-        .and_then(|value| non_empty(&value))
-        .or_else(|| {
-            central
-                .and_then(|fields| fields.get(central_field))
-                .and_then(|value| non_empty(value))
-        })
+    central
+        .and_then(|fields| fields.get(central_field))
+        .and_then(|value| non_empty(value))
         .or_else(|| {
             tenant
                 .and_then(|fields| fields.get(tenant_field))
@@ -188,8 +180,6 @@ pub(crate) fn resolve_endpoint(
     };
 
     let url = pick(
-        source,
-        "LLM_URL",
         central.as_ref(),
         "url",
         tenant.as_ref(),
@@ -197,8 +187,6 @@ pub(crate) fn resolve_endpoint(
     )
     .ok_or(ConfigGap::Url)?;
     let model = pick(
-        source,
-        "LLM_MODEL",
         central.as_ref(),
         "model",
         tenant.as_ref(),
@@ -206,8 +194,6 @@ pub(crate) fn resolve_endpoint(
     )
     .ok_or(ConfigGap::Model)?;
     let key = pick(
-        source,
-        "LLM_KEY",
         central.as_ref(),
         "openai_key",
         tenant.as_ref(),
@@ -241,14 +227,11 @@ fn keyless_endpoint(url: &str) -> bool {
         || host.ends_with(".localhost")
 }
 
-/// Production source: environment plus `botcoresecrets::SecretsManager`.
+/// Production source: `botcoresecrets::SecretsManager` only. #3243 — the
+/// environment is not a settings store.
 pub(crate) struct VaultConfig;
 
 impl LlmConfigSource for VaultConfig {
-    fn env(&self, name: &str) -> Option<String> {
-        std::env::var(name).ok()
-    }
-
     fn vault(&self, path: &str) -> Option<HashMap<String, String>> {
         read_vault_path(path)
     }

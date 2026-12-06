@@ -48,7 +48,7 @@ pub async fn handle_chat_history_sessions(
     let locked_only = params.get("locked").is_some_and(|value| value == "1");
 
     let sessions = {
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         sm.get_user_sessions(user_uuid)
             .map_err(|e| db_error("list sessions", e))?
     };
@@ -122,7 +122,7 @@ pub async fn handle_chat_history_sessions(
         } else if has_stored_title {
             stored.to_string()
         } else {
-            let mut sm = state.session_manager.lock().await;
+            let sm = state.session_manager.clone();
             match sm.get_first_user_message(sess.id) {
                 Ok(Some(first)) => first,
                 Ok(None) => continue,

@@ -196,7 +196,7 @@ pub(super) async fn persist(
     if model_only(session_id) {
         return;
     }
-    let mut sm = state.session_manager.lock().await;
+    let sm = state.session_manager.clone();
     if let Err(e) = sm.save_message(session_id, user_id, 2, text, 2) {
         botlog::safe_warn!("failed to persist workspace result for {session_id}: {e}");
     }

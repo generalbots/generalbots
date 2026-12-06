@@ -195,11 +195,13 @@ async fn check_llm(state: &Arc<AppState>) -> DependencyProbe {
     if state.llm_provider.is_none() {
         return DependencyProbe::not_configured();
     }
-    // Vault-backed LLM settings are not exposed as a client on AppState; when
-    // no endpoint URL is published via env we can only report "configured".
-    let Ok(url) = std::env::var("LLM_URL").or_else(|_| std::env::var("OLLAMA_HOST")) else {
+    // #3243 — the endpoint comes from Settings → Model (`gbo/llm`), never from
+    // `LLM_URL`/`OLLAMA_HOST`. With no endpoint configured there is nothing to
+    // probe, so the dependency is reported as configured.
+    let url = botcore::config::llm_url();
+    if url.trim().is_empty() {
         return DependencyProbe::ok(started);
-    };
+    }
     let Some((host, port)) = llm_host_port(&url, 8081) else {
         return DependencyProbe::ok(started);
     };

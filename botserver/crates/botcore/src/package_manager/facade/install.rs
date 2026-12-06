@@ -81,6 +81,14 @@ impl PackageManager {
             ),
         };
         self.run_commands(pre_cmds, "local", &component.name)?;
+        // #3245 — the generators below resolve their endpoints from the
+        // generated service topology; write it before the first one runs.
+        botcorepkg::stack_topology::StackTopology::ensure(
+            &self.base_path,
+            &self.tenant,
+            &self.components,
+        )
+        .map_err(|error| anyhow::anyhow!("cannot generate the service topology: {error}"))?;
         // #3111 — Vector cannot start without `conf/monitoring/vector.toml`.
         // Render it from the stack paths before the binary is fetched so the
         // post-install `vector validate` step has a file to check.

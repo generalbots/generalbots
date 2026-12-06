@@ -35,7 +35,7 @@ pub async fn run_start_bas(
     // appended to the restored messages (duplicate/foreign bubble).
     {
         let has_history = {
-            let mut sm = state.session_manager.lock().await;
+            let sm = state.session_manager.clone();
             sm.get_conversation_history(session_id, user_id, Some(1))
                 .map(|h| !h.is_empty())
                 .unwrap_or(false)

@@ -50,7 +50,7 @@ pub(super) async fn try_handle(ws_sender: &mut WsSink, turn: &LlmTurn<'_>) -> bo
                     log::warn!("answer mode: response frame send failed: {e}");
                 }
             }
-            let mut sm = state.session_manager.lock().await;
+            let sm = state.session_manager.clone();
             if let Err(e) = sm.save_message(session_id, user_id, 2, &resp.content, 2) {
                 log::warn!("answer mode: response persistence failed: {e}");
             }

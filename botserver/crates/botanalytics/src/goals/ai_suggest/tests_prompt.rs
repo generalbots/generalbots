@@ -1,8 +1,9 @@
 //! Offline tests of provider resolution and prompt shaping (#3252).
 //!
 //! The secret chain is exercised with an in-memory config source, so the
-//! precedence is pinned without Vault: tenant secret → central `gbo/llm` →
-//! environment override, with a typed refusal when nothing is configured.
+//! precedence is pinned without Vault: central `gbo/llm` → tenant secret, with
+//! a typed refusal when nothing is configured. The environment is not a source
+//! (#3243).
 
 use axum::http::StatusCode;
 
@@ -80,24 +81,28 @@ fn the_tenant_path_fills_fields_the_central_secret_leaves_empty() {
     assert_eq!(endpoint.key, "tenant-key");
 }
 
+/// #3243 — the environment is not a source: a `LLM_MODEL` left in a unit file
+/// must not override the model **Settings → Model** stored.
 #[test]
-fn the_environment_override_wins_over_the_secret_store() {
-    let source = StubConfig::default()
-        .with_vault(
-            "gbo/llm",
-            &[
-                ("url", "https://api.example.com/v1"),
-                ("model", "central-model"),
-                ("openai_key", "central-key"),
-            ],
-        )
-        .with_env("LLM_MODEL", "env-model");
+fn the_secret_store_wins_and_the_environment_is_not_read() {
+    let source = StubConfig::default().with_vault(
+        "gbo/llm",
+        &[
+            ("url", "https://api.example.com/v1"),
+            ("model", "central-model"),
+            ("openai_key", "central-key"),
+        ],
+    );
+    std::env::set_var("LLM_MODEL", "env-model");
+    std::env::set_var("LLM_URL", "http://env.example/v1");
     let endpoint = match resolve_endpoint(&source, ORG, BRANCH, uuid::Uuid::nil()) {
         Ok(endpoint) => endpoint,
         Err(gap) => panic!("endpoint must resolve, got {gap:?}"),
     };
-    assert_eq!(endpoint.model, "env-model");
+    assert_eq!(endpoint.model, "central-model");
     assert_eq!(endpoint.url, "https://api.example.com/v1");
+    std::env::remove_var("LLM_MODEL");
+    std::env::remove_var("LLM_URL");
 }
 
 #[test]

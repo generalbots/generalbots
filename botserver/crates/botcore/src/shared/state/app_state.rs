@@ -52,7 +52,7 @@ impl std::fmt::Debug for AppState {
             .field("conn", &"DbPool")
             .field("database_url", &"[REDACTED]")
             .field("bot_database_manager", &"Arc<dyn BotDatabaseService>")
-            .field("session_manager", &"Arc<Mutex<dyn SessionManagerService>>")
+            .field("session_manager", &"Arc<dyn SessionManagerService>")
             .field("extensions", &self.extensions)
             .field("attendant_broadcast", &self.attendant_broadcast.is_some())
             .field("task_progress_broadcast", &self.task_progress_broadcast.is_some())

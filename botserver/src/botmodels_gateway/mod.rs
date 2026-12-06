@@ -9,9 +9,9 @@ use axum::{
 use serde_json::json;
 
 fn botmodels_url() -> String {
-    let url = std::env::var("BOTMODELS_HOST")
-        .or_else(|_| std::env::var("BOTMODELS_URL"))
-        .unwrap_or_else(|_| "http://localhost:8085".to_string())
+    // #3243 — the installer owns the BotModels endpoint; `BOTMODELS_HOST`/
+    // `BOTMODELS_URL` are no longer read here.
+    let url = botcore::config::botmodels_base_url()
         .trim_end_matches('/')
         .to_string();
     // #2590 — in containerized installs with mTLS provisioned, talk to the

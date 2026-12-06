@@ -19,9 +19,16 @@ pub async fn dashboard_health(State(state): State<Arc<AppState>>) -> Html<String
         })
         .unwrap_or(false);
     let drive_ok = state.drive.is_some();
-    let llm_url = match std::env::var("LLM_URL").or_else(|_| std::env::var("OLLAMA_HOST")) {
-        Ok(v) => Some(v),
-        Err(e) => { log::debug!("no LLM endpoint configured: {e}"); None }
+    // #3243 — Settings → Model owns the endpoint; `LLM_URL`/`OLLAMA_HOST` are
+    // no longer read here.
+    let llm_url = {
+        let url = botcore::config::llm_url();
+        if url.trim().is_empty() {
+            log::debug!("no LLM endpoint configured in Settings > Model");
+            None
+        } else {
+            Some(url)
+        }
     };
     let llm_ok = llm_url.is_some();
 

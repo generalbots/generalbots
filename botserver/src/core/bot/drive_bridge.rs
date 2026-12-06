@@ -253,7 +253,7 @@ pub fn slug(text: &str) -> String {
 /// Conversation title (first user turn) or a short session fallback.
 pub async fn conversation_title(state: &Arc<AppState>, session_id: Uuid) -> String {
     let first = {
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         sm.get_first_user_message(session_id).ok().flatten()
     };
     let id = session_id.to_string();

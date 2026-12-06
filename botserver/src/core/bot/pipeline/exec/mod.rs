@@ -150,8 +150,13 @@ pub async fn process_message_internal(
     let mentions = super::mentions::parse_lenient_mentions(&parsed);
 
     super::turn_watch::bounded("session lookup", super::turn_watch::STEP_LIMIT, async {
-        let mut sm = state.session_manager.lock().await;
-        if let Err(e) = sm.get_or_create_session_by_id(session_id, user_id, bot_uuid, "") {
+        // Blocking Diesel work goes to the blocking pool (#3280); the session
+        // manager needs no global lock, so this never queues another session.
+        let created = botcoresession::run_session_task(&state.session_manager, move |sm| {
+            sm.get_or_create_session_by_id(session_id, user_id, bot_uuid, "")
+        })
+        .await;
+        if let Err(e) = created {
             log::debug!("session creation failed: {e}");
         }
     })
@@ -173,8 +178,12 @@ pub async fn process_message_internal(
     if msg_type == 8 {
         let last_user_msg =
             super::turn_watch::bounded("session history", super::turn_watch::STEP_LIMIT, async {
-                let mut sm = state.session_manager.lock().await;
-                let history = match sm.get_conversation_history(session_id, user_id, Some(1)) {
+                let history = match botcoresession::run_session_task(
+                    &state.session_manager,
+                    move |sm| sm.get_conversation_history(session_id, user_id, Some(1)),
+                )
+                .await
+                {
                     Ok(v) => Some(v),
                     Err(e) => {
                         log::debug!("session history lookup failed: {e}");

@@ -53,6 +53,19 @@ impl PackageManager {
             let conf_path = self.base_path.join("conf");
             let logs_path = self.base_path.join("logs").join(&component.name);
 
+            // #3245 — the generators below read `conf/topology.json`; the
+            // installer writes it from the component manifest before the first
+            // one runs. A failure is logged: they then fall back to the
+            // install-environment import, as before.
+            match botcorepkg::stack_topology::StackTopology::ensure(
+                &self.base_path,
+                &self.tenant,
+                &self.components,
+            ) {
+                Ok(_) => {}
+                Err(error) => warn!("Could not generate the service topology: {error}"),
+            }
+
             // #3109 — render the tenant Corefile and zone from `InfraDefaults`
             // before CoreDNS starts (also when it is already running, so a
             // changed address is picked up). Idempotent and backed up.

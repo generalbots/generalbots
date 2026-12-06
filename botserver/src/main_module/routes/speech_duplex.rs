@@ -34,15 +34,15 @@ pub struct DuplexQuery {
     pub bot_id: Option<String>,
 }
 
-/// Resolve the BotModels base URL and API key exactly like the other speech
-/// paths (bot config first, process environment as the fallback).
+/// Resolve the BotModels base URL and API key: the bot's `botmodels-*`
+/// configuration first, the installer defaults second (#3243).
 fn botmodels_endpoint(state: &Arc<AppState>, bot_uuid: Uuid) -> Option<(String, String)> {
     use botcore::config::ConfigManager;
 
     let cfg = ConfigManager::new(state.conn.clone());
     // `get_config` answers `Ok("")` for a missing key, so an explicit false is
-    // the only value that disables the service; no setting means "follow the
-    // environment", matching the attachment transcription path.
+    // the only value that disables the service; no setting means "use the
+    // installer default endpoint".
     // #1910/#1911 — default to enabled so duplex/STT work when BotModels is reachable.
     let enabled = match cfg.get_config(&bot_uuid, "botmodels-enabled", None) {
         Ok(value) if !value.trim().is_empty() => value.eq_ignore_ascii_case("true"),
@@ -52,26 +52,19 @@ fn botmodels_endpoint(state: &Arc<AppState>, bot_uuid: Uuid) -> Option<(String, 
         return None;
     }
 
+    // #3243 — the port is the installer default (`botmodels-port` in
+    // config.csv overrides it). `BOTMODELS_PORT` is gone.
     let port = cfg
         .get_config(&bot_uuid, "botmodels-port", Some("8085"))
         .ok()
         .filter(|port| !port.trim().is_empty())
-        .or_else(|| {
-            std::env::var("BOTMODELS_PORT")
-                .ok()
-                .filter(|port| !port.trim().is_empty())
-        })
-        .unwrap_or_else(|| "8085".to_string());
+        .unwrap_or_else(|| botcore::config::botmodels_port().to_string());
 
+    // #3243 — the host is the per-bot setting or the installer default.
     let base = cfg
         .get_config(&bot_uuid, "botmodels-host", None)
         .ok()
         .filter(|host| !host.trim().is_empty())
-        .or_else(|| {
-            std::env::var("BOTMODELS_HOST")
-                .ok()
-                .filter(|host| !host.trim().is_empty())
-        })
         .map(|host| {
             let host = host.trim().to_string();
             let host = if host == "0.0.0.0" {

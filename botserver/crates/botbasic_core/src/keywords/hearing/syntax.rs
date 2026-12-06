@@ -27,9 +27,9 @@ fn hear_block(state: &Arc<dyn BasicRuntime>, session_id: uuid::Uuid, org_id: Opt
             .build();
         if let Ok(rt) = rt {
             rt.block_on(async move {
-                let sm = state_clone.session_manager();
-                let sm_lock = sm.lock().await;
-                drop(sm_lock);
+                // #3280 — the session manager is shared without a global lock:
+                // the old acquire/drop here only existed to take the process-wide
+                // mutex and has nothing to wait for.
                 if let Some(redis) = state_clone.cache_client().as_ref() {
                     if let Ok(mut conn) = redis.get_multiplexed_async_connection().await {
                         // #2547 — org-scoped key plus dual-written legacy key.

@@ -240,19 +240,18 @@ impl BasicRuntime for AppStateBasicRuntime {
     }
 
     fn config_value(&self, key: &str) -> Option<String> {
-        if let Some(v) = self.0.config.as_ref()?.get(key) {
+        if let Some(v) = self.0.config.as_ref().and_then(|config| config.get(key)) {
             return Some(v.clone());
         }
-        // Environment fallback, mirroring ConfigManager::get_config: keys
-        // like `botmodels-host` resolve from `BOTMODELS_HOST`. Without this
-        // the tool runtime could never see process-level configuration
-        // (multimodal clients were permanently disabled in deployments that
-        // provision BotModels through systemd environment).
-        let env_key = key.to_uppercase().replace('-', "_");
-        if let Ok(val) = std::env::var(&env_key) {
-            if !val.is_empty() {
-                return Some(val);
+        // #3243 — the environment is not a settings store. The BotModels
+        // endpoint resolves from the installer defaults (a bot overrides it in
+        // config.csv); every other key stays a stored setting.
+        match key {
+            "botmodels-host" => return Some(botcore::config::botmodels_base_url()),
+            "botmodels-port" => {
+                return Some(botcore::config::botmodels_port().to_string());
             }
+            _ => {}
         }
         // #1425 — external connection credentials (`conn-{bot}-{name}-{Field}`
         // keys, e.g. `conn-*-Password`) resolve from the per-bot Vault path
@@ -269,7 +268,7 @@ impl BasicRuntime for AppStateBasicRuntime {
         manager.get_config(&bot_id, key, None).ok().filter(|v| !v.is_empty())
     }
 
-    fn session_manager(&self) -> Arc<tokio::sync::Mutex<dyn botlib::traits::SessionManagerService>> {
+    fn session_manager(&self) -> Arc<dyn botlib::traits::SessionManagerService> {
         Arc::clone(&self.0.session_manager)
     }
 
@@ -292,10 +291,9 @@ impl BasicRuntime for AppStateBasicRuntime {
                 .enable_all()
                 .build();
             if let Ok(rt) = rt {
-                let result = rt.block_on(async {
-                    let mut guard = sm.lock().await;
-                    guard.update_user_id(session_id, user_id)
-                });
+                // #3280 — the session manager is shared without a global
+                // lock, so there is nothing to acquire before the call.
+                let result = rt.block_on(async { sm.update_user_id(session_id, user_id) });
                 if let Err(e) = tx.send(result) {
                     log::warn!("basic: session user update result could not be returned: {e}");
                 }

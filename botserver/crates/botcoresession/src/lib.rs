@@ -1,4 +1,5 @@
 pub mod anonymous;
+pub mod blocking;
 pub mod migration;
 pub mod schema;
 pub mod session_data;
@@ -13,6 +14,7 @@ pub use migration::{
     MigrationConfig, MigrationError, MigrationRequest, MigrationResult, MigratedMessage,
     MigrationStatus, SessionMigrationService,
 };
+pub use blocking::run_session_task;
 pub use schema::{bot_configuration, bots, message_history, user_sessions, users};
 pub use session_data::UserSession;
 pub use session_endpoints::SessionState;

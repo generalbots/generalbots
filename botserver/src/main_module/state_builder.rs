@@ -65,8 +65,8 @@ pub async fn create_app_state(
             #[cfg(feature = "cache")]
             redis_client.clone(),
         ));
-    let session_manager: Arc<tokio::sync::Mutex<dyn botlib::traits::SessionManagerService>> =
-        Arc::new(tokio::sync::Mutex::new(session_manager_inner));
+    let session_manager: Arc<dyn botlib::traits::SessionManagerService> =
+        Arc::new(session_manager_inner);
 
     // A directory switched off by the product file is never waited for.
     #[cfg(feature = "directory")]
@@ -151,57 +151,36 @@ pub async fn create_app_state(
         default_bot_name, default_bot_id
     );
 
-    // Check environment variables first for LLM configuration
-    let llm_url_env = match std::env::var("LLM_URL") {
-        Ok(v) => Some(v),
-        Err(e) => {
-            log::debug!("LLM_URL not set: {e}");
-            None
-        }
-    };
-    let llm_url = if let Some(url) = llm_url_env {
-        info!("Using LLM URL from environment variable: {}", url);
-        url
-    } else {
-        config_manager
-            .get_config(&default_bot_id, "llm-url", Some(""))
-            .unwrap_or_else(|_| "".to_string())
-    };
+    // #3243 — Settings → Model is the only source for the provider; the
+    // `LLM_URL`/`LLM_MODEL`/`LLM_KEY` environment fallbacks are gone. A value
+    // left in a unit file can no longer override what the operator chose.
+    let llm_url = config_manager
+        .get_config(&default_bot_id, "llm-url", Some(""))
+        .unwrap_or_else(|_| "".to_string());
     info!("LLM URL: {}", llm_url);
 
-    let llm_model_env = match std::env::var("LLM_MODEL") {
-        Ok(v) => Some(v),
-        Err(e) => {
-            log::debug!("LLM_MODEL not set: {e}");
-            None
-        }
-    };
-    let llm_model = if let Some(model) = llm_model_env {
-        info!("Using LLM model from environment variable: {}", model);
-        model
-    } else {
-        config_manager
-            .get_config(&default_bot_id, "llm-model", Some(""))
-            .map_or_else(
-                |_| {
-                    log::warn!("defaulting after error at {}:{}", file!(), line!());
-                    Default::default()
-                },
-                |v| v,
-            )
-    };
+    let llm_model = config_manager
+        .get_config(&default_bot_id, "llm-model", Some(""))
+        .map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
     if !llm_model.is_empty() {
         info!("LLM Model: {}", llm_model);
     }
 
-    let llm_key = std::env::var("LLM_KEY")
-        .or_else(|_| std::env::var("OPENAI_API_KEY"))
-        .or_else(|_| {
-            config_manager
-                .get_config(&default_bot_id, "llm-key", Some(""))
-                .map_err(|_| std::env::VarError::NotPresent)
-        })
-        .unwrap_or(Default::default());
+    let llm_key = config_manager
+        .get_config(&default_bot_id, "llm-key", Some(""))
+        .map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
 
     // If llm-url points to external API but no key is configured, fall back to local LLM
     let llm_url = if llm_key.is_empty()

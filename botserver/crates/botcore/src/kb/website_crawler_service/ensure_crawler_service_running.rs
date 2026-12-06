@@ -30,11 +30,12 @@ pub(super) async fn embedding_config_with_vault(
     let mut config = EmbeddingConfig::from_bot_config(pool, bot_id);
 
     // Try to upgrade the API key from Vault using the per-bot secret path.
-    if let Ok(key) = std::env::var("EMBEDDING_KEY") {
-        if !key.is_empty() {
-            trace!("Loaded embedding key from environment for bot {}", bot_name);
-            config.embedding_key = Some(key);
-        }
+    // #3243 — `EMBEDDING_KEY` is gone; `Settings → Model` writes the key to
+    // `gbo/llm.embedding_key` and the DB-backed config remains the fallback.
+    let key = crate::config::embedding_key();
+    if !key.is_empty() {
+        trace!("Loaded embedding key from Settings for bot {}", bot_name);
+        config.embedding_key = Some(key);
     }
 
     config

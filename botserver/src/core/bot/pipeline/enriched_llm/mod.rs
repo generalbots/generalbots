@@ -186,7 +186,7 @@ pub(super) async fn build_and_stream(
             };
             super::llm::message_meta::encode(&display_text, &meta)
         };
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         if let Err(e) = sm.save_message(session_id, user_id, 1, &stored_text, 1) {
             log::warn!("enriched llm: user turn not persisted: {e}");
         }

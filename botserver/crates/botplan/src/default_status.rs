@@ -8,8 +8,8 @@ pub(super) fn default_priority() -> String {
 }
 /// AI planning assistant: takes the current plan context and a free-form
 /// instruction and asks the configured LLM to propose tasks. The LLM call is
-/// built from environment configuration (`LLM_URL`, `LLM_KEY`, `LLM_MODEL`);
-/// when those are absent the endpoint degrades gracefully instead of panicking.
+/// built from **Settings → Model** (#3243); when nothing is configured the
+/// endpoint degrades gracefully instead of panicking.
 ///
 /// The caller must present a verified credential (#2136): the endpoint spends
 /// LLM tokens, so it is never reachable anonymously.
@@ -20,24 +20,17 @@ pub async fn handle_plan_ai_assist(
     if let Err(refusal) = crate::auth::Caller::from_headers(&headers) {
         return refusal.into_response();
     }
-    let url = match std::env::var("LLM_URL") {
-        Ok(v) if !v.is_empty() => v,
-        _ => {
-            return Json(serde_json::json!({ "ok": false, "error": "llm_not_configured" }))
-                .into_response();
-        }
-    };
-    let key = std::env::var("LLM_KEY").unwrap_or_else(|e| {
-        log::warn!("LLM_KEY unavailable ({e}); using an empty API key");
-        String::new()
-    });
-    let model = match std::env::var("LLM_MODEL") {
-        Ok(v) if !v.is_empty() => v,
-        _ => {
-            return Json(serde_json::json!({ "ok": false, "error": "llm_model_not_configured" }))
-                .into_response();
-        }
-    };
+    let url = botcore::config::llm_url();
+    if url.trim().is_empty() {
+        return Json(serde_json::json!({ "ok": false, "error": "llm_not_configured" }))
+            .into_response();
+    }
+    let key = botcore::config::llm_key();
+    let model = botcore::config::llm_model();
+    if model.trim().is_empty() {
+        return Json(serde_json::json!({ "ok": false, "error": "llm_model_not_configured" }))
+            .into_response();
+    }
 
     let ptype: LLMProviderType = url.as_str().into();
     let provider = create_llm_provider(ptype, url, None, None);

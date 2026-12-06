@@ -112,8 +112,9 @@ let pool = state.bot_database_manager().get_bot_pool(bot_id)
         return Err(format!("No data found in table {}", table_name).into());
     }
 
-    let botmodels_host =
-        std::env::var("BOTMODELS_HOST").unwrap_or_else(|_| "".to_string());
+    // #3243 — the BotModels endpoint is the installer default; per-bot
+    // `botmodels-host` lives in config.csv. `BOTMODELS_HOST` is gone.
+    let botmodels_host = botcore::config::botmodels_base_url();
     let botmodels_key =
         std::env::var("BOTMODELS_API_KEY").unwrap_or_else(|_| "starter".to_string());
 

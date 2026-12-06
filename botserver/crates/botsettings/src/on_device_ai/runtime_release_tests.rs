@@ -35,12 +35,18 @@ fn a_loopback_endpoint_keeps_the_engine() {
     let mut set = choices(HOSTED);
     set.insert("llm-url".into(), "http://localhost:8081/v1/chat/completions".into());
     assert!(!should_release(&set));
+}
+
+/// #3243 — the `LLM_URL`/`LLM_MODEL` overrides are gone: a stale name in the
+/// map is not a routing key anymore, so it cannot keep the engine alive.
+#[test]
+fn environment_override_names_are_not_routing_keys() {
     let mut env = choices(HOSTED);
     env.insert("LLM_URL".into(), "http://127.0.0.1:8081".into());
-    assert!(!should_release(&env), "the environment override wins");
+    assert!(should_release(&env), "LLM_URL must not override the stored choice");
     let mut env_model = choices(HOSTED);
     env_model.insert("LLM_MODEL".into(), "model.gguf".into());
-    assert!(!should_release(&env_model));
+    assert!(should_release(&env_model), "LLM_MODEL must not override the stored choice");
 }
 
 #[test]

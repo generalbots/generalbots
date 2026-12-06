@@ -99,7 +99,7 @@ pub(super) async fn prepare_messages_and_maybe_finish(
     };
 
     let session_context = {
-        let sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         sm.get_session_context_data(&session_id, &user_id)
             .ok()
             .map_or_else(Default::default, |v| v)

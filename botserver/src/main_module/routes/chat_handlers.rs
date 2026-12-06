@@ -336,23 +336,26 @@ pub async fn handle_chat_models(
             |v| v,
         );
     if default_model.is_empty() {
-        default_model = std::env::var("LLM_MODEL").unwrap_or(Default::default());
+        // #3243 — Settings → Model (`gbo/llm.model`), never `LLM_MODEL`.
+        default_model = botcore::config::llm_model();
     }
 
-    // The endpoint the turn will use: the environment overrides the bot's
-    // configuration, as it does when the provider is built.
-    let endpoint = std::env::var("LLM_URL")
-        .ok()
-        .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| {
-            cfg.get_config(&bot_uuid, "llm-url", Some("")).map_or_else(
-                |_| {
-                    log::warn!("defaulting after error at {}:{}", file!(), line!());
-                    Default::default()
-                },
-                |v| v,
-            )
-        });
+    // The endpoint the turn will use: the bot's configuration, then the
+    // deployment default from Settings → Model.
+    let endpoint = {
+        let configured = cfg.get_config(&bot_uuid, "llm-url", Some("")).map_or_else(
+            |_| {
+                log::warn!("defaulting after error at {}:{}", file!(), line!());
+                Default::default()
+            },
+            |v| v,
+        );
+        if configured.trim().is_empty() {
+            botcore::config::llm_url()
+        } else {
+            configured
+        }
+    };
     let destination = super::chat_destination::destination_json(&endpoint);
 
     let tier = |id: &str, label: &str, tradeoff: &str| {

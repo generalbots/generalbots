@@ -47,11 +47,12 @@ pub async fn handle_chat_history_messages(
 ) -> Result<Json<serde_json::Value>, HandlerError> {
     let user_uuid = bearer_user(&request)?;
 
-    let owner = {
-        let mut sm = state.session_manager.lock().await;
+    // Session work is blocking Diesel: keep it off the runtime worker (#3280).
+    let owner = botcoresession::run_session_task(&state.session_manager, move |sm| {
         sm.get_session_by_id(session_id)
-            .map_err(|e| db_error("load session", e))?
-    };
+    })
+    .await
+    .map_err(|e| db_error("load session", e))?;
     let Some(sess) = owner else {
         return Err((StatusCode::NOT_FOUND, "Conversation not found".to_string()));
     };
@@ -94,19 +95,20 @@ pub async fn handle_chat_history_messages(
         .map(|v| v.max(0))
         .unwrap_or(0);
 
-    let total = {
-        let mut sm = state.session_manager.lock().await;
-        sm.count_conversation_messages(session_id).unwrap_or(0)
-    };
+    let total = botcoresession::run_session_task(&state.session_manager, move |sm| {
+        sm.count_conversation_messages(session_id)
+    })
+    .await
+    .unwrap_or(0);
 
     // #2562 — use the raw variant so metadata (reasoning, attachments) is
     // still present for decoding.  The model-facing `get_conversation_history`
     // strips the trailer; here we need it intact.
-    let raw_history = {
-        let mut sm = state.session_manager.lock().await;
+    let raw_history = botcoresession::run_session_task(&state.session_manager, move |sm| {
         sm.get_conversation_history_raw(session_id, user_uuid, Some(limit), Some(offset))
-            .map_err(|e| db_error("decrypt history", e))?
-    };
+    })
+    .await
+    .map_err(|e| db_error("decrypt history", e))?;
 
     let mut msg_seq: i32 = 0;
     let messages: Vec<HistoryMessage> = raw_history

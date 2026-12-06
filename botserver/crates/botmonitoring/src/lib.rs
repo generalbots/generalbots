@@ -262,9 +262,9 @@ fn check_otterio() -> bool {
 fn check_llm() -> bool {
     static CHECKER: std::sync::OnceLock<ServiceChecker> = std::sync::OnceLock::new();
     let checker = CHECKER.get_or_init(ServiceChecker::new);
-    let url = std::env::var("LLM_URL")
-        .or_else(|_| std::env::var("OLLAMA_HOST"))
-        .ok();
+    // #3243 — the endpoint Settings → Model stored; no `LLM_URL`/`OLLAMA_HOST`.
+    let url = botcore::config::llm_url();
+    let url = if url.trim().is_empty() { None } else { Some(url) };
     checker.check("llm", url, 8081)
 }
 

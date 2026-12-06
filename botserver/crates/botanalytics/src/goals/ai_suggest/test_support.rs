@@ -19,10 +19,10 @@ use super::provider::{
     CompletionShape, LlmConfigSource, Prompt, ProviderFailure, SuggestionProvider,
 };
 
-/// Config source with no environment and no Vault.
+/// Config source with no Vault. Environment variables are deliberately not
+/// part of the source: Settings → Model is the only LLM owner (#3243).
 #[derive(Debug, Default)]
 pub struct StubConfig {
-    pub env: HashMap<String, String>,
     pub vault: HashMap<String, HashMap<String, String>>,
 }
 
@@ -37,18 +37,9 @@ impl StubConfig {
         );
         self
     }
-
-    pub fn with_env(mut self, name: &str, value: &str) -> Self {
-        self.env.insert(name.to_string(), value.to_string());
-        self
-    }
 }
 
 impl LlmConfigSource for StubConfig {
-    fn env(&self, name: &str) -> Option<String> {
-        self.env.get(name).cloned()
-    }
-
     fn vault(&self, path: &str) -> Option<HashMap<String, String>> {
         self.vault.get(path).cloned()
     }

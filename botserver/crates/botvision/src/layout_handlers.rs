@@ -62,7 +62,7 @@ pub async fn parse_layout_document(
     let data = decode_payload(&request)?;
     let options = request.options.clone().unwrap_or_else(Default::default);
     let source = source_of(&request, data);
-    let engine: Box<dyn layout::LayoutOcrEngine> = match layout::ReqwestOcrEngine::from_env() {
+    let engine: Box<dyn layout::LayoutOcrEngine> = match layout::ReqwestOcrEngine::from_stack() {
         Some(engine) => Box::new(engine),
         None => Box::new(layout::MissingEngine),
     };

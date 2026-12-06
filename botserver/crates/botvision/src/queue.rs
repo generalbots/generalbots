@@ -169,7 +169,7 @@ impl LayoutQueue {
         let source = LayoutSource::new(request.data, request.file_name, request.mime_type)
             .with_document_id(document_id);
         let options = request.options;
-        let engine: Arc<dyn LayoutOcrEngine> = match ReqwestOcrEngine::from_env() {
+        let engine: Arc<dyn LayoutOcrEngine> = match ReqwestOcrEngine::from_stack() {
             Some(engine) => Arc::new(engine),
             None => Arc::new(MissingEngine),
         };

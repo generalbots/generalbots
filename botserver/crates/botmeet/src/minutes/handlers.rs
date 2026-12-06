@@ -235,9 +235,10 @@ pub async fn handle_generate_minutes(
     .map_err(|e| internal_error(e, "botmeet::minutes::spawn"))?
     .map_err(|_| (StatusCode::NOT_FOUND, "Resource not found".to_string()))?;
 
-    let llm_url = std::env::var("LLM_URL").unwrap_or_else(|_| String::new());
-    let llm_key = std::env::var("LLM_KEY").unwrap_or_else(|_| String::new());
-    let llm_model = std::env::var("LLM_MODEL").unwrap_or_else(|_| String::new());
+    // #3243 — Settings → Model is the only LLM source.
+    let llm_url = botcore::config::llm_url();
+    let llm_key = botcore::config::llm_key();
+    let llm_model = botcore::config::llm_model();
 
     let mut minute = MinutesGenerator::from_transcription(
         &transcription,

@@ -13,74 +13,28 @@ pub struct LlmSettings {
     pub key: String,
 }
 
-/// Resolve LLM settings: explicit request overrides first, then the
-/// environment (`LLM_URL` / `LLM_MODEL` / `LLM_KEY`), then the canonical
-/// Vault secret `secret/gbo/llm` (`url` / `model` / `openai_key`), matching
-/// the fallback chain used by the rest of the platform (config.rs
-/// `central_llm_value`). Production runs botserver without LLM env vars;
-/// the scaffold would otherwise silently degrade to the built-in template.
+/// Resolve LLM settings: explicit request overrides first, then **Settings →
+/// Model** (`gbo/llm`: `url` / `model` / `openai_key`). #3243 — the
+/// `LLM_URL`/`LLM_MODEL`/`LLM_KEY` environment fallbacks are gone, so a
+/// production run without env vars still gets the stored choice.
 pub fn resolve_llm(
     override_url: Option<&str>,
     override_model: Option<&str>,
     override_key: Option<&str>,
 ) -> LlmSettings {
-    let mut url = override_url
-        .map(str::to_string)
-        .or_else(|| std::env::var("LLM_URL").ok())
-        .unwrap_or_else(String::new);
-    let mut model = override_model
-        .map(str::to_string)
-        .or_else(|| std::env::var("LLM_MODEL").ok())
+    let settings = botcore::config::ModelSettings::load();
+    let url = non_empty(override_url).unwrap_or(settings.url);
+    let model = non_empty(override_model)
+        .or_else(|| non_empty(Some(settings.model.as_str())))
         .unwrap_or_else(|| "gpt-5.6-sol".to_string());
-    let mut key = override_key
-        .map(str::to_string)
-        .or_else(|| std::env::var("LLM_KEY").ok())
-        .unwrap_or_else(String::new);
-
-    if url.is_empty() || key.is_empty() {
-        if let Some(secrets) = read_vault_llm() {
-            if url.is_empty() {
-                if let Some(v) = secrets.get("url") {
-                    url = v.clone();
-                }
-            }
-            if key.is_empty() {
-                if let Some(v) = secrets.get("openai_key") {
-                    key = v.clone();
-                }
-            }
-            if model == "gpt-5.6-sol" {
-                if let Some(v) = secrets.get("model") {
-                    model = v.clone();
-                }
-            }
-        }
-    }
+    let key = non_empty(override_key).unwrap_or(settings.key);
     LlmSettings { url, model, key }
 }
 
-/// Reads `secret/gbo/llm` (url/model/openai_key) synchronously, or `None`
-/// when Vault is unavailable. Mirrors the spawn-bridge pattern used by the
-/// other synchronous Vault readers (botcoresecrets tenant.rs).
-fn read_vault_llm() -> Option<std::collections::HashMap<String, String>> {
-    let sm = botcoresecrets::SecretsManager::get_clone().ok()?;
-    if !sm.is_enabled() {
-        return None;
-    }
-    let self_owned = sm.clone();
-    let (tx, rx) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build();
-        let result = if let Ok(rt) = rt {
-            rt.block_on(async move { self_owned.get_secret(botcoresecrets::SecretPaths::LLM).await.ok() })
-        } else {
-            None
-        };
-        if let Err(e) = tx.send(result) {
-            log::warn!("Vibe LLM vault reader: result channel closed before send: {e}");
-        }
-    });
-    rx.recv_timeout(std::time::Duration::from_secs(5)).ok().flatten()
+fn non_empty(value: Option<&str>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
 }
 
 /// Runs a single non-streaming chat completion and returns the assistant
@@ -92,7 +46,7 @@ pub async fn chat_completion(
     prompt: &str,
 ) -> Result<String, String> {
     if settings.url.is_empty() {
-        return Err("no LLM URL configured (set LLM_URL or pass llm_url)".to_string());
+        return Err("no LLM URL configured in Settings > Model".to_string());
     }
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(120))

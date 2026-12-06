@@ -6,7 +6,7 @@ impl SessionManager {
     /// against `owner_id`. Returns the number of rows deleted, or 0 when the
     /// session does not exist or belongs to another user.
     pub fn truncate_from(
-        &mut self,
+        &self,
         sess_id: Uuid,
         owner_id: Uuid,
         from_index: i32,
@@ -44,7 +44,7 @@ impl SessionManager {
     /// ownership information. The caller is responsible for removing the
     /// conversation folder inside the agent container.
     pub fn delete_session(
-        &mut self,
+        &self,
         sess_id: Uuid,
         owner_id: Uuid,
     ) -> Result<bool, Box<dyn Error + Send + Sync>> {
@@ -64,8 +64,7 @@ impl SessionManager {
             .execute(&mut conn)?;
         diesel::delete(user_sessions::table.filter(user_sessions::id.eq(sess_id)))
             .execute(&mut conn)?;
-        self.sessions.remove(&sess_id);
-        self.waiting_for_input.remove(&sess_id);
+        self.state.remove(&sess_id);
         Ok(true)
     }
 
@@ -73,7 +72,7 @@ impl SessionManager {
     /// session does not exist or belongs to another user. The new title is
     /// truncated to TITLE_MAX_CHARS.
     pub fn rename_session(
-        &mut self,
+        &self,
         sess_id: Uuid,
         owner_id: Uuid,
         new_title: &str,
@@ -104,7 +103,7 @@ impl SessionManager {
     /// still untitled. A user-set title (or one written by an earlier turn) is
     /// never overwritten; returns `false` when nothing was written.
     pub fn rename_session_if_untitled(
-        &mut self,
+        &self,
         sess_id: Uuid,
         owner_id: Uuid,
         new_title: &str,

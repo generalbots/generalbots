@@ -22,7 +22,7 @@ pub async fn create_session(Extension(state): Extension<Arc<SessionState>>) -> i
     });
     let bot_id = Uuid::nil();
 
-    let mut sm = SessionManager::new(
+    let sm = SessionManager::new(
         state.conn.clone(),
         #[cfg(feature = "cache")]
         None,
@@ -56,7 +56,7 @@ pub async fn get_sessions(Extension(state): Extension<Arc<SessionState>>) -> imp
         Uuid::nil()
     });
 
-    let mut sm = SessionManager::new(
+    let sm = SessionManager::new(
         state.conn.clone(),
         #[cfg(feature = "cache")]
         None,
@@ -74,7 +74,7 @@ pub async fn start_session(
 ) -> impl IntoResponse {
     match Uuid::parse_str(&session_id) {
         Ok(session_uuid) => {
-            let mut sm = SessionManager::new(
+            let sm = SessionManager::new(
                 state.conn.clone(),
                 #[cfg(feature = "cache")]
                 None,
@@ -116,7 +116,7 @@ pub async fn get_session_history(
 
     match Uuid::parse_str(&session_id) {
         Ok(session_uuid) => {
-            let mut sm = SessionManager::new(
+            let sm = SessionManager::new(
                 state.conn.clone(),
                 #[cfg(feature = "cache")]
                 None,

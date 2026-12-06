@@ -162,7 +162,7 @@ pub async fn handle_unlock_chat_history_session(
     let user_uuid = bearer_user(&request)?;
     let body = read_lock_body(request).await?;
     let session = {
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         sm.get_session_by_id(session_id)
             .map_err(|error| db_error("load session", error))?
     };

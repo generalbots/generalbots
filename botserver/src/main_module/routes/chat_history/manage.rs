@@ -29,7 +29,7 @@ pub async fn handle_rename_chat_history_session(
     let body: RenameSessionBody = serde_json::from_slice(&bytes)
         .map_err(|_| (StatusCode::BAD_REQUEST, "bad json".to_string()))?;
     let renamed = {
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         sm.rename_session(session_id, user_uuid, &body.title)
             .map_err(|e| db_error("rename session", e.to_string()))?
     };
@@ -53,7 +53,7 @@ pub async fn handle_delete_chat_history_session(
 ) -> Result<Json<serde_json::Value>, HandlerError> {
     let user_uuid = bearer_user(&request)?;
     let deleted = {
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         sm.delete_session(session_id, user_uuid)
             .map_err(|e| db_error("delete session", e.to_string()))?
     };
@@ -80,7 +80,7 @@ pub async fn handle_clear_chat_history_session(
     let user_uuid = bearer_user(&request)?;
 
     let owner = {
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         sm.get_session_by_id(session_id)
             .map_err(|e| db_error("load session", e))?
     };

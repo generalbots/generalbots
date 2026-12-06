@@ -48,10 +48,7 @@ impl BasicRuntime for MapRuntime {
     fn config_value(&self, key: &str) -> Option<String> {
         self.cfg.get(key).cloned()
     }
-    fn session_manager(
-        &self,
-    ) -> std::sync::Arc<tokio::sync::Mutex<dyn botlib::traits::SessionManagerService>>
-    {
+    fn session_manager(&self) -> std::sync::Arc<dyn botlib::traits::SessionManagerService> {
         stub_session()
     }
     fn update_session_user(
@@ -105,19 +102,18 @@ fn stub_adapter() -> std::sync::Arc<dyn botlib::traits::ChannelAdapter> {
     }
     std::sync::Arc::new(StubAdapter)
 }
-fn stub_session(
-) -> std::sync::Arc<tokio::sync::Mutex<dyn botlib::traits::SessionManagerService>> {
+fn stub_session() -> std::sync::Arc<dyn botlib::traits::SessionManagerService> {
     #[derive(Debug)]
     struct StubSession;
     impl botlib::traits::SessionManagerService for StubSession {
         fn get_session_by_id(
-            &mut self,
+            &self,
             _session_id: Uuid,
         ) -> Result<Option<botlib::models::UserSession>, String> {
             Ok(None)
         }
         fn get_or_create_user_session(
-            &mut self,
+            &self,
             _user_id: Uuid,
             _bot_id: Uuid,
             _session_title: &str,
@@ -125,13 +121,13 @@ fn stub_session(
             Ok(None)
         }
         fn get_or_create_anonymous_user(
-            &mut self,
+            &self,
             _user_id: Option<Uuid>,
         ) -> Result<Uuid, String> {
             Ok(Uuid::new_v4())
         }
         fn create_session(
-            &mut self,
+            &self,
             _user_id: Uuid,
             _bot_id: Uuid,
             _title: &str,
@@ -139,7 +135,7 @@ fn stub_session(
             Err("stub".into())
         }
         fn get_or_create_session_by_id(
-            &mut self,
+            &self,
             _session_id: Uuid,
             _user_id: Uuid,
             _bot_id: Uuid,
@@ -148,7 +144,7 @@ fn stub_session(
             Err("stub".into())
         }
         fn save_message(
-            &mut self,
+            &self,
             _session_id: Uuid,
             _user_id: Uuid,
             _role: i32,
@@ -158,14 +154,14 @@ fn stub_session(
             Ok(())
         }
         fn get_conversation_history(
-            &mut self,
+            &self,
             _session_id: Uuid,
             _user_id: Uuid,
             _limit: Option<i64>,
         ) -> Result<Vec<(String, String)>, String> {
             Ok(Vec::new())
         }
-        fn get_first_user_message(&mut self, _session_id: Uuid) -> Result<Option<String>, String> {
+        fn get_first_user_message(&self, _session_id: Uuid) -> Result<Option<String>, String> {
             Ok(None)
         }
         fn get_session_context_data(
@@ -176,7 +172,7 @@ fn stub_session(
             Ok(String::new())
         }
         fn update_session_context(
-            &mut self,
+            &self,
             _session_id: &Uuid,
             _user_id: &Uuid,
             _context_data: String,
@@ -184,24 +180,24 @@ fn stub_session(
             Ok(())
         }
         fn get_user_sessions(
-            &mut self,
+            &self,
             _user_id: Uuid,
         ) -> Result<Vec<botlib::models::UserSession>, String> {
             Ok(Vec::new())
         }
         fn update_user_id(
-            &mut self,
+            &self,
             _session_id: Uuid,
             _new_user_id: Uuid,
         ) -> Result<(), String> {
             Ok(())
         }
-        fn mark_waiting(&mut self, _session_id: Uuid) {}
+        fn mark_waiting(&self, _session_id: Uuid) {}
         fn active_count(&self) -> usize {
             0
         }
     }
-    std::sync::Arc::new(tokio::sync::Mutex::new(StubSession))
+    std::sync::Arc::new(StubSession)
 }
 
 #[test]

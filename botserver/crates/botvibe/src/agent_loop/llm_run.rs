@@ -311,21 +311,30 @@ impl AgentLoop {
             .model
             .clone()
             .or_else(|| llm.as_ref().map(|l| l.model.clone()))
-            .or_else(|| std::env::var("LLM_MODEL").ok())
+            .or_else(|| {
+                // #3243 — Settings → Model, never `LLM_MODEL`.
+                Some(botcore::config::llm_model()).filter(|model| !model.trim().is_empty())
+            })
             .unwrap_or_else(|| "gpt-5.6-sol".to_string());
         let api_key = run
             .config
             .llm_key
             .clone()
             .or_else(|| llm.as_ref().map(|l| l.key.clone()))
-            .or_else(|| std::env::var("LLM_KEY").ok())
+            .or_else(|| {
+                // #3243 — Vault-backed key, never `LLM_KEY`.
+                Some(botcore::config::llm_key()).filter(|key| !key.trim().is_empty())
+            })
             .unwrap_or_else(String::new);
         let api_url = run
             .config
             .llm_url
             .clone()
             .or_else(|| llm.as_ref().map(|l| l.url.clone()))
-            .or_else(|| std::env::var("LLM_URL").ok())
+            .or_else(|| {
+                // #3243 — Settings → Model, never `LLM_URL`.
+                Some(botcore::config::llm_url()).filter(|url| !url.trim().is_empty())
+            })
             .unwrap_or_else(|| "https://api.openai.com/v1/chat/completions".to_string());
         (model, api_key, api_url)
     }

@@ -211,7 +211,8 @@ async fn translate_text(
     text: &str,
     target_lang: &str,
 ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-    let llm_url = std::env::var("LLM_URL").unwrap_or_else(|_| "".to_string());
+    // #3243 — Settings → Model owns the endpoint; `LLM_URL` is gone.
+    let llm_url = botcore::config::llm_url();
     let prompt = format!(
         "Translate to {}. Return ONLY the translation:\n\n{}",
         target_lang, text
@@ -284,7 +285,8 @@ async fn perform_ocr(image_path: &str) -> Result<String, Box<dyn std::error::Err
 async fn analyze_sentiment(
     text: &str,
 ) -> Result<Dynamic, Box<dyn std::error::Error + Send + Sync>> {
-    let llm_url = std::env::var("LLM_URL").unwrap_or_else(|_| "".to_string());
+    // #3243 — Settings → Model owns the endpoint; `LLM_URL` is gone.
+    let llm_url = botcore::config::llm_url();
     let prompt = format!(
         r#"Analyze sentiment. Return JSON only:
 {{"sentiment":"positive/negative/neutral","score":-100 to 100,"urgent":true/false}}
@@ -389,7 +391,8 @@ async fn classify_text(
     text: &str,
     categories: &[String],
 ) -> Result<Dynamic, Box<dyn std::error::Error + Send + Sync>> {
-    let llm_url = std::env::var("LLM_URL").unwrap_or_else(|_| "".to_string());
+    // #3243 — Settings → Model owns the endpoint; `LLM_URL` is gone.
+    let llm_url = botcore::config::llm_url();
     let cats = categories.join(", ");
     let prompt = format!(
         r#"Classify into one of: {}

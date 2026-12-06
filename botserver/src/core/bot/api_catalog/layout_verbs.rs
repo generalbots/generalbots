@@ -336,7 +336,7 @@ pub(super) async fn execute_layout_parse(
             options.ocr = ocr;
         }
         let engine: Box<dyn botvision::LayoutOcrEngine> =
-            match botvision::layout::ReqwestOcrEngine::from_env() {
+            match botvision::layout::ReqwestOcrEngine::from_stack() {
                 Some(engine) => Box::new(engine),
                 None => Box::new(botvision::layout::MissingEngine),
             };

@@ -57,8 +57,8 @@ pub fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
         email: EmailConfig::default(),
         site_path: std::env::var("SITE_PATH")
             .unwrap_or_else(|_| "/opt/gbo/data".to_string()),
-        data_dir: std::env::var("DATA_DIR")
-            .unwrap_or_else(|_| "/opt/gbo/data".to_string()),
+        // #3243 — the installer owns the stack layout; `DATA_DIR` is gone.
+        data_dir: super::data_dir().to_string_lossy().to_string(),
     })
 }
 }

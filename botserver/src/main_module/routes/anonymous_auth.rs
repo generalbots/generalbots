@@ -77,7 +77,7 @@ pub async fn anonymous_auth_handler(
     // so two browsers land on the same conversation and sync via the bus.
     let resolved_session_id =
         if is_authenticated && !had_session_id && !force_new && found_bot_id != uuid::Uuid::nil() {
-            let mut sm = state.session_manager.lock().await;
+            let sm = state.session_manager.clone();
             let sessions = sm
                 .get_user_sessions(user_uuid)
                 .ok()
@@ -105,7 +105,7 @@ pub async fn anonymous_auth_handler(
     };
 
     {
-        let mut sm = state.session_manager.lock().await;
+        let sm = state.session_manager.clone();
         if let Err(e) = sm.get_or_create_anonymous_user(Some(user_uuid)) {
             log::debug!("anonymous user creation failed: {e}");
         }

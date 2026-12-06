@@ -245,7 +245,7 @@ impl AutomationService {
             }
         };
         let session = {
-            let mut sm = self.state.session_manager.lock().await;
+            let sm = self.state.session_manager.clone();
             sm.get_or_create_user_session(bot_id, bot_id, "Automation")?
                 .ok_or("Failed to create session")?
         };

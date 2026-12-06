@@ -33,9 +33,8 @@ fn valid_audio_path(path: &str) -> bool {
 }
 
 fn botmodels_url() -> String {
-    std::env::var("BOTMODELS_HOST")
-        .or_else(|_| std::env::var("BOTMODELS_URL"))
-        .unwrap_or_else(|_| "http://localhost:8085".to_string())
+    // #3243 — the installer owns the BotModels endpoint.
+    botcore::config::botmodels_base_url()
         .trim_end_matches('/')
         .to_string()
 }
