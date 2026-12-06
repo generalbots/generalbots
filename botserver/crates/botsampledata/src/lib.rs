@@ -8,6 +8,13 @@
 //!   * DB rows for every suite app (people, CRM, tickets, billing, calendar,
 //!     research, compliance, goals, workspaces, social, campaigns, lists,
 //!     o365, drive) — always scoped to the dedicated sample tenant.
+//!   * The clothing-retailer launch pack (#3229): three focus objectives
+//!     (sell-through, restock, campaign reach) with measurable key results, the
+//!     company → department → team units they need, the season period and one
+//!     template a tenant can apply. Opting in is running the existing sample-data
+//!     entry point — there is no separate script: the pack lands in the sample
+//!     tenant only, validated against the same goals contract user-created
+//!     objectives go through.
 //!   * A demo email account + a handful of messages so the Mail app is usable.
 //!
 //! Entry point: [`seed_all`].

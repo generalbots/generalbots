@@ -37,6 +37,9 @@ pub fn seed(conn: &mut diesel::PgConnection) -> Result<(), String> {
         ("research", seed_research),
         ("compliance", seed_compliance),
         ("goals", seed_goals),
+        // #3229 — the clothing-retailer launch pack: three focus objectives with
+        // measurable key results, the unit tree they need and one template.
+        ("goals_pack", seed_goals_pack),
         ("workspaces", seed_workspaces),
         ("social", seed_social),
         ("marketing", seed_marketing),

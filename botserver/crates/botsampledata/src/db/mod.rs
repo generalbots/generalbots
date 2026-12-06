@@ -33,8 +33,12 @@ mod seed;
 mod seed_people;
 mod seed_calendar;
 mod seed_social;
+// #3229 — the clothing-retailer launch pack (data + rules, then the seed).
+mod goals_pack;
+mod seed_goals_pack;
 
 pub use seed::*;
 use seed_people::*;
 use seed_calendar::*;
 use seed_social::*;
+use seed_goals_pack::*;
