@@ -165,12 +165,14 @@ pub fn api_command_instructions(role: &str) -> String {
             .to_string(),
     );
     // #3102 — a scan or a photo of a receipt has no text layer, so the layout
-    // parser reads it. The verb takes a Drive path rather than a base64
-    // payload, which a chat turn cannot produce; it answers with the page,
-    // block and table counts, never with generated prose.
+    // parser reads it. The verbs take a Drive path rather than a base64
+    // payload, which a chat turn cannot produce; they answer with counts and a
+    // typed locator, never with generated prose. One compact line: the
+    // injected surface has a hard size budget (#2035).
     lines.push(
-        "- vision.layout.parse: parse a PDF or an image already in Drive (params: path: Drive \
-         path of the document; max_pages: optional page budget; ocr: optional true/false)"
+        "- vision.layout.parse / vision.layout.locate: parse a PDF or an image already in Drive \
+         (path, optional max_pages, ocr) and say where a phrase lives (path, query). They answer \
+         pages/sections/tables or the typed locator: section, table, page or whole document."
             .to_string(),
     );
     lines.join("\n")
@@ -296,7 +298,9 @@ mod prompt_surface_tests {
                 "commands.list is missing the {param} filter"
             );
         }
-        assert!(crate::core::bot::api_catalog::chat_executable::is_chat_executable("commands.list"));
+        assert!(
+            crate::core::bot::api_catalog::chat_executable::is_chat_executable("commands.list")
+        );
     }
 
     /// #2372 — a curated command the deployment actually runs joins the

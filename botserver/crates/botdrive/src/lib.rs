@@ -9,6 +9,9 @@ pub mod drive_types;
 pub mod external;
 // #3102 — layout parsing for KB ingestion and Drive search.
 pub mod layout_ingest;
+pub mod layout_structure;
+#[cfg(test)]
+mod layout_structure_tests;
 pub mod local_fs;
 pub mod noop;
 #[cfg(feature = "sheet")]

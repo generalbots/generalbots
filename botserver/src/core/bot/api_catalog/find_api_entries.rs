@@ -135,6 +135,14 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
             "status": ep.status,
         }));
     }
+    // #3102 — the layout surface: four routes plus the two chat verbs that
+    // read a document already in Drive. Declared once in `layout_verbs`, so
+    // `api.find` answers with parameters and the returned JSON shape.
+    out.extend(
+        layout_verbs::layout_matches(state, user_id, &role, query)
+            .into_iter()
+            .take(6),
+    );
     // #3104 — the importer's routes are mounted but not in the endpoint
     // inventory, so this table is the surface `api.find` answers from. Each
     // entry carries its parameters and the JSON it answers, and the RBAC

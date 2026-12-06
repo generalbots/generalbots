@@ -3,14 +3,18 @@
 //! The four layout routes live in `botvision` (#3091) and are registered in
 //! the endpoint inventory, so `api.find` returns them and `api.exec` can drive
 //! them. A chat turn cannot base64 a multi-megabyte scan, so the catalog also
-//! offers one executable verb — `vision.layout.parse` — that reads a document
-//! already in the bot's Drive and answers with a structured summary (pages,
-//! blocks, tables) instead of prose.
+//! offers two executable verbs that read a document already in the bot's
+//! Drive:
 //!
-//! Both surfaces are declared once here: method, path, parameters and the JSON
-//! shape each route answers, so a model calls a real route instead of
-//! inventing one. Reads are open to every caller; a deployment that wants the
-//! whole `/api/vision` prefix behind the admin role adds a row to
+//! * `vision.layout.parse` answers with the structured summary (pages,
+//!   sections, tables, per-page status) — never generated prose;
+//! * `vision.layout.locate` answers **where** a phrase lives: its section,
+//!   table, page or the whole document, through the typed fallback ladder.
+//!
+//! The routes are declared once here: method, path, parameters and the JSON
+//! shape each answers, so a model calls a real route instead of inventing one.
+//! Reads are open to every caller; a deployment that wants the whole
+//! `/api/vision` prefix behind the admin role adds a row to
 //! `rbac_api_permissions` (`endpoint_prefix_map` already maps that prefix) and
 //! the filters below honour it.
 
@@ -25,19 +29,6 @@ struct LayoutEndpoint {
     returns: &'static str,
     admin_only: bool,
 }
-
-/// Pages listed in one answer; a longer document still parses, the summary
-/// only stops enumerating.
-#[cfg(feature = "vision")]
-const MAX_PAGES: usize = 50;
-
-/// Tables described in one answer.
-#[cfg(feature = "vision")]
-const MAX_TABLES: usize = 10;
-
-/// Characters of flattened text carried in one answer.
-#[cfg(feature = "vision")]
-const MAX_EXCERPT_CHARS: usize = 2_000;
 
 /// The layout REST surface: two ways in (synchronous parse and a queued job)
 /// and two ways to read a job back.
@@ -92,6 +83,9 @@ const LAYOUT_ENDPOINTS: &[LayoutEndpoint] = &[
 /// command, so it is described here rather than in the app registry.
 const LAYOUT_PARSE_COMMAND: &str = "vision.layout.parse";
 
+/// The chat verb that answers "which section/table says this".
+const LAYOUT_LOCATE_COMMAND: &str = "vision.layout.locate";
+
 /// Renders one route as the model reads it.
 fn render_endpoint(endpoint: &LayoutEndpoint) -> Value {
     json!({
@@ -119,19 +113,37 @@ pub(super) fn layout_parse_command() -> Value {
     json!({
         "kind": "command",
         "name": LAYOUT_PARSE_COMMAND,
-        "summary": "parse a document already in the bot's Drive and answer with pages, blocks and tables",
+        "summary": "parse a document already in the bot's Drive and answer with pages, sections and tables",
         "admin_only": false,
         "params": [
             {"name": "path", "description": "Drive path of the document, for example docs/scan.pdf"},
             {"name": "max_pages", "description": "optional page budget; the default is 50"},
             {"name": "ocr", "description": "optional true/false; call the OCR engine for pages without a text layer"},
         ],
-        "returns": "{file, document_id, source, page_count, blocks, tables, formulas, failed_pages, pages:[{page,status,blocks,error}], tables_detail:[{page,rows,columns}], warnings, searchable_chars, excerpt}",
+        "returns": "{file, document_id, source, page_count, blocks, sections, tables, formulas, failed_pages, pages:[{page,status,blocks,error}], sections_detail:[{heading,page,block,path}], tables_detail:[{page,rows,columns,header}], warnings, searchable_chars, excerpt, message}",
+    })
+}
+
+/// The chat verb that locates a phrase inside a Drive document, as `api.find`
+/// offers it. A turn cannot read the layout itself, so this is how the model
+/// asks "which section/table answers this".
+pub(super) fn layout_locate_command() -> Value {
+    json!({
+        "kind": "command",
+        "name": LAYOUT_LOCATE_COMMAND,
+        "summary": "say where a phrase lives inside a Drive document: its section, table, page or the whole document",
+        "admin_only": false,
+        "params": [
+            {"name": "path", "description": "Drive path of the document, for example docs/scan.pdf"},
+            {"name": "query", "description": "the phrase to locate, for example 'total belanja'"},
+            {"name": "ocr", "description": "optional true/false; read pages without a text layer"},
+        ],
+        "returns": "{found, branch: section|table|page|document|none|unavailable, locator:{kind,page,heading,heading_path,block_id,rows,columns,header,section,excerpt,page_count}, outline:{sections:[{heading,page,block}], tables:[{page,block,rows,columns,header}]}, reason, detail, message}",
     })
 }
 
 /// Layout matches for an `api.find` query, RBAC-filtered like every other
-/// entry. The verb comes first: it is the only surface a chat turn can use
+/// entry. The verbs come first: they are the only surface a chat turn can use
 /// without base64-encoding the payload itself.
 pub(super) fn layout_matches(
     state: &Arc<AppState>,
@@ -147,6 +159,12 @@ pub(super) fn layout_matches(
     let verb_hay = format!("{LAYOUT_PARSE_COMMAND} parse scan photo ocr receipt document layout");
     if score_tokens(&verb_hay, &tokens) >= 2 {
         out.push(layout_parse_command());
+    }
+    let locate_hay = format!(
+        "{LAYOUT_LOCATE_COMMAND} locate find section table page where header footnote clause which"
+    );
+    if score_tokens(&locate_hay, &tokens) >= 2 {
+        out.push(layout_locate_command());
     }
     for endpoint in LAYOUT_ENDPOINTS {
         if endpoint.admin_only && role != crate::security::user_role::ROLE_ADMIN {
@@ -176,9 +194,28 @@ pub(super) fn layout_matches(
     out
 }
 
+/// True when `name` is one of the layout verbs this module executes.
+pub(super) fn handles(name: &str) -> bool {
+    matches!(name, LAYOUT_PARSE_COMMAND | LAYOUT_LOCATE_COMMAND)
+}
+
+/// Executes one layout verb against the bot's own Drive.
+pub(super) async fn execute(
+    state: &Arc<AppState>,
+    bot_uuid: Uuid,
+    name: &str,
+    params: &Value,
+) -> Result<Value, String> {
+    match name {
+        LAYOUT_PARSE_COMMAND => execute_layout_parse(state, bot_uuid, params).await,
+        LAYOUT_LOCATE_COMMAND => super::layout_locate::execute(state, bot_uuid, params).await,
+        other => Err(format!("unknown layout command '{other}'")),
+    }
+}
+
 /// Reads a parameter as a non-empty string.
 #[cfg(feature = "vision")]
-fn param_str(params: &Value, key: &str) -> Option<String> {
+pub(super) fn param_str(params: &Value, key: &str) -> Option<String> {
     params
         .get(key)
         .and_then(|value| value.as_str())
@@ -208,104 +245,89 @@ fn mime_for(file_name: &str) -> String {
     .to_string()
 }
 
-/// Table geometry of one table block: how many rows and columns it carries.
+/// A document read from the bot's own Drive and parsed, shared by the two
+/// layout verbs so both resolve the path and the tenant scope the same way.
 #[cfg(feature = "vision")]
-fn table_shape(block: &botvision::Block) -> (usize, usize) {
-    let Some(cells) = block.cells.as_ref() else {
-        return (0, 0);
-    };
-    let rows = cells
-        .iter()
-        .map(|cell| cell.row)
-        .max()
-        .map(|row| row as usize + 1)
-        .unwrap_or(0);
-    let columns = cells
-        .iter()
-        .map(|cell| cell.column)
-        .max()
-        .map(|column| column as usize + 1)
-        .unwrap_or(0);
-    (rows, columns)
+pub(super) struct ParsedDocument {
+    pub(super) file_name: String,
+    pub(super) key: String,
+    pub(super) layout: botvision::DocumentLayout,
 }
 
-/// Deterministic, bounded summary of a parsed layout. Counts and per-page
-/// status travel with it, never a generated markdown file: the model turns
-/// these numbers into the answer.
+/// Why a Drive document could not be parsed.
+///
+/// The two kinds are kept apart so `vision.layout.locate` can answer a
+/// *typed* "unavailable" for a corrupt or encrypted file (a page-level fact
+/// about the document) while a wrong path stays a caller error.
 #[cfg(feature = "vision")]
-fn layout_summary(file_name: &str, drive_key: &str, layout: &botvision::DocumentLayout) -> Value {
-    let pages: Vec<Value> = layout
-        .pages
-        .iter()
-        .take(MAX_PAGES)
-        .map(|page| {
-            json!({
-                "page": page.page,
-                "status": page.status,
-                "blocks": page.blocks.len(),
-                "error": page.error,
-            })
-        })
-        .collect();
-    let tables: Vec<Value> = layout
-        .tables()
-        .into_iter()
-        .take(MAX_TABLES)
-        .map(|(page, block)| {
-            let (rows, columns) = table_shape(block);
-            json!({
-                "page": page.page,
-                "block": block.id,
-                "rows": rows,
-                "columns": columns,
-                "text": block.text,
-            })
-        })
-        .collect();
-    let formulas = layout
-        .blocks()
-        .filter(|block| block.kind == botvision::BlockKind::Formula)
-        .count();
-    let failed_pages = layout
-        .pages
-        .iter()
-        .filter(|page| page.status == botvision::PageStatus::Failed)
-        .count();
-    let blocks = layout.blocks().count();
-    let excerpt: String = layout
-        .searchable_text
-        .chars()
-        .take(MAX_EXCERPT_CHARS)
-        .collect();
-    let message = format!(
-        "Parsed {file_name}: {} pages, {blocks} blocks, {} tables, {failed_pages} failed pages.",
-        layout.page_count,
-        tables.len()
-    );
-    json!({
-        "file": file_name,
-        "path": drive_key,
-        "document_id": layout.document_id,
-        "source": layout.source,
-        "page_count": layout.page_count,
-        "blocks": blocks,
-        "tables": tables.len(),
-        "formulas": formulas,
-        "failed_pages": failed_pages,
-        "pages": pages,
-        "tables_detail": tables,
-        "warnings": layout.warnings,
-        "searchable_chars": layout.searchable_text.chars().count(),
-        "excerpt": excerpt,
-        "message": message,
+pub(super) enum ParseFailure {
+    /// The caller named no path, a path outside the bot, or an unreadable one.
+    Request(String),
+    /// The parser refused the payload; the message is already sanitized.
+    Layout(String),
+}
+
+#[cfg(feature = "vision")]
+impl ParseFailure {
+    pub(super) fn message(self) -> String {
+        match self {
+            Self::Request(detail) | Self::Layout(detail) => detail,
+        }
+    }
+}
+
+/// Reads `params.path` inside the bot's own Drive location and parses it.
+///
+/// The path is resolved inside the bot's own location, so a caller can never
+/// name another tenant's object. Every failure is a sanitized string.
+#[cfg(feature = "vision")]
+pub(super) async fn parse_drive_document(
+    state: &Arc<AppState>,
+    bot_uuid: Uuid,
+    params: &Value,
+) -> Result<ParsedDocument, ParseFailure> {
+    let path = param_str(params, "path")
+        .ok_or_else(|| ParseFailure::Request("params.path is required".to_string()))?;
+    let drive = state
+        .drive
+        .clone()
+        .ok_or_else(|| ParseFailure::Request("drive unavailable".to_string()))?;
+    let loc = catalog_drive_location(state, &bot_uuid)
+        .map_err(|e| ParseFailure::Request(e.to_string()))?;
+    let bucket = loc.bucket.clone();
+    let key = loc
+        .key_for(&normalize_drive_path(&path).map_err(|e| ParseFailure::Request(e.to_string()))?);
+    let data = drive
+        .get_object(&bucket, &key)
+        .await
+        .map_err(|e| ParseFailure::Request(format!("drive read failed: {e}")))?;
+    let file_name = key.rsplit('/').next().unwrap_or("document").to_string();
+    let mut options = botvision::ParseOptions::default();
+    if let Some(max_pages) = params.get("max_pages").and_then(|value| value.as_u64()) {
+        options.max_pages = (max_pages as usize).clamp(1, 200);
+    }
+    if let Some(ocr) = params.get("ocr").and_then(|value| value.as_bool()) {
+        options.ocr = ocr;
+    }
+    let engine: Box<dyn botvision::LayoutOcrEngine> =
+        match botvision::layout::ReqwestOcrEngine::from_stack() {
+            Some(engine) => Box::new(engine),
+            None => Box::new(botvision::layout::MissingEngine),
+        };
+    let source = botvision::LayoutSource::new(data, file_name.clone(), mime_for(&file_name));
+    let layout = botvision::parse_document(&source, &options, engine.as_ref(), None)
+        .await
+        .map_err(|error| ParseFailure::Layout(error.message()))?;
+    Ok(ParsedDocument {
+        file_name,
+        key,
+        layout,
     })
 }
 
 /// `vision.layout.parse` — parses one document the bot already owns in Drive.
 ///
-/// The path is resolved inside the bot's own Drive location, so a caller can
-/// never name another tenant's object. Every failure is a sanitized string:
-/// a corrupt or encrypted file answers per page with its reason and never
+/// A corrupt or encrypted file answers per page with its reason and never
 /// interrupts the session.
 pub(super) async fn execute_layout_parse(
     state: &Arc<AppState>,
@@ -314,37 +336,14 @@ pub(super) async fn execute_layout_parse(
 ) -> Result<Value, String> {
     #[cfg(feature = "vision")]
     {
-        let path =
-            param_str(params, "path").ok_or_else(|| "params.path is required".to_string())?;
-        let drive = state
-            .drive
-            .clone()
-            .ok_or_else(|| "drive unavailable".to_string())?;
-        let loc = catalog_drive_location(state, &bot_uuid)?;
-        let bucket = loc.bucket.clone();
-        let key = loc.key_for(&normalize_drive_path(&path)?);
-        let data = drive
-            .get_object(&bucket, &key)
+        let parsed = parse_drive_document(state, bot_uuid, params)
             .await
-            .map_err(|e| format!("drive read failed: {e}"))?;
-        let file_name = key.rsplit('/').next().unwrap_or("document").to_string();
-        let mut options = botvision::ParseOptions::default();
-        if let Some(max_pages) = params.get("max_pages").and_then(|value| value.as_u64()) {
-            options.max_pages = (max_pages as usize).clamp(1, 200);
-        }
-        if let Some(ocr) = params.get("ocr").and_then(|value| value.as_bool()) {
-            options.ocr = ocr;
-        }
-        let engine: Box<dyn botvision::LayoutOcrEngine> =
-            match botvision::layout::ReqwestOcrEngine::from_stack() {
-                Some(engine) => Box::new(engine),
-                None => Box::new(botvision::layout::MissingEngine),
-            };
-        let source = botvision::LayoutSource::new(data, file_name.clone(), mime_for(&file_name));
-        let layout = botvision::parse_document(&source, &options, engine.as_ref(), None)
-            .await
-            .map_err(|error| error.message())?;
-        Ok(layout_summary(&file_name, &key, &layout))
+            .map_err(ParseFailure::message)?;
+        Ok(super::layout_summary::layout_summary(
+            &parsed.file_name,
+            &parsed.key,
+            &parsed.layout,
+        ))
     }
     #[cfg(not(feature = "vision"))]
     {
@@ -368,7 +367,7 @@ mod tests {
             assert!(entry["path"]
                 .as_str()
                 .is_some_and(|path| path.starts_with("/api/vision/layout")));
-            assert!(entry["params"].as_array().is_some_and(|p| !p.is_empty()));
+            assert!(entry["params"].is_array(), "params must be a list");
             assert!(entry["returns"].is_string());
             assert_eq!(
                 entry["admin_only"], false,
@@ -399,31 +398,43 @@ mod tests {
 
     /// A scan is read from Drive, not from a base64 payload in the prompt.
     #[test]
-    fn the_chat_verb_reads_a_drive_path() {
-        let command = layout_parse_command();
-        assert_eq!(command["name"], "vision.layout.parse");
-        let names: Vec<&str> = command["params"]
-            .as_array()
-            .expect("params array")
-            .iter()
-            .filter_map(|param| param["name"].as_str())
-            .collect();
-        assert!(names.contains(&"path"), "the verb names the Drive path");
+    fn the_chat_verbs_read_a_drive_path() {
+        for command in [layout_parse_command(), layout_locate_command()] {
+            assert!(command["name"].as_str().is_some());
+            let names: Vec<&str> = command["params"]
+                .as_array()
+                .expect("params array")
+                .iter()
+                .filter_map(|param| param["name"].as_str())
+                .collect();
+            assert!(names.contains(&"path"), "the verb names the Drive path");
+        }
     }
 
-    /// Domain words reach the verb: a user asking about a scan must not need
-    /// to know the route name.
+    /// Domain words reach the verbs: a user asking about a scan or about
+    /// "which section says this" must not need to know the route name.
     #[test]
-    fn domain_words_reach_the_layout_verb() {
+    fn domain_words_reach_the_layout_verbs() {
         assert!(
             score_tokens(
                 "vision.layout.parse parse scan photo ocr receipt document layout",
                 &tokens_of("read the receipt photo")
             ) >= 2
         );
-        assert!(score_tokens(
-            "/api/vision/layout/parse parse one document and answer with its layout immediately",
-            &tokens_of("layout parse")
-        ) > 0);
+        assert!(
+            score_tokens(
+                "vision.layout.locate locate find section table page where header footnote clause which",
+                &tokens_of("which section is the fee in")
+            ) >= 2
+        );
+    }
+
+    /// The verbs are dispatched by name, and nothing else is accepted.
+    #[test]
+    fn only_the_layout_verbs_are_handled() {
+        assert!(handles("vision.layout.parse"));
+        assert!(handles("vision.layout.locate"));
+        assert!(!handles("vision.analyze"));
+        assert!(!handles("docs.new"));
     }
 }

@@ -421,6 +421,11 @@ pub async fn execute_command(
             }
             Ok(serde_json::to_value(&response).unwrap_or_else(|_| json!({})))
         }
+        // #3102 — the two layout verbs read a document the bot already owns
+        // in Drive: a turn cannot base64 a multi-megabyte scan into a prompt.
+        name if layout_verbs::handles(name) => {
+            layout_verbs::execute(state, bot_uuid, name, params).await
+        }
         name if docs_verbs::handles(name) => {
             docs_verbs::execute(state, user_id, bot_uuid, name, obj).await
         }

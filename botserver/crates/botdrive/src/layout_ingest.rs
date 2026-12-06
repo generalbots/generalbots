@@ -1,29 +1,32 @@
-//! #3102 — layout parsing for the knowledge-base ingestion path and for
-//! Drive search.
+//! #3102 — layout parsing for the knowledge-base ingestion path and Drive
+//! search.
 //!
 //! A scan or a photo of a receipt has no text layer, so the ordinary text
 //! extraction produced nothing: the file was marked indexed with zero chunks
 //! (a scanned PDF) or rejected as an unsupported format (an image), and a
 //! phrase that exists only inside the scan could never be found again. The
 //! layout parser (#3091) reads the same bytes, asks the OCR engine for the
-//! pages that need it and answers with blocks, tables and a flattened
-//! `searchable_text`.
+//! pages that need it and answers with pages, headings, tables — and a
+//! flattened `searchable_text`.
 //!
-//! Two callers use it:
+//! Two callers use it, through one seam:
 //!
-//! * [`index_scanned_layout`] writes that text into a sidecar document and
-//!   indexes it under the real Drive key, so the knowledge base carries the
-//!   scan's content;
-//! * [`layout_search_text`] hands Drive search the same text so a scan-only
-//!   phrase is a hit.
+//! * the knowledge-base ingestion path asks
+//!   [`botcore::kb::extract_layout`], which reaches [`VisionLayoutExtractor`]
+//!   because [`install_layout_extractor`] registered it at boot. Ingestion
+//!   keeps the structure: headings, page markers and table rows are rendered
+//!   into the chunker's line format by [`render_structured_text`], so a chunk
+//!   carries its section instead of one collapsed paragraph;
+//! * [`layout_hit`] hands Drive search the same parse so a scan-only phrase is
+//!   a hit, plus the [`DocumentStructure`] that says *where* in the document
+//!   it is (section, table, page or the whole document).
 //!
 //! A failure is a warning, never an abort: the caller keeps its own flow and
 //! no chat session is blocked by a file the parser cannot read.
 
-#[cfg(any(feature = "research", feature = "llm"))]
-use botcore::kb::{IndexingResult, KnowledgeBaseManager};
-#[cfg(any(feature = "research", feature = "llm"))]
-use uuid::Uuid;
+use crate::layout_structure::{render_structured_text, DocumentStructure, LayoutLocation};
+use async_trait::async_trait;
+use botcore::kb::{LayoutExtract, LayoutExtractor};
 use botvision::layout::{
     self, DocumentLayout, LayoutError, LayoutSource, MissingEngine, ParseOptions, ReqwestOcrEngine,
 };
@@ -37,6 +40,11 @@ const LAYOUT_EXTENSIONS: &[&str] = &[
 /// Upper bound for one layout parse inside the knowledge-base path. The
 /// caller already applies the same budget to the ordinary extraction.
 const PARSE_TIMEOUT_SECS: u64 = 180;
+
+/// Upper bound for one parse inside Drive search. A search walks up to 120
+/// candidates, so one slow scan must not hold the whole answer: past this
+/// budget the object simply is not a body match.
+const SEARCH_PARSE_TIMEOUT_SECS: u64 = 45;
 
 /// True when the layout parser is worth a call for this file name.
 pub(crate) fn is_layout_candidate(file_name: &str) -> bool {
@@ -83,42 +91,23 @@ async fn parse_layout(data: &[u8], file_name: &str) -> Result<DocumentLayout, La
     layout::parse_document(&source, &options, engine.as_ref(), None).await
 }
 
-/// Deterministic one-line summary of a parsed layout, used in logs.
-#[cfg(any(feature = "research", feature = "llm"))]
-fn summarize(layout: &DocumentLayout) -> String {
-    let blocks = layout.blocks().count();
-    let tables = layout.tables().len();
-    let failed = layout
-        .pages
-        .iter()
-        .filter(|page| page.status == botvision::PageStatus::Failed)
-        .count();
-    format!(
-        "{} pages, {} blocks, {} tables, {} failed pages",
-        layout.page_count, blocks, tables, failed
-    )
-}
-
-/// Flattened text of a document, or `None` when there is nothing to search.
-/// A failure is logged server-side and answered as "no match", so a scan the
-/// engine cannot read never aborts a Drive search.
-pub(crate) async fn layout_search_text(data: &[u8], file_name: &str) -> Option<String> {
+/// Parses one payload under a time budget. `None` is "no text" — a corrupt,
+/// encrypted, oversized or unreadable file — never an error the caller must
+/// handle.
+async fn parse_with_timeout(
+    data: &[u8],
+    file_name: &str,
+    budget_secs: u64,
+) -> Option<DocumentLayout> {
     let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(PARSE_TIMEOUT_SECS),
+        std::time::Duration::from_secs(budget_secs),
         parse_layout(data, file_name),
     )
     .await;
     match outcome {
-        Ok(Ok(layout)) => {
-            let text = layout.searchable_text.trim().to_string();
-            if text.is_empty() {
-                None
-            } else {
-                Some(text)
-            }
-        }
+        Ok(Ok(layout)) => Some(layout),
         Ok(Err(error)) => {
-            log::debug!(
+            log::warn!(
                 "layout parse of {file_name} produced no text: {}",
                 error.message()
             );
@@ -131,109 +120,83 @@ pub(crate) async fn layout_search_text(data: &[u8], file_name: &str) -> Option<S
     }
 }
 
-/// Indexes a scan or a photo through the layout parser (#3102).
+/// Ingestion budget: a single upload may take its time.
+async fn parse_bounded(data: &[u8], file_name: &str) -> Option<DocumentLayout> {
+    parse_with_timeout(data, file_name, PARSE_TIMEOUT_SECS).await
+}
+
+/// The layout parser as the knowledge-base ingestion seam sees it.
 ///
-/// The flattened text is written to a sidecar document and indexed under the
-/// real Drive key, so the points are replaced on the next upload of the same
-/// object instead of accumulating. Answers with the indexing result, or
-/// `None` when the document produced no searchable text.
-#[cfg(any(feature = "research", feature = "llm"))]
-pub(crate) async fn index_scanned_layout(
-    kb_manager: &KnowledgeBaseManager,
-    bot_id: Uuid,
-    bot_name: &str,
-    kb_name: &str,
-    file_name: &str,
-    data: &[u8],
-    document_id: Option<&str>,
-) -> Option<IndexingResult> {
-    let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(PARSE_TIMEOUT_SECS),
-        parse_layout(data, file_name),
-    )
-    .await;
-    let layout = match outcome {
-        Ok(Ok(layout)) => layout,
-        Ok(Err(error)) => {
-            log::warn!(
-                "layout parse of {file_name} for bot {bot_name} failed: {}",
-                error.message()
-            );
-            return None;
-        }
-        Err(_) => {
-            log::warn!("layout parse of {file_name} for bot {bot_name} timed out");
-            return None;
-        }
-    };
+/// Registered once at boot by [`install_layout_extractor`]; the seam calls it
+/// only after the ordinary extractor refused the format or produced zero
+/// chunks, so a document the plain path already reads never pays for a parse.
+pub struct VisionLayoutExtractor;
 
-    let text = layout.searchable_text.trim();
-    if text.is_empty() {
+#[async_trait]
+impl LayoutExtractor for VisionLayoutExtractor {
+    fn supports(&self, file_name: &str) -> bool {
+        is_layout_candidate(file_name)
+    }
+
+    async fn extract(&self, file_name: &str, data: &[u8]) -> Result<Option<LayoutExtract>, String> {
+        let Some(layout) = parse_bounded(data, file_name).await else {
+            return Ok(None);
+        };
+        let structure = DocumentStructure::from_layout(&layout);
+        let extract = LayoutExtract {
+            structured_text: render_structured_text(&layout),
+            plain_text: layout.searchable_text.clone(),
+            page_count: layout.page_count as usize,
+            section_count: structure.sections().len(),
+            table_count: structure.tables().len(),
+            warnings: layout.warnings.clone(),
+        };
+        if extract.is_empty() {
+            log::info!("layout parse of {file_name} produced no text to index");
+            return Ok(None);
+        }
         log::info!(
-            "layout parse of {file_name} for bot {bot_name} found no searchable text ({})",
-            summarize(&layout)
+            "layout parse of {file_name}: {} pages, {} sections, {} tables",
+            extract.page_count,
+            extract.section_count,
+            extract.table_count
         );
-        return None;
-    }
-
-    let sidecar = match write_sidecar(file_name, text) {
-        Some(path) => path,
-        None => return None,
-    };
-    let indexed = kb_manager
-        .index_single_file_with_id(bot_id, bot_name, kb_name, &sidecar, document_id)
-        .await;
-    if let Err(error) = std::fs::remove_file(&sidecar) {
-        log::debug!(
-            "temporary layout sidecar {} not removed: {error}",
-            sidecar.display()
-        );
-    }
-
-    match indexed {
-        Ok(result) => {
-            log::info!(
-                "Layout parse indexed {} chunks from {file_name} into {} for bot {} ({})",
-                result.chunks_indexed,
-                result.collection_name,
-                bot_name,
-                summarize(&layout)
-            );
-            Some(result)
-        }
-        Err(error) => {
-            log::warn!(
-                "layout text of {file_name} could not be indexed for bot {bot_name}: {error}"
-            );
-            None
-        }
+        Ok(Some(extract))
     }
 }
 
-/// Writes the flattened text to a `.txt` sidecar next to the temp directory.
-/// The extension is what makes the indexer read it as text; the stem keeps
-/// the original file name so a search result still points at the scan.
-#[cfg(any(feature = "research", feature = "llm"))]
-fn write_sidecar(file_name: &str, text: &str) -> Option<std::path::PathBuf> {
-    let stem = std::path::Path::new(file_name)
-        .file_stem()
-        .and_then(|stem| stem.to_str())
-        .filter(|stem| !stem.is_empty())
-        .unwrap_or("scan");
-    let path = std::env::temp_dir().join(format!(
-        "gb_layout_{}_{stem}.layout.txt",
-        uuid::Uuid::new_v4()
-    ));
-    match std::fs::write(&path, text) {
-        Ok(()) => Some(path),
-        Err(error) => {
-            log::error!(
-                "layout sidecar {} could not be written: {error}",
-                path.display()
-            );
-            None
-        }
+/// Registers the layout parser with the knowledge-base ingestion seam.
+///
+/// Idempotent: a second call keeps the first registration. Called when the
+/// Drive repository is built, which is the only host that ingests `.gbkb`
+/// content; a host without Drive keeps the ordinary extractor only.
+pub fn install_layout_extractor() {
+    botcore::kb::register_layout_extractor(std::sync::Arc::new(VisionLayoutExtractor));
+}
+
+/// One parsed scan as Drive search needs it: the text to match, and the
+/// structure that says where the phrase lives.
+pub(crate) struct LayoutHit {
+    pub text: String,
+    pub structure: DocumentStructure,
+}
+
+/// Parses one payload for Drive search. `None` when there is no text at all.
+pub(crate) async fn layout_hit(data: &[u8], file_name: &str) -> Option<LayoutHit> {
+    let layout = parse_with_timeout(data, file_name, SEARCH_PARSE_TIMEOUT_SECS).await?;
+    let text = layout.searchable_text.trim().to_string();
+    if text.is_empty() {
+        return None;
     }
+    Some(LayoutHit {
+        text,
+        structure: DocumentStructure::from_layout(&layout),
+    })
+}
+
+/// Where a query lives inside a parsed scan, or `None` when it is not there.
+pub(crate) fn locate(hit: &LayoutHit, query: &str) -> Option<LayoutLocation> {
+    hit.structure.locate(query)
 }
 
 #[cfg(test)]
@@ -273,11 +236,31 @@ mod tests {
         assert_eq!(guess_mime_type("a.zip"), "application/octet-stream");
     }
 
+    /// The extractor only answers for the formats it declared, so the seam
+    /// never hands it a document it would refuse anyway.
+    #[test]
+    fn the_registered_extractor_declares_the_scan_formats() {
+        let extractor = VisionLayoutExtractor;
+        assert!(extractor.supports("scan.pdf"));
+        assert!(extractor.supports("receipt.png"));
+        assert!(!extractor.supports("contract.docx"));
+    }
+
     /// A payload that is not a document never becomes a scan: the parser
     /// refuses it and Drive search answers "no match" instead of an error.
     #[tokio::test]
     async fn a_payload_that_is_not_a_document_has_no_search_text() {
-        let text = layout_search_text(b"not a document at all", "note.bin").await;
-        assert!(text.is_none());
+        let hit = layout_hit(b"not a document at all", "note.bin").await;
+        assert!(hit.is_none());
+    }
+
+    /// A refused payload is `Ok(None)` for the seam, never an error that
+    /// could fail an upload.
+    #[tokio::test]
+    async fn a_refused_payload_is_no_content_for_ingestion() {
+        let extract = VisionLayoutExtractor
+            .extract("note.png", b"not a document at all")
+            .await;
+        assert!(matches!(extract, Ok(None)), "got {extract:?}");
     }
 }

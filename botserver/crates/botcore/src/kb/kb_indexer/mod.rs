@@ -118,7 +118,9 @@ impl KbIndexer {
             );
         }
 
-        let chunks = self.document_processor.process_document(file_path).await?;
+        let chunks = self
+            .chunks_with_layout_fallback(file_path, &doc_path)
+            .await?;
 
         if chunks.is_empty() {
             info!("No chunks extracted from file: {}", file_path.display());
@@ -194,5 +196,6 @@ mod ensure_collection_exists;
 mod from_config;
 mod get_collection_info;
 mod kb_indexer;
+mod layout_fallback;
 mod new_with_pool;
 mod process_gbkb_folder;

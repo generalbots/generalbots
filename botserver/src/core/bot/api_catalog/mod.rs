@@ -275,6 +275,10 @@ mod execute_command;
 mod execute_integrations;
 mod find_api_entries;
 mod is_api_call_trigger;
+mod layout_locate;
+#[cfg(feature = "vision")]
+mod layout_summary;
+mod layout_verbs;
 mod list_catalog;
 mod list_people;
 mod mail_send;

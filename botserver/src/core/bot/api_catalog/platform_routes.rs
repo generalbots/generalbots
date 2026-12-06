@@ -70,8 +70,12 @@ mod tests {
     /// entries would be unreachable even when registered.
     #[test]
     fn the_discovery_and_execution_verbs_are_chat_executable() {
-        assert!(super::super::chat_executable::is_chat_executable("api.find"));
-        assert!(super::super::chat_executable::is_chat_executable("api.exec"));
+        assert!(super::super::chat_executable::is_chat_executable(
+            "api.find"
+        ));
+        assert!(super::super::chat_executable::is_chat_executable(
+            "api.exec"
+        ));
     }
 
     /// Only the two importer writes are administrator-only; every translation
