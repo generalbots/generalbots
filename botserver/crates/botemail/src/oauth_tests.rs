@@ -191,14 +191,14 @@ fn zitadel_provider_aliases_resolve_to_the_suite_provider() {
 
 #[test]
 fn zitadel_token_url_comes_from_the_directory_endpoint() {
-    let previous = std::env::var("GB_DIRECTORY_URL").ok();
-    std::env::set_var("GB_DIRECTORY_URL", "https://directory.example.test/");
+    let previous = std::env::var("MAIL_OAUTH_ZITADEL_URL").ok();
+    std::env::set_var("MAIL_OAUTH_ZITADEL_URL", "https://directory.example.test/");
     let url = MailOAuthProvider::Zitadel
         .token_url()
         .expect("Zitadel token endpoint");
     match previous {
-        Some(value) => std::env::set_var("GB_DIRECTORY_URL", value),
-        None => std::env::remove_var("GB_DIRECTORY_URL"),
+        Some(value) => std::env::set_var("MAIL_OAUTH_ZITADEL_URL", value),
+        None => std::env::remove_var("MAIL_OAUTH_ZITADEL_URL"),
     }
     assert_eq!(url, "https://directory.example.test/oauth/v2/token");
 }

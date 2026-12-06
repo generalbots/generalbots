@@ -17,6 +17,11 @@ use botsecurity_core::upload_policy::{self, UploadClass};
 /// Longest caller-supplied name fragment kept in a stored key.
 const MAX_STORED_NAME_CHARS: usize = 96;
 
+/// Directory that receives preview frames. Fixed by the code: the folder is a
+/// build artifact under the working directory, so a release process cannot be
+/// redirected by an inherited `VIDEO_PREVIEW_DIR` (#3244).
+const PREVIEW_DIR: &str = "./previews/video";
+
 /// Unchanged `500` body of this handler (see `SafeErrorResponse`).
 fn internal_error() -> (StatusCode, axum::Json<serde_json::Value>) {
     (
@@ -237,8 +242,7 @@ pub async fn get_preview_frame(
     let width = params.width.unwrap_or(640);
     let height = params.height.unwrap_or(360);
 
-    let output_dir =
-        std::env::var("VIDEO_PREVIEW_DIR").unwrap_or_else(|_| "./previews/video".to_string());
+    let output_dir = PREVIEW_DIR.to_string();
 
     if let Err(e) = std::fs::create_dir_all(&output_dir) {
         log::error!("Failed to create preview directory: {e}");

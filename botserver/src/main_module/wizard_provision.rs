@@ -171,7 +171,8 @@ async fn provision_component(
 
     let mut spawned_child = None;
     if !pm.is_running(component.id) {
-        if std::env::var("GB_WIZARD_DEBUG").is_ok() {
+        // Diagnostics for a provisioning run: read in a debug build only.
+        if botlib::dev_env_present!("GB_WIZARD_DEBUG") {
             eprintln!(
                 "provision: {} reports not running (stack: {}, vault_addr: {:?})",
                 component.id,

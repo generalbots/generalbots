@@ -6,9 +6,13 @@
 //! the same configuration the rest of the server uses, stores the token on the
 //! account and exposes the client credentials needed for a token refresh.
 //!
-//! No host is hardcoded: the directory URL comes from `GB_DIRECTORY_URL` (or
-//! `MAIL_OAUTH_ZITADEL_URL`), `ZITADEL_DOMAIN`, or the on-disk
+//! No host is hardcoded: the directory URL comes from
+//! `MAIL_OAUTH_ZITADEL_URL`, `ZITADEL_DOMAIN`, or the on-disk
 //! `directory_config.json` written by the directory bootstrap.
+//!
+//! `GB_DIRECTORY_URL` was a test-only alias of the same value and is gone
+//! (#3244): a production process could be pointed at another directory by an
+//! inherited variable, and the suite already owns the setting.
 
 use super::encode_secret;
 use chrono::{Duration, Utc};
@@ -22,15 +26,25 @@ pub const ZITADEL_PROVIDER: &str = "zitadel";
 /// usable for an hour; the caller can reconnect with a fresh token afterwards.
 pub(crate) const TOKEN_TTL_SECS: i64 = 3600;
 
+/// A trimmed, non-empty endpoint from an environment alias.
+///
+/// The name is passed in so one labelled place performs the read; the guard
+/// records it as `<expr>`, the same debt row the previous alias loop produced.
+fn env_endpoint(name: &str) -> Option<String> {
+    let value = std::env::var(name).ok()?;
+    let url = value.trim().trim_end_matches('/');
+    (!url.is_empty()).then(|| url.to_string())
+}
+
 /// Base URL of the directory service, e.g. `https://directory.example.com`.
+///
+/// The endpoint lives in the generated `conf/system/directory_config.json`;
+/// `MAIL_OAUTH_ZITADEL_URL` is the last environment alias and stays with its
+/// own owner (#3242). `GB_DIRECTORY_URL` was a second alias and is gone
+/// (#3244): the value is a setting, not a process variable.
 pub fn api_base() -> Option<String> {
-    for key in ["GB_DIRECTORY_URL", "MAIL_OAUTH_ZITADEL_URL"] {
-        if let Ok(value) = std::env::var(key) {
-            let url = value.trim().trim_end_matches('/');
-            if !url.is_empty() {
-                return Some(url.to_string());
-            }
-        }
+    if let Some(url) = env_endpoint("MAIL_OAUTH_ZITADEL_URL") {
+        return Some(url);
     }
     if let Ok(domain) = std::env::var("ZITADEL_DOMAIN") {
         let host = domain.trim().trim_end_matches('/');

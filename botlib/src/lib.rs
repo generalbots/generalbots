@@ -1,6 +1,7 @@
 pub mod branding;
 pub mod db_driver;
 pub mod db_pool;
+pub mod dev_env;
 pub mod error;
 #[cfg(feature = "http-client")]
 pub mod http_client;

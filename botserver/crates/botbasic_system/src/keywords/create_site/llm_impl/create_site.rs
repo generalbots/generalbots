@@ -42,9 +42,9 @@ pub(super) async fn create_site(
     client.push_app(&repo.clone_url, &app, "main").await
         .map_err(|e| format!("Failed to push to ALM: {e}"))?;
 
-    let ci_cd = std::env::var("CI_CD_ENABLED")
-        .unwrap_or_else(|_| "true".to_string());
-    if ci_cd == "true" {
+    // The workflow is created by default. Only a debug build can switch it off
+    // (`CI_CD_ENABLED=false`); a release build follows the default (#3244).
+    if ci_cd_enabled(botlib::dev_env_value!("CI_CD_ENABLED").as_deref()) {
         client.create_cicd_workflow(
             &repo.clone_url,
             &botdeployment::ProjectType::Site,
@@ -283,4 +283,29 @@ Loading...
 </html>"##,
         prompt
     )
+}
+
+/// Whether the generated repository gets a CI/CD workflow.
+///
+/// Default is on. `CI_CD_ENABLED` is a development-only switch (see
+/// [`botlib::dev_env_value!`]): a debug build may set it to `false`, a release
+/// build passes `None` and always follows the default (#3244).
+fn ci_cd_enabled(override_value: Option<&str>) -> bool {
+    match override_value {
+        Some(value) => value == "true",
+        None => true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ci_cd_enabled;
+
+    #[test]
+    fn the_workflow_is_created_unless_a_debug_build_says_otherwise() {
+        assert!(ci_cd_enabled(None), "release build follows the default");
+        assert!(ci_cd_enabled(Some("true")));
+        assert!(!ci_cd_enabled(Some("false")));
+        assert!(!ci_cd_enabled(Some("1")));
+    }
 }

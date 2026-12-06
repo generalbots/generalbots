@@ -68,9 +68,9 @@ pub(crate) fn effective_bind_ip(no_security: bool) -> IpAddr {
         .read()
         .map(|product| product.edition.as_deref() == Some("desktop"))
         .unwrap_or(false);
-    let lan_opt_in = std::env::var("GB_ALLOW_LAN")
-        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
-        .unwrap_or(false);
+    // LAN exposure is a development/inspection switch: a release build always
+    // binds loopback (or the configured host), never "any" (#3244).
+    let lan_opt_in = botlib::dev_env_truthy!("GB_ALLOW_LAN");
     decide_bind_ip(&BindInputs {
         no_security,
         desktop_edition,

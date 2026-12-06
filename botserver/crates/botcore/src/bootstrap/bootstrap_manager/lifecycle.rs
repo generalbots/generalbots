@@ -96,10 +96,8 @@ impl BootstrapManager {
         }
 
         let pm = PackageManager::new(self.install_mode.clone(), self.tenant.clone())?;
-        let skip_local_directory = cfg!(windows)
-            && std::env::var("GBO_SKIP_LOCAL_DIRECTORY")
-                .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
-                .unwrap_or(false);
+        let skip_local_directory =
+            cfg!(windows) && botlib::dev_env_truthy!("GBO_SKIP_LOCAL_DIRECTORY");
 
         info!("Starting bootstrap process (parallel services)...");
 

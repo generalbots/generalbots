@@ -111,19 +111,31 @@ impl HarnessTarget for LiveHarnessTarget {
     }
 }
 
+/// Model the evaluation talks to, from the CI-provided `EVAL_LLM_*` variables.
+///
+/// The evaluation is a CI-only harness and those three values are secrets the
+/// job exports; a debug build reads them and a release build never does
+/// (#3244). Without a URL there is no target, which keeps every caller's
+/// previous behaviour.
+#[cfg(any(feature = "http", feature = "vibe"))]
+fn eval_llm_target() -> Option<(String, String, String)> {
+    let url = botlib::dev_env_value!("EVAL_LLM_URL")?;
+    let key = botlib::dev_env_value!("EVAL_LLM_KEY").unwrap_or_else(|| {
+        log::warn!("boteval: EVAL_LLM_KEY is not available to this build");
+        String::new()
+    });
+    let model = botlib::dev_env_value!("EVAL_LLM_MODEL").unwrap_or_else(|| {
+        log::warn!("boteval: EVAL_LLM_MODEL is not available to this build");
+        String::new()
+    });
+    Some((url, key, model))
+}
+
 /// Direct answer used only when the agent loop ended without a prose turn.
 #[cfg(feature = "http")]
 async fn fallback_answer(prompt: &str) -> Option<String> {
     use crate::runner::LlmTarget;
-    let url = std::env::var("EVAL_LLM_URL").ok().filter(|v| !v.is_empty())?;
-    let key = std::env::var("EVAL_LLM_KEY").unwrap_or_else(|e| {
-        log::warn!("boteval: EVAL_LLM_KEY unavailable: {e}");
-        String::new()
-    });
-    let model = std::env::var("EVAL_LLM_MODEL").unwrap_or_else(|e| {
-        log::warn!("boteval: EVAL_LLM_MODEL unavailable: {e}");
-        String::new()
-    });
+    let (url, key, model) = eval_llm_target()?;
     let target = crate::http::OpenAiCompatibleTarget::new(url, key, model);
     target
         .complete(None, prompt)
@@ -265,18 +277,8 @@ impl VibeState for EvalVibeState {
         // The harness runs the real agent loop, so it needs the same model the
         // other eval entries use. Returning None made every harness task
         // terminate before its first tool call.
-        let url = std::env::var("EVAL_LLM_URL").ok().filter(|v| !v.is_empty())?;
-        Some(LlmConfig {
-            model: std::env::var("EVAL_LLM_MODEL").unwrap_or_else(|e| {
-                log::warn!("boteval: EVAL_LLM_MODEL unavailable: {e}");
-                String::new()
-            }),
-            key: std::env::var("EVAL_LLM_KEY").unwrap_or_else(|e| {
-                log::warn!("boteval: EVAL_LLM_KEY unavailable: {e}");
-                String::new()
-            }),
-            url,
-        })
+        let (url, key, model) = eval_llm_target()?;
+        Some(LlmConfig { model, key, url })
     }
 }
 

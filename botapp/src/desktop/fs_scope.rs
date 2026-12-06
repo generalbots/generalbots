@@ -33,11 +33,10 @@ const PROTECTED_NAMES: &[&str] = &[
     "vault-token",
 ];
 
-/// Whether the operator opted out of scoping (development machines).
+/// Whether the operator opted out of scoping (development machines). A release
+/// build always keeps the scopes it computed (#3244).
 fn allow_any() -> bool {
-    std::env::var("GB_FS_ALLOW_ANY")
-        .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
-        .unwrap_or(false)
+    botlib::dev_env_truthy!("GB_FS_ALLOW_ANY")
 }
 
 /// Canonical form of a path that may not exist yet: the deepest existing

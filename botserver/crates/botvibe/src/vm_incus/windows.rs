@@ -182,7 +182,9 @@ impl VmLifecycle {
     }
 
     pub(crate) fn linux_available(&self) -> bool {
-        if std::env::var("VIBE_INCUS_FORCE_UNAVAILABLE").as_deref() == Ok("1") {
+        // Simulation switch for the tests that exercise the unavailable path;
+        // a release build ignores it (#3244).
+        if botlib::dev_env_truthy!("VIBE_INCUS_FORCE_UNAVAILABLE") {
             return false;
         }
         #[cfg(target_os = "windows")]

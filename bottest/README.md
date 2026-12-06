@@ -229,6 +229,46 @@ cargo test -p bottest -- --nocapture
 cargo test -p bottest -j 8
 ```
 
+### Test overrides never reach a release build (#3244)
+
+The product has no "environment settings store": credentials live in Vault,
+choices in Settings, endpoints in the installer-generated stack config and the
+rest are code constants. What a test or a developer still has to flip is
+read **only by a debug build** through the `botlib::dev_env_*` macros, so
+`cargo test`, `target/debug/botserver` and the harness honour them while a
+`--release` binary ignores them completely:
+
+| Variable | Effect in a debug build |
+|----------|-------------------------|
+| `GB_ALLOW_SAMPLEDATA` | seeds demo data (bots, products, fiscal Drive objects) |
+| `GBO_SKIP_DIRECTORY_WAIT` | does not wait for the identity provider |
+| `GBO_SKIP_LOCAL_DIRECTORY` | Windows only: skips local directory bootstrap |
+| `GB_ALLOW_LAN` | binds the API to `0.0.0.0` instead of loopback |
+| `GB_FS_ALLOW_ANY` | desktop shell: unscoped file IPC |
+| `GB_SPLASH_PREVIEW=<secs>` | desktop shell: splash preview loop |
+| `GB_WIZARD_DEBUG` | prints provisioning diagnostics |
+| `CI_CD_ENABLED=false` | CREATE SITE skips the CI/CD workflow |
+| `VIDEO_PREVIEW_DIR` | *(removed — the preview folder is a code constant)* |
+| `EVAL_LLM_URL`/`_KEY`/`_MODEL` | model the CI evaluation harness talks to |
+| `VIBE_INCUS_FORCE_UNAVAILABLE=1` | Vibe reports Incus as unavailable |
+
+Rules for a new test knob:
+
+1. Never add a raw `std::env::var("GB_…")`: the guard
+   (`python3 scripts/env_allowlist.py --check`) fails on a new name.
+2. Call `botlib::dev_env_truthy!("GB_NEW_SWITCH")`,
+   `botlib::dev_env_present!("…")` or `botlib::dev_env_value!("…")`. The read is
+   compiled out of a release build, so the release binary cannot be configured
+   by it.
+3. A value the *product* needs (a path, an endpoint, a launcher decision) is not
+   a test override: it belongs in the installer-generated stack config
+   (`<stack>/conf/...`) or in Settings.
+
+The e2e rig has its own switch, `GB_TEST_RIG=1`, which is allowlisted because
+the off-screen desktop shell reads it outside `cfg(test)`. Live virtual-machine
+tests name their container explicitly (`GB_CLAUDE_LIVE_VM`,
+`GB_CODEX_LIVE_VM`, `GB_DUPLEX_LIVE_VM`) and only exist in `*_live_tests.rs`.
+
 ---
 
 ## Project Structure

@@ -18,6 +18,7 @@ async-trait = { workspace = true }
 uuid = { workspace = true, features = ["v4", "serde"], default-features = true }
 toml = { workspace = true }
 botevents = { workspace = true }
+botlib = { workspace = true }
 botvibe = { workspace = true, optional = true }
 diesel = { workspace = true, features = ["postgres", "r2d2"], optional = true }
 

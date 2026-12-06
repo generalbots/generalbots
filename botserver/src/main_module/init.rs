@@ -264,9 +264,9 @@ pub async fn init_database(
 
             #[cfg(feature = "sampledata")]
             {
-                // PRODUCTION GUARD: demo data never runs in prod unless
-                // explicitly enabled with GB_ALLOW_SAMPLEDATA=1.
-                if std::env::var("GB_ALLOW_SAMPLEDATA").is_ok() {
+                // PRODUCTION GUARD: demo data is a debug-build switch only
+                // (`GB_ALLOW_SAMPLEDATA=1`); a release build never reads it.
+                if botlib::dev_env_present!("GB_ALLOW_SAMPLEDATA") {
                     botsampledata::seed_all(&pool);
                 } else {
                     info!("botsampledata: DB demo seeding skipped (GB_ALLOW_SAMPLEDATA not set)");
@@ -309,7 +309,7 @@ pub async fn init_database(
                     // products never pollute a real tenant.
                     #[cfg(feature = "sampledata")]
                     {
-                        if std::env::var("GB_ALLOW_SAMPLEDATA").is_ok() {
+                        if botlib::dev_env_present!("GB_ALLOW_SAMPLEDATA") {
                             botproducts::seed::seed_default_products(
                                 &mut conn,
                                 botsampledata::sample::SAMPLE_BRANCH_ID,

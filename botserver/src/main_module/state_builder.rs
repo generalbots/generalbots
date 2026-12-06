@@ -80,13 +80,12 @@ pub async fn create_app_state(
         info!("Directory service is switched off; signing in with the local administrator only");
         (None, super::directory_setup::default_zitadel_config())
     } else {
-        // GBO_SKIP_DIRECTORY_WAIT: when set, the server does not wait for the
-        // identity provider to appear. Desktop/single-user installs that sign
-        // in through admin-credentials.json do not need it, and the 180 s poll
-        // loop delays cold start for no benefit.
-        let skip_directory_wait = std::env::var("GBO_SKIP_DIRECTORY_WAIT")
-            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
-            .unwrap_or(false);
+        // GBO_SKIP_DIRECTORY_WAIT: a debug-only switch. When set, the server
+        // does not wait for the identity provider to appear. Desktop/single-user
+        // installs that sign in through admin-credentials.json do not need it,
+        // and the 180 s poll loop delays cold start for no benefit. A release
+        // build never reads it (#3244).
+        let skip_directory_wait = botlib::dev_env_truthy!("GBO_SKIP_DIRECTORY_WAIT");
         let max_attempts: u32 = if skip_directory_wait { 2 } else { 360 };
 
         // The identity provider writes conf/system/directory_config.json as its
@@ -117,10 +116,8 @@ pub async fn create_app_state(
 
     #[cfg(feature = "directory")]
     {
-        let skip_local_directory = cfg!(windows)
-            && std::env::var("GBO_SKIP_LOCAL_DIRECTORY")
-                .map(|value| value == "1" || value.eq_ignore_ascii_case("true"))
-                .unwrap_or(false);
+        let skip_local_directory =
+            cfg!(windows) && botlib::dev_env_truthy!("GBO_SKIP_LOCAL_DIRECTORY");
         if skip_local_directory {
             info!("Skipping local directory bootstrap for this Windows development run");
         } else if !directory_off {

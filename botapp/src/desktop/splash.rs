@@ -336,10 +336,11 @@ pub fn watch_boot_ready(app: &tauri::AppHandle) {
 }
 
 /// Parses `GB_SPLASH_PREVIEW`: a number of seconds, or absent/empty.
+///
+/// A development-only preview: a release build never reads it (#3244).
 pub fn splash_preview_seconds() -> Option<u64> {
-    std::env::var("GB_SPLASH_PREVIEW")
-        .ok()
-        .and_then(|v| v.trim().parse::<u64>().ok())
+    botlib::dev_env_value!("GB_SPLASH_PREVIEW")
+        .and_then(|v| v.parse::<u64>().ok())
         .filter(|s| *s > 0)
 }
 

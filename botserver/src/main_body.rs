@@ -239,10 +239,10 @@ pub(super) async fn main() -> std::io::Result<()> {
 
     // Seed the fiscal Drive objects (invoice folder + cash-flow spreadsheets,
     // issues #722/#723/#724) once the drive client is available.
-    // PRODUCTION GUARD: demo seeding is opt-in ONLY via GB_ALLOW_SAMPLEDATA=1.
-    // Never enable it in prod — it pollutes customer branches with demo data.
+    // PRODUCTION GUARD: demo seeding is a debug-build switch only
+    // (`GB_ALLOW_SAMPLEDATA=1`); a release build never reads it (#3244).
     #[cfg(feature = "sampledata")]
-    if std::env::var("GB_ALLOW_SAMPLEDATA").is_ok() {
+    if botlib::dev_env_present!("GB_ALLOW_SAMPLEDATA") {
         if let Some(drive) = app_state.drive.clone() {
             let seed_pool = app_state.conn.clone();
             tokio::spawn(async move {

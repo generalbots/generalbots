@@ -2358,6 +2358,7 @@ version = "7.1.2"
 dependencies = [
  "async-trait",
  "botevents",
+ "botlib",
  "botvibe",
  "chrono",
  "diesel",
