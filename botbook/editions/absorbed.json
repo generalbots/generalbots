@@ -1,0 +1,841 @@
+{
+  "book": "botbook/editions/absorbed.json",
+  "purpose": "Every published narrative chapter of botbook/src has exactly one owner page in exactly one edition (#3275).",
+  "generated_pages": "the 196 pages under */generated/ and 12-ecosystem-reference/schema/ are Reference material, not narrative",
+  "editions": [
+    "lite",
+    "standard",
+    "ops",
+    "dev"
+  ],
+  "owners": {
+    "dev/00-start-here/why-this-book-exists": [
+      "02-architecture-packages/philosophy.md"
+    ],
+    "dev/01-the-machine/architecture-overview": [
+      "02-architecture-packages/README.md",
+      "02-architecture-packages/architecture.md",
+      "12-ecosystem-reference/architecture.md"
+    ],
+    "dev/01-the-machine/modules-and-services": [
+      "02-architecture-packages/crates.md",
+      "02-architecture-packages/services.md"
+    ],
+    "dev/01-the-machine/network-contract": [
+      "02-architecture-packages/network-contract.md",
+      "13-ai-os/peer-network.md"
+    ],
+    "dev/01-the-machine/runtime-and-product-profiles": [
+      "01-getting-started/sessions.md",
+      "02-architecture-packages/gbot.md"
+    ],
+    "dev/02-build-run-scale/building-from-source": [
+      "02-architecture-packages/building.md",
+      "02-architecture-packages/dependencies.md",
+      "08-rest-api-tools/opensource-components.md"
+    ],
+    "dev/02-build-run-scale/cargo-tools": [
+      "02-architecture-packages/cargo-tools.md"
+    ],
+    "dev/02-build-run-scale/containers": [
+      "02-architecture-packages/containers.md",
+      "02-architecture-packages/docker-deployment.md",
+      "02-architecture-packages/kubernetes-deployment.md"
+    ],
+    "dev/02-build-run-scale/scaling-and-infrastructure": [
+      "02-architecture-packages/infrastructure.md",
+      "02-architecture-packages/scaling.md",
+      "11-hardware-scaling/sharding.md"
+    ],
+    "dev/03-core-engine/browser-computer-use": [
+      "07-user-interface/apps/browser.md"
+    ],
+    "dev/03-core-engine/core-engine": [
+      "02-architecture-packages/autonomous-tasks.md",
+      "03-knowledge-ai/multi-agent-design.md",
+      "03-knowledge-ai/multi-agent-orchestration.md",
+      "05-multi-agent/README.md",
+      "05-multi-agent/agent-workspaces.md",
+      "05-multi-agent/examples.md",
+      "05-multi-agent/workflow.md"
+    ],
+    "dev/03-core-engine/memory-consent-secrets": [
+      "03-knowledge-ai/memory-management.md",
+      "07-user-interface/apps/memory.md",
+      "13-ai-os/consent-system.md",
+      "13-ai-os/memory-os-internals.md"
+    ],
+    "dev/04-assistant-ai/basic-runtime": [
+      "02-architecture-packages/custom-keywords.md",
+      "02-architecture-packages/gbdialog.md",
+      "04-basic-scripting/README.md",
+      "04-basic-scripting/api-possibilities.md",
+      "04-basic-scripting/basic-vs-automation-tools.md",
+      "04-basic-scripting/basics.md",
+      "04-basic-scripting/examples-consolidated.md",
+      "04-basic-scripting/execution-modes.md",
+      "04-basic-scripting/script-execution-flow.md",
+      "04-basic-scripting/template-variables.md",
+      "04-basic-scripting/universal-messaging.md",
+      "07-user-interface/how-to/write-first-dialog.md"
+    ],
+    "dev/04-assistant-ai/bot-pipeline": [
+      "04-basic-scripting/prompt-blocks.md"
+    ],
+    "dev/04-assistant-ai/rag-kb-memory": [
+      "02-architecture-packages/gbkb.md",
+      "03-knowledge-ai/episodic-memory.md"
+    ],
+    "dev/04-assistant-ai/tools-mcp-models": [
+      "02-architecture-packages/template-api-client.md",
+      "02-architecture-packages/template-llm-server.md",
+      "02-architecture-packages/template-llm-tools.md",
+      "03-knowledge-ai/ai-llm.md",
+      "04-basic-scripting/tools-data-sync.md",
+      "08-rest-api-tools/llm-rest-server.md",
+      "12-ecosystem-reference/openai-frontier.md",
+      "13-ai-os/skills-catalog.md"
+    ],
+    "dev/05-data/cache-search-schema": [
+      "06-channels/timeseries.md"
+    ],
+    "dev/05-data/drive-and-drive-compiler": [
+      "02-architecture-packages/gbai.md",
+      "02-architecture-packages/gbdrive.md",
+      "02-architecture-packages/templates.md",
+      "03-knowledge-ai/drive-monitor.md"
+    ],
+    "dev/06-apps-ui/app-catalog-deep-links": [
+      "02-architecture-packages/dynamic-plugin-manifest.md",
+      "07-user-interface/agentic-ui-orchestration.md",
+      "07-user-interface/apps/desktop.md"
+    ],
+    "dev/06-apps-ui/app-commands-installs": [
+      "07-user-interface/app-action-model.md",
+      "07-user-interface/apps/vibe-db.md",
+      "07-user-interface/apps/vibe-deploy.md",
+      "07-user-interface/apps/vibe-graph.md",
+      "07-user-interface/apps/vibe-members.md",
+      "07-user-interface/apps/vibe-metering.md",
+      "07-user-interface/apps/vibe-metrics.md",
+      "07-user-interface/apps/vibe.md"
+    ],
+    "dev/06-apps-ui/integration-catalog-office": [
+      "07-user-interface/apps/designer.md"
+    ],
+    "dev/06-apps-ui/ui-server-suite-shell": [
+      "02-architecture-packages/gbtheme.md",
+      "07-user-interface/css.md",
+      "07-user-interface/dev-chat.md",
+      "07-user-interface/htmx-architecture.md",
+      "07-user-interface/i18n/README.md",
+      "07-user-interface/i18n/client.md",
+      "07-user-interface/i18n/server.md",
+      "07-user-interface/single-gbui.md",
+      "07-user-interface/structure.md",
+      "07-user-interface/ui-structure.md",
+      "13-ai-os/settings-architecture.md"
+    ],
+    "dev/07-channels/channel-model": [
+      "06-channels/README.md",
+      "06-channels/channels.md",
+      "06-channels/signature-matrix.md"
+    ],
+    "dev/08-apis/api-catalog-endpoints": [
+      "06-channels/connectors/developer-2.md",
+      "06-channels/connectors/developer.md",
+      "06-channels/connectors/featured.md",
+      "06-channels/connectors/finance.md",
+      "06-channels/connectors/index.md",
+      "06-channels/connectors/lifestyle.md",
+      "06-channels/connectors/llm-2.md",
+      "06-channels/connectors/llm.md",
+      "06-channels/connectors/productivity-2.md",
+      "06-channels/connectors/productivity.md",
+      "06-channels/connectors/small_business.md",
+      "06-channels/connectors/social_messaging.md",
+      "06-channels/connectors/startups-2.md",
+      "06-channels/connectors/startups.md"
+    ],
+    "dev/08-apis/basic-api-codegen": [
+      "08-rest-api-tools/compilation.md",
+      "08-rest-api-tools/mcp-format.md",
+      "08-rest-api-tools/openai-format.md",
+      "08-rest-api-tools/param-declaration.md",
+      "08-rest-api-tools/tool-definition.md"
+    ],
+    "dev/08-apis/rest-api": [
+      "05-multi-agent/api-reference.md",
+      "08-rest-api-tools/README.md",
+      "08-rest-api-tools/document-processing.md",
+      "08-rest-api-tools/examples.md",
+      "08-rest-api-tools/external-apis.md",
+      "08-rest-api-tools/get-integration.md",
+      "08-rest-api-tools/ml-api.md",
+      "08-rest-api-tools/notifications-api.md"
+    ],
+    "dev/08-apis/websocket-api": [
+      "07-user-interface/ws-protocol.md"
+    ],
+    "dev/09-security/authentication-authorization": [
+      "09-security/api-endpoints.md",
+      "09-security/bot-auth.md",
+      "09-security/endpoint-checklist.md",
+      "09-security/user-system-context.md"
+    ],
+    "dev/09-security/rbac-secrets": [
+      "09-security/kb-permissions.md",
+      "09-security/rbac-design.md",
+      "09-security/role-based-tools.md"
+    ],
+    "dev/09-security/security-architecture": [
+      "09-security/enterprise-agent-governance.md",
+      "09-security/input-guardrails.md",
+      "09-security/protection-tools.md"
+    ],
+    "dev/10-testing-observability/ci-quality": [
+      "12-ecosystem-reference/ci-cd.md",
+      "12-ecosystem-reference/github-actions.md",
+      "12-ecosystem-reference/validation.md"
+    ],
+    "dev/10-testing-observability/logging-metrics-slo": [
+      "02-architecture-packages/observability.md"
+    ],
+    "dev/10-testing-observability/test-strategy": [
+      "02-architecture-packages/testing-safety.md",
+      "12-ecosystem-reference/testing.md"
+    ],
+    "dev/10-testing-observability/unit-integration-uat": [
+      "12-ecosystem-reference/e2e-testing.md",
+      "12-ecosystem-reference/unit-coverage.md"
+    ],
+    "dev/11-extending/coding-standards": [
+      "12-ecosystem-reference/standards.md"
+    ],
+    "dev/11-extending/development-setup": [
+      "12-ecosystem-reference/dev-tools/terminal.md",
+      "12-ecosystem-reference/ide-extensions.md",
+      "12-ecosystem-reference/setup.md"
+    ],
+    "dev/11-extending/new-app-or-api": [
+      "02-architecture-packages/example-gbapp.md",
+      "05-multi-agent/app-generation.md"
+    ],
+    "dev/12-reference/basic": [
+      "04-basic-scripting/keyword-add-bot.md",
+      "04-basic-scripting/keyword-add-member.md",
+      "04-basic-scripting/keyword-add-suggestion.md",
+      "04-basic-scripting/keyword-aggregate.md",
+      "04-basic-scripting/keyword-book.md",
+      "04-basic-scripting/keyword-bot-reflection.md",
+      "04-basic-scripting/keyword-card.md",
+      "04-basic-scripting/keyword-clear-kb.md",
+      "04-basic-scripting/keyword-clear-tools.md",
+      "04-basic-scripting/keyword-compress.md",
+      "04-basic-scripting/keyword-copy.md",
+      "04-basic-scripting/keyword-create-draft.md",
+      "04-basic-scripting/keyword-create-site.md",
+      "04-basic-scripting/keyword-create-task.md",
+      "04-basic-scripting/keyword-delegate-to-bot.md",
+      "04-basic-scripting/keyword-delete-file.md",
+      "04-basic-scripting/keyword-delete-http.md",
+      "04-basic-scripting/keyword-delete.md",
+      "04-basic-scripting/keyword-download.md",
+      "04-basic-scripting/keyword-exit-for.md",
+      "04-basic-scripting/keyword-extract.md",
+      "04-basic-scripting/keyword-face-api.md",
+      "04-basic-scripting/keyword-fill.md",
+      "04-basic-scripting/keyword-filter.md",
+      "04-basic-scripting/keyword-find.md",
+      "04-basic-scripting/keyword-first.md",
+      "04-basic-scripting/keyword-for-each.md",
+      "04-basic-scripting/keyword-format.md",
+      "04-basic-scripting/keyword-generate-pdf.md",
+      "04-basic-scripting/keyword-get-bot-memory.md",
+      "04-basic-scripting/keyword-get-user-memory.md",
+      "04-basic-scripting/keyword-get.md",
+      "04-basic-scripting/keyword-goto.md",
+      "04-basic-scripting/keyword-graphql.md",
+      "04-basic-scripting/keyword-group-by.md",
+      "04-basic-scripting/keyword-hear.md",
+      "04-basic-scripting/keyword-insert.md",
+      "04-basic-scripting/keyword-instr.md",
+      "04-basic-scripting/keyword-is-numeric.md",
+      "04-basic-scripting/keyword-join.md",
+      "04-basic-scripting/keyword-kb-collection-stats.md",
+      "04-basic-scripting/keyword-kb-documents-added-since.md",
+      "04-basic-scripting/keyword-kb-documents-count.md",
+      "04-basic-scripting/keyword-kb-list-collections.md",
+      "04-basic-scripting/keyword-kb-statistics.md",
+      "04-basic-scripting/keyword-kb-storage-size.md",
+      "04-basic-scripting/keyword-last.md",
+      "04-basic-scripting/keyword-list.md",
+      "04-basic-scripting/keyword-map.md",
+      "04-basic-scripting/keyword-merge-pdf.md",
+      "04-basic-scripting/keyword-merge.md",
+      "04-basic-scripting/keyword-model-route.md",
+      "04-basic-scripting/keyword-move.md",
+      "04-basic-scripting/keyword-on-change.md",
+      "04-basic-scripting/keyword-on-email.md",
+      "04-basic-scripting/keyword-on-error.md",
+      "04-basic-scripting/keyword-on-update-of.md",
+      "04-basic-scripting/keyword-on.md",
+      "04-basic-scripting/keyword-patch.md",
+      "04-basic-scripting/keyword-pivot.md",
+      "04-basic-scripting/keyword-play.md",
+      "04-basic-scripting/keyword-post-to.md",
+      "04-basic-scripting/keyword-post.md",
+      "04-basic-scripting/keyword-print.md",
+      "04-basic-scripting/keyword-put.md",
+      "04-basic-scripting/keyword-qrcode.md",
+      "04-basic-scripting/keyword-read.md",
+      "04-basic-scripting/keyword-reference-complete.md",
+      "04-basic-scripting/keyword-remember.md",
+      "04-basic-scripting/keyword-run-code.md",
+      "04-basic-scripting/keyword-save.md",
+      "04-basic-scripting/keyword-send-mail.md",
+      "04-basic-scripting/keyword-send-template.md",
+      "04-basic-scripting/keyword-set-bot-memory.md",
+      "04-basic-scripting/keyword-set-context.md",
+      "04-basic-scripting/keyword-set-header.md",
+      "04-basic-scripting/keyword-set-schedule.md",
+      "04-basic-scripting/keyword-set-user-memory.md",
+      "04-basic-scripting/keyword-set-user.md",
+      "04-basic-scripting/keyword-set.md",
+      "04-basic-scripting/keyword-sms.md",
+      "04-basic-scripting/keyword-soap.md",
+      "04-basic-scripting/keyword-start-meet.md",
+      "04-basic-scripting/keyword-switch.md",
+      "04-basic-scripting/keyword-synchronize.md",
+      "04-basic-scripting/keyword-table.md",
+      "04-basic-scripting/keyword-talk.md",
+      "04-basic-scripting/keyword-think-kb.md",
+      "04-basic-scripting/keyword-update.md",
+      "04-basic-scripting/keyword-upload.md",
+      "04-basic-scripting/keyword-use-account.md",
+      "04-basic-scripting/keyword-use-kb.md",
+      "04-basic-scripting/keyword-use-mcp.md",
+      "04-basic-scripting/keyword-use-model.md",
+      "04-basic-scripting/keyword-use-tool.md",
+      "04-basic-scripting/keyword-use-website.md",
+      "04-basic-scripting/keyword-wait.md",
+      "04-basic-scripting/keyword-weather.md",
+      "04-basic-scripting/keyword-webhook.md",
+      "04-basic-scripting/keyword-write.md",
+      "04-basic-scripting/keywords-data.md",
+      "04-basic-scripting/keywords-file.md",
+      "04-basic-scripting/keywords-gpio.md",
+      "04-basic-scripting/keywords-http.md",
+      "04-basic-scripting/keywords-kb-statistics.md",
+      "04-basic-scripting/keywords-lead-scoring.md",
+      "04-basic-scripting/keywords-media.md",
+      "04-basic-scripting/keywords-multi-agent.md",
+      "04-basic-scripting/keywords-social-media.md",
+      "04-basic-scripting/keywords.md"
+    ],
+    "dev/12-reference/rest-api": [
+      "08-rest-api-tools/ai-api.md",
+      "08-rest-api-tools/analytics-api.md",
+      "08-rest-api-tools/attendance-api.md",
+      "08-rest-api-tools/attendant-api.md",
+      "08-rest-api-tools/billing-api.md",
+      "08-rest-api-tools/calendar-api.md",
+      "08-rest-api-tools/calls-api.md",
+      "08-rest-api-tools/collab-api.md",
+      "08-rest-api-tools/compliance-api.md",
+      "08-rest-api-tools/conversations-api.md",
+      "08-rest-api-tools/crm-api.md",
+      "08-rest-api-tools/dashboards-api.md",
+      "08-rest-api-tools/database-admin-api.md",
+      "08-rest-api-tools/designer-api.md",
+      "08-rest-api-tools/dns-api.md",
+      "08-rest-api-tools/docs-api.md",
+      "08-rest-api-tools/editor-api.md",
+      "08-rest-api-tools/email-api.md",
+      "08-rest-api-tools/files-api.md",
+      "08-rest-api-tools/git-api.md",
+      "08-rest-api-tools/groups-api.md",
+      "08-rest-api-tools/i18n-api.md",
+      "08-rest-api-tools/legal-api.md",
+      "08-rest-api-tools/meet-api.md",
+      "08-rest-api-tools/monitoring-api.md",
+      "08-rest-api-tools/oauth-api.md",
+      "08-rest-api-tools/organizations-api.md",
+      "08-rest-api-tools/paper-api.md",
+      "08-rest-api-tools/people-api.md",
+      "08-rest-api-tools/products-api.md",
+      "08-rest-api-tools/reports-api.md",
+      "08-rest-api-tools/research-api.md",
+      "08-rest-api-tools/scim-api.md",
+      "08-rest-api-tools/sheets-api.md",
+      "08-rest-api-tools/slides-api.md",
+      "08-rest-api-tools/sources-api.md",
+      "08-rest-api-tools/system-api.md",
+      "08-rest-api-tools/tasks-api.md",
+      "08-rest-api-tools/terminal-api.md",
+      "08-rest-api-tools/tickets-api.md",
+      "08-rest-api-tools/users-api.md",
+      "08-rest-api-tools/video-api.md",
+      "08-rest-api-tools/whatsapp-api.md",
+      "08-rest-api-tools/whiteboard-api.md",
+      "08-rest-api-tools/workspaces-api.md"
+    ],
+    "dev/12-reference/schema-catalog-cli": [
+      "12-ecosystem-reference/relationships.md",
+      "12-ecosystem-reference/schema.md",
+      "12-ecosystem-reference/tables.md"
+    ],
+    "dev/appendices/contributor-community": [
+      "12-ecosystem-reference/README.md",
+      "12-ecosystem-reference/code-of-conduct-pt-br.md",
+      "12-ecosystem-reference/code-of-conduct.md",
+      "12-ecosystem-reference/community.md",
+      "12-ecosystem-reference/contributing-guidelines.md",
+      "12-ecosystem-reference/documentation.md",
+      "12-ecosystem-reference/pull-requests.md",
+      "12-ecosystem-reference/resources.md"
+    ],
+    "dev/appendices/troubleshooting-ai-os": [
+      "13-ai-os/README.md"
+    ],
+    "lite/00-start-here/first-ten-minutes": [
+      "01-getting-started/quick-start.md"
+    ],
+    "lite/00-start-here/what-you-need": [
+      "11-hardware-scaling/buying-guide.md"
+    ],
+    "lite/01-talk/start-conversation": [
+      "01-getting-started/first-conversation.md"
+    ],
+    "ops/00-start-here/system-in-one-page": [
+      "10-configuration-deployment/README.md",
+      "12-ecosystem-reference/component-reference.md"
+    ],
+    "ops/01-install/choose-install-path": [
+      "01-getting-started/installation.md"
+    ],
+    "ops/01-install/desktop-local": [
+      "11-hardware-scaling/desktop-hardware.md",
+      "11-hardware-scaling/mobile.md"
+    ],
+    "ops/02-more-installs/incus-gateway": [
+      "12-ecosystem-reference/incus-migration.md"
+    ],
+    "ops/02-more-installs/os-image": [
+      "13-ai-os/appliance.md"
+    ],
+    "ops/03-first-day/first-boot": [
+      "09-security/initial-setup.md"
+    ],
+    "ops/03-first-day/first-run-wizard": [
+      "07-user-interface/first-run-wizard.md"
+    ],
+    "ops/03-first-day/tls-domains": [
+      "01-getting-started/local-domains.md",
+      "06-channels/hosting-dns.md",
+      "10-configuration-deployment/domains-and-subdomains.md"
+    ],
+    "ops/04-configure/environment-variables": [
+      "10-configuration-deployment/parameters.md"
+    ],
+    "ops/04-configure/product-profiles": [
+      "10-configuration-deployment/config-csv.md"
+    ],
+    "ops/04-configure/secrets": [
+      "10-configuration-deployment/secrets-management.md"
+    ],
+    "ops/05-services/database": [
+      "11-hardware-scaling/database-optimization.md",
+      "12-ecosystem-reference/dev-tools/database.md"
+    ],
+    "ops/05-services/mail-channels": [
+      "10-configuration-deployment/sms-providers.md"
+    ],
+    "ops/05-services/object-storage": [
+      "10-configuration-deployment/drive.md",
+      "10-configuration-deployment/otterio.md"
+    ],
+    "ops/06-run/background-services": [
+      "06-channels/console.md",
+      "07-user-interface/console-mode.md"
+    ],
+    "ops/06-run/drive-channel-delivery": [
+      "10-configuration-deployment/sources-sync-strategy.md"
+    ],
+    "ops/06-run/health-checks": [
+      "07-user-interface/how-to/monitor-sessions.md"
+    ],
+    "ops/06-run/logs-metrics": [
+      "07-user-interface/apps/monitoring.md"
+    ],
+    "ops/07-people/rbac": [
+      "09-security/permissions-reference.md",
+      "09-security/rbac-configuration.md",
+      "09-security/rbac-overview.md"
+    ],
+    "ops/07-people/tenants-organizations": [
+      "06-channels/directory.md",
+      "09-security/multi-tenant-isolation.md",
+      "09-security/organizations.md"
+    ],
+    "ops/07-people/users-roles": [
+      "07-user-interface/admin-user-views.md",
+      "10-configuration-deployment/integrations-oauth-admin.md"
+    ],
+    "ops/08-data/backup-restore": [
+      "08-rest-api-tools/backup-api.md",
+      "12-ecosystem-reference/backup-recovery.md"
+    ],
+    "ops/08-data/migrations": [
+      "12-ecosystem-reference/kb-migration.md"
+    ],
+    "ops/09-security/auth-authz": [
+      "08-rest-api-tools/user-security.md",
+      "09-security/password-security.md",
+      "09-security/user-auth.md"
+    ],
+    "ops/09-security/browser-upload": [
+      "09-security/browser-policy.md"
+    ],
+    "ops/09-security/compliance-audit": [
+      "09-security/compliance-requirements.md",
+      "09-security/production-pentest-results.md",
+      "09-security/soc2-compliance.md",
+      "12-ecosystem-reference/security-auditing.md"
+    ],
+    "ops/09-security/security-model": [
+      "09-security/README.md",
+      "09-security/production-verification.md",
+      "09-security/security-checklist.md",
+      "09-security/security-policy-admin.md",
+      "09-security/security-policy-users.md"
+    ],
+    "ops/10-ai/consent-memory": [
+      "07-user-interface/consent-prompts.md"
+    ],
+    "ops/10-ai/model-providers": [
+      "06-channels/llm-providers.md",
+      "10-configuration-deployment/llm-config.md",
+      "10-configuration-deployment/multimodal.md",
+      "11-hardware-scaling/local-llm.md"
+    ],
+    "ops/10-ai/routing-fallbacks": [
+      "10-configuration-deployment/context-config.md",
+      "13-ai-os/model-routing.md"
+    ],
+    "ops/11-upgrade/release-process": [
+      "09-security/advisory-feeds-osv-nvd.md",
+      "09-security/advisory-subscriptions.md",
+      "09-security/cve-issuance-strategy.md",
+      "09-security/forum-advisory-boundary.md",
+      "09-security/immutable-bulletin-mirrors.md",
+      "09-security/offline-advisory-bundle.md",
+      "09-security/signed-releases-provenance.md",
+      "12-ecosystem-reference/updating-components.md"
+    ],
+    "ops/11-upgrade/staged-rollout": [
+      "10-configuration-deployment/production-readiness.md"
+    ],
+    "ops/12-troubleshoot/service-will-not-start": [
+      "12-ecosystem-reference/troubleshooting.md"
+    ],
+    "ops/13-reference/commands": [
+      "12-ecosystem-reference/cli-reference.md"
+    ],
+    "ops/13-reference/environment-variables": [
+      "10-configuration-deployment/environment-variables.md"
+    ],
+    "ops/13-reference/hardware-scale": [
+      "06-channels/nvidia.md",
+      "08-rest-api-tools/nvidia-gpu-setup.md",
+      "10-configuration-deployment/system-limits.md",
+      "11-hardware-scaling/README.md",
+      "11-hardware-scaling/hardware.md"
+    ],
+    "ops/appendices/runbooks": [
+      "09-security/incident-response.md",
+      "10-configuration-deployment/operations/README.md",
+      "10-configuration-deployment/operations/runbook-deploy-rollback.md",
+      "10-configuration-deployment/operations/runbook-disable-tenant.md",
+      "10-configuration-deployment/operations/runbook-disk-and-queue.md",
+      "10-configuration-deployment/operations/runbook-llm-outage.md",
+      "10-configuration-deployment/operations/runbook-restore-backup.md",
+      "10-configuration-deployment/operations/runbook-rotate-secrets.md"
+    ],
+    "ops/appendices/slo-oncall": [
+      "11-hardware-scaling/slo.md"
+    ],
+    "standard/00-welcome/choose-starting-point": [
+      "07-user-interface/how-to/README.md",
+      "07-user-interface/how-to/create-first-bot.md"
+    ],
+    "standard/00-welcome/two-minute-model": [
+      "01-getting-started/overview.md",
+      "12-ecosystem-reference/common-concepts.md"
+    ],
+    "standard/00-welcome/what-general-bots-is": [
+      "01-getting-started/README.md",
+      "03-knowledge-ai/editions.md",
+      "03-knowledge-ai/platform-comparison.md",
+      "12-ecosystem-reference/overview.md"
+    ],
+    "standard/00-welcome/what-you-can-do": [
+      "03-knowledge-ai/core-features.md"
+    ],
+    "standard/01-navigation/open-suite": [
+      "07-user-interface/README.md",
+      "07-user-interface/apps/suite.md",
+      "07-user-interface/mobile.md"
+    ],
+    "standard/01-navigation/sidebar-launcher-search": [
+      "07-user-interface/suite-manual.md",
+      "13-ai-os/workspace-tabs.md"
+    ],
+    "standard/02-talk/assistant": [
+      "03-knowledge-ai/attendant-llm-assist.md",
+      "07-user-interface/apps/attendant.md",
+      "13-ai-os/agent-mode.md"
+    ],
+    "standard/02-talk/chat": [
+      "07-user-interface/apps/chat.md",
+      "07-user-interface/conversation-workspace.md"
+    ],
+    "standard/02-talk/conversations-history": [
+      "03-knowledge-ai/conversation.md"
+    ],
+    "standard/03-write/docs-editor-notes": [
+      "07-user-interface/apps/docs.md",
+      "07-user-interface/apps/notes.md",
+      "12-ecosystem-reference/dev-tools/editor.md",
+      "14-office/editors.md"
+    ],
+    "standard/03-write/drive": [
+      "07-user-interface/apps/drive.md"
+    ],
+    "standard/03-write/office-files-pdfs": [
+      "02-architecture-packages/template-office.md",
+      "07-user-interface/apps/office-fidelity.md",
+      "07-user-interface/apps/slides.md",
+      "14-office/README.md",
+      "14-office/from-chat.md"
+    ],
+    "standard/03-write/paper": [
+      "03-knowledge-ai/whiteboard.md",
+      "07-user-interface/apps/canvas.md",
+      "07-user-interface/apps/paper.md"
+    ],
+    "standard/04-data/analytics-research": [
+      "07-user-interface/apps/analytics.md",
+      "07-user-interface/apps/research.md",
+      "07-user-interface/apps/sources.md"
+    ],
+    "standard/04-data/database-dashboards": [
+      "07-user-interface/apps/dashboards.md"
+    ],
+    "standard/04-data/sheet": [
+      "03-knowledge-ai/ai-sheet-cache.md",
+      "07-user-interface/apps/sheet-parity-plan.md",
+      "07-user-interface/apps/sheet.md"
+    ],
+    "standard/05-plan/calendar": [
+      "07-user-interface/apps/calendar.md",
+      "07-user-interface/apps/meet.md",
+      "07-user-interface/apps/minutes.md"
+    ],
+    "standard/05-plan/goals-projects": [
+      "03-knowledge-ai/project-app.md",
+      "03-knowledge-ai/projects.md",
+      "05-multi-agent/data-model.md",
+      "07-user-interface/apps/goals.md",
+      "07-user-interface/apps/project.md",
+      "13-ai-os/goal-runs.md"
+    ],
+    "standard/05-plan/tasks-plan": [
+      "07-user-interface/apps/plan.md",
+      "07-user-interface/apps/tasks.md"
+    ],
+    "standard/05-plan/tickets-handoff": [
+      "07-user-interface/apps/handoff.md",
+      "07-user-interface/apps/tickets.md"
+    ],
+    "standard/06-business/billing-products": [
+      "07-user-interface/apps/billing.md",
+      "07-user-interface/apps/products.md",
+      "07-user-interface/apps/store.md",
+      "12-ecosystem-reference/billing.md"
+    ],
+    "standard/06-business/compliance-hr-kyc": [
+      "06-channels/attendance-queue.md",
+      "07-user-interface/apps/banking.md",
+      "07-user-interface/apps/compliance.md",
+      "07-user-interface/apps/fraud.md",
+      "07-user-interface/apps/hr.md",
+      "07-user-interface/apps/kyc.md",
+      "07-user-interface/apps/pos.md",
+      "07-user-interface/apps/retail.md",
+      "07-user-interface/apps/tax.md",
+      "07-user-interface/apps/timeclock.md"
+    ],
+    "standard/06-business/marketing-social": [
+      "07-user-interface/apps/campaigns.md",
+      "07-user-interface/apps/social.md"
+    ],
+    "standard/06-business/people-crm": [
+      "07-user-interface/apps/crm.md",
+      "07-user-interface/apps/people.md",
+      "07-user-interface/apps/sales.md"
+    ],
+    "standard/07-mail/connected-accounts-oauth": [
+      "07-user-interface/apps/auth.md"
+    ],
+    "standard/07-mail/integrations": [
+      "07-user-interface/apps/integrations.md"
+    ],
+    "standard/07-mail/mail": [
+      "03-knowledge-ai/email.md",
+      "03-knowledge-ai/intelligent-email-triaging.md",
+      "07-user-interface/apps/mail.md"
+    ],
+    "standard/07-mail/o365": [
+      "03-knowledge-ai/m365-comparison.md",
+      "07-user-interface/apps/o365.md",
+      "12-ecosystem-reference/google-workspace.md",
+      "12-ecosystem-reference/microsoft-365.md"
+    ],
+    "standard/08-knowledge/knowledge-base": [
+      "03-knowledge-ai/README.md",
+      "03-knowledge-ai/kb-and-tools.md",
+      "03-knowledge-ai/knowledge-base.md",
+      "07-user-interface/apps/learn.md"
+    ],
+    "standard/08-knowledge/retrieval-rag": [
+      "03-knowledge-ai/hybrid-search.md"
+    ],
+    "standard/08-knowledge/semantic-cache-vectors": [
+      "03-knowledge-ai/caching.md",
+      "03-knowledge-ai/vector-collections.md"
+    ],
+    "standard/08-knowledge/sources-indexing": [
+      "03-knowledge-ai/indexing.md",
+      "07-user-interface/how-to/add-kb-documents.md"
+    ],
+    "standard/09-automate/automations": [
+      "03-knowledge-ai/automation.md",
+      "07-user-interface/apps/automations.md",
+      "12-ecosystem-reference/automation.md",
+      "13-ai-os/automations.md"
+    ],
+    "standard/09-automate/connectors-webhooks": [
+      "06-channels/catalog.md",
+      "06-channels/weather.md",
+      "12-ecosystem-reference/botpress.md",
+      "12-ecosystem-reference/dialogflow.md",
+      "12-ecosystem-reference/intercom.md",
+      "12-ecosystem-reference/n8n.md",
+      "12-ecosystem-reference/notion.md",
+      "12-ecosystem-reference/openclaw.md",
+      "12-ecosystem-reference/perplexity.md",
+      "12-ecosystem-reference/zapier-make.md"
+    ],
+    "standard/09-automate/templates": [
+      "02-architecture-packages/template-analytics.md",
+      "02-architecture-packages/template-attendance-crm.md",
+      "02-architecture-packages/template-bi.md",
+      "02-architecture-packages/template-crawler.md",
+      "02-architecture-packages/template-crm-contacts.md",
+      "02-architecture-packages/template-crm.md",
+      "02-architecture-packages/template-embedded.md",
+      "02-architecture-packages/template-law.md",
+      "02-architecture-packages/template-marketing.md",
+      "02-architecture-packages/template-reminder.md",
+      "02-architecture-packages/template-samples.md",
+      "02-architecture-packages/template-template.md",
+      "04-basic-scripting/template-enrollment.md",
+      "04-basic-scripting/template-start.md",
+      "04-basic-scripting/template-summary.md",
+      "04-basic-scripting/templates.md",
+      "04-basic-scripting/templates/ai-search.md",
+      "04-basic-scripting/templates/analytics-dashboard.md",
+      "04-basic-scripting/templates/announcements.md",
+      "04-basic-scripting/templates/auth.md",
+      "04-basic-scripting/templates/backup.md",
+      "04-basic-scripting/templates/bank.md",
+      "04-basic-scripting/templates/broadcast.md",
+      "04-basic-scripting/templates/default.md",
+      "04-basic-scripting/templates/edu.md",
+      "04-basic-scripting/templates/employees.md",
+      "04-basic-scripting/templates/enrollment.md",
+      "04-basic-scripting/templates/erp.md",
+      "04-basic-scripting/templates/helpdesk.md",
+      "04-basic-scripting/templates/privacy.md",
+      "04-basic-scripting/templates/sales-pipeline.md",
+      "04-basic-scripting/templates/start.md",
+      "04-basic-scripting/templates/store.md",
+      "04-basic-scripting/templates/talk-to-data.md",
+      "04-basic-scripting/templates/whatsapp.md",
+      "07-user-interface/apps/templates-app.md",
+      "07-user-interface/apps/templates.md",
+      "13-ai-os/marketplace.md"
+    ],
+    "standard/10-channels/handoff-human": [
+      "03-knowledge-ai/transfer-to-human.md"
+    ],
+    "standard/10-channels/microsoft-teams": [
+      "06-channels/teams-channel.md"
+    ],
+    "standard/10-channels/telegram-instagram": [
+      "06-channels/telegram-channel.md"
+    ],
+    "standard/10-channels/whatsapp": [
+      "06-channels/whatsapp-channel.md",
+      "07-user-interface/how-to/connect-whatsapp.md"
+    ],
+    "standard/11-make-it-yours/admin-basics": [
+      "07-user-interface/apps/admin.md",
+      "07-user-interface/apps/settings.md"
+    ],
+    "standard/11-make-it-yours/language-accessibility": [
+      "09-security/office-a11y-conformance.md"
+    ],
+    "standard/13-reference/known-limits": [
+      "14-office/current-limitations.md"
+    ],
+    "standard/13-reference/what-is-new": [
+      "03-knowledge-ai/whats-new.md"
+    ],
+    "standard/appendices/app-support-matrix": [
+      "03-knowledge-ai/feature-map.md",
+      "07-user-interface/app-support-matrix.md",
+      "07-user-interface/apps/README.md",
+      "07-user-interface/apps/about.md",
+      "07-user-interface/apps/biometry.md",
+      "07-user-interface/apps/clock-widget.md",
+      "07-user-interface/apps/concierge.md",
+      "07-user-interface/apps/jukebox.md",
+      "07-user-interface/apps/lists.md",
+      "07-user-interface/apps/photos.md",
+      "07-user-interface/apps/player.md",
+      "07-user-interface/apps/recycle.md",
+      "07-user-interface/apps/suite-apps-status.md",
+      "07-user-interface/apps/timer.md",
+      "07-user-interface/apps/tools.md",
+      "07-user-interface/apps/vdi.md",
+      "07-user-interface/apps/video.md",
+      "07-user-interface/apps/vision.md",
+      "07-user-interface/apps/weather.md",
+      "07-user-interface/apps/workspace.md",
+      "12-ecosystem-reference/comparison-matrix.md"
+    ]
+  },
+  "book_scope": {
+    "ROADMAP.md": "a plan, not product documentation; plans live in GitHub issues",
+    "VERIFICATION-CHECKLIST.md": "release checklist, owned by the release process runbook",
+    "assets/roadmap-complete.md": "historical roadmap kept for URL stability",
+    "books.md": "the edition portal itself, shared by all four books",
+    "contact/README.md": "contact identity is owned by the product identity issue (#3274)",
+    "executive-vision.md": "front matter of the legacy book; every edition states the product vision in Part 0",
+    "features.md": "feature inventory; each edition states it in Part 0",
+    "glossary.md": "one glossary per edition; the legacy copy is the shared source",
+    "introduction.md": "front matter of the legacy book; each edition has its own introduction"
+  }
+}

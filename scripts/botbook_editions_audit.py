@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Audit the redistribution of the legacy BotBook chapters into the four editions (#3275).
+
+``botbook/editions/absorbed.json`` is the ledger: every published narrative
+chapter of the legacy book (``botbook/src``) belongs to exactly one owner page in
+exactly one edition, or is explicitly scoped to the book cover. This script
+checks that claim against the tree instead of trusting it:
+
+* every published narrative chapter is assigned — exactly once;
+* a chapter is never listed under two owner pages, nor under an edition and the
+  book cover at the same time;
+* every owner names an existing edition and a page in that edition's ``toc.json``;
+* no ledger row points at a page that is no longer published (stale row), and no
+  row claims one of the 196 generated Reference pages as narrative.
+
+The 196 generated pages (``*/generated/``, ``12-ecosystem-reference/schema/``)
+are Reference material, not narrative, and are not part of the ledger.
+
+Usage
+-----
+    python3 scripts/botbook_editions_audit.py           # report (exit 0)
+    python3 scripts/botbook_editions_audit.py --check   # exit 1 on a violation
+    python3 scripts/botbook_editions_audit.py --quiet   # exit code only
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "botbook" / "src"
+EDITIONS = ROOT / "botbook" / "editions"
+LEDGER = EDITIONS / "absorbed.json"
+SUMMARY = SRC / "SUMMARY.md"
+
+GENERATED_PREFIXES = (
+    "08-rest-api-tools/generated/",
+    "04-basic-scripting/generated/",
+    "12-ecosystem-reference/schema/",
+)
+EDITION_IDS = ("lite", "standard", "ops", "dev")
+LINK_RE = re.compile(r"\]\(\./?([^)#\s]+?\.md)(?:#[^)]*)?\)")
+
+
+def read(path: Path) -> str:
+    return path.read_text(encoding="utf-8", errors="replace")
+
+
+def published_chapters() -> tuple[list[str], list[str]]:
+    """(published markdown paths, the generated subset) in SUMMARY order."""
+    order: list[str] = []
+    seen: set[str] = set()
+    for line in read(SUMMARY).splitlines():
+        for match in LINK_RE.finditer(line):
+            rel = match.group(1)
+            if rel not in seen:
+                seen.add(rel)
+                order.append(rel)
+    generated = [rel for rel in order if rel.startswith(GENERATED_PREFIXES)]
+    return order, generated
+
+
+def edition_pages() -> dict[str, dict[str, str]]:
+    """edition -> slug -> English title, straight from each toc.json."""
+    pages: dict[str, dict[str, str]] = {}
+    for edition in EDITION_IDS:
+        data = json.loads(read(EDITIONS / edition / "toc.json"))
+        pages[edition] = {
+            page["slug"]: page["titles"]["en"]
+            for part in data["parts"]
+            for page in part["pages"]
+        }
+    return pages
+
+
+def audit(check: bool, quiet: bool) -> int:
+    if not LEDGER.is_file():
+        print(f"editions_audit: {LEDGER.relative_to(ROOT)} is missing", file=sys.stderr)
+        return 1
+    ledger = json.loads(read(LEDGER))
+    owners: dict[str, list[str]] = ledger.get("owners", {})
+    book_scope: dict[str, str] = ledger.get("book_scope", {})
+    pages = edition_pages()
+
+    order, generated = published_chapters()
+    narrative = [rel for rel in order if rel not in generated]
+    narrative_set = set(narrative)
+    problems: list[str] = []
+
+    owner_of: dict[str, str] = {}
+    counts: dict[str, int] = {edition: 0 for edition in EDITION_IDS}
+    for key, rels in sorted(owners.items()):
+        edition, _, page = key.partition("/")
+        if edition not in pages:
+            problems.append(f"BAD_EDITION {key}: {edition!r} is not one of {list(EDITION_IDS)}")
+            continue
+        if page not in pages[edition]:
+            problems.append(f"BAD_TARGET {key}: {edition} has no page {page!r}")
+            continue
+        counts[edition] += len(rels)
+        for rel in rels:
+            if rel in owner_of:
+                problems.append(
+                    f"DUPLICATE {rel}: listed under {owner_of[rel]} and {key}"
+                )
+                continue
+            if rel in book_scope:
+                problems.append(
+                    f"DUPLICATE {rel}: listed under {key} and as book-scope"
+                )
+                continue
+            if rel not in narrative_set:
+                why = "generated page" if rel in generated else "not published in SUMMARY.md"
+                problems.append(f"STALE {key}: {rel} is {why}")
+                continue
+            owner_of[rel] = key
+
+    for rel in narrative:
+        if rel not in owner_of and rel not in book_scope:
+            problems.append(f"UNASSIGNED {rel}: published chapter with no owner")
+    for rel in sorted(book_scope):
+        if rel not in narrative_set:
+            problems.append(f"STALE book_scope: {rel} is not a published narrative chapter")
+
+    if quiet:
+        return 1 if problems else 0
+
+    print(
+        f"editions_audit: {len(narrative)} narrative chapters "
+        f"({len(order)} published, {len(generated)} generated), "
+        f"{len(owner_of)} assigned, {len(book_scope)} book-scope, "
+        f"{len(owners)} owner pages"
+    )
+    for edition in EDITION_IDS:
+        print(f"  {edition:9s} {counts[edition]:4d} chapters -> {len(pages[edition])} edition pages")
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"editions_audit: FAIL ({len(problems)} problem(s))")
+        return 1 if check else 0
+    print("editions_audit: OK — every narrative chapter has exactly one owner")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--check", action="store_true", help="exit 1 on a violation")
+    parser.add_argument("--quiet", action="store_true", help="exit code only")
+    args = parser.parse_args()
+    return audit(args.check, args.quiet)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

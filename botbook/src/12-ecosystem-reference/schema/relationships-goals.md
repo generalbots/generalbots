@@ -31,6 +31,10 @@ graph LR
   okr_objectives -.->|branch_id| branches
   okr_objectives -->|org_id| organizations
   okr_objectives -.->|parent_id| okr_objectives
+  okr_org_unit_members -->|branch_id| branches
+  okr_org_unit_members -->|unit_id| okr_org_units
+  okr_org_units -->|branch_id| branches
+  okr_org_units -.->|parent_id| okr_org_units
   okr_templates -.->|branch_id| branches
   okr_templates -->|org_id| organizations
 ```
@@ -61,5 +65,9 @@ graph LR
 | `okr_objectives` | `branch_id` | `branches` | yes | joinable! |
 | `okr_objectives` | `org_id` | `organizations` | no | migrations |
 | `okr_objectives` | `parent_id` | `okr_objectives` | yes | migrations |
+| `okr_org_unit_members` | `branch_id` | `branches` | no | joinable! |
+| `okr_org_unit_members` | `unit_id` | `okr_org_units` | no | joinable! |
+| `okr_org_units` | `branch_id` | `branches` | no | joinable! |
+| `okr_org_units` | `parent_id` | `okr_org_units` | yes | migrations |
 | `okr_templates` | `branch_id` | `branches` | yes | joinable! |
 | `okr_templates` | `org_id` | `organizations` | no | migrations |

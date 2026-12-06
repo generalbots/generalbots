@@ -117,6 +117,7 @@ generated-reference scripts are listed with the pages they own.
 | `scripts/gen_schema_reference.py --check` | the schema reference matches `botschema` and the migrations | 1 when a page is stale |
 | `scripts/gen_basic_reference.py --check` | the BASIC reference matches the registered keywords | 1 when a page is stale |
 | `scripts/gen_botbook_redirects.py --check` | `botbook/redirects.caddy` matches `botbook/redirects.json`, every target is published, no chains, no live source | 1 when the map is stale or invalid |
+| `scripts/botbook_editions_audit.py --check` | every published narrative chapter of `src/` has exactly one owner page in exactly one edition (`botbook/editions/absorbed.json`); no orphan, no double owner, no stale row | 1 on a chapter with no owner or an owner the edition does not publish |
 | `scripts/botbook_reindex.sh` | mdBook builds and the search index exists; every `SUMMARY.md` link resolves | 1 when the build fails |
 
 `botbook/guards-allowlist.txt` records reviewed debt (`kind|path|detail|reason`);
@@ -137,6 +138,32 @@ Still missing from #2082 and therefore **not** documented as available:
 `docs_app_screens.py`, `docs_suite_svg_audit.py`, `docs_suite_svg_wire.py` and
 `docs_code_ref_check.py`. Do not cite them as guards until they exist.
 
+
+## The four editions
+
+`botbook/editions/<id>/toc.json` is the canonical table of contents of each book
+(Lite, Standard, Ops, Dev); the ten `SUMMARY.<locale>.md` files are generated
+from it by `scripts/gen_botbook_edition_toc.py`, and the English page bodies in
+`content.en.p*.json` are merged into the TOC by
+`scripts/merge_botbook_edition_content.py`. Edit those two inputs, never the
+generated files.
+
+`botbook/editions/absorbed.json` is the redistribution ledger: every published
+narrative chapter of `src/` names the edition and the page that owns it, and the
+chapters that belong to the book cover alone are listed under `book_scope` with
+the reason. The ledger is checked, not trusted:
+
+```bash
+python3 scripts/botbook_editions_audit.py           # report: chapters per edition
+python3 scripts/botbook_editions_audit.py --check   # exit 1 on a violation
+```
+
+It fails on a chapter with no owner, a chapter listed under two owners (or under
+an owner and the book cover), an owner that names a page the edition does not
+publish, and a ledger row whose source is no longer a published narrative page.
+A merged batch updates the ledger in the same commit; the 196 generated pages
+(`*/generated/`, `12-ecosystem-reference/schema/`) are Reference material and do
+not appear in it.
 
 ## App screens
 

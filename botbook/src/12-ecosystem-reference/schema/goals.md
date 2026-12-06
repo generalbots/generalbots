@@ -15,6 +15,8 @@ Part of the [generated database reference](./index.md).
 - [okr_key_results](#okr_key_results)
 - [okr_objective_grades](#okr_objective_grades)
 - [okr_objectives](#okr_objectives)
+- [okr_org_unit_members](#okr_org_unit_members)
+- [okr_org_units](#okr_org_units)
 - [okr_templates](#okr_templates)
 
 ### goal_runs
@@ -227,7 +229,7 @@ Drift: not found in migrations: `pinned_grade`, `score_override`
 
 ### okr_objectives
 
-- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.23-objective-archive`
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.25-objective-hierarchy`
 - Rust source: `botschema/src/goals.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -251,8 +253,48 @@ Drift: not found in migrations: `pinned_grade`, `score_override`
 | updated_at | TIMESTAMPTZ | no | NOW() | — | — |
 | branch_id | UUID | yes | — | FK | branches.id |
 | archived_at | TIMESTAMPTZ | yes | — | — | — |
+| level | VARCHAR(20) | no | 'individual' | — | — |
+| department_id | UUID | yes | — | — | — |
+| team_id | UUID | yes | — | — | — |
 
-Indexes: `idx_okr_objectives_archived(org_id, branch_id, archived_at)`, `idx_okr_objectives_parent(parent_id)`
+Indexes: `idx_okr_objectives_archived(org_id, branch_id, archived_at)`, `idx_okr_objectives_level(org_id, branch_id, level, archived_at)`, `idx_okr_objectives_parent(parent_id)`, `idx_okr_objectives_unit(org_id, branch_id, department_id, team_id)`
+
+### okr_org_unit_members
+
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.27-goals-org-units`
+- Rust source: `botschema/src/goals.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| unit_id | UUID | no | — | FK | okr_org_units.id |
+| user_id | UUID | no | — | — | — |
+| role | VARCHAR(20) | no | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_okr_org_unit_members_unit(unit_id, role)`, `idx_okr_org_unit_members_user(branch_id, user_id)`, `okr_org_unit_members_unique(unit_id, user_id)`
+
+### okr_org_units
+
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.27-goals-org-units`
+- Rust source: `botschema/src/goals.rs`
+
+| Column | SQL type | Null | Default | Key | References |
+|---|---|---|---|---|---|
+| id | UUID | no | gen_random_uuid() | PK | — |
+| org_id | UUID | no | — | — | — |
+| branch_id | UUID | no | — | — | — |
+| parent_id | UUID | yes | — | FK | okr_org_units.id |
+| kind | VARCHAR(20) | no | — | — | — |
+| name | VARCHAR(255) | no | — | — | — |
+| slug | VARCHAR(80) | no | — | — | — |
+| created_at | TIMESTAMPTZ | no | NOW() | — | — |
+| updated_at | TIMESTAMPTZ | no | NOW() | — | — |
+
+Indexes: `idx_okr_org_units_org(org_id, branch_id, kind)`, `idx_okr_org_units_parent(branch_id, parent_id)`, `okr_org_units_company_unique(branch_id)`, `okr_org_units_slug_unique(branch_id, slug)`
 
 ### okr_templates
 

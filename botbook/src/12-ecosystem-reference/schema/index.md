@@ -10,7 +10,7 @@ This reference is generated from `botschema/src/**` (`table!`, `joinable!`) and
 python3 scripts/gen_schema_reference.py
 ```
 
-Tables: **310** · columns: **3661** · domains: **35** · join edges: **194** · `allow_tables_to_appear_in_same_query!` groups: **19**
+Tables: **312** · columns: **3681** · domains: **35** · join edges: **197** · `allow_tables_to_appear_in_same_query!` groups: **19**
 
 ## Domains
 
@@ -34,7 +34,7 @@ Tables: **310** · columns: **3661** · domains: **35** · join edges: **194** �
 | `desktop` | 2 | [desktop](./desktop.md) |
 | `drive` | 4 | [drive](./drive.md) |
 | `email_integration` | 6 | [email_integration](./email_integration.md) |
-| `goals` | 10 | [goals](./goals.md) |
+| `goals` | 12 | [goals](./goals.md) |
 | `integrations` | 7 | [integrations](./integrations.md) |
 | `learn` | 7 | [learn](./learn.md) |
 | `mail` | 15 | [mail](./mail.md) |
@@ -69,7 +69,7 @@ Tables: **310** · columns: **3661** · domains: **35** · join edges: **194** �
 | `#[cfg(feature = "compliance")]` | 18 |
 | `#[cfg(feature = "consent")]` | 2 |
 | `#[cfg(feature = "dashboards")]` | 5 |
-| `#[cfg(feature = "goals")]` | 10 |
+| `#[cfg(feature = "goals")]` | 12 |
 | `#[cfg(feature = "integrations")]` | 7 |
 | `#[cfg(feature = "learn")]` | 7 |
 | `#[cfg(feature = "mail")]` | 15 |
