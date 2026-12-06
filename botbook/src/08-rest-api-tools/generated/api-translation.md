@@ -2,7 +2,7 @@
 
 # API / translation
 
-30 routes in the `translation` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+16 routes in the `translation` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,7 +10,6 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/translation/budget` | the caller's translation budget: cap, today's spend and what is left | yes | `botserver/src/main_module/translation/handlers.rs` |
-| GET | `/api/translation/detect` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
 | POST | `/api/translation/detect` | name the language of a text; costs nothing and needs no draft | yes | `botserver/src/main_module/translation/handlers.rs` |
 | GET | `/api/translation/glossaries` | list the caller's glossaries with their terms | yes | `botserver/src/main_module/translation/handlers.rs` |
 | POST | `/api/translation/glossaries` | create a glossary from an uploaded term list | yes | `botserver/src/main_module/translation/handlers.rs` |
@@ -18,26 +17,13 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/translation/jobs` | list the caller's translation drafts, most recently touched first | yes | `botserver/src/main_module/translation/handlers.rs` |
 | POST | `/api/translation/jobs` | create a draft from a document body or a chat turn and segment it | yes | `botserver/src/main_module/translation/handlers.rs` |
 | GET | `/api/translation/jobs/:param` | read one draft with its segments and per-segment glossary hits | yes | `botserver/src/main_module/translation/handlers.rs` |
-| POST | `/api/translation/jobs/:param` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
-| GET | `/api/translation/jobs/:param/approve` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
 | POST | `/api/translation/jobs/:param/approve` | approve a draft into a numbered version that stays restorable | yes | `botserver/src/main_module/translation/handlers.rs` |
 | GET | `/api/translation/jobs/:param/stream` | stream one translation run as server-sent events, segment by segment | yes | `botserver/src/main_module/translation/handlers.rs` |
-| PATCH | `/api/translation/jobs/:param/stream` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
-| POST | `/api/translation/jobs/:param/stream` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
-| GET | `/api/translation/jobs/:param/translate` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
 | POST | `/api/translation/jobs/:param/translate` | translate every pending segment with the draft's glossaries and charge the budget | yes | `botserver/src/main_module/translation/handlers.rs` |
 | GET | `/api/translation/jobs/:param/versions` | list the approved versions of one draft | yes | `botserver/src/main_module/translation/handlers.rs` |
-| POST | `/api/translation/jobs/:param/versions` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
 | GET | `/api/translation/jobs/:param/versions/:param` | read one approved version with its segments | yes | `botserver/src/main_module/translation/handlers.rs` |
-| PATCH | `/api/translation/jobs/:param/versions/:param` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
-| POST | `/api/translation/jobs/:param/versions/:param` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
-| GET | `/api/translation/jobs/:param/versions/:param/restore` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
-| PATCH | `/api/translation/jobs/:param/versions/:param/restore` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
 | POST | `/api/translation/jobs/:param/versions/:param/restore` | load an earlier version back into the workspace as a new version | yes | `botserver/src/main_module/translation/handlers.rs` |
-| GET | `/api/translation/segments/:param` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
 | PATCH | `/api/translation/segments/:param` | save a reviewer's edit of one segment; the glossary pass runs again on it | yes | `botserver/src/main_module/translation/handlers.rs` |
-| POST | `/api/translation/segments/:param` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
 | GET | `/api/translation/strategies` | the translation strategies and target languages the workspace offers | yes | `botserver/src/main_module/translation/handlers.rs` |
-| POST | `/api/translation/strategies` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
 
 [All families](./README.md)

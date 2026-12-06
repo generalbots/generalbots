@@ -2,7 +2,7 @@
 
 # API / compliance
 
-61 routes in the `compliance` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+34 routes in the `compliance` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -16,57 +16,30 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/compliance/checks` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/checks` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | GET | `/api/compliance/checks/:param` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
-| POST | `/api/compliance/checks/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| PUT | `/api/compliance/checks/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| GET | `/api/compliance/checks/:param/run` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/checks/:param/run` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
-| PUT | `/api/compliance/checks/:param/run` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/controls` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| PUT | `/api/compliance/controls` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| DELETE | `/api/compliance/controls/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| POST | `/api/compliance/controls/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | PUT | `/api/compliance/controls/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | GET | `/api/compliance/dashboard/audit-log` | registered in crates/botcompliance/src/dashboard.rs | yes | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
-| POST | `/api/compliance/dashboard/audit-log` | schema not modeled | no | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
 | GET | `/api/compliance/dashboard/evidence` | registered in crates/botcompliance/src/dashboard.rs | yes | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
-| POST | `/api/compliance/dashboard/evidence` | schema not modeled | no | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
 | GET | `/api/compliance/dashboard/failing-controls` | registered in crates/botcompliance/src/dashboard.rs | yes | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
-| POST | `/api/compliance/dashboard/failing-controls` | schema not modeled | no | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
 | GET | `/api/compliance/dashboard/overview` | registered in crates/botcompliance/src/dashboard.rs | yes | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
-| POST | `/api/compliance/dashboard/overview` | schema not modeled | no | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
 | GET | `/api/compliance/dashboard/tsc` | registered in crates/botcompliance/src/dashboard.rs | yes | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
-| POST | `/api/compliance/dashboard/tsc` | schema not modeled | no | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
-| GET | `/api/compliance/evidence` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/evidence` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
 | DELETE | `/api/compliance/evidence/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| DELETE | `/api/compliance/evidence/:param/approve` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/evidence/:param/approve` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| DELETE | `/api/compliance/evidence/attach` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/evidence/attach` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | GET | `/api/compliance/export` | registered in crates/botcompliance/src/dashboard.rs | yes | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
 | GET | `/api/compliance/frameworks` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/frameworks` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| PUT | `/api/compliance/frameworks` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | GET | `/api/compliance/frameworks/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| POST | `/api/compliance/frameworks/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | PUT | `/api/compliance/frameworks/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| GET | `/api/compliance/frameworks/:param/archive` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/frameworks/:param/archive` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| PUT | `/api/compliance/frameworks/:param/archive` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | GET | `/api/compliance/frameworks/:param/export.csv` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| POST | `/api/compliance/frameworks/:param/export.csv` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| PUT | `/api/compliance/frameworks/:param/export.csv` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | GET | `/api/compliance/issues` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/issues` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| PUT | `/api/compliance/issues` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| GET | `/api/compliance/issues/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| POST | `/api/compliance/issues/:param` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | PUT | `/api/compliance/issues/:param` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
 | GET | `/api/compliance/report` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
-| POST | `/api/compliance/report` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
 | GET | `/api/compliance/risks` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
-| POST | `/api/compliance/risks` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |
-| GET | `/api/compliance/scan` | schema not modeled | no | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
 | POST | `/api/compliance/scan` | registered in crates/botcompliance/src/dashboard.rs | yes | `botserver/crates/botcompliance/src/dashboard/mod.rs` |
 | GET | `/api/compliance/training` | registered in crates/botcompliance/src/lib.rs | yes | `botserver/crates/botcompliance/src/lib.rs` |
 | POST | `/api/compliance/training` | schema not modeled | no | `botserver/crates/botcompliance/src/lib.rs` |

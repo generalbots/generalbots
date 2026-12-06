@@ -2,52 +2,32 @@
 
 # API / organizations
 
-40 routes in the `organizations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+20 routes in the `organizations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| GET | `/api/organizations` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | POST | `/api/organizations` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | DELETE | `/api/organizations/current` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/organizations/current` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | POST | `/api/organizations/current` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | PUT | `/api/organizations/current` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/organizations/current/audit` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| POST | `/api/organizations/current/audit` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| GET | `/api/organizations/current/branding` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | POST | `/api/organizations/current/branding` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| GET | `/api/organizations/current/contact` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | POST | `/api/organizations/current/contact` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/organizations/current/export` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| POST | `/api/organizations/current/export` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/organizations/current/settings` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| POST | `/api/organizations/current/settings` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/organizations/current/stats` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| POST | `/api/organizations/current/stats` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| DELETE | `/organizations/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
 | GET | `/organizations/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
-| POST | `/organizations/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
-| PUT | `/organizations/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
-| DELETE | `/organizations/:param/invitations` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
 | GET | `/organizations/:param/invitations` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
 | POST | `/organizations/:param/invitations` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
 | DELETE | `/organizations/:param/invitations/:param` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
 | GET | `/organizations/:param/invitations/:param` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
-| POST | `/organizations/:param/invitations/:param` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
-| GET | `/organizations/:param/invitations/:param/resend` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
 | POST | `/organizations/:param/invitations/:param/resend` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
-| DELETE | `/organizations/:param/invitations/bulk` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
-| GET | `/organizations/:param/invitations/bulk` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
 | POST | `/organizations/:param/invitations/bulk` | schema not modeled | no | `botserver/crates/botcore/src/organization_invitations/configure.rs` |
-| DELETE | `/organizations/create` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
-| GET | `/organizations/create` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
 | POST | `/organizations/create` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
-| PUT | `/organizations/create` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
 | GET | `/organizations/list` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
-| POST | `/organizations/list` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
-| PUT | `/organizations/list` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |
 
 [All families](./README.md)

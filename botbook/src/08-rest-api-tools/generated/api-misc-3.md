@@ -4,6 +4,182 @@
 
 Families with fewer than 8 routes, grouped so the book stays navigable. `Inventory` and `Registered in` mean the same as on the family pages.
 
+## Table of Contents
+
+- [`msteams`](#msteams)
+- [`news`](#news)
+- [`notes`](#notes)
+- [`notifications`](#notifications)
+- [`oauth`](#oauth)
+- [`ok`](#ok)
+- [`pages`](#pages)
+- [`password`](#password)
+- [`pending-info`](#pending-info)
+- [`ping`](#ping)
+- [`pos`](#pos)
+- [`preview`](#preview)
+- [`private`](#private)
+- [`product`](#product)
+- [`prompts`](#prompts)
+- [`proposals`](#proposals)
+- [`query`](#query)
+- [`r`](#r)
+- [`ready`](#ready)
+- [`refresh`](#refresh)
+- [`reindex`](#reindex)
+- [`render`](#render)
+- [`repositories`](#repositories)
+- [`resources`](#resources)
+- [`root`](#root)
+- [`runs`](#runs)
+- [`sandbox`](#sandbox)
+- [`scan`](#scan)
+- [`services`](#services)
+- [`sessions`](#sessions)
+- [`setup`](#setup)
+- [`speech`](#speech)
+- [`stats`](#stats)
+- [`storage`](#storage)
+- [`strict`](#strict)
+- [`telegram`](#telegram)
+- [`templates`](#templates)
+- [`terminal`](#terminal)
+- [`tools`](#tools)
+- [`v1`](#v1)
+- [`v2`](#v2)
+- [`vision`](#vision)
+- [`voice`](#voice)
+- [`weather`](#weather)
+- [`webhook`](#webhook)
+- [`website`](#website)
+- [`well-known`](#well-known)
+- [`whats-new`](#whats-new)
+- [`whiteboard`](#whiteboard)
+- [`who`](#who)
+
+## `msteams`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| POST | `/api/msteams/messages` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
+| GET | `/api/msteams/send` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
+| POST | `/api/msteams/send` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
+
+## `news`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/news` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
+## `notes`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/notes` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+| POST | `/api/notes` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+| DELETE | `/api/notes/:param` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+| PATCH | `/api/notes/:param` | schema not modeled | no | `botserver/src/main_module/routes/notes_routes.rs` |
+
+## `notifications`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| POST | `/api/notifications/push/register` | schema not modeled | no | `botserver/src/api/push/mod.rs` |
+| POST | `/api/notifications/push/unregister` | schema not modeled | no | `botserver/src/api/push/mod.rs` |
+
+## `oauth`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/oauth/:param/callback` | schema not modeled | no | `botserver/crates/botsettings/src/lib.rs` |
+| POST | `/api/oauth/:param/connect` | schema not modeled | no | `botserver/crates/botsettings/src/settings_api/saas_jwt_secret.rs` |
+| POST | `/api/oauth/:param/unlink` | schema not modeled | no | `botserver/crates/botsettings/src/lib.rs` |
+| GET | `/api/oauth/accounts` | schema not modeled | no | `botserver/crates/botsettings/src/lib.rs` |
+
+## `ok`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/ok` | schema not modeled | no | `botserver/crates/botsecurity-core/src/headers/tests.rs` |
+
+## `pages`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| DELETE | `/api/pages/:param` | schema not modeled | no | `botserver/crates/botworkspaces/src/lib.rs` |
+| GET | `/api/pages/:param` | schema not modeled | no | `botserver/crates/botworkspaces/src/lib.rs` |
+| PUT | `/api/pages/:param` | schema not modeled | no | `botserver/crates/botworkspaces/src/lib.rs` |
+| GET | `/api/pages/current` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
+| PUT | `/api/pages/current` | schema not modeled | no | `botserver/crates/botworkspaces/src/ui_current.rs` |
+
+## `password`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| POST | `/password` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
+
+## `pending-info`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/pending-info/:param` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
+
+## `ping`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/ping` | schema not modeled | no | `botserver/crates/botsecurity-core/src/cors/cors_test_support.rs` |
+
+## `pos`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/pos/orders` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
+| POST | `/api/pos/orders` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
+| GET | `/api/pos/orders/:param` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
+| GET | `/api/pos/products` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
+| POST | `/api/pos/products` | schema not modeled | no | `botserver/crates/botpos/src/routes.rs` |
+| POST | `/api/pos/sales` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
+| POST | `/api/pos/sales/validate-stock` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
+
+## `preview`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/preview` | schema not modeled | no | `botserver/crates/botmaintenance/src/create_cleanup_tables_migration.rs` |
+
+## `private`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/private` | schema not modeled | no | `botserver/crates/botsecurity-core/src/headers/tests.rs` |
+
+## `product`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/product` | schema not modeled | no | `botserver/src/apps/integration_catalog/tests.rs` |
+
+## `prompts`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/prompts` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+| POST | `/prompts/save` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
+## `proposals`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| POST | `/proposals` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+| POST | `/proposals/accept` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
+## `query`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| POST | `/query` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
 ## `r`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -15,21 +191,17 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/ready` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| POST | `/ready` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 
 ## `refresh`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| GET | `/refresh` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
 | POST | `/refresh` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
 
 ## `reindex`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/reindex` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| GET | `/reindex` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/reindex` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
 ## `render`
@@ -38,17 +210,13 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | GET | `/render/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 | GET | `/render/:param/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
-| POST | `/render/:param/:param` | schema not modeled | no | `botserver/crates/botweba/src/configure_routes.rs` |
 
 ## `repositories`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/repositories` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| POST | `/repositories` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| GET | `/repositories/:param/connect` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/repositories/:param/connect` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| GET | `/repositories/:param/disconnect` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/repositories/:param/disconnect` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
 ## `resources`
@@ -56,21 +224,14 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | DELETE | `/api/resources/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| GET | `/api/resources/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| POST | `/api/resources/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | DELETE | `/resources/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| GET | `/resources/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| POST | `/resources/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
-| PUT | `/resources/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 
 ## `root`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/` | schema not modeled | no | `botserver/crates/botdesigner/src/canvas_api/handlers.rs` |
-| GET | `/` | schema not modeled | no | `botserver/crates/botdesigner/src/canvas_api/handlers.rs` |
+| GET | `/` | schema not modeled | no | `botserver/crates/botsecurity-core/src/headers/tests.rs` |
 | POST | `/` | schema not modeled | no | `botserver/crates/botdesigner/src/canvas_api/handlers.rs` |
-| PUT | `/` | schema not modeled | no | `botserver/crates/botdesigner/src/canvas_api/handlers.rs` |
 
 ## `runs`
 
@@ -87,26 +248,20 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/sandbox/backends` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
-| PUT | `/api/sandbox/backends` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
 | GET | `/api/sandbox/selection` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
-| PUT | `/api/sandbox/selection` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
 | PUT | `/api/sandbox/session` | schema not modeled | no | `botserver/src/main_module/routes/sandbox_routes.rs` |
 
 ## `scan`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/scan` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| GET | `/scan` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | POST | `/scan` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| PUT | `/scan` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
 ## `services`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/services/summary` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| POST | `/api/services/summary` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 
 ## `sessions`
 
@@ -120,29 +275,24 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | POST | `/api/setup/configure` | schema not modeled | no | `botserver/crates/botapi/src/system.rs` |
 | GET | `/api/setup/status` | schema not modeled | no | `botserver/crates/botapi/src/system.rs` |
-| POST | `/api/setup/status` | schema not modeled | no | `botserver/crates/botapi/src/system.rs` |
 
 ## `speech`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/speech/duplex` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| POST | `/api/speech/duplex` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 
 ## `stats`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/stats` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | GET | `/stats` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| POST | `/stats` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
 ## `storage`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/storage` | schema not modeled | no | `botserver/crates/botmaintenance/src/create_cleanup_tables_migration.rs` |
-| POST | `/storage` | schema not modeled | no | `botserver/crates/botmaintenance/src/create_cleanup_tables_migration.rs` |
 
 ## `strict`
 
@@ -162,27 +312,30 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 |---|---|---|---|---|
 | POST | `/api/templates/deploy/:param` | schema not modeled | no | `botserver/crates/bottemplates/src/routes.rs` |
 | GET | `/api/templates/list` | schema not modeled | no | `botserver/crates/bottemplates/src/routes.rs` |
-| POST | `/api/templates/list` | schema not modeled | no | `botserver/crates/bottemplates/src/routes.rs` |
 | GET | `/api/templates/preview/:param` | schema not modeled | no | `botserver/crates/bottemplates/src/routes.rs` |
-| POST | `/api/templates/preview/:param` | schema not modeled | no | `botserver/crates/bottemplates/src/routes.rs` |
 | GET | `/templates` | schema not modeled | no | `botserver/crates/botdesigner/src/canvas_api/handlers.rs` |
-| POST | `/templates` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
+## `terminal`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/terminal/audit` | schema not modeled | no | `botserver/src/main_module/routes/computer_use_routes.rs` |
+| POST | `/api/terminal/create` | schema not modeled | no | `botserver/src/api/terminal/routes/mod.rs` |
+| POST | `/api/terminal/exec` | schema not modeled | no | `botserver/src/main_module/routes/computer_use_routes.rs` |
+| POST | `/api/terminal/kill` | schema not modeled | no | `botserver/src/api/terminal/routes/mod.rs` |
+| GET | `/api/terminal/list` | schema not modeled | no | `botserver/src/api/terminal/routes/mod.rs` |
+| GET | `/api/terminal/ws` | schema not modeled | no | `botserver/src/api/terminal/routes/mod.rs` |
 
 ## `tools`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/tools` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | GET | `/tools` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| POST | `/tools` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| PUT | `/tools` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
 ## `v1`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/api/v1/sandbox/exec` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
-| GET | `/api/v1/sandbox/exec` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
 | POST | `/api/v1/sandbox/exec` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
 
 ## `v2`
@@ -190,6 +343,17 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/v2/sandbox/connection-details` | registered in src/main_module/routes/misc_handlers.rs | yes | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
+
+## `vision`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| POST | `/api/vision/analyze` | registered in crates/botvision/src/routes.rs | yes | `botserver/crates/botvision/src/routes.rs` |
+| GET | `/api/vision/history` | registered in crates/botvision/src/routes.rs | yes | `botserver/crates/botvision/src/routes.rs` |
+| POST | `/api/vision/layout` | Queue a multi-page scan as a layout job and answer with its job id | yes | `botserver/crates/botvision/src/routes.rs` |
+| GET | `/api/vision/layout/jobs` | List the caller's recent layout jobs, newest first | yes | `botserver/crates/botvision/src/routes.rs` |
+| GET | `/api/vision/layout/jobs/:param` | Read one layout job: status, per-page status and, once finished, the outputs | yes | `botserver/crates/botvision/src/routes.rs` |
+| POST | `/api/vision/layout/parse` | Parse one document and answer with its layout: blocks, tables, formulas, reading order and boxes | yes | `botserver/crates/botvision/src/routes.rs` |
 
 ## `voice`
 

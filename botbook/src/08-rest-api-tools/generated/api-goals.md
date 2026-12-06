@@ -2,143 +2,84 @@
 
 # API / goals
 
-131 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+72 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/api/goals/activity` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/activity` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/activity` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/ai/suggest` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| DELETE | `/api/goals/alert-rules` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/alert-rules` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/alert-rules` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/alert-rules` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | DELETE | `/api/goals/alert-rules/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/alert-rules/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/alert-rules/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/alerts` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/alerts` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/alerts/:param/ack` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/alerts/:param/ack` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/alerts/evaluate` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/alerts/evaluate` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| DELETE | `/api/goals/alignment` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/alignment` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/alignment` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/alignment` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/alignment/by-level` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/alignment/by-level` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/alignment/by-level` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| DELETE | `/api/goals/comments` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/comments` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/comments` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | DELETE | `/api/goals/comments/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/comments/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/comments/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| DELETE | `/api/goals/dashboard` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/dashboard` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/dashboard` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/digest` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/digest` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/digest` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/export` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/import` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/import` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/import/undo` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/import/undo` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | DELETE | `/api/goals/key-results/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/key-results/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/key-results/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/key-results/:param` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/key-results/:param/check-in` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/key-results/:param/check-in` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| DELETE | `/api/goals/key-results/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/key-results/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/key-results/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/key-results/:param/history` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/key-results/:param/history` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/key-results/:param/refresh` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/key-results/:param/refresh` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | DELETE | `/api/goals/key-results/:param/source` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/key-results/:param/source` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/key-results/:param/source` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/key-results/:param/source` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | DELETE | `/api/goals/links` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/links` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/links` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| DELETE | `/api/goals/objectives` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/objectives` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/objectives` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/objectives` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | DELETE | `/api/goals/objectives/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/objectives/:param` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/objectives/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/objectives/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/objectives/:param/archive` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/objectives/:param/archive` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/objectives/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/objectives/:param/grade` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| DELETE | `/api/goals/objectives/:param/key-results` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/objectives/:param/key-results` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/objectives/:param/key-results` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/objectives/:param/key-results` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| DELETE | `/api/goals/objectives/:param/restore` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/objectives/:param/restore` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/objectives/:param/restore` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/objectives/:param/restore` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/objectives/new` | registered in src/main_module/routes/misc_handlers.rs | yes | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| POST | `/api/goals/objectives/new` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| DELETE | `/api/goals/org-units` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/org-units` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/org-units` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/org-units` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | DELETE | `/api/goals/org-units/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/org-units/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/org-units/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| DELETE | `/api/goals/org-units/:param/members` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/org-units/:param/members` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/org-units/:param/members` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | DELETE | `/api/goals/org-units/:param/members/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/org-units/:param/members/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/org-units/:param/members/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/periods` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/periods` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/periods` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/periods/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/periods/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/periods/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/periods/:param/carry` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/periods/:param/carry` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/periods/:param/carry` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/periods/:param/roll` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/runs` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | GET | `/api/goals/runs/:param` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
-| POST | `/api/goals/runs/:param` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | GET | `/api/goals/runs/:param/checkpoints` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
-| PATCH | `/api/goals/runs/:param/checkpoints` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
-| POST | `/api/goals/runs/:param/checkpoints` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
-| PATCH | `/api/goals/runs/:param/pause` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/pause` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
-| PATCH | `/api/goals/runs/:param/resume` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/resume` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | PATCH | `/api/goals/runs/:param/schedule` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
-| PATCH | `/api/goals/runs/:param/stop` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/stop` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
-| PATCH | `/api/goals/runs/:param/tick` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
 | POST | `/api/goals/runs/:param/tick` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |
-| DELETE | `/api/goals/templates` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/templates` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/templates` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| PUT | `/api/goals/templates` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | DELETE | `/api/goals/templates/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| POST | `/api/goals/templates/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | PUT | `/api/goals/templates/:param` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
-| GET | `/api/goals/templates/:param/apply` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/templates/:param/apply` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 
 [All families](./README.md)

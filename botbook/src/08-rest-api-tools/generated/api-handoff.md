@@ -2,7 +2,7 @@
 
 # API / handoff
 
-15 routes in the `handoff` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+10 routes in the `handoff` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -12,17 +12,12 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/handoff/agents` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | POST | `/api/handoff/agents` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | GET | `/api/handoff/analytics` | registered in crates/bothandoff/src/routes.rs | yes | `botserver/crates/bothandoff/src/routes.rs` |
-| POST | `/api/handoff/analytics` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | GET | `/api/handoff/channels` | registered in crates/bothandoff/src/routes.rs | yes | `botserver/crates/bothandoff/src/routes.rs` |
-| POST | `/api/handoff/channels` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | GET | `/api/handoff/csat` | registered in crates/bothandoff/src/routes.rs | yes | `botserver/crates/bothandoff/src/routes.rs` |
-| POST | `/api/handoff/csat` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | GET | `/api/handoff/deflection` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | GET | `/api/handoff/queue` | registered in crates/bothandoff/src/routes.rs | yes | `botserver/crates/bothandoff/src/routes.rs` |
-| POST | `/api/handoff/queue` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | GET | `/api/handoff/sla` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | GET | `/api/handoff/transcripts` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
-| GET | `/api/handoff/transfer/:param` | schema not modeled | no | `botserver/crates/bothandoff/src/routes.rs` |
 | POST | `/api/handoff/transfer/:param` | registered in crates/bothandoff/src/routes.rs | yes | `botserver/crates/bothandoff/src/routes.rs` |
 
 [All families](./README.md)

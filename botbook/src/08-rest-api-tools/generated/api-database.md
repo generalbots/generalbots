@@ -2,7 +2,7 @@
 
 # API / database
 
-40 routes in the `database` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+15 routes in the `database` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,44 +10,19 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/database/pool-budget` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| DELETE | `/api/database/query` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| GET | `/api/database/query` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | POST | `/api/database/query` | Run SQL as an administrator: a read-only SELECT by default, plain DML only through the intentional write path | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| PUT | `/api/database/query` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| DELETE | `/api/database/schema` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | GET | `/api/database/schema` | Read the database schema: tables, columns and types | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| POST | `/api/database/schema` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| PUT | `/api/database/schema` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| DELETE | `/api/database/table` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| GET | `/api/database/table` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | POST | `/api/database/table` | Create a table from a column list | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| PUT | `/api/database/table` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | DELETE | `/api/database/table/:param` | Drop a table and its data (destructive; confirm first) | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| GET | `/api/database/table/:param` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| POST | `/api/database/table/:param` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | PUT | `/api/database/table/:param` | Alter a table (add, rename or change columns) | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| GET | `/api/database/table/:param/column` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | POST | `/api/database/table/:param/column` | Add a column to an existing table | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| DELETE | `/api/database/table/:param/data` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | GET | `/api/database/table/:param/data` | List rows of a table with optional filter, order and paging | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| POST | `/api/database/table/:param/data` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| PUT | `/api/database/table/:param/data` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| DELETE | `/api/database/table/:param/export` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | GET | `/api/database/table/:param/export` | Export every row of a table as CSV | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| POST | `/api/database/table/:param/export` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| PUT | `/api/database/table/:param/export` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | GET | `/api/database/table/:param/foreign-keys` | List the foreign keys of a table and the tables they reference | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| DELETE | `/api/database/table/:param/row` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| GET | `/api/database/table/:param/row` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | POST | `/api/database/table/:param/row` | Insert a row into a table; body is a JSON object of column values | yes | `botserver/crates/botdatabase/src/routes.rs` |
 | PUT | `/api/database/table/:param/row` | Update a row identified in the body; values change only the given columns | yes | `botserver/crates/botdatabase/src/routes.rs` |
 | DELETE | `/api/database/table/:param/row/:param` | Delete one row by primary key (destructive; confirm first) | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| GET | `/api/database/table/:param/row/:param` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| POST | `/api/database/table/:param/row/:param` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | PUT | `/api/database/table/:param/row/:param` | Update one row by primary key; body is a JSON object of columns to change | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| DELETE | `/api/database/table/:param/rows/batch-delete` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
-| GET | `/api/database/table/:param/rows/batch-delete` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | POST | `/api/database/table/:param/rows/batch-delete` | Delete several rows by id in one call (destructive; confirm first) | yes | `botserver/crates/botdatabase/src/routes.rs` |
-| PUT | `/api/database/table/:param/rows/batch-delete` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 
 [All families](./README.md)

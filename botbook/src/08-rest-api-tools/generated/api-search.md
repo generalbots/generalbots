@@ -2,7 +2,7 @@
 
 # API / search
 
-13 routes in the `search` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+8 routes in the `search` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -11,16 +11,11 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | GET | `/api/search/entities` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
 | GET | `/api/search/entity` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
-| GET | `/api/search/reindex` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
 | POST | `/api/search/reindex` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
-| GET | `/api/search/reindex/:param` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
 | POST | `/api/search/reindex/:param` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
 | GET | `/api/search/settings` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
 | POST | `/api/search/settings` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
 | GET | `/api/search/stats` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
-| POST | `/api/search/stats` | schema not modeled | no | `botserver/crates/botsearch/src/routes.rs` |
-| DELETE | `/search` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 | GET | `/search` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-| POST | `/search` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
 
 [All families](./README.md)

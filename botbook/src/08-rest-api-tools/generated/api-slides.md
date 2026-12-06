@@ -2,7 +2,7 @@
 
 # API / slides
 
-73 routes in the `slides` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+47 routes in the `slides` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,68 +10,43 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/slides/:param` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/:param` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/:param/collaborators` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/:param/collaborators` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/:param/presence` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/:param/presenter-control` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/:param/questions` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/:param/selections` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/:param/typing` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/ai` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/ai` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/cursor` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/cursor` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/cursors` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/cursors` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/delete` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/delete` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/element/add` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/element/delete` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/element/update` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/export` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/generate` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/generate` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/history` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/history` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/import` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/import` | schema not modeled | no | `botserver/crates/botslides/src/handlers/import_tests.rs` |
 | GET | `/api/slides/list` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/list` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/load` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/load` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/media` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/media` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/media/delete` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/media/delete` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/media/list` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/media/list` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/media/update` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/media/update` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/mentions/:param` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/new` | schema not modeled | no | `botserver/crates/botslides/src/owner_isolation_tests.rs` |
 | POST | `/api/slides/new` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/presenter/end` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/presenter/end` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/presenter/notes` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/presenter/start` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/presenter/start` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/presenter/update` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/presenter/update` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/refine` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/refine` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/rename` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/rename` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/save` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/save` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/search` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/search` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/selection` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/selection` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/selections` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/selections` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | GET | `/api/slides/shared/:param` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| POST | `/api/slides/shared/:param` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/slide/add` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/slide/delete` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/slide/duplicate` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
@@ -80,7 +55,6 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/slides/theme` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/transition` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/transition/all` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
-| GET | `/api/slides/transition/remove` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 | POST | `/api/slides/transition/remove` | schema not modeled | no | `botserver/crates/botslides/src/routes.rs` |
 
 [All families](./README.md)

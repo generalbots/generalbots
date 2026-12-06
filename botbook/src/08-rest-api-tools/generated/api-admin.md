@@ -2,7 +2,7 @@
 
 # API / admin
 
-41 routes in the `admin` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+31 routes in the `admin` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -18,14 +18,10 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/admin/config` | registered in crates/botcore/src/shared/admin.rs | yes | `botserver/crates/botcore/src/shared/admin.rs` |
 | GET | `/api/admin/dashboard/activity` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/dashboard/bots` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| POST | `/api/admin/dashboard/bots` | schema not modeled | no | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/dashboard/health` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| DELETE | `/api/admin/dashboard/invitations` | schema not modeled | no | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/dashboard/invitations` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| POST | `/api/admin/dashboard/invitations` | schema not modeled | no | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/dashboard/members` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/dashboard/roles` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| POST | `/api/admin/dashboard/roles` | schema not modeled | no | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/dashboard/stats` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | GET | `/api/admin/dlp/violations` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/admin/dns` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
@@ -35,14 +31,8 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/admin/invitations` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | POST | `/api/admin/invitations` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | DELETE | `/api/admin/invitations/:param` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| GET | `/api/admin/invitations/:param` | schema not modeled | no | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| POST | `/api/admin/invitations/:param` | schema not modeled | no | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| DELETE | `/api/admin/invitations/bulk` | schema not modeled | no | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| GET | `/api/admin/invitations/bulk` | schema not modeled | no | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | POST | `/api/admin/invitations/bulk` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| DELETE | `/api/admin/invitations/resend/:param` | schema not modeled | no | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
 | POST | `/api/admin/invitations/resend/:param` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |
-| GET | `/api/admin/migrate/office365` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | POST | `/api/admin/migrate/office365` | registered in src/main_module/routes/api_setup.rs | yes | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/admin/prompt-security/signals` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/admin/stats/bots` | registered in crates/botsettings/src/admin_dashboard/mod.rs | yes | `botserver/crates/botsettings/src/admin_dashboard/mod.rs` |

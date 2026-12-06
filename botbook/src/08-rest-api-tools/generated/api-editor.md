@@ -2,7 +2,7 @@
 
 # API / editor
 
-12 routes in the `editor` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+9 routes in the `editor` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -12,14 +12,11 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/editor/file/:param` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 | POST | `/api/editor/file/:param` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 | GET | `/api/editor/files` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
-| POST | `/api/editor/files` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 | POST | `/api/editor/format` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 | POST | `/api/editor/magic` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 | POST | `/api/editor/redo` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
-| GET | `/api/editor/save` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 | POST | `/api/editor/save` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 | GET | `/api/editor/save-as` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
-| POST | `/api/editor/save-as` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 | POST | `/api/editor/undo` | schema not modeled | no | `botserver/crates/boteditor/src/routes.rs` |
 
 [All families](./README.md)

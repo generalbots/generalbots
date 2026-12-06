@@ -2,7 +2,7 @@
 
 # API / erp
 
-22 routes in the `erp` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+20 routes in the `erp` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -14,7 +14,6 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/erp/gl/accounts` | registered in crates/botgl/src/handlers.rs | yes | `botserver/crates/botgl/src/handlers.rs` |
 | POST | `/api/erp/gl/accounts` | schema not modeled | no | `botserver/crates/botgl/src/handlers.rs` |
 | GET | `/api/erp/gl/accounts/:param` | registered in crates/botgl/src/handlers.rs | yes | `botserver/crates/botgl/src/handlers.rs` |
-| POST | `/api/erp/gl/accounts/:param` | schema not modeled | no | `botserver/crates/botgl/src/handlers.rs` |
 | GET | `/api/erp/gl/balance-sheet` | registered in crates/botgl/src/handlers.rs | yes | `botserver/crates/botgl/src/handlers.rs` |
 | GET | `/api/erp/gl/entries` | registered in crates/botgl/src/handlers.rs | yes | `botserver/crates/botgl/src/handlers.rs` |
 | POST | `/api/erp/gl/entries` | schema not modeled | no | `botserver/crates/botgl/src/handlers.rs` |
@@ -24,7 +23,6 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/erp/inventory/items` | registered in crates/botinventory/src/handlers.rs | yes | `botserver/crates/botinventory/src/handlers.rs` |
 | POST | `/api/erp/inventory/items` | schema not modeled | no | `botserver/crates/botinventory/src/handlers.rs` |
 | GET | `/api/erp/inventory/items/:param` | registered in crates/botinventory/src/handlers.rs | yes | `botserver/crates/botinventory/src/handlers.rs` |
-| POST | `/api/erp/inventory/items/:param` | schema not modeled | no | `botserver/crates/botinventory/src/handlers.rs` |
 | GET | `/api/erp/inventory/movements` | registered in crates/botinventory/src/handlers.rs | yes | `botserver/crates/botinventory/src/handlers.rs` |
 | POST | `/api/erp/inventory/movements` | schema not modeled | no | `botserver/crates/botinventory/src/handlers.rs` |
 | GET | `/api/erp/inventory/purchase-orders` | registered in crates/botinventory/src/handlers.rs | yes | `botserver/crates/botinventory/src/handlers.rs` |

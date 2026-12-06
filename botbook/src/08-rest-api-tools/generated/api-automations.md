@@ -2,7 +2,7 @@
 
 # API / automations
 
-15 routes in the `automations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+8 routes in the `automations` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,19 +10,12 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/automations/runs` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
-| POST | `/api/automations/runs` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
-| GET | `/api/automations/runs/:param/cancel` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | POST | `/api/automations/runs/:param/cancel` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | GET | `/api/automations/runs/:param/events` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
-| DELETE | `/api/automations/schedules` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | GET | `/api/automations/schedules` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | POST | `/api/automations/schedules` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
-| PUT | `/api/automations/schedules` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | DELETE | `/api/automations/schedules/:param` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
-| GET | `/api/automations/schedules/:param` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
-| POST | `/api/automations/schedules/:param` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | PUT | `/api/automations/schedules/:param` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
-| GET | `/api/automations/schedules/:param/run` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 | POST | `/api/automations/schedules/:param/run` | schema not modeled | no | `botserver/crates/botautomation/src/api.rs` |
 
 [All families](./README.md)

@@ -2,7 +2,7 @@
 
 # API / sheet
 
-119 routes in the `sheet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+85 routes in the `sheet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,23 +10,15 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/sheet/:param` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/:param` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/:param/collaborators` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/:param/collaborators` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/:param/ops` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/:param/ops` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/:param/presence` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/:param/selections` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/:param/typing` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/:param/version` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/:param/version` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/:param/window` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/:param/window` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/ai` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/ai` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/ai/batch-evaluate` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/ai/batch-evaluate` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/ai/evaluate-prompt` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/ai/evaluate-prompt` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/array-formula` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/array-formula/delete` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
@@ -42,22 +34,16 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/sheet/comment/delete` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/comment/reply` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/comment/resolve` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/comments` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/comments` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/conditional-format` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/credential/resolve` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/data-validation` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/delete` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/export` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/export` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/external-link` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/external-link` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/external-link/refresh` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/external-link/refresh` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/external-link/remove` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/external-link/remove` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/external-links` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/external-links` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/filter` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/filter/clear` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/find-replace` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
@@ -66,32 +52,21 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/sheet/freeze` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/import` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/list` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/list` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/load` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/load` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/load-from-drive` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/load-from-drive` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/lock-cells` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/lock-cells` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/mentions/:param` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/merge` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/named-range` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/named-range` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/named-range/delete` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/named-range/delete` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/named-range/update` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/named-range/update` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/named-ranges` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/named-ranges` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/named-ranges/export` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/named-ranges/export` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/named-ranges/import` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/named-ranges/import` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/new` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/new` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/note` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/paste` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/pivot` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/pivot` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/policy` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/policy` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
@@ -99,33 +74,24 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/sheet/policy/snapshot` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/policy/snapshot/verify` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/print-preview` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/print-report` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/print-report` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/protect` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/protect` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/range` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/resize` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/save` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/save-status` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/save-status` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/search` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| POST | `/api/sheet/search` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/share` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/share` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/sort` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/table` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/table/delete` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/table/delete` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/tables` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/unmerge` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/unprotect` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/unprotect` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/validate-cell` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/worksheet-meta` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/worksheets/add` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/worksheets/delete` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/worksheets/delete` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
-| GET | `/api/sheet/worksheets/rename` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/worksheets/rename` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/worksheets/switch` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 

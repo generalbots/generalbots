@@ -2,7 +2,7 @@
 
 # API / analytics
 
-23 routes in the `analytics` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+18 routes in the `analytics` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,12 +10,8 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/analytics/activity/recent` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
-| POST | `/api/analytics/activity/recent` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/bots/performance` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
-| POST | `/api/analytics/bots/performance` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/channels/distribution` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
-| POST | `/api/analytics/channels/distribution` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
-| GET | `/api/analytics/chat` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | POST | `/api/analytics/chat` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/errors/count` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/llm/tokens` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
@@ -26,7 +22,6 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/analytics/ops/slo` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/ops/traffic` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/queries/top` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
-| POST | `/api/analytics/queries/top` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/response/avg` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/sessions/active` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/analytics/storage/usage` | registered in crates/botanalytics/src/routes.rs | yes | `botserver/crates/botanalytics/src/routes.rs` |

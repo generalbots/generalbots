@@ -2,7 +2,7 @@
 
 # API / legal
 
-28 routes in the `legal` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+15 routes in the `legal` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,31 +10,18 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | POST | `/api/legal/approvals/:param/transition` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| GET | `/api/legal/consent` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | POST | `/api/legal/consent` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| PUT | `/api/legal/consent` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | GET | `/api/legal/consent/:param` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| POST | `/api/legal/consent/:param` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | PUT | `/api/legal/consent/:param` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| DELETE | `/api/legal/consent/session` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | GET | `/api/legal/consent/session` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| POST | `/api/legal/consent/session` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| PUT | `/api/legal/consent/session` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| DELETE | `/api/legal/cookies/policy` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | GET | `/api/legal/cookies/policy` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| POST | `/api/legal/cookies/policy` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| PUT | `/api/legal/cookies/policy` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| DELETE | `/api/legal/documents` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | GET | `/api/legal/documents` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | POST | `/api/legal/documents` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| PUT | `/api/legal/documents` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | DELETE | `/api/legal/documents/:param` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | GET | `/api/legal/documents/:param` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | PUT | `/api/legal/documents/:param` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | GET | `/api/legal/documents/:param/pdf` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| POST | `/api/legal/documents/:param/pdf` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | GET | `/api/legal/documents/:param/versions` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
-| POST | `/api/legal/documents/:param/versions` | schema not modeled | no | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | POST | `/api/legal/gdpr/delete/:param` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 | POST | `/api/legal/gdpr/export/:param` | registered in crates/botlegal/src/lib.rs | yes | `botserver/crates/botlegal/src/handle_request_data_deletion.rs` |
 

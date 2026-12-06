@@ -2,17 +2,15 @@
 
 # API / tickets
 
-57 routes in the `tickets` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+35 routes in the `tickets` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/api/tickets` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | POST | `/api/tickets` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| PUT | `/api/tickets` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | DELETE | `/api/tickets/:param` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/:param` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | PUT | `/api/tickets/:param` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
@@ -20,51 +18,31 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/tickets/:param/activities` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/:param/ai-suggest` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | POST | `/api/tickets/:param/ai-suggest` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| GET | `/api/tickets/:param/assign` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| POST | `/api/tickets/:param/assign` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | PUT | `/api/tickets/:param/assign` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| GET | `/api/tickets/:param/close` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| POST | `/api/tickets/:param/close` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | PUT | `/api/tickets/:param/close` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/:param/comments` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | POST | `/api/tickets/:param/comments` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/:param/full` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| PUT | `/api/tickets/:param/full` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| GET | `/api/tickets/:param/reopen` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| POST | `/api/tickets/:param/reopen` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | PUT | `/api/tickets/:param/reopen` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| GET | `/api/tickets/:param/resolve` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| POST | `/api/tickets/:param/resolve` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | PUT | `/api/tickets/:param/resolve` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| GET | `/api/tickets/:param/status` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| POST | `/api/tickets/:param/status` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | PUT | `/api/tickets/:param/status` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/canned` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | POST | `/api/tickets/canned` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/categories` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | POST | `/api/tickets/categories` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| DELETE | `/api/tickets/cis` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | GET | `/api/tickets/cis` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | POST | `/api/tickets/cis` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
-| PUT | `/api/tickets/cis` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | DELETE | `/api/tickets/cis/:param` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | GET | `/api/tickets/cis/:param` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
-| POST | `/api/tickets/cis/:param` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | PUT | `/api/tickets/cis/:param` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
-| DELETE | `/api/tickets/kb` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | GET | `/api/tickets/kb` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | POST | `/api/tickets/kb` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
-| PUT | `/api/tickets/kb` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | DELETE | `/api/tickets/kb/:param` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | GET | `/api/tickets/kb/:param` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
 | PUT | `/api/tickets/kb/:param` | schema not modeled | no | `botserver/crates/bottickets/src/itsm/configure_itsm_routes.rs` |
-| DELETE | `/api/tickets/overdue` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/overdue` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| PUT | `/api/tickets/overdue` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/sla` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| DELETE | `/api/tickets/stats` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/stats` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
-| PUT | `/api/tickets/stats` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 | GET | `/api/tickets/tags` | schema not modeled | no | `botserver/crates/bottickets/src/list_categories.rs` |
 
 [All families](./README.md)

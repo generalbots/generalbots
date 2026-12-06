@@ -2,7 +2,7 @@
 
 # API / learn
 
-36 routes in the `learn` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+18 routes in the `learn` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,39 +10,21 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/learn/achievements/:param` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
-| GET | `/api/learn/ai-assist` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/ai-assist` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | GET | `/api/learn/badges` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
-| GET | `/api/learn/badges/award` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/badges/award` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
-| GET | `/api/learn/certificates/issue` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/certificates/issue` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
 | GET | `/api/learn/certificates/verify` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
-| POST | `/api/learn/certificates/verify` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | GET | `/api/learn/certifications` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| POST | `/api/learn/certifications` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| GET | `/api/learn/complete/:param` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/complete/:param` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
-| GET | `/api/learn/content` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/content` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | GET | `/api/learn/courses` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/courses` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| PUT | `/api/learn/courses` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| GET | `/api/learn/courses/:param/enroll` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/courses/:param/enroll` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| PUT | `/api/learn/courses/:param/enroll` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| GET | `/api/learn/courses/:param/publish` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/courses/:param/publish` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
-| PUT | `/api/learn/courses/:param/publish` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| GET | `/api/learn/enroll` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | POST | `/api/learn/enroll` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
-| PUT | `/api/learn/enroll` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | GET | `/api/learn/leaderboard` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
 | GET | `/api/learn/progress` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| POST | `/api/learn/progress` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| PUT | `/api/learn/progress` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| GET | `/api/learn/progress/:param` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
-| POST | `/api/learn/progress/:param` | schema not modeled | no | `botserver/crates/botlearn/src/routes_learn.rs` |
 | PUT | `/api/learn/progress/:param` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
 | GET | `/api/learn/xp/:param` | registered in crates/botlearn/src/routes_learn.rs | yes | `botserver/crates/botlearn/src/routes_learn.rs` |
 

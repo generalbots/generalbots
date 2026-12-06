@@ -2,7 +2,7 @@
 
 # API / monitoring
 
-57 routes in the `monitoring` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+45 routes in the `monitoring` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -11,30 +11,18 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | GET | `/api/monitoring/alerts` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/alerts/:param` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| POST | `/api/monitoring/alerts/:param` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| GET | `/api/monitoring/alerts/:param/acknowledge` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | POST | `/api/monitoring/alerts/:param/acknowledge` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| GET | `/api/monitoring/alerts/:param/silence` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| PATCH | `/api/monitoring/alerts/:param/silence` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | POST | `/api/monitoring/alerts/:param/silence` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| DELETE | `/api/monitoring/alerts/acknowledge-all` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| GET | `/api/monitoring/alerts/acknowledge-all` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| PATCH | `/api/monitoring/alerts/acknowledge-all` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | POST | `/api/monitoring/alerts/acknowledge-all` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/alerts/active` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| POST | `/api/monitoring/alerts/active` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/alerts/count` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/alerts/history` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| POST | `/api/monitoring/alerts/history` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/alerts/history/export` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| DELETE | `/api/monitoring/alerts/rules` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/alerts/rules` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| PATCH | `/api/monitoring/alerts/rules` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | DELETE | `/api/monitoring/alerts/rules/:param` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/alerts/rules/:param` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | PATCH | `/api/monitoring/alerts/rules/:param` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/alerts/summary` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
-| POST | `/api/monitoring/alerts/summary` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/charts/cpu` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/charts/memory` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |
 | GET | `/api/monitoring/export` | schema not modeled | no | `botserver/crates/botmonitoring/src/lib.rs` |

@@ -2,7 +2,7 @@
 
 # API / o365
 
-19 routes in the `o365` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+10 routes in the `o365` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,23 +10,14 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/o365/calendar` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
-| POST | `/api/o365/calendar` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
-| GET | `/api/o365/connect` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | POST | `/api/o365/connect` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
-| GET | `/api/o365/disconnect` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | POST | `/api/o365/disconnect` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/o365/onedrive` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
-| POST | `/api/o365/onedrive` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/o365/onedrive/download/:param` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
-| POST | `/api/o365/onedrive/download/:param` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/o365/settings` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
-| GET | `/api/o365/settings/sync` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | POST | `/api/o365/settings/sync` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/o365/sharepoint` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
-| POST | `/api/o365/sharepoint` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
-| GET | `/api/o365/sync` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | POST | `/api/o365/sync` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 | GET | `/api/o365/teams` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
-| POST | `/api/o365/teams` | schema not modeled | no | `botserver/crates/botm365/src/routes.rs` |
 
 [All families](./README.md)

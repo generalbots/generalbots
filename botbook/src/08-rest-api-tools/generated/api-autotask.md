@@ -2,7 +2,7 @@
 
 # API / autotask
 
-29 routes in the `autotask` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+15 routes in the `autotask` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -11,32 +11,18 @@ Base URL: `http://localhost:8080` — see
 |---|---|---|---|---|
 | POST | `/api/autotask/classify` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
 | POST | `/api/autotask/compile` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
-| GET | `/api/autotask/create-and-execute` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | POST | `/api/autotask/create-and-execute` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
-| PUT | `/api/autotask/create-and-execute` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
-| DELETE | `/api/autotask/decide` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
-| GET | `/api/autotask/decide` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | POST | `/api/autotask/decide` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
-| GET | `/api/autotask/execute` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | POST | `/api/autotask/execute` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
-| PUT | `/api/autotask/execute` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | GET | `/api/autotask/items/:param/source` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
-| POST | `/api/autotask/items/:param/source` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | GET | `/api/autotask/source` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | PUT | `/api/autotask/source` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
-| GET | `/api/autotask/source/rephrase` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | POST | `/api/autotask/source/rephrase` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | GET | `/api/autotask/sources` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
-| POST | `/api/autotask/sources` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | GET | `/api/autotask/stats` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
-| POST | `/api/autotask/stats` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
-| GET | `/api/autotask/tables` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | POST | `/api/autotask/tables` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | GET | `/api/autotask/tasks` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
-| POST | `/api/autotask/tasks` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
-| GET | `/api/autotask/tasks/:param/approve` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | POST | `/api/autotask/tasks/:param/approve` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
-| GET | `/api/autotask/tasks/:param/cancel` | schema not modeled | no | `botserver/crates/botautotask/src/api.rs` |
 | POST | `/api/autotask/tasks/:param/cancel` | registered in crates/botautotask/src/api.rs | yes | `botserver/crates/botautotask/src/api.rs` |
 
 [All families](./README.md)

@@ -2,7 +2,7 @@
 
 # API / events
 
-19 routes in the `events` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+11 routes in the `events` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,22 +10,14 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/events/dead-letters` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
-| POST | `/api/events/dead-letters` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
-| GET | `/api/events/publish` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
 | POST | `/api/events/publish` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
-| GET | `/api/events/replay` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
 | POST | `/api/events/replay` | schema not modeled | no | `botserver/src/main_module/routes/feature_merge_platform/commerce.rs` |
-| DELETE | `/events/:param/contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | GET | `/events/:param/contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | POST | `/events/:param/contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | DELETE | `/events/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| GET | `/events/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | POST | `/events/:param/contacts/:param` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| DELETE | `/events/:param/contacts/bulk` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| GET | `/events/:param/contacts/bulk` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | POST | `/events/:param/contacts/bulk` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | GET | `/events/:param/contacts/suggestions` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
-| POST | `/events/:param/contacts/suggestions` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | POST | `/events/:param/create-contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 | POST | `/events/:param/find-contacts` | schema not modeled | no | `botserver/crates/botcontacts/src/calendar_routes.rs` |
 

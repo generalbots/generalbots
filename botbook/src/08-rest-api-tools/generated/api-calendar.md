@@ -2,41 +2,25 @@
 
 # API / calendar
 
-29 routes in the `calendar` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+13 routes in the `calendar` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| DELETE | `/api/calendar/calendars` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | GET | `/api/calendar/calendars` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_list.rs` |
 | POST | `/api/calendar/calendars` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| PUT | `/api/calendar/calendars` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | DELETE | `/api/calendar/calendars/:param` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | GET | `/api/calendar/calendars/:param` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_list.rs` |
-| POST | `/api/calendar/calendars/:param` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | PUT | `/api/calendar/calendars/:param` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| DELETE | `/api/calendar/calendars/:param/export` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | GET | `/api/calendar/calendars/:param/export` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_list.rs` |
-| POST | `/api/calendar/calendars/:param/export` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| PUT | `/api/calendar/calendars/:param/export` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| DELETE | `/api/calendar/calendars/:param/import` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| GET | `/api/calendar/calendars/:param/import` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | POST | `/api/calendar/calendars/:param/import` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_list.rs` |
-| PUT | `/api/calendar/calendars/:param/import` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| DELETE | `/api/calendar/calendars/:param/share` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| GET | `/api/calendar/calendars/:param/share` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | POST | `/api/calendar/calendars/:param/share` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_list.rs` |
-| PUT | `/api/calendar/calendars/:param/share` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | POST | `/api/calendar/conflicts` | registered in crates/botcalendar/src/lib.rs | yes | `botserver/crates/botcalendar/src/ui_list.rs` |
-| GET | `/api/calendar/event/save` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 | POST | `/api/calendar/event/save` | registered in src/main_module/routes/misc_handlers.rs | yes | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 | GET | `/api/calendar/events/:param/attendees` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| POST | `/api/calendar/events/:param/attendees` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| GET | `/api/calendar/events/:param/notify` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | POST | `/api/calendar/events/:param/notify` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
-| GET | `/api/calendar/events/:param/rsvp` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 | POST | `/api/calendar/events/:param/rsvp` | schema not modeled | no | `botserver/crates/botcalendar/src/ui_list.rs` |
 
 [All families](./README.md)

@@ -2,7 +2,7 @@
 
 # API / products
 
-37 routes in the `products` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+23 routes in the `products` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -14,36 +14,22 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/products/inventory/adjust` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
 | POST | `/api/products/inventory/build` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
 | POST | `/api/products/inventory/quote/:param` | schema not modeled | no | `botserver/crates/botproducts/src/routes.rs` |
-| DELETE | `/api/products/items` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/items` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | POST | `/api/products/items` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| PUT | `/api/products/items` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | DELETE | `/api/products/items/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/items/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| POST | `/api/products/items/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | PUT | `/api/products/items/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| DELETE | `/api/products/items/:param/movements` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/items/:param/movements` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| POST | `/api/products/items/:param/movements` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| PUT | `/api/products/items/:param/movements` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| DELETE | `/api/products/items/:param/stock` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| GET | `/api/products/items/:param/stock` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| POST | `/api/products/items/:param/stock` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | PUT | `/api/products/items/:param/stock` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/low-stock` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/price-lists` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | POST | `/api/products/price-lists` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/pricelists` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| POST | `/api/products/pricelists` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| DELETE | `/api/products/services` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/services` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | POST | `/api/products/services` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| PUT | `/api/products/services` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | DELETE | `/api/products/services/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/services/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| POST | `/api/products/services/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | PUT | `/api/products/services/:param` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
-| GET | `/api/products/services/:param/tax` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | POST | `/api/products/services/:param/tax` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 | GET | `/api/products/stats` | schema not modeled | no | `botserver/crates/botproducts/src/list_price_lists.rs` |
 

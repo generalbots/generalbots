@@ -2,7 +2,7 @@
 
 # API / player
 
-33 routes in the `player` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+14 routes in the `player` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,37 +10,18 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/player/:param/info/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| POST | `/api/player/:param/info/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | GET | `/api/player/:param/stream/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| PATCH | `/api/player/:param/stream/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| POST | `/api/player/:param/stream/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| DELETE | `/api/player/:param/thumbnail/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | GET | `/api/player/:param/thumbnail/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| PATCH | `/api/player/:param/thumbnail/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| POST | `/api/player/:param/thumbnail/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | GET | `/api/player/formats` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| POST | `/api/player/formats` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | POST | `/api/player/playbacks` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| DELETE | `/api/player/playlists` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | GET | `/api/player/playlists` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| PATCH | `/api/player/playlists` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | POST | `/api/player/playlists` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | DELETE | `/api/player/playlists/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | GET | `/api/player/playlists/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | PATCH | `/api/player/playlists/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| POST | `/api/player/playlists/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | GET | `/api/player/playlists/:param/analytics` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| POST | `/api/player/playlists/:param/analytics` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| DELETE | `/api/player/playlists/:param/items` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| GET | `/api/player/playlists/:param/items` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | POST | `/api/player/playlists/:param/items` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| PUT | `/api/player/playlists/:param/items` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | DELETE | `/api/player/playlists/:param/items/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| GET | `/api/player/playlists/:param/items/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| POST | `/api/player/playlists/:param/items/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| PUT | `/api/player/playlists/:param/items/:param` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| GET | `/api/player/playlists/:param/reorder` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
-| POST | `/api/player/playlists/:param/reorder` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 | PUT | `/api/player/playlists/:param/reorder` | schema not modeled | no | `botserver/crates/botplayer/src/lib.rs` |
 
 [All families](./README.md)

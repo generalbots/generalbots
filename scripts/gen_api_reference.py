@@ -114,6 +114,15 @@ def scan_routes() -> tuple[dict[tuple[str, str], list[str]], int]:
         for match in ROUTE_RE.finditer(text):
             route = match.group(1)
             tail = text[match.end(): match.end() + 400]
+            # Stop at the next `.route(` or `.nest(`: reading a fixed 400-char
+            # window used to absorb the *following* route's `get(`/`post(` and
+            # attribute a method the route never mounted (#3285).
+            boundary = min(
+                (pos for pos in (tail.find(".route("), tail.find(".nest(")) if pos != -1),
+                default=None,
+            )
+            if boundary is not None:
+                tail = tail[:boundary]
             methods = sorted({m.upper() for m in METHOD_RE.findall(tail)})
             for method in methods or ["ANY"]:
                 source = repo_path(path)
@@ -356,9 +365,19 @@ def build_rest() -> tuple[dict[str, str], dict]:
 # ─── SUMMARY block ───────────────────────────────────────────────────────────
 
 def summary_block(pages: dict[str, str]) -> str:
-    names = sorted(
+    names = set(
         os.path.basename(p)[:-3] for p in pages if p.startswith(GEN_DIR) and p.endswith(".md")
     )
+    # Families that exist only in the endpoint inventory (no `.route(...)` call)
+    # keep a page from an earlier run; keep it published so hand-written
+    # chapters that link to it never dangle (#3285).
+    if os.path.isdir(GEN_DIR):
+        names.update(
+            name[:-3]
+            for name in os.listdir(GEN_DIR)
+            if name.startswith("api-") and name.endswith(".md")
+        )
+    names = sorted(names)
     lines = [SUMMARY_BEGIN + "\n", "   - [Generated REST reference](./08-rest-api-tools/generated/README.md)\n"]
     for name in names:
         if name == "README":

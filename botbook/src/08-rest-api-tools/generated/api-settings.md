@@ -2,62 +2,38 @@
 
 # API / settings
 
-59 routes in the `settings` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+35 routes in the `settings` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| GET | `/api/settings/accounts/smtp` | schema not modeled | no | `botserver/crates/botsettings/src/lib.rs` |
 | POST | `/api/settings/accounts/smtp` | schema not modeled | no | `botserver/crates/botsettings/src/lib.rs` |
 | GET | `/api/settings/chat-profile` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | PUT | `/api/settings/chat-profile` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/settings/custom-instructions` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | PUT | `/api/settings/custom-instructions` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
-| GET | `/api/settings/search` | schema not modeled | no | `botserver/crates/botsettings/src/lib.rs` |
 | POST | `/api/settings/search` | schema not modeled | no | `botserver/crates/botsettings/src/lib.rs` |
-| DELETE | `/api/settings/security/api-keys` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | GET | `/api/settings/security/api-keys` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | POST | `/api/settings/security/api-keys` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| PUT | `/api/settings/security/api-keys` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | DELETE | `/api/settings/security/api-keys/:param` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| GET | `/api/settings/security/api-keys/:param` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| PUT | `/api/settings/security/api-keys/:param` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| DELETE | `/api/settings/security/audit` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | GET | `/api/settings/security/audit` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| POST | `/api/settings/security/audit` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| PUT | `/api/settings/security/audit` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| DELETE | `/api/settings/security/cors` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | GET | `/api/settings/security/cors` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| POST | `/api/settings/security/cors` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | PUT | `/api/settings/security/cors` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| DELETE | `/api/settings/security/mfa` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | GET | `/api/settings/security/mfa` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | PUT | `/api/settings/security/mfa` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | GET | `/api/settings/security/overview` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| POST | `/api/settings/security/overview` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| PUT | `/api/settings/security/overview` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | GET | `/api/settings/security/password-policy` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | PUT | `/api/settings/security/password-policy` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | GET | `/api/settings/security/rate-limit` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| POST | `/api/settings/security/rate-limit` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | PUT | `/api/settings/security/rate-limit` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| GET | `/api/settings/security/scan` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | POST | `/api/settings/security/scan` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| PUT | `/api/settings/security/scan` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| DELETE | `/api/settings/security/sessions` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | GET | `/api/settings/security/sessions` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| PUT | `/api/settings/security/sessions` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | DELETE | `/api/settings/security/sessions/:param` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| GET | `/api/settings/security/sessions/:param` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| PUT | `/api/settings/security/sessions/:param` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | GET | `/api/settings/security/tls` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | PUT | `/api/settings/security/tls` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
 | DELETE | `/api/settings/security/users/:param/sessions` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| GET | `/api/settings/security/users/:param/sessions` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| PUT | `/api/settings/security/users/:param/sessions` | schema not modeled | no | `botserver/crates/botsettings/src/security_admin.rs` |
-| GET | `/api/settings/smtp/test` | schema not modeled | no | `botserver/crates/botsettings/src/lib.rs` |
 | POST | `/api/settings/smtp/test` | schema not modeled | no | `botserver/crates/botsettings/src/lib.rs` |
 | GET | `/settings/rbac` | schema not modeled | no | `botserver/crates/botsettings/src/rbac/mod.rs` |
 | GET | `/settings/rbac/groups` | schema not modeled | no | `botserver/crates/botsettings/src/rbac/mod.rs` |

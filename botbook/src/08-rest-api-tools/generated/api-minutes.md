@@ -2,7 +2,7 @@
 
 # API / minutes
 
-32 routes in the `minutes` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+17 routes in the `minutes` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -10,14 +10,8 @@ Base URL: `http://localhost:8080` — see
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/minutes/documents` | registered in crates/botminutes/src/routes.rs | yes | `botserver/crates/botminutes/src/routes.rs` |
-| PATCH | `/api/minutes/documents` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| POST | `/api/minutes/documents` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| PUT | `/api/minutes/documents` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| PATCH | `/api/minutes/documents/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| POST | `/api/minutes/documents/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | PUT | `/api/minutes/documents/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | POST | `/api/minutes/forms/action` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| GET | `/api/minutes/forms/action/:param/done` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | POST | `/api/minutes/forms/action/:param/done` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | POST | `/api/minutes/forms/attendance/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | POST | `/api/minutes/forms/document` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
@@ -27,19 +21,10 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/minutes/forms/document/:param/save` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | POST | `/api/minutes/forms/meeting` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | PATCH | `/api/minutes/forms/meeting/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| POST | `/api/minutes/forms/meeting/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| PATCH | `/api/minutes/forms/meeting/start/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | POST | `/api/minutes/forms/meeting/start/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | POST | `/api/minutes/forms/sign/:param` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| GET | `/api/minutes/forms/template/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | POST | `/api/minutes/forms/template/:param` | schema not modeled | no | `botserver/crates/botuifragments/src/ui_fragments/minutes_app.rs` |
 | GET | `/api/minutes/meetings` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| PATCH | `/api/minutes/meetings` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| POST | `/api/minutes/meetings` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| PUT | `/api/minutes/meetings` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 | GET | `/api/minutes/transcripts` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| PATCH | `/api/minutes/transcripts` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| POST | `/api/minutes/transcripts` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
-| PUT | `/api/minutes/transcripts` | schema not modeled | no | `botserver/crates/botminutes/src/routes.rs` |
 
 [All families](./README.md)
