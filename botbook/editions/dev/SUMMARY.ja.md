@@ -18,7 +18,7 @@
 
 - [ソースからビルドする](02-build-run-scale/building-from-source.md)
 - [Cargo ツール](02-build-run-scale/cargo-tools.md)
-- [コンテナ: Docker、Kubernetes、Incus](02-build-run-scale/containers.md)
+- [Incus コンテナ](02-build-run-scale/containers.md)
 - [スケーリングとインフラストラクチャ](02-build-run-scale/scaling-and-infrastructure.md)
 
 # パート3 — コアエンジン

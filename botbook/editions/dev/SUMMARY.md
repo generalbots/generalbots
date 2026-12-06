@@ -18,7 +18,7 @@
 
 - [Building from source](02-build-run-scale/building-from-source.md)
 - [Cargo tools](02-build-run-scale/cargo-tools.md)
-- [Containers: Docker, Kubernetes, Incus](02-build-run-scale/containers.md)
+- [Incus containers](02-build-run-scale/containers.md)
 - [Scaling and infrastructure](02-build-run-scale/scaling-and-infrastructure.md)
 
 # Part 3 — Core engine

@@ -18,7 +18,7 @@
 
 - [Compilare dai sorgenti](02-build-run-scale/building-from-source.md)
 - [Strumenti Cargo](02-build-run-scale/cargo-tools.md)
-- [Container: Docker, Kubernetes, Incus](02-build-run-scale/containers.md)
+- [Container Incus](02-build-run-scale/containers.md)
 - [Scalabilità e infrastruttura](02-build-run-scale/scaling-and-infrastructure.md)
 
 # Parte 3 — Motore centrale

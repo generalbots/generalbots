@@ -18,7 +18,7 @@
 
 - [从源码构建](02-build-run-scale/building-from-source.md)
 - [Cargo 工具](02-build-run-scale/cargo-tools.md)
-- [容器：Docker、Kubernetes、Incus](02-build-run-scale/containers.md)
+- [Incus 容器](02-build-run-scale/containers.md)
 - [扩展与基础设施](02-build-run-scale/scaling-and-infrastructure.md)
 
 # 第 3 部分 — 核心引擎

@@ -18,7 +18,7 @@
 
 - [소스에서 빌드하기](02-build-run-scale/building-from-source.md)
 - [Cargo 도구](02-build-run-scale/cargo-tools.md)
-- [컨테이너: Docker, Kubernetes, Incus](02-build-run-scale/containers.md)
+- [Incus 컨테이너](02-build-run-scale/containers.md)
 - [확장과 인프라](02-build-run-scale/scaling-and-infrastructure.md)
 
 # 파트 3 — 핵심 엔진

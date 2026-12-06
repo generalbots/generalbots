@@ -2,13 +2,15 @@
 
 # API / ui
 
-210 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+212 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/api/ui/agent-mode/settings` | schema not modeled | no | `botserver/crates/botsettings/src/agent_mode/mod.rs` |
+| PUT | `/api/ui/agent-mode/settings` | schema not modeled | no | `botserver/crates/botsettings/src/agent_mode/mod.rs` |
 | GET | `/api/ui/analytics/activity/recent` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/ui/analytics/bots/performance` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |
 | GET | `/api/ui/analytics/channels/distribution` | schema not modeled | no | `botserver/crates/botanalytics/src/routes.rs` |

@@ -75,6 +75,7 @@ Every chat message, in both directions, is this JSON object
 |---|---|
 | `CUSTOM` | `botserver/src/core/bot/ws/session/takeover.rs`, `botserver/src/core/bot/ws/stream/turn.rs` |
 | `connected` | `botserver/src/core/bot/ws/session.rs` |
+| `gb.agent_refused` | `botserver/src/core/bot/ws/roster_route.rs` |
 | `gb.steer` | `botserver/src/core/bot/ws/stream/turn.rs` |
 | `gb.steering_queued` | `botserver/src/core/bot/ws/session/inbound.rs` |
 | `message_received` | `botserver/src/core/bot/ws/session.rs`, `botserver/src/core/bot/ws/session/inbound.rs` |

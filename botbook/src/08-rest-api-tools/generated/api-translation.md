@@ -2,7 +2,7 @@
 
 # API / translation
 
-16 routes in the `translation` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+19 routes in the `translation` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -18,6 +18,9 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/translation/jobs` | create a draft from a document body or a chat turn and segment it | yes | `botserver/src/main_module/translation/handlers.rs` |
 | GET | `/api/translation/jobs/:param` | read one draft with its segments and per-segment glossary hits | yes | `botserver/src/main_module/translation/handlers.rs` |
 | POST | `/api/translation/jobs/:param/approve` | approve a draft into a numbered version that stays restorable | yes | `botserver/src/main_module/translation/handlers.rs` |
+| POST | `/api/translation/jobs/:param/cancel` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
+| GET | `/api/translation/jobs/:param/result` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
+| GET | `/api/translation/jobs/:param/status` | schema not modeled | no | `botserver/src/main_module/translation/handlers.rs` |
 | GET | `/api/translation/jobs/:param/stream` | stream one translation run as server-sent events, segment by segment | yes | `botserver/src/main_module/translation/handlers.rs` |
 | POST | `/api/translation/jobs/:param/translate` | translate every pending segment with the draft's glossaries and charge the budget | yes | `botserver/src/main_module/translation/handlers.rs` |
 | GET | `/api/translation/jobs/:param/versions` | list the approved versions of one draft | yes | `botserver/src/main_module/translation/handlers.rs` |

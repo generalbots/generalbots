@@ -18,7 +18,7 @@
 
 - [Compiler depuis les sources](02-build-run-scale/building-from-source.md)
 - [Outils Cargo](02-build-run-scale/cargo-tools.md)
-- [Conteneurs : Docker, Kubernetes, Incus](02-build-run-scale/containers.md)
+- [Conteneurs Incus](02-build-run-scale/containers.md)
 - [Dimensionnement et infrastructure](02-build-run-scale/scaling-and-infrastructure.md)
 
 # Partie 3 — Cœur du moteur

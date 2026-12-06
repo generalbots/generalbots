@@ -18,7 +18,7 @@
 
 - [Aus dem Quellcode bauen](02-build-run-scale/building-from-source.md)
 - [Cargo-Werkzeuge](02-build-run-scale/cargo-tools.md)
-- [Container: Docker, Kubernetes, Incus](02-build-run-scale/containers.md)
+- [Incus-Container](02-build-run-scale/containers.md)
 - [Skalierung und Infrastruktur](02-build-run-scale/scaling-and-infrastructure.md)
 
 # Teil 3 — Kern-Engine

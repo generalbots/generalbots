@@ -18,7 +18,7 @@
 
 - [Сборка из исходного кода](02-build-run-scale/building-from-source.md)
 - [Инструменты Cargo](02-build-run-scale/cargo-tools.md)
-- [Контейнеры: Docker, Kubernetes, Incus](02-build-run-scale/containers.md)
+- [Контейнеры Incus](02-build-run-scale/containers.md)
 - [Масштабирование и инфраструктура](02-build-run-scale/scaling-and-infrastructure.md)
 
 # Часть 3 — Ядро движка

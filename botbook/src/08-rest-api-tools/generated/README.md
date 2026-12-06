@@ -33,12 +33,12 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **2758**
+- method/path pairs parsed from route literals: **2771**
 - catalog entries: **834**
-- merged routes: **2813**
+- merged routes: **2826**
 - catalog-only (no route literal found): **55**
-- route-only (no catalog summary): **1979**
-- families: **199**
+- route-only (no catalog summary): **1992**
+- families: **200**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
 A catalog-only entry is usually a route mounted inside a nested router;
@@ -83,7 +83,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `files` | 65 | [api-files](./api-files.md) |
 | `fraud` | 11 | [api-fraud](./api-fraud.md) |
 | `git` | 9 | [api-git](./api-git.md) |
-| `goals` | 72 | [api-goals](./api-goals.md) |
+| `goals` | 74 | [api-goals](./api-goals.md) |
 | `groups` | 25 | [api-groups](./api-groups.md) |
 | `handoff` | 10 | [api-handoff](./api-handoff.md) |
 | `hr` | 14 | [api-hr](./api-hr.md) |
@@ -125,12 +125,12 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `tax` | 10 | [api-tax](./api-tax.md) |
 | `tickets` | 35 | [api-tickets](./api-tickets.md) |
 | `timeclock` | 12 | [api-timeclock](./api-timeclock.md) |
-| `translation` | 16 | [api-translation](./api-translation.md) |
-| `ui` | 210 | [api-ui](./api-ui.md) |
+| `translation` | 19 | [api-translation](./api-translation.md) |
+| `ui` | 212 | [api-ui](./api-ui.md) |
 | `user` | 32 | [api-user](./api-user.md) |
 | `users` | 24 | [api-users](./api-users.md) |
 | `vibe` | 129 | [api-vibe](./api-vibe.md) |
 | `video` | 48 | [api-video](./api-video.md) |
 | `workspaces` | 11 | [api-workspaces](./api-workspaces.md) |
 | `ws` | 11 | [api-ws](./api-ws.md) |
-| `misc (7 routes or fewer, grouped)` | 295 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |
+| `misc (7 routes or fewer, grouped)` | 301 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |

@@ -34,6 +34,16 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/api/advisories` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/api/advisories/:param` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 
+## `agents`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/agents` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
+| POST | `/api/agents` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
+| DELETE | `/api/agents/:param` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
+| GET | `/api/agents/:param` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
+| PATCH | `/api/agents/:param` | schema not modeled | no | `botserver/crates/botagent/src/lib.rs` |
+
 ## `ai`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -248,8 +258,5 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/dns/:param/edit` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| GET | `/api/dns/list` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| POST | `/api/dns/register` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| POST | `/api/dns/remove` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
 
 [All families](./README.md)
