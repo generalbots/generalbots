@@ -10,7 +10,7 @@
 //! | `ai_invalid_request` | 400 | the body is not a readable `AISuggestRequest` |
 //! | `ai_not_configured` | 503 | no provider URL/model, or a key is required and missing |
 //! | `ai_rate_limited` | 429 | the caller spent the per-user allowance |
-//! | `ai_timeout` | 504 | the provider did not answer inside the budget |
+//! | `ai_timeout` | 504 | the provider did not answer inside the shared 60 s budget |
 //! | `ai_invalid_output` | 502 | the model returned unusable JSON twice |
 //! | `ai_provider_error` | 502 | the provider answered with an error status |
 //! | `ai_internal_error` | 500 | a sanitized local failure (no driver text) |
@@ -129,6 +129,22 @@ impl AiSuggestError {
             Self::Internal { reason } => serde_json::json!({ "reason": reason }),
         }
     }
+
+    /// The JSON body the client receives. Kept public inside the crate so the
+    /// timeout budget is asserted without an HTTP round-trip.
+    pub(crate) fn body(&self) -> serde_json::Value {
+        let mut body = serde_json::json!({
+            "error": self.code(),
+            "code": self.code(),
+            "retryable": self.retryable(),
+        });
+        if let (Some(target), Some(source)) = (body.as_object_mut(), self.details().as_object()) {
+            for (key, value) in source {
+                target.insert(key.clone(), value.clone());
+            }
+        }
+        body
+    }
 }
 
 impl std::fmt::Display for AiSuggestError {
@@ -141,16 +157,6 @@ impl std::error::Error for AiSuggestError {}
 
 impl IntoResponse for AiSuggestError {
     fn into_response(self) -> Response {
-        let mut body = serde_json::json!({
-            "error": self.code(),
-            "code": self.code(),
-            "retryable": self.retryable(),
-        });
-        if let (Some(target), Some(source)) = (body.as_object_mut(), self.details().as_object()) {
-            for (key, value) in source {
-                target.insert(key.clone(), value.clone());
-            }
-        }
-        (self.status(), axum::Json(body)).into_response()
+        (self.status(), axum::Json(self.body())).into_response()
     }
 }

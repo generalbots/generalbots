@@ -13,10 +13,14 @@
 //!   the caller's explicit `POST /api/goals/objectives` (+ key results) — this
 //!   endpoint writes nothing.
 //!
-//! Cost guards: a 25 s provider budget, five calls per user per minute, and a
-//! ten-minute in-process cache keyed by intent + context. The prompt budget is
+//! Cost guards: one shared 60 s request budget (structured attempt, plain
+//! fallback and repair retry all spend from it), five calls per user per
+//! minute, and a ten-minute in-process cache keyed by intent + context. A model
+//! observed answering reasoning-only is remembered and starts in plain shape on
+//! the next request, so the common path is a single call. The prompt budget is
 //! documented in [`prompt`].
 
+mod budget;
 mod context;
 mod contract;
 mod engine;
@@ -29,11 +33,11 @@ use std::time::Instant;
 use axum::body::Bytes;
 use axum::http::header::CONTENT_TYPE;
 
-use self::context::{load_existing, ExistingGoals};
-use self::engine::{
-    RateLimiter, SuggestionCache, CACHE_CAPACITY, CACHE_TTL, RATE_LIMIT_CALLS, RATE_LIMIT_WINDOW,
-    REQUEST_TIMEOUT,
+use self::budget::{
+    RateLimiter, ShapeMemory, SuggestionCache, CACHE_CAPACITY, CACHE_TTL, RATE_LIMIT_CALLS,
+    RATE_LIMIT_WINDOW, REQUEST_TIMEOUT, SHAPE_MEMORY_CAPACITY,
 };
+use self::context::{load_existing, ExistingGoals};
 use self::errors::AiSuggestError;
 use self::prompt::{
     MAX_CONTEXT_CHARS, MAX_INTENT_CHARS, MAX_OUTPUT_TOKENS, MAX_PROMPT_CHARS, MAX_SUGGESTIONS,
@@ -90,6 +94,12 @@ fn rate_limiter() -> &'static RateLimiter {
 fn suggestion_cache() -> &'static SuggestionCache {
     static CACHE: std::sync::OnceLock<SuggestionCache> = std::sync::OnceLock::new();
     CACHE.get_or_init(|| SuggestionCache::new(CACHE_TTL, CACHE_CAPACITY))
+}
+
+/// The process-wide learned completion shapes (32 models).
+fn shape_memory() -> &'static ShapeMemory {
+    static MEMORY: std::sync::OnceLock<ShapeMemory> = std::sync::OnceLock::new();
+    MEMORY.get_or_init(|| ShapeMemory::new(SHAPE_MEMORY_CAPACITY))
 }
 
 fn is_json(headers: &axum::http::HeaderMap) -> bool {
@@ -224,6 +234,7 @@ pub async fn ai_suggest(
         &provider,
         suggestion_cache(),
         rate_limiter(),
+        shape_memory(),
         user.user_id,
         &context,
         REQUEST_TIMEOUT,
@@ -252,6 +263,8 @@ pub async fn ai_suggest(
 
 #[cfg(test)]
 mod test_support;
+#[cfg(test)]
+mod tests_budget;
 #[cfg(test)]
 mod tests_contract;
 #[cfg(test)]

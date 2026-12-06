@@ -6,133 +6,29 @@
 //!    (a cache hit is cheap but still rate-limited, so the endpoint cannot be
 //!    used as a free oracle);
 //! 2. an intent/context hash answers from the short-lived cache when possible;
-//! 3. the provider is called inside the request budget;
+//! 3. the provider is called inside one shared request budget — the structured
+//!    attempt, the plain fallback and the repair retry all spend from the same
+//!    60 s, they do not each get a fresh one;
 //! 4. a rejected answer gets exactly one repair retry, then the typed
 //!    `ai_invalid_output` refusal — never a silent fallback to the old
 //!    hard-coded template;
-//! 5. the answer is validated, de-duplicated, ranked and returned as a draft.
+//! 5. a model that once answered reasoning-only (empty structured `content`) is
+//!    remembered and starts in plain shape next time, so the common path is a
+//!    single call;
+//! 6. the answer is validated, de-duplicated, ranked and returned as a draft.
 //!
 //! Nothing is written to the database on any path: applying a suggestion is a
 //! separate, explicit `POST /api/goals/objectives` (+ key results) by the
 //! caller.
 
-use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
-use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
+use super::budget::{Deadline, RateLimiter, ShapeMemory, SuggestionCache};
 use super::contract::{interpret, Interpreted};
 use super::errors::AiSuggestError;
 use super::prompt::{build_prompt, repair_prompt, PromptContext};
 use super::provider::{CompletionShape, ProviderFailure, SuggestionProvider};
-
-/// Budget of one provider call.
-pub(crate) const REQUEST_TIMEOUT: Duration = Duration::from_secs(25);
-/// Provider calls one user may spend inside [`RATE_LIMIT_WINDOW`].
-pub(crate) const RATE_LIMIT_CALLS: u32 = 5;
-/// The limiter's sliding window.
-pub(crate) const RATE_LIMIT_WINDOW: Duration = Duration::from_secs(60);
-/// How long a model answer stays cacheable for the same intent + context.
-pub(crate) const CACHE_TTL: Duration = Duration::from_secs(600);
-/// Answers kept in the in-process cache.
-pub(crate) const CACHE_CAPACITY: usize = 32;
-
-/// Locks a mutex without panicking on a poisoned lock: the data is a plain
-/// counter, so a previous panic cannot leave it inconsistent.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
-    match mutex.lock() {
-        Ok(guard) => guard,
-        Err(poisoned) => poisoned.into_inner(),
-    }
-}
-
-/// Sliding-window limiter, per user, in process.
-#[derive(Debug)]
-pub(crate) struct RateLimiter {
-    limit: u32,
-    window: Duration,
-    entries: Mutex<HashMap<uuid::Uuid, Vec<Instant>>>,
-}
-
-impl RateLimiter {
-    pub(crate) fn new(limit: u32, window: Duration) -> Self {
-        Self {
-            limit,
-            window,
-            entries: Mutex::new(HashMap::new()),
-        }
-    }
-
-    /// Records one attempt. `Err` carries the seconds until the window frees a
-    /// slot; `Ok` carries the number of calls left.
-    pub(crate) fn check(&self, user_id: uuid::Uuid, now: Instant) -> Result<u32, u64> {
-        let mut entries = lock(&self.entries);
-        let window = self.window;
-        let hits = entries.entry(user_id).or_default();
-        hits.retain(|at| now.duration_since(*at) < window);
-        if hits.len() as u32 >= self.limit {
-            let oldest = hits.first().copied().unwrap_or(now);
-            let remaining = window.saturating_sub(now.duration_since(oldest));
-            return Err(remaining.as_secs().max(1));
-        }
-        hits.push(now);
-        Ok((self.limit - hits.len() as u32).max(0))
-    }
-}
-
-#[derive(Debug, Clone)]
-struct CacheEntry {
-    stored_at: Instant,
-    raw: String,
-}
-
-/// Bounded, short-lived cache keyed by intent + workspace context.
-#[derive(Debug)]
-pub(crate) struct SuggestionCache {
-    ttl: Duration,
-    capacity: usize,
-    entries: Mutex<HashMap<u64, CacheEntry>>,
-}
-
-impl SuggestionCache {
-    pub(crate) fn new(ttl: Duration, capacity: usize) -> Self {
-        Self {
-            ttl,
-            capacity: capacity.max(1),
-            entries: Mutex::new(HashMap::new()),
-        }
-    }
-
-    fn get(&self, key: u64, now: Instant) -> Option<String> {
-        let mut entries = lock(&self.entries);
-        let entry = entries.get(&key)?;
-        if now.duration_since(entry.stored_at) >= self.ttl {
-            entries.remove(&key);
-            return None;
-        }
-        Some(entry.raw.clone())
-    }
-
-    fn put(&self, key: u64, raw: &str, now: Instant) {
-        let mut entries = lock(&self.entries);
-        if entries.len() >= self.capacity && !entries.contains_key(&key) {
-            if let Some(oldest) = entries
-                .iter()
-                .min_by_key(|(_, entry)| entry.stored_at)
-                .map(|(key, _)| *key)
-            {
-                entries.remove(&oldest);
-            }
-        }
-        entries.insert(
-            key,
-            CacheEntry {
-                stored_at: now,
-                raw: raw.to_string(),
-            },
-        );
-    }
-}
 
 /// Stable hash of everything that shapes the prompt. Two identical requests in
 /// the TTL window share one provider call.
@@ -166,6 +62,13 @@ pub(crate) struct SuggestOutcome {
     pub cached: bool,
 }
 
+fn empty_response() -> AiSuggestError {
+    AiSuggestError::InvalidOutput {
+        reason: "empty_response",
+        attempts: 2,
+    }
+}
+
 /// Why one provider call produced no text, split so the engine can retry the
 /// *shape* (empty answer) apart from a real provider failure (refuse now).
 enum CallFailure {
@@ -177,11 +80,12 @@ async fn call(
     provider: &dyn SuggestionProvider,
     prompt: &super::provider::Prompt,
     shape: CompletionShape,
-    timeout: Duration,
+    remaining: Duration,
+    budget: Duration,
 ) -> Result<String, CallFailure> {
-    match tokio::time::timeout(timeout, provider.complete(prompt, shape)).await {
+    match tokio::time::timeout(remaining, provider.complete(prompt, shape)).await {
         Err(_) => Err(CallFailure::Provider(AiSuggestError::Timeout {
-            seconds: timeout.as_secs(),
+            seconds: budget.as_secs(),
         })),
         Ok(Err(ProviderFailure::HttpStatus(status))) => {
             Err(CallFailure::Provider(AiSuggestError::ProviderError {
@@ -210,61 +114,80 @@ async fn attempt(
     provider: &dyn SuggestionProvider,
     prompt: &super::provider::Prompt,
     shape: CompletionShape,
-    timeout: Duration,
+    remaining: Duration,
+    budget: Duration,
 ) -> Result<Option<String>, AiSuggestError> {
-    match call(provider, prompt, shape, timeout).await {
+    match call(provider, prompt, shape, remaining, budget).await {
         Ok(text) => Ok(Some(text)),
         Err(CallFailure::Empty) => Ok(None),
         Err(CallFailure::Provider(error)) => Err(error),
     }
 }
 
-/// Fetches the model answer and interprets it.
+/// Fetches the model answer and interprets it inside one shared deadline.
 ///
-/// Structured mode first. When that mode yields nothing at all (some gateways
-/// reject `response_format` or burn the whole budget on reasoning), the same
-/// prompt is retried once in [`CompletionShape::Plain`]. A contract rejection
-/// uses the existing repair retry, also in plain shape. Only "no text after
-/// both shapes" is `empty_response`.
+/// The first shape is the one [`ShapeMemory`] learned for this model
+/// (structured by default). An empty answer is retried once in the other shape;
+/// a contract rejection uses the repair retry, also in plain shape. Only "no
+/// text after both shapes" is `empty_response`.
 async fn fetch(
     provider: &dyn SuggestionProvider,
     context: &PromptContext<'_>,
-    timeout: Duration,
+    shapes: &ShapeMemory,
+    budget: Duration,
     limit: usize,
 ) -> Result<(String, Interpreted), AiSuggestError> {
-    // One budget for the whole fetch: the shape fallback and the repair retry
-    // share the 25 s, they do not each get a fresh one.
-    match tokio::time::timeout(timeout, fetch_attempts(provider, context, timeout, limit)).await {
-        Ok(result) => result,
-        Err(_) => Err(AiSuggestError::Timeout {
-            seconds: timeout.as_secs(),
-        }),
-    }
-}
-
-async fn fetch_attempts(
-    provider: &dyn SuggestionProvider,
-    context: &PromptContext<'_>,
-    timeout: Duration,
-    limit: usize,
-) -> Result<(String, Interpreted), AiSuggestError> {
+    let deadline = Deadline::new(budget);
     let prompt = build_prompt(context);
-    let first = match attempt(provider, &prompt, CompletionShape::Structured, timeout).await? {
+    let model = provider.model_id().to_string();
+    let preferred = shapes.preferred(&model);
+
+    let first = match attempt(provider, &prompt, preferred, deadline.remaining()?, budget).await? {
         Some(text) => text,
-        None => {
-            log::info!(
-                "goals ai suggest: structured completion empty; retrying without response_format"
-            );
-            match attempt(provider, &prompt, CompletionShape::Plain, timeout).await? {
-                Some(text) => text,
-                None => {
-                    return Err(AiSuggestError::InvalidOutput {
-                        reason: "empty_response",
-                        attempts: 2,
-                    })
+        None => match preferred {
+            CompletionShape::Structured => {
+                log::info!(
+                    "goals ai suggest: structured completion empty; retrying without response_format"
+                );
+                match attempt(
+                    provider,
+                    &prompt,
+                    CompletionShape::Plain,
+                    deadline.remaining()?,
+                    budget,
+                )
+                .await?
+                {
+                    Some(text) => {
+                        shapes.remember(&model, CompletionShape::Plain);
+                        text
+                    }
+                    None => return Err(empty_response()),
                 }
             }
-        }
+            CompletionShape::Plain => {
+                // The remembered shape produced nothing: the gateway may have
+                // changed, so probe the structured mode once more.
+                log::info!(
+                    "goals ai suggest: remembered plain shape empty; retrying with response_format"
+                );
+                match attempt(
+                    provider,
+                    &prompt,
+                    CompletionShape::Structured,
+                    deadline.remaining()?,
+                    budget,
+                )
+                .await?
+                {
+                    Some(text) => {
+                        shapes.remember(&model, CompletionShape::Structured);
+                        text
+                    }
+                    None => return Err(empty_response()),
+                }
+            }
+        },
     };
 
     match interpret(&first, context.existing, provider.model_id(), limit) {
@@ -275,15 +198,17 @@ async fn fetch_attempts(
                 rejected.reason()
             );
             let repair = repair_prompt(&prompt, &first, rejected.reason());
-            let second = attempt(provider, &repair, CompletionShape::Plain, timeout).await?;
+            let second = attempt(
+                provider,
+                &repair,
+                CompletionShape::Plain,
+                deadline.remaining()?,
+                budget,
+            )
+            .await?;
             let second = match second {
                 Some(text) => text,
-                None => {
-                    return Err(AiSuggestError::InvalidOutput {
-                        reason: "empty_response",
-                        attempts: 2,
-                    })
-                }
+                None => return Err(empty_response()),
             };
             match interpret(&second, context.existing, provider.model_id(), limit) {
                 Ok(interpreted) => Ok((second, interpreted)),
@@ -301,9 +226,10 @@ pub(crate) async fn suggest(
     provider: &dyn SuggestionProvider,
     cache: &SuggestionCache,
     limiter: &RateLimiter,
+    shapes: &ShapeMemory,
     user_id: uuid::Uuid,
     context: &PromptContext<'_>,
-    timeout: Duration,
+    budget: Duration,
     limit: usize,
     now: Instant,
 ) -> Result<SuggestOutcome, AiSuggestError> {
@@ -326,7 +252,7 @@ pub(crate) async fn suggest(
         }
     }
 
-    let (raw, interpreted) = fetch(provider, context, timeout, limit).await?;
+    let (raw, interpreted) = fetch(provider, context, shapes, budget, limit).await?;
     cache.put(key, &raw, now);
     Ok(SuggestOutcome {
         suggestions: interpreted.suggestions,

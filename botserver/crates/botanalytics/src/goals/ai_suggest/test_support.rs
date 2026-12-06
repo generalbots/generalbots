@@ -9,6 +9,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
+use super::budget::{
+    RateLimiter, ShapeMemory, SuggestionCache, CACHE_CAPACITY, CACHE_TTL, RATE_LIMIT_WINDOW,
+    SHAPE_MEMORY_CAPACITY,
+};
 use super::context::{ExistingGoals, ExistingKeyResult, ExistingObjective};
 use super::prompt::PromptContext;
 use super::provider::{
@@ -241,4 +245,69 @@ impl SuggestionProvider for ShapeProvider {
         }
         self.answer(shape)
     }
+}
+
+/// A provider that spends a different delay per shape: the first call burns part
+/// of the shared budget, the second one finds less of it left.
+#[derive(Debug)]
+pub struct DelayedProvider {
+    structured_delay: Duration,
+    plain_delay: Duration,
+    plain_answer: String,
+}
+
+impl DelayedProvider {
+    pub fn new(structured_delay: Duration, plain_delay: Duration, plain_answer: &str) -> Self {
+        Self {
+            structured_delay,
+            plain_delay,
+            plain_answer: plain_answer.to_string(),
+        }
+    }
+}
+
+#[async_trait]
+impl SuggestionProvider for DelayedProvider {
+    fn model_id(&self) -> &str {
+        "delayed-model"
+    }
+
+    fn provider_id(&self) -> &str {
+        "fake"
+    }
+
+    async fn complete(
+        &self,
+        _prompt: &Prompt,
+        shape: CompletionShape,
+    ) -> Result<String, ProviderFailure> {
+        match shape {
+            CompletionShape::Structured => {
+                tokio::time::sleep(self.structured_delay).await;
+                Err(ProviderFailure::EmptyBody)
+            }
+            CompletionShape::Plain => {
+                tokio::time::sleep(self.plain_delay).await;
+                if self.plain_answer.is_empty() {
+                    return Err(ProviderFailure::EmptyBody);
+                }
+                Ok(self.plain_answer.clone())
+            }
+        }
+    }
+}
+
+/// A cache with the production TTL and capacity.
+pub fn fresh_cache() -> SuggestionCache {
+    SuggestionCache::new(CACHE_TTL, CACHE_CAPACITY)
+}
+
+/// A limiter with the given per-window allowance.
+pub fn fresh_limiter(limit: u32) -> RateLimiter {
+    RateLimiter::new(limit, RATE_LIMIT_WINDOW)
+}
+
+/// An empty learned-shape memory.
+pub fn fresh_shapes() -> ShapeMemory {
+    ShapeMemory::new(SHAPE_MEMORY_CAPACITY)
 }
