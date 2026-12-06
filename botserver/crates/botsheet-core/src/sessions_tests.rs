@@ -189,3 +189,31 @@ async fn the_version_cursor_survives_a_restart() {
     );
     assert_eq!(third, second + 1, "the next write continues the sequence");
 }
+
+/// #3210 — an offline replay carries its own Lamport claim, which can be higher
+/// than the next reserved number. Folding it in keeps every later write strictly
+/// above the replayed one instead of being rejected by it.
+#[tokio::test]
+async fn an_observed_claim_raises_the_version_cursor() {
+    let state = state();
+    save_sheet_to_drive(&state, "u-alice", &sheet("u-alice"))
+        .await
+        .expect("alice's sheet is persisted");
+    let live = state
+        .sessions
+        .get_or_load(&state, "u-alice", "s1")
+        .await
+        .expect("loaded");
+
+    let first = live.reserve_seq();
+    assert_eq!(first, 1);
+    live.observe_seq(40);
+    let next = live.reserve_seq();
+    assert!(
+        next > 40,
+        "a write after the replay must outrank the claim, got {next}"
+    );
+    // Observing a lower clock never lowers the counter.
+    live.observe_seq(3);
+    assert!(live.reserve_seq() > next);
+}

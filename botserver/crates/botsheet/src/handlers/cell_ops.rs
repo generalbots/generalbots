@@ -1,8 +1,8 @@
 use crate::auth::{resolve_user_id, resolve_user_name, SheetUser};
 use crate::collaboration::{broadcast_sheet_change, commit_cell_write, CellKey, WriteOutcome};
-use crate::handlers::cell_conflict::stale_write;
 use crate::formulas::{evaluate_formula, evaluate_formula_in};
 use crate::handlers::cascade::{preflight_recalc_workbook, recalc_after_edit, CascadeOutcome};
+use crate::handlers::cell_conflict::stale_write;
 use crate::state::SheetState;
 use crate::storage::import::create_new_spreadsheet;
 use crate::types::{
@@ -178,6 +178,7 @@ pub async fn handle_update_cell(
         CellKey::new(req.worksheet_index, req.row, req.col),
         Some(req.value.clone()),
         req.since,
+        crate::collaboration::CommitSource::UserEdit,
     )
     .await
     {

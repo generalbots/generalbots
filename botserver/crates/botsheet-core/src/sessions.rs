@@ -59,6 +59,14 @@ impl SheetSession {
         self.version.fetch_add(1, Ordering::SeqCst) + 1
     }
 
+    /// Raises the counter above a clock claimed by a reconnecting client
+    /// (#3210). An offline replay carries its own Lamport rank, which can be
+    /// higher than the next reserved number; folding it in keeps every later
+    /// write strictly above the replayed one.
+    pub fn observe_seq(&self, seq: u64) {
+        self.version.fetch_max(seq, Ordering::SeqCst);
+    }
+
     /// Appends an operation under an already-reserved `seq` (#3208). Keeping
     /// reservation and logging apart is what lets the REST and WebSocket write
     /// paths share one authoritative counter.

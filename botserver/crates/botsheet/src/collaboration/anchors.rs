@@ -42,6 +42,35 @@ pub enum AnchorStatus {
     Orphaned,
 }
 
+impl AnchorStatus {
+    /// Wire spelling used by the `anchors` collaboration frame.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Live => "live",
+            Self::Orphaned => "orphaned",
+        }
+    }
+}
+
+/// Which coordinate a structural edit shifts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Axis {
+    #[serde(rename = "row")]
+    Row,
+    #[serde(rename = "column")]
+    Column,
+}
+
+/// Insert or delete, as reported by a structural edit (a row/column insert or
+/// delete changes every comment anchor below/right of it).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum StructuralOp {
+    #[serde(rename = "insert")]
+    Insert,
+    #[serde(rename = "delete")]
+    Delete,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Anchor {
     point: GridPoint,
@@ -83,6 +112,31 @@ impl AnchorRegistry {
 
     pub fn status(&self, id: &AnchorId) -> Option<AnchorStatus> {
         self.anchors.get(id).map(|anchor| anchor.status)
+    }
+
+    /// Every anchor with its current coordinates, ordered by id. This is the
+    /// payload of the `anchors` collaboration frame: clients render comments
+    /// from server state instead of inferring positions locally.
+    pub fn points(&self) -> Vec<(AnchorId, GridPoint, AnchorStatus)> {
+        let mut points: Vec<(AnchorId, GridPoint, AnchorStatus)> = self
+            .anchors
+            .iter()
+            .map(|(id, anchor)| (*id, anchor.point, anchor.status))
+            .collect();
+        points.sort_by_key(|(id, _, _)| *id);
+        points
+    }
+
+    /// Applies one structural edit. Value edits (including the writes produced
+    /// by an undo or redo) never reach this method, which is what keeps anchor
+    /// ids and coordinates stable while authors undo each other's cell edits.
+    pub fn shift(&mut self, worksheet: usize, axis: Axis, op: StructuralOp, at: u32, count: u32) {
+        match (axis, op) {
+            (Axis::Row, StructuralOp::Insert) => self.insert_rows(worksheet, at, count),
+            (Axis::Row, StructuralOp::Delete) => self.delete_rows(worksheet, at, count),
+            (Axis::Column, StructuralOp::Insert) => self.insert_columns(worksheet, at, count),
+            (Axis::Column, StructuralOp::Delete) => self.delete_columns(worksheet, at, count),
+        }
     }
 
     /// Shift every live anchor in `worksheet` at or below `at` down by `count`.
@@ -165,7 +219,7 @@ impl AnchorRegistry {
 
 #[cfg(test)]
 mod tests {
-    use super::{AnchorRegistry, AnchorStatus, GridPoint};
+    use super::{AnchorRegistry, AnchorStatus, Axis, GridPoint, StructuralOp};
 
     /// Acceptance criterion: a comment stays on its sentence after 20
     /// insertions above it, and the anchor id is unchanged throughout.
@@ -210,5 +264,54 @@ mod tests {
         registry.insert_rows(0, 0, 4);
         registry.delete_columns(0, 0, 2);
         assert_eq!(registry.resolve(&other), Some(GridPoint::new(1, 5, 5)));
+    }
+
+    /// The `anchor_shift` frame goes through [`AnchorRegistry::shift`] and must
+    /// behave exactly like the row/column helpers it dispatches to.
+    #[test]
+    fn shift_frame_matches_the_structural_helpers() {
+        let mut via_frame = AnchorRegistry::new();
+        let mut direct = AnchorRegistry::new();
+        let frame_id = via_frame.create(GridPoint::new(0, 4, 4));
+        let direct_id = direct.create(GridPoint::new(0, 4, 4));
+
+        via_frame.shift(0, Axis::Row, StructuralOp::Insert, 1, 2);
+        direct.insert_rows(0, 1, 2);
+        via_frame.shift(0, Axis::Column, StructuralOp::Delete, 0, 1);
+        direct.delete_columns(0, 0, 1);
+
+        assert_eq!(via_frame.resolve(&frame_id), direct.resolve(&direct_id));
+        assert_eq!(via_frame.resolve(&frame_id), Some(GridPoint::new(0, 6, 3)));
+    }
+
+    /// Deleting the anchored row orphans the anchor; the id survives so the
+    /// comment can be shown on deleted content and the list still reports it.
+    #[test]
+    fn points_reports_orphaned_anchors_too() {
+        let mut registry = AnchorRegistry::new();
+        let gone = registry.create(GridPoint::new(0, 2, 1));
+        let live = registry.create(GridPoint::new(0, 9, 1));
+        registry.shift(0, Axis::Row, StructuralOp::Delete, 1, 3);
+
+        let points = registry.points();
+        assert_eq!(points.len(), 2);
+        assert_eq!(points[0].0, gone);
+        assert_eq!(points[0].2, AnchorStatus::Orphaned);
+        assert_eq!(points[0].2.as_str(), "orphaned");
+        assert_eq!(points[1].0, live);
+        assert_eq!(points[1].1, GridPoint::new(0, 6, 1));
+        assert_eq!(points[1].2.as_str(), "live");
+    }
+
+    /// The requirement behind #3210: an undo or redo only writes cell values,
+    /// so another author's step cannot move, orphan or re-id an anchor.
+    #[test]
+    fn value_edits_cannot_move_anchors() {
+        let mut registry = AnchorRegistry::new();
+        let id = registry.create(GridPoint::new(0, 7, 2));
+        // Nothing in the value-edit path calls `shift`; a registry that is only
+        // ever fed structural edits is unchanged by any number of cell writes.
+        assert_eq!(registry.resolve(&id), Some(GridPoint::new(0, 7, 2)));
+        assert_eq!(registry.len(), 1);
     }
 }

@@ -1,4 +1,4 @@
-//! Offline edit queue with rebase-on-reconnect (#2447).
+//! Offline edit queue with rebase-on-reconnect (#2447, #3210).
 //!
 //! A client that loses its WebSocket currently keeps an offline draft, and on
 //! reconnect replays queued ops verbatim on top of whatever the server did in
@@ -7,12 +7,19 @@
 //! buffers local edits while disconnected and `reconcile` folds them back with
 //! the missed remote ops using the LWW-Register merge from [`super::merge`].
 //!
-//! Reconciliation policy (documented so every client behaves the same):
-//! offline intent wins on cells that a *different* actor also touched while we
-//! were away. Surviving local ops are re-stamped above the highest observed
-//! remote clock, then pushed through the same deterministic merge. Because the
-//! re-stamp derives only from remote clocks plus actor id, two clients that
-//! reconnect with the same op set still converge to one value.
+//! Two policies live here, and they are deliberately different:
+//!
+//! * [`reconcile`] runs **in the client** before it pushes anything. It folds
+//!   the ops it missed into its own view and lifts its buffered edits above
+//!   every clock it has observed, so offline intent is not silently lost. The
+//!   claim it produces travels in the `offline_replay` frame.
+//! * [`merge_replay`] runs **on the server** and is the authority. It never
+//!   re-orders an edit by arrival: the rank is `(client clock, actor, op id)`,
+//!   the client clock is lifted only to the frame's cursor (a pure function of
+//!   the request), and a tie is settled by the actor id. Two clients that
+//!   reconnect from the same cursor therefore converge on the same value no
+//!   matter which batch the server applies first — instead of the last write
+//!   to arrive winning.
 
 use super::merge::{CellKey, CellOp, CellState, LamportClock};
 use std::collections::HashMap;
@@ -120,144 +127,81 @@ pub fn reconcile(base: &CellState, queue: &OfflineQueue, remote: &[CellOp]) -> R
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{CellState, OfflineQueue};
-    use crate::collaboration::merge::{CellKey, CellOp};
+/// One edit from an `offline_replay` frame, as the client claimed it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplayOp {
+    pub cell: CellKey,
+    pub value: Option<String>,
+    /// The client's Lamport claim. The client computed it with [`reconcile`],
+    /// so it is already above everything it had observed at disconnect.
+    pub clock: u64,
+}
 
-    fn op(actor: &str, clock: u64, cell: CellKey, value: &str) -> CellOp {
-        CellOp::new(actor, clock, cell, Some(value.to_string()))
+/// What the server did with a replayed batch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReplayMerge {
+    /// Converged state after the batch was ranked.
+    pub state: CellState,
+    /// Ops that became the winner and must be logged, patched and broadcast.
+    pub applied: Vec<CellOp>,
+    /// Older local edits to the same cell that the client superseded itself.
+    pub superseded: usize,
+    /// Ops that were ranked below the current winner; their value must not be
+    /// written, the client takes the winner instead.
+    pub lost: usize,
+}
+
+/// Merges a reconnecting client's buffered edits into the authoritative state.
+///
+/// * `cursor` is the `seq` the client had applied before it went offline.
+/// * The claim is lifted to `cursor + 1` at most: a client cannot invent an
+///   order out of thin air, but it is never pulled below the state it saw.
+/// * Rank is `(clock, actor, op id)` — [`CellState::apply`] settles it. Because
+///   the clock is derived only from the request, applying two reconnecting
+///   batches in either order converges on the same winner.
+pub fn merge_replay(
+    authoritative: &CellState,
+    actor: &str,
+    cursor: u64,
+    ops: &[ReplayOp],
+) -> ReplayMerge {
+    let mut state = authoritative.clone();
+    let floor = cursor.saturating_add(1);
+
+    // Only the last edit per cell survives; a client that typed and corrected
+    // offline should not have every keystroke replayed.
+    let mut latest: HashMap<CellKey, &ReplayOp> = HashMap::new();
+    for op in ops {
+        latest.insert(op.cell, op);
     }
+    let superseded = ops.len().saturating_sub(latest.len());
 
-    /// Offline-reconnect case: Alice edits a cell while disconnected, Bob edits
-    /// the same cell on the server with a higher clock. Rebase must preserve
-    /// Alice's offline intent instead of replaying it verbatim and losing.
-    #[test]
-    fn reconnect_rebases_local_intent_over_remote_edit() {
-        let cell = CellKey::new(0, 1, 1);
-        let mut base = CellState::new();
-        base.apply(op("server", 2, cell, "original"));
+    let mut cells: Vec<CellKey> = latest.keys().copied().collect();
+    cells.sort();
 
-        let mut queue = OfflineQueue::new("alice");
-        queue.observe(2);
-        let local = queue.edit(cell, Some("alice offline".to_string()));
-        assert_eq!(local.clock, 3);
-
-        let remote = vec![op("bob", 9, cell, "bob online")];
-        let result = super::reconcile(&base, &queue, &remote);
-
-        assert_eq!(result.state.value(&cell), Some("alice offline"));
-        assert_eq!(result.replay.len(), 1);
-        assert_eq!(result.replay[0].value.as_deref(), Some("alice offline"));
-        assert!(
-            result.replay[0].clock > 9,
-            "replayed op must outrank remote"
-        );
-        assert_eq!(result.dropped, 0);
-    }
-
-    #[test]
-    fn reconnect_drops_superseded_pending_edits() {
-        let cell = CellKey::new(0, 0, 0);
-        let mut queue = OfflineQueue::new("alice");
-        queue.edit(cell, Some("draft 1".to_string()));
-        queue.edit(cell, Some("draft 2".to_string()));
-        queue.edit(cell, Some("final".to_string()));
-
-        let result = super::reconcile(&CellState::new(), &queue, &[]);
-
-        assert_eq!(result.replay.len(), 1);
-        assert_eq!(result.replay[0].value.as_deref(), Some("final"));
-        assert_eq!(result.dropped, 2);
-        assert_eq!(result.state.value(&cell), Some("final"));
-    }
-
-    /// Two clients offline at the same time, editing the same cell, both
-    /// reconnect against the same remote op set and exchange their replays.
-    /// They must end byte-identical regardless of which replay arrives first.
-    #[test]
-    fn concurrent_reconnects_converge() {
-        let cell = CellKey::new(0, 2, 3);
-        let mut base = CellState::new();
-        base.apply(op("server", 5, cell, "base"));
-        let remote = vec![op("server", 5, cell, "base")];
-
-        let mut alice_q = OfflineQueue::new("alice");
-        alice_q.observe(5);
-        alice_q.edit(cell, Some("alice".to_string()));
-        let mut bob_q = OfflineQueue::new("bob");
-        bob_q.observe(5);
-        bob_q.edit(cell, Some("bob".to_string()));
-
-        let alice = super::reconcile(&base, &alice_q, &remote);
-        let bob = super::reconcile(&base, &bob_q, &remote);
-
-        let mut final_alice = alice.state.clone();
-        for replay in &bob.replay {
-            final_alice.apply(replay.clone());
+    let mut applied = Vec::with_capacity(cells.len());
+    let mut lost = 0usize;
+    for cell in cells {
+        let Some(op) = latest.get(&cell) else {
+            continue;
+        };
+        let clock = op.clock.max(floor);
+        let candidate = CellOp::new(actor, clock, cell, op.value.clone());
+        if state.apply(candidate.clone()) {
+            applied.push(candidate);
+        } else {
+            lost += 1;
         }
-        let mut final_bob = bob.state.clone();
-        for replay in &alice.replay {
-            final_bob.apply(replay.clone());
-        }
-
-        assert_eq!(final_alice, final_bob);
-        assert_eq!(final_alice.value(&cell), Some("bob"));
     }
 
-    /// Rebase must also outrank high-clock ops already present in the snapshot
-    /// (not just ops missed during the disconnect), otherwise an offline edit
-    /// silently loses when the client went offline with a stale clock.
-    #[test]
-    fn rebase_outranks_high_clock_in_snapshot() {
-        let cell = CellKey::new(0, 0, 0);
-        let mut base = CellState::new();
-        base.apply(op("server", 50, cell, "server value"));
-
-        let mut queue = OfflineQueue::new("alice");
-        queue.edit(cell, Some("offline intent".to_string()));
-
-        let result = super::reconcile(&base, &queue, &[]);
-        assert_eq!(result.state.value(&cell), Some("offline intent"));
-        assert!(result.replay[0].clock > 50);
-    }
-
-    #[test]
-    fn replay_is_idempotent() {
-        let cell = CellKey::new(0, 0, 0);
-        let mut queue = OfflineQueue::new("alice");
-        queue.edit(cell, Some("value".to_string()));
-        let result = super::reconcile(&CellState::new(), &queue, &[]);
-
-        let mut applied_twice = result.state.clone();
-        for replay in &result.replay {
-            applied_twice.apply(replay.clone());
-        }
-
-        assert_eq!(applied_twice, result.state);
-    }
-
-    /// An offline edit on one cell and a missed remote edit on a *different*
-    /// cell are independent: reconnect must keep both. Naive "last message
-    /// wins" replay trades one for the other, which is the common real-world
-    /// co-editing case this queue exists to prevent.
-    #[test]
-    fn offline_and_remote_edits_on_different_cells_are_both_retained() {
-        let local_cell = CellKey::new(0, 4, 4);
-        let remote_cell = CellKey::new(0, 9, 9);
-
-        let mut queue = OfflineQueue::new("alice");
-        queue.observe(2);
-        queue.edit(local_cell, Some("alice offline".to_string()));
-
-        let remote = vec![op("bob", 20, remote_cell, "bob online")];
-        let result = super::reconcile(&CellState::new(), &queue, &remote);
-
-        assert_eq!(result.state.value(&local_cell), Some("alice offline"));
-        assert_eq!(result.state.value(&remote_cell), Some("bob online"));
-        assert_eq!(result.state.len(), 2);
-        assert_eq!(result.replay.len(), 1);
-        assert_eq!(result.replay[0].cell, local_cell);
-        assert_eq!(result.dropped, 0);
+    ReplayMerge {
+        state,
+        applied,
+        superseded,
+        lost,
     }
 }
+
+#[cfg(test)]
+#[path = "offline_tests.rs"]
+mod tests;

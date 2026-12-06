@@ -106,9 +106,18 @@ pub fn stage(
     }
 }
 
+/// A write refused because the caller no longer owns the cell. Used by the
+/// compensating (undo/redo) path: it is reported as stale, carrying the value
+/// that won instead, so the caller can show what happened (#3210).
+pub fn stale_snapshot(cell: &CellState, key: CellKey) -> WriteOutcome {
+    WriteOutcome::Stale(stale_of(cell, key, 0))
+}
+
 /// Rebuilds the per-cell register from a durable op log. Only `cell_update`
 /// entries carry cell state; the clock of a replayed op is its oplog seq, which
-/// is why a restart keeps rejecting cursors issued before it.
+/// is why a restart keeps rejecting cursors issued before it — unless the entry
+/// carries the ordering claim of an offline replay (`clock`), which is preserved
+/// so a replayed edit keeps the same rank after a restart.
 pub fn replay(cell: &mut CellState, ops: &[SheetOp]) {
     for op in ops.iter().filter(|op| op.kind == "cell_update") {
         let Some(row) = op.payload.get("row").and_then(|v| v.as_u64()) else {
@@ -127,8 +136,13 @@ pub fn replay(cell: &mut CellState, ops: &[SheetOp]) {
             .get("value")
             .and_then(|v| v.as_str())
             .map(str::to_string);
+        let clock = op
+            .payload
+            .get("clock")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(op.seq);
         let key = CellKey::new(worksheet as usize, row as u32, col as u32);
-        cell.apply(CellOp::new(&op.user_id, op.seq, key, value));
+        cell.apply(CellOp::new(&op.user_id, clock, key, value));
     }
 }
 

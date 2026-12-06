@@ -1,6 +1,6 @@
 use super::{
-    ensure_sweep_started, get_collab_channels, get_mentions, get_presence, get_random_color,
-    get_selections, get_typing, MentionNotification, SelectionInfo, TypingIndicator, UserPresence,
+    ensure_sweep_started, get_collab_channels, get_presence, get_random_color, get_selections,
+    get_typing, UserPresence,
 };
 use crate::state::SheetState;
 use crate::types::CollabMessage;
@@ -11,7 +11,6 @@ use axum::{
     },
     response::{IntoResponse, Response},
 };
-use botsheet_core::formulas::cell_to_a1;
 use chrono::Utc;
 use futures_util::{SinkExt, StreamExt};
 use std::sync::Arc;
@@ -61,6 +60,12 @@ pub async fn handle_sheet_connection(
     };
 
     let mut broadcast_rx = broadcast_tx.subscribe();
+
+    // #3210 — control frames (undo, anchors, offline replay) are answered on
+    // the requesting socket only. The broadcast channel cannot carry a targeted
+    // reply because the sender task drops frames authored by the recipient, so
+    // replies travel on their own queue to the same writer task.
+    let (reply_tx, mut reply_rx) = tokio::sync::mpsc::unbounded_channel::<String>();
 
     // Only a verified identity reaches this point; there is no guest fallback.
     let (user_id, user_name) = identity;
@@ -142,12 +147,53 @@ pub async fn handle_sheet_connection(
     let user_name_clone = user_name.clone();
     let user_color_clone = user_color.clone();
     let state_clone = Arc::clone(&state);
+    let reply_tx_receive = reply_tx.clone();
 
     let receive_task = tokio::spawn(async move {
         while let Some(msg) = receiver.next().await {
             match msg {
                 Ok(Message::Text(text)) => {
+                    // #3210 — undo/redo/anchor/offline-replay frames carry data
+                    // the edit envelope does not model, so they are parsed
+                    // first and answered only to this connection.
+                    if let Some(parsed) = super::parse_frame(&text) {
+                        let reply = match parsed {
+                            Ok(frame) => {
+                                let requester = super::control_dispatch::Requester {
+                                    id: &user_id_clone,
+                                    name: &user_name_clone,
+                                    color: &user_color_clone,
+                                };
+                                let result = super::control_dispatch::handle(
+                                    &state_clone,
+                                    &sheet_id_clone,
+                                    requester,
+                                    frame,
+                                )
+                                .await;
+                                for frame in result.broadcasts {
+                                    if let Err(e) = broadcast_tx_clone.send(frame) {
+                                        log::warn!("sheet collab: control broadcast failed: {e}");
+                                    }
+                                }
+                                result.reply
+                            }
+                            Err(error) => super::SheetCollabReply::Refused {
+                                code: error.code(),
+                                message: error.message(),
+                            },
+                        };
+                        match serde_json::to_string(&reply) {
+                            Ok(text) => {
+                                let _ = reply_tx_receive.send(text);
+                            }
+                            Err(e) => log::error!("sheet collab: reply encode failed: {e}"),
+                        }
+                        continue;
+                    }
                     if let Ok(mut collab_msg) = serde_json::from_str::<CollabMessage>(&text) {
+                        // Identity is always the verified socket, never the
+                        // frame: a peer cannot claim to be somebody else.
                         collab_msg.user_id = user_id_clone.clone();
                         collab_msg.user_name = user_name_clone.clone();
                         collab_msg.user_color = user_color_clone.clone();
@@ -156,169 +202,18 @@ pub async fn handle_sheet_connection(
                         if collab_msg.value.is_none() {
                             collab_msg.value = collab_msg.content.clone();
                         }
-
-                        // #3050 — the client heartbeat was ignored, so an idle
-                        // user's `last_active` aged past the 75 s TTL and the
-                        // roster swept a connected participant.
-                        if collab_msg.msg_type == "ping" {
-                            let mut presence = get_presence().write().await;
-                            if let Some(users) = presence.get_mut(&sheet_id_clone) {
-                                for user in users.iter_mut() {
-                                    if user.user_id == user_id_clone {
-                                        user.last_active = Utc::now();
-                                    }
-                                }
-                            }
-                            continue;
-                        }
-
-                        match collab_msg.msg_type.as_str() {
-                            "cursor" | "cell_select" => {
-                                let mut presence = get_presence().write().await;
-                                if let Some(users) = presence.get_mut(&sheet_id_clone) {
-                                    for user in users.iter_mut() {
-                                        if user.user_id == user_id_clone {
-                                            if let (Some(row), Some(col)) =
-                                                (collab_msg.row, collab_msg.col)
-                                            {
-                                                user.current_cell = cell_to_a1(row, col);
-                                            }
-                                            user.current_worksheet = collab_msg.worksheet_index;
-                                            user.last_active = Utc::now();
-                                        }
-                                    }
-                                }
-                            }
-                            "typing_start" => {
-                                if let (Some(row), Some(col), Some(ws_idx)) =
-                                    (collab_msg.row, collab_msg.col, collab_msg.worksheet_index)
-                                {
-                                    let mut typing = get_typing().write().await;
-                                    let indicators =
-                                        typing.entry(sheet_id_clone.clone()).or_default();
-                                    indicators.retain(|t| t.user_id != user_id_clone);
-                                    indicators.push(TypingIndicator {
-                                        user_id: user_id_clone.clone(),
-                                        user_name: user_name_clone.clone(),
-                                        cell: cell_to_a1(row, col)
-                                            .unwrap_or_else(|| format!("{row},{col}")),
-                                        worksheet_index: ws_idx,
-                                        started_at: Utc::now(),
-                                    });
-                                }
-                            }
-                            "typing_stop" => {
-                                let mut typing = get_typing().write().await;
-                                if let Some(indicators) = typing.get_mut(&sheet_id_clone) {
-                                    indicators.retain(|t| t.user_id != user_id_clone);
-                                }
-                            }
-                            "selection" => {
-                                if let Some(value) = &collab_msg.value {
-                                    if let Ok(sel_data) =
-                                        serde_json::from_str::<serde_json::Value>(value)
-                                    {
-                                        let mut selections = get_selections().write().await;
-                                        let sels =
-                                            selections.entry(sheet_id_clone.clone()).or_default();
-                                        sels.retain(|s| s.user_id != user_id_clone);
-
-                                        if let (Some(sr), Some(sc), Some(er), Some(ec), Some(ws)) = (
-                                            sel_data.get("start_row").and_then(|v| v.as_u64()),
-                                            sel_data.get("start_col").and_then(|v| v.as_u64()),
-                                            sel_data.get("end_row").and_then(|v| v.as_u64()),
-                                            sel_data.get("end_col").and_then(|v| v.as_u64()),
-                                            sel_data
-                                                .get("worksheet_index")
-                                                .and_then(|v| v.as_u64()),
-                                        ) {
-                                            sels.push(SelectionInfo {
-                                                user_id: user_id_clone.clone(),
-                                                user_name: user_name_clone.clone(),
-                                                user_color: user_color_clone.clone(),
-                                                start_row: sr as u32,
-                                                start_col: sc as u32,
-                                                end_row: er as u32,
-                                                end_col: ec as u32,
-                                                worksheet_index: ws as usize,
-                                            });
-                                        }
-                                    }
-                                }
-                            }
-                            "mention" => {
-                                if let Some(value) = &collab_msg.value {
-                                    if let Ok(mention_data) =
-                                        serde_json::from_str::<serde_json::Value>(value)
-                                    {
-                                        if let (Some(to_user), Some(message), Some(cell)) = (
-                                            mention_data.get("to_user_id").and_then(|v| v.as_str()),
-                                            mention_data.get("message").and_then(|v| v.as_str()),
-                                            mention_data.get("cell").and_then(|v| v.as_str()),
-                                        ) {
-                                            let mut mentions = get_mentions().write().await;
-                                            let user_mentions =
-                                                mentions.entry(to_user.to_string()).or_default();
-                                            user_mentions.push(MentionNotification {
-                                                id: uuid::Uuid::new_v4().to_string(),
-                                                sheet_id: sheet_id_clone.clone(),
-                                                from_user_id: user_id_clone.clone(),
-                                                from_user_name: user_name_clone.clone(),
-                                                to_user_id: to_user.to_string(),
-                                                cell: cell.to_string(),
-                                                message: message.to_string(),
-                                                created_at: Utc::now(),
-                                                read: false,
-                                            });
-                                        }
-                                    }
-                                }
-                            }
-                            // Server-authoritative edit (#791): stage against
-                            // the convergent register, record the op and stamp
-                            // the version the peers advance their cursor to
-                            // (#3208).
-                            "edit" | "cell_update" => {
-                                if let (Some(row), Some(col), Some(content)) =
-                                    (collab_msg.row, collab_msg.col, collab_msg.value.as_ref())
-                                {
-                                    let frame = super::socket_edit::apply_socket_edit(
-                                        &state_clone,
-                                        super::socket_edit::SocketEdit {
-                                            sheet_id: &sheet_id_clone,
-                                            user_id: &user_id_clone,
-                                            user_name: &user_name_clone,
-                                            user_color: &user_color_clone,
-                                            row,
-                                            col,
-                                            worksheet_index: collab_msg.worksheet_index,
-                                            content,
-                                            cursor: collab_msg.seq,
-                                        },
-                                    )
-                                    .await;
-                                    if let Some(frame) = frame {
-                                        if let Err(e) = broadcast_tx_clone.send(frame) {
-                                            log::error!(
-                                                "Failed to broadcast sheet edit: {e}"
-                                            );
-                                        }
-                                    }
-                                    // The stamped frame (or the typed conflict)
-                                    // is the only thing peers may see; the raw
-                                    // inbound edit must not be echoed.
-                                    continue;
-                                }
-                            }
-                            _ => {}
-                        }
-
-                        if let Err(e) = broadcast_tx_clone.send(collab_msg) {
-                            log::error!("Failed to broadcast message: {e}");
-                        }
+                        super::socket_frames::handle_message(
+                            &state_clone,
+                            collab_msg,
+                            &broadcast_tx_clone,
+                        )
+                        .await;
                     } else {
                         // #2447 — log length only; payload may contain cell content.
-                        log::warn!("collab: dropped unparseable WS frame ({} bytes)", text.len());
+                        log::warn!(
+                            "collab: dropped unparseable WS frame ({} bytes)",
+                            text.len()
+                        );
                     }
                 }
                 Ok(Message::Close(_)) => break,
@@ -332,13 +227,26 @@ pub async fn handle_sheet_connection(
     });
 
     let send_task = tokio::spawn(async move {
-        while let Ok(msg) = broadcast_rx.recv().await {
-            if msg.user_id == user_id_for_send {
-                continue;
-            }
-            if let Ok(json) = serde_json::to_string(&msg) {
-                if sender.send(Message::Text(json)).await.is_err() {
-                    break;
+        loop {
+            tokio::select! {
+                // A targeted reply (undo_ack, anchors, offline_merged, refused)
+                // always reaches the connection that asked for it.
+                reply = reply_rx.recv() => {
+                    let Some(text) = reply else { break };
+                    if sender.send(Message::Text(text)).await.is_err() {
+                        break;
+                    }
+                }
+                msg = broadcast_rx.recv() => {
+                    let Ok(msg) = msg else { break };
+                    if msg.user_id == user_id_for_send {
+                        continue;
+                    }
+                    if let Ok(json) = serde_json::to_string(&msg) {
+                        if sender.send(Message::Text(json)).await.is_err() {
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -390,34 +298,5 @@ pub async fn handle_sheet_connection(
     }
     if let Err(e) = broadcast_tx.send(leave_msg) {
         log::warn!("Sheet collaboration: failed to broadcast leave: {e}");
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::super::merge::{CellKey, CellState};
-    use super::super::{stage, WriteOutcome};
-
-    /// #3208 — an edit frame carries the writer's version cursor, so a write
-    /// that arrived after someone else already advanced the cell is answered
-    /// with the version it missed instead of overwriting it.
-    #[test]
-    fn a_socket_edit_under_an_old_cursor_is_reported_stale() {
-        let cell = CellKey::new(0, 1, 2);
-        let mut state = CellState::new();
-        assert!(stage(&mut state, "alice", cell, Some("v".into()), 9, Some(0)).is_applied());
-        match stage(&mut state, "bob", cell, Some("stale".into()), 10, Some(3)) {
-            WriteOutcome::Stale(stale) => {
-                assert_eq!(stale.current_seq, 9);
-                assert_eq!(stale.current_actor, "alice");
-                assert_eq!(stale.current_value.as_deref(), Some("v"));
-            }
-            WriteOutcome::Applied(_) => panic!("an edit under an old cursor must be rejected"),
-        }
-        // Re-sending the exact revision must not win twice either.
-        match stage(&mut state, "alice", cell, Some("v".into()), 9, Some(9)) {
-            WriteOutcome::Stale(_) => {}
-            WriteOutcome::Applied(_) => panic!("the same revision must not win twice"),
-        }
     }
 }

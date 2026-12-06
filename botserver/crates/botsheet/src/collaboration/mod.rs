@@ -1,91 +1,59 @@
 mod anchors;
+mod control;
+mod control_dispatch;
 mod merge;
 mod offline;
+mod register;
 mod socket_edit;
+mod socket_frames;
 mod undo;
 mod version;
 mod websocket;
 
 // Co-editing correctness primitives (#2447). Re-exported so callers can adopt
 // them incrementally without changing the transport path in this slice.
-pub use anchors::{AnchorId, AnchorRegistry, AnchorStatus, GridPoint};
+pub use anchors::{AnchorId, AnchorRegistry, AnchorStatus, Axis, GridPoint, StructuralOp};
+pub use control::{
+    is_control_type, parse_frame, validate, ControlError, SheetCollabFrame, SheetCollabReply,
+    WireAnchor, WireCell, WireCellValue, WireEdit, CONTROL_TYPES, MAX_REPLAY_OPS,
+    MAX_REPLAY_VALUE_BYTES, MAX_SHIFT_COUNT,
+};
 pub use merge::{CellKey, CellOp, CellState, LamportClock};
-pub use offline::{reconcile, OfflineQueue, ReconcileResult};
-pub use undo::UndoManager;
+pub use offline::{merge_replay, reconcile, OfflineQueue, ReconcileResult, ReplayMerge, ReplayOp};
+pub use undo::{InverseOp, UndoManager, UndoOutcome, UndoRefusal, UndoStep, DEFAULT_DEPTH};
 // #3208 — version cursor: stamped writes, stale rejection and op-log replay.
-pub use version::{replay, stage, StaleWrite, WriteOutcome, WriteStamp};
+pub use version::{replay, stage, stale_snapshot, StaleWrite, WriteOutcome, WriteStamp};
 
 pub use websocket::{handle_sheet_connection, handle_sheet_websocket};
 
 use crate::types::CollabMessage;
 use axum::{extract::Path, response::IntoResponse, Json};
-use botsheet_core::sessions::SheetSession;
-use botsheet_core::state::SheetState;
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
-use tokio::sync::{broadcast, RwLock};
+use tokio::sync::broadcast;
 
-/// Per-sheet cell register, shared by the REST and WebSocket write paths so
-/// both stamp into one order (#3208).
-static MERGE_STATES: std::sync::OnceLock<RwLock<HashMap<String, CellState>>> =
-    std::sync::OnceLock::new();
+/// The per-workbook register (cell state, undo history, anchors) and the one
+/// commit path every write goes through. Values are re-exported here so callers
+/// keep using `collaboration::…` paths.
+pub use register::{commit_cell_write, forget_merge_state, CommitSource};
 
-fn merge_states() -> &'static RwLock<HashMap<String, CellState>> {
-    MERGE_STATES.get_or_init(|| RwLock::new(HashMap::new()))
+/// Everything the collaboration path keeps for one workbook: the convergent
+/// cell register, the per-author undo history and the comment anchors (#3210).
+/// One register per id so REST writes, socket writes, undo steps and offline
+/// replays all fold into the same state.
+#[derive(Debug, Default)]
+pub struct SheetCollab {
+    pub cells: CellState,
+    pub undo: UndoManager,
+    pub anchors: AnchorRegistry,
 }
 
-/// Drops the register of a deleted workbook so a recreated id starts clean.
-pub async fn forget_merge_state(sheet_id: &str) {
-    merge_states().write().await.remove(sheet_id);
-}
-
-/// Commits one cell write: reserves the sheet-wide `seq`, stages it against the
-/// convergent register and logs the accepted operation.
-///
-/// `base_seq` is the client version cursor. A stale write consumes its `seq`
-/// but is not logged, so the counter only ever moves forward while the log
-/// keeps exactly the operations that changed a cell.
-pub async fn commit_cell_write(
-    state: &SheetState,
-    session: &Arc<SheetSession>,
-    sheet_id: &str,
-    actor: &str,
-    cell: CellKey,
-    value: Option<String>,
-    base_seq: Option<u64>,
-) -> WriteOutcome {
-    let seq = session.reserve_seq();
-    let outcome = {
-        let mut states = merge_states().write().await;
-        let cells = states
-            .entry(sheet_id.to_string())
-            .or_insert_with(CellState::new);
-        // A reloaded session rebuilds the register from the durable op log, so
-        // a cursor issued before a restart is still compared against the real
-        // cell version.
-        if cells.is_empty() {
-            version::replay(cells, &session.ops_since(0));
-        }
-        version::stage(cells, actor, cell, value.clone(), seq, base_seq)
-    };
-    if let WriteOutcome::Applied(stamp) = &outcome {
-        session.log_op(
-            stamp.seq,
-            actor,
-            "cell_update",
-            serde_json::json!({
-                "row": cell.row,
-                "col": cell.col,
-                "worksheet_index": cell.worksheet,
-                "value": value,
-            }),
-        );
-        session.touch();
-        session.schedule_save(state);
+impl SheetCollab {
+    pub fn new() -> Self {
+        Self::default()
     }
-    outcome
 }
 
 pub type CollaborationChannels =

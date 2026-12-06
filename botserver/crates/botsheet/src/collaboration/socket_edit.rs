@@ -1,15 +1,19 @@
-//! WebSocket cell-edit commit (#791, #3208).
+//! WebSocket cell-edit commit (#791, #3208, #3210).
 //!
 //! Split from `websocket.rs` so the connection loop stays focused on framing
 //! and presence. The body here is the same commit the REST handler performs:
 //! reserve the sheet-wide `seq`, stage the edit against the convergent
 //! register, mutate the workbook and answer with the stamped frame — or with a
-//! typed conflict addressed to the writer.
+//! typed conflict addressed to the writer. [`patch_workbook`] is shared with
+//! the undo and offline-replay frames, which produce a batch of writes instead
+//! of one.
 
-use super::{commit_cell_write, CellKey, WriteOutcome};
+use super::{commit_cell_write, CellKey, CommitSource, WriteOutcome};
 use crate::state::SheetState;
 use crate::types::{CellData, CollabMessage};
+use botsheet_core::sessions::SheetSession;
 use chrono::Utc;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// One inbound edit frame, already validated and identity-overwritten by the
@@ -25,6 +29,14 @@ pub(super) struct SocketEdit<'a> {
     pub content: &'a str,
     /// The writer's version cursor (`seq` on the inbound frame).
     pub cursor: Option<u64>,
+}
+
+/// A cell write that is already committed to the convergent register and now
+/// has to reach the workbook.
+pub(super) struct CommittedWrite {
+    pub cell: CellKey,
+    pub value: Option<String>,
+    pub seq: u64,
 }
 
 /// Applies an edit and returns the frame to broadcast: a stamped `cell_update`
@@ -74,6 +86,7 @@ pub(super) async fn apply_socket_edit(
         CellKey::new(worksheet, edit.row, edit.col),
         Some(edit.content.to_string()),
         edit.cursor,
+        CommitSource::UserEdit,
     )
     .await;
 
@@ -95,49 +108,12 @@ pub(super) async fn apply_socket_edit(
         }
     };
 
-    {
-        let mut sheet = session.sheet.write().await;
-        let entry = sheet.worksheets[worksheet]
-            .data
-            .entry(format!("{},{}", edit.row, edit.col))
-            .or_insert_with(new_cell);
-        entry.value = Some(edit.content.to_string());
-        entry.typed = Some(botsheet_core::engine::CellValue::parse(edit.content));
-        sheet.updated_at = Utc::now();
-    }
-
-    // Recalculate dependents (#784) under one short blocking guard — no awaits
-    // keeps the future Send.
-    {
-        let mut graphs = match session.dep_graphs.lock() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        let index = edit
-            .worksheet_index
-            .unwrap_or(0)
-            .min(graphs.len().saturating_sub(1));
-        let mut sheet = session.sheet.blocking_write();
-        let worksheet = &mut sheet.worksheets[index];
-        graphs[index].on_edit(worksheet, &[(edit.row, edit.col)]);
-        let cascade = graphs[index].recalc_cascade_typed(
-            worksheet,
-            (edit.row, edit.col),
-            botsheet_core::limits::max_recalc_cells(),
-        );
-        if !cascade.is_complete() {
-            // Peers have no status panel yet: at least make the partial pass
-            // explicit.
-            log::warn!(
-                "collaboration recalc of sheet {} left {} cells stale \
-                 ({} over cap, {} cyclic)",
-                edit.sheet_id,
-                cascade.skipped_total(),
-                cascade.skipped_by_cap.len(),
-                cascade.skipped_cycles.len()
-            );
-        }
-    }
+    let writes = [CommittedWrite {
+        cell: CellKey::new(worksheet, edit.row, edit.col),
+        value: Some(edit.content.to_string()),
+        seq: stamp.seq,
+    }];
+    patch_workbook(&session, &writes).await;
 
     Some(CollabMessage {
         msg_type: "cell_update".to_string(),
@@ -154,6 +130,89 @@ pub(super) async fn apply_socket_edit(
         target_user_id: None,
         timestamp: Utc::now(),
     })
+}
+
+/// Writes already-committed cell values into the workbook and recalculates
+/// their dependents, once per worksheet (#784, #3203). Used by the single-edit
+/// path and by the undo / offline-replay batches, which would otherwise repeat
+/// the same cell-and-cascade logic per write.
+pub(super) async fn patch_workbook(session: &Arc<SheetSession>, writes: &[CommittedWrite]) {
+    if writes.is_empty() {
+        return;
+    }
+    let mut per_sheet: HashMap<usize, Vec<(u32, u32)>> = HashMap::new();
+    {
+        let mut sheet = session.sheet.write().await;
+        let last = sheet.worksheets.len().saturating_sub(1);
+        for write in writes {
+            let index = write.cell.worksheet.min(last);
+            let text = write.value.clone().unwrap_or_default();
+            let (value, formula, typed) = if text.starts_with('=') {
+                let result =
+                    botsheet_core::engine::evaluate_typed_in(&text, &sheet.worksheets, index);
+                (result.display(), Some(text.clone()), Some(result))
+            } else {
+                (
+                    text.clone(),
+                    None,
+                    Some(botsheet_core::engine::CellValue::parse(&text)),
+                )
+            };
+            let key = format!("{},{}", write.cell.row, write.cell.col);
+            let entry = sheet.worksheets[index]
+                .data
+                .entry(key)
+                .or_insert_with(new_cell);
+            entry.value = Some(value);
+            entry.formula = formula;
+            entry.typed = typed;
+            per_sheet
+                .entry(index)
+                .or_default()
+                .push((write.cell.row, write.cell.col));
+        }
+        sheet.updated_at = Utc::now();
+    }
+
+    let mut indexes: Vec<usize> = per_sheet.keys().copied().collect();
+    indexes.sort_unstable();
+    for index in indexes {
+        let Some(cells) = per_sheet.get(&index) else {
+            continue;
+        };
+        let mut graphs = match session.dep_graphs.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let mut sheet = session.sheet.blocking_write();
+        let outcome = super::super::handlers::cascade::recalc_after_edit(
+            &mut sheet.worksheets,
+            &mut graphs,
+            index,
+            cells,
+            botsheet_core::limits::max_recalc_cells(),
+            None,
+        );
+        log_partial_recalc(&outcome);
+    }
+}
+
+/// A cascade that hit the cap or a cycle leaves cells stale; peers have no
+/// status panel yet, so at least make it explicit in the log (#3202).
+fn log_partial_recalc(outcome: &super::super::handlers::cascade::CascadeOutcome) {
+    use super::super::handlers::cascade::CascadeOutcome;
+    let CascadeOutcome::Sheet(inner) = outcome else {
+        return;
+    };
+    if inner.is_complete() {
+        return;
+    }
+    log::warn!(
+        "collaboration recalc left {} cells stale ({} over cap, {} cyclic)",
+        inner.skipped_total(),
+        inner.skipped_by_cap.len(),
+        inner.skipped_cycles.len()
+    );
 }
 
 fn new_cell() -> CellData {
@@ -189,5 +248,34 @@ fn conflict_frame(
         seq: Some(stale.current_seq),
         target_user_id: Some(edit.user_id.to_string()),
         timestamp: Utc::now(),
+    }
+}
+
+/// #3208 — an edit frame carries the writer's version cursor, so a write that
+/// arrived after someone else already advanced the cell is answered with the
+/// version it missed instead of overwriting it.
+#[cfg(test)]
+mod tests {
+    use super::super::merge::{CellKey, CellState};
+    use super::super::{stage, WriteOutcome};
+
+    #[test]
+    fn a_socket_edit_under_an_old_cursor_is_reported_stale() {
+        let cell = CellKey::new(0, 1, 2);
+        let mut state = CellState::new();
+        assert!(stage(&mut state, "alice", cell, Some("v".into()), 9, Some(0)).is_applied());
+        match stage(&mut state, "bob", cell, Some("stale".into()), 10, Some(3)) {
+            WriteOutcome::Stale(stale) => {
+                assert_eq!(stale.current_seq, 9);
+                assert_eq!(stale.current_actor, "alice");
+                assert_eq!(stale.current_value.as_deref(), Some("v"));
+            }
+            WriteOutcome::Applied(_) => panic!("an edit under an old cursor must be rejected"),
+        }
+        // Re-sending the exact revision must not win twice either.
+        match stage(&mut state, "alice", cell, Some("v".into()), 9, Some(9)) {
+            WriteOutcome::Stale(_) => {}
+            WriteOutcome::Applied(_) => panic!("the same revision must not win twice"),
+        }
     }
 }
