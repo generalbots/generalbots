@@ -351,3 +351,13 @@ error-file-extension-unknown = The .{ $extension } extension is not recognised.
 error-file-name-invalid = The file name is not valid.
 error-collab-comment-denied = Un visor no puede comentar en este recurso.
 error-collab-link-limit = Este recurso ya tiene el número máximo de enlaces para compartir.
+
+# Goals × AutoTask conversational authoring (#3228)
+error-goals-automation-draft-not-approved = Este borrador cambió desde su revisión. Revise el código actual y apruébelo de nuevo.
+error-goals-automation-repo-required = Este bot no tiene repositorio de código fuente, así que la automatización no se puede guardar. Conecte el bot a un repositorio primero.
+error-goals-automation-write-failed = No se pudo guardar la automatización en el repositorio del bot. Inténtelo de nuevo.
+error-goals-automation-kr-not-found = No se encontró el resultado clave de esta automatización.
+error-goals-automation-kr-unavailable = No se pudo leer el resultado clave ahora. Inténtelo de nuevo.
+error-goals-automation-invalid = La automatización no se puede crear a partir de este objetivo y resultado clave.
+error-goals-automation-objective-not-found = No se encontró el objetivo.
+error-goals-automation-forbidden = Solo el responsable de este resultado clave o un administrador puede automatizarlo.

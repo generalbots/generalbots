@@ -15,6 +15,7 @@
 //! same program is overwritten instead of duplicated, and is only removed when
 //! no other run references it ([`removal`]).
 
+pub mod authoring;
 pub mod header;
 pub mod lookup;
 pub mod references_sql;
@@ -29,6 +30,8 @@ pub const REASON_PROGRAM_NOT_IN_REPO: &str = "program_not_in_repo";
 pub const REASON_PROGRAM_REF_INVALID: &str = "program_ref_invalid";
 /// Machine code: a write was requested for a bot with no git repository.
 pub const REASON_PROGRAM_REPO_REQUIRED: &str = "program_repo_required";
+/// Machine code: the repository refused a program write (#3228).
+pub const REASON_PROGRAM_WRITE_FAILED: &str = "program_write_failed";
 
 /// Longest accepted program (tool) name.
 pub const MAX_NAME_CHARS: usize = 64;

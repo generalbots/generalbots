@@ -389,3 +389,13 @@ chat-drive-list-heading-query = Файлы в вашем драйвере сов
 chat-drive-open = Открыть в движении
 error-collab-comment-denied = Наблюдатель не может комментировать этот ресурс.
 error-collab-link-limit = У этого ресурса уже максимальное число ссылок.
+
+# Goals × AutoTask conversational authoring (#3228)
+error-goals-automation-draft-not-approved = Этот черновик изменился после вашей проверки. Проверьте текущий код и утвердите его снова.
+error-goals-automation-repo-required = У этого бота нет репозитория исходного кода, поэтому автоматизацию нельзя сохранить. Сначала подключите бота к репозиторию.
+error-goals-automation-write-failed = Не удалось сохранить автоматизацию в репозитории бота. Попробуйте снова.
+error-goals-automation-kr-not-found = Ключевой результат этой автоматизации не найден.
+error-goals-automation-kr-unavailable = Не удалось прочитать ключевой результат сейчас. Попробуйте снова.
+error-goals-automation-invalid = Автоматизацию нельзя создать из этой цели и ключевого результата.
+error-goals-automation-objective-not-found = Цель не найдена.
+error-goals-automation-forbidden = Автоматизировать этот ключевой результат может только его владелец или администратор.

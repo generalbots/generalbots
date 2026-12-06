@@ -360,3 +360,13 @@ workspace-step-starting-vm = 가상 머신을 시작하는 중
 workspace-step-starting-vm-detail = 첫 시작에는 몇 분이 걸릴 수 있습니다.
 error-collab-comment-denied = 뷰어는 이 리소스에 댓글을 작성할 수 없습니다.
 error-collab-link-limit = 이 리소스의 공유 링크가 최대 개수에 도달했습니다.
+
+# Goals × AutoTask conversational authoring (#3228)
+error-goals-automation-draft-not-approved = 검토한 이후 초안이 변경되었습니다. 현재 코드를 다시 확인하고 승인하세요.
+error-goals-automation-repo-required = 이 봇에는 소스 저장소가 없어 자동화를 저장할 수 없습니다. 먼저 봇을 저장소에 연결하세요.
+error-goals-automation-write-failed = 자동화를 봇 저장소에 저장하지 못했습니다. 다시 시도하세요.
+error-goals-automation-kr-not-found = 이 자동화의 핵심 결과를 찾을 수 없습니다.
+error-goals-automation-kr-unavailable = 지금은 핵심 결과를 읽을 수 없습니다. 다시 시도하세요.
+error-goals-automation-invalid = 이 목표와 핵심 결과로는 자동화를 만들 수 없습니다.
+error-goals-automation-objective-not-found = 목표를 찾을 수 없습니다.
+error-goals-automation-forbidden = 이 핵심 결과는 소유자 또는 관리자만 자동화할 수 있습니다.

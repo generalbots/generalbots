@@ -328,3 +328,13 @@ error-time-off-not-found = Time-off request not found.
 error-value-required = A value is required for this service.
 error-collab-comment-denied = 查看者不能对此资源发表评论。
 error-collab-link-limit = 此资源的共享链接已达上限。
+
+# Goals × AutoTask conversational authoring (#3228)
+error-goals-automation-draft-not-approved = 此草稿在您审阅后已更改。请查看当前代码并重新批准。
+error-goals-automation-repo-required = 此机器人没有源代码仓库，因此无法保存自动化。请先将机器人连接到仓库。
+error-goals-automation-write-failed = 无法将自动化保存到机器人的仓库。请重试。
+error-goals-automation-kr-not-found = 未找到此自动化对应的关键结果。
+error-goals-automation-kr-unavailable = 现在无法读取关键结果。请重试。
+error-goals-automation-invalid = 无法根据此目标和关键结果创建自动化。
+error-goals-automation-objective-not-found = 未找到目标。
+error-goals-automation-forbidden = 只有此关键结果的所有者或管理员才能将其自动化。

@@ -328,3 +328,13 @@ error-time-off-not-found = Time-off request not found.
 error-value-required = A value is required for this service.
 error-collab-comment-denied = 閲覧者はこのリソースにコメントできません。
 error-collab-link-limit = このリソースの共有リンクは上限に達しています。
+
+# Goals × AutoTask conversational authoring (#3228)
+error-goals-automation-draft-not-approved = この下書きは確認後に変更されています。現在のコードを確認して、もう一度承認してください。
+error-goals-automation-repo-required = このボットにはソースリポジトリがないため、自動化を保存できません。先にボットをリポジトリに接続してください。
+error-goals-automation-write-failed = 自動化をボットのリポジトリに保存できませんでした。もう一度お試しください。
+error-goals-automation-kr-not-found = この自動化のキー結果が見つかりません。
+error-goals-automation-kr-unavailable = キー結果を現在読み取れません。もう一度お試しください。
+error-goals-automation-invalid = この目標とキー結果からは自動化を作成できません。
+error-goals-automation-objective-not-found = 目標が見つかりません。
+error-goals-automation-forbidden = このキー結果を自動化できるのは、その所有者または管理者だけです。

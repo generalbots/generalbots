@@ -18,6 +18,7 @@
 //! `work` (program/metric execution) and the shared `types`.
 
 mod advance;
+mod automation;
 mod checkpoints;
 mod create_rules;
 mod handlers;
@@ -52,4 +53,8 @@ pub fn router() -> Router<Arc<AppState>> {
             "/api/goals/runs/:id/schedule",
             patch(schedule::set_schedule),
         )
+        // #3228 — conversational authoring: a draft writes nothing, an approval
+        // commits the program to the bot's repository and binds a run.
+        .route("/api/goals/automation/draft", post(automation::draft))
+        .route("/api/goals/automation/approve", post(automation::approve))
 }

@@ -87,7 +87,7 @@ impl ProgramWriteError {
     pub fn code(&self) -> &'static str {
         match self {
             Self::RepoRequired => REASON_PROGRAM_REPO_REQUIRED,
-            Self::Repo(_) => "program_write_failed",
+            Self::Repo(_) => super::REASON_PROGRAM_WRITE_FAILED,
         }
     }
 }

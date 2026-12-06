@@ -389,3 +389,13 @@ chat-drive-list-heading-query = Files in your Drive matching “{ $query }” (n
 chat-drive-open = Open in Drive
 error-collab-comment-denied = A viewer cannot comment on this resource.
 error-collab-link-limit = This resource already has the maximum number of share links.
+
+# Goals × AutoTask conversational authoring (#3228)
+error-goals-automation-draft-not-approved = This draft changed since you reviewed it. Review the current code and approve it again.
+error-goals-automation-repo-required = This bot has no source repository, so an automation cannot be saved. Connect the bot to a repository first.
+error-goals-automation-write-failed = The automation could not be saved to the bot's repository. Try again.
+error-goals-automation-kr-not-found = The key result this automation belongs to was not found.
+error-goals-automation-kr-unavailable = The key result could not be read right now. Try again.
+error-goals-automation-invalid = The automation cannot be created from this objective and key result.
+error-goals-automation-objective-not-found = The objective was not found.
+error-goals-automation-forbidden = Only the owner of this key result or an administrator can automate it.

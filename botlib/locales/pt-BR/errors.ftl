@@ -391,3 +391,13 @@ chat-drive-list-heading-query = Arquivos do seu Drive com “{ $query }” (mais
 chat-drive-open = Abrir no Drive
 error-collab-comment-denied = Um visualizador não pode comentar neste recurso.
 error-collab-link-limit = Este recurso já tem o número máximo de links de compartilhamento.
+
+# Goals × AutoTask conversational authoring (#3228)
+error-goals-automation-draft-not-approved = Este rascunho mudou desde a sua revisão. Revise o código atual e aprove novamente.
+error-goals-automation-repo-required = Este bot não tem repositório de código-fonte, então a automação não pode ser salva. Conecte o bot a um repositório primeiro.
+error-goals-automation-write-failed = Não foi possível salvar a automação no repositório do bot. Tente novamente.
+error-goals-automation-kr-not-found = O resultado-chave desta automação não foi encontrado.
+error-goals-automation-kr-unavailable = Não foi possível ler o resultado-chave agora. Tente novamente.
+error-goals-automation-invalid = A automação não pode ser criada a partir deste objetivo e resultado-chave.
+error-goals-automation-objective-not-found = O objetivo não foi encontrado.
+error-goals-automation-forbidden = Apenas o responsável por este resultado-chave ou um administrador pode automatizá-lo.

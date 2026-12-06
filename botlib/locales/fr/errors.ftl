@@ -328,3 +328,13 @@ error-time-off-not-found = Time-off request not found.
 error-value-required = A value is required for this service.
 error-collab-comment-denied = Un lecteur ne peut pas commenter cette ressource.
 error-collab-link-limit = Cette ressource a atteint le nombre maximal de liens de partage.
+
+# Goals × AutoTask conversational authoring (#3228)
+error-goals-automation-draft-not-approved = Ce brouillon a changé depuis votre relecture. Relisez le code actuel et approuvez-le à nouveau.
+error-goals-automation-repo-required = Ce bot n'a pas de dépôt de sources : l'automatisation ne peut pas être enregistrée. Connectez d'abord le bot à un dépôt.
+error-goals-automation-write-failed = L'automatisation n'a pas pu être enregistrée dans le dépôt du bot. Réessayez.
+error-goals-automation-kr-not-found = Le résultat clé de cette automatisation est introuvable.
+error-goals-automation-kr-unavailable = Le résultat clé n'a pas pu être lu pour le moment. Réessayez.
+error-goals-automation-invalid = L'automatisation ne peut pas être créée à partir de cet objectif et de ce résultat clé.
+error-goals-automation-objective-not-found = L'objectif est introuvable.
+error-goals-automation-forbidden = Seul le responsable de ce résultat clé ou un administrateur peut l'automatiser.
