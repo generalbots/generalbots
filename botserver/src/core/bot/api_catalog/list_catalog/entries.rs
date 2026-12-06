@@ -9,9 +9,11 @@
 use super::super::*;
 
 /// Families named in the answer so a truncated result is still recoverable.
-/// The catalog has ~70 first-path families; naming all of them keeps a capped
-/// answer navigable without repeating the route surface.
-pub(super) const MAX_FAMILIES: usize = 96;
+/// The catalog has ~200 first-path families (see `gen_api_reference`), so the
+/// list names every one of them: a cap below the real count silently hid the
+/// families sorting after it (`translation` disappeared from the guidance once
+/// the route inventory grew past 96 families).
+pub(super) const MAX_FAMILIES: usize = 220;
 
 /// One row as the model reads it. Owned strings because the same shape covers
 /// curated commands (`name`) and REST entries (`method` + `path`).
