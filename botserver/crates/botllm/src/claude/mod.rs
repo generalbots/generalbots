@@ -191,6 +191,7 @@ mod tests {
             system,
             stream: None,
             thinking: None,
+            tools: None,
         };
         let body: Value =
             serde_json::from_str(&ClaudeClient::body_with_media(&request, &messages).unwrap()).unwrap();

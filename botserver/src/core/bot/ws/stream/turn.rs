@@ -101,11 +101,18 @@ pub(super) async fn run(
         Some(session_tools.clone())
     };
     let (stream_tx, mut stream_rx) = mpsc::channel::<String>(100);
+    // #3279 — a person's chat turn is admitted ahead of agent/background work
+    // by the local engine's gate. Queue transitions are reported to the client
+    // so a turn that is only waiting for a slot is never shown as generating.
+    let (queue_tx, mut queue_rx) = mpsc::channel::<botllm::admission::QueueNotice>(8);
+    let mut queue_open = true;
     let prompt_clone = user_text.to_string();
     let messages_clone = messages.clone();
     let llm_key_clone = llm_key.clone();
     let llm_model_clone = llm_model.clone();
-    let mut stream_handle = tokio::spawn(async move {
+    let call = botllm::admission::CallContext::interactive(user_id.to_string())
+        .with_notices(queue_tx.clone());
+    let mut stream_handle = tokio::spawn(call.scope(async move {
         botlog::safe_info!("LLM spawn task starting: model={}", llm_model_clone);
         let tools_arg = if session_tools.is_empty() {
             None
@@ -134,7 +141,7 @@ pub(super) async fn run(
         } else {
             log::info!("LLM spawn task completed successfully");
         }
-    });
+    }));
 
     // #1700 — first-token latency is recorded once per turn at the first
     // content chunk.
@@ -165,6 +172,17 @@ pub(super) async fn run(
     keepalive_interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         tokio::select! {
+            notice = queue_rx.recv(), if queue_open => {
+                match notice {
+                    Some(notice) => {
+                        let frame = frames::queue_status(turn, &notice);
+                        if let Err(e) = ws_sender.send(Message::Text(frame.to_string())).await {
+                            log::warn!("turn queue status frame send failed: {e}");
+                        }
+                    }
+                    None => queue_open = false,
+                }
+            }
             chunk = stream_rx.recv() => {
                 match chunk {
                     Some(chunk) => {
@@ -174,7 +192,8 @@ pub(super) async fn run(
                         {
                             let code =
                                 crate::core::bot::pipeline::llm::error_classify::classify(err_msg);
-                            let err_resp = frames::llm_error(turn, code);
+                            let params = crate::core::bot::pipeline::llm::error_classify::structured_params(err_msg);
+                            let err_resp = frames::llm_error(turn, code, params);
                             if let Err(e) = ws_sender.send(Message::Text(err_resp.to_string())).await {
                                 log::warn!("turn LLM error frame send failed: {e}");
                             }
@@ -280,7 +299,12 @@ pub(super) async fn run(
                                 let model2 = steer_model.clone();
                                 let prompt2 = user_text.to_string();
                                 let tools2 = steer_tools.clone();
-                                stream_handle = tokio::spawn(async move {
+                                // #3279 — the steered follow-up is still the
+                                // person's turn: same class, same gate.
+                                let steer_call =
+                                    botllm::admission::CallContext::interactive(user_id.to_string())
+                                        .with_notices(queue_tx.clone());
+                                stream_handle = tokio::spawn(steer_call.scope(async move {
                                     if let Err(e) = llm2
                                         .generate_stream(
                                             &prompt2,
@@ -298,7 +322,7 @@ pub(super) async fn run(
                                             log::warn!("steered error sentinel could not be queued: {e}");
                                         }
                                     }
-                                });
+                                }));
                                 continue;
                             }
                         }

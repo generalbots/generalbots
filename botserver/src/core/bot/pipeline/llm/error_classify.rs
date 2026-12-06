@@ -21,6 +21,10 @@ pub enum LlmErrorCode {
     Timeout,
     /// The conversation is longer than the model can read in one request.
     ContextExceeded,
+    /// The local engine's bounded admission queue refused this attempt (queue
+    /// full or wait deadline reached). Never retried automatically: a retry
+    /// would only multiply queued work.
+    LocalBusy,
 }
 
 impl LlmErrorCode {
@@ -34,6 +38,9 @@ impl LlmErrorCode {
             Self::ModelError => "The language model returned an error.",
             Self::Timeout => "The request timed out.",
             Self::ContextExceeded => "The conversation is longer than the model can read at once.",
+            Self::LocalBusy => {
+                "The local model is busy with other requests. Wait a moment and try again."
+            }
         }
     }
 
@@ -42,6 +49,13 @@ impl LlmErrorCode {
             self,
             Self::ModelUnreachable | Self::ModelRateLimited | Self::ModelError | Self::Timeout
         )
+    }
+
+    /// Whether the *client* may offer a retry. An admission refusal is not
+    /// retried by the pipeline (that would multiply queued work) but the person
+    /// can ask again once the queue drains.
+    pub fn client_may_retry(&self) -> bool {
+        self.is_retryable() || matches!(self, Self::LocalBusy)
     }
 }
 
@@ -54,6 +68,12 @@ impl LlmErrorCode {
 /// invisible.
 pub fn classify(error: &str) -> LlmErrorCode {
     let lower = error.to_lowercase();
+
+    // A local admission refusal (#3279): the engine is bounded on purpose, so
+    // this is "the engine is busy", not a rate limit from a remote provider.
+    if lower.contains(botllm::admission::BUSY_CODE) {
+        return LlmErrorCode::LocalBusy;
+    }
 
     // A spent subscription plan (`agent_limit`): a path that cannot show its
     // card still reports it as a rate limit, never as a model error.
@@ -124,6 +144,13 @@ pub fn classify(error: &str) -> LlmErrorCode {
 /// The sentinel prefix sent through the stream channel when the provider fails.
 /// The attempt loop detects this prefix and extracts the error message.
 pub const ERROR_SENTINEL: &str = "__llm_error__:";
+
+/// The `error_params` a client frame carries for a local admission refusal
+/// (#3279): reason, class, queue depth and retry hint. `None` for every other
+/// error.
+pub fn structured_params(error: &str) -> Option<serde_json::Value> {
+    botllm::admission::AdmissionRefusal::parse(error).map(|refusal| refusal.client_params())
+}
 
 /// Wraps an error message in the sentinel format for the stream channel.
 pub fn sentinel_message(error: &str) -> String {
@@ -220,6 +247,28 @@ mod tests {
     #[test]
     fn classify_generic() {
         assert_eq!(classify("something went wrong"), LlmErrorCode::ModelError);
+    }
+
+    #[test]
+    fn classify_a_local_admission_refusal() {
+        let error = "LLM error: local_llm_busy:{\"code\":\"local_llm_busy\",\"reason\":\"queue_full\",\"class\":\"interactive\",\"queue_depth\":4,\"retry_after_ms\":5000}";
+        assert_eq!(classify(error), LlmErrorCode::LocalBusy);
+        assert!(
+            !LlmErrorCode::LocalBusy.is_retryable(),
+            "the pipeline must not retry into a longer queue"
+        );
+        assert!(
+            LlmErrorCode::LocalBusy.client_may_retry(),
+            "the person may ask again once the queue drains"
+        );
+
+        let params = structured_params(error);
+        assert!(params.is_some(), "a busy refusal carries structured params");
+        if let Some(params) = params {
+            assert_eq!(params["reason"], "queue_full");
+            assert_eq!(params["queue_depth"], 4);
+        }
+        assert_eq!(structured_params("connection refused"), None);
     }
 
     #[test]

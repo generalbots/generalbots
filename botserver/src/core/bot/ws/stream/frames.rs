@@ -122,11 +122,16 @@ pub(super) async fn final_frame(
 }
 
 /// #2562 — classified LLM error with a stable code for the client.
+///
+/// #3279 — a local admission refusal adds typed `error_params` (reason,
+/// class, queue depth, retry hint) so the shell can say the engine is busy
+/// instead of claiming a generic failure.
 pub(super) fn llm_error(
     turn: &LlmTurn<'_>,
     code: crate::core::bot::pipeline::llm::error_classify::LlmErrorCode,
+    params: Option<Value>,
 ) -> Value {
-    json!({
+    let mut frame = json!({
         "bot_id": turn.bot_uuid.to_string(),
         "user_id": turn.user_id.to_string(),
         "session_id": turn.session_id.to_string(),
@@ -136,9 +141,41 @@ pub(super) fn llm_error(
         "is_error": true,
         "error": true,
         "error_code": code,
-        "retryable": code.is_retryable(),
+        "retryable": code.client_may_retry(),
         "status": "failed",
         "turn_status": "failed",
+        "suggestions": [], "switchers": [],
+        "context_length": 0, "context_max_length": 0,
+    });
+    if let Some(params) = params {
+        frame["error_params"] = params;
+    }
+    frame
+}
+
+/// #3279 — queued / admitted status while the local engine's admission gate
+/// holds this turn. A turn that is only waiting for a slot is never shown as
+/// generating.
+pub(super) fn queue_status(
+    turn: &LlmTurn<'_>,
+    notice: &botllm::admission::QueueNotice,
+) -> Value {
+    let (queued, depth, waited_ms) = match notice {
+        botllm::admission::QueueNotice::Waiting { depth, .. } => (true, *depth, 0),
+        botllm::admission::QueueNotice::Admitted { waited_ms, .. } => (false, 0, *waited_ms),
+    };
+    json!({
+        "bot_id": turn.bot_uuid.to_string(),
+        "user_id": turn.user_id.to_string(),
+        "session_id": turn.session_id.to_string(),
+        "channel": "web",
+        "content": "",
+        "message_type": 2,
+        "is_complete": false,
+        "thinking": true,
+        "queued": queued,
+        "queue_depth": depth,
+        "queue_wait_ms": waited_ms,
         "suggestions": [], "switchers": [],
         "context_length": 0, "context_max_length": 0,
     })

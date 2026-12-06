@@ -147,8 +147,20 @@ impl LLMProvider for OpenAIClient {
             }
         }
 
-        // #1393 — serialize calls process-wide and back off properly on 429.
-        let _gate = retry::call_gate().acquire().await;
+        // #3279 — the engine on this machine has its own bounded, class-aware
+        // admission. Its refusal is typed (`local_llm_busy`) so the turn can
+        // tell the person it is waiting instead of retrying into a longer
+        // queue. Remote providers keep the process-wide gate (#1393).
+        let _local = if OpenAIClient::is_loopback_endpoint(&self.base_url) {
+            Some(crate::admission::acquire().await?)
+        } else {
+            None
+        };
+        let _remote_gate = if _local.is_none() {
+            Some(retry::call_gate().acquire().await)
+        } else {
+            None
+        };
         // Interactive chat: keep total 5xx wait under ~15s.
         // Inner retries: 2 attempts (1 retry) x ~2s backoff = ~2s.
         // Outer retries: 3 attempts x (2s + 2s delay) = ~12s total.
@@ -244,11 +256,12 @@ impl LLMProvider for OpenAIClient {
         // deltas reach the caller while the body is still arriving instead of
         // after the whole response has been buffered. The bounded channel
         // applies back-pressure to the socket, and dropping this future (turn
-        // timeout, user Stop) tears down both halves and releases `_gate`.
+        // timeout, user Stop) tears down both halves and releases the
+        // admission permit (or the remote gate).
         let (chunk_tx, chunk_rx) = tokio::sync::mpsc::channel::<Result<Vec<u8>, String>>(32);
         // Per-chunk read timeout: a provider that returns 200 and then stalls
         // the body used to hang the read forever while holding the
-        // process-wide call_gate, blocking every other LLM call. Prefill on a
+        // process-wide gate, blocking every other LLM call. Prefill on a
         // CPU-only model can leave the socket silent for minutes before the
         // first chunk arrives; `LLM_READ_TIMEOUT_SECS` (default 120) is the
         // operator knob for that case.

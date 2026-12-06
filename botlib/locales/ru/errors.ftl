@@ -354,6 +354,7 @@ error-model-rate-limited = Языковая модель ограничивае�
 error-model-error = Языковая модель вернула ошибку. Попробуйте снова.
 error-model-timeout = Языковая модель слишком долго отвечала. Попробуй еще раз.
 error-model-context = Разговор длиннее, чем модель может прочитать сразу.
+error-model-busy = Локальная модель занята другими запросами. Подождите немного и попробуйте снова.
 
 # Agent workspace start before a subscription turn
 workspace-step-starting-vm = Запуск виртуальной машины

@@ -15,6 +15,7 @@ pub mod ci_gate;
 pub mod episodic_memory;
 pub mod evaluation;
 pub mod local;
+pub mod admission;
 pub(crate) mod local_context;
 pub mod smart_router;
 pub mod observability;

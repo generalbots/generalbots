@@ -144,6 +144,13 @@ pub fn start_chat_runtime(desired: &DesiredRuntime) -> Result<u32, String> {
         return Err(format!("Model file not found at {}", desired.model_path));
     }
     let resolved = super::launch_plan::resolve(desired);
+    // #3279 — the local engine's admission gate reads the slot count from this
+    // variable (`GB_LLM_LOCAL_SLOTS`, owned by `botllm::admission::policy`), so
+    // the gate follows the engine's real capacity.
+    std::env::set_var(
+        "GB_LLM_LOCAL_SLOTS",
+        super::launch_plan::PARALLEL_SLOTS.to_string(),
+    );
     log::info!(
         "[runtime_ctl] starting chat runtime: model={}, gpu_layers={}, ctx_size={}",
         resolved.model_file,

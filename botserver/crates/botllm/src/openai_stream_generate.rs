@@ -66,9 +66,22 @@ pub(crate) async fn generate(
             "stream": false
         });
 
-        // #1393 — serialize calls process-wide (chat + vibe + scaffold share
-        // one provider key; free tiers enforce per-client concurrency ~1).
-        let _gate = retry::call_gate().acquire().await;
+        // #3279 — a local endpoint goes through the bounded, class-aware
+        // admission gate instead of the process-wide remote gate; a refusal
+        // (queue full / wait timeout) travels out as a typed error and is
+        // never retried into a longer queue.
+        let _local = if OpenAIClient::is_loopback_endpoint(&client.base_url) {
+            Some(crate::admission::acquire().await?)
+        } else {
+            None
+        };
+        // #1393 — serialize remote calls process-wide (chat + vibe + scaffold
+        // share one provider key; free tiers enforce per-client concurrency ~1).
+        let _remote_gate = if _local.is_none() {
+            Some(retry::call_gate().acquire().await)
+        } else {
+            None
+        };
         let max_retries = 6;
         let mut result = None;
         for attempt in 0..=max_retries {

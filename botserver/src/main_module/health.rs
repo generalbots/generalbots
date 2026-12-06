@@ -307,6 +307,13 @@ async fn readiness_response(state: &Arc<AppState>) -> (StatusCode, Json<serde_js
 
     let build_date = botcore::product::build_info::build_date();
     let commit = botcore::product::build_info::commit();
+    // #3279 — local-engine admission telemetry: active slots, queue depth per
+    // class, queue wait and completion latency, refusals by reason. It stays
+    // on this authenticated route, never on the anonymous liveness payload.
+    #[cfg(feature = "llm")]
+    let llm_admission = botllm::admission::snapshot();
+    #[cfg(not(feature = "llm"))]
+    let llm_admission = serde_json::Value::Null;
     (
         code,
         Json(serde_json::json!({
@@ -318,6 +325,7 @@ async fn readiness_response(state: &Arc<AppState>) -> (StatusCode, Json<serde_js
             "commit": commit,
             "failing": failing,
             "admission": admission_snapshot(),
+            "llm_admission": llm_admission,
             "dependencies": {
                 "postgres": postgres,
                 "cache": cache,

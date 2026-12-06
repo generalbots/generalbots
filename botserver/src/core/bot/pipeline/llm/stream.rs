@@ -251,11 +251,19 @@ async fn stream_llm_response_inner(
                             continue;
                         }
                         // Last attempt: error to client, background recovery.
+                        // #3279 — a busy local engine carries its reason,
+                        // class, queue depth and retry hint to the client.
                         #[cfg(feature = "gblite")]
                         if matches!(code, super::error_classify::LlmErrorCode::ModelUnreachable) {
                             super::local_recovery::maybe_recover(state);
                         }
-                        super::stream_errors::send_classified_error(sink, identity, code).await;
+                        super::stream_errors::send_classified_error_with(
+                            sink,
+                            identity,
+                            code,
+                            super::error_classify::structured_params(&detail),
+                        )
+                        .await;
                         return Ok(());
                     }
                     AttemptOutcome::Completed {

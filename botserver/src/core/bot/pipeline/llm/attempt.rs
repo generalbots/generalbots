@@ -95,13 +95,21 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
 
     let (retry_tx, mut retry_rx) = tokio::sync::mpsc::channel::<String>(100);
 
+    // #3279 — this attempt is a person's chat turn: it is admitted ahead of
+    // agent/background work. The gate reports queue transitions so a turn that
+    // is only waiting for a slot is shown as waiting, not as generating.
+    let (queue_tx, mut queue_rx) =
+        tokio::sync::mpsc::channel::<botllm::admission::QueueNotice>(8);
+    let call = botllm::admission::CallContext::interactive(user_id.to_string())
+        .with_notices(queue_tx);
+
     let spawn_llm = llm.clone();
     let spawn_prompt = prompt.to_string();
     let spawn_messages = messages.clone();
     let spawn_model = model.to_string();
     let spawn_key = key.to_string();
     let spawn_tools = tools.clone();
-    let _abort_guard = AbortOnDrop(tokio::spawn(async move {
+    let _abort_guard = AbortOnDrop(tokio::spawn(call.scope(async move {
         if let Err(e) = spawn_llm
             .generate_stream(
                 &spawn_prompt,
@@ -122,7 +130,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                 log::warn!("attempt: LLM error sentinel not queued: {e}");
             }
         }
-    }));
+    })));
 
     if attempt == 0 {
         let mut init_msg = serde_json::json!({
@@ -156,6 +164,9 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
     // #1700 — first content chunk latency for this attempt.
     let llm_started_at = std::time::Instant::now();
     let mut ttft_logged = false;
+    // #3279 — the notice channel closes when the provider task ends; the
+    // branch is disabled then instead of spinning on `None`.
+    let mut queue_open = true;
     let mut keepalive = tokio::time::interval(Duration::from_millis(800));
     keepalive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
@@ -188,6 +199,17 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
             return AttemptOutcome::Stopped;
         }
         tokio::select! {
+            notice = queue_rx.recv(), if queue_open => {
+                match notice {
+                    Some(notice) => {
+                        super::stream_errors::send_queue_status(
+                            sink, bot_uuid_s, session_id_s, user_id, &notice,
+                        )
+                        .await;
+                    }
+                    None => queue_open = false,
+                }
+            }
             chunk = retry_rx.recv() => {
                 match chunk {
                     Some(chunk) => {

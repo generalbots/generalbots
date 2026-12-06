@@ -118,6 +118,7 @@ error-llm-content-filter = Le contenu a été filtré selon les consignes de sé
 error-llm-context-length = La saisie est trop longue. Veuillez raccourcir votre message.
 error-llm-invalid-response = Réponse non valide reçue du service AI.
 error-llm-empty-response = Désolé, je n'ai pas pu traiter votre message pour le moment. Veuillez réessayer dans quelques secondes.
+error-model-busy = Le modèle local est occupé par d'autres requêtes. Patientez un instant et réessayez.
 
 # =============================================================================
 # Email Errors

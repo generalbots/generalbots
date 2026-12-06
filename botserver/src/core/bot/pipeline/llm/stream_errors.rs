@@ -15,6 +15,17 @@ pub(crate) async fn send_classified_error(
     identity: &SessionIdentity<'_>,
     code: LlmErrorCode,
 ) {
+    send_classified_error_with(sink, identity, code, None).await;
+}
+
+/// Sends a classified error frame with typed `error_params` (a local admission
+/// refusal carries reason, class, queue depth and the retry hint).
+pub(crate) async fn send_classified_error_with(
+    sink: &dyn ChannelSink,
+    identity: &SessionIdentity<'_>,
+    code: LlmErrorCode,
+    params: Option<serde_json::Value>,
+) {
     let safe_msg = code.safe_message();
     let locale = botcore::i18n::locale_for_user_pool(&identity.state.conn, identity.user_id);
     let i18n_key = match code {
@@ -24,6 +35,7 @@ pub(crate) async fn send_classified_error(
         LlmErrorCode::ModelError => "error-model-error",
         LlmErrorCode::Timeout => "error-model-timeout",
         LlmErrorCode::ContextExceeded => "error-model-context",
+        LlmErrorCode::LocalBusy => "error-model-busy",
     };
     let msg = {
         let translated = botcore::i18n::t(&locale, i18n_key);
@@ -35,7 +47,7 @@ pub(crate) async fn send_classified_error(
     };
     let bot_uuid_s = identity.bot_uuid.to_string();
     let session_id_s = identity.session_id.to_string();
-    let err_frame = serde_json::json!({
+    let mut err_frame = serde_json::json!({
         "bot_id": bot_uuid_s,
         "user_id": identity.user_id.to_string(),
         "session_id": session_id_s,
@@ -46,7 +58,7 @@ pub(crate) async fn send_classified_error(
         "is_error": true,
         "error": true,
         "error_code": code,
-        "retryable": code.is_retryable(),
+        "retryable": code.client_may_retry(),
         "status": "failed",
         "turn_status": "failed",
         "suggestions": [],
@@ -54,6 +66,9 @@ pub(crate) async fn send_classified_error(
         "context_length": 0,
         "context_max_length": 0,
     });
+    if let Some(params) = params {
+        err_frame["error_params"] = params;
+    }
     if sink.supports_raw_frames() {
         if let Err(error) = sink.send_raw_json(&err_frame).await {
             log::error!("LLM error frame not delivered: {error}");
@@ -130,8 +145,7 @@ pub(super) async fn send_refusal_error(
 }
 
 /// Sends the refusal and ends the turn (no retry follows a refusal).
-pub(super) async fn refuse(
-    sink: &dyn ChannelSink,
+pub(super) async fn refuse(    sink: &dyn ChannelSink,
     identity: &SessionIdentity<'_>,
     refusal: &super::refusal::RefusalError,
 ) -> super::super::types::PipelineResult<()> {
@@ -181,5 +195,44 @@ pub(super) async fn send_empty_response_error(
         if let Err(error) = sink.send_bot_response(&err_resp).await {
             log::error!("empty-response notice not delivered: {error}");
         }
+    }
+}
+
+/// Sends a queued / admitted status frame while the local engine's admission
+/// gate holds the turn (#3279). A turn that is only waiting for a slot must
+/// never look like it is already generating.
+pub(super) async fn send_queue_status(
+    sink: &dyn ChannelSink,
+    bot_uuid_s: &str,
+    session_id_s: &str,
+    user_id: uuid::Uuid,
+    notice: &botllm::admission::QueueNotice,
+) {
+    if !sink.supports_raw_frames() {
+        return;
+    }
+    let (queued, depth, waited_ms) = match notice {
+        botllm::admission::QueueNotice::Waiting { depth, .. } => (true, *depth, 0),
+        botllm::admission::QueueNotice::Admitted { waited_ms, .. } => (false, 0, *waited_ms),
+    };
+    let frame = serde_json::json!({
+        "bot_id": bot_uuid_s,
+        "user_id": user_id.to_string(),
+        "session_id": session_id_s,
+        "channel": "web",
+        "content": "",
+        "message_type": 2,
+        "is_complete": false,
+        "thinking": true,
+        "queued": queued,
+        "queue_depth": depth,
+        "queue_wait_ms": waited_ms,
+        "suggestions": [],
+        "switchers": [],
+        "context_length": 0,
+        "context_max_length": 0,
+    });
+    if let Err(error) = sink.send_raw_json(&frame).await {
+        log::warn!("queue status frame not delivered: {error}");
     }
 }

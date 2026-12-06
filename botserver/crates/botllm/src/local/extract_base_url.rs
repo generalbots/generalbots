@@ -97,6 +97,15 @@ pub fn start_llm_server(
         parallel
     };
 
+    // #3279 — the engine runs exactly `--parallel` generations at a time. The
+    // admission gate reads this value, so the slot count follows the engine's
+    // real capacity instead of a universal constant.
+    if let Ok(slots) = parallel.trim().parse::<usize>() {
+        if slots > 0 {
+            std::env::set_var(crate::admission::policy::SLOTS_ENV, slots.to_string());
+        }
+    }
+
     let cont_batching = config_manager
         .get_config(&default_bot_id, "llm-server-cont-batching", None)
         .unwrap_or_else(|_| "true".to_string());
