@@ -8,8 +8,6 @@ use crate::render::VideoRenderWorker;
 use crate::safe_command::SafeCommand;
 use crate::schema::*;
 use diesel::prelude::*;
-
-use diesel::prelude::*;
 use tracing::{info, warn};
 use uuid::Uuid;
 

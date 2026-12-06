@@ -14,7 +14,7 @@ pub use effects::CaptionRequest;
 pub use image_to_video::{
     ImageToVideoJob, ImageToVideoJobMessage, ImageToVideoSubmitError, ValidatedStillImage,
 };
-pub use templates::MotionTemplate;
+pub use templates::{AspectRatio, MotionTemplate, TemplateRefusal, TemplateSelection};
 
 use crate::models::*;
 use crate::requests::*;

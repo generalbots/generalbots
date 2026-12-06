@@ -9,19 +9,15 @@ use chrono::Utc;
 use diesel::prelude::*;
 use serde_json::{json, Value};
 use tracing::info;
-use uuid::Uuid;
 
-use crate::engine::image_to_video::{
-    render_model, run_thread_id, ImageToVideoJob, ImageToVideoJobMessage,
-};
-use crate::engine::templates;
+use crate::engine::image_to_video::{render_model, ImageToVideoJobMessage};
+use crate::engine::templates::{self, AspectRatio, MotionTemplate};
 use crate::engine::VideoEngine;
 use crate::models::VideoExport;
-use crate::render::S3UploaderFn;
-use crate::responses::ProjectStatus;
-use crate::safe_command::SafeCommand;
+use crate::safe_command::{CommandGuardError, SafeCommand};
 use crate::schema::*;
-use crate::websocket::broadcast_export_progress;
+
+mod progress;
 
 impl VideoEngine {
     /// Renders one queued image-to-video job to completion or to a sanitized
@@ -108,31 +104,12 @@ impl VideoEngine {
         )
         .await;
 
-        let filter = template.filter(payload.duration_ms);
-        let seconds = (payload.duration_ms.max(0) as f64) / 1000.0;
-        let command = SafeCommand::new("ffmpeg")?
-            .arg("-y")?
-            .arg("-loop")?
-            .arg("1")?
-            .arg("-i")?
-            .arg(&input_path)?
-            .arg("-vf")?
-            .arg(&filter)?
-            .arg("-t")?
-            .arg(format!("{seconds:.3}"))?
-            .arg("-r")?
-            .arg(template.fps().to_string())?
-            .arg("-c:v")?
-            .arg("libx264")?
-            .arg("-preset")?
-            .arg("medium")?
-            .arg("-pix_fmt")?
-            .arg("yuv420p")?
-            .arg("-movflags")?
-            .arg("+faststart")?
-            .arg(&output_path)?
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
+        // Re-validate an already-queued job against the current catalog: a job
+        // queued before the template bounds changed is clamped, never rendered
+        // outside them.
+        let duration_ms = template.clamp_duration_ms(Some(payload.duration_ms));
+        let aspect = job_aspect(&template, &payload.aspect);
+        let command = render_command(&template, aspect, &input_path, &output_path, duration_ms)?;
 
         let result = command.execute()?;
         if !result.status.success() {
@@ -192,9 +169,10 @@ impl VideoEngine {
 
         let render_duration_ms = (Utc::now() - started).num_milliseconds();
         let cost_usd = templates::micros_to_usd(templates::usd_to_micros(
-            template.estimate_cost_usd(payload.duration_ms),
+            template.estimate_cost_usd(duration_ms),
         ));
         let output_url = format!("/video/exports/{}.mp4", payload.export_id);
+        let (width, height) = template.output_dimensions(aspect);
 
         self.update_export_progress(
             payload.export_id,
@@ -214,10 +192,11 @@ impl VideoEngine {
                 "template_id": template.id,
                 "model": render_model(),
                 "cost_usd": cost_usd,
-                "clip_duration_ms": payload.duration_ms,
+                "clip_duration_ms": duration_ms,
                 "render_duration_ms": render_duration_ms,
-                "width": template.output_width(),
-                "height": template.output_height(),
+                "aspect": aspect.label(),
+                "width": width,
+                "height": height,
                 "fps": template.fps(),
                 "output_url": output_url,
                 "gbdrive_path": gbdrive_path,
@@ -232,174 +211,68 @@ impl VideoEngine {
         Ok(())
     }
 
-    /// Sanitized failure: a clean message on the export row, the partial
-    /// output removed so no orphan file survives, and a timeline frame.
-    pub(crate) async fn fail_image_to_video(
-        &self,
-        job: &ImageToVideoJob,
-        stage: &str,
-        message: &str,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        log::warn!(
-            "image-to-video {} failed at {stage}: {message}",
-            job.export_id
-        );
+}
 
-        let output_path = format!(
-            "{}/{}.mp4",
-            crate::render::export_output_dir(),
-            job.export_id
-        );
-        if let Err(e) = std::fs::remove_file(&output_path) {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                log::error!(
-                    "image-to-video {} could not remove partial output: {e}",
-                    job.export_id
-                );
-            }
-        }
+/// Aspect a queued job renders at: the one it recorded when it was queued, or
+/// the template default for a job queued before aspects were declared.
+pub(crate) fn job_aspect(template: &MotionTemplate, recorded: &str) -> AspectRatio {
+    AspectRatio::parse(recorded)
+        .ok()
+        .filter(|aspect| template.aspects().contains(aspect))
+        .unwrap_or_else(|| template.default_aspect())
+}
 
-        diesel::update(video_exports::table.find(job.export_id))
-            .set((
-                video_exports::status.eq("failed"),
-                video_exports::progress.eq(0),
-                video_exports::error_message.eq(Some(message.to_string())),
-                video_exports::completed_at.eq(Some(Utc::now())),
-            ))
-            .execute(&mut self.get_conn()?)?;
+/// ffmpeg argv for one image-to-video render. Kept pure so the command can be
+/// asserted without the media binary; [`render_command`] feeds it to the
+/// guarded runner the rest of the crate uses.
+pub(crate) fn render_arguments(
+    template: &MotionTemplate,
+    aspect: AspectRatio,
+    input_path: &str,
+    output_path: &str,
+    duration_ms: i64,
+) -> Vec<String> {
+    let filter = template.filter_for(duration_ms, aspect);
+    let seconds = (duration_ms.max(0) as f64) / 1000.0;
 
-        diesel::update(video_projects::table.find(job.project_id))
-            .set(video_projects::status.eq(ProjectStatus::Draft.to_string()))
-            .execute(&mut self.get_conn()?)?;
+    vec![
+        "-y".to_string(),
+        "-loop".to_string(),
+        "1".to_string(),
+        "-i".to_string(),
+        input_path.to_string(),
+        "-vf".to_string(),
+        filter,
+        "-t".to_string(),
+        format!("{seconds:.3}"),
+        "-r".to_string(),
+        template.fps().to_string(),
+        "-c:v".to_string(),
+        "libx264".to_string(),
+        "-preset".to_string(),
+        "medium".to_string(),
+        "-pix_fmt".to_string(),
+        "yuv420p".to_string(),
+        "-movflags".to_string(),
+        "+faststart".to_string(),
+        output_path.to_string(),
+    ]
+}
 
-        broadcast_export_progress(
-            job.export_id,
-            job.project_id,
-            "failed",
-            0,
-            Some(message.to_string()),
-            None,
-            None,
-        );
-
-        self.append_timeline(
-            job,
-            "image_to_video.failed",
-            json!({
-                "kind": "image_to_video",
-                "stage": stage,
-                "error": message,
-                "thread": run_thread_id(job.export_id),
-            }),
-        )
-        .await;
-
-        Ok(())
+/// Guarded ffmpeg command for one render, built from [`render_arguments`] so
+/// the submit tests and the worker assert the identical command.
+pub(crate) fn render_command(
+    template: &MotionTemplate,
+    aspect: AspectRatio,
+    input_path: &str,
+    output_path: &str,
+    duration_ms: i64,
+) -> Result<SafeCommand, CommandGuardError> {
+    let mut command = SafeCommand::new("ffmpeg")?;
+    for argument in render_arguments(template, aspect, input_path, output_path, duration_ms) {
+        command = command.arg(argument)?;
     }
-
-    /// Mirrors the worker's progress write for the image-to-video path: the
-    /// durable export row plus the live broadcaster.
-    pub(crate) async fn update_export_progress(
-        &self,
-        export_id: Uuid,
-        project_id: Uuid,
-        progress: i32,
-        status: &str,
-        output_url: Option<String>,
-        gbdrive_path: Option<String>,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let completed_at = if status == "completed" || status == "failed" {
-            Some(Utc::now())
-        } else {
-            None
-        };
-
-        diesel::update(video_exports::table.find(export_id))
-            .set((
-                video_exports::progress.eq(progress),
-                video_exports::status.eq(status),
-                video_exports::output_url.eq(&output_url),
-                video_exports::gbdrive_path.eq(&gbdrive_path),
-                video_exports::completed_at.eq(completed_at),
-            ))
-            .execute(&mut self.get_conn()?)?;
-
-        if status == "completed" || status == "failed" {
-            let project_status = if status == "completed" {
-                ProjectStatus::Published.to_string()
-            } else {
-                ProjectStatus::Draft.to_string()
-            };
-            diesel::update(video_projects::table.find(project_id))
-                .set(video_projects::status.eq(project_status))
-                .execute(&mut self.get_conn()?)?;
-        }
-
-        broadcast_export_progress(
-            export_id,
-            project_id,
-            status,
-            progress,
-            Some(format!("Render {progress}%")),
-            output_url,
-            gbdrive_path,
-        );
-
-        Ok(())
-    }
-
-    /// Saves a rendered clip tenant-scoped in Drive. When an S3 uploader is
-    /// wired (the worker path) the clip is pushed to the tenant's bucket
-    /// prefix; otherwise it is copied under the local `.gbdrive` mirror.
-    pub(crate) async fn save_video_to_drive(
-        &self,
-        project_id: Uuid,
-        export_id: Uuid,
-        output_url: &str,
-        format: &str,
-        uploader: Option<&S3UploaderFn>,
-    ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-        let project = self.get_project(project_id).await?;
-        let tenant = self.resolve_tenant_bot(&project).await;
-
-        let safe_name: String = project
-            .name
-            .chars()
-            .map(|c| {
-                if c.is_alphanumeric() || c == '-' || c == '_' {
-                    c
-                } else {
-                    '_'
-                }
-            })
-            .collect();
-        let timestamp = Utc::now().format("%Y%m%d_%H%M%S");
-        let filename = format!("{safe_name}_{timestamp}.{format}");
-        let gbdrive_path = super::gbdrive_video_key(&tenant.bot_name, &filename);
-
-        let source_path = format!(
-            "{}/{}",
-            crate::render::export_output_dir(),
-            output_url.trim_start_matches("/video/exports/")
-        );
-
-        if let Some(uploader) = uploader {
-            let file_data = std::fs::read(&source_path)?;
-            uploader(&file_data, &gbdrive_path, &format!("video/{format}"))?;
-            info!("clip {export_id} saved to tenant Drive: {gbdrive_path}");
-        } else {
-            let gbdrive_dir =
-                std::env::var("GBDRIVE_DIR").unwrap_or_else(|_| "./.gbdrive".to_string());
-            let videos_dir = format!("{gbdrive_dir}/videos");
-            std::fs::create_dir_all(&videos_dir)?;
-            std::fs::copy(&source_path, format!("{videos_dir}/{filename}"))?;
-            info!("clip {export_id} saved to local Drive mirror: {gbdrive_path}");
-        }
-
-        diesel::update(video_exports::table.find(export_id))
-            .set(video_exports::gbdrive_path.eq(Some(&gbdrive_path)))
-            .execute(&mut self.get_conn()?)?;
-
-        Ok(gbdrive_path)
-    }
+    Ok(command
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped()))
 }

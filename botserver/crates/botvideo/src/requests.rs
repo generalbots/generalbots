@@ -214,6 +214,10 @@ pub struct ImageToVideoSubmitRequest {
     pub template_id: String,
     pub prompt: Option<String>,
     pub duration_ms: Option<i64>,
+    /// Requested aspect (`W:H`) from the template's declared list; the
+    /// template default is used when omitted.
+    #[serde(default)]
+    pub aspect: Option<String>,
     /// Existing project to attach the clip to; a project is created when
     /// omitted. An existing project must belong to the caller.
     pub project_id: Option<Uuid>,

@@ -24,7 +24,7 @@ use uuid::Uuid;
 
 use botschema::{bots, run_events};
 
-use crate::engine::templates::{self, MotionTemplate};
+use crate::engine::templates::{self, AspectRatio, MotionTemplate};
 use crate::engine::{ProjectScope, VideoEngine};
 use crate::models::*;
 use crate::requests::*;
@@ -45,14 +45,17 @@ impl VideoEngine {
         cache: Option<&std::sync::Arc<redis::Client>>,
     ) -> Result<ImageToVideoSubmission, ImageToVideoSubmitError> {
         let catalog = templates::catalog();
-        let template = catalog.find(req.template_id.trim()).ok_or_else(|| {
-            ImageToVideoSubmitError::UnknownTemplate(
-                req.template_id.trim().chars().take(64).collect(),
+        let (template, selection) = catalog
+            .resolve(
+                &req.template_id,
+                req.duration_ms,
+                req.aspect.as_deref(),
             )
-        })?;
+            .map_err(ImageToVideoSubmitError::Template)?;
 
-        let duration_ms = template.clamp_duration_ms(req.duration_ms);
-        let estimated_micro_usd = templates::usd_to_micros(template.estimate_cost_usd(duration_ms));
+        let duration_ms = selection.duration_ms;
+        let aspect = selection.aspect.label();
+        let estimated_micro_usd = templates::usd_to_micros(template.selection_cost_usd(&selection));
         let cap_micro_usd = templates::usd_to_micros(templates::run_cost_cap_usd());
         if estimated_micro_usd > cap_micro_usd {
             return Err(ImageToVideoSubmitError::CostCapExceeded {
@@ -61,7 +64,9 @@ impl VideoEngine {
             });
         }
 
-        let project = self.resolve_project(scope, req, template).await?;
+        let project = self
+            .resolve_project(scope, req, template, selection.aspect)
+            .await?;
         let export_id = Uuid::new_v4();
         let image_file = self.store_still_image(export_id, image)?;
 
@@ -109,6 +114,7 @@ impl VideoEngine {
             template_id: template.id.clone(),
             prompt: sanitize_prompt(req.prompt.as_deref()),
             duration_ms,
+            aspect: aspect.clone(),
             image_file,
             estimated_cost_usd: templates::micros_to_usd(estimated_micro_usd),
             // Both tenant ids come from the verified project that was created
@@ -123,6 +129,7 @@ impl VideoEngine {
             "template_name": template.name,
             "prompt": job.prompt,
             "duration_ms": duration_ms,
+            "aspect": aspect,
             "estimated_cost_usd": job.estimated_cost_usd,
             "model": render_model(),
         });
@@ -163,6 +170,7 @@ impl VideoEngine {
         scope: &ProjectScope,
         req: &ImageToVideoSubmitRequest,
         template: &MotionTemplate,
+        aspect: AspectRatio,
     ) -> Result<VideoProject, ImageToVideoSubmitError> {
         if let Some(project_id) = req.project_id {
             return self
@@ -184,13 +192,14 @@ impl VideoEngine {
             .map(|n| n.chars().take(120).collect())
             .unwrap_or_else(|| format!("{} clip", template.name));
 
+        let (resolution_width, resolution_height) = template.output_dimensions(aspect);
         self.create_project(
             scope,
             CreateProjectRequest {
                 name,
                 description: Some(template.description.clone()),
-                resolution_width: Some(template.output_width()),
-                resolution_height: Some(template.output_height()),
+                resolution_width: Some(resolution_width),
+                resolution_height: Some(resolution_height),
                 fps: Some(template.fps()),
             },
         )

@@ -13,6 +13,7 @@ const MINIMAL_CATALOG: &str = r#"[
     "description": "Catalog test entry",
     "thumbnail": "/video/templates/test-push.svg",
     "category": "cinematic",
+    "required_aspects": ["16:9", "9:16"],
     "prompt_pattern": "Push into {subject}",
     "base_cost_usd": 0.1,
     "cost_per_second_usd": 0.5,
@@ -70,7 +71,7 @@ fn every_embedded_template_substitutes_every_placeholder() {
         );
         assert!(
             filter.contains(&format!(
-                "{}x{}",
+                "scale={}:{}:",
                 template.output_width(),
                 template.output_height()
             )),
@@ -89,6 +90,7 @@ fn parse_drops_structurally_invalid_entries_and_keeps_the_rest() {
         "description": "",
         "thumbnail": "",
         "category": "",
+        "required_aspects": ["16:9"],
         "prompt_pattern": "",
         "base_cost_usd": 0.0,
         "cost_per_second_usd": 0.0,
@@ -107,6 +109,7 @@ fn parse_drops_structurally_invalid_entries_and_keeps_the_rest() {
         "description": "",
         "thumbnail": "",
         "category": "",
+        "required_aspects": ["16:9"],
         "prompt_pattern": "",
         "base_cost_usd": 0.0,
         "cost_per_second_usd": 0.0,
@@ -158,10 +161,11 @@ fn output_and_fps_stay_inside_their_ceilings() {
         "description": "",
         "thumbnail": "",
         "category": "",
+        "required_aspects": ["16:9"],
         "prompt_pattern": "",
         "base_cost_usd": 0.0,
         "cost_per_second_usd": 0.0,
-        "motion": { "filter": "null", "fps": 240, "width": 9000, "height": 9000 },
+        "motion": { "filter": "null", "fps": 60, "width": 9000, "height": 9000 },
         "limits": {
           "default_duration_ms": 3000,
           "min_duration_ms": 1000,
@@ -176,7 +180,14 @@ fn output_and_fps_stay_inside_their_ceilings() {
 
     assert_eq!(template.output_width(), 1920);
     assert_eq!(template.output_height(), 1080);
-    assert_eq!(template.fps(), 120);
+
+    // The catalog rejects an out-of-range fps, so the clamp is asserted on a
+    // mutated entry rather than through a dropped catalog row.
+    let mut hostile = template.clone();
+    hostile.motion.fps = 240;
+    assert_eq!(hostile.fps(), 120);
+    hostile.motion.fps = 0;
+    assert_eq!(hostile.fps(), 1);
 }
 
 #[test]
@@ -184,7 +195,8 @@ fn cost_is_the_base_plus_per_second_rate() {
     let catalog = parse_catalog(MINIMAL_CATALOG).expect("test catalog");
     let template = catalog.find("test-push").expect("entry");
 
-    assert_eq!(template.estimate_cost_usd(4000), 0.3);
+    // base 0.10 + 4 s x 0.50
+    assert_eq!(template.estimate_cost_usd(4000), 2.1);
     assert_eq!(template.estimate_cost_usd(1000), 0.6);
     assert_eq!(template.estimate_cost_usd(0), 0.1);
     assert_eq!(template.estimate_cost_usd(-5), 0.1);
@@ -270,3 +282,6 @@ fn the_cost_cap_falls_back_when_the_env_value_is_broken() {
         std::env::set_var(COST_CAP_ENV, value);
     }
 }
+
+#[path = "templates_tests/refusals.rs"]
+mod refusals;

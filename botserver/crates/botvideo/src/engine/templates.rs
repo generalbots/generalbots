@@ -3,10 +3,19 @@
 //! Templates are catalog data, not handler code: the embedded
 //! `templates.json` ships the defaults and the `VIDEO_MOTION_TEMPLATES` env
 //! var points at a replacement file, so publishing a new motion effect is a
-//! catalog edit and never a code change. Every entry carries the prompt
-//! pattern, the ffmpeg motion recipe and the output limits (duration, fps,
-//! resolution) the renderer clamps every request against, plus the cost model
-//! the per-run cap is checked against.
+//! catalog edit and never a code change. Every entry carries the parameters it
+//! accepts (duration bounds, required aspects), the prompt pattern, the ffmpeg
+//! motion recipe and the output limits the renderer clamps a request against,
+//! plus the cost model the per-run cap is checked against.
+//!
+//! Aspect/selection types live in `aspect.rs`, the render shape in
+//! `render_shape.rs` and the request validation in `selection.rs`.
+
+mod aspect;
+mod render_shape;
+mod selection;
+
+pub use aspect::{AspectRatio, TemplateRefusal, TemplateSelection};
 
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
@@ -58,6 +67,10 @@ pub struct MotionTemplate {
     pub category: String,
     /// Pattern the optional user prompt is combined with.
     pub prompt_pattern: String,
+    /// Aspect ratios this template can produce, in preference order. The first
+    /// entry is the default when a request does not select one.
+    #[serde(default)]
+    pub required_aspects: Vec<String>,
     pub motion: MotionRecipe,
     pub limits: TemplateLimits,
     pub base_cost_usd: f64,
@@ -65,58 +78,6 @@ pub struct MotionTemplate {
 }
 
 impl MotionTemplate {
-    /// Requested duration, clamped into the template limits.
-    pub fn clamp_duration_ms(&self, requested_ms: Option<i64>) -> i64 {
-        let raw = requested_ms.unwrap_or(self.limits.default_duration_ms);
-        raw.clamp(self.limits.min_duration_ms, self.limits.max_duration_ms)
-    }
-
-    /// Output width, clamped by the template ceiling.
-    pub fn output_width(&self) -> i32 {
-        self.motion
-            .width
-            .clamp(16, self.limits.max_output_width.max(16))
-    }
-
-    /// Output height, clamped by the template ceiling.
-    pub fn output_height(&self) -> i32 {
-        self.motion
-            .height
-            .clamp(16, self.limits.max_output_height.max(16))
-    }
-
-    /// Frame rate, clamped to a sane broadcast range.
-    pub fn fps(&self) -> i32 {
-        self.motion.fps.clamp(1, 120)
-    }
-
-    /// Full ffmpeg filter: scale/pad prelude, the motion recipe with every
-    /// placeholder substituted, then a pixel-format conversion.
-    pub fn filter(&self, duration_ms: i64) -> String {
-        let width = self.output_width();
-        let height = self.output_height();
-        let fps = self.fps();
-        let seconds = (duration_ms.max(0) as f64) / 1000.0;
-        let frames = (duration_ms.max(0) as i64 / 1000) * i64::from(fps);
-        let fade_out_st = (seconds - 1.0).max(0.0);
-
-        let mut motion = self.motion.filter.clone();
-        for (placeholder, value) in [
-            ("{W}", width.to_string()),
-            ("{H}", height.to_string()),
-            ("{fps}", fps.to_string()),
-            ("{frames}", frames.to_string()),
-            ("{seconds}", format!("{seconds:.3}")),
-            ("{fade_out_st}", format!("{fade_out_st:.3}")),
-        ] {
-            motion = motion.replace(placeholder, &value);
-        }
-
-        format!(
-            "scale={width}:{height}:force_original_aspect_ratio=decrease,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,{motion},format=yuv420p"
-        )
-    }
-
     /// Deterministic cost of one clip of `duration_ms`.
     pub fn estimate_cost_usd(&self, duration_ms: i64) -> f64 {
         let seconds = (duration_ms.max(0) as f64) / 1000.0;
@@ -153,6 +114,22 @@ impl MotionTemplate {
         if self.limits.min_duration_ms <= 0 {
             return Err("min duration must be positive".to_string());
         }
+        if self.limits.default_duration_ms < self.limits.min_duration_ms
+            || self.limits.default_duration_ms > self.limits.max_duration_ms
+        {
+            return Err("default duration outside min..max".to_string());
+        }
+        if self.required_aspects.is_empty() {
+            return Err("no required aspects".to_string());
+        }
+        let mut seen: Vec<AspectRatio> = Vec::new();
+        for raw in &self.required_aspects {
+            let aspect = AspectRatio::parse(raw).map_err(|reason| format!("aspect: {reason}"))?;
+            if seen.contains(&aspect) {
+                return Err(format!("duplicate aspect {}", aspect.label()));
+            }
+            seen.push(aspect);
+        }
         if self.limits.max_output_width < 16 || self.limits.max_output_height < 16 {
             return Err("output ceiling below 16px".to_string());
         }
@@ -183,7 +160,25 @@ impl TemplateCatalog {
 
     /// Lookup by catalog id.
     pub fn find(&self, id: &str) -> Option<&MotionTemplate> {
+        let id = id.trim();
         self.templates.iter().find(|template| template.id == id)
+    }
+
+    /// Looks up the template and validates the request parameters against it.
+    /// The single entry point both the HTTP surface and the queue path use, so
+    /// an unknown template and an out-of-range duration are refused the same
+    /// way everywhere.
+    pub fn resolve(
+        &self,
+        template_id: &str,
+        duration_ms: Option<i64>,
+        aspect: Option<&str>,
+    ) -> Result<(&MotionTemplate, TemplateSelection), TemplateRefusal> {
+        let template = self.find(template_id).ok_or_else(|| {
+            TemplateRefusal::UnknownTemplate(template_id.trim().chars().take(64).collect())
+        })?;
+        let selection = template.resolve(duration_ms, aspect)?;
+        Ok((template, selection))
     }
 
     /// Every valid entry, in catalog order.

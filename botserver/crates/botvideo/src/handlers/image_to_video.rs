@@ -71,6 +71,7 @@ pub async fn create_image_to_video(
     let mut template_id = String::new();
     let mut prompt = String::new();
     let mut duration_text = String::new();
+    let mut aspect_text = String::new();
     let mut project_text = String::new();
     let mut name_text = String::new();
     let mut image: Option<UploadedImage> = None;
@@ -97,6 +98,7 @@ pub async fn create_image_to_video(
             "template_id" => template_id = as_text(&bytes),
             "prompt" => prompt = as_text(&bytes),
             "duration_ms" => duration_text = as_text(&bytes),
+            "aspect" => aspect_text = as_text(&bytes),
             "project_id" => project_text = as_text(&bytes),
             "name" => name_text = as_text(&bytes),
             "image" => {
@@ -143,6 +145,7 @@ pub async fn create_image_to_video(
             Ok(value) => value,
             Err(message) => return bad_request(&message),
         },
+        aspect: Some(aspect_text.trim().to_string()).filter(|value| !value.is_empty()),
         project_id: match parse_optional_uuid(&project_text, "project_id") {
             Ok(value) => value,
             Err(message) => return bad_request(&message),
@@ -192,6 +195,7 @@ pub async fn create_image_to_video(
                 template,
                 status: "pending".to_string(),
                 duration_ms: submission.job.duration_ms,
+                aspect: submission.job.aspect,
                 estimated_cost_usd: submission.job.estimated_cost_usd,
                 cost_cap_usd: templates::run_cost_cap_usd(),
             };
@@ -340,9 +344,11 @@ fn parse_duration_ms(raw: &str) -> Result<Option<i64>, String> {
     if trimmed.is_empty() {
         return Ok(None);
     }
+    // Any integer is passed through: the catalog owns the positivity and
+    // range rules, so a bad value is one typed refusal, not two vocabularies.
     match trimmed.parse::<i64>() {
-        Ok(value) if value > 0 => Ok(Some(value)),
-        _ => Err("duration_ms must be a positive number".to_string()),
+        Ok(value) => Ok(Some(value)),
+        Err(_) => Err("duration_ms must be a whole number of milliseconds".to_string()),
     }
 }
 
@@ -380,3 +386,7 @@ fn internal_error() -> Response {
     )
         .into_response()
 }
+
+#[cfg(test)]
+#[path = "image_to_video_tests.rs"]
+mod image_to_video_tests;

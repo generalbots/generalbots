@@ -2,6 +2,7 @@
 //! and tenant-scoped Drive keys (#3098).
 
 use super::*;
+use crate::engine::templates::TemplateRefusal;
 use uuid::Uuid;
 
 fn job(export_id: Uuid) -> ImageToVideoJob {
@@ -11,6 +12,7 @@ fn job(export_id: Uuid) -> ImageToVideoJob {
         template_id: "ken-burns-in".to_string(),
         prompt: Some("a quiet street at dawn".to_string()),
         duration_ms: 5000,
+        aspect: "16:9".to_string(),
         image_file: "i2v_still.png".to_string(),
         estimated_cost_usd: 0.01,
         bot_id: None,
@@ -84,7 +86,10 @@ fn the_render_model_is_recorded_on_every_run() {
 
 #[test]
 fn submit_errors_only_carry_safe_client_text() {
-    let unknown = ImageToVideoSubmitError::UnknownTemplate("nope".to_string());
+    let unknown = ImageToVideoSubmitError::from(TemplateRefusal::UnknownTemplate(
+        "nope".to_string(),
+    ));
+    assert_eq!(unknown.to_string(), "Unknown motion template 'nope'");
     assert!(unknown.to_string().contains("nope"));
 
     let capped = ImageToVideoSubmitError::CostCapExceeded {
@@ -99,6 +104,45 @@ fn submit_errors_only_carry_safe_client_text() {
     let database = ImageToVideoSubmitError::Database("pg connection reset by peer".to_string());
     assert!(!database.to_string().contains("pg connection"));
     assert_eq!(database, database.clone());
+}
+
+#[test]
+fn every_template_refusal_maps_to_the_submit_vocabulary() {
+    let cases = [
+        (
+            TemplateRefusal::UnknownTemplate("ghost".to_string()),
+            "Unknown motion template 'ghost'",
+        ),
+        (
+            TemplateRefusal::DurationOutOfRange {
+                requested_ms: 250,
+                min_ms: 2000,
+                max_ms: 15000,
+            },
+            "duration_ms 250 is outside the 2000..15000 range of this template",
+        ),
+        (
+            TemplateRefusal::InvalidDuration("duration_ms must be a positive number".to_string()),
+            "duration_ms must be a positive number",
+        ),
+        (
+            TemplateRefusal::UnsupportedAspect {
+                requested: "4:3".to_string(),
+                supported: vec!["16:9".to_string()],
+            },
+            "aspect '4:3' is not supported by this template (supported: 16:9)",
+        ),
+        (
+            TemplateRefusal::InvalidAspect("aspect 'wide' must be written as W:H".to_string()),
+            "aspect 'wide' must be written as W:H",
+        ),
+    ];
+
+    for (refusal, expected) in cases {
+        let error = ImageToVideoSubmitError::from(refusal.clone());
+        assert_eq!(error, ImageToVideoSubmitError::Template(refusal));
+        assert_eq!(error.to_string(), expected);
+    }
 }
 
 #[test]
@@ -164,4 +208,178 @@ fn a_run_response_reads_template_cost_and_model_from_the_timeline() {
     assert_eq!(response.render_duration_ms, Some(4200));
     assert_eq!(response.timeline.len(), 3);
     assert_eq!(response.timeline[0].event_type, "image_to_video.queued");
+}
+
+use crate::engine::templates::{self, MotionTemplate};
+
+/// A tiny template used by the render-command tests.
+fn render_template() -> MotionTemplate {
+    let raw = r#"[
+      {
+        "id": "render-probe",
+        "name": "Render Probe",
+        "description": "",
+        "thumbnail": "",
+        "category": "",
+        "required_aspects": ["16:9", "9:16"],
+        "prompt_pattern": "",
+        "base_cost_usd": 0.0,
+        "cost_per_second_usd": 0.001,
+        "motion": {
+          "filter": "zoompan=z='min(zoom+0.001,1.1)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={W}x{H}:fps={fps}",
+          "fps": 10,
+          "width": 160,
+          "height": 90
+        },
+        "limits": {
+          "default_duration_ms": 1000,
+          "min_duration_ms": 1000,
+          "max_duration_ms": 2000,
+          "max_output_width": 320,
+          "max_output_height": 320
+        }
+      }
+    ]"#;
+    templates::parse_catalog(raw)
+        .expect("render probe catalog")
+        .templates()[0]
+        .clone()
+}
+
+#[test]
+fn the_render_arguments_reuse_the_guarded_ffmpeg_runner() {
+    let template = render_template();
+    let aspect = template.default_aspect();
+    let args = super::render::render_arguments(
+        &template,
+        aspect,
+        "/tmp/opencode/still.png",
+        "/tmp/opencode/clip.mp4",
+        1000,
+    );
+
+    assert_eq!(args.first().map(String::as_str), Some("-y"));
+    assert_eq!(
+        args.last().map(String::as_str),
+        Some("/tmp/opencode/clip.mp4")
+    );
+    assert_eq!(
+        args[args.len() - 3], "-movflags",
+        "faststart must precede the output"
+    );
+    assert_eq!(args[args.len() - 2], "+faststart");
+
+    // The filter is the catalog recipe sized to the requested aspect.
+    let filter_at = args.iter().position(|a| a == "-vf").expect("-vf") + 1;
+    assert!(args[filter_at].contains("scale=160:90"));
+    assert!(args[filter_at].contains("format=yuv420p"));
+    assert!(!args[filter_at].contains("{W}"));
+
+    // Seconds come from the requested duration, not a fixed value.
+    let time_at = args.iter().position(|a| a == "-t").expect("-t") + 1;
+    assert_eq!(args[time_at], "1.000");
+    assert_eq!(
+        args[args.iter().position(|a| a == "-r").expect("-r") + 1],
+        "10"
+    );
+
+    // The guarded builder accepts exactly those arguments (no shell chars in
+    // the substituted filter).
+    super::render::render_command(
+        &template,
+        aspect,
+        "/tmp/opencode/still.png",
+        "/tmp/opencode/clip.mp4",
+        1000,
+    )
+    .expect("the guarded runner accepts the render arguments");
+}
+
+#[test]
+fn a_recorded_aspect_is_honoured_or_falls_back_to_the_template_default() {
+    let template = render_template();
+    assert_eq!(
+        super::render::job_aspect(&template, "9:16").label(),
+        "9:16"
+    );
+    assert_eq!(
+        super::render::job_aspect(&template, "4:3").label(),
+        "16:9",
+        "an undeclared aspect falls back instead of rendering off-spec"
+    );
+    assert_eq!(super::render::job_aspect(&template, "").label(), "16:9");
+}
+
+/// One 1×1 still image, enough for ffmpeg to run the motion filter.
+const ONE_PIXEL_PNG: &[u8] = &[
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+    0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
+    0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xef, 0xa0, 0x00,
+    0x00, 0x03, 0xa1, 0x01, 0x60, 0x2f, 0xf4, 0x80, 0x64, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e,
+    0x44, 0xae, 0x42, 0x60, 0x82,
+];
+
+/// End-to-end render through the same command the worker runs.
+///
+/// SKIPPED when the `ffmpeg` media binary is unavailable: this dev host has
+/// none, so the check runs on CI and on the packaging host, which ship it.
+#[test]
+fn renders_a_short_clip_when_ffmpeg_is_available() {
+    let workspace = std::env::temp_dir().join("gb_i2v_render_3098");
+    if let Err(e) = std::fs::create_dir_all(&workspace) {
+        println!("SKIPPED: cannot create {}: {e}", workspace.display());
+        return;
+    }
+    let input = workspace.join("still.png");
+    let output = workspace.join("clip.mp4");
+    if let Err(e) = std::fs::write(&input, ONE_PIXEL_PNG) {
+        println!("SKIPPED: cannot write the still image: {e}");
+        return;
+    }
+    let _ = std::fs::remove_file(&output);
+
+    let template = render_template();
+    let command = match super::render::render_command(
+        &template,
+        template.default_aspect(),
+        &input.to_string_lossy(),
+        &output.to_string_lossy(),
+        1000,
+    ) {
+        Ok(command) => command,
+        Err(e) => {
+            println!("SKIPPED: guarded runner refused the command: {e}");
+            return;
+        }
+    };
+
+    let result = match command.execute() {
+        Ok(result) => result,
+        Err(e) => {
+            println!("SKIPPED: no media binary available ({e})");
+            let _ = std::fs::remove_file(&input);
+            return;
+        }
+    };
+
+    assert!(
+        result.status.success(),
+        "ffmpeg failed: {}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let bytes = std::fs::read(&output).expect("the clip was written");
+    assert!(bytes.len() > 1024, "the clip is suspiciously small");
+    assert_eq!(&bytes[4..8], b"ftyp", "the clip is not an mp4 container");
+
+    let _ = std::fs::remove_file(&input);
+    let _ = std::fs::remove_file(&output);
+}
+
+#[test]
+fn an_unknown_template_id_is_a_typed_refusal() {
+    let catalog = templates::TemplateCatalog::embedded();
+    assert_eq!(
+        catalog.resolve("nope", None, None),
+        Err(TemplateRefusal::UnknownTemplate("nope".to_string()))
+    );
 }

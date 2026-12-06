@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
 
-use crate::engine::templates;
+use crate::engine::templates::{self, TemplateRefusal};
 use crate::models::VideoExport;
 use crate::responses::*;
 
@@ -30,6 +30,10 @@ pub struct ImageToVideoJob {
     pub template_id: String,
     pub prompt: Option<String>,
     pub duration_ms: i64,
+    /// Aspect selected for the run (`W:H`); empty for a job queued before the
+    /// template declared aspects, which falls back to the template default.
+    #[serde(default)]
+    pub aspect: String,
     /// Sanitized filename of the validated still image inside the upload dir.
     pub image_file: String,
     pub estimated_cost_usd: f64,
@@ -76,7 +80,8 @@ pub struct ImageToVideoSubmission {
 /// text; internal detail is logged, never returned.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImageToVideoSubmitError {
-    UnknownTemplate(String),
+    /// The catalog refused the template id, duration or aspect.
+    Template(TemplateRefusal),
     InvalidRequest(String),
     CostCapExceeded {
         estimated_micro_usd: i64,
@@ -86,10 +91,16 @@ pub enum ImageToVideoSubmitError {
     Database(String),
 }
 
+impl From<TemplateRefusal> for ImageToVideoSubmitError {
+    fn from(refusal: TemplateRefusal) -> Self {
+        Self::Template(refusal)
+    }
+}
+
 impl std::fmt::Display for ImageToVideoSubmitError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::UnknownTemplate(id) => write!(f, "Unknown motion template '{id}'"),
+            Self::Template(refusal) => write!(f, "{refusal}"),
             Self::InvalidRequest(message) => write!(f, "{message}"),
             Self::CostCapExceeded {
                 estimated_micro_usd,

@@ -112,6 +112,8 @@ pub struct MotionTemplateInfo {
     pub thumbnail: String,
     pub category: String,
     pub prompt_pattern: String,
+    /// Aspect ratios the template declares, in preference order.
+    pub required_aspects: Vec<String>,
     pub default_duration_ms: i64,
     pub min_duration_ms: i64,
     pub max_duration_ms: i64,
@@ -131,6 +133,7 @@ impl From<&crate::engine::templates::MotionTemplate> for MotionTemplateInfo {
             thumbnail: template.thumbnail.clone(),
             category: template.category.clone(),
             prompt_pattern: template.prompt_pattern.clone(),
+            required_aspects: template.required_aspects.clone(),
             default_duration_ms: template.limits.default_duration_ms,
             min_duration_ms: template.limits.min_duration_ms,
             max_duration_ms: template.limits.max_duration_ms,
@@ -151,6 +154,8 @@ pub struct ImageToVideoSubmitResponse {
     pub template: MotionTemplateInfo,
     pub status: String,
     pub duration_ms: i64,
+    /// Aspect the run will render at (`W:H`).
+    pub aspect: String,
     pub estimated_cost_usd: f64,
     pub cost_cap_usd: f64,
 }
