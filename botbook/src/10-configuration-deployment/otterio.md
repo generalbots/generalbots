@@ -115,5 +115,5 @@ scripts, knowledge and uploaded files live here. The restore runbook is
 
 - [.gbdrive File Storage](../02-architecture-packages/gbdrive.md) — architecture, buckets, backends
 - [Drive Integration](./drive.md) — index of the Drive pages
-- [Environment Variables](./environment-variables.md) — `OTTERIO_*` fallbacks
+- [Environment Variables](./environment-variables.md) — why Drive credentials come from Vault, not `.env`
 - [Updating components](../12-ecosystem-reference/updating-components.md) — pinning a release

@@ -137,5 +137,5 @@ server, which is what `/webhook/*path` provides.
 ## Related
 
 - [Sessions and channels](../01-getting-started/sessions.md) — how a conversation is bound to a channel
-- [Environment variables](../10-configuration-deployment/environment-variables.md) — channel credentials and limits
+- [Environment variables](../10-configuration-deployment/environment-variables.md) — why channel credentials live in Vault, not `.env`
 - [LLM providers](./llm-providers.md) — the model host behind each channel

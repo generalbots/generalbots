@@ -469,6 +469,20 @@ jobs:
           python3 scripts/adequacy_guard.py \
             --baseline issues/adequacy/baseline.json "${args[@]}"
 
+      # #3247 — the environment is not a settings store (epic #3241). Only the
+      # twelve names in scripts/env_allowlist.py may be read: Vault's own
+      # connection, the log filter, the installer's stack/services/desktop
+      # switches and the test rig. Everything else is Vault, Settings, the
+      # generated stack config or a code constant. Reads #3242-#3246 are still
+      # deleting live on the shrink-only baseline; a new read — or one more read
+      # of a baselined name in a file — fails here with file:line. Pure Python,
+      # no cargo: the self-test plants a read in a temporary tree and asserts 1.
+      - name: Environment allowlist guard (#3247)
+        run: |
+          set -euo pipefail
+          python3 scripts/env_allowlist.py --self-test
+          python3 scripts/env_allowlist.py --check
+
       # #2074 — the offline unit suite is a gate, not a convention: every module
       # under `bottest/tests/unit/` must be registered, a skipped test must say
       # why, no file may cross 450 lines and no unit test may reach for a

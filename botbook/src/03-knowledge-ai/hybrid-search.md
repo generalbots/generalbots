@@ -148,5 +148,5 @@ The 2026–2027 direction of retrieval is less about the search call and more ab
 ## Related
 
 - [Knowledge base](./knowledge-base.md) — what is being retrieved
-- [Environment variables](../10-configuration-deployment/environment-variables.md) — the retrieval knobs
+- [Environment variables](../10-configuration-deployment/environment-variables.md) — why the retrieval settings are not environment knobs
 - [Document indexing](./indexing.md) — how the corpus is prepared

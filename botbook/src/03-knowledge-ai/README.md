@@ -59,5 +59,5 @@ Quick reference for all General Bots knowledge and AI capabilities.
 ## Related
 
 - [Drive](../07-user-interface/apps/drive.md) — where users upload the documents a bot reads
-- [Environment variables](../10-configuration-deployment/environment-variables.md) — embedding and vector settings
+- [Environment variables](../10-configuration-deployment/environment-variables.md) — where embedding and vector credentials live (Vault, not `.env`)
 - [REST API](../08-rest-api-tools/) — knowledge and conversation endpoints
