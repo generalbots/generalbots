@@ -11,6 +11,7 @@ pub mod task_manifest;
 pub mod tables;
 pub mod source_persist;
 pub mod source_edit;
+pub mod program;
 pub mod safety_layer;
 pub mod intent_classifier;
 pub mod intent_compiler;

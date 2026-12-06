@@ -20,13 +20,18 @@ pub fn schedule_expression(classification: &ClassifiedIntent) -> String {
 }
 
 /// Relative Drive path (`{folder}/{file}.bas`) for a classified intent.
+///
+/// Goal programs are the one exception to the folder convention: a goal run
+/// addresses its program as `tool:<name>` and the git monitor materializes only
+/// the `.gbdialog` root, so the file must be flat (`{name}.bas`) or the run
+/// never finds it (#3224).
 pub fn script_path_for_intent(classification: &ClassifiedIntent) -> String {
     let folder = match classification.intent_type {
-        IntentType::Schedule => "schedulers",
-        IntentType::Monitor => "events",
-        IntentType::Tool => "tools",
-        IntentType::Goal => "goals",
-        _ => "tools",
+        IntentType::Schedule => Some("schedulers"),
+        IntentType::Monitor => Some("events"),
+        IntentType::Tool => Some("tools"),
+        IntentType::Goal => None,
+        _ => Some("tools"),
     };
     let name = classification
         .suggested_name
@@ -39,7 +44,10 @@ pub fn script_path_for_intent(classification: &ClassifiedIntent) -> String {
         .filter(|c| c.is_alphanumeric() || *c == '-' || *c == '_')
         .collect();
     let file = if safe.is_empty() { "autotask_script".to_string() } else { safe };
-    format!("{folder}/{file}.bas")
+    match folder {
+        Some(folder) => format!("{folder}/{file}.bas"),
+        None => format!("{file}.bas"),
+    }
 }
 
 /// The BASIC source that will be persisted and compiled (never null).
@@ -85,14 +93,7 @@ pub fn script_body(
             format!("' Tool triggers: {t}\n{body}")
         }
         IntentType::Goal => {
-            format!(
-                "' Goal: {}\nTALK \"Goal remains in execution\"\n{body}",
-                classification
-                    .entities
-                    .target_value
-                    .clone()
-                    .unwrap_or_else(|| "goal".to_string())
-            )
+            format!("TALK \"Goal remains in execution\"\n{body}")
         }
         _ => body,
     }
@@ -107,6 +108,9 @@ pub fn fallback_script(intent: &str, name: &str) -> String {
 }
 
 /// Builds the (relative path, body) pair for a classification/compilation.
+///
+/// Every generated goal program — compiled or fallback — carries the #3224
+/// header naming its objective and key result.
 pub fn script_for(
     classification: &ClassifiedIntent,
     compiled: Option<&CompiledIntent>,
@@ -120,6 +124,18 @@ pub fn script_for(
         Some(c) => script_body(classification, c, &fallback),
         None => fallback,
     };
+    if classification.intent_type == IntentType::Goal {
+        let objective = classification
+            .entities
+            .subject
+            .clone()
+            .unwrap_or_else(|| classification.original_text.clone());
+        let header = crate::program::header::ProgramHeader::new(
+            &objective,
+            classification.entities.target_value.as_deref(),
+        );
+        return (path, crate::program::header::apply(&body, &header));
+    }
     (path, body)
 }
 
@@ -205,5 +221,26 @@ mod tests {
         let c = sample("todo dia", IntentType::Schedule, "Relatório de Vendas");
         let (path, _) = script_for(&c, None);
         assert!(path.ends_with("Relatório_de_Vendas.bas"));
+    }
+
+    #[test]
+    fn test_goal_program_is_flat_in_the_gbdialog_root() {
+        // #3224 — `tool:<name>` resolves to `{bot}.gbdialog/{name}.bas`; a
+        // folder would never be materialized by the git monitor.
+        let c = sample("grow repeat sales", IntentType::Goal, "Grow repeat sales");
+        let (path, _) = script_for(&c, None);
+        assert_eq!(path, "Grow_repeat_sales.bas");
+        assert!(!path.contains('/'));
+    }
+
+    #[test]
+    fn test_goal_program_header_names_the_objective() {
+        let mut c = sample("grow repeat sales by 10%", IntentType::Goal, "grow_sales");
+        c.entities.target_value = Some("restock low SKUs".to_string());
+        let (_, body) = script_for(&c, None);
+        assert!(body.contains("' objective: grow repeat sales by 10%"));
+        assert!(body.contains("' key-result: restock low SKUs"));
+        assert_eq!(body.matches(crate::program::header::HEADER_MARKER).count(), 1);
+        assert!(body.contains("TALK"));
     }
 }

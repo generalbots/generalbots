@@ -80,13 +80,39 @@ impl IntentClassifier {
         let target = classification.entities.target_value.clone().unwrap_or_else(|| "unspecified".to_string());
         // `SET GOAL` / `GET_METRIC` / `END GOAL` are not registered in the Rhai
         // engine (#1359); emit the supported subset so the script compiles.
-        let basic_code = format!(
-            "' Goal: {goal_name}\n' Target: {target}\n' Created: {}\n\nTALK \"Goal {goal_name} registered with target: {target}\"\n",
-            Utc::now().format("%Y-%m-%d %H:%M")
-        );
-        let goal_file = format!("{}.bas", goal_name.to_lowercase().replace(' ', "-"));
-        let goal_path = format!("goals/{goal_file}");
-        self.save_basic_file(session.bot_id, &goal_path, &basic_code)?;
+        let body = format!("TALK \"Goal {goal_name} registered with target: {target}\"\n");
+        // #3224 — the program is a bot source: a flat `.gbdialog/{name}.bas`
+        // addressed by `tool:<name>`, carrying a header that names the objective
+        // and key result. The name is derived deterministically from the goal,
+        // so regenerating it overwrites the same file instead of adding one.
+        let stem = crate::program::ProgramName::slug(&goal_name)
+            .unwrap_or_else(|| "goal".to_string());
+        let name = match crate::program::ProgramName::parse(&stem) {
+            Ok(name) => name,
+            Err(error) => return Err(format!("goal program name '{stem}' rejected: {error}").into()),
+        };
+        let spec = crate::program::write::ProgramSpec {
+            name: &name,
+            objective: &classification.original_text,
+            key_result: Some(&target),
+            body: &body,
+        };
+        let goal_path = match crate::program::write::write_program(self.state.as_ref(), session.bot_id, &spec) {
+            Ok(written) => written.relative_path().to_string(),
+            // A bot without a git repository keeps the legacy Drive write; the
+            // header is applied here because the writer is not involved.
+            Err(crate::program::write::ProgramWriteError::RepoRequired) => {
+                let file = name.file_name();
+                let header = crate::program::header::ProgramHeader::new(
+                    &classification.original_text,
+                    Some(&target),
+                );
+                let source = crate::program::header::apply(&body, &header);
+                self.save_basic_file(session.bot_id, &file, &source)?;
+                file
+            }
+            Err(error) => return Err(error.to_string().into()),
+        };
         Ok(IntentResult {
             success: true, intent_type: IntentType::Goal,
             message: format!("Goal created: {goal_name}\nTarget: {target}"),

@@ -265,6 +265,16 @@ pub trait BotSourceOps: Send + Sync {
 
     /// List the bot's `.gbdialog` sources with the owning project id.
     fn list_sources(&self, bot_id: Uuid) -> Result<SourceListing, BoxError>;
+
+    /// Remove one `.gbdialog` source, returning true when it is gone.
+    ///
+    /// Default: the adapter cannot delete files, so the caller reports
+    /// `Removal::Unsupported` and the file stays. It is never reported as a
+    /// deletion that did not happen (#3224: a goal delete must not silently
+    /// remove a program another run still executes).
+    fn remove_source(&self, _bot_id: Uuid, _name: &str) -> Result<bool, BoxError> {
+        Ok(false)
+    }
 }
 
 pub trait ScriptRunner: Send + Sync {
