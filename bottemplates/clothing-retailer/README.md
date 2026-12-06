@@ -1,0 +1,282 @@
+# Clothing retailer — launch vertical (#3229)
+
+The reference bot for the clothing-retailer launch vertical: one season
+objective, the key results behind it, and three AutoTasks that do the weekly
+work — a sell-through check-in, a low-stock monitor that opens restock tasks and
+messages the store owner, and a Social queue draft that can never publish on its
+own.
+
+The goal pack itself (objectives, key results, season template, period) is seeded
+by `botsampledata` (`botserver/crates/botsampledata/src/db/goals_pack/`). This
+folder carries the bot side: the programs those runs execute and the store data
+they read.
+
+## Package tier
+
+This pack is the centrepiece of the **enterprise package** (USD 6k one-off
+setup). The **care retainer** (USD 200/month) is the run babysitting: watching
+the failure badges, re-approving a program after an edit, and the monthly review
+of the check-in history.
+
+## Modules exercised
+
+| Module | What the vertical shows |
+|---|---|
+| **Retail** | Season, sizes and reorder points are retail data; every miss becomes a Task the store floor works from |
+| **POS** | Sell-through is a POS number: the demo computes it from the season/SKU rows, and the pack's production route reads the same figure from SQL over the POS sales feed (#3216) as a metric source when no side effects are wanted |
+| **ERP** | Replenishment as a Task with an assignee and a due date — the handoff from automation to the store floor |
+| **Social** | Drafts queued as `pending_approval`, ids listed in chat; nothing is published by the automation |
+| **Tax** | Season prices are the shelf prices the POS charges; the pack reports sell-through (units), never revenue, so tax rules never enter the check-in |
+| **WhatsApp** | The store owner gets the low-stock alert on WhatsApp with per-recipient delivery status |
+
+## Files
+
+```
+clothing-retailer.gbai/
+├── clothing-retailer.gbdialog/
+│   ├── tables.bas               # 4 bot-owned tables (season, sku, post, alert)
+│   ├── seed-demo.bas            # one command: season + 10 SKUs, idempotent
+│   ├── sell-through-weekly.bas  # AutoTask — Monday 08:00
+│   ├── low-stock-monitor.bas    # AutoTask — daily 07:30, Tasks + WhatsApp
+│   ├── social-queue-draft.bas   # AutoTask — Friday 16:00, drafts only
+│   ├── social-queue.bas         # chat tool: list drafts waiting for approval
+│   ├── approve-post.bas         # chat tool: the human approval gate
+│   └── start.bas                # tool associations + the demo buttons
+└── clothing-retailer.gbot/
+    ├── config.csv
+    ├── PROMPT-WEB.md            # without a PROMPT file the bot silently falls
+    └── PROMPT-WHATSAPP.md       # back to the generic prompt
+```
+
+## The AutoTasks
+
+| Key result | Program | Schedule (held by the run) | Value a checkpoint writes |
+|---|---|---|---|
+| Summer collection sell-through | `tool:sell-through-weekly` | `0 8 * * 1` | sell-through % of the season buy |
+| Low-stock alerts resolved same day | `tool:low-stock-monitor` | `30 7 * * *` | share of closed alerts closed the day they opened |
+| Approved campaign posts | `tool:social-queue-draft` | `0 16 * * 5` | approved posts for the season (moved by a human approval) |
+
+The other key results of the pack — full-price units, stock cover days, campaign
+reach, WhatsApp response rate — carry **no** AutoTask on purpose: they are the
+`✋ Manual` half of the demo, filed with the **Check in** button on the key
+result.
+
+Two design notes that are not obvious:
+
+- **The schedule lives on the run, never in the program.** A `SET SCHEDULE` inside
+  these files would add a second scheduler competing with the goal run (#3225).
+- **The monitor is bound to a forward-scored key result.** A goal run marks
+  itself complete when `value >= target`; an *inverse* key result (hours at zero,
+  target 0) would therefore close the run at its first successful checkpoint.
+  Hours at zero stay a human/BI reading; the automation reports the same-day
+  resolution rate, which is forward-scored.
+
+## 5-minute demo script
+
+One browser window with the chat open, a second tab on the Goals app. Everything
+below is what you click or type — nothing is implied.
+
+**0 · Preconditions (once, before the audience).** A fresh org with the sample
+data seeded (`botsampledata`) and this template installed. Chat opens at
+`http://localhost:3000/clothing-retailer`.
+
+Set the two shell variables the API steps use (browser console, then the shell):
+
+```bash
+# browser console on the chat page:
+#   localStorage.getItem('gb-access-token')
+TOKEN='…'
+API=http://localhost:8080
+AUTH="Authorization: Bearer $TOKEN"
+```
+
+**1 · The conversation starts the season (45 s).** In chat, click the
+**Seed the demo season** chip. The reply reports the buy, the units sold and the
+three sizes at or below their reorder point. This is the only data step:
+`seed-demo` is idempotent, so pressing it twice resets instead of duplicating.
+
+**2 · Objective and key results (60 s).** Open `http://localhost:3000/goals` on
+the **Dashboard** view:
+
+- the objective *"Sell through 80% of the summer collection before end of
+  season"* with its three key results;
+- the two child objectives aligned under it (*Zero stock-outs on the top-20
+  SKUs*, *Reach 25,000 shoppers…*);
+- every key result carries the **Manual** badge — nothing runs yet. That is the
+  "before" picture.
+
+Click **Templates** in the view toggle → the *"Clothing retailer: sell-through
+season"* card → **Apply**. The dialog reads *"Apply to period …"*; confirm. A new
+objective appears with the same shape, which is how the next season starts.
+
+**3 · File one human check-in (30 s).** Back on the Dashboard, open the
+sell-through objective and press **Check in** on *Full-price units sold*. Type
+the number the owner read off the POS, pick a confidence, **Save**. The key
+result keeps the `✋` **Manual** badge and the check-in is stamped as human —
+that difference is the point of the next step.
+
+**4 · Approve one AutoTask (45 s).** The approval is a run bound to a key result.
+Resolve the ids, then create the run:
+
+```bash
+OBJ=$(curl -s "$API/api/goals/objectives" -H "$AUTH" | python3 -c \
+  "import sys,json;print([o['id'] for o in json.load(sys.stdin) if 'Sell through' in o['title']][0])")
+KR=$(curl -s "$API/api/goals/objectives/$OBJ/key-results" -H "$AUTH" | python3 -c \
+  "import sys,json;print([k['id'] for k in json.load(sys.stdin) if 'sell-through' in k['title'].lower()][0])")
+
+curl -s -X POST "$API/api/goals/runs" -H "$AUTH" -H "Content-Type: application/json" -d "{
+  \"objective_id\": \"$OBJ\",
+  \"key_result_id\": \"$KR\",
+  \"program_ref\": \"tool:sell-through-weekly\",
+  \"auto_check_in\": true,
+  \"schedule_mode\": \"cron\",
+  \"cron\": \"*/2 * * * *\",
+  \"cron_tz\": \"America/Sao_Paulo\",
+  \"max_failures\": 3
+}"
+```
+
+Say what it means while it returns: the run executes `sell-through-weekly.bas`
+from the bot's git-owned `.gbdialog`, writes its own check-in (`source=auto`) and
+keeps a failure budget of 3. `*/2 * * * *` is the on-camera cadence; the
+production cadence is `0 8 * * 1` (step 6). Keep the returned run id.
+
+**5 · The Monday run (60 s).** Goals → **Runs**: the new card appears with a
+**Running** badge and *checkpoints 0*. Within two minutes the runner ticks on its
+own — the card moves to *checkpoints 1*, *value* shows the sell-through
+percentage and *Last output* carries the report the program returned. Open the
+key result: the check-in is there and marked automatic. Its badge is now
+**Running** instead of `✋ Manual`.
+
+**6 · Lock the cadence to Monday 08:00 (30 s).** A run's schedule cannot be
+edited while it runs, and stopping a run ends its background loop, so the
+production run is a new run. Click **Stop** on the demo card, then:
+
+```bash
+curl -s -X POST "$API/api/goals/runs" -H "$AUTH" -H "Content-Type: application/json" -d "{
+  \"objective_id\": \"$OBJ\",
+  \"key_result_id\": \"$KR\",
+  \"program_ref\": \"tool:sell-through-weekly\",
+  \"auto_check_in\": true,
+  \"schedule_mode\": \"cron\",
+  \"cron\": \"0 8 * * 1\",
+  \"cron_tz\": \"America/Sao_Paulo\",
+  \"max_failures\": 3
+}"
+```
+
+The Runs view now lists the stopped demo run beside the running Monday run, and
+the check-in history stays attached to the key result.
+
+**7 · Failure week (60 s).** Resolve the restock ids and create a run that points
+at a program the repo does not have:
+
+```bash
+OBJ_R=$(curl -s "$API/api/goals/objectives" -H "$AUTH" | python3 -c \
+  "import sys,json;print([o['id'] for o in json.load(sys.stdin) if 'Zero stock-outs' in o['title']][0])")
+KR_R=$(curl -s "$API/api/goals/objectives/$OBJ_R/key-results" -H "$AUTH" | python3 -c \
+  "import sys,json;print([k['id'] for k in json.load(sys.stdin) if 'same day' in k['title'].lower()][0])")
+
+curl -s -X POST "$API/api/goals/runs" -H "$AUTH" -H "Content-Type: application/json" -d "{
+  \"objective_id\": \"$OBJ_R\",
+  \"key_result_id\": \"$KR_R\",
+  \"program_ref\": \"tool:low-stock-monitor-next\",
+  \"interval_seconds\": 5,
+  \"max_failures\": 3
+}"
+```
+
+`tool:low-stock-monitor-next` is the copy you deploy before the bot has pulled
+it — the exact production failure `program_missing`. Every five seconds a
+checkpoint fails; the card counts *Failures: 1*, *2*, *3* and then flips to
+**Paused** with *"Paused after repeated failures"*. That is the failure policy
+(#3225/#3226): the schedule is the backoff, the budget bounds the retries, and a
+human gets the decision — nothing retries forever.
+
+**8 · Recovery (30 s).** Create the run again with the real program:
+
+```bash
+curl -s -X POST "$API/api/goals/runs" -H "$AUTH" -H "Content-Type: application/json" -d "{
+  \"objective_id\": \"$OBJ_R\",
+  \"key_result_id\": \"$KR_R\",
+  \"program_ref\": \"tool:low-stock-monitor\",
+  \"interval_seconds\": 5,
+  \"max_failures\": 3
+}"
+```
+
+(`interval_seconds: 5` is the on-camera cadence; the production run uses
+`"schedule_mode": "cron"` with `"cron": "30 7 * * *"`.)
+
+On its first tick the monitor opens one restock Task for each size at or below
+its reorder point, reports `0%` same-day resolution (nothing has been resolved
+yet), and messages the store owner on WhatsApp when the season row carries a
+phone. Restock a size — raise its `on_hand` above the reorder point in `seed-demo.bas`
+and run that tool again — then tick once more: the monitor closes the alert and
+the same-day ratio moves. The paused card from step 7 stays in the list as the audit trail.
+
+That is the whole story: objective → key results → one approved AutoTask →
+scheduled work → a failure that pauses instead of spinning → recovery, with the
+human check-ins visibly separate from the automatic ones.
+
+## What needs a running server
+
+Everything above is runtime behaviour. Two coupling points to verify on the first
+live run, both outside this folder:
+
+1. **Reads and writes must see the same database.** `SAVE`/`UPDATE` prefer the
+   bot's own database (`bot_database_manager().get_bot_pool`,
+   `botbasic_data/src/keywords/data_operations/query_table_field.rs:102`), while
+   `FIND` reads the server pool (`botbasic_data/src/keywords/find.rs:28`). If
+   those differ on your deployment, every program here fails loudly with
+   "cannot read retail_season …" instead of reporting a wrong zero — the fix is
+   to make `FIND` prefer the bot pool the way `SAVE` does.
+2. **`FIND` returns at most ten rows per call** (`SELECT … LIMIT 10`). The demo
+   season is ten SKUs on purpose; a real top-20 needs the metric-source route
+   (#3216) or a read without that cap.
+
+Also runtime-only: the WhatsApp leg (`BROADCAST … TO`) needs a phone in the
+season row **and** WhatsApp configured for the org. Without either, the monitor
+reports `skipped (no owner phone in the season row)` and still opens the restock
+tasks — a missing provider never costs the store its restock work.
+
+## Keywords used
+
+Every keyword below is registered in this build; these files use only these.
+
+| Keyword | Registered at |
+|---|---|
+| `FIND "table", "key=value"` | `botbasic_data/src/keywords/find.rs:27` |
+| `SAVE "table", #{…}` (upsert when the map carries `id`) | `botbasic_data/src/keywords/data_operations/query_table_field.rs:91` |
+| `UPDATE "table", "id='…'", #{…}` | `botbasic_data/src/keywords/data_operations/query_table_field.rs:238` |
+| `CREATE_TASK title, assignee, due, project` | `botbasic_system/src/keywords/create_task.rs:15` |
+| `BROADCAST text TO [recipient]` | `botbasic_comms/src/keywords/universal_messaging/register_universal_messaging.rs:192` |
+| `TALK`, `PRINT` | `botbasic_core/src/keywords/hearing/talk.rs:129`, `botbasic_core/src/keywords/print.rs:12` |
+| `ADD SUGGESTION TOOL "x" AS "label"`, `CLEAR SUGGESTIONS` | `botbasic_comms/src/keywords/add_suggestion/registration.rs:89` and `:13` |
+| `USE TOOL "x"` | `botbasic_ai/src/keywords/use_tool.rs:43` (function form `:89`) |
+| `THROW("…")` | `botbasic_core/src/keywords/errors/mod.rs:29` |
+| `COUNT`, `VAL`, `STR`, `CDBL`, `CINT` | `botbasic_core/src/keywords/arrays/mod.rs:46`, `validation/str_val.rs:47`, `:55`, `:76`, `:64` |
+| `LEFT`, `INSTR` | `botbasic_core/src/keywords/string_functions.rs:168`, `:8` |
+| `ROUND`, `NOW_STR`, `DATEADD`, `DATEDIFF` | `math/round.rs:8`, `datetime/now.rs:117`, `datetime/dateadd.rs:10`, `:27` |
+| `FOR EACH … NEXT`, `IF … THEN` | `botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs:95`, `convert_if_then_syntax.rs:33` |
+
+Three conventions these files follow, because the engine requires them:
+
+- **`CREATE TASK` is not the 4-argument keyword.** The multiword rewriter accepts
+  exactly one argument for `CREATE TASK`, so the programs call the registered
+  `CREATE_TASK(title, assignee, due, project)` form with `()` as the project.
+- **Rhai does not mix integers and floats.** `VAL` returns a float, so a rounded
+  result goes back through `CDBL`/`CINT` before it is divided or stored — and a
+  value written to an INTEGER column is an `CINT`, or PostgreSQL rejects `'7.0'`.
+- **A map literal stays on one line.** The rewriter is line-based, so a `#{…}`
+  split across lines is corrupted. Ids are natural keys, which also makes `SAVE`
+  an upsert.
+- **No `BEGIN SYSTEM PROMPT` in `.bas`.** Only `BEGIN TALK`/`BEGIN MAIL` are
+  converted; the assistant instructions live in `.gbot/PROMPT-*.md`.
+
+## Renaming the season
+
+`season_name = "Summer 2027"` is the single literal to change, and it appears in
+six programs (`seed-demo`, `sell-through-weekly`, `low-stock-monitor`,
+`social-queue-draft`, `social-queue`, `approve-post`). Rows written under the old
+name stay readable — they are keyed by the name that wrote them.

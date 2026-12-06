@@ -1,0 +1,8 @@
+name,value
+,
+bot-name,Clothing Retailer
+bot-description,Summer collection launch pack: sell-through, restock and social queue AutoTasks
+,
+llm-temperature,0.2
+,
+sync-interval,60
