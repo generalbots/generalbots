@@ -2,7 +2,7 @@
 
 # API / sheet
 
-115 routes in the `sheet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+119 routes in the `sheet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -69,6 +69,7 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/sheet/list` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/load` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/load` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
+| GET | `/api/sheet/load-from-drive` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/load-from-drive` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/lock-cells` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/lock-cells` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
@@ -98,12 +99,15 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/sheet/policy/snapshot` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/policy/snapshot/verify` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/print-preview` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
+| GET | `/api/sheet/print-report` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/print-report` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/protect` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/protect` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/range` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/resize` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/save` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
+| GET | `/api/sheet/save-status` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
+| POST | `/api/sheet/save-status` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/search` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | POST | `/api/sheet/search` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |
 | GET | `/api/sheet/share` | schema not modeled | no | `botserver/crates/botsheet/src/routes.rs` |

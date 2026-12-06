@@ -2,13 +2,14 @@
 
 # API / database
 
-39 routes in the `database` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+40 routes in the `database` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/api/database/pool-budget` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | DELETE | `/api/database/query` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | GET | `/api/database/query` | schema not modeled | no | `botserver/crates/botdatabase/src/routes.rs` |
 | POST | `/api/database/query` | Run SQL as an administrator: a read-only SELECT by default, plain DML only through the intentional write path | yes | `botserver/crates/botdatabase/src/routes.rs` |

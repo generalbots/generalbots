@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **4554**
+- method/path pairs parsed from route literals: **4589**
 - catalog entries: **834**
-- merged routes: **4609**
+- merged routes: **4644**
 - catalog-only (no route literal found): **55**
-- route-only (no catalog summary): **3775**
+- route-only (no catalog summary): **3810**
 - families: **199**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
@@ -79,7 +79,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `conversations` | 24 | [api-conversations](./api-conversations.md) |
 | `crm` | 186 | [api-crm](./api-crm.md) |
 | `dashboards` | 36 | [api-dashboards](./api-dashboards.md) |
-| `database` | 39 | [api-database](./api-database.md) |
+| `database` | 40 | [api-database](./api-database.md) |
 | `deploy` | 10 | [api-deploy](./api-deploy.md) |
 | `deployment` | 10 | [api-deployment](./api-deployment.md) |
 | `directory` | 67 | [api-directory](./api-directory.md) |
@@ -93,7 +93,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `files` | 65 | [api-files](./api-files.md) |
 | `fraud` | 26 | [api-fraud](./api-fraud.md) |
 | `git` | 17 | [api-git](./api-git.md) |
-| `goals` | 101 | [api-goals](./api-goals.md) |
+| `goals` | 131 | [api-goals](./api-goals.md) |
 | `groups` | 49 | [api-groups](./api-groups.md) |
 | `handoff` | 15 | [api-handoff](./api-handoff.md) |
 | `hr` | 23 | [api-hr](./api-hr.md) |
@@ -132,7 +132,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `search` | 13 | [api-search](./api-search.md) |
 | `security` | 41 | [api-security](./api-security.md) |
 | `settings` | 59 | [api-settings](./api-settings.md) |
-| `sheet` | 115 | [api-sheet](./api-sheet.md) |
+| `sheet` | 119 | [api-sheet](./api-sheet.md) |
 | `slides` | 73 | [api-slides](./api-slides.md) |
 | `social` | 42 | [api-social](./api-social.md) |
 | `suite` | 226 | [api-suite](./api-suite.md) |
