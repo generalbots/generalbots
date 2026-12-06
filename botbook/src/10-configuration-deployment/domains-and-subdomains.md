@@ -12,14 +12,15 @@ Both the subdomain and the URL path resolve to the **same bot** — publishing a
 
 ## Platform Subdomain Mode
 
-The platform domain is parameterized:
+The platform domain is a field of the stack's generated topology:
 
-```
-GB_PLATFORM_DOMAIN=generalbots.org   # default
+```json
+{ "platform_domain": "generalbots.org", "hosts": [ { "role": "chat", "label": "chat" } ] }
 ```
 
-- Set it on **botserver** and **botui** when self-hosting under your own platform domain (e.g. `GB_PLATFORM_DOMAIN=bots.mycompany.com`).
-- Any host `{botname}.{GB_PLATFORM_DOMAIN}` serves the bot named `{botname}`.
+- The installer writes `conf/topology.json` on a fresh host and the generated Caddyfile, CoreDNS zone and mail host read it; no environment variable has to be set for a self-hosted domain.
+- To rename the platform on an existing host, edit `platform_domain` (and the `label`/`address` entries of `hosts[]`) in `conf/topology.json` and restart the stack — or delete the file and re-run the installer.
+- Any host `{botname}.{platform}` serves the bot named `{botname}`.
 - The apex and reserved service hosts (`chat.`, `www.`, `api.`, `app.`, `docs.`, `store.`, `cloud.`, `login.`, `admin.`, `mail.`, …) serve the **default** bot instead.
 - Bot names are matched case-insensitively against active bots.
 
@@ -27,7 +28,7 @@ GB_PLATFORM_DOMAIN=generalbots.org   # default
 
 1. Point a **wildcard** DNS record at your server: `*.{platform} → server IP` (CoreDNS zone: `* IN A <ip>`). New bots then require **zero** DNS changes.
 2. Add a reverse-proxy (Caddy) site block per exposed host, or use a wildcard certificate (DNS-01 challenge) for `*.{platform}`.
-3. Set `GB_PLATFORM_DOMAIN` on both botserver and botui, restart, and publish bots — each one appears at `{botname}.{platform}` automatically.
+3. Put your domain in `conf/topology.json` (`platform_domain`, plus the `hosts[]` labels of the service hosts), restart the stack, and publish bots — each one appears at `{botname}.{platform}` automatically.
 
 ### Generated stack topology
 
@@ -48,10 +49,12 @@ manifest produces identical bytes and leaves the file untouched.
 
 The generators read it: `conf/dns/Corefile` and the tenant zone, `conf/Caddyfile`
 (including its upstream ports and the mail-admin exposure), the mail and media
-configurations and the observability pipeline. `GB_PLATFORM_DOMAIN` and the
-`GB_*_PORT` variables stay supported only as the one-time import an upgraded
-host performs when it has no topology file yet; a fresh install is described by
-the generated file alone.
+configurations and the observability pipeline. The `GB_PLATFORM_DOMAIN`,
+`GB_DNS_*`, `GB_TLS_*`, `GB_*_PORT` and `GB_MAIL_*` variables of this family are
+read only by the one-time import an upgraded host performs when it has no
+topology file yet; a fresh install is described by the generated file alone.
+`GB_PLATFORM_DOMAIN` keeps one live consumer — the UI servers and Vibe
+publishing still read it — until they move to the document.
 
 Credentials are never part of it. Passwords, tokens and keys keep living in
 Vault (`secret/gbo/*`) and in the `0600` files under `<stack>/conf/`.
@@ -92,7 +95,7 @@ Users with their own domain (e.g. `chat.yourbrand.com`):
 `GET /api/domains/resolve?host=<host>` tries, in order:
 
 1. **Exact match** — a `bot_domains` row for the full hostname.
-2. **Platform subdomain** — host ends with `.{GB_PLATFORM_DOMAIN}` → bot by subdomain name (`match_type: "platform_subdomain"`).
+2. **Platform subdomain** — host ends with `.{platform}` (the domain the UI server reads; the installer's generated files take it from `platform_domain` in `conf/topology.json`) → bot by subdomain name (`match_type: "platform_subdomain"`).
 3. **Wildcard** — a `*.domain` row whose pattern matches the host (`match_type: "wildcard"`).
 
 The UI server (botui) resolves platform subdomains **locally** (no API call) and only calls the resolve API for custom domains, so subdomain publishing works even before a user signs in.

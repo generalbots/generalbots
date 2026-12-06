@@ -149,16 +149,19 @@ is no `conf/Caddyfile` versus `/opt/gbo/conf/config` split.
 
 The default routing is four sites, each a loopback upstream:
 
-| Site | Upstream | Setting to move it |
+| Site | Upstream | Where the port is declared |
 |---|---|---|
-| `system.<domain>` | `127.0.0.1:8080` (botserver API) | `GB_BOTSERVER_PORT` |
-| `chat.<domain>` | `127.0.0.1:3000` (suite) | `GB_BOTUI_PORT` |
-| `login.<domain>` | `127.0.0.1:5000` (login UI) | `GB_LOGIN_PORT` |
-| `alm.<domain>` | `127.0.0.1:4747` (Forgejo) | `GB_ALM_PORT` |
+| `system.<domain>` | `127.0.0.1:8080` (botserver API) | `api` platform listener in `conf/topology.json` |
+| `chat.<domain>` | `127.0.0.1:3000` (suite) | `suite` platform listener |
+| `login.<domain>` | `127.0.0.1:5000` (login UI) | `login` platform listener |
+| `alm.<domain>` | `127.0.0.1:4747` (Forgejo) | `alm` component of the installer manifest |
 
-Host names come from `GB_PLATFORM_DOMAIN`; `GB_TLS_MODE` selects `acme` (public
-DNS, no TLS directive) or `internal` (emits `tls internal`), and `GB_TLS_EMAIL`
-sets the ACME account. Re-running with unchanged settings writes nothing —
+Every input of the renderer is a field of the generated `conf/topology.json`
+(`botcorepkg::stack_topology`, written by the installer from its component
+manifest): host names come from `platform_domain` and `hosts[]`; `tls_mode`
+selects `acme` (public DNS, no TLS directive) or `internal` (emits
+`tls internal`), and `acme_email` sets the ACME account. Re-running with
+unchanged settings writes nothing —
 identical inputs produce identical bytes. An edited file is copied to
 `Caddyfile.bak-<epoch>` before it is replaced, and
 `caddy validate --config conf/Caddyfile` must pass before the proxy starts; a
@@ -171,13 +174,17 @@ which is what the reference host does: the proxy owns 443 and publishes only the
 mail protocols. The decision is code-owned (`MailAdminExposure` in
 `proxy_config`) and reads one switch:
 
-| `GB_MAIL_ADMIN_PUBLIC` | Rendered site | URL |
+| `mail.admin_public` in `conf/topology.json` | Rendered site | URL |
 |---|---|---|
-| unset, `0`, `false`, `no`, `off` | none (default) | none |
-| `1`, `true`, `yes`, `on` | `mail-admin.<domain>` | `https://mail-admin.<domain>` |
+| `false` (default) | none | none |
+| `true` | `mail-admin.<domain>` | `https://mail-admin.<domain>` |
+
+On a host that has no topology file yet the one-time import still honours
+`GB_MAIL_ADMIN_PUBLIC=1`.
 
 In the opt-in branch the upstream is the HTTP/admin listener declared by
-`stalwart_config` (`HTTP_PORT = 8025`, overridable with `GB_MAIL_ADMIN_PORT`).
+`stalwart_config` (`HTTP_PORT = 8025`), which the document carries as the
+`email` component's `8025` port (`port_of("email", 8025)`).
 The proxy adds no authentication of its own, so the mail server's administrator
 login is the only gate — that is why the private default is the safer one. The
 renderer emits a comment inside that site block stating the same, and flipping
@@ -297,14 +304,16 @@ the binary runs:
 
 | File | Content |
 |---|---|
-| `conf/dns/Corefile` | one server block on `.:<dns-port>` with `bind`, `errors`, an `acl` that allows only `GB_DNS_PRIVATE_SUBNET`, the `file` plugin for the tenant zone, optional `forward`, `cache` and `log` |
+| `conf/dns/Corefile` | one server block on `.:<dns-port>` with `bind`, `errors`, an `acl` that allows only the document's `dns.private_subnet`, the `file` plugin for the tenant zone, optional `forward`, `cache` and `log` |
 | `conf/dns/<platform-domain>.zone` | `SOA`, `NS` and one `A` record per service: `ns`, `system`, `api`, `suite`, `chat`, `cloud`, `login`, `alm`, `mail-admin` |
 
-`infra_defaults::InfraDefaults` is the only source of those values; every one is
-configuration (`GB_PLATFORM_DOMAIN`, `GB_DNS_BIND`, `GB_DNS_PORT`,
-`GB_DNS_ADDRESS[_<ROLE>]`, `GB_DNS_PRIVATE_SUBNET`, `GB_DNS_FORWARDERS`,
-`GB_DNS_CACHE_TTL`, `GB_DNS_LOG`). When no forwarder is configured the
-`forward` line is omitted rather than pointing at a hardcoded public resolver.
+`infra_defaults::InfraDefaults` is the only source of those values, and it is
+filled from the generated `conf/topology.json`: `platform_domain`, the `dns`
+block (`bind`, `port`, `private_subnet`, `cache_ttl_seconds`, `log_queries`,
+`forwarders`) and the per-role `address` in `hosts[]`. The install environment
+is read once, to import those values on a stack that has no document yet. When
+no forwarder is configured the `forward` line is omitted rather than pointing
+at a hardcoded public resolver.
 
 Both writes are idempotent: identical inputs produce identical bytes and the
 zone serial (`next_serial`) is unchanged. When the bytes change, the previous

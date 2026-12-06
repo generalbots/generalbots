@@ -344,10 +344,11 @@ reuses what exists and logs it at `info`.
 | Secret mirror | Vault `secret/gbo/email` (`dkim-selector`, `dkim-private-key`, `dkim-public-key`, `postmaster-address`, `postmaster-password`) | `kv patch` |
 | Records to publish | `conf/email/dns-records.json` (`0644`) | identical bytes |
 
-The domain and the mail host come from the tenant defaults (`GB_PLATFORM_DOMAIN`,
-`GB_MAIL_DOMAIN`), never from a literal in the code. The management API is
-reached at `GB_MAIL_ADMIN_URL` (default `https://127.0.0.1:8025`) with the
-bootstrap administrator password in `conf/email/admin.secret`.
+The domain and the mail host come from the `mail` block of the generated
+`conf/topology.json` (`hostname`, next to `platform_domain`), never from a
+literal in the code. The management API is that block's `admin_url` (default
+`https://127.0.0.1:8025`), reached with the bootstrap administrator password in
+`conf/email/admin.secret`.
 
 The provisioning lives in `botserver/crates/botcorepkg/src/mail_provision.rs`
 and is invoked by the mail install hook (`facade.rs`) and the mail start hook
