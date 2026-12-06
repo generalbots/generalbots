@@ -44,6 +44,16 @@ pub struct ModelSlide {
     /// Their presence on a slide with a source package is refused, never
     /// dropped.
     pub other: Vec<String>,
+    /// Speaker notes, one entry per line (#3268).
+    pub notes: Vec<String>,
+    /// XML for a fresh `ppt/slides/slideN.xml` when this slide is added to an
+    /// imported deck. Always produced (it is pure string building); only the
+    /// added slides' XML is written.
+    pub part_xml: String,
+    /// True when the slide needs package parts the surgery cannot add (an
+    /// embedded image or chart), so adding it must be refused instead of
+    /// writing a slide with a dangling relationship.
+    pub needs_media: bool,
 }
 
 impl ModelSlide {
@@ -95,12 +105,27 @@ pub fn model_slides(presentation: &Presentation) -> Vec<ModelSlide> {
                     kind => other.push(kind.to_string()),
                 }
             }
+            let mut images = Vec::new();
+            let mut chart_parts = Vec::new();
+            let part_xml = super::export::slide_xml(slide, &mut images, &mut chart_parts);
             ModelSlide {
                 shapes,
                 tables,
                 pictures,
                 charts,
                 other,
+                notes: slide
+                    .notes
+                    .as_deref()
+                    .map(|text| {
+                        text.split('\n')
+                            .map(|line| line.trim().to_string())
+                            .filter(|line| !line.is_empty())
+                            .collect()
+                    })
+                    .unwrap_or_default(),
+                part_xml,
+                needs_media: !images.is_empty() || !chart_parts.is_empty(),
             }
         })
         .collect()

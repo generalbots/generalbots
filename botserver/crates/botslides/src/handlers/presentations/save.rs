@@ -19,17 +19,6 @@ use chrono::Utc;
 use std::sync::Arc;
 use uuid::Uuid;
 
-/// `dir/sample.pptx` → `dir/sample.gbslides.pptx`; a path without an extension
-/// gets `.gbslides.pptx` appended. Save-back never overwrites the source.
-fn sibling_pptx_path(path: &str) -> String {
-    let (dir, name) = match path.rsplit_once('/') {
-        Some((dir, name)) => (format!("{dir}/"), name),
-        None => (String::new(), path),
-    };
-    let stem = name.rsplit_once('.').map(|(stem, _)| stem).unwrap_or(name);
-    format!("{dir}{stem}.gbslides.pptx")
-}
-
 /// `POST /api/slides/rename` — the title editor and the AI fill both post
 /// `{presentation_id, title}` here. It is the save path with only the name
 /// changed, so the same owner/editor gate and the same persistence apply.
@@ -132,13 +121,13 @@ pub async fn handle_save_presentation<D: DriveOps>(
                 ),
             ));
         }
-        // Save-back: a deck imported from a Drive .pptx writes the exported
-        // presentation next to the source as `{stem}.gbslides.pptx` — the same
-        // parity the sheet app gives (a `.gbsheet.xlsx` sibling). The original
-        // object is never overwritten: the exporter models text, shapes,
-        // images and notes, not every source feature (tables), so replacing
-        // the upload could silently drop content (#1710). A failure here never
-        // discards the deck JSON saved above.
+        // Save-back (#1710, #3268): a deck imported from a Drive .pptx writes
+        // the package back to the object the user opened **when the patch can
+        // express every edit** (in place), and to the `{stem}.gbslides.pptx`
+        // sibling when the deck had to be rebuilt — a regeneration never
+        // replaces the upload, because it would silently drop what the model
+        // cannot express. A failure here never discards the deck JSON saved
+        // above.
         //
         // The source bucket arrived in the import request, so it is not
         // trusted for a write: only the bot's own Drive bucket is accepted,
@@ -156,77 +145,91 @@ pub async fn handle_save_presentation<D: DriveOps>(
             presentation.source_bucket.as_deref(),
             presentation.source_path.as_deref(),
         ) {
-            if bot_bucket.as_deref() != Some(bucket) {
-                log::warn!(
-                    "slides save-back skipped: source bucket '{bucket}' is not the bot drive bucket"
-                );
-                write_failure = Some((
-                    "bucket_not_writable",
-                    "the source bucket is not the bot drive bucket".to_string(),
-                ));
-            } else {
-                // #2041/#3268 — save-back keeps the original package for the
-                // edits the patch can express (text, paragraph add/remove,
-                // moved text box, table cell) and refuses the rest instead of
-                // re-authoring the deck behind the user's back.
-                match crate::pptx::export_presentation_pptx(drive, &storage_owner, &presentation)
-                    .await
-                {
-                    Ok(exported) => {
-                        let fidelity = exported.fidelity;
-                        let reason = exported.reason;
-                        let warning_codes = exported.patch.warning_codes();
-                        patch = Some(exported.patch);
-                        if exported.refused {
-                            // A refused patch never writes a package: the
-                            // source stays untouched and the response names
-                            // every edit it could not represent.
-                            log::warn!(
-                                "slides save-back refused for {bucket}/{path} ({warning_codes}); the source package is untouched"
-                            );
-                            write_failure = Some((
-                                "patch_refused",
-                                format!(
-                                    "the original package cannot hold this edit ({warning_codes})"
-                                ),
-                            ));
-                        } else {
-                            log::info!(
-                                "slides save-back {bucket}/{path}: {fidelity} package (reason: {})",
-                                reason.unwrap_or("none")
-                            );
-                            let sibling = sibling_pptx_path(path);
-                            let target = SaveTargetInfo {
-                                bucket: bucket.to_string(),
-                                path: sibling.clone(),
-                                // The original object is never replaced: the
-                                // exported package always lands on the sibling.
-                                in_place: false,
-                            };
-                            // GHSA-7g4m-qrx4-c49j — the save-back rewrites
-                            // this key on every save, so its public links go
-                            // first.
-                            match crate::storage::write_source_sibling(
-                                drive,
-                                &state.conn,
-                                bucket,
-                                &sibling,
-                                exported.bytes,
-                            )
-                            .await
-                            {
-                                Ok(()) => write_back = Some((target, fidelity, reason)),
-                                Err(e) => {
-                                    log::warn!("slides save-back skipped: {e}");
-                                    write_failure = Some(("write_failed", e));
+            // #3268 — the destination is re-authorised on every save: a
+            // preserved package goes back to the opened object (in place), a
+            // rebuilt one to the sibling, and a bucket/path the caller may not
+            // write is refused with a typed code instead of being trusted
+            // because it was recorded at import time.
+            match crate::pptx::export_presentation_pptx(drive, &storage_owner, &presentation).await {
+                Ok(exported) => {
+                    let fidelity = exported.fidelity;
+                    let reason = exported.reason;
+                    let warning_codes = exported.patch.warning_codes();
+                    patch = Some(exported.patch);
+                    if exported.refused {
+                        // A refused patch never writes a package: the source
+                        // stays untouched and the response names every edit it
+                        // could not represent.
+                        log::warn!(
+                            "slides save-back refused for {bucket}/{path} ({warning_codes}); the source package is untouched"
+                        );
+                        write_failure = Some((
+                            "patch_refused",
+                            format!("the original package cannot hold this edit ({warning_codes})"),
+                        ));
+                    } else {
+                        let destination = super::save_target::destination(
+                            bucket,
+                            path,
+                            &storage_owner,
+                            bot_bucket.as_deref(),
+                            exported.in_place,
+                        );
+                        match destination {
+                            Ok(destination) => {
+                                log::info!(
+                                    "slides save-back {bucket}/{}: {fidelity} package, in place: {} (reason: {})",
+                                    destination.key,
+                                    destination.in_place,
+                                    reason.unwrap_or("none")
+                                );
+                                let target = SaveTargetInfo {
+                                    bucket: bucket.to_string(),
+                                    path: destination.key.clone(),
+                                    in_place: destination.in_place,
+                                };
+                                // GHSA-7g4m-qrx4-c49j — the save-back rewrites
+                                // this key on every save, so its public links go
+                                // first. A failed revocation writes nothing.
+                                let revoke = |bucket: &str, key: &str| {
+                                    botdrive::drive_handlers::revoke_links_for_pool(
+                                        &state.conn,
+                                        bucket,
+                                        key,
+                                    )
+                                };
+                                match crate::storage::write_source_object(
+                                    drive,
+                                    bucket,
+                                    &destination.key,
+                                    exported.bytes,
+                                    revoke,
+                                )
+                                .await
+                                {
+                                    Ok(()) => write_back = Some((target, fidelity, reason)),
+                                    Err(e) => {
+                                        log::warn!("slides save-back skipped: {e}");
+                                        write_failure = Some(("write_failed", e));
+                                    }
                                 }
+                            }
+                            Err(code) => {
+                                log::warn!(
+                                    "slides save-back refused {bucket}/{path} for {storage_owner}: {code}"
+                                );
+                                write_failure = Some((
+                                    code,
+                                    "the opened object cannot be re-authorised for this save"
+                                        .to_string(),
+                                ));
                             }
                         }
                     }
-                    Err(e) => {
-                        log::warn!("slides save-back export failed for {bucket}/{path}: {e}");
-                        write_failure = Some(("export_failed", e));
-                    }
+                }
+                Err(e) => {
+                    log::warn!("slides save-back export failed for {bucket}/{path}: {e}");
+                    write_failure = Some(("export_failed", e));
                 }
             }
         }
@@ -239,12 +242,17 @@ pub async fn handle_save_presentation<D: DriveOps>(
     let response = match (write_back, write_failure) {
         (Some((target, fidelity, reason)), _) => {
             let path = target.path.clone();
+            let in_place = target.in_place;
             PresentationSaveResponse::wrote_target(
                 presentation_id,
                 target,
                 fidelity,
                 reason,
-                format!("Saved to {path} (the opened file was left untouched)"),
+                if in_place {
+                    format!("Saved to {path}")
+                } else {
+                    format!("Saved to {path} (the opened file was left untouched)")
+                },
             )
         }
         (None, Some((reason, detail))) => {
@@ -267,27 +275,5 @@ pub async fn handle_save_presentation<D: DriveOps>(
     match patch {
         Some(patch) => Ok(Json(response.with_patch(patch))),
         None => Ok(Json(response)),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::sibling_pptx_path;
-
-    #[test]
-    fn save_back_uses_a_sibling_path() {
-        assert_eq!(
-            sibling_pptx_path("destacados/review.pptx"),
-            "destacados/review.gbslides.pptx"
-        );
-        assert_eq!(sibling_pptx_path("review.pptx"), "review.gbslides.pptx");
-        assert_eq!(
-            sibling_pptx_path("folder/noext"),
-            "folder/noext.gbslides.pptx"
-        );
-        assert_eq!(
-            sibling_pptx_path("folder/two.dots.pptx"),
-            "folder/two.dots.gbslides.pptx"
-        );
     }
 }

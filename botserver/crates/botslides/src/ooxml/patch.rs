@@ -1,101 +1,20 @@
-//! Write a package back out, replacing only the parts that changed (#2041).
-//!
-//! Untouched entries are copied as raw compressed data, so their bytes — and
-//! their compression method, timestamps and permissions — survive exactly.
-//! Only a targeted part is decompressed, edited and re-deflated.
+//! Splice edited text, paragraphs, rectangles and cells into slide parts (#3268).
 //!
 //! Since #3268 a part is rewritten from a [`SlidePatch`]: paragraph rewrites,
 //! paragraph inserts/deletes inside an existing shape, a moved/resized shape
 //! rectangle and a table cell text. Every edit is a byte splice on the original
 //! slide XML, so tags, attributes and the parts the model does not represent
-//! stay exactly as the author saved them.
+//! stay exactly as the author saved them. The ZIP itself is written by
+//! [`super::package`], which raw-copies every untouched entry.
 
-use std::io::{Cursor, Read, Write};
-
+use super::package::rewrite_package;
 use super::plan::{GeometryPx, ParagraphOp, SlidePatch};
 use super::scan::{escape_xml, find_open, scan_shapes, Shape};
 use super::table;
-use zip::write::SimpleFileOptions;
-use zip::{ZipArchive, ZipWriter};
 
 const PX_TO_EMU: f64 = 12_700.0; // 914400 / 72
 /// Guards the `as i64` conversion: no slide rectangle is ever this large.
 const MAX_EMU: f64 = 1.0e12;
-
-/// Rebuilds a package, giving `replace` a chance to rewrite the named parts.
-///
-/// `replace` returns `None` to keep a part as it is. Every part that is not a
-/// target is copied as raw compressed data.
-pub fn rewrite_package(
-    original: &[u8],
-    targets: &[String],
-    mut replace: impl FnMut(&str, &[u8]) -> Result<Option<Vec<u8>>, String>,
-) -> Result<Vec<u8>, String> {
-    let mut archive =
-        ZipArchive::new(Cursor::new(original)).map_err(|e| format!("open pptx: {e}"))?;
-    let comment = archive.comment().to_vec();
-
-    let mut output = Cursor::new(Vec::new());
-    {
-        let mut writer = ZipWriter::new(&mut output);
-
-        for index in 0..archive.len() {
-            let mut file = archive
-                .by_index(index)
-                .map_err(|e| format!("read archive entry: {e}"))?;
-            let name = match file.name() {
-                Ok(name) => name.to_string(),
-                Err(error) => {
-                    log::warn!("slides rewrite: archive entry {index} has no readable name ({error}); copying unnamed");
-                    String::new()
-                }
-            };
-
-            if !targets.iter().any(|target| target == &name) {
-                writer
-                    .raw_copy_file(file)
-                    .map_err(|e| format!("copy {name}: {e}"))?;
-                continue;
-            }
-
-            let mut content = Vec::new();
-            file.read_to_end(&mut content)
-                .map_err(|e| format!("read {name}: {e}"))?;
-            let options = entry_options(&file);
-            drop(file);
-
-            let replacement = replace(&name, &content)?;
-            let bytes = replacement.as_deref().unwrap_or(&content);
-
-            writer
-                .start_file(&name, options)
-                .map_err(|e| format!("start {name}: {e}"))?;
-            writer
-                .write_all(bytes)
-                .map_err(|e| format!("write {name}: {e}"))?;
-        }
-
-        writer
-            .set_raw_comment(comment.into_boxed_slice())
-            .map_err(|e| format!("comment: {e}"))?;
-        writer.finish().map_err(|e| format!("finish zip: {e}"))?;
-    }
-
-    Ok(output.into_inner())
-}
-
-/// Keeps the entry's compression method, timestamp and unix mode so a rewritten
-/// slide does not look like a different file to PowerPoint.
-fn entry_options(file: &zip::read::ZipFile<'_, impl Read>) -> SimpleFileOptions {
-    let mut options = SimpleFileOptions::default().compression_method(file.compression());
-    if let Some(modified) = file.last_modified() {
-        options = options.last_modified_time(modified);
-    }
-    if let Some(mode) = file.unix_mode() {
-        options = options.unix_permissions(mode);
-    }
-    options
-}
 
 /// A patched package and how many slide parts were rewritten.
 pub struct PatchedPackage {

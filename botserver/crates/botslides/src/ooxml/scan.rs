@@ -12,7 +12,7 @@
 //! moved text box can be written back into the original package and a grouped
 //! one can be refused instead of silently flattened.
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paragraph {
     /// Unescaped concatenation of every `<a:t>` run in the paragraph.
     pub text: String,
@@ -24,7 +24,7 @@ pub struct Paragraph {
 }
 
 /// The rectangle of one shape, as the package holds it.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ShapeGeometry {
     /// Byte ranges of the `x` and `y` attribute *values* of `<a:off>`.
     pub off: ((usize, usize), (usize, usize)),
@@ -35,7 +35,7 @@ pub struct ShapeGeometry {
 }
 
 /// One `<p:sp>` of a slide, in document order.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shape {
     pub start: usize,
     pub end: usize,
@@ -50,6 +50,11 @@ pub struct Shape {
     /// Nested inside a `p:grpSp`: its offsets are group coordinates, so a
     /// model rectangle must not be written here (#3268).
     pub grouped: bool,
+    /// First `p:ph` placeholder type of the shape. `None` when the shape is not
+    /// a placeholder at all; `Some("")` is a body placeholder with no explicit
+    /// type. Notes pages use it to tell speaker text from the generated slide
+    /// image / slide number placeholders (#3268).
+    pub placeholder: Option<String>,
 }
 
 /// Every paragraph of a slide (or of a shape fragment) in document order.
@@ -113,6 +118,7 @@ pub fn scan_shapes(xml: &str) -> Vec<Shape> {
                 paragraphs,
                 geometry: shape_geometry(xml, start, end),
                 grouped: group_depth_before(xml, start) > 0,
+                placeholder: placeholder_type(block),
             }
         })
         .collect()
@@ -238,6 +244,22 @@ fn attribute_value_range(xml: &str, tag_start: usize, name: &str) -> Option<(usi
     let value_start = tag.find(&needle)? + needle.len() + tag_start;
     let value_end = xml[value_start..tag_end].find('"')? + value_start;
     Some((value_start, value_end))
+}
+
+/// The `type` attribute of the shape's first `p:ph`, or `None` when the shape
+/// carries no placeholder element.
+fn placeholder_type(block: &str) -> Option<String> {
+    let start = find_open(block, 0, "<p:ph")?;
+    let tag_end = block[start..].find('>')? + start;
+    attribute_text(&block[start..tag_end], "type")
+}
+
+/// Value of an attribute inside one opening tag, or `None` when it is absent.
+pub fn attribute_text(tag: &str, name: &str) -> Option<String> {
+    let needle = format!("{name}=\"");
+    let start = tag.find(&needle)? + needle.len();
+    let end = tag[start..].find('"')? + start;
+    Some(tag[start..end].to_string())
 }
 
 fn parse_emu(xml: &str, range: (usize, usize)) -> Option<i64> {

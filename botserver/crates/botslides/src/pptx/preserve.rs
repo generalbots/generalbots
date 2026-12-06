@@ -5,37 +5,41 @@
 //! master layouts, charts and every effect the model does not represent.
 //!
 //! The import handler stores the original package next to the deck JSON. On
-//! export this module aligns the source package with the model **shape by
-//! shape** and decides per shape:
+//! export this module aligns the source package with the model **slide by
+//! slide and shape by shape**:
 //!
 //! * identical text and rectangle → the package is returned byte for byte;
 //! * one paragraph retyped → only that `<a:p>` is rewritten;
-//! * a paragraph added/removed → the alignment (LCS on the paragraph text,
-//!   #3268) rewrites, inserts or deletes only the paragraphs that changed;
+//! * a paragraph added/removed → an LCS alignment rewrites, inserts or deletes
+//!   only the paragraphs that changed (slide text and speaker notes alike);
 //! * a text box moved/resized → only `a:off`/`a:ext` of that shape change;
-//! * a table cell retyped → only that cell's run changes.
+//! * a table cell retyped → only that cell's run changes;
+//! * a slide added/deleted/reordered → part surgery: a fresh `slideN.xml` is
+//!   wired in (or the part, its rels, its notes page and their content-type
+//!   overrides are dropped) and every other part keeps its bytes.
 //!
-//! Everything else is refused with a typed [`PptxPatchWarning`]: a new slide, a
-//! new shape, a new table row, a grouped shape being moved. A refused patch
-//! never writes a package — it reports the warning and leaves the source
-//! untouched, so the caller can never claim a lossy rebuild as a save.
+//! Everything else is refused with a typed [`PptxPatchWarning`]: a shape added
+//! to an existing slide, a picture/chart/smart-art the model cannot express, a
+//! grouped shape being moved, a table whose grid changed, a notes page that
+//! would have to be created. A refused patch never writes a package — it
+//! reports the warning and leaves the source untouched, so the caller can never
+//! claim a lossy rebuild as a save.
 
-use crate::ooxml::paragraphs::plan_shape;
-use crate::ooxml::plan::{CellEdit, ShapePatch, SlidePatch, TablePatch};
-use crate::ooxml::scan::Shape;
-use crate::ooxml::{update_pptx_parts, GeometryPx};
+use crate::ooxml::update_pptx_parts;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
-use super::model::{ModelShape, ModelSlide};
-use super::source::{SourceSlide, SourceTexts};
-
-const PX_TO_EMU: f64 = 12_700.0; // 914400 / 72
+use super::alignment::{align_slides, SlideAlignment};
+use super::model::ModelSlide;
+use super::planning::plan_slide;
+use super::surgery::{apply_slide_changes, inherited_layout, NewSlide, SlideChanges};
+use super::source::SourceTexts;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum PreservedPptx {
     /// Nothing changed: the original package is returned byte for byte.
     Unchanged(Vec<u8>, PptxPatchReport),
-    /// Edits were written into the original package's slide parts.
+    /// Edits were written into the original package (slide parts, notes parts
+    /// and/or the slide list).
     Patched(Vec<u8>, PptxPatchReport),
     /// The edits cannot be written safely. The original package is untouched
     /// and the report names every edit that was refused.
@@ -49,49 +53,70 @@ pub fn preserve_pptx(
     model: &[ModelSlide],
 ) -> Result<PreservedPptx, String> {
     let mut report = PptxPatchReport::new();
+    let alignment = align_slides(source, model);
 
-    if source.slides.len() != model.len() {
-        report.warn(PptxPatchWarning::SlideCountChanged {
-            source: source.slides.len(),
-            model: model.len(),
-        });
+    if model.is_empty() {
+        // Deleting every slide leaves a presentation PowerPoint will not open.
+        report.warn(PptxPatchWarning::EmptyPresentation);
         return Ok(refused_from(report));
     }
 
-    let source_flats: Vec<String> = source
-        .slides
-        .iter()
-        .map(|slide| flatten(&slide.texts))
-        .collect();
-    for index in 0..source.slides.len() {
-        if slide_was_moved(&source_flats, model, index) {
-            report.warn(PptxPatchWarning::SlideOrderChanged { slide: index });
+    // A new slide is written as a fresh part. Notes and embedded media would
+    // need parts this path does not create, so they are refused instead of
+    // writing a slide with a dangling relationship.
+    for index in &alignment.added {
+        let slide = &model[*index];
+        if !slide.notes.is_empty() {
+            report.warn(PptxPatchWarning::NotesPartMissing { slide: *index });
+            return Ok(refused_from(report));
+        }
+        if slide.needs_media {
+            report.warn(PptxPatchWarning::SlideAddUnsupported { slide: *index });
             return Ok(refused_from(report));
         }
     }
 
-    let mut patches: Vec<SlidePatch> = Vec::new();
-    for (index, source_slide) in source.slides.iter().enumerate() {
-        let Some(patch) = plan_slide(index, source_slide, &model[index], &mut report) else {
+    let mut patches = Vec::new();
+    for (model_index, source_index) in &alignment.pairs {
+        let Some(slide_patches) = plan_slide(
+            *model_index,
+            &source.slides[*source_index],
+            &model[*model_index],
+            &mut report,
+        ) else {
             return Ok(refused_from(report));
         };
-        if !patch.is_empty() {
-            patches.push(patch);
-        }
+        patches.extend(slide_patches);
     }
 
-    if patches.is_empty() {
+    let changes = build_changes(original, source, model, &alignment);
+    if patches.is_empty() && changes.is_none() {
         return Ok(PreservedPptx::Unchanged(original.to_vec(), report));
     }
 
-    let patched = update_pptx_parts(original, &patches)?;
-    if patched.slides_patched == 0 {
+    let mut parts_written = 0usize;
+    let mut bytes = original.to_vec();
+    if !patches.is_empty() {
+        let patched = update_pptx_parts(original, &patches)?;
+        parts_written = patched.slides_patched;
+        bytes = patched.bytes;
+    }
+    if let Some(changes) = &changes {
+        let order_only = changes.new_slides.is_empty() && changes.removed.is_empty();
+        parts_written += changes.new_slides.len() + changes.removed.len();
+        if order_only {
+            // The deck-level rewrite itself is the change.
+            parts_written += 1;
+        }
+        bytes = apply_slide_changes(&bytes, changes)?;
+    }
+    if parts_written == 0 {
         // The plan addressed nothing the scanner could find again: never
         // report a patch that did not happen.
         return Err("the patch plan wrote nothing into the source package".to_string());
     }
-    report.slides_patched = patched.slides_patched;
-    Ok(PreservedPptx::Patched(patched.bytes, report))
+    report.slides_patched = parts_written;
+    Ok(PreservedPptx::Patched(bytes, report))
 }
 
 /// A refused patch writes nothing, so its counts are zero: only the warnings
@@ -105,213 +130,49 @@ fn refused_from(report: PptxPatchReport) -> PreservedPptx {
     })
 }
 
-/// True when this model slide took the place of another source slide: a
-/// reorder, which a positional patch would turn into a rewrite of every
-/// paragraph. A slide whose new text merely *matches* another unchanged slide
-/// is a normal edit, not a move.
-fn slide_was_moved(source_flats: &[String], model: &[ModelSlide], index: usize) -> bool {
-    let flat = model[index].flat_text();
-    if source_flats[index] == flat {
-        return false;
-    }
-    source_flats
+/// The structural change, or `None` when the slide list and its order are the
+/// ones the package already has.
+fn build_changes<'a>(
+    original: &[u8],
+    source: &'a SourceTexts,
+    model: &'a [ModelSlide],
+    alignment: &SlideAlignment,
+) -> Option<SlideChanges<'a>> {
+    let order: Vec<Option<usize>> = alignment.order(model.len());
+    let reordered = order
         .iter()
         .enumerate()
-        .any(|(other, source_flat)| {
-            other != index
-                && *source_flat == flat
-                && model[other].flat_text() != source_flats[other]
-        })
-}
-
-fn flatten(paragraphs: &[String]) -> String {
-    paragraphs
+        .any(|(model_index, slot)| *slot != Some(model_index));
+    if !alignment.is_structural() && !reordered {
+        return None;
+    }
+    let removed: Vec<&str> = alignment
+        .removed
         .iter()
-        .map(|paragraph| paragraph.trim())
-        .filter(|paragraph| !paragraph.is_empty())
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// Plans one slide. `None` means the slide was refused and the warning is
-/// already in the report.
-fn plan_slide(
-    index: usize,
-    source: &SourceSlide,
-    model: &ModelSlide,
-    report: &mut PptxPatchReport,
-) -> Option<SlidePatch> {
-    // Content the patch path does not model. More of it in the model than in
-    // the package means the editor added something the package cannot hold.
-    if model.pictures > source.pictures {
-        report.warn(PptxPatchWarning::ElementAdded {
-            slide: index,
-            kind: "picture".to_string(),
-        });
-        return None;
-    }
-    if model.charts > source.charts {
-        report.warn(PptxPatchWarning::ElementAdded {
-            slide: index,
-            kind: "chart".to_string(),
-        });
-        return None;
-    }
-    if let Some(kind) = model.other.first() {
-        report.warn(PptxPatchWarning::ElementAdded {
-            slide: index,
-            kind: kind.clone(),
-        });
-        return None;
-    }
-    if model.tables.len() > source.tables.len() {
-        report.warn(PptxPatchWarning::ElementAdded {
-            slide: index,
-            kind: "table".to_string(),
-        });
-        return None;
-    }
-    if source.shapes.len() != model.shapes.len() {
-        report.warn(PptxPatchWarning::ShapeCountChanged {
-            slide: index,
-            source: source.shapes.len(),
-            model: model.shapes.len(),
-        });
-        return None;
-    }
-
-    let mut shape_patches = Vec::new();
-    for (shape_index, (source_shape, model_shape)) in
-        source.shapes.iter().zip(model.shapes.iter()).enumerate()
-    {
-        let plan = plan_shape(source_shape, &model_shape.paragraphs);
-        if let Some(paragraph) = plan.unanchored {
-            report.warn(PptxPatchWarning::ParagraphUnanchored {
-                part: source.part.clone(),
-                paragraph,
-            });
-            return None;
-        }
-        if plan.insert_unanchored {
-            report.warn(PptxPatchWarning::ParagraphInsertUnanchored {
-                part: source.part.clone(),
-            });
-            return None;
-        }
-        report.preserved = report.preserved.saturating_add(plan.preserved);
-        report.re_emitted = report.re_emitted.saturating_add(plan.re_emitted);
-
-        let geometry = moved_geometry(index, shape_index, source_shape, model_shape, report)?;
-        if !plan.ops.is_empty() || geometry.is_some() {
-            shape_patches.push(ShapePatch {
-                shape: shape_index,
-                paragraphs: plan.ops,
-                geometry,
-            });
-        }
-    }
-
-    let table_patches = plan_tables(index, source, model, report)?;
-    Some(SlidePatch {
-        part: source.part.clone(),
-        shapes: shape_patches,
-        tables: table_patches,
+        .filter_map(|index| source.slides.get(*index))
+        .map(|slide| slide.part.as_str())
+        .collect();
+    let layout = source
+        .slides
+        .iter()
+        .find_map(|slide| inherited_layout(original, &slide.part));
+    let new_slides: Vec<NewSlide<'a>> = alignment
+        .added
+        .iter()
+        .filter_map(|index| {
+            model.get(*index).map(|slide| NewSlide {
+                model_index: *index,
+                xml: slide.part_xml.as_str(),
+                layout_target: layout.clone(),
+            })
+        })
+        .collect();
+    Some(SlideChanges {
+        order: order
+            .iter()
+            .map(|slot| slot.and_then(|index| source.slides.get(index)).map(|slide| slide.part.as_str()))
+            .collect(),
+        new_slides,
+        removed,
     })
-}
-
-/// The rectangle to write, when the model moved or resized the shape. A shape
-/// inside a `p:grpSp` is refused: its offsets are group coordinates.
-fn moved_geometry(
-    index: usize,
-    shape_index: usize,
-    source_shape: &Shape,
-    model_shape: &ModelShape,
-    report: &mut PptxPatchReport,
-) -> Option<Option<GeometryPx>> {
-    let Some(source_rect) = model_rect(source_shape) else {
-        // No readable rectangle in the package: leave it alone.
-        return Some(None);
-    };
-    if !model_shape.rect.differs_from(&source_rect) {
-        return Some(None);
-    }
-    if source_shape.grouped {
-        report.warn(PptxPatchWarning::GroupedShapeGeometry {
-            slide: index,
-            shape: shape_index,
-        });
-        return None;
-    }
-    Some(Some(model_shape.rect))
-}
-
-/// The rectangle as import reports it, including its minimum-size clamps, so
-/// an untouched deck is never seen as a resized one.
-fn model_rect(shape: &Shape) -> Option<GeometryPx> {
-    let geometry = shape.geometry.as_ref()?;
-    let (x, y, cx, cy) = geometry.emu;
-    let px = |value: i64| value as f64 / PX_TO_EMU;
-    let (width, height) = if shape.text_shape {
-        (px(cx).max(100.0), px(cy).max(40.0))
-    } else {
-        (px(cx).max(20.0), px(cy).max(20.0))
-    };
-    Some(GeometryPx {
-        x: px(x),
-        y: px(y),
-        width,
-        height,
-    })
-}
-
-fn plan_tables(
-    index: usize,
-    source: &SourceSlide,
-    model: &ModelSlide,
-    report: &mut PptxPatchReport,
-) -> Option<Vec<TablePatch>> {
-    let mut patches = Vec::new();
-    for (table_index, (frame, table)) in source.tables.iter().zip(model.tables.iter()).enumerate() {
-        if frame.rows.len() != table.rows.len()
-            || frame.column_count() != table.rows.iter().map(Vec::len).max().unwrap_or(0)
-        {
-            report.warn(PptxPatchWarning::TableStructureChanged {
-                slide: index,
-                table: table_index,
-            });
-            return None;
-        }
-        let mut cells = Vec::new();
-        for (row_index, (source_row, model_row)) in frame.rows.iter().zip(table.rows.iter()).enumerate()
-        {
-            for (column_index, (cell, text)) in source_row.iter().zip(model_row.iter()).enumerate() {
-                if cell.text.trim() == text.trim() {
-                    report.preserve_paragraph();
-                    continue;
-                }
-                if !cell.has_run {
-                    report.warn(PptxPatchWarning::TableCellUnanchored {
-                        slide: index,
-                        table: table_index,
-                        row: row_index,
-                        column: column_index,
-                    });
-                    return None;
-                }
-                report.reemit_paragraph();
-                cells.push(CellEdit {
-                    row: row_index,
-                    column: column_index,
-                    text: text.clone(),
-                });
-            }
-        }
-        if !cells.is_empty() {
-            patches.push(TablePatch {
-                table: table_index,
-                cells,
-            });
-        }
-    }
-    Some(patches)
 }

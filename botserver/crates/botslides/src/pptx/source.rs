@@ -5,6 +5,7 @@
 //! Import and the patch both read it, so the two sides can never disagree about
 //! which shape a paragraph belongs to.
 
+use crate::ooxml::notes::NotesPart;
 use crate::ooxml::scan::Shape;
 use crate::ooxml::table::TableFrame;
 use crate::ooxml::OoxmlPresentation;
@@ -24,6 +25,8 @@ pub struct SourceSlide {
     pub pictures: usize,
     /// Chart references of the slide (content the patch path does not model).
     pub charts: usize,
+    /// The slide's notes page, when the package has one (#3268).
+    pub notes: Option<NotesPart>,
 }
 
 /// What the original package says, slide by slide.
@@ -48,6 +51,7 @@ impl SourceTexts {
                     tables: slide.tables.clone(),
                     pictures: slide.pictures,
                     charts: slide.charts,
+                    notes: slide.notes.clone(),
                 })
                 .collect(),
             paragraphs: parsed

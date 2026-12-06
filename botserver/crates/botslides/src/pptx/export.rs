@@ -150,7 +150,13 @@ fn slide_shape_xml(element: &SlideElement, id: usize, images: &mut Vec<ImagePart
     )
 }
 
-fn slide_xml(slide: &Slide, images: &mut Vec<ImagePart>, charts: &mut Vec<ChartPart>) -> String {
+/// XML for one slide part. Also used by the add-slide surgery (#3268), so a
+/// slide created in the editor has the same shapes as one exported whole.
+pub(super) fn slide_xml(
+    slide: &Slide,
+    images: &mut Vec<ImagePart>,
+    charts: &mut Vec<ChartPart>,
+) -> String {
     let bg = hex_color(slide.background.color.as_ref(), "FFFFFF");
     let mut shapes = String::new();
     for (i, element) in slide.elements.iter().enumerate() {

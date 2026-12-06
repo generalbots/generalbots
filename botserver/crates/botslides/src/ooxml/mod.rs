@@ -7,13 +7,19 @@
 //! paragraphs and geometry (#3268) and writes an edited model back into the
 //! package without re-authoring it.
 
+pub mod notes;
+pub mod package;
 pub mod paragraphs;
 pub mod patch;
 pub mod plan;
 pub mod scan;
 pub mod table;
 
-pub use patch::{rewrite_package, update_pptx_parts, PatchedPackage};
+pub use package::{
+    part_names, read_part_bytes, read_part_text, rewrite_package, rewrite_package_editing,
+    PackageEdits,
+};
+pub use patch::{update_pptx_parts, PatchedPackage};
 pub use plan::{
     CellEdit, GeometryPx, ParagraphOp, ShapePatch, SlidePatch, TablePatch,
 };
@@ -30,6 +36,10 @@ mod scan_tests;
 #[cfg(test)]
 #[path = "table_tests.rs"]
 mod table_tests;
+
+#[cfg(test)]
+#[path = "package_tests.rs"]
+mod package_tests;
 
 use std::io::{Cursor, Read};
 
@@ -56,6 +66,8 @@ pub struct SlideInfo {
     pub pictures: usize,
     /// Chart references of the slide — content the patch path does not model.
     pub charts: usize,
+    /// The slide's notes page, when it has one (#3268).
+    pub notes: Option<notes::NotesPart>,
 }
 
 /// Reads the original package, every slide's shapes and their visible text.
@@ -72,6 +84,7 @@ pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
         file.read_to_end(&mut content)
             .map_err(|e| format!("read {part_name}: {e}"))?;
         let xml = String::from_utf8_lossy(&content);
+        drop(file);
         slides.push(SlideInfo {
             index,
             part_name: part_name.clone(),
@@ -80,6 +93,7 @@ pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
             tables: table::scan_tables(&xml),
             pictures: scan::count_pictures(&xml),
             charts: scan::count_charts(&xml),
+            notes: slide_notes(&mut archive, part_name),
         });
     }
 
@@ -87,6 +101,22 @@ pub fn load_pptx_preserving(bytes: &[u8]) -> Result<OoxmlPresentation, String> {
         original_bytes: bytes.to_vec(),
         slides,
     })
+}
+
+/// The notes page of one slide: the slide's rels name it, the part holds it.
+fn slide_notes(archive: &mut ZipArchive<Cursor<&[u8]>>, slide_part: &str) -> Option<notes::NotesPart> {
+    let base = slide_part.rsplit('/').next()?;
+    let rels = read_part(archive, &format!("ppt/slides/_rels/{base}.rels"))?;
+    let notes_name = notes::notes_part(&rels, slide_part)?;
+    let xml = read_part(archive, &notes_name)?;
+    Some(notes::parse_notes(&notes_name, &xml))
+}
+
+fn read_part(archive: &mut ZipArchive<Cursor<&[u8]>>, name: &str) -> Option<String> {
+    let mut file = archive.by_name(name).ok()?;
+    let mut content = Vec::new();
+    file.read_to_end(&mut content).ok()?;
+    Some(String::from_utf8_lossy(&content).into_owned())
 }
 
 #[cfg(test)]

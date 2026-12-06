@@ -89,15 +89,38 @@ fn parse_slide_xml(
         }
         cursor = end;
     }
+    // #3268 — the speaker notes are part of the deck the user sees, so the
+    // model must carry them: a notes edit is patched back into the notes part.
+    let notes = slide_notes(archive, rels);
     Slide {
         id: uuid::Uuid::new_v4().to_string(),
         layout: "blank".to_string(),
         elements,
         background: SlideBackground::default(),
-        notes: None,
+        notes,
         transition: None,
         transition_config: None,
         media: None,
+    }
+}
+
+/// Speaker notes of a slide, read from the notes part its relationship names.
+fn slide_notes(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+    rels: &HashMap<String, String>,
+) -> Option<String> {
+    let name = rels
+        .values()
+        .find(|target| target.starts_with("ppt/notesSlides/"))?;
+    let mut file = archive.by_name(name).ok()?;
+    let mut content = Vec::new();
+    file.read_to_end(&mut content).ok()?;
+    let text = crate::ooxml::notes::notes_text(&String::from_utf8_lossy(&content));
+    let text = text.trim();
+    if text.is_empty() {
+        None
+    } else {
+        Some(text.to_string())
     }
 }
 

@@ -17,9 +17,9 @@ pub struct SaveTargetInfo {
     pub bucket: String,
     /// Object key inside `bucket`.
     pub path: String,
-    /// True only when `path` is the object the user opened. Slides always writes
-    /// the exported package to a `.gbslides.pptx` sibling, so this is false for
-    /// an imported deck; the original object is never overwritten.
+    /// True when `path` is the object the user opened (the preserved package
+    /// patched in place, #3268). False for the `.gbslides.pptx` sibling a
+    /// rebuilt deck is written to: a regeneration never replaces the original.
     pub in_place: bool,
 }
 

@@ -88,6 +88,9 @@ fn model_of(paragraphs: &[&str]) -> Vec<ModelSlide> {
         pictures: 0,
         charts: 0,
         other: Vec::new(),
+        notes: Vec::new(),
+        part_xml: String::new(),
+        needs_media: false,
     }]
 }
 

@@ -32,6 +32,9 @@ pub struct ExportedPptx {
     /// True when the preserve path refused the edit: nothing was written and
     /// the caller must leave the source package untouched (#3268).
     pub refused: bool,
+    /// True when `bytes` is the opened package itself (patched or unchanged),
+    /// so a save-back may write it to the same Drive object (#3268).
+    pub in_place: bool,
 }
 
 /// Export a deck as PPTX, preferring the preserved original package.
@@ -59,6 +62,7 @@ pub async fn export_presentation_pptx<D: DriveOps>(
                             reason: None,
                             patch: report,
                             refused: false,
+                            in_place: true,
                         })
                     }
                     Ok(PreservedPptx::Refused(report)) => {
@@ -99,6 +103,7 @@ pub async fn export_presentation_pptx<D: DriveOps>(
                 reason: Some(reason.unwrap_or("no_source_package")),
                 patch,
                 refused,
+                in_place: false,
             });
         }
     }
@@ -108,5 +113,6 @@ pub async fn export_presentation_pptx<D: DriveOps>(
         reason: Some(reason.unwrap_or("no_source_package")),
         patch,
         refused,
+        in_place: false,
     })
 }

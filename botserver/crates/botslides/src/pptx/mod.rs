@@ -10,16 +10,20 @@
 //! package (see `preserve`): text, paragraph, rectangle and table-cell edits
 //! patch the original slide XML, so theme, masters, layouts, notes, charts and
 //! media survive a save (#2041, #3268).
+mod alignment;
 mod chart;
 mod export;
 mod import;
 mod merge;
 mod model;
 pub(crate) mod order;
+mod planning;
 mod preserve;
 mod preserve_export;
 mod source;
 mod static_parts;
+mod surgery;
+mod surgery_parts;
 mod table;
 
 #[cfg(test)]
@@ -30,9 +34,23 @@ mod export_tests;
 #[path = "preserve_tests.rs"]
 mod preserve_tests;
 
+#[cfg(test)]
+#[path = "alignment_tests.rs"]
+mod alignment_tests;
+
+#[cfg(test)]
+#[path = "surgery_flow_tests.rs"]
+mod surgery_flow_tests;
+
+#[cfg(test)]
+#[path = "test_support.rs"]
+mod test_support;
+
 pub use export::export_to_pptx;
 pub use import::load_pptx;
 pub use model::{model_slides, slide_paragraphs, ModelShape, ModelSlide, ModelTable};
+pub use alignment::{align_slides, SlideAlignment};
 pub use preserve::{preserve_pptx, PreservedPptx};
 pub use preserve_export::{export_presentation_pptx, ExportedPptx};
 pub use source::{SourceSlide, SourceTexts};
+pub use surgery::{apply_slide_changes, inherited_layout, NewSlide, SlideChanges};

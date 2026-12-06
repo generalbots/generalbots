@@ -141,10 +141,11 @@ fn anchor_for(source_match: &[Option<usize>], model_index: usize) -> Option<(usi
     Some((following.unwrap_or(0), false))
 }
 
-/// Longest common subsequence of two paragraph lists, as (source, model)
-/// index pairs in ascending order. Equal text is the anchor; inserting or
-/// deleting one bullet does not move the others.
-fn common_pairs(source: &[&str], model: &[&str]) -> Vec<(usize, usize)> {
+/// Longest common subsequence of two text lists, as (source, model) index
+/// pairs in ascending order. Equal text is the anchor; inserting or deleting
+/// one entry does not move the others. Shared with the slide alignment, where
+/// the entries are whole slides (#3268).
+pub fn common_pairs(source: &[&str], model: &[&str]) -> Vec<(usize, usize)> {
     let rows = source.len() + 1;
     let columns = model.len() + 1;
     let mut table = vec![0usize; rows * columns];

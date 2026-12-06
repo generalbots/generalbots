@@ -19,13 +19,20 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "code", rename_all = "snake_case")]
 pub enum PptxPatchWarning {
-    /// The editor holds a different number of slides than the package. Adding
-    /// or deleting a slide needs part surgery (fresh `slideN.xml`, rels and
-    /// `[Content_Types].xml` wiring) that this path does not perform.
-    SlideCountChanged { source: usize, model: usize },
-    /// The model's slides are the source slides in another order: patching by
-    /// position would rewrite every paragraph of every slide.
-    SlideOrderChanged { slide: usize },
+    /// The deck would end up with no slides, which PowerPoint cannot open.
+    EmptyPresentation,
+    /// A slide added by the editor needs package parts the surgery cannot
+    /// create (an embedded image or a chart part).
+    SlideAddUnsupported { slide: usize },
+    /// The model holds speaker notes but the slide has no notes page: adding
+    /// one means creating a part, its relationship and its content type.
+    NotesPartMissing { slide: usize },
+    /// The notes page holds body shapes the model text cannot be mapped onto.
+    NotesStructureChanged { slide: usize },
+    /// A changed note paragraph has no `<a:t>` run to write into.
+    NotesUnanchored { part: String, paragraph: usize },
+    /// A new note paragraph has no source paragraph to borrow from.
+    NotesInsertUnanchored { part: String },
     /// A slide holds a different number of text shapes than the package. A
     /// shape was added or deleted; its XML cannot be derived from the model.
     ShapeCountChanged {
@@ -61,8 +68,12 @@ impl PptxPatchWarning {
     /// Stable machine-readable label (response, export headers, logs).
     pub fn code(&self) -> &'static str {
         match self {
-            Self::SlideCountChanged { .. } => "slide_count_changed",
-            Self::SlideOrderChanged { .. } => "slide_order_changed",
+            Self::EmptyPresentation => "empty_presentation",
+            Self::SlideAddUnsupported { .. } => "slide_add_unsupported",
+            Self::NotesPartMissing { .. } => "notes_part_missing",
+            Self::NotesStructureChanged { .. } => "notes_structure_changed",
+            Self::NotesUnanchored { .. } => "notes_unanchored",
+            Self::NotesInsertUnanchored { .. } => "notes_insert_unanchored",
             Self::ShapeCountChanged { .. } => "shape_count_changed",
             Self::ElementAdded { .. } => "element_added",
             Self::GroupedShapeGeometry { .. } => "grouped_shape_geometry",
@@ -77,7 +88,8 @@ impl PptxPatchWarning {
 /// What a preserve attempt did with the modelled paragraphs.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PptxPatchReport {
-    /// Slide parts whose XML was rewritten.
+    /// Slide and notes parts whose XML was rewritten, plus every slide part the
+    /// save added or removed (a pure slide reorder counts as one).
     pub slides_patched: usize,
     /// Modelled paragraphs (a shape paragraph or a table cell) left
     /// byte-identical to the source because the model did not change them.
