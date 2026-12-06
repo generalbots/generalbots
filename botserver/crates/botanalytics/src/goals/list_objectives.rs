@@ -19,6 +19,8 @@ pub async fn list_objectives(
     // another user's private objective. The same helper feeds the goal picker
     // (#3218), so both surfaces agree on who counts as "mine".
     let viewer_ids = viewer_ids(&pool, &user);
+    let viewer_id = user.user_id;
+    let is_admin = user.is_admin();
     // #3249 — the default list is the live set; `include_archived=true` widens
     // it and `archived_only=true` is the Archived view.
     let scope = ListScope::from_query(
@@ -43,9 +45,12 @@ pub async fn list_objectives(
         // agrees on which period today is in.
         let period_filter = match query.period.as_deref() {
             Some(period) => {
-                let resolver =
-                    PeriodResolver::load(&mut conn, org_id, branch_id, Utc::now())?;
-                Some(resolver.resolve_key(period).unwrap_or_else(|| period.to_string()))
+                let resolver = PeriodResolver::load(&mut conn, org_id, branch_id, Utc::now())?;
+                Some(
+                    resolver
+                        .resolve_key(period)
+                        .unwrap_or_else(|| period.to_string()),
+                )
             }
             None => None,
         };
@@ -53,12 +58,42 @@ pub async fn list_objectives(
         let mut db_query = okr_objectives::table
             .filter(okr_objectives::org_id.eq(org_id))
             .filter(okr_objectives::branch_id.eq(branch_id))
-            .filter(
-                okr_objectives::visibility
-                    .ne("private")
-                    .or(okr_objectives::owner_id.eq_any(viewer_ids)),
-            )
             .into_boxed();
+
+        // #3251 — unit-aware visibility. The SQL predicate narrows the page;
+        // the pure rule is re-applied to the loaded rows below. An admin sees
+        // everything, an owner always sees their own objective, `organization`
+        // is the whole workspace, `team` is the members of the objective's unit
+        // subtree, and a unit-less team objective keeps the legacy
+        // branch-readable rule.
+        let actor = super::org_unit_store::load_scope(
+            &mut conn,
+            org_id,
+            branch_id,
+            viewer_id,
+            &viewer_ids,
+            is_admin,
+        )?;
+        if !is_admin {
+            let allowed = actor.readable_units();
+            db_query = db_query.filter(
+                okr_objectives::owner_id
+                    .eq_any(viewer_ids.clone())
+                    .or(okr_objectives::visibility.eq("organization"))
+                    .or(okr_objectives::visibility
+                        .ne("private")
+                        .and(okr_objectives::visibility.ne("organization"))
+                        .and(
+                            okr_objectives::department_id
+                                .is_null()
+                                .and(okr_objectives::team_id.is_null())
+                                .or(okr_objectives::team_id.eq_any(allowed.clone()))
+                                .or(okr_objectives::team_id
+                                    .is_null()
+                                    .and(okr_objectives::department_id.eq_any(allowed))),
+                        )),
+            );
+        }
 
         if let Some(owner_id) = query.owner_id {
             db_query = db_query.filter(okr_objectives::owner_id.eq(owner_id));
@@ -119,10 +154,21 @@ pub async fn list_objectives(
             .map_err(|e| GoalsError::Database(e.to_string()))?;
         // #3249 — the SQL narrows the page; this is the final gate, so an
         // archived row can never leak into the active views even if the filter
-        // above is ever changed.
+        // above is ever changed. #3251 re-applies the unit visibility rule for
+        // the same reason.
         let records: Vec<ObjectiveRecord> = records
             .into_iter()
             .filter(|record| scope.contains(record.archived_at))
+            .filter(|record| {
+                objective_visible_in_scope(
+                    &actor,
+                    &record.visibility,
+                    record.owner_id,
+                    record.department_id,
+                    record.team_id,
+                    &viewer_ids,
+                )
+            })
             .collect();
         // #3037/#3248 — owner names and scores are resolved for the whole page
         // in two batched queries. The previous owner lookup ran one query per

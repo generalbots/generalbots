@@ -381,6 +381,28 @@ pub enum GoalsError {
     /// window, whose bucket is time-derived and must not be copied).
     #[error("Period roll refused: {code}")]
     RollRefused { code: &'static str },
+    /// #3251 — a payload that cannot be stored as an organization unit. The
+    /// refusal names the machine reason and the offending field, never server
+    /// prose, and is answered as a typed 422.
+    #[error("Invalid org unit field {field}: {reason}")]
+    OrgUnitInvalid {
+        reason: &'static str,
+        field: &'static str,
+    },
+    /// #3251 — the unit cannot be written because another unit already owns
+    /// the identity (slug/company root) or because children/objectives still
+    /// reference it. Answered as a typed 409 carrying the blocking unit ids.
+    #[error("Org unit conflict: {reason}")]
+    OrgUnitConflict {
+        reason: &'static str,
+        blockers: Vec<Uuid>,
+    },
+    /// #3251 — the caller is outside the unit subtree the action needs. The
+    /// machine reason (`outside_unit_subtree`, `company_admin_required`,
+    /// `unit_lead_required`) lets the client explain without server prose;
+    /// answered as a typed 403.
+    #[error("Org unit forbidden: {reason}")]
+    OrgUnitForbidden { reason: &'static str },
     #[error("Database error: {0}")]
     Database(String),
 }
@@ -408,8 +430,8 @@ mod to_str;
 pub use hierarchy_level::*;
 pub use objective::*;
 pub use period::*;
-pub use requests::*;
 pub(crate) use record_to_objective::*;
+pub use requests::*;
 
 #[cfg(test)]
 #[path = "goals_types_tests.rs"]

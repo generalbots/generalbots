@@ -149,7 +149,10 @@ pub(crate) fn ensure_writable(
 }
 
 /// Owner-or-admin rule for archive and restore. The refusal is typed so the
-/// client can say "only the owner can archive this" without server prose.
+/// client can say "only the owner can archive this" without server prose. Kept
+/// for the pure lifecycle tests; the handler uses the unit-aware
+/// [`super::org_unit_rules::can_edit_objective`] (#3251).
+#[cfg(test)]
 pub(crate) fn ensure_can_manage(
     objective_id: Uuid,
     owner_id: Uuid,
@@ -253,14 +256,25 @@ pub async fn archive_objective(
     let (org_id, branch_id) = get_bot_context();
     let actor_id = user.user_id;
     let is_admin = user.is_admin();
+    let viewer_ids = viewer_ids(&pool, &user);
 
     let outcome = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
+        let scope = super::org_unit_store::load_scope(
+            &mut conn,
+            org_id,
+            branch_id,
+            actor_id,
+            &viewer_ids,
+            is_admin,
+        )?;
         conn.transaction::<ArchiveOutcome, GoalsError, _>(|conn| {
             let record = load_scoped(conn, org_id, branch_id, objective_id)?;
-            ensure_can_manage(objective_id, record.owner_id, actor_id, is_admin)?;
+            // #3251 — a unit lead may archive inside their subtree; an owner
+            // keeps the pre-hierarchy grant; a company objective stays admin.
+            super::org_unit_rules::can_edit_objective(&scope, &record)?;
             let children = active_children(conn, org_id, branch_id, objective_id)?;
             match decide_archive(record.archived_at, &children) {
                 ArchiveDecision::AlreadyArchived => {
@@ -321,14 +335,23 @@ pub async fn restore_objective(
     let (org_id, branch_id) = get_bot_context();
     let actor_id = user.user_id;
     let is_admin = user.is_admin();
+    let viewer_ids = viewer_ids(&pool, &user);
 
     let outcome = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
+        let scope = super::org_unit_store::load_scope(
+            &mut conn,
+            org_id,
+            branch_id,
+            actor_id,
+            &viewer_ids,
+            is_admin,
+        )?;
         conn.transaction::<ArchiveOutcome, GoalsError, _>(|conn| {
             let record = load_scoped(conn, org_id, branch_id, objective_id)?;
-            ensure_can_manage(objective_id, record.owner_id, actor_id, is_admin)?;
+            super::org_unit_rules::can_edit_objective(&scope, &record)?;
 
             let archived_parent = match record.parent_id {
                 Some(parent_id) => {

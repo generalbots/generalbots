@@ -1,7 +1,7 @@
 pub(crate) use crate::goals_types::*;
 pub(crate) use crate::schema::{
     okr_alert_rules, okr_alerts, okr_checkins, okr_key_results, okr_objective_grades,
-    okr_objectives, okr_templates,
+    okr_objectives, okr_org_unit_members, okr_org_units, okr_templates,
 };
 pub(crate) use crate::{AuthenticatedUser, DbPool, GetBotContextFn};
 pub(crate) use axum::{
@@ -223,6 +223,13 @@ mod metric_source_handlers;
 mod metric_source_run;
 mod metric_source_store;
 mod objective_write;
+mod objective_write_update;
+// #3251 — organization units, membership, width of the unit RBAC and the
+// unit-aware visibility rules used by every goals read.
+mod org_unit_handlers;
+mod org_unit_rules;
+mod org_unit_store;
+mod org_unit_types;
 // #3250 — custom/rolling period registry and the cycle rollover.
 mod period_custom;
 mod period_handlers;
@@ -257,10 +264,10 @@ pub use ai_suggest::*;
 pub use alerts_handlers::*;
 pub use alerts_pass::spawn_alert_pass;
 pub use alerts_types::*;
+pub use alignment::{get_alignment, get_alignment_by_level};
 pub(crate) use alignment_edge::{
     ensure_child_alignment, ensure_children_alignment, ensure_parent_assignment,
 };
-pub use alignment::{get_alignment, get_alignment_by_level};
 pub use archive::*;
 pub use check_in::*;
 pub use check_in_form::*;
@@ -278,6 +285,10 @@ pub use links::*;
 pub use list_objectives::*;
 pub use metric_source_handlers::*;
 pub use objective_write::*;
+pub use objective_write_update::*;
+pub use org_unit_handlers::*;
+pub(crate) use org_unit_rules::{objective_visible_in_scope, ActorScope, OrgUnitIndex};
+pub use org_unit_types::*;
 // #3250 — only the HTTP handlers are wire API; the resolver, store and roll
 // plan stay crate-visible.
 pub use period_handlers::{
@@ -293,9 +304,9 @@ pub use run_state::*;
 pub use run_store::*;
 pub use scoring::ScoringType;
 pub(crate) use templates::*;
-pub(crate) use templates_plan::*;
 pub use templates_apply::*;
 pub use templates_handlers::*;
+pub(crate) use templates_plan::*;
 pub(crate) use templates_seed::*;
 pub use templates_types::*;
 pub use update_key_result::*;
@@ -349,3 +360,11 @@ mod run_state_tests;
 #[cfg(test)]
 #[path = "templates_tests.rs"]
 mod templates_tests;
+
+#[cfg(test)]
+#[path = "org_unit_tests.rs"]
+mod org_unit_tests;
+
+#[cfg(test)]
+#[path = "org_unit_visibility_tests.rs"]
+mod org_unit_visibility_tests;

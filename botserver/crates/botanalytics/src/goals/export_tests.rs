@@ -6,15 +6,43 @@
 //! `export_test_fixtures.rs`.
 
 use super::export_csv::{render_csv, CSV_COLUMNS};
-use super::export_scope::{
-    export_file_name, objective_in_export_scope, owner_identifier, period_matches,
-};
+use super::export_scope::{export_file_name, owner_identifier, period_matches};
 use super::export_test_fixtures::*;
 use super::export_types::{ExportScope, ExportScopeInfo};
 use super::import_parse::parse_document;
 use super::import_types::ImportFormat;
 use super::*;
 use std::collections::HashMap;
+
+/// The export fixtures predate the unit registry, so an empty scope keeps the
+/// owner/visibility rule these tests assert (#3251).
+fn objective_in_export_scope(
+    record: &ObjectiveRecord,
+    scope: ExportScope,
+    viewer_ids: &[Uuid],
+    period: Option<&str>,
+    include_archived: bool,
+    org_id: Uuid,
+    branch_id: Uuid,
+) -> bool {
+    let actor = ActorScope::new(
+        viewer(),
+        false,
+        OrgUnitIndex::default(),
+        Vec::new(),
+        Vec::new(),
+    );
+    super::export_scope::objective_in_export_scope(
+        record,
+        scope,
+        viewer_ids,
+        period,
+        include_archived,
+        org_id,
+        branch_id,
+        &actor,
+    )
+}
 
 #[test]
 fn the_envelope_carries_schema_scope_counts_and_grading() {

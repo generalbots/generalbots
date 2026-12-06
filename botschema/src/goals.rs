@@ -222,6 +222,45 @@ diesel::table! {
 }
 
 
+// #3251 — the organization hierarchy the objective level names. `okr_org_units`
+// is the company → department → team tree (one company root and one slug per
+// branch); `okr_org_unit_members` says who leads and who belongs to a unit, and
+// is what the RBAC and visibility rules read.
+diesel::table! {
+    okr_org_units (id) {
+
+    id -> Uuid,
+    org_id -> Uuid,
+    branch_id -> Uuid,
+    parent_id -> Nullable<Uuid>,
+    #[max_length = 20]
+    kind -> Varchar,
+    #[max_length = 255]
+    name -> Varchar,
+    #[max_length = 80]
+    slug -> Varchar,
+    created_at -> Timestamptz,
+    updated_at -> Timestamptz,
+    }
+}
+
+
+diesel::table! {
+    okr_org_unit_members (id) {
+
+    id -> Uuid,
+    org_id -> Uuid,
+    branch_id -> Uuid,
+    unit_id -> Uuid,
+    user_id -> Uuid,
+    #[max_length = 20]
+    role -> Varchar,
+    created_at -> Timestamptz,
+    updated_at -> Timestamptz,
+    }
+}
+
+
 // #3217 — goals alerts and reminders. `okr_alert_rules` is the rule set,
 // `okr_alerts` the crossing history (open / acked / resolved).
 diesel::table! {
@@ -293,6 +332,9 @@ diesel::joinable!(okr_comments -> branches (branch_id));
 diesel::joinable!(okr_activity_log -> branches (branch_id));
 diesel::joinable!(okr_objective_grades -> okr_objectives (objective_id));
 diesel::joinable!(okr_objective_grades -> branches (branch_id));
+diesel::joinable!(okr_org_units -> branches (branch_id));
+diesel::joinable!(okr_org_unit_members -> okr_org_units (unit_id));
+diesel::joinable!(okr_org_unit_members -> branches (branch_id));
 
 #[cfg(test)]
 #[path = "goals_archive_tests.rs"]

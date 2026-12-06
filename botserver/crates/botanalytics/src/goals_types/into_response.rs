@@ -102,6 +102,41 @@ pub(crate) fn period_refusal(
     Some((status, body))
 }
 
+/// The machine-readable refusals of the organization-unit registry (#3251).
+///
+/// A field-level refusal names the field and a reason; a conflict names the
+/// blocking unit ids; a permission refusal names the rule that refused.
+pub(crate) fn org_unit_refusal(
+    error: &GoalsError,
+) -> Option<(axum::http::StatusCode, serde_json::Value)> {
+    use axum::http::StatusCode;
+    let (status, code, extra) = match error {
+        GoalsError::OrgUnitInvalid { reason, field } => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "org_unit_invalid",
+            serde_json::json!({ "reason": reason, "field": field }),
+        ),
+        GoalsError::OrgUnitConflict { reason, blockers } => (
+            StatusCode::CONFLICT,
+            "org_unit_conflict",
+            serde_json::json!({ "reason": reason, "blockers": blockers }),
+        ),
+        GoalsError::OrgUnitForbidden { reason } => (
+            StatusCode::FORBIDDEN,
+            "org_unit_forbidden",
+            serde_json::json!({ "reason": reason }),
+        ),
+        _ => return None,
+    };
+    let mut body = serde_json::json!({ "error": code, "code": code });
+    if let (Some(target), Some(source)) = (body.as_object_mut(), extra.as_object()) {
+        for (key, value) in source {
+            target.insert(key.clone(), value.clone());
+        }
+    }
+    Some((status, body))
+}
+
 impl axum::response::IntoResponse for GoalsError {
     fn into_response(self) -> axum::response::Response {
         // #3248 — an illegal status transition is a machine-readable refusal:
@@ -127,6 +162,11 @@ impl axum::response::IntoResponse for GoalsError {
         // #3250 — period refusals are machine codes with the offending field or
         // key, so the period editor can point at the exact input.
         if let Some((status, body)) = period_refusal(&self) {
+            return (status, axum::Json(body)).into_response();
+        }
+        // #3251 — organization-unit refusals carry a reason, the field or the
+        // blocking ids, and answer 422/409/403 respectively.
+        if let Some((status, body)) = org_unit_refusal(&self) {
             return (status, axum::Json(body)).into_response();
         }
         // #3251 — a refused level or alignment edge is a machine code plus the
@@ -201,6 +241,19 @@ impl axum::response::IntoResponse for GoalsError {
             Self::RollRefused { .. } => (
                 axum::http::StatusCode::CONFLICT,
                 "period_roll_refused".to_string(),
+            ),
+            // Handled by `org_unit_refusal` above; kept exhaustive.
+            Self::OrgUnitInvalid { .. } => (
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY,
+                "org_unit_invalid".to_string(),
+            ),
+            Self::OrgUnitConflict { .. } => (
+                axum::http::StatusCode::CONFLICT,
+                "org_unit_conflict".to_string(),
+            ),
+            Self::OrgUnitForbidden { .. } => (
+                axum::http::StatusCode::FORBIDDEN,
+                "org_unit_forbidden".to_string(),
             ),
         };
         (status, axum::Json(serde_json::json!({ "error": message }))).into_response()

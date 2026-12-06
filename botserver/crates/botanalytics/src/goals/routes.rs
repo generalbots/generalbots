@@ -92,6 +92,25 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         .route("/api/goals/alerts/evaluate", post(evaluate_goal_alerts))
         .route("/api/goals/digest", get(goals_digest))
         .route("/api/goals/alignment", get(get_alignment))
+        // #3251 — the organization-unit registry and membership.
+        .route(
+            "/api/goals/org-units",
+            get(list_org_units).post(create_org_unit),
+        )
+        .route(
+            "/api/goals/org-units/:id",
+            get(get_org_unit)
+                .put(update_org_unit)
+                .delete(delete_org_unit),
+        )
+        .route(
+            "/api/goals/org-units/:id/members",
+            get(list_org_unit_members),
+        )
+        .route(
+            "/api/goals/org-units/:id/members/:user_id",
+            axum::routing::put(set_org_unit_member).delete(remove_org_unit_member),
+        )
         // #3251 — the same forest grouped by the level of each root, with the
         // same optional level/department/team filters.
         .route("/api/goals/alignment/by-level", get(get_alignment_by_level))

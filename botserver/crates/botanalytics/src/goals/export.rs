@@ -254,25 +254,35 @@ pub async fn export_goals(
     let (org_id, branch_id) = get_bot_context();
     let viewer_ids = viewer_ids(&pool, &user);
     let viewer_id = user.user_id;
+    let is_admin = user.is_admin();
     let bot_id = bot_for_branch(&pool, branch_id);
 
     let loaded = tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
+        // #3251 — one scope read feeds the same unit-aware visibility gate the
+        // list and the dashboard use.
+        let actor = super::org_unit_store::load_scope(
+            &mut conn,
+            org_id,
+            branch_id,
+            viewer_id,
+            &viewer_ids,
+            is_admin,
+        )?;
         // #3250 — `current` (and any registered key) resolves through the same
         // resolver the list and the dashboard use before the row gate runs.
-        let period = match requested_period.as_deref() {
-            Some(raw) => {
-                let resolver = PeriodResolver::load(&mut conn, org_id, branch_id, Utc::now())?;
-                Some(
-                    resolver
-                        .resolve_key(raw)
-                        .unwrap_or_else(|| normalise_period(raw).unwrap_or_else(|_| raw.to_string())),
-                )
-            }
-            None => None,
-        };
+        let period =
+            match requested_period.as_deref() {
+                Some(raw) => {
+                    let resolver = PeriodResolver::load(&mut conn, org_id, branch_id, Utc::now())?;
+                    Some(resolver.resolve_key(raw).unwrap_or_else(|| {
+                        normalise_period(raw).unwrap_or_else(|_| raw.to_string())
+                    }))
+                }
+                None => None,
+            };
         let export_scope = ExportScopeInfo {
             org_id,
             branch_id,
@@ -302,6 +312,7 @@ pub async fn export_goals(
                     include_archived,
                     org_id,
                     branch_id,
+                    &actor,
                 )
             })
             .collect();

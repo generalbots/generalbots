@@ -5,16 +5,25 @@
 //! objective contributes nothing to the totals, the badge counts, the average
 //! progress/score or the upcoming check-ins. Its key results are excluded too,
 //! because they are aggregated through the objective that owns them.
+//!
+//! #3251 — the aggregate is read through the same unit-aware visibility rule as
+//! the list and the export: a private objective of a colleague and a team
+//! objective outside the caller's unit subtree are absent from every number,
+//! never counted and then hidden.
 
 use super::period_resolve::PeriodResolver;
 use super::*;
 
 pub async fn get_dashboard(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+    user: AuthenticatedUser,
     Query(query): Query<DashboardQuery>,
 ) -> Result<Json<GoalsDashboard>, GoalsError> {
     let (pool, get_bot_context) = state;
     let (org_id, branch_id) = get_bot_context();
+    let viewer_ids = viewer_ids(&pool, &user);
+    let viewer_id = user.user_id;
+    let is_admin = user.is_admin();
 
     let result = tokio::task::spawn_blocking(move || {
         let mut conn = pool
@@ -31,35 +40,51 @@ pub async fn get_dashboard(
         {
             Some(period) => {
                 let resolver = PeriodResolver::load(&mut conn, org_id, branch_id, Utc::now())?;
-                Some(resolver.resolve_key(period).unwrap_or_else(|| period.to_string()))
+                Some(
+                    resolver
+                        .resolve_key(period)
+                        .unwrap_or_else(|| period.to_string()),
+                )
             }
             None => None,
         };
-        let live = || live_objectives(org_id, branch_id, period_key.as_deref());
+        let actor = super::org_unit_store::load_scope(
+            &mut conn,
+            org_id,
+            branch_id,
+            viewer_id,
+            &viewer_ids,
+            is_admin,
+        )?;
+        let live: Vec<ObjectiveRecord> = live_objectives(org_id, branch_id, period_key.as_deref())
+            .load::<ObjectiveRecord>(&mut conn)
+            .map_err(|error| GoalsError::Database(error.to_string()))?;
+        let visible: Vec<ObjectiveRecord> = live
+            .into_iter()
+            .filter(|record| {
+                super::objective_visible_in_scope(
+                    &actor,
+                    &record.visibility,
+                    record.owner_id,
+                    record.department_id,
+                    record.team_id,
+                    &viewer_ids,
+                )
+            })
+            .collect();
 
-        let total: i64 = live().count().get_result(&mut conn).unwrap_or(0);
+        let total = visible.len() as i64;
+        let completed = visible
+            .iter()
+            .filter(|record| record.status == "completed")
+            .count() as i64;
+        let at_risk = visible
+            .iter()
+            .filter(|record| record.status == "at_risk")
+            .count() as i64;
 
-        let completed: i64 = live()
-            .filter(okr_objectives::status.eq("completed"))
-            .count()
-            .get_result(&mut conn)
-            .unwrap_or(0);
-
-        let at_risk: i64 = live()
-            .filter(okr_objectives::status.eq("at_risk"))
-            .count()
-            .get_result(&mut conn)
-            .unwrap_or(0);
-
-        // The key-result aggregates belong to the live objectives only.
-        let mut live_objective_ids: Vec<Uuid> =
-            match live().select(okr_objectives::id).load(&mut conn) {
-                Ok(ids) => ids,
-                Err(error) => {
-                    log::warn!("goals dashboard objective id query failed: {error}");
-                    Vec::new()
-                }
-            };
+        // The key-result aggregates belong to the visible live objectives only.
+        let mut live_objective_ids: Vec<Uuid> = visible.iter().map(|record| record.id).collect();
         live_objective_ids.sort_unstable();
         live_objective_ids.dedup();
 
@@ -80,22 +105,14 @@ pub async fn get_dashboard(
             .get_result(&mut conn)
             .unwrap_or(0);
 
-        let objectives = match live()
-            .select(okr_objectives::progress)
-            .load::<BigDecimal>(&mut conn)
-        {
-            Ok(objectives) => objectives,
-            Err(error) => {
-                log::warn!("goals dashboard progress query failed: {error}");
-                Vec::new()
-            }
-        };
-
-        let avg_progress = if objectives.is_empty() {
+        let avg_progress = if visible.is_empty() {
             0.0
         } else {
-            let sum: f32 = objectives.iter().map(|p| p.to_f32().unwrap_or(0.0)).sum();
-            sum / objectives.len() as f32
+            let sum: f32 = visible
+                .iter()
+                .map(|record| record.progress.to_f32().unwrap_or(0.0))
+                .sum();
+            sum / visible.len() as f32
         };
 
         let upcoming_krs = match okr_key_results::table

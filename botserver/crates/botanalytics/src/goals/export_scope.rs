@@ -17,7 +17,9 @@ use super::import_parse::normalise_period;
 use super::list_objectives::legacy_period_alias;
 use super::*;
 
-/// Whether one stored objective belongs in the exported set.
+/// Whether one stored objective belongs in the exported set. The tenant gate
+/// runs first; the visibility gate is the same unit-aware rule the list and the
+/// dashboard use (#3251), so an export can never widen what a read shows.
 pub(crate) fn objective_in_export_scope(
     record: &ObjectiveRecord,
     scope: ExportScope,
@@ -26,6 +28,7 @@ pub(crate) fn objective_in_export_scope(
     include_archived: bool,
     org_id: Uuid,
     branch_id: Uuid,
+    actor: &ActorScope,
 ) -> bool {
     // Tenant boundary first: no other org or workspace row is ever exportable.
     if record.org_id != org_id || record.branch_id != branch_id {
@@ -42,9 +45,14 @@ pub(crate) fn objective_in_export_scope(
     match scope {
         // An admin asking for the visible set still sees the same rows as any
         // colleague; only `organization` widens it (and only for an admin).
-        ExportScope::Visible => {
-            record.visibility != "private" || viewer_ids.contains(&record.owner_id)
-        }
+        ExportScope::Visible => objective_visible_in_scope(
+            actor,
+            &record.visibility,
+            record.owner_id,
+            record.department_id,
+            record.team_id,
+            viewer_ids,
+        ),
         ExportScope::Organization => true,
     }
 }

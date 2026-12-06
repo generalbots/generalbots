@@ -87,7 +87,9 @@ pub(crate) enum ActivityTarget {
 
 /// Visibility rule shared by the objective list (#3037) and both collaboration
 /// reads: a private objective belongs to its owner, everything else is
-/// branch-readable. Admins see everything.
+/// branch-readable. Admins see everything. Kept for the legacy rule tests; the
+/// unit-aware gate is [`super::objective_visible_in_scope`] (#3251).
+#[cfg(test)]
 pub(crate) fn visible_to(
     visibility: &str,
     owner_id: Uuid,
@@ -109,12 +111,37 @@ fn objective_visible(
         .filter(okr_objectives::id.eq(objective_id))
         .filter(okr_objectives::org_id.eq(org_id))
         .filter(okr_objectives::branch_id.eq(branch_id))
-        .select((okr_objectives::visibility, okr_objectives::owner_id))
-        .first::<(String, Uuid)>(conn)
+        .select((
+            okr_objectives::visibility,
+            okr_objectives::owner_id,
+            okr_objectives::department_id,
+            okr_objectives::team_id,
+        ))
+        .first::<(String, Uuid, Option<Uuid>, Option<Uuid>)>(conn)
         .optional()
         .map_err(|error| GoalsError::Database(error.to_string()))?;
     match row {
-        Some((visibility, owner_id)) => Ok(visible_to(&visibility, owner_id, viewer_id, is_admin)),
+        Some((visibility, owner_id, department_id, team_id)) => {
+            // #3251 — the sole visibility gate of a single-objective read:
+            // private is owner-only, team is the unit subtree, organization is
+            // the workspace.
+            let scope = super::org_unit_store::load_scope(
+                conn,
+                org_id,
+                branch_id,
+                viewer_id,
+                &[viewer_id],
+                is_admin,
+            )?;
+            Ok(super::objective_visible_in_scope(
+                &scope,
+                &visibility,
+                owner_id,
+                department_id,
+                team_id,
+                &[viewer_id],
+            ))
+        }
         None => Ok(false),
     }
 }
