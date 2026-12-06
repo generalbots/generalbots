@@ -144,6 +144,7 @@ fn the_save_response_names_the_target_sizes_and_versions() {
         previous_version: "\"aaa\"".to_string(),
         new_version: "\"bbb\"".to_string(),
         fidelity: SaveFidelity::InPlace,
+        docx_patch: None,
         message: format!("Saved to {SOURCE}"),
     };
     let mut response = DocsSaveResponse {
@@ -174,6 +175,94 @@ fn the_save_response_names_the_target_sizes_and_versions() {
     .expect("the payload serializes");
     assert!(bare.get("target").is_none());
     assert!(bare.get("new_version").is_none());
+}
+
+#[tokio::test]
+async fn a_paragraph_edit_reports_preserved_and_re_emitted_counts() -> Result<(), String> {
+    use docx_rs::{Docx, Paragraph, Run};
+    let mut buffer = std::io::Cursor::new(Vec::new());
+    Docx::new()
+        .add_paragraph(Paragraph::new().add_run(Run::new().add_text("Keep me")))
+        .add_paragraph(Paragraph::new().add_run(Run::new().add_text("Edit me")))
+        .build()
+        .pack(&mut buffer)
+        .map_err(|error| format!("pack the two-paragraph DOCX: {error}"))?;
+    let store = seeded_source(buffer.into_inner());
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .map_err(|error| format!("bind: {error}"))?;
+
+    let plan = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>Keep me</p><p>Edited</p>",
+                overwrite: false,
+                requested: None,
+            },
+        )
+        .await
+        .map_err(|error| error.code().to_string())?
+        .ok_or("a bound document has a source")?;
+
+    let patch = plan.patch.clone().ok_or("a DOCX plan carries a report")?;
+    assert_eq!(patch.preserved, 1, "the untouched paragraph is preserved");
+    assert_eq!(patch.re_emitted, 1, "only the edited paragraph is patched");
+    assert!(patch.warnings.is_empty());
+
+    let outcome = save_back
+        .write(&policy, &plan)
+        .await
+        .map_err(|error| error.code().to_string())?;
+    let stored = store.bytes(BOT, SOURCE).ok_or("the source still exists")?;
+    let html = crate::storage::convert_docx_to_html(&stored)
+        .map_err(|error| format!("read the patched package: {error}"))?;
+    assert!(html.contains("Keep me"), "untouched text survives: {html}");
+    assert!(html.contains("Edited"), "the edit landed: {html}");
+    assert!(outcome.docx_patch.is_some(), "the outcome carries the report");
+    Ok(())
+}
+
+#[test]
+fn a_fidelity_refusal_names_the_drift_in_the_response() {
+    let report = DriveSaveReport {
+        path: format!("users/alice/docs/{DOC}.html"),
+        version: 2,
+        previous_version: 1,
+        size: 42,
+        overwrote: true,
+    };
+    let error = SaveBackError::FidelityRefused {
+        bucket: BOT.to_string(),
+        key: SOURCE.to_string(),
+        report: crate::docx_patch::DocxPatchReport::refused(
+            crate::docx_patch::DocxPatchWarning::ParagraphCountDrift {
+                source: 3,
+                model: 2,
+            },
+        ),
+    };
+    let mut response = DocsSaveResponse {
+        id: DOC.to_string(),
+        success: true,
+        ..DocsSaveResponse::default()
+    };
+    describe_unwritten_source(&mut response, BOT, &report, &error);
+
+    let patch = response.docx_patch.as_ref().expect("the report travels");
+    assert_eq!(patch.warning_codes(), "paragraph_count_drift");
+    assert_eq!(
+        response.target.as_ref().map(|target| target.in_place),
+        Some(false)
+    );
+    let message = response.message.as_deref().unwrap_or_default();
+    assert!(message.contains("left untouched"), "says what happened: {message}");
 }
 
 #[test]

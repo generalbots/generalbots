@@ -1,0 +1,255 @@
+//! #3263 — patch only the DOCX paragraphs whose text actually changed.
+//!
+//! A save used to rebuild the text of every `<w:p>` in `word/document.xml` from
+//! the editor's flattened paragraph list: the whole paragraph was written into
+//! its first text run and every later run was emptied, so one edited sentence
+//! flattened the run formatting of the entire document. This module diffs the
+//! model paragraphs against the package and touches only the dirty ones:
+//!
+//! * an untouched paragraph is not spliced at all — its bytes (runs, `rPr`,
+//!   `pPr`, numbering, bookmarks, comment anchors, fields, `w:ins`/`w:del`)
+//!   come through verbatim;
+//! * a changed paragraph is patched at run level: the common prefix and suffix
+//!   of the old and new text stay in their own runs (with their `rPr`), only
+//!   the runs covering the changed middle receive new text;
+//! * paragraphs nested in a textbox (`w:txbxContent`) are indexed separately
+//!   instead of being merged into their host paragraph, so body text can never
+//!   land in a textbox;
+//! * a paragraph list that does not line up with the package, or a dirty
+//!   paragraph with no patchable run, is refused with a typed
+//!   [`DocxPatchWarning`] — never regenerated positionally.
+//!
+//! [`DocxPatchReport`] counts what was preserved and what was re-emitted, so
+//! the save response and the export headers can say it.
+
+use serde::{Deserialize, Serialize};
+
+mod package;
+mod runs;
+mod scan;
+
+pub(crate) use scan::{own_content, scan_paragraphs};
+
+use package::{read_document_part, rewrite_package};
+use runs::{paragraph_splices, paragraph_text};
+use scan::{normalise, paragraph_model_text};
+
+/// The part a text patch rewrites; every other part is copied verbatim.
+pub const DOCUMENT_PART: &str = "word/document.xml";
+
+/// How many paragraphs were left untouched and how many were re-emitted.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DocxPatchReport {
+    /// Paragraphs whose bytes were not touched at all.
+    pub preserved: usize,
+    /// Paragraphs whose text changed and that were patched at run level.
+    pub re_emitted: usize,
+    /// Typed reasons a paragraph (or the whole patch) could not be applied.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub warnings: Vec<DocxPatchWarning>,
+}
+
+impl DocxPatchReport {
+    /// One report for a refused patch, carrying the reason.
+    pub fn refused(warning: DocxPatchWarning) -> Self {
+        Self {
+            preserved: 0,
+            re_emitted: 0,
+            warnings: vec![warning],
+        }
+    }
+
+    /// Whether the patch was refused and the package left untouched.
+    pub fn is_refused(&self) -> bool {
+        !self.warnings.is_empty()
+    }
+
+    /// Comma-separated machine codes, for logs and the export headers.
+    pub fn warning_codes(&self) -> String {
+        self.warnings
+            .iter()
+            .map(DocxPatchWarning::code)
+            .collect::<Vec<_>>()
+            .join(",")
+    }
+
+    /// Machine-built sentence naming the counts; the UI shows it verbatim.
+    pub fn summary(&self) -> String {
+        format!(
+            "{} paragraph(s) preserved, {} re-emitted",
+            self.preserved, self.re_emitted
+        )
+    }
+}
+
+/// A typed reason a paragraph — or the whole patch — could not be applied.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "code", rename_all = "snake_case")]
+pub enum DocxPatchWarning {
+    /// The editor's paragraph list and the package disagree on how many
+    /// paragraphs the document has. Patching by position would corrupt it.
+    ParagraphCountDrift { source: usize, model: usize },
+    /// The paragraph changed, but it has no `w:t` run this patch can write
+    /// into without destroying something else.
+    UnpatchableParagraph { paragraph: usize },
+}
+
+impl DocxPatchWarning {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::ParagraphCountDrift { .. } => "paragraph_count_drift",
+            Self::UnpatchableParagraph { .. } => "unpatchable_paragraph",
+        }
+    }
+}
+
+/// The package itself could not be read: no patch was attempted at all.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DocxPatchError {
+    /// `original` is not a readable OPC/ZIP package.
+    UnreadableArchive(String),
+    /// The package has no `word/document.xml` part.
+    MissingDocumentPart(String),
+}
+
+impl DocxPatchError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::UnreadableArchive(_) => "docx_archive_unreadable",
+            Self::MissingDocumentPart(_) => "docx_document_part_missing",
+        }
+    }
+
+    /// Diagnostic text for logs only — never sent to a client.
+    pub fn detail(&self) -> &str {
+        match self {
+            Self::UnreadableArchive(detail) | Self::MissingDocumentPart(detail) => detail,
+        }
+    }
+}
+
+/// Result of one patch attempt.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocxPatchOutcome {
+    pub report: DocxPatchReport,
+    /// The patched package. `None` means the patch was refused; the caller
+    /// keeps the original bytes and reports [`Self::report`]'s warnings.
+    pub bytes: Option<Vec<u8>>,
+}
+
+impl DocxPatchOutcome {
+    /// Whether the package was patched (even if no paragraph changed).
+    pub fn patched(&self) -> bool {
+        self.bytes.is_some()
+    }
+}
+
+/// Patch `model_paragraphs` into the stored package.
+///
+/// The untouched package is returned byte for byte when no paragraph changed,
+/// so an "all preserved" save is not even re-compressed.
+pub fn patch_docx(
+    original: &[u8],
+    model_paragraphs: &[String],
+) -> Result<DocxPatchOutcome, DocxPatchError> {
+    let xml = read_document_part(original)?;
+    let (patched, report) = patch_document_xml(&xml, model_paragraphs);
+    let Some(patched) = patched else {
+        return Ok(DocxPatchOutcome {
+            report,
+            bytes: None,
+        });
+    };
+    if patched == xml {
+        return Ok(DocxPatchOutcome {
+            report,
+            bytes: Some(original.to_vec()),
+        });
+    }
+    let bytes = rewrite_package(original, &patched)?;
+    Ok(DocxPatchOutcome {
+        report,
+        bytes: Some(bytes),
+    })
+}
+
+/// Patch the model paragraphs into a single `word/document.xml` string.
+///
+/// `None` means the document was refused; the report carries the reason. Pure
+/// so the paragraph contract is testable without a ZIP package.
+pub(crate) fn patch_document_xml(
+    xml: &str,
+    model_paragraphs: &[String],
+) -> (Option<String>, DocxPatchReport) {
+    let spans = scan_paragraphs(xml);
+    let mut targets: Vec<usize> = Vec::new();
+    let mut source_texts: Vec<String> = Vec::new();
+    let mut visible_texts: Vec<String> = Vec::new();
+    for index in 0..spans.len() {
+        // Alignment uses the same text the editor model holds, so a paragraph
+        // with no patchable run (an unusual namespace prefix, `m:t` text) is
+        // still counted and can be reported instead of silently skipped.
+        let visible = paragraph_model_text(xml, &spans, index);
+        if visible.trim().is_empty() {
+            continue;
+        }
+        targets.push(index);
+        source_texts.push(paragraph_text(xml, &spans, index));
+        visible_texts.push(visible);
+    }
+
+    let mut report = DocxPatchReport::default();
+    if targets.len() != model_paragraphs.len() {
+        report
+            .warnings
+            .push(DocxPatchWarning::ParagraphCountDrift {
+                source: targets.len(),
+                model: model_paragraphs.len(),
+            });
+        return (None, report);
+    }
+
+    let mut splices: Vec<runs::Splice> = Vec::new();
+    for (slot, index) in targets.iter().enumerate() {
+        let new_text = &model_paragraphs[slot];
+        let source_text = &source_texts[slot];
+        if source_text.is_empty() {
+            // No `w:t` run to write: only a no-op is safe here.
+            if normalise(&visible_texts[slot]) == normalise(new_text) {
+                report.preserved += 1;
+                continue;
+            }
+            report
+                .warnings
+                .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+            return (None, report);
+        }
+        if normalise(source_text) == normalise(new_text) {
+            report.preserved += 1;
+            continue;
+        }
+        match paragraph_splices(xml, &spans, *index, new_text) {
+            Some(found) => {
+                splices.extend(found);
+                report.re_emitted += 1;
+            }
+            None => {
+                report
+                    .warnings
+                    .push(DocxPatchWarning::UnpatchableParagraph { paragraph: slot });
+                return (None, report);
+            }
+        }
+    }
+
+    let mut result = xml.to_string();
+    splices.sort_by(|a, b| b.start.cmp(&a.start));
+    for splice in splices {
+        result.replace_range(splice.start..splice.end, &splice.replacement);
+    }
+    (Some(result), report)
+}
+
+#[cfg(test)]
+#[path = "../docx_patch_tests.rs"]
+mod tests;

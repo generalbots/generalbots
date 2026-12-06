@@ -158,7 +158,7 @@ pub fn html_to_paragraphs(html: &str) -> Vec<String> {
     // An equation is a separate OMML element, not paragraph text: the patch
     // path rewrites text runs only, so both the span and its mark are removed
     // here. Math-only paragraphs disappear, keeping the paragraph index in step
-    // with `ooxml::update_docx_text` (which only visits paragraphs with `w:t`).
+    // with `docx_patch`, which only counts paragraphs that have `w:t` text.
     parse_html_with_math(html)
         .paragraphs
         .into_iter()

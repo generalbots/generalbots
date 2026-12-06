@@ -9,6 +9,7 @@ use super::store::{
     DOCX_CONTENT_TYPE, HTML_CONTENT_TYPE, SaveBackPolicy, SaveBackRequest, SaveBackStore,
     SaveFidelity, SourceBinding, object_version,
 };
+use crate::docx_patch::DocxPatchReport;
 use crate::storage_core::html_to_paragraphs;
 use crate::storage_save_back_error::SaveBackError;
 use crate::types_core::{DriveSource, SaveTargetInfo};
@@ -23,6 +24,8 @@ pub struct SaveBackPlan {
     /// Version the plan was built against; the write refuses if it moved on.
     pub previous_version: String,
     pub previous_size: u64,
+    /// #3263 — paragraph counts/warnings of a DOCX patch, for the response.
+    pub patch: Option<DocxPatchReport>,
 }
 
 /// Save-back bound to one document of one caller.
@@ -155,20 +158,40 @@ impl<'a> SourceSaveBack<'a> {
             .next()
             .unwrap_or_default()
             .to_lowercase();
-        let (bytes, content_type) = match extension.as_str() {
+        let (bytes, content_type, patch) = match extension.as_str() {
             "docx" => match self.store.read(&binding.bucket, &binding.key).await {
                 Ok(original) => {
-                    // #2042 — patch the text into the package the user opened,
-                    // so styles, tables, headers and images survive the save.
-                    match crate::ooxml::update_docx_text(
-                        &original,
-                        &html_to_paragraphs(request.content),
-                    ) {
-                        Ok(patched) => (patched, DOCX_CONTENT_TYPE),
+                    // #2042/#3263 — patch the text into the package the user
+                    // opened, so styles, tables, headers and images survive the
+                    // save; only the paragraphs whose text changed are spliced.
+                    let paragraphs = html_to_paragraphs(request.content);
+                    match crate::docx_patch::patch_docx(&original, &paragraphs) {
+                        Ok(outcome) => match outcome.bytes {
+                            Some(patched) => {
+                                (patched, DOCX_CONTENT_TYPE, Some(outcome.report))
+                            }
+                            None => {
+                                // A positional guess would corrupt the file, and
+                                // a rebuild would drop its formatting. Refuse the
+                                // write-back and carry the typed warning instead.
+                                log::warn!(
+                                    "docs save-back: {} cannot be patched safely ({}); the opened file is left untouched",
+                                    binding.key,
+                                    outcome.report.warning_codes()
+                                );
+                                return Err(SaveBackError::FidelityRefused {
+                                    bucket: binding.bucket.clone(),
+                                    key: binding.key.clone(),
+                                    report: outcome.report,
+                                });
+                            }
+                        },
                         Err(error) => {
                             log::warn!(
-                                "docs save-back: {} cannot be patched in place: {error}",
-                                binding.key
+                                "docs save-back: {} is not a usable package ({}): {}",
+                                binding.key,
+                                error.code(),
+                                error.detail()
                             );
                             return Err(SaveBackError::NotRepresentable {
                                 bucket: binding.bucket.clone(),
@@ -187,7 +210,11 @@ impl<'a> SourceSaveBack<'a> {
                     return Err(missing);
                 }
             },
-            "html" | "htm" => (request.content.as_bytes().to_vec(), HTML_CONTENT_TYPE),
+            "html" | "htm" => (
+                request.content.as_bytes().to_vec(),
+                HTML_CONTENT_TYPE,
+                None,
+            ),
             _ => {
                 return Err(SaveBackError::NotRepresentable {
                     bucket: binding.bucket.clone(),
@@ -204,6 +231,7 @@ impl<'a> SourceSaveBack<'a> {
             overwrite: request.overwrite,
             previous_version: current_version,
             previous_size: current.size,
+            patch,
         }))
     }
 
@@ -292,6 +320,7 @@ impl<'a> SourceSaveBack<'a> {
             previous_version: current_version,
             new_version,
             fidelity: SaveFidelity::InPlace,
+            docx_patch: plan.patch.clone(),
             message: format!("Saved to {key}"),
         })
     }

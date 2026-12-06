@@ -4,6 +4,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::docx_patch::DocxPatchReport;
+
 /// #3267 — where a save actually landed.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SaveTargetInfo {
@@ -39,6 +41,10 @@ pub struct DocsSaveResponse {
     /// `in_place` (the opened file patched) or `html` (Docs copy only).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fidelity: Option<String>,
+    /// #3263 — how many DOCX paragraphs the patch preserved vs re-emitted,
+    /// plus any typed warning that stopped it. Absent for non-DOCX saves.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub docx_patch: Option<DocxPatchReport>,
     /// Machine-built sentence naming the target; the UI shows it verbatim.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,

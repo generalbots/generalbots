@@ -8,6 +8,7 @@ use super::store::{
     DOCX_CONTENT_TYPE, DriveSaveBackStore, SaveBackRequest, SaveFidelity, TenantSaveBackPolicy,
 };
 use super::write::SourceSaveBack;
+use crate::docx_patch::DocxPatchReport;
 use crate::state::DocState;
 use crate::storage_drive::{DriveSaveReport, save_document_with_report};
 use crate::storage_save_back_error::SaveBackError;
@@ -23,6 +24,8 @@ pub struct SaveBackOutcome {
     pub previous_version: String,
     pub new_version: String,
     pub fidelity: SaveFidelity,
+    /// #3263 — paragraph counts of a DOCX patch (absent for other formats).
+    pub docx_patch: Option<DocxPatchReport>,
     pub message: String,
 }
 
@@ -36,6 +39,7 @@ impl SaveBackOutcome {
         response.previous_version = Some(self.previous_version.clone());
         response.new_version = Some(self.new_version.clone());
         response.fidelity = Some(self.fidelity.as_str().to_string());
+        response.docx_patch = self.docx_patch.clone();
         response.message = Some(self.message.clone());
     }
 }
@@ -73,6 +77,15 @@ pub fn describe_unwritten_source(
         path: report.path.clone(),
         in_place: false,
     });
+    // #3263 — a fidelity refusal names the paragraphs it could not patch, so
+    // the editor can show why the opened file stayed untouched.
+    if let SaveBackError::FidelityRefused {
+        report: patch_report,
+        ..
+    } = error
+    {
+        response.docx_patch = Some((*patch_report).clone());
+    }
     let (_, key) = error.target();
     response.message = Some(format!(
         "Saved to {} (the opened file {key} was left untouched: {})",
@@ -124,9 +137,13 @@ pub async fn save_with_write_back(
     let mut unwritten: Option<SaveBackError> = None;
     let plan = match save_back.plan(&policy, &request).await {
         Ok(plan) => plan,
-        // A format Docs cannot write back is reported, not fatal: the Docs copy
-        // still holds the user's edit and the response names both objects.
-        Err(error @ SaveBackError::NotRepresentable { .. }) => {
+        // A format Docs cannot write back, or a package it cannot patch without
+        // losing formatting, is reported, not fatal: the Docs copy still holds
+        // the user's edit and the response names both objects.
+        Err(
+            error @ (SaveBackError::NotRepresentable { .. }
+            | SaveBackError::FidelityRefused { .. }),
+        ) => {
             unwritten = Some(error);
             None
         }

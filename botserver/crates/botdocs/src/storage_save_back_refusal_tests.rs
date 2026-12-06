@@ -177,6 +177,62 @@ async fn a_deleted_or_renamed_target_is_refused() {
 }
 
 #[tokio::test]
+async fn a_paragraph_count_drift_refuses_the_write_back_and_keeps_the_source() -> Result<(), String> {
+    let store = seeded_source(sample_docx("Only paragraph"));
+    let original = store.bytes(BOT, SOURCE).ok_or("the seeded source")?;
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .map_err(|error| format!("bind: {error}"))?;
+
+    let refused = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>First</p><p>Second</p>",
+                overwrite: false,
+                requested: None,
+            },
+        )
+        .await;
+
+    match refused {
+        Err(error) => {
+            assert_eq!(error.code(), "doc_save_fidelity_refused");
+            assert_eq!(
+                error.status(),
+                axum::http::StatusCode::UNPROCESSABLE_ENTITY
+            );
+            let body = error.body();
+            assert_eq!(
+                body["docx_patch"]["warnings"][0]["code"].as_str(),
+                Some("paragraph_count_drift"),
+                "the typed warning travels with the refusal: {body}"
+            );
+        }
+        Ok(_) => return Err("a paragraph-count drift must be refused".to_string()),
+    }
+    assert_eq!(
+        store.bytes(BOT, SOURCE).ok_or("the source")?,
+        original,
+        "the opened file must stay byte-identical when the patch is refused"
+    );
+    assert!(
+        !store
+            .log()
+            .iter()
+            .any(|event| event == &format!("write:{BOT}/{SOURCE}")),
+        "a refused patch must not write the source"
+    );
+    Ok(())
+}
+
+#[tokio::test]
 async fn an_unsupported_format_is_reported_without_touching_the_source() {
     let store = MemoryStore::new();
     let odt = "users/alice/.gbdrive/notes.odt";

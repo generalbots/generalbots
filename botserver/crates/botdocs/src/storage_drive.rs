@@ -16,7 +16,7 @@ pub async fn save_document_as_docx(
     title: &str,
     content: &str,
 ) -> Result<Vec<u8>, String> {
-    let (docx_bytes, fidelity) = crate::storage_docx_source::docx_bytes_with_fidelity(
+    let (docx_bytes, fidelity, patch) = crate::storage_docx_source::docx_bytes_with_fidelity(
         state,
         user_identifier,
         doc_id,
@@ -35,10 +35,20 @@ pub async fn save_document_as_docx(
         content,
     )
     .await?;
-    log::info!(
-        "docs: saved {doc_id} with the {} package",
-        fidelity.as_str()
-    );
+    if patch.is_refused() {
+        log::warn!(
+            "docs: saved {doc_id} with the {} package; patch refused ({})",
+            fidelity.as_str(),
+            patch.warning_codes()
+        );
+    } else {
+        log::info!(
+            "docs: saved {doc_id} with the {} package ({} paragraph(s) preserved, {} re-emitted)",
+            fidelity.as_str(),
+            patch.preserved,
+            patch.re_emitted
+        );
+    }
 
     Ok(docx_bytes)
 }

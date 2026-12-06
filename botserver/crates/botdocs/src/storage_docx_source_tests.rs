@@ -150,7 +150,7 @@ async fn untouched_save_returns_the_stored_package() {
         .expect("persist the snapshot");
     crate::storage_core::remove_from_cache(&doc_id).await;
 
-    let (bytes, fidelity) = bytes_with_fidelity_from(&store, "alice", &doc_id, "Report", html)
+    let (bytes, fidelity, _patch) = bytes_with_fidelity_from(&store, "alice", &doc_id, "Report", html)
         .await
         .expect("save");
 
@@ -179,7 +179,7 @@ async fn edited_save_patches_only_the_document_part() {
     .expect("persist the snapshot");
     crate::storage_core::remove_from_cache(&doc_id).await;
 
-    let (bytes, fidelity) =
+    let (bytes, fidelity, _patch) =
         bytes_with_fidelity_from(&store, "alice", &doc_id, "Report", "<p>Annual report</p>")
             .await
             .expect("save");
@@ -217,7 +217,7 @@ async fn reverting_after_a_save_repairs_the_text_instead_of_reusing_stale_bytes(
 
     // Saving an edit writes the patched package and its fingerprint together,
     // exactly like `save_document_as_docx` does.
-    let (edited, _) = bytes_with_fidelity_from(&store, "alice", &doc_id, "Report", edited_html)
+    let (edited, _, _) = bytes_with_fidelity_from(&store, "alice", &doc_id, "Report", edited_html)
         .await
         .expect("edited save");
     persist_original_to(&store, "alice", &doc_id, &edited, edited_html)
@@ -225,7 +225,7 @@ async fn reverting_after_a_save_repairs_the_text_instead_of_reusing_stale_bytes(
         .expect("persist the edit");
     crate::storage_core::remove_from_cache(&doc_id).await;
 
-    let (reverted, fidelity) =
+    let (reverted, fidelity, _patch) =
         bytes_with_fidelity_from(&store, "alice", &doc_id, "Report", original_html)
             .await
             .expect("revert save");
@@ -247,7 +247,7 @@ async fn save_without_a_stored_package_rebuilds_and_reports_it() {
     let store = MemoryStore::default();
     let doc_id = new_doc_id("no-source");
 
-    let (bytes, fidelity) =
+    let (bytes, fidelity, _patch) =
         bytes_with_fidelity_from(&store, "bob", &doc_id, "Report", "<p>Fresh document</p>")
             .await
             .expect("save");
@@ -272,7 +272,7 @@ async fn unusable_stored_package_falls_back_to_a_rebuild() {
         .expect("persist the unusable package");
     crate::storage_core::remove_from_cache(&doc_id).await;
 
-    let (bytes, fidelity) =
+    let (bytes, fidelity, _patch) =
         bytes_with_fidelity_from(&store, "bob", &doc_id, "Report", "<p>Recovered</p>")
             .await
             .expect("save");
@@ -298,7 +298,7 @@ async fn real_resume_survives_persist_and_an_untouched_save() {
         .expect("persist the resume");
     crate::storage_core::remove_from_cache(&doc_id).await;
 
-    let (bytes, fidelity) = bytes_with_fidelity_from(&store, "carol", &doc_id, "Resume", &html)
+    let (bytes, fidelity, _patch) = bytes_with_fidelity_from(&store, "carol", &doc_id, "Resume", &html)
         .await
         .expect("save");
 
@@ -314,7 +314,18 @@ async fn edited_resume_keeps_every_part_except_the_document() {
     let Some(original) = resume_fixture() else {
         return;
     };
-    let Ok(html) = crate::storage_docx::convert_docx_to_html(&original) else {
+    // The real import path: paragraphs from the raw document part, exactly what
+    // the editor is given, so the paragraph list lines up with the package.
+    let imported = crate::ooxml::load_docx_preserving(&original).map(|parsed| {
+        crate::storage_core::paragraphs_inner_html_to_html(
+            &parsed
+                .paragraphs
+                .iter()
+                .map(|paragraph| paragraph.html.clone())
+                .collect::<Vec<_>>(),
+        )
+    });
+    let Ok(html) = imported else {
         return;
     };
 
@@ -326,12 +337,18 @@ async fn edited_resume_keeps_every_part_except_the_document() {
     crate::storage_core::remove_from_cache(&doc_id).await;
 
     let edited_html = html.replace("</p>", " edited</p>");
-    let (bytes, fidelity) =
+    let (bytes, fidelity, patch) =
         bytes_with_fidelity_from(&store, "carol", &doc_id, "Resume", &edited_html)
             .await
             .expect("save");
 
-    assert_eq!(fidelity, DocxFidelity::Preserved);
+    assert_eq!(
+        fidelity,
+        DocxFidelity::Preserved,
+        "the resume must patch, warnings: {}",
+        patch.warning_codes()
+    );
+    assert!(patch.preserved + patch.re_emitted > 0);
     let before = parts(&original);
     let after = parts(&bytes);
     assert_eq!(before.len(), after.len(), "the part list must not change");
@@ -343,4 +360,73 @@ async fn edited_resume_keeps_every_part_except_the_document() {
             assert_eq!(old, new, "part {name} must stay byte-identical");
         }
     }
+}
+
+/// #3263 — editing one paragraph must not touch the other paragraph's bytes,
+/// and the save says how many paragraphs it preserved vs re-emitted.
+#[tokio::test]
+async fn a_single_edit_reports_counts_and_leaves_the_other_paragraph_alone() -> Result<(), String> {
+    use docx_rs::{Docx, Paragraph, Run};
+
+    let mut buffer = std::io::Cursor::new(Vec::new());
+    Docx::new()
+        .add_paragraph(Paragraph::new().add_run(Run::new().add_text("Keep me")))
+        .add_paragraph(Paragraph::new().add_run(Run::new().add_text("Edit me")))
+        .build()
+        .pack(&mut buffer)
+        .map_err(|error| format!("pack the two-paragraph DOCX: {error}"))?;
+    let original = buffer.into_inner();
+
+    let store = MemoryStore::default();
+    let doc_id = new_doc_id("counts");
+    persist_original_to(&store, "alice", &doc_id, &original, "<p>Keep me</p><p>Edit me</p>")
+        .await
+        .map_err(|error| format!("persist the snapshot: {error}"))?;
+    crate::storage_core::remove_from_cache(&doc_id).await;
+
+    let (bytes, fidelity, patch) =
+        bytes_with_fidelity_from(&store, "alice", &doc_id, "Doc", "<p>Keep me</p><p>Edited</p>")
+            .await
+            .map_err(|error| format!("save: {error}"))?;
+
+    assert_eq!(fidelity, DocxFidelity::Preserved);
+    assert_eq!((patch.preserved, patch.re_emitted), (1, 1));
+    assert!(patch.warnings.is_empty());
+    let before = paragraph_fragments(&document_xml(&original));
+    let after = paragraph_fragments(&document_xml(&bytes));
+    assert_eq!(before.len(), after.len(), "paragraph list must not change");
+    assert_eq!(after[0], before[0], "the untouched paragraph keeps its bytes");
+    assert_ne!(after[1], before[1], "the edited paragraph changes");
+    Ok(())
+}
+
+/// #3263 — when the package cannot be patched safely the save must say so
+/// (`degraded` plus a typed warning) instead of claiming `preserved`.
+#[tokio::test]
+async fn an_unpatchable_package_is_reported_as_degraded_with_a_typed_warning() -> Result<(), String> {
+    let store = MemoryStore::default();
+    let doc_id = new_doc_id("drift");
+    let original = sample_docx("One paragraph");
+    persist_original_to(&store, "alice", &doc_id, &original, "<p>One paragraph</p>")
+        .await
+        .map_err(|error| format!("persist the snapshot: {error}"))?;
+    crate::storage_core::remove_from_cache(&doc_id).await;
+
+    let (bytes, fidelity, patch) =
+        bytes_with_fidelity_from(&store, "alice", &doc_id, "Doc", "<p>One</p><p>Two</p>")
+            .await
+            .map_err(|error| format!("save: {error}"))?;
+
+    assert_eq!(fidelity.as_str(), "degraded");
+    assert_eq!(patch.warning_codes(), "paragraph_count_drift");
+    assert!(is_docx(&bytes), "the fallback still produces a DOCX");
+    assert!(document_xml(&bytes).contains("One"));
+    Ok(())
+}
+
+fn paragraph_fragments(xml: &str) -> Vec<String> {
+    crate::docx_patch::scan_paragraphs(xml)
+        .iter()
+        .map(|span| xml[span.start..span.end].to_string())
+        .collect()
 }

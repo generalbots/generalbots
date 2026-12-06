@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use botlib::traits::{BoxFutureUnit, BoxFutureVecU8, DriveRepository};
 
+use crate::docx_patch::DocxPatchReport;
 use crate::state::{DbPool, DocState};
 use crate::storage_core::{
     cache_document_bytes, get_cached_document_bytes, get_user_docs_path, html_to_paragraphs,
@@ -26,6 +27,10 @@ pub enum DocxFidelity {
     /// No usable stored package, so the DOCX was rebuilt from the flattened
     /// HTML model — anything the HTML model cannot express is lost.
     Regenerated,
+    /// A stored package existed but could not be patched safely (#3263), so the
+    /// DOCX was rebuilt from the flattened HTML model. The accompanying
+    /// [`DocxPatchReport`] carries the typed warning that explains why.
+    Degraded,
 }
 
 impl DocxFidelity {
@@ -34,6 +39,7 @@ impl DocxFidelity {
         match self {
             Self::Preserved => "preserved",
             Self::Regenerated => "regenerated",
+            Self::Degraded => "degraded",
         }
     }
 }
@@ -163,15 +169,16 @@ async fn matches_last_saved_content(
 }
 
 /// #2042 — patch the edited text into the stored package when it exists,
-/// otherwise rebuild. The second value reports the fidelity achieved so callers
-/// can log it and surface it in the export response.
+/// otherwise rebuild. The fidelity reports what the bytes are and the patch
+/// report says how many paragraphs were preserved vs re-emitted (#3263), so
+/// callers can log it and surface it in the export response.
 pub async fn docx_bytes_with_fidelity(
     state: &DocState,
     user_identifier: &str,
     doc_id: &str,
     title: &str,
     content: &str,
-) -> Result<(Vec<u8>, DocxFidelity), String> {
+) -> Result<(Vec<u8>, DocxFidelity, DocxPatchReport), String> {
     let store = DriveDocxSourceStore::from_state(state);
     bytes_with_fidelity_from(&store, user_identifier, doc_id, title, content).await
 }
@@ -182,27 +189,44 @@ pub(crate) async fn bytes_with_fidelity_from(
     doc_id: &str,
     title: &str,
     content: &str,
-) -> Result<(Vec<u8>, DocxFidelity), String> {
+) -> Result<(Vec<u8>, DocxFidelity, DocxPatchReport), String> {
+    let mut report = DocxPatchReport::default();
     if let Some(original_bytes) = original_docx(store, user_identifier, doc_id).await {
         // #2044 — untouched save: the HTML is exactly what the import produced,
         // so return the source package instead of rewriting its XML.
         if matches_last_saved_content(store, user_identifier, doc_id, content).await {
-            return Ok((original_bytes, DocxFidelity::Preserved));
+            return Ok((original_bytes, DocxFidelity::Preserved, report));
         }
         let paragraphs = html_to_paragraphs(content);
-        match crate::ooxml::update_docx_text(&original_bytes, &paragraphs) {
-            Ok(patched) => return Ok((patched, DocxFidelity::Preserved)),
+        match crate::docx_patch::patch_docx(&original_bytes, &paragraphs) {
+            Ok(outcome) => {
+                report = outcome.report;
+                if let Some(patched) = outcome.bytes {
+                    return Ok((patched, DocxFidelity::Preserved, report));
+                }
+                // #3263 — the package cannot be patched without guessing at
+                // paragraph positions; say so instead of shipping the false
+                // "preserved" label the old path printed.
+                log::warn!(
+                    "docs: stored package for {doc_id} cannot be patched safely ({}); rebuilding",
+                    report.warning_codes()
+                );
+            }
             Err(error) => {
                 log::warn!(
-                    "docs: could not patch text into the stored package for {doc_id}: {error}"
+                    "docs: could not patch text into the stored package for {doc_id} ({}): {}",
+                    error.code(),
+                    error.detail()
                 );
             }
         }
     }
-    Ok((
-        convert_html_to_docx(title, content)?,
-        DocxFidelity::Regenerated,
-    ))
+    let fidelity = if report.is_refused() {
+        DocxFidelity::Degraded
+    } else {
+        DocxFidelity::Regenerated
+    };
+    Ok((convert_html_to_docx(title, content)?, fidelity, report))
 }
 
 /// #2042 — persist the package so the next save (and every save after a

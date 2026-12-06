@@ -37,6 +37,15 @@ pub enum SaveBackError {
         key: String,
         extension: String,
     },
+    /// #3263 — the DOCX package could not be patched without corrupting it
+    /// (paragraph-count drift, an unpatchable paragraph). The edit is kept in
+    /// the Docs copy and the opened file is left byte-for-byte untouched
+    /// instead of being regenerated from HTML.
+    FidelityRefused {
+        bucket: String,
+        key: String,
+        report: crate::docx_patch::DocxPatchReport,
+    },
     /// GHSA-7g4m-qrx4-c49j — the object's public links could not be revoked,
     /// so overwriting it would republish new bytes to the old audience.
     RevokeFailed {
@@ -58,6 +67,7 @@ impl SaveBackError {
             Self::Missing { .. } => "doc_save_target_missing",
             Self::Conflict { .. } => "doc_save_conflict",
             Self::NotRepresentable { .. } => "doc_save_not_representable",
+            Self::FidelityRefused { .. } => "doc_save_fidelity_refused",
             Self::RevokeFailed { .. } => "doc_save_revoke_failed",
             Self::WriteFailed { .. } => "doc_save_write_failed",
         }
@@ -69,6 +79,7 @@ impl SaveBackError {
             Self::Missing { .. } => StatusCode::GONE,
             Self::Conflict { .. } => StatusCode::CONFLICT,
             Self::NotRepresentable { .. } => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::FidelityRefused { .. } => StatusCode::UNPROCESSABLE_ENTITY,
             Self::RevokeFailed { .. } => StatusCode::CONFLICT,
             Self::WriteFailed { .. } => StatusCode::BAD_GATEWAY,
         }
@@ -82,6 +93,7 @@ impl SaveBackError {
             | Self::Missing { bucket, key }
             | Self::Conflict { bucket, key, .. }
             | Self::NotRepresentable { bucket, key, .. }
+            | Self::FidelityRefused { bucket, key, .. }
             | Self::RevokeFailed { bucket, key }
             | Self::WriteFailed { bucket, key } => (bucket, key),
         }
@@ -106,6 +118,9 @@ impl SaveBackError {
         if let Self::NotRepresentable { extension, .. } = self {
             body["extension"] = json!(extension);
         }
+        if let Self::FidelityRefused { report, .. } = self {
+            body["docx_patch"] = json!(report);
+        }
         body
     }
 
@@ -117,6 +132,9 @@ impl SaveBackError {
             Self::Missing { .. } => "The Drive file no longer exists",
             Self::Conflict { .. } => "The Drive file changed since you opened it",
             Self::NotRepresentable { .. } => "Docs can only write back .docx and .html files",
+            Self::FidelityRefused { .. } => {
+                "The file's formatting could not be preserved, so it was not written back"
+            }
             Self::RevokeFailed { .. } => "The file's public links could not be revoked",
             Self::WriteFailed { .. } => "The Drive file could not be written",
         }

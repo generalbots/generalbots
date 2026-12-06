@@ -39,6 +39,14 @@ async fn record_export(state: &DocState, format: &str, started: Instant) {
         .await;
 }
 
+/// #3263 — numeric DOCX patch counter as a header. The value is machine-made
+/// (a `usize`), so an invalid header value simply means "omit it".
+fn insert_count_header(headers: &mut axum::http::HeaderMap, name: &'static str, count: usize) {
+    if let Ok(value) = axum::http::HeaderValue::from_str(&count.to_string()) {
+        headers.insert(name, value);
+    }
+}
+
 pub async fn handle_export_pdf(
     State(state): State<Arc<DocState>>,
     user: DocUser,
@@ -132,7 +140,7 @@ pub async fn handle_export_docx(
     let user_id = user.id().to_string();
     // The richer builder below stays as the last-resort rebuild; the preserving
     // path is preferred because it keeps the original package.
-    let (docx_bytes, fidelity) = match crate::storage::docx_bytes_with_fidelity(
+    let (docx_bytes, fidelity, patch) = match crate::storage::docx_bytes_with_fidelity(
         &state,
         &user_id,
         &doc.id,
@@ -150,7 +158,11 @@ pub async fn handle_export_docx(
                         Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdocs::export", None)})),
                     )
                 })?;
-            (rebuilt, DocxFidelity::Regenerated)
+            (
+                rebuilt,
+                DocxFidelity::Regenerated,
+                crate::docx_patch::DocxPatchReport::default(),
+            )
         }
     };
 
@@ -165,6 +177,20 @@ pub async fn handle_export_docx(
         "x-gb-docx-fidelity",
         axum::http::HeaderValue::from_static(fidelity.as_str()),
     );
+    // #3263 — the export says how many paragraphs the patch preserved vs
+    // re-emitted, and names any typed refusal reason while the label is
+    // `degraded`.
+    insert_count_header(&mut headers, "x-gb-docx-paragraphs-preserved", patch.preserved);
+    insert_count_header(
+        &mut headers,
+        "x-gb-docx-paragraphs-re-emitted",
+        patch.re_emitted,
+    );
+    if patch.is_refused() {
+        if let Ok(value) = axum::http::HeaderValue::from_str(&patch.warning_codes()) {
+            headers.insert("x-gb-docx-patch-warnings", value);
+        }
+    }
     record_export(&state, "docx", started).await;
     let client_ip = addr.ip().to_string();
     crate::access_audit::record_export_access_with_ip(
