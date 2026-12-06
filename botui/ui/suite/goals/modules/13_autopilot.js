@@ -7,7 +7,7 @@
 (function (app) {
   "use strict";
 
-  const { state, t } = app;
+  const { state } = app;
 
   const POLL_MS = 8000;
   let pollTimer = null;
@@ -94,28 +94,56 @@
     stopAutopilotPolling();
     document.removeEventListener("gb-window-close", onWindowClose);
     document.removeEventListener("click", onKrClick);
+    document.removeEventListener("click", onLegendClick);
     document.removeEventListener("click", closeLegendOnOutside);
     document.removeEventListener("keydown", closeLegendOnEscape);
     window.removeEventListener("localeChanged", localeListener);
     boundHost = null;
   }
 
-  // The legend is a native <details>; close it like a popover.
-  function legendHost() {
-    return document.getElementById("goals-autopilot-legend");
+  // The legend is a real button owning a hidden panel: `aria-expanded` and
+  // `aria-controls` make it reachable and announced (#3227 UAT).
+  function legendButton() {
+    return document.getElementById("goals-autopilot-legend-btn");
+  }
+
+  function legendPanel() {
+    return document.getElementById("goals-autopilot-legend-body");
+  }
+
+  function legendOpen() {
+    const panel = legendPanel();
+    return !!(panel && !panel.hidden);
+  }
+
+  function setLegendOpen(open) {
+    const button = legendButton();
+    const panel = legendPanel();
+    if (panel) panel.hidden = !open;
+    if (button) button.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function onLegendClick(event) {
+    const trigger = event.target && event.target.closest
+      ? event.target.closest("#goals-autopilot-legend-btn")
+      : null;
+    if (!trigger) return;
+    if (event.preventDefault) event.preventDefault();
+    setLegendOpen(!legendOpen());
   }
 
   function closeLegendOnOutside(event) {
-    const details = legendHost();
-    if (!details || !details.open) return;
-    if (details.contains(event.target)) return;
-    details.open = false;
+    if (!legendOpen()) return;
+    const target = event && event.target;
+    if (target && target.closest && target.closest("#goals-autopilot-legend-btn")) return;
+    const panel = legendPanel();
+    if (panel && target && panel.contains(target)) return;
+    setLegendOpen(false);
   }
 
   function closeLegendOnEscape(event) {
     if (!event || event.key !== "Escape") return;
-    const details = legendHost();
-    if (details && details.open) details.open = false;
+    if (legendOpen()) setLegendOpen(false);
   }
 
   function onWindowClose(event) {
@@ -143,7 +171,10 @@
     }
     if (typeof app.loadGoalRuns === "function") app.loadGoalRuns();
     if (typeof app.announce === "function") {
-      app.announce(t("goals-autopilot-filter-applied", "Runs filtered by this key result."));
+      app.announce(app.autopilotText(
+        "goals-autopilot-filter-applied",
+        "Runs filtered by this key result.",
+      ));
     }
   }
 
@@ -170,6 +201,8 @@
     stopAutopilotPolling: stopAutopilotPolling,
     isAutopilotPolling: polling,
     disposeAutopilot: dispose,
+    setAutopilotLegendOpen: setLegendOpen,
+    isAutopilotLegendOpen: legendOpen,
   });
   window.__gbGoalsAutopilot = {
     dispose: dispose,
@@ -180,11 +213,13 @@
 
   document.addEventListener("gb-window-close", onWindowClose);
   document.addEventListener("click", onKrClick);
+  document.addEventListener("click", onLegendClick);
   document.addEventListener("click", closeLegendOnOutside);
   document.addEventListener("keydown", closeLegendOnEscape);
   window.addEventListener("localeChanged", localeListener);
 
   boundHost = hostWindowId();
   app.paintAutopilotLegend();
+  setLegendOpen(false);
   startAutopilotPolling();
 })(window.__gbGoals = window.__gbGoals || {});

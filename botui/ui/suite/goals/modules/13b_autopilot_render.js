@@ -6,7 +6,7 @@
 (function (app) {
   "use strict";
 
-  const { state, t, escapeHtml } = app;
+  const { state, escapeHtml } = app;
 
   // Inline, local SVG. `currentColor` keeps the mark on the identity tokens.
   const ICONS = {
@@ -43,14 +43,16 @@
 
   function badgeButton(kr) {
     const resolved = app.autopilotStateOf(kr);
-    const name = app.autopilotAccessibleName(kr) + "\u2014" +
-      t("goals-autopilot-open-runs", "Open in the Runs tab");
+    const label = stateLabel(resolved.state) || "Autopilot";
+    const accessible = app.autopilotAccessibleName(kr) || ("Autopilot: " + label);
+    const action = app.autopilotText("goals-autopilot-open-runs", "Open in the Runs tab");
+    const name = accessible + "\u2014" + action;
     return (
       '<button type="button" class="autopilot-badge" data-autopilot-state="' +
       resolved.state + '" data-kr-autopilot="' + escapeHtml(kr.id) + '"' +
       ' aria-label="' + escapeHtml(name) + '" title="' + escapeHtml(name) + '">' +
       '<span class="autopilot-badge-mark" aria-hidden="true">' + iconSvg(resolved.state) + "</span>" +
-      '<span class="autopilot-badge-text">' + escapeHtml(stateLabel(resolved.state)) + "</span>" +
+      '<span class="autopilot-badge-text">' + escapeHtml(label) + "</span>" +
       "</button>"
     );
   }
@@ -80,8 +82,8 @@
     const reason = app.autopilotReasonText(run);
     const failures = app.autopilotFailureText(run);
     const output = app.autopilotLastOutputText(run);
-    const name = t("goals-autopilot-a11y", "Autopilot: { $state }", { state: label }) +
-      " \u00b7 " + t("goals-autopilot-api-status", "API status: { $status }", { status: raw }) +
+    const name = app.autopilotText("goals-autopilot-a11y", "Autopilot: " + label, { state: label }) +
+      " \u00b7 " + app.autopilotText("goals-autopilot-api-status", "API status: " + raw, { status: raw }) +
       (reason ? " \u00b7 " + reason : "") +
       (failures ? " \u00b7 " + failures : "") +
       (output ? " \u00b7 " + output : "");
@@ -111,19 +113,22 @@
       );
     });
     const spoken = present.map((name) => stateLabel(name) + " " + counts[name]).join(", ");
-    const label = t("goals-autopilot-objective-summary", "Autopilot: { $states }", {
-      states: spoken,
-    });
+    const label = app.autopilotText(
+      "goals-autopilot-objective-summary",
+      "Autopilot: " + spoken,
+      { states: spoken },
+    );
     return (
       '<span class="autopilot-summary" data-autopilot-summary="' + escapeHtml(objectiveId) + '"' +
       ' role="img" aria-label="' + escapeHtml(label) + '" title="' + escapeHtml(label) + '">' +
       '<span class="autopilot-summary-label">' +
-      escapeHtml(t("goals-autopilot-label", "Autopilot")) + "</span>" +
+      escapeHtml(app.autopilotText("goals-autopilot-label", "Autopilot")) + "</span>" +
       chips.join("") + "</span>"
     );
   }
 
   function legendHtml() {
+    const title = app.autopilotText("goals-autopilot-legend-title", "Autopilot states");
     const items = app.AUTOPILOT_STATES.map((name) => {
       return (
         '<li class="autopilot-legend-item" data-autopilot-state="' + name + '">' +
@@ -135,20 +140,40 @@
       );
     }).join("");
     return (
+      '<h3 class="autopilot-legend-title" id="goals-autopilot-legend-heading">' +
+      escapeHtml(title) + "</h3>" +
       '<p class="autopilot-legend-hint">' +
-      escapeHtml(t("goals-autopilot-legend-hint",
+      escapeHtml(app.autopilotText("goals-autopilot-legend-hint",
         "The state comes from the goal-run API: status, reason, failures and last output.")) +
       "</p>" +
       '<ul class="autopilot-legend-list" role="list">' + items + "</ul>" +
       '<p class="autopilot-legend-foot">' +
-      escapeHtml(t("goals-autopilot-binding-note",
+      escapeHtml(app.autopilotText("goals-autopilot-binding-note",
         "A key result without a run stays manual.")) + "</p>"
     );
   }
 
   function paintLegend() {
+    const title = app.autopilotText("goals-autopilot-legend-title", "Autopilot states");
     const host = document.getElementById("goals-autopilot-legend-body");
     if (host) host.innerHTML = legendHtml();
+    const trigger = document.getElementById("goals-autopilot-legend-btn");
+    if (trigger) {
+      trigger.setAttribute("aria-label", title);
+      trigger.setAttribute("title", title);
+      if (!trigger.getAttribute("aria-expanded")) {
+        trigger.setAttribute("aria-expanded", "false");
+      }
+      // The i18n pass can write an empty attribute when a catalogue value is
+      // empty; re-assert the guaranteed name once it has run (#3227 UAT).
+      if (typeof window.setTimeout === "function") {
+        window.setTimeout(function () {
+          if (trigger.getAttribute("aria-label")) return;
+          trigger.setAttribute("aria-label", title);
+          if (!trigger.getAttribute("title")) trigger.setAttribute("title", title);
+        }, 0);
+      }
+    }
   }
 
   function findKeyResult(krId) {

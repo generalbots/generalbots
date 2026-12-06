@@ -55,10 +55,26 @@
   };
   const warned = [];
 
+  // gbT with a guaranteed non-empty answer: an empty catalogue value, a missing
+  // key or a throwing translator falls back to the English default, so a badge
+  // can never render `aria-label=""` (#3227 UAT, "UAT3218 picker goal").
+  function translate(key, fallback, params) {
+    let value = "";
+    try {
+      value = typeof t === "function" ? t(key, fallback, params) : "";
+    } catch (error) {
+      value = "";
+    }
+    const text = value == null ? "" : String(value).trim();
+    if (text && text !== key) return text;
+    return fallback == null ? "" : String(fallback);
+  }
+
   // ------------------------------------------------------------- the mapping
 
   function stateLabel(stateName) {
-    return t(STATE_KEYS[stateName] || STATE_KEYS.manual, defaultLabel(stateName));
+    return translate(STATE_KEYS[stateName] || STATE_KEYS.manual, defaultLabel(stateName)) ||
+      defaultLabel(stateName);
   }
 
   function defaultLabel(stateName) {
@@ -72,7 +88,7 @@
   }
 
   function stateHint(stateName) {
-    return t(HINT_KEYS[stateName] || HINT_KEYS.manual, defaultHint(stateName));
+    return translate(HINT_KEYS[stateName] || HINT_KEYS.manual, defaultHint(stateName));
   }
 
   function defaultHint(stateName) {
@@ -217,17 +233,29 @@
 
   // ------------------------------------------------------------- text pieces
 
+  // English defaults for the machine reasons, so a missing catalogue entry
+  // still prints a sentence instead of the raw token.
+  const REASON_DEFAULTS = {
+    paused: "Paused by the owner",
+    stopped: "Run stopped",
+    failure_limit: "Paused after repeated failures",
+    program_failed: "Paused after repeated failures",
+    run_timeout: "Paused after repeated failures",
+    objective_archived: "Paused because the objective is archived",
+    checkpoint_budget: "Paused at the checkpoint budget",
+  };
+
   function reasonText(run) {
     const raw = run && run.reason ? String(run.reason) : "";
     if (!raw) return "";
     const key = REASON_KEYS[raw];
-    if (key) return t(key, raw);
-    return t("goals-autopilot-reason-generic", "Reason: { $reason }", { reason: raw });
+    if (key) return translate(key, REASON_DEFAULTS[raw] || raw);
+    return translate("goals-autopilot-reason-generic", "Reason: " + raw, { reason: raw });
   }
 
   function programText(run) {
     const ref = run && run.program_ref ? String(run.program_ref) : "";
-    if (!ref) return t("goals-autopilot-program-none", "Metric source");
+    if (!ref) return translate("goals-autopilot-program-none", "Metric source");
     return ref.indexOf("tool:") === 0 ? ref.slice(5) : ref;
   }
 
@@ -236,9 +264,11 @@
     const max = Number(run && run.max_failures);
     if (!Number.isFinite(failures) || failures <= 0) return "";
     if (!Number.isFinite(max) || max <= 0) {
-      return t("goals-autopilot-failure-count", "Failures: { $count }", { count: failures });
+      return translate("goals-autopilot-failure-count", "Failures: " + failures, {
+        count: failures,
+      });
     }
-    return t("goals-autopilot-failure-ratio", "Failures: { $count } of { $max }", {
+    return translate("goals-autopilot-failure-ratio", "Failures: " + failures + " of " + max, {
       count: failures,
       max: max,
     });
@@ -249,7 +279,7 @@
     if (!at) return "";
     const value = typeof app.formatDate === "function" ? app.formatDate(at) : String(at);
     if (!value) return "";
-    return t("goals-autopilot-last-run", "Last run: { $when }", { when: value });
+    return translate("goals-autopilot-last-run", "Last run: " + value, { when: value });
   }
 
   // The run's last output is the "last run result" the issue asks for.
@@ -257,7 +287,7 @@
     const raw = run && run.last_output ? String(run.last_output).replace(/\s+/g, " ").trim() : "";
     if (!raw) return "";
     const clipped = raw.length > 140 ? raw.slice(0, 137) + "\u2026" : raw;
-    return t("goals-autopilot-last-output", "Last output: { $text }", { text: clipped });
+    return translate("goals-autopilot-last-output", "Last output: " + clipped, { text: clipped });
   }
 
   // Visible second line of the badge: the facts the tooltip repeats.
@@ -275,9 +305,13 @@
 
   function accessibleName(kr) {
     const resolved = stateOf(kr);
-    const parts = [
-      t("goals-autopilot-a11y", "Autopilot: { $state }", { state: stateLabel(resolved.state) }),
-    ];
+    const fallbackState = defaultLabel(resolved.state);
+    const base = translate(
+      "goals-autopilot-a11y",
+      "Autopilot: " + fallbackState,
+      { state: stateLabel(resolved.state) },
+    ) || ("Autopilot: " + fallbackState);
+    const parts = [base];
     const detail = resolved.run ? detailText(resolved.run) : "";
     if (detail) parts.push(detail);
     const reason = resolved.run ? reasonText(resolved.run) : "";
@@ -285,11 +319,11 @@
     const output = resolved.run ? lastOutputText(resolved.run) : "";
     if (output) parts.push(output);
     if (String(resolved.info.warning).indexOf("unknown_status") === 0) {
-      parts.push(t("goals-autopilot-unknown", "Unknown run status: { $status }", {
-        status: resolved.info.rawStatus || "?",
-      }));
+      parts.push(translate("goals-autopilot-unknown", "Unknown run status: " +
+        (resolved.info.rawStatus || "?"), { status: resolved.info.rawStatus || "?" }));
     }
-    return parts.filter(Boolean).join(" \u00b7 ");
+    const name = parts.filter(Boolean).join(" \u00b7 ").trim();
+    return name || ("Autopilot: " + fallbackState);
   }
 
   Object.assign(app, {
@@ -307,6 +341,7 @@
     autopilotReasonText: reasonText,
     autopilotLastOutputText: lastOutputText,
     autopilotFailureText: failureText,
+    autopilotText: translate,
     runMatchesKeyResult: runMatchesKeyResult,
   });
 })(window.__gbGoals = window.__gbGoals || {});

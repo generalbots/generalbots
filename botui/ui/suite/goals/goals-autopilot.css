@@ -141,17 +141,14 @@
     position: relative;
 }
 
-.goals-app .autopilot-popover > summary {
-    list-style: none;
-    cursor: pointer;
-}
-
-.goals-app .autopilot-popover > summary::-webkit-details-marker {
+.goals-app .autopilot-legend[hidden] {
     display: none;
 }
 
-.goals-app .autopilot-popover[open] > summary {
-    background: var(--id-accent-soft);
+.goals-app .autopilot-legend-title {
+    margin: 0 0 var(--id-space-1);
+    font-size: var(--id-text-sm);
+    font-weight: 600;
     color: var(--id-ink);
 }
 

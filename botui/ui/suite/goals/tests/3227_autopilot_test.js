@@ -3,172 +3,31 @@
 
 // #3227 — offline regression for the Goals autopilot markers.
 //
-// Loads the shipped state module in a Node vm with a DOM stub and proves the
-// contract the issue asks for:
+// Proves the contract the issue asks for:
 //   * every `goal_runs.status` the API emits maps to exactly one of the five
 //     states, and an unknown value degrades to `manual` with a warning;
 //   * a key result with no bound run is `manual` and never looks `running`;
-//   * the mark carries an accessible name and visible text (the icon is never
-//     the only carrier of meaning);
+//   * the mark carries a non-empty accessible name and visible text even when
+//     the run has no date, program or output, and even when the catalogue
+//     answers with an empty string (the production UAT bug);
+//   * the legend is a reachable button with a labelled dialog (see
+//     3227_autopilot_legend_test.js);
 //   * `dispose()` clears the polling timer.
-const fs = require("fs");
-const path = require("path");
-const vm = require("vm");
-const assert = require("assert");
+const harness = require("./3227_autopilot_harness.js");
+const runLegendTests = require("./3227_autopilot_legend_test.js");
 
-const MODULES = [
-    path.join(__dirname, "..", "modules", "01_state_utils.js"),
-    path.join(__dirname, "..", "modules", "13_autopilot_state.js"),
-    path.join(__dirname, "..", "modules", "13b_autopilot_render.js"),
-    path.join(__dirname, "..", "modules", "13_autopilot.js")
-];
-const SOURCES = MODULES.map((file) => ({
-    name: path.basename(file),
-    source: fs.readFileSync(file, "utf8")
-}));
-
-const STRINGS = {
-    "goals-autopilot-state-manual": "Manual",
-    "goals-autopilot-state-running": "Running",
-    "goals-autopilot-state-paused": "Paused",
-    "goals-autopilot-state-failed": "Failed",
-    "goals-autopilot-state-done": "Done",
-    "goals-autopilot-a11y": "Autopilot: { $state }",
-    "goals-autopilot-open-runs": "Open in the Runs tab",
-    "goals-autopilot-last-run": "Last run: { $when }",
-    "goals-autopilot-failure-ratio": "Failures: { $count } of { $max }",
-    "goals-autopilot-failure-count": "Failures: { $count }",
-    "goals-autopilot-program-none": "Metric source",
-    "goals-autopilot-reason-owner": "Paused by the owner",
-    "goals-autopilot-reason-failure": "Paused after repeated failures",
-    "goals-autopilot-reason-archived": "Paused because the objective is archived",
-    "goals-autopilot-reason-budget": "Paused at the checkpoint budget",
-    "goals-autopilot-reason-stopped": "Run stopped",
-    "goals-autopilot-reason-generic": "Reason: { $reason }",
-    "goals-autopilot-unknown": "Unknown run status: { $status }",
-    "goals-autopilot-last-output": "Last output: { $text }",
-    "goals-autopilot-api-status": "API status: { $status }",
-    "goals-autopilot-objective-summary": "Autopilot: { $states }",
-    "goals-autopilot-label": "Autopilot",
-    "goals-autopilot-legend-title": "Autopilot states",
-    "goals-autopilot-legend-hint": "The state comes from the goal-run API.",
-    "goals-autopilot-binding-note": "A key result without a run stays manual.",
-    "goals-autopilot-filter-label": "Filtered by key result: { $title }",
-    "goals-autopilot-filter-clear": "Clear filter"
-};
-
-const OBJ = "11111111-1111-4111-8111-111111111111";
-const KR_MANUAL = { id: "kr-manual", title: "Manual KR", target_value: 100 };
-const KR_RUNNING = { id: "kr-running", title: "Running KR", target_value: 40 };
-const KR_PAUSED = { id: "kr-paused", title: "Paused KR", target_value: 55 };
-const KR_FAILED = { id: "kr-failed", title: "Failed KR", target_value: 70 };
-const KR_DONE = { id: "kr-done", title: "Done KR", target_value: 90 };
-const KEY_RESULTS = [KR_MANUAL, KR_RUNNING, KR_PAUSED, KR_FAILED, KR_DONE];
-
-function run(id, status, target, extra) {
-    return Object.assign({
-        id: id,
-        status: status,
-        target_value: target,
-        failure_count: 0,
-        max_failures: 3,
-        program_ref: "tool:check_sales",
-        reason: null,
-        last_output: null,
-        last_run_at: "2026-12-05T09:00:00Z"
-    }, extra || {});
-}
-
-const RUNS = [
-    run("run-manual", "stopped", 100, { reason: "stopped" }),
-    run("run-running", "running", 40),
-    run("run-paused", "paused", 55, { reason: "failure_limit", failure_count: 3 }),
-    run("run-failed", "failed", 70, {
-        reason: "program_failed", failure_count: 1, last_output: "tool exited 1"
-    }),
-    run("run-done", "completed", 90)
-];
-
-function makeDocument() {
-    const listeners = {};
-    return {
-        readyState: "complete",
-        activeElement: null,
-        querySelector() { return null; },
-        querySelectorAll() { return []; },
-        getElementById() { return null; },
-        addEventListener(type, handler) {
-            (listeners[type] = listeners[type] || []).push(handler);
-        },
-        removeEventListener(type, handler) {
-            listeners[type] = (listeners[type] || []).filter((entry) => entry !== handler);
-        },
-        dispatch(type, detail) {
-            (listeners[type] || []).forEach((handler) => handler({ detail: detail || {} }));
-        }
-    };
-}
-
-/* One fresh module instance: the module polls on load, so each scenario owns
-   its own timer table. */
-function scenario() {
-    const doc = makeDocument();
-    const timers = { intervals: [], cleared: [], nextId: 1 };
-    const warnings = [];
-    const window = {
-        gbT: (key, fallback, params) => {
-            let text = Object.prototype.hasOwnProperty.call(STRINGS, key)
-                ? STRINGS[key]
-                : (fallback === undefined ? key : String(fallback));
-            if (params && typeof params === "object") {
-                Object.keys(params).forEach((name) => {
-                    text = text.replace(
-                        new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"),
-                        String(params[name])
-                    );
-                });
-            }
-            return text;
-        },
-        setInterval: (fn, ms) => {
-            const id = timers.nextId++;
-            timers.intervals.push({ id: id, fn: fn, ms: ms });
-            return id;
-        },
-        clearInterval: (id) => { timers.cleared.push(id); },
-        setTimeout: (fn) => { fn(); return 0; },
-        addEventListener() {},
-        removeEventListener() {},
-        location: { search: "" }
-    };
-    const sandbox = {
-        window: window,
-        document: doc,
-        fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve({ runs: [] }) }),
-        console: {
-            warn: (message) => warnings.push(String(message)),
-            debug: () => {},
-            log: () => {},
-            error: (message) => { throw new Error(String(message)); }
-        },
-        Promise: Promise,
-        JSON: JSON,
-        Date: Date,
-        Object: Object,
-        Array: Array,
-        String: String,
-        Number: Number,
-        RegExp: RegExp,
-        URLSearchParams: URLSearchParams,
-        encodeURIComponent: encodeURIComponent
-    };
-    vm.createContext(sandbox);
-    SOURCES.forEach((entry) => vm.runInContext(entry.source, sandbox, { filename: entry.name }));
-    const app = window.__gbGoals;
-    assert(app && app.autopilotState, "the module exposes autopilotState");
-    assert(window.__gbGoalsAutopilot, "the module exposes its lifecycle");
-    return { app: app, window: window, doc: doc, timers: timers, warnings: warnings };
-}
+const {
+    assert,
+    OBJ,
+    KEY_RESULTS,
+    KR_MANUAL,
+    KR_RUNNING,
+    KR_FAILED,
+    RUNS,
+    run,
+    scenario,
+    bindSparseRun,
+} = harness;
 
 function testEveryApiStatusMaps() {
     const { window } = scenario();
@@ -216,9 +75,10 @@ function testBindingIsProvable() {
     const { app, window } = scenario();
     const bound = window.__gbGoalsAutopilot.bindRuns(KEY_RESULTS, RUNS);
     assert.strictEqual(bound[KR_RUNNING.id].run.id, "run-running", "running KR binds by target");
-    assert.strictEqual(bound[KR_DONE.id].run.id, "run-done", "done KR binds by target");
-    assert.strictEqual(bound[KR_MANUAL.id].run.id, "run-manual", "stopped run binds to its KR");
-    assert.strictEqual(bound[KR_PAUSED.id].run.id, "run-paused");
+    assert.strictEqual(bound[KR_MANUAL.id].run.id, "run-manual",
+        "stopped run binds to its KR");
+    assert.strictEqual(bound["kr-done"].run.id, "run-done", "done KR binds by target");
+    assert.strictEqual(bound["kr-paused"].run.id, "run-paused");
     assert.strictEqual(bound[KR_FAILED.id].run.id, "run-failed");
 
     // Two key results sharing one target: neither may claim the run.
@@ -294,18 +154,32 @@ function testRunBadgeAndObjectiveSummary() {
         "the summary spells the counts for a screen reader");
 }
 
-function testLegendExplainsEveryState() {
-    const { app, window } = scenario();
+function testSparseRunStillHasAnAccessibleName() {
+    const { app, kr } = bindSparseRun();
+    const html = app.renderKrAutopilot(kr);
+    const name = /aria-label="([^"]*)"/.exec(html);
+    assert(name, "the badge carries an aria-label");
+    assert(name[1].trim().length > 0, "aria-label is never empty for a sparse run");
+    assert(name[1].indexOf("Autopilot: Running") !== -1, "the name spells the state");
+    assert(name[1].indexOf("Open in the Runs tab") !== -1, "the action is announced");
+    assert(html.indexOf(">Running<") !== -1, "the visible label is never empty");
+    assert(html.indexOf('data-autopilot-state="running"') !== -1,
+        "the state is still driven by the API");
+}
+
+function testEmptyCatalogueStillNamesTheBadge() {
+    // The production bug: the translator answered "" and the badge rendered
+    // aria-label="". The English defaults must survive an empty catalogue.
+    const { app, kr } = bindSparseRun({ emptyI18n: true });
+    const html = app.renderKrAutopilot(kr);
+    const name = /aria-label="([^"]*)"/.exec(html);
+    assert(name && name[1].trim().length > 0, "an empty catalogue never empties the name");
+    assert(name[1].indexOf("Autopilot: Running") !== -1, "the English fallback names the state");
+    assert(name[1].indexOf("Open in the Runs tab") !== -1, "the action keeps its fallback");
+    assert(html.indexOf(">Running<") !== -1, "the visible label keeps its fallback");
+
     const legend = app.renderAutopilotLegend();
-    window.__gbGoals.AUTOPILOT_STATES.forEach((name) => {
-        assert(legend.indexOf('data-autopilot-state="' + name + '"') !== -1,
-            name + " appears in the legend");
-    });
-    ["Manual", "Running", "Paused", "Failed", "Done"].forEach((label) => {
-        assert(legend.indexOf(">" + label + "<") !== -1, label + " is written out");
-    });
-    assert(legend.indexOf("A key result without a run stays manual.") !== -1,
-        "the legend states the manual rule");
+    assert(legend.indexOf(">Running<") !== -1, "the legend keeps its written labels");
 }
 
 function testDisposeClearsTheTimer() {
@@ -338,7 +212,9 @@ function testWindowCloseStopsPolling() {
         testBindingIsProvable();
         testKeyResultWithoutRunIsManualAndLabelled();
         testRunBadgeAndObjectiveSummary();
-        testLegendExplainsEveryState();
+        testSparseRunStillHasAnAccessibleName();
+        testEmptyCatalogueStillNamesTheBadge();
+        runLegendTests(harness);
         testDisposeClearsTheTimer();
         testWindowCloseStopsPolling();
         console.log("PASS: 3227 autopilot state machine");
