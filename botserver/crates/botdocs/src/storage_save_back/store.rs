@@ -12,6 +12,7 @@ use serde_json::{Value, json};
 
 use crate::state::{DbPool, DocState};
 use crate::storage_core::{get_user_docs_path, sanitize_owner};
+use crate::storage_docx_source::DocxRegenerate;
 use crate::storage_save_back_error::SaveBackError;
 use crate::types_core::DriveSource;
 
@@ -130,6 +131,13 @@ pub enum SaveFidelity {
     InPlace,
     /// Only the Docs copy changed.
     Html,
+    /// #3264 — the caller explicitly opted into rebuilding the opened package
+    /// from the flattened model; formatting the model cannot express is gone.
+    Regenerated,
+    /// #3264 — only the Docs copy was written and the opened file (or the
+    /// stored DOCX package) is byte-for-byte untouched. `fidelity_reason` on
+    /// the response carries the typed code.
+    ModelOnly,
 }
 
 impl SaveFidelity {
@@ -137,16 +145,24 @@ impl SaveFidelity {
         match self {
             Self::InPlace => "in_place",
             Self::Html => "html",
+            Self::Regenerated => "regenerated",
+            Self::ModelOnly => "model_only",
         }
     }
 }
 
 /// One save request, as the storage layer needs it.
+#[derive(Debug, Default)]
 pub struct SaveBackRequest<'a> {
     pub content: &'a str,
+    /// Document title, used only when the caller allows a rebuild.
+    pub title: &'a str,
     pub overwrite: bool,
     /// Source named by the caller when no binding exists yet.
     pub requested: Option<&'a DriveSource>,
+    /// #3264 — whether this caller permits rebuilding the package from the
+    /// flattened model when it cannot be patched. Defaults to `Refuse`.
+    pub regenerate: DocxRegenerate,
 }
 
 /// Tenant gate and link revocation, injected so the contract is testable

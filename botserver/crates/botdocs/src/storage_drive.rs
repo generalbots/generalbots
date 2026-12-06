@@ -2,56 +2,10 @@ use chrono::{DateTime, Utc};
 
 use crate::state::DocState;
 use crate::storage_core::{
-    count_words, get_cached_document_bytes, get_user_docs_path, remove_from_cache,
+    count_words, get_user_docs_path, remove_from_cache,
 };
+use crate::storage_docx_source::{DocxPackage, DocxRegenerate};
 use crate::types::{Document, DocumentMetadata};
-
-/// #2042 — the original package for a document, from the process cache or the
-/// Drive copy written beside the HTML. The Drive copy is what makes fidelity
-/// survive a restart: the cache dies with the process.
-pub async fn save_document_as_docx(
-    state: &DocState,
-    user_identifier: &str,
-    doc_id: &str,
-    title: &str,
-    content: &str,
-) -> Result<Vec<u8>, String> {
-    let (docx_bytes, fidelity, patch) = crate::storage_docx_source::docx_bytes_with_fidelity(
-        state,
-        user_identifier,
-        doc_id,
-        title,
-        content,
-    )
-    .await?;
-    // Persist through the same path as the import so the package and its
-    // fingerprint stay in step: a later save then knows the HTML this package
-    // represents and only patches when the text actually changed.
-    crate::storage_docx_source::persist_original_docx(
-        state,
-        user_identifier,
-        doc_id,
-        &docx_bytes,
-        content,
-    )
-    .await?;
-    if patch.is_refused() {
-        log::warn!(
-            "docs: saved {doc_id} with the {} package; patch refused ({})",
-            fidelity.as_str(),
-            patch.warning_codes()
-        );
-    } else {
-        log::info!(
-            "docs: saved {doc_id} with the {} package ({} paragraph(s) preserved, {} re-emitted)",
-            fidelity.as_str(),
-            patch.preserved,
-            patch.re_emitted
-        );
-    }
-
-    Ok(docx_bytes)
-}
 
 /// Document fields persisted beside the HTML body. The editor's title+content
 /// autosave must never erase them, so every write merges the previous
@@ -104,6 +58,10 @@ pub struct DriveSaveReport {
     pub size: u64,
     /// True when a document already existed at `path`.
     pub overwrote: bool,
+    /// #3264 — what happened to the DOCX package kept beside the document.
+    /// `None` when the document never had one. A save whose package could not
+    /// be patched reports `NotWritten` here instead of quietly rebuilding it.
+    pub docx: Option<DocxPackage>,
 }
 
 pub async fn save_document_to_drive(
@@ -125,7 +83,38 @@ pub async fn save_document_with_report(
     title: &str,
     content: &str,
 ) -> Result<DriveSaveReport, String> {
-    save_document_with_extras(state, user_identifier, doc_id, title, content, None).await
+    // #3264 — a plain save never rebuilds a package it cannot patch.
+    save_document_with_report_and_policy(
+        state,
+        user_identifier,
+        doc_id,
+        title,
+        content,
+        DocxRegenerate::Refuse,
+    )
+    .await
+}
+
+/// #3264 — same save, with the caller's explicit package policy. Only
+/// `allow_regenerate:true` on the request maps to [`DocxRegenerate::Allow`].
+pub async fn save_document_with_report_and_policy(
+    state: &DocState,
+    user_identifier: &str,
+    doc_id: &str,
+    title: &str,
+    content: &str,
+    regenerate: DocxRegenerate,
+) -> Result<DriveSaveReport, String> {
+    save_document_with_extras(
+        state,
+        user_identifier,
+        doc_id,
+        title,
+        content,
+        None,
+        regenerate,
+    )
+    .await
 }
 
 async fn save_document_with_extras(
@@ -135,6 +124,7 @@ async fn save_document_with_extras(
     title: &str,
     content: &str,
     document: Option<&Document>,
+    regenerate: DocxRegenerate,
 ) -> Result<DriveSaveReport, String> {
     if doc_id == "current" {
         return Err("Document id 'current' is reserved and cannot be persisted".to_string());
@@ -222,21 +212,16 @@ async fn save_document_with_extras(
     // package, so the next export rebuilt from HTML. The Drive copy is checked
     // too, because after a restart the process cache is empty.
     let docx_path = format!("{base_path}/{doc_id}.docx");
-    let has_source_package = get_cached_document_bytes(doc_id).await.is_some()
-        || matches!(
-            state
-                .drive
-                .object_exists(&state.bucket_name, &docx_path)
-                .await,
-            Ok(true)
-        );
-    if has_source_package {
-        if let Err(error) =
-            save_document_as_docx(state, user_identifier, doc_id, title, content).await
-        {
-            log::warn!("docs: could not refresh the DOCX for {doc_id}: {error}");
-        }
-    }
+    let docx = crate::storage_drive_package::refresh_package(
+        state,
+        user_identifier,
+        doc_id,
+        &docx_path,
+        title,
+        content,
+        regenerate,
+    )
+    .await;
 
     Ok(DriveSaveReport {
         path: doc_path,
@@ -244,6 +229,7 @@ async fn save_document_with_extras(
         previous_version,
         size: content.len() as u64,
         overwrote,
+        docx,
     })
 }
 
@@ -259,6 +245,7 @@ pub async fn save_document(
         &doc.title,
         &doc.content,
         Some(doc),
+        DocxRegenerate::Refuse,
     )
     .await
     .map(|report| report.path)

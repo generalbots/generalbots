@@ -31,6 +31,7 @@ async fn a_changed_remote_object_is_refused_and_kept() {
                 content: "<p>My edit</p>",
                 overwrite: false,
                 requested: None,
+                ..Default::default()
             },
         )
         .await;
@@ -77,6 +78,7 @@ async fn an_explicit_overwrite_replaces_the_changed_remote() {
                 content: "<p>Forced</p>",
                 overwrite: true,
                 requested: None,
+                ..Default::default()
             },
         )
         .await
@@ -112,6 +114,7 @@ async fn a_read_only_destination_is_refused() {
                 content: "<p>edit</p>",
                 overwrite: true,
                 requested: None,
+                ..Default::default()
             },
         )
         .await;
@@ -157,6 +160,7 @@ async fn a_deleted_or_renamed_target_is_refused() {
                 content: "<p>edit</p>",
                 overwrite: false,
                 requested: None,
+                ..Default::default()
             },
         )
         .await;
@@ -197,6 +201,7 @@ async fn a_paragraph_count_drift_refuses_the_write_back_and_keeps_the_source() -
                 content: "<p>First</p><p>Second</p>",
                 overwrite: false,
                 requested: None,
+                ..Default::default()
             },
         )
         .await;
@@ -254,6 +259,7 @@ async fn an_unsupported_format_is_reported_without_touching_the_source() {
                 content: "<p>edit</p>",
                 overwrite: false,
                 requested: None,
+                ..Default::default()
             },
         )
         .await;
@@ -307,6 +313,7 @@ async fn a_docx_key_with_odt_bytes_is_refused_by_magic_and_kept() {
                 content: "<p>edit</p>",
                 overwrite: true,
                 requested: None,
+                ..Default::default()
             },
         )
         .await;
@@ -351,6 +358,7 @@ async fn a_legacy_doc_key_is_refused_with_the_unsupported_format_code() {
                 content: "<p>edit</p>",
                 overwrite: false,
                 requested: None,
+                ..Default::default()
             },
         )
         .await

@@ -9,7 +9,7 @@ use super::store::{
     DOCX_CONTENT_TYPE, HTML_CONTENT_TYPE, SaveBackPolicy, SaveBackRequest, SaveBackStore,
     SaveFidelity, SourceBinding, object_version,
 };
-use crate::docx_patch::DocxPatchReport;
+use crate::docx_patch::{DocxPatchReport, DocxPatchWarning};
 use crate::storage_core::html_to_paragraphs;
 use crate::storage_save_back_error::SaveBackError;
 use crate::types_core::{DriveSource, SaveTargetInfo};
@@ -26,6 +26,88 @@ pub struct SaveBackPlan {
     pub previous_size: u64,
     /// #3263 — paragraph counts/warnings of a DOCX patch, for the response.
     pub patch: Option<DocxPatchReport>,
+    /// #3264 — `in_place`, or `regenerated` when the caller opted into a
+    /// rebuild because the package could not be patched.
+    pub fidelity: SaveFidelity,
+    /// #3264 — typed reason behind a `regenerated` fidelity.
+    pub fidelity_reason: Option<String>,
+}
+
+/// Bytes planned for one DOCX package plus how faithful they are.
+struct PlannedPackage {
+    bytes: Vec<u8>,
+    report: DocxPatchReport,
+    fidelity: SaveFidelity,
+    reason: Option<String>,
+}
+
+/// Patch the opened package, or say why it was not patched (#3264).
+///
+/// A failed patch is a refusal by default: the opened file stays byte-for-byte
+/// untouched. Only `regenerate: Allow` rebuilds from the flattened model, and
+/// that result is reported as `regenerated` with the typed reason, never as
+/// `preserved`.
+fn plan_docx_package(
+    bucket: &str,
+    key: &str,
+    original: &[u8],
+    request: &SaveBackRequest<'_>,
+) -> Result<PlannedPackage, SaveBackError> {
+    let refusal = |report: DocxPatchReport| SaveBackError::FidelityRefused {
+        bucket: bucket.to_string(),
+        key: key.to_string(),
+        report,
+    };
+    let paragraphs = html_to_paragraphs(request.content);
+    let report = match crate::docx_patch::patch_docx(original, &paragraphs) {
+        Ok(outcome) => {
+            if let Some(patched) = outcome.bytes {
+                return Ok(PlannedPackage {
+                    bytes: patched,
+                    report: outcome.report,
+                    fidelity: SaveFidelity::InPlace,
+                    reason: None,
+                });
+            }
+            // A positional guess would corrupt the file, and a rebuild would
+            // drop its formatting. Refuse, and keep the package untouched.
+            log::warn!(
+                "docs save-back: {key} cannot be patched safely ({}); the opened file is left untouched",
+                outcome.report.warning_codes()
+            );
+            outcome.report
+        }
+        Err(error) => {
+            log::warn!(
+                "docs save-back: {key} is not a usable package ({}): {}",
+                error.code(),
+                error.detail()
+            );
+            DocxPatchReport::refused(DocxPatchWarning::PackageUnreadable {
+                detail: error.code().to_string(),
+            })
+        }
+    };
+    if !request.regenerate.allows() {
+        return Err(refusal(report));
+    }
+    // Explicit opt-in: rebuild from the flattened model and say so.
+    let rebuilt = crate::storage_docx::convert_html_to_docx(request.title, request.content).map_err(
+        |error| {
+            log::warn!("docs save-back: rebuild of {key} failed: {error}");
+            SaveBackError::RegenerateFailed {
+                bucket: bucket.to_string(),
+                key: key.to_string(),
+            }
+        },
+    )?;
+    let reason = report.warning_codes();
+    Ok(PlannedPackage {
+        bytes: rebuilt,
+        report,
+        fidelity: SaveFidelity::Regenerated,
+        reason: Some(reason),
+    })
 }
 
 /// Save-back bound to one document of one caller.
@@ -158,7 +240,7 @@ impl<'a> SourceSaveBack<'a> {
             .next()
             .unwrap_or_default()
             .to_lowercase();
-        let (bytes, content_type, patch) = match extension.as_str() {
+        let (bytes, content_type, patch, fidelity, fidelity_reason) = match extension.as_str() {
             "docx" => match self.store.read(&binding.bucket, &binding.key).await {
                 Ok(original) => {
                     // #3269 — a `.docx` key is a claim, not proof: ODT/RTF/legacy
@@ -177,45 +259,22 @@ impl<'a> SourceSaveBack<'a> {
                         );
                         return Err(SaveBackError::UnsupportedFormat { refusal });
                     }
-                    // #2042/#3263 — patch the text into the package the user
-                    // opened, so styles, tables, headers and images survive the
-                    // save; only the paragraphs whose text changed are spliced.
-                    let paragraphs = html_to_paragraphs(request.content);
-                    match crate::docx_patch::patch_docx(&original, &paragraphs) {
-                        Ok(outcome) => match outcome.bytes {
-                            Some(patched) => {
-                                (patched, DOCX_CONTENT_TYPE, Some(outcome.report))
-                            }
-                            None => {
-                                // A positional guess would corrupt the file, and
-                                // a rebuild would drop its formatting. Refuse the
-                                // write-back and carry the typed warning instead.
-                                log::warn!(
-                                    "docs save-back: {} cannot be patched safely ({}); the opened file is left untouched",
-                                    binding.key,
-                                    outcome.report.warning_codes()
-                                );
-                                return Err(SaveBackError::FidelityRefused {
-                                    bucket: binding.bucket.clone(),
-                                    key: binding.key.clone(),
-                                    report: outcome.report,
-                                });
-                            }
-                        },
-                        Err(error) => {
-                            log::warn!(
-                                "docs save-back: {} is not a usable package ({}): {}",
-                                binding.key,
-                                error.code(),
-                                error.detail()
-                            );
-                            return Err(SaveBackError::NotRepresentable {
-                                bucket: binding.bucket.clone(),
-                                key: binding.key.clone(),
-                                extension,
-                            });
-                        }
-                    }
+                    // #2042/#3263/#3264 — patch the text into the package the
+                    // user opened; a patch that cannot be applied is a typed
+                    // refusal unless the caller explicitly allowed a rebuild.
+                    let planned = plan_docx_package(
+                        &binding.bucket,
+                        &binding.key,
+                        &original,
+                        request,
+                    )?;
+                    (
+                        planned.bytes,
+                        DOCX_CONTENT_TYPE,
+                        Some(planned.report),
+                        planned.fidelity,
+                        planned.reason,
+                    )
                 }
                 Err(error) => {
                     log::warn!(
@@ -229,6 +288,8 @@ impl<'a> SourceSaveBack<'a> {
             "html" | "htm" => (
                 request.content.as_bytes().to_vec(),
                 HTML_CONTENT_TYPE,
+                None,
+                SaveFidelity::InPlace,
                 None,
             ),
             _ => {
@@ -272,6 +333,8 @@ impl<'a> SourceSaveBack<'a> {
             previous_version: current_version,
             previous_size: current.size,
             patch,
+            fidelity,
+            fidelity_reason,
         }))
     }
 
@@ -348,6 +411,14 @@ impl<'a> SourceSaveBack<'a> {
             log::warn!("docs save-back: could not advance the binding for {key}: {error}");
         }
 
+        // #3264 — never let a rebuild read as a faithful in-place patch.
+        let message = if plan.fidelity == SaveFidelity::Regenerated {
+            format!(
+                "Saved to {key} (rebuilt from the text model; formatting the model cannot express was not preserved)"
+            )
+        } else {
+            format!("Saved to {key}")
+        };
         Ok(SaveBackOutcome {
             target: SaveTargetInfo {
                 bucket: advanced.bucket,
@@ -359,9 +430,10 @@ impl<'a> SourceSaveBack<'a> {
             new_size,
             previous_version: current_version,
             new_version,
-            fidelity: SaveFidelity::InPlace,
+            fidelity: plan.fidelity,
+            fidelity_reason: plan.fidelity_reason.clone(),
             docx_patch: plan.patch.clone(),
-            message: format!("Saved to {key}"),
+            message,
         })
     }
 }

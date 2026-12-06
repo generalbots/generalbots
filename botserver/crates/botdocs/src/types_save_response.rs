@@ -38,9 +38,19 @@ pub struct DocsSaveResponse {
     pub previous_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_version: Option<String>,
-    /// `in_place` (the opened file patched) or `html` (Docs copy only).
+    /// `in_place` (the opened file patched), `html` (Docs copy only),
+    /// `regenerated` (the caller opted into a rebuild) or `model_only` (the
+    /// opened file / stored package was left untouched, #3264).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fidelity: Option<String>,
+    /// #3264 — typed machine code behind `regenerated`/`model_only`, e.g.
+    /// `doc_save_fidelity_refused` or `docx_patch_refused`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fidelity_reason: Option<String>,
+    /// #3264 — the object left byte-for-byte untouched when `fidelity` is
+    /// `model_only`: the opened Drive file, or the DOCX package beside it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub untouched_source: Option<SaveTargetInfo>,
     /// #3263 — how many DOCX paragraphs the patch preserved vs re-emitted,
     /// plus any typed warning that stopped it. Absent for non-DOCX saves.
     #[serde(default, skip_serializing_if = "Option::is_none")]

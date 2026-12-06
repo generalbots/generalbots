@@ -92,6 +92,9 @@ pub enum DocxPatchWarning {
     /// The paragraph changed, but it has no `w:t` run this patch can write
     /// into without destroying something else.
     UnpatchableParagraph { paragraph: usize },
+    /// #3264 — the stored package cannot be read at all, so no paragraph was
+    /// patched. `detail` is the [`DocxPatchError`] code.
+    PackageUnreadable { detail: String },
 }
 
 impl DocxPatchWarning {
@@ -99,6 +102,7 @@ impl DocxPatchWarning {
         match self {
             Self::ParagraphCountDrift { .. } => "paragraph_count_drift",
             Self::UnpatchableParagraph { .. } => "unpatchable_paragraph",
+            Self::PackageUnreadable { .. } => "package_unreadable",
         }
     }
 }

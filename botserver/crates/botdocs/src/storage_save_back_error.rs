@@ -52,6 +52,12 @@ pub enum SaveBackError {
         bucket: String,
         key: String,
     },
+    /// #3264 — the caller explicitly allowed a rebuild (`allow_regenerate`),
+    /// but rebuilding the package from the flattened model failed.
+    RegenerateFailed {
+        bucket: String,
+        key: String,
+    },
     /// #3269 — the object is not the format its key claims (ODT/RTF/legacy
     /// `.doc` under a `.docx` name, or a legacy key): the DOCX patcher must not
     /// touch it, so the write is refused and the file stays byte-for-byte
@@ -77,6 +83,7 @@ impl SaveBackError {
             Self::FidelityRefused { .. } => "doc_save_fidelity_refused",
             Self::UnsupportedFormat { refusal } => refusal.code(),
             Self::RevokeFailed { .. } => "doc_save_revoke_failed",
+            Self::RegenerateFailed { .. } => "doc_save_regenerate_failed",
             Self::WriteFailed { .. } => "doc_save_write_failed",
         }
     }
@@ -90,6 +97,7 @@ impl SaveBackError {
             Self::FidelityRefused { .. } => StatusCode::UNPROCESSABLE_ENTITY,
             Self::UnsupportedFormat { refusal } => refusal.status(),
             Self::RevokeFailed { .. } => StatusCode::CONFLICT,
+            Self::RegenerateFailed { .. } => StatusCode::BAD_GATEWAY,
             Self::WriteFailed { .. } => StatusCode::BAD_GATEWAY,
         }
     }
@@ -104,6 +112,7 @@ impl SaveBackError {
             | Self::NotRepresentable { bucket, key, .. }
             | Self::FidelityRefused { bucket, key, .. }
             | Self::RevokeFailed { bucket, key }
+            | Self::RegenerateFailed { bucket, key }
             | Self::WriteFailed { bucket, key } => (bucket, key),
             Self::UnsupportedFormat { refusal } => (refusal.bucket.as_str(), refusal.key.as_str()),
         }
@@ -153,6 +162,7 @@ impl SaveBackError {
                 "The file is not a DOCX package, so it was not written back"
             }
             Self::RevokeFailed { .. } => "The file's public links could not be revoked",
+            Self::RegenerateFailed { .. } => "The document could not be rebuilt from the text",
             Self::WriteFailed { .. } => "The Drive file could not be written",
         }
     }

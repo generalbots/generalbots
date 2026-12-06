@@ -4,7 +4,7 @@ use crate::handlers_api::admission::admit;
 use crate::state::DocState;
 use crate::storage::load_document_from_drive;
 use crate::storage_core::strip_html;
-use crate::storage_docx_source::DocxFidelity;
+use crate::storage_docx_source::{DocxFidelity, DocxRegenerate, DocxSourceError};
 use crate::types::ExportQuery;
 use crate::utils::html_to_markdown;
 use crate::utils_ooxml::html_to_odt_zip;
@@ -25,6 +25,11 @@ use std::time::Instant;
 mod export_docx;
 use export_docx::html_to_docx_full;
 
+// #3264 — the fidelity headers live in their own module so the "a rebuild is
+// never `preserved`" contract is testable without a running server.
+#[path = "export_fidelity.rs"]
+mod export_fidelity;
+
 // #2452 — the role gate lives beside the handlers but in its own file so the
 // handler module stays below the 450-line limit. It reuses the `decide()` ACL
 // and the `resource_permissions` role source of the AST read.
@@ -37,14 +42,6 @@ async fn record_export(state: &DocState, format: &str, started: Instant) {
     let duration_ms = started.elapsed().as_secs_f64() * 1000.0;
     botcore::shared::analytics::track_office_export(&state.metrics_collector, format, duration_ms)
         .await;
-}
-
-/// #3263 — numeric DOCX patch counter as a header. The value is machine-made
-/// (a `usize`), so an invalid header value simply means "omit it".
-fn insert_count_header(headers: &mut axum::http::HeaderMap, name: &'static str, count: usize) {
-    if let Ok(value) = axum::http::HeaderValue::from_str(&count.to_string()) {
-        headers.insert(name, value);
-    }
 }
 
 pub async fn handle_export_pdf(
@@ -138,59 +135,46 @@ pub async fn handle_export_docx(
     // #2042 — export honours the preserved package, like save does. Rebuilding
     // from HTML drops styles, headers/footers, tables and images.
     let user_id = user.id().to_string();
-    // The richer builder below stays as the last-resort rebuild; the preserving
-    // path is preferred because it keeps the original package.
-    let (docx_bytes, fidelity, patch) = match crate::storage::docx_bytes_with_fidelity(
+    // #3264 — the export only reads, so it asks the source layer for a refused
+    // patch (never a rebuild). A package that cannot be patched is delivered
+    // from the text model but labelled `degraded` with the typed reason; it is
+    // never labelled `preserved`.
+    let (docx_bytes, fidelity, patch, reason) = match crate::storage::docx_bytes_with_fidelity(
         &state,
         &user_id,
         &doc.id,
         &doc.title,
         &doc.content,
+        DocxRegenerate::Refuse,
     )
     .await
     {
-        Ok(result) => result,
-        Err(error) => {
-            log::warn!("docs export: preserving path failed: {error}");
+        Ok(saved) => (saved.bytes, saved.fidelity, saved.patch, None),
+        Err(error @ DocxSourceError::Refused(_)) => {
+            log::warn!(
+                "docs export: stored package was not patched ({}); exporting a rebuild",
+                error
+            );
             let rebuilt = html_to_docx_full(&doc.title, &doc.content).map_err(|e| {
-                    (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdocs::export", None)})),
-                    )
-                })?;
-            (
-                rebuilt,
-                DocxFidelity::Regenerated,
-                crate::docx_patch::DocxPatchReport::default(),
-            )
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdocs::export", None)})),
+                )
+            })?;
+            (rebuilt, DocxFidelity::Degraded, error.report(), Some(error.code().to_string()))
+        }
+        Err(error) => {
+            log::warn!("docs export: could not build a package: {error}");
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&error, "botdocs::export", None)})),
+            ));
         }
     };
 
-    let mut headers = axum::http::HeaderMap::new();
-    headers.insert(
-        axum::http::header::CONTENT_TYPE,
-        axum::http::HeaderValue::from_static(
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        ),
-    );
-    headers.insert(
-        "x-gb-docx-fidelity",
-        axum::http::HeaderValue::from_static(fidelity.as_str()),
-    );
-    // #3263 — the export says how many paragraphs the patch preserved vs
-    // re-emitted, and names any typed refusal reason while the label is
-    // `degraded`.
-    insert_count_header(&mut headers, "x-gb-docx-paragraphs-preserved", patch.preserved);
-    insert_count_header(
-        &mut headers,
-        "x-gb-docx-paragraphs-re-emitted",
-        patch.re_emitted,
-    );
-    if patch.is_refused() {
-        if let Ok(value) = axum::http::HeaderValue::from_str(&patch.warning_codes()) {
-            headers.insert("x-gb-docx-patch-warnings", value);
-        }
-    }
+    // #3263/#3264 — the label, the paragraph counts and any typed refusal
+    // reason all come from the same pure builder the tests drive.
+    let headers = export_fidelity::docx_headers(fidelity, &patch, reason.as_deref());
     record_export(&state, "docx", started).await;
     let client_ip = addr.ip().to_string();
     crate::access_audit::record_export_access_with_ip(

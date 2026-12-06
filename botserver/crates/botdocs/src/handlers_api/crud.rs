@@ -4,6 +4,7 @@ use crate::state::DocState;
 use crate::storage::{
     create_document_with, create_new_document, delete_document_from_drive,
     load_document_from_drive, save_document_to_drive, save_with_write_back,
+    DocxRegenerate, SaveBackRequest,
 };
 use crate::types::{CreateDocumentRequest, DocsSaveRequest, DocsSaveResponse, Document};
 use axum::{
@@ -130,10 +131,13 @@ pub async fn handle_docs_save(
         &state,
         &namespace,
         &doc_id,
-        &title,
-        &content,
-        req.drive_source.as_ref(),
-        req.overwrite,
+        &SaveBackRequest {
+            content: &content,
+            title: &title,
+            overwrite: req.overwrite,
+            requested: req.drive_source.as_ref(),
+            regenerate: DocxRegenerate::from(req.allow_regenerate),
+        },
     )
     .await?;
     state.project_to_kb(&namespace, &doc_id, &title, &content);
@@ -299,10 +303,13 @@ pub async fn handle_save_document(
         &state,
         &namespace,
         &doc_id,
-        &title,
-        &content,
-        req.drive_source.as_ref(),
-        req.overwrite,
+        &SaveBackRequest {
+            content: &content,
+            title: &title,
+            overwrite: req.overwrite,
+            requested: req.drive_source.as_ref(),
+            regenerate: DocxRegenerate::from(req.allow_regenerate),
+        },
     )
     .await?;
     state.project_to_kb(&namespace, &doc_id, &title, &content);

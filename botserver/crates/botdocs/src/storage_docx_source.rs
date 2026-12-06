@@ -3,46 +3,30 @@
 //! Import keeps the uploaded package next to the document JSON; a save patches
 //! the edited text into it and an untouched save returns it byte for byte.
 //! Split from `storage_drive` so that file stays under the size limit.
+//!
+//! #3264 — a patch that cannot be applied (paragraph-count drift, an
+//! unpatchable paragraph, an unreadable package) is a typed refusal by default:
+//! no bytes are produced and the stored package is left byte-for-byte as it
+//! was. Only an explicit [`DocxRegenerate::Allow`] rebuilds from the flattened
+//! HTML model, and that result is `degraded`, never `preserved`.
 
 use std::sync::Arc;
 
 use botlib::traits::{BoxFutureUnit, BoxFutureVecU8, DriveRepository};
 
-use crate::docx_patch::DocxPatchReport;
+use crate::docx_patch::{DocxPatchReport, DocxPatchWarning};
 use crate::state::{DbPool, DocState};
 use crate::storage_core::{
     cache_document_bytes, get_cached_document_bytes, get_user_docs_path, html_to_paragraphs,
 };
 use crate::storage_docx::convert_html_to_docx;
 
+pub use crate::docx_source_types::{
+    DocxBytes, DocxFidelity, DocxPackage, DocxRegenerate, DocxSourceError,
+};
+
 const DOCX_CONTENT_TYPE: &str =
     "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-
-/// How faithfully the bytes handed back to the caller represent the document.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DocxFidelity {
-    /// The stored package was patched, so styles, numbering, headers/footers,
-    /// tables and images came through untouched.
-    Preserved,
-    /// No usable stored package, so the DOCX was rebuilt from the flattened
-    /// HTML model — anything the HTML model cannot express is lost.
-    Regenerated,
-    /// A stored package existed but could not be patched safely (#3263), so the
-    /// DOCX was rebuilt from the flattened HTML model. The accompanying
-    /// [`DocxPatchReport`] carries the typed warning that explains why.
-    Degraded,
-}
-
-impl DocxFidelity {
-    /// Value used in logs and in the `x-gb-docx-fidelity` export header.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Preserved => "preserved",
-            Self::Regenerated => "regenerated",
-            Self::Degraded => "degraded",
-        }
-    }
-}
 
 /// The object-store surface the source snapshot needs, narrowed from
 /// [`DriveRepository`] so the persistence path can be exercised without a live
@@ -172,15 +156,21 @@ async fn matches_last_saved_content(
 /// otherwise rebuild. The fidelity reports what the bytes are and the patch
 /// report says how many paragraphs were preserved vs re-emitted (#3263), so
 /// callers can log it and surface it in the export response.
+///
+/// #3264 — when a stored package exists but cannot be patched this returns a
+/// typed [`DocxSourceError`] and no bytes; the package stays byte-for-byte
+/// untouched. [`DocxRegenerate::Allow`] is reserved for an explicit "save a
+/// rebuilt copy" action and labels the result `degraded`, never `preserved`.
 pub async fn docx_bytes_with_fidelity(
     state: &DocState,
     user_identifier: &str,
     doc_id: &str,
     title: &str,
     content: &str,
-) -> Result<(Vec<u8>, DocxFidelity, DocxPatchReport), String> {
+    regenerate: DocxRegenerate,
+) -> Result<DocxBytes, DocxSourceError> {
     let store = DriveDocxSourceStore::from_state(state);
-    bytes_with_fidelity_from(&store, user_identifier, doc_id, title, content).await
+    bytes_with_fidelity_from(&store, user_identifier, doc_id, title, content, regenerate).await
 }
 
 pub(crate) async fn bytes_with_fidelity_from(
@@ -189,44 +179,74 @@ pub(crate) async fn bytes_with_fidelity_from(
     doc_id: &str,
     title: &str,
     content: &str,
-) -> Result<(Vec<u8>, DocxFidelity, DocxPatchReport), String> {
+    regenerate: DocxRegenerate,
+) -> Result<DocxBytes, DocxSourceError> {
     let mut report = DocxPatchReport::default();
+    let mut stored_package = false;
     if let Some(original_bytes) = original_docx(store, user_identifier, doc_id).await {
+        stored_package = true;
         // #2044 — untouched save: the HTML is exactly what the import produced,
         // so return the source package instead of rewriting its XML.
         if matches_last_saved_content(store, user_identifier, doc_id, content).await {
-            return Ok((original_bytes, DocxFidelity::Preserved, report));
+            return Ok(DocxBytes {
+                bytes: original_bytes,
+                fidelity: DocxFidelity::Preserved,
+                patch: report,
+            });
         }
         let paragraphs = html_to_paragraphs(content);
-        match crate::docx_patch::patch_docx(&original_bytes, &paragraphs) {
+        let refusal = match crate::docx_patch::patch_docx(&original_bytes, &paragraphs) {
             Ok(outcome) => {
                 report = outcome.report;
                 if let Some(patched) = outcome.bytes {
-                    return Ok((patched, DocxFidelity::Preserved, report));
+                    return Ok(DocxBytes {
+                        bytes: patched,
+                        fidelity: DocxFidelity::Preserved,
+                        patch: report,
+                    });
                 }
                 // #3263 — the package cannot be patched without guessing at
-                // paragraph positions; say so instead of shipping the false
-                // "preserved" label the old path printed.
+                // paragraph positions. #3264 — that is a refusal, not a
+                // licence to rebuild: the package is left untouched.
                 log::warn!(
-                    "docs: stored package for {doc_id} cannot be patched safely ({}); rebuilding",
+                    "docs: stored package for {doc_id} cannot be patched safely ({}); leaving it untouched",
                     report.warning_codes()
                 );
+                DocxSourceError::Refused(report.clone())
             }
             Err(error) => {
                 log::warn!(
-                    "docs: could not patch text into the stored package for {doc_id} ({}): {}",
+                    "docs: could not read the stored package for {doc_id} ({}): {}",
                     error.code(),
                     error.detail()
                 );
+                report = DocxPatchReport::refused(DocxPatchWarning::PackageUnreadable {
+                    detail: error.code().to_string(),
+                });
+                DocxSourceError::Refused(report.clone())
             }
+        };
+        // #3264 — the ONLY way to reach the rebuild below with a stored
+        // package is an explicit caller opt-in; the fidelity then says
+        // `degraded` and the report carries the reason.
+        if !regenerate.allows() {
+            return Err(refusal);
         }
+        log::warn!(
+            "docs: rebuilding {doc_id} from the text model on the caller's explicit request"
+        );
     }
-    let fidelity = if report.is_refused() {
+    let bytes = convert_html_to_docx(title, content).map_err(DocxSourceError::Rebuild)?;
+    let fidelity = if stored_package {
         DocxFidelity::Degraded
     } else {
         DocxFidelity::Regenerated
     };
-    Ok((convert_html_to_docx(title, content)?, fidelity, report))
+    Ok(DocxBytes {
+        bytes,
+        fidelity,
+        patch: report,
+    })
 }
 
 /// #2042 — persist the package so the next save (and every save after a
@@ -274,5 +294,11 @@ pub(crate) async fn persist_original_to(
 }
 
 #[cfg(test)]
+#[path = "storage_docx_test_support.rs"]
+mod test_support;
+#[cfg(test)]
 #[path = "storage_docx_source_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "storage_docx_refusal_tests.rs"]
+mod refusal_tests;

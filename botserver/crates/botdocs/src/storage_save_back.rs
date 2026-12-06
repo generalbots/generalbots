@@ -19,6 +19,14 @@
 //! Only `.docx` (text patched into the original package, #2042) and `.html`
 //! can carry an in-place edit today; every other format keeps the Docs copy and
 //! says so in the response instead of pretending the source was updated.
+//!
+//! #3264 — a `.docx` whose patch cannot be applied is refused with
+//! `doc_save_fidelity_refused` and the opened file stays byte-for-byte
+//! untouched; the Docs copy still holds the edit and the response says
+//! `fidelity:"model_only"` plus the typed reason. Rebuilding the package from
+//! the flattened text model happens only when the caller sends
+//! `allow_regenerate:true`, is reported as `regenerated`, and is never labelled
+//! `preserved`.
 
 mod payload;
 mod store;
@@ -40,6 +48,9 @@ mod test_support;
 #[cfg(test)]
 #[path = "storage_save_back_refusal_tests.rs"]
 mod refusal_tests;
+#[cfg(test)]
+#[path = "storage_save_back_regenerate_tests.rs"]
+mod regenerate_tests;
 #[cfg(test)]
 #[path = "storage_save_back_tests.rs"]
 mod tests;

@@ -3,6 +3,8 @@
 
 use super::test_support::*;
 use super::*;
+use super::payload::{apply_package_refusal, keeps_docs_copy};
+use crate::storage_docx_source::DocxPackage;
 use crate::storage_drive::DriveSaveReport;
 use crate::storage_save_back_error::SaveBackError;
 use crate::types_core::{DocsSaveResponse, DriveSource, SaveTargetInfo};
@@ -26,6 +28,7 @@ async fn in_place_save_updates_the_same_key_and_not_a_copy() {
         content: "<p>Edited text</p>",
         overwrite: false,
         requested: None,
+        ..Default::default()
     };
     let plan = save_back
         .plan(&policy, &request)
@@ -77,6 +80,7 @@ async fn public_links_are_revoked_before_the_write() {
                 content: "<p>New text</p>",
                 overwrite: false,
                 requested: None,
+                ..Default::default()
             },
         )
         .await
@@ -144,6 +148,7 @@ fn the_save_response_names_the_target_sizes_and_versions() {
         previous_version: "\"aaa\"".to_string(),
         new_version: "\"bbb\"".to_string(),
         fidelity: SaveFidelity::InPlace,
+        fidelity_reason: None,
         docx_patch: None,
         message: format!("Saved to {SOURCE}"),
     };
@@ -205,6 +210,7 @@ async fn a_paragraph_edit_reports_preserved_and_re_emitted_counts() -> Result<()
                 content: "<p>Keep me</p><p>Edited</p>",
                 overwrite: false,
                 requested: None,
+                ..Default::default()
             },
         )
         .await
@@ -237,6 +243,7 @@ fn a_fidelity_refusal_names_the_drift_in_the_response() {
         previous_version: 1,
         size: 42,
         overwrote: true,
+        docx: None,
     };
     let error = SaveBackError::FidelityRefused {
         bucket: BOT.to_string(),
@@ -261,8 +268,87 @@ fn a_fidelity_refusal_names_the_drift_in_the_response() {
         response.target.as_ref().map(|target| target.in_place),
         Some(false)
     );
+    // #3264 — the Docs copy was saved; the response must never say in_place.
+    assert_eq!(response.fidelity.as_deref(), Some("model_only"));
+    assert_eq!(
+        response.fidelity_reason.as_deref(),
+        Some("doc_save_fidelity_refused")
+    );
+    let untouched = response.untouched_source.as_ref().expect("names the source");
+    assert_eq!(untouched.path, SOURCE);
+    assert!(!untouched.in_place);
     let message = response.message.as_deref().unwrap_or_default();
     assert!(message.contains("left untouched"), "says what happened: {message}");
+}
+
+/// #3264 — a Docs-copy save whose stored package could not be refreshed says
+/// `model_only` with the typed reason and names the package left untouched,
+/// instead of reporting the Docs copy as the only thing that changed silently.
+#[test]
+fn a_refused_package_refresh_is_reported_as_model_only_with_its_source() {
+    let package_key = format!("users/alice/docs/{DOC}.docx");
+    let report = DriveSaveReport {
+        path: format!("users/alice/docs/{DOC}.html"),
+        version: 2,
+        previous_version: 1,
+        size: 42,
+        overwrote: true,
+        docx: Some(DocxPackage::NotWritten {
+            key: package_key.clone(),
+            code: "docx_patch_refused".to_string(),
+            report: crate::docx_patch::DocxPatchReport::refused(
+                crate::docx_patch::DocxPatchWarning::ParagraphCountDrift {
+                    source: 3,
+                    model: 2,
+                },
+            ),
+        }),
+    };
+    let mut response = DocsSaveResponse {
+        id: DOC.to_string(),
+        success: true,
+        ..DocsSaveResponse::default()
+    };
+    describe_namespace_target(&mut response, BOT, &report);
+    apply_package_refusal(&mut response, BOT, &report);
+
+    assert_eq!(response.fidelity.as_deref(), Some("model_only"));
+    assert_eq!(response.fidelity_reason.as_deref(), Some("docx_patch_refused"));
+    assert_eq!(
+        response.docx_patch.as_ref().map(|patch| patch.warning_codes()),
+        Some("paragraph_count_drift".to_string())
+    );
+    assert_eq!(
+        response.untouched_source.as_ref().map(|target| target.path.as_str()),
+        Some(package_key.as_str())
+    );
+    let message = response.message.as_deref().unwrap_or_default();
+    assert!(message.contains(&package_key), "names the untouched package: {message}");
+}
+
+/// A package that was refreshed keeps the plain "Docs copy only" label; only a
+/// refusal may downgrade the fidelity.
+#[test]
+fn a_refreshed_package_keeps_the_html_fidelity() {
+    let report = DriveSaveReport {
+        path: format!("users/alice/docs/{DOC}.html"),
+        version: 2,
+        previous_version: 1,
+        size: 42,
+        overwrote: true,
+        docx: Some(DocxPackage::Preserved(
+            crate::docx_patch::DocxPatchReport::default(),
+        )),
+    };
+    let mut response = DocsSaveResponse {
+        id: DOC.to_string(),
+        success: true,
+        ..DocsSaveResponse::default()
+    };
+    describe_namespace_target(&mut response, BOT, &report);
+    apply_package_refusal(&mut response, BOT, &report);
+    assert_eq!(response.fidelity.as_deref(), Some("html"));
+    assert!(response.untouched_source.is_none());
 }
 
 #[test]
@@ -273,6 +359,7 @@ fn a_copy_is_never_reported_as_the_opened_file() {
         previous_version: 1,
         size: 42,
         overwrote: true,
+        docx: None,
     };
 
     // No binding: a `drive-…` document whose source is unknown.
@@ -315,4 +402,46 @@ fn a_copy_is_never_reported_as_the_opened_file() {
     let message = unwritten.message.as_deref().unwrap_or_default();
     assert!(message.contains("notes.odt"), "names the untouched file: {message}");
     assert!(message.contains("left untouched"), "says what happened: {message}");
+}
+
+/// #3264 — a package that cannot be patched must not abort the save: the Docs
+/// copy is written and the response says `model_only`. Only a refusal that
+/// concerns the destination itself aborts, so nothing is mutated.
+#[test]
+fn an_unpatchable_package_still_keeps_the_docs_copy() {
+    let fidelity = SaveBackError::FidelityRefused {
+        bucket: BOT.to_string(),
+        key: SOURCE.to_string(),
+        report: crate::docx_patch::DocxPatchReport::refused(
+            crate::docx_patch::DocxPatchWarning::ParagraphCountDrift {
+                source: 3,
+                model: 2,
+            },
+        ),
+    };
+    assert!(keeps_docs_copy(&fidelity));
+    assert!(keeps_docs_copy(&SaveBackError::NotRepresentable {
+        bucket: BOT.to_string(),
+        key: "users/alice/.gbdrive/notes.odt".to_string(),
+        extension: "odt".to_string(),
+    }));
+    assert!(keeps_docs_copy(&SaveBackError::RegenerateFailed {
+        bucket: BOT.to_string(),
+        key: SOURCE.to_string(),
+    }));
+
+    assert!(!keeps_docs_copy(&SaveBackError::Conflict {
+        bucket: BOT.to_string(),
+        key: SOURCE.to_string(),
+        expected: "\"a\"".to_string(),
+        current: "\"b\"".to_string(),
+    }));
+    assert!(!keeps_docs_copy(&SaveBackError::Missing {
+        bucket: BOT.to_string(),
+        key: SOURCE.to_string(),
+    }));
+    assert!(!keeps_docs_copy(&SaveBackError::ReadOnly {
+        bucket: BOT.to_string(),
+        key: SOURCE.to_string(),
+    }));
 }

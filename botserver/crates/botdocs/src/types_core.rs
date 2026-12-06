@@ -367,6 +367,14 @@ pub struct DocsSaveRequest {
     /// carrying both versions, so the newer remote bytes are never lost.
     #[serde(default)]
     pub overwrite: bool,
+    /// #3264 — explicit opt-in to rebuild the DOCX package from the flattened
+    /// text model when it cannot be patched. Default `false`: the save keeps the
+    /// opened file and stores the edit in the Docs copy only, saying
+    /// `fidelity:"model_only"` plus the typed reason. `true` writes a fresh
+    /// package and says `fidelity:"regenerated"` — formatting the model cannot
+    /// express is lost, and the response says so.
+    #[serde(default)]
+    pub allow_regenerate: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

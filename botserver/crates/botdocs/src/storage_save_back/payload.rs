@@ -10,9 +10,10 @@ use super::store::{
 use super::write::SourceSaveBack;
 use crate::docx_patch::DocxPatchReport;
 use crate::state::DocState;
-use crate::storage_drive::{DriveSaveReport, save_document_with_report};
+use crate::storage_docx_source::DocxPackage;
+use crate::storage_drive::{DriveSaveReport, save_document_with_report_and_policy};
 use crate::storage_save_back_error::SaveBackError;
-use crate::types_core::{DocsSaveResponse, DriveSource, SaveTargetInfo};
+use crate::types_core::{DocsSaveResponse, SaveTargetInfo};
 
 /// Result of a completed in-place write.
 #[derive(Debug, Clone)]
@@ -24,6 +25,8 @@ pub struct SaveBackOutcome {
     pub previous_version: String,
     pub new_version: String,
     pub fidelity: SaveFidelity,
+    /// #3264 — typed reason behind a `regenerated` fidelity.
+    pub fidelity_reason: Option<String>,
     /// #3263 — paragraph counts of a DOCX patch (absent for other formats).
     pub docx_patch: Option<DocxPatchReport>,
     pub message: String,
@@ -39,6 +42,7 @@ impl SaveBackOutcome {
         response.previous_version = Some(self.previous_version.clone());
         response.new_version = Some(self.new_version.clone());
         response.fidelity = Some(self.fidelity.as_str().to_string());
+        response.fidelity_reason = self.fidelity_reason.clone();
         response.docx_patch = self.docx_patch.clone();
         response.message = Some(self.message.clone());
     }
@@ -64,6 +68,55 @@ pub fn describe_namespace_target(
     response.message = Some(format!("Saved to {}", report.path));
 }
 
+/// #3264 — the Docs copy was saved but the DOCX package beside it could not be
+/// refreshed. Say `model_only` with the typed reason and name the untouched
+/// package, so a later export can never look like it preserved the formatting.
+pub(crate) fn apply_package_refusal(
+    response: &mut DocsSaveResponse,
+    bucket: &str,
+    report: &DriveSaveReport,
+) {
+    let Some(DocxPackage::NotWritten {
+        key,
+        code,
+        report: patch,
+    }) = report.docx.as_ref()
+    else {
+        return;
+    };
+    // A write-back refusal already named the opened Drive file and its reason;
+    // keep that (the more specific one) and only add what is missing.
+    if response.fidelity.as_deref() != Some(SaveFidelity::ModelOnly.as_str()) {
+        response.fidelity = Some(SaveFidelity::ModelOnly.as_str().to_string());
+        response.fidelity_reason = Some(code.clone());
+        response.docx_patch = Some(patch.clone());
+        response.untouched_source = Some(SaveTargetInfo {
+            bucket: bucket.to_string(),
+            path: key.clone(),
+            in_place: false,
+        });
+    }
+    let base = response.message.clone().unwrap_or_default();
+    response.message = Some(format!(
+        "{base} (the stored DOCX package {key} was left untouched: {code})"
+    ));
+}
+
+/// #3264 — which plan refusals still let the Docs copy be written.
+///
+/// A package Docs cannot patch, a format it cannot write back, or a rebuild the
+/// caller asked for that failed all keep the edit in the Docs copy and report
+/// `model_only`; an authorization, conflict or missing-target refusal aborts the
+/// whole save so neither store is mutated.
+pub(crate) fn keeps_docs_copy(error: &SaveBackError) -> bool {
+    matches!(
+        error,
+        SaveBackError::NotRepresentable { .. }
+            | SaveBackError::FidelityRefused { .. }
+            | SaveBackError::RegenerateFailed { .. }
+    )
+}
+
 /// Fill the payload for a save whose opened file was deliberately not written.
 pub fn describe_unwritten_source(
     response: &mut DocsSaveResponse,
@@ -77,6 +130,16 @@ pub fn describe_unwritten_source(
         path: report.path.clone(),
         in_place: false,
     });
+    // #3264 — the Docs copy holds the edit; the opened file is untouched and
+    // the response says both with the typed reason instead of implying a save.
+    response.fidelity = Some(SaveFidelity::ModelOnly.as_str().to_string());
+    response.fidelity_reason = Some(error.code().to_string());
+    let (_, key) = error.target();
+    response.untouched_source = Some(SaveTargetInfo {
+        bucket: bucket.to_string(),
+        path: key.to_string(),
+        in_place: false,
+    });
     // #3263 — a fidelity refusal names the paragraphs it could not patch, so
     // the editor can show why the opened file stayed untouched.
     if let SaveBackError::FidelityRefused {
@@ -86,7 +149,6 @@ pub fn describe_unwritten_source(
     {
         response.docx_patch = Some((*patch_report).clone());
     }
-    let (_, key) = error.target();
     response.message = Some(format!(
         "Saved to {} (the opened file {key} was left untouched: {})",
         report.path,
@@ -109,6 +171,7 @@ pub fn describe_unbound_source(response: &mut DocsSaveResponse, bucket: &str, re
         "Saved to {} (this document is not linked to a Drive file; re-open it from Drive to write back)",
         report.path
     ));
+    apply_package_refusal(response, bucket, report);
 }
 
 /// Save a document: always the Docs copy, plus the opened Drive object when a
@@ -116,34 +179,27 @@ pub fn describe_unbound_source(response: &mut DocsSaveResponse, bucket: &str, re
 ///
 /// The order matters — plan (authorize + conflict check + bytes), then the Docs
 /// copy, then the write-back — so a typed refusal never mutates anything.
+/// `request.regenerate` is the caller's explicit opt-in (#3264) to rebuild a
+/// package that cannot be patched; without it the save never rebuilds.
 pub async fn save_with_write_back(
     state: &DocState,
     user_id: &str,
     doc_id: &str,
-    title: &str,
-    content: &str,
-    requested: Option<&DriveSource>,
-    overwrite: bool,
+    request: &SaveBackRequest<'_>,
 ) -> Result<DocsSaveResponse, (StatusCode, Json<Value>)> {
     let store = DriveSaveBackStore::from_state(state);
     let save_back = SourceSaveBack::new(&store, &state.bucket_name, user_id, doc_id);
     let policy = TenantSaveBackPolicy::new(state.pool.as_ref(), &state.bucket_name, user_id);
-    let request = SaveBackRequest {
-        content,
-        overwrite,
-        requested,
-    };
+    let regenerate = request.regenerate;
 
     let mut unwritten: Option<SaveBackError> = None;
     let plan = match save_back.plan(&policy, &request).await {
         Ok(plan) => plan,
-        // A format Docs cannot write back, or a package it cannot patch without
-        // losing formatting, is reported, not fatal: the Docs copy still holds
-        // the user's edit and the response names both objects.
-        Err(
-            error @ (SaveBackError::NotRepresentable { .. }
-            | SaveBackError::FidelityRefused { .. }),
-        ) => {
+        // #3264 — a format Docs cannot write back, a package it cannot patch
+        // without losing formatting, or a failed explicit rebuild is reported,
+        // not fatal: the Docs copy still holds the user's edit and the response
+        // names both objects.
+        Err(error) if keeps_docs_copy(&error) => {
             unwritten = Some(error);
             None
         }
@@ -153,8 +209,15 @@ pub async fn save_with_write_back(
         }
     };
 
-    let report = save_document_with_report(state, user_id, doc_id, title, content)
-        .await
+    let report = save_document_with_report_and_policy(
+        state,
+        user_id,
+        doc_id,
+        request.title,
+        request.content,
+        regenerate,
+    )
+    .await
         .map_err(|error| {
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -183,7 +246,11 @@ pub async fn save_with_write_back(
                 // Keep the durable sibling in step with what the source now
                 // holds, so exports no longer fall back to a rebuild.
                 if let Err(error) = crate::storage_docx_source::persist_original_docx(
-                    state, user_id, doc_id, &plan.bytes, content,
+                    state,
+                    user_id,
+                    doc_id,
+                    &plan.bytes,
+                    request.content,
                 )
                 .await
                 {
@@ -202,7 +269,10 @@ pub async fn save_with_write_back(
             None if doc_id.starts_with("drive-") => {
                 describe_unbound_source(&mut response, &state.bucket_name, &report)
             }
-            None => describe_namespace_target(&mut response, &state.bucket_name, &report),
+            None => {
+                describe_namespace_target(&mut response, &state.bucket_name, &report);
+                apply_package_refusal(&mut response, &state.bucket_name, &report);
+            }
         },
     }
     Ok(response)
