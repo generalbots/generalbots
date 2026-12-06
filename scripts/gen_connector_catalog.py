@@ -27,7 +27,8 @@ import re
 import sys
 
 from catalog_common import (
-    ADAPTERS, CATALOG, CONN_BEGIN, CONN_DIR, CONN_END, MAX_PAGE_LINES, anchor, cell, read,
+    ADAPTERS, CATALOG, CONN_BEGIN, CONN_DIR, CONN_END, MAX_PAGE_LINES, anchor, cell,
+    insert_toc, read,
 )
 
 CATEGORY_ORDER = [
@@ -383,7 +384,10 @@ def main() -> int:
     if args.report:
         return report()
     _, pages = build_connectors()
-    files = {CONN_DIR / name: body for name, body in pages.items()}
+    # Pages on disk carry the generated table of contents (`insert_toc`), the
+    # same transform `gen_catalogs.py` applies before writing; comparing the raw
+    # body here reported every page as stale (#3274 follow-up).
+    files = {CONN_DIR / name: insert_toc(body) for name, body in pages.items()}
     stale = [path for path, body in files.items() if not path.is_file() or read(path) != body]
     if args.check:
         for path in stale:
