@@ -40,6 +40,43 @@ pub fn merge_into_original_report(
     original_bytes: &[u8],
     sheet: &Spreadsheet,
 ) -> Result<MergeOutcome, String> {
+    let (mut entries, report, resolution) = patch_package(original_bytes, sheet)?;
+
+    // 5. Apply workbook-level changes: rename/add/delete sheets, rewiring
+    //    workbook.xml, relationships and content-types.
+    super::xlsx_workbook_patch::apply_workbook_changes(&mut entries, &resolution)?;
+
+    // 6. Write the new package.
+    Ok(MergeOutcome {
+        bytes: write_zip(entries)?,
+        report,
+    })
+}
+
+/// The report a save would produce for `original_bytes`, without writing a
+/// package. The plain save response uses it when the working copy has a retained
+/// package but no Drive target to write back to (#3265).
+pub fn merge_report(
+    original_bytes: &[u8],
+    sheet: &Spreadsheet,
+) -> Result<PassthroughReport, String> {
+    patch_package(original_bytes, sheet).map(|(_, report, _)| report)
+}
+
+/// Patches the worksheet parts and the shared-string table; the caller either
+/// writes the package ([`merge_into_original_report`]) or only reads the report
+/// ([`merge_report`]).
+fn patch_package(
+    original_bytes: &[u8],
+    sheet: &Spreadsheet,
+) -> Result<
+    (
+        Vec<(String, Vec<u8>)>,
+        PassthroughReport,
+        super::xlsx_workbook::WorkbookResolution,
+    ),
+    String,
+> {
     // #2043 — only an OOXML workbook can be patched here. `.ods` and legacy
     // `.xls` are kept as a source snapshot but are not this format: patching
     // them would write xlsx parts into a different package, so the caller must
@@ -102,7 +139,8 @@ pub fn merge_into_original_report(
         }
     }
 
-    // 4. Persist any strings appended during the patch back into the table.
+    // 4. Persist any strings appended during the patch back into the table. When
+    //    nothing was appended the part is not touched at all (#3265).
     if !shared.appended.is_empty() {
         if let Some(original) = shared_xml.as_deref() {
             let rewritten = rewrite_shared_strings(original, &shared.appended, shared.unique)
@@ -118,13 +156,7 @@ pub fn merge_into_original_report(
 
     // 5. Apply workbook-level changes: rename/add/delete sheets, rewiring
     //    workbook.xml, relationships and content-types.
-    super::xlsx_workbook_patch::apply_workbook_changes(&mut entries, &resolution)?;
-
-    // 6. Write the new package.
-    Ok(MergeOutcome {
-        bytes: write_zip(entries)?,
-        report,
-    })
+    Ok((entries, report, resolution))
 }
 
 /// A minimal, namespace-correct worksheet part for a freshly added sheet.

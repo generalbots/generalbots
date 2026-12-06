@@ -135,10 +135,12 @@ pub(super) fn build_cell(
 
 /// The inline/shared body of a text cell.
 fn text_body(text: &str, shared: &mut SharedStrings) -> String {
-    let escaped = xml_escape(text);
-    match shared.lookup_or_append(&escaped) {
+    match shared.lookup_or_append(text) {
         Some(index) => format!("<v>{index}</v>"),
-        None => format!(r#"<is><t xml:space="preserve">{escaped}</t></is>"#),
+        None => format!(
+            r#"<is><t xml:space="preserve">{}</t></is>"#,
+            xml_escape(text)
+        ),
     }
 }
 
@@ -319,13 +321,44 @@ pub(super) fn xml_escape(s: &str) -> String {
         .replace('\'', "&apos;")
 }
 
-/// Decodes the entities `xml_escape` produces (and Excel's own), `&amp;` last.
+/// Decodes the entities `xml_escape` produces (and Excel's own) — named ones
+/// first, `&amp;` last, then numeric character references (`&#234;`, `&#xEA;`)
+/// as Excel/openpyxl write non-ASCII text.
 pub(super) fn xml_unescape(s: &str) -> String {
-    s.replace("&lt;", "<")
+    let named = s
+        .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
         .replace("&apos;", "'")
-        .replace("&amp;", "&")
+        .replace("&amp;", "&");
+    decode_numeric_references(&named)
+}
+
+/// Expands `&#NNN;` / `&#xHH;` character references, leaving unknown ones as-is.
+fn decode_numeric_references(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(start) = rest.find("&#") {
+        out.push_str(&rest[..start]);
+        let after = &rest[start + 2..];
+        let Some(end) = after.find(';') else {
+            out.push_str(&rest[start..]);
+            return out;
+        };
+        let body = &after[..end];
+        let decoded = if let Some(hex) = body.strip_prefix(['x', 'X']) {
+            u32::from_str_radix(hex, 16).ok().and_then(char::from_u32)
+        } else {
+            body.parse::<u32>().ok().and_then(char::from_u32)
+        };
+        match decoded {
+            Some(character) => out.push(character),
+            None => out.push_str(&rest[start..start + 2 + end + 1]),
+        }
+        rest = &after[end + 1..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Parses a `"row,col"` model key (0-based, the grid's convention).

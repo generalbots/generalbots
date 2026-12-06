@@ -181,3 +181,176 @@ fn plain_save_message_carries_the_passthrough_counts() {
         "a save without a package keeps the old message"
     );
 }
+
+const ENTITY_CONTENT_TYPES: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">"#,
+    r#"<Default Extension="xml" ContentType="application/xml"/>"#,
+    r#"<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>"#,
+    r#"<Override PartName="/xl/workbook.xml" "#,
+    r#"ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>"#,
+    r#"<Override PartName="/xl/worksheets/sheet1.xml" "#,
+    r#"ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>"#,
+    r#"<Override PartName="/xl/styles.xml" "#,
+    r#"ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>"#,
+    r#"<Override PartName="/xl/sharedStrings.xml" "#,
+    r#"ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>"#,
+    r#"</Types>"#
+);
+
+const ENTITY_WORKBOOK_RELS: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
+    r#"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>"#,
+    r#"<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>"#,
+    r#"<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>"#,
+    r#"</Relationships>"#
+);
+
+/// The live fixture shape: a three-run cell (bold `Negrito`, plain ` e `,
+/// italic `it&#225;lico`), a one-run rich cell and a `t="s"` cell, both holding
+/// `M&#234;s` — entities exactly as Excel/openpyxl write them.
+const ENTITY_SHEET: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"#,
+    r#"<sheetData><row r="1"><c r="A1" t="inlineStr"><is>"#,
+    r#"<r><rPr><b val="1"/></rPr><t>Negrito</t></r>"#,
+    r#"<r><t xml:space="preserve"> e </t></r>"#,
+    r#"<r><rPr><i val="1"/></rPr><t>it&#225;lico</t></r>"#,
+    r#"</is></c></row>"#,
+    r#"<row r="2">"#,
+    r#"<c r="B2" t="inlineStr"><is><r><rPr><b val="1"/></rPr><t>M&#234;s</t></r></is></c>"#,
+    r#"<c r="C2" t="s"><v>0</v></c>"#,
+    r#"</row></sheetData></worksheet>"#
+);
+
+const SHARED_STRINGS: &str = concat!(
+    r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#,
+    r#"<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="1" uniqueCount="1">"#,
+    r#"<si><t>M&#234;s</t></si></sst>"#
+);
+
+fn entity_package() -> Vec<u8> {
+    let mut buffer = Cursor::new(Vec::new());
+    {
+        let mut writer = zip::ZipWriter::new(&mut buffer);
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        let entries: [(&str, &[u8]); 7] = [
+            ("[Content_Types].xml", ENTITY_CONTENT_TYPES.as_bytes()),
+            ("_rels/.rels", PACKAGE_RELS.as_bytes()),
+            ("xl/workbook.xml", WORKBOOK.as_bytes()),
+            (
+                "xl/_rels/workbook.xml.rels",
+                ENTITY_WORKBOOK_RELS.as_bytes(),
+            ),
+            ("xl/worksheets/sheet1.xml", ENTITY_SHEET.as_bytes()),
+            ("xl/sharedStrings.xml", SHARED_STRINGS.as_bytes()),
+            ("xl/styles.xml", br#"<styleSheet/>"#),
+        ];
+        for (name, data) in entries {
+            writer.start_file(name, options).expect("entry");
+            writer.write_all(data).expect("write");
+        }
+        writer.finish().expect("finish");
+    }
+    buffer.into_inner()
+}
+
+/// The exact three-run cell of the live report: untouched import → export keeps
+/// the worksheet and `xl/sharedStrings.xml` byte-identical, with nothing
+/// re-emitted and no warning.
+#[test]
+fn three_run_rich_text_and_shared_strings_survive_untouched() {
+    let package = entity_package();
+    let sheet =
+        crate::storage::import_spreadsheet_bytes(&package, "rich3.xlsx", "owner").expect("import");
+    let produced = crate::storage::produce_xlsx(&sheet).expect("save");
+
+    let worksheet = part(&produced.bytes, "xl/worksheets/sheet1.xml");
+    assert_eq!(
+        String::from_utf8_lossy(&worksheet),
+        ENTITY_SHEET,
+        "the three-run cell keeps its runs and entities"
+    );
+    let shared = part(&produced.bytes, "xl/sharedStrings.xml");
+    assert_eq!(
+        String::from_utf8_lossy(&shared),
+        SHARED_STRINGS,
+        "an untouched shared string is not re-encoded"
+    );
+    assert_eq!(produced.report.cells_reemitted, 0, "nothing is re-emitted");
+    assert_eq!(
+        produced.report.cells_preserved, 3,
+        "all three cells are verbatim"
+    );
+    assert!(
+        !produced.report.is_degraded(),
+        "no warning for untouched rich text: {:?}",
+        produced.report.warnings
+    );
+}
+
+/// A one-run inline rich cell that is genuinely edited still warns.
+#[test]
+fn one_run_inline_rich_edit_still_warns() {
+    let package = entity_package();
+    let mut sheet =
+        crate::storage::import_spreadsheet_bytes(&package, "rich3.xlsx", "owner").expect("import");
+    let cell = sheet.worksheets[0]
+        .data
+        .get_mut("1,1")
+        .expect("the one-run rich cell");
+    cell.typed = Some(CellValue::Text("Mês alterado".to_string()));
+    cell.value = Some("Mês alterado".to_string());
+
+    let produced = crate::storage::produce_xlsx(&sheet).expect("the save must succeed");
+    assert!(
+        produced.report.warnings.iter().any(|warning| warning.code
+            == PassthroughWarningCode::RichTextFlattened
+            && warning.reference == "B2"),
+        "{:?}",
+        produced.report.warnings
+    );
+}
+
+/// Appending a new string must keep every existing `<si>` byte-identical and
+/// only add the new entry (table attributes aside).
+#[test]
+fn appended_string_keeps_existing_entries_byte_identical() {
+    let package = entity_package();
+    let mut sheet =
+        crate::storage::import_spreadsheet_bytes(&package, "rich3.xlsx", "owner").expect("import");
+    let cell = sheet.worksheets[0]
+        .data
+        .get_mut("1,1")
+        .expect("the one-run rich cell");
+    cell.typed = Some(CellValue::Text("Novo".to_string()));
+    cell.value = Some("Novo".to_string());
+
+    let produced = crate::storage::produce_xlsx(&sheet).expect("save");
+    let shared =
+        String::from_utf8_lossy(&part(&produced.bytes, "xl/sharedStrings.xml")).to_string();
+    assert!(
+        shared.contains("<si><t>M&#234;s</t></si>"),
+        "the existing entry keeps its bytes: {shared}"
+    );
+    assert!(
+        shared.contains(r#"<si><t xml:space="preserve">Novo</t></si>"#),
+        "the new string is appended: {shared}"
+    );
+    assert!(
+        shared.contains(r#"uniqueCount="2""#),
+        "only the table attributes move: {shared}"
+    );
+    let worksheet =
+        String::from_utf8_lossy(&part(&produced.bytes, "xl/worksheets/sheet1.xml")).to_string();
+    assert!(
+        worksheet.contains(r#"<c r="C2" t="s"><v>0</v></c>"#),
+        "the untouched shared-string cell still points at entry 0: {worksheet}"
+    );
+    assert!(
+        worksheet.contains(r#"<c r="B2" t="s"><v>1</v></c>"#),
+        "the edited cell references the appended entry: {worksheet}"
+    );
+}

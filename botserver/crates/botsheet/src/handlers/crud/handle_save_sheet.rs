@@ -98,13 +98,11 @@ pub async fn handle_save_sheet(
                             ));
                         }
                     };
+                    let report = passthrough_report_for(&sheet, &outcome);
                     return Ok(Json(SaveResponse {
                         id: sheet_id.to_string(),
                         success: true,
-                        message: Some(crate::storage::save_message(
-                            None,
-                            outcome.passthrough.as_ref(),
-                        )),
+                        message: Some(crate::storage::save_message(None, report.as_ref())),
                     }));
                 }
             };
@@ -130,15 +128,18 @@ pub async fn handle_save_sheet(
                     ));
                 }
             };
+            // #3265 — the plain (session flush) save names the passthrough
+            // counters exactly like the full-snapshot save does. Without a Drive
+            // target the hook has no report, so it is computed from the retained
+            // package.
+            let report = {
+                let snapshot = session.sheet.read().await.clone();
+                passthrough_report_for(&snapshot, &outcome)
+            };
             return Ok(Json(SaveResponse {
                 id: sheet_id.to_string(),
                 success: true,
-                // #3265 — the plain (session flush) save names the passthrough
-                // counters exactly like the full-snapshot save does.
-                message: Some(crate::storage::save_message(
-                    None,
-                    outcome.passthrough.as_ref(),
-                )),
+                message: Some(crate::storage::save_message(None, report.as_ref())),
             }));
         }
 
@@ -159,13 +160,11 @@ pub async fn handle_save_sheet(
                 ));
             }
         };
+        let report = passthrough_report_for(&sheet, &outcome);
         return Ok(Json(SaveResponse {
             id: sheet_id,
             success: true,
-            message: Some(crate::storage::save_message(
-                None,
-                outcome.passthrough.as_ref(),
-            )),
+            message: Some(crate::storage::save_message(None, report.as_ref())),
         }));
     }
 
@@ -216,12 +215,29 @@ pub async fn handle_save_sheet(
     let target = crate::storage::save_back_target(&sheet);
     // #3265 — a preserved package only rewrites the cells the save changed;
     // name how many cells were kept verbatim and which parts degraded.
-    let message = crate::storage::save_message(target.as_ref(), outcome.passthrough.as_ref());
+    let report = passthrough_report_for(&sheet, &outcome);
+    let message = crate::storage::save_message(target.as_ref(), report.as_ref());
     Ok(Json(SaveResponse {
         id: sheet.id.clone(),
         success: true,
         message: Some(message),
     }))
+}
+
+/// #3265 — the passthrough report for a save response.
+///
+/// The save-back hook reports when it patched the Drive target. An imported
+/// working copy has a retained package but no target, so the hook returns no
+/// report; compute it from that package (without writing it) so every save path
+/// names the same counters.
+fn passthrough_report_for(
+    sheet: &crate::types::Spreadsheet,
+    outcome: &botsheet_core::types::SheetSaveOutcome,
+) -> Option<botsheet_core::types::PassthroughReport> {
+    outcome
+        .passthrough
+        .clone()
+        .or_else(|| crate::storage::passthrough_report(sheet))
 }
 
 pub async fn handle_delete_sheet(

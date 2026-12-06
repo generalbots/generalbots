@@ -203,6 +203,27 @@ pub fn save_message(
     message
 }
 
+/// The passthrough counters a save of this working copy would produce, computed
+/// from the retained package without writing it (#3265).
+///
+/// An imported workbook has `source_bytes` but no Drive target, so the save-back
+/// hook never runs and the plain save response would otherwise have no report.
+/// `None` when the workbook cannot be patched (no snapshot, non-OOXML, unreadable
+/// package): the save message simply keeps its file text.
+pub fn passthrough_report(sheet: &Spreadsheet) -> Option<botsheet_core::types::PassthroughReport> {
+    if plan_for(sheet) != XlsxPlan::Preserve {
+        return None;
+    }
+    let original = sheet.source_bytes.as_deref()?;
+    match super::xlsx_passthrough::merge_report(original, sheet) {
+        Ok(report) => Some(report),
+        Err(error) => {
+            log::warn!("sheet passthrough report unavailable: {error}");
+            None
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

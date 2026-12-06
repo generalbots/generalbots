@@ -1,22 +1,26 @@
 //! Shared-string table handling for the xlsx preserve-and-passthrough (#788, E1).
 //!
 //! Text cells in an xlsx are normally stored as `t="s"` with an index into
-//! `xl/sharedStrings.xml`. This module parses that table into an
-//! `escaped text -> index` map, appends new strings as a cell edit introduces
-//! them, and rewrites the table (with its `count`/`uniqueCount` attributes).
-//! Keys stay XML-escaped exactly as stored, so a cell writer escapes its value
-//! and looks it up without decoding entities.
+//! `xl/sharedStrings.xml`. This module parses that table into a
+//! `text -> index` map, appends new strings as a cell edit introduces them, and
+//! rewrites the table (with its `count`/`uniqueCount` attributes).
+//!
+//! Keys are the **decoded** text (entities resolved), which is what the model and
+//! umya both hold. The table on disk may spell the same string as `M&#234;s` or
+//! `Mês`; comparing raw bytes would make every such cell look edited and append
+//! a duplicate (#3265). Existing `<si>` entries are never rewritten — an append
+//! only inserts the new ones and bumps the table attributes.
 
 use std::collections::HashMap;
 
 /// The shared-string table, plus the state needed to append during a merge.
 pub(crate) struct SharedStrings {
     index_of: HashMap<String, usize>,
-    /// Stored (XML-escaped) text of every existing entry, in index order.
+    /// Decoded text of every existing entry, in index order.
     texts: Vec<String>,
     /// Number of existing unique entries (the index the first append takes).
     pub(crate) unique: usize,
-    /// New escaped strings appended during this merge, in order.
+    /// New decoded strings appended during this merge, in order.
     pub(crate) appended: Vec<String>,
     /// Whether the package carries a usable `sharedStrings.xml` table. Without
     /// one there is no part to append to, so text cells stay inline strings.
@@ -33,10 +37,13 @@ impl SharedStrings {
         // the save fail later (#3265).
         let usable = xml.is_some_and(|xml| xml.contains("<sst") && xml.contains("</sst>"));
         if let Some(xml) = xml.filter(|_| usable) {
+            // Phonetic runs (`<rPh>`) are not part of the cell text the model
+            // keeps; their `<t>` children must not leak into the comparison.
+            let xml = strip_phonetic_runs(xml);
             let si_re = crate::re_cache::cached_re!(r"(?s)<si>(.*?)</si>");
             let t_re = crate::re_cache::cached_re!(r"(?s)<t(?: [^>]*)?>(.*?)</t>");
             if let Some(si_re) = si_re {
-                for si in si_re.captures_iter(xml) {
+                for si in si_re.captures_iter(&xml) {
                     let mut text = String::new();
                     if let (Some(body), Some(t_re)) = (si.get(1), t_re) {
                         for t in t_re.captures_iter(body.as_str()) {
@@ -45,6 +52,7 @@ impl SharedStrings {
                             }
                         }
                     }
+                    let text = super::xlsx_cell_emit::xml_unescape(&text);
                     index_of.entry(text.clone()).or_insert(unique);
                     texts.push(text);
                     unique += 1;
@@ -65,30 +73,43 @@ impl SharedStrings {
         self.has_table
     }
 
-    /// The stored (XML-escaped) text at `index`, for the dirty-cell comparison.
+    /// The decoded text at `index`, for the dirty-cell comparison.
     pub(crate) fn text_at(&self, index: usize) -> Option<&str> {
         self.texts.get(index).map(String::as_str)
     }
 
-    /// Returns the index for `escaped`, appending it when it is new. Returns
+    /// Returns the index for `text`, appending it when it is new. Returns
     /// `None` when there is no shared-string table to write into.
-    pub(crate) fn lookup_or_append(&mut self, escaped: &str) -> Option<usize> {
+    pub(crate) fn lookup_or_append(&mut self, text: &str) -> Option<usize> {
         if !self.has_table {
             return None;
         }
-        if let Some(&idx) = self.index_of.get(escaped) {
+        if let Some(&idx) = self.index_of.get(text) {
             return Some(idx);
         }
+        // A string already appended during this merge must not be added twice.
+        if let Some(idx) = self.appended.iter().position(|appended| appended == text) {
+            return Some(self.unique + idx);
+        }
         let idx = self.unique + self.appended.len();
-        self.appended.push(escaped.to_string());
+        self.appended.push(text.to_string());
         Some(idx)
     }
+}
+
+/// Removes `<rPh …>…</rPh>` (and self-closing) blocks from a table.
+fn strip_phonetic_runs(xml: &str) -> String {
+    let Some(re) = crate::re_cache::cached_re!(r"(?s)<rPh\b[^>]*/>|<rPh\b[^>]*>.*?</rPh>") else {
+        return xml.to_string();
+    };
+    re.replace_all(xml, "").to_string()
 }
 
 /// Appends new `<si>` entries to `xl/sharedStrings.xml` and bumps the
 /// `uniqueCount`/`count` attributes. `count` is a preallocation hint (Excel and
 /// LibreOffice recompute it), so it is bumped by the append count rather than
-/// reconciled per-cell; `uniqueCount` is exact.
+/// reconciled per-cell; `uniqueCount` is exact. Every existing `<si>` keeps its
+/// exact bytes: new entries are inserted just before `</sst>`.
 pub(crate) fn rewrite_shared_strings(
     xml: &str,
     appended: &[String],
@@ -97,9 +118,10 @@ pub(crate) fn rewrite_shared_strings(
     let close = xml.rfind("</sst>").ok_or("missing </sst>")?;
 
     let mut new_si = String::new();
-    for escaped in appended {
+    for text in appended {
         new_si.push_str(&format!(
-            r#"<si><t xml:space="preserve">{escaped}</t></si>"#
+            r#"<si><t xml:space="preserve">{}</t></si>"#,
+            super::xlsx_cell_emit::xml_escape(text)
         ));
     }
 

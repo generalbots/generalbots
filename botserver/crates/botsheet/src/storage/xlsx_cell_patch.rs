@@ -20,8 +20,7 @@ use botsheet_core::types::PassthroughWarning;
 use std::collections::HashMap;
 
 use super::xlsx_cell_emit::{
-    attribute, build_cell, desired_cell, parse_cell_key, starts_tag, tag_end, xml_escape,
-    xml_unescape, Desired,
+    attribute, build_cell, desired_cell, parse_cell_key, starts_tag, tag_end, xml_unescape, Desired,
 };
 use super::xlsx_shared_strings::SharedStrings;
 
@@ -329,8 +328,7 @@ fn child_body<'a>(element: &'a str, name: &str) -> Option<&'a str> {
     None
 }
 
-/// Concatenated text of every `<t>` run inside an `<is>` body, escaped exactly
-/// as stored.
+/// Concatenated text of every `<t>` run inside an `<is>` body (raw, as stored).
 fn inline_runs(body: &str) -> Vec<String> {
     let mut runs = Vec::new();
     let mut index = 0usize;
@@ -356,26 +354,38 @@ fn inline_runs(body: &str) -> Vec<String> {
     runs
 }
 
-/// Concatenated text of every `<t>` run inside an `<is>` body.
-fn inline_text(body: &str) -> String {
-    inline_runs(body).concat()
-}
-
-/// True when the model's flattened text is what the source runs spell out.
+/// True when the model's decoded text is what the source runs spell out.
 ///
 /// The model cannot represent inline run formatting (only shared strings carry
 /// `rich_text` runs, #3193), so a run-formatted cell is compared on text alone.
-/// umya's inline reader keeps only the **last** `<t>` of an `<is>` cell (and
-/// trims it), so a single run's text — whitespace-normalized — is accepted too:
-/// the runs are preserved verbatim, never re-emitted from the flattened text.
+/// Two shapes are accepted, for 1..N runs:
+///
+/// * the model text equals **any concatenation of consecutive runs** (the full
+///   string Excel shows, or a window of it); and
+/// * the model text equals the **last** run (trimmed): umya's inline reader
+///   keeps only the last `<t>` it walks into, and trims it.
+///
+/// Run entities are decoded before the comparison (`it&#225;lico` is
+/// `itálico`). A genuinely edited text matches neither and takes the rebuild
+/// path, which warns `rich_text_flattened` and preserves everything else.
 fn inline_text_matches(body: &str, text: &str) -> bool {
-    let escaped = xml_escape(text);
-    if inline_text(body) == escaped {
-        return true;
-    }
-    inline_runs(body)
+    let runs: Vec<String> = inline_runs(body)
         .iter()
-        .any(|run| *run == escaped || run.trim() == escaped.trim())
+        .map(|run| xml_unescape(run))
+        .collect();
+    if runs.is_empty() {
+        return text.is_empty();
+    }
+    for start in 0..runs.len() {
+        let mut accumulated = String::new();
+        for run in &runs[start..] {
+            accumulated.push_str(run);
+            if accumulated == text {
+                return true;
+            }
+        }
+    }
+    runs.last().is_some_and(|last| last.trim() == text.trim())
 }
 
 /// True when the source `<c>` already stores exactly what the model asks for.
@@ -407,22 +417,23 @@ fn matches_source(
                 && value.is_some_and(|v| v == if *flag { "1" } else { "0" })
         }
         Desired::Error(error) => {
-            type_attr == Some("e") && value.is_some_and(|v| v == xml_escape(error))
+            type_attr == Some("e") && value.is_some_and(|v| xml_unescape(v) == error.as_str())
         }
         Desired::Text(text) => {
             if formula.is_some() {
                 return false;
             }
-            let escaped = xml_escape(text);
             match type_attr {
                 Some("s") => value
                     .and_then(|v| v.parse::<usize>().ok())
                     .and_then(|index| shared.text_at(index))
-                    .is_some_and(|stored| stored == escaped.as_str()),
+                    .is_some_and(|stored| stored == text),
                 Some("inlineStr") => {
                     child_body(raw, "is").is_some_and(|is| inline_text_matches(is, text))
                 }
-                None => value.is_some_and(|v| v == escaped.as_str()),
+                // A text value stored in `<v>` without a type marker is still
+                // XML-escaped on disk; the model holds the decoded text.
+                None => value.is_some_and(|v| xml_unescape(v) == text.as_str()),
                 Some(_) => false,
             }
         }
