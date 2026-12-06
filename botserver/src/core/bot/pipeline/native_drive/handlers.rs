@@ -257,7 +257,9 @@ pub(super) async fn run_drive_save(identity: &SessionIdentity<'_>, args: &str) {
                     failed.push(format!("{name} (turn limit)"));
                     continue;
                 }
-                match drive_bridge::save_object(state, &bot_uuid, &folder, name, bytes).await {
+                match drive_bridge::save_object(state, &bot_uuid, user_id, &folder, name, bytes)
+                    .await
+                {
                     Some(path) => {
                         let (bucket, key) = split_bucket_path(&path);
                         saved.push(drive_link(name, bucket, key));
@@ -271,7 +273,8 @@ pub(super) async fn run_drive_save(identity: &SessionIdentity<'_>, args: &str) {
     let mut message = String::new();
     if !saved.is_empty() {
         message.push_str(&format!(
-            "Saved to Drive under `conversations/{folder}/` ({}):\n",
+            "Saved to Drive under `{}{folder}/` ({}):\n",
+            artifact_scope::person_prefix(user_id),
             human_size(total)
         ));
         for item in &saved {

@@ -14,6 +14,8 @@ use std::sync::Arc;
 use botcore::shared::state::AppState;
 use uuid::Uuid;
 
+use super::artifact_scope;
+
 pub const MAX_FETCH_BYTES: u64 = 100 * 1024 * 1024;
 pub const MAX_FETCH_FILES: usize = 3;
 
@@ -22,8 +24,11 @@ pub struct DriveScope {
     pub bucket: String,
     /// `{bot}.gbdrive/` inside the bot's workspace.
     pub bot_prefix: String,
-    /// `users/{email}/`, when the account row is available.
+    /// `users/{user id}/`, when the account row is available.
     pub user_prefix: Option<String>,
+    /// The verified caller — the only user whose private conversation output
+    /// this scope may list, find or read (#3278).
+    pub user_id: Uuid,
 }
 
 impl DriveScope {
@@ -33,6 +38,17 @@ impl DriveScope {
             prefixes.push(user);
         }
         prefixes
+    }
+
+    /// #3278 — may this caller's listing or read address `key`? The decision
+    /// lives in [`artifact_scope::KeyScope`] and fails closed.
+    fn admits(&self, key: &str) -> bool {
+        artifact_scope::KeyScope {
+            bot_prefix: &self.bot_prefix,
+            user_prefix: self.user_prefix.as_deref(),
+            user_id: self.user_id,
+        }
+        .admits(key)
     }
 }
 
@@ -47,6 +63,7 @@ pub fn scope(state: &Arc<AppState>, bot_uuid: &Uuid, user_id: Uuid) -> Option<Dr
         bucket: location.bucket,
         bot_prefix: location.key_prefix,
         user_prefix: Some(format!("users/{}/", user_id)),
+        user_id,
     })
 }
 
@@ -61,9 +78,10 @@ pub struct DriveListItem {
 }
 
 /// Lists objects under the bot's `.gbdrive` scope only (never the caller's
-/// personal `users/{email}/` tree), newest first by key (best proxy without
-/// per-object mtime), capped to `limit`. Returns `None` when Drive is
-/// unavailable or listing fails.
+/// personal `users/{user id}/` tree), newest first by key (best proxy without
+/// per-object mtime), capped to `limit`. Objects the caller may not read
+/// (#3278: another person's conversation output or personal tree) are dropped
+/// before the cap. Returns `None` when Drive is unavailable or listing fails.
 pub async fn list_bot_drive_objects(
     state: &Arc<AppState>,
     scope: &DriveScope,
@@ -80,6 +98,9 @@ pub async fn list_bot_drive_objects(
             return None;
         }
     };
+    // #3278 — the bot tree is not a public tree: drop everything this caller
+    // cannot be attributed, before sorting and capping.
+    objects.retain(|object| scope.admits(&object.key));
     // Newest first: DriveObjectInfo has no mtime; key-desc is a stable proxy
     // (paths/timestamps in names sort late) and avoids per-object HEAD calls.
     objects.sort_by(|a, b| b.key.cmp(&a.key));
@@ -100,7 +121,8 @@ pub async fn list_bot_drive_objects(
 }
 
 /// Finds the object a user meant by `reference` (a file name, a relative path
-/// such as `documents/report.csv`, or a full Drive key).
+/// such as `documents/report.csv`, or a full Drive key). Objects the caller may
+/// not read are never candidates (#3278).
 pub async fn find_object(
     state: &Arc<AppState>,
     scope: &DriveScope,
@@ -120,6 +142,9 @@ pub async fn find_object(
             .ok()?;
         for object in listed {
             let key = object.key;
+            if !scope.admits(&key) {
+                continue;
+            }
             let relative = key.strip_prefix(prefix).unwrap_or(&key).to_string();
             let lower = relative.to_lowercase();
             let name = lower.rsplit('/').next().unwrap_or(&lower);
@@ -171,11 +196,14 @@ pub fn content_type(name: &str) -> &'static str {
     }
 }
 
-/// Writes `bytes` under `{bot}.gbdrive/conversations/{folder}/{name}`.
-/// Idempotent: the key is deterministic, so saving twice overwrites.
+/// Writes `bytes` under `{bot}.gbdrive/conversations/person/{owner}/{folder}/
+/// {name}`: the owner is part of the key, so grounding can attribute the
+/// artifact without guessing (#3278). Idempotent — the key is deterministic,
+/// so saving twice overwrites.
 pub async fn save_object(
     state: &Arc<AppState>,
     bot_uuid: &Uuid,
+    owner: Uuid,
     folder: &str,
     name: &str,
     bytes: Vec<u8>,
@@ -184,7 +212,10 @@ pub async fn save_object(
     let mut conn = state.conn.get().ok()?;
     let location = botbasic_core::utils::bot_drive_location_for(&mut conn, *bot_uuid);
     drop(conn);
-    let key = location.key_for(&format!("conversations/{folder}/{name}"));
+    let key = location.key_for(&format!(
+        "{}{folder}/{name}",
+        artifact_scope::person_prefix(owner)
+    ));
     let bucket = location.bucket;
     match drive
         .put_object(&bucket, &key, bytes, Some(content_type(name)))

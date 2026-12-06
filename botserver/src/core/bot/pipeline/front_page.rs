@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 use super::sink::ChannelSink;
 use super::types::SessionIdentity;
+use crate::core::bot::drive_bridge;
 
 /// How long one front page may take to open and render.
 const CAPTURE_TIMEOUT: Duration = Duration::from_secs(20);
@@ -201,10 +202,9 @@ async fn publish(
     name: &str,
     png: Vec<u8>,
 ) -> Result<(String, String, String), String> {
-    let saved =
-        crate::core::bot::drive_bridge::save_object(state, &bot_uuid, "front-pages", name, png)
-            .await
-            .ok_or_else(|| "the capture could not be stored in Drive".to_string())?;
+    let saved = drive_bridge::save_object(state, &bot_uuid, user_id, "front-pages", name, png)
+        .await
+        .ok_or_else(|| "the capture could not be stored in Drive".to_string())?;
     let (bucket, key) = saved
         .split_once('/')
         .ok_or_else(|| "the stored capture has no Drive path".to_string())?;

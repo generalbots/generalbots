@@ -154,6 +154,8 @@ pub mod answer_mode_ops;
 #[cfg(feature = "consent")]
 pub mod consent_gate;
 #[cfg(feature = "drive")]
+pub mod artifact_scope;
+#[cfg(feature = "drive")]
 pub mod drive_bridge;
 #[cfg(feature = "drive")]
 pub mod person_drive;

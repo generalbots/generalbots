@@ -2,8 +2,8 @@
 //!
 //! `drive_fetch` copies a Drive object into the conversation's `data/` before
 //! the program runs; `drive_save` publishes `output/` into
-//! `{bot}.gbdrive/conversations/{title}/`, keyed by the conversation title so
-//! saved files outlive the session folder.
+//! `{bot}.gbdrive/conversations/person/{owner}/{title}/` (#3278), keyed by the
+//! conversation title so saved files outlive the session folder.
 //!
 //! The runtime also pre-fetches file names mentioned in the message
 //! ([`fetch_referenced`]) so "summarise sales.csv from my Drive" works without
@@ -17,7 +17,7 @@ use uuid::Uuid;
 use super::types::SessionIdentity;
 pub mod attached;
 mod outcome;
-use crate::core::bot::{agent_vm_hook, drive_bridge};
+use crate::core::bot::{agent_vm_hook, artifact_scope, drive_bridge};
 pub(crate) use outcome::DriveOutcome;
 
 const TEXT_EXTENSIONS: &[&str] = &[

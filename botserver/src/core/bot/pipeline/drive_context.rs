@@ -19,6 +19,8 @@ use uuid::Uuid;
 
 use botcore::shared::state::AppState;
 
+use crate::core::bot::artifact_scope;
+
 const LIST_TTL: Duration = Duration::from_secs(60);
 const MAX_DOCS: usize = 3;
 const MAX_EXCERPT_CHARS: usize = 3_500;
@@ -131,6 +133,15 @@ fn is_attached(doc: &IndexedDoc, attached: &[String]) -> bool {
     attached.iter().any(|attached| attached == file)
 }
 
+/// #3278 — drops every object the caller may not be grounded on. The listing
+/// cache stores the raw bucket view, so this runs on the documents of a cache
+/// miss and of a cache hit alike: a warm cache never widens what a user sees.
+fn admitted(docs: Vec<IndexedDoc>, scope: &artifact_scope::KeyScope<'_>) -> Vec<IndexedDoc> {
+    docs.into_iter()
+        .filter(|doc| scope.admits(&doc.key))
+        .collect()
+}
+
 /// Picks the documents a question is most likely about.
 fn rank(docs: &[IndexedDoc], words: &[String], attached: &[String]) -> Vec<IndexedDoc> {
     let mut scored: Vec<(usize, &IndexedDoc)> = docs
@@ -216,16 +227,34 @@ pub async fn inject(
         botbasic_core::utils::bot_drive_location_for(&mut conn, *bot_uuid)
     };
     let mut prefixes = vec![location.key_prefix.clone()];
-    if let Some(prefix) = user_prefix(state, user_id) {
-        prefixes.push(prefix);
+    let user_prefix = user_prefix(state, user_id);
+    if let Some(prefix) = &user_prefix {
+        prefixes.push(prefix.clone());
     }
+    // #3278 — ownership is enforced against the verified caller, never against
+    // a folder name: another person's conversation output (or personal tree)
+    // is not grounding material, even inside this bot's Drive.
+    let scope = artifact_scope::KeyScope {
+        bot_prefix: &location.key_prefix,
+        user_prefix: user_prefix.as_deref(),
+        user_id,
+    };
     let work = async {
         let mut docs = Vec::new();
         for prefix in &prefixes {
             if prefix.is_empty() {
                 continue;
             }
-            docs.extend(indexed_docs(state, &location.bucket, prefix).await);
+            let listed = indexed_docs(state, &location.bucket, prefix).await;
+            let total = listed.len();
+            let visible = admitted(listed, &scope);
+            if visible.len() != total {
+                log::info!(
+                    "drive context: withheld {} object(s) of other owners",
+                    total - visible.len()
+                );
+            }
+            docs.extend(visible);
         }
         let ranked = rank(&docs, &words, &attached);
         let mut blocks = Vec::new();
@@ -267,41 +296,5 @@ pub async fn inject(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn doc(relative: &str) -> IndexedDoc {
-        IndexedDoc {
-            key: format!("bucket/{relative}"),
-            relative: relative.to_string(),
-        }
-    }
-
-    #[test]
-    fn an_attached_file_is_not_added_again_from_drive() {
-        let parsed = serde_json::json!({"files": [{"name": "texto-colado.txt"}]});
-        let attached = attached_names(&parsed);
-        assert_eq!(attached, vec!["texto-colado.txt".to_string()]);
-        let docs = vec![doc("inbox/texto-colado.txt"), doc("notas/texto-antigo.txt")];
-        let words = keywords("resuma o texto-colado.txt");
-        let ranked = rank(&docs, &words, &attached);
-        assert!(ranked
-            .iter()
-            .all(|d| d.relative != "inbox/texto-colado.txt"));
-        assert!(ranked
-            .iter()
-            .any(|d| d.relative == "notas/texto-antigo.txt"));
-    }
-
-    #[test]
-    fn without_attachments_every_match_counts() {
-        let attached = attached_names(&serde_json::json!({"text": "oi"}));
-        assert!(attached.is_empty());
-        let ranked = rank(
-            &[doc("inbox/relatorio.txt")],
-            &keywords("relatorio"),
-            &attached,
-        );
-        assert_eq!(ranked.len(), 1);
-    }
-}
+#[path = "drive_context_tests.rs"]
+mod tests;

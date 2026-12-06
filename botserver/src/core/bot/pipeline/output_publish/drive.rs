@@ -42,7 +42,15 @@ impl ArtifactPublisher for DrivePublisher {
     }
 
     async fn publish(&self, name: &str, bytes: Vec<u8>) -> Option<String> {
-        drive_bridge::save_object(&self.state, &self.bot_uuid, &self.folder, name, bytes).await
+        drive_bridge::save_object(
+            &self.state,
+            &self.bot_uuid,
+            self.user_id,
+            &self.folder,
+            name,
+            bytes,
+        )
+        .await
     }
 }
 
