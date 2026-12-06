@@ -259,15 +259,112 @@ async fn an_unsupported_format_is_reported_without_touching_the_source() {
         .await;
     match refused {
         Err(error) => {
-            assert_eq!(error.code(), "doc_save_not_representable");
-            assert_eq!(error.status(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
-            assert_eq!(error.body()["extension"].as_str(), Some("odt"));
+            // #3269 — a legacy document key is a typed format refusal, not the
+            // generic "not representable": the editor can say what the file is.
+            assert_eq!(error.code(), "doc_format_odt");
+            assert_eq!(error.status(), axum::http::StatusCode::UNSUPPORTED_MEDIA_TYPE);
+            assert_eq!(error.body()["detected_format"].as_str(), Some("odt"));
+            assert_eq!(error.body()["target"]["path"].as_str(), Some(odt));
         }
         Ok(_) => panic!("only .docx/.html carry an in-place edit"),
     }
     assert_eq!(
         store.bytes(BOT, odt).expect("the source"),
         b"odt-bytes".to_vec(),
+        "the source must be untouched"
+    );
+    assert!(
+        !store
+            .log()
+            .iter()
+            .any(|event| event.starts_with("write:") && event.contains(odt)),
+        "a refused save must not emit a write event for the source"
+    );
+}
+
+/// #3269 — the gate reads the bytes, not the key: a `.docx` object that holds
+/// an ODT package is refused as ODT and never patched or replaced.
+#[tokio::test]
+async fn a_docx_key_with_odt_bytes_is_refused_by_magic_and_kept() {
+    let store = MemoryStore::new();
+    let odt = odt_package();
+    store.seed(BOT, SOURCE, odt.clone(), DOCX_CONTENT_TYPE);
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .expect("record the Drive source");
+    let events_before = store.log();
+
+    let refused = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>edit</p>",
+                overwrite: true,
+                requested: None,
+            },
+        )
+        .await;
+    match refused {
+        Err(error) => {
+            assert_eq!(error.code(), "doc_format_odt");
+            assert_eq!(error.status(), axum::http::StatusCode::UNSUPPORTED_MEDIA_TYPE);
+            assert_eq!(error.body()["extension"].as_str(), Some("docx"));
+            assert_eq!(error.body()["target"]["path"].as_str(), Some(SOURCE));
+        }
+        Ok(_) => panic!("an ODT package under a .docx key must be refused"),
+    }
+    assert_eq!(store.bytes(BOT, SOURCE), Some(odt), "the object must be untouched");
+    assert_eq!(
+        store.log(),
+        events_before,
+        "a refusal must add no write and no revoke event"
+    );
+}
+
+/// #3269 — a legacy binary `.doc` key is named as such in the refusal.
+#[tokio::test]
+async fn a_legacy_doc_key_is_refused_with_the_unsupported_format_code() {
+    let store = MemoryStore::new();
+    let doc = "users/alice/.gbdrive/letter.doc";
+    let doc_bytes = vec![0xD0, 0xCF, 0x11, 0xE0, 1, 2, 3, 4];
+    store.seed(BOT, doc, doc_bytes.clone(), "application/msword");
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: doc.to_string(),
+        })
+        .await
+        .expect("record the Drive source");
+
+    match save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>edit</p>",
+                overwrite: false,
+                requested: None,
+            },
+        )
+        .await
+    {
+        Err(error) => {
+            assert_eq!(error.code(), "doc_format_unsupported");
+            assert_eq!(error.status(), axum::http::StatusCode::UNSUPPORTED_MEDIA_TYPE);
+            assert_eq!(error.body()["detected_format"].as_str(), Some("doc"));
+        }
+        Ok(_) => panic!("legacy .doc has no in-place write"),
+    }
+    assert_eq!(
+        store.bytes(BOT, doc).expect("the source"),
+        doc_bytes,
         "the source must be untouched"
     );
 }

@@ -52,6 +52,13 @@ pub enum SaveBackError {
         bucket: String,
         key: String,
     },
+    /// #3269 — the object is not the format its key claims (ODT/RTF/legacy
+    /// `.doc` under a `.docx` name, or a legacy key): the DOCX patcher must not
+    /// touch it, so the write is refused and the file stays byte-for-byte
+    /// intact. The refusal names the detected format.
+    UnsupportedFormat {
+        refusal: crate::doc_format_gate::FormatRefusal,
+    },
     /// The store refused or failed the write itself.
     WriteFailed {
         bucket: String,
@@ -68,6 +75,7 @@ impl SaveBackError {
             Self::Conflict { .. } => "doc_save_conflict",
             Self::NotRepresentable { .. } => "doc_save_not_representable",
             Self::FidelityRefused { .. } => "doc_save_fidelity_refused",
+            Self::UnsupportedFormat { refusal } => refusal.code(),
             Self::RevokeFailed { .. } => "doc_save_revoke_failed",
             Self::WriteFailed { .. } => "doc_save_write_failed",
         }
@@ -80,6 +88,7 @@ impl SaveBackError {
             Self::Conflict { .. } => StatusCode::CONFLICT,
             Self::NotRepresentable { .. } => StatusCode::UNPROCESSABLE_ENTITY,
             Self::FidelityRefused { .. } => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::UnsupportedFormat { refusal } => refusal.status(),
             Self::RevokeFailed { .. } => StatusCode::CONFLICT,
             Self::WriteFailed { .. } => StatusCode::BAD_GATEWAY,
         }
@@ -96,11 +105,16 @@ impl SaveBackError {
             | Self::FidelityRefused { bucket, key, .. }
             | Self::RevokeFailed { bucket, key }
             | Self::WriteFailed { bucket, key } => (bucket, key),
+            Self::UnsupportedFormat { refusal } => (refusal.bucket.as_str(), refusal.key.as_str()),
         }
     }
 
     /// JSON error body. Pure: the same value is asserted in tests.
     pub fn body(&self) -> Value {
+        if let Self::UnsupportedFormat { refusal } = self {
+            // The format gate builds its own typed body (#3269).
+            return refusal.body();
+        }
         let (bucket, key) = self.target();
         let mut body = json!({
             "error": self.message(),
@@ -134,6 +148,9 @@ impl SaveBackError {
             Self::NotRepresentable { .. } => "Docs can only write back .docx and .html files",
             Self::FidelityRefused { .. } => {
                 "The file's formatting could not be preserved, so it was not written back"
+            }
+            Self::UnsupportedFormat { .. } => {
+                "The file is not a DOCX package, so it was not written back"
             }
             Self::RevokeFailed { .. } => "The file's public links could not be revoked",
             Self::WriteFailed { .. } => "The Drive file could not be written",

@@ -15,9 +15,11 @@ use std::sync::Arc;
 /// The request names a bucket, but the name is only a *request*: it is checked
 /// against the caller's tenant (personal, instance default, own org buckets)
 /// before the repository is touched, and a foreign bucket is refused with 403
-/// (#3172). Reads the object bytes from OtterIO/S3 and converts binary office
-/// formats (.docx/.doc/.odt/.rtf) to HTML so the content is editable. Plain text
-/// files (.txt/.md/.html) are used as-is.
+/// (#3172). Reads the object bytes from OtterIO/S3 and converts a real OOXML
+/// `.docx` to HTML so the content is editable. Plain text files
+/// (.txt/.md/.html) are used as-is; legacy `.doc`, ODF `.odt` and `.rtf` are
+/// refused by magic with `doc_format_*` (415) instead of being fed to the DOCX
+/// parser (#3269).
 pub async fn handle_open_from_drive(
     State(state): State<Arc<DocState>>,
     user: DocUser,
@@ -87,18 +89,35 @@ pub async fn handle_open_from_drive(
                 ));
             }
         },
-        "docx" | "doc" | "odt" | "rtf" => match crate::storage::convert_docx_to_html(&bytes) {
-            Ok(html) => html,
-            Err(e) => {
-                log::error!("Failed to convert {} to HTML: {}", req.path, e);
-                return Err((
-                    StatusCode::UNPROCESSABLE_ENTITY,
-                    Json(
-                        serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdocs::crud", None) }),
-                    ),
-                ));
+        // #3269 — only a real OOXML package is allowed through to the DOCX
+        // parser. A `.doc`/`.odt`/`.rtf` stream (or a ZIP that is not Word) is
+        // refused by magic with a typed 415 that names what it actually is;
+        // the Drive object is never written by this handler.
+        "docx" | "doc" | "odt" | "rtf" => {
+            if let Err(refusal) =
+                crate::doc_format_gate::accept_docx(&bytes, bucket, &req.path)
+            {
+                log::warn!(
+                    "docs editor: refused {} ({}, detected {})",
+                    req.path,
+                    refusal.code(),
+                    refusal.detected.label()
+                );
+                return Err(refusal.into_response());
             }
-        },
+            match crate::storage::convert_docx_to_html(&bytes) {
+                Ok(html) => html,
+                Err(e) => {
+                    log::error!("Failed to convert {} to HTML: {}", req.path, e);
+                    return Err((
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        Json(
+                            serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdocs::crud", None) }),
+                        ),
+                    ));
+                }
+            }
+        }
         "txt" | "md" | "html" | "htm" | "json" | "xml" | "csv" => {
             String::from_utf8_lossy(&bytes).into_owned()
         }

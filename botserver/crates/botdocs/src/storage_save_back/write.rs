@@ -161,6 +161,22 @@ impl<'a> SourceSaveBack<'a> {
         let (bytes, content_type, patch) = match extension.as_str() {
             "docx" => match self.store.read(&binding.bucket, &binding.key).await {
                 Ok(original) => {
+                    // #3269 — a `.docx` key is a claim, not proof: ODT/RTF/legacy
+                    // bytes must never reach the patcher (which would fail) and
+                    // the object must never be replaced by a guessed package.
+                    if let Err(refusal) = crate::doc_format_gate::accept_docx(
+                        &original,
+                        &binding.bucket,
+                        &binding.key,
+                    ) {
+                        log::warn!(
+                            "docs save-back: {} refused by the format gate ({}, detected {})",
+                            binding.key,
+                            refusal.code(),
+                            refusal.detected.label()
+                        );
+                        return Err(SaveBackError::UnsupportedFormat { refusal });
+                    }
                     // #2042/#3263 — patch the text into the package the user
                     // opened, so styles, tables, headers and images survive the
                     // save; only the paragraphs whose text changed are spliced.
@@ -216,6 +232,30 @@ impl<'a> SourceSaveBack<'a> {
                 None,
             ),
             _ => {
+                // #3269 — a legacy document key (.doc/.odt/.rtf/.pdf) gets the
+                // same typed answer as the open path: what the file is, 415,
+                // and the object untouched. Every other extension keeps the
+                // generic "not representable" refusal.
+                if crate::doc_format_gate::is_document_extension(&binding.key) {
+                    let bytes = match self.store.read(&binding.bucket, &binding.key).await {
+                        Ok(bytes) => bytes,
+                        Err(error) => {
+                            log::warn!(
+                                "docs save-back: read of {}/{} failed while naming the format: {error}",
+                                binding.bucket,
+                                binding.key
+                            );
+                            Vec::new()
+                        }
+                    };
+                    return Err(SaveBackError::UnsupportedFormat {
+                        refusal: crate::doc_format_gate::FormatRefusal::refuse(
+                            &bytes,
+                            &binding.bucket,
+                            &binding.key,
+                        ),
+                    });
+                }
                 return Err(SaveBackError::NotRepresentable {
                     bucket: binding.bucket.clone(),
                     key: binding.key.clone(),

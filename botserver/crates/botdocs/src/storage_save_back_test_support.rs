@@ -180,6 +180,32 @@ pub(super) fn sample_docx(text: &str) -> Vec<u8> {
     }
 }
 
+/// A minimal ODF text package: a ZIP whose first, stored entry is the ODF text
+/// mimetype. This is what a real `.odt` looks like to the format gate (#3269).
+pub(super) fn odt_package() -> Vec<u8> {
+    use std::io::Write;
+    let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let stored = zip::write::FileOptions::<()>::default()
+        .compression_method(zip::CompressionMethod::Stored);
+    writer
+        .start_file("mimetype", stored)
+        .expect("start the ODT mimetype entry");
+    writer
+        .write_all(b"application/vnd.oasis.opendocument.text")
+        .expect("write the ODT mimetype");
+    let deflated = zip::write::FileOptions::<()>::default()
+        .compression_method(zip::CompressionMethod::Deflated);
+    writer
+        .start_file("content.xml", deflated)
+        .expect("start the ODT content part");
+    writer
+        .write_all(
+            b"<office:document-content><office:body><office:text><text:p>odt</text:p></office:text></office:body></office:document-content>",
+        )
+        .expect("write the ODT content part");
+    writer.finish().expect("finish the ODT package").into_inner()
+}
+
 /// A bucket holding one DOCX at [`SOURCE`].
 pub(super) fn seeded_source(docx: Vec<u8>) -> MemoryStore {
     let store = MemoryStore::new();

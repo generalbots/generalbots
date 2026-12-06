@@ -230,6 +230,15 @@ pub async fn handle_import_document(
             )
         })?,
         "rtf" => rtf_to_html(&String::from_utf8_lossy(effective)),
+        // #3269 — no converter exists for legacy binary `.doc`, and a
+        // `.docx`-named ZIP that is not Word is not parseable either: refuse by
+        // magic with a typed 415 instead of an opaque parser error.
+        "doc" | "unsupported" => {
+            return Err(
+                crate::doc_format_gate::FormatRefusal::refuse(effective, "", &filename)
+                    .into_response(),
+            );
+        }
         "html" => String::from_utf8_lossy(&bytes).to_string(),
         "markdown" => markdown_to_html(&String::from_utf8_lossy(&bytes)),
         "txt" => {
@@ -291,7 +300,21 @@ pub async fn handle_import_document(
 pub(crate) fn detect_import_format(filename: &str, bytes: &[u8]) -> String {
     let ext = filename.rsplit('.').next().unwrap_or("").to_lowercase();
     match ext.as_str() {
-        "docx" => return "docx".to_string(),
+        // #3269 — the extension is only a claim for DOCX-shaped names: route by
+        // magic so ODT/RTF/PDF or legacy `.doc` bytes are never handed to the
+        // OOXML parser (and a genuine `.docx` keeps going to it).
+        "docx" => {
+            return match crate::doc_format_gate::detect(bytes) {
+                crate::doc_format_gate::DetectedFormat::Docx => "docx".to_string(),
+                crate::doc_format_gate::DetectedFormat::Odt => "odt".to_string(),
+                crate::doc_format_gate::DetectedFormat::Doc => "doc".to_string(),
+                crate::doc_format_gate::DetectedFormat::Rtf => "rtf".to_string(),
+                crate::doc_format_gate::DetectedFormat::Pdf => "pdf".to_string(),
+                crate::doc_format_gate::DetectedFormat::Text => "txt".to_string(),
+                crate::doc_format_gate::DetectedFormat::Zip
+                | crate::doc_format_gate::DetectedFormat::Unknown => "unsupported".to_string(),
+            };
+        }
         "odt" => return "odt".to_string(),
         "rtf" => return "rtf".to_string(),
         "pdf" => return "pdf".to_string(),
