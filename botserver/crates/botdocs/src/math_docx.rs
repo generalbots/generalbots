@@ -11,9 +11,9 @@
 //! shape), the equation is appended as its own paragraph at the end of the body
 //! instead of being dropped.
 
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Read};
 
-use zip::{write::SimpleFileOptions, ZipArchive, ZipWriter};
+use zip::ZipArchive;
 
 use docx_rs::Run;
 
@@ -174,53 +174,18 @@ pub fn inject_math_markup(document_xml: &str, blocks: &[MathBlock]) -> String {
 }
 
 /// Rewrites `word/document.xml` of a built package with the equation markup.
+///
+/// Every other part is copied as raw compressed data (#3266), so the package
+/// the builder produced is not re-packed by the math injection.
 pub fn inject_math_into_docx(bytes: &[u8], blocks: &[MathBlock]) -> Result<Vec<u8>, String> {
     if blocks.is_empty() {
         return Ok(bytes.to_vec());
     }
-    let mut archive =
-        ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("Failed to open DOCX: {e}"))?;
-    let mut output = Cursor::new(Vec::new());
-    {
-        let mut writer = ZipWriter::new(&mut output);
-        let options =
-            SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-        for index in 0..archive.len() {
-            let mut entry = archive
-                .by_index(index)
-                .map_err(|e| format!("Failed to read DOCX entry: {e}"))?;
-            let name = entry
-                .name()
-                .map(|name| name.to_string())
-                .unwrap_or_default();
-            if name.is_empty() {
-                continue;
-            }
-            let mut content = Vec::new();
-            entry
-                .read_to_end(&mut content)
-                .map_err(|e| format!("Failed to read {name}: {e}"))?;
-            writer
-                .start_file(&name, options)
-                .map_err(|e| format!("Failed to write {name}: {e}"))?;
-            if name == "word/document.xml" {
-                let xml = String::from_utf8(content)
-                    .map_err(|e| format!("word/document.xml is not UTF-8: {e}"))?;
-                let math_xml = inject_math_markup(&xml, blocks);
-                writer
-                    .write_all(math_xml.as_bytes())
-                    .map_err(|e| format!("Failed to write word/document.xml: {e}"))?;
-            } else {
-                writer
-                    .write_all(&content)
-                    .map_err(|e| format!("Failed to write {name}: {e}"))?;
-            }
-        }
-        writer
-            .finish()
-            .map_err(|e| format!("Failed to finish DOCX: {e}"))?;
-    }
-    Ok(output.into_inner())
+    crate::package_zip::rewrite_package(bytes, &["word/document.xml"], |_name, content| {
+        let xml = String::from_utf8(content.to_vec())
+            .map_err(|error| format!("word/document.xml is not UTF-8: {error}"))?;
+        Ok(Some(inject_math_markup(&xml, blocks).into_bytes()))
+    })
 }
 
 /// Extracts `word/document.xml` from a package (tests and callers that need the

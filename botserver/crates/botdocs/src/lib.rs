@@ -25,6 +25,9 @@ mod math_omml_parse;
 mod math_omml_render;
 mod math_omml_scan;
 pub mod ooxml;
+mod package_zip;
+#[cfg(test)]
+mod package_zip_tests;
 pub mod pdf;
 pub mod preview;
 pub mod review;

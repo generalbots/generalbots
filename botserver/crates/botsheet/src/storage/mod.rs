@@ -39,6 +39,9 @@ pub mod xlsx_workbook;
 pub mod xlsx_workbook_patch;
 pub mod xlsx_write;
 pub mod xlsx_write_charts;
+pub mod xlsx_zip_preserve;
+#[cfg(test)]
+mod xlsx_zip_preserve_tests;
 
 pub use import::*;
 pub use xlsx_read::load_xlsx_from_bytes;

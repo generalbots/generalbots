@@ -11,12 +11,17 @@
 //! Since #3265 the cell rewrite is dirty-only: [`super::xlsx_cell_patch`] leaves
 //! every modelled cell that matches the source verbatim and reports how many
 //! were preserved vs re-emitted, so an untouched save is byte-identical.
+//!
+//! Since #3266 the package is written through [`super::xlsx_zip_preserve`]: an
+//! entry whose bytes did not change is copied as raw compressed data, so its
+//! payload, compression method, timestamp, unix mode and the archive comment
+//! survive the save exactly.
 
 use crate::types::Spreadsheet;
 use botsheet_core::types::{PassthroughReport, PassthroughWarningCode};
-use std::io::{Cursor, Read, Write};
 
 use super::xlsx_shared_strings::{rewrite_shared_strings, SharedStrings};
+use super::xlsx_zip_preserve::{read_entries, write_package};
 
 /// Bytes of the patched package plus what the patch did with the model.
 pub struct MergeOutcome {
@@ -46,9 +51,10 @@ pub fn merge_into_original_report(
     //    workbook.xml, relationships and content-types.
     super::xlsx_workbook_patch::apply_workbook_changes(&mut entries, &resolution)?;
 
-    // 6. Write the new package.
+    // 6. Write the new package: every untouched part is copied as raw
+    //    compressed data, so its bytes and metadata survive the save (#3266).
     Ok(MergeOutcome {
-        bytes: write_zip(entries)?,
+        bytes: write_package(original_bytes, &entries)?,
         report,
     })
 }
@@ -81,7 +87,7 @@ fn patch_package(
     // `.xls` are kept as a source snapshot but are not this format: patching
     // them would write xlsx parts into a different package, so the caller must
     // regenerate instead.
-    let mut entries = read_zip_entries(original_bytes)?;
+    let mut entries = read_entries(original_bytes)?;
     if entries.iter().all(|(name, _)| name != "xl/workbook.xml") {
         return Err("source package is not an xlsx workbook".to_string());
     }
@@ -164,44 +170,6 @@ fn fresh_worksheet_xml() -> Vec<u8> {
     "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheetData/></worksheet>"
         .as_bytes()
         .to_vec()
-}
-
-fn read_zip_entries(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes.to_vec()))
-        .map_err(|e| format!("open original xlsx zip: {e}"))?;
-    let mut entries = Vec::with_capacity(archive.len());
-    for i in 0..archive.len() {
-        let mut entry = archive
-            .by_index(i)
-            .map_err(|e| format!("read zip entry {i}: {e}"))?;
-        let name = entry
-            .name()
-            .map(|n| n.to_string())
-            .unwrap_or_else(|_| String::new());
-        let mut data = Vec::new();
-        entry
-            .read_to_end(&mut data)
-            .map_err(|e| format!("read zip entry {name}: {e}"))?;
-        entries.push((name, data));
-    }
-    Ok(entries)
-}
-
-fn write_zip(entries: Vec<(String, Vec<u8>)>) -> Result<Vec<u8>, String> {
-    let mut out = Cursor::new(Vec::new());
-    {
-        let mut writer = zip::ZipWriter::new(&mut out);
-        for (name, data) in entries {
-            writer
-                .start_file(&name, zip::write::SimpleFileOptions::default())
-                .map_err(|e| format!("zip start {name}: {e}"))?;
-            writer
-                .write_all(&data)
-                .map_err(|e| format!("zip write {name}: {e}"))?;
-        }
-        writer.finish().map_err(|e| format!("zip finish: {e}"))?;
-    }
-    Ok(out.into_inner())
 }
 
 fn entry_text(entries: &[(String, Vec<u8>)], name: &str) -> Result<String, String> {
