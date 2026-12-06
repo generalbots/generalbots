@@ -1,0 +1,233 @@
+{
+  "issue": 3283,
+  "limits": {
+    "DRIVE_GROUNDING_CALL_BUDGET_S": 6,
+    "DRIVE_GROUNDING_PERMITS": 6,
+    "DRIVE_GROUNDING_WAIT_S": 2,
+    "DRIVE_LISTING_CACHE_BYTES": 12582912,
+    "DRIVE_LISTING_CACHE_ENTRIES": 128,
+    "DRIVE_LISTING_CACHE_TTL_S": 60,
+    "GB_DB_MAIN_POOL_CONNECTIONS": 50,
+    "GB_DB_MAX_CONNECTIONS": 100,
+    "GB_DB_MAX_TENANT_POOLS": 24,
+    "GB_DB_READER_STASH_CONNECTIONS": 2,
+    "GB_DB_RESERVED_CONNECTIONS": 55,
+    "GB_DB_TENANT_POOL_CONNECTIONS": 5,
+    "GB_LLM_LOCAL_SLOTS": 1,
+    "GB_LLM_QUEUE_AGENT": 32,
+    "GB_LLM_QUEUE_INTERACTIVE": 64,
+    "GB_LLM_WAIT_AGENT_MS": 5000,
+    "GB_LLM_WAIT_INTERACTIVE_MS": 20000,
+    "MEMORY_REQUEST_BUDGET_DENOMINATOR": 8,
+    "MEMORY_REQUEST_BUDGET_NUMERATOR": 3
+  },
+  "measured": false,
+  "note": "Admission-derived ceiling only. Replace `measured` with a soak report before quoting a user count; registered users are not concurrent generations.",
+  "profiles": {
+    "2vcpu": {
+      "database": {
+        "concurrently_connected_tenants": 6,
+        "main_pool_connections": 50,
+        "max_tenant_pools": 24,
+        "per_tenant_connections": 7,
+        "pools_inside_budget": 9,
+        "reserved_connections": 55,
+        "tenant_capacity": 45,
+        "total_connections": 100
+      },
+      "drive_grounding": {
+        "call_budget_ms": 6000,
+        "gated_calls_per_minute_floor": 60,
+        "listing_cache_bytes": 12582912,
+        "listing_cache_entries": 128,
+        "listing_cache_ttl_s": 60,
+        "permit_wait_ms": 2000,
+        "permits": 6
+      },
+      "expected_saturation_order": [
+        "llm_admission.interactive.queued (one slot, 64 queued)",
+        "memory.request_budget (3/8 of the cgroup ceiling)",
+        "db.tenant_capacity (45 connections)",
+        "drive.grounding permits (6)"
+      ],
+      "hardware": {
+        "cgroup_limit_bytes": 8589934592,
+        "ram_gb": 8,
+        "vcpu": 2
+      },
+      "local_llm": {
+        "admitted_agent_calls": 32,
+        "admitted_interactive_turns": 65,
+        "agent_capacity": 0,
+        "engine_parallel": "llm-server-parallel=1",
+        "queue_agent": 32,
+        "queue_interactive": 64,
+        "slots": 1,
+        "tenant_cap": 1,
+        "wait_agent_ms": 5000,
+        "wait_interactive_ms": 20000
+      },
+      "measured": null,
+      "memory": {
+        "budget_rule": "3/8 of the cgroup ceiling",
+        "headroom_bytes": 5368709120,
+        "request_budget_bytes": 3221225472
+      },
+      "profile": "2vcpu"
+    },
+    "4vcpu": {
+      "database": {
+        "concurrently_connected_tenants": 6,
+        "main_pool_connections": 50,
+        "max_tenant_pools": 24,
+        "per_tenant_connections": 7,
+        "pools_inside_budget": 9,
+        "reserved_connections": 55,
+        "tenant_capacity": 45,
+        "total_connections": 100
+      },
+      "drive_grounding": {
+        "call_budget_ms": 6000,
+        "gated_calls_per_minute_floor": 60,
+        "listing_cache_bytes": 12582912,
+        "listing_cache_entries": 128,
+        "listing_cache_ttl_s": 60,
+        "permit_wait_ms": 2000,
+        "permits": 6
+      },
+      "expected_saturation_order": [
+        "db.tenant_capacity (45 connections)",
+        "drive.grounding permits (6)",
+        "llm_admission slots (2)",
+        "memory.request_budget (3/8 of the cgroup ceiling)"
+      ],
+      "hardware": {
+        "cgroup_limit_bytes": 17179869184,
+        "ram_gb": 16,
+        "vcpu": 4
+      },
+      "local_llm": {
+        "admitted_agent_calls": 33,
+        "admitted_interactive_turns": 66,
+        "agent_capacity": 1,
+        "engine_parallel": "llm-server-parallel=2",
+        "queue_agent": 32,
+        "queue_interactive": 64,
+        "slots": 2,
+        "tenant_cap": 1,
+        "wait_agent_ms": 5000,
+        "wait_interactive_ms": 20000
+      },
+      "measured": null,
+      "memory": {
+        "budget_rule": "3/8 of the cgroup ceiling",
+        "headroom_bytes": 10737418240,
+        "request_budget_bytes": 6442450944
+      },
+      "profile": "4vcpu"
+    },
+    "8vcpu": {
+      "database": {
+        "concurrently_connected_tenants": 6,
+        "main_pool_connections": 50,
+        "max_tenant_pools": 24,
+        "per_tenant_connections": 7,
+        "pools_inside_budget": 9,
+        "reserved_connections": 55,
+        "tenant_capacity": 45,
+        "total_connections": 100
+      },
+      "drive_grounding": {
+        "call_budget_ms": 6000,
+        "gated_calls_per_minute_floor": 60,
+        "listing_cache_bytes": 12582912,
+        "listing_cache_entries": 128,
+        "listing_cache_ttl_s": 60,
+        "permit_wait_ms": 2000,
+        "permits": 6
+      },
+      "expected_saturation_order": [
+        "db.tenant_capacity (45 connections)",
+        "drive.grounding permits (6)",
+        "llm_admission slots (4)",
+        "memory.request_budget (3/8 of the cgroup ceiling)"
+      ],
+      "hardware": {
+        "cgroup_limit_bytes": 34359738368,
+        "ram_gb": 32,
+        "vcpu": 8
+      },
+      "local_llm": {
+        "admitted_agent_calls": 35,
+        "admitted_interactive_turns": 68,
+        "agent_capacity": 3,
+        "engine_parallel": "llm-server-parallel=4",
+        "queue_agent": 32,
+        "queue_interactive": 64,
+        "slots": 4,
+        "tenant_cap": 2,
+        "wait_agent_ms": 5000,
+        "wait_interactive_ms": 20000
+      },
+      "measured": null,
+      "memory": {
+        "budget_rule": "3/8 of the cgroup ceiling",
+        "headroom_bytes": 21474836480,
+        "request_budget_bytes": 12884901888
+      },
+      "profile": "8vcpu"
+    },
+    "laptop": {
+      "database": {
+        "concurrently_connected_tenants": 6,
+        "main_pool_connections": 50,
+        "max_tenant_pools": 24,
+        "per_tenant_connections": 7,
+        "pools_inside_budget": 9,
+        "reserved_connections": 55,
+        "tenant_capacity": 45,
+        "total_connections": 100
+      },
+      "drive_grounding": {
+        "call_budget_ms": 6000,
+        "gated_calls_per_minute_floor": 60,
+        "listing_cache_bytes": 12582912,
+        "listing_cache_entries": 128,
+        "listing_cache_ttl_s": 60,
+        "permit_wait_ms": 2000,
+        "permits": 6
+      },
+      "expected_saturation_order": [
+        "llm_admission.interactive.queued (one slot, 64 queued)",
+        "memory.request_budget (3/8 of the cgroup ceiling)",
+        "db.tenant_capacity (45 connections)",
+        "drive.grounding permits (6)"
+      ],
+      "hardware": {
+        "cgroup_limit_bytes": 17179869184,
+        "ram_gb": 16,
+        "vcpu": 4
+      },
+      "local_llm": {
+        "admitted_agent_calls": 32,
+        "admitted_interactive_turns": 65,
+        "agent_capacity": 0,
+        "engine_parallel": "llm-server-parallel=1",
+        "queue_agent": 32,
+        "queue_interactive": 64,
+        "slots": 1,
+        "tenant_cap": 1,
+        "wait_agent_ms": 5000,
+        "wait_interactive_ms": 20000
+      },
+      "measured": null,
+      "memory": {
+        "budget_rule": "3/8 of the cgroup ceiling",
+        "headroom_bytes": 10737418240,
+        "request_budget_bytes": 6442450944
+      },
+      "profile": "laptop"
+    }
+  },
+  "source": "code-defaults"
+}

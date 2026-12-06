@@ -168,6 +168,62 @@ python3 scripts/load/k6_to_snapshot.py --summary /tmp/k6.json --out /tmp/slo.jso
 python3 scripts/check_slo.py --snapshot /tmp/slo.json --class api
 ```
 
+## Vertical capacity envelope
+
+The load profiles above say what to run; the envelope says what a single node
+can hold while it runs. It is not a user count: it is the admission ceiling of
+the three gates that refuse work — the PostgreSQL connection ledger
+(`GB_DB_*`), the local-engine gate (`GB_LLM_*`) and the Drive grounding permit
+pool. `scripts/capacity_envelope.py` reads those constants out of the source
+and prints the envelope, so this table, the operations chapter and the code
+cannot drift apart. The derived ceilings are also ratcheted: a change that
+shrinks one of them fails the guard until a reviewed pull request refreshes
+`scripts/capacity_envelope_baseline.json`.
+
+| Profile | Hardware | Local-LLM slots | Interactive turns admitted | Agent calls admitted | Tenant DB connections | Connected tenants | Grounding permits | Per-request heap budget |
+|---------|----------|-----------------|---------------------------|----------------------|-----------------------|-------------------|-------------------|-------------------------|
+| `laptop` | 4 vCPU / 16 GB | 1 | 65 | 32 | 45 | 6 | 6 | 6.0 GiB |
+| `2vcpu` | 2 vCPU / 8 GB | 1 | 65 | 32 | 45 | 6 | 6 | 3.0 GiB |
+| `4vcpu` | 4 vCPU / 16 GB | 2 | 66 | 33 | 45 | 6 | 6 | 6.0 GiB |
+| `8vcpu` | 8 vCPU / 32 GB | 4 | 68 | 35 | 45 | 6 | 6 | 12.0 GiB |
+
+How each column is derived:
+
+- **Local-LLM slots** is the `llm-server-parallel` value the engine is launched
+  with; the admission gate reads that number and never assumes more. A turn
+  that cannot be admitted inside 20 s of waiting for chat, or 5 s for agent
+  work, is refused with `local_llm_busy` instead of queuing without a bound.
+  The table's slot preset is an operator decision per profile; a soak confirms
+  it or replaces it.
+- **Interactive turns admitted** is `slots + GB_LLM_QUEUE_INTERACTIVE`, and
+  **agent calls admitted** is `max(slots - 1, 0) + GB_LLM_QUEUE_AGENT` — one
+  slot is kept for chat whenever the engine offers more than one.
+- **Tenant DB connections** is `GB_DB_MAX_CONNECTIONS −
+  GB_DB_RESERVED_CONNECTIONS` (45). A cached pool holds a lease for its whole
+  `max_size`, so one tenant's maximum footprint is its pool (5) plus its
+  read-only stash (2): **6** tenants can be fully connected at once, and at most
+  **9** pools fit the budget at full lease. `GB_DB_MAX_TENANT_POOLS` (24) is the
+  cache ceiling, not the binding constraint; when the budget is exhausted the
+  least-recently-used idle pool is evicted instead of opening a connection.
+- **Grounding permits** is 6 concurrent object-store calls, each cut at its own
+  6 s deadline and waiting at most 2 s for a permit. With every call at its
+  deadline that is a floor of 60 gated calls per minute; the real rate follows
+  the measured object-store latency.
+- **Per-request heap budget** is 3/8 of the cgroup ceiling (the table assumes
+  the container limit equals installed RAM; the server reads the real cgroup
+  ceiling at boot). Imports and exports also have a per-class concurrency of 1
+  or 2, so the peak is bounded by the class table in
+  `botserver/crates/botcore/src/shared/memory_admission/`, not by the number of
+  simultaneous users.
+
+The expected first refusal, before any measurement, follows from the gate
+sizes: on a single-slot profile it is the local engine (a burst queues behind
+one generation), and on a multi-slot profile it is the tenant connection
+budget. A soak replaces that expectation with the resource that actually failed
+first. The numbered limit table, the soak recipe, the pass/fail thresholds and
+the two telemetry routes to watch are in the
+[operations chapter](../10-configuration-deployment/operations/README.md).
+
 ## How the gate works
 
 `scripts/check_slo.py` reads a metrics snapshot (JSON, from a file or standard

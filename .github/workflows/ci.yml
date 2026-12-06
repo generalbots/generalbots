@@ -886,6 +886,18 @@ jobs:
           python3 scripts/check_graphics_support.py --self-test
           python3 scripts/check_graphics_support.py --check
 
+      # #3283 — the vertical-capacity envelope is derived from the admission
+      # gates, so the numbers the operations chapter publishes must be the
+      # constants in the DB/LLM/Drive/memory sources. The soak gate is proven to
+      # fail closed on synthetic RSS/FD/queue/refusal growth. Neither step needs
+      # a server; a measured soak belongs to a deployment, never to this runner.
+      - name: "Guard: capacity envelope and soak gate (#3283)"
+        run: |
+          set -euo pipefail
+          python3 scripts/capacity_envelope.py --check
+          python3 scripts/capacity_envelope.py --self-test
+          python3 scripts/soak_gate.py --self-test
+
   # #2543 — the three error-handling lints stay `warn` in Cargo.toml because
   # workspace lints cannot express a per-file baseline exclusion. This is the
   # equivalent blocking gate: clippy emits JSON diagnostics, the script keeps
