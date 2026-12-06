@@ -1,0 +1,298 @@
+//! Resolve, authorize and perform the in-place write (#3267).
+//!
+//! `plan` only reads: it re-authorizes the destination, detects a remote that
+//! moved on and builds the bytes. `write` re-checks the version, revokes the
+//! key's public links and finally overwrites the opened object.
+
+use super::payload::SaveBackOutcome;
+use super::store::{
+    DOCX_CONTENT_TYPE, HTML_CONTENT_TYPE, SaveBackPolicy, SaveBackRequest, SaveBackStore,
+    SaveFidelity, SourceBinding, object_version,
+};
+use crate::storage_core::html_to_paragraphs;
+use crate::storage_save_back_error::SaveBackError;
+use crate::types_core::{DriveSource, SaveTargetInfo};
+
+/// What a save should write back, resolved before anything is mutated.
+#[derive(Debug, Clone)]
+pub struct SaveBackPlan {
+    pub binding: SourceBinding,
+    pub bytes: Vec<u8>,
+    pub content_type: &'static str,
+    pub overwrite: bool,
+    /// Version the plan was built against; the write refuses if it moved on.
+    pub previous_version: String,
+    pub previous_size: u64,
+}
+
+/// Save-back bound to one document of one caller.
+pub struct SourceSaveBack<'a> {
+    store: &'a dyn SaveBackStore,
+    docs_bucket: &'a str,
+    user_id: &'a str,
+    doc_id: &'a str,
+}
+
+impl<'a> SourceSaveBack<'a> {
+    pub fn new(
+        store: &'a dyn SaveBackStore,
+        docs_bucket: &'a str,
+        user_id: &'a str,
+        doc_id: &'a str,
+    ) -> Self {
+        Self {
+            store,
+            docs_bucket,
+            user_id,
+            doc_id,
+        }
+    }
+
+    /// Record the source a document was opened from. Called by the open
+    /// handler; it reads the object's current version so a later save can tell
+    /// "nobody touched it" from "the file moved on".
+    pub async fn bind(&self, source: &DriveSource) -> Result<SourceBinding, String> {
+        let bucket = source.bucket.trim();
+        let key = source.path.trim().trim_start_matches('/');
+        if bucket.is_empty() || key.is_empty() {
+            return Err("source bucket and path are required".to_string());
+        }
+        let metadata = self.store.metadata(bucket, key).await.ok().flatten();
+        let binding = SourceBinding {
+            bucket: bucket.to_string(),
+            key: key.to_string(),
+            version: metadata.as_ref().map(object_version).unwrap_or_default(),
+            size: metadata.map(|meta| meta.size).unwrap_or(0),
+        };
+        self.persist(&binding).await?;
+        Ok(binding)
+    }
+
+    /// Stored binding, or `None` for a document that did not come from Drive.
+    pub async fn binding(&self) -> Option<SourceBinding> {
+        let key = SourceBinding::sidecar_key(self.user_id, self.doc_id);
+        let bytes = self.store.read(self.docs_bucket, &key).await.ok()?;
+        let value: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+        SourceBinding::from_json(&value)
+    }
+
+    /// Drop the binding (the document stopped being a Drive file).
+    pub async fn forget(&self) {
+        let key = SourceBinding::sidecar_key(self.user_id, self.doc_id);
+        if let Err(error) = self.store.delete(self.docs_bucket, &key).await {
+            log::debug!("docs save-back: could not drop the binding {key}: {error}");
+        }
+    }
+
+    async fn persist(&self, binding: &SourceBinding) -> Result<(), String> {
+        let key = SourceBinding::sidecar_key(self.user_id, self.doc_id);
+        self.store
+            .write(
+                self.docs_bucket,
+                &key,
+                binding.to_json().to_string().into_bytes(),
+                "application/json",
+            )
+            .await
+            .map_err(|error| format!("could not record the Drive source: {error}"))
+    }
+
+    /// Resolve the destination, re-authorize it, check the version and build
+    /// the bytes. Nothing is written: the caller saves the Docs copy first and
+    /// then calls [`Self::write`], so a refusal leaves both stores untouched.
+    pub async fn plan(
+        &self,
+        policy: &dyn SaveBackPolicy,
+        request: &SaveBackRequest<'_>,
+    ) -> Result<Option<SaveBackPlan>, SaveBackError> {
+        let binding = match self.binding().await {
+            Some(binding) => binding,
+            None => match request.requested {
+                Some(source) => match self.bind(source).await {
+                    Ok(binding) => binding,
+                    Err(error) => {
+                        // A source the caller named but cannot be read is not a
+                        // failure of the save itself: the Docs copy still holds
+                        // the edit and the response does not claim a write-back.
+                        log::warn!("docs save-back: unreadable source for a save: {error}");
+                        return Ok(None);
+                    }
+                },
+                None => return Ok(None),
+            },
+        };
+        policy.authorize(&binding.bucket, &binding.key)?;
+
+        let missing = SaveBackError::Missing {
+            bucket: binding.bucket.clone(),
+            key: binding.key.clone(),
+        };
+        let current = match self.store.metadata(&binding.bucket, &binding.key).await {
+            Ok(Some(metadata)) => metadata,
+            Ok(None) => return Err(missing),
+            Err(error) => {
+                log::warn!(
+                    "docs save-back: metadata read failed for {}/{}: {error}",
+                    binding.bucket,
+                    binding.key
+                );
+                return Err(missing);
+            }
+        };
+        let current_version = object_version(&current);
+        if !request.overwrite && !binding.version.is_empty() && current_version != binding.version {
+            return Err(SaveBackError::Conflict {
+                bucket: binding.bucket.clone(),
+                key: binding.key.clone(),
+                expected: binding.version.clone(),
+                current: current_version,
+            });
+        }
+
+        let extension = binding
+            .key
+            .rsplit('.')
+            .next()
+            .unwrap_or_default()
+            .to_lowercase();
+        let (bytes, content_type) = match extension.as_str() {
+            "docx" => match self.store.read(&binding.bucket, &binding.key).await {
+                Ok(original) => {
+                    // #2042 — patch the text into the package the user opened,
+                    // so styles, tables, headers and images survive the save.
+                    match crate::ooxml::update_docx_text(
+                        &original,
+                        &html_to_paragraphs(request.content),
+                    ) {
+                        Ok(patched) => (patched, DOCX_CONTENT_TYPE),
+                        Err(error) => {
+                            log::warn!(
+                                "docs save-back: {} cannot be patched in place: {error}",
+                                binding.key
+                            );
+                            return Err(SaveBackError::NotRepresentable {
+                                bucket: binding.bucket.clone(),
+                                key: binding.key.clone(),
+                                extension,
+                            });
+                        }
+                    }
+                }
+                Err(error) => {
+                    log::warn!(
+                        "docs save-back: read of {}/{} failed: {error}",
+                        binding.bucket,
+                        binding.key
+                    );
+                    return Err(missing);
+                }
+            },
+            "html" | "htm" => (request.content.as_bytes().to_vec(), HTML_CONTENT_TYPE),
+            _ => {
+                return Err(SaveBackError::NotRepresentable {
+                    bucket: binding.bucket.clone(),
+                    key: binding.key.clone(),
+                    extension,
+                });
+            }
+        };
+
+        Ok(Some(SaveBackPlan {
+            binding,
+            bytes,
+            content_type,
+            overwrite: request.overwrite,
+            previous_version: current_version,
+            previous_size: current.size,
+        }))
+    }
+
+    /// Revoke the key's public links, write the planned bytes and advance the
+    /// binding to the version the store reports afterwards.
+    pub async fn write(
+        &self,
+        policy: &dyn SaveBackPolicy,
+        plan: &SaveBackPlan,
+    ) -> Result<SaveBackOutcome, SaveBackError> {
+        let (bucket, key) = (plan.binding.bucket.as_str(), plan.binding.key.as_str());
+        let missing = SaveBackError::Missing {
+            bucket: bucket.to_string(),
+            key: key.to_string(),
+        };
+        // Re-check right before the write: the plan may have taken a while and
+        // a newer remote version must never be replaced by stale editor bytes.
+        let current = match self.store.metadata(bucket, key).await {
+            Ok(Some(metadata)) => metadata,
+            Ok(None) => return Err(missing),
+            Err(error) => {
+                log::warn!("docs save-back: metadata re-read failed for {bucket}/{key}: {error}");
+                return Err(missing);
+            }
+        };
+        let current_version = object_version(&current);
+        if !plan.overwrite
+            && !plan.previous_version.is_empty()
+            && current_version != plan.previous_version
+        {
+            return Err(SaveBackError::Conflict {
+                bucket: bucket.to_string(),
+                key: key.to_string(),
+                expected: plan.previous_version.clone(),
+                current: current_version,
+            });
+        }
+
+        policy.revoke(bucket, key).map_err(|error| {
+            log::warn!("docs save-back: revoke failed for {bucket}/{key}: {error}");
+            SaveBackError::RevokeFailed {
+                bucket: bucket.to_string(),
+                key: key.to_string(),
+            }
+        })?;
+        self.store
+            .write(bucket, key, plan.bytes.clone(), plan.content_type)
+            .await
+            .map_err(|error| {
+                log::warn!("docs save-back: write failed for {bucket}/{key}: {error}");
+                SaveBackError::WriteFailed {
+                    bucket: bucket.to_string(),
+                    key: key.to_string(),
+                }
+            })?;
+
+        let stored = self.store.metadata(bucket, key).await.ok().flatten();
+        let new_version = stored
+            .as_ref()
+            .map(object_version)
+            .unwrap_or_else(|| format!("size:{}", plan.bytes.len()));
+        let new_size = stored
+            .as_ref()
+            .map(|metadata| metadata.size)
+            .unwrap_or(plan.bytes.len() as u64);
+
+        let advanced = SourceBinding {
+            bucket: bucket.to_string(),
+            key: key.to_string(),
+            version: new_version.clone(),
+            size: new_size,
+        };
+        if let Err(error) = self.persist(&advanced).await {
+            log::warn!("docs save-back: could not advance the binding for {key}: {error}");
+        }
+
+        Ok(SaveBackOutcome {
+            target: SaveTargetInfo {
+                bucket: advanced.bucket,
+                path: advanced.key,
+                in_place: true,
+            },
+            overwrote: true,
+            previous_size: current.size,
+            new_size,
+            previous_version: current_version,
+            new_version,
+            fidelity: SaveFidelity::InPlace,
+            message: format!("Saved to {key}"),
+        })
+    }
+}

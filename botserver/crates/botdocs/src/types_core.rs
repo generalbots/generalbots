@@ -356,8 +356,17 @@ pub struct DocsSaveRequest {
     /// (used by the chat `docs.update` verb); anything else replaces.
     #[serde(default)]
     pub mode: Option<String>,
+    /// #3267 — the Drive object this document came from, when the caller knows
+    /// it. Request data only: the save-back path re-authorizes the destination
+    /// against the caller's tenant before touching it. A binding recorded when
+    /// the file was opened wins over this field.
     #[serde(default)]
     pub drive_source: Option<DriveSource>,
+    /// #3267 — replace a source that changed since it was opened. Without it a
+    /// save whose destination moved on is refused with `doc_save_conflict`
+    /// carrying both versions, so the newer remote bytes are never lost.
+    #[serde(default)]
+    pub overwrite: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -366,11 +375,9 @@ pub struct DriveSource {
     pub path: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DocsSaveResponse {
-    pub id: String,
-    pub success: bool,
-}
+/// #3267 — the save response types live in `types_save_response` so this file
+/// stays inside the size limit; the import path is unchanged.
+pub use crate::types_save_response::{DocsSaveResponse, SaveTargetInfo};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LoadQuery {

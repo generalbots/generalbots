@@ -81,6 +81,21 @@ fn meta_field<T: serde::de::DeserializeOwned>(meta: &serde_json::Value, key: &st
         .and_then(|value| serde_json::from_value(value).ok())
 }
 
+/// What a Docs save wrote, for the response payload (#3267).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DriveSaveReport {
+    /// Object key of the document body in the bot bucket.
+    pub path: String,
+    /// Sidecar version after this write.
+    pub version: u64,
+    /// Sidecar version before this write (0 when the document is new).
+    pub previous_version: u64,
+    /// Bytes written.
+    pub size: u64,
+    /// True when a document already existed at `path`.
+    pub overwrote: bool,
+}
+
 pub async fn save_document_to_drive(
     state: &DocState,
     user_identifier: &str,
@@ -88,6 +103,18 @@ pub async fn save_document_to_drive(
     title: &str,
     content: &str,
 ) -> Result<String, String> {
+    save_document_with_report(state, user_identifier, doc_id, title, content)
+        .await
+        .map(|report| report.path)
+}
+
+pub async fn save_document_with_report(
+    state: &DocState,
+    user_identifier: &str,
+    doc_id: &str,
+    title: &str,
+    content: &str,
+) -> Result<DriveSaveReport, String> {
     save_document_with_extras(state, user_identifier, doc_id, title, content, None).await
 }
 
@@ -98,7 +125,7 @@ async fn save_document_with_extras(
     title: &str,
     content: &str,
     document: Option<&Document>,
-) -> Result<String, String> {
+) -> Result<DriveSaveReport, String> {
     if doc_id == "current" {
         return Err("Document id 'current' is reserved and cannot be persisted".to_string());
     }
@@ -126,11 +153,12 @@ async fn save_document_with_extras(
         .and_then(serde_json::Value::as_str)
         .map(str::to_string)
         .unwrap_or_else(|| Utc::now().to_rfc3339());
-    let version = existing
+    let previous_version = existing
         .get("version")
         .and_then(serde_json::Value::as_u64)
-        .unwrap_or(0)
-        .saturating_add(1);
+        .unwrap_or(0);
+    let version = previous_version.saturating_add(1);
+    let overwrote = !existing.is_null();
 
     // #3014 — a body-only autosave reaches the storage layer with an empty
     // title when the existing document could not be read (a slow or failed
@@ -200,7 +228,13 @@ async fn save_document_with_extras(
         }
     }
 
-    Ok(doc_path)
+    Ok(DriveSaveReport {
+        path: doc_path,
+        version,
+        previous_version,
+        size: content.len() as u64,
+        overwrote,
+    })
 }
 
 pub async fn save_document(
@@ -217,6 +251,7 @@ pub async fn save_document(
         Some(doc),
     )
     .await
+    .map(|report| report.path)
 }
 
 pub async fn load_document_from_drive(
@@ -349,6 +384,8 @@ pub async fn delete_document_from_drive(
         // #3209 — the co-editing sidecar goes with the document; leaving it
         // behind would hand a future document with a reused id stale state.
         ".collab.json",
+        // #3267 — the Drive source binding belongs to this document only.
+        ".source.json",
     ] {
         let path = format!("{base_path}/{doc_id}{ext}");
         if let Err(e) = state.drive.delete_object(&state.bucket_name, &path).await {

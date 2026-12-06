@@ -3,7 +3,7 @@ use crate::handlers_api::admission::admit;
 use crate::state::DocState;
 use crate::storage::{
     create_document_with, create_new_document, delete_document_from_drive,
-    load_document_from_drive, save_document_to_drive,
+    load_document_from_drive, save_document_to_drive, save_with_write_back,
 };
 use crate::types::{CreateDocumentRequest, DocsSaveRequest, DocsSaveResponse, Document};
 use axum::{
@@ -123,20 +123,22 @@ pub async fn handle_docs_save(
     // #1138: archive the previous version before overwriting it.
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
 
-    if let Err(e) = save_document_to_drive(&state, &namespace, &doc_id, &title, &content).await {
-        return Err((
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(
-                serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdocs::crud", None)}),
-            ),
-        ));
-    }
+    // #3267 — the save always writes the Docs copy; a document opened from
+    // Drive also writes the opened object back in place, and the response names
+    // exactly which of the two changed.
+    let response = save_with_write_back(
+        &state,
+        &namespace,
+        &doc_id,
+        &title,
+        &content,
+        req.drive_source.as_ref(),
+        req.overwrite,
+    )
+    .await?;
     state.project_to_kb(&namespace, &doc_id, &title, &content);
 
-    Ok(Json(DocsSaveResponse {
-        id: doc_id,
-        success: true,
-    }))
+    Ok(Json(response))
 }
 
 pub async fn handle_docs_get_by_id(
@@ -291,20 +293,21 @@ pub async fn handle_save_document(
     // `POST /api/docs/history` answered 204 (#2256).
     super::history::capture_snapshot(&state, &doc_id, &title, &content).await;
 
-    if let Err(e) = save_document_to_drive(&state, &namespace, &doc_id, &title, &content).await {
-        return Err((
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(
-                serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botdocs::crud", None)}),
-            ),
-        ));
-    }
+    // #3267 — same contract as the explicit save: Docs copy plus, when the
+    // document was opened from Drive, the opened object written in place.
+    let response = save_with_write_back(
+        &state,
+        &namespace,
+        &doc_id,
+        &title,
+        &content,
+        req.drive_source.as_ref(),
+        req.overwrite,
+    )
+    .await?;
     state.project_to_kb(&namespace, &doc_id, &title, &content);
 
-    Ok(Json(DocsSaveResponse {
-        id: doc_id,
-        success: true,
-    }))
+    Ok(Json(response))
 }
 
 pub async fn handle_autosave(
@@ -320,8 +323,6 @@ pub async fn handle_delete_document(
     user: DocUser,
     Json(req): Json<crate::types::LoadQuery>,
 ) -> Result<Json<DocsSaveResponse>, (StatusCode, Json<serde_json::Value>)> {
-    let user_id = user.id().to_string();
-
     let doc_id = req.id.ok_or_else(|| {
         (
             StatusCode::BAD_REQUEST,
@@ -354,6 +355,7 @@ pub async fn handle_delete_document(
     Ok(Json(DocsSaveResponse {
         id: doc_id,
         success: true,
+        ..DocsSaveResponse::default()
     }))
 }
 

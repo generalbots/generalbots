@@ -1,0 +1,217 @@
+//! #3267 — every refusal of the write-back: a changed remote (and its explicit
+//! overwrite), a read-only destination, a deleted/renamed target and a format the
+//! editor cannot write back.
+
+use super::test_support::*;
+use super::*;
+use crate::types_core::DriveSource;
+
+#[tokio::test]
+async fn a_changed_remote_object_is_refused_and_kept() {
+    let store = seeded_source(sample_docx("Opened"));
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .expect("record the Drive source");
+    let bound = save_back.binding().await.expect("the binding");
+
+    // Someone else replaced the file after it was opened.
+    let newer = sample_docx("Someone else's edit");
+    store.seed(BOT, SOURCE, newer.clone(), DOCX_CONTENT_TYPE);
+
+    let refused = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>My edit</p>",
+                overwrite: false,
+                requested: None,
+            },
+        )
+        .await;
+    let error = match refused {
+        Err(error) => error,
+        Ok(_) => panic!("a changed remote object must be refused"),
+    };
+    assert_eq!(error.code(), "doc_save_conflict");
+    assert_eq!(error.status(), axum::http::StatusCode::CONFLICT);
+    let body = error.body();
+    assert_eq!(body["expected_version"].as_str(), Some(bound.version.as_str()));
+    assert_eq!(
+        body["current_version"].as_str(),
+        Some(etag(&newer).as_str()),
+        "both versions travel with the refusal"
+    );
+    assert_eq!(
+        store.bytes(BOT, SOURCE).expect("the newer bytes"),
+        newer,
+        "the newer remote bytes must never be lost"
+    );
+}
+
+#[tokio::test]
+async fn an_explicit_overwrite_replaces_the_changed_remote() {
+    let store = seeded_source(sample_docx("Opened"));
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .expect("record the Drive source");
+
+    let newer = sample_docx("Other writer");
+    store.seed(BOT, SOURCE, newer.clone(), DOCX_CONTENT_TYPE);
+
+    let plan = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>Forced</p>",
+                overwrite: true,
+                requested: None,
+            },
+        )
+        .await
+        .expect("an explicit overwrite is allowed")
+        .expect("source");
+    assert_eq!(plan.previous_version, etag(&newer));
+    let outcome = save_back.write(&policy, &plan).await.expect("forced write");
+    assert_eq!(outcome.previous_version, etag(&newer));
+    let html = crate::storage::convert_docx_to_html(
+        &store.bytes(BOT, SOURCE).expect("the source"),
+    )
+    .expect("read the patched package");
+    assert!(html.contains("Forced"), "forced overwrite content: {html}");
+}
+
+#[tokio::test]
+async fn a_read_only_destination_is_refused() {
+    let store = seeded_source(sample_docx("Read only"));
+    let policy = RecordingPolicy::read_only(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .expect("record the Drive source");
+
+    let refused = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>edit</p>",
+                overwrite: true,
+                requested: None,
+            },
+        )
+        .await;
+    match refused {
+        Err(error) => {
+            assert_eq!(error.code(), "doc_save_read_only");
+            assert_eq!(error.status(), axum::http::StatusCode::FORBIDDEN);
+            assert_eq!(error.target(), (BOT, SOURCE));
+        }
+        Ok(_) => panic!("a read-only destination must be refused"),
+    }
+    assert!(
+        !store
+            .log()
+            .iter()
+            .any(|event| event == &format!("write:{BOT}/{SOURCE}")),
+        "a read-only destination must not be written"
+    );
+}
+
+#[tokio::test]
+async fn a_deleted_or_renamed_target_is_refused() {
+    let store = seeded_source(sample_docx("Will vanish"));
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: SOURCE.to_string(),
+        })
+        .await
+        .expect("record the Drive source");
+    store.seed(BOT, "users/alice/.gbdrive/renamed.docx", sample_docx("x"), DOCX_CONTENT_TYPE);
+    store
+        .delete(BOT, SOURCE)
+        .await
+        .expect("remove the opened object");
+
+    let refused = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>edit</p>",
+                overwrite: false,
+                requested: None,
+            },
+        )
+        .await;
+    match refused {
+        Err(error) => {
+            assert_eq!(error.code(), "doc_save_target_missing");
+            assert_eq!(error.status(), axum::http::StatusCode::GONE);
+        }
+        Ok(_) => panic!("a deleted target must be refused"),
+    }
+    assert!(
+        !store
+            .log()
+            .iter()
+            .any(|event| event == &format!("write:{BOT}/{SOURCE}")),
+        "a deleted target must not be written"
+    );
+}
+
+#[tokio::test]
+async fn an_unsupported_format_is_reported_without_touching_the_source() {
+    let store = MemoryStore::new();
+    let odt = "users/alice/.gbdrive/notes.odt";
+    store.seed(BOT, odt, b"odt-bytes".to_vec(), "application/vnd.oasis.opendocument.text");
+    let policy = RecordingPolicy::new(&store);
+    let save_back = SourceSaveBack::new(&store, BOT, USER, DOC);
+    save_back
+        .bind(&DriveSource {
+            bucket: BOT.to_string(),
+            path: odt.to_string(),
+        })
+        .await
+        .expect("record the Drive source");
+
+    let refused = save_back
+        .plan(
+            &policy,
+            &SaveBackRequest {
+                content: "<p>edit</p>",
+                overwrite: false,
+                requested: None,
+            },
+        )
+        .await;
+    match refused {
+        Err(error) => {
+            assert_eq!(error.code(), "doc_save_not_representable");
+            assert_eq!(error.status(), axum::http::StatusCode::UNPROCESSABLE_ENTITY);
+            assert_eq!(error.body()["extension"].as_str(), Some("odt"));
+        }
+        Ok(_) => panic!("only .docx/.html carry an in-place edit"),
+    }
+    assert_eq!(
+        store.bytes(BOT, odt).expect("the source"),
+        b"odt-bytes".to_vec(),
+        "the source must be untouched"
+    );
+}

@@ -119,9 +119,33 @@ pub async fn handle_open_from_drive(
         .map(|stem| file_name.trim_end_matches(&format!(".{stem}")).to_string())
         .filter(|s| !s.is_empty())
         .unwrap_or(file_name.clone());
+    let doc_id = format!("drive-{}", req.path.replace(['/', '.', ':'], "-"));
+
+    // #3267 — remember the object this document came from and its version, so
+    // a later save can write it back in place and tell "still as opened" from
+    // "the file moved on". A failure here only costs the write-back; it must
+    // not turn a readable file into an error.
+    let store = crate::storage_save_back::DriveSaveBackStore::from_state(&state);
+    let binding = crate::storage_save_back::SourceSaveBack::new(
+        &store,
+        &state.bucket_name,
+        user.id(),
+        &doc_id,
+    )
+    .bind(&crate::types_core::DriveSource {
+        bucket: bucket.to_string(),
+        path: req.path.clone(),
+    })
+    .await;
+    if let Err(error) = binding {
+        log::warn!(
+            "docs editor: could not record the Drive source {}: {error}",
+            req.path
+        );
+    }
 
     Ok(Json(Document {
-        id: format!("drive-{}", req.path.replace(['/', '.', ':'], "-")),
+        id: doc_id,
         title,
         content,
         owner_id: user.id().to_string(),

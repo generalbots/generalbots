@@ -10,5 +10,9 @@ pub use crate::storage_docx_source::{
 };
 pub use crate::storage_drive::{
     delete_document_from_drive, list_documents_from_drive, load_document_from_drive, save_document,
-    save_document_as_docx, save_document_to_drive,
+    save_document_as_docx, save_document_to_drive, save_document_with_report, DriveSaveReport,
 };
+pub use crate::storage_save_back::{
+    save_with_write_back, SaveBackOutcome, SaveFidelity, SourceBinding,
+};
+pub use crate::storage_save_back_error::SaveBackError;

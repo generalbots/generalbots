@@ -154,6 +154,7 @@ fn docs_update_binds_the_document_save_endpoint() {
         let body = serde_json::to_value(botdocs::types_core::DocsSaveResponse {
             id: "doc-1".to_string(),
             success: true,
+            ..Default::default()
         })
         .unwrap_or(Value::Null);
         assert!(response_has_id(&body), "saved document must carry its id");

@@ -1,0 +1,130 @@
+//! #3267 — typed refusals for a save-back into the Drive file that was opened.
+//!
+//! Every failure the editor has to react to is a machine code plus the two
+//! object coordinates it concerns (bucket/key). No underlying store error text
+//! is repeated to the client; it is logged at the call site instead.
+
+use axum::{Json, http::StatusCode};
+use serde_json::{Value, json};
+
+/// Why a write-back to the opened Drive object was refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SaveBackError {
+    /// The caller may read the object but not write it (another member's
+    /// `users/<other>/` path, or a bucket the tenant cannot address).
+    ReadOnly {
+        bucket: String,
+        key: String,
+    },
+    /// The object is gone: deleted or renamed underneath the editor.
+    Missing {
+        bucket: String,
+        key: String,
+    },
+    /// The remote object advanced since it was opened. `expected` is the
+    /// version recorded at open (or at the last write-back), `current` the one
+    /// found now.
+    Conflict {
+        bucket: String,
+        key: String,
+        expected: String,
+        current: String,
+    },
+    /// The format cannot carry an in-place edit (only `docx`, `html`/`htm` can
+    /// today). The Docs copy is kept; the response names both.
+    NotRepresentable {
+        bucket: String,
+        key: String,
+        extension: String,
+    },
+    /// GHSA-7g4m-qrx4-c49j — the object's public links could not be revoked,
+    /// so overwriting it would republish new bytes to the old audience.
+    RevokeFailed {
+        bucket: String,
+        key: String,
+    },
+    /// The store refused or failed the write itself.
+    WriteFailed {
+        bucket: String,
+        key: String,
+    },
+}
+
+impl SaveBackError {
+    /// Stable machine code for the editor and for logs.
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::ReadOnly { .. } => "doc_save_read_only",
+            Self::Missing { .. } => "doc_save_target_missing",
+            Self::Conflict { .. } => "doc_save_conflict",
+            Self::NotRepresentable { .. } => "doc_save_not_representable",
+            Self::RevokeFailed { .. } => "doc_save_revoke_failed",
+            Self::WriteFailed { .. } => "doc_save_write_failed",
+        }
+    }
+
+    pub fn status(&self) -> StatusCode {
+        match self {
+            Self::ReadOnly { .. } => StatusCode::FORBIDDEN,
+            Self::Missing { .. } => StatusCode::GONE,
+            Self::Conflict { .. } => StatusCode::CONFLICT,
+            Self::NotRepresentable { .. } => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::RevokeFailed { .. } => StatusCode::CONFLICT,
+            Self::WriteFailed { .. } => StatusCode::BAD_GATEWAY,
+        }
+    }
+
+    /// The object the refused write named. Never a path the caller did not
+    /// already send or open, so echoing it leaks nothing new.
+    pub fn target(&self) -> (&str, &str) {
+        match self {
+            Self::ReadOnly { bucket, key }
+            | Self::Missing { bucket, key }
+            | Self::Conflict { bucket, key, .. }
+            | Self::NotRepresentable { bucket, key, .. }
+            | Self::RevokeFailed { bucket, key }
+            | Self::WriteFailed { bucket, key } => (bucket, key),
+        }
+    }
+
+    /// JSON error body. Pure: the same value is asserted in tests.
+    pub fn body(&self) -> Value {
+        let (bucket, key) = self.target();
+        let mut body = json!({
+            "error": self.message(),
+            "code": self.code(),
+            "target": { "bucket": bucket, "path": key },
+        });
+        if let Self::Conflict {
+            expected, current, ..
+        } = self
+        {
+            body["expected_version"] = json!(expected);
+            body["current_version"] = json!(current);
+            body["retry_with"] = json!({ "overwrite": true });
+        }
+        if let Self::NotRepresentable { extension, .. } = self {
+            body["extension"] = json!(extension);
+        }
+        body
+    }
+
+    /// Sentence shown in the editor status region. Machine-built, so it stays
+    /// in English like the other office codes; the UI maps the code.
+    pub fn message(&self) -> &'static str {
+        match self {
+            Self::ReadOnly { .. } => "This file is read-only for you in Drive",
+            Self::Missing { .. } => "The Drive file no longer exists",
+            Self::Conflict { .. } => "The Drive file changed since you opened it",
+            Self::NotRepresentable { .. } => "Docs can only write back .docx and .html files",
+            Self::RevokeFailed { .. } => "The file's public links could not be revoked",
+            Self::WriteFailed { .. } => "The Drive file could not be written",
+        }
+    }
+
+    /// HTTP response for an axum handler.
+    pub fn into_response(self) -> (StatusCode, Json<Value>) {
+        let status = self.status();
+        (status, Json(self.body()))
+    }
+}

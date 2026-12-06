@@ -20,7 +20,6 @@ pub struct WsAuthQuery {
     pub token: String,
 }
 
-use crate::state::DocState;
 use crate::types::CollabMessage;
 
 pub type CollaborationChannels =
