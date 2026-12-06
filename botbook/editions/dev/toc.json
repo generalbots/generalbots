@@ -268,16 +268,16 @@
           "id": "containers",
           "slug": "02-build-run-scale/containers",
           "titles": {
-            "en": "Containers: Docker, Kubernetes, Incus",
-            "es": "Contenedores: Docker, Kubernetes, Incus",
-            "fr": "Conteneurs : Docker, Kubernetes, Incus",
-            "de": "Container: Docker, Kubernetes, Incus",
-            "it": "Container: Docker, Kubernetes, Incus",
-            "ja": "コンテナ: Docker、Kubernetes、Incus",
-            "ko": "컨테이너: Docker, Kubernetes, Incus",
-            "ru": "Контейнеры: Docker, Kubernetes, Incus",
-            "pt": "Contêineres: Docker, Kubernetes, Incus",
-            "zh-cn": "容器：Docker、Kubernetes、Incus"
+            "en": "Incus containers",
+            "es": "Contenedores Incus",
+            "fr": "Conteneurs Incus",
+            "de": "Incus-Container",
+            "it": "Container Incus",
+            "ja": "Incus コンテナ",
+            "ko": "Incus 컨테이너",
+            "ru": "Контейнеры Incus",
+            "pt": "Contêineres Incus",
+            "zh-cn": "Incus 容器"
           }
         },
         {
