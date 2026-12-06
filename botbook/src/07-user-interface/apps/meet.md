@@ -1,10 +1,10 @@
 # Meet 🟡 PREVIEW - Video Calls
 
-<img src="../../assets/suite/meet-flow.svg" alt="Meeting lifecycle flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/meet-flow.svg" alt="Meeting lifecycle flow" width="960" height="524"></div></figure>
 
 > **Your virtual meeting room**
 
-<img src="../../assets/suite/meet-screen.svg" alt="Meet Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/meet-screen.svg" alt="Meet Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

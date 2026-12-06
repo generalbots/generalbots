@@ -3,7 +3,7 @@
 > **Preview application.** Usable today, not yet part of the supported surface.
 
 
-<img src="../../assets/suite/retail-screen.svg" alt="Retail Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/retail-screen.svg" alt="Retail Interface Screen" width="960" height="600"></div></figure>
 
 Retail is the operations view for shops that hold stock in more than one place: branch performance, promotions, suppliers and stock alerts in one screen.
 

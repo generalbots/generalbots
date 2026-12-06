@@ -1,6 +1,6 @@
 # UI Structure 🟡 BETA
 
-<img src="../assets/suite/suite-layout.svg" alt="Suite desktop layout" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../assets/suite/suite-layout.svg" alt="Suite desktop layout" width="960" height="364"></div></figure>
 
 The botserver UI system provides two interface implementations designed for different deployment scenarios. Choose the right interface based on your use case and performance requirements.
 

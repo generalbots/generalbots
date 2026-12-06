@@ -2,7 +2,7 @@
 
 > **Preview application.** Usable today, not yet part of the supported surface.
 
-<img src="../../assets/suite/memory-screen.svg" alt="Memory Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/memory-screen.svg" alt="Memory Interface Screen" width="960" height="600"></div></figure>
 
 Memory is the profile your assistant builds about you — preferences, context and
 facts it should carry between conversations. The app is where you read that

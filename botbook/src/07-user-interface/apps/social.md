@@ -2,7 +2,7 @@
 
 > **Internal social feed & communities**
 
-<img src="../../assets/suite/social-screen.svg" alt="Social Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/social-screen.svg" alt="Social Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

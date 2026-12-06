@@ -2,7 +2,7 @@
 
 > **Transaction fraud detection**
 
-<img src="../../assets/suite/fraud-screen.svg" alt="Fraud Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/fraud-screen.svg" alt="Fraud Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

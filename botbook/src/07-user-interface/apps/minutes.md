@@ -2,7 +2,7 @@
 
 > **AI-powered meeting notes with automatic transcription and signature approval**
 
-<img src="../../assets/suite/minutes-screen.svg" alt="Minutes Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/minutes-screen.svg" alt="Minutes Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

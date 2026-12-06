@@ -5,7 +5,7 @@
 > **Not a launcher app.** the suite shell itself, not an app running inside it. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./) classification.
 <!-- botbook:not-an-app reason="the suite shell itself, not an app running inside it" -->
 
-<img src="../../assets/suite/suite-screen.svg" alt="Suite shell: app rail, open window, taskbar" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/suite-screen.svg" alt="Suite shell: app rail, open window, taskbar" width="960" height="600"></div></figure>
 
 > **This is the shell.** The artwork is generated from `suite/desktop.html`
 > (app rail, open window, taskbar) — see [UI Structure](../ui-structure.md) for

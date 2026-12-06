@@ -4,7 +4,7 @@
 
 > **Preview — advanced.** Sheets is functional and close to stable, but is not yet part of the supported surface. It is the most advanced preview app, alongside [Mail](./mail.md).
 
-<img src="../../assets/suite/sheet-screen.svg" alt="Sheet Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/sheet-screen.svg" alt="Sheet Interface Screen" width="960" height="600"></div></figure>
 
 ## Table of Contents
 

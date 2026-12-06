@@ -3,7 +3,7 @@
 > **Preview application.** Usable today, not yet part of the supported surface. See [stability](./#what-is-stable-and-what-is-preview).
 
 
-<img src="../../assets/suite/automations-screen.svg" alt="Automations Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/automations-screen.svg" alt="Automations Interface Screen" width="960" height="600"></div></figure>
 
 Automations is the suite's scheduler. It runs an agent on a cron schedule and delivers the result to a channel, without anyone typing a request.
 

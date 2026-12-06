@@ -1,10 +1,10 @@
 # Calendar 🟡 PREVIEW - Scheduling
 
-<img src="../../assets/suite/calendar-flow.svg" alt="Calendar event flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/calendar-flow.svg" alt="Calendar event flow" width="960" height="524"></div></figure>
 
 > **Your personal scheduling assistant**
 
-<img src="../../assets/suite/calendar-screen.svg" alt="Calendar Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/calendar-screen.svg" alt="Calendar Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

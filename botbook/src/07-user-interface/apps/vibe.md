@@ -4,7 +4,7 @@
 
 > **Stable.** Vibe is one of the three supported surfaces in the suite, alongside Chat and Explorer. The Vibe specialist apps (Knowledge Graph, Metrics, Deploy, Database, Compute Metering, Project Members) are preview.
 
-<img src="../../assets/suite/vibe-screen.svg" alt="Vibe Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/vibe-screen.svg" alt="Vibe Interface Screen" width="960" height="600"></div></figure>
 
 > [!NOTE]
 > **Planned Features & Future Scope [SOON]**

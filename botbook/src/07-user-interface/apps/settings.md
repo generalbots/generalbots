@@ -2,7 +2,7 @@
 
 > **Your profile, security, and preferences**
 
-<img src="../../assets/suite/settings-screen.svg" alt="Settings Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/settings-screen.svg" alt="Settings Interface Screen" width="960" height="600"></div></figure>
 
 Settings is the one place for everything that belongs to you rather than to an
 app: profile and password, appearance, language, notifications, integrations,

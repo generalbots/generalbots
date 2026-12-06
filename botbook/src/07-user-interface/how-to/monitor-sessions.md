@@ -58,7 +58,7 @@ Before you begin, make sure you have:
 
 Your General Bots deployment is a **living system** of interconnected components. Understanding how they work together helps you monitor effectively.
 
-![Live Monitoring Organism](../../assets/suite/live-monitoring-organism.svg)
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/live-monitoring-organism.svg" alt="Live Monitoring Organism" width="960" height="480"></div></figure>
 
 ### Component Overview
 

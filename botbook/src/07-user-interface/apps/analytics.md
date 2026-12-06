@@ -1,10 +1,10 @@
 # Analytics 🟡 PREVIEW - Dashboards
 
-<img src="../../assets/suite/analytics-flow.svg" alt="Analytics pipeline flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/analytics-flow.svg" alt="Analytics pipeline flow" width="960" height="524"></div></figure>
 
 > **Your business intelligence center**
 
-<img src="../../assets/suite/analytics-screen.svg" alt="Analytics Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/analytics-screen.svg" alt="Analytics Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

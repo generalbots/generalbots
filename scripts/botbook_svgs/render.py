@@ -158,28 +158,6 @@ def _table(screen: Screen, x0: float, top: float) -> str:
     return out
 
 
-def _cards(screen: Screen, x0: float, top: float, columns: int = 3) -> str:
-    out = ""
-    width = WIDTH - x0 - GAP
-    card_w = (width - (columns - 1) * GAP) / columns
-    rows = 0
-    y = top
-    index = 0
-    while y + 110 <= 600 - GAP and rows < 4:
-        for column in range(columns):
-            x = x0 + column * (card_w + GAP)
-            out += _rect(x, y, card_w, 100, "frame", 6)
-            out += f'  <rect x="{x:g}" y="{y:g}" width="{card_w:g}" height="100" rx="6" class="line"/>\n'
-            out += _rect(x + 12, y + 12, card_w - 24, 10, "skeleton", 4)
-            out += _rect(x + 12, y + 30, card_w * 0.55, 8, "skeleton-soft", 4)
-            out += _rect(x + 12, y + 48, card_w * 0.7, 8, "skeleton-soft", 4)
-            out += _rect(x + 12, y + 76, 54, 12, "accent-soft", 6)
-            index += 1
-        y += 100 + GAP
-        rows += 1
-    return out
-
-
 def _list(screen: Screen, x0: float, top: float) -> str:
     out = ""
     width = WIDTH - x0 - GAP
@@ -220,16 +198,25 @@ def _board(screen: Screen, x0: float, top: float, columns: int = 4) -> str:
 
 
 def _calendar_grid(screen: Screen, x0: float, top: float) -> str:
-    """Month grid: 7 columns of day cells with neutral record bars."""
+    """Month grid: a neutral week band plus 7x5 day cells.
+
+    Weekday names are not invented: the band carries one short skeleton bar per
+    column, which is enough to read the shape as a calendar rather than a list.
+    """
     out = ""
     width = WIDTH - x0 - GAP
     cell_w = width / 7
-    rows = 5
-    cell_h = (600 - GAP - top) / rows
+    band = 18
+    out += f'  <path d="M{x0:g} {top:g} H{x0 + width:g}" class="line"/>\n'
     for column in range(7):
-        for row in range(rows):
+        out += _rect(x0 + column * cell_w + cell_w * 0.3, top + 6, cell_w * 0.4, 6, "skeleton", 3)
+    grid_top = top + band
+    rows = 5
+    cell_h = (600 - GAP - grid_top) / rows
+    for row in range(rows):
+        for column in range(7):
             x = x0 + column * cell_w
-            y = top + row * cell_h
+            y = grid_top + row * cell_h
             out += f'  <rect x="{x:g}" y="{y:g}" width="{cell_w:g}" height="{cell_h:g}" class="frame" stroke="none"/>\n'
             out += f'  <rect x="{x:g}" y="{y:g}" width="{cell_w:g}" height="{cell_h:g}" class="line"/>\n'
             out += _rect(x + 6, y + 8, 16, 6, "skeleton", 3)
@@ -248,17 +235,15 @@ def screen_svg(screen: Screen, height: int = 600) -> str:
         body = _board(screen, x0, content_top)
     elif len(screen.columns) >= 2:
         body = _table(screen, x0, content_top)
-    elif screen.regions and not screen.columns:
-        body = _cards(screen, x0, content_top)
-    else:
-        body = _list(screen, x0, content_top)
-    if not screen.columns and screen.regions:
-        # A detail surface: keep the region names visible above the records.
+    elif screen.regions:
+        # A detail surface: region names above the records.
         labels = ""
         for index, region in enumerate(screen.regions[:3]):
             label, size = fit(region, 200, 12)
             labels += _text(x0 + index * 210, content_top + 4, label, "text-sm", size=size)
         body = labels + _list(screen, x0, content_top + 14)
+    else:
+        body = _list(screen, x0, content_top)
     aria = escape(f"{screen.title} app screen")
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" '

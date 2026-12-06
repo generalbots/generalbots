@@ -1,10 +1,10 @@
 # Compliance 🟡 PREVIEW - ISO 27001
 
-<img src="../../assets/suite/compliance-flow.svg" alt="Compliance request flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/compliance-flow.svg" alt="Compliance request flow" width="960" height="524"></div></figure>
 
 > **Information security compliance**
 
-<img src="../../assets/suite/compliance-screen.svg" alt="Compliance Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/compliance-screen.svg" alt="Compliance Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

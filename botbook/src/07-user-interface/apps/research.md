@@ -1,10 +1,10 @@
 # Research 🟡 PREVIEW - AI Search
 
-<img src="../../assets/suite/research-flow.svg" alt="Research pipeline flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/research-flow.svg" alt="Research pipeline flow" width="960" height="416"></div></figure>
 
 > **Your intelligent research assistant**
 
-<img src="../../assets/suite/research-screen.svg" alt="Research Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/research-screen.svg" alt="Research Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

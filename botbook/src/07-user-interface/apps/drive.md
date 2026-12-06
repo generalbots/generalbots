@@ -1,10 +1,10 @@
 # Drive 🟢 GA - File Management
 
-<img src="../../assets/suite/drive-flow.svg" alt="Drive file flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/drive-flow.svg" alt="Drive file flow" width="960" height="524"></div></figure>
 
 > **Your cloud storage workspace**
 
-<img src="../../assets/suite/drive-screen.svg" alt="Drive Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/drive-screen.svg" alt="Drive Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

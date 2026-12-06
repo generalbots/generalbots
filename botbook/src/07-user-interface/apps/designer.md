@@ -1,10 +1,10 @@
 # Designer 🟡 PREVIEW — Visual Builder
 
-<img src="../../assets/suite/designer-flow.svg" alt="Designer pipeline flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/designer-flow.svg" alt="Designer pipeline flow" width="960" height="416"></div></figure>
 
 > **Node-graph editor for bot dialogs (`.bas`)**
 
-<img src="../../assets/suite/designer-screen.svg" alt="Designer Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/designer-screen.svg" alt="Designer Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

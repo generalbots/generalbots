@@ -5,7 +5,7 @@
 > **Not a launcher app.** product information page — About is not a launcher app. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./) classification.
 <!-- botbook:not-an-app reason="product information page — About is not a launcher app" -->
 
-<img src="../../assets/suite/about-screen.svg" alt="About Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/about-screen.svg" alt="About Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

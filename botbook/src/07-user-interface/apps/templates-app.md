@@ -8,7 +8,7 @@
 > and has no [stability](./) classification.
 <!-- botbook:not-an-app reason="not in the catalogue — the launcher entry for templates is `templates`" -->
 
-<img src="../../assets/suite/templates-app-screen.svg" alt="Message Templates app" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/templates-app-screen.svg" alt="Message Templates app" width="960" height="600"></div></figure>
 
 > **Artwork source.** The starter catalog has no window of its own; the screen
 > shown is the **Message Templates** app (`suite/templates/templates.html`),

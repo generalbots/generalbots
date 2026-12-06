@@ -2,7 +2,7 @@
 
 > **Full system administration console**
 
-<img src="../../assets/suite/admin-screen.svg" alt="Admin now opens Settings" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/admin-screen.svg" alt="Admin now opens Settings" width="960" height="300"></div></figure>
 
 > **Merged into Settings.** `suite/admin/index.html` is a redirect stub that
 > opens Settings (`?view=admin`); the window manager retargets the `admin`

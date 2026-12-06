@@ -2,7 +2,7 @@
 
 > **Employee time clock with GPS tracking, overtime management, and attendance reports**
 
-<img src="../../assets/suite/timeclock-screen.svg" alt="Timeclock Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/timeclock-screen.svg" alt="Timeclock Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

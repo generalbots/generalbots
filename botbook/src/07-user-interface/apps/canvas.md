@@ -2,7 +2,7 @@
 
 > **Collaborative visual workspace**
 
-<img src="../../assets/suite/canvas-screen.svg" alt="Canvas Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/canvas-screen.svg" alt="Canvas Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

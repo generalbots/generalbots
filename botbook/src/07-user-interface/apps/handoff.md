@@ -2,7 +2,7 @@
 
 > **Bot-to-human handoff management**
 
-<img src="../../assets/suite/handoff-screen.svg" alt="Handoff Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/handoff-screen.svg" alt="Handoff Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

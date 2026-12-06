@@ -3,7 +3,7 @@
 > **Preview application.** Usable today, not yet part of the supported surface.
 
 
-<img src="../../assets/suite/plan-screen.svg" alt="Plan Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/plan-screen.svg" alt="Plan Interface Screen" width="960" height="600"></div></figure>
 
 Plan is a board for tracking work in flight: what is being done, by whom, at what priority and how far along.
 

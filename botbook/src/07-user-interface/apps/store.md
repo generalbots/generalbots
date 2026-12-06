@@ -3,7 +3,7 @@
 > **Preview application.** Usable today, not yet part of the supported surface.
 
 
-<img src="../../assets/suite/store-screen.svg" alt="Store Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/store-screen.svg" alt="Store Interface Screen" width="960" height="600"></div></figure>
 
 The App Store lists the applications available to this installation and lets you install, pin and manage what appears on your desktop.
 

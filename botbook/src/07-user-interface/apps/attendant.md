@@ -2,7 +2,7 @@
 
 > **AI-assisted customer support**
 
-<img src="../../assets/suite/attendant-screen.svg" alt="Attendant Console Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/attendant-screen.svg" alt="Attendant Console Screen" width="960" height="600"></div></figure>
 
 ---
 

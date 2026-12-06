@@ -3,7 +3,7 @@
 > **Enabled by the default product profile.** Add `weather` to the `apps=` line of a custom `.product` file to keep it, or remove it to hide the app.
 
 
-<img src="../../assets/suite/weather-screen.svg" alt="Weather Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/weather-screen.svg" alt="Weather Interface Screen" width="960" height="600"></div></figure>
 
 Weather shows current conditions for a city you search for, or for your own location.
 

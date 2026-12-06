@@ -2,7 +2,7 @@
 
 > **Built-in web browser**
 
-<img src="../../assets/suite/browser-screen.svg" alt="Browser Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/browser-screen.svg" alt="Browser Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

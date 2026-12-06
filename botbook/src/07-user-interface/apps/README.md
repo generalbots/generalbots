@@ -1,6 +1,6 @@
 # Suite Apps 🟡 PREVIEW
 
-<img src="../../assets/suite/app-launcher.svg" alt="Application launcher" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/app-launcher.svg" alt="Application launcher" width="960" height="760"></div></figure>
 
 > **Everything you need, all in one place**
 

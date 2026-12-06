@@ -1,10 +1,10 @@
 # Paper 🟡 PREVIEW - AI Writing
 
-<img src="../../assets/suite/paper-flow.svg" alt="Document flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/paper-flow.svg" alt="Document flow" width="960" height="524"></div></figure>
 
 > **Your intelligent document editor**
 
-<img src="../../assets/suite/paper-screen.svg" alt="Paper Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/paper-screen.svg" alt="Paper Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

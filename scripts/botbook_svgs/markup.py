@@ -305,5 +305,8 @@ def structure(sources: tuple[str, ...], focus: str = "") -> Structure:
         regions=_regions(root),
         has_table=bool(re.search(r"<table\b", text)),
         has_board=bool(re.search(r"kanban|pipeline-board|[a-z-]*-board\b", text)),
-        has_calendar=bool(re.search(r"calendar-grid|-calendar\b", text)),
+        # Only a real month grid counts: `-calendar` alone also matches the
+        # taskbar's "open calendar" button and integration tabs.
+        has_calendar=bool(re.search(
+            r'class="[^"]*\b(calendar-grid|mini-calendar-grid|mini-calendar-days|fc-daygrid|month-grid)\b', text)),
     )

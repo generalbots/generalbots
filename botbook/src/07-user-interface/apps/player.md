@@ -1,10 +1,10 @@
 # Player 🟡 PREVIEW - Media Viewer
 
-<img src="../../assets/suite/player-flow.svg" alt="Media viewer flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/player-flow.svg" alt="Media viewer flow" width="960" height="416"></div></figure>
 
 > **Integrated viewing for documents, audio, video, and presentations**
 
-<img src="../../assets/suite/player-screen.svg" alt="Player Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/player-screen.svg" alt="Player Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

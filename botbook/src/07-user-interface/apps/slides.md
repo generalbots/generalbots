@@ -1,6 +1,6 @@
 # Slides 🟡 PREVIEW — IN TEST
 
-<img src="../../assets/suite/slides-screen.svg" alt="Slides editor screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/slides-screen.svg" alt="Slides editor screen" width="960" height="600"></div></figure>
 
 > **In test.** Slides is a preview application and is **not part of the supported surface**. It is functional and actively being tested, but behaviour and interface may change, and edge cases are not guaranteed. Do not commit a live presentation to it without a rehearsal.
 

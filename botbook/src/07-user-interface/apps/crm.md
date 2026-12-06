@@ -3,7 +3,7 @@
 > **Manage your sales pipeline from lead to close**
 
 
-<img src="../../assets/suite/crm-screen.svg" alt="Crm Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/crm-screen.svg" alt="Crm Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

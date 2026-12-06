@@ -1,8 +1,8 @@
 # Sources 🟡 PREVIEW
 
-<img src="../../assets/suite/sources-flow.svg" alt="Source ingestion flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/sources-flow.svg" alt="Source ingestion flow" width="960" height="524"></div></figure>
 
-<img src="../../assets/suite/sources-screen.svg" alt="Sources panel inside Research" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/sources-screen.svg" alt="Sources panel inside Research" width="960" height="600"></div></figure>
 
 > **No launcher surface.** Sources is part of Research: the panel lives in
 > `suite/research/research.html` (`#sources-panel`), and that panel is what the

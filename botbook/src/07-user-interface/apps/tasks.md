@@ -1,10 +1,10 @@
 # Tasks 🟡 PREVIEW - Autonomous App Builder
 
-<img src="../../assets/suite/tasks-flow.svg" alt="Task execution flow" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/tasks-flow.svg" alt="Task execution flow" width="960" height="524"></div></figure>
 
 > **Describe what you want, get a working application**
 
-<img src="../../assets/suite/tasks-screen.svg" alt="Tasks Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/tasks-screen.svg" alt="Tasks Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

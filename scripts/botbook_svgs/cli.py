@@ -11,6 +11,10 @@ Checks (``--check`` exits 1):
 ``ORPHAN``     an asset on disk that no page embeds.
 ``INVENTED``   a screen label that no English catalog entry and no registry
                field carries (an invented or stale label).
+``EMBED``      a page figure that is not the generated ``gb-screen`` wrapper
+               (bare image, hand-edited wrapper, or a stale size).
+``CSS``        the stylesheet rule that gives the wrapper its legible minimum
+               width is missing or was edited.
 ``FLOW``       a flow stage points at a path/literal that no longer exists.
 """
 
@@ -21,7 +25,7 @@ import re
 import sys
 from xml.sax.saxutils import escape
 
-from . import diagrams, flows, inventory, locales, registry, screens, tokens
+from . import diagrams, embeds, flows, inventory, locales, registry, screens
 from .paths import BOOK, ROOT, SUITE_ASSETS
 from .render import Screen, screen_svg
 
@@ -190,6 +194,63 @@ def geometry_problems(name: str, svg: str) -> list[str]:
     return problems
 
 
+def _embed_sizes(built: dict[str, str]) -> dict[str, tuple[int, int]]:
+    return {name: embeds.dims(svg) for name, svg in built.items()}
+
+
+# The wrapper is only half of the fix: without this rule the figure shrinks
+# again on a phone. The check is on the declarations, not the whole file.
+CSS_RULES = (
+    (".gb-screen-scroll", "overflow-x: auto"),
+    ("@media (max-width: 719px)", "min-width: 720px"),
+)
+
+
+SCREEN_CSS = BOOK / "assets" / "suite" / "gb-screen.css"
+
+
+def check_css() -> list[str]:
+    text = SCREEN_CSS.read_text(encoding="utf-8") if SCREEN_CSS.is_file() else ""
+    problems: list[str] = []
+    for selector, declaration in CSS_RULES:
+        if selector not in text or declaration not in text:
+            problems.append(f"CSS botbook/src/assets/suite/gb-screen.css: missing {selector} {{ {declaration} }}")
+    if ".gb-screen-scroll img" not in text:
+        problems.append("CSS botbook/src/assets/suite/gb-screen.css: missing .gb-screen-scroll img rule")
+    book_toml = (BOOK.parent / "book.toml").read_text(encoding="utf-8")
+    if "src/assets/suite/gb-screen.css" not in book_toml:
+        problems.append("CSS botbook/book.toml: additional-css does not load assets/suite/gb-screen.css")
+    return problems
+
+
+def check_embeds(built: dict[str, str]) -> list[str]:
+    sizes = _embed_sizes(built)
+    pages = sorted({page for pages in inventory.references().values() for page in pages})
+    problems: list[str] = []
+    for page in pages:
+        text = (BOOK / page).read_text(encoding="utf-8")
+        for issue in embeds.problems(text, sizes):
+            problems.append(f"{issue} ({page})")
+    return problems
+
+
+def rewrite_embeds(built: dict[str, str]) -> int:
+    """Normalise the figure wrapper in every page that embeds artwork."""
+    sizes = _embed_sizes(built)
+    touched = 0
+    for path in sorted(BOOK.rglob("*.md")):
+        text = path.read_text(encoding="utf-8")
+        if "assets/suite/" not in text:
+            continue
+        updated, count = embeds.rewrite(text, sizes)
+        if updated != text:
+            path.write_text(updated, encoding="utf-8")
+            touched += 1
+        elif count == 0:
+            continue
+    return touched
+
+
 def check() -> int:
     problems: list[str] = []
     built = build()
@@ -212,6 +273,8 @@ def check() -> int:
         problems.append(f"UNPRODUCED {name}: the generator has no source for this asset")
     for asset in inventory.phantoms():
         problems.append(f"PHANTOM {asset.name}: no real app page for {asset.app_id}")
+    problems.extend(check_embeds(built))
+    problems.extend(check_css())
     for problem in problems:
         print(problem)
     print(f"gen_botbook_svgs: {len(built)} asset(s), {len(problems)} problem(s)")
@@ -230,7 +293,8 @@ def write(only: set[str] | None = None) -> int:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(svg, encoding="utf-8")
         written += 1
-    print(f"gen_botbook_svgs: {written} file(s) written of {len(built)}")
+    pages = rewrite_embeds(built)
+    print(f"gen_botbook_svgs: {written} asset(s) written of {len(built)}, {pages} page(s) rewrapped")
     return 0
 
 

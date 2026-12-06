@@ -2,7 +2,7 @@
 
 > **Objectives & Key Results tracking, with a recurring run surface**
 
-<img src="../../assets/suite/goals-screen.svg" alt="Goals Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/goals-screen.svg" alt="Goals Interface Screen" width="960" height="600"></div></figure>
 
 ---
 

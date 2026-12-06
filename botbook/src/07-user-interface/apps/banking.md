@@ -2,7 +2,7 @@
 
 > **Transaction matching & reconciliation**
 
-<img src="../../assets/suite/banking-screen.svg" alt="Banking Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/banking-screen.svg" alt="Banking Interface Screen" width="960" height="600"></div></figure>
 
 ---
 
