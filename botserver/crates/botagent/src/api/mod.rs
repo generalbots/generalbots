@@ -6,6 +6,7 @@
 
 mod auth;
 mod files;
+mod roster;
 mod sandbox;
 mod sessions;
 mod vm;
@@ -20,6 +21,7 @@ pub use auth::{
     authorize_session_access, b64_json_sub, bearer_token, is_admin_claims, jwt_payload,
 };
 pub use files::{vm_file, vm_files};
+pub use roster::{create_agent, delete_agent, get_agent, list_agents, update_agent};
 pub use sandbox::sandbox_exec;
 pub use sessions::{current_session, set_agent_mode};
 pub use vm::{switch_conversation, user_vm_resources, user_vm_status, vm_exec};

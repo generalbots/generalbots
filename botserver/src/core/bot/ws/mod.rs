@@ -1,7 +1,10 @@
 pub mod handler;
 pub mod message;
+mod agent_turn;
 mod origin_guard;
 pub mod prompt;
+#[cfg(feature = "agent-vm")]
+mod roster_route;
 pub mod session;
 pub mod stream;
 pub mod suggestions;

@@ -109,6 +109,30 @@ pub(super) async fn handle(frame: Inbound<'_>) {
         botlog::safe_warn!("message receipt send failed: {e}");
     }
 
+    // #3089 — a message that names roster agents is a group message: it is
+    // refused with a typed frame when a name matches nobody, and otherwise
+    // delivered to each named agent in the roster's deterministic order.
+    #[cfg(feature = "agent-vm")]
+    let agents = match crate::core::bot::ws::roster_route::decide(
+        state, bot_uuid, session_id, user_id, &text,
+    ) {
+        crate::core::bot::ws::roster_route::Outcome::Pass => Vec::new(),
+        crate::core::bot::ws::roster_route::Outcome::Refused(frame) => {
+            if let Err(e) = ws_sender
+                .lock()
+                .await
+                .send(Message::Text(frame.to_string()))
+                .await
+            {
+                botlog::safe_warn!("roster refusal frame send failed: {e}");
+            }
+            return;
+        }
+        crate::core::bot::ws::roster_route::Outcome::Group(turns) => turns,
+    };
+    #[cfg(not(feature = "agent-vm"))]
+    let agents = Vec::new();
+
     // #1677 — a message sent during a run is steering: queue it, acknowledge
     // and deliver at the next turn boundary instead of interleaving two agents.
     // A card waiting for a decision replaces the turn instead of queueing.
@@ -144,6 +168,7 @@ pub(super) async fn handle(frame: Inbound<'_>) {
         thread_id: thread_id.to_string(),
         text,
         start_bas_ran: task_start_bas_ran,
+        agents,
     });
 }
 

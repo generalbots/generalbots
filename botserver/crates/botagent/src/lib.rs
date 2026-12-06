@@ -23,6 +23,7 @@ pub mod keys;
 pub mod models;
 pub mod plan_limit;
 pub mod plan_usage;
+pub mod roster;
 mod runtime_host;
 pub mod runtime_state;
 pub mod sandbox;
@@ -202,4 +203,15 @@ pub fn configure_routes() -> axum::Router<Arc<AgentService>> {
             get(keys::list_org_keys).post(keys::create_org_key),
         )
         .route("/api/cloud/orgkeys/:id", delete(keys::revoke_org_key))
+        // Named-agent roster (#3089): owner-scoped CRUD, one roster per person.
+        .route(
+            "/api/agents",
+            get(api::list_agents).post(api::create_agent),
+        )
+        .route(
+            "/api/agents/:id",
+            get(api::get_agent)
+                .patch(api::update_agent)
+                .delete(api::delete_agent),
+        )
 }
