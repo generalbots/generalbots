@@ -22,6 +22,10 @@ const {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- #3276 — the generated app-screen CSS (scrollable 720 px figure on a
+         phone) lives with the assets; link it here too, because this Astro
+         build, not mdBook's book.toml, is what docs.generalbots.org serves. -->
+    <link rel="stylesheet" href="/assets/suite/gb-screen.css" />
     <script is:inline>
       (function () {
         try {
