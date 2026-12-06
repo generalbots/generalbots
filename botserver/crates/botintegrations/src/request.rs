@@ -5,6 +5,7 @@
 //! behavior stays independently auditable: anything that looks secret-ish by
 //! key name is routed out of configuration and toward Vault.
 
+use botsecurity_crypto::secrets::is_sensitive_key;
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use uuid::Uuid;
@@ -33,11 +34,15 @@ const STRUCTURAL_KEYS: [&str; 6] = [
     "expires_at",
 ];
 
+/// Does the key carry credential material (#3234)?
+///
+/// This is the *same* rule `config.csv` and `ConfigManager` use
+/// ([`is_sensitive_key`]), not a second word list: a credential must never land
+/// in the connection row because one crate's list was narrower than another's
+/// (`authorization`, `private`, `certificate` were previously kept in
+/// `configuration`).
 pub fn key_is_secretish(key: &str) -> bool {
-    let lower = key.to_lowercase();
-    ["key", "token", "secret", "password", "credential"]
-        .iter()
-        .any(|fragment| lower.contains(fragment))
+    is_sensitive_key(key)
 }
 
 pub fn parse_bot_id(bot_id: &str) -> Result<Uuid, IntegrationError> {
@@ -300,6 +305,32 @@ mod tests {
         assert_eq!(
             parsed.configuration,
             json!({ "region": "us-east-1", "nested": {} })
+        );
+    }
+
+    /// #3234 acceptance 3: the connection writer uses the same rule as
+    /// `config.csv`/`ConfigManager`, so `authorization` (caught by `auth`; the
+    /// old local list kept it in `configuration`) never reaches the row.
+    #[test]
+    fn authorization_never_reaches_the_connection_configuration() {
+        let parsed = split_request(&json!({
+            "provider_slug": "custom",
+            "display_name": "Custom",
+            "auth_kind": "token",
+            "authorization": "Bearer abc",
+            "configuration": {
+                "base_url": "https://example.test",
+                "authorization": "Bearer abc",
+                "certificate": "PEM",
+            }
+        }))
+        .expect("valid payload");
+        assert_eq!(parsed.secrets, json!({ "authorization": "Bearer abc" }));
+        assert!(parsed.configuration.get("authorization").is_none());
+        assert!(parsed.configuration.get("certificate").is_none());
+        assert_eq!(
+            parsed.configuration.get("base_url"),
+            Some(&json!("https://example.test"))
         );
     }
 

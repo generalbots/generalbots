@@ -10,7 +10,8 @@
 //! Every key the broad rule catches is pinned here with an explicit reason.
 //! [`classify_config_key`] returns [`ConfigKeyClass::Unpinned`] — reported, never
 //! ignored — for a sensitive-looking key that has no entry, so adding a
-//! `*-token` setting cannot silently become unsettable. The pinned table is
+//! `*-token` setting cannot silently become unsettable. The importer asks
+//! [`config_csv_decision`] for the one rule it applies, and the pinned table is
 //! validated by [`registry_problems`]: a key listed twice is refused.
 
 /// What the config compatibility shim must do with a key.
@@ -208,6 +209,34 @@ pub fn classify_config_key(key: &str) -> ConfigKeyClass {
         Some(entry) => entry.class,
         None if super::add_api_key::matches_sensitive_word(key) => ConfigKeyClass::Unpinned,
         None => ConfigKeyClass::Plain,
+    }
+}
+
+/// The decision the `config.csv` compatibility shim applies to one key.
+///
+/// The shim cannot store a credential (it is a versioned file, not Vault) and
+/// must never drop a key without a trace: an unpinned sensitive-looking key is
+/// refused *and* reported, so a new `*-token` setting is visible in the log
+/// instead of silently doing nothing (#3234, #3233).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConfigCsvDecision {
+    /// A credential: refuse the line, Vault owns the value.
+    RefuseCredential,
+    /// Looks sensitive but has no pinned reason: refuse it and report it.
+    RefuseUnpinned,
+    /// Not a credential (pinned exception or plain setting): store the value.
+    Store,
+}
+
+/// The shim decision for `key`, one of [`ConfigCsvDecision`].
+///
+/// This is the single rule the importer uses; keeping it here means the shim
+/// cannot drift from [`classify_config_key`] and the pinned table.
+pub fn config_csv_decision(key: &str) -> ConfigCsvDecision {
+    match classify_config_key(key) {
+        ConfigKeyClass::Credential => ConfigCsvDecision::RefuseCredential,
+        ConfigKeyClass::Unpinned => ConfigCsvDecision::RefuseUnpinned,
+        ConfigKeyClass::Exception | ConfigKeyClass::Plain => ConfigCsvDecision::Store,
     }
 }
 

@@ -5,11 +5,17 @@
 //! so a newly added key cannot become silently unsettable: any sensitive-looking
 //! key that is not pinned fails [`known_config_keys_are_never_unpinned`] until a
 //! reason is recorded in [`PINNED_CONFIG_KEYS`].
+//!
+//! [`the_nineteen_ignored_keys_keep_class_owner_and_outcome`] pins the exact 19
+//! keys the issue measured — owner, class, shim outcome — and fails when one of
+//! them stops being read by a config call site.
 
 use super::add_api_key::{is_sensitive_key, matches_sensitive_word};
+use super::config_key_registry::ConfigKeyClass::{Credential, Exception};
+use super::config_key_registry::KeyOwner::{Integrations, SettingsLimits, SettingsModel};
 use super::config_key_registry::{
-    classify_config_key, pinned_config_key, registry_problems, ConfigKeyClass, KeyOwner,
-    PinnedConfigKey, RegistryProblem, PINNED_CONFIG_KEYS,
+    classify_config_key, config_csv_decision, pinned_config_key, registry_problems,
+    ConfigCsvDecision, ConfigKeyClass, KeyOwner, PINNED_CONFIG_KEYS,
 };
 
 /// Keys measured from the config call sites in `botserver/` (2026-12-05).
@@ -104,42 +110,209 @@ const KNOWN_CONFIG_CSV_KEYS: [&str; 88] = [
     "whatsapp_verify_token",
 ];
 
-/// The exact table required by the issue: 18 credentials rejected, 1 accepted.
-#[test]
-fn every_named_key_has_the_documented_class() {
-    const TABLE: [(&str, ConfigKeyClass, bool); 19] = [
-        ("anthropic-key", ConfigKeyClass::Credential, true),
-        ("aws-access-key", ConfigKeyClass::Credential, true),
-        ("aws-secret-key", ConfigKeyClass::Credential, true),
-        ("botmodels-api-key", ConfigKeyClass::Credential, true),
-        ("embedding-key", ConfigKeyClass::Credential, true),
-        ("instagram-access-token", ConfigKeyClass::Credential, true),
-        ("llm-key", ConfigKeyClass::Credential, true),
-        ("messagebird-api-key", ConfigKeyClass::Credential, true),
-        ("openai-key", ConfigKeyClass::Credential, true),
-        ("run-max-tokens", ConfigKeyClass::Exception, false),
-        ("teams-app-password", ConfigKeyClass::Credential, true),
-        ("telegram-bot-token", ConfigKeyClass::Credential, true),
-        ("twilio-auth-token", ConfigKeyClass::Credential, true),
-        ("vonage-api-key", ConfigKeyClass::Credential, true),
-        ("vonage-api-secret", ConfigKeyClass::Credential, true),
-        ("weather-api-key", ConfigKeyClass::Credential, true),
-        ("whatsapp_api_key", ConfigKeyClass::Credential, true),
-        ("whatsapp_app_secret", ConfigKeyClass::Credential, true),
-        ("whatsapp_verify_token", ConfigKeyClass::Credential, true),
-    ];
+/// What the `config.csv` shim does with one key, as the issue states it:
+/// 18 credentials are refused, `run-max-tokens` is stored.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShimOutcome {
+    /// Refused: a credential, its value belongs in Vault.
+    Refused,
+    /// Stored in `bot_configuration` (the value is a limit, not a secret).
+    Stored,
+}
 
-    for (key, class, sensitive) in TABLE {
+impl ShimOutcome {
+    fn decision(self) -> ConfigCsvDecision {
+        match self {
+            ShimOutcome::Refused => ConfigCsvDecision::RefuseCredential,
+            ShimOutcome::Stored => ConfigCsvDecision::Store,
+        }
+    }
+}
+
+/// The 19 keys #3234 measured as silently ignored, each with the owner that
+/// takes the key over once `config.csv` is retired (#3233) and the shim
+/// outcome the issue requires.
+const NINETEEN_IGNORED_KEYS: [(&str, KeyOwner, ConfigKeyClass, ShimOutcome); 19] = [
+    (
+        "anthropic-key",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "aws-access-key",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "aws-secret-key",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "botmodels-api-key",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "embedding-key",
+        SettingsModel,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "instagram-access-token",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    ("llm-key", SettingsModel, Credential, ShimOutcome::Refused),
+    (
+        "messagebird-api-key",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    ("openai-key", Integrations, Credential, ShimOutcome::Refused),
+    (
+        "run-max-tokens",
+        SettingsLimits,
+        Exception,
+        ShimOutcome::Stored,
+    ),
+    (
+        "teams-app-password",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "telegram-bot-token",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "twilio-auth-token",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "vonage-api-key",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "vonage-api-secret",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "weather-api-key",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "whatsapp_api_key",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "whatsapp_app_secret",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+    (
+        "whatsapp_verify_token",
+        Integrations,
+        Credential,
+        ShimOutcome::Refused,
+    ),
+];
+
+/// The exact table required by the issue: 18 credentials refused, `run-max-tokens`
+/// stored. Every row also pins the owner and checks the key is still read, so a
+/// key that silently stops being read (or loses its owner) fails the test.
+#[test]
+fn the_nineteen_ignored_keys_keep_class_owner_and_outcome() {
+    for (key, owner, class, outcome) in NINETEEN_IGNORED_KEYS {
+        assert!(
+            KNOWN_CONFIG_CSV_KEYS.contains(&key),
+            "'{key}' is pinned but no config call site reads it any more"
+        );
+        assert_eq!(
+            pinned_config_key(key).map(|entry| entry.owner),
+            Some(owner),
+            "{key} must stay owned by {}",
+            owner.label()
+        );
+        assert_eq!(
+            pinned_config_key(key).map(|entry| entry.class),
+            Some(class),
+            "{key} must stay classified as {class:?}"
+        );
+        assert!(
+            pinned_config_key(key).is_some_and(|entry| !entry.reason.is_empty()),
+            "{key} must keep a one-sentence reason"
+        );
         assert_eq!(
             classify_config_key(key),
             class,
             "{key} must be classified as {class:?}"
         );
         assert_eq!(
-            is_sensitive_key(key),
-            sensitive,
-            "is_sensitive_key({key}) must be {sensitive}"
+            config_csv_decision(key),
+            outcome.decision(),
+            "{key} must be {outcome:?} by the config.csv shim"
         );
+        assert_eq!(
+            is_sensitive_key(key),
+            outcome == ShimOutcome::Refused,
+            "is_sensitive_key({key}) must be {}",
+            outcome == ShimOutcome::Refused
+        );
+    }
+}
+
+/// The table above and the pinned registry must describe the same 19 keys.
+#[test]
+fn the_nineteen_ignored_keys_are_the_whole_registry() {
+    let mut tabled: Vec<&str> = NINETEEN_IGNORED_KEYS.iter().map(|row| row.0).collect();
+    tabled.sort_unstable();
+
+    let mut pinned: Vec<&str> = PINNED_CONFIG_KEYS.iter().map(|entry| entry.key).collect();
+    pinned.sort_unstable();
+
+    assert_eq!(tabled, pinned);
+    assert_eq!(tabled.len(), 19);
+}
+
+/// #3234 acceptance 3: the integrations connection writer stores provider
+/// credentials through `ConfigManager::set_config`, which routes by
+/// `is_sensitive_key`. The same rule must therefore send
+/// `vibe-llm-{agent}-key` to Vault and keep provider/model/url in the DB.
+#[test]
+fn integration_connection_keys_follow_the_same_rule() {
+    for agent in ["reasoning", "agentic", "fast"] {
+        assert!(
+            is_sensitive_key(&format!("vibe-llm-{agent}-key")),
+            "vibe-llm-{agent}-key carries a credential and must go to Vault"
+        );
+        for plain in ["provider", "model", "url"] {
+            assert!(
+                !is_sensitive_key(&format!("vibe-llm-{agent}-{plain}")),
+                "vibe-llm-{agent}-{plain} is not a credential and must stay in the DB"
+            );
+        }
     }
 }
 
@@ -207,99 +380,4 @@ fn exactly_eighteen_corpus_keys_are_credentials() {
 
     assert_eq!(credentials, pinned);
     assert_eq!(credentials.len(), 18);
-}
-
-#[test]
-fn run_limit_keys_are_plain_or_exception_only() {
-    assert_eq!(
-        classify_config_key("run-max-tokens"),
-        ConfigKeyClass::Exception
-    );
-    assert_eq!(
-        classify_config_key("run-max-seconds"),
-        ConfigKeyClass::Plain
-    );
-    assert!(!is_sensitive_key("run-max-tokens"));
-    assert!(!is_sensitive_key("run-max-seconds"));
-}
-
-#[test]
-fn exception_is_exact_not_a_substring_rule() {
-    // Only the pinned key is exempt: a neighbouring key that carries a real
-    // token is still sensitive and unpinned until it gets a reason.
-    assert_eq!(
-        classify_config_key("run-max-tokens-v2"),
-        ConfigKeyClass::Unpinned
-    );
-    assert!(is_sensitive_key("run-max-tokens-v2"));
-}
-
-#[test]
-fn unknown_sensitive_key_is_reported_not_ignored() {
-    let class = classify_config_key("brand-new-provider-token");
-    assert_eq!(class, ConfigKeyClass::Unpinned);
-    assert_ne!(class, ConfigKeyClass::Plain);
-    assert!(matches_sensitive_word("brand-new-provider-token"));
-}
-
-#[test]
-fn plain_key_is_classified_plain() {
-    assert_eq!(classify_config_key("llm-model"), ConfigKeyClass::Plain);
-    assert_eq!(classify_config_key("history-limit"), ConfigKeyClass::Plain);
-}
-
-#[test]
-fn lookup_is_case_insensitive() {
-    let entry = pinned_config_key("LLM-KEY");
-    assert_eq!(entry.map(|found| found.key), Some("llm-key"));
-}
-
-#[test]
-fn key_listed_in_both_is_refused() {
-    let duplicated = [
-        PinnedConfigKey {
-            key: "llm-key",
-            class: ConfigKeyClass::Credential,
-            owner: KeyOwner::SettingsModel,
-            reason: "credential",
-        },
-        PinnedConfigKey {
-            key: "llm-key",
-            class: ConfigKeyClass::Exception,
-            owner: KeyOwner::SettingsLimits,
-            reason: "also exempt",
-        },
-    ];
-    assert_eq!(
-        registry_problems(&duplicated),
-        Err(RegistryProblem::ListedInBoth("llm-key".to_string()))
-    );
-}
-
-#[test]
-fn stale_class_is_refused() {
-    let wrong = [PinnedConfigKey {
-        key: "history-limit",
-        class: ConfigKeyClass::Credential,
-        owner: KeyOwner::SettingsLimits,
-        reason: "not a credential",
-    }];
-    assert_eq!(
-        registry_problems(&wrong),
-        Err(RegistryProblem::StaleClass("history-limit".to_string()))
-    );
-}
-
-#[test]
-fn non_lowercase_key_is_refused() {
-    let wrong = [PinnedConfigKey {
-        key: "LLM-KEY",
-        class: ConfigKeyClass::Credential,
-        owner: KeyOwner::SettingsModel,
-        reason: "credential",
-    }];
-    assert_eq!(
-        registry_problems(&wrong),
-        Err(RegistryProblem::NotLowercase("LLM-KEY".to_string()))
-    );
 }

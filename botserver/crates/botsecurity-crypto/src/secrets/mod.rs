@@ -162,5 +162,8 @@ mod config_key_registry;
 #[cfg(test)]
 mod config_key_registry_tests;
 
+#[cfg(test)]
+mod config_key_registry_rules_tests;
+
 pub use add_api_key::*;
 pub use config_key_registry::*;

@@ -208,12 +208,22 @@ impl DriveMonitor {
                 if key.is_empty() {
                     continue;
                 }
-                if is_sensitive_key(key) {
-                    // #1425 — warn (not info): a user following the docs and
-                    // putting a connection password here gets a connection
-                    // that can never authenticate; the line must be visible.
-                    log::warn!("Ignoring sensitive key '{}' from config.csv for bot {} — secrets must be configured via Vault", key, bot_name);
-                    continue;
+                match config_csv_decision(key) {
+                    ConfigCsvDecision::RefuseCredential => {
+                        // #1425 — warn (not info): a user following the docs and
+                        // putting a connection password here gets a connection
+                        // that can never authenticate; the line must be visible.
+                        log::warn!("Ignoring sensitive key '{}' from config.csv for bot {} — secrets must be configured via Vault", key, bot_name);
+                        continue;
+                    }
+                    ConfigCsvDecision::RefuseUnpinned => {
+                        // #3234 — a sensitive-looking key with no pinned reason
+                        // is reported, never ignored: it needs a reason in
+                        // `PINNED_CONFIG_KEYS` or an owner in Vault/Settings.
+                        log::warn!("Ignoring unpinned sensitive-looking key '{}' from config.csv for bot {} — add it to PINNED_CONFIG_KEYS with an owner, or configure it via Vault/Settings", key, bot_name);
+                        continue;
+                    }
+                    ConfigCsvDecision::Store => {}
                 }
                 if let Err(e) =
                     config_manager.set_config_with_branch(&self.bot_id, key, value, branch_id)

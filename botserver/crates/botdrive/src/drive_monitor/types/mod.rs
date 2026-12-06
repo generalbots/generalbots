@@ -4,7 +4,7 @@ pub(crate) use crate::drive_files::DriveFileRepository;
 pub(crate) use botcore::kb::KnowledgeBaseManager;
 pub(crate) use botcore::shared::state::AppState;
 pub(crate) use botcore::shared::utils::current_org_id;
-pub(crate) use botsecurity_crypto::secrets::is_sensitive_key;
+pub(crate) use botsecurity_crypto::secrets::{config_csv_decision, ConfigCsvDecision};
 pub(crate) use chrono::Utc;
 pub(crate) use diesel::RunQueryDsl;
 #[cfg(any(feature = "research", feature = "llm"))]

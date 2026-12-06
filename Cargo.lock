@@ -2494,6 +2494,7 @@ dependencies = [
  "botlog",
  "botsecurity-auth",
  "botsecurity-core",
+ "botsecurity-crypto",
  "bytes",
  "chrono",
  "diesel",
