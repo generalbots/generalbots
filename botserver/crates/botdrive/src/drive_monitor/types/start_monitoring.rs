@@ -273,7 +273,10 @@ impl DriveMonitor {
                         }
 
                         if file_type == "config" && needs_reindex {
-                            self.sync_bot_config(bot_name, &obj.key, etag.clone()).await;
+                            // #3240 — one-release shim: import the file into
+                            // Settings once, then never read it again.
+                            self.import_config_csv_once(bot_name, &obj.key, etag.clone())
+                                .await;
                         }
                     }
 

@@ -1,0 +1,191 @@
+//! The `config.csv` key table must stay complete and consistent (#3240).
+
+use super::mapping::{
+    key_mapping, mapping_problems, KeyTarget, MappingProblem, SettingsSurface, KEY_ROWS,
+};
+
+/// The inventory of keys the server read through `get_config` /
+/// `get_config_value` / `get_all_config` call sites (measured 2026-12-05 in
+/// `botsecurity-crypto/src/secrets/config_key_registry_tests.rs`). The importer
+/// table must cover every one of them, because the file is no longer read.
+const MEASURED_CONFIG_KEYS: [&str; 88] = [
+    "anthropic-key",
+    "autotask-llm-model",
+    "aws-access-key",
+    "aws-region",
+    "aws-secret-key",
+    "bot-reflection-enabled",
+    "botmodels-api-key",
+    "botmodels-enabled",
+    "botmodels-host",
+    "botmodels-https",
+    "botmodels-port",
+    "cors-allowed-origins",
+    "data-dir",
+    "embedding-batch-size",
+    "embedding-concurrent",
+    "embedding-dimensions",
+    "embedding-key",
+    "embedding-model",
+    "embedding-timeout",
+    "embedding-url",
+    "episodic-memory-threshold",
+    "history-limit",
+    "image-generator-batch-size",
+    "image-generator-gpu-layers",
+    "image-generator-height",
+    "image-generator-model",
+    "image-generator-steps",
+    "image-generator-width",
+    "instagram-access-token",
+    "instagram-account-id",
+    "instagram-page-id",
+    "llm-cache",
+    "llm-cache-semantic",
+    "llm-cache-threshold",
+    "llm-endpoint-path",
+    "llm-key",
+    "llm-model",
+    "llm-provider",
+    "llm-server",
+    "llm-server-cont-batching",
+    "llm-server-ctx-size",
+    "llm-server-gpu-layers",
+    "llm-server-mlock",
+    "llm-server-n-moe",
+    "llm-server-n-predict",
+    "llm-server-no-mmap",
+    "llm-server-parallel",
+    "llm-server-path",
+    "llm-server-reasoning-format",
+    "llm-server-ubatch-size",
+    "llm-temperature",
+    "llm-url",
+    "locale",
+    "mention-class",
+    "messagebird-api-key",
+    "messagebird-originator",
+    "openai-key",
+    "rag-mode",
+    "run-max-seconds",
+    "run-max-tokens",
+    "sms-default-priority",
+    "sms-provider",
+    "teams-app-id",
+    "teams-app-password",
+    "teams-bot-id",
+    "teams-service-url",
+    "teams-tenant-id",
+    "telegram-bot-token",
+    "twilio-account-sid",
+    "twilio-auth-token",
+    "twilio-from-number",
+    "vectordb-url",
+    "video-generator-batch-size",
+    "video-generator-fps",
+    "video-generator-frames",
+    "video-generator-gpu-layers",
+    "video-generator-height",
+    "video-generator-model",
+    "video-generator-width",
+    "vonage-api-key",
+    "vonage-api-secret",
+    "vonage-from-number",
+    "weather-api-key",
+    "website-max-depth",
+    "website-max-pages",
+    "whatsapp_api_key",
+    "whatsapp_app_secret",
+    "whatsapp_verify_token",
+];
+
+#[test]
+fn table_has_no_duplicate_lowercase_or_reasonless_row() {
+    assert_eq!(mapping_problems(&KEY_ROWS), Ok(()));
+    assert!(KEY_ROWS.len() >= 88, "the table must cover the measured keys");
+}
+
+#[test]
+fn every_measured_key_has_an_owner() {
+    for key in MEASURED_CONFIG_KEYS {
+        let mapping = key_mapping(key)
+            .unwrap_or_else(|| panic!("'{key}' is read by the server but has no owner"));
+        assert!(!mapping.note.trim().is_empty(), "{key} has no reason");
+    }
+}
+
+#[test]
+fn lookup_is_case_and_whitespace_insensitive() {
+    assert!(key_mapping("  LLM-MODEL ").is_some());
+    assert_eq!(
+        key_mapping("llm-model").map(|row| row.key),
+        Some("llm-model")
+    );
+}
+
+#[test]
+fn a_sensitive_key_is_never_imported_into_settings() {
+    for key in ["llm-key", "openai-key", "whatsapp_api_key", "teams-app-password"] {
+        let mapping = key_mapping(key).unwrap_or_else(|| panic!("{key} is not mapped"));
+        assert!(
+            !matches!(mapping.target, KeyTarget::Settings(_)),
+            "{key} is a credential and must go to Vault, not the settings store"
+        );
+        assert!(matches!(mapping.target, KeyTarget::Credential(_)));
+    }
+    // #3234 — a false positive of the sensitive-word rule is a limit, not a
+    // secret: the shim imports it into Settings > Limits.
+    let run_budget = key_mapping("run-max-tokens").unwrap_or_else(|| panic!("not mapped"));
+    assert_eq!(
+        run_budget.target,
+        KeyTarget::Settings(SettingsSurface::Limits)
+    );
+}
+
+#[test]
+fn engine_and_installer_values_are_derived_not_imported() {
+    for key in [
+        "llm-server-ctx-size",
+        "llm-server-gpu-layers",
+        "botmodels-host",
+        "vectordb-url",
+        "data-dir",
+        "cors-allowed-origins",
+    ] {
+        let mapping = key_mapping(key).unwrap_or_else(|| panic!("{key} is not mapped"));
+        assert!(
+            matches!(mapping.target, KeyTarget::Derived(_)),
+            "{key} must be derived, importing would pin a stale value"
+        );
+    }
+}
+
+#[test]
+fn bot_identity_belongs_to_the_gbot_prompts() {
+    for key in ["system-prompt", "bot-system-prompt", "bot_description"] {
+        let mapping = key_mapping(key).unwrap_or_else(|| panic!("{key} is not mapped"));
+        assert_eq!(mapping.target, KeyTarget::PromptFile);
+    }
+}
+
+#[test]
+fn the_validator_rejects_a_duplicate_lowercase_and_reasonless_row() {
+    use super::mapping::KeyMapping;
+    let row = |key: &'static str, note: &'static str| KeyMapping {
+        key,
+        target: KeyTarget::PromptFile,
+        note,
+    };
+    assert_eq!(
+        mapping_problems(&[row("a", "reason"), row("a", "reason")]),
+        Err(MappingProblem::ListedTwice("a".to_string()))
+    );
+    assert_eq!(
+        mapping_problems(&[row("A", "reason")]),
+        Err(MappingProblem::NotLowercase("A".to_string()))
+    );
+    assert_eq!(
+        mapping_problems(&[row("a", "  ")]),
+        Err(MappingProblem::MissingNote("a".to_string()))
+    );
+}

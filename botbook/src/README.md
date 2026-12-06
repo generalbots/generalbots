@@ -27,7 +27,7 @@ BASIC Scripting provides simple `.bas` scripts for defining conversation flows w
 
 ## Quick Start
 
-Getting started with General Bots follows a straightforward path. Begin with installation by following Chapter 01 on Run and Talk. Then explore the templates directory, particularly `templates/announcements.gbai/`, to see working examples. Create your own bot by copying a template and modifying it to suit your needs. Learn the BASIC scripting language through Chapter 05's reference documentation. Configure your bot by editing the `config.csv` file in your `.gbot/` directory. Finally, deploy by restarting General Bots to activate your changes.
+Getting started with General Bots follows a straightforward path. Begin with installation by following Chapter 01 on Run and Talk. Then explore the templates directory, particularly `templates/announcements.gbai/`, to see working examples. Create your own bot by copying a template and modifying it to suit your needs. Learn the BASIC scripting language through Chapter 05's reference documentation. Configure your bot in its `.gbot/` directory: behaviour in `PROMPT.md`, tools in `.gbdialog/`, and model, limits and integrations in the Settings app (`config.csv` is imported once for older bots and then retired). Finally, deploy by restarting General Bots to activate your changes.
 
 
 ## Table of Contents

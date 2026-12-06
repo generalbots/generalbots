@@ -3,9 +3,10 @@
 //! [`is_sensitive_key`](super::is_sensitive_key) matches substrings
 //! (`key`, `token`, `secret`, `auth`, `cert`, …). The breadth is deliberate, but
 //! it also catches names that are not credentials: `run-max-tokens` is a run
-//! budget, not a token. The `config.csv` compatibility shim (`sync_bot_config`
-//! in `botdrive`) refuses every "sensitive" key, so a false positive means the
-//! value can never be set through that file — issue #3234.
+//! budget, not a token. The one-release `config.csv` importer (the `botdrive`
+//! module `drive_monitor::types::config_import`, #3240) refuses every
+//! "sensitive" key, so a false positive means the value can never be set
+//! through that file — issue #3234.
 //!
 //! Every key the broad rule catches is pinned here with an explicit reason.
 //! [`classify_config_key`] returns [`ConfigKeyClass::Unpinned`] — reported, never
