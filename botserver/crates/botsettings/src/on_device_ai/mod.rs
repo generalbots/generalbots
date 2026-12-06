@@ -23,15 +23,20 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 pub(crate) mod catalog;
+pub mod engine_guard;
+pub(crate) mod engine_guard_startup;
 pub mod engine_integrity;
 pub(crate) mod hardware;
 mod jobs;
 pub mod launch_plan;
+pub(crate) mod model_metadata;
+mod start_failure;
 pub mod runtime_ctl;
 pub mod runtime_release;
 pub mod runtime_restart;
 pub mod runtime_spawn;
 pub mod runtime_stop;
+mod window_check;
 pub(crate) mod vault_store;
 
 use catalog::ModelSpec;
@@ -137,6 +142,7 @@ async fn list_models(
         "models_dir": dir.to_string_lossy(),
         "free_bytes": hardware::free_bytes_for(&dir),
         "last_launch": launch_plan::last_launch(),
+        "engine_guard": engine_guard_startup::last_report(),
         "tiers": tiers,
         "unlisted": unlisted,
     })))

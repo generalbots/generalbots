@@ -54,7 +54,8 @@ pub fn ctx_for_free_vram(model_bytes: u64, vram_free_mib: Option<u64>) -> u32 {
         .unwrap_or(BASE_CTX)
 }
 
-fn kv_mib(ctx: u32) -> u64 {
+/// Context memory (MiB) for `ctx` tokens of a dense 8B-class model.
+pub(crate) fn kv_mib(ctx: u32) -> u64 {
     u64::from(ctx) * KV_KIB_PER_TOKEN / 1024
 }
 

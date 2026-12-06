@@ -97,15 +97,6 @@ pub fn start_llm_server(
         parallel
     };
 
-    // #3279 — the engine runs exactly `--parallel` generations at a time. The
-    // admission gate reads this value, so the slot count follows the engine's
-    // real capacity instead of a universal constant.
-    if let Ok(slots) = parallel.trim().parse::<usize>() {
-        if slots > 0 {
-            std::env::set_var(crate::admission::policy::SLOTS_ENV, slots.to_string());
-        }
-    }
-
     let cont_batching = config_manager
         .get_config(&default_bot_id, "llm-server-cont-batching", None)
         .unwrap_or_else(|_| "true".to_string());
@@ -163,6 +154,36 @@ pub fn start_llm_server(
     } else {
         n_ctx_size
     };
+
+    // #3284 — validate the effective values before anything is spawned. A
+    // service profile that would silently run every layer on the processor, a
+    // context that cannot hold a conversation, or slots the admission gate was
+    // not told about is refused here with a typed code instead of degrading.
+    let guard = super::startup_guard::RawConfig {
+        model_file: &model_path,
+        gpu_layers: &gpu_layers,
+        parallel: &parallel,
+        ctx_size: &n_ctx_size,
+        profile: super::startup_guard::current_profile(),
+        gate_slots: super::startup_guard::gate_slots(),
+    };
+    let plan = match super::startup_guard::check(&guard, &super::startup_guard::probe_device()) {
+        Ok(plan) => plan,
+        Err(refusal) => {
+            log::error!("[llm_startup_guard] not starting the local chat engine: {refusal}");
+            return Err(std::io::Error::other(refusal).into());
+        }
+    };
+    let gpu_layers = plan.gpu_layers.to_string();
+    let parallel = plan.parallel.to_string();
+    let n_ctx_size = plan.ctx_size.to_string();
+    // #3279 — the engine runs exactly `--parallel` generations at a time. The
+    // admission gate reads this value, so the slot count follows the engine's
+    // real capacity instead of a universal constant.
+    std::env::set_var(
+        crate::admission::policy::SLOTS_ENV,
+        plan.parallel.to_string(),
+    );
 
     let cmd_path = if cfg!(windows) {
         format!("{}\\llama-server.exe", llama_cpp_path)
