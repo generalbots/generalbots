@@ -11,6 +11,7 @@ use rhai::Dynamic;
 use rhai::Engine;
 use serde_json::{json, Value};
 use std::sync::Arc;
+use uuid::Uuid;
 
 #[derive(QueryableByName)]
 struct JsonRow {
@@ -18,9 +19,24 @@ struct JsonRow {
     row_data: String,
 }
 
+/// The pool that owns a bot's data tables.
+///
+/// `tables.bas` is materialised by `sync_bot_tables`, which creates the table in
+/// the bot's own database (`bot_{branch}_{bot}`) — the same database that
+/// `SAVE`/`UPDATE`/`INSERT`/`DELETE` write through `get_bot_pool`. A read that
+/// resolves anywhere else looks at the server database and answers
+/// `relation "…" does not exist`; the server pool is only the fallback for a
+/// context with no tenant database, exactly like the writers.
+fn data_pool(state: &dyn BasicRuntime, bot_id: Uuid) -> botlib::db_pool::DbPool {
+    state
+        .bot_database_manager()
+        .get_bot_pool(bot_id)
+        .unwrap_or_else(|| state.db_pool().clone())
+}
+
 pub fn register_find_keyword(state: Arc<dyn BasicRuntime>, user: UserSession, engine: &mut Engine) {
-    let state = &state;
-    let connection = state.db_pool().clone();
+    let state_for_closure = Arc::clone(&state);
+    let bot_id = user.bot_id;
     let user_roles = UserRoles::from_user_session(&user);
 
     if let Err(e) = engine
@@ -28,12 +44,23 @@ pub fn register_find_keyword(state: Arc<dyn BasicRuntime>, user: UserSession, en
             move |context, inputs| {
                 let table_name = context.eval_expression_tree(&inputs[0])?;
                 let filter = context.eval_expression_tree(&inputs[1])?;
-                let mut binding = connection.get().map_err(|e| format!("DB error: {e}"))?;
                 let binding2 = table_name.to_string();
                 let binding3 = filter.to_string();
 
+                // Rows come from the bot's database — the one the writers use.
+                let mut binding = data_pool(state_for_closure.as_ref(), bot_id)
+                    .get()
+                    .map_err(|e| format!("Bot DB error: {e}"))?;
+
+                // Permission metadata (`dynamic_table_definitions`) lives in the
+                // server database, so the access check keeps its own connection.
+                let mut meta_conn = state_for_closure
+                    .db_pool()
+                    .get()
+                    .map_err(|e| format!("DB error: {e}"))?;
+
                 let access_info = match check_table_access(
-                    &mut binding,
+                    &mut meta_conn,
                     &binding2,
                     &user_roles,
                     AccessType::Read,
@@ -44,6 +71,7 @@ pub fn register_find_keyword(state: Arc<dyn BasicRuntime>, user: UserSession, en
                         return Err(e.into());
                     }
                 };
+                drop(meta_conn);
 
                 let (tx, rx) = std::sync::mpsc::channel();
                 let table_str_clone = binding2.clone();
@@ -125,3 +153,7 @@ pub fn execute_find(
         "count": results.len()
     }))
 }
+
+#[cfg(test)]
+#[path = "find_tests.rs"]
+mod find_tests;

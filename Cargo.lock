@@ -1474,6 +1474,7 @@ dependencies = [
  "log",
  "mailparse",
  "pdf-extract",
+ "redis",
  "regex",
  "reqwest 0.12.28",
  "rhai",

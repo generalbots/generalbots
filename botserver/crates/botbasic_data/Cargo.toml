@@ -50,6 +50,9 @@ pdf-extract = { workspace = true, optional = true }
 base64 = { workspace = true }
 hmac = { workspace = true }
 sha2 = { workspace = true }
+# `BasicRuntime::cache_client` returns `Option<Arc<redis::Client>>`; the FIND
+# pool test implements the trait without a cache.
+redis = { workspace = true }
 
 [lints]
 workspace = true
