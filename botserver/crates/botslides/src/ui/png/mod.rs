@@ -12,6 +12,9 @@ use crate::types::{Presentation, Slide, SlideElement};
 use encode::encode_png;
 use font::{glyph, GLYPH_ADVANCE, GLYPH_HEIGHT};
 
+/// Largest side a PNG may have, so a rasterisation cannot exhaust memory.
+const MAX_PNG_SIDE: u32 = 8192;
+
 /// Parses `#rrggbb` / `#rgb` into 8-bit channels; anything else is black.
 fn parse_color(text: &str) -> [u8; 3] {
     let hex = text.trim().trim_start_matches('#');
@@ -198,7 +201,11 @@ fn draw_element(canvas: &mut Canvas, element: &SlideElement, scale_x: f64, scale
                     bar_height,
                     parse_color(&first.color),
                 );
-                let label = chart.labels.get(index).cloned().unwrap_or_else(Default::default);
+                let label = chart
+                    .labels
+                    .get(index)
+                    .cloned()
+                    .unwrap_or_else(Default::default);
                 canvas.text(
                     &label,
                     bar_x,
@@ -214,19 +221,38 @@ fn draw_element(canvas: &mut Canvas, element: &SlideElement, scale_x: f64, scale
 
 /// Rasterises a slide to an RGB PNG.
 ///
-/// The canvas is the slide's 16:9 box scaled to `width`; `height` follows the
-/// same ratio so a slide never stretches.
+/// The canvas is the slide's own page scaled to `width`; the height follows the
+/// page's aspect ratio, so a deck slide stays 16:9 and a poster comes out tall
+/// instead of squashed (#3095).
 pub fn export_slide_to_png(slide: &Slide, width: u32) -> Result<Vec<u8>, String> {
-    if width == 0 || width > 8192 {
-        return Err(format!("PNG width must be between 1 and 8192, got {width}"));
+    if width == 0 || width > MAX_PNG_SIDE {
+        return Err(format!(
+            "PNG width must be between 1 and {MAX_PNG_SIDE}, got {width}"
+        ));
     }
-    let slide_width = 960.0_f64;
-    let slide_height = 540.0_f64;
-    let scale = f64::from(width) / slide_width;
-    let height = (slide_height * scale).round().max(1.0) as u32;
-    let mut canvas = Canvas::new(width as usize, height as usize);
+    let page = crate::layouts::page_for_slide(slide);
+    let mut output_width = width;
+    let mut height = (page.height * f64::from(width) / page.width)
+        .round()
+        .max(1.0) as u32;
+    // A tall sheet at a wide size could ask for a canvas past the limit; shrink
+    // both sides to keep the page's ratio inside the bound.
+    if height > MAX_PNG_SIDE {
+        height = MAX_PNG_SIDE;
+        output_width = (f64::from(height) * page.width / page.height)
+            .round()
+            .max(1.0) as u32;
+    }
+    let scale = f64::from(output_width) / page.width;
+    let mut canvas = Canvas::new(output_width as usize, height as usize);
     let background = parse_color(slide.background.color.as_deref().unwrap_or("#ffffff"));
-    canvas.fill(0.0, 0.0, width as f64, height as f64, background);
+    canvas.fill(
+        0.0,
+        0.0,
+        f64::from(output_width),
+        f64::from(height),
+        background,
+    );
 
     for element in &slide.elements {
         draw_element(&mut canvas, element, scale, scale);
@@ -398,5 +424,24 @@ mod tests {
         for page in pages {
             assert_eq!(&page[..8], b"\x89PNG\r\n\x1a\n");
         }
+    }
+
+    #[test]
+    fn a_poster_rasterises_on_a_tall_print_page() {
+        let theme = create_default_theme();
+        let slide = crate::layouts::create_poster_slide(&theme);
+        let png = export_slide_to_png(&slide, 640).expect("png");
+        let width = u32::from_be_bytes([png[16], png[17], png[18], png[19]]);
+        let height = u32::from_be_bytes([png[20], png[21], png[22], png[23]]);
+        assert_eq!(width, 640);
+        assert!(
+            height > width,
+            "the poster page is portrait: {width}x{height}"
+        );
+        let ratio = f64::from(height) / f64::from(width);
+        assert!(
+            (ratio - crate::layouts::A_SERIES_RATIO).abs() < 0.01,
+            "the poster keeps the print ratio, got {ratio}"
+        );
     }
 }

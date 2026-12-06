@@ -16,9 +16,14 @@ use crate::types::{
 use uuid::Uuid;
 
 pub(crate) mod chart;
+mod page;
 mod poster;
 
 pub use chart::{chart_element, create_chart_slide, placeholder_chart};
+pub use page::{
+    page_for_layout, page_for_presentation, page_for_slide, SlidePage, A_SERIES_RATIO,
+    POSTER_HEIGHT, POSTER_PAGE, POSTER_WIDTH, WIDE_HEIGHT, WIDE_PAGE, WIDE_WIDTH,
+};
 pub use poster::{apply_poster_text, create_poster_slide, PosterText};
 
 /// Layout names the insert dialog and the API accept, in dialog order.

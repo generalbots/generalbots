@@ -54,10 +54,20 @@ pub async fn handle_export_presentation<D: DriveOps>(
             "application/json",
             axum::body::Body::from(export_to_json(&presentation)),
         ),
-        "svg" => (
-            "image/svg+xml",
-            axum::body::Body::from(export_to_svg(&presentation.slides[0], 960, 540)),
-        ),
+        "svg" => {
+            // A poster exports on its own print page, not on a 16:9 box (#3095).
+            let Some(first) = presentation.slides.first() else {
+                return Err((
+                    StatusCode::BAD_REQUEST,
+                    Json(serde_json::json!({ "error": "No slides to export" })),
+                ));
+            };
+            let page = crate::layouts::page_for_slide(first);
+            (
+                "image/svg+xml",
+                axum::body::Body::from(export_to_svg(first, page.width as u32, page.height as u32)),
+            )
+        }
         "md" | "markdown" => (
             "text/markdown",
             axum::body::Body::from(export_to_markdown(&presentation)),
@@ -162,7 +172,11 @@ pub async fn handle_export_presentation<D: DriveOps>(
         let codes = patch.warning_codes();
         headers.insert(
             "x-gb-pptx-warning-codes",
-            header_value(if codes.is_empty() { "none" } else { codes.as_str() }),
+            header_value(if codes.is_empty() {
+                "none"
+            } else {
+                codes.as_str()
+            }),
         );
     }
     Ok((headers, body))
@@ -171,7 +185,8 @@ pub async fn handle_export_presentation<D: DriveOps>(
 /// A header value from a machine code/count; an invalid one degrades to `none`
 /// instead of failing the download.
 fn header_value(value: &str) -> axum::http::HeaderValue {
-    axum::http::HeaderValue::from_str(value).unwrap_or_else(|_| axum::http::HeaderValue::from_static("none"))
+    axum::http::HeaderValue::from_str(value)
+        .unwrap_or_else(|_| axum::http::HeaderValue::from_static("none"))
 }
 
 fn header_number(count: usize) -> axum::http::HeaderValue {

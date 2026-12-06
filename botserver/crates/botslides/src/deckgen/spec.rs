@@ -38,6 +38,20 @@ where
     })
 }
 
+/// Reads an optional seed sent either as a number or as a string ("42"), so a
+/// shell that keeps the seed in a text field still gets a deterministic deck.
+pub(crate) fn de_opt_u64<'de, D>(deserializer: D) -> Result<Option<u64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = <Option<serde_json::Value> as serde::Deserialize>::deserialize(deserializer)?;
+    Ok(match value {
+        Some(serde_json::Value::Number(number)) => number.as_u64(),
+        Some(serde_json::Value::String(text)) => text.trim().parse().ok(),
+        _ => None,
+    })
+}
+
 /// Layouts a generated slide may request. The name is the trusted component,
 /// never a template: [`crate::deckgen::layout`] resolves it to a builder.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -60,6 +74,24 @@ impl SlideLayout {
             Self::TwoColumn => "two_column",
             Self::Chart => "chart",
             Self::Closing => "closing",
+        }
+    }
+
+    /// Reads a layout name from an outline written by a model.
+    ///
+    /// A model writes "two-column", "Two Columns" or "cover"; the name is
+    /// normalised and resolved against this closed list, so an unknown name is
+    /// a refusal rather than a fall-through to some default layout.
+    pub fn from_name(name: &str) -> Option<Self> {
+        let normalised = name.trim().to_ascii_lowercase().replace(['-', ' '], "_");
+        match normalised.as_str() {
+            "title" | "cover" | "opening" => Some(Self::Title),
+            "section" | "chapter" => Some(Self::Section),
+            "content" | "bullet" | "bullets" | "body" => Some(Self::Content),
+            "two_column" | "two_columns" | "twocolumn" | "columns" => Some(Self::TwoColumn),
+            "chart" | "graph" | "data" => Some(Self::Chart),
+            "closing" | "end" | "summary" => Some(Self::Closing),
+            _ => None,
         }
     }
 }

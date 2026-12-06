@@ -237,7 +237,10 @@ pub fn export_to_pptx(presentation: &Presentation) -> Result<Vec<u8>, String> {
         write_part(
             &mut zip,
             "ppt/presentation.xml",
-            &static_parts::presentation_xml(slide_count),
+            &static_parts::presentation_xml(
+                slide_count,
+                crate::layouts::page_for_presentation(presentation),
+            ),
         )?;
         write_part(
             &mut zip,

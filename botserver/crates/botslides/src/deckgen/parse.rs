@@ -18,7 +18,7 @@ pub struct PromptBrief {
 }
 
 use super::prompt_scan::{audience_of, normalized, numbers_from, page_count_from, topic_of};
-use super::spec::{ChartKind, MAX_TEXT_CHARS, sanitize_text};
+use super::spec::{sanitize_text, ChartKind, MAX_TEXT_CHARS};
 
 pub fn parse_prompt(raw: &str) -> PromptBrief {
     let cleaned = sanitize_text(raw, MAX_TEXT_CHARS);

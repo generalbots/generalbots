@@ -62,7 +62,11 @@ fn slide_text_lines(slide: &Slide, idx: usize) -> Vec<(String, f32)> {
                     .map(|dataset| dataset.data.clone())
                     .unwrap_or_else(Default::default);
                 for (index, value) in values.iter().enumerate().take(12) {
-                    let label = chart.labels.get(index).cloned().unwrap_or_else(Default::default);
+                    let label = chart
+                        .labels
+                        .get(index)
+                        .cloned()
+                        .unwrap_or_else(Default::default);
                     lines.push((
                         format!("{label}: {value}"),
                         12.0_f32,
@@ -85,8 +89,6 @@ fn slide_text_lines(slide: &Slide, idx: usize) -> Vec<(String, f32)> {
 }
 
 pub fn export_to_pdf(presentation: &Presentation) -> Result<Vec<u8>, String> {
-    let page_w = 960.0_f32;
-    let page_h = 540.0_f32;
     let mut objects: Vec<Vec<u8>> = Vec::new();
     // 1: catalog, 2: pages, 3: font
     objects.push(b"<< /Type /Catalog /Pages 2 0 R >>".to_vec());
@@ -102,6 +104,14 @@ pub fn export_to_pdf(presentation: &Presentation) -> Result<Vec<u8>, String> {
     let slide_count = if slides.is_empty() { 1 } else { slides.len() };
 
     for i in 0..slide_count {
+        // A poster is a print sheet, not a 16:9 slide: the page size follows the
+        // slide's own layout (#3095).
+        let page = match slides.get(i) {
+            Some(slide) => crate::layouts::page_for_slide(slide),
+            None => crate::layouts::WIDE_PAGE,
+        };
+        let page_w = page.width as f32;
+        let page_h = page.height as f32;
         let lines = if slides.is_empty() {
             vec![(presentation.name.clone(), 28.0_f32)]
         } else {

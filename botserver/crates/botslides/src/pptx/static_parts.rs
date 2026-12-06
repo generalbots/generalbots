@@ -6,9 +6,7 @@
 
 use super::chart::ChartPart;
 use super::export::xml_escape;
-
-const SLIDE_W_EMU: i64 = 12_192_000; // 13.333in
-const SLIDE_H_EMU: i64 = 6_858_000; // 7.5in
+use crate::layouts::SlidePage;
 
 #[derive(Debug, Clone)]
 pub(super) struct ImagePart {
@@ -70,18 +68,19 @@ pub(super) fn root_rels_xml() -> String {
         .to_string()
 }
 
-pub(super) fn presentation_xml(slide_count: usize) -> String {
+pub(super) fn presentation_xml(slide_count: usize, page: SlidePage) -> String {
     let mut sld_ids = String::new();
     for i in 1..=slide_count {
         sld_ids.push_str(&format!("<p:sldId id=\"{i}\" r:id=\"rId{i}\"/>"));
     }
+    let (slide_w, slide_h) = page.emu();
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\
          <p:presentation xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\">\
          <p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst>\
          <p:sldIdLst>{sld_ids}</p:sldIdLst>\
-         <p:sldSz cx=\"{SLIDE_W_EMU}\" cy=\"{SLIDE_H_EMU}\"/>\
-         <p:notesSz cx=\"{SLIDE_H_EMU}\" cy=\"{SLIDE_W_EMU}\"/>\
+         <p:sldSz cx=\"{slide_w}\" cy=\"{slide_h}\"/>\
+         <p:notesSz cx=\"{slide_h}\" cy=\"{slide_w}\"/>\
          </p:presentation>"
     )
 }

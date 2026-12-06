@@ -52,14 +52,22 @@ pub async fn handle_generate_deck<D: DriveOps>(
         theme: req.theme.clone(),
         name: req.name.clone(),
         poster: req.poster,
+        seed: req.seed,
+        model_outline: req.model_outline.clone(),
         identity: req.identity.clone(),
     };
     let artifacts = generate_deck_and_poster(&owner_id, &ask).map_err(|error| {
-        log::error!("slides generate refused the prompt: {error}");
-        (
-            StatusCode::UNPROCESSABLE_ENTITY,
-            Json(serde_json::json!({ "error": error })),
-        )
+        // A typed refusal: nothing was built and nothing is saved below.
+        log::warn!("slides generate refused the prompt: {error}");
+        let detail = error.detail().map(str::to_string);
+        let mut body = serde_json::json!({
+            "error": error.message(),
+            "code": error.code(),
+        });
+        if let (Some(detail), Some(fields)) = (detail, body.as_object_mut()) {
+            fields.insert("detail".to_string(), serde_json::Value::String(detail));
+        }
+        (StatusCode::UNPROCESSABLE_ENTITY, Json(body))
     })?;
 
     if let Some(drive) = &state.drive {

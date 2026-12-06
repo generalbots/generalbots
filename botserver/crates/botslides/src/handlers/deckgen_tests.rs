@@ -75,6 +75,8 @@ async fn a_generated_deck_and_poster_are_stored_with_history() {
         theme: None,
         name: None,
         poster: true,
+        seed: None,
+        model_outline: None,
         identity: None,
     };
     let Json(response) = handle_generate_deck(State(state(drive.clone())), user, Json(request))
@@ -177,6 +179,8 @@ async fn a_generated_deck_opens_in_presenter_mode() {
         theme: None,
         name: None,
         poster: true,
+        seed: None,
+        model_outline: None,
         identity: None,
     };
     let Json(response) =
@@ -318,4 +322,93 @@ async fn a_refinement_keeps_a_designed_theme() {
 #[test]
 fn a_fresh_deck_id_is_unique() {
     assert_ne!(fresh_deck_id(), fresh_deck_id());
+}
+
+#[tokio::test]
+async fn an_unparseable_model_outline_is_refused_and_nothing_is_stored() {
+    let drive = MemoryDrive::default();
+    let request = GenerateDeckRequest {
+        prompt: "a deck about our results".to_string(),
+        page_count: None,
+        audience: None,
+        theme: None,
+        name: None,
+        poster: true,
+        seed: None,
+        model_outline: Some("this is not an outline".to_string()),
+        identity: None,
+    };
+    let error = handle_generate_deck(
+        State(state(drive.clone())),
+        SlidesUser::new("user-a", "Alice"),
+        Json(request),
+    )
+    .await
+    .err();
+    let (status, Json(body)) = match error {
+        Some(error) => error,
+        None => {
+            assert!(false, "a broken outline must be refused");
+            return;
+        }
+    };
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        body.get("code").and_then(|code| code.as_str()),
+        Some("slides.deck.unparseable_model_output")
+    );
+    assert!(
+        body.get("error").and_then(|error| error.as_str()).is_some(),
+        "the refusal carries a message"
+    );
+    let stored = drive
+        .objects
+        .lock()
+        .map(|objects| objects.len())
+        .unwrap_or(0);
+    assert_eq!(stored, 0, "a refused request writes no deck");
+}
+
+#[tokio::test]
+async fn a_seeded_request_is_repeatable_over_the_wire() {
+    let drive = MemoryDrive::default();
+    let request = GenerateDeckRequest {
+        prompt: "Create a deck about harbour logistics for the board, 6 slides".to_string(),
+        page_count: None,
+        audience: None,
+        theme: None,
+        name: None,
+        poster: true,
+        seed: Some(99),
+        model_outline: None,
+        identity: None,
+    };
+    let first = match handle_generate_deck(
+        State(state(drive.clone())),
+        SlidesUser::new("user-a", "Alice"),
+        Json(request.clone()),
+    )
+    .await
+    {
+        Ok(Json(response)) => response,
+        Err((status, body)) => {
+            assert!(false, "generation failed: {status} {body:?}");
+            return;
+        }
+    };
+    let second = match handle_generate_deck(
+        State(state(drive.clone())),
+        SlidesUser::new("user-a", "Alice"),
+        Json(request),
+    )
+    .await
+    {
+        Ok(Json(response)) => response,
+        Err((status, body)) => {
+            assert!(false, "generation failed: {status} {body:?}");
+            return;
+        }
+    };
+    assert_eq!(first.deck.id, second.deck.id, "the seed survives the wire");
+    assert_eq!(first.deck.slides.len(), second.deck.slides.len());
 }

@@ -60,10 +60,13 @@ body {{ font-family: {}, sans-serif; background: {}; }}
             .color
             .as_deref()
             .unwrap_or(&presentation.theme.colors.background);
+        // A poster page is a print sheet; the exported page carries its own size
+        // so the printed sheet keeps the 1:√2 aspect ratio (#3095).
+        let page = crate::layouts::page_for_slide(slide);
         html.push_str(&format!(
-            r#" <div class="slide" style="background-color: {};">
+            r#" <div class="slide" style="background-color: {}; width: {}px; height: {}px;">
 "#,
-            bg_color
+            bg_color, page.width, page.height
         ));
 
         for element in &slide.elements {

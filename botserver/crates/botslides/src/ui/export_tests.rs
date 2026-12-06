@@ -425,3 +425,20 @@ fn the_odp_export_keeps_the_chart_data() {
     assert!(content.contains("Point 1: 12"));
     assert!(content.contains("Point 3: 9"));
 }
+
+// #3095 — a poster is a single print page, not a 16:9 slide. The PDF page box
+// follows the slide's layout so the printed sheet keeps the 1:√2 ratio.
+#[test]
+fn a_poster_exports_on_a_portrait_pdf_page() {
+    let poster = crate::layouts::create_poster_slide(&theme());
+    let pdf = export_to_pdf(&presentation("Poster", vec![poster])).expect("pdf");
+    let text = String::from_utf8_lossy(&pdf);
+    assert!(
+        text.contains("/MediaBox [0 0 960 1358]"),
+        "the poster page is portrait: {text}"
+    );
+    assert!(
+        !text.contains("/MediaBox [0 0 960 540]"),
+        "a poster must not letterbox on a 16:9 page"
+    );
+}

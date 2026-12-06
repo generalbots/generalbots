@@ -31,6 +31,15 @@ pub struct GenerateDeckRequest {
     /// `false` skips the poster for callers that only want the deck.
     #[serde(default = "default_true")]
     pub poster: bool,
+    /// Deterministic seed: the same prompt and seed produce the same ids and
+    /// timestamps, so a re-run is byte-identical. Absent means "new ids".
+    #[serde(default, deserialize_with = "super::spec::de_opt_u64")]
+    pub seed: Option<u64>,
+    /// The model's own outline, as JSON. When present it replaces the offline
+    /// outline; an answer that cannot be read as slides refuses the whole
+    /// request with a typed `code` instead of producing part of a deck.
+    #[serde(default)]
+    pub model_outline: Option<String>,
     /// Active `--id-*` snapshot from the Slides shell (#3169). Optional: an
     /// older client keeps working and gets the documented identity defaults.
     #[serde(default)]

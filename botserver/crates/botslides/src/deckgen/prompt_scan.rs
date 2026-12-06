@@ -5,7 +5,7 @@
 //! a regular expression, so the topic keeps its capitalisation and the deck size
 //! never lands in a heading.
 
-use super::spec::{MAX_POINTS, MAX_SLIDES, MAX_TEXT_CHARS, MIN_SLIDES, sanitize_text};
+use super::spec::{sanitize_text, MAX_POINTS, MAX_SLIDES, MAX_TEXT_CHARS, MIN_SLIDES};
 
 /// Lead-ins that introduce a request and carry no topic of their own.
 const LEAD_INS: &[&str] = &[

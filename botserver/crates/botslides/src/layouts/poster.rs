@@ -5,6 +5,7 @@
 //! prompt-to-poster request only supplies the words through
 //! [`apply_poster_text`], so no generated markup can reach a slide.
 
+use super::page::POSTER_WIDTH;
 use crate::identity::{contrast_ink, with_alpha};
 use crate::types::{
     ElementContent, ElementStyle, PresentationTheme, ShadowStyle, Slide, SlideBackground,
@@ -19,7 +20,7 @@ const ROLE_FACT: &str = "poster-fact-";
 const ROLE_CALL: &str = "poster-call";
 const ROLE_CALL_TEXT: &str = "poster-call-text";
 
-const CANVAS_WIDTH: f64 = 960.0;
+const CANVAS_WIDTH: f64 = POSTER_WIDTH;
 const FACT_COUNT: usize = 3;
 
 /// Words a poster carries. `facts` shorter than the layout leaves the remaining
@@ -147,19 +148,19 @@ fn text_box(
 fn call_to_action_elements(theme: &PresentationTheme) -> Vec<SlideElement> {
     let mut band = shape(
         ROLE_CALL,
-        60.0,
-        452.0,
-        560.0,
-        64.0,
+        72.0,
+        1130.0,
+        720.0,
+        104.0,
         &theme.colors.primary,
         4,
     );
-    band.style.border_radius = Some(12.0);
+    band.style.border_radius = Some(16.0);
     band.style.shadow = Some(ShadowStyle {
         color: with_alpha(&theme.colors.text, 0x1a),
-        blur: 18.0,
+        blur: 22.0,
         offset_x: 0.0,
-        offset_y: 6.0,
+        offset_y: 8.0,
     });
     let ink = contrast_ink(&theme.colors.primary, theme);
     let caption = text_box(
@@ -167,11 +168,11 @@ fn call_to_action_elements(theme: &PresentationTheme) -> Vec<SlideElement> {
         "Call to action",
         "p",
         &TextBox {
-            x: 84.0,
-            y: 470.0,
-            width: 512.0,
-            height: 30.0,
-            font_size: 20.0,
+            x: 104.0,
+            y: 1158.0,
+            width: 656.0,
+            height: 48.0,
+            font_size: 24.0,
             bold: true,
             align: "left",
             vertical_align: "middle",
@@ -185,6 +186,11 @@ fn call_to_action_elements(theme: &PresentationTheme) -> Vec<SlideElement> {
 }
 
 /// Builds a poster slide whose roles stay stable across regenerations.
+///
+/// The geometry is the A-series print sheet ([`POSTER_PAGE`]): a top band, a
+/// headline block, the audience line, three supporting facts and the call to
+/// action near the foot of the page. Sizes are fixed here, never taken from a
+/// spec, so a prompt can only supply words.
 pub fn create_poster_slide(theme: &PresentationTheme) -> Slide {
     let mut elements = vec![
         shape(
@@ -192,16 +198,16 @@ pub fn create_poster_slide(theme: &PresentationTheme) -> Slide {
             0.0,
             0.0,
             CANVAS_WIDTH,
-            14.0,
+            18.0,
             &theme.colors.primary,
             1,
         ),
         shape(
             ROLE_RULE,
-            60.0,
-            206.0,
-            180.0,
-            6.0,
+            72.0,
+            470.0,
+            220.0,
+            8.0,
             &theme.colors.secondary,
             1,
         ),
@@ -210,11 +216,11 @@ pub fn create_poster_slide(theme: &PresentationTheme) -> Slide {
             "Poster headline",
             "h1",
             &TextBox {
-                x: 60.0,
-                y: 76.0,
-                width: 840.0,
-                height: 120.0,
-                font_size: 52.0,
+                x: 72.0,
+                y: 140.0,
+                width: 816.0,
+                height: 300.0,
+                font_size: 64.0,
                 bold: true,
                 align: "left",
                 vertical_align: "top",
@@ -229,11 +235,11 @@ pub fn create_poster_slide(theme: &PresentationTheme) -> Slide {
             "One line that says who this is for",
             "p",
             &TextBox {
-                x: 60.0,
-                y: 226.0,
-                width: 760.0,
-                height: 70.0,
-                font_size: 22.0,
+                x: 72.0,
+                y: 510.0,
+                width: 816.0,
+                height: 150.0,
+                font_size: 28.0,
                 bold: false,
                 align: "left",
                 vertical_align: "top",
@@ -245,17 +251,17 @@ pub fn create_poster_slide(theme: &PresentationTheme) -> Slide {
         ),
     ];
     for position in 0..FACT_COUNT {
-        let y = 310.0 + position as f64 * 42.0;
+        let y = 720.0 + position as f64 * 76.0;
         elements.push(text_box(
             &format!("{ROLE_FACT}{position}"),
             &format!("Supporting fact {}", position + 1),
             "p",
             &TextBox {
-                x: 60.0,
+                x: 72.0,
                 y,
-                width: 620.0,
-                height: 34.0,
-                font_size: 18.0,
+                width: 816.0,
+                height: 56.0,
+                font_size: 22.0,
                 bold: false,
                 align: "left",
                 vertical_align: "middle",
@@ -377,5 +383,33 @@ mod tests {
             theme.colors.text,
             "the identity accent takes the identity ink"
         );
+    }
+
+    #[test]
+    fn the_poster_fills_a_print_sheet() {
+        let slide = create_poster_slide(&create_default_theme());
+        assert!(
+            crate::layouts::page_for_slide(&slide).is_print_ratio(),
+            "a poster page is an A-series sheet"
+        );
+        let height = crate::layouts::POSTER_HEIGHT;
+        assert!((height / CANVAS_WIDTH - crate::layouts::A_SERIES_RATIO).abs() < 0.001);
+        for element in &slide.elements {
+            assert!(
+                element.x >= 0.0 && element.y >= 0.0,
+                "{} starts outside the sheet",
+                element.id
+            );
+            assert!(
+                element.x + element.width <= CANVAS_WIDTH + 0.001,
+                "{} runs past the right edge",
+                element.id
+            );
+            assert!(
+                element.y + element.height <= height + 0.001,
+                "{} runs past the bottom edge",
+                element.id
+            );
+        }
     }
 }
