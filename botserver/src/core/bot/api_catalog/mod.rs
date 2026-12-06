@@ -287,6 +287,8 @@ mod platform_routes;
 mod sheet_verbs;
 #[cfg(feature = "sources")]
 mod skills;
+#[cfg(feature = "sources")]
+mod skills_learned;
 mod translation_verbs;
 // The installed-skill listing is the fallback used only when the source-backed
 // `skills.list`/`skills.find` verbs are not compiled in (#2153 warnings).

@@ -311,15 +311,30 @@ skill learned by one bot is never listed for another.
 
 ### Reviewing in the chat and in Settings
 
-The four routes are registered in the api command catalog
-(`botserver/src/core/bot/api_catalog/skills.rs`) with their method, path,
+The learning loop is chat work, not an excursion into a settings page. Five
+catalog commands run in process, against the bot of the current session:
+
+| Command | What it does |
+|---|---|
+| `skills.learned.list` | The agent-authored skills of this bot: id, name, version, the run id it came from, and whether it is enabled. Bodies stay out of the answer; `skills.find` pulls one on demand. |
+| `skills.proposals.create` | Derives a proposal from a finished run (`run_id`, `task`, `steps[]`) and answers it with the line-level diff. Nothing is stored. |
+| `skills.proposals.accept` | Stores a reviewed proposal as the next agent-authored version. **Admin only.** |
+| `skills.disable` | Stops advertising a skill in the prompt block. **Admin only.** |
+| `skills.enable` | Advertises it again. **Admin only.** |
+
+No command takes a `bot_id`: the executor passes the session's bot, so a turn
+cannot read or rewrite another tenant's store. The REST routes keep accepting
+`?bot_id=` for the suite and the API; chat deliberately does not.
+
+The six learning routes are also registered in the api command catalog
+(`botserver/src/core/bot/api_catalog/skills_learned/`) with their method, path,
 parameters and the JSON each one answers, and `skills.list` answers with that
-block, so a chat session can list what was learned, read the diff and accept it
-without leaving the conversation. The commands `skills.learned.list`,
-`skills.proposals.create` and `skills.proposals.accept` appear in `api.find`
-and open Settings → Integrations → Agent Skills; only `skills.proposals.accept`
-— the one that writes the store — is admin-only, and the executor denies it for
-a non-admin caller before it runs.
+block, so the model can compose the same call without inventing a path. A
+non-admin caller never sees the writes (`accept`, `enable`, `disable`) in the
+prompt and is denied by `command_auth` before the handler runs — the flag is
+enforced in the executor, not suggested by text. Every refusal names its
+reason: an unknown skill id, an unusable run, a proposal that is not
+agent-authored, or a version that does not follow the stored one.
 
 The Settings card (`botui/ui/suite/settings/settings-skills.js` and its
 sibling modules) marks an agent-authored skill with a badge, its version and

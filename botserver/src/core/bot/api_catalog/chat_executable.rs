@@ -17,6 +17,13 @@ const IN_PROCESS: &[&str] = &[
     "commands.list",
     "skills.list",
     "skills.find",
+    // #3099 — the learning loop answers in process: deriving, reviewing and
+    // accepting a learned skill never leaves the conversation.
+    "skills.learned.list",
+    "skills.proposals.create",
+    "skills.proposals.accept",
+    "skills.enable",
+    "skills.disable",
     "integrations.catalog.search",
     "integrations.catalog.provider",
     "integrations.connect.start",

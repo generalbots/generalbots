@@ -1,6 +1,12 @@
 use super::command_auth::{authorize_admin_command, requires_admin, resolve_gated_role};
 use super::*;
 
+/// #3099 — the learning loop lives in the `sources` build. The commands stay in
+/// the catalog in every build, so the refusal has to be explicit.
+#[cfg(not(feature = "sources"))]
+const LEARNED_UNAVAILABLE: &str =
+    "learned skills are unavailable in this build (the sources feature is off)";
+
 /// Executes a catalog command in-process against the backend state. Enforces
 /// the RBAC matrix: admin-only commands and admin-only endpoints are denied
 /// to non-admin users.
@@ -120,6 +126,23 @@ pub async fn execute_command(
                 .map_or_else(Default::default, |v| v)
                 .as_str(),
         ),
+        // #3099 — the learning loop runs in process, never as a deep link: a
+        // chat turn reviews what the agent learned without leaving the
+        // conversation. Every command acts on the session's bot; the store
+        // writes are admin-only in the catalog (`requires_admin` above).
+        #[cfg(feature = "sources")]
+        name if super::skills_learned::handles(name) => {
+            super::skills_learned::execute(state, bot_uuid, name, obj).await
+        }
+        // Without the `sources` build the store does not exist. The commands
+        // are still catalogued, so the refusal must name why instead of
+        // resolving to a deep link that cannot list anything.
+        #[cfg(not(feature = "sources"))]
+        "skills.learned.list"
+        | "skills.proposals.create"
+        | "skills.proposals.accept"
+        | "skills.enable"
+        | "skills.disable" => Err(LEARNED_UNAVAILABLE.to_string()),
         "api.find" => Ok(
             json!({ "matches": find_api_entries(state, user_id, str_of("query").map_or_else(Default::default, |v| v).as_str()) }),
         ),

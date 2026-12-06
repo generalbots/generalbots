@@ -175,6 +175,17 @@ pub fn api_command_instructions(role: &str) -> String {
          pages/sections/tables or the typed locator: section, table, page or whole document."
             .to_string(),
     );
+    // #3099 — the learning loop is a chat action, not a Settings excursion. One
+    // line names the read and the writes, so "show me what you learned from
+    // this run" resolves to skills.learned.list instead of a guessed endpoint.
+    // The injected surface has a hard size budget (#2035): one line, no params.
+    lines.push(
+        "- skills.list / skills.learned.list: what this bot knows and what it learned from its own \
+         runs (id, version, run id); skills.proposals.create derives one from a finished run, \
+         skills.proposals.accept stores it after review (admin), skills.enable / skills.disable \
+         toggle one (admin)."
+            .to_string(),
+    );
     lines.join("\n")
 }
 /// Shared keyword scorer: how many query tokens appear in the haystack.
