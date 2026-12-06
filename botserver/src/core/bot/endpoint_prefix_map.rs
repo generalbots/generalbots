@@ -57,6 +57,9 @@ pub(crate) static ENDPOINT_PREFIX_APPS: &[(&str, &str)] = &[
     ("/api/kyc", "kyc"),
     ("/api/learn", "learn"),
     ("/api/legal", "compliance"),
+    // #3219 — entity links are read and written through the CRM verbs
+    // (`crm.links.related`, `goals.links.related`).
+    ("/api/links", "crm"),
     ("/api/m365", "o365"),
     ("/api/marketing", "campaigns"),
     ("/api/mcp", "integrations"),
