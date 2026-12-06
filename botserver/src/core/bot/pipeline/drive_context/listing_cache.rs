@@ -112,21 +112,25 @@ impl ListingCacheMetrics {
     /// One log-friendly line; the field names are the metric names.
     #[must_use]
     pub(super) fn log_line(&self) -> String {
+        let ListingCacheMetrics {
+            entries,
+            bytes,
+            hit,
+            miss,
+            coalesced,
+            evicted,
+            expired,
+            oversized,
+            fetch,
+            failed,
+            fetch_ms_avg,
+            fetch_ms_max,
+        } = *self;
         format!(
-            "hits={} misses={} coalesced={} evicted={} expired={} oversized={} \
-             entries={} bytes={} fetches={} failed={} fetch_ms_avg={} fetch_ms_max={}",
-            self.hit,
-            self.miss,
-            self.coalesced,
-            self.evicted,
-            self.expired,
-            self.oversized,
-            self.entries,
-            self.bytes,
-            self.fetch,
-            self.failed,
-            self.fetch_ms_avg,
-            self.fetch_ms_max,
+            "hits={hit} misses={miss} coalesced={coalesced} evicted={evicted} \
+             expired={expired} oversized={oversized} entries={entries} bytes={bytes} \
+             fetches={fetch} failed={failed} fetch_ms_avg={fetch_ms_avg} \
+             fetch_ms_max={fetch_ms_max}"
         )
     }
 }

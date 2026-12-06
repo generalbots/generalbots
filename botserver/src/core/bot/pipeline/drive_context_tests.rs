@@ -81,8 +81,8 @@ fn cached_listing() -> Vec<IndexedDoc> {
 /// #3278 — a private conversation artifact of user A never reaches user B.
 #[test]
 fn a_private_artifact_does_not_ground_another_user() {
-    let alice = admitted(cached_listing(), &scope_for(ALICE));
-    let bob = admitted(cached_listing(), &scope_for(BOB));
+    let alice = admitted(&cached_listing(), &scope_for(ALICE));
+    let bob = admitted(&cached_listing(), &scope_for(BOB));
     assert!(alice
         .iter()
         .any(|doc| doc.relative.ends_with("segredo/planilha.md")));
@@ -97,8 +97,11 @@ fn a_private_artifact_does_not_ground_another_user() {
 /// over an already-filtered list adds nothing back.
 #[test]
 fn a_warm_cache_does_not_widen_grounding() {
-    let cold = admitted(cached_listing(), &scope_for(BOB));
-    let warm = admitted(admitted(cached_listing(), &scope_for(BOB)), &scope_for(BOB));
+    let cold = admitted(&cached_listing(), &scope_for(BOB));
+    let warm = admitted(
+        &admitted(&cached_listing(), &scope_for(BOB)),
+        &scope_for(BOB),
+    );
     let names = |docs: &[IndexedDoc]| {
         docs.iter()
             .map(|doc| doc.relative.clone())
@@ -115,7 +118,7 @@ fn a_warm_cache_does_not_widen_grounding() {
 #[test]
 fn bot_and_shared_content_still_grounds() {
     for caller in [ALICE, BOB] {
-        let names: Vec<String> = admitted(cached_listing(), &scope_for(caller))
+        let names: Vec<String> = admitted(&cached_listing(), &scope_for(caller))
             .into_iter()
             .map(|doc| doc.relative)
             .collect();
