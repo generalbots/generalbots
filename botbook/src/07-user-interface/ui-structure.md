@@ -181,26 +181,31 @@ The minimal interface serves at root by default, providing faster loading for mo
 
 ## API Compliance
 
-The Minimal UI implements full compliance with the Bot Core API. Both interfaces support the same backend endpoints, ensuring consistent functionality regardless of which interface you choose.
+Both interfaces talk to the same botserver, but only the suite implements the
+surface that exists today. The conversation itself is always the WebSocket; the
+REST family around it is `/api/chat/*`.
 
-| Endpoint | Method | Purpose |
-|----------|--------|---------|
-| `/ws` | WebSocket | Real-time messaging |
-| `/api/auth` | GET | Authentication |
-| `/api/sessions` | GET/POST | Session management |
-| `/api/sessions/current/message` | POST | Send message (current session) |
-| `/api/sessions/current/history` | GET | Message history (current session) |
-| `/api/sessions/:id` | GET | Session details |
-| `/api/sessions/:id/history` | GET | Message history by ID |
-| `/api/sessions/:id/start` | POST | Start session |
-| `/api/sessions/:id/end` | POST | End session |
-| `/api/voice/start` | POST | Voice input start |
-| `/api/voice/stop` | POST | Voice input stop |
-| `/api/voice/status` | GET | Voice status |
+| Endpoint | Method | Purpose | Auth |
+|---|---|---|---|
+| `/ws` | WebSocket | Chat transport; the bot and session travel in the query | public at the transport; identity from `?token=` |
+| `/api/auth` | GET | Resolve the current session | public |
+| `/api/chat/message` | POST | HTMX turn → one bot bubble | session |
+| `/api/chat/models` | GET | Model-picker tiers | session |
+| `/api/chat/history/sessions` | GET | List the caller's conversations | session |
+| `/api/chat/history/sessions/:session_id/messages` | GET, DELETE | Read or clear one conversation | session |
+| `/api/chat/attachments/preview` | GET | Sanitized attachment preview | capability token |
 
-> **Note:** The frontend uses `/api/sessions/current/*` endpoints which resolve to the active session automatically.
+The suite uses these routes. The `/minimal` page does not: its session and history
+code still calls `GET /api/sessions`, `GET /api/sessions/:id` and
+`/api/voice/start|stop` (`botui/ui/minimal/js/app/01_state_auth.js`,
+`03_send_voice.js`), and none of those routes is registered — `POST /api/sessions`
+mounts but is a stub (`botserver/src/core/session/mod.rs`). Its WebSocket does
+work, because `/ws` is the real transport. The suite's full table is in
+[Chat](apps/chat.md#api-endpoints).
 
-Both interfaces use the same WebSocket message types for communication. TEXT (1) handles regular text messages, VOICE (2) handles voice messages, CONTINUE (3) continues interrupted responses, CONTEXT (4) manages context changes, and SYSTEM (5) delivers system messages.
+Both interfaces use the same `message_type` enum
+(`botlib/src/message_types.rs`): 1 is `USER`, 2 `BOT_RESPONSE`, 3 `CONTINUE`,
+4 `SUGGESTION`, 5 `CONTEXT_CHANGE` and 6 `TOOL_EXEC`.
 
 ## Performance Characteristics
 

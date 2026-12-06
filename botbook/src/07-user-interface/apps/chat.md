@@ -268,9 +268,10 @@ ADD SWITCHER "sempre mostrar 10 perguntas" AS "Mostrar Perguntas"
 
 ### Message History
 
-- Auto-loads previous messages on page open
-- Scroll up to load older messages
-- Click "Scroll to bottom" button to return to latest
+- The transcript loads when the window opens (`chat-session.js`, `loadSessionHistory`)
+- Older turns arrive through the **show more…** control above the transcript, one
+  500-turn page at a time (`loadMoreHistory`, `HISTORY_PAGE_TURNS`)
+- The **Scroll to bottom** button returns to the latest message
 
 ### Markdown Support
 
@@ -345,45 +346,123 @@ silently; an image that later fails to load degrades to its caption and a link.
 
 | Shortcut | Action |
 |----------|--------|
-| `Enter` | Send message |
-| `Shift+Enter` | New line (without sending) |
-| `↑` (Up arrow) | Edit last message |
-| `/` | Open command menu |
-| `Escape` | Cancel current action |
+| `Enter` | Send the message (`botui/ui/suite/chat/chat-init_b.js`) |
+| `Shift+Enter` | New line, without sending |
+| `↑` (Up arrow) | Recall the last user message into an empty composer (`chat-edit-last.js`) |
+| `PageUp` / `PageDown` | Scroll the transcript by one screen (`chat-init_b.js`) |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous conversation tab (`modules/21_tabs_events_boot.js`) |
+| `Ctrl+W` | Close the active tab, unless it is pinned (`modules/21_tabs_events_boot.js`) |
+| `Escape` | Cancel the active run when the focus is not in a field or a dialog; otherwise close the open menu or overlay (`modules/71_run_timeline.js`) |
+| `←` `→` `Home` `End` | Move between conversation tabs while the tab strip has focus (`modules/20_tabs.js`) |
+| `Enter` / `Space` | Activate the focused tab (`modules/20_tabs.js`) |
+| `Delete` | Close the focused tab, unless it is pinned (`modules/20_tabs.js`) |
+
+There is no command menu: `/` is an ordinary character in the composer.
 
 ---
 
 ## API Endpoints
 
+The chat surface has one transport — a WebSocket — plus a small REST family for
+turns, history, model tiers and attachments. Field-level contracts live in the
+generated reference; this page names what is mounted and who may call it.
+
 ### WebSocket Connection
 
-```
-ws://your-server:9000/ws
-```
+The shell dials the socket on the origin that served the page:
+`ws://<page host>/ws` on an HTTP page and `wss://<page host>/ws` on an HTTPS one
+(`botui/ui/suite/chat/chat-state.js` builds the scheme from
+`window.location.protocol`; no host or port is written into the client). The
+handshake carries `token` (the suite token), `session_id`, `user_id` and
+`bot_name`; the server also accepts `access_token` as an alias for `token` and
+mounts `/ws/:bot_name` for a client that puts the bot in the path
+(`botserver/src/core/bot/ws/handler.rs`, `WsQuery`).
 
-**Message Types:**
-- `TEXT (1)` - Regular text messages
-- `VOICE (2)` - Voice messages
-- `CONTINUE (3)` - Continue interrupted responses
-- `CONTEXT (4)` - Context changes
-- `SYSTEM (5)` - System messages
+`message_type` is the ten-value enum of `botlib/src/message_types.rs`:
+
+| Value | Constant | Meaning |
+|---:|---|---|
+| 0 | `EXTERNAL` | inbound message from an external system |
+| 1 | `USER` | user turn — the default for an inbound frame |
+| 2 | `BOT_RESPONSE` | bot answer, streamed in chunks |
+| 3 | `CONTINUE` | keep processing |
+| 4 | `SUGGESTION` | suggestion chip |
+| 5 | `CONTEXT_CHANGE` | context switch |
+| 6 | `TOOL_EXEC` | run the tool directly, without the LLM |
+| 7 | `SYSTEM` | system notice |
+| 8 | `SWITCHER_TOGGLE` | formatter switcher |
+| 9 | `UI_ACTION` | UI action plan |
+
+Voice is not a `message_type`: a recording travels as an ordinary attachment, and
+the live path is the duplex socket described below.
+
+[WebSocket Protocol](../ws-protocol.md) carries the full frame contract —
+handshake parameters, the `BotResponse` fields, the
+`run_cancel`/`run_resume`/`run_takeover` control frames and the delivery rules.
 
 ### REST Endpoints
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/sessions` | GET | List sessions |
-| `/api/sessions/current/message` | POST | Send message (current session) |
-| `/api/sessions/current/history` | GET | Get chat history (current session) |
-| `/api/sessions/:id` | GET | Get session details |
-| `/api/sessions/:id/history` | GET | Get chat history by ID |
-| `/api/sessions/:id/start` | POST | Start session |
-| `/api/sessions/:id/end` | POST | End session |
-| `/api/voice/start` | POST | Start voice recording |
-| `/api/voice/stop` | POST | Stop voice recording |
-| `/api/voice/status` | GET | Get voice status |
+Authentication: **Session** is the token the page already holds — the
+`Authorization: Bearer` header, or `?token=` for a request a browser cannot give
+a header; the handler answers `401` without it. **Capability** is an unguessable
+token carried in the query, used where an `<img>`/`<iframe>` cannot send a
+header; the handler verifies it before reading any file.
 
-> **Note:** The frontend uses `/api/sessions/current/*` endpoints which resolve to the active session automatically.
+**Turns and conversation controls** (`#[cfg(feature = "chat")]`,
+`botserver/src/main_module/routes/chat_handlers.rs`):
+
+| Method | Path | Purpose | Auth |
+|---|---|---|---|
+| POST | `/api/chat` | JSON turn `{message \| content, context, session_id}` → `{reply, message, is_error, error, retryable, status, turn_status}` | Session |
+| POST | `/api/chat/message` | HTMX form turn → one bot bubble; a failed turn carries `data-status="failed"` and `data-gb-retryable="1"` | Session |
+| POST | `/api/sessions/current/message` | legacy alias of the HTMX turn, used by the launcher app chips | Session |
+| POST | `/api/chat/context` | form `context_id` → `<span class="context-active">` | Session |
+| POST | `/api/chat/sessions/new` | form `title` → a rendered conversation row with a fresh UUID; the row is not persisted | Session |
+| GET | `/api/chat/models?bot=` | picker tiers, provider accounts and subscription agents; `404` for an unknown or foreign bot (#2796) | Session |
+
+**History** (`botserver/src/main_module/routes/chat_history.rs`). The read,
+rename, delete and truncate handlers answer `404` for a conversation owned by
+another account; `unlock` answers `403` for the same case:
+
+| Method | Path | Purpose | Auth |
+|---|---|---|---|
+| GET | `/api/chat/history/sessions?limit=&bot_name=&locked=1` | `{sessions: [{session_id, bot_id, title, created_at, updated_at, locked}]}`, newest first, conversations with at least one message; `locked=1` returns locked ids without titles | Session |
+| GET | `/api/chat/history/sessions/:session_id/messages?limit=&offset=&unlock_token=&pin=&include_activities=1` | `{session_id, messages, has_more, offset, limit, activities}`; a locked conversation answers `423` without a PIN or grant | Session |
+| DELETE | `/api/chat/history/sessions/:session_id/messages` | clear the messages, keep the session → `{cleared, deleted_count}` | Session |
+| PUT, PATCH | `/api/chat/history/sessions/:session_id` | rename `{title}` → `{renamed, title}` | Session |
+| DELETE | `/api/chat/history/sessions/:session_id` | delete the conversation and its agent workspace folder → `{deleted}` | Session |
+| POST | `/api/chat/history/sessions/:session_id/truncate` | `{from_index}` drops that visible turn and everything after it → `{truncated, deleted_count}` (regenerate and edit) | Session |
+| POST | `/api/chat/history/sessions/:session_id/lock` | `{pin}`, 4–8 digits → `{locked}` | Session |
+| POST | `/api/chat/history/sessions/:session_id/unlock` | `{pin}` → `{unlocked, unlock_token, expires_in}`; the conversation stays locked and the grant is short-lived | Session |
+
+**Chat support surfaces.** Only the routes the chat shell calls are listed; each
+is mounted behind the feature in the last column (`—` means always compiled):
+
+| Method | Path | Purpose | Auth | Feature |
+|---|---|---|---|---|
+| GET | `/api/chat/attachments/preview?bot=&name=&download=1` | sanitized HTML preview of an attachment, or its original bytes with `download=1` | Capability | `chat` |
+| POST | `/api/files/write` | save a generated artifact `{path, content (base64), scope}` | Session | `drive` |
+| GET | `/api/speech/duplex?bot_id=` | live-voice WebSocket (binary PCM both ways); a disabled or unreachable BotModels answers the upgrade with `503 {"error":"duplex_unavailable"}`, which is what makes the button fall back | Session (`?token=`) | — |
+| GET, PUT, DELETE | `/api/user/memory` | conversation memory: list, upsert `{key, value}`, clear | Session | — |
+| DELETE | `/api/user/memory/:key` | remove one memory entry | Session | — |
+| GET, PUT | `/api/user/memory-settings` | whether memory is enabled → `{enabled}` | Session | — |
+| GET | `/api/consent/permissions`, `/api/consent/pending` | grants and pending permission cards for the caller | Session | `consent` |
+| POST | `/api/consent/resolve` | answer a pending card | Session | `consent` |
+| DELETE | `/api/consent/permissions/:id` | revoke one grant | Session | `consent` |
+| GET | `/api/agent/vm/status`, `/api/agent/vm/resources` | agent workspace state for the caller | Session | `agent-vm` |
+| GET | `/api/agent/vm/files?conversation_id=`, `/api/agent/vm/file?conversation_id=&path=` | list the conversation `output/` folder, fetch one file (base64) | Capability | `agent-vm` |
+| POST | `/api/agent/vm/exec` | run code in the caller's workspace, scoped to the conversation folder | Session | `agent-vm` |
+
+**Removed surfaces.** `/api/sessions/:id/history`, `/api/sessions/:id/end`,
+`/api/voice/start`, `/api/voice/stop` and `/api/voice/status` are registered
+nowhere in `botserver/`; history is the `/api/chat/history/*` family above, and
+voice is the duplex socket plus the ordinary attachment path. `POST /api/sessions`
+and `POST /api/sessions/:id/start` still mount, but both handlers are stubs that
+return an empty body (`botserver/src/core/session/mod.rs`) — the WebSocket
+handshake is what creates a conversation.
+
+Full inventory of every mounted route: [REST API reference](../../08-rest-api-tools/README.md);
+frame contract: [WebSocket Protocol](../ws-protocol.md).
 
 ---
 
@@ -456,11 +535,18 @@ ws://your-server:9000/ws
 
 ## Accessibility
 
-- Full keyboard navigation
-- Screen reader announcements for new messages
-- High contrast mode support
-- Adjustable font sizes
-- ARIA labels on all interactive elements
+| Affordance | Where |
+|---|---|
+| The transcript is a live log — `role="log"`, `aria-live="polite"`, `aria-relevant="additions"` — so a new answer is announced once | `botui/ui/suite/partials/chat.html` |
+| Status regions (connection, voice, intake sheet, drive picker) are `role="status"` with `aria-live="polite"` | same file, `chat-drive-picker.js`, `modules/78_voice_mode.js` |
+| The conversation strip is a real `tablist` with a roving `tabindex`; arrow keys move, `Enter`/`Space` activate and `Delete` closes | `modules/20_tabs.js` |
+| The phone intake sheet is `role="dialog"` with `aria-modal="true"`; the backdrop and the Cancel row close it | `partials/chat.html` |
+| Icon-only controls take their label from the locale catalog (`data-i18n-aria-label`) instead of a hardcoded string | `partials/chat.html` |
+| Motion is suppressed under `prefers-reduced-motion: reduce` across the chat stylesheets | `botui/ui/suite/chat/*.css` |
+
+Not implemented: there is no in-app font-size control (text follows the browser
+zoom) and no `forced-colors` or `prefers-contrast` block exists in the chat
+stylesheets.
 
 ---
 
@@ -468,24 +554,31 @@ ws://your-server:9000/ws
 
 ### Messages Not Sending
 
-1. Check connection status indicator
-2. Verify WebSocket is connected
-3. Try refreshing the page
-4. Check browser console for errors
+1. Read the connection line under the composer (`#connectionStatus`): it reports
+   `connecting`, `connected` or the reason the socket stopped.
+2. A bot that is private to another workspace refuses the dial before a socket
+   exists; the panel asks for sign-in instead of retrying (`chat-websocket_b.js`,
+   `showAuthRequired`).
+3. A dropped socket reconnects with backoff; sending again while the strip says
+   `connecting` only queues a retry.
 
 ### Voice Not Working
 
-1. Allow microphone permissions in browser
-2. Check device microphone settings
-3. Try a different browser
-4. Ensure HTTPS connection (required for voice)
+1. The browser asks for microphone permission on first use; a denial leaves a
+   localized explanation in the panel instead of failing silently.
+2. `getUserMedia` needs a secure context — HTTPS, or `localhost` in development.
+3. Live duplex needs BotModels with the speech backends loaded. Without them the
+   panel says **Turn-based voice (duplex unavailable)** and the record →
+   transcribe → speak loop still works.
 
 ### History Not Loading
 
-1. Check network connection
-2. Verify API endpoint is accessible
-3. Clear browser cache
-4. Check for JavaScript errors
+1. A conversation that never stored a message is not listed: the history endpoint
+   filters empty sessions out (`chat_history/sessions.rs`).
+2. A locked conversation answers `423` to the messages request until the PIN or a
+   short-lived unlock grant is supplied (`chat_history/messages.rs`).
+3. A conversation owned by another account answers `404` by design; the handler
+   never reveals that the session exists (`#2857`).
 
 ---
 
@@ -498,13 +591,16 @@ opens an image-only picker, File attaches one or more documents, and Voice asks
 for microphone permission once through a consent card before recording. The
 legacy separate tool toggles stay visible on desktop.
 
-The composer follows the on-screen keyboard: its height is capped at
-`min(180px, 30% of the visible viewport)`, so it shrinks as the keyboard rises
-while the send button and the newest message remain in view. Tables and long
-code blocks in replies scroll inside their own bubble; they never create a
-page-level horizontal scrollbar. Optional modules (voice, camera, citations,
-sandbox, run timeline and similar) load with `defer`, so the transcript and
-composer are interactive before those modules finish.
+The composer follows the on-screen keyboard: its height is capped at 180 px and
+further limited to 30 % of the visible viewport while that viewport is under
+900 px (never below 64 px, `composerMax` in `chat-init_b.js`), so it shrinks as
+the keyboard rises while the send button and the newest message remain in view.
+Tables and long code blocks in replies scroll inside their own bubble; they never
+create a page-level horizontal scrollbar. Optional modules load after first paint
+— `defer` for the drive picker, code-block helpers, citations, consent cards,
+memory, autotasks, computer-use, terminal, sandbox and engineer status, and
+`botui/ui/suite/js/boot-budget.js` for the run-timeline modules — so the
+transcript and composer are interactive before those modules finish.
 
 ## See Also
 
