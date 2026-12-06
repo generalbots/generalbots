@@ -304,16 +304,16 @@ mod tests {
 
     #[test]
     fn a_listed_and_enabled_model_is_chosen_without_reading_the_list_again() {
-        let list = cli_models::curated(Cli::Codex);
+        let models = cli_models::curated(Cli::Codex);
         assert_eq!(
-            choose_listed(CODEX_CLI, DEFAULT_ID, &list, &all(&list)),
+            choose_listed(CODEX_CLI, DEFAULT_ID, &models, &all(&models)),
             Ok(DEFAULT_ID.to_string())
         );
         assert_eq!(
             choose_listed(CLAUDE_CODE, "opus", &list(), &all(&list())),
             Ok("opus".to_string())
         );
-        assert!(choose_listed(CODEX_CLI, "not-a-model", &list, &all(&list)).is_err());
+        assert!(choose_listed(CODEX_CLI, "not-a-model", &models, &all(&models)).is_err());
     }
 
     #[test]

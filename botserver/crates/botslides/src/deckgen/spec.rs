@@ -9,8 +9,9 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Smallest deck a prompt may ask for.
-pub const MIN_SLIDES: usize = 2;
+/// Smallest deck a prompt may ask for: a single-slide deck is a poster sheet,
+/// and a prompt that names one page must not be rejected.
+pub const MIN_SLIDES: usize = 1;
 /// Largest deck a prompt may ask for; a bigger ask is clamped, not rejected.
 pub const MAX_SLIDES: usize = 30;
 /// Default deck size when the prompt does not say.

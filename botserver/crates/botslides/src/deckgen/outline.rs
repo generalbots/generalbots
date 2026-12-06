@@ -281,6 +281,13 @@ fn trimmable(slides: &[SlideSpec], closing_allowed: bool) -> Option<usize> {
 
 /// Trims or extends the plan so the deck carries exactly `page_count` slides.
 fn fit_to_page_count(mut slides: Vec<SlideSpec>, page_count: usize) -> Vec<SlideSpec> {
+    // A single-page deck is a poster sheet: keep the cover and nothing else.
+    // Trimming cannot express it, because the trimmable rules always keep a
+    // content slide beside the cover.
+    if page_count <= 1 {
+        slides.truncate(1);
+        return slides;
+    }
     while slides.len() > page_count {
         let position = trimmable(&slides, false).or_else(|| trimmable(&slides, true));
         let Some(position) = position else {
