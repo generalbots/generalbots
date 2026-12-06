@@ -203,6 +203,20 @@ pub fn save_message(
     message
 }
 
+/// The save message for a whole save outcome (#3272): the file text and the
+/// passthrough counters, plus — when the file write did not complete — the
+/// typed code and the retry state. A clean save keeps the existing message.
+pub fn save_outcome_message(
+    target: Option<&SaveBackTarget>,
+    outcome: &botsheet_core::types::SheetSaveOutcome,
+) -> String {
+    let mut message = save_message(target, outcome.passthrough.as_ref());
+    if let Some(suffix) = outcome.write_back.message_suffix() {
+        message.push_str(&suffix);
+    }
+    message
+}
+
 /// The passthrough counters a save of this working copy would produce, computed
 /// from the retained package without writing it (#3265).
 ///

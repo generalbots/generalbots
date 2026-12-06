@@ -12,11 +12,14 @@ pub async fn save_sheet_to_drive(
 ) -> Result<crate::types::SheetSaveOutcome, String> {
     persist_sheet_to_drive(state, user_id, sheet).await?;
 
-    // Post-save hook (xlsx export back to original bucket/path). The hook
-    // reports which cells the passthrough kept verbatim and which it re-emitted
-    // (#3265); a save without a package has no report.
+    // Post-save hook (xlsx export back to original bucket/path) (#3272).
+    //
+    // The model is durable at this point, so the write-back can never turn the
+    // save into a lost edit. It is awaited with a bounded timeout and its typed
+    // outcome (`ok` / `pending_retry` / `failed`) travels in the result: the
+    // caller must not report a clean save when the file was not written.
     match state.on_save {
-        Some(ref hook) => hook(sheet),
+        Some(ref hook) => Ok(hook.write_back(sheet).await),
         None => Ok(crate::types::SheetSaveOutcome::default()),
     }
 }

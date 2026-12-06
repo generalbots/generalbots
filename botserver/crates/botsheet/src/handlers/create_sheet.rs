@@ -76,8 +76,9 @@ pub async fn handle_create_sheet(
         }
     }
     sheet.updated_at = Utc::now();
-    save_sheet_to_drive(&state, &user_id, &sheet)
+    let outcome = save_sheet_to_drive(&state, &user_id, &sheet)
         .await
         .map_err(|e| internal(&e))?;
+    crate::handlers::save_report::log_write_back(&sheet.id, &outcome);
     Ok(Json(sheet))
 }

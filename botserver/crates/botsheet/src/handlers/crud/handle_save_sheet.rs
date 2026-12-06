@@ -6,7 +6,7 @@ pub async fn handle_save_sheet(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
     Json(req): Json<SaveRequest>,
-) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> crate::handlers::save_report::SaveReply {
     let user_id = resolve_user_id(user.as_deref())?;
     let user_name = user
         .as_deref()
@@ -63,11 +63,7 @@ pub async fn handle_save_sheet(
             "rename",
             serde_json::json!({ "sheet_id": sheet_id, "name": name }),
         );
-        return Ok(Json(SaveResponse {
-            id: sheet_id.to_string(),
-            success: true,
-            message: Some("Sheet renamed".to_string()),
-        }));
+        return crate::handlers::save_report::saved(sheet_id, "Sheet renamed");
     }
 
     if req.worksheets.is_empty() {
@@ -98,12 +94,8 @@ pub async fn handle_save_sheet(
                             ));
                         }
                     };
-                    let report = passthrough_report_for(&sheet, &outcome);
-                    return Ok(Json(SaveResponse {
-                        id: sheet_id.to_string(),
-                        success: true,
-                        message: Some(crate::storage::save_message(None, report.as_ref())),
-                    }));
+                    let message = crate::storage::save_outcome_message(None, &outcome);
+                    return crate::handlers::save_report::save_reply(sheet_id, message, &outcome);
                 }
             };
             {
@@ -132,15 +124,8 @@ pub async fn handle_save_sheet(
             // counters exactly like the full-snapshot save does. Without a Drive
             // target the hook has no report, so it is computed from the retained
             // package.
-            let report = {
-                let snapshot = session.sheet.read().await.clone();
-                passthrough_report_for(&snapshot, &outcome)
-            };
-            return Ok(Json(SaveResponse {
-                id: sheet_id.to_string(),
-                success: true,
-                message: Some(crate::storage::save_message(None, report.as_ref())),
-            }));
+            let message = crate::storage::save_outcome_message(None, &outcome);
+            return crate::handlers::save_report::save_reply(sheet_id, message, &outcome);
         }
 
         let mut sheet = create_new_spreadsheet(&user_id);
@@ -160,12 +145,8 @@ pub async fn handle_save_sheet(
                 ));
             }
         };
-        let report = passthrough_report_for(&sheet, &outcome);
-        return Ok(Json(SaveResponse {
-            id: sheet_id,
-            success: true,
-            message: Some(crate::storage::save_message(None, report.as_ref())),
-        }));
+        let message = crate::storage::save_outcome_message(None, &outcome);
+        return crate::handlers::save_report::save_reply(&sheet_id, message, &outcome);
     }
 
     let sheet_id = req.id.unwrap_or_else(|| Uuid::new_v4().to_string());
@@ -211,40 +192,18 @@ pub async fn handle_save_sheet(
     };
 
     // #2043 — name the file the save-back actually writes: the opened file
-    // when it can be patched, the sibling when it cannot.
+    // when it can be patched, the sibling when it cannot. #3265 names the cells
+    // kept verbatim; #3272 names a write that failed or is pending retry.
     let target = crate::storage::save_back_target(&sheet);
-    // #3265 — a preserved package only rewrites the cells the save changed;
-    // name how many cells were kept verbatim and which parts degraded.
-    let report = passthrough_report_for(&sheet, &outcome);
-    let message = crate::storage::save_message(target.as_ref(), report.as_ref());
-    Ok(Json(SaveResponse {
-        id: sheet.id.clone(),
-        success: true,
-        message: Some(message),
-    }))
-}
-
-/// #3265 — the passthrough report for a save response.
-///
-/// The save-back hook reports when it patched the Drive target. An imported
-/// working copy has a retained package but no target, so the hook returns no
-/// report; compute it from that package (without writing it) so every save path
-/// names the same counters.
-fn passthrough_report_for(
-    sheet: &crate::types::Spreadsheet,
-    outcome: &botsheet_core::types::SheetSaveOutcome,
-) -> Option<botsheet_core::types::PassthroughReport> {
-    outcome
-        .passthrough
-        .clone()
-        .or_else(|| crate::storage::passthrough_report(sheet))
+    let message = crate::storage::save_outcome_message(target.as_ref(), &outcome);
+    crate::handlers::save_report::save_reply(&sheet.id, message, &outcome)
 }
 
 pub async fn handle_delete_sheet(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
     Json(req): Json<LoadQuery>,
-) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> crate::handlers::save_report::SaveReply {
     let user_id = resolve_user_id(user.as_deref())?;
     let requested = req
         .id
@@ -296,11 +255,7 @@ pub async fn handle_delete_sheet(
         ));
     }
 
-    Ok(Json(SaveResponse {
-        id,
-        success: true,
-        message: Some("Sheet deleted".to_string()),
-    }))
+    crate::handlers::save_report::saved(&id, "Sheet deleted")
 }
 
 pub async fn handle_get_sheet_by_id(
@@ -344,7 +299,7 @@ pub async fn handle_share_sheet(
     State(state): State<Arc<SheetState>>,
     user: Option<Extension<SheetUser>>,
     Json(req): Json<ShareRequest>,
-) -> Result<Json<SaveResponse>, (StatusCode, Json<serde_json::Value>)> {
+) -> crate::handlers::save_report::SaveReply {
     let user_id = resolve_user_id(user.as_deref())?;
 
     // #3052 — the share dialog can post the placeholder id "current" before the
@@ -417,9 +372,8 @@ pub async fn handle_share_sheet(
     sheet.updated_at = Utc::now();
     state.sessions.record(&session, &state, &user_id, "share", serde_json::json!({ "sheet_id": real_id, "email": req.email, "permission": req.permission }));
 
-    Ok(Json(SaveResponse {
-        id: real_id,
-        success: true,
-        message: Some(format!("Shared with {} as {}", req.email, req.permission)),
-    }))
+    crate::handlers::save_report::saved(
+        &real_id,
+        &format!("Shared with {} as {}", req.email, req.permission),
+    )
 }

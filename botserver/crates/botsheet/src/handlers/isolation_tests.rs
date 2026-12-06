@@ -183,7 +183,7 @@ async fn two_users_cannot_see_each_others_sheets() {
     )
     .await
     .expect("alice saves her own sheet");
-    let sheet_id = saved.0.id.clone();
+    let sheet_id = saved.0["id"].as_str().unwrap_or_default().to_string();
 
     let alice_list = handle_list_sheets(State(state.clone()), Some(Extension(alice())))
         .await

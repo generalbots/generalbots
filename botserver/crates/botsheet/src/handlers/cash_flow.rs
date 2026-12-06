@@ -293,7 +293,7 @@ pub async fn handle_create_cash_flow(
     let sheet = build_cash_flow_sheet(&user_id, &req)
         .map_err(|message| (StatusCode::BAD_REQUEST, Json(json!({ "error": message }))))?;
     let sheet_id = sheet.id.clone();
-    save_sheet_to_drive(&state, &user_id, &sheet)
+    let outcome = save_sheet_to_drive(&state, &user_id, &sheet)
         .await
         .map_err(|error| {
             (
@@ -307,6 +307,7 @@ pub async fn handle_create_cash_flow(
                 })),
             )
         })?;
+    crate::handlers::save_report::log_write_back(&sheet_id, &outcome);
     log::info!("Created cash-flow forecast sheet {sheet_id}");
     Ok(Json(sheet))
 }

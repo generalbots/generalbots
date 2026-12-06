@@ -84,13 +84,18 @@ pub async fn handle_update_cell(
             );
             let mut fresh = create_new_spreadsheet(&user_id);
             fresh.id = req.sheet_id.clone();
-            if let Err(e) = crate::state::save_sheet_to_drive(&state, &user_id, &fresh).await {
-                return Err((
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    Json(
-                        serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::cell_ops", None)}),
-                    ),
-                ));
+            match crate::state::save_sheet_to_drive(&state, &user_id, &fresh).await {
+                Ok(outcome) => {
+                    crate::handlers::save_report::log_write_back(&fresh.id, &outcome);
+                }
+                Err(e) => {
+                    return Err((
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        Json(
+                            serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::cell_ops", None)}),
+                        ),
+                    ));
+                }
             }
             match state
                 .sessions

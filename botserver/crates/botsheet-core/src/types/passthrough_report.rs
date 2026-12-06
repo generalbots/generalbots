@@ -167,6 +167,11 @@ impl PassthroughReport {
 pub struct SheetSaveOutcome {
     /// Present when the Preserve path patched the retained package.
     pub passthrough: Option<PassthroughReport>,
+    /// State of the write-back to the opened Drive file (#3272): `no_target`
+    /// when there is no source, `ok` when the file holds the edits,
+    /// `pending_retry` when the model is saved and a bounded retry is owed, and
+    /// `failed` when the write gave up for this save.
+    pub write_back: crate::state::SaveBackState,
 }
 
 impl SheetSaveOutcome {
@@ -175,7 +180,15 @@ impl SheetSaveOutcome {
     pub fn preserved(report: PassthroughReport) -> Self {
         Self {
             passthrough: Some(report),
+            write_back: crate::state::SaveBackState::NoTarget,
         }
+    }
+
+    /// Attaches the write-back outcome of this save.
+    #[must_use]
+    pub fn with_write_back(mut self, write_back: crate::state::SaveBackState) -> Self {
+        self.write_back = write_back;
+        self
     }
 
     /// The report summary, when the package was patched.

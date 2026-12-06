@@ -6,6 +6,12 @@ use botcore::shared::analytics::MetricsCollector;
 use crate::sessions::SessionStore;
 use crate::types::{Spreadsheet, SpreadsheetMetadata};
 
+pub mod save_back;
+pub use save_back::{
+    PendingWriteRecord, SaveBackCode, SaveBackJournal, SaveBackPolicy, SaveBackState,
+    SaveBackWriter,
+};
+
 /// #2459 — runtime-wide metrics handle. The runtime sets it once at boot with
 /// the very collector the exporter scrapes, so states built here share it.
 static METRICS: OnceLock<MetricsCollector> = OnceLock::new();
@@ -52,11 +58,14 @@ pub(crate) fn record_recalc_duration(duration_ms: f64) {
 }
 
 /// Post-save hook that runs after `save_sheet_to_drive` persists the JSON.
-/// Used by the `botsheet` crate to export back to the original xlsx in Drive.
-/// It returns what the xlsx export did (which cells were preserved verbatim and
-/// which were re-emitted), so the save response can name it (#3265).
-pub type SheetSaveHook =
-    Arc<dyn Fn(&Spreadsheet) -> Result<crate::types::SheetSaveOutcome, String> + Send + Sync>;
+///
+/// Used by the `botsheet` crate to write the package back to the original xlsx
+/// in Drive. It reports what the export did (which cells were preserved
+/// verbatim and which were re-emitted, #3265) **and** whether the file write
+/// itself completed (#3272). The write is awaited with a bounded timeout
+/// instead of running detached, so a failed or pending write is part of the
+/// save result.
+pub type SheetSaveHook = Arc<dyn SaveBackWriter>;
 
 #[derive(Clone)]
 pub struct SheetState {

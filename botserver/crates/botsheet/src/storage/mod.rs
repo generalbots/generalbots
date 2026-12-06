@@ -44,15 +44,15 @@ pub use import::*;
 pub use xlsx_read::load_xlsx_from_bytes;
 pub use xlsx_source::{
     passthrough_report, plan_for, produce_xlsx, retains_snapshot, save_back_message,
-    save_back_target, save_message, RegenerateReason, SaveBackTarget, XlsxPlan,
+    save_back_target, save_message, save_outcome_message, RegenerateReason, SaveBackTarget,
+    XlsxPlan,
 };
 pub use xlsx_write::{
     apply_umya_style, convert_to_xlsx, extract_cell_style, get_col_letter, merge_into_original,
 };
 
-use botsheet_core::state::{DriveOps, SheetSaveHook, SheetState};
-use botsheet_core::types::{SheetSaveOutcome, Spreadsheet};
-use std::sync::Arc;
+use botsheet_core::state::SheetState;
+use botsheet_core::types::Spreadsheet;
 
 /// GHSA-7g4m-qrx4-c49j — a public Drive link resolves bytes by `(bucket, key)`,
 /// never by content, so every save that overwrites the key must revoke the
@@ -207,111 +207,18 @@ pub fn sibling_xlsx_path(source_path: &str) -> String {
     format!("{base}.gbsheet.xlsx")
 }
 
-/// Creates a post-save hook that writes the edited workbook back to Drive.
+/// Post-save hook that writes the edited workbook back to the Drive file the
+/// user opened (#2043, #3272).
 ///
-/// #2043 — the destination follows the source snapshot:
-/// * an OOXML package that can be patched is written back to the **opened
-///   file** (`source_path`); the zip-level passthrough copies every part it
-///   does not model, so charts, comments, conditional formats and images
-///   survive;
-/// * anything else (`.ods`/`.xls` snapshot, or no snapshot at all) goes to the
-///   `<name>.gbsheet.xlsx` sibling so a rebuilt workbook never replaces the
-///   original — [`save_back_message`] names that file for the user.
+/// The destination follows the source snapshot: a patchable OOXML package is
+/// written back to the opened file (charts, comments and images survive the
+/// zip-level passthrough), anything else lands in the `<name>.gbsheet.xlsx`
+/// sibling so a rebuilt workbook never replaces the original. The source
+/// coordinates are re-authorised on every attempt (#3173).
 ///
-/// A failed patch returns the error instead of silently regenerating: the
-/// original stays untouched and the caller reports it (#2043).
-///
-/// The source coordinates persisted in the working copy are re-authorised
-/// against the owner's tenant on every save (#3173): a foreign or stale source
-/// is refused and the working copy is left intact. The write itself runs
-/// asynchronously via tokio::spawn (fire-and-forget) so the sync closure never
-/// blocks the tokio runtime on the upload.
-pub fn create_save_back_hook(drive: Arc<dyn DriveOps>) -> SheetSaveHook {
-    Arc::new(move |sheet: &Spreadsheet| {
-        let Some(target) = save_back_target(sheet) else {
-            return Ok(SheetSaveOutcome::default());
-        };
-
-        // #3173 — the working copy carries the source coordinates, which are
-        // request data and carry no authority. Re-authorise them against the
-        // owner's tenant on every save so a stale or foreign source can never
-        // be overwritten; a refusal leaves the working copy and the source
-        // untouched.
-        let bucket = crate::tenant_access::ensure_source_writable(
-            &sheet.owner_id,
-            &target.bucket,
-            &target.path,
-        )
-        .map_err(|_| {
-            log::warn!(
-                "sheet save-back: refused write to {}/{} for owner {}",
-                target.bucket,
-                target.path,
-                sheet.owner_id
-            );
-            "Access denied: the source workbook is not writable by this tenant".to_string()
-        })?;
-
-        // Bytes are produced synchronously so a patch failure surfaces here
-        // rather than turning into a silent, lossy rebuild.
-        let produced = produce_xlsx(sheet)?;
-        if let Some(reason) = produced.plan.regenerate_reason() {
-            log::warn!(
-                "sheet save-back regenerated {} from the model: {}",
-                target.path,
-                reason.description()
-            );
-            // #3192 — a rebuilt package carries no pivot parts; name the loss
-            // instead of dropping the pivots silently.
-            if let Some(report) =
-                botsheet_core::types::PivotReport::from_worksheets(&sheet.worksheets)
-            {
-                log::warn!(
-                    "sheet save-back lost {} pivot table(s) on regenerate: {}",
-                    report.pivots,
-                    report.summary()
-                );
-            }
-        }
-        // #3265 — a degraded passthrough names the parts it could not keep; the
-        // save still succeeds and the response carries the same report.
-        if produced.report.is_degraded() {
-            log::warn!(
-                "sheet save-back of {} degraded: {} ({})",
-                target.path,
-                produced.report.summary(),
-                produced.report.warning_codes()
-            );
-        }
-        let outcome = if produced.plan == XlsxPlan::Preserve {
-            SheetSaveOutcome::preserved(produced.report)
-        } else {
-            // A rebuilt workbook writes every cell; there is no passthrough
-            // report to name.
-            SheetSaveOutcome::default()
-        };
-
-        let d = drive.clone();
-        let dest_path = target.path.clone();
-        let xlsx_bytes = produced.bytes;
-        // GHSA-7g4m-qrx4-c49j — the workbook bytes replace whatever a live
-        // public link resolves for this key, so the link is revoked before the
-        // upload starts. Fail closed: a failed revocation aborts the save-back.
-        revoke_public_links(&bucket, &dest_path)?;
-        tokio::spawn(async move {
-            if let Err(e) = d
-                .put_object(
-                    &bucket,
-                    &dest_path,
-                    xlsx_bytes,
-                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                )
-                .await
-            {
-                log::error!("Failed to save xlsx back to Drive ({dest_path}): {e}");
-            }
-        });
-
-        Ok(outcome)
-    })
-}
+/// The upload is awaited with a bounded timeout; a failure keeps the persisted
+/// model, records a pending-write marker and schedules a bounded retry. The
+/// typed outcome is part of the save result — never a detached task that only
+/// logs its error.
+pub(crate) mod save_back;
+pub use save_back::create_save_back_hook;

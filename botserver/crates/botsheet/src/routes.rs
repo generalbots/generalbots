@@ -48,6 +48,7 @@ use crate::handlers::policy::{handle_append_audit, handle_get_policy, handle_upd
 use crate::handlers::policy_snapshot::{handle_create_snapshot, handle_verify_snapshot};
 use crate::handlers::print_report::handle_print_report;
 use crate::handlers::resize::handle_resize;
+use crate::handlers::save_status::handle_save_status;
 use crate::handlers::validation::{handle_add_note, handle_data_validation, handle_validate_cell};
 use crate::handlers::window::handle_sheet_window;
 use crate::handlers::worksheets::{
@@ -73,6 +74,9 @@ pub fn configure_sheet_routes() -> Router<Arc<SheetState>> {
         // print area, page setup and repeated titles, rendered by the server.
         .route("/api/sheet/print-report", post(handle_print_report))
         .route("/api/sheet/load-from-drive", post(handle_load_from_drive))
+        // #3272 — after a save whose file write failed or is retrying, the
+        // editor asks this endpoint for the typed write-back state.
+        .route("/api/sheet/save-status", get(handle_save_status))
         .route(
             "/api/sheet/save",
             post(handle_save_sheet).layer(botsecurity_core::upload_policy::body_limit(

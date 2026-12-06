@@ -9,7 +9,7 @@ use crate::storage::import::{
 };
 use crate::storage::retains_snapshot;
 use crate::types::{
-    LoadQuery, SaveRequest, SaveResponse, SearchQuery, ShareRequest, Spreadsheet,
+    LoadQuery, SaveRequest, SearchQuery, ShareRequest, Spreadsheet,
     SpreadsheetMetadata,
 };
 use crate::ui_fragments::Lang;

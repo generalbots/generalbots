@@ -379,13 +379,16 @@ pub async fn handle_import_sheet(
 
     sheet.owner_id = user_id.clone();
 
-    if let Err(e) = save_sheet_to_drive(&state, &user_id, &sheet).await {
-        return Err((
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(
-                serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::export_import", None)}),
-            ),
-        ));
+    match save_sheet_to_drive(&state, &user_id, &sheet).await {
+        Ok(outcome) => crate::handlers::save_report::log_write_back(&sheet.id, &outcome),
+        Err(e) => {
+            return Err((
+                StatusCode::INTERNAL_SERVER_ERROR,
+                Json(
+                    serde_json::json!({ "error": botsecurity_core::error_sanitizer::log_and_sanitize_json(&e, "botsheet::handlers::export_import", None)}),
+                ),
+            ));
+        }
     }
 
     crate::import_notice::with_notices_and_report(sheet, notices, import_report)

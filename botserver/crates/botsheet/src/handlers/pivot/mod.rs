@@ -243,13 +243,18 @@ pub async fn handle_pivot(
         sheet_w.updated_at = chrono::Utc::now();
         let snapshot = sheet_w.clone();
         drop(sheet_w);
-        if let Err(e) = crate::state::save_sheet_to_drive(&state, &user_id, &snapshot).await {
-            return Err((
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Json(
-                    json!({ "error": format!("pivot saved result but failed to persist worksheet: {e}") }),
-                ),
-            ));
+        match crate::state::save_sheet_to_drive(&state, &user_id, &snapshot).await {
+            Ok(outcome) => {
+                crate::handlers::save_report::log_write_back(&snapshot.id, &outcome);
+            }
+            Err(e) => {
+                return Err((
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(
+                        json!({ "error": format!("pivot saved result but failed to persist worksheet: {e}") }),
+                    ),
+                ));
+            }
         }
     }
     state.sessions.record(

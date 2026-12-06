@@ -25,6 +25,8 @@ pub mod policy_snapshot;
 pub mod policy_watermark;
 pub mod print_report;
 pub mod resize;
+pub mod save_report;
+pub mod save_status;
 pub mod validation;
 pub mod window;
 pub mod worksheets;
