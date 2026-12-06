@@ -161,8 +161,11 @@ fn the_repair_prompt_names_the_reason_and_keeps_the_schema() {
     let existing = ExistingGoals::default();
     let context = prompt_context("reduce first response time", "q4-2026", &existing);
     let built = build_prompt(&context);
-    let repair = repair_prompt(&built, "I refuse to answer in JSON", "unreadable_json");
+    let repair = repair_prompt(&built, "unreadable_json");
     assert!(repair.user.contains("unreadable_json"));
-    assert!(repair.user.contains("Return ONLY the JSON"));
+    assert!(repair
+        .user
+        .contains("Reply with the JSON object only. No prose, no code fences."));
+    assert!(!repair.user.contains("I refuse to answer in JSON"));
     assert_eq!(repair.system, built.system);
 }

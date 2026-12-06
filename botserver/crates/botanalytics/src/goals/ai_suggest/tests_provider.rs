@@ -105,3 +105,66 @@ fn a_legacy_completion_text_field_is_still_read() {
     });
     assert!(read_completion(&payload, 200).is_ok());
 }
+
+#[test]
+fn a_reasoning_answer_with_prose_and_a_fenced_draft_is_usable() {
+    // The live shape after the extraction fix: the reasoning field holds prose
+    // plus a fenced draft, `content` is empty. The reader returns the reasoning
+    // text and the contract find the fenced object.
+    let existing = ExistingGoals::default();
+    let draft = valid_answer("Cut the support first response time");
+    let reasoning = format!(
+        "I need to consider the support queue.\n```json\n{draft}\n```\nThis draft is measurable."
+    );
+    let payload = payload_with_message(serde_json::json!({
+        "role": "assistant",
+        "content": "",
+        "reasoning_content": reasoning,
+    }));
+
+    let text = match read_completion(&payload, 200) {
+        Ok(text) => text,
+        Err(error) => panic!("the reasoning text must be readable, got {error}"),
+    };
+    let interpreted = match interpret(&text, &existing, "reasoning-model", 3) {
+        Ok(interpreted) => interpreted,
+        Err(rejected) => panic!(
+            "the fenced draft inside prose must validate, got {}",
+            rejected.reason()
+        ),
+    };
+    assert_eq!(interpreted.suggestions.len(), 1);
+    assert_eq!(
+        interpreted.suggestions[0].objective.title,
+        "Cut the support first response time"
+    );
+}
+
+#[test]
+fn a_content_fragment_does_not_hide_the_reasoning_draft() {
+    // Some gateways put a fragment in `content` and the real draft in
+    // `reasoning_content`; both fields are returned so the extractor can try
+    // each candidate in order and keep the one that validates.
+    let existing = ExistingGoals::default();
+    let draft = valid_answer("Cut the support first response time");
+    let payload = payload_with_message(serde_json::json!({
+        "role": "assistant",
+        "content": "{\"step\": 1}",
+        "reasoning_content": draft,
+    }));
+
+    let text = match read_completion(&payload, 200) {
+        Ok(text) => text,
+        Err(error) => panic!("both fields must be readable, got {error}"),
+    };
+    assert!(text.contains("step"));
+    assert!(text.contains("suggestions"));
+    let interpreted = match interpret(&text, &existing, "reasoning-model", 3) {
+        Ok(interpreted) => interpreted,
+        Err(rejected) => panic!(
+            "the reasoning draft must win over the fragment, got {}",
+            rejected.reason()
+        ),
+    };
+    assert_eq!(interpreted.suggestions.len(), 1);
+}

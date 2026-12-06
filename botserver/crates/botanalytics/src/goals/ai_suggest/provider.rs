@@ -315,11 +315,12 @@ impl OpenAiCompatibleProvider {
 
 /// Reads the assistant text out of a chat-completions payload.
 ///
-/// The first non-empty of `message.content`, `message.reasoning_content`,
-/// `message.reasoning`, `choice.reasoning_content` or the legacy
-/// `choice.text` wins: reasoning models on some gateways leave `content` empty
-/// and put the whole answer (or its usable tail) in the reasoning field, which
-/// is exactly the live failure this endpoint hit.
+/// Every non-empty field is returned, joined in priority order:
+/// `message.content`, `message.reasoning_content`, `message.reasoning`,
+/// `choice.reasoning_content`, legacy `choice.text`. Joining rather than
+/// picking the first one matters on reasoning gateways: `content` may hold only
+/// a fragment while the full JSON sits in `reasoning_content`, and the
+/// extractor can only recover what it is given.
 ///
 /// A `2xx` payload carrying an `error` member is a provider failure, not an
 /// empty answer: the refusal then says `ai_provider_error`, not
@@ -341,15 +342,19 @@ pub(crate) fn read_completion(
         &choice["reasoning_content"],
         &choice["text"],
     ];
+    let mut texts: Vec<&str> = Vec::new();
     for candidate in candidates {
         if let Some(text) = candidate.as_str() {
             let trimmed = text.trim();
-            if !trimmed.is_empty() {
-                return Ok(trimmed.to_string());
+            if !trimmed.is_empty() && !texts.contains(&trimmed) {
+                texts.push(trimmed);
             }
         }
     }
-    Err(ProviderFailure::EmptyBody)
+    if texts.is_empty() {
+        return Err(ProviderFailure::EmptyBody);
+    }
+    Ok(texts.join("\n\n"))
 }
 
 #[async_trait]

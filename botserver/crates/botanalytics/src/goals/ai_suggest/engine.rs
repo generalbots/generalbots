@@ -197,7 +197,7 @@ async fn fetch(
                 "goals ai suggest: answer rejected reason={} attempts=1 retrying",
                 rejected.reason()
             );
-            let repair = repair_prompt(&prompt, &first, rejected.reason());
+            let repair = repair_prompt(&prompt, rejected.reason());
             let second = attempt(
                 provider,
                 &repair,

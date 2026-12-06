@@ -183,17 +183,18 @@ pub(crate) fn build_prompt(context: &PromptContext<'_>) -> Prompt {
     }
 }
 
-/// The single repair retry: same request, plus why the previous answer was
-/// rejected and a bounded excerpt of it.
-pub(crate) fn repair_prompt(base: &Prompt, rejected: &str, reason: &str) -> Prompt {
-    let excerpt = truncate(&one_line(rejected), 400);
+/// The single repair retry: same schema, one explicit short instruction.
+///
+/// The rejected answer is deliberately not echoed back: it may contain tenant
+/// data, and a reasoning model tends to reason about its own prose instead of
+/// answering. The machine reason is enough for the prompt to be actionable.
+pub(crate) fn repair_prompt(base: &Prompt, reason: &str) -> Prompt {
     Prompt {
         system: base.system.clone(),
         user: format!(
-            "{}\n\n---\nYour previous answer was rejected (`{}`). Return ONLY the JSON \
-             object of the schema above, with no markdown and no prose. Rejected answer \
-             (first 400 characters):\n{}",
-            base.user, reason, excerpt
+            "{}\n\n---\nReply with the JSON object only. No prose, no code fences.\n\
+             The previous answer was rejected: {reason}",
+            base.user
         ),
     }
 }

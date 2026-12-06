@@ -25,8 +25,10 @@ mod context;
 mod contract;
 mod engine;
 mod errors;
+mod extract;
 mod prompt;
 mod provider;
+mod validate;
 
 use std::time::Instant;
 

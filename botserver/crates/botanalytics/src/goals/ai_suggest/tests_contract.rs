@@ -249,3 +249,74 @@ fn similarity_compares_title_words() {
     assert!(similarity("cut the first response time", "Cut first response time") > 0.6);
     assert!(similarity("grow revenue", "reduce support response") < 0.2);
 }
+
+#[test]
+fn json_after_prose_and_trailing_commentary_is_recovered() {
+    let existing = ExistingGoals::default();
+    let answer = valid_answer("Cut the support first response time");
+    let chatty = format!(
+        "Step 1: the queue is the bottleneck.\nHere is the draft:\n{answer}\nThat should help the team."
+    );
+    let interpreted = match interpret(&chatty, &existing, "fake-model", 3) {
+        Ok(value) => value,
+        Err(error) => panic!(
+            "JSON surrounded by prose must validate, got {}",
+            error.reason()
+        ),
+    };
+    assert_eq!(interpreted.suggestions.len(), 1);
+    assert_eq!(
+        interpreted.suggestions[0].objective.title,
+        "Cut the support first response time"
+    );
+}
+
+#[test]
+fn nested_braces_inside_string_values_do_not_break_extraction() {
+    let existing = ExistingGoals::default();
+    let answer = r#"{"suggestions":[{"objective":{"title":"Cut the support first response time","description":"Use the {team} rubric {note: 42} across the queue."},"key_results":[
+        {"title":"Median first response time","metric_type":"number","target":2,"unit":"hours","scoring_type":"inverse","start_value":8},
+        {"title":"SLA hit rate","metric_type":"percentage","target":95,"unit":"%"},
+        {"title":"Escalations","metric_type":"number","target":4,"unit":"count","scoring_type":"inverse","start_value":11}
+    ],"rationale":"Reasoning {a: {b: 1}} braces stay inside the string."}]}"#;
+    let chatty = format!("Thinking it through…\n{answer}\nDone.");
+    let interpreted = match interpret(&chatty, &existing, "fake-model", 3) {
+        Ok(value) => value,
+        Err(error) => panic!(
+            "braces inside strings must not split the JSON, got {}",
+            error.reason()
+        ),
+    };
+    assert_eq!(
+        interpreted.suggestions[0].objective.description,
+        "Use the {team} rubric {note: 42} across the queue."
+    );
+    assert_eq!(interpreted.suggestions[0].key_results.len(), 3);
+}
+
+#[test]
+fn a_fenced_block_is_preferred_over_a_prose_object() {
+    let existing = ExistingGoals::default();
+    let answer = valid_answer("Cut the support first response time");
+    let chatty = format!("Context: {{\"step\": 1}}\n```json\n{answer}\n```\n");
+    let interpreted = match interpret(&chatty, &existing, "fake-model", 3) {
+        Ok(value) => value,
+        Err(error) => panic!(
+            "the fenced draft must win over the prose object, got {}",
+            error.reason()
+        ),
+    };
+    assert_eq!(interpreted.suggestions.len(), 1);
+}
+
+#[test]
+fn prose_without_any_json_is_still_unreadable() {
+    let existing = ExistingGoals::default();
+    let error = contract_error(interpret(
+        "I am not able to draft objectives for that request.",
+        &existing,
+        "fake-model",
+        3,
+    ));
+    assert_eq!(error.map(|value| value.reason()), Some("unreadable_json"));
+}
