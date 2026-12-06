@@ -25,6 +25,8 @@ CI when a name is not on this page (#3247, epic #3241).
 | `GB_STACK_PATH` | Installer | Legacy alias of the stack root, still accepted by the path resolver for installs produced before the rename. | `botserver/crates/botcorebot/src/utils.rs` |
 | `GB_SERVICES_ON` | Installer | Which services to provision, decided before a product file or config row exists — for example re-enabling `directory` on a GB Lite install. | `botserver/crates/botcore/src/product/services.rs` |
 | `GB_DESKTOP_MODE` | Installer | Selects the product file and the secret backend before either is loaded, so it is a launcher flag rather than a setting. | `botapp/src/desktop/wizard/paths.rs` |
+| `GB_LLM_LOCAL_SLOTS` | Local engine | The engine's real `--parallel`. The launcher exports it and both the admission gate and the startup guard read it back to prove the two agree (#3279, #3284); a disagreement is a startup refusal. | `botserver/crates/botllm/src/local/startup_guard.rs` |
+| `GB_LLM_LOCAL_PROFILE` | Local engine | Service or desktop capacity policy, needed on a host that has no product file yet. | `botserver/crates/botsettings/src/on_device_ai/engine_guard_startup.rs` |
 | `GB_TEST_RIG` | Test rig | Off-screen switch for the desktop shell. Test code is exempt from the guard, but this read sits in a release path. | `botapp/src/desktop/splash.rs` |
 
 `VAULT_CACHE_TTL` is also read (`botserver/crates/botcoresecrets/src/manager.rs`,

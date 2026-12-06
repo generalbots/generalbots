@@ -37,7 +37,7 @@ pub(super) const MEDIA_EXTRA_BYTES: u64 = 250_000_000;
 pub(super) const DATA_EXTRA_BYTES: u64 = 180_000_000;
 
 /// Selects the profile explicitly (`base`, `office`, `media`, `data`).
-pub(super) const PROFILE_ENV: &str = "GB_VM_PROFILE";
+pub(super) const VM_PROFILE_ENV: &str = "GB_VM_PROFILE";
 /// `1`/`true`/`yes` when the host cannot reach a package mirror.
 pub(super) const OFFLINE_ENV: &str = "GB_VM_OFFLINE";
 /// Directory the prefabricated image carries the static artifacts in.
@@ -251,10 +251,10 @@ pub(super) fn profile_for_bot(kind: &str, env_override: Option<&str>) -> VmProfi
 
 /// The profile this process provisions with, from `GB_VM_PROFILE`.
 pub(super) fn active_profile() -> VmProfile {
-    let requested = match std::env::var(PROFILE_ENV) {
+    let requested = match std::env::var(VM_PROFILE_ENV) {
         Ok(value) => Some(value),
         Err(error) => {
-            tracing::debug!("{PROFILE_ENV} is not set or is not unicode: {error}");
+            tracing::debug!("{VM_PROFILE_ENV} is not set or is not unicode: {error}");
             None
         }
     };
@@ -262,7 +262,7 @@ pub(super) fn active_profile() -> VmProfile {
     if let Some(value) = requested.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
         if VmProfile::parse(value).is_none() {
             tracing::warn!(
-                "unknown {PROFILE_ENV}='{value}'; provisioning profile '{}'",
+                "unknown {VM_PROFILE_ENV}='{value}'; provisioning profile '{}'",
                 profile.as_str()
             );
         }
