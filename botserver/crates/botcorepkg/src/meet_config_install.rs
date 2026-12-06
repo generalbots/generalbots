@@ -109,7 +109,7 @@ fn probe_inputs(defaults: &InfraDefaults) -> MeetConfigInputs {
 /// Called before the component is installed and before every start, so a restart
 /// repairs a deleted or stale file. Returns the written path.
 pub fn ensure_meet_config(stack_root: &Path) -> Result<PathBuf> {
-    let defaults = InfraDefaults::from_env(stack_root);
+    let defaults = InfraDefaults::from_stack(stack_root);
     let turn = resolve_turn();
     let probe = probe_inputs(&defaults);
 
@@ -157,13 +157,14 @@ fn push_file(container: &str, source: &Path, target: &str, mode: &str) -> Result
 /// target directories first.
 pub fn push_container_meet_config(container: &str, host_stack_root: &Path) -> Result<()> {
     let turn = resolve_turn();
-    let host_defaults = InfraDefaults::from_env(host_stack_root);
+    let host_defaults = InfraDefaults::from_stack(host_stack_root);
     let host_probe = probe_inputs(&host_defaults);
     let (keys, source) = resolve_keys(&host_probe.secrets_path())?;
     let certificates =
         ensure_certificate_pair(&host_probe.certificate_dir(), &host_probe.meet_host())?;
 
-    let container_defaults = InfraDefaults::from_env(CONTAINER_STACK_PATH);
+    // #3245 — tenant facts from the host topology, paths from the container.
+    let container_defaults = host_defaults.clone().with_stack_path(CONTAINER_STACK_PATH);
     let inputs = MeetConfigInputs::from_defaults(&container_defaults, keys, turn);
     let rendered = render_meet_config(&inputs);
     validate_rendered(&rendered)

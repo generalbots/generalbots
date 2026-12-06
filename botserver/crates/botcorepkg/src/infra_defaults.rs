@@ -13,7 +13,13 @@
 //! embedded in this module. The only fallback is the development domain
 //! `botserver.local`.
 //!
-//! Environment variables read by [`InfraDefaults::from_env`]:
+//! #3245 — the defaults are read from the generated service topology
+//! (`<stack>/conf/topology.json`, written by the installer from its component
+//! manifest) through [`InfraDefaults::from_stack`]. Environment variables are
+//! consulted only by [`InfraDefaults::from_install_environment`], which imports
+//! an operator's choices into that file once; the generators never read them.
+//!
+//! Environment variables read by [`InfraDefaults::from_install_environment`]:
 //!
 //! | Variable | Meaning | Default |
 //! |----------|---------|---------|
@@ -188,8 +194,27 @@ impl InfraDefaults {
         }
     }
 
-    /// Assemble the defaults from the environment of the install/start process.
-    pub fn from_env(stack_path: impl Into<PathBuf>) -> Self {
+    /// The tenant defaults the generators use: read the topology the installer
+    /// generated for this stack (#3245).
+    ///
+    /// A stack that has no generated topology yet (an install upgraded from the
+    /// environment-driven layout) is imported once by
+    /// [`Self::from_install_environment`]; the installer writes the file before
+    /// any service starts. Nothing else calls that path.
+    pub fn from_stack(stack_path: impl Into<PathBuf>) -> Self {
+        let stack_path = stack_path.into();
+        match crate::stack_topology::StackTopology::load(&stack_path) {
+            Some(topology) => topology.to_defaults(&stack_path),
+            None => Self::from_install_environment(stack_path),
+        }
+    }
+
+    /// Assemble the defaults from the install process environment.
+    ///
+    /// Import only: this is the one-time translation of an operator's choices
+    /// into the generated topology (`StackTopology::ensure`). Config generators
+    /// must call [`Self::from_stack`].
+    pub fn from_install_environment(stack_path: impl Into<PathBuf>) -> Self {
         let stack_path = stack_path.into();
         let platform_domain = env_string("GB_PLATFORM_DOMAIN")
             .map(|value| normalise_domain(&value))
@@ -284,6 +309,14 @@ impl InfraDefaults {
         if let Some(host) = self.hosts.iter_mut().find(|host| host.role == role) {
             host.address = address.to_string();
         }
+        self
+    }
+
+    /// The same tenant defaults rendered for another stack root, so a container
+    /// push describes `/opt/gbo` paths while the facts still come from the
+    /// host's generated topology (#3245).
+    pub fn with_stack_path(mut self, stack_path: impl Into<PathBuf>) -> Self {
+        self.stack_path = stack_path.into();
         self
     }
 

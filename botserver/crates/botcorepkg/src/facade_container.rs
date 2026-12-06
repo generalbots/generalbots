@@ -99,13 +99,12 @@ pub fn install_container(
     // pipeline config is rendered on the host and pushed before the binary is
     // downloaded and the service starts.
     if component.name == "observability" {
-        crate::observability_config::push_container_vector_config(&container_name).map_err(
-            |error| {
+        crate::observability_config::push_container_vector_config(&container_name, base_path)
+            .map_err(|error| {
                 anyhow::anyhow!(
                     "cannot write the Vector pipeline config into {container_name}: {error}"
                 )
-            },
-        )?;
+            })?;
     }
     // #3105 — the mail service reads `conf/email/config.toml`; render it on the
     // host and push it (0600) before the binary is downloaded and starts.

@@ -13,7 +13,9 @@
 //! idempotently (0600). [`crate::infra_defaults`] keeps the tenant domain in one
 //! place, so the mail host cannot drift from the DNS/proxy hosts.
 //!
-//! Environment variables read by [`StalwartConfigInputs::from_defaults`]:
+//! The mail section of the generated topology ([`crate::stack_topology`])
+//! supplies the host name and the bind address (#3245). The environment is read
+//! only when a stack has no topology file yet, as the one-time import:
 //!
 //! | Variable | Meaning | Default |
 //! |----------|---------|---------|
@@ -426,7 +428,7 @@ fn ensure_admin_secret(inputs: &StalwartConfigInputs) -> io::Result<Option<Strin
 /// Called before the component is installed and before every start, so a
 /// restart repairs a deleted or stale file. Returns the written path.
 pub fn ensure_stalwart_config(stack_root: &Path) -> Result<PathBuf> {
-    let defaults = InfraDefaults::from_env(stack_root);
+    let defaults = InfraDefaults::from_stack(stack_root);
     let mut inputs = StalwartConfigInputs::from_defaults(&defaults).with_detected_tls();
     inputs.admin_secret = ensure_admin_secret(&inputs)
         .with_context(|| format!("prepare {}", inputs.admin_secret_path().display()))?;
@@ -456,12 +458,14 @@ pub fn ensure_stalwart_config(stack_root: &Path) -> Result<PathBuf> {
 /// `host_stack_root` is where the bootstrap password is kept; the configuration
 /// itself always describes the container's [`CONTAINER_STACK_PATH`].
 pub fn push_container_stalwart_config(container: &str, host_stack_root: &Path) -> Result<()> {
-    let host_defaults = InfraDefaults::from_env(host_stack_root);
+    let host_defaults = InfraDefaults::from_stack(host_stack_root);
     let host_inputs = StalwartConfigInputs::from_defaults(&host_defaults);
     let admin_secret = ensure_admin_secret(&host_inputs)
         .with_context(|| format!("prepare {}", host_inputs.admin_secret_path().display()))?;
 
-    let defaults = InfraDefaults::from_env(CONTAINER_STACK_PATH);
+    // #3245 — the tenant facts come from the host topology file; only the
+    // paths describe the container the file is pushed into.
+    let defaults = host_defaults.clone().with_stack_path(CONTAINER_STACK_PATH);
     let mut inputs = StalwartConfigInputs::from_defaults(&defaults).with_detected_tls();
     inputs.admin_secret = admin_secret;
     // #3106 — the key pair belongs to the stack, not to the container: it is

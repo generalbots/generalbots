@@ -355,7 +355,8 @@ pub fn write_vector_config(config_path: &Path, rendered: &str) -> io::Result<Vec
 /// domain and the stack root come from the shared [`InfraDefaults`] (#3114).
 /// Returns the written path so callers can log exactly what was used.
 pub fn ensure_vector_config(stack_root: &Path) -> io::Result<PathBuf> {
-    let defaults = InfraDefaults::from_env(stack_root);
+    // #3245 — the pipeline renders from the generated topology.
+    let defaults = InfraDefaults::from_stack(stack_root);
     let inputs = VectorConfigInputs::from_defaults(&defaults);
     let config_path = vector_config_path(&inputs.stack_path.join("conf"));
 
@@ -377,9 +378,11 @@ pub fn ensure_vector_config(stack_root: &Path) -> io::Result<PathBuf> {
 /// host filesystem shared with it, so the host-side renderer writes a temporary
 /// file and `incus file push` places it at `conf/monitoring/vector.toml` (0600
 /// on the host temp file, 0644 in the container). The path root inside a
-/// container is always [`CONTAINER_STACK_PATH`].
-pub fn push_container_vector_config(container: &str) -> anyhow::Result<()> {
-    let defaults = InfraDefaults::from_env(CONTAINER_STACK_PATH);
+/// container is always [`CONTAINER_STACK_PATH`]; the tenant facts come from the
+/// host's generated topology (#3245).
+pub fn push_container_vector_config(container: &str, host_stack_root: &Path) -> anyhow::Result<()> {
+    let defaults =
+        InfraDefaults::from_stack(host_stack_root).with_stack_path(CONTAINER_STACK_PATH);
     let rendered = render_vector_config(&VectorConfigInputs::from_defaults(&defaults));
     validate_rendered(&rendered)
         .map_err(|reason| anyhow::anyhow!("invalid Vector pipeline config: {reason}"))?;

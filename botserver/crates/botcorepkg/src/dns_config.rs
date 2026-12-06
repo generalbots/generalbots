@@ -212,9 +212,10 @@ pub fn write_defaults(defaults: &InfraDefaults) -> Result<DefaultsOutcome> {
     })
 }
 
-/// Build the defaults from the process environment and write both files.
+/// Build the defaults from the generated topology and write both files.
 pub fn ensure_defaults(stack_path: &Path) -> Result<DefaultsOutcome> {
-    let defaults = InfraDefaults::from_env(stack_path);
+    // #3245 — the resolver settings come from the generated topology.
+    let defaults = InfraDefaults::from_stack(stack_path);
     write_defaults(&defaults)
 }
 

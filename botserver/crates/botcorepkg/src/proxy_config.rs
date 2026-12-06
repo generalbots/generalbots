@@ -44,6 +44,7 @@
 use log::warn;
 
 use crate::infra_defaults::{InfraDefaults, ServiceRole, TlsMode};
+use crate::stack_topology::StackTopology;
 
 mod write;
 
@@ -104,8 +105,30 @@ impl MailAdminExposure {
         }
     }
 
+    /// Read the switch from the generated topology (#3245).
+    ///
+    /// A stack with no generated document yet imports the install environment
+    /// once, so an upgrade keeps the exposure it had.
+    pub fn from_stack(stack: &std::path::Path) -> Self {
+        match StackTopology::load(stack) {
+            Some(topology) => Self::from_topology(&topology),
+            None => Self::from_env(),
+        }
+    }
+
+    /// The exposure the generated document declares.
+    pub fn from_topology(topology: &StackTopology) -> Self {
+        if topology.mail.admin_public {
+            Self::Public
+        } else {
+            Self::DEFAULT
+        }
+    }
+
     /// Read the switch from the stack environment, logging a value that looks
     /// like a mistake instead of silently keeping the default.
+    ///
+    /// Import only: the generators call [`Self::from_stack`].
     pub fn from_env() -> Self {
         match std::env::var(MAIL_ADMIN_PUBLIC_ENV) {
             Ok(value) => {
@@ -157,23 +180,52 @@ pub struct ProxyTarget {
 }
 
 impl ProxyTarget {
-    /// Container and path of the generated file inside that container.
-    ///
-    /// Inside a container the stack is mounted at `GB_CONTAINER_ROOT`
-    /// (`/opt/gbo`), not at the host stack path.
-    pub fn from_defaults() -> Self {
-        let container = text_setting("GB_PROXY_CONTAINER", "proxy");
+    /// Container and path from the generated topology (#3245): the tenant
+    /// names the container, the document records the container root.
+    pub fn from_stack(stack: &std::path::Path) -> Self {
+        match StackTopology::load(stack) {
+            Some(topology) => Self::from_topology(&topology),
+            None => Self::from_defaults(),
+        }
+    }
+
+    /// The proxy container the generated document declares.
+    pub fn from_topology(topology: &StackTopology) -> Self {
+        let container = if topology.tenant.trim().is_empty() {
+            DEFAULT_PROXY_CONTAINER.to_string()
+        } else {
+            topology.container(DEFAULT_PROXY_CONTAINER)
+        };
         Self {
             container,
+            config_path: container_conf_path_under(&topology.container_root, CADDYFILE_NAME),
+        }
+    }
+
+    /// Container and path of the generated file inside that container, with the
+    /// shipped defaults (no topology file, no environment).
+    ///
+    /// Inside a container the stack is mounted at [`DEFAULT_CONTAINER_ROOT`]
+    /// (`/opt/gbo`), not at the host stack path.
+    pub fn from_defaults() -> Self {
+        Self {
+            container: DEFAULT_PROXY_CONTAINER.to_string(),
             config_path: container_conf_path(CADDYFILE_NAME),
         }
     }
 }
 
+/// Container name of the proxy when the document does not name a tenant.
+pub const DEFAULT_PROXY_CONTAINER: &str = "proxy";
+
 /// Container path of a generated config under `conf/` (for example
-/// `Caddyfile` or `dns/Corefile`).
+/// `Caddyfile` or `dns/Corefile`), using the shipped container root.
 pub fn container_conf_path(relative: &str) -> String {
-    let root = text_setting("GB_CONTAINER_ROOT", DEFAULT_CONTAINER_ROOT);
+    container_conf_path_under(DEFAULT_CONTAINER_ROOT, relative)
+}
+
+/// Container path of a generated config under `conf/`, for an explicit root.
+pub fn container_conf_path_under(root: &str, relative: &str) -> String {
     format!("{}/{CONF_DIR}/{relative}", root.trim_end_matches('/'))
 }
 
@@ -197,8 +249,48 @@ pub struct ProxyUpstreams {
     pub mail_admin: u16,
 }
 
+impl Default for ProxyUpstreams {
+    /// The shipped ports, as a fresh install publishes them.
+    fn default() -> Self {
+        Self {
+            botserver: 8080,
+            botui: 3000,
+            login: 5000,
+            alm: 4747,
+            mail_admin: DEFAULT_MAIL_ADMIN_PORT,
+        }
+    }
+}
+
 impl ProxyUpstreams {
+    /// Read the upstream ports from the generated topology (#3245).
+    ///
+    /// A stack with no generated document yet imports the install environment
+    /// once; every other start reads the file.
+    pub fn from_stack(stack: &std::path::Path) -> Self {
+        match StackTopology::load(stack) {
+            Some(topology) => Self::from_topology(&topology),
+            None => Self::from_env(),
+        }
+    }
+
+    /// The upstream ports the generated document declares.
+    pub fn from_topology(topology: &StackTopology) -> Self {
+        let shipped = Self::default();
+        Self {
+            botserver: topology.port("api").unwrap_or(shipped.botserver),
+            botui: topology.port("suite").unwrap_or(shipped.botui),
+            login: topology.port("login").unwrap_or(shipped.login),
+            alm: topology.port("alm").unwrap_or(shipped.alm),
+            mail_admin: topology
+                .port_of("email", DEFAULT_MAIL_ADMIN_PORT)
+                .unwrap_or(shipped.mail_admin),
+        }
+    }
+
     /// Read the stack environment, logging every invented default.
+    ///
+    /// Import only: the generators call [`Self::from_stack`].
     pub fn from_env() -> Self {
         Self {
             botserver: port_setting("GB_BOTSERVER_PORT", 8080),
@@ -326,14 +418,6 @@ pub fn render_caddyfile(
         out.push_str("}\n\n");
     }
     out
-}
-
-fn text_setting(name: &str, fallback: &str) -> String {
-    std::env::var(name)
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| fallback.to_string())
 }
 
 fn port_setting(name: &str, fallback: u16) -> u16 {

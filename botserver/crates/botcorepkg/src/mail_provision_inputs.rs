@@ -7,7 +7,10 @@
 //! through `StalwartConfigInputs`, so the mail objects can never drift from the
 //! generated `conf/email/config.toml` or the DNS zone.
 //!
-//! Environment variables read by [`MailProvisionInputs::from_defaults`]:
+//! The mail section of the generated topology ([`crate::stack_topology`])
+//! supplies the management API address and the DKIM selector (#3245). The
+//! environment is read only when a stack has no topology file yet, as the
+//! one-time import:
 //!
 //! | Variable | Meaning | Default |
 //! |----------|---------|---------|
@@ -64,8 +67,10 @@ impl MailProvisionInputs {
         }
     }
 
-    /// Inputs derived from the shared tenant defaults, overridable through
-    /// `GB_MAIL_ADMIN_URL` and `GB_MAIL_DKIM_SELECTOR`.
+    /// Inputs derived from the generated topology (#3245): the management API
+    /// address and the DKIM selector are the ones the installer wrote. A stack
+    /// with no document yet imports `GB_MAIL_ADMIN_URL` /
+    /// `GB_MAIL_DKIM_SELECTOR` once.
     #[must_use]
     pub fn from_defaults(defaults: &InfraDefaults) -> Self {
         let config = StalwartConfigInputs::from_defaults(defaults);
@@ -76,11 +81,19 @@ impl MailProvisionInputs {
             dkim_selector: DEFAULT_DKIM_SELECTOR.to_string(),
             admin_url: DEFAULT_ADMIN_URL.to_string(),
         };
-        if let Some(value) = env_value("GB_MAIL_ADMIN_URL") {
-            inputs.admin_url = value;
-        }
-        if let Some(value) = env_value("GB_MAIL_DKIM_SELECTOR") {
-            inputs.dkim_selector = selector_label(&value);
+        match crate::stack_topology::StackTopology::load(defaults.stack_dir()) {
+            Some(topology) => {
+                inputs.admin_url = topology.mail.admin_url.clone();
+                inputs.dkim_selector = selector_label(&topology.mail.dkim_selector);
+            }
+            None => {
+                if let Some(value) = env_value("GB_MAIL_ADMIN_URL") {
+                    inputs.admin_url = value;
+                }
+                if let Some(value) = env_value("GB_MAIL_DKIM_SELECTOR") {
+                    inputs.dkim_selector = selector_label(&value);
+                }
+            }
         }
         inputs
     }

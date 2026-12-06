@@ -29,6 +29,33 @@ GB_PLATFORM_DOMAIN=generalbots.org   # default
 2. Add a reverse-proxy (Caddy) site block per exposed host, or use a wildcard certificate (DNS-01 challenge) for `*.{platform}`.
 3. Set `GB_PLATFORM_DOMAIN` on both botserver and botui, restart, and publish bots — each one appears at `{botname}.{platform}` automatically.
 
+### Generated stack topology
+
+The installer already knows every service it installs, so it writes the
+service topology once instead of expecting the operator to hand-set an
+environment variable per endpoint:
+
+```
+<stack>/conf/topology.json
+```
+
+The file holds the platform domain, the TLS mode, the resolver settings, the
+tenant host names and one entry per service — its scheme, host, ports, path
+and dependencies. It is generated from the component manifest (the same
+manifest the install reads), so a service cannot be installed without
+appearing in the document, and re-running the installer on an unchanged
+manifest produces identical bytes and leaves the file untouched.
+
+The generators read it: `conf/dns/Corefile` and the tenant zone, `conf/Caddyfile`
+(including its upstream ports and the mail-admin exposure), the mail and media
+configurations and the observability pipeline. `GB_PLATFORM_DOMAIN` and the
+`GB_*_PORT` variables stay supported only as the one-time import an upgraded
+host performs when it has no topology file yet; a fresh install is described by
+the generated file alone.
+
+Credentials are never part of it. Passwords, tokens and keys keep living in
+Vault (`secret/gbo/*`) and in the `0600` files under `<stack>/conf/`.
+
 ## Custom Domain Mode
 
 Users with their own domain (e.g. `chat.yourbrand.com`):

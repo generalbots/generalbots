@@ -195,7 +195,7 @@ fn prepare_mail_defaults_with<F>(stack_root: &Path, mirror: F) -> Result<Prepare
 where
     F: FnOnce(&MailProvisionInputs, &DkimKeyMaterial, &str) -> Result<VaultMirror>,
 {
-    let defaults = InfraDefaults::from_env(stack_root);
+    let defaults = InfraDefaults::from_stack(stack_root);
     let inputs = MailProvisionInputs::from_defaults(&defaults);
 
     let key = ensure_dkim_key(&inputs).context("prepare the tenant DKIM key pair")?;
@@ -221,7 +221,7 @@ where
 /// Fails with a reason when the API is unreachable or refuses the objects; the
 /// caller decides whether that aborts the start.
 pub fn provision_mail_defaults(stack_root: &Path) -> Result<MailProvisionOutcome> {
-    let defaults = InfraDefaults::from_env(stack_root);
+    let defaults = InfraDefaults::from_stack(stack_root);
     let inputs = MailProvisionInputs::from_defaults(&defaults);
     let prepared = prepare_mail_defaults(stack_root)?;
 

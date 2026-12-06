@@ -242,19 +242,21 @@ pub fn validate_caddyfile(caddy_bin: &Path, config: &Path) -> Result<()> {
 /// Render and write the default Caddyfile without validating it.
 ///
 /// Used by the install hook, where the proxy binary does not exist yet. The
-/// mail admin UI follows the operator switch [`MailAdminExposure::from_env`],
-/// so the decision is configuration and never a hand-edited container file.
+/// routing comes from the topology the installer generated (#3245): upstream
+/// ports, the mail admin exposure and the tenant defaults are read from
+/// `conf/topology.json`, so the decision is configuration and never a
+/// hand-edited container file or a hand-set environment variable.
 pub fn write_default_caddyfile(stack: &Path) -> Result<CaddyfileWrite> {
     let defaults = resolve_defaults(stack);
     ensure_default_caddyfile(
         &defaults,
-        ProxyUpstreams::from_env(),
-        MailAdminExposure::from_env(),
+        ProxyUpstreams::from_stack(stack),
+        MailAdminExposure::from_stack(stack),
     )
 }
 
 fn resolve_defaults(stack: &Path) -> InfraDefaults {
-    let defaults = InfraDefaults::from_env(stack);
+    let defaults = InfraDefaults::from_stack(stack);
     if defaults.tls_mode == TlsMode::Acme && defaults.platform_domain.ends_with(".local") {
         warn!(
             "Caddyfile: tls=acme with the development domain {}; ACME cannot complete. Set GB_TLS_MODE=internal",

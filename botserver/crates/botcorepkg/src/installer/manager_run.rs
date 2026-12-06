@@ -113,12 +113,34 @@ impl PackageManager {
         self.components = Self::all_components();
     }
 
+    /// Write the generated service topology when this stack has none (#3245).
+    ///
+    /// The installer knows every service it installs, so it renders
+    /// `<stack>/conf/topology.json` from the component manifest once, before any
+    /// generator reads it. A failure is logged, not fatal: the generators then
+    /// import the install environment exactly as before.
+    pub(crate) fn ensure_topology(&self) {
+        match crate::stack_topology::StackTopology::ensure(
+            &self.base_path,
+            &self.tenant,
+            &self.components,
+        ) {
+            Ok(_) => {}
+            Err(error) => warn!("Could not generate the service topology: {error}"),
+        }
+    }
+
     pub fn start(&self, component: &str) -> Result<std::process::Child> {
         if let Some(component) = self.components.get(component) {
             let bin_path = self.base_path.join("bin").join(&component.name);
             let data_path = self.base_path.join("data").join(&component.name);
             let conf_path = self.base_path.join("conf");
             let logs_path = self.base_path.join("logs").join(&component.name);
+
+            // #3245 — the generated service topology is the single source of
+            // service endpoints, ports and paths; every generator below reads
+            // it instead of the environment.
+            self.ensure_topology();
 
             // #2817 — fetched before the "already running" early return so an
             // existing, insecure Qdrant config is upgraded on disk too, and

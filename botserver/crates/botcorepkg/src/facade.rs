@@ -83,6 +83,9 @@ impl PackageManager {
         crate::facade_download::run_commands(
             pre_cmds, "local", &component.name, &self.base_path, "",
         )?;
+        // #3245 — the generators below resolve their endpoints from the
+        // generated service topology, so it must exist before the first runs.
+        self.ensure_topology();
         // #3111 — the pipeline config must exist before `vector validate`
         // (post-install) and before the service starts.
         if component.name == "observability" {

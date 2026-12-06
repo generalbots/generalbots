@@ -193,7 +193,7 @@ pub fn run_commands_with_password(
         .iter()
         .any(|cmd| cmd.contains("{{PLATFORM_DOMAIN}}"))
     {
-        crate::infra_defaults::InfraDefaults::from_env(base_path).platform_domain
+        crate::infra_defaults::InfraDefaults::from_stack(base_path).platform_domain
     } else {
         String::new()
     };

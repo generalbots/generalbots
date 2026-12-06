@@ -137,16 +137,25 @@ impl StalwartConfigInputs {
         }
     }
 
-    /// Inputs derived from the shared tenant defaults (#3114), overridable
-    /// through `GB_MAIL_DOMAIN` and `GB_MAIL_BIND`.
+    /// Inputs derived from the generated topology (#3245): the mail host name
+    /// and the listener address are the ones the installer wrote. A stack with
+    /// no document yet imports `GB_MAIL_DOMAIN` / `GB_MAIL_BIND` once.
     #[must_use]
     pub fn from_defaults(defaults: &InfraDefaults) -> Self {
         let mut inputs = Self::new(defaults.stack_dir().to_path_buf(), &defaults.platform_domain);
-        if let Some(value) = env_value("GB_MAIL_DOMAIN") {
-            inputs.hostname = normalise_hostname(&value);
-        }
-        if let Some(value) = env_value("GB_MAIL_BIND") {
-            inputs.bind_address = value;
+        match crate::stack_topology::StackTopology::load(defaults.stack_dir()) {
+            Some(topology) => {
+                inputs.hostname = normalise_hostname(&topology.mail.hostname);
+                inputs.bind_address = topology.mail.bind.clone();
+            }
+            None => {
+                if let Some(value) = env_value("GB_MAIL_DOMAIN") {
+                    inputs.hostname = normalise_hostname(&value);
+                }
+                if let Some(value) = env_value("GB_MAIL_BIND") {
+                    inputs.bind_address = value;
+                }
+            }
         }
         inputs
     }
