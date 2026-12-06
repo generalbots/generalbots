@@ -167,15 +167,28 @@ not appear in it.
 
 ## App screens
 
-`scripts/docs_app_screens.py` does **not exist yet** (#2082); the SVGs in
-`src/assets/suite/` are maintained by hand. When editing one, check it against
-the same two authorities a generator would read:
+The SVGs in `src/assets/suite/` are generated (#3276) by
+`scripts/gen_botbook_svgs.py`; never edit one by hand. The generator reads the
+same authorities a reviewer would check:
 
 1. **`botserver/src/apps/registry/`** — the app list the suite renders
    (`all_apps()`); a screen for an id that is not there is a phantom.
-2. **`botui/ui/suite/<app>/`** markup, following `hx-get` partials, and
+2. **`botui/ui/suite/<app>/`** markup (the page plus its `partials/`) and
    **`botlib/locales/en/ui-*.ftl`** for every `data-i18n` label (the old
    `ui.ftl` was split by topic in #2087).
+3. **`botui/ui/suite/identity/tokens.css`** — every colour, radius and font in
+   the artwork is a `var(--id-*)` from the design system.
+
+```bash
+python3 scripts/gen_botbook_svgs.py --write   # regenerate all artwork
+python3 scripts/gen_botbook_svgs.py --check   # stale, orphaned, invented labels, geometry
+python3 scripts/gen_botbook_svgs.py --list    # asset → source provenance
+```
+
+`--check` fails on an asset that no page embeds (`ORPHAN`), an asset whose
+source changed (`STALE`), a screen label that no catalog entry carries
+(`INVENTED`), a shape drawn outside the viewBox (`GEOMETRY`), and a flow stage
+that points at a file or route that no longer exists.
 
 Conventions the screens must follow:
 
