@@ -12,7 +12,7 @@ python3 scripts/gen_basic_reference.py --check     # fail on drift
 python3 scripts/gen_basic_reference.py --report    # inventory only
 ```
 
-Composite keyword registrations: **276** (257 distinct forms) · functions: **274** · rewrite aliases: **41** · compiler directives: **14**
+Composite keyword registrations: **275** (257 distinct forms) · functions: **274** · rewrite aliases: **41** · compiler directives: **14**
 
 ## Status legend
 
@@ -36,7 +36,7 @@ Composite keyword registrations: **276** (257 distinct forms) · functions: **27
 | `files` | 14 | 1 | [files](./files.md) |
 | `http` | 17 | 0 | [http](./http.md) |
 | `industry` | 45 | 26 | [industry](./industry.md) |
-| `kb` | 10 | 20 | [kb](./kb.md) |
+| `kb` | 9 | 20 | [kb](./kb.md) |
 | `language` | 2 | 142 | [language](./language.md) |
 | `media` | 25 | 4 | [media](./media.md) |
 | `messaging` | 32 | 4 | [messaging](./messaging.md) |
@@ -51,7 +51,7 @@ exists and none is needed: `AS`, `BREAK`, `CATCH`, `CONST`, `CONTINUE`, `DO`, `E
 ## Purpose coverage
 
 The purpose column is filled from a `//!` module comment or the `///` doc
-comment of the owning function. Today it covers **25/290**
+comment of the owning function. Today it covers **25/289**
 keywords and **17/274** functions; `—` means the
 source carries no doc comment, not that the keyword is undocumented here.
 

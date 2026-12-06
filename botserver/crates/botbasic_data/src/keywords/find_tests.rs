@@ -25,9 +25,9 @@ use std::sync::{Arc, Mutex};
 use uuid::Uuid;
 
 /// Port of the pool that stands in for the bot's own database.
-const BOT_PORT: u16 = 9901;
+pub(super) const BOT_PORT: u16 = 9901;
 /// Port of the pool that stands in for the server database.
-const SERVER_PORT: u16 = 9902;
+pub(super) const SERVER_PORT: u16 = 9902;
 
 /// A pool that never connects: `build_unchecked` skips the handshake, and the
 /// short timeout keeps the failed `get()` cheap.
@@ -67,7 +67,7 @@ impl botlib::traits::BotDatabaseService for ProbeDb {
 }
 
 #[derive(Debug)]
-struct ProbeRuntime {
+pub(super) struct ProbeRuntime {
     server: botlib::db_pool::DbPool,
     bot: botlib::db_pool::DbPool,
     requested: Arc<Mutex<Vec<Uuid>>>,
@@ -77,7 +77,7 @@ struct ProbeRuntime {
 }
 
 impl ProbeRuntime {
-    fn new(has_bot_pool: bool) -> Self {
+    pub(super) fn new(has_bot_pool: bool) -> Self {
         Self {
             server: detached_pool(SERVER_PORT),
             bot: detached_pool(BOT_PORT),
@@ -86,7 +86,7 @@ impl ProbeRuntime {
         }
     }
 
-    fn requested(&self) -> Vec<Uuid> {
+    pub(super) fn requested(&self) -> Vec<Uuid> {
         match self.requested.lock() {
             Ok(log) => log.clone(),
             Err(e) => {
@@ -279,7 +279,7 @@ impl botlib::traits::BotDatabaseService for NoTenantDb {
     }
 }
 
-fn session(bot_id: Uuid) -> UserSession {
+pub(super) fn session(bot_id: Uuid) -> UserSession {
     let now = chrono::Utc::now();
     UserSession {
         id: Uuid::new_v4(),

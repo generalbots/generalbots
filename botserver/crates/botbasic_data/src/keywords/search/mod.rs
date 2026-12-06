@@ -4,9 +4,13 @@
 //! and trigram similarity for fuzzy matching and autocomplete.
 //!
 //! Usage in .bas files:
-//!   results = SEARCH "Products.csv", "chocolate", 10
-//!   results = SEARCH "products", query, limit
+//!   results = SEARCH "Products.csv", "chocolate"
+//!   results = SEARCH "products", "query LIMIT 20"
+//!
+//! The default cap is `row_limit::DEFAULT_ROW_LIMIT` rows; the optional
+//! trailing `LIMIT n` (1..=1000) asks for a different number.
 
+pub(crate) use crate::keywords::row_limit;
 pub(crate) use crate::keywords::table_access::{check_table_access, filter_fields_by_role, AccessType, UserRoles};
 pub(crate) use botbasic_core::security_utils::sanitize_identifier;
 pub(crate) use botbasic_types::UserSession;

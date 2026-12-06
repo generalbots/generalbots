@@ -156,7 +156,7 @@ and `$block$` are the only argument forms the registrations use.
 | `SCRAPE_IMAGES` | `SCRAPE_IMAGES $expr$` |
 | `SCRAPE_LINKS` | `SCRAPE_LINKS $expr$` |
 | `SCRAPE_TABLE` | `SCRAPE_TABLE $expr$ , $expr$` |
-| `SEARCH` | `SEARCH $expr$ , $expr$`<br>`SEARCH $expr$ , $expr$ , $expr$`<br>`SEARCH PRODUCTS $expr$`<br>`SEARCH PRODUCTS $expr$ , $expr$` |
+| `SEARCH` | `SEARCH $expr$ , $expr$`<br>`SEARCH PRODUCTS $expr$`<br>`SEARCH PRODUCTS $expr$ , $expr$` |
 | `SEND` | `SEND FILE TO $expr$ , $expr$`<br>`SEND FILE TO $expr$ , $expr$ , $expr$`<br>`SEND MAIL $expr$ , $expr$ , $expr$ , $expr$`<br>`SEND MAIL $expr$ , $expr$ , $expr$ USING $expr$`<br>`SEND TO $expr$ , $expr$` |
 | `SEND_SMS` | `SEND_SMS $expr$ , $expr$`<br>`SEND_SMS $expr$ , $expr$ , $expr$`<br>`SEND_SMS $expr$ , $expr$ , $expr$ , $expr$` |
 | `SEND_TEMPLATE` | `SEND_TEMPLATE $expr$ , $expr$ , $expr$` |
@@ -235,7 +235,7 @@ the ones that must be checked against `convert_multiword_keywords.rs`.
 | `RUN` | `RUN BASH $expr$`<br>`RUN JAVASCRIPT $expr$`<br>`RUN JAVASCRIPT WITH FILE $expr$`<br>`RUN JS $expr$`<br>`RUN PYTHON $expr$`<br>`RUN PYTHON WITH FILE $expr$` |
 | `Registra` | `Registra gatilho de email recebido`<br>`Registra gatilho de evento de canal (media_uploaded, message_received)`<br>`Registra gatilho de mudança em tabela`<br>`Registra gatilho de tabela no banco de dados`<br>`Registra webhook HTTP` |
 | `SCAN` | `SCAN BARCODE $expr$`<br>`SCAN BARCODE $expr$` |
-| `SEARCH` | `SEARCH $expr$ , $expr$`<br>`SEARCH $expr$ , $expr$ , $expr$`<br>`SEARCH PRODUCTS $expr$`<br>`SEARCH PRODUCTS $expr$ , $expr$` |
+| `SEARCH` | `SEARCH $expr$ , $expr$`<br>`SEARCH PRODUCTS $expr$`<br>`SEARCH PRODUCTS $expr$ , $expr$` |
 | `SEND` | `SEND FILE TO $expr$ , $expr$`<br>`SEND FILE TO $expr$ , $expr$ , $expr$`<br>`SEND MAIL $expr$ , $expr$ , $expr$ , $expr$`<br>`SEND MAIL $expr$ , $expr$ , $expr$ USING $expr$`<br>`SEND TO $expr$ , $expr$` |
 | `SEND_SMS` | `SEND_SMS $expr$ , $expr$`<br>`SEND_SMS $expr$ , $expr$ , $expr$`<br>`SEND_SMS $expr$ , $expr$ , $expr$`<br>`SEND_SMS $expr$ , $expr$ , $expr$ , $expr$` |
 | `SET` | `SET $expr$ , $expr$ , $expr$`<br>`SET ANSWER MODE $expr$`<br>`SET ATTENDANT STATUS $expr$ TO $expr$`<br>`SET BOT MEMORY $expr$ , $expr$`<br>`SET BOT PRIORITY $expr$ , $expr$`<br>`SET BOT REFLECTION $expr$`<br>`SET CONTEXT $expr$ AS $expr$`<br>`SET HEADER $expr$ , $expr$`<br>`SET MODEL ROUTING $expr$`<br>`SET PRICE $expr$ , $expr$ , $expr$`<br>`SET PRIORITY $expr$ TO $expr$`<br>`SET SCHEDULE`<br>`SET STOCK $expr$ , $expr$ , $expr$`<br>`SET USER $expr$`<br>`SET USER MEMORY $expr$ , $expr$` |

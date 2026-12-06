@@ -5,36 +5,62 @@ pub(super) fn execute_get_from(
     table: &str,
     filter: &str,
     _bot_id: uuid::Uuid,
+    limit: Option<i64>,
 ) -> Result<Value, String> {
     use botbasic_core::utils::parse_filter;
 
     let safe_table = sanitize_identifier(table);
     let (where_clause, params) = parse_filter(filter).map_err(|e| e.to_string())?;
-    let query = format!(
-        "SELECT row_to_json(t)::text as row_data FROM (SELECT * FROM {safe_table} WHERE {where_clause}) t"
-    );
+
+    // `GET FROM` has no cap unless the caller asks for one: the historical
+    // behaviour returned every matching row, and a silent default here would
+    // truncate scripts that page through a table. An explicit limit is
+    // validated and bound exactly like `FIND`.
+    let cap = match limit {
+        Some(requested) => Some(row_limit::validate(requested).map_err(|e| e.message())?),
+        None => None,
+    };
+
+    // The cap travels as a bound integer; only its placeholder is formatted in.
+    let query = if cap.is_some() {
+        let placeholder = row_limit::placeholder(!params.is_empty());
+        format!(
+            "SELECT row_to_json(t)::text as row_data FROM (SELECT * FROM {safe_table} WHERE {where_clause} LIMIT {placeholder}) t"
+        )
+    } else {
+        format!(
+            "SELECT row_to_json(t)::text as row_data FROM (SELECT * FROM {safe_table} WHERE {where_clause}) t"
+        )
+    };
 
     let mut conn = pool.get().map_err(|e| format!("DB error: {e}"))?;
-    let rows: Vec<JsonRow> = if params.is_empty() {
-        diesel::sql_query(&query)
-            .load(&mut conn)
-            .map_err(|e| format!("SQL error: {e}"))?
-    } else {
-        diesel::sql_query(&query)
-            .bind::<Text, _>(&params[0])
-            .load(&mut conn)
-            .map_err(|e| format!("SQL error: {e}"))?
-    };
+    let rows: Vec<JsonRow> = match (params.first(), cap) {
+        (Some(value), Some(cap)) => diesel::sql_query(&query)
+            .bind::<Text, _>(value)
+            .bind::<diesel::sql_types::BigInt, _>(cap)
+            .load(&mut conn),
+        (Some(value), None) => diesel::sql_query(&query).bind::<Text, _>(value).load(&mut conn),
+        (None, Some(cap)) => diesel::sql_query(&query)
+            .bind::<diesel::sql_types::BigInt, _>(cap)
+            .load(&mut conn),
+        (None, None) => diesel::sql_query(&query).load(&mut conn),
+    }
+    .map_err(|e| format!("SQL error: {e}"))?;
 
     let results: Vec<Value> = rows
         .into_iter()
         .filter_map(|row| serde_json::from_str(&row.row_data).ok())
         .collect();
+    let results = match cap {
+        Some(cap) => row_limit::cap_rows(results, cap),
+        None => results,
+    };
 
     Ok(serde_json::json!({
         "command": "get_from",
         "table": table,
         "filter": filter,
+        "limit": cap,
         "results": results,
         "count": results.len()
     }))

@@ -16,7 +16,7 @@ Part of the [generated BASIC reference](./index.md). Status and purpose come fro
 | `EXPORT` | `EXPORT $expr$ , $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/import_export/register_import_export.rs` | — | — |
 | `FILL` | `FILL $expr$ , $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs` | [page](../keyword-fill.md) | — |
 | `FILTER` | `FILTER $expr$ , $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/data_operations/register_delete_keyword.rs` | [page](../keyword-filter.md) | — |
-| `FIND` | `FIND $expr$ , $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/find.rs` | [page](../keyword-find.md) | — |
+| `FIND` | `FIND $expr$ , $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/find.rs` | [page](../keyword-find.md) | Registers `FIND "table", "filter"`. The row cap is part of the filter argument: `FIND "products", "category=electronics LIMIT 20"`. It stays one registration because Rhai keys custom syntax by the first token — a second `FIND` array would replace this one instead of adding an arity. |
 | `GET` | `GET $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/get/register_get_keyword.rs` | [page](../keyword-get.md) | — |
 | `GET FROM WHERE` | `GET FROM $expr$ WHERE $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/get/register_get_keyword.rs` | — | — |
 | `GROUP_BY` | `GROUP_BY $expr$ , $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/data_operations/register_pivot_keyword.rs` | [page](../keyword-group-by.md) | — |

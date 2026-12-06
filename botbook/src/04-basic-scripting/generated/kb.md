@@ -14,8 +14,7 @@ Part of the [generated BASIC reference](./index.md). Status and purpose come fro
 | `CLEAR KB` | `CLEAR KB` | registered | `botserver/crates/botbasic_data/src/keywords/clear_kb.rs` | [page](../keyword-clear-kb.md) | — |
 | `RECALL` | `RECALL $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/remember.rs` | — | — |
 | `REMEMBER` | `REMEMBER $expr$ , $expr$ , $expr$` | registered | `botserver/crates/botbasic_ai/src/keywords/remember.rs` | [page](../keyword-remember.md) | — |
-| `SEARCH` | `SEARCH $expr$ , $expr$ , $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/search/register_search_keyword.rs` | — | Registers the SEARCH keyword with the Rhai engine Syntax: SEARCH "table_name", "query", limit |
-| `SEARCH` | `SEARCH $expr$ , $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/search/register_search_keyword.rs` | — | Registers the SEARCH keyword with the Rhai engine Syntax: SEARCH "table_name", "query", limit |
+| `SEARCH` | `SEARCH $expr$ , $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/search/register_search_keyword.rs` | — | Registers the SEARCH keyword with the Rhai engine. |
 | `THINK KB` | `THINK KB $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/think_kb/register_think_kb_keyword.rs` | [page](../keyword-think-kb.md) | — |
 | `USE KB` | `USE KB $expr$` | registered | `botserver/crates/botbasic_data/src/keywords/use_kb.rs` | [page](../keyword-use-kb.md) | — |
 
@@ -23,7 +22,7 @@ Part of the [generated BASIC reference](./index.md). Status and purpose come fro
 
 | Function | Aliases | Status | Source | Docs | Purpose |
 |---|---|---|---|---|---|
-| `AUTOCOMPLETE` | `autocomplete` | registered | `botserver/crates/botbasic_data/src/keywords/search/register_search_keyword.rs` | — | Registers the SEARCH keyword with the Rhai engine Syntax: SEARCH "table_name", "query", limit |
+| `AUTOCOMPLETE` | `autocomplete` | registered | `botserver/crates/botbasic_data/src/keywords/search/register_search_keyword.rs` | — | Registers the SEARCH keyword with the Rhai engine. |
 | `CLEAR_KB` | `clear_kb` | alias-of-rewrite | `botserver/crates/botbasic_data/src/keywords/clear_kb.rs` | [page](../keyword-clear-kb.md) | — |
 | `ENTITY_NAME` | `entity_name` | registered | `botserver/crates/botbasic_ai/src/keywords/knowledge_graph/register_knowledge_graph_keywords.rs` | — | — |
 | `ENTITY_PROPERTIES` | `entity_properties` | registered | `botserver/crates/botbasic_ai/src/keywords/knowledge_graph/register_knowledge_graph_keywords.rs` | — | — |

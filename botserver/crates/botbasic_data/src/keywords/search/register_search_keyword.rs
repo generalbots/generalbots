@@ -1,135 +1,87 @@
 use super::*;
 
-/// Registers the SEARCH keyword with the Rhai engine
+/// Registers the SEARCH keyword with the Rhai engine.
 ///
-/// Syntax: SEARCH "table_name", "query", limit
+/// Syntax: `SEARCH "table_name", "query"`, with an optional trailing
+/// `LIMIT n` inside the query argument — `SEARCH "products", "chocolate LIMIT 20"`.
+/// The default cap is [`row_limit::DEFAULT_ROW_LIMIT`].
+///
+/// This is the only `SEARCH` registration. Rhai keys custom syntax by the first
+/// token, so the former second array (`SEARCH "t", "q", n`) replaced this one
+/// instead of adding an arity; the three-argument form never ran.
 pub fn register_search_keyword(state: Arc<dyn BasicRuntime>, user: UserSession, engine: &mut Engine) {
-    let state = &state;
     let connection = state.db_pool().clone();
-    let user_roles = UserRoles::from_user_session(&user);
+    let roles = UserRoles::from_user_session(&user);
 
-    // SEARCH table, query, limit
-if let Err(e) =     engine
-        .register_custom_syntax(
-            ["SEARCH", "$expr$", ",", "$expr$", ",", "$expr$"],
-            false,
-            {
-                let conn = connection.clone();
-                let roles = user_roles.clone();
-                move |context, inputs| {
-                    let table_name = context.eval_expression_tree(&inputs[0])?;
-                    let query = context.eval_expression_tree(&inputs[1])?;
-                    let limit = context.eval_expression_tree(&inputs[2])?;
+    let conn = connection.clone();
+    if let Err(e) = engine.register_custom_syntax(
+        ["SEARCH", "$expr$", ",", "$expr$"],
+        false,
+        move |context, inputs| {
+            let table_name = context.eval_expression_tree(&inputs[0])?;
+            let query = context.eval_expression_tree(&inputs[1])?;
 
-                    let mut binding = conn.get().map_err(|e| format!("DB error: {e}"))?;
-                    let table_str = table_name.to_string();
-                    let query_str = query.to_string();
-                    let limit_val = limit.as_int().unwrap_or(10) as i32;
+            let mut binding = conn.get().map_err(|e| format!("DB error: {e}"))?;
+            let table_str = table_name.to_string();
+            let raw_query = query.to_string();
+            let (query_str, requested) =
+                row_limit::split_trailing_limit(&raw_query).map_err(|e| e.message())?;
+            let query_str = query_str.to_string();
+            let limit_val = match requested {
+                Some(limit) => limit,
+                None => row_limit::DEFAULT_ROW_LIMIT,
+            } as i32;
 
-                    let access_info = match check_table_access(
-                        &mut binding,
-                        &table_str,
-                        &roles,
-                        AccessType::Read,
-                    ) {
-                        Ok(info) => info,
-                        Err(e) => {
-                            warn!("SEARCH access denied: {e}");
-                            return Err(e.into());
-                        }
-                    };
-
-                    let (tx, rx) = std::sync::mpsc::channel();
-                    let table_str_clone = table_str.clone();
-                    let query_str_clone = query_str.clone();
-                    std::thread::spawn(move || {
-                        let rt = tokio::runtime::Builder::new_current_thread()
-                            .enable_all()
-                            .build();
-                        let result = match rt {
-                            Ok(rt) => rt.block_on(async {
-                                execute_search(&mut binding, &table_str_clone, &query_str_clone, limit_val)
-                            })
-                            .map_err(|e| format!("Search error: {e}")),
-                            Err(_) => Err("Failed to create runtime".into()),
-                        };
-                        if let Err(e) = tx.send(result) {
-                            log::warn!("SEARCH worker: failed to send result over channel: {e}");
-                        }
-                    });
-                    let result = rx.recv().unwrap_or(Err("Failed to receive result".into()))?;
-
-                    if let Some(results) = result.get("results") {
-                        let filtered =
-                            filter_fields_by_role(results.clone(), &roles, &access_info);
-                        let array = to_array(&utils::json_value_to_dynamic(&filtered));
-                        Ok(Dynamic::from(array))
-                    } else {
-                        Ok(Dynamic::from(rhai::Array::new()))
-                    }
+            let access_info = match check_table_access(
+                &mut binding,
+                &table_str,
+                &roles,
+                AccessType::Read,
+            ) {
+                Ok(info) => info,
+                Err(e) => {
+                    warn!("SEARCH access denied: {e}");
+                    return Err(e.into());
                 }
-            },
-        )
-    {
+            };
+
+            let (tx, rx) = std::sync::mpsc::channel();
+            let table_str_clone = table_str.clone();
+            let query_str_clone = query_str.clone();
+            std::thread::spawn(move || {
+                let rt = tokio::runtime::Builder::new_current_thread()
+                    .enable_all()
+                    .build();
+                let result = match rt {
+                    Ok(rt) => rt
+                        .block_on(async {
+                            execute_search(
+                                &mut binding,
+                                &table_str_clone,
+                                &query_str_clone,
+                                limit_val,
+                            )
+                        })
+                        .map_err(|e| format!("Search error: {e}")),
+                    Err(_) => Err("Failed to create runtime".into()),
+                };
+                if let Err(e) = tx.send(result) {
+                    log::warn!("SEARCH worker: failed to send result over channel: {e}");
+                }
+            });
+            let result = rx.recv().unwrap_or(Err("Failed to receive result".into()))?;
+
+            if let Some(results) = result.get("results") {
+                let filtered = filter_fields_by_role(results.clone(), &roles, &access_info);
+                let array = to_array(&utils::json_value_to_dynamic(&filtered));
+                Ok(Dynamic::from(array))
+            } else {
+                Ok(Dynamic::from(rhai::Array::new()))
+            }
+        },
+    ) {
         log::error!("Failed to register the custom syntax: {e}");
     }
-
-    // SEARCH table, query (default limit = 10)
-if let Err(e) =     engine
-        .register_custom_syntax(["SEARCH", "$expr$", ",", "$expr$"], false, {
-            let conn = connection.clone();
-            let roles = user_roles.clone();
-            move |context, inputs| {
-                let table_name = context.eval_expression_tree(&inputs[0])?;
-                let query = context.eval_expression_tree(&inputs[1])?;
-
-                let mut binding = conn.get().map_err(|e| format!("DB error: {e}"))?;
-                let table_str = table_name.to_string();
-                let query_str = query.to_string();
-
-                let access_info = match check_table_access(
-                    &mut binding,
-                    &table_str,
-                    &roles,
-                    AccessType::Read,
-                ) {
-                    Ok(info) => info,
-                    Err(e) => {
-                        warn!("SEARCH access denied: {e}");
-                        return Err(e.into());
-                    }
-                };
-
-                let (tx, rx) = std::sync::mpsc::channel();
-                let table_str_clone = table_str.clone();
-                let query_str_clone = query_str.clone();
-                std::thread::spawn(move || {
-                    let rt = tokio::runtime::Builder::new_current_thread()
-                        .enable_all()
-                        .build();
-                    let result = match rt {
-                        Ok(rt) => rt.block_on(async { execute_search(&mut binding, &table_str_clone, &query_str_clone, 10) })
-                        .map_err(|e| format!("Search error: {e}")),
-                        Err(_) => Err("Failed to create runtime".into()),
-                    };
-                    if let Err(e) = tx.send(result) {
-                        log::warn!("SEARCH worker: failed to send result over channel: {e}");
-                    }
-                });
-                let result = rx.recv().unwrap_or(Err("Failed to receive result".into()))?;
-
-                if let Some(results) = result.get("results") {
-                    let filtered = filter_fields_by_role(results.clone(), &roles, &access_info);
-                    let array = to_array(&utils::json_value_to_dynamic(&filtered));
-                    Ok(Dynamic::from(array))
-                } else {
-                    Ok(Dynamic::from(rhai::Array::new()))
-                }
-            }
-        })
-        {
-            log::error!("Failed to register the custom syntax: {e}");
-        }
 
     // Register AUTOCOMPLETE function for quick suggestions
     let conn_autocomplete = connection.clone();
@@ -178,6 +130,8 @@ pub fn execute_search(
     query_str: &str,
     limit: i32,
 ) -> Result<Value, String> {
+    let limit = row_limit::validate(i64::from(limit)).map_err(|e| e.message())? as i32;
+
     trace!("Starting execute_search: table={table_str}, query={query_str}, limit={limit}");
 
     let safe_table = sanitize_identifier(table_str);
@@ -192,6 +146,7 @@ pub fn execute_search(
             "command": "search",
             "table": table_str,
             "query": query_str,
+            "limit": limit,
             "results": [],
             "count": 0
         }));
@@ -256,6 +211,7 @@ pub fn execute_search(
         "command": "search",
         "table": table_str,
         "query": query_str,
+        "limit": limit,
         "results": results,
         "count": results.len()
     }))

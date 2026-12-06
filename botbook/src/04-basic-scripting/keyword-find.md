@@ -5,17 +5,24 @@ Search and retrieve data from database tables using filter criteria.
 ## Syntax
 
 ```basic
+' Default: at most 10 rows
 result = FIND "table_name", "filter_criteria"
+
+' Explicit cap: at most `limit` rows (1 to 1000)
+result = FIND "table_name", "filter_criteria LIMIT limit"
 ```
 
 ## Parameters
 
 - `table_name` - The name of the database table to search
 - `filter_criteria` - Filter expression in the format "field=value"
+- `LIMIT limit` - Optional suffix of the filter argument. Defaults to `10`; accepts an integer from `1` to `1000`. Zero, a value above `1000`, or anything other than digits after `LIMIT` is refused with an error instead of being applied silently.
 
 ## Description
 
 FIND searches database tables for records matching specified criteria. It returns an array of matching records that can be iterated over using FOR EACH loops.
+
+Every query carries a row cap. Without a `LIMIT` suffix the cap is the historical `10`, so existing scripts keep their behaviour; adding `LIMIT n` to the filter argument is the way to read more rows. The cap is a bound query parameter, never a fragment of SQL, so the value cannot alter the statement.
 
 ## Examples
 
@@ -36,6 +43,18 @@ orders = FIND "orders", "status=pending"
 
 FOR EACH order IN orders
     TALK "Order #" + order.id + " is pending"
+NEXT
+```
+
+### Ask for More than Ten Rows
+```basic
+' The default returns 10 rows; a catalog or top-N report asks for more
+top_products = FIND "products", "category=electronics LIMIT 20"
+
+TALK "Showing " + LENGTH(top_products) + " of the catalogue"
+
+FOR EACH product IN top_products
+    TALK product.name + " - " + product.price
 NEXT
 ```
 
@@ -212,14 +231,14 @@ END IF
 
 ## Performance Considerations
 
-1. **Limit Results**: The system automatically limits to 10 results for safety
+1. **Limit Results**: Every query stops at `10` rows unless the filter ends with `LIMIT n` (maximum `1000`); ask for exactly the number the task needs
 2. **Use Specific Filters**: More specific filters reduce processing time
 3. **Avoid Full Table Scans**: Always provide a filter criterion
 4. **Process in Batches**: For large datasets, process in chunks
 
 ```basic
-' Process records in batches
-batch = FIND "large_table", "processed=false"
+' Process records in batches, asking for a batch at a time
+batch = FIND "large_table", "processed=false LIMIT 10"
 
 count = 0
 FOR EACH record IN batch
@@ -268,7 +287,7 @@ NEXT
 
 ## Limitations
 
-- Maximum 10 records returned per query (system limit)
+- `10` rows per query by default; end the filter with `LIMIT n` (1–1000) for more
 - Filter supports simple equality only
 - Complex queries require post-processing in BASIC
 - Table must exist in the database
@@ -278,11 +297,12 @@ NEXT
 
 ✅ **Always check results** - Verify FIND returned data before processing  
 ✅ **Use specific filters** - Reduce result set size with precise criteria  
+✅ **Ask for the rows you need** - End the filter with `LIMIT n` instead of assuming more than ten arrive  
 ✅ **Handle empty results** - Check LENGTH before iterating  
 ✅ **Update as you go** - Mark records as processed to avoid reprocessing  
 
 ❌ **Don't assume order** - Results may not be sorted  
-❌ **Don't ignore limits** - Remember the 10-record limit  
+❌ **Don't ignore the cap** - Remember the default is 10 rows and the maximum is 1000  
 ❌ **Don't use without filter** - Always provide filter criteria  
 
 ## See Also

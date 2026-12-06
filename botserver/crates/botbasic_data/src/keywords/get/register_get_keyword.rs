@@ -197,7 +197,7 @@ pub fn register_get_from_fn(
                 .build();
             let result = match rt {
                 Ok(rt) => rt.block_on(async move {
-                    execute_get_from(&pool, &tbl, &filter, bot_id)
+                    execute_get_from(&pool, &tbl, &filter, bot_id, None)
                 }),
                 Err(e) => Err(format!("Failed to create runtime: {e}")),
             };
@@ -212,7 +212,7 @@ pub fn register_get_from_fn(
     });
 
     let state_fn2 = Arc::clone(&state);
-    let user_fn2 = user_session;
+    let user_fn2 = user_session.clone();
     engine.register_fn("GET_FROM", move |table: String, filter: String| -> Result<Dynamic, Box<rhai::EvalAltResult>> {
         let bot_id = user_fn2.bot_id;
         let pool = state_fn2.db_pool().clone();
@@ -225,7 +225,38 @@ pub fn register_get_from_fn(
                 .build();
             let result = match rt {
                 Ok(rt) => rt.block_on(async move {
-                    execute_get_from(&pool, &tbl, &flt, bot_id)
+                    execute_get_from(&pool, &tbl, &flt, bot_id, None)
+                }),
+                Err(e) => Err(format!("Failed to create runtime: {e}")),
+            };
+            if let Err(e) = tx.send(result) {
+                log::warn!("GET worker: failed to send result over channel: {e}");
+            }
+        });
+        let result = rx.recv().unwrap_or(Err("Failed to receive result".into()))?;
+        let results = result.get("results").and_then(|r| r.as_array()).cloned().unwrap_or_else(Vec::new);
+        let results_value = serde_json::Value::Array(results);
+        Ok(botbasic_core::utils::json_value_to_dynamic(&results_value))
+    });
+
+    // GET_FROM(table, filter, limit) — the explicit row cap (#3229). Without it
+    // GET FROM returns every matching row, unlike FIND and SEARCH which default
+    // to ten.
+    let state_fn3 = Arc::clone(&state);
+    let user_fn3 = user_session;
+    engine.register_fn("GET_FROM", move |table: String, filter: String, limit: i64| -> Result<Dynamic, Box<rhai::EvalAltResult>> {
+        let bot_id = user_fn3.bot_id;
+        let pool = state_fn3.db_pool().clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let tbl = table;
+        let flt = filter;
+        std::thread::spawn(move || {
+            let rt = tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build();
+            let result = match rt {
+                Ok(rt) => rt.block_on(async move {
+                    execute_get_from(&pool, &tbl, &flt, bot_id, Some(limit))
                 }),
                 Err(e) => Err(format!("Failed to create runtime: {e}")),
             };
@@ -244,38 +275,26 @@ pub fn register_get_from_keyword(
     user_session: UserSession,
     engine: &mut Engine,
 ) {
-    let state_for_closure = state.clone();
-    let user_for_closure = user_session;
+    let bot_id = user_session.bot_id;
+    // One registration: Rhai keys custom syntax by the first token, so a second
+    // `GET FROM … LIMIT` array would replace this one. The cap is the optional
+    // trailing `LIMIT n` of the filter argument (#3229).
     if let Err(e) = engine
         .register_custom_syntax(
             ["GET", "FROM", "$expr$", "WHERE", "$expr$"],
             false,
             move |context, inputs| {
                 let table = context.eval_expression_tree(&inputs[0])?.to_string();
-                let filter = context.eval_expression_tree(&inputs[1])?.to_string();
-                let bot_id = user_for_closure.bot_id;
+                let raw_filter = context.eval_expression_tree(&inputs[1])?.to_string();
+                let (filter, requested) =
+                    row_limit::split_trailing_limit(&raw_filter).map_err(|e| e.message())?;
 
-                let pool = state_for_closure.db_pool().clone();
-                let (tx, rx) = std::sync::mpsc::channel();
-                let table_clone = table.clone();
-                let filter_clone = filter.clone();
-                std::thread::spawn(move || {
-                    let rt = tokio::runtime::Builder::new_current_thread()
-                        .enable_all()
-                        .build();
-                    let result = match rt {
-                        Ok(rt) => rt.block_on(async move {
-                            execute_get_from(&pool, &table_clone, &filter_clone, bot_id)
-                        }),
-                        Err(e) => Err(format!("Failed to create runtime: {e}")),
-                    };
-                    if let Err(e) = tx.send(result) {
-                        log::warn!("GET worker: failed to send result over channel: {e}");
-                    }
-                });
-                let result = rx.recv().unwrap_or(Err("Failed to receive result".into()))?;
-
-                let results = result.get("results").and_then(|r| r.as_array()).cloned().unwrap_or_else(Vec::new);
+                let result = run_get_from(&state, bot_id, table, filter.to_string(), requested)?;
+                let results = result
+                    .get("results")
+                    .and_then(|r| r.as_array())
+                    .cloned()
+                    .unwrap_or_default();
                 let first = results.into_iter().next().unwrap_or(Value::Null);
                 let dynamic = botbasic_core::utils::json_value_to_dynamic(&first);
                 Ok(dynamic)
@@ -284,4 +303,33 @@ pub fn register_get_from_keyword(
     {
         log::error!("Failed to register the custom syntax: {e}");
     }
+}
+
+/// Runs one `GET FROM` query off the keyword thread and hands back the JSON
+/// result. `limit = None` keeps the historical uncapped read; `Some(n)` is
+/// validated by `execute_get_from` and bound as a query parameter.
+fn run_get_from(
+    state: &Arc<dyn BasicRuntime>,
+    bot_id: uuid::Uuid,
+    table: String,
+    filter: String,
+    limit: Option<i64>,
+) -> Result<Value, Box<rhai::EvalAltResult>> {
+    let pool = state.db_pool().clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build();
+        let result = match rt {
+            Ok(rt) => rt.block_on(async move {
+                execute_get_from(&pool, &table, &filter, bot_id, limit)
+            }),
+            Err(e) => Err(format!("Failed to create runtime: {e}")),
+        };
+        if let Err(e) = tx.send(result) {
+            log::warn!("GET worker: failed to send result over channel: {e}");
+        }
+    });
+    Ok(rx.recv().unwrap_or(Err("Failed to receive result".into()))?)
 }

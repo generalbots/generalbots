@@ -12,6 +12,7 @@ pub mod import_export;
 pub mod kb_statistics;
 pub mod lead_scoring;
 pub mod products;
+pub mod row_limit;
 pub mod save_from_unstructured;
 pub mod search;
 pub mod set;
