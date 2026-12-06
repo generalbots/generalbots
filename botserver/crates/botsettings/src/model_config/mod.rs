@@ -346,6 +346,7 @@ async fn handle_put_config(
 
 mod test_endpoint;
 pub mod accounts;
+pub mod agent_models;
 mod engine_install;
 mod engine_ready;
 mod engine_update;

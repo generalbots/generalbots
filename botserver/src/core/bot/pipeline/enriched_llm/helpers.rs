@@ -94,17 +94,35 @@ pub(crate) async fn resolve_bot_llm_provider(
             if crate::core::ai_accounts::is_subscription_provider(agent) {
                 let resolved_model = match model {
                     Some(model) => {
-                        crate::core::ai_accounts::models::choose_model(user_id, agent, model).await
-                            .map_err(|reason| {
-                                let label = crate::core::ai_accounts::provider_label(agent);
-                                botlog::safe_warn!(
-                                    "Subscription turn refused: code=agent_model_unavailable agent=[{agent}] model=[{model}] user={user_id}, session={session_id}"
-                                );
-                                RefusalError::new(refusal::AGENT_MODEL_UNAVAILABLE, reason)
-                                    .param("agent", agent)
-                                    .param("label", label)
-                                    .param("model", model)
-                            })?
+                        crate::core::ai_accounts::models::choose_model(
+                            &state.conn,
+                            user_id,
+                            agent,
+                            model,
+                        )
+                        .await
+                        .map_err(|error| {
+                            let label = crate::core::ai_accounts::provider_label(agent);
+                            // A model the person switched off in Settings is
+                            // its own refusal (agent_model_off); every other
+                            // failure keeps agent_model_unavailable. The turn
+                            // ends here — it never falls through to another
+                            // provider's model.
+                            let code = if error.is_switched_off() {
+                                refusal::AGENT_MODEL_OFF
+                            } else {
+                                refusal::AGENT_MODEL_UNAVAILABLE
+                            };
+                            botlog::safe_warn!(
+                                "Subscription turn refused: code={code} agent=[{agent}] reason={} model=[{model}] user={user_id}, session={session_id}",
+                                error.kind()
+                            );
+                            RefusalError::new(code, error.to_string())
+                                .param("agent", agent)
+                                .param("label", label)
+                                .param("model", model)
+                                .param("reason", error.kind())
+                        })?
                     }
                     None => crate::core::ai_accounts::default_model(agent).to_string(),
                 };

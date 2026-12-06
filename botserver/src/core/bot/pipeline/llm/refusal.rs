@@ -67,6 +67,10 @@ pub const AGENT_SWITCH_OFF: &str = "agent_switch_off";
 #[cfg(any(not(feature = "agent-vm"), test))]
 pub const AGENT_UNAVAILABLE: &str = "agent_unavailable";
 pub const AGENT_MODEL_UNAVAILABLE: &str = "agent_model_unavailable";
+/// The agent offers the model but the person switched it off in Settings
+/// (`user_llm_accounts.metadata.enabled_models`); params `agent`, `label`,
+/// `model`, `reason`.
+pub const AGENT_MODEL_OFF: &str = "agent_model_off";
 pub const AGENT_WORKSPACE_FAILED: &str = "agent_workspace_failed";
 pub const ACCOUNT_MODEL_OFF: &str = "account_model_off";
 pub const FREE_MODEL_UNAVAILABLE: &str = "free_model_unavailable";
@@ -190,6 +194,19 @@ mod tests {
             .param("model", "opus");
         assert_eq!(err.code, Some(AGENT_MODEL_UNAVAILABLE));
         assert_eq!(err.params["model"], "opus");
+    }
+
+    #[test]
+    fn agent_model_off_refusal() {
+        let err = RefusalError::new(AGENT_MODEL_OFF, "Model switched off.")
+            .param("agent", "claude-code")
+            .param("label", "Claude Code")
+            .param("model", "opus")
+            .param("reason", "switched_off");
+        assert_eq!(err.code, Some(AGENT_MODEL_OFF));
+        assert_eq!(err.params["model"], "opus");
+        assert_eq!(err.params["reason"], "switched_off");
+        assert_ne!(AGENT_MODEL_OFF, AGENT_MODEL_UNAVAILABLE);
     }
 
     #[test]

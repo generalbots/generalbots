@@ -3,9 +3,12 @@
 //!
 //! The enabled list is stored per user and provider in
 //! `user_llm_accounts.metadata.enabled_models`; with nothing stored only the
-//! CLI default is enabled.
+//! CLI default is enabled. The rules themselves live in
+//! [`botsettings::model_config::agent_models`]; this module supplies the
+//! Postgres store and the botagent model lists.
 
 use botagent::cli_models::{self, Cli, CliModel, DEFAULT_ID};
+use botsettings::model_config::agent_models as am;
 use diesel::prelude::*;
 use diesel::sql_types::{Nullable, Text, Uuid as DieselUuid};
 use serde_json::{json, Value};
@@ -40,78 +43,57 @@ pub fn parse_choice(preference: &str) -> Option<(&str, Option<&str>)> {
     (!provider.is_empty()).then_some((provider, model))
 }
 
-/// The model to run when `model` is in the provider's list, else an error
-/// the person can act on.
-pub fn check_model(provider: &str, model: &str, list: &[CliModel]) -> Result<String, String> {
+/// The provider's list in the contract's shape.
+fn options(list: &[CliModel]) -> Vec<am::ModelOption> {
     list.iter()
-        .find(|m| m.id == model)
-        .map(|m| m.id.clone())
-        .ok_or_else(|| {
-            let label = normalize_provider(provider).map_or("AI", provider_label);
-            format!(
-                "The model \u{201c}{model}\u{201d} is not available for {label}. Choose another model in the chat menu."
-            )
-        })
-}
-
-/// The ids to store for a PUT: every id must be in the list; the result
-/// follows the list's order without duplicates.
-pub fn validate_enabled(requested: &[String], list: &[CliModel]) -> Result<Vec<String>, String> {
-    if let Some(unknown) = requested.iter().find(|id| !list.iter().any(|m| &m.id == *id)) {
-        return Err(format!("unknown model: {unknown}"));
-    }
-    Ok(list
-        .iter()
-        .filter(|m| requested.contains(&m.id))
-        .map(|m| m.id.clone())
-        .collect())
+        .map(|m| am::ModelOption::new(m.id.clone(), m.label.clone()))
+        .collect()
 }
 
 /// The enabled ids: what was stored, else only the CLI default.
-pub fn effective_enabled(stored: Option<Vec<String>>) -> Vec<String> {
-    stored.unwrap_or_else(|| vec![DEFAULT_ID.to_string()])
+fn effective_enabled(stored: Option<Vec<String>>) -> Vec<String> {
+    am::effective(stored, DEFAULT_ID)
 }
 
-/// The GET body's `models` entries.
-pub fn entries(list: &[CliModel], enabled: &[String]) -> Vec<Value> {
-    list.iter()
-        .map(|m| {
-            json!({
-                "id": m.id,
-                "label": m.label,
-                "enabled": enabled.contains(&m.id),
-                "default": m.id == DEFAULT_ID,
-            })
-        })
-        .collect()
+/// Everything a GET paints for one agent: its label, the default id, the
+/// on/total counters and one row per model — one round trip for Settings.
+pub fn snapshot(provider: &str, list: &[CliModel], enabled: &[String]) -> am::Snapshot {
+    am::snapshot(
+        provider,
+        provider_label(provider),
+        DEFAULT_ID,
+        &options(list),
+        enabled,
+    )
 }
 
 /// The chat menu's models: the enabled ids with a label from `known`; an id
 /// the list does not know (a live model while the VM sleeps) keeps its id.
-pub fn menu_models(known: &[CliModel], enabled: &[String]) -> Vec<Value> {
-    let mut ordered: Vec<&String> = known
-        .iter()
-        .filter(|m| enabled.contains(&m.id))
-        .map(|m| &m.id)
-        .collect();
-    ordered.extend(enabled.iter().filter(|id| !known.iter().any(|m| &m.id == *id)));
-    ordered
+fn menu_models(known: &[CliModel], enabled: &[String]) -> Vec<Value> {
+    am::menu(&options(known), enabled)
         .into_iter()
-        .map(|id| {
-            let label = known.iter().find(|m| &m.id == id).map_or(id.as_str(), |m| m.label.as_str());
-            json!({ "id": id, "label": label })
-        })
+        .map(|model| json!({ "id": model.id, "label": model.label }))
         .collect()
 }
 
+// ── store ────────────────────────────────────────────────────────────────
+
+struct PoolStore<'a> {
+    pool: &'a DbPool,
+}
+
 /// The stored enabled list, `None` when the person never saved one.
-pub fn load_enabled(pool: &DbPool, user_id: Uuid, provider: &str) -> Option<Vec<String>> {
+fn read_stored(
+    pool: &DbPool,
+    user_id: Uuid,
+    provider: &str,
+) -> Result<Option<Vec<String>>, String> {
     #[derive(QueryableByName)]
     struct Row {
         #[diesel(sql_type = Nullable<Text>)]
         enabled: Option<String>,
     }
-    let mut conn = pool.get().ok()?;
+    let mut conn = pool.get().map_err(|error| error.to_string())?;
     let row = diesel::sql_query(
         "SELECT (metadata->'enabled_models')::text AS enabled FROM user_llm_accounts \
          WHERE user_id = $1 AND provider = $2 LIMIT 1",
@@ -119,14 +101,28 @@ pub fn load_enabled(pool: &DbPool, user_id: Uuid, provider: &str) -> Option<Vec<
     .bind::<DieselUuid, _>(user_id)
     .bind::<Text, _>(provider)
     .load::<Row>(&mut conn)
-    .ok()?
+    .map_err(|error| error.to_string())?
     .into_iter()
-    .next()?;
-    serde_json::from_str::<Vec<String>>(&row.enabled?).ok()
+    .next();
+    let Some(raw) = row.and_then(|row| row.enabled) else {
+        return Ok(None);
+    };
+    match serde_json::from_str::<Vec<String>>(&raw) {
+        Ok(enabled) => Ok(Some(enabled)),
+        Err(error) => {
+            log::warn!("ai accounts: unreadable enabled_models for {provider}: {error}");
+            Ok(None)
+        }
+    }
 }
 
 /// Stores the enabled list without touching the account's status.
-pub fn store_enabled(pool: &DbPool, user_id: Uuid, provider: &str, enabled: &[String]) -> Result<(), String> {
+fn write_stored(
+    pool: &DbPool,
+    user_id: Uuid,
+    provider: &str,
+    enabled: &[String],
+) -> Result<(), String> {
     let value = serde_json::to_string(enabled).map_err(|error| error.to_string())?;
     let mut conn = pool.get().map_err(|error| error.to_string())?;
     diesel::sql_query(
@@ -144,10 +140,58 @@ pub fn store_enabled(pool: &DbPool, user_id: Uuid, provider: &str, enabled: &[St
     Ok(())
 }
 
+impl am::ToggleStore for PoolStore<'_> {
+    fn load(&self, user_id: Uuid, provider: &str) -> Result<Option<Vec<String>>, String> {
+        read_stored(self.pool, user_id, provider)
+    }
+
+    fn save(&self, user_id: Uuid, provider: &str, enabled: &[String]) -> Result<(), String> {
+        write_stored(self.pool, user_id, provider, enabled)
+    }
+}
+
+/// The stored enabled list, `None` when the person never saved one.
+fn load_enabled(pool: &DbPool, user_id: Uuid, provider: &str) -> Option<Vec<String>> {
+    read_stored(pool, user_id, provider).unwrap_or_else(|error| {
+        log::warn!("ai accounts: cannot read model switches for {provider}: {error}");
+        None
+    })
+}
+
+/// The switches in effect for one person and agent.
+pub fn enabled_for(pool: &DbPool, user_id: Uuid, provider: &str) -> Vec<String> {
+    effective_enabled(load_enabled(pool, user_id, provider))
+}
+
+/// A PUT: validate against the agent's list, store, and read back so the
+/// response is what a reload shows. The owner is the authenticated person,
+/// so one person can never write another person's switches.
+pub fn save_toggles(
+    pool: &DbPool,
+    owner_id: Uuid,
+    provider: &str,
+    requested: &[String],
+    list: &[CliModel],
+) -> Result<Vec<String>, am::ToggleError> {
+    let store = PoolStore { pool };
+    am::write_toggles(
+        &store,
+        am::Owner::from_authenticated(owner_id),
+        provider,
+        requested,
+        &options(list),
+    )
+}
+
+// ── chat ─────────────────────────────────────────────────────────────────
+
 /// The user's VM name, when one exists (never provisions one).
 pub fn vm_name(user_id: Uuid) -> Option<String> {
     let service = crate::core::bot::agent_vm_hook::service()?;
-    botagent::vm::get_user_vm(service, &user_id).ok().flatten().map(|row| row.vm_name)
+    botagent::vm::get_user_vm(service, &user_id)
+        .ok()
+        .flatten()
+        .map(|row| row.vm_name)
 }
 
 /// The provider's list, read live from the CLI when it can print one.
@@ -173,7 +217,7 @@ pub fn chat_subscriptions(pool: &DbPool, user_id: Uuid) -> Vec<Value> {
             super::linked_account(pool, user_id, provider)?;
             let cli = cli_for(provider)?;
             let known = cli_models::known(vm.as_deref(), cli);
-            let enabled = effective_enabled(load_enabled(pool, user_id, provider));
+            let enabled = enabled_for(pool, user_id, provider);
             Some(json!({
                 "provider": provider,
                 "label": provider_label(provider),
@@ -184,23 +228,53 @@ pub fn chat_subscriptions(pool: &DbPool, user_id: Uuid) -> Vec<Value> {
         .collect()
 }
 
+/// The chat turn's model check against a list already in hand: a model the
+/// person switched off is refused with its own reason, never replaced by
+/// another provider.
+fn choose_listed(
+    provider: &str,
+    model: &str,
+    known: &[CliModel],
+    enabled: &[String],
+) -> Result<String, am::ChoiceError> {
+    let label = normalize_provider(provider).map_or("AI", provider_label);
+    am::choose(model, label, &options(known), enabled)
+}
+
 /// The model a `sub:<provider>/<model>` turn runs with, checked against the
-/// provider's list.
-pub async fn choose_model(user_id: Uuid, provider: &str, model: &str) -> Result<String, String> {
-    let cli = cli_for(provider).ok_or_else(|| {
+/// provider's list and the person's switches.
+pub async fn choose_model(
+    pool: &DbPool,
+    user_id: Uuid,
+    provider: &str,
+    model: &str,
+) -> Result<String, am::ChoiceError> {
+    let Some(cli) = cli_for(provider) else {
         let label = normalize_provider(provider).map_or("AI", provider_label);
-        format!("{label} does not offer a choice of model.")
-    })?;
+        return Err(am::ChoiceError::NoChoice {
+            model: model.to_string(),
+            label: label.to_string(),
+        });
+    };
+    let enabled = enabled_for(pool, user_id, provider);
     // A model the last list (or the curated one) already offers needs no
     // round trip to the VM (about 2 s through WSL once the list is stale):
     // the turn goes on and a stale list is read again beside it.
     let vm = vm_name(user_id);
-    if let Ok(chosen) = check_model(provider, model, &cli_models::known(vm.as_deref(), cli)) {
-        refresh_if_stale(vm, cli);
-        return Ok(chosen);
+    let known = cli_models::known(vm.as_deref(), cli);
+    match choose_listed(provider, model, &known, &enabled) {
+        Ok(chosen) => {
+            refresh_if_stale(vm, cli);
+            Ok(chosen)
+        }
+        // Switched off is final: reading the list again cannot switch a model
+        // on, and the person must be told to do it in Settings.
+        Err(error) if error.is_switched_off() => Err(error),
+        Err(_) => {
+            let list = resolve_list(user_id, cli).await;
+            choose_listed(provider, model, &list, &enabled)
+        }
     }
-    let list = resolve_list(user_id, cli).await;
-    check_model(provider, model, &list)
 }
 
 /// Reads the live list in the background when the cached one has expired.
@@ -224,11 +298,32 @@ mod tests {
         cli_models::curated(Cli::ClaudeCode)
     }
 
-    #[tokio::test]
-    async fn a_listed_model_is_chosen_without_reading_the_list_again() {
-        assert_eq!(choose_model(Uuid::new_v4(), CODEX_CLI, DEFAULT_ID).await, Ok(DEFAULT_ID.to_string()));
-        assert_eq!(choose_model(Uuid::new_v4(), CLAUDE_CODE, "opus").await, Ok("opus".to_string()));
-        assert!(choose_model(Uuid::new_v4(), CODEX_CLI, "not-a-model").await.is_err());
+    fn all(list: &[CliModel]) -> Vec<String> {
+        list.iter().map(|m| m.id.clone()).collect()
+    }
+
+    #[test]
+    fn a_listed_and_enabled_model_is_chosen_without_reading_the_list_again() {
+        let list = cli_models::curated(Cli::Codex);
+        assert_eq!(
+            choose_listed(CODEX_CLI, DEFAULT_ID, &list, &all(&list)),
+            Ok(DEFAULT_ID.to_string())
+        );
+        assert_eq!(
+            choose_listed(CLAUDE_CODE, "opus", &list(), &all(&list())),
+            Ok("opus".to_string())
+        );
+        assert!(choose_listed(CODEX_CLI, "not-a-model", &list, &all(&list)).is_err());
+    }
+
+    #[test]
+    fn a_switched_off_model_is_refused_with_its_own_reason() {
+        let enabled = vec![DEFAULT_ID.to_string()];
+        let error = choose_listed(CLAUDE_CODE, "opus", &list(), &enabled)
+            .expect_err("opus is off");
+        assert!(error.is_switched_off(), "{error}");
+        assert_eq!(error.model(), "opus");
+        assert_eq!(error.label(), "Claude Code");
     }
 
     #[test]
@@ -242,29 +337,25 @@ mod tests {
     }
 
     #[test]
-    fn a_model_outside_the_list_is_refused_clearly() {
-        assert_eq!(check_model("claude-code", "opus", &list()), Ok("opus".to_string()));
-        let error = check_model("claude-code", "gpt-4o", &list()).unwrap_err();
-        assert!(error.contains("gpt-4o") && error.contains("Claude Code"));
-    }
-
-    #[test]
-    fn enabling_keeps_list_order_and_refuses_unknown_ids() {
-        let requested = vec!["haiku".to_string(), "default".to_string(), "haiku".to_string()];
-        assert_eq!(validate_enabled(&requested, &list()), Ok(vec!["default".to_string(), "haiku".to_string()]));
-        assert!(validate_enabled(&["nope".to_string()], &list()).is_err());
-        assert_eq!(validate_enabled(&[], &list()), Ok(Vec::new()));
-    }
-
-    #[test]
     fn only_the_cli_default_is_enabled_until_the_person_saves() {
         assert_eq!(effective_enabled(None), vec![DEFAULT_ID.to_string()]);
         assert_eq!(effective_enabled(Some(Vec::new())), Vec::<String>::new());
-        let rows = entries(&list(), &effective_enabled(None));
-        assert_eq!(rows[0]["id"], "default");
-        assert_eq!(rows[0]["enabled"], true);
-        assert_eq!(rows[0]["default"], true);
-        assert!(rows[1..].iter().all(|r| r["enabled"] == false && r["default"] == false));
+        let view = snapshot(CLAUDE_CODE, &list(), &effective_enabled(None));
+        assert_eq!(view.models[0].id, "default");
+        assert!(view.models[0].enabled && view.models[0].default);
+        assert!(view.models[1..].iter().all(|r| !r.enabled && !r.default));
+    }
+
+    #[test]
+    fn the_snapshot_paints_the_whole_panel_in_one_body() {
+        let enabled = vec![DEFAULT_ID.to_string(), "opus".to_string()];
+        let view = snapshot(CLAUDE_CODE, &list(), &enabled);
+        assert_eq!(view.provider, CLAUDE_CODE);
+        assert_eq!(view.label, "Claude Code");
+        assert_eq!(view.default_id, DEFAULT_ID);
+        assert_eq!((view.enabled_count, view.total), (2, list().len()));
+        assert_eq!(view.models[0].id, DEFAULT_ID);
+        assert!(view.models[0].enabled && view.models[0].default);
     }
 
     #[test]

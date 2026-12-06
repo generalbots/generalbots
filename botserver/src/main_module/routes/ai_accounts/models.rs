@@ -1,5 +1,9 @@
 //! `GET|PUT /api/ai-accounts/:provider/models` — the models a subscription
 //! agent's CLI accepts, and which of them the chat menu offers.
+//!
+//! The PUT body carries only `enabled`: the person is always the
+//! authenticated user, so a payload can never address another user's
+//! switches (see `Owner` in `botsettings::model_config::agent_models`).
 
 use std::sync::Arc;
 
@@ -7,8 +11,9 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::{Extension, Json};
 use botcore::shared::state::AppState;
+use botsettings::model_config::agent_models::{Snapshot, ToggleError};
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use super::shared::{ensure_user, err, err_db, provider_or_error, ApiError};
 use crate::core::ai_accounts::models as m;
@@ -35,40 +40,48 @@ fn cli_or_error(
 }
 
 /// GET /api/ai-accounts/:provider/models
+///
+/// One body paints the Settings panel: the agent's own label, the default
+/// model id, the on/total counters and one row per model with `enabled` and
+/// `default` — no second round trip.
 pub async fn list_models(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     request_locale: botcore::i18n::RequestLocale,
     Path(provider): Path<String>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<Snapshot>, ApiError> {
     let locale = request_locale.locale();
     let (provider, cli) = cli_or_error(locale, &provider)?;
     let list = m::resolve_list(user.user_id, cli).await;
-    let enabled = m::effective_enabled(m::load_enabled(&state.conn, user.user_id, provider));
-    Ok(Json(json!({
-        "provider": provider,
-        "models": m::entries(&list, &enabled),
-    })))
+    let enabled = m::enabled_for(&state.conn, user.user_id, provider);
+    Ok(Json(m::snapshot(provider, &list, &enabled)))
 }
 
 /// PUT /api/ai-accounts/:provider/models
+///
+/// Validates each id against the agent's list, upserts the switches and
+/// reads them back, so the answer is exactly what a reload shows. The same
+/// payload twice leaves the same state.
 pub async fn save_models(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     request_locale: botcore::i18n::RequestLocale,
     Path(provider): Path<String>,
     Json(body): Json<EnabledModelsBody>,
-) -> Result<Json<Value>, ApiError> {
+) -> Result<Json<Snapshot>, ApiError> {
     let locale = request_locale.locale();
     let (provider, cli) = cli_or_error(locale, &provider)?;
     ensure_user(locale, &state, &user)?;
     let list = m::resolve_list(user.user_id, cli).await;
-    let enabled = m::validate_enabled(&body.enabled, &list)
-        .map_err(|message| (StatusCode::BAD_REQUEST, Json(json!({ "error": message }))))?;
-    m::store_enabled(&state.conn, user.user_id, provider, &enabled)
-        .map_err(|error| err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
-    Ok(Json(json!({
-        "provider": provider,
-        "models": m::entries(&list, &enabled),
-    })))
+    let enabled = m::save_toggles(&state.conn, user.user_id, provider, &body.enabled, &list)
+        .map_err(|error| match error {
+            ToggleError::UnknownModel(model) => (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "error": format!("unknown model: {model}") })),
+            ),
+            ToggleError::Store(cause) => {
+                err_db(locale, StatusCode::INTERNAL_SERVER_ERROR, cause)
+            }
+        })?;
+    Ok(Json(m::snapshot(provider, &list, &enabled)))
 }
