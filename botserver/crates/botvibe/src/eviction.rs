@@ -1,5 +1,6 @@
-//! Project cap policy — a branch keeps at most `VIBE_MAX_PROJECTS_PER_KIND`
-//! (default 2) projects of each kind (bot / website / custom).
+//! Project cap policy — a branch keeps at most
+//! [`MAX_PROJECTS_PER_KIND`](crate::settings::MAX_PROJECTS_PER_KIND) projects of
+//! each kind (bot / website / custom).
 //!
 //! `#2570` — reaching the cap REFUSES the new project. It used to satisfy the
 //! cap by deleting the oldest project of the same kind on that branch, wiping
@@ -18,14 +19,10 @@ use uuid::Uuid;
 use crate::projects::{Project, ProjectRegistry};
 use crate::vm_lifecycle::VmLifecycle;
 
-/// Maximum projects of one kind per branch. Overridable for tests/dev via
-/// `VIBE_MAX_PROJECTS_PER_KIND`; the cap never goes below 1.
+/// Maximum projects of one kind per branch (#3246: a code policy constant, so
+/// an environment variable cannot raise the disk guard).
 pub fn max_projects_per_kind() -> usize {
-    std::env::var("VIBE_MAX_PROJECTS_PER_KIND")
-        .ok()
-        .and_then(|v| v.trim().parse::<usize>().ok())
-        .filter(|v| *v >= 1)
-        .unwrap_or(2)
+    crate::settings::MAX_PROJECTS_PER_KIND.max(1)
 }
 
 /// Delete every asset owned by a project (best-effort, errors returned as
@@ -129,16 +126,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cap_env_override() {
-        // Safe restore around the process-global env.
-        let prev = std::env::var("VIBE_MAX_PROJECTS_PER_KIND").ok();
-        std::env::set_var("VIBE_MAX_PROJECTS_PER_KIND", "1");
-        assert_eq!(max_projects_per_kind(), 1);
-        std::env::set_var("VIBE_MAX_PROJECTS_PER_KIND", "0");
-        assert_eq!(max_projects_per_kind(), 2, "cap never below 1");
-        match prev {
-            Some(v) => std::env::set_var("VIBE_MAX_PROJECTS_PER_KIND", v),
-            None => std::env::remove_var("VIBE_MAX_PROJECTS_PER_KIND"),
-        }
+    fn the_cap_is_a_policy_constant() {
+        // #3246 — the cap is never read from the environment: setting the old
+        // variable cannot raise the disk guard.
+        std::env::set_var("VIBE_MAX_PROJECTS_PER_KIND", "9");
+        let cap = max_projects_per_kind();
+        std::env::remove_var("VIBE_MAX_PROJECTS_PER_KIND");
+        assert_eq!(cap, crate::settings::MAX_PROJECTS_PER_KIND);
+        assert!(cap >= 1, "cap never below 1");
     }
 }

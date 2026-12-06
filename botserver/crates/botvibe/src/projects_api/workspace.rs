@@ -48,7 +48,7 @@ pub(crate) async fn create_project(
             "project names ending in '-dev' are reserved for dev-twin bots".into(),
         );
     }
-    // Disk guard: a branch keeps at most VIBE_MAX_PROJECTS_PER_KIND (default
+    // Disk guard: a branch keeps at most settings::MAX_PROJECTS_PER_KIND (
     // 2) projects of each kind. #2570 — reaching the cap is a refusal, not a
     // silent delete of the oldest project: the caller is told to remove one.
     if let Err(e) = crate::eviction::enforce_project_cap(
@@ -319,7 +319,7 @@ pub fn projects_router(
 // ── Workspace file browser (load a project's actual agent output) ────────────
 // The code editor used to read `/api/editor/files` (the bot's global editor
 // workspace), which is unrelated to the per-project Vibe workspace. These
-// endpoints expose the real `VIBE_WORKSPACE_ROOT/{slug}/` files so selecting
+// endpoints expose the real `settings::workspace_root()/{slug}/` files so selecting
 // a project in the sidebar loads its source instead of nothing.
 #[derive(Debug, Deserialize)]
 pub struct WorkspaceFileQuery {

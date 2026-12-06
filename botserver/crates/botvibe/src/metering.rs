@@ -24,7 +24,6 @@ struct I64Cell {
     value: i64,
 }
 
-const WINDOW_ENV: &str = "VIBE_METER_WINDOW_SECONDS";
 const DEFAULT_WINDOW_SECONDS: i64 = 30 * 24 * 3600;
 
 /// Parses the metering window (#2069 VIB-2).
@@ -133,7 +132,7 @@ impl VMetering {
     }
 
     pub(crate) fn window_seconds() -> i64 {
-        window_seconds_from(std::env::var(WINDOW_ENV).ok().as_deref())
+        window_seconds_from(None)
     }
 
     pub fn add_usage(

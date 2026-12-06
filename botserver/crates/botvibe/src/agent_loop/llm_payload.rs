@@ -102,8 +102,9 @@ pub(crate) fn usage_from_payload(payload: &serde_json::Value) -> Option<LlmUsage
 }
 
 /// USD cost estimate for a model from a small built-in price table (per 1M
-/// tokens). Unknown models fall back to `VIBE_LLM_COST_PER_1M_TOKENS` (default
-/// 0.0) rather than fabricating a price, so a budget is never under-charged.
+/// tokens). Unknown models fall back to
+/// [`LLM_COST_PER_1M_TOKENS`](crate::settings::LLM_COST_PER_1M_TOKENS) rather
+/// than fabricating a price, so a budget is never under-charged.
 pub(crate) fn estimate_llm_cost(model: &str, prompt_tokens: u32, completion_tokens: u32) -> f64 {
     let m = model.to_ascii_lowercase();
     let (input, output): (f64, f64) = if m.contains("gpt-5.6") || m.contains("gpt-5.") {
@@ -129,10 +130,7 @@ pub(crate) fn estimate_llm_cost(model: &str, prompt_tokens: u32, completion_toke
     } else if m.contains("llama") {
         (0.10, 0.30)
     } else {
-        let fallback = std::env::var("VIBE_LLM_COST_PER_1M_TOKENS")
-            .ok()
-            .and_then(|v| v.parse::<f64>().ok())
-            .unwrap_or(0.0);
+        let fallback = crate::settings::LLM_COST_PER_1M_TOKENS;
         return (prompt_tokens as f64 + completion_tokens as f64) / 1_000_000.0 * fallback;
     };
     (prompt_tokens as f64) / 1_000_000.0 * input + (completion_tokens as f64) / 1_000_000.0 * output

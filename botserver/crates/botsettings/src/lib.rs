@@ -1,4 +1,5 @@
 pub mod admin_dashboard;
+pub mod agent_mode;
 pub mod audit_log;
 pub mod memory_store;
 pub mod menu_config;
@@ -116,6 +117,7 @@ pub fn configure_settings_routes() -> Router<Arc<AppState>> {
         .merge(ops::configure_ops_routes())
         .merge(os::configure_os_routes())
         .merge(on_device_ai::configure_routes())
+        .merge(agent_mode::configure_routes())
         .merge(model_config::configure_routes())
 }
 

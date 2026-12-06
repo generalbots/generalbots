@@ -4,21 +4,17 @@ use super::*;
 
 pub(crate) const PUBLISH_DEFAULT_ENV: &str = "production";
 
-/// Env var overriding the maximum total bytes the publish path will read
-/// into memory for a single project archive (#934).
-pub(crate) const PUBLISH_MAX_BYTES_ENV: &str = "VIBE_PUBLISH_MAX_BYTES";
-
-pub(crate) const PUBLISH_DEFAULT_MAX_BYTES: u64 = 20 * 1024 * 1024;
+/// Maximum total bytes the publish path reads into memory for a single
+/// project archive (#934). A code constant since #3246: an environment variable
+/// must not raise the memory ceiling.
+pub(crate) const PUBLISH_MAX_BYTES: u64 = 20 * 1024 * 1024;
 
 pub(crate) fn publish_max_bytes() -> u64 {
-    std::env::var(PUBLISH_MAX_BYTES_ENV)
-        .ok()
-        .and_then(|v| v.parse::<u64>().ok())
-        .unwrap_or(PUBLISH_DEFAULT_MAX_BYTES)
+    PUBLISH_MAX_BYTES
 }
 
-/// Budget shared with the #1505 git deploy-source: the same env-var knob
-/// governs both payload collectors so neither can bypass the size cap.
+/// Budget shared with the #1505 git deploy-source: the same constant governs
+/// both payload collectors so neither can bypass the size cap.
 pub(crate) fn publish_max_bytes_budget() -> u64 {
     publish_max_bytes()
 }
@@ -33,12 +29,7 @@ pub fn publish_project_tool() -> ToolHandler {
 
 #[cfg(not(target_os = "windows"))]
 pub(crate) fn api_base() -> String {
-    let (_, vibe) = botcoresecrets::app_runtime();
-    if vibe.is_empty() {
-        std::env::var("VIBE_API_URL").unwrap_or_else(|_| "http://localhost:8080".to_string())
-    } else {
-        vibe
-    }
+    crate::settings::api_base_url()
 }
 
 pub(crate) fn walk_workspace(

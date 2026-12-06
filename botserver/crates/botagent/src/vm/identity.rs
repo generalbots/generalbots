@@ -31,7 +31,8 @@ fn is_anonymous_email(email: &str) -> bool {
 /// pipeline passes `Uuid::nil()` for sessions it could not attribute, and each
 /// of those used to spin up an `ag-u00000000-*` container (production host disk
 /// exhaustion). Single-user/desktop builds that run without accounts opt out
-/// explicitly with `AGENT_ALLOW_UNREGISTERED_IDENTITIES=1`.
+/// through the product file (`.product` `no_security`, see
+/// [`allow_unregistered_identities`]).
 pub(super) fn require_authenticated_identity(
     state: &AgentService,
     user_id: &Uuid,
@@ -85,12 +86,14 @@ pub(super) fn require_authenticated_identity(
     }
 }
 
-/// Opt-out for single-user/desktop installs that run without accounts.
+/// Opt-out for single-user/desktop installs that run without accounts. It is a
+/// product property (`.product` `no_security`), not a process setting: the
+/// desktop edition declares that it has no sign-in screen.
 pub(crate) fn allow_unregistered_identities() -> bool {
-    matches!(
-        std::env::var("AGENT_ALLOW_UNREGISTERED_IDENTITIES").as_deref(),
-        Ok("1") | Ok("true") | Ok("TRUE")
-    )
+    botcore::product::PRODUCT_CONFIG
+        .read()
+        .map(|config| config.no_security)
+        .unwrap_or(false)
 }
 
 pub fn sanitize_id(raw: &str) -> Result<String, (StatusCode, String)> {

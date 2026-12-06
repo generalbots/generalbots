@@ -367,14 +367,9 @@ mod tests {
         let _guard = crate::harness::WORKSPACE_ENV_LOCK.lock().await;
         let tmp = std::env::temp_dir().join(format!("vibe-code-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&tmp).expect("create workspace root");
-        let previous = std::env::var_os("VIBE_WORKSPACE_ROOT");
-        std::env::set_var("VIBE_WORKSPACE_ROOT", &tmp);
+        let previous = crate::harness::set_workspace_root(&tmp);
         let outcome = run_codegraph("proj", Uuid::nil(), &["explore".to_string(), "anything".to_string()], 10);
-        if let Some(previous) = previous {
-            std::env::set_var("VIBE_WORKSPACE_ROOT", previous);
-        } else {
-            std::env::remove_var("VIBE_WORKSPACE_ROOT");
-        }
+        crate::harness::restore_workspace_root(previous);
         let _ = std::fs::remove_dir_all(&tmp);
 
         // Either the binary is present on this machine (then the call ran and

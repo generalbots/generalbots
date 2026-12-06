@@ -10,6 +10,7 @@ const MARKER: &str = r"C:\Stack\agent-runtime\ready.json";
 struct FakeHost {
     platform: &'static str,
     env: HashMap<&'static str, String>,
+    wrapper: Option<String>,
     programs: HashSet<String>,
     files: HashSet<PathBuf>,
     wsl: bool,
@@ -21,6 +22,7 @@ impl FakeHost {
         Self {
             platform: "windows",
             env: HashMap::new(),
+            wrapper: None,
             programs: HashSet::new(),
             files: HashSet::new(),
             wsl: true,
@@ -37,6 +39,13 @@ impl FakeHost {
 
     fn env(mut self, name: &'static str, value: &str) -> Self {
         self.env.insert(name, value.to_string());
+        self
+    }
+
+    /// The capability the desktop bundle ships: the bundled incus.exe wrapper.
+    fn wrapper(mut self, path: &str) -> Self {
+        self.wrapper = Some(path.to_string());
+        self.programs.insert(path.to_string());
         self
     }
 
@@ -62,10 +71,9 @@ impl FakeHost {
 
     /// What the desktop shell sets when it ships the wrapper.
     fn product_setup(self) -> Self {
-        self.env("AGENT_INCUS_BIN", WRAPPER)
+        self.wrapper(WRAPPER)
             .env("GBO_WSL_DISTRO", "GeneralBotsLite")
             .env("GBO_AGENT_RUNTIME_MARKER", MARKER)
-            .program(WRAPPER)
     }
 }
 
@@ -75,6 +83,9 @@ impl RuntimeHost for FakeHost {
     }
     fn env(&self, name: &str) -> Option<String> {
         self.env.get(name).cloned()
+    }
+    fn installed_wrapper(&self) -> Option<String> {
+        self.wrapper.clone()
     }
     fn program_exists(&self, program: &str) -> bool {
         self.programs.contains(program)
@@ -130,7 +141,8 @@ fn windows_with_wsl_but_no_product_distro_is_distro_missing() {
 fn wsl_and_distro_alone_are_not_a_backend() {
     let host = FakeHost::windows().distro("GeneralBotsLite").program("wsl");
     assert_eq!(state(&host), AgentRuntimeState::RuntimeNotInstalled);
-    let bare = host.env("AGENT_INCUS_BIN", "incus").program("incus");
+    // A bare `incus` is not a Windows backend even when it is on PATH.
+    let bare = FakeHost::windows().distro("GeneralBotsLite").program("incus");
     assert_eq!(state(&bare), AgentRuntimeState::RuntimeNotInstalled);
 }
 
@@ -159,8 +171,7 @@ fn product_setup_complete_is_ready() {
 #[test]
 fn a_blank_marker_variable_counts_as_unset() {
     let host = FakeHost::windows()
-        .env("AGENT_INCUS_BIN", WRAPPER)
-        .program(WRAPPER)
+        .wrapper(WRAPPER)
         .distro("GeneralBotsLite")
         .env("GBO_AGENT_RUNTIME_MARKER", "  ");
     assert_eq!(state(&host), AgentRuntimeState::Ready, "blank marker variable = manual setup");
@@ -172,9 +183,8 @@ fn a_blank_marker_variable_counts_as_unset() {
 fn owner_manual_setup_needs_no_marker() {
     let wrapper = r"C:\Users\me\Desktop\App\agent\incus.exe";
     let host = FakeHost::windows()
-        .env("AGENT_INCUS_BIN", wrapper)
+        .wrapper(wrapper)
         .env("GBO_WSL_DISTRO", "Ubuntu-24.04")
-        .program(wrapper)
         .distro("Ubuntu-24.04")
         .distro("docker-desktop");
     assert_eq!(state(&host), AgentRuntimeState::Ready);
@@ -184,15 +194,18 @@ fn owner_manual_setup_needs_no_marker() {
 fn manual_setup_still_needs_its_distro_and_wrapper() {
     let wrapper = r"D:\tools\incus.exe";
     let no_distro = FakeHost::windows()
-        .env("AGENT_INCUS_BIN", wrapper)
-        .env("GBO_WSL_DISTRO", "Ubuntu-24.04")
-        .program(wrapper);
+        .wrapper(wrapper)
+        .env("GBO_WSL_DISTRO", "Ubuntu-24.04");
     assert_eq!(state(&no_distro), AgentRuntimeState::DistroMissing);
+    // The wrapper is a capability: without the file the state is "not
+    // installed" even though the distro exists.
     let no_wrapper = FakeHost::windows()
-        .env("AGENT_INCUS_BIN", wrapper)
         .env("GBO_WSL_DISTRO", "Ubuntu-24.04")
         .distro("Ubuntu-24.04");
     assert_eq!(state(&no_wrapper), AgentRuntimeState::RuntimeNotInstalled);
+    let mut absent = no_wrapper;
+    absent.wrapper = None;
+    assert_eq!(state(&absent), AgentRuntimeState::RuntimeNotInstalled);
 }
 
 #[test]
@@ -206,34 +219,10 @@ fn an_invalid_distro_name_is_distro_missing() {
 }
 
 #[test]
-fn remote_opt_out_skips_wsl_but_needs_the_client() {
-    let host = FakeHost::windows()
-        .without_wsl()
-        .env("AGENT_INCUS_REMOTE", "1")
-        .env("AGENT_INCUS_BIN", "incus-remote.cmd")
-        .program("incus-remote.cmd");
-    assert_eq!(state(&host), AgentRuntimeState::Ready);
-    let missing = FakeHost::windows()
-        .without_wsl()
-        .env("AGENT_INCUS_REMOTE", "1")
-        .env("AGENT_INCUS_BIN", "incus-remote.cmd");
-    assert_eq!(state(&missing), AgentRuntimeState::RuntimeNotInstalled);
-}
-
-#[test]
-fn a_remote_client_without_the_opt_out_is_checked_like_a_wrapper() {
-    let host = FakeHost::windows()
-        .without_wsl()
-        .env("AGENT_INCUS_BIN", "incus-remote.cmd")
-        .program("incus-remote.cmd");
-    assert_eq!(state(&host), AgentRuntimeState::WslMissing);
-}
-
-#[test]
 fn linux_needs_incus_on_path() {
     let missing = evaluate(&FakeHost::on("linux"));
     assert_eq!(missing.state, AgentRuntimeState::RuntimeNotInstalled);
-    assert!(missing.reason.is_some_and(|r| r.contains("AGENT_INCUS_BIN")));
+    assert!(missing.reason.is_some_and(|r| r.contains("not found on PATH")));
     assert_eq!(state(&FakeHost::on("linux").program("incus")), AgentRuntimeState::Ready);
 }
 

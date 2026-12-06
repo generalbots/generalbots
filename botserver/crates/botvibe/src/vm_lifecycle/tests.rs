@@ -146,24 +146,14 @@ use super::*;
         assert!(in_create, "the call must sit inside linux_create");
     }
 
-    /// #1488 — the installer must be skippable so an offline host or a CI image
-    /// without npm can provision containers normally. Only the explicit `0`
-    /// disables it; any other value (including unset) leaves it enabled.
+    /// #1488/#3246 — installation is a code policy: the environment cannot
+    /// switch it off.
     #[test]
-    fn codegraph_install_is_enabled_unless_explicitly_zeroed() {
-        let previous = std::env::var_os("VIBE_CODEGRAPH_INSTALL");
-        std::env::remove_var("VIBE_CODEGRAPH_INSTALL");
-        assert_ne!(
-            std::env::var("VIBE_CODEGRAPH_INSTALL").as_deref(),
-            Ok("0"),
-            "unset must mean enabled"
-        );
+    fn codegraph_install_follows_the_policy_constant() {
         std::env::set_var("VIBE_CODEGRAPH_INSTALL", "0");
-        assert_eq!(std::env::var("VIBE_CODEGRAPH_INSTALL").as_deref(), Ok("0"));
-        match previous {
-            Some(value) => std::env::set_var("VIBE_CODEGRAPH_INSTALL", value),
-            None => std::env::remove_var("VIBE_CODEGRAPH_INSTALL"),
-        }
+        let enabled = crate::settings::INSTALL_CODEGRAPH;
+        std::env::remove_var("VIBE_CODEGRAPH_INSTALL");
+        assert!(enabled);
     }
 
     /// #1488 — the CLI ships through the npm registry and the base image has

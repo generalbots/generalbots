@@ -2,7 +2,7 @@
 //!
 //! Backups are per-project/environment: an Incus snapshot (`incus snapshot
 //! create`) is recorded in `vm_backups`; an optional off-machine copy is
-//! exported with `incus export <container>/<tag>` into `VIBE_BACKUP_DIR`
+//! exported with `incus export <container>/<tag>` into the stack backup dir
 //! (host-side directory, default `/opt/gbo/backups/{project}`). Restore
 //! applies the snapshot back and then runs the #771 health probe — a
 //! restore that fails the probe is reported as failed (DoD: "backup
@@ -71,8 +71,7 @@ fn sanitize_for_path(s: &str) -> String {
 }
 
 fn backup_root() -> String {
-    std::env::var("VIBE_BACKUP_DIR")
-        .unwrap_or_else(|_| "/opt/gbo/backups".to_string())
+    crate::settings::backup_dir()
 }
 
 pub fn tag_now() -> String {

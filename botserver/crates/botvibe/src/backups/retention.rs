@@ -3,7 +3,8 @@
 //! Without a retention window every `export_snapshot` leaves another tarball
 //! (and DB row) behind until the disk fills. On each successful export we now
 //! prune records that are past the count cap or older than the age cap. Both
-//! limits come from the environment with sane defaults.
+//! limits are code constants (#3246): an environment variable cannot disable
+//! the disk guard.
 
 use std::path::Path;
 
@@ -13,36 +14,17 @@ use uuid::Uuid;
 
 use super::{backup_root, sanitize_for_path, Backups};
 
-/// Defaults when no `VIBE_BACKUP_*` override is set.
+/// Tarballs kept per project (newest first).
 pub(crate) const DEFAULT_KEEP_COUNT: usize = 5;
+/// Exports older than this are pruned (`0` disables the age rule).
 pub(crate) const DEFAULT_MAX_AGE_DAYS: i64 = 30;
 
-fn env_positive_usize(name: &str, default: usize) -> usize {
-    match std::env::var(name) {
-        Ok(raw) => match raw.trim().parse::<usize>() {
-            Ok(n) if n > 0 => n,
-            _ => default,
-        },
-        Err(_) => default,
-    }
-}
-
-fn env_days(name: &str, default: i64) -> i64 {
-    match std::env::var(name) {
-        Ok(raw) => match raw.trim().parse::<i64>() {
-            Ok(n) if n >= 0 => n,
-            _ => default,
-        },
-        Err(_) => default,
-    }
-}
-
 pub(crate) fn keep_count() -> usize {
-    env_positive_usize("VIBE_BACKUP_KEEP", DEFAULT_KEEP_COUNT)
+    DEFAULT_KEEP_COUNT
 }
 
 pub(crate) fn max_age_days() -> i64 {
-    env_days("VIBE_BACKUP_MAX_AGE_DAYS", DEFAULT_MAX_AGE_DAYS)
+    DEFAULT_MAX_AGE_DAYS
 }
 
 /// Pure retention selector. `candidates` must be newest-first. A record is

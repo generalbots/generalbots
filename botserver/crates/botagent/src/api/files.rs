@@ -55,8 +55,9 @@ fn resolve_vm_name(
         }
         return Ok(session.vm_name);
     }
-    // Single-user/desktop installs opt in with AGENT_ALLOW_UNREGISTERED_IDENTITIES=1
-    // (the same flag that lets the chat provision a VM without accounts).
+    // Single-user/desktop installs opt in through the product file
+    // (`.product` `no_security`, the same property that lets the chat
+    // provision a VM without accounts).
     let desktop = vm::allow_unregistered_identities();
     if desktop {
         if let Some(name) = desktop_vm_name(state, conversation_id) {

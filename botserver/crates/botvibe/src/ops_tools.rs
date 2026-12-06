@@ -288,7 +288,7 @@ pub fn ops_tools() -> Vec<(&'static str, ToolSchema, ToolHandler)> {
     ));
     out.push((
         "backup/export",
-        ToolSchema::new("backup/export", "Export a snapshot off-machine into VIBE_BACKUP_DIR")
+        ToolSchema::new("backup/export", "Export a snapshot off-machine into the stack backup directory")
             .with_parameters(id_params())
             .with_approval_if(true)
             .with_use_cases(vec![VibeUseCase::SoftwareDevelopment]),

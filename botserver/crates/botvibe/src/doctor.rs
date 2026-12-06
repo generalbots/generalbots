@@ -117,29 +117,22 @@ pub async fn run_doctor(skills: &SkillStore, sessions: &SessionStore) -> DoctorR
         });
     }
 
-    let workspace = std::env::var("VIBE_WORKSPACE_ROOT").unwrap_or_else(|_| String::new());
-    if workspace.is_empty() {
+    let workspace = crate::settings::workspace_root();
+    let workspace_label = workspace.display().to_string();
+    let writable = workspace.is_dir()
+        && std::fs::write(workspace.join(".doctor-probe"), b"ok").is_ok();
+    if writable {
+        checks.push(DoctorCheck {
+            name: "workspace-root".into(),
+            status: "ok".into(),
+            detail: format!("{workspace_label} is writable"),
+        });
+    } else {
         checks.push(DoctorCheck {
             name: "workspace-root".into(),
             status: "warn".into(),
-            detail: "VIBE_WORKSPACE_ROOT not set; tools fall back to a temp dir".into(),
+            detail: format!("{workspace_label} is not writable"),
         });
-    } else {
-        let path = std::path::Path::new(&workspace);
-        let writable = path.is_dir() && std::fs::write(path.join(".doctor-probe"), b"ok").is_ok();
-        if writable {
-            checks.push(DoctorCheck {
-                name: "workspace-root".into(),
-                status: "ok".into(),
-                detail: format!("{workspace} is writable"),
-            });
-        } else {
-            checks.push(DoctorCheck {
-                name: "workspace-root".into(),
-                status: "warn".into(),
-                detail: format!("{workspace} is not writable"),
-            });
-        }
     }
 
     let git_ok = crate::harness::cmd::run(

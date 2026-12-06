@@ -118,18 +118,13 @@ pub(crate) struct CreatePrRequest {
 /// Browser button reuse the same proxy device instead of piling up devices.
 pub(crate) fn project_run_port(project: &Project) -> u16 {
     let offset = (project_hash(&project.name) % 1000) as u16;
-    if let Ok(p) = std::env::var("VIBE_RUN_PORT_BASE") {
-        if let Ok(base) = p.parse::<u16>() {
-            // #2651 — a misconfigured base must never wrap into a privileged
-            // or arbitrary host port (nor panic on overflow in debug builds).
-            if let Some(port) = base.checked_add(offset) {
-                if (DEV_VM_PORT_MIN..DEV_VM_PORT_MAX).contains(&port) {
-                    return port;
-                }
-            }
-        }
+    let base = crate::settings::RUN_PORT_BASE;
+    // #2651 — the base is a constant now (#3246); the range check stays so a
+    // future policy change still cannot wrap into a privileged host port.
+    match base.checked_add(offset) {
+        Some(port) if (DEV_VM_PORT_MIN..DEV_VM_PORT_MAX).contains(&port) => port,
+        _ => base,
     }
-    31000 + offset
 }
 
 pub(crate) fn project_hash(name: &str) -> u64 {

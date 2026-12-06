@@ -8,10 +8,10 @@
 //! - `logs_*`: read/tail the project runtime logs
 //! - `project_test`: run the project test suite
 //!
-//! All filesystem access is rooted at `VIBE_WORKSPACE_ROOT` (defaulting to
-//! the platform stack data directory) and confined per project; commands go
-//! through `cmd::run` which enforces the same discipline as
-//! `botcore`'s SafeCommand (allowlist + forbidden shell metacharacters).
+//! All filesystem access is rooted at [`workspace_root`] (`<stack>/data/`
+//! `vibe-workspaces`, or the in-process override a test sets) and confined per
+//! project; commands go through `cmd::run` which enforces the same discipline
+//! as `botcore`'s SafeCommand (allowlist + forbidden shell metacharacters).
 
 pub mod cmd;
 pub mod file_tools;
@@ -26,45 +26,19 @@ use std::path::{Path, PathBuf};
 pub(crate) static WORKSPACE_ENV_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
 #[cfg(test)]
-pub(crate) fn restore_workspace_root(previous: Option<std::ffi::OsString>) {
-    match previous {
-        Some(value) => std::env::set_var("VIBE_WORKSPACE_ROOT", value),
-        None => std::env::remove_var("VIBE_WORKSPACE_ROOT"),
-    }
+pub(crate) fn restore_workspace_root(previous: Option<PathBuf>) {
+    crate::settings::clear_workspace_root(previous);
+}
+
+/// Point the tests at a private workspace root, returning the previous value.
+#[cfg(test)]
+pub(crate) fn set_workspace_root(root: &Path) -> Option<PathBuf> {
+    crate::settings::set_workspace_root(root)
 }
 
 /// Root that hosts every project workspace subdirectory.
 pub fn workspace_root() -> PathBuf {
-    std::env::var("VIBE_WORKSPACE_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| default_workspace_root())
-}
-
-/// Resolve the stack data directory (dev `./botserver-stack`, prod `/opt/gbo`)
-/// under `data/vibe-workspaces`. Relying on `get_stack_path()` makes the
-/// default work on every platform without an env var and without depending on
-/// a pre-created `/opt/gbo` in a dev checkout. `VIBE_WORKSPACE_ROOT` (if set
-/// explicitly) still takes precedence via `workspace_root()`.
-fn stack_vibe_workspaces() -> PathBuf {
-    PathBuf::from(botlib::security::get_stack_path())
-        .join("data")
-        .join("vibe-workspaces")
-}
-
-#[cfg(target_os = "windows")]
-fn default_workspace_root() -> PathBuf {
-    // Preserve projects created before the stack-relative default was
-    // introduced: prefer the legacy path when it actually exists.
-    let legacy = PathBuf::from(r"C:\opt\gbo\data\vibe-workspaces");
-    if legacy.exists() {
-        return legacy;
-    }
-    stack_vibe_workspaces()
-}
-
-#[cfg(not(target_os = "windows"))]
-fn default_workspace_root() -> PathBuf {
-    stack_vibe_workspaces()
+    crate::settings::workspace_root()
 }
 
 /// Validate a project id: alphanumerics, dash, underscore, dot — no path
@@ -240,9 +214,8 @@ mod tests {
     #[tokio::test]
     async fn write_read_list_roundtrip() {
         let _guard = WORKSPACE_ENV_LOCK.lock().await;
-        let previous = std::env::var_os("VIBE_WORKSPACE_ROOT");
         let tmp = std::env::temp_dir().join(format!("vibe-harness-test-{}", uuid::Uuid::new_v4()));
-        std::env::set_var("VIBE_WORKSPACE_ROOT", &tmp);
+        let previous = set_workspace_root(&tmp);
         let project = "proj-a";
 
         ensure_workspace(project).expect("ensure workspace");
@@ -263,9 +236,8 @@ mod tests {
     #[tokio::test]
     async fn read_rejects_oversize() {
         let _guard = WORKSPACE_ENV_LOCK.lock().await;
-        let previous = std::env::var_os("VIBE_WORKSPACE_ROOT");
         let tmp = std::env::temp_dir().join(format!("vibe-harness-test-{}", uuid::Uuid::new_v4()));
-        std::env::set_var("VIBE_WORKSPACE_ROOT", &tmp);
+        let previous = set_workspace_root(&tmp);
         let project = "proj-b";
         ensure_workspace(project).expect("ensure workspace");
         write_rel_file(project, "big.bin", &vec![0u8; 4096]).expect("write");

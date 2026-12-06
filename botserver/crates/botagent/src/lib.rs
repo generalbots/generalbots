@@ -27,6 +27,7 @@ mod runtime_host;
 pub mod runtime_state;
 pub mod sandbox;
 pub mod schema;
+pub mod settings;
 pub mod snapshots;
 pub mod state;
 pub mod stream;
@@ -44,9 +45,6 @@ pub struct AgentService {
     idle_timeout_secs: i64,
 }
 
-/// Environment variable that names the Incus executable used by the agent.
-pub const AGENT_INCUS_BIN_ENV: &str = "AGENT_INCUS_BIN";
-
 /// Why agent mode cannot run on this host, or `None` when it can.
 ///
 /// `/api/product` exposes this as `agent_backend_unavailable` next to the
@@ -54,14 +52,11 @@ pub const AGENT_INCUS_BIN_ENV: &str = "AGENT_INCUS_BIN";
 /// The agent error path calls it before spawning Incus so the caller gets
 /// this reason instead of the generic sanitized agent-workspace failure.
 pub fn agent_backend_unavailable() -> Option<String> {
-    let configured = match std::env::var(AGENT_INCUS_BIN_ENV) {
-        Ok(value) => Some(value),
-        Err(error) => {
-            tracing::debug!("{AGENT_INCUS_BIN_ENV} is not set or is not unicode: {error}");
-            None
-        }
-    };
-    agent_backend_unavailable_for(std::env::consts::OS, configured.as_deref(), binary_on_path)
+    agent_backend_unavailable_for(
+        std::env::consts::OS,
+        settings::installed_wrapper().as_deref(),
+        binary_on_path,
+    )
 }
 
 fn agent_backend_unavailable_for(
@@ -70,13 +65,13 @@ fn agent_backend_unavailable_for(
     exists: impl Fn(&str) -> bool,
 ) -> Option<String> {
     let configured = configured.map(str::trim).filter(|value| !value.is_empty());
-    let binary = configured.unwrap_or("incus");
+    let binary = configured.unwrap_or(settings::DEFAULT_INCUS_BIN);
     match platform {
         "windows" => {
-            // An explicit wrapper (or remote client) is trusted: it may not
-            // need WSL at all. `botagent` executes a single binary name, so
-            // the default `incus` cannot reach the CLI inside the WSL2 distro.
-            if configured.is_some_and(|value| value != "incus") {
+            // The bundled wrapper may not need WSL at all, so it is trusted.
+            // `botagent` executes a single binary name, so the bare `incus`
+            // cannot reach the CLI inside the WSL2 distro.
+            if configured.is_some_and(|value| value != settings::DEFAULT_INCUS_BIN) {
                 return None;
             }
             if !exists("wsl") {
@@ -86,7 +81,7 @@ fn agent_backend_unavailable_for(
                 );
             }
             Some(
-                "agent workspace unavailable on Windows: botagent cannot execute Incus inside WSL2; set AGENT_INCUS_BIN to a WSL wrapper (for example a script running `wsl -d <distro> -u root -- incus`) or to a remote Incus client, then run `PROD-DEPENDENCIES.ps1 -Check` to verify WSL2 + Incus"
+                "agent workspace unavailable on Windows: the bundled incus.exe wrapper was not found; reinstall Agent Mode from Settings \u{203A} Agent Mode and run `PROD-DEPENDENCIES.ps1 -Check` to verify WSL2 + Incus"
                     .to_string(),
             )
         }
@@ -105,7 +100,7 @@ fn agent_backend_unavailable_for(
                 None
             } else {
                 Some(format!(
-                    "agent workspace unavailable: `{binary}` was not found on PATH; install Incus (`DEPENDENCIES.sh`) or set AGENT_INCUS_BIN to a remote Incus client"
+                    "agent workspace unavailable: `{binary}` was not found on PATH; install Incus (`DEPENDENCIES.sh`)"
                 ))
             }
         }
@@ -141,20 +136,15 @@ fn executable_in(dir: &std::path::Path, binary: &str) -> bool {
 
 impl AgentService {
     pub fn new(pool: state::DbPool) -> Self {
-        let incus_bin = std::env::var(AGENT_INCUS_BIN_ENV).unwrap_or_else(|_| "incus".to_string());
-        let max_snapshots_per_session = std::env::var("AGENT_MAX_SNAPSHOTS_PER_SESSION")
-            .ok()
-            .and_then(|v| v.parse::<i64>().ok())
-            .unwrap_or(10);
-        let idle_timeout_secs = std::env::var("AGENT_IDLE_TIMEOUT_SECS")
-            .ok()
-            .and_then(|v| v.parse::<i64>().ok())
-            .unwrap_or(3600);
+        // Settings → Agent Mode owns the runtime values; the code defaults
+        // inside it are what an absent setting means (#3246). The Incus binary
+        // and the bridge are host capability, resolved in `settings`.
+        let agent_mode = settings::AgentModeSettings::load();
         Self {
             pool,
-            incus_bin,
-            max_snapshots_per_session,
-            idle_timeout_secs,
+            incus_bin: settings::incus_binary(),
+            max_snapshots_per_session: agent_mode.max_snapshots_per_session,
+            idle_timeout_secs: agent_mode.idle_timeout_secs,
         }
     }
 

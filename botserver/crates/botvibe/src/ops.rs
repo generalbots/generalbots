@@ -46,14 +46,12 @@ impl ProbeReport {
     }
 }
 
-/// Probe URL for a container; env `VIBE_PROBE_URL_TEMPLATE` may contain
-/// `{container}` (default `http://{container}.incus` — matches the Caddy
-/// dial used by #770). When the container's IP is resolvable, the probe
-/// dials `http://{ip}:{VIBE_APP_PORT}` instead (see `VmOps::probe`).
+/// Probe URL for a container dialed by name: `http://{container}.incus`, the
+/// Caddy dial used by #770 (#3246 — a code constant, not configuration). When
+/// the container's IP is resolvable the probe dials `http://{ip}:{port}`
+/// instead (see [`crate::settings::probe_url_for_ip`]).
 pub fn probe_url(container: &str) -> String {
-    let tmpl = std::env::var("VIBE_PROBE_URL_TEMPLATE")
-        .unwrap_or_else(|_| "http://{container}.incus".to_string());
-    tmpl.replace("{container}", container)
+    crate::settings::probe_url(container)
 }
 
 #[derive(Clone)]
@@ -98,12 +96,7 @@ impl VmOps {
         // Prefer the container's real IPv4 (the host cannot resolve
         // `{container}.incus` DNS names); fall back to the name template.
         let url = match lifecycle.linux_ip(&vm.container_name) {
-            Ok(Some(ip)) => {
-                let tmpl = std::env::var("VIBE_PROBE_URL_TEMPLATE")
-                    .unwrap_or_else(|_| "http://{container}:{port}".to_string());
-                let port = std::env::var("VIBE_APP_PORT").unwrap_or_else(|_| "80".to_string());
-                tmpl.replace("{container}", &ip).replace("{port}", &port)
-            }
+            Ok(Some(ip)) => crate::settings::probe_url_for_ip(&ip),
             _ => probe_url(&vm.container_name),
         };
         report.url = Some(url.clone());
@@ -186,18 +179,13 @@ mod tests {
     use super::*;
 
     #[test]
-    fn probe_url_template_defaults_then_accepts_env_override() {
-        std::env::remove_var("VIBE_PROBE_URL_TEMPLATE");
-        assert_eq!(
-            probe_url("my-app-prod"),
-            "http://my-app-prod.incus"
-        );
+    fn probe_url_comes_from_the_template_constant() {
+        // #3246 — the template is a constant: an environment variable cannot
+        // redirect the health probe.
         std::env::set_var("VIBE_PROBE_URL_TEMPLATE", "http://{container}.gb.solutions");
-        assert_eq!(
-            probe_url("my-app-prod"),
-            "http://my-app-prod.gb.solutions"
-        );
+        let url = probe_url("my-app-prod");
         std::env::remove_var("VIBE_PROBE_URL_TEMPLATE");
+        assert_eq!(url, "http://my-app-prod.incus");
     }
 
     #[test]

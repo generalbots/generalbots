@@ -294,10 +294,9 @@ mod tests {
     #[tokio::test]
     async fn falls_back_to_template_without_llm() {
         let _guard = crate::harness::WORKSPACE_ENV_LOCK.lock().await;
-        let previous = std::env::var_os("VIBE_WORKSPACE_ROOT");
         let tmp =
             std::env::temp_dir().join(format!("vibe-scaffold-test-{}", uuid::Uuid::new_v4()));
-        std::env::set_var("VIBE_WORKSPACE_ROOT", &tmp);
+        let previous = crate::harness::set_workspace_root(&tmp);
         // #3243 — the LLM choice comes from Settings → Model, so the test pins
         // an unreachable endpoint through the settings parameter instead of
         // writing `LLM_URL`/`LLM_KEY` into the process environment.

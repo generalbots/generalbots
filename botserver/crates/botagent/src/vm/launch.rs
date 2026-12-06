@@ -17,11 +17,6 @@ use super::incus::{
 use super::profile::{self, Availability};
 use super::retry::{retry_incus, start_container};
 
-/// Environment variable pinning the launch image.
-const IMAGE_ENV: &str = "AGENT_VM_IMAGE";
-/// Environment variable overriding the prefabricated image alias.
-const PREFAB_IMAGE_ENV: &str = "AGENT_VM_PREFAB_IMAGE";
-
 /// Provision the container the same way the Vibe runtime does: a Debian
 /// system container with explicit CPU/memory limits attached to the managed
 /// bridge (internet egress). Runtime packages (python3/node) are installed
@@ -38,9 +33,12 @@ pub(super) async fn launch_and_wait(
         tracing::error!("{error}");
         return Err((StatusCode::PRECONDITION_FAILED, error.to_string()));
     }
-    let cpu = std::env::var("AGENT_VM_CPU").unwrap_or_else(|_| "1".to_string());
-    let mem = std::env::var("AGENT_VM_MEMORY").unwrap_or_else(|_| "1GiB".to_string());
-    let bridge = std::env::var("AGENT_VM_BRIDGE").unwrap_or_else(|_| "incusbr0".to_string());
+    // CPU, memory and the bridge are Settings → Agent Mode / host capability
+    // (#3246), never environment variables.
+    let limits = crate::settings::AgentModeSettings::load();
+    let cpu = limits.vm_cpu;
+    let mem = limits.vm_memory;
+    let bridge = crate::settings::vm_bridge();
 
     let launch_args = vec![
         "launch".to_string(),
@@ -168,25 +166,14 @@ pub(super) async fn launch_and_wait(
 
 /// The image to launch and whether it is the pre-fabricated workspace image.
 ///
-/// `AGENT_VM_IMAGE` wins when set, then the prefabricated alias when the host
-/// has it, then today's base image. The base fallback is logged: it is the
-/// only path that installs the profile at first boot instead of using the
-/// baked image.
+/// The bundled prefabricated alias wins when the host already has it, then
+/// today's base image (the packaged artifact constant, #3246). The base
+/// fallback is logged: it is the only path that installs the profile at first
+/// boot instead of using the baked image.
 async fn resolve_launch_image(state: &Arc<AgentService>) -> (String, bool) {
-    let prefab = std::env::var(PREFAB_IMAGE_ENV)
-        .unwrap_or_else(|_| profile::DEFAULT_PREFAB_IMAGE.to_string());
-    let requested = match std::env::var(IMAGE_ENV) {
-        Ok(value) => Some(value),
-        Err(error) => {
-            tracing::debug!("{IMAGE_ENV} is not set or is not unicode: {error}");
-            None
-        }
-    };
-    let aliases = match requested {
-        Some(_) => Vec::new(),
-        None => installed_image_aliases(state).await,
-    };
-    let (image, prefab_image) = profile::resolve_image(requested.as_deref(), &prefab, &aliases);
+    let prefab = profile::DEFAULT_PREFAB_IMAGE.to_string();
+    let aliases = installed_image_aliases(state).await;
+    let (image, prefab_image) = profile::resolve_image(None, &prefab, &aliases);
     if !prefab_image && image == profile::BASE_IMAGE {
         tracing::info!(
             "prefabricated image '{prefab}' is not installed; launching '{}' and installing the \

@@ -6,6 +6,7 @@
 //! visible at the call site.
 
 pub mod types;
+pub mod settings;
 pub mod bootstrap;
 pub mod bootstrap_backfill;
 pub mod prompt_manager;

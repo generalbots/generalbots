@@ -272,9 +272,9 @@ pub(super) fn active_profile() -> VmProfile {
 
 /// Which image to launch and whether it is the prefabricated one.
 ///
-/// An explicit `AGENT_VM_IMAGE` wins (a host that pins an image keeps it),
-/// then the prefabricated workspace image when the host has that alias, then
-/// today's base image.
+/// The prefabricated workspace image wins when the host has that alias, then
+/// today's base image (the packaged artifact constant — #3246: there is no
+/// per-host image override). `requested` stays for the tests that pin an image.
 pub(super) fn resolve_image(
     requested: Option<&str>,
     prefab: &str,

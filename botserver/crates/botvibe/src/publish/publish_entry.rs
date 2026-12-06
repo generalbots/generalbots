@@ -205,10 +205,7 @@ pub(crate) async fn do_publish(args: Value, pool: crate::types::DbPool) -> Resul
     };
     #[cfg(target_os = "windows")]
     let deployed: Value = {
-        let host_port = std::env::var("VIBE_WSL_APP_PORT")
-            .ok()
-            .and_then(|value| value.parse::<u16>().ok())
-            .unwrap_or(80);
+        let host_port = crate::settings::WSL_APP_HOST_PORT;
         let url = VmLifecycle::new(pool.clone()).deploy_node_files(
             &vm.container_name,
             &files,

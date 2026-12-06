@@ -78,8 +78,7 @@ impl VmLifecycle {
 
     pub(crate) fn linux_create(&self, name: &str, tier: &str) -> Result<(), String> {
         self.skip_if_unavailable()?;
-        let image =
-            std::env::var("VIBE_VM_IMAGE").unwrap_or_else(|_| "images:debian/13".to_string());
+        let image = crate::settings::VM_IMAGE.to_string();
         let (cpu, mem) = match tier {
             "medium" => ("2", "2GiB"),
             "large" => ("4", "4GiB"),
@@ -162,10 +161,11 @@ impl VmLifecycle {
     /// usable without the index, and the `code/*` tools already report a missing
     /// CLI in plain language instead of surfacing an ENOENT.
     ///
-    /// Set `VIBE_CODEGRAPH_INSTALL=0` to skip it (offline hosts, CI images).
+    /// #3246 — installation is a code policy (`settings::INSTALL_CODEGRAPH`),
+    /// not an environment switch.
     fn install_codegraph(&self, name: &str) {
-        if std::env::var("VIBE_CODEGRAPH_INSTALL").as_deref() == Ok("0") {
-            log::info!("Vibe: codegraph install disabled by VIBE_CODEGRAPH_INSTALL=0");
+        if !crate::settings::INSTALL_CODEGRAPH {
+            log::info!("Vibe: codegraph install disabled by policy");
             return;
         }
         if self.present(name, "codegraph") {
@@ -309,7 +309,7 @@ impl VmLifecycle {
     }
 
     /// `incus export {name}/{tag} {path}` — off-machine copy of a snapshot
-    /// into `VIBE_BACKUP_DIR` (#773); returns the export target path.
+    /// into the stack backup directory (#773); returns the export target path.
     pub(crate) fn linux_export(
         &self,
         name: &str,

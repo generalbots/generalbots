@@ -21,18 +21,14 @@ use super::incus_run::{
 use super::retry::{cold_start_timeout_message, retry_incus};
 
 const LAUNCH_WAIT_SECS: u64 = 60;
-/// First launch may download and unpack the image; the 60 s restart budget is
-/// not enough on a cold host (issue #1744). Override with
-/// AGENT_VM_LAUNCH_WAIT_SECS when a slower mirror needs longer.
-const COLD_LAUNCH_WAIT_SECS: u64 = 900;
 const POLL_INTERVAL_SECS: u64 = 3;
 
 pub(super) fn incus_command(state: &AgentService) -> Result<SafeCommand, (StatusCode, String)> {
     // #2086 — there is no Incus daemon on Windows: the agent-VM path must fail
     // fast as a capability error instead of retrying `incus list` five times
     // (≈30 s) before every LLM call.
-    // On Windows it can run through a WSL wrapper named in AGENT_INCUS_BIN;
-    // without one, nothing is tried.
+    // On Windows it can run through the bundled WSL wrapper (see
+    // `crate::settings::incus_binary`); without one, nothing is tried.
     if cfg!(windows) && crate::agent_backend_unavailable().is_some() {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
@@ -147,11 +143,9 @@ pub(crate) async fn container_exists(
 }
 
 pub(super) fn cold_launch_wait_secs() -> u64 {
-    std::env::var("AGENT_VM_LAUNCH_WAIT_SECS")
-        .ok()
-        .and_then(|value| value.parse::<u64>().ok())
-        .filter(|value| *value >= LAUNCH_WAIT_SECS)
-        .unwrap_or(COLD_LAUNCH_WAIT_SECS)
+    // Settings → Agent Mode owns the budget; a value below the warm-start wait
+    // is already normalized to the default by the resolver (#3246).
+    crate::settings::AgentModeSettings::load().vm_launch_wait_secs
 }
 
 pub(crate) async fn wait_for_running(

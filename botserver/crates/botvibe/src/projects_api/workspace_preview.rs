@@ -201,7 +201,7 @@ pub(crate) async fn preview_vm_app(
 // ── #1192: serve the project's own custom app (workspace static preview) ──
 // Play/Preview resolves a project to this route when its workspace has source
 // files, so the LLM-generated app runs in the Browser window without needing a
-// VM. Files are streamed from `VIBE_WORKSPACE_ROOT/{slug}/` with the correct
+// VM. Files are streamed from `settings::workspace_root()/{slug}/` with the correct
 // MIME type; HTML responses have relative asset URLs rewritten to carry the
 // auth token (iframes cannot set headers).
 /// #1340 — resolve the iframe-auth `?token=` capability for the two

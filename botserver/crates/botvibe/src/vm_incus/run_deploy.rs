@@ -315,8 +315,8 @@ impl VmLifecycle {
             return Ok(());
         }
         // #2651 — fail closed at the bind site: a caller that bypasses the
-        // Run API (e.g. a misconfigured VIBE_PROD_APP_PORT) must never make
-        // Incus expose a privileged or arbitrary host port on 0.0.0.0.
+        // Run API must never make Incus expose a privileged or arbitrary host
+        // port on 0.0.0.0.
         if !(crate::projects_api::DEV_VM_PORT_MIN..crate::projects_api::DEV_VM_PORT_MAX)
             .contains(&host_port)
         {

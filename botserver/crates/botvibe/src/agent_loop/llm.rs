@@ -2,16 +2,12 @@
 
 use super::*;
 
-/// #1386 — hard cap on one run. The default (600s) fits fast providers, but a
-/// large local model or a congested gateway needs several minutes per turn and
-/// every scaffold run then dies as "Agent loop timed out". Operators can raise
-/// the cap with `VIBE_RUN_TIMEOUT_SECS`; an unset/invalid value keeps 600s.
+/// #1386 — hard cap on one run. The default (600s) fits fast providers, while
+/// a large local model or a congested gateway needs several minutes per turn
+/// and would otherwise die as "Agent loop timed out". #3246: the cap is a code
+/// constant now, not a `VIBE_RUN_TIMEOUT_SECS` escape hatch.
 pub(crate) fn run_timeout_cap() -> u64 {
-    std::env::var("VIBE_RUN_TIMEOUT_SECS")
-        .ok()
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .filter(|v| *v > 0)
-        .unwrap_or(DEFAULT_TIMEOUT_SECS)
+    crate::settings::RUN_TIMEOUT_SECS
 }
 
 // vibe33 #813 — transient provider failures must not kill the run.

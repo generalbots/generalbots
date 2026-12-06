@@ -363,10 +363,9 @@ mod tests {
     #[tokio::test]
     async fn seed_seeds_calculator_and_never_clobbers() {
         let _guard = crate::harness::WORKSPACE_ENV_LOCK.lock().await;
-        let previous = std::env::var_os("VIBE_WORKSPACE_ROOT");
         let tmp =
             std::env::temp_dir().join(format!("vibe-templates-test-{}", uuid::Uuid::new_v4()));
-        std::env::set_var("VIBE_WORKSPACE_ROOT", &tmp);
+        let previous = crate::harness::set_workspace_root(&tmp);
         let key = "calculator";
 
         seed_project_workspace(key, "Calculator", "apps", Some("node")).expect("seed");
@@ -400,10 +399,9 @@ mod tests {
     #[tokio::test]
     async fn seed_starter_for_non_calculator() {
         let _guard = crate::harness::WORKSPACE_ENV_LOCK.lock().await;
-        let previous = std::env::var_os("VIBE_WORKSPACE_ROOT");
         let tmp =
             std::env::temp_dir().join(format!("vibe-templates-test-{}", uuid::Uuid::new_v4()));
-        std::env::set_var("VIBE_WORKSPACE_ROOT", &tmp);
+        let previous = crate::harness::set_workspace_root(&tmp);
         let key = "landing";
 
         seed_project_workspace(key, "Landing Page", "website", Some("htmx")).expect("seed");

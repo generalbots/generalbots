@@ -1,22 +1,21 @@
 //! Whether the agent workspace (Incus) can run on this host, as one code the
 //! desktop UI reads from `/api/product` (`agent_runtime_state`).
 //!
-//! Windows rule (Incus lives in a WSL2 distro, reached through the
-//! `incus.exe` wrapper named by `AGENT_INCUS_BIN`):
+//! The Incus executable is a **host capability**, not configuration (#3246):
+//! [`crate::settings::installed_wrapper`] finds the `incus.exe` the desktop
+//! bundle ships next to the stack/executable; a host without it uses the
+//! `incus` on `PATH`.
 //!
-//! - `AGENT_INCUS_REMOTE=1`: `AGENT_INCUS_BIN` is a client for a remote Incus;
-//!   no WSL check, the client only has to exist.
-//! - Product setup (the desktop shell sets `AGENT_INCUS_BIN`,
-//!   `GBO_WSL_DISTRO` and `GBO_AGENT_RUNTIME_MARKER`), or nothing configured:
-//!   WSL installed, the distro registered, the wrapper present and the runtime
-//!   marker file named by `GBO_AGENT_RUNTIME_MARKER` present (the shell sets
+//! Windows rule (Incus lives in a WSL2 distro, reached through the bundled
+//! `incus.exe` wrapper):
+//!
+//! - Product setup (the shell's wrapper plus `GBO_WSL_DISTRO` and
+//!   `GBO_AGENT_RUNTIME_MARKER`): WSL installed, the distro registered, the
+//!   wrapper present and the runtime marker file present (the shell sets
 //!   `<stack>/agent-runtime/ready.json`, written when the runtime install
-//!   ends). With nothing configured there is no wrapper, so it is never ready.
-//! - Manual setup (`AGENT_INCUS_BIN` set to a wrapper by the user and no
-//!   `GBO_AGENT_RUNTIME_MARKER`): the same checks without the marker, since
-//!   nothing of the product installed that runtime. The distro is
-//!   `GBO_WSL_DISTRO`, so a manual wrapper aimed at another distro must name
-//!   it there.
+//!   ends).
+//! - Manual setup (a wrapper but no marker variable): the same checks without
+//!   the marker, since nothing of the product installed that runtime.
 //!
 //! Every check reads files or the registry; nothing starts a process and the
 //! WSL VM is never booted.
@@ -26,7 +25,6 @@ use std::path::PathBuf;
 pub use crate::runtime_host::DEFAULT_WSL_DISTRO;
 use crate::runtime_host::{valid_distro_name, RuntimeHost, SystemHost};
 
-pub const AGENT_INCUS_REMOTE_ENV: &str = "AGENT_INCUS_REMOTE";
 pub const GBO_WSL_DISTRO_ENV: &str = "GBO_WSL_DISTRO";
 pub const AGENT_RUNTIME_MARKER_ENV: &str = "GBO_AGENT_RUNTIME_MARKER";
 
@@ -113,8 +111,10 @@ fn configured_env(host: &impl RuntimeHost, name: &str) -> Option<String> {
 }
 
 pub(crate) fn evaluate(host: &impl RuntimeHost) -> AgentRuntime {
-    let configured = configured_env(host, crate::AGENT_INCUS_BIN_ENV);
-    let binary = configured.clone().unwrap_or_else(|| "incus".to_string());
+    let configured = host.installed_wrapper();
+    let binary = configured
+        .clone()
+        .unwrap_or_else(|| crate::settings::DEFAULT_INCUS_BIN.to_string());
     match host.platform() {
         "windows" => evaluate_windows(host, configured.as_deref()),
         "macos" if host.program_exists(&binary) => AgentRuntime::ready(),
@@ -125,24 +125,17 @@ pub(crate) fn evaluate(host: &impl RuntimeHost) -> AgentRuntime {
         _ if host.program_exists(&binary) => AgentRuntime::ready(),
         _ => AgentRuntime::not(
             AgentRuntimeState::RuntimeNotInstalled,
-            format!("agent workspace unavailable: `{binary}` was not found on PATH; install Incus (`DEPENDENCIES.sh`) or set AGENT_INCUS_BIN to a remote Incus client"),
+            format!(
+                "agent workspace unavailable: `{binary}` was not found on PATH; install Incus (`DEPENDENCIES.sh`)"
+            ),
         ),
     }
 }
 
 fn evaluate_windows(host: &impl RuntimeHost, configured: Option<&str>) -> AgentRuntime {
     // A bare `incus` cannot reach the CLI inside the distro: botagent runs a
-    // single program, so on Windows only a wrapper or a remote client counts.
+    // single program, so on Windows only the bundled wrapper counts.
     let wrapper = configured.filter(|value| !value.eq_ignore_ascii_case("incus"));
-    if configured_env(host, AGENT_INCUS_REMOTE_ENV).as_deref() == Some("1") {
-        return match wrapper {
-            Some(client) if host.program_exists(client) => AgentRuntime::ready(),
-            _ => AgentRuntime::not(
-                AgentRuntimeState::RuntimeNotInstalled,
-                "agent workspace unavailable: AGENT_INCUS_REMOTE=1 needs AGENT_INCUS_BIN to name an existing remote Incus client",
-            ),
-        };
-    }
     let marker = configured_env(host, AGENT_RUNTIME_MARKER_ENV).map(PathBuf::from);
     let manual = wrapper.is_some() && marker.is_none();
     if !host.wsl_installed() {
@@ -167,7 +160,7 @@ fn evaluate_windows(host: &impl RuntimeHost, configured: Option<&str>) -> AgentR
     if !wrapper.is_some_and(|path| host.program_exists(path)) {
         return AgentRuntime::not(
             AgentRuntimeState::RuntimeNotInstalled,
-            "agent workspace unavailable on Windows: the incus.exe wrapper is missing (AGENT_INCUS_BIN)",
+            "agent workspace unavailable on Windows: the bundled incus.exe wrapper is missing; reinstall Agent Mode from Settings \u{203A} Agent Mode",
         );
     }
     if manual {

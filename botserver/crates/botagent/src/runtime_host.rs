@@ -20,6 +20,9 @@ pub fn valid_distro_name(name: &str) -> bool {
 pub(crate) trait RuntimeHost {
     fn platform(&self) -> &str;
     fn env(&self, name: &str) -> Option<String>;
+    /// The bundled Incus wrapper this host ships, if any (a capability, not a
+    /// setting — #3246).
+    fn installed_wrapper(&self) -> Option<String>;
     /// A path that is a file, or a bare name found on PATH.
     fn program_exists(&self, program: &str) -> bool;
     fn file_exists(&self, path: &Path) -> bool;
@@ -36,6 +39,10 @@ impl RuntimeHost for SystemHost {
 
     fn env(&self, name: &str) -> Option<String> {
         std::env::var(name).ok()
+    }
+
+    fn installed_wrapper(&self) -> Option<String> {
+        crate::settings::installed_wrapper()
     }
 
     fn program_exists(&self, program: &str) -> bool {
