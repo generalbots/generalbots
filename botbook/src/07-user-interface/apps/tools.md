@@ -5,7 +5,12 @@
 > **Not a launcher app.** security dashboard without a catalogue entry. This page is kept here because it documents part of the suite, but it does not appear in the app menu and has no [stability](./) classification.
 <!-- botbook:not-an-app reason="security dashboard without a catalogue entry" -->
 
-<img src="../../assets/suite/tools-screen.svg" alt="Tools Interface Screen" style="max-width: 100%; height: auto;">
+<img src="../../assets/suite/tools-screen.svg" alt="Security controls in Settings → Protection" style="max-width: 100%; height: auto;">
+
+> **No launcher surface.** There is no Tools app window today: the security
+> controls this page describes render inside **Settings → Protection**
+> (`suite/settings/partials/16_protection.html`), and that panel is what the
+> artwork is generated from.
 
 ---
 

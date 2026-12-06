@@ -2,7 +2,11 @@
 
 > **Lead to close sales pipeline with kanban board, activity tracking, and forecasting**
 
-<img src="../../assets/suite/sales-screen.svg" alt="Sales Interface Screen" style="max-width: 100%; height: auto;">
+<img src="../../assets/suite/sales-screen.svg" alt="Sales now opens CRM → Quotes &amp; Orders" style="max-width: 100%; height: auto;">
+
+> **Merged into CRM.** `suite/sales/sales.html` is a redirect stub: it opens
+> CRM's *Quotes & Orders* view, where the quotes and orders lists now live. The
+> artwork above is generated from that redirect, not from a separate Sales app.
 
 ---
 

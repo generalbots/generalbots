@@ -1,90 +1,156 @@
-<svg width="900" height="600" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="JukeBox">
-  <defs>
-    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2563eb"/>
-      <stop offset="100%" stop-color="#60a5fa"/>
-    </linearGradient>
-  </defs>
-  <style>
-    .bg { fill: #ffffff; }
-    .titlebar { fill: #f8fafc; }
-    .sidebar-bg { fill: #f8fafc; }
-    .main-text { fill: #1e293b; font-family: system-ui, -apple-system, sans-serif; }
-    .secondary-text { fill: #64748b; font-family: system-ui, -apple-system, sans-serif; }
-    .muted-text { fill: #94a3b8; font-family: system-ui, -apple-system, sans-serif; }
-    .white-text { fill: #ffffff; font-family: system-ui, -apple-system, sans-serif; }
-    .accent-text { fill: #2563eb; font-family: system-ui, -apple-system, sans-serif; }
-    .border { stroke: #e2e8f0; stroke-width: 1; fill: none; }
-    .chip { fill: #f1f5f9; }
-    .chip-active { fill: #dbeafe; }
-    .row { fill: #f8fafc; }
-    .bar { fill: #e2e8f0; }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: #0f172a; }
-      .titlebar { fill: #1e293b; }
-      .sidebar-bg { fill: #1e293b; }
-      .main-text { fill: #e2e8f0; }
-      .secondary-text { fill: #94a3b8; }
-      .muted-text { fill: #64748b; }
-      .accent-text { fill: #60a5fa; }
-      .border { stroke: #334155; }
-      .chip { fill: #334155; }
-      .chip-active { fill: #1e3a5f; }
-      .row { fill: #1e293b; }
-      .bar { fill: #334155; }
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img" aria-label="JukeBox app screen">
+<style>
+  /* Tokens: botui/ui/suite/identity/tokens.css (DESIGN-SYSTEM.md) */
+  :root {
+    --id-frame: #f0f0f0;
+    --id-paper: #fafafa;
+    --id-surface-solid: #ffffff;
+    --id-fill: #f2f2f2;
+    --id-line: #e8e8e8;
+    --id-ink: #171717;
+    --id-text: #4d4d4d;
+    --id-muted: #737373;
+    --id-gray-100: #f2f2f2;
+    --id-gray-200: #e8e8e8;
+    --id-gray-300: #cecece;
+    --id-gray-400: #818181;
+    --id-gray-500: #696969;
+    --id-accent: #FFA65B;
+    --id-accent-text: #A15304;
+    --id-accent-soft: color-mix(in srgb, #FFA65B 11%, transparent);
+    --id-on-accent: #171717;
+    --id-danger: #dc2626;
+    --id-success: #22c55e;
+    --id-warn: #d97706;
+    --id-radius-panel: 6px;
+    --id-radius-control: 6px;
+    --id-radius-sm: 4px;
+    --id-gutter: 12px;
+    --id-font: "Geist", system-ui, "Segoe UI", sans-serif;
+    --id-font-mono: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --id-text-xs: 10px;
+    --id-text-sm: 12px;
+    --id-text-base: 14px;
+    --id-text-lg: 16px;
+    --sheet-accent: #f59e0b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+    --id-accent-soft: color-mix(in srgb, #FFA65B 16%, transparent);
+    --id-accent-text: #FFA65B;
+    --id-danger: #f87171;
+    --id-danger-icon: #f87171;
+    --id-danger-line: rgb(220 38 38 / .4);
+    --id-danger-soft: rgb(220 38 38 / .12);
+    --id-danger-text: #fca5a5;
+    --id-fill: #1b1b1b;
+    --id-frame: #000000;
+    --id-gray-100: #1b1b1b;
+    --id-gray-200: #262626;
+    --id-gray-300: #454545;
+    --id-gray-400: #797979;
+    --id-gray-500: #949494;
+    --id-hl-addition-bg: rgb(5 150 105 / .15);
+    --id-hl-attr: #2dd4bf;
+    --id-hl-deletion: #f87171;
+    --id-hl-deletion-bg: rgb(239 68 68 / .15);
+    --id-hl-function: #60a5fa;
+    --id-hl-number: #fbbf24;
+    --id-hl-string: #34d399;
+    --id-hl-tag: #f87171;
+    --id-ink: #ededed;
+    --id-line: #262626;
+    --id-muted: #8a8a8a;
+    --id-overlay: rgb(0 0 0 / .5);
+    --id-overlay-heavy: rgb(0 0 0 / .8);
+    --id-paper: #0a0a0a;
+    --id-pattern: radial-gradient(rgb(255 255 255 / .1) 1px, transparent 1.3px);
+    --id-scrollbar-thumb: var(--id-gray-400);
+    --id-shadow-btn: 0 1px 2px rgb(0 0 0 / .4);
+    --id-shadow-card-hover: 0 1px 3px rgb(0 0 0 / .5);
+    --id-shadow-float: 0 2px 2px rgb(0 0 0 / .4), 0 12px 24px -6px rgb(0 0 0 / .6);
+    --id-success: #4ade80;
+    --id-success-line: rgb(34 197 94 / .35);
+    --id-success-soft: rgb(34 197 94 / .12);
+    --id-success-text: #4ade80;
+    --id-surface-solid: #111111;
+    --id-text: #a1a1a1;
+    --id-warn: #fbbf24;
+    --id-warn-bg: #30240f;
+    --id-warn-soft: rgb(234 179 8 / .15);
+    --id-warn-text: #fbbf24;
     }
-  </style>
-  <text x="450" y="25" text-anchor="middle" font-size="16" font-weight="600" class="main-text">JukeBox</text>
-  <rect x="30" y="40" width="840" height="530" rx="8" class="bg"/>
-  <rect x="30" y="40" width="840" height="530" rx="8" class="border"/>
-  <path d="M30 52 a12 12 0 0 1 12 -12 h816 a12 12 0 0 1 12 12 v32 h-840 z" class="titlebar"/>
-  <text x="46" y="61" font-size="13.5" font-weight="600" class="main-text">JukeBox</text>
-  <text x="816" y="67" text-anchor="middle" font-size="13" class="muted-text">–</text>
-  <text x="840" y="67" text-anchor="middle" font-size="13" class="muted-text">✕</text>
-  <line x1="30" y1="84" x2="870" y2="84" class="border"/>
-
-  <line x1="30" y1="128" x2="870" y2="128" class="border"/>
-  <rect x="46" y="145" width="66" height="26" rx="6" class="chip"/>
-  <text x="79" y="162" text-anchor="middle" font-size="11.5" class="secondary-text">Ambient</text>
-  <rect x="120" y="145" width="106" height="26" rx="6" class="chip"/>
-  <text x="173" y="162" text-anchor="middle" font-size="11.5" class="secondary-text">Lo-fi Hip Hop</text>
-  <rect x="234" y="145" width="46" height="26" rx="6" class="chip"/>
-  <text x="257" y="162" text-anchor="middle" font-size="11.5" class="secondary-text">Jazz</text>
-  <rect x="288" y="145" width="79" height="26" rx="6" class="chip"/>
-  <text x="328" y="162" text-anchor="middle" font-size="11.5" class="secondary-text">Classical</text>
-  <rect x="376" y="145" width="86" height="26" rx="6" class="chip"/>
-  <text x="419" y="162" text-anchor="middle" font-size="11.5" class="secondary-text">Electronic</text>
-  <rect x="470" y="145" width="79" height="26" rx="6" class="chip"/>
-  <text x="509" y="162" text-anchor="middle" font-size="11.5" class="secondary-text">Synthwave</text>
-  <rect x="557" y="145" width="119" height="26" rx="6" class="chip"/>
-  <text x="617" y="162" text-anchor="middle" font-size="11.5" class="secondary-text">Brazilian Bossa</text>
-  <rect x="46" y="184" width="808" height="44" rx="7" class="row"/>
-  <rect x="58" y="196" width="20" height="20" rx="5" class="bar"/>
-  <rect x="88" y="199" width="339" height="9" rx="4.5" class="bar"/>
-  <rect x="88" y="214" width="210" height="6" rx="3" class="bar"/>
-  <rect x="46" y="236" width="808" height="44" rx="7" class="row"/>
-  <rect x="58" y="248" width="20" height="20" rx="5" class="bar"/>
-  <rect x="88" y="251" width="339" height="9" rx="4.5" class="bar"/>
-  <rect x="88" y="266" width="210" height="6" rx="3" class="bar"/>
-  <rect x="46" y="288" width="808" height="44" rx="7" class="row"/>
-  <rect x="58" y="300" width="20" height="20" rx="5" class="bar"/>
-  <rect x="88" y="303" width="339" height="9" rx="4.5" class="bar"/>
-  <rect x="88" y="318" width="210" height="6" rx="3" class="bar"/>
-  <rect x="46" y="340" width="808" height="44" rx="7" class="row"/>
-  <rect x="58" y="352" width="20" height="20" rx="5" class="bar"/>
-  <rect x="88" y="355" width="339" height="9" rx="4.5" class="bar"/>
-  <rect x="88" y="370" width="210" height="6" rx="3" class="bar"/>
-  <rect x="46" y="392" width="808" height="44" rx="7" class="row"/>
-  <rect x="58" y="404" width="20" height="20" rx="5" class="bar"/>
-  <rect x="88" y="407" width="339" height="9" rx="4.5" class="bar"/>
-  <rect x="88" y="422" width="210" height="6" rx="3" class="bar"/>
-  <rect x="46" y="444" width="808" height="44" rx="7" class="row"/>
-  <rect x="58" y="456" width="20" height="20" rx="5" class="bar"/>
-  <rect x="88" y="459" width="339" height="9" rx="4.5" class="bar"/>
-  <rect x="88" y="474" width="210" height="6" rx="3" class="bar"/>
-  <rect x="46" y="496" width="808" height="44" rx="7" class="row"/>
-  <rect x="58" y="508" width="20" height="20" rx="5" class="bar"/>
-  <rect x="88" y="511" width="339" height="9" rx="4.5" class="bar"/>
-  <rect x="88" y="526" width="210" height="6" rx="3" class="bar"/>
-  <!-- regen: scripts/docs_app_screens.py -->
+  }
+  .bg { fill: var(--id-surface-solid); }
+  .frame { fill: var(--id-paper); }
+  .chrome { fill: var(--id-fill); }
+  .line { stroke: var(--id-line); stroke-width: 1; fill: none; }
+  .soft-line { stroke: var(--id-line); stroke-width: 1; fill: none; stroke-dasharray: 3 3; }
+  .skeleton { fill: var(--id-gray-200); }
+  .skeleton-soft { fill: var(--id-gray-100); }
+  .accent { fill: var(--sheet-accent); }
+  .accent-soft { fill: var(--sheet-accent); fill-opacity: .12; }
+  .accent-line { stroke: var(--sheet-accent); stroke-width: 1.4; fill: none; }
+  .ink { fill: var(--id-ink); }
+  .text { fill: var(--id-text); }
+  .muted { fill: var(--id-muted); }
+  .pill { fill: var(--id-fill); }
+  .on-accent { fill: var(--id-surface-solid); }
+  .text-main { font-family: var(--id-font); font-size: var(--id-text-base); fill: var(--id-ink); }
+  .text-sm { font-family: var(--id-font); font-size: var(--id-text-sm); fill: var(--id-text); }
+  .text-xs { font-family: var(--id-font); font-size: var(--id-text-xs); fill: var(--id-muted); }
+  .text-title { font-family: var(--id-font); font-size: var(--id-text-lg); font-weight: 600; fill: var(--id-ink); }
+  .text-mono { font-family: var(--id-font-mono); font-size: var(--id-text-xs); fill: var(--id-muted); }
+  .arrow-head { fill: var(--id-gray-400); }
+</style>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="6" class="bg"/>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="6" class="line"/>
+  <rect x="0.5" y="0.5" width="959" height="42" rx="6" class="chrome"/>
+  <path d="M0.5 42 H959.5" class="line"/>
+  <text x="20" y="27" class="text-title" text-anchor="start" font-size="16">JukeBox</text>
+  <rect x="727" y="13" width="101" height="18" rx="9" class="pill"/>
+  <text x="731" y="26" class="text-xs" text-anchor="start">AI &amp; Assistants</text>
+  <circle cx="932" cy="21" r="4" class="skeleton"/>
+  <circle cx="918" cy="21" r="4" class="skeleton"/>
+  <circle cx="904" cy="21" r="4" class="skeleton"/>
+  <rect x="14" y="100" width="932" height="44" rx="6" class="frame"/>
+  <rect x="14" y="100" width="932" height="44" rx="6" class="line"/>
+  <rect x="28" y="112" width="316.88" height="8" rx="4" class="skeleton"/>
+  <rect x="28" y="126" width="205.04" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="114" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="14" y="152" width="932" height="44" rx="6" class="frame"/>
+  <rect x="14" y="152" width="932" height="44" rx="6" class="line"/>
+  <rect x="28" y="164" width="316.88" height="8" rx="4" class="skeleton"/>
+  <rect x="28" y="178" width="205.04" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="166" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="14" y="204" width="932" height="44" rx="6" class="frame"/>
+  <rect x="14" y="204" width="932" height="44" rx="6" class="line"/>
+  <rect x="28" y="216" width="316.88" height="8" rx="4" class="skeleton"/>
+  <rect x="28" y="230" width="205.04" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="218" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="14" y="256" width="932" height="44" rx="6" class="frame"/>
+  <rect x="14" y="256" width="932" height="44" rx="6" class="line"/>
+  <rect x="28" y="268" width="316.88" height="8" rx="4" class="skeleton"/>
+  <rect x="28" y="282" width="205.04" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="270" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="14" y="308" width="932" height="44" rx="6" class="frame"/>
+  <rect x="14" y="308" width="932" height="44" rx="6" class="line"/>
+  <rect x="28" y="320" width="316.88" height="8" rx="4" class="skeleton"/>
+  <rect x="28" y="334" width="205.04" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="322" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="14" y="360" width="932" height="44" rx="6" class="frame"/>
+  <rect x="14" y="360" width="932" height="44" rx="6" class="line"/>
+  <rect x="28" y="372" width="316.88" height="8" rx="4" class="skeleton"/>
+  <rect x="28" y="386" width="205.04" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="374" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="14" y="412" width="932" height="44" rx="6" class="frame"/>
+  <rect x="14" y="412" width="932" height="44" rx="6" class="line"/>
+  <rect x="28" y="424" width="316.88" height="8" rx="4" class="skeleton"/>
+  <rect x="28" y="438" width="205.04" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="426" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="14" y="464" width="932" height="44" rx="6" class="frame"/>
+  <rect x="14" y="464" width="932" height="44" rx="6" class="line"/>
+  <rect x="28" y="476" width="316.88" height="8" rx="4" class="skeleton"/>
+  <rect x="28" y="490" width="205.04" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="478" width="62" height="16" rx="8" class="accent-soft"/>
 </svg>

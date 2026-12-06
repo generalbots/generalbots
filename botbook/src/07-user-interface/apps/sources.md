@@ -2,7 +2,11 @@
 
 <img src="../../assets/suite/sources-flow.svg" alt="Source ingestion flow" style="max-width: 100%; height: auto;">
 
-<img src="../../assets/suite/sources-screen.svg" alt="Sources configuration screen" style="max-width: 100%; height: auto;">
+<img src="../../assets/suite/sources-screen.svg" alt="Sources panel inside Research" style="max-width: 100%; height: auto;">
+
+> **No launcher surface.** Sources is part of Research: the panel lives in
+> `suite/research/research.html` (`#sources-panel`), and that panel is what the
+> artwork is generated from.
 
 > **Repositories, Apps, Prompts, Templates & MCP Servers**
 

@@ -1,157 +1,175 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600">
-  <defs>
-    <style>
-      @media (prefers-color-scheme: dark) {
-        .bg { fill: #1a1a2e; }
-        .panel-bg { fill: #16213e; }
-        .card-bg { fill: #0f3460; }
-        .main-text { fill: #e0e0e0; }
-        .secondary-text { fill: #b0b0b0; }
-        .muted-text { fill: #808080; }
-        .white-text { fill: #ffffff; }
-        .accent-text { fill: #3b82f6; }
-        .border { stroke: #2a2a4a; stroke-width: 1; fill: none; }
-        .card-border { stroke: #2a2a4a; stroke-width: 1; fill: #0f3460; }
-        .tab-active { fill: #3b82f6; }
-        .tab-inactive { fill: #2a2a4a; }
-        .stat-card { fill: #0f3460; }
-        .badge-business { fill: #22c55e; }
-        .badge-service { fill: #8b5cf6; }
-        .badge-lifestyle { fill: #f97316; }
-        .badge-custom { fill: #06b6d4; }
-        .btn-use { fill: #3b82f6; }
-      }
-      @media (prefers-color-scheme: light) {
-        .bg { fill: #f5f5f5; }
-        .panel-bg { fill: #ffffff; }
-        .card-bg { fill: #f8fafc; }
-        .main-text { fill: #1e293b; }
-        .secondary-text { fill: #475569; }
-        .muted-text { fill: #94a3b8; }
-        .white-text { fill: #ffffff; }
-        .accent-text { fill: #2563eb; }
-        .border { stroke: #e2e8f0; stroke-width: 1; fill: none; }
-        .card-border { stroke: #e2e8f0; stroke-width: 1; fill: #f8fafc; }
-        .tab-active { fill: #2563eb; }
-        .tab-inactive { fill: #e2e8f0; }
-        .stat-card { fill: #f8fafc; }
-        .badge-business { fill: #16a34a; }
-        .badge-service { fill: #7c3aed; }
-        .badge-lifestyle { fill: #ea580c; }
-        .badge-custom { fill: #0891b2; }
-        .btn-use { fill: #2563eb; }
-      }
-    </style>
-  </defs>
-
-  <!-- Background -->
-  <rect class="bg" width="900" height="600" rx="0"/>
-
-  <!-- Title -->
-  <text x="450" y="40" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" class="main-text">Bot Templates</text>
-
-  <!-- Main Panel -->
-  <rect class="panel-bg" x="20" y="60" width="860" height="520" rx="8" stroke-width="1"/>
-  <rect class="border" x="20" y="60" width="860" height="520" rx="8"/>
-
-  <!-- Stats Row -->
-  <rect class="stat-card" x="40" y="80" width="195" height="60" rx="6"/>
-  <rect class="border" x="40" y="80" width="195" height="60" rx="6"/>
-  <text x="60" y="103" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">Total</text>
-  <text x="60" y="127" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" class="accent-text">24</text>
-
-  <rect class="stat-card" x="250" y="80" width="195" height="60" rx="6"/>
-  <rect class="border" x="250" y="80" width="195" height="60" rx="6"/>
-  <text x="270" y="103" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">Business</text>
-  <text x="270" y="127" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" class="badge-business">10</text>
-
-  <rect class="stat-card" x="460" y="80" width="195" height="60" rx="6"/>
-  <rect class="border" x="460" y="80" width="195" height="60" rx="6"/>
-  <text x="480" y="103" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">Service</text>
-  <text x="480" y="127" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" class="badge-service">8</text>
-
-  <rect class="stat-card" x="670" y="80" width="195" height="60" rx="6"/>
-  <rect class="border" x="670" y="80" width="195" height="60" rx="6"/>
-  <text x="690" y="103" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">Lifestyle</text>
-  <text x="690" y="127" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="700" class="badge-lifestyle">6</text>
-
-  <!-- Tab Bar -->
-  <rect class="tab-active" x="40" y="155" width="70" height="28" rx="6"/>
-  <text x="75" y="174" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" class="white-text">All</text>
-  <rect class="tab-inactive" x="120" y="155" width="90" height="28" rx="6"/>
-  <text x="165" y="174" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="secondary-text">Business</text>
-  <rect class="tab-inactive" x="220" y="155" width="80" height="28" rx="6"/>
-  <text x="260" y="174" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="secondary-text">Service</text>
-  <rect class="tab-inactive" x="310" y="155" width="90" height="28" rx="6"/>
-  <text x="355" y="174" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="secondary-text">Lifestyle</text>
-  <rect class="tab-inactive" x="410" y="155" width="80" height="28" rx="6"/>
-  <text x="450" y="174" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="secondary-text">Custom</text>
-
-  <!-- Template Grid - Row 1 -->
-  <!-- Card 1 -->
-  <rect class="card-border" x="40" y="200" width="260" height="155" rx="6"/>
-  <rect class="card-bg" x="41" y="201" width="258" height="153" rx="5"/>
-  <rect class="badge-business" x="55" y="215" width="60" height="18" rx="9"/>
-  <text x="85" y="228" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" class="white-text">Business</text>
-  <text x="55" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" class="main-text">Sales Assistant</text>
-  <text x="55" y="278" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">CRM integration with pipeline management</text>
-  <text x="55" y="298" font-family="system-ui, -apple-system, sans-serif" font-size="10" class="muted-text">KB docs: 5 | Tools: 8</text>
-  <rect class="btn-use" x="55" y="318" width="230" height="26" rx="5"/>
-  <text x="170" y="336" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" class="white-text">Use Template</text>
-
-  <!-- Card 2 -->
-  <rect class="card-border" x="320" y="200" width="260" height="155" rx="6"/>
-  <rect class="card-bg" x="321" y="201" width="258" height="153" rx="5"/>
-  <rect class="badge-service" x="335" y="215" width="55" height="18" rx="9"/>
-  <text x="362" y="228" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" class="white-text">Service</text>
-  <text x="335" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" class="main-text">Support Bot</text>
-  <text x="335" y="278" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">Help desk with ticketing integration</text>
-  <text x="335" y="298" font-family="system-ui, -apple-system, sans-serif" font-size="10" class="muted-text">KB docs: 12 | Tools: 6</text>
-  <rect class="btn-use" x="335" y="318" width="230" height="26" rx="5"/>
-  <text x="450" y="336" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" class="white-text">Use Template</text>
-
-  <!-- Card 3 -->
-  <rect class="card-border" x="600" y="200" width="260" height="155" rx="6"/>
-  <rect class="card-bg" x="601" y="201" width="258" height="153" rx="5"/>
-  <rect class="badge-lifestyle" x="615" y="215" width="65" height="18" rx="9"/>
-  <text x="647" y="228" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" class="white-text">Lifestyle</text>
-  <text x="615" y="258" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" class="main-text">Fitness Coach</text>
-  <text x="615" y="278" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">Workout plans and nutrition tracking</text>
-  <text x="615" y="298" font-family="system-ui, -apple-system, sans-serif" font-size="10" class="muted-text">KB docs: 3 | Tools: 4</text>
-  <rect class="btn-use" x="615" y="318" width="230" height="26" rx="5"/>
-  <text x="730" y="336" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" class="white-text">Use Template</text>
-
-  <!-- Template Grid - Row 2 -->
-  <!-- Card 4 -->
-  <rect class="card-border" x="40" y="370" width="260" height="155" rx="6"/>
-  <rect class="card-bg" x="41" y="371" width="258" height="153" rx="5"/>
-  <rect class="badge-business" x="55" y="385" width="60" height="18" rx="9"/>
-  <text x="85" y="398" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" class="white-text">Business</text>
-  <text x="55" y="428" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" class="main-text">Invoice Manager</text>
-  <text x="55" y="448" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">Automated billing and payment tracking</text>
-  <text x="55" y="468" font-family="system-ui, -apple-system, sans-serif" font-size="10" class="muted-text">KB docs: 2 | Tools: 10</text>
-  <rect class="btn-use" x="55" y="488" width="230" height="26" rx="5"/>
-  <text x="170" y="506" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" class="white-text">Use Template</text>
-
-  <!-- Card 5 -->
-  <rect class="card-border" x="320" y="370" width="260" height="155" rx="6"/>
-  <rect class="card-bg" x="321" y="371" width="258" height="153" rx="5"/>
-  <rect class="badge-service" x="335" y="385" width="55" height="18" rx="9"/>
-  <text x="362" y="398" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" class="white-text">Service</text>
-  <text x="335" y="428" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" class="main-text">HR Assistant</text>
-  <text x="335" y="448" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">Employee onboarding and policies</text>
-  <text x="335" y="468" font-family="system-ui, -apple-system, sans-serif" font-size="10" class="muted-text">KB docs: 8 | Tools: 5</text>
-  <rect class="btn-use" x="335" y="488" width="230" height="26" rx="5"/>
-  <text x="450" y="506" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" class="white-text">Use Template</text>
-
-  <!-- Card 6 -->
-  <rect class="card-border" x="600" y="370" width="260" height="155" rx="6"/>
-  <rect class="card-bg" x="601" y="371" width="258" height="153" rx="5"/>
-  <rect class="badge-lifestyle" x="615" y="385" width="65" height="18" rx="9"/>
-  <text x="647" y="398" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="9" font-weight="600" class="white-text">Lifestyle</text>
-  <text x="615" y="428" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" class="main-text">Travel Planner</text>
-  <text x="615" y="448" font-family="system-ui, -apple-system, sans-serif" font-size="11" class="muted-text">Itinerary builder with booking APIs</text>
-  <text x="615" y="468" font-family="system-ui, -apple-system, sans-serif" font-size="10" class="muted-text">KB docs: 4 | Tools: 7</text>
-  <rect class="btn-use" x="615" y="488" width="230" height="26" rx="5"/>
-  <text x="730" y="506" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" class="white-text">Use Template</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img" aria-label="Bot Templates app screen">
+<style>
+  /* Tokens: botui/ui/suite/identity/tokens.css (DESIGN-SYSTEM.md) */
+  :root {
+    --id-frame: #f0f0f0;
+    --id-paper: #fafafa;
+    --id-surface-solid: #ffffff;
+    --id-fill: #f2f2f2;
+    --id-line: #e8e8e8;
+    --id-ink: #171717;
+    --id-text: #4d4d4d;
+    --id-muted: #737373;
+    --id-gray-100: #f2f2f2;
+    --id-gray-200: #e8e8e8;
+    --id-gray-300: #cecece;
+    --id-gray-400: #818181;
+    --id-gray-500: #696969;
+    --id-accent: #FFA65B;
+    --id-accent-text: #A15304;
+    --id-accent-soft: color-mix(in srgb, #FFA65B 11%, transparent);
+    --id-on-accent: #171717;
+    --id-danger: #dc2626;
+    --id-success: #22c55e;
+    --id-warn: #d97706;
+    --id-radius-panel: 6px;
+    --id-radius-control: 6px;
+    --id-radius-sm: 4px;
+    --id-gutter: 12px;
+    --id-font: "Geist", system-ui, "Segoe UI", sans-serif;
+    --id-font-mono: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --id-text-xs: 10px;
+    --id-text-sm: 12px;
+    --id-text-base: 14px;
+    --id-text-lg: 16px;
+    --sheet-accent: ;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+    --id-accent-soft: color-mix(in srgb, #FFA65B 16%, transparent);
+    --id-accent-text: #FFA65B;
+    --id-danger: #f87171;
+    --id-danger-icon: #f87171;
+    --id-danger-line: rgb(220 38 38 / .4);
+    --id-danger-soft: rgb(220 38 38 / .12);
+    --id-danger-text: #fca5a5;
+    --id-fill: #1b1b1b;
+    --id-frame: #000000;
+    --id-gray-100: #1b1b1b;
+    --id-gray-200: #262626;
+    --id-gray-300: #454545;
+    --id-gray-400: #797979;
+    --id-gray-500: #949494;
+    --id-hl-addition-bg: rgb(5 150 105 / .15);
+    --id-hl-attr: #2dd4bf;
+    --id-hl-deletion: #f87171;
+    --id-hl-deletion-bg: rgb(239 68 68 / .15);
+    --id-hl-function: #60a5fa;
+    --id-hl-number: #fbbf24;
+    --id-hl-string: #34d399;
+    --id-hl-tag: #f87171;
+    --id-ink: #ededed;
+    --id-line: #262626;
+    --id-muted: #8a8a8a;
+    --id-overlay: rgb(0 0 0 / .5);
+    --id-overlay-heavy: rgb(0 0 0 / .8);
+    --id-paper: #0a0a0a;
+    --id-pattern: radial-gradient(rgb(255 255 255 / .1) 1px, transparent 1.3px);
+    --id-scrollbar-thumb: var(--id-gray-400);
+    --id-shadow-btn: 0 1px 2px rgb(0 0 0 / .4);
+    --id-shadow-card-hover: 0 1px 3px rgb(0 0 0 / .5);
+    --id-shadow-float: 0 2px 2px rgb(0 0 0 / .4), 0 12px 24px -6px rgb(0 0 0 / .6);
+    --id-success: #4ade80;
+    --id-success-line: rgb(34 197 94 / .35);
+    --id-success-soft: rgb(34 197 94 / .12);
+    --id-success-text: #4ade80;
+    --id-surface-solid: #111111;
+    --id-text: #a1a1a1;
+    --id-warn: #fbbf24;
+    --id-warn-bg: #30240f;
+    --id-warn-soft: rgb(234 179 8 / .15);
+    --id-warn-text: #fbbf24;
+    }
+  }
+  .bg { fill: var(--id-surface-solid); }
+  .frame { fill: var(--id-paper); }
+  .chrome { fill: var(--id-fill); }
+  .line { stroke: var(--id-line); stroke-width: 1; fill: none; }
+  .soft-line { stroke: var(--id-line); stroke-width: 1; fill: none; stroke-dasharray: 3 3; }
+  .skeleton { fill: var(--id-gray-200); }
+  .skeleton-soft { fill: var(--id-gray-100); }
+  .accent { fill: var(--sheet-accent); }
+  .accent-soft { fill: var(--sheet-accent); fill-opacity: .12; }
+  .accent-line { stroke: var(--sheet-accent); stroke-width: 1.4; fill: none; }
+  .ink { fill: var(--id-ink); }
+  .text { fill: var(--id-text); }
+  .muted { fill: var(--id-muted); }
+  .pill { fill: var(--id-fill); }
+  .on-accent { fill: var(--id-surface-solid); }
+  .text-main { font-family: var(--id-font); font-size: var(--id-text-base); fill: var(--id-ink); }
+  .text-sm { font-family: var(--id-font); font-size: var(--id-text-sm); fill: var(--id-text); }
+  .text-xs { font-family: var(--id-font); font-size: var(--id-text-xs); fill: var(--id-muted); }
+  .text-title { font-family: var(--id-font); font-size: var(--id-text-lg); font-weight: 600; fill: var(--id-ink); }
+  .text-mono { font-family: var(--id-font-mono); font-size: var(--id-text-xs); fill: var(--id-muted); }
+  .arrow-head { fill: var(--id-gray-400); }
+</style>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="6" class="bg"/>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="6" class="line"/>
+  <rect x="0.5" y="0.5" width="959" height="42" rx="6" class="chrome"/>
+  <path d="M0.5 42 H959.5" class="line"/>
+  <text x="20" y="27" class="text-title" text-anchor="start" font-size="16">Bot Templates</text>
+  <rect x="820" y="13" width="8" height="18" rx="9" class="pill"/>
+  <text x="824" y="26" class="text-xs" text-anchor="start"></text>
+  <circle cx="932" cy="21" r="4" class="skeleton"/>
+  <circle cx="918" cy="21" r="4" class="skeleton"/>
+  <circle cx="904" cy="21" r="4" class="skeleton"/>
+  <rect x="0.5" y="42.5" width="184" height="557" rx="0" class="frame" stroke="none"/>
+  <path d="M184.5 42 V600" class="line"/>
+  <rect x="8" y="58" width="168" height="28" rx="6" class="accent-soft"/>
+  <rect x="8" y="58" width="3" height="28" rx="1.5" class="accent"/>
+  <text x="20" y="77" class="accent" text-anchor="start" font-size="12">All</text>
+  <text x="20" y="109" class="text" text-anchor="start" font-size="12">Email</text>
+  <text x="20" y="141" class="text" text-anchor="start" font-size="12">WhatsApp</text>
+  <text x="20" y="173" class="text" text-anchor="start" font-size="12">Social</text>
+  <text x="20" y="205" class="text" text-anchor="start" font-size="12">Bot</text>
+  <text x="20" y="237" class="text" text-anchor="start" font-size="12">Notification</text>
+  <rect x="198" y="56" width="240" height="30" rx="6" class="bg" stroke-width="1" style="stroke:var(--id-line)"/>
+  <text x="210" y="76" class="muted" text-anchor="start" font-size="12">Search templates...</text>
+  <rect x="839.36" y="56" width="106.64" height="30" rx="6" class="accent"/>
+  <text x="892.68" y="76" class="on-accent" text-anchor="middle" font-size="12">New Template</text>
+  <rect x="765.04" y="56" width="66.32" height="30" rx="6" class="bg" stroke-width="1" style="stroke:var(--id-line)"/>
+  <text x="798.2" y="76" class="text" text-anchor="middle" font-size="12">Import</text>
+  <text x="198" y="104" class="text-sm" text-anchor="start" font-size="12">Message Templates</text>
+  <text x="408" y="104" class="text-sm" text-anchor="start" font-size="12">Create Template</text>
+  <text x="618" y="104" class="text-sm" text-anchor="start" font-size="12">Template Preview</text>
+  <rect x="198" y="114" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="114" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="126" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="140" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="128" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="166" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="166" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="178" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="192" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="180" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="218" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="218" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="230" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="244" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="232" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="270" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="270" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="282" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="296" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="284" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="322" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="322" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="334" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="348" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="336" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="374" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="374" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="386" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="400" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="388" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="426" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="426" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="438" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="452" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="440" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="478" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="478" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="490" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="504" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="492" width="62" height="16" rx="8" class="accent-soft"/>
 </svg>

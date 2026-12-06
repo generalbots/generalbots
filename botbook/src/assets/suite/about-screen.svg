@@ -1,180 +1,166 @@
-<svg width="900" height="600" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3b82f6"/>
-      <stop offset="100%" stop-color="#60a5fa"/>
-    </linearGradient>
-    <linearGradient id="greenGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#22c55e"/>
-      <stop offset="100%" stop-color="#4ade80"/>
-    </linearGradient>
-  </defs>
-
-  <style>
-    .bg { fill: #ffffff; }
-    .panel-bg { fill: #f8fafc; }
-    .main-text { fill: #1e293b; font-family: system-ui, -apple-system, sans-serif; }
-    .secondary-text { fill: #64748b; font-family: system-ui, -apple-system, sans-serif; }
-    .muted-text { fill: #94a3b8; font-family: system-ui, -apple-system, sans-serif; }
-    .white-text { fill: #ffffff; font-family: system-ui, -apple-system, sans-serif; }
-    .accent-text { fill: #3b82f6; font-family: system-ui, -apple-system, sans-serif; }
-    .green-text { fill: #22c55e; font-family: system-ui, -apple-system, sans-serif; }
-    .border { stroke: #e2e8f0; stroke-width: 1; fill: none; }
-    .icon-btn { fill: #f1f5f9; }
-    .card-bg { fill: #f8fafc; }
-    .feature-on { fill: #dcfce7; }
-    .feature-off { fill: #f1f5f9; }
-
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: #0f172a; }
-      .panel-bg { fill: #1e293b; }
-      .main-text { fill: #e2e8f0; }
-      .secondary-text { fill: #94a3b8; }
-      .muted-text { fill: #64748b; }
-      .accent-text { fill: #60a5fa; }
-      .green-text { fill: #4ade80; }
-      .border { stroke: #334155; }
-      .icon-btn { fill: #334155; }
-      .card-bg { fill: #1e293b; }
-      .feature-on { fill: #14532d; }
-      .feature-off { fill: #334155; }
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img" aria-label="About app screen">
+<style>
+  /* Tokens: botui/ui/suite/identity/tokens.css (DESIGN-SYSTEM.md) */
+  :root {
+    --id-frame: #f0f0f0;
+    --id-paper: #fafafa;
+    --id-surface-solid: #ffffff;
+    --id-fill: #f2f2f2;
+    --id-line: #e8e8e8;
+    --id-ink: #171717;
+    --id-text: #4d4d4d;
+    --id-muted: #737373;
+    --id-gray-100: #f2f2f2;
+    --id-gray-200: #e8e8e8;
+    --id-gray-300: #cecece;
+    --id-gray-400: #818181;
+    --id-gray-500: #696969;
+    --id-accent: #FFA65B;
+    --id-accent-text: #A15304;
+    --id-accent-soft: color-mix(in srgb, #FFA65B 11%, transparent);
+    --id-on-accent: #171717;
+    --id-danger: #dc2626;
+    --id-success: #22c55e;
+    --id-warn: #d97706;
+    --id-radius-panel: 6px;
+    --id-radius-control: 6px;
+    --id-radius-sm: 4px;
+    --id-gutter: 12px;
+    --id-font: "Geist", system-ui, "Segoe UI", sans-serif;
+    --id-font-mono: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --id-text-xs: 10px;
+    --id-text-sm: 12px;
+    --id-text-base: 14px;
+    --id-text-lg: 16px;
+    --sheet-accent: #64748b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+    --id-accent-soft: color-mix(in srgb, #FFA65B 16%, transparent);
+    --id-accent-text: #FFA65B;
+    --id-danger: #f87171;
+    --id-danger-icon: #f87171;
+    --id-danger-line: rgb(220 38 38 / .4);
+    --id-danger-soft: rgb(220 38 38 / .12);
+    --id-danger-text: #fca5a5;
+    --id-fill: #1b1b1b;
+    --id-frame: #000000;
+    --id-gray-100: #1b1b1b;
+    --id-gray-200: #262626;
+    --id-gray-300: #454545;
+    --id-gray-400: #797979;
+    --id-gray-500: #949494;
+    --id-hl-addition-bg: rgb(5 150 105 / .15);
+    --id-hl-attr: #2dd4bf;
+    --id-hl-deletion: #f87171;
+    --id-hl-deletion-bg: rgb(239 68 68 / .15);
+    --id-hl-function: #60a5fa;
+    --id-hl-number: #fbbf24;
+    --id-hl-string: #34d399;
+    --id-hl-tag: #f87171;
+    --id-ink: #ededed;
+    --id-line: #262626;
+    --id-muted: #8a8a8a;
+    --id-overlay: rgb(0 0 0 / .5);
+    --id-overlay-heavy: rgb(0 0 0 / .8);
+    --id-paper: #0a0a0a;
+    --id-pattern: radial-gradient(rgb(255 255 255 / .1) 1px, transparent 1.3px);
+    --id-scrollbar-thumb: var(--id-gray-400);
+    --id-shadow-btn: 0 1px 2px rgb(0 0 0 / .4);
+    --id-shadow-card-hover: 0 1px 3px rgb(0 0 0 / .5);
+    --id-shadow-float: 0 2px 2px rgb(0 0 0 / .4), 0 12px 24px -6px rgb(0 0 0 / .6);
+    --id-success: #4ade80;
+    --id-success-line: rgb(34 197 94 / .35);
+    --id-success-soft: rgb(34 197 94 / .12);
+    --id-success-text: #4ade80;
+    --id-surface-solid: #111111;
+    --id-text: #a1a1a1;
+    --id-warn: #fbbf24;
+    --id-warn-bg: #30240f;
+    --id-warn-soft: rgb(234 179 8 / .15);
+    --id-warn-text: #fbbf24;
     }
-  </style>
-
-  <text x="450" y="25" text-anchor="middle" font-size="16" font-weight="600" class="main-text">About</text>
-
-  <rect x="30" y="40" width="840" height="530" rx="8" class="bg"/>
-  <rect x="30" y="40" width="840" height="530" rx="8" class="border"/>
-
-  <!-- Centered Content -->
-  <g transform="translate(450, 90)">
-    <!-- Logo -->
-    <rect x="-30" y="0" width="60" height="60" rx="14" fill="url(#accentGrad)"/>
-    <text x="0" y="40" text-anchor="middle" font-size="28" class="white-text">G</text>
-
-    <!-- Title -->
-    <text x="0" y="90" text-anchor="middle" font-size="24" font-weight="700" class="main-text">General Bots</text>
-
-    <!-- Version Badge -->
-    <rect x="-35" y="100" width="70" height="24" rx="12" fill="url(#accentGrad)"/>
-    <text x="0" y="117" text-anchor="middle" font-size="12" font-weight="600" class="white-text">v7.1.2</text>
-
-    <!-- Description -->
-    <text x="0" y="150" text-anchor="middle" font-size="13" class="secondary-text">AI-powered business automation platform</text>
-    <text x="0" y="170" text-anchor="middle" font-size="13" class="secondary-text">Build, deploy, and manage intelligent bots</text>
-  </g>
-
-  <!-- Feature Badges Grid -->
-  <g transform="translate(120, 260)">
-    <text x="330" y="0" text-anchor="middle" font-size="14" font-weight="600" class="main-text">Enabled Features</text>
-
-    <!-- Row 1 -->
-    <g transform="translate(0, 20)">
-      <g transform="translate(0, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Chat</text>
-      </g>
-      <g transform="translate(170, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Email</text>
-      </g>
-      <g transform="translate(340, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Knowledge Base</text>
-      </g>
-      <g transform="translate(510, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Webhooks</text>
-      </g>
-    </g>
-
-    <!-- Row 2 -->
-    <g transform="translate(0, 65)">
-      <g transform="translate(0, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Voice</text>
-      </g>
-      <g transform="translate(170, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Analytics</text>
-      </g>
-      <g transform="translate(340, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Scheduling</text>
-      </g>
-      <g transform="translate(510, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">File Storage</text>
-      </g>
-    </g>
-
-    <!-- Row 3 -->
-    <g transform="translate(0, 110)">
-      <g transform="translate(0, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Security</text>
-      </g>
-      <g transform="translate(170, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Multi-Bot</text>
-      </g>
-      <g transform="translate(340, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-off"/>
-        <text x="12" y="23" font-size="12" class="muted-text">—</text>
-        <text x="28" y="23" font-size="12" class="muted-text">WhatsApp</text>
-      </g>
-      <g transform="translate(510, 0)">
-        <rect x="0" y="0" width="155" height="36" rx="8" class="feature-on"/>
-        <text x="12" y="23" font-size="12" class="green-text">✓</text>
-        <text x="28" y="23" font-size="12" class="main-text">Video</text>
-      </g>
-    </g>
-  </g>
-
-  <!-- System Info -->
-  <g transform="translate(250, 440)">
-    <rect x="0" y="0" width="400" height="100" rx="10" class="card-bg"/>
-    <rect x="0" y="0" width="400" height="100" rx="10" class="border"/>
-
-    <g transform="translate(30, 20)">
-      <text x="0" y="0" font-size="12" class="muted-text">Runtime</text>
-      <text x="0" y="18" font-size="13" font-weight="500" class="main-text">Rust (stable)</text>
-    </g>
-    <g transform="translate(160, 20)">
-      <text x="0" y="0" font-size="12" class="muted-text">Database</text>
-      <text x="0" y="18" font-size="13" font-weight="500" class="main-text">PostgreSQL 17</text>
-    </g>
-    <g transform="translate(300, 20)">
-      <text x="0" y="0" font-size="12" class="muted-text">Cache</text>
-      <text x="0" y="18" font-size="13" font-weight="500" class="main-text">Valkey</text>
-    </g>
-
-    <g transform="translate(30, 58)">
-      <text x="0" y="0" font-size="12" class="muted-text">LLM Engine</text>
-      <text x="0" y="18" font-size="13" font-weight="500" class="main-text">Multi-provider</text>
-    </g>
-    <g transform="translate(160, 58)">
-      <text x="0" y="0" font-size="12" class="muted-text">Storage</text>
-      <text x="0" y="18" font-size="13" font-weight="500" class="main-text">OtterIO / S3</text>
-    </g>
-    <g transform="translate(300, 58)">
-      <text x="0" y="0" font-size="12" class="muted-text">License</text>
-      <text x="0" y="18" font-size="13" font-weight="500" class="main-text">MIT</text>
-    </g>
-  </g>
-
-  <!-- Copyright -->
-  <g transform="translate(450, 555)">
-    <text x="0" y="0" text-anchor="middle" font-size="11" class="muted-text">© 2026 GeneralBots.org. All rights reserved.</text>
-  </g>
+  }
+  .bg { fill: var(--id-surface-solid); }
+  .frame { fill: var(--id-paper); }
+  .chrome { fill: var(--id-fill); }
+  .line { stroke: var(--id-line); stroke-width: 1; fill: none; }
+  .soft-line { stroke: var(--id-line); stroke-width: 1; fill: none; stroke-dasharray: 3 3; }
+  .skeleton { fill: var(--id-gray-200); }
+  .skeleton-soft { fill: var(--id-gray-100); }
+  .accent { fill: var(--sheet-accent); }
+  .accent-soft { fill: var(--sheet-accent); fill-opacity: .12; }
+  .accent-line { stroke: var(--sheet-accent); stroke-width: 1.4; fill: none; }
+  .ink { fill: var(--id-ink); }
+  .text { fill: var(--id-text); }
+  .muted { fill: var(--id-muted); }
+  .pill { fill: var(--id-fill); }
+  .on-accent { fill: var(--id-surface-solid); }
+  .text-main { font-family: var(--id-font); font-size: var(--id-text-base); fill: var(--id-ink); }
+  .text-sm { font-family: var(--id-font); font-size: var(--id-text-sm); fill: var(--id-text); }
+  .text-xs { font-family: var(--id-font); font-size: var(--id-text-xs); fill: var(--id-muted); }
+  .text-title { font-family: var(--id-font); font-size: var(--id-text-lg); font-weight: 600; fill: var(--id-ink); }
+  .text-mono { font-family: var(--id-font-mono); font-size: var(--id-text-xs); fill: var(--id-muted); }
+  .arrow-head { fill: var(--id-gray-400); }
+</style>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="6" class="bg"/>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="6" class="line"/>
+  <rect x="0.5" y="0.5" width="959" height="42" rx="6" class="chrome"/>
+  <path d="M0.5 42 H959.5" class="line"/>
+  <text x="20" y="27" class="text-title" text-anchor="start" font-size="16">About</text>
+  <rect x="733.2" y="13" width="94.8" height="18" rx="9" class="pill"/>
+  <text x="737.2" y="26" class="text-xs" text-anchor="start">System &amp; Tools</text>
+  <circle cx="932" cy="21" r="4" class="skeleton"/>
+  <circle cx="918" cy="21" r="4" class="skeleton"/>
+  <circle cx="904" cy="21" r="4" class="skeleton"/>
+  <rect x="0.5" y="42.5" width="184" height="557" rx="0" class="frame" stroke="none"/>
+  <path d="M184.5 42 V600" class="line"/>
+  <rect x="8" y="58" width="168" height="28" rx="6" class="accent-soft"/>
+  <rect x="8" y="58" width="3" height="28" rx="1.5" class="accent"/>
+  <text x="20" y="77" class="accent" text-anchor="start" font-size="12">GitHub</text>
+  <text x="20" y="109" class="text" text-anchor="start" font-size="12">Documentation</text>
+  <text x="20" y="141" class="text" text-anchor="start" font-size="12">Third-party licenses</text>
+  <text x="198" y="104" class="text-sm" text-anchor="start" font-size="12">General Bots</text>
+  <text x="408" y="104" class="text-sm" text-anchor="start" font-size="12">Architecture</text>
+  <text x="618" y="104" class="text-sm" text-anchor="start" font-size="12">Multi-Agent AI</text>
+  <rect x="198" y="114" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="114" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="126" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="140" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="128" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="166" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="166" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="178" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="192" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="180" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="218" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="218" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="230" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="244" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="232" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="270" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="270" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="282" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="296" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="284" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="322" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="322" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="334" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="348" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="336" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="374" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="374" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="386" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="400" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="388" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="426" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="426" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="438" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="452" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="440" width="62" height="16" rx="8" class="accent-soft"/>
+  <rect x="198" y="478" width="748" height="44" rx="6" class="frame"/>
+  <rect x="198" y="478" width="748" height="44" rx="6" class="line"/>
+  <rect x="212" y="490" width="254.32" height="8" rx="4" class="skeleton"/>
+  <rect x="212" y="504" width="164.56" height="7" rx="4" class="skeleton-soft"/>
+  <rect x="854" y="492" width="62" height="16" rx="8" class="accent-soft"/>
 </svg>

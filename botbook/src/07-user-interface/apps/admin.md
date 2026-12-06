@@ -2,7 +2,11 @@
 
 > **Full system administration console**
 
-<img src="../../assets/suite/admin-screen.svg" alt="Admin Interface Screen" style="max-width: 100%; height: auto;">
+<img src="../../assets/suite/admin-screen.svg" alt="Admin now opens Settings" style="max-width: 100%; height: auto;">
+
+> **Merged into Settings.** `suite/admin/index.html` is a redirect stub that
+> opens Settings (`?view=admin`); the window manager retargets the `admin`
+> window id there as well. The artwork is generated from that redirect.
 
 ---
 

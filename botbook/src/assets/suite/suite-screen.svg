@@ -1,220 +1,159 @@
-<svg width="900" height="600" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#3b82f6"/>
-      <stop offset="100%" style="stop-color:#60a5fa"/>
-    </linearGradient>
-    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
-      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-opacity="0.1"/>
-    </filter>
-    <filter id="shadowSm" x="-10%" y="-10%" width="120%" height="120%">
-      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-opacity="0.08"/>
-    </filter>
-  </defs>
-
-  <style>
-    .bg { fill: #ffffff; }
-    .header-bg { fill: rgba(255,255,255,0.8); }
-    .main-text { fill: #1e293b; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-    .secondary-text { fill: #64748b; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-    .muted-text { fill: #94a3b8; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-    .accent-text { fill: #3b82f6; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-    .white-text { fill: #ffffff; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-    .card-bg { fill: #f8fafc; }
-    .border { stroke: #e2e8f0; stroke-width: 1; fill: none; }
-    .icon-btn { fill: #f1f5f9; }
-    .icon-btn:hover { fill: #e2e8f0; }
-    .user-bubble { fill: #3b82f6; }
-    .bot-bubble { fill: #f8fafc; stroke: #e2e8f0; stroke-width: 1; }
-    .input-bg { fill: #f1f5f9; }
-    .suggestion { fill: #eff6ff; stroke: #3b82f6; stroke-width: 1; }
-    .apps-grid-bg { fill: #ffffff; }
-    .app-item-hover { fill: #f1f5f9; }
-    .online-dot { fill: #22c55e; }
-
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: #0f172a; }
-      .header-bg { fill: rgba(15,23,42,0.8); }
-      .main-text { fill: #e2e8f0; }
-      .secondary-text { fill: #94a3b8; }
-      .muted-text { fill: #64748b; }
-      .accent-text { fill: #60a5fa; }
-      .card-bg { fill: #1e293b; }
-      .border { stroke: #334155; }
-      .icon-btn { fill: #1e293b; }
-      .user-bubble { fill: #3b82f6; }
-      .bot-bubble { fill: #1e293b; stroke: #334155; }
-      .input-bg { fill: #1e293b; }
-      .suggestion { fill: #1e3a5f; stroke: #3b82f6; }
-      .apps-grid-bg { fill: #1e293b; }
-      .app-item-hover { fill: #334155; }
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="600" viewBox="0 0 960 600" role="img" aria-label="Suite desktop">
+<style>
+  /* Tokens: botui/ui/suite/identity/tokens.css (DESIGN-SYSTEM.md) */
+  :root {
+    --id-frame: #f0f0f0;
+    --id-paper: #fafafa;
+    --id-surface-solid: #ffffff;
+    --id-fill: #f2f2f2;
+    --id-line: #e8e8e8;
+    --id-ink: #171717;
+    --id-text: #4d4d4d;
+    --id-muted: #737373;
+    --id-gray-100: #f2f2f2;
+    --id-gray-200: #e8e8e8;
+    --id-gray-300: #cecece;
+    --id-gray-400: #818181;
+    --id-gray-500: #696969;
+    --id-accent: #FFA65B;
+    --id-accent-text: #A15304;
+    --id-accent-soft: color-mix(in srgb, #FFA65B 11%, transparent);
+    --id-on-accent: #171717;
+    --id-danger: #dc2626;
+    --id-success: #22c55e;
+    --id-warn: #d97706;
+    --id-radius-panel: 6px;
+    --id-radius-control: 6px;
+    --id-radius-sm: 4px;
+    --id-gutter: 12px;
+    --id-font: "Geist", system-ui, "Segoe UI", sans-serif;
+    --id-font-mono: "Geist Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+    --id-text-xs: 10px;
+    --id-text-sm: 12px;
+    --id-text-base: 14px;
+    --id-text-lg: 16px;
+    --sheet-accent: ;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+    --id-accent-soft: color-mix(in srgb, #FFA65B 16%, transparent);
+    --id-accent-text: #FFA65B;
+    --id-danger: #f87171;
+    --id-danger-icon: #f87171;
+    --id-danger-line: rgb(220 38 38 / .4);
+    --id-danger-soft: rgb(220 38 38 / .12);
+    --id-danger-text: #fca5a5;
+    --id-fill: #1b1b1b;
+    --id-frame: #000000;
+    --id-gray-100: #1b1b1b;
+    --id-gray-200: #262626;
+    --id-gray-300: #454545;
+    --id-gray-400: #797979;
+    --id-gray-500: #949494;
+    --id-hl-addition-bg: rgb(5 150 105 / .15);
+    --id-hl-attr: #2dd4bf;
+    --id-hl-deletion: #f87171;
+    --id-hl-deletion-bg: rgb(239 68 68 / .15);
+    --id-hl-function: #60a5fa;
+    --id-hl-number: #fbbf24;
+    --id-hl-string: #34d399;
+    --id-hl-tag: #f87171;
+    --id-ink: #ededed;
+    --id-line: #262626;
+    --id-muted: #8a8a8a;
+    --id-overlay: rgb(0 0 0 / .5);
+    --id-overlay-heavy: rgb(0 0 0 / .8);
+    --id-paper: #0a0a0a;
+    --id-pattern: radial-gradient(rgb(255 255 255 / .1) 1px, transparent 1.3px);
+    --id-scrollbar-thumb: var(--id-gray-400);
+    --id-shadow-btn: 0 1px 2px rgb(0 0 0 / .4);
+    --id-shadow-card-hover: 0 1px 3px rgb(0 0 0 / .5);
+    --id-shadow-float: 0 2px 2px rgb(0 0 0 / .4), 0 12px 24px -6px rgb(0 0 0 / .6);
+    --id-success: #4ade80;
+    --id-success-line: rgb(34 197 94 / .35);
+    --id-success-soft: rgb(34 197 94 / .12);
+    --id-success-text: #4ade80;
+    --id-surface-solid: #111111;
+    --id-text: #a1a1a1;
+    --id-warn: #fbbf24;
+    --id-warn-bg: #30240f;
+    --id-warn-soft: rgb(234 179 8 / .15);
+    --id-warn-text: #fbbf24;
     }
-  </style>
-
-  <!-- Title -->
-  <text x="450" y="25" text-anchor="middle" font-size="16" font-weight="600" class="main-text">Suite - Main Interface</text>
-
-  <!-- Background -->
-  <rect x="30" y="40" width="840" height="530" rx="12" class="bg" filter="url(#shadow)"/>
-
-  <!-- Floating Header (Glass morphism) -->
-  <rect x="50" y="55" width="800" height="56" rx="12" class="header-bg" filter="url(#shadowSm)"/>
-  <rect x="50" y="55" width="800" height="56" rx="12" class="border"/>
-
-  <!-- Logo -->
-  <rect x="70" y="70" width="28" height="28" rx="8" fill="url(#accentGrad)"/>
-  <text x="84" y="89" text-anchor="middle" font-size="14" class="white-text">GB</text>
-  <text x="110" y="90" font-size="15" font-weight="600" class="main-text">General Bots</text>
-
-  <!-- Header Right: Theme, Apps Grid, Avatar -->
-  <g transform="translate(650, 68)">
-    <!-- Theme dropdown -->
-    <rect x="0" y="0" width="70" height="32" rx="8" class="icon-btn"/>
-    <text x="15" y="21" font-size="12">☀️</text>
-    <text x="32" y="22" font-size="12" class="secondary-text">Light</text>
-
-    <!-- Apps grid button -->
-    <rect x="80" y="0" width="40" height="32" rx="8" class="icon-btn"/>
-    <g transform="translate(91, 8)">
-      <circle cx="4" cy="4" r="2.5" class="secondary-text" fill="#64748b"/>
-      <circle cx="13" cy="4" r="2.5" class="secondary-text" fill="#64748b"/>
-      <circle cx="4" cy="13" r="2.5" class="secondary-text" fill="#64748b"/>
-      <circle cx="13" cy="13" r="2.5" class="secondary-text" fill="#64748b"/>
-    </g>
-
-    <!-- User avatar -->
-    <circle cx="155" cy="16" r="16" fill="url(#accentGrad)"/>
-    <text x="155" y="21" text-anchor="middle" font-size="11" font-weight="500" class="white-text">JD</text>
-  </g>
-
-  <!-- Apps Dropdown (shown expanded) -->
-  <rect x="580" y="120" width="260" height="280" rx="12" class="apps-grid-bg" filter="url(#shadow)"/>
-  <rect x="580" y="120" width="260" height="280" rx="12" class="border"/>
-
-  <text x="600" y="148" font-size="13" font-weight="600" class="main-text">Applications</text>
-
-  <!-- App Grid Items -->
-  <g transform="translate(595, 160)">
-    <!-- Row 1 -->
-    <g transform="translate(0, 0)">
-      <rect x="0" y="0" width="70" height="65" rx="8" class="app-item-hover"/>
-      <rect x="20" y="10" width="30" height="30" rx="8" fill="#3b82f6"/>
-      <text x="35" y="30" text-anchor="middle" font-size="14" class="white-text">💬</text>
-      <text x="35" y="55" text-anchor="middle" font-size="11" class="main-text">Chat</text>
-    </g>
-    <g transform="translate(75, 0)">
-      <rect x="0" y="0" width="70" height="65" rx="8" fill="none"/>
-      <rect x="20" y="10" width="30" height="30" rx="8" fill="#f59e0b"/>
-      <text x="35" y="30" text-anchor="middle" font-size="14" class="white-text">📁</text>
-      <text x="35" y="55" text-anchor="middle" font-size="11" class="main-text">Drive</text>
-    </g>
-    <g transform="translate(150, 0)">
-      <rect x="0" y="0" width="70" height="65" rx="8" fill="none"/>
-      <rect x="20" y="10" width="30" height="30" rx="8" fill="#10b981"/>
-      <text x="35" y="30" text-anchor="middle" font-size="14" class="white-text">✓</text>
-      <text x="35" y="55" text-anchor="middle" font-size="11" class="main-text">Tasks</text>
-    </g>
-
-    <!-- Row 2 -->
-    <g transform="translate(0, 70)">
-      <rect x="0" y="0" width="70" height="65" rx="8" fill="none"/>
-      <rect x="20" y="10" width="30" height="30" rx="8" fill="#ef4444"/>
-      <text x="35" y="30" text-anchor="middle" font-size="14" class="white-text">✉</text>
-      <text x="35" y="55" text-anchor="middle" font-size="11" class="main-text">Mail</text>
-    </g>
-    <g transform="translate(75, 70)">
-      <rect x="0" y="0" width="70" height="65" rx="8" fill="none"/>
-      <rect x="20" y="10" width="30" height="30" rx="8" fill="#8b5cf6"/>
-      <text x="35" y="30" text-anchor="middle" font-size="14" class="white-text">📅</text>
-      <text x="35" y="55" text-anchor="middle" font-size="11" class="main-text">Calendar</text>
-    </g>
-    <g transform="translate(150, 70)">
-      <rect x="0" y="0" width="70" height="65" rx="8" fill="none"/>
-      <rect x="20" y="10" width="30" height="30" rx="8" fill="#06b6d4"/>
-      <text x="35" y="30" text-anchor="middle" font-size="14" class="white-text">🎥</text>
-      <text x="35" y="55" text-anchor="middle" font-size="11" class="main-text">Meet</text>
-    </g>
-
-    <!-- Row 3 -->
-    <g transform="translate(0, 140)">
-      <rect x="0" y="0" width="70" height="65" rx="8" fill="none"/>
-      <rect x="20" y="10" width="30" height="30" rx="8" fill="#ec4899"/>
-      <text x="35" y="30" text-anchor="middle" font-size="14" class="white-text">📝</text>
-      <text x="35" y="55" text-anchor="middle" font-size="11" class="main-text">Paper</text>
-    </g>
-    <g transform="translate(75, 140)">
-      <rect x="0" y="0" width="70" height="65" rx="8" fill="none"/>
-      <rect x="20" y="10" width="30" height="30" rx="8" fill="#14b8a6"/>
-      <text x="35" y="30" text-anchor="middle" font-size="14" class="white-text">🔍</text>
-      <text x="35" y="55" text-anchor="middle" font-size="11" class="main-text">Research</text>
-    </g>
-    <g transform="translate(150, 140)">
-      <rect x="0" y="0" width="70" height="65" rx="8" fill="none"/>
-      <rect x="20" y="10" width="30" height="30" rx="8" fill="#f97316"/>
-      <text x="35" y="30" text-anchor="middle" font-size="14" class="white-text">📊</text>
-      <text x="35" y="55" text-anchor="middle" font-size="11" class="main-text">Analytics</text>
-    </g>
-  </g>
-
-  <!-- Main Content Area (Chat shown as default) -->
-  <rect x="50" y="125" width="510" height="430" rx="12" class="card-bg"/>
-  <rect x="50" y="125" width="510" height="430" rx="12" class="border"/>
-
-  <!-- Connection status -->
-  <g transform="translate(70, 140)">
-    <circle cx="5" cy="5" r="4" class="online-dot"/>
-    <text x="15" y="9" font-size="11" class="secondary-text">Connected</text>
-  </g>
-
-  <!-- Chat Messages -->
-  <g transform="translate(70, 170)">
-    <!-- Bot message -->
-    <rect x="0" y="0" width="350" height="60" rx="12" class="bot-bubble"/>
-    <text x="15" y="22" font-size="11" class="accent-text">AI Assistant</text>
-    <text x="15" y="42" font-size="13" class="main-text">Hello! How can I help you today?</text>
-
-    <!-- User message -->
-    <rect x="140" y="75" width="330" height="40" rx="12" class="user-bubble"/>
-    <text x="155" y="100" font-size="13" class="white-text">What's on my calendar for today?</text>
-
-    <!-- Bot response -->
-    <rect x="0" y="130" width="380" height="90" rx="12" class="bot-bubble"/>
-    <text x="15" y="152" font-size="11" class="accent-text">AI Assistant</text>
-    <text x="15" y="175" font-size="13" class="main-text">You have 2 meetings today:</text>
-    <text x="15" y="195" font-size="12" class="secondary-text">• 2:00 PM - Team Standup</text>
-    <text x="15" y="212" font-size="12" class="secondary-text">• 4:00 PM - Project Review</text>
-  </g>
-
-  <!-- Suggestions -->
-  <g transform="translate(70, 430)">
-    <rect x="0" y="0" width="110" height="30" rx="15" class="suggestion"/>
-    <text x="55" y="20" text-anchor="middle" font-size="11" class="accent-text">📧 Check email</text>
-
-    <rect x="120" y="0" width="100" height="30" rx="15" class="suggestion"/>
-    <text x="170" y="20" text-anchor="middle" font-size="11" class="accent-text">✓ My tasks</text>
-
-    <rect x="230" y="0" width="120" height="30" rx="15" class="suggestion"/>
-    <text x="290" y="20" text-anchor="middle" font-size="11" class="accent-text">📁 Recent files</text>
-  </g>
-
-  <!-- Input Area -->
-  <g transform="translate(70, 475)">
-    <rect x="0" y="0" width="400" height="48" rx="24" class="input-bg"/>
-    <text x="20" y="30" font-size="13" class="muted-text">Message...</text>
-
-    <rect x="320" y="8" width="32" height="32" rx="16" class="icon-btn"/>
-    <text x="336" y="30" text-anchor="middle" font-size="14">🎤</text>
-
-    <rect x="360" y="8" width="32" height="32" rx="16" fill="url(#accentGrad)"/>
-    <text x="376" y="30" text-anchor="middle" font-size="14" class="white-text">↑</text>
-  </g>
-
-  <!-- Scroll to bottom button -->
-  <circle cx="520" cy="510" r="18" class="icon-btn" filter="url(#shadowSm)"/>
-  <text x="520" y="516" text-anchor="middle" font-size="16" class="secondary-text">↓</text>
-
-  <!-- Keyboard shortcuts legend -->
-  <g transform="translate(50, 565)">
-    <text x="0" y="0" font-size="10" class="muted-text">Enter = Send | Shift+Enter = New line | / = Commands | @ = Mention</text>
-  </g>
+  }
+  .bg { fill: var(--id-surface-solid); }
+  .frame { fill: var(--id-paper); }
+  .chrome { fill: var(--id-fill); }
+  .line { stroke: var(--id-line); stroke-width: 1; fill: none; }
+  .soft-line { stroke: var(--id-line); stroke-width: 1; fill: none; stroke-dasharray: 3 3; }
+  .skeleton { fill: var(--id-gray-200); }
+  .skeleton-soft { fill: var(--id-gray-100); }
+  .accent { fill: var(--sheet-accent); }
+  .accent-soft { fill: var(--sheet-accent); fill-opacity: .12; }
+  .accent-line { stroke: var(--sheet-accent); stroke-width: 1.4; fill: none; }
+  .ink { fill: var(--id-ink); }
+  .text { fill: var(--id-text); }
+  .muted { fill: var(--id-muted); }
+  .pill { fill: var(--id-fill); }
+  .on-accent { fill: var(--id-surface-solid); }
+  .text-main { font-family: var(--id-font); font-size: var(--id-text-base); fill: var(--id-ink); }
+  .text-sm { font-family: var(--id-font); font-size: var(--id-text-sm); fill: var(--id-text); }
+  .text-xs { font-family: var(--id-font); font-size: var(--id-text-xs); fill: var(--id-muted); }
+  .text-title { font-family: var(--id-font); font-size: var(--id-text-lg); font-weight: 600; fill: var(--id-ink); }
+  .text-mono { font-family: var(--id-font-mono); font-size: var(--id-text-xs); fill: var(--id-muted); }
+  .arrow-head { fill: var(--id-gray-400); }
+</style>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="6" class="frame"/>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="6" class="line"/>
+  <rect x="0.5" y="0.5" width="959" height="599" rx="6" class="bg"/>
+  <rect x="0.5" y="0.5" width="72" height="556" class="frame" stroke="none"/>
+  <path d="M72.5 0.5 V556" class="line"/>
+  <rect x="16" y="30" width="40" height="40" rx="6" class="accent-soft"/>
+  <rect x="24" y="44" width="24" height="12" rx="3" class="accent" style="fill-opacity:.55"/>
+  <rect x="16" y="92" width="40" height="40" rx="6" class="pill"/>
+  <rect x="24" y="106" width="24" height="12" rx="3" class="accent" style="fill-opacity:.55"/>
+  <rect x="16" y="154" width="40" height="40" rx="6" class="pill"/>
+  <rect x="24" y="168" width="24" height="12" rx="3" class="accent" style="fill-opacity:.55"/>
+  <rect x="16" y="216" width="40" height="40" rx="6" class="pill"/>
+  <rect x="24" y="230" width="24" height="12" rx="3" class="accent" style="fill-opacity:.55"/>
+  <rect x="16" y="278" width="40" height="40" rx="6" class="pill"/>
+  <rect x="24" y="292" width="24" height="12" rx="3" class="accent" style="fill-opacity:.55"/>
+  <rect x="16" y="340" width="40" height="40" rx="6" class="pill"/>
+  <rect x="24" y="354" width="24" height="12" rx="3" class="accent" style="fill-opacity:.55"/>
+  <rect x="16" y="402" width="40" height="40" rx="6" class="pill"/>
+  <rect x="24" y="416" width="24" height="12" rx="3" class="accent" style="fill-opacity:.55"/>
+  <rect x="92" y="24" width="844" height="512" rx="6" class="bg"/>
+  <rect x="92" y="24" width="844" height="512" rx="6" class="line"/>
+  <path d="M92 66 H936" class="line"/>
+  <text x="108" y="52" class="text-main" font-size="14">Chat</text>
+  <circle cx="920" cy="45" r="4" class="skeleton"/>
+  <circle cx="906" cy="45" r="4" class="skeleton"/>
+  <circle cx="892" cy="45" r="4" class="skeleton"/>
+  <rect x="108" y="88" width="266" height="9" rx="4" class="skeleton"/>
+  <rect x="108" y="104" width="159" height="7" rx="3" class="skeleton-soft"/>
+  <rect x="108" y="135" width="364" height="9" rx="4" class="skeleton"/>
+  <rect x="108" y="151" width="218" height="7" rx="3" class="skeleton-soft"/>
+  <rect x="108" y="182" width="266" height="9" rx="4" class="skeleton"/>
+  <rect x="108" y="198" width="159" height="7" rx="3" class="skeleton-soft"/>
+  <rect x="108" y="229" width="364" height="9" rx="4" class="skeleton"/>
+  <rect x="108" y="245" width="218" height="7" rx="3" class="skeleton-soft"/>
+  <rect x="108" y="276" width="266" height="9" rx="4" class="skeleton"/>
+  <rect x="108" y="292" width="159" height="7" rx="3" class="skeleton-soft"/>
+  <rect x="108" y="323" width="364" height="9" rx="4" class="skeleton"/>
+  <rect x="108" y="339" width="218" height="7" rx="3" class="skeleton-soft"/>
+  <rect x="108" y="370" width="266" height="9" rx="4" class="skeleton"/>
+  <rect x="108" y="386" width="159" height="7" rx="3" class="skeleton-soft"/>
+  <rect x="108" y="417" width="364" height="9" rx="4" class="skeleton"/>
+  <rect x="108" y="433" width="218" height="7" rx="3" class="skeleton-soft"/>
+  <rect x="108" y="464" width="266" height="9" rx="4" class="skeleton"/>
+  <rect x="108" y="480" width="159" height="7" rx="3" class="skeleton-soft"/>
+  <rect x="0.5" y="556" width="959" height="43.5" rx="6" class="chrome"/>
+  <path d="M0.5 556 H959.5" class="line"/>
+  <rect x="12" y="564" width="66" height="27" rx="6" class="accent"/>
+  <text x="45" y="582" class="on-accent" text-anchor="middle" font-size="12">Start</text>
+  <rect x="90" y="564" width="220" height="27" rx="6" class="pill"/>
+  <text x="102" y="582" class="muted" font-size="12">Search...</text>
+  <circle cx="900" cy="577" r="6" class="skeleton"/>
+  <circle cx="874" cy="577" r="6" class="skeleton"/>
+  <circle cx="848" cy="577" r="6" class="skeleton"/>
 </svg>
