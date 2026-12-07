@@ -4,28 +4,120 @@
     var A = window.GBAssistant;
     function tr(pt, en) { return A.settingsText(pt, en); }
 
+    /* Language names stay in their own script, exactly like the suite's
+       Language page and the API's `details[].native_name`: a reader who cannot
+       read English must still recognise "日本語". They are therefore labels,
+       not translatable strings. */
+    var LOCALE_FALLBACK = [
+        ["en", "English"],
+        ["pt-BR", "Português (Brasil)"],
+        ["es", "Español"],
+        ["fr", "Français"],
+        ["de", "Deutsch"],
+        ["it", "Italiano"],
+        ["ru", "Русский"],
+        ["ja", "日本語"],
+        ["ko", "한국어"],
+        ["zh-CN", "简体中文"]
+    ];
+
+    var localeList = LOCALE_FALLBACK;
+    var localeRequest = null;
+
+    function localeCode(value) {
+        return typeof value === "string" ? value.trim() : "";
+    }
+
+    /* GET /api/i18n/locales answers
+         { locales: [code…], details: [{ code, native_name, dir… }], default }
+       `locales` carries the shipped order, `details` the name in its own
+       script — the same two fields the suite reads (suite/js/i18n.js:305). */
+    function localesFromPayload(data) {
+        if (!data || !Array.isArray(data.locales)) { return []; }
+        var names = {};
+        (Array.isArray(data.details) ? data.details : []).forEach(function (detail) {
+            var code = localeCode(detail && detail.code);
+            if (code && typeof detail.native_name === "string" && detail.native_name) {
+                names[code] = detail.native_name;
+            }
+        });
+        var list = [];
+        var seen = {};
+        data.locales.forEach(function (raw) {
+            var code = localeCode(raw);
+            if (!code || seen[code]) { return; }
+            seen[code] = true;
+            list.push([code, names[code] || code]);
+        });
+        return list;
+    }
+
+    /* One request per page load; a failure keeps the static ten-name list. */
+    function loadLocales() {
+        if (localeRequest) { return localeRequest; }
+        var request = typeof A.apiFetch === "function"
+            ? A.apiFetch("/api/i18n/locales")
+            : fetch(A.origin + "/api/i18n/locales");
+        localeRequest = Promise.resolve(request).then(function (response) {
+            return response && response.ok ? response.json() : null;
+        }).then(function (data) {
+            var list = localesFromPayload(data);
+            if (list.length > 0) { localeList = list; }
+            return localeList;
+        }).catch(function () {
+            return localeList;
+        });
+        return localeRequest;
+    }
+    A.loadLocales = loadLocales;
+
+    /* "pt" selects "pt-BR", "zh" selects "zh-CN"; an exact code always wins. */
+    function isSelected(code) {
+        var selected = String(A.locale || "");
+        if (selected === code) { return true; }
+        return selected.split("-")[0] === code.split("-")[0];
+    }
+
+    function chooseLocale(code) {
+        if (!code) { return; }
+        A.locale = code;
+        try { localStorage.setItem("gb-locale", code); } catch (e) {   }
+        try { localStorage.removeItem("gb-language"); } catch (e) {   }
+        document.documentElement.lang = code;
+        var statusLang = document.getElementById("gbStatusLang");
+        if (statusLang) { statusLang.textContent = code.toUpperCase(); }
+        if (typeof A.translatePage === "function") { A.translatePage(); }
+        if (typeof A.renderStatus === "function") { A.renderStatus(); }
+        if (typeof A.renderGreeting === "function") { A.renderGreeting(); }
+        if (typeof A.renderUser === "function") { A.renderUser(); }
+        A.renderSettings();
+    }
+
     A.renderLanguage = function (panel) {
         var esc = A.settingsEsc;
-        var langs = [["pt-BR", "PT-BR", "Português (Brasil)"], ["en", "EN", "English"]];
-        var portuguese = A.locale.startsWith("pt");
-        panel.innerHTML = A.settingsHeading(tr("Idioma", "Language"), tr("Idioma do aplicativo.", "App language.")) +
-            '<div class="gb-sp-langs" role="group" aria-label="' + esc(tr("Idioma", "Language")) + '">' + langs.map(function (lang) {
-                var on = lang[0] === "pt-BR" ? portuguese : !portuguese;
-                return '<button type="button" class="gb-sp-lang" data-lang="' + lang[0] + '" aria-pressed="' + on + '"><code>' +
-                    lang[1] + '</code><span>' + esc(lang[2]) + '</span>' + (on ? A.settingsIcon("M20 6 9 17l-5-5", 16, 2.2) : "") + '</button>';
-            }).join("") + '</div>';
-        panel.querySelectorAll("[data-lang]").forEach(function (button) {
-            button.onclick = function () {
-                var code = button.dataset.lang;
-                A.locale = code;
-                try { localStorage.setItem("gb-locale", code); } catch (e) {   }
-                if (typeof A.translatePage === "function") { A.translatePage(); }
-                if (typeof A.renderStatus === "function") { A.renderStatus(); }
-                if (typeof A.renderGreeting === "function") { A.renderGreeting(); }
-                if (typeof A.renderUser === "function") { A.renderUser(); }
-                A.renderSettings();
-            };
-        });
+        paint();
+        if (localeList === LOCALE_FALLBACK) {
+            loadLocales().then(function () {
+                if (localeList === LOCALE_FALLBACK || !panel.isConnected) { return; }
+                if (panel.dataset.section !== "language") { return; }
+                paint();
+            });
+        }
+
+        function paint() {
+            var heading = A.t("settings.language", tr("Idioma", "Language"));
+            panel.innerHTML = A.settingsHeading(heading, tr("Idioma do aplicativo.", "App language.")) +
+                '<div class="gb-sp-langs" role="group" aria-label="' + esc(heading) + '">' +
+                localeList.map(function (entry) {
+                    var on = isSelected(entry[0]);
+                    return '<button type="button" class="gb-sp-lang" data-lang="' + esc(entry[0]) +
+                        '" aria-pressed="' + on + '"><code>' + esc(entry[0].toUpperCase()) + '</code><span>' +
+                        esc(entry[1]) + '</span>' + (on ? A.settingsIcon("M20 6 9 17l-5-5", 16, 2.2) : "") + '</button>';
+                }).join("") + '</div>';
+            panel.querySelectorAll("[data-lang]").forEach(function (button) {
+                button.onclick = function () { chooseLocale(button.dataset.lang); };
+            });
+        }
     };
 
     A.renderShortcuts = function (panel) {

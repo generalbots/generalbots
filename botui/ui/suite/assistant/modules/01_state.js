@@ -58,6 +58,23 @@ window.GBAssistant = window.GBAssistant || {};
         return text + " " + units[i];
     };
 
+    /* The shipped catalogs (assistant/i18n/*.js) are the only ones that can
+       translate the shell. A language subtag finds its regional catalog
+       ("pt-PT" → "pt-BR", "en-GB" → "en"); a locale with no catalog at all
+       keeps its own code so dates and numbers stay regional and A.t falls back
+       to English — a selection is never silently replaced by another language. */
+    A.catalogLocale = function (code) {
+        var dicts = window.GBAssistantLocales || {};
+        var value = String(code || "");
+        if (dicts[value]) { return value; }
+        var lang = value.split("-")[0];
+        var codes = Object.keys(dicts);
+        for (var i = 0; i < codes.length; i++) {
+            if (codes[i].split("-")[0] === lang) { return codes[i]; }
+        }
+        return "";
+    };
+
     A.initLocale = function () {
         var stored = null;
         try { stored = localStorage.getItem("gb-locale"); } catch (e) {   }
@@ -70,17 +87,14 @@ window.GBAssistant = window.GBAssistant || {};
             var nav = (navigator.language || navigator.userLanguage || "pt-BR");
             A.locale = nav.toLowerCase().startsWith("pt") ? "pt-BR" : nav;
         }
-        var dicts = window.GBAssistantLocales || {};
-        if (!dicts[A.locale]) {
-            var lang = A.locale.split("-")[0];
-            if (dicts[lang]) { A.locale = lang; }
-            else { A.locale = "pt-BR"; }
-        }
+        var catalog = A.catalogLocale(A.locale);
+        if (catalog) { A.locale = catalog; }
     };
 
     A.t = function (key, fallback) {
         var dicts = window.GBAssistantLocales || {};
-        var dict = dicts[A.locale] || dicts["pt-BR"] || dicts["en"] || {};
+        var lang = String(A.locale || "").split("-")[0];
+        var dict = dicts[A.catalogLocale(A.locale)] || dicts[lang] || dicts["en"] || {};
         return dict[key] || fallback || key;
     };
 

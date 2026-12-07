@@ -236,6 +236,34 @@ Bundle metadata (`productName`, window titles, the installer
 `shortDescription`/`longDescription`) is **not** translatable: one build carries
 one value, so it stays in the brand language.
 
+### The assistant shell: `botui/ui/suite/assistant/i18n/*.js`
+
+The assistant page loads its own dictionaries (`en`, `pt-BR`, `it`, `ru`) and
+resolves every string through `A.t(key, fallback)` in
+`assistant/modules/01_state.js`. The Language page
+(`assistant/modules/09e_settings_pages.js`) does not hardcode that pair: it
+lists the locales from `GET /api/i18n/locales` — the `locales` array for the
+order and `details[].native_name` for the name in its own script — and paints
+the same ten-name list when that request fails, so the page still works with the
+API down.
+
+Catalogue and picker are two different sets today, and the difference is
+visible to the user rather than hidden:
+
+| Locale | `assistant/i18n/<code>.js` | Shell strings |
+|--------|---------------------------|---------------|
+| `en` | yes, 323 entries | English |
+| `pt-BR` | yes, 323 entries | Portuguese |
+| `it` | yes, 322 entries | Italian; `assistant.export-error` falls back to English |
+| `ru` | yes, 322 entries | Russian; `assistant.export-error` falls back to English |
+| `es`, `fr`, `de`, `ja`, `ko`, `zh-CN` | no | English, while dates and numbers follow the selected locale |
+
+`A.catalogLocale` maps a regional tag onto the catalog it can use (`pt-PT` →
+`pt-BR`, `en-GB` → `en`) and leaves a locale with no catalog on its own code, so
+a selection is never silently replaced by another language. Offering the six
+remaining locales in the catalogue's own words requires their catalog files;
+the picker and the loader already accept them.
+
 ### Content that is not UI
 
 Bot prompts (`PROMPT-<CHANNEL>.md`), template `start.bas` suggestions and skill
