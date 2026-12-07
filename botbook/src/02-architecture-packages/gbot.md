@@ -55,10 +55,11 @@ A key marked **yes** is copied into Settings by the one-time import. A key marke
 | `aws-access-key` | Integrations > AWS | no — Vault | AWS access key id used to sign SNS requests: a Vault credential. |
 | `aws-region` | Integrations | yes | Region of the AWS integration: a provider field, not a secret. |
 | `aws-secret-key` | Integrations > AWS | no — Vault | AWS secret access key: a Vault credential. |
-| `bot-description` | .gbot prompt files | no — `.gbot` | Bot identity belongs to PROMPT.md in the .gbot directory (#3239). |
+| `bot-description` | bot editor (`bots.description`) | no — bot record | The bot's one-line summary is `bots.description`, edited in the bot editor (#3239). |
+| `bot-name` | bot editor (`bots.name`) | no — bot record | The bot's name is `bots.name`, edited in the bot editor (#3239). |
 | `bot-reflection-enabled` | Settings > Agent | yes | Reflection keyword toggle stored per bot. |
 | `bot-system-prompt` | .gbot prompt files | no — `.gbot` | The system prompt is PROMPT.md, edited in the bot editor (#3239). |
-| `bot_description` | .gbot prompt files | no — `.gbot` | Bot identity belongs to PROMPT.md in the .gbot directory (#3239). |
+| `bot_description` | bot editor (`bots.description`) | no — bot record | Same value as `bot-description`; the underscore spelling a spreadsheet export produces. |
 | `botmodels-api-key` | Settings > Model (Vault) | no — Vault | BotModels service token: a Vault credential. |
 | `botmodels-enabled` | Settings > Media | yes | BotModels media service toggle: the media settings own it. |
 | `botmodels-host` | installer / engine | no — derived | Loopback endpoint the installer provisions (#3238). |

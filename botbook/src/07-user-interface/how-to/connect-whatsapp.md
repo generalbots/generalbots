@@ -377,44 +377,39 @@ At minimum, select:
 
 ## Step 4: Configure General Bots
 
-The suite has no WhatsApp form today. Configure the bot over its own files:
-`config.csv` for the two non-sensitive keys and Vault for the three secrets.
+Open the **Integrations** app, choose **WhatsApp Business** and fill the connect
+form. It renders the six fields that provider declares and saves them through
+`PUT /api/bots/:id/integration-connections`: the three secret-shaped fields go to
+the connection's Vault entry, the ids and the base URL to the connection record
+(`botintegrations/src/runtime_credentials.rs:62-94`).
 
 ### 4.1 Phone number id
 
-Add the phone number id to the bot's `config.csv`. It is what binds a delivery
-to a bot: a webhook whose `phone_number_id` matches no bot is answered by the
-first active bot instead.
-
-```csv
-name,value
-whatsapp-phone-number-id,123456789012345
-whatsapp-business-account-id,987654321098765
-```
+Fill **Phone Number ID**. It is what binds a delivery to a bot: a webhook whose
+`phone_number_id` matches no bot's WhatsApp connection is answered by the first
+active bot instead. Fill **WABA ID** with the WhatsApp Business Account id.
 
 ### 4.2 Secrets
 
-```bash
-vault kv put secret/gbo/00000000-0000-0000-0000-000000000000/<bot_id>/whatsapp \
-  whatsapp_api_key=<access-token> \
-  whatsapp_verify_token=<verify-token> \
-  whatsapp_app_secret=<app-secret>
-```
+Fill **Access Token** (the System User token), **Webhook Verify Token** and
+**App Secret**, then save with **Connect securely**. The values travel once over
+an authenticated request and are never displayed again.
 
 The verify token must be the exact string entered in Meta; the app secret is the
 one from **App Settings → Basic**.
 
 ### 4.3 Restart and check
 
-The adapter reads Vault when the router is built, so restart botserver. Then:
+The WhatsApp router reads the six values when it is built, so restart botserver.
+Then:
 
 ```bash
 curl -s http://localhost:8080/api/whatsapp/status
 # {"status":"configured","webhook":"/api/whatsapp/webhook"}
 ```
 
-`not_configured` means the verify token or the API key did not resolve — check
-the Vault path and the restart, then try again.
+`not_configured` means the Webhook Verify Token or the Access Token did not
+resolve — check both fields on the connection and the restart, then try again.
 
 ---
 
@@ -594,7 +589,8 @@ For proactive messages (not replies), you need approved templates:
 
 **Solution:**
 1. Generate a new System User token (permanent)
-2. Update the token in General Bots settings
+2. Paste it into the **Access Token** field of the WhatsApp Business connection in
+   Integrations and restart the server
 3. Verify you're using the WhatsApp access token, not a Facebook token
 
 ---
@@ -672,26 +668,16 @@ Keep quality high by:
 
 ### Configuration
 
-Two keys are stored in the bot's `config.csv`; the other three are secrets and
-belong in Vault:
-
-```csv
-name,value
-whatsapp-phone-number-id,123456789012345
-whatsapp-business-account-id,987654321098765
-```
-
-```bash
-vault kv put secret/gbo/00000000-0000-0000-0000-000000000000/<bot_id>/whatsapp \
-  whatsapp_api_key=<access-token> \
-  whatsapp_verify_token=<verify-token> \
-  whatsapp_app_secret=<app-secret>
-```
+The WhatsApp Business connection in **Integrations** owns all six values. Fill
+**Access Token**, **Webhook Verify Token**, **Phone Number ID**, **WABA ID** and
+**App Secret**, and leave **Graph API Base URL** empty to use
+`https://graph.facebook.com/v21.0`.
 
 The app secret is the key Meta signs each delivery with; without it the webhook
-refuses every request. The adapter reads Vault once at boot, so restart the
-server after storing a secret. [WhatsApp Channel](../../06-channels/whatsapp-channel.md)
-has the full key table.
+refuses every request. The router reads the six values once at boot, so restart
+the server after saving a credential.
+[WhatsApp Channel](../../06-channels/whatsapp-channel.md) has the full field
+table and the legacy key names the adapter still asks for.
 
 ---
 

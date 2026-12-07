@@ -31,11 +31,11 @@ follows it since #2142.
 
 | Channel | Credential | Unconfigured | Status |
 |---|---|---|---|
-| WhatsApp | `whatsapp_app_secret` (Vault) / `whatsapp-app-secret` (config.csv) | every POST refused | `403` |
-| Microsoft Teams | `teams-app-id` (Bot Framework JWT) and/or `teams-security-token` (HMAC) | every POST refused when neither is set | `401` |
+| WhatsApp | **App Secret** on the WhatsApp Business connection (Vault; legacy key `whatsapp_app_secret`/`whatsapp-app-secret`) | every POST refused | `403` |
+| Microsoft Teams | **Microsoft App ID** (Bot Framework JWT) and/or `teams-security-token` (HMAC) | every POST refused when neither is set | `401` |
 | Stripe | webhook secret | every POST refused | `400` |
-| Telegram | `telegram-webhook-secret` | every POST refused, one config error per bot | `503` |
-| Instagram / Messenger | `instagram-app-secret` (POST) and `instagram-verify-token` (GET) | every POST and handshake refused | `503` |
+| Telegram | **Webhook Secret** on the Telegram connection (Vault; legacy key `telegram-webhook-secret`) | every POST refused, one config error per bot | `503` |
+| Instagram / Messenger | **App Secret** (POST) and **Webhook Verify Token** (GET) on the Instagram connection | every POST and handshake refused | `503` |
 
 The gate is executable: `scripts/check_webhook_auth.py` discovers every inbound
 route, requires its handler (or the function it delegates to) to call a verifier,
@@ -67,7 +67,7 @@ gate, because the digest binds the exact bytes Meta sent; deserialising into a
 typed body first would re-serialise it and no digest would ever match.
 
 ```text
-app_secret = vault("whatsapp_app_secret") ?? config("whatsapp-app-secret")
+app_secret = connection field "App Secret" of the bot's WhatsApp Business connection
 if app_secret is empty        → 403, the delivery is refused
 else                          → require valid X-Hub-Signature-256, else 403
 ```
@@ -80,13 +80,14 @@ works.
 The comparison is constant-time (`constant_time_eq` in
 `botwhatsapp/src/utils.rs`), the `sha256=` prefix is mandatory, and an uppercase
 digest is rejected rather than normalised. The GET handshake is unchanged: it
-compares `hub.verify_token` against `whatsapp_verify_token` and echoes the
-challenge.
+compares `hub.verify_token` against the connection's **Webhook Verify Token** and
+echoes the challenge.
 
 ## Telegram
 
-`verify_webhook_secret_for_bot` reads the per-bot `telegram-webhook-secret`
-configuration and compares it with the `X-Telegram-Bot-Api-Secret-Token` header
+`verify_webhook_secret_for_bot` reads the per-bot `telegram-webhook-secret` value
+— which the Telegram connection owns, so it resolves from that connection's Vault
+entry — and compares it with the `X-Telegram-Bot-Api-Secret-Token` header
 in constant time (`botsecurity_core::constant_time`, because `==` on strings
 leaks the first differing byte through timing).
 
@@ -110,7 +111,7 @@ credentials are accepted, one per way Teams reaches a bot:
 
 | Header | Used by | Check |
 |---|---|---|
-| `Authorization: Bearer <jwt>` | Bot Framework channel | RS256 signature against the Bot Framework OpenID key set (`login.botframework.com`), plus `iss` = `https://api.botframework.com`, `aud` = `teams-app-id`, `exp` and `nbf` with 300 s skew |
+| `Authorization: Bearer <jwt>` | Bot Framework channel | RS256 signature against the Bot Framework OpenID key set (`login.botframework.com`), plus `iss` = `https://api.botframework.com`, `aud` = the connection's **Microsoft App ID**, `exp` and `nbf` with 300 s skew |
 | `Authorization: HMAC <sig>` | outgoing webhook | `base64(HMAC-SHA256(base64decode(teams-security-token), raw_body))` |
 
 Implementation notes, all in `botmsteams/src/auth/`:
@@ -124,10 +125,10 @@ Implementation notes, all in `botmsteams/src/auth/`:
 - neither secret is logged; a rejection logs only the reason (`HMAC signature
   mismatch`, `Bot Framework token rejected`, …).
 
-When neither `teams-app-id` nor `teams-security-token` is configured the route
-rejects every POST. The outbound side authenticates separately:
-`botmsteams/src/adapter.rs` sends `Authorization: Bearer <token>` on its calls
-to the Bot Framework.
+When neither the connection's **Microsoft App ID** nor `teams-security-token` is
+configured the route rejects every POST. The outbound side authenticates
+separately: `botmsteams/src/adapter.rs` sends `Authorization: Bearer <token>` on
+its calls to the Bot Framework.
 
 ## Instagram / Messenger
 
@@ -187,16 +188,16 @@ are refused. That blocklist does not cover `172.16.0.0/12`, IPv4-mapped IPv6
 
 | Situation | Reasonable posture |
 |---|---|
-| WhatsApp in production | `whatsapp-app-secret` is mandatory: without it every POST is refused |
-| Telegram in production | Set `telegram-webhook-secret` **and** register the same value as the Bot API `setWebhook` `secret_token`; without it every POST is refused |
-| Teams | Set `teams-app-id` (Bot Framework) or `teams-security-token` (outgoing webhook); without one every POST is refused |
-| Instagram | Set `instagram-app-secret` (POST HMAC) and `instagram-verify-token` (handshake); without them every delivery and handshake is refused |
+| WhatsApp in production | the connection's **App Secret** is mandatory: without it every POST is refused |
+| Telegram in production | fill the connection's **Webhook Secret** **and** register the same value as the Bot API `setWebhook` `secret_token`; without it every POST is refused |
+| Teams | fill **Microsoft App ID** (Bot Framework) or set `teams-security-token` (outgoing webhook); without one every POST is refused |
+| Instagram | fill **App Secret** (POST HMAC) and **Webhook Verify Token** (handshake); without them every delivery and handshake is refused |
 | Any channel | The channel routes are public by design — they cannot require a user session |
 
 ## Related pages
 
-- [WhatsApp Channel](./whatsapp-channel.md) — envelope, dedup, Vault keys and
-  app secret setup.
+- [WhatsApp Channel](./whatsapp-channel.md) — envelope, dedup, the six connection
+  fields and app secret setup.
 - [Telegram Channel](./telegram-channel.md) — bot registration.
 - [Teams Channel](./teams-channel.md) — Bot Framework registration.
 - [Security Policy](../09-security/security-policy-admin.md) — the wider enforcement model.

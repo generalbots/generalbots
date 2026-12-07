@@ -6,35 +6,32 @@ attachment in Drive and routes the content through the normal bot pipeline.
 
 ## Configuration
 
-Both keys are **secrets** (the key name contains `token`/`secret`), so they are
-stored in **Vault** — never in `config.csv` (the drive monitor skips sensitive
-keys found there) and never in a script:
+Both values are the fields of the bot's **Telegram** connection in the
+Integrations app (`botserver/src/apps/integration_catalog/auth_channels.rs:73-90`).
+They are secret-shaped, so saving the form writes them to the connection's Vault
+entry and never to the connection row
+(`botintegrations/src/runtime_credentials.rs:95-96`):
 
-| Key | Required | Purpose |
-|-----|----------|---------|
-| `telegram-bot-token` | yes | Bot token issued by [@BotFather](https://t.me/BotFather). Used for `getFile`, downloads and all outbound calls. |
-| `telegram-webhook-secret` | yes | Secret token that Telegram echoes in the `X-Telegram-Bot-Api-Secret-Token` header. Without it every delivery is refused with `503` (#2142) — the endpoint never accepts unsigned updates. |
+| Integrations field | Legacy key | Required | Purpose |
+|-----|----------|---------|---------|
+| **Bot Token** | `telegram-bot-token` | yes | Bot token issued by [@BotFather](https://t.me/BotFather). Used for `getFile`, downloads and all outbound calls. |
+| **Webhook Secret** | `telegram-webhook-secret` | yes | Secret token that Telegram echoes in the `X-Telegram-Bot-Api-Secret-Token` header. Without it every delivery is refused with `503` (#2142) — the endpoint never accepts unsigned updates. |
 
-Write them to the bot's Vault path `secret/gbo/{org_id}/{branch_id}/{bot_id}`:
+Open **Integrations → Telegram**, paste both values and save with **Connect
+securely**. The adapter asks for the legacy key names through
+`channel_support::make_channel_config_reader`, which resolves them from the active
+connection at request time
+(`botserver/src/main_module/routes/channel_support.rs:87-105`), so a rotation takes
+effect on the next delivery without a restart. A value that is absent resolves to
+the empty string, never to a placeholder.
 
-```bash
-vault kv put secret/gbo/<org_id>/<branch_id>/<bot_id> \
-  telegram-bot-token=123456:ABC-DEF... \
-  telegram-webhook-secret=a-long-random-string
-```
-
-Resolve `org_id`/`branch_id`/`bot_id` from `SELECT id, org_id, branch_id FROM
-bots WHERE name = '<bot>';`. The value is read per bot at request time
-(`ConfigManager::get_config`: Vault → DB fallback → env), so a shared
-deployment keeps one token per bot.
-
-Missing `telegram-bot-token` is reported as
+Missing **Bot Token** is reported as
 `Telegram bot token not configured` in the log, and outbound calls fail.
 
 ## Registering the webhook
 
 Point Telegram at the bot server and **always** include `secret_token`: a bot
-without `telegram-webhook-secret` refuses every delivery (`503`), so a webhook
+without a **Webhook Secret** refuses every delivery (`503`), so a webhook
 registered without the secret receives nothing (#2142). Two URL shapes are
 served:
 
@@ -130,9 +127,9 @@ included. Inline keyboard callbacks are routed back to the bot as message text.
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| Telegram reports `401` / delivery failing | `telegram-webhook-secret` is set but the webhook was registered without `secret_token`, or the values differ | Re-run `setWebhook` with the same secret, or clear the key |
-| `Telegram bot token not configured` | `telegram-bot-token` missing for that bot | Write it to the bot's Vault path (`secret/gbo/{org_id}/{branch_id}/{bot_id}`) |
-| Outbound messages fail | revoke/reissued token, or the bot was not started with the `telegram` feature | Update `telegram-bot-token`; confirm the build enables `telegram` (it is part of the default feature set) |
+| Telegram reports `401` / delivery failing | the **Webhook Secret** is set but the webhook was registered without `secret_token`, or the values differ | Re-run `setWebhook` with the same secret, or clear the field |
+| `Telegram bot token not configured` | the **Bot Token** is missing on that bot's Telegram connection | fill it in Integrations → Telegram |
+| Outbound messages fail | revoke/reissued token, or the bot was not started with the `telegram` feature | paste the new token in Integrations → Telegram; confirm the build enables `telegram` (it is part of the default feature set) |
 | `[image] (not stored: ...)` in the conversation | download from Telegram failed (token, size limit, network) | Read the reason in the marker; check `getWebhookInfo` and the bot token |
 | Attachment missing from Drive | the `inbox/` write failed | Confirm the bot's Drive workspace is mounted for the bot id resolved by the channel |
 

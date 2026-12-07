@@ -27,7 +27,7 @@ keyed with the app secret; an unconfigured secret refuses every delivery
 | `200` | `ignored` | `object` is not `whatsapp_business_account` |
 | `400` | `Invalid payload` | body is not valid JSON for the envelope |
 | `403` | `Invalid signature` | header missing or digest mismatch |
-| `403` | `Webhook signature not configured` | `whatsapp_app_secret` empty |
+| `403` | `Webhook signature not configured` | the connection's **App Secret** is empty |
 
 Repeated message ids are dropped (last 1,000 remembered); `statuses` entries are
 logged only.
@@ -45,7 +45,7 @@ Meta's verification call. Query parameters `hub.mode`, `hub.verify_token` and
 | `400` | `Missing challenge` | no `hub.challenge` |
 | `403` | `Invalid mode` | `hub.mode` is not `subscribe` |
 | `403` | `Invalid verify token` | token absent or different |
-| `403` | `Verification token not configured` | `whatsapp_verify_token` empty |
+| `403` | `Verification token not configured` | the connection's **Webhook Verify Token** is empty |
 
 The comparison is constant time (`webhooks.rs:100-123`).
 
@@ -83,8 +83,9 @@ list parameter.
 {"status": "configured", "webhook": "/api/whatsapp/webhook"}
 ```
 
-`status` is `configured` only when both `whatsapp_verify_token` and
-`whatsapp_api_key` resolve; otherwise `not_configured`
+`status` is `configured` only when both the **Webhook Verify Token** and the
+**Access Token** of the bot's WhatsApp Business connection resolve; otherwise
+`not_configured`
 (`botwhatsapp/src/api.rs:57-72`). It does not call Meta.
 
 ## Sessions
@@ -106,18 +107,23 @@ list: the query has no channel filter and no ordering
 
 ## Credentials
 
-Read at boot from Vault first, then `config.csv`
-(`botserver/src/whatsapp/mod.rs:150-185`). `api-key`, `verify-token` and
-`app-secret` are sensitive keys and belong in Vault.
+Read once when the router is built (`botserver/src/whatsapp/mod.rs:130-160`), from
+the bot's **WhatsApp Business** connection: the three secret-shaped fields from
+the connection's Vault entry, the two ids and the base URL from the connection
+record (`botintegrations/src/runtime_credentials.rs:62-94`). The adapter asks for
+the legacy key names below and `read_legacy_key` translates them.
 
-| Key | Vault field | Required |
+| Integrations field | Legacy key | Required |
 |---|---|---|
-| `whatsapp-phone-number-id` | `whatsapp_phone_number_id` | yes |
-| `whatsapp-api-key` | `whatsapp_api_key` | yes |
-| `whatsapp-verify-token` | `whatsapp_verify_token` | yes |
-| `whatsapp-app-secret` | `whatsapp_app_secret` | yes |
-| `whatsapp-business-account-id` | `whatsapp_business_account_id` | no |
-| `whatsapp-api-url` | `whatsapp_api_url` | no (default `https://graph.facebook.com/v21.0`) |
+| **Phone Number ID** | `whatsapp-phone-number-id` / `whatsapp_phone_number_id` | yes |
+| **Access Token** | `whatsapp-api-key` / `whatsapp_api_key` | yes |
+| **Webhook Verify Token** | `whatsapp-verify-token` / `whatsapp_verify_token` | yes |
+| **App Secret** | `whatsapp-app-secret` / `whatsapp_app_secret` | yes |
+| **WABA ID** | `whatsapp-business-account-id` / `whatsapp_business_account_id` | no |
+| **Graph API Base URL** | `whatsapp-api-url` / `whatsapp_api_url` | no (default `https://graph.facebook.com/v21.0`) |
+
+The six 4xx bodies above that name a missing secret therefore describe an empty
+field on that connection, not a missing CSV row.
 
 ## See Also
 

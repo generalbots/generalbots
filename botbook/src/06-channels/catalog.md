@@ -104,7 +104,7 @@ that list here.
 | Property | Value |
 |----------|-------|
 | **Service URL** | `https://api.openweathermap.org/data/2.5` |
-| **Config Key** | `weather-api-key` |
+| **Integrations field** | Weather → **API Key** (stored in the connection's Vault entry) |
 | **Documentation** | [openweathermap.org/api](https://openweathermap.org/api) |
 | **BASIC Keywords** | `WEATHER` |
 | **Free Tier** | 1,000 calls/day |
@@ -124,8 +124,8 @@ TALK weather
 
 | Property | Value |
 |----------|-------|
-| **Service URL** | `https://graph.facebook.com/v21.0` (override with `whatsapp-api-url`) |
-| **Config Keys** | `whatsapp-phone-number-id`, `whatsapp-business-account-id`, `whatsapp-api-url` in `config.csv`; `whatsapp-api-key`, `whatsapp-verify-token`, `whatsapp-app-secret` in Vault |
+| **Service URL** | `https://graph.facebook.com/v21.0` (override with the connection's **Graph API Base URL**) |
+| **Integrations fields** | WhatsApp Business → **Access Token**, **Webhook Verify Token**, **App Secret** (Vault) and **Phone Number ID**, **WABA ID**, **Graph API Base URL** (connection row) |
 | **Documentation** | [developers.facebook.com/docs/whatsapp](https://developers.facebook.com/docs/whatsapp) |
 | **BASIC Keywords** | none for outbound; reply with `TALK` or call `POST /api/whatsapp/send` |
 | **Webhook URL** | `/api/whatsapp/webhook` |
@@ -135,7 +135,7 @@ TALK weather
 | Property | Value |
 |----------|-------|
 | **Service URL** | `https://smba.trafficmanager.net/apis` |
-| **Config Keys** | `teams-app-id`, `teams-app-password`, `teams-tenant-id` |
+| **Integrations fields** | Microsoft Teams → **Microsoft App ID**, **App Client Secret** (Vault), **Tenant ID**, **Bot ID**, **Bot Service URL** |
 | **Documentation** | [learn.microsoft.com/microsoftteams/platform](https://learn.microsoft.com/microsoftteams/platform) |
 | **BASIC Keywords** | `SEND TEAMS`, `SEND FILE` (Teams) |
 | **Webhook URL** | `/api/msteams/messages` (Bot Framework JWT or outgoing-webhook HMAC) |
@@ -145,20 +145,20 @@ TALK weather
 | Property | Value |
 |----------|-------|
 | **Service URL** | `https://graph.facebook.com/v17.0` |
-| **Config Keys** | `instagram-access-token`, `instagram-page-id`, `instagram-account-id`, `instagram-app-secret` (POST HMAC), `instagram-verify-token` (handshake) — secrets in Vault |
+| **Integrations fields** | Instagram → **Access Token**, **App Secret** (POST HMAC), **Webhook Verify Token** (handshake) in Vault; **Facebook Page ID**, **Instagram Account ID** on the connection row |
 | **Documentation** | [developers.facebook.com/docs/instagram-api](https://developers.facebook.com/docs/instagram-api) |
 | **BASIC Keywords** | `SEND INSTAGRAM` |
-| **Webhook URL** | `/api/instagram/webhook` (POST requires `X-Hub-Signature-256`; unset `instagram-app-secret` refuses every delivery) |
+| **Webhook URL** | `/api/instagram/webhook` (POST requires `X-Hub-Signature-256`; an empty **App Secret** refuses every delivery) |
 
 ### Telegram
 
 | Property | Value |
 |----------|-------|
 | **Service URL** | `https://api.telegram.org/bot{token}` |
-| **Config Keys** | `telegram-bot-token`, `telegram-webhook-secret` (secrets — store in Vault, never `config.csv`) |
+| **Integrations fields** | Telegram → **Bot Token**, **Webhook Secret** (both stored in Vault) |
 | **Documentation** | [core.telegram.org/bots/api](https://core.telegram.org/bots/api) |
 | **BASIC Keywords** | `SEND TELEGRAM` |
-| **Webhook URL** | `/webhook/telegram`, `/webhook/telegram/{bot_name}` (secret token mandatory; unset `telegram-webhook-secret` refuses every delivery) |
+| **Webhook URL** | `/webhook/telegram`, `/webhook/telegram/{bot_name}` (secret token mandatory; an empty **Webhook Secret** refuses every delivery) |
 
 ---
 
@@ -227,13 +227,10 @@ Email accounts are created and managed through the Directory service.
 | **BASIC Keywords** | `SEND MAIL` |
 | **Supported Providers** | Gmail, Outlook, custom SMTP/IMAP |
 
-**Gmail Configuration Example (in config.csv):**
-```csv
-smtp-server,smtp.gmail.com
-smtp-port,587
-imap-server,imap.gmail.com
-imap-port,993
-```
+An earlier revision of this page showed a `smtp-server` / `imap-server` example;
+those keys are not read by the server. Outbound mail is handed to the bundled mail
+server, whose relay configuration is its own, and relay credentials live in
+Vault.
 
 ---
 
@@ -287,7 +284,7 @@ These services are deployed locally as part of the General Bots stack. All are m
 | Qdrant | 6333 | Vector storage for KB | Vault |
 | Cache | 6379 | Caching | Vault |
 | Stalwart | 25, 993 | Email server (optional) | Vault |
-| BotModels | 5000 | AI model inference | config.csv |
+| BotModels | 5000 | AI model inference | Settings → Media (`botmodels-enabled`); endpoint derived by the installer |
 
 ---
 
@@ -307,7 +304,7 @@ Response includes status for all configured external services.
 
 ### Common Issues
 
-1. **API Key Invalid** - Verify key in `config.csv`, ensure no trailing whitespace
+1. **API Key Invalid** - Verify the key on the provider's page in **Integrations**, ensure no trailing whitespace
 2. **Rate Limited** - Check service quotas, implement caching with `SET BOT MEMORY`
 3. **Connection Timeout** - Verify network access to external URLs
 4. **Service Unavailable** - Check service status pages

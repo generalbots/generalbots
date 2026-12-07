@@ -6,7 +6,7 @@ General Bots provides native social media integration through BASIC keywords for
 
 ## Platform Support
 
-Supported platforms include Instagram, Facebook, LinkedIn, and Twitter/X. Each platform requires appropriate API credentials configured in your bot's `config.csv`.
+Supported platforms include Instagram, Facebook, LinkedIn, and Twitter/X. A platform that publishes through this keyword needs its credentials on the bot's Integrations connection (see [Configuration](#configuration)); a platform with no transport cannot be posted to from BASIC.
 
 ## POST TO
 
@@ -218,21 +218,19 @@ END IF
 
 ## Configuration
 
-Add social media credentials to your bot's `config.csv`:
+Instagram is an Integrations connection: open **Integrations → Instagram** and
+fill **Access Token**, **Facebook Page ID**, **Instagram Account ID**, **App
+Secret** and **Webhook Verify Token**. The access token, app secret and verify
+token are written to the connection's Vault entry; the two ids stay on the
+connection record (`botintegrations/src/runtime_credentials.rs:102-110`). The
+`POST TO` transport reads the token and the account id from that connection
+(`botbasic_comms/src/keywords/social/publish.rs:52-90`).
 
-```csv
-key,value
-instagram-access-token,your-instagram-token
-instagram-account-id,your-account-id
-facebook-access-token,your-facebook-token
-facebook-page-id,your-page-id
-linkedin-access-token,your-linkedin-token
-linkedin-organization-id,your-org-id
-twitter-api-key,your-api-key
-twitter-api-secret,your-api-secret
-twitter-access-token,your-access-token
-twitter-access-secret,your-access-secret
-```
+Facebook Pages publishing still reads its own two keys from the bot
+configuration — `facebook-page-access-token` and `facebook-page-id` — because that
+provider has not been migrated. No LinkedIn or Twitter/X key is read: `POST TO`
+supports only `instagram` and `facebook`
+(`publish.rs:20-40`).
 
 ## Best Practices
 

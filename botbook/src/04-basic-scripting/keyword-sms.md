@@ -51,49 +51,39 @@ Returns a map object with the following properties:
 
 ## Configuration
 
-Configure SMS provider credentials in `config.csv`:
+The provider is chosen by `sms-provider` in the bot's configuration row (unset
+means `twilio`); the credentials are the fields of that provider's connection in
+the Integrations app. The keyword asks for the legacy key names and
+`runtime_credentials::read_legacy_key` resolves them from the active connection —
+the secret from its Vault entry, the ids and sender numbers from the connection
+record (`botintegrations/src/runtime_credentials.rs:76-125`).
 
-```csv
-key,value
-sms-provider,twilio
-sms-default-priority,normal
-twilio-account-sid,YOUR_ACCOUNT_SID
-twilio-auth-token,YOUR_AUTH_TOKEN
-twilio-from-number,+15551234567
-```
+| Selected provider | Integrations connection and fields |
+|---|---|
+| `twilio` | Twilio → **Account SID**, **Auth Token** (Vault), **From Number** |
+| `aws`, `aws_sns`, `sns` | AWS → **Access Key ID**, **Secret Access Key** (Vault), **Region** (`us-east-1` when empty) |
+| `vonage`, `nexmo` | Vonage → **API Key**, **API Secret** (Vault), **From Number** |
+| `messagebird` | MessageBird → **API Key** (Vault), **Originator** |
+
+A provider that is not connected fails the call with
+`Twilio is not configured for this bot. Connect it in Integrations > Twilio.`
+(the message names the provider the call selected). There is no fallback
+provider: the call reports the failure and the script decides what to do next
+(`botbasic_comms/src/keywords/sms/send_via_twilio.rs:7-20`).
 
 ### Provider-Specific Configuration
 
-**Twilio:**
-```csv
-sms-provider,twilio
-twilio-account-sid,ACxxxxx
-twilio-auth-token,your_token
-twilio-from-number,+15551234567
-```
+**Twilio:** Integrations → Twilio, fields **Account SID** (`ACxxxxx`), **Auth
+Token** and **From Number** (`+15551234567`).
 
-**AWS SNS:**
-```csv
-sms-provider,aws_sns
-aws-access-key,AKIAXXXXXXXX
-aws-secret-key,your_secret
-aws-region,us-east-1
-```
+**AWS SNS:** Integrations → AWS, fields **Access Key ID**
+(`AKIAXXXXXXXX`), **Secret Access Key** and **Region** (`us-east-1`).
 
-**Vonage (Nexmo):**
-```csv
-sms-provider,vonage
-vonage-api-key,your_api_key
-vonage-api-secret,your_secret
-vonage-from-number,+15551234567
-```
+**Vonage (Nexmo):** Integrations → Vonage, fields **API Key**, **API Secret** and
+**From Number** (`+15551234567`).
 
-**MessageBird:**
-```csv
-sms-provider,messagebird
-messagebird-access-key,your_access_key
-messagebird-originator,YourBrand
-```
+**MessageBird:** Integrations → MessageBird, fields **API Key**
+(`live_…`) and **Originator** (`YourBrand`).
 
 ## Examples
 

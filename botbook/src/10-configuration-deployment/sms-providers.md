@@ -51,9 +51,24 @@ This guide covers configuration for SMS messaging in General Bots, supporting mu
 
 ## Overview
 
-General Bots supports sending SMS messages through the `SEND SMS` keyword, with automatic provider detection based on your configuration. Multiple providers can be configured, with fallback support for reliability.
+General Bots supports sending SMS messages through the `SEND SMS` keyword. The
+provider is chosen per bot: the keyword reads `sms-provider` from the bot's
+configuration row and falls back to `twilio` when it is unset; the third
+argument of `SEND SMS` overrides it for one call. One provider is active at a
+time — there is no fallback chain and no retry against a second provider.
 
-The SMS system supports **priority levels** (`low`, `normal`, `high`, `urgent`) that affect delivery routing and message handling based on the provider.
+Credentials are not CSV values: each provider's fields are rendered by the
+Integrations app, saved through `PUT /api/bots/:id/integration-connections`, and
+the secret-shaped fields are written to that connection's Vault entry
+(`botintegrations/src/runtime_credentials.rs:76-125`). The `SEND SMS` keyword
+still asks for the legacy key names and `runtime_credentials::read_legacy_key`
+translates them, so a provider that is not connected fails with
+"Twilio is not configured for this bot. Connect it in Integrations > Twilio."
+(the name is the provider the call selected,
+`botbasic_comms/src/keywords/sms/send_via_twilio.rs:7-20`).
+
+The SMS system supports **priority levels** (`low`, `normal`, `high`, `urgent`)
+that affect delivery routing and message handling based on the provider.
 
 ---
 
@@ -61,14 +76,12 @@ The SMS system supports **priority levels** (`low`, `normal`, `high`, `urgent`) 
 
 ### Minimal Configuration (Twilio)
 
-```csv
-name,value
-sms-provider,twilio
-sms-default-priority,normal
-twilio-account-sid,ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-twilio-auth-token,your_auth_token
-twilio-from-number,+15551234567
-```
+1. Open **Integrations**, choose **Twilio**, and fill **Account SID**, **Auth
+   Token** and **From Number** in the connect form.
+2. Save with **Connect securely** — the Auth Token goes to the connection's Vault
+   entry, the SID and the number to the connection row.
+3. Leave `sms-provider` unset (it defaults to `twilio`) or set it to `twilio` in
+   the bot's configuration row.
 
 ### Usage in BASIC
 
@@ -93,7 +106,10 @@ SEND SMS "+15559876543", "Important message", "twilio", "high"
 | AWS SNS | `aws` or `aws_sns` | AWS ecosystem, high volume | SMSType routing |
 | Vonage (Nexmo) | `vonage` or `nexmo` | Europe, competitive pricing | Flash messages |
 | MessageBird | `messagebird` | Europe, omnichannel | Message class |
-| Custom | `custom` | Self-hosted or other providers | Via payload |
+
+There is no `custom` provider value: an unrecognised name is treated as a webhook
+name and reads `{name}-webhook-url` from the bot's configuration row, which no
+form writes — see [Custom Provider Configuration](#custom-provider-configuration).
 
 ---
 
@@ -119,12 +135,10 @@ General Bots supports four priority levels for SMS messages:
 
 ### Default Priority Configuration
 
-```csv
-name,value
-sms-default-priority,normal
-```
-
-Set the default priority for all SMS messages when not explicitly specified.
+The default priority is `normal` when `sms-default-priority` is unset. Both routing
+keys live in the bot's configuration row and are read by `SEND SMS`; no Settings
+screen writes them yet
+(`botbasic_comms/src/keywords/sms/register_send_sms_full_keyword.rs:196-220`).
 
 ---
 
@@ -134,12 +148,14 @@ Twilio is the default provider, offering reliable global SMS delivery.
 
 ### Required Parameters
 
-| Parameter | Description | Example |
+| Integrations field | Description | Example |
 |-----------|-------------|---------|
-| `sms-provider` | Set to `twilio` | `twilio` |
-| `twilio-account-sid` | Your Twilio Account SID | `ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` |
-| `twilio-auth-token` | Your Twilio Auth Token | `your_auth_token` |
-| `twilio-from-number` | Your Twilio phone number | `+15551234567` |
+| **Account SID** (`account_sid`) | Your Twilio Account SID; stored on the connection row | `ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx` |
+| **Auth Token** (`auth_token`) | Your Twilio Auth Token; stored in the connection's Vault entry | `your_auth_token` |
+| **From Number** (`from_number`) | Your Twilio phone number; stored on the connection row | `+15551234567` |
+
+`sms-provider` (`twilio`) is a separate key in the bot's configuration row, not a
+connection field.
 
 ### Priority Handling
 
@@ -149,23 +165,18 @@ Twilio doesn't have native priority routing, so General Bots adds prefixes to hi
 
 ### Optional Parameters
 
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `twilio-messaging-service-sid` | Messaging Service SID (for advanced routing) | Not set |
-| `twilio-status-callback` | Webhook URL for delivery status | Not set |
+None. The send posts `To`, `From` and `Body` to
+`…/Accounts/{Account SID}/Messages.json`, so a Messaging Service SID and a status
+callback URL are not read
+(`botbasic_comms/src/keywords/sms/send_via_twilio.rs:38-68`).
 
 ### Complete Example
 
-```csv
-name,value
-sms-provider,twilio
-sms-default-priority,normal
-twilio-account-sid,ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-twilio-auth-token,xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-twilio-from-number,+15551234567
-twilio-messaging-service-sid,MGxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-twilio-status-callback,https://yourbot.example.com/webhooks/sms-status
-```
+1. In **Integrations → Twilio**, fill `ACxxxxxxxx…` as the Account SID, the
+   console Auth Token, and `+15551234567` as the From Number.
+2. Save with **Connect securely**.
+3. Set `sms-provider` to `twilio` and `sms-default-priority` to `normal` in the
+   bot's configuration row.
 
 ### Getting Twilio Credentials
 
@@ -182,12 +193,14 @@ Amazon SNS provides high-volume SMS delivery integrated with the AWS ecosystem.
 
 ### Required Parameters
 
-| Parameter | Description | Example |
+| Integrations field | Description | Example |
 |-----------|-------------|---------|
-| `sms-provider` | Set to `aws` or `aws_sns` | `aws` |
-| `aws-access-key` | AWS Access Key ID | `AKIAIOSFODNN7EXAMPLE` |
-| `aws-secret-key` | AWS Secret Access Key | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY` |
-| `aws-region` | AWS Region | `us-east-1` |
+| **Access Key ID** (`access_key_id`) | AWS Access Key ID; stored in the connection's Vault entry | `AKIAIOSFODNN7EXAMPLE` |
+| **Secret Access Key** (`secret_access_key`) | AWS Secret Access Key; stored in the connection's Vault entry | `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY` |
+| **Region** (`region`) | AWS Region; stored on the connection row | `us-east-1` |
+
+`sms-provider` (`aws`, `aws_sns` or `sns`) is a separate key in the bot's
+configuration row.
 
 ### Priority Handling
 
@@ -199,22 +212,17 @@ Transactional messages have higher delivery rates and are prioritized by carrier
 
 ### Optional Parameters
 
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `aws-sns-sender-id` | Sender ID (alphanumeric, where supported) | Not set |
-| `aws-sns-message-type` | `Promotional` or `Transactional` | `Transactional` |
+None. There is no sender-id key, and `aws-sns-message-type` is not read: the
+`AWS.SNS.SMS.SMSType` attribute is derived from the priority — `high` and
+`urgent` send `Transactional`, everything else `Promotional`
+(`botbasic_comms/src/keywords/sms/send_via_twilio.rs:95-103`).
 
 ### Complete Example
 
-```csv
-name,value
-sms-provider,aws
-sms-default-priority,normal
-aws-access-key,AKIAIOSFODNN7EXAMPLE
-aws-secret-key,wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
-aws-region,us-east-1
-aws-sns-sender-id,MyBot
-```
+1. In **Integrations → AWS**, fill the Access Key ID, Secret Access Key and
+   `us-east-1`.
+2. Save with **Connect securely**.
+3. Set `sms-provider` to `aws` in the bot's configuration row.
 
 ### AWS IAM Policy
 
@@ -250,12 +258,14 @@ Vonage offers competitive pricing and strong European coverage.
 
 ### Required Parameters
 
-| Parameter | Description | Example |
+| Integrations field | Description | Example |
 |-----------|-------------|---------|
-| `sms-provider` | Set to `vonage` or `nexmo` | `vonage` |
-| `vonage-api-key` | Vonage API Key | `abcd1234` |
-| `vonage-api-secret` | Vonage API Secret | `AbCdEf123456` |
-| `vonage-from-number` | Sender number or name | `+15551234567` or `MyBot` |
+| **API Key** (`api_key`) | Vonage API Key; stored in the connection's Vault entry | `abcd1234` |
+| **API Secret** (`api_secret`) | Vonage API Secret; stored in the connection's Vault entry | `AbCdEf123456` |
+| **From Number** (`from_number`) | Sender number or name; stored on the connection row | `+15551234567` or `MyBot` |
+
+`sms-provider` (`vonage` or `nexmo`) is a separate key in the bot's configuration
+row.
 
 ### Priority Handling
 
@@ -265,22 +275,16 @@ Vonage supports message classes for priority:
 
 ### Optional Parameters
 
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `vonage-callback-url` | Delivery receipt webhook | Not set |
-| `vonage-client-ref` | Custom reference for tracking | Not set |
+None. A delivery-receipt URL and a client reference are not configuration keys:
+the send posts `api_key`, `api_secret`, `to`, `from` and `text` only
+(`botbasic_comms/src/keywords/sms/send_via_twilio.rs:141-175`).
 
 ### Complete Example
 
-```csv
-name,value
-sms-provider,vonage
-sms-default-priority,normal
-vonage-api-key,abcd1234
-vonage-api-secret,AbCdEf123456789
-vonage-from-number,+15551234567
-vonage-callback-url,https://yourbot.example.com/webhooks/vonage
-```
+1. In **Integrations → Vonage**, fill the API Key, API Secret and the sender
+   number.
+2. Save with **Connect securely**.
+3. Set `sms-provider` to `vonage` in the bot's configuration row.
 
 ### Getting Vonage Credentials
 
@@ -296,11 +300,12 @@ MessageBird provides omnichannel messaging with strong European presence.
 
 ### Required Parameters
 
-| Parameter | Description | Example |
+| Integrations field | Description | Example |
 |-----------|-------------|---------|
-| `sms-provider` | Set to `messagebird` | `messagebird` |
-| `messagebird-access-key` | MessageBird Access Key | `live_xxxxxxxxxxxxx` |
-| `messagebird-originator` | Sender number or name | `+15551234567` |
+| **API Key** (`api_key`) | MessageBird Access Key; stored in the connection's Vault entry | `live_xxxxxxxxxxxxx` |
+| **Originator** (`originator`) | Sender name or number; stored on the connection row | `+15551234567` |
+
+`sms-provider` (`messagebird`) is a separate key in the bot's configuration row.
 
 ### Priority Handling
 
@@ -311,22 +316,17 @@ MessageBird supports message classes via typeDetails:
 
 ### Optional Parameters
 
-| Parameter | Description | Default |
-|-----------|-------------|---------|
-| `messagebird-report-url` | Status report webhook | Not set |
-| `messagebird-validity` | Message validity in seconds | `86400` |
-| `messagebird-gateway` | Gateway ID for routing | Not set |
+None. A status-report URL, a validity and a gateway id are not configuration
+keys: the send posts `originator`, `recipients` and `body`, plus
+`typeDetails.class` for `high`/`urgent`
+(`botbasic_comms/src/keywords/sms/send_via_twilio.rs:190-225`).
 
 ### Complete Example
 
-```csv
-name,value
-sms-provider,messagebird
-sms-default-priority,normal
-messagebird-access-key,live_AbCdEfGhIjKlMnOpQrSt
-messagebird-originator,+15551234567
-messagebird-report-url,https://yourbot.example.com/webhooks/messagebird
-```
+1. In **Integrations → MessageBird**, fill the restricted Access Key and the
+   originator.
+2. Save with **Connect securely**.
+3. Set `sms-provider` to `messagebird` in the bot's configuration row.
 
 ### Getting MessageBird Credentials
 
@@ -338,34 +338,38 @@ messagebird-report-url,https://yourbot.example.com/webhooks/messagebird
 
 ## Custom Provider Configuration
 
-For self-hosted SMS gateways or providers not directly supported.
+An unrecognised `sms-provider` value is passed to `SmsProvider::Custom(name)`
+(`botbasic_comms/src/keywords/sms/sms_priority.rs:23-33`), which posts the same
+JSON payload to `{name}-webhook-url` and attaches `{name}-api-key` when present.
+Both are read from the bot's configuration row by `ConfigManager`; no Settings
+screen writes them, so this path is only usable by a deployment that seeds the
+row itself. The URL must be HTTPS outside a development posture and is checked
+against the SSRF guard before the request is built
+(`send_via_twilio.rs:226-260`).
 
 ### Parameters
 
-| Parameter | Description | Example |
+| Key | Description | Example |
 |-----------|-------------|---------|
-| — | **A `custom` provider is not implemented** — the `sms-custom-*` keys are not read by the server | — |
+| `{webhook name}-webhook-url` | Destination of the POST | `https://sms.example.com/api/v1/send` |
+| `{webhook name}-api-key` | Optional key, sent as `Authorization: Bearer <key>` | `abc123xyz` |
 
 ### Body Template
 
-Use placeholders for dynamic values:
+The payload is fixed; there is no body template setting:
 
-| Placeholder | Description |
+| Field | Description |
 |-------------|-------------|
-| `{{to}}` | Recipient phone number |
-| `{{message}}` | Message content |
-| `{{from}}` | Sender number (if configured) |
-| `{{priority}}` | Priority level (low, normal, high, urgent) |
+| `to` | Recipient phone number |
+| `message` | Message content |
+| `provider` | The name given to `SEND SMS` |
+| `priority` | Priority level (low, normal, high, urgent) |
 
 ### Complete Example
 
-```csv
-name,value
-sms-provider,custom
-sms-default-priority,normal
-custom-webhook-url,https://sms.example.com/api/v1/send
-custom-api-key,abc123xyz
-```
+Name the webhook `custom` in the third argument of `SEND SMS` and seed
+`custom-webhook-url` (and, when the receiver requires it, `custom-api-key`) in the
+bot's configuration row.
 
 The custom webhook receives a JSON payload:
 
@@ -382,25 +386,14 @@ The custom webhook receives a JSON payload:
 
 ## Using Multiple Providers
 
-Configure fallback providers for reliability:
+There is no fan-out and no fallback: `SEND SMS` calls the provider that
+`sms-provider` names (or the one in its third argument) and reports the failure
+when that call fails. A second provider is reached only by calling `SEND SMS`
+again with its name
+(`botbasic_comms/src/keywords/sms/register_send_sms_full_keyword.rs:196-260`).
 
-```csv
-name,value
-sms-provider,twilio
-sms-fallback-provider,vonage
-
-# Primary: Twilio
-twilio-account-sid,ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-twilio-auth-token,your_auth_token
-twilio-phone-number,+15551234567
-
-# Fallback: Vonage
-vonage-api-key,abcd1234
-vonage-api-secret,AbCdEf123456789
-vonage-from,+15559876543
-```
-
-When Twilio fails, General Bots automatically retries with Vonage.
+Credentials for every provider can be connected at the same time — each is a
+separate Integrations connection — but only the selected one is called.
 
 ---
 
@@ -568,13 +561,10 @@ NEXT
 
 ### 4. Secure Credentials
 
-Never hardcode credentials. Use `config.csv` or environment variables:
-
-```csv
-# In config.csv - this file should not be committed to version control
-twilio-account-sid,ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-twilio-auth-token,${TWILIO_AUTH_TOKEN}
-```
+Never hardcode credentials. Connect the provider in **Integrations**: the Auth
+Token, API Secret and AWS secret are written to that connection's Vault entry and
+never returned to the browser again. A script reading a credential will not find
+one.
 
 ---
 
@@ -585,26 +575,24 @@ twilio-auth-token,${TWILIO_AUTH_TOKEN}
 | Error | Cause | Solution |
 |-------|-------|----------|
 | `INVALID_PHONE_NUMBER` | Wrong format | Use E.164 format (+1XXXXXXXXXX) |
-| `AUTHENTICATION_ERROR` | Bad credentials | Verify API keys/tokens |
+| `AUTHENTICATION_ERROR` | Bad credentials | Re-connect the provider in Integrations so the secret is rewritten |
 | `INSUFFICIENT_FUNDS` | Account balance low | Top up provider account |
 | `RATE_LIMIT_EXCEEDED` | Too many requests | Add delays between messages |
 | `UNREGISTERED_PHONE` | Number not active | Verify recipient number |
 | `CARRIER_BLOCKED` | Carrier filtering | Contact provider support |
+| `Twilio is not configured for this bot` | the Twilio connection is missing or inactive | Connect Twilio in Integrations; the message names the provider |
 
 ### Testing
 
-Use provider test numbers during development:
-
-```csv
-# Twilio Magic Numbers for testing
-# +15005550006 - Valid number
-# +15005550001 - Invalid number
-# +15005550009 - Cannot route
-```
+Use provider test numbers during development, for example Twilio's magic numbers:
+`+15005550006` is valid, `+15005550001` is invalid and `+15005550009` cannot be
+routed.
 
 ### Checking Delivery Status
 
-If webhooks are configured, delivery status is received automatically. Otherwise, check provider dashboards for delivery reports.
+The send path reads the provider's response (the message sid) and does not
+subscribe to delivery-status callbacks, so delivery reports are read in the
+provider's own dashboard.
 
 ---
 
@@ -620,7 +608,7 @@ If webhooks are configured, delivery status is received automatically. Otherwise
 
 ## Summary
 
-SMS messaging in General Bots supports multiple providers with a unified interface and priority levels. Configure your preferred provider in `config.csv`, set a default priority with `sms-default-priority`, then use the `SEND SMS` keyword in your BASIC scripts. 
+SMS messaging in General Bots supports multiple providers with a unified interface and priority levels. Connect the provider in **Integrations**, leave `sms-provider` unset to use `twilio` (or set it to the provider you connected), then use the `SEND SMS` keyword in your BASIC scripts.
 
 Priority levels allow you to:
 - Use `low` for cost-effective promotional messages
@@ -628,4 +616,5 @@ Priority levels allow you to:
 - Use `high` for important transactional messages
 - Use `urgent` for critical time-sensitive alerts
 
-For production, configure fallback providers and implement proper error handling to ensure message delivery.
+There is no fallback provider: a failed send is reported to the script, which
+decides whether to retry or to reach the user another way.

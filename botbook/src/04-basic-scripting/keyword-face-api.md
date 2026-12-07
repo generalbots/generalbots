@@ -392,34 +392,30 @@ END IF
 
 ## Configuration
 
-Add Face API credentials to your bot's `config.csv`:
+No Face API credential is read from bot configuration today. The page describes
+the API of `botbasic_system/src/keywords/face_api/`, whose keyword registration
+is a stub — `register_face_api_keywords` returns without registering anything and
+says integration happens at the botserver layer
+(`botbasic_system/src/keywords/face_api/mod.rs:45-50`) — and no bot setting
+selects a provider, an endpoint or a key.
 
-### Azure Face API
+What does run is `DETECT FACES`, registered by the multimodal module:
+`botbasic_ai/src/keywords/multimodal/register_analyze_image.rs:94-116` sends the
+image to BotModels (`describe_image`), so it needs `botmodels-enabled` in
+**Settings → Media** and answers
+`BotModels is not enabled in bot configuration` when that switch is off.
 
-```csv
-key,value
-face-api-provider,azure
-azure-face-endpoint,https://your-resource.cognitiveservices.azure.com
-azure-face-key,your-api-key
-```
+| Path the crate implements | What it would read | Reachable today |
+|---|---|---|
+| Azure Face API | an Azure endpoint and subscription key (`service/detect_faces.rs`) | No — nothing constructs the service from a bot setting |
+| AWS Rekognition | two process-environment variables, and the result is simulated (`service/detect_faces.rs:275-300`) | No — nothing constructs the service, and no setting fills those variables |
+| Local OpenCV / InsightFace | a model directory | No — no consumer of `create_opencv_config` / `create_insightface_config` |
 
-### AWS Rekognition
-
-```csv
-key,value
-face-api-provider,aws
-aws-access-key-id,your-access-key
-aws-secret-access-key,your-secret-key
-aws-region,us-east-1
-```
-
-### Local OpenCV (Offline)
-
-```csv
-key,value
-face-api-provider,opencv
-opencv-model-path,/models/face_detection
-```
+The keys an earlier revision of this page listed — `face-api-provider`,
+`azure-face-endpoint`, `azure-face-key`, `opencv-model-path` — are not read by the
+server. The AWS credentials the SMS path uses are the **AWS** Integrations
+connection, described in [SEND SMS](./keyword-sms.md#configuration); they are not
+reused here.
 
 ## Error Handling
 

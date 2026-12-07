@@ -238,11 +238,16 @@ Behaviour worth knowing before building on them:
 - `mentions` is the one JSON route here: `{name, display, type, icon,
   description}` with `type` in `repository`/`app`/`mcp`, drawn from two static
   lists plus `mcp.csv` (`handle_models.rs:126-199`).
-- `api-keys` is BYOK, not a token API: the list reads `llm-key`, `openai-key`
-  and `anthropic-key` from configuration and shows a masked preview; `POST`
-  writes the submitted `provider`/`key` pair, and `DELETE` clears that config
-  key. There are no scopes, expiries or `gbo_` tokens
-  (`handlers/api_keys_handlers.rs:12-199`).
+- `api-keys` is BYOK, not a token API: the list reads `llm-key` from the bot
+  configuration and shows a masked preview; `POST` writes a submitted
+  `provider`/`key` pair and `DELETE` clears that key. Provider credentials are
+  refused there — `openai-key`, `anthropic-key`, `weather-api-key` and every other
+  Integrations-owned key answer
+  `"This provider key is managed in Integrations; open Integrations and connect
+  the provider there."` and write nothing, because the Integrations form is their
+  only writer (`PUT /api/bots/:id/integration-connections`, secret in the
+  connection's Vault entry). There are no scopes, expiries or `gbo_` tokens
+  (`handlers/api_keys_handlers.rs:1-200`).
 
 ## Connectors and ETL — `/api/integrations`
 

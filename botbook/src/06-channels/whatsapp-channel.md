@@ -28,57 +28,44 @@ An inbound attachment reaches the model as a marker line, not as a file:
 
 ## Credentials
 
-The adapter reads six keys at boot (`botserver/src/whatsapp/mod.rs:150-185`).
-Each has a dashed `config.csv` name and an underscored name in the bot's
-WhatsApp Vault secret; the resolution order is described below the table.
+The adapter reads six values when the router is built
+(`botserver/src/whatsapp/mod.rs:130-160`). All six are the fields of the bot's
+**WhatsApp Business** connection in the Integrations app: saving the form calls
+`PUT /api/bots/:id/integration-connections`, the secret-shaped fields go to that
+connection's Vault entry and the phone/WABA ids and base URL to the connection
+row (`botintegrations/src/runtime_credentials.rs:62-94,168-213`). The adapter
+still asks for the legacy key names; `read_legacy_key` translates between the two
+spellings.
 
-| Key | Vault field | Required | Purpose |
+| Integrations field | Legacy key | Required | Purpose |
 |---|---|---|---|
-| `whatsapp-phone-number-id` | `whatsapp_phone_number_id` | yes | Phone number id used in the Graph URL; also the value that binds an inbound delivery to a bot |
-| `whatsapp-api-key` | `whatsapp_api_key` | yes | Bearer token for Graph API calls |
-| `whatsapp-verify-token` | `whatsapp_verify_token` | yes | Expected `hub.verify_token` on the subscription handshake |
-| `whatsapp-app-secret` | `whatsapp_app_secret` | yes | HMAC key for `X-Hub-Signature-256`; without it every delivery is refused |
-| `whatsapp-business-account-id` | `whatsapp_business_account_id` | no | WABA id; read but not used by the send path |
-| `whatsapp-api-url` | `whatsapp_api_url` | no | Graph base URL; defaults to `https://graph.facebook.com/v21.0` |
+| **Phone Number ID** | `whatsapp-phone-number-id` / `whatsapp_phone_number_id` | yes | Phone number id used in the Graph URL; also the value that binds an inbound delivery to a bot |
+| **Access Token** | `whatsapp-api-key` / `whatsapp_api_key` | yes | Bearer token for Graph API calls, stored in Vault |
+| **Webhook Verify Token** | `whatsapp-verify-token` / `whatsapp_verify_token` | yes | Expected `hub.verify_token` on the subscription handshake, stored in Vault; the handshake is refused without it |
+| **App Secret** | `whatsapp-app-secret` / `whatsapp_app_secret` | yes | HMAC key for `X-Hub-Signature-256`, stored in Vault; without it every delivery is refused |
+| **WABA ID** | `whatsapp-business-account-id` / `whatsapp_business_account_id` | no | WhatsApp Business Account id; read but not used by the send path |
+| **Graph API Base URL** | `whatsapp-api-url` / `whatsapp_api_url` | no | Graph base URL; defaults to `https://graph.facebook.com/v21.0` |
 
-`api-key`, `verify-token` and `app-secret` contain `key`/`token`/`secret`, so
-`is_sensitive_key` treats them as secrets
-(`botsecurity-crypto/src/secrets/add_api_key.rs:121`): they belong in Vault and
-are never written to `config.csv`. The other three live in the bot's
-`config.csv`, which the Drive monitor persists to `bot_configuration`
-(`config_key` / `config_value`).
+The Access Token, Webhook Verify Token and App Secret are the only secret-shaped
+fields of the six; the three non-secret values are stored on the connection row.
+There is no second place to set them: `bot_configuration`, the environment and
+the retired `config.csv` are never read for these keys
+(`runtime_credentials.rs:11-18`).
 
-The channel reads Vault from one fixed path:
-
-```bash
-vault kv put secret/gbo/00000000-0000-0000-0000-000000000000/<bot_id>/whatsapp \
-  whatsapp_api_key=<token> \
-  whatsapp_phone_number_id=<phone-number-id> \
-  whatsapp_verify_token=<verify-token> \
-  whatsapp_app_secret=<app-secret>
-```
-
-This path is configured in `botserver/src/whatsapp/mod.rs:125` and is **not**
-the `secret/gbo/{org}/{branch}/{bot}` path the generic config resolver uses
-(`botcore/src/config/resolve_bot_identity.rs:25`). The adapter reads Vault once,
-when the router is built, so a credential change needs a botserver restart; a
-`config.csv` change does not (the Drive monitor reloads it).
-
-The two layouts can both hold a credential, with different key names. The
-adapter's own secret uses underscores (`whatsapp_api_key`); when that secret has
-no such field it falls back to `ConfigManager`, which for a sensitive key reads
-`secret/gbo/{org}/{branch}/{bot}` with the dashed name (`whatsapp-api-key`) and
-then `bot_configuration`. An underscored value in the `whatsapp` secret
-therefore wins. Store each credential in exactly one place.
+The router captures the six values once, when it is built, so a credential change
+made in Integrations needs a botserver restart before the WhatsApp routes use it.
+`GET /api/whatsapp/status` is the check after the restart.
 
 ## Bind a phone number to a bot
 
-An inbound delivery names its `phone_number_id`. The channel looks for a bot
-whose `bot_configuration` has `config_key = 'whatsapp-phone-number-id'` and that
-value (`botserver/src/whatsapp/mod.rs:22`). When nothing matches it falls back
-to the first active bot, preferring a bot literally named `cristo` (`:38`). A
-number that no bot claims therefore answers as the wrong bot rather than
-failing, so configure the key on every bot that owns a number.
+An inbound delivery names its `phone_number_id`. The channel looks for a bot with
+an active WhatsApp connection whose `configuration.phone_number_id` matches
+(`find_bot_by_connection_field` in
+`botintegrations/src/runtime_credentials.rs:220-245`, called from
+`botserver/src/whatsapp/mod.rs:17-27`). When nothing matches it falls back to the
+first active bot, preferring a bot literally named `cristo` (`:29`). A number that
+no bot claims therefore answers as the wrong bot rather than failing, so connect
+WhatsApp with that number's **Phone Number ID** on every bot that owns a number.
 
 The outbound API names a bot with `bot_id`. Without it the call does **not**
 look the recipient up: `get_bot_for_phone` ignores the number and returns the
@@ -89,12 +76,12 @@ same default bot (`botwhatsapp/src/session_management.rs:123-134`), so pass
 
 1. Create a Meta app at `developers.facebook.com` and add the WhatsApp product.
 2. Register the business number and copy its **Phone Number ID** and **WABA ID**.
-3. Create a permanent System User token scoped to that number; store it as
-   `whatsapp_api_key`.
+3. Create a permanent System User token scoped to that number and paste it into
+   the connection's **Access Token** field.
 4. Set the callback URL to `https://<your-host>/api/whatsapp/webhook`, enter the
-   verify token, and subscribe to the `messages` field.
-5. Copy the app secret into `whatsapp_app_secret`. Meta signs every POST with it,
-   and the endpoint refuses unsigned deliveries.
+   **Webhook Verify Token**, and subscribe to the `messages` field.
+5. Paste the app secret into **App Secret**. Meta signs every POST with it, and
+   the endpoint refuses unsigned deliveries.
 
 The handshake is a `GET` on the same path: the handler requires
 `hub.mode=subscribe`, compares `hub.verify_token` in constant time and echoes
@@ -156,18 +143,18 @@ is made.
 
 | Symptom | Cause | Check |
 |---|---|---|
-| `403 Webhook signature not configured` | `whatsapp_app_secret` empty | Vault entry, then restart |
+| `403 Webhook signature not configured` | **App Secret** empty on the WhatsApp Business connection | fill it in Integrations, then restart botserver |
 | `403 Invalid signature` | wrong app secret, or the body was re-serialised before hashing | secret matches Meta, raw bytes |
-| `403 Invalid verify token` | `whatsapp_verify_token` differs from Meta | compare the two exactly |
-| Deliveries processed by the wrong bot | no `whatsapp-phone-number-id` match | `config_key` row for that bot |
+| `403 Invalid verify token` | **Webhook Verify Token** differs from Meta | compare the two exactly |
+| Deliveries processed by the wrong bot | no **Phone Number ID** match | the `phone_number_id` of each bot's WhatsApp connection |
 | `WhatsApp not configured: missing phone_number_id or api_key` in the log | one of the two required keys is empty | status endpoint |
 | Message sent but the reply never arrives | access token expired or number not in the test list | Meta API Setup |
 | Reply truncated at a paragraph | 4,096-byte split | expected behaviour |
 | Bot answers that media or templates are unavailable | capability absent, by design | table above |
 
-`GET /api/whatsapp/status` reports `configured` only when both
-`whatsapp_verify_token` and `whatsapp_api_key` resolve; it is the fastest check
-after a restart.
+`GET /api/whatsapp/status` reports `configured` only when both the Webhook Verify
+Token and the Access Token of the bot's WhatsApp Business connection resolve; it
+is the fastest check after a restart.
 
 ## Related
 

@@ -7,28 +7,29 @@ activity posted back to the service URL.
 
 ## Configuration
 
-The adapter reads six keys through `ConfigManager::get_config`
-(`botmsteams/src/adapter.rs`, `botmsteams/src/auth/mod.rs`). Two of them are
-sensitive — the client secret and the outgoing-webhook token — so they live in
-the bot's Vault path; the Drive monitor drops sensitive keys from `config.csv`,
-which is only the home of the non-sensitive four.
+Five of the six values the adapter reads are the fields of the bot's **Microsoft
+Teams** connection in the Integrations app
+(`botserver/src/apps/integration_catalog/auth_channels.rs:161-203`). The adapter
+still asks for the legacy key names through
+`channel_support::make_channel_config_reader`, which resolves them from the active
+connection at request time (`botserver/src/main_module/routes/channel_support.rs:87-105`).
 
-| Key | Required | Where | Purpose |
-|-----|----------|-------|---------|
-| `teams-app-id` | yes | `config.csv` | Azure Bot registration (Microsoft App ID); also the `aud` every inbound Bot Framework token must carry |
-| `teams-app-password` | yes | Vault | Client secret for that registration |
-| `teams-tenant-id` | no | `config.csv` | Single-tenant registrations; empty for multi-tenant |
-| `teams-bot-id` | no | `config.csv` | Bot identity as Teams sees it; defaults to `teams-app-id` |
-| `teams-service-url` | no | `config.csv` | Bot Framework endpoint; defaults to `https://smba.trafficmanager.net` (`TeamsAdapter::new`) |
-| `teams-security-token` | no | Vault | Base64 security token of an **outgoing webhook**; only needed for that integration |
+| Integrations field | Legacy key | Required | Stored in | Purpose |
+|-----|----------|-------|------|---------|
+| **Microsoft App ID** | `teams-app-id` | yes | connection row | Azure Bot registration (Microsoft App ID); also the `aud` every inbound Bot Framework token must carry |
+| **App Client Secret** | `teams-app-password` | yes | connection Vault entry | Client secret for that registration |
+| **Tenant ID** | `teams-tenant-id` | no | connection row | Single-tenant registrations; empty for multi-tenant |
+| **Bot ID** | `teams-bot-id` | no | connection row | Bot identity as Teams sees it; defaults to the App ID |
+| **Bot Service URL** | `teams-service-url` | no | connection row | Bot Framework endpoint; defaults to `https://smba.trafficmanager.net` (`TeamsAdapter::new`) |
+| — (no Integrations field) | `teams-security-token` | no | bot configuration (sensitive key → the bot's Vault path) | Base64 security token of an **outgoing webhook**; only needed for that integration |
 
-```csv
-name,value
-teams-app-id,00000000-0000-0000-0000-000000000000
-teams-tenant-id,<tenant-guid>
-```
+Open **Integrations → Microsoft Teams**, paste the App ID and the client secret,
+and save with **Connect securely**. `teams-security-token` has no catalog field:
+the adapter reads it through the same reader, which falls back to the bot
+configuration path for keys no connection owns, and `is_sensitive_key` routes it
+to the bot's Vault path.
 
-When `teams-app-id` or `teams-app-password` is absent the adapter refuses to
+When the App ID or the client secret is absent the adapter refuses to
 send (`Teams adapter not configured`) and reports it in the log rather than
 posting an unauthenticated call.
 
@@ -40,16 +41,16 @@ the messaging endpoint.
 
 1. In the Azure portal, create an **Azure Bot** resource (F0 for testing, S1 for
    production).
-2. Under **Configuration**, copy the **Microsoft App ID** into `teams-app-id`.
+2. Under **Configuration**, copy the **Microsoft App ID** into the connection's
+   **Microsoft App ID** field.
 3. Next to the App ID, open **Manage** → **Certificates & secrets** → **New
-   client secret**, and store the value as `teams-app-password` in the bot's
-   Vault path.
+   client secret**, and paste the value into **App Client Secret**.
 4. Set the **Messaging endpoint** to
    `https://<your-host>/api/msteams/messages` — this is the route the router
    mounts (`botmsteams/src/webhook.rs`); `/api/messages/teams` does not exist.
 5. Under **Channels**, enable **Microsoft Teams** and apply.
 
-For a single-tenant registration, set `teams-tenant-id` to the tenant GUID; for
+For a single-tenant registration, fill **Tenant ID** with the tenant GUID; for
 a multi-tenant one, leave it empty.
 
 ## Teams app manifest
@@ -129,18 +130,22 @@ in the RBAC layer.
 ## How the credentials are resolved
 
 All three channel adapters (Telegram, Teams, Instagram) read their credentials
-through one shared reader, `channel_support::make_channel_config_reader`, which
-goes through `ConfigManager::get_config`:
+through one shared reader, `channel_support::make_channel_config_reader`. For a
+key the Integrations app owns — `teams-app-id`, `teams-app-password`,
+`teams-tenant-id`, `teams-bot-id`, `teams-service-url` and the Telegram/Instagram
+equivalents — it reads the bot's active connection: the connection's Vault entry
+first, then the row's `configuration` object
+(`botintegrations/src/runtime_credentials.rs:168-213`). It never falls back to the
+bot configuration, the environment or the retired `config.csv` for those keys.
 
-1. the bot's own scope (per-bot Vault path),
-2. the workspace scope,
-3. the global fallback (`secret/gbo/llm` and friends).
+Every other key, including `teams-security-token`, keeps the
+`ConfigManager::get_config` path: the per-bot Vault entry for a sensitive key,
+then the configured row, then the deployment's fallback.
 
 A value that is genuinely absent resolves to *empty*, and the adapter reports
 the missing key by name (for example
-`Telegram adapter not configured. Please write telegram-bot-token to the
-bot's Vault path`). The reader never substitutes a placeholder — a
-placeholder token would reach the provider and come back as an opaque
+`Telegram bot token not configured`). The reader never substitutes a placeholder
+— a placeholder token would reach the provider and come back as an opaque
 `Unauthorized`, which is exactly the failure mode of the former stub reader.
 Instagram addresses the bot by string handle, so it uses
 `make_channel_config_reader_by_handle`, which resolves a UUID directly and any
@@ -157,11 +162,11 @@ session with an attendant assigned go to the attendant queue.
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| `Teams adapter not configured` | `teams-app-id` / `teams-app-password` missing for that bot | Add both to the bot's `config.csv` |
-| Activities never arrive | the inbound route is not reachable (registration missing after an upgrade) | `curl -i -X POST https://<host>/api/msteams/messages -H 'Content-Type: application/json' -d '{}'` must answer `422` (body validation) — `401` means the credential check ran and rejected the request, so check `teams-app-id` / `teams-security-token` and the sender |
-| `401` on every activity | no credential configured, or the token `aud`/`iss` does not match | Set `teams-app-id` (Bot Framework) or `teams-security-token` (outgoing webhook); the log names the rejection reason |
-| `401 Unauthorized` from the Bot Framework | wrong/rotated client secret, or a single-tenant registration without `teams-tenant-id` | Reissue the secret, set the tenant id |
-| Bot answers nothing in Teams | outbound call rejected (service URL or app id mismatch) | Check `teams-bot-id` / `teams-service-url` and the Bot Framework channel registration |
+| `Teams adapter not configured` | the App ID or the client secret is missing on that bot's Microsoft Teams connection | fill both fields in Integrations → Microsoft Teams |
+| Activities never arrive | the inbound route is not reachable (registration missing after an upgrade) | `curl -i -X POST https://<host>/api/msteams/messages -H 'Content-Type: application/json' -d '{}'` must answer `422` (body validation) — `401` means the credential check ran and rejected the request, so check the **Microsoft App ID** / `teams-security-token` and the sender |
+| `401` on every activity | no credential configured, or the token `aud`/`iss` does not match | fill **Microsoft App ID** (Bot Framework) or set `teams-security-token` (outgoing webhook); the log names the rejection reason |
+| `401 Unauthorized` from the Bot Framework | wrong/rotated client secret, or a single-tenant registration without a Tenant ID | reissue the secret in Integrations and fill **Tenant ID** |
+| Bot answers nothing in Teams | outbound call rejected (service URL or app id mismatch) | check **Bot ID** / **Bot Service URL** and the Bot Framework channel registration |
 
 ## See Also
 

@@ -229,11 +229,20 @@ Each forecast day contains:
 
 ## Configuration
 
-To use the weather keywords, configure your OpenWeatherMap API key in `config.csv`:
+The `WEATHER` and `FORECAST` keywords read the bot's **Weather** connection: the
+key is the **API Key** field of that connection, stored in its Vault entry
+(`botserver/src/apps/integration_catalog/auth_channels.rs:313-329`). The keyword
+resolves it per call through
+`botintegrations::runtime_credentials::read_legacy_key(…, "weather-api-key")`
+(`botbasic_comms/src/keywords/weather.rs:391-399`), so a saved key takes effect on
+the next question without a restart.
 
-| Key | Description | Required |
+| Integrations field | Legacy key | Required |
 |-----|-------------|----------|
-| `weather-api-key` | OpenWeatherMap API key | Yes |
+| **API Key** | `weather-api-key` | Yes |
+
+A missing key fails the keyword with
+`Weather API key is not configured. Connect the Weather provider in Integrations.`
 
 ### Getting an API Key
 
@@ -241,11 +250,8 @@ To use the weather keywords, configure your OpenWeatherMap API key in `config.cs
 2. Create a free account
 3. Navigate to "API Keys" in your dashboard
 4. Generate a new API key
-5. Add to your bot's `config.csv`:
-
-```csv
-weather-api-key,your-api-key-here
-```
+5. Open **Integrations → Weather**, paste it into **API Key** and save with
+   **Connect securely**
 
 ## Wind Direction Compass
 
@@ -300,10 +306,12 @@ For higher limits, consider upgrading to a paid plan.
 
 ## Fallback Behavior
 
-If the OpenWeatherMap API is unavailable, the system will:
-1. Log the error
-2. Attempt a fallback weather service (if configured)
-3. Return a user-friendly error message
+If the OpenWeatherMap request fails, the keyword logs the error and answers with
+a fixed sentence — "Weather information for `<location>` is temporarily
+unavailable. Please try again later." — instead of failing the turn
+(`fetch_fallback_weather` in `botbasic_comms/src/keywords/weather.rs:331-338`).
+There is no second weather service to configure; `FORECAST` answers the provider
+error verbatim.
 
 ## Related Keywords
 

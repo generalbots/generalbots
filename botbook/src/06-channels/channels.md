@@ -2,7 +2,8 @@
 
 General Bots connects to messaging platforms through one contract: a crate
 implements `botlib::traits::ChannelAdapter`, mounts its own routes and reads its
-credentials from Vault. This page explains the contract and lists the channels;
+credentials from the bot's Integrations connection (the secret in that
+connection's Vault entry). This page explains the contract and lists the channels;
 each channel's own page carries the setup.
 
 ## Supported Channels
@@ -19,14 +20,20 @@ this build cannot deliver is published as *pending* and is never counted.
 The answer path runs the bot pipeline on the inbound turn and sends the reply on
 the platform.
 
-| Platform | Channel id | Sent by | Credentials (exact keys) | Page |
+| Platform | Channel id | Sent by | Credential fields (legacy key names) | Page |
 |---|---|---|---|---|
 | Web Chat | `web` | Suite socket (`core/bot/ws/`) | — | [Chat](../07-user-interface/apps/chat.md) |
-| Telegram | `telegram` | `bottelegram` | `telegram-bot-token`, `telegram-webhook-secret` | [Telegram Channel](./telegram-channel.md) |
-| WhatsApp | `whatsapp` | `botwhatsapp` | `whatsapp-phone-number-id`, `whatsapp-api-key`, `whatsapp-verify-token`, `whatsapp-app-secret` | [WhatsApp Channel](./whatsapp-channel.md) |
-| Instagram | `instagram` | `botinstagram` | `instagram-access-token`, `instagram-page-id`, `instagram-app-secret`, `instagram-verify-token` | — |
-| Microsoft Teams | `msteams` | `botmsteams` | `teams-app-id`, `teams-app-password`, `teams-tenant-id` | [Teams Channel](./teams-channel.md) |
+| Telegram | `telegram` | `bottelegram` | Telegram → **Bot Token**, **Webhook Secret** (`telegram-bot-token`, `telegram-webhook-secret`) | [Telegram Channel](./telegram-channel.md) |
+| WhatsApp | `whatsapp` | `botwhatsapp` | WhatsApp Business → **Phone Number ID**, **Access Token**, **Webhook Verify Token**, **App Secret** (`whatsapp-phone-number-id`, …) | [WhatsApp Channel](./whatsapp-channel.md) |
+| Instagram | `instagram` | `botinstagram` | Instagram → **Access Token**, **Facebook Page ID**, **App Secret**, **Webhook Verify Token** (`instagram-access-token`, …) | — |
+| Microsoft Teams | `msteams` | `botmsteams` | Microsoft Teams → **Microsoft App ID**, **App Client Secret**, **Tenant ID** (`teams-app-id`, …) | [Teams Channel](./teams-channel.md) |
 | Mattermost | `mattermost` | Gateway transport (`http_json.rs`) | `mattermost-access-token`, `mattermost-server-url`, `mattermost-verify-token` | — |
+
+The names in parentheses are the legacy keys the adapters still ask for. For
+Telegram, WhatsApp, Instagram and Microsoft Teams each resolves from the bot's
+active connection, so the operator sets the labelled field in the Integrations
+app, never a CSV row (`botintegrations/src/runtime_credentials.rs:76-125`).
+Mattermost has no Integrations provider yet and keeps the bot configuration path.
 
 These four crates compile in a default build: the `whatsapp`, `telegram`,
 `instagram` and `msteams` Cargo features are listed in `all-apps`, which
@@ -63,7 +70,7 @@ build. Treat them as prepared transports, not as connected channels.
 | Google Chat | `googlechat` | `googlechat-access-token`, `googlechat-service-account` |
 | LINE | `line` | `line-access-token`, `line-channel-secret` |
 | Viber | `viber` | `viber-auth-token`, `viber-sender-id` |
-| WeChat | `wechat` | `wechat-app-id`, `wechat-app-secret` |
+| WeChat | `wechat` | `wechat-app-id`, `wechat-app-secret`, `wechat-access-token` |
 | KakaoTalk | `kakao` | `kakao-access-token` |
 | Zalo | `zalo` | `zalo-access-token`, `zalo-app-secret` |
 | Threema | `threema` | `threema-gateway-secret`, `threema-from-id` |
@@ -106,14 +113,12 @@ platform this build cannot reach carries
 `channel-gateway-degrade-adapter-unavailable`. Both notes live in
 `botlib/locales/*/channels-gateway.ftl`.
 
-Credentials are written to the bot's own Vault entry, `secret/gbo/{org}/{branch}/{bot}`,
-under the key in `credential_fields` — the same key the adapter reads. The
-gateway reads them through `ConfigManager`, so no credential ever lives in this
-repository or in a log line. A channel that keeps its credentials only in a
-crate's own secret entry (the WhatsApp `{bot}/whatsapp` entry, which takes
-precedence at send time) is reported `missing_credentials` by the matrix,
-because the matrix reads the configuration keys; see
-[WhatsApp Channel](./whatsapp-channel.md#credentials) for the two layouts.
+Credentials are owned by each bot's Integrations connection: the Integrations form
+writes the connection's Vault entry (secret-shaped fields) and its
+`configuration` object (ids, numbers, regions, base URLs), and the adapter reads
+them through `botintegrations::runtime_credentials`. `credential_fields` in the
+matrix still publishes the legacy key names the adapter asks for, because those
+are what the code calls; no value is ever published.
 
 ## Outbound publishing providers
 
@@ -122,7 +127,7 @@ Publishing to a social platform is a second trait, `ChannelProvider`
 `max_text_length`, `supports_images|video|links`, `post`, `validate_credentials`
 and `refresh_token`. Credentials are a `ChannelCredentials` variant
 (`OAuth { access_token, refresh_token, .. }` and the key-based variants) carried
-by a `ChannelAccount`, not `config.csv` keys.
+by a `ChannelAccount`, not by a bot configuration key.
 
 `ChannelManager::register_default_providers()`
 (`botserver/crates/botchannels/src/register_provider.rs:25-42`) is the authority
@@ -246,7 +251,8 @@ A new channel therefore:
    connection-tracking methods and the voice-session methods. The defaults
    return an explicit "not supported" error instead of pretending to work;
 4. mounts its routes on the `Router` the botserver builds, with the
-   credentials read from the bot's Vault entry, `secret/gbo/{org}/{branch}/{bot}`.
+   credentials read from the bot's Integrations connection (secret fields in that
+   connection's Vault entry).
 
 Inbound webhooks normalise their payload through `receive_message`; anything
 the channel cannot map to chat text returns `Ok(None)`.

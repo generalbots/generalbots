@@ -75,14 +75,13 @@ These keywords adapt their behavior based on the active channel:
 
 ### SMS Providers
 
-Configure in `config.csv`:
-
-```csv
-sms-provider,twilio
-twilio-account-sid,YOUR_SID
-twilio-auth-token,YOUR_TOKEN
-twilio-phone-number,+15551234567
-```
+`SEND SMS` chooses the carrier from `sms-provider` in the bot's configuration row
+(`twilio` when unset), and the carrier's credentials are the fields of its
+Integrations connection — Twilio needs **Account SID**, **Auth Token** (Vault) and
+**From Number**; AWS needs **Access Key ID**, **Secret Access Key** (Vault) and
+**Region**; Vonage needs **API Key**, **API Secret** (Vault) and **From Number**;
+MessageBird needs **API Key** (Vault) and **Originator**
+(`botbasic_comms/src/keywords/sms/send_via_twilio.rs:42-225`).
 
 ### Supported Providers
 
