@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **2780**
+- method/path pairs parsed from route literals: **2786**
 - catalog entries: **835**
-- merged routes: **2835**
+- merged routes: **2841**
 - catalog-only (no route literal found): **55**
-- route-only (no catalog summary): **2000**
+- route-only (no catalog summary): **2006**
 - families: **200**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
@@ -54,7 +54,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `analytics` | 18 | [api-analytics](./api-analytics.md) |
 | `approvals` | 12 | [api-approvals](./api-approvals.md) |
 | `apps` | 31 | [api-apps](./api-apps.md) |
-| `attendance` | 22 | [api-attendance](./api-attendance.md) |
+| `attendance` | 28 | [api-attendance](./api-attendance.md) |
 | `attendant` | 23 | [api-attendant](./api-attendant.md) |
 | `automations` | 8 | [api-automations](./api-automations.md) |
 | `autotask` | 15 | [api-autotask](./api-autotask.md) |
