@@ -2,7 +2,7 @@
 
 # API / channels
 
-9 routes in the `channels` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+8 routes in the `channels` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -14,9 +14,8 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/channels/:param/calls` | schema not modeled | no | `botserver/crates/botchannelbindings/src/api.rs` |
 | POST | `/api/channels/:param/inbound` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
 | POST | `/api/channels/:param/plan` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
+| POST | `/api/channels/:param/webhook` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
 | GET | `/api/channels/matrix` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
-| POST | `/api/channels/matrix` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
 | GET | `/api/channels/matrix/:param` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
-| POST | `/api/channels/matrix/:param` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
 
 [All families](./README.md)

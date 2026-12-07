@@ -14,6 +14,7 @@ Docs is the suite's collaborative document editor: rich text, comments, tracked 
   - [Collaboration](#collaboration)
   - [Sharing](#sharing)
   - [References and AI](#references-and-ai)
+- [Translation workspace](#translation-workspace)
 - [What changed in this page](#what-changed-in-this-page)
 - [Opening it](#opening-it)
 - [When to use something else](#when-to-use-something-else)
@@ -99,6 +100,143 @@ editor window earlier in the desktop DOM.
 | AI Assistant | Ask for edits and improvements in natural language. When the deployment has no LLM configured the panel says the document was not changed and points at the matching control — it never returns a fake rewrite, translation or summary. Summarize falls back to an honest excerpt of the selection. |
 
 Localisation ships with `en` and `pt-BR`.
+
+## Translation workspace
+
+The Docs sidebar carries one **Translation workspace** button (`docsTranslationBtn`
+in `botui/ui/suite/docs/docs.html`) that reveals a hidden panel and builds it on
+first open (`botui/ui/suite/docs/modules/40_translation_workspace.js`). The panel
+has three text inputs — **Source language**, **Target language** and an optional
+**Glossary** — and the actions **Detect language**, **Create draft**, **Translate**
+and **Approve**.
+
+The feature behind it is a review workspace, not a one-shot translate call. A
+document or a chat turn becomes a *draft*: the source is sanitised, split into
+segments, and each segment carries its own target text and the glossary terms it
+honoured. Approving a draft snapshots every segment into a numbered version that
+stays restorable — restoring an earlier version writes a new one instead of
+overwriting history.
+
+| Limit | Value |
+|---|---|
+| Longest source text | 40 000 characters (`MAX_SOURCE_CHARS`) |
+| Most segments per draft | 400 (`MAX_SEGMENTS`) |
+| Longest title | 120 characters (`MAX_TITLE_CHARS`) |
+| Targets accepted | `en`, `pt-BR`, `es`, `fr`, `de`, `it`, `ru`, `ja`, `zh-CN`, `ko` (`detect::targets()`) |
+
+### Two independent axes
+
+The *workspace* status (`draft` or `approved`) belongs to the reviewer and says
+whether the text was signed off. The *run* state says what the engine is doing,
+and it is the axis a client polls:
+
+| Run state | Meaning |
+|---|---|
+| `queued` | the request landed; nothing has been sent to a provider |
+| `running` | the model is answering |
+| `done` | terminal state; `GET …/result` is available |
+| `failed` | terminal state, with a typed `failure.reason` |
+| `cancelled` | terminal state; a cancel that arrives while the model answers wins, and the text it produced is not written back |
+
+A run may move from `queued` to `running`, `failed` or `cancelled`, and from
+`running` to `done`, `failed` or `cancelled` (`can_transition` in
+`botserver/src/main_module/translation/job.rs`). `running → running` is legal on
+purpose: a request that died mid-run leaves a row behind, and the next request
+for that job continues it instead of being locked out.
+
+### Run routes
+
+`botserver/src/main_module/translation/handlers.rs` mounts the workspace under
+`/api/translation`, authenticated and scoped to the caller:
+
+| Route | Effect |
+|---|---|
+| `POST /api/translation/jobs` | start a job: sanitise and segment the source, detect its language, queue the run |
+| `POST /api/translation/jobs/:job_id/translate` | execute a queued job, charging the run against the caller's budget |
+| `GET /api/translation/jobs/:job_id/status` | the state a client polls: `{job, states}` |
+| `POST /api/translation/jobs/:job_id/cancel` | stop a queued or running job; a repeated cancel answers the cancelled job with `idempotent: true` |
+| `GET /api/translation/jobs/:job_id/result` | the finished run: every segment with its source and target, plus the glossary terms it honoured |
+| `GET /api/translation/jobs/:job_id/stream` | the run as server-sent events |
+
+The stream emits `segment` (one finished slice), `budget` (the spend so far),
+`error` (a typed `code`) and `done` (the summary), with a keep-alive; it is read
+with `fetch`, because an `EventSource` cannot carry the bearer token. A draft with
+nothing left to translate answers `translation_nothing_pending` instead of opening
+a stream that would never emit a segment.
+
+The rest of the family — `GET /api/translation/strategies`, `POST
+/api/translation/detect`, the draft list and reads, `PATCH
+/api/translation/segments/:segment_id`, the glossary routes, the version routes
+and `GET /api/translation/budget` — is listed in the [generated REST
+reference](../../08-rest-api-tools/generated/api-translation.md).
+
+### Starting twice creates one job
+
+`POST /api/translation/jobs` fingerprints the request — owner, canonical text
+(CRLF normalised and trimmed), target language, mode, the sorted glossary ids and
+the sorted per-request terms — with SHA-256 and stores it in
+`translation_jobs.idempotency_key` (`fingerprint` in `job.rs`). A partial unique
+index, `(owner_id, idempotency_key) WHERE idempotency_key <> ''` (migration
+`6.9.30-translation_run_state`), makes a repeated request answer the job it
+already started with `created: false`, instead of translating — and charging — a
+second time. Ordering of the glossary selection does not matter, because the sets
+are sorted before hashing.
+
+The mode decides the default strategy and whether terminology is mandatory:
+`fast` (the default) is one pass, `faithful` rereads the result against the source
+and refuses to start without a glossary or at least one term.
+
+### Typed refusals
+
+Every refusal carries a `code` the client branches on; the workspace's own
+sentence is the `error` field, and a provider's message never reaches the caller.
+
+| Code | Status | Cause |
+|---|---|---|
+| `translation_unauthenticated` | 401 | the request carries no verified identity |
+| `translation_empty_source` | 400 | the sanitised text is empty |
+| `translation_source_too_long` | 400 | more than 40 000 characters |
+| `translation_too_many_segments` | 400 | the text splits into more than 400 segments |
+| `translation_unknown_mode` | 400 | `mode` is neither `fast` nor `faithful` |
+| `translation_unknown_strategy` | 400 | `strategy` is not one of the picker's options |
+| `translation_glossary_required` | 422 | a `faithful` run without a glossary or a term |
+| `translation_glossary_not_found` | 400 | a selected glossary is not the caller's |
+| `translation_unsupported_target` | 422 | the target is not one of the ten; the body also carries `allowed[]` |
+| `translation_budget_exhausted` | 429 | the run's cost cap stopped it; the body carries `cap_micro` and `spent_micro` |
+| `translation_provider_unavailable` | 503 | no provider is configured for this bot or deployment |
+| `translation_failed` | 502 / 500 | the model failed, or the workspace failed (the cause is logged, never returned) |
+| `translation_not_found` | 404 | the draft is not the caller's or does not exist |
+| `translation_busy` | 409 | the job is already running |
+| `translation_already_finished` | 409 | the job is `done`; a translate request answers the finished job instead of a second run |
+| `translation_cancelled` | 409 | the job was cancelled |
+| `translation_not_ready` | 409 | `GET …/result` before the run reached `done` |
+
+An unsupported target is a well-formed request asking for a value the workspace
+does not support, so it answers `422` and lists what it would have accepted; a
+malformed request answers `400`. A regional spelling resolves to its base
+language (`en-GB` and `PT_br` both resolve, `zh-hans` becomes `zh-CN`), so a
+supported request is never refused for its spelling.
+
+### Budget
+
+Cost is charged in micro-USD per translated batch; `cap_micro == 0` means
+unlimited. `POST …/translate` accepts `max_cost_micro`, and the stricter of that
+value and the deployment's cap applies to the run. A cancelled run writes no
+result back, and a run that stops on its cap is saved as `failed` with reason
+`budget_exhausted` while the response is the `429` above.
+
+### What the shipped panel does not do
+
+The panel is a shell around the routes, not a working translator. Its three
+inputs are languages and a glossary name; it has no field for the text to
+translate.
+
+| Gap | Evidence |
+|---|---|
+| A draft cannot be created from the panel | The submit handler posts `source_text` (the *source-language* field) and `glossary_id`, while `StartBody` reads `text` and `glossary_ids`, so the route sees an empty body and answers `translation_empty_source` |
+| Detect is sent a language, not text | The Detect handler posts the source-language field as `text`; `POST /api/translation/detect` answers the detected language of that string, not of the document |
+| The event stream is never opened | `GET …/stream` is written for a client that reads it with `fetch`; the panel calls the synchronous `…/translate` route instead |
+| A reload loses the draft being edited | The panel keeps `jobId` and the segments in one in-memory `state` object, so nothing is restored after a refresh; `GET …/status` still reports the run's state |
 
 ## What changed in this page
 

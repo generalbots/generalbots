@@ -287,13 +287,47 @@ the same pinning idea as MCP UI resources.
 
 After a multi-step run the agent can propose a reusable skill from what it
 actually executed: the procedure becomes the `SKILL.md` body, the tools it
-called become the declared tools and one worked example is kept. A run shorter
-than three steps is not a procedure worth remembering, and a run without
-summaries cannot be written down at all — both are refused with the reason.
+called become the declared tools and up to three worked examples are kept.
 
-A proposal is **never stored on its own**. It is derived from a finished run,
-answered with a line-level diff against the version already stored, and only
-written when a person accepts it.
+There is **one derivation path**, `learn_from_run` in
+`botserver/crates/botsources/src/skills_learning/candidate.rs`, and it answers one
+of two shapes:
+
+| Outcome | Meaning |
+|---|---|
+| `Nothing { reason }` | the run teaches nothing reusable; `reason` is a typed `LearnError` |
+| `Candidate { proposal, score }` | at most one proposal, scored against the skill already stored under the same id |
+
+A run yields nothing when it is shorter than three steps (`too_few_steps`) or
+longer than 24 (`too_many_steps`), carries no task (`missing_task`), has a task
+that cannot become a skill id (`unusable_task`), has a step without a summary
+(`missing_summary`, so the procedure cannot be written down) or never named a tool
+(`no_tools_used`: a conversation is not a procedure).
+
+The score says how the candidate relates to the store:
+
+| Score | Meaning |
+|---|---|
+| `new` | no skill is stored for the derived id; accepting creates version 1 |
+| `duplicate` | the stored skill already records this exact procedure; nothing to learn |
+| `supersedes` | the run changed the stored skill; the proposal is its next version |
+
+Only the procedure decides a duplicate — the document body after the
+front-matter, not the front-matter itself — because the version and the run id
+always differ between two derivations. Comparing whole documents would mark every
+re-run as an improvement.
+
+A proposal is **never stored on its own**. `POST
+/api/sources/skills/proposals` answers `learned: false` with
+`reason: {code, message}` for a `Nothing`, or `learned: true` with the proposal,
+its `score` and a `diff_text` against the stored version when there is one.
+Writing happens only on acceptance. `validate_proposal` refuses a proposal that is
+not agent-authored (`not_agent_authored`), one under three steps
+(`too_few_steps`) or one whose front-matter does not parse back to the same id and
+version (`unreadable_markdown`); `check_acceptance` then refuses a duplicate
+(`duplicate_proposal`) and a rewrite whose `previous_version` no longer matches
+the stored one (`version_not_increasing`), which also covers a first proposal for
+a skill that already exists.
 
 | Route | Effect |
 |---|---|

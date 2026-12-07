@@ -33,11 +33,11 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **2771**
-- catalog entries: **834**
-- merged routes: **2826**
+- method/path pairs parsed from route literals: **2780**
+- catalog entries: **835**
+- merged routes: **2835**
 - catalog-only (no route literal found): **55**
-- route-only (no catalog summary): **1992**
+- route-only (no catalog summary): **2000**
 - families: **200**
 - `.nest(` calls (mount prefixes, unresolved): **9**
 
@@ -64,6 +64,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `browser` | 33 | [api-browser](./api-browser.md) |
 | `calendar` | 13 | [api-calendar](./api-calendar.md) |
 | `canvas` | 21 | [api-canvas](./api-canvas.md) |
+| `channels` | 8 | [api-channels](./api-channels.md) |
 | `chat` | 15 | [api-chat](./api-chat.md) |
 | `cloud` | 58 | [api-cloud](./api-cloud.md) |
 | `collab` | 32 | [api-collab](./api-collab.md) |
@@ -126,11 +127,11 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `tickets` | 35 | [api-tickets](./api-tickets.md) |
 | `timeclock` | 12 | [api-timeclock](./api-timeclock.md) |
 | `translation` | 19 | [api-translation](./api-translation.md) |
-| `ui` | 212 | [api-ui](./api-ui.md) |
+| `ui` | 220 | [api-ui](./api-ui.md) |
 | `user` | 32 | [api-user](./api-user.md) |
 | `users` | 24 | [api-users](./api-users.md) |
 | `vibe` | 129 | [api-vibe](./api-vibe.md) |
 | `video` | 48 | [api-video](./api-video.md) |
 | `workspaces` | 11 | [api-workspaces](./api-workspaces.md) |
 | `ws` | 11 | [api-ws](./api-ws.md) |
-| `misc (7 routes or fewer, grouped)` | 301 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |
+| `misc (7 routes or fewer, grouped)` | 294 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |

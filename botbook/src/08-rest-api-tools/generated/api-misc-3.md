@@ -6,8 +6,6 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 ## Table of Contents
 
-- [`migration`](#migration)
-- [`models`](#models)
 - [`msteams`](#msteams)
 - [`news`](#news)
 - [`notes`](#notes)
@@ -59,24 +57,10 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 - [`whiteboard`](#whiteboard)
 - [`who`](#who)
 
-## `migration`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/api/migration/imports` | this workspace's import history, newest first | yes | `botserver/src/main_module/migration/handlers.rs` |
-| GET | `/api/migration/inventory` | schema not modeled | no | `botserver/src/main_module/migration/handlers.rs` |
-
-## `models`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/models` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-
 ## `msteams`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| POST | `/api/msteams/messages` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
 | GET | `/api/msteams/send` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
 | POST | `/api/msteams/send` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
 

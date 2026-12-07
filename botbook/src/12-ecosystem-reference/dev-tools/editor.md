@@ -1,6 +1,6 @@
 # Editor
 
-<img src="../../assets/suite/editor-screen.svg" alt="Editor Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/editor-screen.svg" alt="Editor Interface Screen" width="960" height="600"></div></figure>
 
 The suite's file and code editor, built on Monaco. It opens the workspace files
 the assistant edits through chat, so a person can review a change before it is

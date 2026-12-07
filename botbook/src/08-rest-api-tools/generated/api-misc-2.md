@@ -4,20 +4,10 @@
 
 Families with fewer than 8 routes, grouped so the book stays navigable. `Inventory` and `Registered in` mean the same as on the family pages.
 
-## `dns`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/api/dns/list` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| POST | `/api/dns/register` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| POST | `/api/dns/remove` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-| GET | `/api/dns/search` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
-
 ## `domains`
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
-| GET | `/api/domains/resolve` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 | GET | `/api/domains/tls-ask` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 
 ## `drive`
@@ -273,5 +263,19 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | POST | `/api/migration/import/:param/apply` | apply a dry-run plan; idempotent, so a second apply creates no duplicates; admin-only | yes | `botserver/src/main_module/migration/handlers.rs` |
 | GET | `/api/migration/import/:param/audit` | every audit event of one import, oldest first | yes | `botserver/src/main_module/migration/handlers.rs` |
 | GET | `/api/migration/import/:param/report` | download the verification report of one import as JSON | yes | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/migration/imports` | this workspace's import history, newest first | yes | `botserver/src/main_module/migration/handlers.rs` |
+| GET | `/api/migration/inventory` | what a migration import can carry: accepted bundle shape, sections, targets, limits, statuses, refusal and reason codes | yes | `botserver/src/main_module/migration/handlers.rs` |
+
+## `models`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/models` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
+## `msteams`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| POST | `/api/msteams/messages` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
 
 [All families](./README.md)

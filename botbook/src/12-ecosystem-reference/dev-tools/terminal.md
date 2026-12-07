@@ -1,6 +1,6 @@
 # Terminal
 
-<img src="../../assets/suite/terminal-screen.svg" alt="Terminal Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/terminal-screen.svg" alt="Terminal Interface Screen" width="960" height="600"></div></figure>
 
 The suite console: a browser terminal attached to a virtual machine, for the
 work that is easier to type than to click — inspecting files, running a build,

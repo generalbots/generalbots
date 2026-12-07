@@ -332,6 +332,105 @@ tools = LIST TOOLS
 TALK "Available tools: " + tools
 ```
 
+## Programmatic tool calling (`code_exec`)
+
+A model that must repeat the same call over a list does not narrate one tool call
+per item. It emits **one short program**, and the server walks it as a single
+turn step. The tool name is `code_exec`
+(`botserver/src/core/bot/pipeline/tool_exec/code_exec/`); the dispatcher
+intercepts that name before the `.ast` lookup (`tool_exec/llm_call.rs`), the same
+place `sandbox_exec` is intercepted.
+
+The program is one JSON envelope in the `gbcode/1` language:
+
+```json
+{
+  "language": "gbcode/1",
+  "items": [{ "sku": "A1" }, { "sku": "B2" }],
+  "item_var": "item",
+  "calls": [{ "tool": "curl", "args": { "url": "https://example.invalid/${item.sku}" } }],
+  "summary": "checked both items"
+}
+```
+
+`items` is optional: a program that declares none still runs its calls once.
+`${item.field}` is resolved per iteration from the current item and `item_var`; an
+unknown placeholder stays literal instead of failing the whole program. `source`
+(or `code`) carries the program text the model wrote, and is what the trace shows.
+
+### Bounds, applied before anything runs
+
+| Bound | Value | Constant |
+|---|---|---|
+| Items per program | 100 | `MAX_ITEMS` |
+| Calls per program | 8 | `MAX_CALLS` |
+| Arguments per call | 16 | `MAX_CALL_ARGS` |
+| Dispatches per turn (items × calls) | 24 | `MAX_DISPATCHES` |
+| Wall clock for the program | 120 000 ms | `PROGRAM_BUDGET_MS` |
+| Wall clock for one call | 60 000 ms | `MAX_CALL_MS` |
+| Program source kept in the trace | 4 000 characters | `MAX_SOURCE_CHARS` |
+| Summary template | 500 characters | `MAX_SUMMARY_CHARS` |
+
+A program outside those bounds is refused with its own typed code and is never
+half-executed: `invalid_program` for a malformed envelope, `program_too_large`
+when items × calls exceeds the dispatch cap.
+
+### Every call is still authorized by `USE TOOL`
+
+A program grants nothing. Each call is admitted by the same association the single
+tool-call path enforces: `is_tool_associated_with_session` must already hold for
+the session and the named tool (`code_exec/gate.rs`). A call without it never
+reaches a backend and is recorded as refused with the typed code
+`tool_not_associated`, so the model can tell "this tool is not mine to use" from
+"the sandbox refused the command". Being associated is necessary, never
+sufficient: the sandbox guard and its allowlist run afterwards, unchanged.
+
+### What comes back
+
+Each admitted call becomes one `SandboxCommand` executed through the same
+`run_and_record` the single `sandbox_exec` tool uses, so the isolation contract
+and the "no silent fallback" rule hold and the run timeline keeps one
+`gb.sandbox.exec` frame per step. A call's deadline is clamped to what the
+program's budget still allows and to `MAX_CALL_MS`.
+
+The model reads one JSON document, never a process stream. Each call carries
+`status`, `code`, `exit`, `duration_ms`, `truncated`, `artifacts` and bounded
+`stdout`/`stderr` windows:
+
+| `code` | Meaning |
+|---|---|
+| `ok` | ran and exited 0 |
+| `exit_non_zero` | ran and exited non-zero |
+| `tool_not_associated` | refused: the session was never given that tool |
+| `invalid_arguments` | refused: the call carries no arguments the sandbox could run |
+| `sandbox_refused` | the sandbox guard refused the command |
+| `sandbox_unavailable` | the selected backend could not run it |
+| `sandbox_timeout` | the deadline expired and the process tree was killed |
+| `budget_exhausted` | the program's wall-clock budget was spent, so the call is reported as `skipped` |
+
+A call that never ran is reported as `skipped` instead of disappearing. The
+person reads one headline line ("… call(s), n ok, n refused, n failed, n not run
+in n.ns"); the detail stays in the report and on the run timeline.
+
+### Output windows
+
+The first attempt gives the model 2 000 characters per stream
+(`MODEL_OUTPUT_CHARS`). When the whole document would exceed 10 000 characters
+(`MODEL_REPORT_CHARS`) the windows shrink to 200, 40 and then 0, and every
+affected call is flagged `truncated`, so the JSON the model reads is always
+complete. Nothing is lost: the sandbox ledger already puts the full
+16 000-character window of each step on the run timeline.
+
+### Reachability
+
+`code_exec` is not advertised by any tool catalog or prompt in this repository —
+the surface catalog lists `ask_user`, `propose_plan`, `show_surface` and
+`show_app` — so a bot reaches it when its own instructions name the tool in a
+tool call. The run engine has a second loop for the same language
+(`botserver/src/core/bot/runs/code_exec/`) that gates on the run's consent ledger
+and returns a run-timeline summary; its entry point `run_code_exec` has no caller
+outside that module today, so the chat path described here is the one in use.
+
 ## Next Steps
 
 - [PARAM Declaration](./param-declaration.md) - Parameter types and validation

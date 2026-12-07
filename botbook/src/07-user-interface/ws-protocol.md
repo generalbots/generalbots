@@ -91,6 +91,24 @@ Every chat message, in both directions, is this JSON object
 | `gb.steer` | steering notice published on the run bus |
 | `gb.takeover` | takeover state change (`payload.state`, `payload.surface`) |
 
+## Named-agent replies (#3089)
+
+A chat message that names roster handles is a group message: each agent
+that answers gets its own turn on the same thread. The hook is
+`botserver/src/core/bot/ws/roster_route.rs`, compiled
+with the `agent-vm` feature, which the default build enables.
+
+| Item | Value |
+|---|---|
+| Addressed handle | `@name` over letters, digits, `-`, `_` and `.`; an `@` after a letter or digit belongs to an e-mail address |
+| Human participant | `@user` names the person, never an agent |
+| Turn order | the roster's own order (creation time, then handle), never the order the handles appear in the text |
+| Broadcast | a message that addresses only the human handle reaches every enabled agent; a message with no `@` at all is an ordinary single turn |
+| Refusal frame | `gb.agent_refused`, carrying `error_code` and the typed `refusal` object; no model turn is spent |
+| Refusal codes | `agent_disabled`, `duplicate_name`, `field_too_long`, `invalid_name`, `out_of_order`, `owner_mismatch`, `roster_full`, `storage`, `unknown_agent`, `unknown_agent_id` (`RosterError::code()` in `botserver/crates/botagent/src/roster/error.rs`) |
+| Attribution | every frame of the turn carries `agent_id`, `agent_name`, `agent_order`, `agent_role` (`botserver/src/core/bot/ws/session/bus_sink.rs`) |
+| Roster routes | `GET`/`POST /api/agents` and `GET`/`PATCH`/`DELETE /api/agents/:id` (`botserver/crates/botagent/src/api/roster.rs`) |
+
 ## Delivery rules
 
 | Rule | Evidence |

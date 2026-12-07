@@ -2,7 +2,7 @@
 
 # API / ui
 
-212 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+220 routes in the `ui` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -169,6 +169,14 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/ui/settings/accounts/email` | registered in crates/botsettings/src/lib.rs | yes | `botserver/crates/botsettings/src/lib.rs` |
 | GET | `/api/ui/settings/accounts/messaging` | registered in crates/botsettings/src/lib.rs | yes | `botserver/crates/botsettings/src/lib.rs` |
 | GET | `/api/ui/settings/accounts/social` | registered in crates/botsettings/src/lib.rs | yes | `botserver/crates/botsettings/src/lib.rs` |
+| GET | `/api/ui/settings/knowledge` | schema not modeled | no | `botserver/crates/botsettings/src/knowledge/mod.rs` |
+| PUT | `/api/ui/settings/knowledge` | schema not modeled | no | `botserver/crates/botsettings/src/knowledge/mod.rs` |
+| GET | `/api/ui/settings/limits` | schema not modeled | no | `botserver/crates/botsettings/src/knowledge/mod.rs` |
+| PUT | `/api/ui/settings/limits` | schema not modeled | no | `botserver/crates/botsettings/src/knowledge/mod.rs` |
+| GET | `/api/ui/settings/media` | schema not modeled | no | `botserver/crates/botsettings/src/media_config/mod.rs` |
+| PUT | `/api/ui/settings/media` | schema not modeled | no | `botserver/crates/botsettings/src/media_config/mod.rs` |
+| GET | `/api/ui/settings/model` | schema not modeled | no | `botserver/crates/botsettings/src/model_settings/mod.rs` |
+| PUT | `/api/ui/settings/model` | schema not modeled | no | `botserver/crates/botsettings/src/model_settings/mod.rs` |
 | POST | `/api/ui/skills/install` | registered in crates/botsources/src/routes.rs | yes | `botserver/src/core/bot/endpoint_inventory_ui_billing.rs` |
 | GET | `/api/ui/social/suggested` | registered in crates/botsocial/src/lib.rs | yes | `botserver/crates/botsocial/src/handle_trending_topics.rs` |
 | GET | `/api/ui/tasks` | registered in crates/bottasks/src/lib.rs | yes | `botserver/crates/bottasks/src/lib.rs` |

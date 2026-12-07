@@ -1,6 +1,6 @@
 # Database
 
-<img src="../../assets/suite/database-screen.svg" alt="Database Interface Screen" style="max-width: 100%; height: auto;">
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/database-screen.svg" alt="Database Interface Screen" width="960" height="600"></div></figure>
 
 A schema browser, data grid and SQL console for the bot's PostgreSQL database,
 inside the suite. It is a developer tool (registry `category: "dev"`) used to

@@ -148,18 +148,6 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | GET | `/api/catalog/products` | registered in src/main_module/routes/catalog.rs | yes | `botserver/src/main_module/routes/catalog.rs` |
 | GET | `/api/catalog/products/:param` | registered in src/main_module/routes/catalog.rs | yes | `botserver/src/main_module/routes/catalog.rs` |
 
-## `channels`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| GET | `/api/channels/:param/bindings` | schema not modeled | no | `botserver/crates/botchannelbindings/src/api.rs` |
-| PUT | `/api/channels/:param/bindings` | schema not modeled | no | `botserver/crates/botchannelbindings/src/api.rs` |
-| GET | `/api/channels/:param/calls` | schema not modeled | no | `botserver/crates/botchannelbindings/src/api.rs` |
-| POST | `/api/channels/:param/inbound` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
-| POST | `/api/channels/:param/plan` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
-| GET | `/api/channels/matrix` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
-| GET | `/api/channels/matrix/:param` | schema not modeled | no | `botserver/src/core/bot/messaging_gateway/routes.rs` |
-
 ## `client-errors`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -258,5 +246,15 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/api/dns/:param/edit` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
+| GET | `/api/dns/list` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
+| POST | `/api/dns/register` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
+| POST | `/api/dns/remove` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
+| GET | `/api/dns/search` | schema not modeled | no | `botserver/src/main_module/routes/misc_handlers/handle_dns_remove.rs` |
+
+## `domains`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/api/domains/resolve` | schema not modeled | no | `botserver/crates/botcloud/src/api/mod.rs` |
 
 [All families](./README.md)
