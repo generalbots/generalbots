@@ -2,28 +2,33 @@ pub mod document_processor;
 pub mod embedding_generator;
 pub mod kb_indexer;
 pub mod permissions;
+pub mod settings;
 pub mod structured;
 pub mod web_crawler;
 pub mod website_crawler_service;
 
+pub use document_processor::{
+    extract_layout, register_layout_extractor, LayoutExtract, LayoutExtractor,
+};
 pub use document_processor::{DocumentFormat, DocumentProcessor, TextChunk};
 pub use embedding_generator::{
     EmailEmbeddingGenerator, EmbeddingConfig, EmbeddingGenerator, KbEmbeddingGenerator,
 };
-pub use kb_indexer::{CollectionInfo, IndexingResult, KbFolderMonitor, KbIndexer, QdrantConfig, SearchResult};
+pub use kb_indexer::{
+    CollectionInfo, IndexingResult, KbFolderMonitor, KbIndexer, QdrantConfig, SearchResult,
+};
 pub use structured::{
     retrieve_with_citations, AclMetadata, BackfillEntry, BackfillReport, Citation, DocumentRecord,
-    IndexDocument, IndexStatus, RetrievedChunk, SourceKind, SourceRef, StructuredChunk,
-    StructuredKbIndex, StructureAwareChunker,
+    IndexDocument, IndexStatus, RetrievedChunk, SourceKind, SourceRef, StructureAwareChunker,
+    StructuredChunk, StructuredKbIndex,
 };
 pub use web_crawler::{WebCrawler, WebPage, WebsiteCrawlConfig};
 pub use website_crawler_service::{ensure_crawler_service_running, WebsiteCrawlerService};
 
+use crate::error_budget::DbRead;
 use anyhow::Result;
 use diesel::prelude::*;
-use crate::error_budget::DbRead;
 use log::{error, info, warn};
-
 
 #[derive(Debug)]
 pub struct KnowledgeBaseManager {
@@ -57,14 +62,24 @@ impl KnowledgeBaseManager {
         }
     }
 
-    pub fn with_bot_config(work_root: impl Into<std::path::PathBuf>, pool: DbPool, bot_id: Uuid) -> Self {
+    pub fn with_bot_config(
+        work_root: impl Into<std::path::PathBuf>,
+        pool: DbPool,
+        bot_id: Uuid,
+    ) -> Self {
         let work_root = work_root.into();
         let embedding_config = EmbeddingConfig::from_bot_config(&pool, &bot_id);
-        info!("KB Manager using embedding config from bot {}: url={}, model={}", 
-              bot_id, embedding_config.embedding_url, embedding_config.embedding_model);
+        info!(
+            "KB Manager using embedding config from bot {}: url={}, model={}",
+            bot_id, embedding_config.embedding_url, embedding_config.embedding_model
+        );
         let qdrant_config = QdrantConfig::from_config(pool.clone(), &bot_id);
 
-        let indexer = Arc::new(KbIndexer::new_with_pool(embedding_config.clone(), qdrant_config, pool));
+        let indexer = Arc::new(KbIndexer::new_with_pool(
+            embedding_config.clone(),
+            qdrant_config,
+            pool,
+        ));
         let processor = Arc::new(DocumentProcessor::default());
         let monitor = Arc::new(RwLock::new(KbFolderMonitor::new(
             work_root,
@@ -112,7 +127,8 @@ impl KnowledgeBaseManager {
         kb_name: &str,
         file_path: &Path,
     ) -> Result<kb_indexer::IndexingResult> {
-        self.index_single_file_with_id(bot_id, bot_name, kb_name, file_path, None).await
+        self.index_single_file_with_id(bot_id, bot_name, kb_name, file_path, None)
+            .await
     }
 
     pub async fn index_single_file_with_id(
@@ -126,7 +142,10 @@ impl KnowledgeBaseManager {
         let doc_id_display = document_id.unwrap_or("(temp path)");
         info!(
             "Indexing single file: {} (id: {}) into KB {} for bot {}",
-            file_path.display(), doc_id_display, kb_name, bot_name
+            file_path.display(),
+            doc_id_display,
+            kb_name,
+            bot_name
         );
 
         let result = self
@@ -136,7 +155,9 @@ impl KnowledgeBaseManager {
 
         info!(
             "Successfully indexed {} chunks from {} into collection {}",
-            result.chunks_indexed, file_path.display(), result.collection_name
+            result.chunks_indexed,
+            file_path.display(),
+            result.collection_name
         );
 
         Ok(result)
@@ -152,11 +173,13 @@ impl KnowledgeBaseManager {
     ) -> Result<Vec<SearchResult>> {
         let bot_id_short = bot_id.to_string().chars().take(8).collect::<String>();
         let collection_name = format!("{}_{}_{}", bot_name, bot_id_short, kb_name);
-        
+
         // Use from_bot_config with state connection if available
         if let Some(pool) = self.indexer.get_db_pool() {
             let embedding_config = EmbeddingConfig::from_bot_config(pool, &bot_id);
-            self.indexer.search_with_config(&collection_name, query, limit, &embedding_config).await
+            self.indexer
+                .search_with_config(&collection_name, query, limit, &embedding_config)
+                .await
         } else {
             // Fallback to default config
             self.indexer.search(&collection_name, query, limit).await
@@ -176,7 +199,12 @@ impl KnowledgeBaseManager {
         self.processor.process_document(file_path).await
     }
 
-    pub async fn handle_gbkb_change(&self, bot_id: Uuid, bot_name: &str, kb_folder: &Path) -> Result<()> {
+    pub async fn handle_gbkb_change(
+        &self,
+        bot_id: Uuid,
+        bot_name: &str,
+        kb_folder: &Path,
+    ) -> Result<()> {
         info!(
             "Handling .gbkb folder change for bot {} at {}",
             bot_name,
@@ -200,7 +228,7 @@ impl KnowledgeBaseManager {
                 // query error is logged, then both fall through to re-index.
                 let existing = DbRead::<KbDocCount>::from_result(
                     diesel::sql_query(
-                        "SELECT document_count FROM kb_collections WHERE bot_id = $1 AND name = $2"
+                        "SELECT document_count FROM kb_collections WHERE bot_id = $1 AND name = $2",
                     )
                     .bind::<diesel::sql_types::Uuid, _>(bot_id)
                     .bind::<diesel::sql_types::Text, _>(kb_name)
@@ -218,9 +246,16 @@ impl KnowledgeBaseManager {
                 if let Some(row) = row {
                     if let Some(db_doc_count) = row.document_count {
                         if db_doc_count > 0 {
-                            let collection_name = format!("{}_{}_{}", bot_name, bot_id.to_string().chars().take(8).collect::<String>(), kb_name);
-                            
-                            if let Ok(collection_info) = self.indexer.get_collection_info(&collection_name).await {
+                            let collection_name = format!(
+                                "{}_{}_{}",
+                                bot_name,
+                                bot_id.to_string().chars().take(8).collect::<String>(),
+                                kb_name
+                            );
+
+                            if let Ok(collection_info) =
+                                self.indexer.get_collection_info(&collection_name).await
+                            {
                                 if collection_info.points_count > 0 {
                                     info!(
                                         "KB {} for bot {}/{} already indexed with {} docs in Qdrant ({} points), skipping re-index",
@@ -246,7 +281,9 @@ impl KnowledgeBaseManager {
         }
 
         let monitor = self.monitor.read().await;
-        let result = monitor.process_gbkb_folder(bot_id, bot_name, kb_folder).await?;
+        let result = monitor
+            .process_gbkb_folder(bot_id, bot_name, kb_folder)
+            .await?;
 
         let kb_name = kb_folder
             .file_name()
@@ -283,10 +320,16 @@ impl KnowledgeBaseManager {
                     bot_name, bot_id, kb_name, collection_name, doc_count
                 );
             } else {
-                warn!("No DB connection available to upsert kb_collections for {}/{}", bot_name, kb_name);
+                warn!(
+                    "No DB connection available to upsert kb_collections for {}/{}",
+                    bot_name, kb_name
+                );
             }
         } else {
-            warn!("No DB pool available to upsert kb_collections for {}/{}", bot_name, kb_name);
+            warn!(
+                "No DB pool available to upsert kb_collections for {}/{}",
+                bot_name, kb_name
+            );
         }
 
         Ok(())
@@ -310,7 +353,13 @@ impl KnowledgeBaseManager {
         }
     }
 
-    pub async fn delete_file_from_kb(&self, bot_id: Uuid, bot_name: &str, kb_name: &str, file_path: &str) -> Result<()> {
+    pub async fn delete_file_from_kb(
+        &self,
+        bot_id: Uuid,
+        bot_name: &str,
+        kb_name: &str,
+        file_path: &str,
+    ) -> Result<()> {
         let bot_id_short = bot_id.to_string().chars().take(8).collect::<String>();
         let collection_name = format!("{}_{}_{}", bot_name, bot_id_short, kb_name);
 
@@ -319,21 +368,41 @@ impl KnowledgeBaseManager {
             .strip_prefix(&format!("{}/", kb_name))
             .unwrap_or(file_path);
 
-        info!("Deleting vectors for file {} from collection {}", relative_path, collection_name);
+        info!(
+            "Deleting vectors for file {} from collection {}",
+            relative_path, collection_name
+        );
 
-        match self.indexer.delete_file_points(&collection_name, relative_path).await {
+        match self
+            .indexer
+            .delete_file_points(&collection_name, relative_path)
+            .await
+        {
             Ok(_) => {
-                info!("Successfully deleted vectors for file {} from {}", relative_path, collection_name);
+                info!(
+                    "Successfully deleted vectors for file {} from {}",
+                    relative_path, collection_name
+                );
                 Ok(())
             }
             Err(e) => {
-                log::error!("Failed to delete vectors for file {} from {}: {}", relative_path, collection_name, e);
+                log::error!(
+                    "Failed to delete vectors for file {} from {}: {}",
+                    relative_path,
+                    collection_name,
+                    e
+                );
                 Err(e)
             }
         }
     }
 
-    pub async fn get_kb_stats(&self, bot_id: Uuid, bot_name: &str, kb_name: &str) -> Result<KbStatistics> {
+    pub async fn get_kb_stats(
+        &self,
+        bot_id: Uuid,
+        bot_name: &str,
+        kb_name: &str,
+    ) -> Result<KbStatistics> {
         let bot_id_short = bot_id.to_string().chars().take(8).collect::<String>();
         let collection_name = format!("{}_{}_{}", bot_name, bot_id_short, kb_name);
 
@@ -412,17 +481,26 @@ pub enum ChangeType {
     Deleted,
 }
 
+use crate::shared::utils::DbPool;
 use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 use uuid::Uuid;
-use crate::shared::utils::DbPool;
 
 impl botlib::traits::KnowledgeBase for KnowledgeBaseManager {
-    fn query(&self, _query: &str, _limit: usize) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<String>, String>> + Send>> {
+    fn query(
+        &self,
+        _query: &str,
+        _limit: usize,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<String>, String>> + Send>>
+    {
         Box::pin(async { Ok(Vec::new()) })
     }
-    fn index_document(&self, _doc_id: &str, _content: &str) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send>> {
+    fn index_document(
+        &self,
+        _doc_id: &str,
+        _content: &str,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<(), String>> + Send>> {
         Box::pin(async { Ok(()) })
     }
 }

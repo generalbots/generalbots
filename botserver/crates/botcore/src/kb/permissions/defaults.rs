@@ -26,23 +26,29 @@ impl Default for KbPermissions {
 pub fn create_default_permissions() -> KbPermissions {
     let mut folders = HashMap::new();
 
-    folders.insert("public".to_string(), FolderPermission {
-        access: AccessLevel::All,
-        roles: Vec::new(),
-        groups: Vec::new(),
-        users: Vec::new(),
-        index_visibility: Some(AccessLevel::All),
-        inherit_parent: Some(true),
-    });
+    folders.insert(
+        "public".to_string(),
+        FolderPermission {
+            access: AccessLevel::All,
+            roles: Vec::new(),
+            groups: Vec::new(),
+            users: Vec::new(),
+            index_visibility: Some(AccessLevel::All),
+            inherit_parent: Some(true),
+        },
+    );
 
-    folders.insert("internal".to_string(), FolderPermission {
-        access: AccessLevel::Authenticated,
-        roles: Vec::new(),
-        groups: Vec::new(),
-        users: Vec::new(),
-        index_visibility: Some(AccessLevel::Authenticated),
-        inherit_parent: Some(true),
-    });
+    folders.insert(
+        "internal".to_string(),
+        FolderPermission {
+            access: AccessLevel::Authenticated,
+            roles: Vec::new(),
+            groups: Vec::new(),
+            users: Vec::new(),
+            index_visibility: Some(AccessLevel::Authenticated),
+            inherit_parent: Some(true),
+        },
+    );
 
     KbPermissions {
         version: 1,

@@ -20,7 +20,7 @@ impl WebsiteCrawlerService {
             // crash or restart — they are no longer actually being crawled.
             if let Ok(mut conn) = service.db_pool.get() {
                 let reset = diesel::sql_query(
-                    "UPDATE website_crawls SET crawl_status = 0 WHERE crawl_status = 2"
+                    "UPDATE website_crawls SET crawl_status = 0 WHERE crawl_status = 2",
                 )
                 .execute(&mut conn);
                 match reset {
@@ -51,7 +51,9 @@ impl WebsiteCrawlerService {
         })
     }
 
-    async fn check_and_crawl_websites(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    async fn check_and_crawl_websites(
+        &self,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         trace!("Checking for websites that need recrawling");
 
         // First, scan for new USE WEBSITE commands in .bas files
@@ -70,7 +72,12 @@ impl WebsiteCrawlerService {
 
         trace!("Total websites in database: {}", all_websites.len());
         for ws in &all_websites {
-            trace!("  - URL: {}, status: {:?}, refresh: {:?}", ws.url, ws.crawl_status, ws.refresh_policy);
+            trace!(
+                "  - URL: {}, status: {:?}, refresh: {:?}",
+                ws.url,
+                ws.crawl_status,
+                ws.refresh_policy
+            );
         }
 
         let websites = diesel::sql_query(
@@ -83,7 +90,10 @@ impl WebsiteCrawlerService {
         )
         .load::<WebsiteCrawlRecord>(&mut conn)?;
 
-        trace!("Found {} websites to recrawl (next_crawl <= NOW())", websites.len());
+        trace!(
+            "Found {} websites to recrawl (next_crawl <= NOW())",
+            websites.len()
+        );
 
         // Process websites sequentially to prevent memory exhaustion
         for website in websites {

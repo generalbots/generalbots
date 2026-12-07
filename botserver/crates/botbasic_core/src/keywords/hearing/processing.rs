@@ -154,20 +154,10 @@ pub async fn process_qrcode(
     state: &Arc<dyn BasicRuntime>,
     image_url: &str,
 ) -> Result<(String, Option<serde_json::Value>), String> {
-    let botmodels_url = {
-        let config_url = state.db_pool().get().ok().and_then(|mut conn| {
-            use botbasic_types::schema::bot_memories::dsl::*;
-            use diesel::prelude::*;
-            bot_memories
-                .filter(key.eq("botmodels-url"))
-                .select(value)
-                .first::<String>(&mut conn)
-                .ok()
-        });
-        config_url.unwrap_or_else(|| {
-            std::env::var("BOTMODELS_URL").unwrap_or_else(|_| "".to_string())
-        })
-    };
+    if !botmodels_enabled(state) {
+        return Err("BotModels is off in Settings → Media".to_string());
+    }
+    let botmodels_url = botcore::config::botmodels_base_url();
 
     let client = reqwest::Client::new();
 
@@ -210,49 +200,45 @@ pub async fn process_qrcode(
     }
 }
 
-/// Resolves the BotModels base URL the same way the bot configuration and the
-/// process environment define it (`botmodels-host`/`BOTMODELS_HOST`,
-/// `botmodels-port`/`BOTMODELS_PORT`), defaulting to the local port.
+/// The Settings → Media switch. Unset means on: the installer provisions the
+/// service, and the media pipeline has defaulted to enabled since #1911.
 ///
-/// Reading only `BOTMODELS_URL` left the URL empty in deployments that
-/// provision `BOTMODELS_HOST`, so the request went to a relative path and
-/// speech-to-text could never answer.
-fn botmodels_base_url(state: &Arc<dyn BasicRuntime>) -> Option<String> {
-    let host = state.config_value("botmodels-host")?;
-    let host = host.trim().trim_end_matches('/').to_string();
-    if host.is_empty() {
-        return None;
+/// `BasicRuntime::config_value` no longer resolves settings (`#3243` made the
+/// environment a non-source), so the toggle is read where it is stored.
+fn botmodels_enabled(state: &Arc<dyn BasicRuntime>) -> bool {
+    let bot_id = Uuid::parse_str(&state.default_bot_id()).unwrap_or_default();
+    let cfg = botcore::config::ConfigManager::new(state.db_pool().clone());
+    match cfg.get_config(&bot_id, "botmodels-enabled", None) {
+        Ok(value) if !value.trim().is_empty() => value.trim().eq_ignore_ascii_case("true"),
+        _ => true,
     }
-    if host.starts_with("http://") || host.starts_with("https://") {
-        return Some(host);
-    }
-    let host = if host == "0.0.0.0" {
-        "127.0.0.1".to_string()
-    } else {
-        host
-    };
-    let port = state
-        .config_value("botmodels-port")
-        .filter(|port| !port.trim().is_empty())
-        .unwrap_or_else(|| "8085".to_string());
-    Some(format!("http://{host}:{port}"))
 }
 
-fn botmodels_api_key(state: &Arc<dyn BasicRuntime>) -> Result<String, String> {
-    state
-        .config_value("botmodels-api-key")
-        .map(|key| key.trim().to_string())
-        .filter(|key| !key.is_empty())
-        .ok_or_else(|| "BotModels API key is not configured".to_string())
+/// The installation-wide BotModels credential (#3242), Vault only. The bundled
+/// pythonbox listens with this fixed key when Vault has none.
+fn botmodels_api_key() -> String {
+    match botcoresecrets::resolve_blocking("BOTMODELS_API_KEY") {
+        Ok(key) if !key.trim().is_empty() => key,
+        Ok(_) => DEFAULT_LOCAL_KEY.to_string(),
+        Err(err) => {
+            log::debug!("{err}");
+            DEFAULT_LOCAL_KEY.to_string()
+        }
+    }
 }
+
+/// Key the stack's BotModels pythonbox ships with.
+const DEFAULT_LOCAL_KEY: &str = "starter";
 
 pub async fn process_audio_to_text(
     state: &Arc<dyn BasicRuntime>,
     audio_url: &str,
 ) -> Result<(String, Option<serde_json::Value>), String> {
-    let botmodels_url = botmodels_base_url(state)
-        .ok_or_else(|| "BotModels host is not configured".to_string())?;
-    let api_key = botmodels_api_key(state)?;
+    if !botmodels_enabled(state) {
+        return Err("BotModels is off in Settings → Media".to_string());
+    }
+    let botmodels_url = botcore::config::botmodels_base_url();
+    let api_key = botmodels_api_key();
 
     let client = reqwest::Client::new();
 
@@ -298,20 +284,31 @@ pub async fn process_audio_to_text(
 }
 
 pub async fn process_video_description(
-    _state: &Arc<dyn BasicRuntime>,
+    state: &Arc<dyn BasicRuntime>,
     video_url: &str,
 ) -> Result<(String, Option<serde_json::Value>), String> {
-    let botmodels_url =
-        std::env::var("BOTMODELS_URL").unwrap_or_else(|_| "".to_string());
+    if !botmodels_enabled(state) {
+        return Err("BotModels is off in Settings → Media".to_string());
+    }
+    let botmodels_url = botcore::config::botmodels_base_url();
+    let api_key = botmodels_api_key();
 
     let client = reqwest::Client::new();
 
     let video_data = download_attachment(video_url).await?;
 
+    // botmodels declares `file: UploadFile = File(...)`, so this must be
+    // multipart — the raw octet-stream body this used to send answered 422.
+    let part = reqwest::multipart::Part::bytes(video_data)
+        .file_name("video")
+        .mime_str("video/mp4")
+        .map_err(|e| format!("Failed to build multipart body: {e}"))?;
+    let form = reqwest::multipart::Form::new().part("file", part);
+
     let response = client
-        .post(format!("{botmodels_url}/api/vision/describe-video"))
-        .header("Content-Type", "application/octet-stream")
-        .body(video_data.to_vec())
+        .post(format!("{botmodels_url}{}", Urls::BOTMODELS_VISION_DESCRIBE_VIDEO))
+        .header("X-API-Key", api_key)
+        .multipart(form)
         .send()
         .await
         .map_err(|e| format!("Failed to read video: {e}"))?;

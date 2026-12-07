@@ -160,7 +160,10 @@ fn insert_validates_points_and_is_atomic() {
     // Dimension is established by the first insert; build an index that has
     // already accepted a 4-dim point so a 2-dim point is a real mismatch.
     let mut fixed = InMemoryKbIndex::new();
-    assert!(fixed.insert(vec![valid.clone()]).is_ok(), "first insert should succeed");
+    assert!(
+        fixed.insert(vec![valid.clone()]).is_ok(),
+        "first insert should succeed"
+    );
     assert!(matches!(
         fixed.insert(vec![bad_dimension]),
         Err(IndexError::DimensionMismatch { .. })

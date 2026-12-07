@@ -25,59 +25,127 @@ impl KbPermissionParser {
         let resolved = self.resolve_permission(folder_path);
 
         let (allowed, reason, matched_rule) = match resolved.access {
-            AccessLevel::All => (true, "Public access".to_string(), Some("access: all".to_string())),
-            AccessLevel::None => (false, "Access denied".to_string(), Some("access: none".to_string())),
+            AccessLevel::All => (
+                true,
+                "Public access".to_string(),
+                Some("access: all".to_string()),
+            ),
+            AccessLevel::None => (
+                false,
+                "Access denied".to_string(),
+                Some("access: none".to_string()),
+            ),
             AccessLevel::Authenticated => {
                 if user.is_authenticated {
-                    (true, "Authenticated user".to_string(), Some("access: authenticated".to_string()))
+                    (
+                        true,
+                        "Authenticated user".to_string(),
+                        Some("access: authenticated".to_string()),
+                    )
                 } else {
-                    (false, "Authentication required".to_string(), Some("access: authenticated".to_string()))
+                    (
+                        false,
+                        "Authentication required".to_string(),
+                        Some("access: authenticated".to_string()),
+                    )
                 }
             }
             AccessLevel::RoleBased => {
                 if !user.is_authenticated {
-                    (false, "Authentication required".to_string(), Some("access: role_based".to_string()))
+                    (
+                        false,
+                        "Authentication required".to_string(),
+                        Some("access: role_based".to_string()),
+                    )
                 } else if resolved.roles.is_empty() {
-                    (true, "No roles required".to_string(), Some("access: role_based (empty)".to_string()))
+                    (
+                        true,
+                        "No roles required".to_string(),
+                        Some("access: role_based (empty)".to_string()),
+                    )
                 } else {
                     let has_role = user.roles.iter().any(|r| resolved.roles.contains(r));
                     if has_role {
                         let matched = user.roles.iter().find(|r| resolved.roles.contains(r));
-                        (true, format!("Role matched: {:?}", matched), Some(format!("roles: {:?}", resolved.roles)))
+                        (
+                            true,
+                            format!("Role matched: {:?}", matched),
+                            Some(format!("roles: {:?}", resolved.roles)),
+                        )
                     } else {
-                        (false, format!("Required roles: {:?}", resolved.roles), Some(format!("roles: {:?}", resolved.roles)))
+                        (
+                            false,
+                            format!("Required roles: {:?}", resolved.roles),
+                            Some(format!("roles: {:?}", resolved.roles)),
+                        )
                     }
                 }
             }
             AccessLevel::GroupBased => {
                 if !user.is_authenticated {
-                    (false, "Authentication required".to_string(), Some("access: group_based".to_string()))
+                    (
+                        false,
+                        "Authentication required".to_string(),
+                        Some("access: group_based".to_string()),
+                    )
                 } else if resolved.groups.is_empty() {
-                    (true, "No groups required".to_string(), Some("access: group_based (empty)".to_string()))
+                    (
+                        true,
+                        "No groups required".to_string(),
+                        Some("access: group_based (empty)".to_string()),
+                    )
                 } else {
                     let has_group = user.groups.iter().any(|g| resolved.groups.contains(g));
                     if has_group {
                         let matched = user.groups.iter().find(|g| resolved.groups.contains(g));
-                        (true, format!("Group matched: {:?}", matched), Some(format!("groups: {:?}", resolved.groups)))
+                        (
+                            true,
+                            format!("Group matched: {:?}", matched),
+                            Some(format!("groups: {:?}", resolved.groups)),
+                        )
                     } else {
-                        (false, format!("Required groups: {:?}", resolved.groups), Some(format!("groups: {:?}", resolved.groups)))
+                        (
+                            false,
+                            format!("Required groups: {:?}", resolved.groups),
+                            Some(format!("groups: {:?}", resolved.groups)),
+                        )
                     }
                 }
             }
             AccessLevel::UserBased => {
                 if !user.is_authenticated {
-                    (false, "Authentication required".to_string(), Some("access: user_based".to_string()))
+                    (
+                        false,
+                        "Authentication required".to_string(),
+                        Some("access: user_based".to_string()),
+                    )
                 } else if resolved.users.is_empty() {
-                    (false, "No users allowed".to_string(), Some("access: user_based (empty)".to_string()))
+                    (
+                        false,
+                        "No users allowed".to_string(),
+                        Some("access: user_based (empty)".to_string()),
+                    )
                 } else {
                     let user_id_str = user.user_id.to_string();
-                    let email_match = user.email.as_ref().map(|e| resolved.users.contains(e)).unwrap_or(false);
+                    let email_match = user
+                        .email
+                        .as_ref()
+                        .map(|e| resolved.users.contains(e))
+                        .unwrap_or(false);
                     let id_match = resolved.users.contains(&user_id_str);
 
                     if email_match || id_match {
-                        (true, "User authorized".to_string(), Some(format!("users: {:?}", resolved.users)))
+                        (
+                            true,
+                            "User authorized".to_string(),
+                            Some(format!("users: {:?}", resolved.users)),
+                        )
                     } else {
-                        (false, "User not in allowed list".to_string(), Some(format!("users: {:?}", resolved.users)))
+                        (
+                            false,
+                            "User not in allowed list".to_string(),
+                            Some(format!("users: {:?}", resolved.users)),
+                        )
                     }
                 }
             }
@@ -93,7 +161,11 @@ impl KbPermissionParser {
         }
     }
 
-    pub(super) fn check_index_visibility(&self, visibility: &AccessLevel, user: &UserContext) -> bool {
+    pub(super) fn check_index_visibility(
+        &self,
+        visibility: &AccessLevel,
+        user: &UserContext,
+    ) -> bool {
         match visibility {
             AccessLevel::All => true,
             AccessLevel::None => false,
@@ -115,9 +187,13 @@ impl KbPermissionParser {
                 roles: folder_perm.roles.clone(),
                 groups: folder_perm.groups.clone(),
                 users: folder_perm.users.clone(),
-                index_visibility: folder_perm.index_visibility.clone().unwrap_or(folder_perm.access.clone()),
+                index_visibility: folder_perm
+                    .index_visibility
+                    .clone()
+                    .unwrap_or(folder_perm.access.clone()),
             };
-            self.folder_cache.insert(folder_path.to_string(), resolved.clone());
+            self.folder_cache
+                .insert(folder_path.to_string(), resolved.clone());
             return resolved;
         }
 
@@ -132,9 +208,13 @@ impl KbPermissionParser {
                             roles: parent_perm.roles.clone(),
                             groups: parent_perm.groups.clone(),
                             users: parent_perm.users.clone(),
-                            index_visibility: parent_perm.index_visibility.clone().unwrap_or(parent_perm.access.clone()),
+                            index_visibility: parent_perm
+                                .index_visibility
+                                .clone()
+                                .unwrap_or(parent_perm.access.clone()),
                         };
-                        self.folder_cache.insert(folder_path.to_string(), resolved.clone());
+                        self.folder_cache
+                            .insert(folder_path.to_string(), resolved.clone());
                         return resolved;
                     }
                 }
@@ -148,7 +228,8 @@ impl KbPermissionParser {
             users: Vec::new(),
             index_visibility: self.permissions.default_access.clone(),
         };
-        self.folder_cache.insert(folder_path.to_string(), default.clone());
+        self.folder_cache
+            .insert(folder_path.to_string(), default.clone());
         default
     }
 

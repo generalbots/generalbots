@@ -1,41 +1,23 @@
+use super::generator_settings::*;
 use super::*;
 
 impl VideoGeneratorConfig {
+    /// Settings → Media (video card) owns model, size, frames, fps and GPU
+    /// offload; the batch size is derived (#3238).
     pub fn from_provider(provider: &dyn ConfigProvider, bot_id: &Uuid) -> Self {
         Self {
-            model: provider
-                .get_config(bot_id, "video-generator-model", None)
-                .unwrap_or_else(String::new),
-            frames: provider
-                .get_config(bot_id, "video-generator-frames", Some("24"))
-                .unwrap_or( "24".to_string())
-                .parse()
-                .unwrap_or(24),
-            fps: provider
-                .get_config(bot_id, "video-generator-fps", Some("8"))
-                .unwrap_or( "8".to_string())
-                .parse()
-                .unwrap_or(8),
-            width: provider
-                .get_config(bot_id, "video-generator-width", Some("320"))
-                .unwrap_or( "320".to_string())
-                .parse()
-                .unwrap_or(320),
-            height: provider
-                .get_config(bot_id, "video-generator-height", Some("576"))
-                .unwrap_or( "576".to_string())
-                .parse()
-                .unwrap_or(576),
-            gpu_layers: provider
-                .get_config(bot_id, "video-generator-gpu-layers", Some("15"))
-                .unwrap_or( "15".to_string())
-                .parse()
-                .unwrap_or(15),
-            batch_size: provider
-                .get_config(bot_id, "video-generator-batch-size", Some("1"))
-                .unwrap_or( "1".to_string())
-                .parse()
-                .unwrap_or(1),
+            model: model(provider, bot_id, VIDEO_MODEL_KEY),
+            frames: number(provider, bot_id, VIDEO_FRAMES_KEY, VIDEO_DEFAULT_FRAMES),
+            fps: number(provider, bot_id, VIDEO_FPS_KEY, VIDEO_DEFAULT_FPS),
+            width: number(provider, bot_id, VIDEO_WIDTH_KEY, VIDEO_DEFAULT_WIDTH),
+            height: number(provider, bot_id, VIDEO_HEIGHT_KEY, VIDEO_DEFAULT_HEIGHT),
+            gpu_layers: number(
+                provider,
+                bot_id,
+                VIDEO_GPU_LAYERS_KEY,
+                VIDEO_DEFAULT_GPU_LAYERS,
+            ),
+            batch_size: BATCH_SIZE,
         }
     }
 }

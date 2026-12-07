@@ -26,7 +26,7 @@ pub async fn force_recrawl_website(
          SET next_crawl = NOW(),
              crawl_status = 0,
              error_message = NULL
-         WHERE bot_id = $1 AND url = $2"
+         WHERE bot_id = $1 AND url = $2",
     )
     .bind::<diesel::sql_types::Uuid, _>(&bot_id)
     .bind::<diesel::sql_types::Text, _>(&url)
@@ -60,7 +60,7 @@ pub async fn force_recrawl_website(
     let website: WebsiteRecord = diesel::sql_query(
         "SELECT id, bot_id, url, expires_policy, refresh_policy, max_depth, max_pages
          FROM website_crawls
-         WHERE bot_id = $1 AND url = $2"
+         WHERE bot_id = $1 AND url = $2",
     )
     .bind::<diesel::sql_types::Uuid, _>(&bot_id)
     .bind::<diesel::sql_types::Text, _>(&url)
@@ -86,7 +86,10 @@ pub async fn force_recrawl_website(
 
     match WebsiteCrawlerService::crawl_website(website_record, db_pool, active_crawls).await {
         Ok(_) => {
-            let msg = format!("Successfully triggered immediate recrawl for website: {}", url);
+            let msg = format!(
+                "Successfully triggered immediate recrawl for website: {}",
+                url
+            );
             info!("{}", msg);
             Ok(msg)
         }
@@ -103,14 +106,11 @@ pub async fn force_recrawl_website(
 pub async fn handle_force_recrawl(
     axum::extract::State(state): axum::extract::State<std::sync::Arc<AppState>>,
     axum::Json(payload): axum::Json<ForceRecrawlRequest>,
-) -> Result<axum::Json<serde_json::Value>, (axum::http::StatusCode, axum::Json<serde_json::Value>)> {
+) -> Result<axum::Json<serde_json::Value>, (axum::http::StatusCode, axum::Json<serde_json::Value>)>
+{
     // TODO: log_and_sanitize_str - use inline error handling
 
-    match force_recrawl_website(
-        state.conn.clone(),
-        payload.bot_id,
-        payload.url.clone(),
-    ).await {
+    match force_recrawl_website(state.conn.clone(), payload.bot_id, payload.url.clone()).await {
         Ok(msg) => Ok(axum::Json(serde_json::json!({
             "success": true,
             "message": msg,
@@ -122,7 +122,7 @@ pub async fn handle_force_recrawl(
             let sanitized = "An internal error occurred".to_string();
             Err((
                 axum::http::StatusCode::INTERNAL_SERVER_ERROR,
-                axum::Json(serde_json::json!({"error": sanitized}))
+                axum::Json(serde_json::json!({"error": sanitized})),
             ))
         }
     }

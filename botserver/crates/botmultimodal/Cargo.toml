@@ -9,6 +9,7 @@ repository = "https://github.com/generalbots/generalbots"
 
 [dependencies]
  botcore = { workspace = true }
+ botcoresecrets = { workspace = true }
  botlib = { workspace = true, features = ["http-client"] }
 botsecurity-core = { workspace = true }
 log = { workspace = true }

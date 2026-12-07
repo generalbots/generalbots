@@ -9,6 +9,14 @@ pub trait ConfigProvider {
     fn get_config(&self, bot_id: &Uuid, key: &str, default: Option<&str>) -> Option<String>;
 }
 
+/// Settings → Media key that switches the media service on (#3238). It is the
+/// only BotModels key a person sets; the endpoint comes from the installer and
+/// the credential from Vault.
+pub const BOTMODELS_ENABLED_KEY: &str = "botmodels-enabled";
+
+/// Registry name of the installation-wide BotModels credential (#3242).
+const BOTMODELS_API_KEY: &str = "BOTMODELS_API_KEY";
+
 #[derive(Debug, Clone)]
 pub struct BotModelsConfig {
     pub enabled: bool,
@@ -112,6 +120,7 @@ pub struct BotModelsClient {
 }
 
 mod from_provider;
+mod generator_settings;
 mod image_generator_config;
 mod media_fetch;
 mod video_generator_config;

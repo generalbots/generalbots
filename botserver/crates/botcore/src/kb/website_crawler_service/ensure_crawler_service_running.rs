@@ -4,9 +4,7 @@ pub async fn ensure_crawler_service_running(
     state: Arc<AppState>,
 ) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(_kb_manager) = &state.kb_manager {
-        let service = Arc::new(WebsiteCrawlerService::new(
-            state.conn.clone(),
-        ));
+        let service = Arc::new(WebsiteCrawlerService::new(state.conn.clone()));
 
         drop(service.start());
 

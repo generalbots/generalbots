@@ -3,12 +3,27 @@ use super::*;
 impl QdrantPermissionMetadata {
     pub fn to_payload(&self) -> HashMap<String, serde_json::Value> {
         let mut payload = HashMap::new();
-        payload.insert("access_level".to_string(), serde_json::json!(self.access_level));
-        payload.insert("allowed_roles".to_string(), serde_json::json!(self.allowed_roles));
-        payload.insert("allowed_groups".to_string(), serde_json::json!(self.allowed_groups));
-        payload.insert("allowed_users".to_string(), serde_json::json!(self.allowed_users));
+        payload.insert(
+            "access_level".to_string(),
+            serde_json::json!(self.access_level),
+        );
+        payload.insert(
+            "allowed_roles".to_string(),
+            serde_json::json!(self.allowed_roles),
+        );
+        payload.insert(
+            "allowed_groups".to_string(),
+            serde_json::json!(self.allowed_groups),
+        );
+        payload.insert(
+            "allowed_users".to_string(),
+            serde_json::json!(self.allowed_users),
+        );
         payload.insert("is_public".to_string(), serde_json::json!(self.is_public));
-        payload.insert("requires_auth".to_string(), serde_json::json!(self.requires_auth));
+        payload.insert(
+            "requires_auth".to_string(),
+            serde_json::json!(self.requires_auth),
+        );
         payload
     }
 

@@ -403,7 +403,10 @@ mod tests {
 
     #[test]
     fn long_sections_are_windowed_within_max_chars() {
-        let options = ChunkOptions { max_chars: 120, overlap_chars: 20 };
+        let options = ChunkOptions {
+            max_chars: 120,
+            overlap_chars: 20,
+        };
         let chunks = chunk_with(options, &"Section text repeats. ".repeat(40));
         assert!(chunks.len() > 1);
         assert!(chunks.iter().all(|c| c.content.chars().count() <= 120));
@@ -411,7 +414,10 @@ mod tests {
 
     #[test]
     fn windows_overlap_by_configured_amount() {
-        let options = ChunkOptions { max_chars: 100, overlap_chars: 20 };
+        let options = ChunkOptions {
+            max_chars: 100,
+            overlap_chars: 20,
+        };
         let chunks = chunk_with(options, &"word ".repeat(60));
         assert!(chunks.len() >= 2);
         for pair in chunks.windows(2) {

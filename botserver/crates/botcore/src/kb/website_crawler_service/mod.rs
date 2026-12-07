@@ -1,6 +1,5 @@
-pub(crate) use crate::config::ConfigManager;
-pub(crate) use crate::kb::web_crawler::{WebCrawler, WebsiteCrawlConfig};
 pub(crate) use crate::kb::kb_indexer::{KbIndexer, QdrantConfig};
+pub(crate) use crate::kb::web_crawler::{WebCrawler, WebsiteCrawlConfig};
 pub(crate) use log::{info, trace, warn};
 pub(crate) use tokio::time::{interval, Duration};
 
@@ -55,10 +54,10 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use uuid::Uuid;
 
-mod start;
 mod do_crawl_website;
-mod sanitize_url_for_kb;
 mod ensure_crawler_service_running;
+mod sanitize_url_for_kb;
+mod start;
 
-pub use sanitize_url_for_kb::*;
 pub use ensure_crawler_service_running::*;
+pub use sanitize_url_for_kb::*;

@@ -84,8 +84,8 @@ impl SourceRef {
         // ` p4` would duplicate it. But page(4).with_page(12) intentionally
         // overrides the physical page, so append when the values differ.
         if let Some(page) = self.page {
-            let duplicates = self.kind == SourceKind::Page
-                && self.locator.parse::<usize>() == Ok(page);
+            let duplicates =
+                self.kind == SourceKind::Page && self.locator.parse::<usize>() == Ok(page);
             if !duplicates {
                 value.push_str(&format!(" p{}", page));
             }

@@ -149,8 +149,8 @@ pub enum KbPermissionError {
     InvalidPath(String),
 }
 
-mod parser;
-mod metadata;
 mod defaults;
+mod metadata;
+mod parser;
 
 pub use defaults::*;

@@ -177,6 +177,7 @@ mod generate_single_embedding;
 mod generate_text_embedding;
 mod kb_embedding_generator;
 mod local_embedding;
+mod selected_engine;
 mod set_embedding_server_ready;
 mod subject;
 

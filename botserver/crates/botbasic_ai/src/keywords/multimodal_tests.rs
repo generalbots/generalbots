@@ -220,7 +220,7 @@ fn provider_uses_runtime_overrides() {
 }
 
 #[test]
-fn botmodels_config_uses_runtime_provider() {
+fn botmodels_config_ignores_retired_endpoint_keys() {
     let cfg = HashMap::from([
         ("botmodels-enabled".into(), "true".into()),
         ("botmodels-host".into(), "10.0.0.1".into()),
@@ -234,8 +234,9 @@ fn botmodels_config_uses_runtime_provider() {
     };
     let cfg = BotModelsConfig::from_provider(&provider, &bot_id);
     assert!(cfg.enabled);
-    assert_eq!(cfg.host, "10.0.0.1");
-    assert_eq!(cfg.port, 9999);
+    // #3238 — the endpoint is the installed BotModels service; a leftover
+    // config.csv host/port must not point the client at another machine.
+    assert_eq!(cfg.base_url(), botcore::config::botmodels_base_url());
 }
 
 #[test]

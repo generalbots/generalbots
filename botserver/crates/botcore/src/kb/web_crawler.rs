@@ -125,7 +125,7 @@ impl WebCrawler {
 
         // Move pages out to avoid cloning
         let pages = std::mem::take(&mut self.pages);
-        
+
         // Clear collections to free memory immediately
         self.visited_urls.clear();
         self.visited_urls.shrink_to_fit();
@@ -169,11 +169,7 @@ impl WebCrawler {
         let response = match fetch_user_url(url, &policy).await {
             Ok(response) => response,
             Err(e) => {
-                warn!(
-                    "Refused crawl URL ({}): {}",
-                    e.kind().as_str(),
-                    e.detail()
-                );
+                warn!("Refused crawl URL ({}): {}", e.kind().as_str(), e.detail());
                 return Ok(());
             }
         };
@@ -212,7 +208,7 @@ impl WebCrawler {
         if depth < self.config.max_depth {
             let links = Self::extract_links(&html_text, url);
             let max_links = std::cmp::min(20, links.len()); // Strict limit
-            
+
             for link in links.into_iter().take(max_links) {
                 if Self::is_same_domain(url, &link) {
                     // Use Box::pin to prevent stack overflow
@@ -220,10 +216,10 @@ impl WebCrawler {
                         warn!("Error crawling {}: {}", link, e);
                         continue;
                     }
-                    
+
                     // Check limits frequently to prevent runaway crawling
-                    if self.pages.len() >= self.config.max_pages || 
-                       self.visited_urls.len() >= 1000 {
+                    if self.pages.len() >= self.config.max_pages || self.visited_urls.len() >= 1000
+                    {
                         break;
                     }
                 }
@@ -247,7 +243,7 @@ impl WebCrawler {
             }
         }
 
-        // Remove styles more efficiently  
+        // Remove styles more efficiently
         while let Some(start) = text.find("<style") {
             if let Some(end) = text[start..].find("</style>") {
                 text.drain(start..start + end + 8);

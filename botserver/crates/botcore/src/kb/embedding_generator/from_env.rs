@@ -1,146 +1,92 @@
+use super::selected_engine;
 use super::*;
 
-const DEFAULT_EMBEDDING_MODEL: &str = "BAAI/bge-multilingual-gemma2";
-const DEFAULT_LOCAL_EMBEDDING_MODEL: &str = "bge-small-en-v1.5-f32.gguf";
-
 impl Default for EmbeddingConfig {
+    /// No bot context (the `KnowledgeBaseManager::new` path): the bundled
+    /// local server and its shipped model, with no endpoint until the caller
+    /// resolves one. `from_bot_config` derives the real request.
     fn default() -> Self {
         Self {
-            embedding_url: "".to_string(),
-            embedding_model: "BAAI/bge-multilingual-gemma2".to_string(),
+            embedding_url: String::new(),
+            embedding_model: selected_engine::DEFAULT_LOCAL_EMBEDDING_MODEL.to_string(),
             embedding_key: None,
-            dimensions: 384, // Default to BGE-Small dimensions, will be overridden by config
-            batch_size: 2,
-            timeout_seconds: 60,
-            max_concurrent_requests: 1,
-            connect_timeout_seconds: 10,
+            dimensions: 384, // BGE-Small vector size, the shipped GGUF
+            batch_size: selected_engine::BATCH_SIZE,
+            timeout_seconds: selected_engine::TIMEOUT_SECONDS,
+            max_concurrent_requests: selected_engine::MAX_CONCURRENT_REQUESTS,
+            connect_timeout_seconds: selected_engine::CONNECT_TIMEOUT_SECONDS,
         }
     }
 }
+
 impl EmbeddingConfig {
     pub fn from_env() -> Self {
         Self::default()
     }
 
-    pub fn from_bot_config(pool: &DbPool, _bot_id: &uuid::Uuid) -> Self {
+    /// Build the request from **Settings → Model** (#3238).
+    ///
+    /// The engine (endpoint, chat model, credential) is the selection a person
+    /// made; the embedding endpoint, key, vector size and request limits are
+    /// derived from it by [`selected_engine`]. Only `embedding-model` is read
+    /// separately, because two engines embed with different models.
+    pub fn from_bot_config(pool: &DbPool, bot_id: &uuid::Uuid) -> Self {
         use crate::config::ConfigManager;
 
         let config_manager = ConfigManager::new(pool.clone());
 
-        let embedding_model_raw =
-            match config_manager.get_config(_bot_id, "embedding-model", Some("")) {
-                Ok(value) => value,
-                Err(e) => {
-                    log::warn!("Failed to read embedding-model config: {e}");
-                    String::new()
-                }
-            };
-        let embedding_model = if embedding_model_raw.trim().is_empty() {
-            DEFAULT_EMBEDDING_MODEL.to_string()
-        } else {
-            embedding_model_raw.clone()
-        };
+        let engine_url = read_setting(&config_manager, bot_id, "llm-url");
+        let engine_model = read_setting(&config_manager, bot_id, "llm-model");
+        let embedding_model = read_setting(
+            &config_manager,
+            bot_id,
+            selected_engine::EMBEDDING_MODEL_KEY,
+        );
 
-        let embedding_url_raw = match config_manager.get_config(_bot_id, "embedding-url", Some(""))
-        {
-            Ok(value) => value,
-            Err(e) => {
-                log::warn!("Failed to read embedding-url config: {e}");
-                String::new()
-            }
-        };
+        // The bundled server can only start when its GGUF exists, and a fresh
+        // desktop install that chose a hosted engine does not ship one (#1799).
+        let local_model = selected_engine::local_embedding_model_name(&embedding_model);
+        let local_available = local_embedding::local_embedding_model_installed(local_model)
+            || is_embedding_server_ready();
+        let embedding = selected_engine::plan(
+            &engine_url,
+            &engine_model,
+            &embedding_model,
+            local_available,
+        );
 
-        // The local llama.cpp embedding server always uses the bundled GGUF
-        // when no model is configured (see `ensure_llama_servers_running`).
-        let local_embedding_model = if embedding_model_raw.trim().is_empty() {
-            DEFAULT_LOCAL_EMBEDDING_MODEL
-        } else {
-            embedding_model_raw.as_str()
-        };
-        let local_embedding_available =
-            local_embedding::local_embedding_model_installed(local_embedding_model)
-                || is_embedding_server_ready();
+        let embedding_key = selected_engine::choose_key(
+            &crate::config::embedding_key(),
+            &crate::config::llm_key(),
+            &embedding.url,
+            &engine_url,
+        );
 
-        // Only default to (or keep) the local llama.cpp server when it can
-        // actually be started (model present) or is already answering. Without
-        // this, a fresh desktop install with a hosted LLM pointed every
-        // embedding request at localhost:8082 even though
-        // `ensure_llama_servers_running` had just skipped that server for a
-        // missing model (#1799).
-        let embedding_url = if embedding_url_raw.trim().is_empty() {
-            if local_embedding_available {
-                let default_url = "http://localhost:8082/v1/embeddings".to_string();
-                botlog::safe_info!(
-                    "No embedding-url configured for bot {_bot_id}, using default: {default_url}"
-                );
-                default_url
+        botlog::safe_info!(
+            "EmbeddingConfig::from_bot_config - bot_id: {}, url: {}, model: {}, key: {}, dimensions: {}, source: {}",
+            bot_id,
+            botlib::text::truncate_at_char_boundary(&embedding.url, 50),
+            embedding.model,
+            if embedding_key.is_some() { "SET" } else { "NONE" },
+            embedding.dimensions,
+            if embedding.url.is_empty() {
+                "hash fallback"
+            } else if selected_engine::is_local_engine(&engine_url, &engine_model) {
+                "local engine"
             } else {
-                botlog::safe_info!(
-                    "No embedding-url configured for bot {_bot_id} and local embedding model '{}' is not installed; using the local hash fallback",
-                    local_embedding_model
-                );
-                String::new()
+                "selected engine"
             }
-        } else if local_embedding::is_loopback_embedding_url(&embedding_url_raw)
-            && !local_embedding_available
-        {
-            botlog::safe_warn!(
-                "embedding-url for bot {_bot_id} points at loopback ({}) but the local embedding model '{}' is not installed; using the local hash fallback",
-                botlib::text::truncate_at_char_boundary(&embedding_url_raw, 50),
-                local_embedding_model
-            );
-            String::new()
-        } else {
-            embedding_url_raw
-        };
-
-        let embedding_key = config_manager
-            .get_config(_bot_id, "embedding-key", Some(""))
-            .ok()
-            .filter(|s| !s.is_empty())
-            // If value looks encrypted (1:nonce:ciphertext) but decryption failed,
-            // it means the master key is ephemeral (dev mode) - reject it
-            .filter(|s| !s.starts_with("1:"));
-
-        let dimensions = config_manager
-            .get_config(_bot_id, "embedding-dimensions", Some(""))
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or_else(|| Self::detect_dimensions(local_embedding_model));
-
-        botlog::safe_info!("EmbeddingConfig::from_bot_config - bot_id: {}, embedding_url: {}, embedding_key: {}, dimensions: {}",
-              _bot_id,
-              botlib::text::truncate_at_char_boundary(&embedding_url, 50),
-              if embedding_key.is_some() { "SET" } else { "NONE" },
-              dimensions);
-
-        let batch_size = config_manager
-            .get_config(_bot_id, "embedding-batch-size", Some("16"))
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(16);
-
-        let timeout_seconds = config_manager
-            .get_config(_bot_id, "embedding-timeout", Some("60"))
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(60);
-
-        let max_concurrent_requests = config_manager
-            .get_config(_bot_id, "embedding-concurrent", Some("1"))
-            .ok()
-            .and_then(|v| v.parse().ok())
-            .unwrap_or(1);
+        );
 
         Self {
-            embedding_url,
-            embedding_model,
+            embedding_url: embedding.url,
+            embedding_model: embedding.model,
             embedding_key,
-            dimensions,
-            batch_size,
-            timeout_seconds,
-            max_concurrent_requests,
-            connect_timeout_seconds: 10,
+            dimensions: embedding.dimensions,
+            batch_size: selected_engine::BATCH_SIZE,
+            timeout_seconds: selected_engine::TIMEOUT_SECONDS,
+            max_concurrent_requests: selected_engine::MAX_CONCURRENT_REQUESTS,
+            connect_timeout_seconds: selected_engine::CONNECT_TIMEOUT_SECONDS,
         }
     }
 
@@ -155,6 +101,21 @@ impl EmbeddingConfig {
             1536
         } else {
             384
+        }
+    }
+}
+
+/// Read one Settings value, logging a failure instead of dropping it silently.
+fn read_setting(
+    config_manager: &crate::config::ConfigManager,
+    bot_id: &uuid::Uuid,
+    key: &str,
+) -> String {
+    match config_manager.get_config(bot_id, key, Some("")) {
+        Ok(value) => value,
+        Err(err) => {
+            log::warn!("failed to read {key} setting for bot {bot_id}: {err}");
+            String::new()
         }
     }
 }

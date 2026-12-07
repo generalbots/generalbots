@@ -1,36 +1,22 @@
+use super::generator_settings::*;
 use super::*;
 
 impl ImageGeneratorConfig {
+    /// Settings → Media (image card) owns model, size, steps and GPU offload;
+    /// the batch size is derived (#3238).
     pub fn from_provider(provider: &dyn ConfigProvider, bot_id: &Uuid) -> Self {
         Self {
-            model: provider
-                .get_config(bot_id, "image-generator-model", None)
-                .unwrap_or_else(String::new),
-            steps: provider
-                .get_config(bot_id, "image-generator-steps", Some("4"))
-                .unwrap_or( "4".to_string())
-                .parse()
-                .unwrap_or(4),
-            width: provider
-                .get_config(bot_id, "image-generator-width", Some("512"))
-                .unwrap_or( "512".to_string())
-                .parse()
-                .unwrap_or(512),
-            height: provider
-                .get_config(bot_id, "image-generator-height", Some("512"))
-                .unwrap_or( "512".to_string())
-                .parse()
-                .unwrap_or(512),
-            gpu_layers: provider
-                .get_config(bot_id, "image-generator-gpu-layers", Some("20"))
-                .unwrap_or( "20".to_string())
-                .parse()
-                .unwrap_or(20),
-            batch_size: provider
-                .get_config(bot_id, "image-generator-batch-size", Some("1"))
-                .unwrap_or( "1".to_string())
-                .parse()
-                .unwrap_or(1),
+            model: model(provider, bot_id, IMAGE_MODEL_KEY),
+            steps: number(provider, bot_id, IMAGE_STEPS_KEY, IMAGE_DEFAULT_STEPS),
+            width: number(provider, bot_id, IMAGE_WIDTH_KEY, IMAGE_DEFAULT_WIDTH),
+            height: number(provider, bot_id, IMAGE_HEIGHT_KEY, IMAGE_DEFAULT_HEIGHT),
+            gpu_layers: number(
+                provider,
+                bot_id,
+                IMAGE_GPU_LAYERS_KEY,
+                IMAGE_DEFAULT_GPU_LAYERS,
+            ),
+            batch_size: BATCH_SIZE,
         }
     }
 }
