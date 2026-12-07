@@ -4,8 +4,10 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 /// The address the turn's model will be called at: the account picked in the
-/// chat's model menu, else the bot's `llm-url` (Vault), else the `LLM_URL`
-/// override. Used to decide whether attached files can be sent as images.
+/// chat's model menu, else the bot's `llm-url` (Vault, which already falls back
+/// to the central `gbo/llm` Settings entry). The old `LLM_URL` process variable
+/// is not read (#3243) — Settings → Model is the only source. Used to decide
+/// whether attached files can be sent as images.
 pub(crate) async fn turn_llm_url(
     state: &Arc<AppState>,
     bot_uuid: Uuid,
@@ -19,16 +21,13 @@ pub(crate) async fn turn_llm_url(
     let from_vault = botcore::config::ConfigManager::new(state.conn.clone())
         .get_config(&bot_uuid, "llm-url", Some(""))
         .unwrap_or_else(|e| {
-            log::warn!("BOT {bot_uuid} llm-url config unavailable; using env override: {e}");
+            log::warn!("BOT {bot_uuid} llm-url config unavailable; attachments stay text-only: {e}");
             String::new()
         });
-    if !from_vault.trim().is_empty() {
-        return from_vault;
+    if from_vault.trim().is_empty() {
+        log::debug!("BOT {bot_uuid} has no llm-url; no model endpoint to send images to");
     }
-    std::env::var("LLM_URL").unwrap_or_else(|_| {
-        log::debug!("LLM_URL is not set; no global model override");
-        String::new()
-    })
+    from_vault
 }
 
 /// Resolves the per-bot LLM provider (Vault config → env override), logging
@@ -50,14 +49,14 @@ pub(crate) async fn resolve_bot_llm_provider(
     use super::super::llm::refusal::{self, RefusalError};
     use botcore::config::ConfigManager;
     let cfg = ConfigManager::new(state.conn.clone());
-    let mut llm_url = cfg.get_config(&bot_uuid, "llm-url", Some("")).map_or_else(
+    let llm_url = cfg.get_config(&bot_uuid, "llm-url", Some("")).map_or_else(
         |_| {
             log::warn!("defaulting after error at {}:{}", file!(), line!());
             Default::default()
         },
         |v| v,
     );
-    let mut llm_key = cfg.get_config(&bot_uuid, "llm-key", Some("")).map_or_else(
+    let llm_key = cfg.get_config(&bot_uuid, "llm-key", Some("")).map_or_else(
         |_| {
             log::warn!("defaulting after error at {}:{}", file!(), line!());
             Default::default()
@@ -282,21 +281,9 @@ pub(crate) async fn resolve_bot_llm_provider(
             );
         }
     }
-    if let Ok(val) = std::env::var("LLM_URL") {
-        if !val.is_empty() {
-            llm_url = val;
-        }
-    }
-    if let Ok(val) = std::env::var("LLM_KEY") {
-        if !val.is_empty() {
-            llm_key = val;
-        }
-    }
-    if let Ok(val) = std::env::var("LLM_MODEL") {
-        if !val.is_empty() {
-            llm_model = val;
-        }
-    }
+    // #3243 — no environment override: `get_config` already resolved the
+    // central `gbo/llm` Settings secret first, then the per-bot Vault path, then
+    // the DB. Settings → Model is the only source for url/key/model.
     let llm_host = url::Url::parse(&llm_url)
         .ok()
         .and_then(|u| u.host_str().map(|h| h.to_string()))

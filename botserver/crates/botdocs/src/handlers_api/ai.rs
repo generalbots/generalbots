@@ -6,22 +6,14 @@ use std::sync::Arc;
 
 use crate::state::DocState;
 
-/// Calls the configured LLM (LLM_URL/LLM_KEY/LLM_MODEL env vars) with a
-/// system + user prompt and returns the assistant text. Returns `Err(None)`
-/// when the LLM is not configured so callers can fall back to local logic.
+/// Calls the model chosen in **Settings → Model** with a system + user prompt
+/// and returns the assistant text. Returns `Err(None)` when no model is
+/// configured so callers can fall back to local logic. The `LLM_URL`,
+/// `LLM_KEY` and `LLM_MODEL` process variables are no longer read (#3243):
+/// Settings writes `gbo/llm` and the resolver below is the only reader.
 async fn llm_complete(system_prompt: &str, user_prompt: &str) -> Result<String, Option<String>> {
-    let llm_url = match std::env::var("LLM_URL") {
-        Ok(value) => value,
-        Err(_) => String::new(),
-    };
-    let llm_key = match std::env::var("LLM_KEY") {
-        Ok(value) => value,
-        Err(_) => String::new(),
-    };
-    let llm_model = match std::env::var("LLM_MODEL") {
-        Ok(value) => value,
-        Err(_) => String::new(),
-    };
+    let settings = botcore::config::ModelSettings::load();
+    let (llm_url, llm_key, llm_model) = (settings.url, settings.key, settings.model);
     if llm_url.is_empty() || llm_key.is_empty() {
         return Err(None); // LLM not configured — caller falls back
     }

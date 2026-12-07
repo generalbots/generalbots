@@ -59,6 +59,13 @@ pub struct ReviewerVerdict {
 /// silently partial review.
 pub const MAX_DOCUMENT_CHARS: usize = 120_000;
 
+/// Message carried to the caller when **Settings → Model** holds no endpoint.
+///
+/// It is the marker [`run_reviewers`] turns into `503 Service Unavailable`:
+/// an unconfigured deployment is not a provider failure, and the `LLM_URL`
+/// process variable is no longer read (#3243).
+const NOT_CONFIGURED: &str = "no model endpoint is configured in Settings";
+
 /// `POST /api/docs/ai/review-pair` — review a document with two LLMs at once.
 pub async fn handle_ai_review_pair(
     State(_state): State<Arc<DocState>>,
@@ -148,7 +155,7 @@ async fn run_reviewers(
         } else {
             failures.join("; ")
         };
-        let status = if message.contains("LLM_URL") {
+        let status = if message.contains(NOT_CONFIGURED) {
             StatusCode::SERVICE_UNAVAILABLE
         } else {
             StatusCode::BAD_GATEWAY
@@ -162,7 +169,7 @@ async fn run_reviewers(
 
 /// Applies the merged findings to produce a revised document.
 async fn rewrite(text: &str, findings: &[MergedFinding]) -> Result<String, String> {
-    let model = std::env::var("LLM_MODEL").unwrap_or_else(|_| "default".to_string());
+    let model = default_model();
     let prompt = build_rewrite_prompt(text, findings);
     match complete(&model, "You are a precise editor who applies exactly the corrections asked for and invents nothing.", &prompt).await {
         Ok(revised) if !revised.trim().is_empty() => Ok(revised),
@@ -171,12 +178,24 @@ async fn rewrite(text: &str, findings: &[MergedFinding]) -> Result<String, Strin
     }
 }
 
+/// The model chosen in **Settings → Model**, or the provider's default name
+/// when the deployment has not chosen one yet.
+fn default_model() -> String {
+    let model = botcore::config::llm_model();
+    if model.trim().is_empty() {
+        "default".to_string()
+    } else {
+        model
+    }
+}
+
 /// Per-role model override.
 ///
 /// `DOCS_REVIEW_MODEL_EDITOR` and `DOCS_REVIEW_MODEL_CRITIC` let a deployment put
 /// two genuinely different models behind the roles. Without them both fall back
-/// to `LLM_MODEL`, which still gives role separation but not model separation —
-/// the pairing is weaker, and worth knowing.
+/// to the model chosen in **Settings → Model**, which still gives role
+/// separation but not model separation — the pairing is weaker, and worth
+/// knowing.
 fn model_for(role: ReviewerRole) -> String {
     let variable = match role {
         ReviewerRole::Editor => "DOCS_REVIEW_MODEL_EDITOR",
@@ -185,12 +204,7 @@ fn model_for(role: ReviewerRole) -> String {
     std::env::var(variable)
         .ok()
         .filter(|value| !value.trim().is_empty())
-        .or_else(|| {
-            std::env::var("LLM_MODEL")
-                .ok()
-                .filter(|value| !value.trim().is_empty())
-        })
-        .unwrap_or_else(|| "default".to_string())
+        .unwrap_or_else(default_model)
 }
 
 /// True when the two roles are backed by different models.
@@ -206,18 +220,12 @@ pub fn roles_use_distinct_models() -> bool {
     count != models.len()
 }
 
-/// One chat-completions call.
+/// One chat-completions call against the endpoint **Settings → Model** chose.
 async fn complete(model: &str, system: &str, user: &str) -> Result<String, String> {
-    let url = match std::env::var("LLM_URL") {
-        Ok(value) => value,
-        Err(_) => String::new(),
-    };
-    let key = match std::env::var("LLM_KEY") {
-        Ok(value) => value,
-        Err(_) => String::new(),
-    };
+    let settings = botcore::config::ModelSettings::load();
+    let (url, key) = (settings.url, settings.key);
     if url.trim().is_empty() {
-        return Err("LLM_URL is not set".to_string());
+        return Err(NOT_CONFIGURED.to_string());
     }
     let body = serde_json::json!({
         "model": model,
@@ -267,11 +275,7 @@ fn tracing_warn(message: &str) {
 
 /// Convenience wrapper for callers that want the outcome rather than HTTP.
 pub async fn review_document(text: &str, instruction: &str) -> Result<ReviewOutcome, ReviewError> {
-    let llm_url = match std::env::var("LLM_URL") {
-        Ok(value) => value,
-        Err(_) => String::new(),
-    };
-    if llm_url.trim().is_empty() {
+    if botcore::config::llm_url().trim().is_empty() {
         return Err(ReviewError::NotConfigured);
     }
     let mut reviews = Vec::new();

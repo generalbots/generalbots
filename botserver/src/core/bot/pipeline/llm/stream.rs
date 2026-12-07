@@ -96,29 +96,21 @@ async fn stream_llm_response_inner(
             }
         };
         let bp = config_value("llm-provider");
-        let mut eu = config_value("llm-url");
-        let mut em = config_value("llm-model");
-        if let Ok(v) = std::env::var("LLM_URL") {
-            if !v.is_empty() {
-                eu = v;
-            }
-        }
-        if let Ok(v) = std::env::var("LLM_MODEL") {
-            if !v.is_empty() {
-                em = v;
-            }
-        }
+        let eu = config_value("llm-url");
+        let em = config_value("llm-model");
         let cls = botsettings::usage_engine::classify_preference(model_preference, &bp, &eu, &em);
         (cls.as_ref().map(|(e, _)| *e), cls.map(|(_, p)| p))
     };
 
-    let env_key = std::env::var("LLM_KEY").unwrap_or(Default::default());
-    let env_model = std::env::var("LLM_MODEL").unwrap_or(Default::default());
+    // #3243 — the global provider fallback answers with the model and key
+    // chosen in **Settings → Model**. The `LLM_KEY`/`LLM_MODEL` process
+    // variables are not read; one secret read serves both fields.
+    let settings = botcore::config::ModelSettings::load();
     match bot_llm_provider.or_else(|| {
         state
             .llm_provider
             .clone()
-            .map(move |p| (p, env_key.clone(), env_model.clone()))
+            .map(move |p| (p, settings.key, settings.model))
     }) {
         Some((ref llm, ref llm_key, ref llm_model)) => {
             log::info!(

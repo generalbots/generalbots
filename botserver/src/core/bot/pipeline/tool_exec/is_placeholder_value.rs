@@ -84,37 +84,29 @@ pub fn is_generic_greeting(text: &str) -> bool {
 }
 
 /// Model and key configured for a bot, needed when a rerouted command composes
-/// an answer. Mirrors the chat pipeline, including the environment fallback.
+/// an answer. Mirrors the chat pipeline: `get_config` resolves the central
+/// `gbo/llm` Settings secret first, then the per-bot Vault path, then the DB.
+/// The `LLM_KEY`/`LLM_MODEL` environment override is gone (#3243).
 pub(crate) fn bot_llm_credentials(
     conn: &diesel::r2d2::Pool<diesel::r2d2::ConnectionManager<diesel::PgConnection>>,
     bot_id: Uuid,
 ) -> (String, String) {
     use botcore::config::ConfigManager;
     let cfg = ConfigManager::new(conn.clone());
-    let mut key = cfg.get_config(&bot_id, "llm-key", Some("")).map_or_else(
+    let key = cfg.get_config(&bot_id, "llm-key", Some("")).map_or_else(
         |_| {
             log::warn!("defaulting after error at {}:{}", file!(), line!());
             Default::default()
         },
         |v| v,
     );
-    let mut model = cfg.get_config(&bot_id, "llm-model", Some("")).map_or_else(
+    let model = cfg.get_config(&bot_id, "llm-model", Some("")).map_or_else(
         |_| {
             log::warn!("defaulting after error at {}:{}", file!(), line!());
             Default::default()
         },
         |v| v,
     );
-    if let Ok(v) = std::env::var("LLM_KEY") {
-        if !v.is_empty() {
-            key = v;
-        }
-    }
-    if let Ok(v) = std::env::var("LLM_MODEL") {
-        if !v.is_empty() {
-            model = v;
-        }
-    }
     if model.is_empty() {
         botlog::safe_warn!("bot {bot_id} has no llm-model; composed answers are unavailable");
     }

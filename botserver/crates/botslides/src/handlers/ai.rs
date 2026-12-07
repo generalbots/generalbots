@@ -1,9 +1,9 @@
 //! AI assistant for the slide editor.
 //!
 //! #2923 — this endpoint never answers from a keyword table. It sends the
-//! request to the configured LLM (the same `LLM_URL`/`LLM_KEY`/`LLM_MODEL`
-//! contract the Docs editor uses) and returns either the LLM's answer or an
-//! explicit `503 ai_unavailable`. The caller receives a typed verb in
+//! request to the model chosen in **Settings → Model** (the same contract the
+//! Docs editor uses) and returns either the LLM's answer or an explicit
+//! `503 ai_unavailable`. The caller receives a typed verb in
 //! `action`/`data` when the model requests a deck mutation; the editor's verb
 //! endpoints are the executors, this endpoint does not silently mutate a deck.
 
@@ -59,40 +59,29 @@ impl Unavailable {
     }
 }
 
-/// Env config is optional by design: an unset key means "not configured", not
-/// an error. Log the reason instead of using unwrap_or_default so the ratchet
-/// stays clean.
-fn env_or_empty(name: &str) -> String {
-    match std::env::var(name) {
-        Ok(value) => value,
-        Err(error) => {
-            log::debug!("{name} is unset or invalid: {error}");
-            String::new()
-        }
-    }
-}
-
-fn llm_config() -> Option<(String, String)> {
-    let url = env_or_empty("LLM_URL");
-    let key = env_or_empty("LLM_KEY");
+/// The endpoint, credential and model chosen in **Settings → Model**. A
+/// deployment without a selection is "not configured", which is not an error:
+/// the caller answers `503 ai_unavailable`. The `LLM_URL`/`LLM_KEY`/
+/// `LLM_MODEL` process variables are not read (#3243).
+fn llm_config() -> Option<(String, String, String)> {
+    let settings = botcore::config::ModelSettings::load();
+    let (url, key) = (settings.url, settings.key);
     if url.trim().is_empty() || key.trim().is_empty() {
-        None
-    } else {
-        Some((url, key))
+        return None;
     }
+    let model = if settings.model.trim().is_empty() {
+        "default".to_string()
+    } else {
+        settings.model
+    };
+    Some((url, key, model))
 }
 
 /// Mirrors `botdocs/src/handlers_api/ai.rs::llm_complete`: OpenAI-compatible
 /// chat completions with a system + user prompt and a Bearer key. Uses the
 /// shared botlib HTTP client because this crate deliberately owns no HTTP dep.
 async fn llm_complete(system_prompt: &str, user_prompt: &str) -> Result<String, Unavailable> {
-    let (url, key) = llm_config().ok_or(Unavailable::NotConfigured)?;
-    let model = env_or_empty("LLM_MODEL");
-    let model = if model.trim().is_empty() {
-        "default".to_string()
-    } else {
-        model
-    };
+    let (url, key, model) = llm_config().ok_or(Unavailable::NotConfigured)?;
     let body = serde_json::json!({
         "model": model,
         "messages": [

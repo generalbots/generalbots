@@ -3,10 +3,10 @@
 //! Resolution order:
 //! 1. `GB_LLM_PROFILES` environment variable containing a JSON array of profiles;
 //! 2. JSON file referenced by `GB_LLM_PROFILES_FILE`;
-//! 3. Legacy single-provider fallback built from the very same environment
-//!    variables the existing single-provider path reads today (`LLM_URL`,
-//!    `LLM_KEY` with `OPENAI_API_KEY` fallback, `LLM_MODEL`), producing one
-//!    profile identified as `"default"`.
+//! 3. Legacy single-provider fallback built from **Settings → Model**
+//!    (`gbo/llm`: `url`, `model`, `openai_key`), producing one profile
+//!    identified as `"default"`. The `LLM_URL` / `LLM_KEY` / `LLM_MODEL`
+//!    process variables are no longer read (#3243).
 
 use log::info;
 use serde::{Deserialize, Serialize};
@@ -56,24 +56,23 @@ impl Default for LlmProfile {
 }
 
 impl LlmProfile {
-    /// Builds the legacy single-provider profile from the environment variables
-    /// used by the pre-existing call path (`LLM_URL`, `LLM_KEY` or
-    /// `OPENAI_API_KEY`, `LLM_MODEL`). Returns `None` when no URL is configured,
-    /// mirroring the current behavior of skipping the provider entirely.
-    pub fn legacy_from_env() -> Option<Self> {
-        let url = std::env::var("LLM_URL").unwrap_or_else(|_| String::new());
+    /// Builds the legacy single-provider profile from **Settings → Model**.
+    ///
+    /// The old `LLM_URL`, `LLM_KEY` (with `OPENAI_API_KEY` fallback) and
+    /// `LLM_MODEL` process variables are gone (#3243): Settings writes the same
+    /// four values into the `gbo/llm` Vault secret and
+    /// [`botcore::config`] is the only reader. Returns `None` when no URL is
+    /// configured, mirroring the previous behavior of skipping the provider
+    /// entirely.
+    pub fn legacy_from_settings() -> Option<Self> {
+        let url = botcore::config::llm_url();
         if url.is_empty() {
             return None;
         }
-        let mut key = std::env::var("LLM_KEY").unwrap_or_else(|_| String::new());
-        if key.is_empty() {
-            key = std::env::var("OPENAI_API_KEY").unwrap_or_else(|_| String::new());
-        }
-        let model = std::env::var("LLM_MODEL").unwrap_or_else(|_| String::new());
         Some(Self {
             url,
-            key,
-            model,
+            key: botcore::config::llm_key(),
+            model: botcore::config::llm_model(),
             ..Self::default()
         })
     }
@@ -132,8 +131,8 @@ pub fn load_profiles() -> Vec<LlmProfile> {
         }
     }
     if candidates.is_empty() {
-        if let Some(legacy) = LlmProfile::legacy_from_env() {
-            info!("Using legacy single-provider LLM configuration as profile 'default'");
+        if let Some(legacy) = LlmProfile::legacy_from_settings() {
+            info!("Using the Settings → Model selection as profile 'default'");
             candidates.push(legacy);
         }
     }
@@ -187,9 +186,9 @@ mod tests {
 
     #[test]
     fn legacy_without_url_is_absent() {
-        // The test process does not define LLM_URL; absence yields None.
-        if std::env::var("LLM_URL").is_err() {
-            assert!(LlmProfile::legacy_from_env().is_none());
+        // Settings are the only source; an unstaged stack has no selection.
+        if botcore::config::llm_url().is_empty() {
+            assert!(LlmProfile::legacy_from_settings().is_none());
         }
     }
 }
