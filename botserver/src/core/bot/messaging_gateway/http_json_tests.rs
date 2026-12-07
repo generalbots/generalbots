@@ -274,9 +274,12 @@ fn the_mattermost_request_carries_the_documented_body() {
 #[test]
 fn a_turn_without_the_channel_credential_builds_no_request() {
     let adapter = mattermost("https://mm.example.org", None);
+    // `err()` rather than `expect_err`: a built request must never be
+    // printable, so the success side carries no `Debug`.
     let error = adapter
         .request(&mattermost_turn("hello"))
-        .expect_err("a missing credential must refuse the turn");
+        .err()
+        .unwrap_or_else(String::new);
     assert!(error.contains("mattermost-access-token"), "{error}");
     assert!(
         !error.contains("mm.example.org"),

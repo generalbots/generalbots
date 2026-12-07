@@ -218,7 +218,11 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_WECHAT,
         limits: LIMITS_MESSENGER,
-        credential_fields: &["wechat-app-id", "wechat-app-secret"],
+        credential_fields: &["wechat-app-id", "wechat-app-secret", "wechat-access-token"],
+        // The send API authenticates with the short-lived `access_token` the
+        // app id and secret are exchanged for; the generic transport can only
+        // read one value, so the matrix publishes that token's own key instead
+        // of claiming the exchange happens inside the gateway.
         answers_inbound: false,
     },
     PlatformProfile {

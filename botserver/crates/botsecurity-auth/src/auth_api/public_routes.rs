@@ -150,6 +150,11 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     // Telegram secret token, global and per-bot.
     routes.webhook(Method::POST, "/webhook/telegram");
     routes.webhook(Method::POST, "/webhook/telegram/:bot_name");
+    // Messaging gateway (#3094): a chat platform's outgoing webhook posts from
+    // its own infrastructure and holds no session. The handler verifies the
+    // bot's outgoing-webhook token from Vault in constant time and refuses an
+    // unconfigured one, the same fail-closed rule as the Telegram gate.
+    routes.webhook(Method::POST, "/api/channels/:platform/webhook");
 
     // ── Browser redirects authenticated by a signed state ───────────────────
     // A read receipt is a 1x1 image fetched by the recipient's mail client,
@@ -362,6 +367,13 @@ mod tests {
         assert!(is_public(Method::GET, "/api/whatsapp/webhook"));
         assert!(is_public(Method::POST, "/api/msteams/messages"));
         assert!(is_public(Method::POST, "/webhook/telegram/acme"));
+        // #3094 — the gateway's inbound webhook is the platform's call and
+        // proves itself with the bot's outgoing-webhook token; the matrix and
+        // the delivery preview stay authenticated.
+        assert!(is_public(Method::POST, "/api/channels/mattermost/webhook"));
+        assert!(!is_public(Method::GET, "/api/channels/mattermost/webhook"));
+        assert!(!is_public(Method::GET, "/api/channels/matrix"));
+        assert!(!is_public(Method::POST, "/api/channels/slack/inbound"));
         assert!(is_public(Method::GET, "/api/catalog/products"));
         assert!(is_public(Method::GET, "/suite/desktop.html"));
         assert!(is_public(Method::GET, "/suite/sheet/sheet.js"));

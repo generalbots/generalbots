@@ -193,6 +193,12 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/msteams/**", "POST", ""),
         RoutePermission::new("/api/instagram/**", "GET", ""),
         RoutePermission::new("/api/instagram/**", "POST", ""),
+        // Messaging gateway (#3094): the published capability matrix, the
+        // delivery preview and inbound admission. The platform webhook under
+        // this prefix is declared anonymous in `auth_api/public_routes.rs`, so
+        // this entry only covers the authenticated reads and previews.
+        RoutePermission::new("/api/channels/**", "GET", ""),
+        RoutePermission::new("/api/channels/**", "POST", ""),
 
         // Pages
         RoutePermission::new("/api/pages/**", "GET", ""),
