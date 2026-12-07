@@ -62,6 +62,25 @@ pub(crate) fn checkout_of(pool: &DbPool, bot_name: &str) -> Option<PathBuf> {
     ensure_checkout_with_heal(pool, &target.project, &target.org).ok()
 }
 
+/// Files a bot-config write may commit into `.gbot`.
+///
+/// `config.csv` is retired (#3233/#3240): the Drive importer owns its rows and
+/// every surviving key has a Settings or `.gbot` owner, so writing the file back
+/// into the repository would resurrect a configuration surface nothing reads.
+/// The skipped names are returned so the caller can log them.
+fn committable_config_files(files: &[(String, String)]) -> (Vec<(String, String)>, Vec<String>) {
+    let mut kept = Vec::new();
+    let mut skipped: Vec<String> = Vec::new();
+    for (name, body) in files {
+        if name.eq_ignore_ascii_case("config.csv") {
+            skipped.push(name.clone());
+        } else {
+            kept.push((name.clone(), body.clone()));
+        }
+    }
+    (kept, skipped)
+}
+
 /// Write `.gbot` configuration files into the bot's repository and push them.
 ///
 /// `files` are `(file name, content)` pairs — the names are used verbatim, so
@@ -76,12 +95,22 @@ pub(crate) fn write_config_files(
     if files.is_empty() {
         return Ok(Vec::new());
     }
+    let (files, skipped) = committable_config_files(files);
+    for name in &skipped {
+        log::info!(
+            "[git_config] {bot_name}: not committing .gbot/{name} — the file is retired; \
+             Settings and the .gbot prompt own its keys (#3240)"
+        );
+    }
+    if files.is_empty() {
+        return Ok(Vec::new());
+    }
     let target = find_source_target(pool, bot_name)?;
     let checkout = prepare_checkout(pool, &target)?;
     let dir = existing_config_dir(&checkout, bot_name).unwrap_or_else(|| checkout.join(".gbot"));
     std::fs::create_dir_all(&dir).map_err(|e| format!("mkdir {}: {e}", dir.display()))?;
     let mut written = Vec::new();
-    for (name, body) in files {
+    for (name, body) in &files {
         if name.contains('/') || name.contains("..") || name.is_empty() {
             return Err(format!("invalid bot config file name: '{name}'"));
         }
@@ -271,5 +300,20 @@ mod tests {
     #[test]
     fn marker_name_targets_the_config_prefix() {
         assert_eq!(marker_name("acme"), "acme.gbot/");
+    }
+
+    #[test]
+    fn a_retired_config_csv_is_never_committed_into_gbot() {
+        // #3240 — the file must not come back through the repository write
+        // path; the prompt and the Settings screens own its keys.
+        let files = vec![
+            ("config.csv".to_string(), "bot-name,x".to_string()),
+            ("CONFIG.CSV".to_string(), "bot-name,y".to_string()),
+            ("PROMPT-WEB.md".to_string(), "hi".to_string()),
+        ];
+        let (kept, skipped) = committable_config_files(&files);
+        assert_eq!(kept.len(), 1, "only the prompt is committable");
+        assert_eq!(kept[0].0, "PROMPT-WEB.md");
+        assert_eq!(skipped.len(), 2, "both spellings of config.csv are skipped");
     }
 }

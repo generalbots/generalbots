@@ -8,8 +8,6 @@ pub struct LlmAssistConfig {
     pub smart_replies_enabled: bool,
     pub auto_summary_enabled: bool,
     pub sentiment_enabled: bool,
-    pub bot_system_prompt: Option<String>,
-    pub bot_description: Option<String>,
 }
 
 impl LlmAssistConfig {

@@ -93,8 +93,16 @@ fn a_second_import_changes_nothing() {
             at: "2026-12-06T10:00:00Z".to_string()
         }
     );
-    assert_eq!(store.writes(), writes_after_first, "a re-run writes nothing");
-    assert_eq!(store.snapshot(), after_first, "a re-run cannot change a row");
+    assert_eq!(
+        store.writes(),
+        writes_after_first,
+        "a re-run writes nothing"
+    );
+    assert_eq!(
+        store.snapshot(),
+        after_first,
+        "a re-run cannot change a row"
+    );
 }
 
 #[test]

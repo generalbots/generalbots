@@ -166,7 +166,10 @@ fn botbook_advertises_no_key_without_an_owner() {
         }
     }
     assert_eq!(blocks, 1, "exactly one BotBook page carries the key table");
-    assert!(seen > 80, "the table must list the documented keys, saw {seen}");
+    assert!(
+        seen > 80,
+        "the table must list the documented keys, saw {seen}"
+    );
 }
 
 /// Keys of the `| `key` | owner | ...` rows between the markers.

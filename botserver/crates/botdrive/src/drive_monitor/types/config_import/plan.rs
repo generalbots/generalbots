@@ -31,8 +31,14 @@ pub enum DropReason {
     /// A credential: the Integrations page writes it to Vault, and a git file
     /// must never be the source of a secret.
     CredentialInFile,
+    /// A non-secret provider setting the Integrations connection row owns
+    /// (#3235): importing it would write a value no runtime reads.
+    ConnectionOwned,
     /// Bot identity: the `.gbot` prompt file owns it.
     PromptFileOwned,
+    /// Bot identity: `bots.name` / `bots.description` own it, written by the bot
+    /// editor — a CSV row would be a second copy that nothing reads.
+    BotRecordOwned,
     /// The installer, engine or hardware derives it.
     DerivedFromStack,
     /// Looks sensitive but has no pinned reason (#3234): reported, never
@@ -48,7 +54,9 @@ impl DropReason {
     pub fn label(self) -> &'static str {
         match self {
             Self::CredentialInFile => "credential (Vault owns it)",
+            Self::ConnectionOwned => "provider setting (the Integrations connection owns it)",
             Self::PromptFileOwned => "bot identity (.gbot owns it)",
+            Self::BotRecordOwned => "bot identity (the bot editor owns it)",
             Self::DerivedFromStack => "derived (stack/engine owns it)",
             Self::UnpinnedSensitiveKey => "sensitive-looking key with no pinned rule",
             Self::UnknownKey => "unknown key (no owner in the table)",
@@ -104,9 +112,8 @@ pub fn plan_from_content(content: &str) -> ImportPlan {
             continue;
         }
         let mapping = key_mapping(&entry.key);
-        let owner = |fallback: &'static str| {
-            mapping.map_or(fallback, |row| row.target.owner_label())
-        };
+        let owner =
+            |fallback: &'static str| mapping.map_or(fallback, |row| row.target.owner_label());
         // #3234 — the classification table is the single rule: a credential or
         // a sensitive-looking key without a pinned reason is reported, never
         // imported, whatever the key table says.
@@ -141,9 +148,19 @@ pub fn plan_from_content(content: &str) -> ImportPlan {
                     reason: DropReason::CredentialInFile,
                     owner: mapping.target.owner_label(),
                 }),
+                KeyTarget::Connection(_) => plan.dropped.push(DroppedEntry {
+                    key: entry.key,
+                    reason: DropReason::ConnectionOwned,
+                    owner: mapping.target.owner_label(),
+                }),
                 KeyTarget::PromptFile => plan.dropped.push(DroppedEntry {
                     key: entry.key,
                     reason: DropReason::PromptFileOwned,
+                    owner: mapping.target.owner_label(),
+                }),
+                KeyTarget::BotRecord => plan.dropped.push(DroppedEntry {
+                    key: entry.key,
+                    reason: DropReason::BotRecordOwned,
                     owner: mapping.target.owner_label(),
                 }),
                 KeyTarget::Derived(_) => plan.dropped.push(DroppedEntry {
@@ -179,7 +196,10 @@ fn parse_rows(content: &str) -> Vec<ImportEntry> {
         if key.is_empty() || is_header(&key, &value) {
             continue;
         }
-        match rows.iter().position(|row| row.key.eq_ignore_ascii_case(&key)) {
+        match rows
+            .iter()
+            .position(|row| row.key.eq_ignore_ascii_case(&key))
+        {
             Some(index) => rows[index] = ImportEntry { key, value },
             None => rows.push(ImportEntry { key, value }),
         }

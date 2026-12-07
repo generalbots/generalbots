@@ -87,10 +87,15 @@ impl DriveMonitor {
         // here rather than trusted: the log line is the only warning an
         // operator gets.
         if let Err(problem) = mapping_problems(&KEY_ROWS) {
-            log::error!("config.csv key table is inconsistent, keys may be reported wrongly: {problem:?}");
+            log::error!(
+                "config.csv key table is inconsistent, keys may be reported wrongly: {problem:?}"
+            );
         }
         let plan = plan_from_content(&content);
-        log::info!("config.csv import for bot {bot_name} (#3240): {}", plan.summary());
+        log::info!(
+            "config.csv import for bot {bot_name} (#3240): {}",
+            plan.summary()
+        );
         for setting in &plan.imported {
             log::info!(
                 "config.csv '{}' -> {} — {}",

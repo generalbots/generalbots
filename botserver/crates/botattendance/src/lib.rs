@@ -1,7 +1,6 @@
 pub mod drive;
 pub mod errors;
 pub mod keyword_services;
-pub mod llm_types;
 pub mod llm_parser;
 pub mod models;
 pub mod queue_types;
@@ -21,6 +20,8 @@ pub mod llm_assist_helpers;
 pub mod llm_assist_handlers;
 #[cfg(feature = "llm")]
 pub mod llm_assist_commands;
+#[cfg(feature = "llm")]
+pub mod prompt;
 
 use std::sync::Arc;
 

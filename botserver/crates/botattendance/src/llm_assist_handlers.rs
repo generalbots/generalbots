@@ -1,7 +1,7 @@
-use crate::llm_assist_config::{get_bot_system_prompt, LlmAssistConfig};
 use crate::llm_assist_helpers::*;
 use crate::llm_assist_types::*;
 use crate::llm_parser;
+use crate::prompt::{prompt_for_bot, ATTENDANT_CHANNEL};
 use crate::AttendanceConfig;
 use axum::{
     extract::{Path, State},
@@ -23,13 +23,12 @@ pub async fn generate_tips(
         Ok(s) => s,
         Err(e) => return (StatusCode::NOT_FOUND, Json(TipResponse { success: false, tips: vec![], error: Some(e) })),
     };
-    let work_path = std::env::var("WORK_PATH").unwrap_or_else(|_| "./work".to_string());
-    let llm_config = LlmAssistConfig::from_config(session.bot_id, &work_path);
+    let llm_config = LlmAssistConfig::from_settings(config.pool.clone(), session.bot_id).await;
     if !llm_config.tips_enabled {
         return (StatusCode::OK, Json(TipResponse { success: true, tips: vec![], error: Some("Tips feature is disabled".to_string()) }));
     }
     let history_context = request.history.iter().map(|m| format!("{}: {}", m.role, m.content)).collect::<Vec<_>>().join("\n");
-    let bot_prompt = get_bot_system_prompt(session.bot_id, &work_path);
+    let bot_prompt = prompt_for_bot(config.pool.clone(), session.bot_id, ATTENDANT_CHANNEL).await;
     let system_prompt = format!(
         "You are an AI assistant helping a human customer service attendant.\nThe bot they are replacing has this personality: {}\n\nYour job is to provide helpful tips to the attendant based on the customer's message.\n\nAnalyze the customer message and provide 2-4 actionable tips. For each tip, classify it as:\n- intent: What the customer wants\n- action: Suggested action for attendant\n- warning: Sentiment or escalation concern\n- knowledge: Relevant info they should know\n- history: Insight from conversation history\n- general: General helpful advice\n\nRespond in JSON format:\n{{\n  \"tips\": [\n    {{\"type\": \"intent\", \"content\": \"...\", \"confidence\": 0.9, \"priority\": 1}},\n    {{\"type\": \"action\", \"content\": \"...\", \"confidence\": 0.8, \"priority\": 2}}\n  ]\n}}",
         bot_prompt
@@ -57,12 +56,11 @@ pub async fn polish_message(
         Ok(s) => s,
         Err(e) => return (StatusCode::NOT_FOUND, Json(PolishResponse { success: false, original: request.message.clone(), polished: request.message.clone(), changes: vec![], error: Some(e) })),
     };
-    let work_path = std::env::var("WORK_PATH").unwrap_or_else(|_| "./work".to_string());
-    let llm_config = LlmAssistConfig::from_config(session.bot_id, &work_path);
+    let llm_config = LlmAssistConfig::from_settings(config.pool.clone(), session.bot_id).await;
     if !llm_config.polish_enabled {
         return (StatusCode::OK, Json(PolishResponse { success: true, original: request.message.clone(), polished: request.message.clone(), changes: vec![], error: Some("Polish feature is disabled".to_string()) }));
     }
-    let bot_prompt = get_bot_system_prompt(session.bot_id, &work_path);
+    let bot_prompt = prompt_for_bot(config.pool.clone(), session.bot_id, ATTENDANT_CHANNEL).await;
     let system_prompt = format!(
         "You are a professional editor helping a customer service attendant.\nThe service has this tone: {}\n\nYour job is to polish the attendant's message to be more {} while:\n1. Fixing grammar and spelling errors\n2. Improving clarity and flow\n3. Maintaining the original meaning\n4. Keeping it natural (not robotic)\n\nRespond in JSON format:\n{{\n  \"polished\": \"The improved message\",\n  \"changes\": [\"Changed X to Y\", \"Fixed grammar in...\"]\n}}",
         bot_prompt, request.tone
@@ -90,13 +88,12 @@ pub async fn generate_smart_replies(
         Ok(s) => s,
         Err(e) => return (StatusCode::NOT_FOUND, Json(SmartRepliesResponse { success: false, replies: vec![], error: Some(e) })),
     };
-    let work_path = std::env::var("WORK_PATH").unwrap_or_else(|_| "./work".to_string());
-    let llm_config = LlmAssistConfig::from_config(session.bot_id, &work_path);
+    let llm_config = LlmAssistConfig::from_settings(config.pool.clone(), session.bot_id).await;
     if !llm_config.smart_replies_enabled {
         return (StatusCode::OK, Json(SmartRepliesResponse { success: true, replies: vec![], error: Some("Smart replies feature is disabled".to_string()) }));
     }
     let history_context = request.history.iter().map(|m| format!("{}: {}", m.role, m.content)).collect::<Vec<_>>().join("\n");
-    let bot_prompt = get_bot_system_prompt(session.bot_id, &work_path);
+    let bot_prompt = prompt_for_bot(config.pool.clone(), session.bot_id, ATTENDANT_CHANNEL).await;
     let system_prompt = format!(
         "You are an AI assistant helping a customer service attendant craft responses.\nThe service has this personality: {}\n\nGenerate exactly 3 reply suggestions that:\n1. Are contextually appropriate\n2. Sound natural and human (not robotic)\n3. Vary in approach (one empathetic, one solution-focused, one follow_up)\n4. Are ready to send (no placeholders like [name])\n\nRespond in JSON format:\n{{\n  \"replies\": [\n    {{\"text\": \"...\", \"tone\": \"empathetic\", \"confidence\": 0.9, \"category\": \"answer\"}},\n    {{\"text\": \"...\", \"tone\": \"professional\", \"confidence\": 0.85, \"category\": \"solution\"}},\n    {{\"text\": \"...\", \"tone\": \"friendly\", \"confidence\": 0.8, \"category\": \"follow_up\"}}\n  ]\n}}",
         bot_prompt
@@ -124,8 +121,7 @@ pub async fn generate_summary(
         Ok(s) => s,
         Err(e) => return (StatusCode::NOT_FOUND, Json(SummaryResponse { success: false, summary: ConversationSummary::default(), error: Some(e) })),
     };
-    let work_path = std::env::var("WORK_PATH").unwrap_or_else(|_| "./work".to_string());
-    let llm_config = LlmAssistConfig::from_config(session.bot_id, &work_path);
+    let llm_config = LlmAssistConfig::from_settings(config.pool.clone(), session.bot_id).await;
     if !llm_config.auto_summary_enabled {
         return (StatusCode::OK, Json(SummaryResponse { success: true, summary: ConversationSummary::default(), error: Some("Auto-summary feature is disabled".to_string()) }));
     }
@@ -134,7 +130,7 @@ pub async fn generate_summary(
         return (StatusCode::OK, Json(SummaryResponse { success: true, summary: ConversationSummary { brief: "No messages in conversation yet".to_string(), ..Default::default() }, error: None }));
     }
     let history_text = history.iter().map(|m| format!("{}: {}", m.role, m.content)).collect::<Vec<_>>().join("\n");
-    let bot_prompt = get_bot_system_prompt(session.bot_id, &work_path);
+    let bot_prompt = prompt_for_bot(config.pool.clone(), session.bot_id, ATTENDANT_CHANNEL).await;
     let system_prompt = format!(
         "You are an AI assistant helping a customer service attendant understand a conversation.\nThe bot/service personality is: {}\n\nAnalyze the conversation and provide a comprehensive summary.\n\nRespond in JSON format:\n{{\n  \"brief\": \"One sentence summary\",\n  \"key_points\": [\"Point 1\", \"Point 2\"],\n  \"customer_needs\": [\"Need 1\", \"Need 2\"],\n  \"unresolved_issues\": [\"Issue 1\"],\n  \"sentiment_trend\": \"improving/stable/declining\",\n  \"recommended_action\": \"What the attendant should do next\"\n}}",
         bot_prompt
@@ -168,8 +164,7 @@ pub async fn analyze_sentiment(
         Ok(s) => s,
         Err(e) => return (StatusCode::NOT_FOUND, Json(SentimentResponse { success: false, sentiment: SentimentAnalysis::default(), error: Some(e) })),
     };
-    let work_path = std::env::var("WORK_PATH").unwrap_or_else(|_| "./work".to_string());
-    let llm_config = LlmAssistConfig::from_config(session.bot_id, &work_path);
+    let llm_config = LlmAssistConfig::from_settings(config.pool.clone(), session.bot_id).await;
     if !llm_config.sentiment_enabled {
         let sentiment = analyze_sentiment_keywords(&request.message);
         return (StatusCode::OK, Json(SentimentResponse { success: true, sentiment, error: Some("LLM sentiment disabled, using keyword analysis".to_string()) }));
@@ -191,11 +186,10 @@ pub async fn analyze_sentiment(
 }
 
 pub async fn get_llm_config(
-    State(_config): State<Arc<AttendanceConfig>>,
+    State(config): State<Arc<AttendanceConfig>>,
     Path(bot_id): Path<Uuid>,
 ) -> impl IntoResponse {
-    let work_path = std::env::var("WORK_PATH").unwrap_or_else(|_| "./work".to_string());
-    let llm_config = LlmAssistConfig::from_config(bot_id, &work_path);
+    let llm_config = LlmAssistConfig::from_settings(config.pool.clone(), bot_id).await;
     (StatusCode::OK, Json(serde_json::json!({
         "tips_enabled": llm_config.tips_enabled,
         "polish_enabled": llm_config.polish_enabled,

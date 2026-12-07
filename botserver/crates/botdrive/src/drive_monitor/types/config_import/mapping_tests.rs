@@ -102,7 +102,10 @@ const MEASURED_CONFIG_KEYS: [&str; 88] = [
 #[test]
 fn table_has_no_duplicate_lowercase_or_reasonless_row() {
     assert_eq!(mapping_problems(&KEY_ROWS), Ok(()));
-    assert!(KEY_ROWS.len() >= 88, "the table must cover the measured keys");
+    assert!(
+        KEY_ROWS.len() >= 88,
+        "the table must cover the measured keys"
+    );
 }
 
 #[test]
@@ -125,7 +128,12 @@ fn lookup_is_case_and_whitespace_insensitive() {
 
 #[test]
 fn a_sensitive_key_is_never_imported_into_settings() {
-    for key in ["llm-key", "openai-key", "whatsapp_api_key", "teams-app-password"] {
+    for key in [
+        "llm-key",
+        "openai-key",
+        "whatsapp_api_key",
+        "teams-app-password",
+    ] {
         let mapping = key_mapping(key).unwrap_or_else(|| panic!("{key} is not mapped"));
         assert!(
             !matches!(mapping.target, KeyTarget::Settings(_)),
@@ -140,6 +148,50 @@ fn a_sensitive_key_is_never_imported_into_settings() {
         run_budget.target,
         KeyTarget::Settings(SettingsSurface::Limits)
     );
+}
+
+#[test]
+fn the_model_panel_owns_the_cache_and_the_engine_flags_are_derived() {
+    // #3236 — the five values Settings > Model edits after the model choice.
+    // They are settings, so the importer still copies an old CSV row into the
+    // store the panel reads.
+    for key in [
+        "llm-cache",
+        "llm-cache-semantic",
+        "llm-cache-threshold",
+        "llm-cache-ttl",
+        "llm-temperature",
+    ] {
+        let mapping = key_mapping(key).unwrap_or_else(|| panic!("{key} is not mapped"));
+        assert_eq!(
+            mapping.target,
+            KeyTarget::Settings(SettingsSurface::Model),
+            "{key} is a Settings > Model value, not a credential or a derived key"
+        );
+    }
+    // …and the twelve `llm-server-*` flags are read-only: the installed engine
+    // and this computer own them, so importing a CSV copy would pin a stale
+    // value the next engine update never touches.
+    for key in [
+        "llm-server",
+        "llm-server-path",
+        "llm-server-ctx-size",
+        "llm-server-gpu-layers",
+        "llm-server-parallel",
+        "llm-server-ubatch-size",
+        "llm-server-cont-batching",
+        "llm-server-mlock",
+        "llm-server-no-mmap",
+        "llm-server-reasoning-format",
+        "llm-server-n-moe",
+        "llm-server-n-predict",
+    ] {
+        let mapping = key_mapping(key).unwrap_or_else(|| panic!("{key} is not mapped"));
+        assert!(
+            matches!(mapping.target, KeyTarget::Derived(_)),
+            "{key} must be derived from the engine, never imported"
+        );
+    }
 }
 
 #[test]
@@ -161,10 +213,17 @@ fn engine_and_installer_values_are_derived_not_imported() {
 }
 
 #[test]
-fn bot_identity_belongs_to_the_gbot_prompts() {
-    for key in ["system-prompt", "bot-system-prompt", "bot_description"] {
+fn bot_identity_belongs_to_the_gbot_prompts_and_the_bot_record() {
+    // #3239 — the prompt is the `.gbot` file the chat pipeline answers with.
+    for key in ["system-prompt", "bot-system-prompt"] {
         let mapping = key_mapping(key).unwrap_or_else(|| panic!("{key} is not mapped"));
         assert_eq!(mapping.target, KeyTarget::PromptFile);
+    }
+    // The name and the one-line summary are columns of the bot record, written
+    // by the bot editor; a CSV copy would be a second, unread owner.
+    for key in ["bot-name", "bot-description", "bot_description"] {
+        let mapping = key_mapping(key).unwrap_or_else(|| panic!("{key} is not mapped"));
+        assert_eq!(mapping.target, KeyTarget::BotRecord);
     }
 }
 

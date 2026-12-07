@@ -3,8 +3,10 @@
 //! `config.csv` stopped being a configuration surface: a key is either a
 //! **Settings** value (Model, Knowledge, Limits, Language, Media, Agent,
 //! Integrations), a **credential** owned by Vault (written through the
-//! Integrations page), a **`.gbot` prompt file** (bot identity) or a value the
-//! **installer/engine derives** and importing would freeze at a stale value.
+//! Integrations page), a **`.gbot` prompt file** or the **bot record**
+//! (`bots.name` / `bots.description`, written by the bot editor) for identity,
+//! or a value the **installer/engine derives** and importing would freeze at a
+//! stale value.
 //!
 //! [`KEY_ROWS`] is the single table. The importer imports the `Settings` rows,
 //! and reports every other row with its reason and owner — a key is never
@@ -48,8 +50,18 @@ pub enum KeyTarget {
     /// A credential: the integrations page writes it to Vault, so the importer
     /// refuses it instead of copying a secret into the settings store.
     Credential(&'static str),
-    /// Bot identity: the `.gbot` prompt files own it, not a Drive CSV.
+    /// A non-secret provider setting the Integrations **connection row** owns
+    /// (#3235): region, sender number, page/account ids, base URLs. Nothing
+    /// reads `bot_configuration` for it any more, so copying the CSV value into
+    /// the settings store would be a write no runtime follows.
+    Connection(&'static str),
+    /// Bot identity carried by the `.gbot` prompt files (`PROMPT-{CHANNEL}.md`,
+    /// `PROMPT.md`) — the same file the chat pipeline answers with (#3239).
     PromptFile,
+    /// Bot identity carried by the bot record itself: `bots.name` and
+    /// `bots.description`, written by the bot editor
+    /// (`PUT /api/bots/config`), never by a CSV row (#3239).
+    BotRecord,
     /// The installer, the selected engine or the hosting hardware derives it;
     /// importing would pin a stale value and hide the real source.
     Derived(&'static str),
@@ -61,7 +73,9 @@ impl KeyTarget {
         match self {
             Self::Settings(surface) => surface.label(),
             Self::Credential(owner) => owner,
+            Self::Connection(provider) => provider,
             Self::PromptFile => ".gbot prompt files",
+            Self::BotRecord => "bot editor (bots.name/description)",
             Self::Derived(source) => source,
         }
     }
