@@ -6,8 +6,9 @@ use uuid::Uuid;
 use super::sink::ChannelSink;
 
 /// Replays the session's conversation history as LLM messages, limited by the
-/// bot's `history-limit` botconfig (default 10 turns). Each message carries
-/// the record of what its turn received or did (`turn_record`).
+/// bot's `history-limit` setting (default 10 turns, **Settings → Knowledge**).
+/// Each message carries the record of what its turn received or did
+/// (`turn_record`).
 pub(super) async fn append_conversation_history(
     state: &Arc<AppState>,
     bot_uuid: Uuid,
@@ -15,13 +16,12 @@ pub(super) async fn append_conversation_history(
     user_id: Uuid,
     messages: &mut Vec<serde_json::Value>,
 ) {
-    use botcore::config::ConfigManager;
-    let cfg = ConfigManager::new(state.conn.clone());
-    let history_limit: i64 = cfg
-        .get_config(&bot_uuid, "history-limit", Some("10"))
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(10);
+    // Settings → Knowledge owns the turn budget (#3237): the stored value, else
+    // the documented default. Neither the retired file nor the environment is
+    // read, so a stray `HISTORY_LIMIT` cannot change what the model is sent.
+    let history_limit = i64::from(
+        botcore::kb::settings::retrieval_settings(bot_uuid, &state.conn).history_limit,
+    );
 
     // The history read is blocking Diesel work; run it on the blocking pool so
     // a long conversation does not pin a runtime worker (#3280). The manager is

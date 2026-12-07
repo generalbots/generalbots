@@ -168,20 +168,12 @@ pub async fn inject_kb_context(
     max_context_tokens: usize,
 ) {
     use crate::basic::keywords::mention_config::MentionConfig;
-    use botcore::config::ConfigManager;
 
-    let cfg = ConfigManager::new(db_pool.clone());
-
-    let mention_class_str = cfg
-        .get_config(&bot_id, "mention-class", Some("all"))
-        .unwrap_or_else(|_| "all".to_string());
-
-    let mention_config = MentionConfig::from_string(&mention_class_str);
-
-    let rag_mode_str = cfg
-        .get_config(&bot_id, "rag-mode", Some("standard"))
-        .unwrap_or_else(|_| "standard".to_string());
-    let rag_mode = RagMode::from_label(&rag_mode_str);
+    // Settings → Knowledge owns both values (#3237): the stored row, else the
+    // documented default. Neither the retired file nor the environment is read.
+    let retrieval = botcore::kb::settings::retrieval_settings(bot_id, db_pool);
+    let mention_config = MentionConfig::from_string(&retrieval.mention_class);
+    let rag_mode = RagMode::from_label(&retrieval.rag_mode);
 
     info!(
         "KB context injection for session {}: rag-mode={}",

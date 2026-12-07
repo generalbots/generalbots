@@ -7,23 +7,17 @@ impl WebsiteCrawlerService {
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         trace!("Starting crawl for website: {}", website.url);
 
-        let config_manager = ConfigManager::new(db_pool.clone());
-
-        let website_max_depth = config_manager
-            .get_bot_config_value(&website.bot_id, "website-max-depth")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or(website.max_depth as usize);
-
-        let website_max_pages = config_manager
-            .get_bot_config_value(&website.bot_id, "website-max-pages")
-            .ok()
-            .and_then(|v| v.parse::<usize>().ok())
-            .unwrap_or(website.max_pages as usize);
-
-        // Strict limits to prevent memory exhaustion
-        let max_depth = std::cmp::min(website_max_depth, 3); // Max 3 levels deep
-        let max_pages = std::cmp::min(website_max_pages, 50); // Max 50 pages
+        // Settings → Knowledge owns the crawl budgets (#3237). The source's own
+        // registration is the documented default, and the indexer's hard caps
+        // still apply to whatever the bot stores.
+        let limits = crate::kb::settings::crawl_limits(
+            website.bot_id,
+            &db_pool,
+            website.max_depth as usize,
+            website.max_pages as usize,
+        );
+        let max_depth = limits.max_depth;
+        let max_pages = limits.max_pages;
 
         let mut config = WebsiteCrawlConfig {
             url: website.url.clone(),
@@ -64,19 +58,27 @@ impl WebsiteCrawlerService {
                 tokio::fs::create_dir_all(&work_path).await?;
 
                 // Load embedding config: DB settings + Vault API key at gbo/{bot_name}.
-                let embedding_config = embedding_config_with_vault(&db_pool, &website.bot_id, &bot_name).await;
-                info!("Using embedding URL: {} for bot {}", embedding_config.embedding_url, bot_name);
+                let embedding_config =
+                    embedding_config_with_vault(&db_pool, &website.bot_id, &bot_name).await;
+                info!(
+                    "Using embedding URL: {} for bot {}",
+                    embedding_config.embedding_url, bot_name
+                );
 
-            // Create bot-specific KB indexer with correct embedding config
-            let qdrant_config = QdrantConfig::from_config(db_pool.clone(), &website.bot_id);
-            let bot_indexer = KbIndexer::new(embedding_config, qdrant_config);
+                // Create bot-specific KB indexer with correct embedding config
+                let qdrant_config = QdrantConfig::from_config(db_pool.clone(), &website.bot_id);
+                let bot_indexer = KbIndexer::new(embedding_config, qdrant_config);
 
                 // Process pages in small batches to prevent memory exhaustion
                 const BATCH_SIZE: usize = 5;
                 let total_pages = pages.len();
 
                 for (batch_idx, batch) in pages.chunks(BATCH_SIZE).enumerate() {
-                    trace!("Processing batch {} of {} pages", batch_idx + 1, total_pages.div_ceil(BATCH_SIZE));
+                    trace!(
+                        "Processing batch {} of {} pages",
+                        batch_idx + 1,
+                        total_pages.div_ceil(BATCH_SIZE)
+                    );
 
                     for (idx, page) in batch.iter().enumerate() {
                         let global_idx = batch_idx * BATCH_SIZE + idx;
@@ -85,8 +87,11 @@ impl WebsiteCrawlerService {
 
                         // Limit content size to prevent memory issues
                         let content_preview = if page.content.len() > 10_000 {
-                            format!("{}\n\n[Content truncated - original size: {} chars]",
-                                   &page.content[..10_000], page.content.len())
+                            format!(
+                                "{}\n\n[Content truncated - original size: {} chars]",
+                                &page.content[..10_000],
+                                page.content.len()
+                            )
                         } else {
                             page.content.clone()
                         };
@@ -105,9 +110,16 @@ impl WebsiteCrawlerService {
                     // Process this batch immediately to free memory
                     if batch_idx == 0 || (batch_idx + 1) % 2 == 0 {
                         // Index every 2 batches to prevent memory buildup
-                        match bot_indexer.index_kb_folder(website.bot_id, &bot_name, &kb_name, &work_path).await {
-                            Ok(result) => trace!("Indexed batch {} successfully: {} docs, {} chunks",
-                                batch_idx + 1, result.documents_processed, result.chunks_indexed),
+                        match bot_indexer
+                            .index_kb_folder(website.bot_id, &bot_name, &kb_name, &work_path)
+                            .await
+                        {
+                            Ok(result) => trace!(
+                                "Indexed batch {} successfully: {} docs, {} chunks",
+                                batch_idx + 1,
+                                result.documents_processed,
+                                result.chunks_indexed
+                            ),
                             Err(e) => warn!("Failed to index batch {}: {}", batch_idx + 1, e),
                         }
 
@@ -141,7 +153,8 @@ impl WebsiteCrawlerService {
 
                 trace!(
                     "Successfully recrawled {}, next crawl: {:?}",
-                    website.url, config.next_crawl
+                    website.url,
+                    config.next_crawl
                 );
                 Ok(())
             }
@@ -164,7 +177,9 @@ impl WebsiteCrawlerService {
         }
     }
 
-    pub(super) fn scan_and_register_websites_from_scripts(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    pub(super) fn scan_and_register_websites_from_scripts(
+        &self,
+    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         trace!("Scanning .bas files for USE WEBSITE commands");
 
         // Use the correct work directory path instead of plain "work"
@@ -185,27 +200,28 @@ impl WebsiteCrawlerService {
                 if path.is_dir() && file_name_str.ends_with(".gbai") {
                     let bot_name = file_name_str.replace(".gbai", "");
 
-                // Get bot_id from database
-                #[derive(QueryableByName)]
-                struct BotIdResult {
-                    #[diesel(sql_type = diesel::sql_types::Uuid)]
-                    id: uuid::Uuid,
-                }
+                    // Get bot_id from database
+                    #[derive(QueryableByName)]
+                    struct BotIdResult {
+                        #[diesel(sql_type = diesel::sql_types::Uuid)]
+                        id: uuid::Uuid,
+                    }
 
-                let bot_id_result: Result<BotIdResult, _> = diesel::sql_query("SELECT id FROM bots WHERE name = $1")
-                    .bind::<diesel::sql_types::Text, _>(&bot_name)
-                    .get_result(&mut conn);
+                    let bot_id_result: Result<BotIdResult, _> =
+                        diesel::sql_query("SELECT id FROM bots WHERE name = $1")
+                            .bind::<diesel::sql_types::Text, _>(&bot_name)
+                            .get_result(&mut conn);
 
-                let bot_id = match bot_id_result {
-                    Ok(result) => result.id,
-                    Err(_) => continue, // Skip if bot not found
-                };
+                    let bot_id = match bot_id_result {
+                        Ok(result) => result.id,
+                        Err(_) => continue, // Skip if bot not found
+                    };
 
-                // Scan {bot_name}.gbdialog directory for .bas files
-                let dialog_dir = path.join(format!("{}.gbdialog", bot_name));
-                if dialog_dir.exists() {
-                    self.scan_directory_for_websites(&dialog_dir, bot_id, &mut conn)?;
-                }
+                    // Scan {bot_name}.gbdialog directory for .bas files
+                    let dialog_dir = path.join(format!("{}.gbdialog", bot_name));
+                    if dialog_dir.exists() {
+                        self.scan_directory_for_websites(&dialog_dir, bot_id, &mut conn)?;
+                    }
                 }
             }
         }
@@ -217,7 +233,12 @@ impl WebsiteCrawlerService {
         &self,
         website: WebsiteCrawlRecord,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        Self::crawl_website(website, self.db_pool.clone(), Arc::clone(&self.active_crawls)).await
+        Self::crawl_website(
+            website,
+            self.db_pool.clone(),
+            Arc::clone(&self.active_crawls),
+        )
+        .await
     }
 
     pub(super) fn scan_directory_for_websites(
@@ -268,7 +289,12 @@ impl WebsiteCrawlerService {
                     .unwrap_or(0);
 
                     if exists == 0 {
-                        trace!("Auto-registering website {} for bot {} with refresh: {}", url_str, bot_id, refresh_str);
+                        trace!(
+                            "Auto-registering website {} for bot {} with refresh: {}",
+                            url_str,
+                            bot_id,
+                            refresh_str
+                        );
 
                         // TODO: register_website_for_crawling_with_refresh stays in botserver
                         log::trace!("Would register website {} for bot {} with refresh: {} (requires botserver layer)", url_str, bot_id, refresh_str);

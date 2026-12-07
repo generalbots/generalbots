@@ -34,6 +34,20 @@ impl ConfigManager {
             .ok_or_else(|| "Config key not found".into())
     }
 
+    /// Every value **Settings** has stored for `bot_id`: the
+    /// `bot_configuration` rows of the bot's own branch plus the workspace
+    /// defaults. Neither Vault nor the process environment is consulted, so a
+    /// variable left in a unit file cannot shadow a stored setting (#3237).
+    ///
+    /// This is the read the Settings-owned keys use: [`Self::get_config`]
+    /// keeps its legacy environment fallback for the keys that still need it.
+    pub fn get_stored_settings(
+        &self,
+        bot_id: &uuid::Uuid,
+    ) -> std::collections::HashMap<String, String> {
+        self.read_db_all(bot_id)
+    }
+
     /// Return all config (Vault sensitive + DB non-sensitive) for a bot.
     pub fn get_all_config(
         &self,

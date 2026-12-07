@@ -4,12 +4,14 @@
 //! standalone). This module owns the lookup order that both streaming paths
 //! must share:
 //!
-//! 1. most restrictive non-zero policy across the user's RBAC groups;
-//! 2. the bot/plan keys `run-max-tokens` / `run-max-seconds`;
-//! 3. the deployment defaults `GB_RUN_MAX_TOKENS` / `GB_RUN_MAX_SECONDS`.
+//! 1. the platform default, no cap;
+//! 2. the bot's stored settings `run-max-tokens` / `run-max-seconds`
+//!    (**Settings → Limits**, [`botcore::kb::settings::run_limits`]);
+//! 3. the most restrictive non-zero policy across the user's RBAC groups.
 //!
-//! Group policies can only tighten, never raise, so a tenant admin cannot
-//! bypass a workspace limit through a bot override.
+//! There is no deployment-wide environment override: the old `GB_RUN_MAX_*`
+//! variables are gone (#3237). Group policies can only tighten, never raise, so
+//! a tenant admin cannot bypass a workspace limit through a bot override.
 
 use std::sync::Arc;
 
@@ -45,10 +47,8 @@ fn group_policy(state: &Arc<AppState>, user_id: Uuid) -> Option<PolicyRow> {
 /// Resolves the effective caps for one chat run.
 #[must_use]
 pub fn resolve_for_run(state: &Arc<AppState>, bot_uuid: Uuid, user_id: Uuid) -> RunCaps {
-    use botcore::config::ConfigManager;
-
     let policy = group_policy(state, user_id);
-    let group_caps = RunCaps::from_env().restrict_to(
+    let platform = RunCaps::platform_default().restrict_to(
         policy
             .as_ref()
             .and_then(|row| row.max_tokens)
@@ -58,29 +58,17 @@ pub fn resolve_for_run(state: &Arc<AppState>, bot_uuid: Uuid, user_id: Uuid) -> 
             .and_then(|row| row.max_seconds)
             .and_then(|value| u64::try_from(value).ok()),
     );
-    let cfg = ConfigManager::new(state.conn.clone());
-    let bot_tokens = match cfg.get_config(&bot_uuid, "run-max-tokens", None) {
-        Ok(v) => Some(v),
-        Err(e) => {
-            log::debug!("run-max-tokens config: {e}");
-            None
-        }
-    };
-    let bot_seconds = match cfg.get_config(&bot_uuid, "run-max-seconds", None) {
-        Ok(v) => Some(v),
-        Err(e) => {
-            log::debug!("run-max-seconds config: {e}");
-            None
-        }
-    };
-    let caps = RunCaps::merge(bot_tokens.as_deref(), bot_seconds.as_deref(), group_caps);
+    // Settings → Limits: the stored cap, else the platform default. The retired
+    // file and the environment are not consulted (#3237).
+    let limits = botcore::kb::settings::run_limits(bot_uuid, &state.conn);
+    let caps = RunCaps::from_settings(limits, platform);
     log::info!(
-        "run caps resolved: max_tokens={} max_seconds={} (bot {}, defaults t={} s={})",
+        "run caps resolved: max_tokens={} max_seconds={} (bot {}, group t={} s={})",
         caps.max_tokens,
         caps.max_seconds,
         bot_uuid,
-        group_caps.max_tokens,
-        group_caps.max_seconds
+        platform.max_tokens,
+        platform.max_seconds
     );
     caps
 }
