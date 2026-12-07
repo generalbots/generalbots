@@ -85,9 +85,12 @@ or the migration is broken. Treat it as SEV2 until proven otherwise.
 | [Deploy and rollback](./runbook-deploy-rollback.md) | A release must ship or be reverted (binary, UI, desktop payload) |
 | [Restore PostgreSQL/OtterIO](./runbook-restore-backup.md) | Data loss, corruption, failed migration, tenant isolation doubt |
 | [Rotate Vault secrets](./runbook-rotate-secrets.md) | Credential leak, provider token expiry, rotation window |
+| [Vault sealed or identity down](./runbook-identity-secrets-outage.md) | `/health` says `vault: sealed`, boot fails on `secret/gbo/tables`, or sign-in is down while sessions still work |
 | [Drain or disable a tenant](./runbook-disable-tenant.md) | One tenant/bot must be stopped, or an app/channel needs a kill switch |
 | [LLM provider outage](./runbook-llm-outage.md) | Provider errors, first-token/answer SLO burn, quota exhaustion |
+| [Mail outage and recovery](./runbook-mail-outage.md) | Mail container down, submission refused, spool depth growing, DKIM/SPF/DMARC wrong |
 | [Disk full / stuck queue](./runbook-disk-and-queue.md) | Disk pressure, failed migration, queue depth growing without draining |
+| [Edge failover](./runbook-edge-failover.md) | One proxy, DNS or media replica is down; a public host answers 5xx |
 
 ## Capacity envelope and soak gate
 

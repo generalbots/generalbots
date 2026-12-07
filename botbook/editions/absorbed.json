@@ -558,7 +558,10 @@
       "10-configuration-deployment/operations/runbook-deploy-rollback.md",
       "10-configuration-deployment/operations/runbook-disable-tenant.md",
       "10-configuration-deployment/operations/runbook-disk-and-queue.md",
+      "10-configuration-deployment/operations/runbook-edge-failover.md",
+      "10-configuration-deployment/operations/runbook-identity-secrets-outage.md",
       "10-configuration-deployment/operations/runbook-llm-outage.md",
+      "10-configuration-deployment/operations/runbook-mail-outage.md",
       "10-configuration-deployment/operations/runbook-restore-backup.md",
       "10-configuration-deployment/operations/runbook-rotate-secrets.md"
     ],

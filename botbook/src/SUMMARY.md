@@ -657,7 +657,7 @@
 # Part X: Deployment
 
 - [Chapter 10: Configuration & Deployment](./10-configuration-deployment/README.md)
-   - [config.csv Format](./10-configuration-deployment/config-csv.md)
+   - [Where Each Setting Lives Now](./10-configuration-deployment/config-csv.md)
    - [Bot Parameters](./10-configuration-deployment/parameters.md)
    - [Environment Variables](./10-configuration-deployment/environment-variables.md)
    - [LLM Configuration](./10-configuration-deployment/llm-config.md)
@@ -676,9 +676,12 @@
       - [Runbook: deploy and rollback](./10-configuration-deployment/operations/runbook-deploy-rollback.md)
       - [Runbook: restore PostgreSQL or OtterIO](./10-configuration-deployment/operations/runbook-restore-backup.md)
       - [Runbook: rotate Vault secrets](./10-configuration-deployment/operations/runbook-rotate-secrets.md)
+      - [Runbook: Vault sealed or identity down](./10-configuration-deployment/operations/runbook-identity-secrets-outage.md)
       - [Runbook: drain or disable a tenant](./10-configuration-deployment/operations/runbook-disable-tenant.md)
       - [Runbook: LLM provider outage](./10-configuration-deployment/operations/runbook-llm-outage.md)
+      - [Runbook: mail outage and recovery](./10-configuration-deployment/operations/runbook-mail-outage.md)
       - [Runbook: disk full, failed migration or stuck queue](./10-configuration-deployment/operations/runbook-disk-and-queue.md)
+      - [Runbook: edge failover — Caddy, CoreDNS and LiveKit](./10-configuration-deployment/operations/runbook-edge-failover.md)
 
 ---
 
