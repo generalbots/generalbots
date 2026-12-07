@@ -2,16 +2,17 @@
 //!
 //! The corpus below is the measured inventory of keys the server reads through
 //! `get_config` / `config_value` / `get_bot_config_value` call sites. It exists
-//! so a newly added key cannot become silently unsettable: any sensitive-looking
-//! key that is not pinned fails [`known_config_keys_are_never_unpinned`] until a
+//! so a newly added key cannot become silently unsettable: any sensitive key
+//! that is not pinned fails [`known_config_keys_are_never_unpinned`] until a
 //! reason is recorded in [`PINNED_CONFIG_KEYS`].
 //!
-//! [`the_nineteen_ignored_keys_keep_class_owner_and_outcome`] pins the exact 19
-//! keys the issue measured — owner, class, shim outcome — and fails when one of
-//! them stops being read by a config call site.
+//! [`the_nineteen_ignored_keys_are_eighteen_rejected_and_one_accepted`] pins the
+//! exact 19 keys the issue measured — owner, class, shim outcome — and fails when
+//! one of them stops being read by a config call site, when a credential stops
+//! being rejected, or when a substring rule starts eating `run-max-tokens`.
 
 use super::add_api_key::{is_sensitive_key, matches_sensitive_word};
-use super::config_key_registry::ConfigKeyClass::{Credential, Exception};
+use super::config_key_registry::ConfigKeyClass::{Credential, Plain};
 use super::config_key_registry::KeyOwner::{Integrations, SettingsLimits, SettingsModel};
 use super::config_key_registry::{
     classify_config_key, config_csv_decision, pinned_config_key, registry_problems,
@@ -177,12 +178,7 @@ const NINETEEN_IGNORED_KEYS: [(&str, KeyOwner, ConfigKeyClass, ShimOutcome); 19]
         ShimOutcome::Refused,
     ),
     ("openai-key", Integrations, Credential, ShimOutcome::Refused),
-    (
-        "run-max-tokens",
-        SettingsLimits,
-        Exception,
-        ShimOutcome::Stored,
-    ),
+    ("run-max-tokens", SettingsLimits, Plain, ShimOutcome::Stored),
     (
         "teams-app-password",
         Integrations,
@@ -239,11 +235,16 @@ const NINETEEN_IGNORED_KEYS: [(&str, KeyOwner, ConfigKeyClass, ShimOutcome); 19]
     ),
 ];
 
-/// The exact table required by the issue: 18 credentials refused, `run-max-tokens`
-/// stored. Every row also pins the owner and checks the key is still read, so a
-/// key that silently stops being read (or loses its owner) fails the test.
+/// The exact table required by the issue: 18 credentials rejected,
+/// `run-max-tokens` accepted. Every row also pins the owner and checks the key is
+/// still read, so a key that silently stops being read (or loses its owner) fails
+/// the test. The countable assertions at the end are the regression guard: a
+/// substring rule that catches `tokens` makes `run-max-tokens` sensitive and
+/// fails here, and a credential that stops matching fails on its own row.
 #[test]
-fn the_nineteen_ignored_keys_keep_class_owner_and_outcome() {
+fn the_nineteen_ignored_keys_are_eighteen_rejected_and_one_accepted() {
+    let mut rejected: Vec<&str> = Vec::new();
+    let mut accepted: Vec<&str> = Vec::new();
     for (key, owner, class, outcome) in NINETEEN_IGNORED_KEYS {
         assert!(
             KNOWN_CONFIG_CSV_KEYS.contains(&key),
@@ -274,13 +275,26 @@ fn the_nineteen_ignored_keys_keep_class_owner_and_outcome() {
             outcome.decision(),
             "{key} must be {outcome:?} by the config.csv shim"
         );
+        let sensitive = is_sensitive_key(key);
         assert_eq!(
-            is_sensitive_key(key),
+            sensitive,
             outcome == ShimOutcome::Refused,
             "is_sensitive_key({key}) must be {}",
             outcome == ShimOutcome::Refused
         );
+        if sensitive {
+            rejected.push(key);
+        } else {
+            accepted.push(key);
+        }
     }
+
+    assert_eq!(rejected.len(), 18, "the issue measures 18 credentials");
+    assert_eq!(
+        accepted,
+        ["run-max-tokens"],
+        "only the run budget is accepted"
+    );
 }
 
 /// The table above and the pinned registry must describe the same 19 keys.
@@ -317,13 +331,16 @@ fn integration_connection_keys_follow_the_same_rule() {
 }
 
 #[test]
-fn registry_pins_exactly_one_exception() {
-    let exceptions: Vec<&str> = PINNED_CONFIG_KEYS
-        .iter()
-        .filter(|entry| entry.class == ConfigKeyClass::Exception)
-        .map(|entry| entry.key)
-        .collect();
-    assert_eq!(exceptions, ["run-max-tokens"]);
+fn the_false_positive_is_pinned_as_plain() {
+    let entry = pinned_config_key("run-max-tokens");
+    assert_eq!(entry.map(|found| found.class), Some(Plain));
+    assert_eq!(entry.map(|found| found.owner), Some(SettingsLimits));
+    assert!(
+        entry.is_some_and(|found| !found.reason.is_empty()),
+        "the accepted key still records why it is not a credential"
+    );
+    assert!(!is_sensitive_key("run-max-tokens"));
+    assert!(!matches_sensitive_word("run-max-tokens"));
 }
 
 #[test]

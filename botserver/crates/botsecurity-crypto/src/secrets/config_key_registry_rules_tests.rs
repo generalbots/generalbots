@@ -1,21 +1,24 @@
 //! Rules the pinned `config.csv` registry must obey (#3234).
 //!
-//! These tests cover the classification rules themselves — the exact exception,
-//! unpinned reporting, plain keys, case-insensitive lookup — and the guards that
-//! refuse a malformed pinned table. The measured 19-key inventory lives in
-//! [`super::config_key_registry_tests`].
+//! These tests cover the matching rule itself — whole-word matching, the plain
+//! false positive, unpinned reporting, plain keys, case-insensitive lookup — and
+//! the guards that refuse a malformed pinned table. The measured 19-key
+//! inventory lives in [`super::config_key_registry_tests`].
 
 use super::add_api_key::{is_sensitive_key, matches_sensitive_word};
 use super::config_key_registry::{
-    classify_config_key, pinned_config_key, registry_problems, ConfigKeyClass, KeyOwner,
-    PinnedConfigKey, RegistryProblem,
+    classify_config_key, config_csv_decision, pinned_config_key, registry_problems,
+    ConfigCsvDecision, ConfigKeyClass, KeyOwner, PinnedConfigKey, RegistryProblem,
 };
 
 #[test]
-fn run_limit_keys_are_plain_or_exception_only() {
+fn run_token_budget_is_plain_without_an_exception() {
+    // #3234 — whole-word matching is what accepts this key: `tokens` is a
+    // quantity, the credential word is `token`. No exception list is involved.
+    assert_eq!(classify_config_key("run-max-tokens"), ConfigKeyClass::Plain);
     assert_eq!(
-        classify_config_key("run-max-tokens"),
-        ConfigKeyClass::Exception
+        config_csv_decision("run-max-tokens"),
+        ConfigCsvDecision::Store
     );
     assert_eq!(
         classify_config_key("run-max-seconds"),
@@ -23,17 +26,29 @@ fn run_limit_keys_are_plain_or_exception_only() {
     );
     assert!(!is_sensitive_key("run-max-tokens"));
     assert!(!is_sensitive_key("run-max-seconds"));
+    assert!(
+        is_sensitive_key("run-max-token"),
+        "the singular word is still a credential"
+    );
 }
 
 #[test]
-fn exception_is_exact_not_a_substring_rule() {
-    // Only the pinned key is exempt: a neighbouring key that carries a real
-    // token is still sensitive and unpinned until it gets a reason.
-    assert_eq!(
-        classify_config_key("run-max-tokens-v2"),
-        ConfigKeyClass::Unpinned
-    );
-    assert!(is_sensitive_key("run-max-tokens-v2"));
+fn matching_splits_separators_and_camel_case() {
+    for key in [
+        "llm-key", "llm_key", "LLM_KEY", "llmKey", "APIKey", "apikey",
+    ] {
+        assert!(
+            matches_sensitive_word(key),
+            "{key} carries a credential word"
+        );
+        assert!(is_sensitive_key(key), "{key} must route to Vault");
+    }
+    for key in ["keyboard-layout", "tokenizer", "keywords", "max-tokens"] {
+        assert!(
+            !matches_sensitive_word(key),
+            "{key} contains no credential word"
+        );
+    }
 }
 
 #[test]
@@ -42,6 +57,10 @@ fn unknown_sensitive_key_is_reported_not_ignored() {
     assert_eq!(class, ConfigKeyClass::Unpinned);
     assert_ne!(class, ConfigKeyClass::Plain);
     assert!(matches_sensitive_word("brand-new-provider-token"));
+    assert_eq!(
+        config_csv_decision("brand-new-provider-token"),
+        ConfigCsvDecision::RefuseUnpinned
+    );
 }
 
 #[test]
@@ -67,9 +86,9 @@ fn key_listed_in_both_is_refused() {
         },
         PinnedConfigKey {
             key: "llm-key",
-            class: ConfigKeyClass::Exception,
+            class: ConfigKeyClass::Plain,
             owner: KeyOwner::SettingsLimits,
-            reason: "also exempt",
+            reason: "also plain",
         },
     ];
     assert_eq!(
@@ -79,16 +98,32 @@ fn key_listed_in_both_is_refused() {
 }
 
 #[test]
-fn stale_class_is_refused() {
+fn pinning_the_false_positive_as_a_credential_is_refused() {
+    // A matching-rule regression that starts catching `run-max-tokens` can no
+    // longer be hidden by editing one table row: the guard refuses it.
     let wrong = [PinnedConfigKey {
-        key: "history-limit",
+        key: "run-max-tokens",
         class: ConfigKeyClass::Credential,
         owner: KeyOwner::SettingsLimits,
-        reason: "not a credential",
+        reason: "claims a run budget is a credential",
     }];
     assert_eq!(
         registry_problems(&wrong),
-        Err(RegistryProblem::StaleClass("history-limit".to_string()))
+        Err(RegistryProblem::StaleClass("run-max-tokens".to_string()))
+    );
+}
+
+#[test]
+fn pinning_a_credential_as_plain_is_refused() {
+    let wrong = [PinnedConfigKey {
+        key: "llm-key",
+        class: ConfigKeyClass::Plain,
+        owner: KeyOwner::SettingsModel,
+        reason: "claims a credential is plain",
+    }];
+    assert_eq!(
+        registry_problems(&wrong),
+        Err(RegistryProblem::StaleClass("llm-key".to_string()))
     );
 }
 

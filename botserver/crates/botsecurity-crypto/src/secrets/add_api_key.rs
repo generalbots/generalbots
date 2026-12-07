@@ -120,41 +120,89 @@ fn masking_rules() -> &'static [(regex::Regex, &'static str)] {
 
 /// Words that make a configuration key a credential.
 ///
-/// Substring matching is deliberate: providers spell the same credential
-/// `api_key`, `apikey`, `ApiKey`. That breadth also catches names that are not
-/// credentials (`run-max-tokens` is a run limit), so the exceptions are pinned
-/// in [`super::config_key_registry`] instead of being special-cased inline.
-const SENSITIVE_KEY_WORDS: [&str; 12] = [
+/// Matching is **whole word**, not substring: [`key_words`] splits the key on
+/// every non-alphanumeric character and at camelCase boundaries, and a word must
+/// equal one of the entries below. That one decision covers the spellings
+/// providers use — `llm-key`, `api_key`, `APIKey`, `apiKey` — without listing
+/// them, and keeps the rule narrow enough to be correct.
+///
+/// Substring matching is deliberately **not** used: it cannot separate a
+/// credential from a quantity. `run-max-tokens` is a run budget, not a token,
+/// and a substring rule makes that key permanently unsettable through
+/// `config.csv` (issue #3234) while no exception list is needed at all. The
+/// consequence is explicit: a plural or a compound is not the credential word —
+/// `tokens`, `keyboard`, `tokenizer` are plain settings, `token`/`key` are
+/// credentials. `apikey` is listed on its own because providers spell that
+/// credential with no separator. Plurals that are credential *nouns* with no
+/// quantity meaning (`credentials`, `authorization`) stay listed.
+const SENSITIVE_KEY_WORDS: [&str; 13] = [
     "password",
     "passwd",
     "secret",
     "token",
-    "api_key",
     "apikey",
     "auth",
+    "authorization",
     "credential",
+    "credentials",
     "private",
     "key",
     "cert",
     "certificate",
 ];
 
-/// Does the key contain one of [`SENSITIVE_KEY_WORDS`], ignoring the pinned
-/// non-credential exceptions? Used to validate the registry itself (#3234).
-pub(crate) fn matches_sensitive_word(key: &str) -> bool {
-    let lower = key.to_lowercase();
-    SENSITIVE_KEY_WORDS.iter().any(|kw| lower.contains(kw))
+/// Split `key` into lower-case words at every non-alphanumeric character and at
+/// a lower-case-to-upper-case transition (`apiKey` → `api`, `key`).
+///
+/// The split ignores separators, so the same rule covers `api_key`, `api-key`
+/// and `API_KEY`. Digits stay inside their word (`s3_key` → `s3`, `key`).
+fn key_words(key: &str) -> Vec<String> {
+    let mut words = Vec::new();
+    let mut current = String::new();
+    let mut previous_was_lower_or_digit = false;
+    for character in key.chars() {
+        if !character.is_alphanumeric() {
+            if !current.is_empty() {
+                words.push(current.to_lowercase());
+                current.clear();
+            }
+            previous_was_lower_or_digit = false;
+            continue;
+        }
+        if character.is_uppercase() && previous_was_lower_or_digit {
+            words.push(current.to_lowercase());
+            current.clear();
+        }
+        previous_was_lower_or_digit = character.is_lowercase() || character.is_numeric();
+        current.push(character);
+    }
+    if !current.is_empty() {
+        words.push(current.to_lowercase());
+    }
+    words
 }
 
-/// A configuration key whose value is a credential (or a pinned exception).
+/// Does `key` contain a whole word from [`SENSITIVE_KEY_WORDS`]?
+///
+/// This is the single matching rule behind [`is_sensitive_key`]; the pinned
+/// table in [`super::config_key_registry`] records a key's owner and reason, it
+/// never adds a second vote (#3234).
+pub(crate) fn matches_sensitive_word(key: &str) -> bool {
+    key_words(key)
+        .iter()
+        .any(|word| SENSITIVE_KEY_WORDS.contains(&word.as_str()))
+}
+
+/// A configuration key whose value is a credential.
 ///
 /// `true` routes reads/writes to Vault and makes the `config.csv` compatibility
 /// shim refuse the key, because secrets must never land in the database or in a
-/// versioned file. Keys pinned as non-credential exceptions in
-/// [`super::config_key_registry`] are `false`.
+/// versioned file. The answer comes only from the credential-word list above:
+/// `run-max-tokens` needs no exception because `tokens` is not the credential
+/// word `token`, and [`super::config_key_registry`] documents that key as plain
+/// instead of exempting it. This is the only place the decision is made — every
+/// caller (Vault routing, the pinned registry, the `config.csv` shim, the
+/// integrations connection writer) asks this function.
 pub fn is_sensitive_key(key: &str) -> bool {
-    if super::config_key_registry::is_non_credential_exception(key) {
-        return false;
-    }
     matches_sensitive_word(key)
 }

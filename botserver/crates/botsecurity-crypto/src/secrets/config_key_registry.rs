@@ -1,30 +1,33 @@
-//! Pinned classification of the `config.csv` keys that contain a sensitive word.
+//! Pinned classification of the `config.csv` keys the sensitive-key rule saw.
 //!
-//! [`is_sensitive_key`](super::is_sensitive_key) matches substrings
-//! (`key`, `token`, `secret`, `auth`, `cert`, …). The breadth is deliberate, but
-//! it also catches names that are not credentials: `run-max-tokens` is a run
-//! budget, not a token. The one-release `config.csv` importer (the `botdrive`
-//! module `drive_monitor::types::config_import`, #3240) refuses every
-//! "sensitive" key, so a false positive means the value can never be set
-//! through that file — issue #3234.
+//! [`is_sensitive_key`](super::is_sensitive_key) matches whole credential
+//! *words* (`key`, `token`, `secret`, `auth`, `cert`, …), split on separators
+//! and camelCase. The one-release `config.csv` importer (the `botdrive` module
+//! `drive_monitor::types::config_import`, #3240) refuses every sensitive key, so
+//! a false positive means the value can never be set through that file — issue
+//! #3234 measured 19 such keys, 18 credentials plus `run-max-tokens`, which is a
+//! run budget (`tokens` is not the word `token`).
 //!
-//! Every key the broad rule catches is pinned here with an explicit reason.
-//! [`classify_config_key`] returns [`ConfigKeyClass::Unpinned`] — reported, never
-//! ignored — for a sensitive-looking key that has no entry, so adding a
+//! This table does not decide anything on its own: it records, for each measured
+//! key, the class the rule gives it, the surface that owns it and a one-sentence
+//! reason. [`classify_config_key`] returns [`ConfigKeyClass::Unpinned`] —
+//! reported, never ignored — for a sensitive key that has no entry, so adding a
 //! `*-token` setting cannot silently become unsettable. The importer asks
 //! [`config_csv_decision`] for the one rule it applies, and the pinned table is
-//! validated by [`registry_problems`]: a key listed twice is refused.
+//! validated by [`registry_problems`]: it refuses a key listed twice and a class
+//! that contradicts the matching rule, so re-broadening the rule to substrings
+//! fails here instead of quietly making `run-max-tokens` unsettable again.
 
 /// What the config compatibility shim must do with a key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigKeyClass {
     /// A credential: Vault owns the value, the shim must refuse the key.
     Credential,
-    /// Matches a sensitive word but is not a credential: the shim accepts it.
-    Exception,
-    /// Does not match a sensitive word: stored in `bot_configuration`.
+    /// No credential word: stored in `bot_configuration`. Also the class of the
+    /// documented false positive `run-max-tokens`, pinned so a rule change that
+    /// starts catching it is refused by [`registry_problems`].
     Plain,
-    /// Matches a sensitive word and has no pinned reason: report, never ignore.
+    /// Contains a credential word and has no pinned reason: report, never ignore.
     Unpinned,
 }
 
@@ -55,6 +58,7 @@ impl KeyOwner {
 pub struct PinnedConfigKey {
     /// Lower-case key exactly as it appears in `config.csv`.
     pub key: &'static str,
+    /// The class the whole-word rule gives this key, pinned explicitly.
     pub class: ConfigKeyClass,
     pub owner: KeyOwner,
     /// Why this classification is correct, in one sentence.
@@ -66,16 +70,17 @@ pub struct PinnedConfigKey {
 pub enum RegistryProblem {
     /// The same key appears more than once, so one entry wins silently.
     ListedInBoth(String),
-    /// The declared class contradicts the sensitive-word rule.
+    /// The declared class contradicts the whole-word matching rule.
     StaleClass(String),
     /// Keys must be lower-case, otherwise lookups miss the entry.
     NotLowercase(String),
 }
 
-/// The 19 `config.csv` keys the broad sensitive-key rule catches (#3234).
+/// The 19 `config.csv` keys the sensitive-key rule measured (#3234).
 ///
 /// Eighteen are credentials; `run-max-tokens` is the documented false positive
-/// the shim must accept.
+/// the shim must accept. It is pinned as [`ConfigKeyClass::Plain`] — the rule
+/// itself already leaves it alone, so there is no exception to expire.
 pub const PINNED_CONFIG_KEYS: [PinnedConfigKey; 19] = [
     PinnedConfigKey {
         key: "anthropic-key",
@@ -133,10 +138,10 @@ pub const PINNED_CONFIG_KEYS: [PinnedConfigKey; 19] = [
     },
     PinnedConfigKey {
         key: "run-max-tokens",
-        class: ConfigKeyClass::Exception,
+        class: ConfigKeyClass::Plain,
         owner: KeyOwner::SettingsLimits,
-        reason: "Run token budget (a cap, not a token): false positive of the \
-                 'token' match, so the shim must accept it.",
+        reason: "Run token budget (a cap, not a token): the word is `tokens`, \
+                 not the credential word `token`, so the shim accepts it.",
     },
     PinnedConfigKey {
         key: "teams-app-password",
@@ -203,7 +208,7 @@ pub fn pinned_config_key(key: &str) -> Option<&'static PinnedConfigKey> {
 
 /// How the `config.csv` shim must treat `key`.
 ///
-/// A sensitive-looking key with no pinned reason is [`ConfigKeyClass::Unpinned`]:
+/// A sensitive key with no pinned reason is [`ConfigKeyClass::Unpinned`]:
 /// callers report it instead of ignoring it.
 pub fn classify_config_key(key: &str) -> ConfigKeyClass {
     match pinned_config_key(key) {
@@ -216,16 +221,16 @@ pub fn classify_config_key(key: &str) -> ConfigKeyClass {
 /// The decision the `config.csv` compatibility shim applies to one key.
 ///
 /// The shim cannot store a credential (it is a versioned file, not Vault) and
-/// must never drop a key without a trace: an unpinned sensitive-looking key is
-/// refused *and* reported, so a new `*-token` setting is visible in the log
-/// instead of silently doing nothing (#3234, #3233).
+/// must never drop a key without a trace: an unpinned sensitive key is refused
+/// *and* reported, so a new `*-token` setting is visible in the log instead of
+/// silently doing nothing (#3234, #3233).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConfigCsvDecision {
     /// A credential: refuse the line, Vault owns the value.
     RefuseCredential,
-    /// Looks sensitive but has no pinned reason: refuse it and report it.
+    /// Sensitive but has no pinned reason: refuse it and report it.
     RefuseUnpinned,
-    /// Not a credential (pinned exception or plain setting): store the value.
+    /// No credential word: store the value.
     Store,
 }
 
@@ -237,23 +242,16 @@ pub fn config_csv_decision(key: &str) -> ConfigCsvDecision {
     match classify_config_key(key) {
         ConfigKeyClass::Credential => ConfigCsvDecision::RefuseCredential,
         ConfigKeyClass::Unpinned => ConfigCsvDecision::RefuseUnpinned,
-        ConfigKeyClass::Exception | ConfigKeyClass::Plain => ConfigCsvDecision::Store,
+        ConfigKeyClass::Plain => ConfigCsvDecision::Store,
     }
-}
-
-/// A pinned key that matches a sensitive word but is not a credential.
-pub(crate) fn is_non_credential_exception(key: &str) -> bool {
-    matches!(
-        pinned_config_key(key),
-        Some(entry) if entry.class == ConfigKeyClass::Exception
-    )
 }
 
 /// Check a pinned table before it is used.
 ///
-/// Refuses a key listed twice (it would be both credential and exception), a
-/// class that contradicts the sensitive-word rule, and a key that is not
-/// lower-case (a lookup would miss it).
+/// Refuses a key listed twice (it would be both credential and plain), a class
+/// that contradicts the matching rule — including a pinned false positive the
+/// rule starts catching again — and a key that is not lower-case (a lookup would
+/// miss it).
 pub fn registry_problems(entries: &[PinnedConfigKey]) -> Result<(), RegistryProblem> {
     for (index, entry) in entries.iter().enumerate() {
         if entry.key != entry.key.to_lowercase() {
@@ -267,7 +265,7 @@ pub fn registry_problems(entries: &[PinnedConfigKey]) -> Result<(), RegistryProb
         }
         let matches_word = super::add_api_key::matches_sensitive_word(entry.key);
         let expected = match entry.class {
-            ConfigKeyClass::Credential | ConfigKeyClass::Exception => true,
+            ConfigKeyClass::Credential => true,
             ConfigKeyClass::Plain | ConfigKeyClass::Unpinned => false,
         };
         if matches_word != expected {
