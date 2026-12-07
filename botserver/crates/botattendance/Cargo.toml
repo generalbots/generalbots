@@ -31,6 +31,12 @@ sha2 = { workspace = true }
 hex = { workspace = true }
 
 [features]
+# The assist is part of the attended product surface: the Suite panel always
+# ships its buttons, so the code behind them must always compile (and its unit
+# tests must always run). `botserver`'s `attendance` feature names
+# `botattendance/llm` explicitly as well — the crate test in `lib.rs` fails if
+# that line disappears (#3287).
+default = ["llm"]
 llm = []
 
 [lints]

@@ -1,7 +1,6 @@
 pub mod drive;
 pub mod errors;
 pub mod keyword_services;
-pub mod llm_parser;
 pub mod models;
 pub mod queue_types;
 pub mod queue_csv;
@@ -16,6 +15,10 @@ pub mod llm_assist_types;
 pub mod llm_assist_config;
 #[cfg(feature = "llm")]
 pub mod llm_assist_helpers;
+#[cfg(feature = "llm")]
+pub mod llm_assist_parse;
+#[cfg(feature = "llm")]
+pub mod llm_assist_prompts;
 #[cfg(feature = "llm")]
 pub mod llm_assist_handlers;
 #[cfg(feature = "llm")]
@@ -64,17 +67,6 @@ pub use queue_types::{
 };
 #[cfg(feature = "llm")]
 pub use llm_assist_types::*;
-#[cfg(feature = "llm")]
-pub use llm_parser::{
-    AttendantTip as ParsedTip, SmartReply as ParsedSmartReply,
-    ConversationSummary as ParsedConversationSummary, SentimentAnalysis as ParsedSentimentAnalysis,
-    parse_tips_response as parse_tips_response_alt,
-    parse_polish_response as parse_polish_response_alt,
-    parse_smart_replies_response as parse_smart_replies_response_alt,
-    parse_summary_response as parse_summary_response_alt,
-    parse_sentiment_response as parse_sentiment_response_alt,
-    extract_json as extract_json_alt,
-};
 
 #[cfg(test)]
 mod tests {
@@ -84,5 +76,23 @@ mod tests {
     fn test_attendance_config_type_compatibility() {
         fn _assert_send_sync<T: Send + Sync>() {}
         _assert_send_sync::<AttendanceConfig>();
+    }
+
+    /// #3287 — the Suite attendant panel calls the LLM assist, so a build that
+    /// drops the `llm` feature silently breaks five buttons. The root manifest
+    /// is the only place that decides it; this fails when that line goes away.
+    #[test]
+    fn root_manifest_enables_the_llm_assist_feature() {
+        let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/../../Cargo.toml");
+        let source = std::fs::read_to_string(manifest).expect("botserver/Cargo.toml");
+        let attendance_feature = source
+            .lines()
+            .find(|line| line.trim_start().starts_with("attendance = ["))
+            .expect("attendance feature in botserver/Cargo.toml");
+        assert!(
+            attendance_feature.contains("botattendance/llm"),
+            "botserver's `attendance` feature must enable `botattendance/llm`, \
+             otherwise the Suite attendant panel calls routes that no build registers: {attendance_feature}"
+        );
     }
 }

@@ -56,6 +56,73 @@ impl LlmAssistConfig {
     }
 }
 
+/// Resolve the bot reference the Suite panel sends in
+/// `/api/attendance/llm/config/{reference}`.
+///
+/// The panel passes `conv.bot_id` when it has a conversation and the literal
+/// `default` when it does not, so the handler accepts a bot UUID, a bot name or
+/// slug, and `default`/empty for the bot that owns the default branch. An
+/// unresolvable reference yields [`Uuid::nil`], which reads the tenant-wide
+/// settings instead of failing the request — the panel then simply shows every
+/// switch off.
+pub async fn resolve_bot_reference(
+    config: &std::sync::Arc<crate::AttendanceConfig>,
+    reference: &str,
+) -> Uuid {
+    let reference = reference.trim();
+    if let Ok(bot_id) = Uuid::parse_str(reference) {
+        return bot_id;
+    }
+    let pool = config.pool.clone();
+    let get_default_bot = config.get_default_bot.clone();
+    let name = reference.to_string();
+    let resolved = tokio::task::spawn_blocking(move || {
+        let mut conn = pool.get().map_err(|err| format!("pool: {err}"))?;
+        bot_for_reference(&mut conn, &get_default_bot, &name)
+            .ok_or_else(|| format!("no bot matches the reference '{name}'"))
+    })
+    .await;
+    match resolved {
+        Ok(Ok(bot_id)) => bot_id,
+        Ok(Err(err)) => {
+            log::warn!("attendant switches: {err}; reading the tenant-wide settings");
+            Uuid::nil()
+        }
+        Err(err) => {
+            log::warn!("attendant switches: bot lookup task failed: {err}");
+            Uuid::nil()
+        }
+    }
+}
+
+/// The bot row matching `reference`, or the default branch's first bot for
+/// `default`/empty.
+fn bot_for_reference(
+    conn: &mut diesel::PgConnection,
+    get_default_bot: &crate::GetDefaultBotFn,
+    reference: &str,
+) -> Option<Uuid> {
+    use diesel::prelude::*;
+
+    use crate::schema::bots;
+
+    if !reference.is_empty() && !reference.eq_ignore_ascii_case("default") {
+        return bots::table
+            .filter(bots::name.eq(reference))
+            .or_filter(bots::slug.eq(reference))
+            .select(bots::id)
+            .first::<Uuid>(conn)
+            .ok();
+    }
+    let branch_id = (**get_default_bot)(conn);
+    bots::table
+        .filter(bots::branch_id.eq(branch_id))
+        .order(bots::is_default_for_branch.desc())
+        .select(bots::id)
+        .first::<Uuid>(conn)
+        .ok()
+}
+
 /// A stored switch value as a boolean: `true`, `1`, `yes` and `on` enable it.
 fn is_on(value: Option<String>) -> bool {
     value.is_some_and(|raw| {

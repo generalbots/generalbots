@@ -17,6 +17,49 @@ use std::sync::Arc;
 use uuid::Uuid;
 use botsecurity_crypto::encryption::{encrypt_field, derive_scope_key};
 
+/// Route prefixes of the attendant LLM assist.
+///
+/// `/api/attendance/llm` is what the Suite panel calls
+/// (`botui/ui/suite/attendant/attendant-transfer.js`); `/api/attendance/llm-assist`
+/// is the name the crate shipped with and that `endpoint_inventory` lists, so
+/// both are mounted over the same handlers. The smart-replies path keeps each
+/// prefix's own spelling. `llm_assist_route_paths` keeps the list next to the
+/// registration for the contract test (#3287).
+///
+/// The registrations below are literal strings on purpose:
+/// `scripts/check_route_contract.py` matches the catalog against literal
+/// `.route("…")` calls, so a loop that builds the path with `format!` would look
+/// like six undocumented endpoints.
+#[cfg(feature = "llm")]
+const LLM_ASSIST_PATHS: [&str; 12] = [
+    "/api/attendance/llm/tips",
+    "/api/attendance/llm/polish",
+    "/api/attendance/llm/smart-replies",
+    "/api/attendance/llm/summary/:session_id",
+    "/api/attendance/llm/sentiment",
+    "/api/attendance/llm/config/:bot_id",
+    "/api/attendance/llm-assist/tips",
+    "/api/attendance/llm-assist/polish",
+    "/api/attendance/llm-assist/replies",
+    "/api/attendance/llm-assist/summary/:session_id",
+    "/api/attendance/llm-assist/sentiment",
+    "/api/attendance/llm-assist/config/:bot_id",
+];
+
+/// Every LLM-assist path this build registers. Empty when the `llm` feature is
+/// off, which is exactly what the contract test detects.
+#[cfg(feature = "llm")]
+pub fn llm_assist_route_paths() -> &'static [&'static str] {
+    &LLM_ASSIST_PATHS
+}
+
+/// Same as [`llm_assist_route_paths`] for a build without the `llm` feature: no
+/// assist route is mounted, so the panel has nothing to call.
+#[cfg(not(feature = "llm"))]
+pub fn llm_assist_route_paths() -> &'static [&'static str] {
+    &[]
+}
+
 pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
     let router = Router::new()
         .route("/api/attendance/queue", get(crate::queue_handlers::list_queue))
@@ -34,13 +77,23 @@ pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
         .route("/api/attendance/webhooks/:id/test", post(crate::webhooks::test_webhook));
 
     #[cfg(feature = "llm")]
-    let router = router
-        .route("/api/attendance/llm-assist/tips", post(crate::llm_assist_handlers::generate_tips))
-        .route("/api/attendance/llm-assist/polish", post(crate::llm_assist_handlers::polish_message))
-        .route("/api/attendance/llm-assist/replies", post(crate::llm_assist_handlers::generate_smart_replies))
-        .route("/api/attendance/llm-assist/summary/:session_id", get(crate::llm_assist_handlers::generate_summary))
-        .route("/api/attendance/llm-assist/sentiment", post(crate::llm_assist_handlers::analyze_sentiment))
-        .route("/api/attendance/llm-assist/config/:bot_id", get(crate::llm_assist_handlers::get_llm_config));
+    let router = {
+        use crate::llm_assist_handlers as assist;
+
+        router
+            .route("/api/attendance/llm/tips", post(assist::generate_tips))
+            .route("/api/attendance/llm/polish", post(assist::polish_message))
+            .route("/api/attendance/llm/smart-replies", post(assist::generate_smart_replies))
+            .route("/api/attendance/llm/summary/:session_id", get(assist::generate_summary))
+            .route("/api/attendance/llm/sentiment", post(assist::analyze_sentiment))
+            .route("/api/attendance/llm/config/:bot_id", get(assist::get_llm_config))
+            .route("/api/attendance/llm-assist/tips", post(assist::generate_tips))
+            .route("/api/attendance/llm-assist/polish", post(assist::polish_message))
+            .route("/api/attendance/llm-assist/replies", post(assist::generate_smart_replies))
+            .route("/api/attendance/llm-assist/summary/:session_id", get(assist::generate_summary))
+            .route("/api/attendance/llm-assist/sentiment", post(assist::analyze_sentiment))
+            .route("/api/attendance/llm-assist/config/:bot_id", get(assist::get_llm_config))
+    };
 
     router
 }

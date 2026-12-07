@@ -343,28 +343,14 @@ pub(crate) fn make_msteams_router(app_state: &Arc<AppState>) -> Router<()> {
         attendant_broadcast: None,
     }))
 }
+/// Attendant routes plus their LLM-assist wiring live in their own module: the
+/// `#[path]` keeps this file to one router per feature and lets the assembly
+/// seam be unit tested (#3287).
+#[cfg(feature = "attendant")]
+#[path = "make_attendant_router.rs"]
+mod attendant_router;
+
 #[cfg(feature = "attendant")]
 pub(crate) fn make_attendant_router(app_state: &Arc<AppState>) -> Router<()> {
-    Router::new().merge(
-        crate::attendance::routes::configure_attendance_routes()
-            .with_state(Arc::new(botattendance::AttendanceConfig {
-            pool: Arc::new(app_state.conn.clone()),
-            master_key: botsecurity_crypto::encryption::load_master_encryption_key(),
-            get_default_bot: Arc::new(|conn: &mut _| resolve_default_branch(conn)),
-            llm_generate: Arc::new(
-                |_: &str,
-                 _: &serde_json::Value,
-                 _: &str,
-                 _: &str|
-                 -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
-                    Ok(String::new())
-                },
-            ),
-            process_content: Arc::new(|_: &str, _: &str| -> String { String::new() }),
-            config_get: Arc::new(|_: &uuid::Uuid, _: &str| -> String { String::new() }),
-            send_bot_response: None,
-            broadcast_notification: None,
-            save_message: None,
-        })),
-    )
+    attendant_router::build(app_state)
 }

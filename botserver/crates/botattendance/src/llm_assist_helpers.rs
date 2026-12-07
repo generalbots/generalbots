@@ -105,12 +105,29 @@ pub async fn load_conversation_history(
 }
 
 pub fn extract_json(response: &str) -> String {
-    if let Some(start) = response.find('{') {
+    // A model may answer with an object or with a bare array of objects. The
+    // array has to win when its bracket comes first, otherwise `[{"a":1}]`
+    // would be sliced down to `{"a":1}` and the caller would lose the list.
+    let first_object = response.find('{');
+    let first_array = response.find('[');
+    let array_first = match (first_object, first_array) {
+        (Some(object), Some(array)) => array < object,
+        (None, Some(_)) => true,
+        _ => false,
+    };
+    if array_first {
+        if let Some(start) = first_array {
+            if let Some(end) = response.rfind(']') {
+                if end > start { return response[start..=end].to_string(); }
+            }
+        }
+    }
+    if let Some(start) = first_object {
         if let Some(end) = response.rfind('}') {
             if end > start { return response[start..=end].to_string(); }
         }
     }
-    if let Some(start) = response.find('[') {
+    if let Some(start) = first_array {
         if let Some(end) = response.rfind(']') {
             if end > start { return response[start..=end].to_string(); }
         }

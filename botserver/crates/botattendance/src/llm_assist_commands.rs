@@ -1,10 +1,11 @@
-use crate::llm_assist_handlers::*;
-use crate::llm_assist_helpers::*;
+use crate::llm_assist_handlers::{
+    polished, smart_replies_for, summary_for, tips_for,
+};
+use crate::llm_assist_helpers::load_conversation_history;
 use crate::llm_assist_types::*;
 use crate::models::UserSession;
 use crate::schema::user_sessions;
 use crate::AttendanceConfig;
-use axum::{extract::State as AxumState, Json as AxumJson};
 use diesel::prelude::*;
 use log::info;
 use std::fmt::Write;
@@ -26,7 +27,7 @@ pub async fn process_attendant_command(
     match cmd.as_str() {
         "/queue" | "/fila" => handle_queue_command(config).await,
         "/take" | "/pegar" => handle_take_command(config, attendant_phone).await,
-        "/status" => handle_status_command(config, attendant_phone, args).await,
+        "/status" => handle_status_command(attendant_phone, args).await,
         "/transfer" | "/transferir" => handle_transfer_command(config, current_session, args).await,
         "/resolve" | "/resolver" => handle_resolve_command(config, current_session).await,
         "/tips" | "/dicas" => handle_tips_command(config, current_session).await,
@@ -104,16 +105,16 @@ async fn handle_take_command(config: &Arc<AttendanceConfig>, attendant_phone: &s
     Ok(result)
 }
 
-async fn handle_status_command(_config: &Arc<AttendanceConfig>, attendant_phone: &str, args: Vec<&str>) -> Result<String, String> {
+async fn handle_status_command(attendant_phone: &str, args: Vec<&str>) -> Result<String, String> {
     if args.is_empty() {
         return Ok(" *Status Options*\n\n`/status online` - Available\n`/status busy` - In conversation\n`/status away` - Temporarily away\n`/status offline` - Not available".to_string());
     }
     let status = args[0].to_lowercase();
-    let (emoji, text, _status_value) = match status.as_str() {
-        "online" => ("\u{2705}", "Online - Available for conversations", "online"),
-        "busy" => ("\u{1f535}", "Busy - Handling conversations", "busy"),
-        "away" => ("\u{1f7e1}", "Away - Temporarily unavailable", "away"),
-        "offline" => ("\u{26ab}", "Offline - Not available", "offline"),
+    let (emoji, text) = match status.as_str() {
+        "online" => ("\u{2705}", "Online - Available for conversations"),
+        "busy" => ("\u{1f535}", "Busy - Handling conversations"),
+        "away" => ("\u{1f7e1}", "Away - Temporarily unavailable"),
+        "offline" => ("\u{26ab}", "Offline - Not available"),
         _ => return Err(format!("Invalid status: {}. Use online, busy, away, or offline.", status)),
     };
     info!("Attendant {} set status to {}", attendant_phone, status);
@@ -170,7 +171,7 @@ async fn handle_tips_command(config: &Arc<AttendanceConfig>, current_session: Op
     }
     let last_customer_msg = history.iter().rev().find(|m| m.role == "customer").map(|m| m.content.clone()).unwrap_or_else(String::new);
     let request = TipRequest { session_id, customer_message: last_customer_msg, history };
-    let (_, tip_response) = generate_tips(AxumState(config.clone()), AxumJson(request)).await;
+    let tip_response = tips_for(config, request).await?;
     if tip_response.tips.is_empty() {
         return Ok(" No specific tips for this conversation yet.".to_string());
     }
@@ -187,8 +188,7 @@ async fn handle_polish_command(config: &Arc<AttendanceConfig>, current_session: 
         return Err("Usage: `/polish Your message here`".to_string());
     }
     let request = PolishRequest { session_id, message: message.to_string(), tone: "professional".to_string() };
-    let polish_response = polish_message(AxumState(config.clone()), AxumJson(request)).await;
-    let polish_response = polish_response.1;
+    let polish_response = polished(config, request).await?;
     if !polish_response.success {
         return Err(polish_response.error.unwrap_or_else(|| "Failed to polish message".to_string()));
     }
@@ -206,8 +206,7 @@ async fn handle_replies_command(config: &Arc<AttendanceConfig>, current_session:
     let session_id = current_session.ok_or("No active conversation")?;
     let history = load_conversation_history(config, session_id).await;
     let request = SmartRepliesRequest { session_id, history };
-    let replies_response = generate_smart_replies(AxumState(config.clone()), AxumJson(request)).await;
-    let replies_response = replies_response.1;
+    let replies_response = smart_replies_for(config, request).await?;
     if replies_response.replies.is_empty() {
         return Ok(" No reply suggestions available.".to_string());
     }
@@ -223,8 +222,7 @@ async fn handle_replies_command(config: &Arc<AttendanceConfig>, current_session:
 
 async fn handle_summary_command(config: &Arc<AttendanceConfig>, current_session: Option<Uuid>) -> Result<String, String> {
     let session_id = current_session.ok_or("No active conversation")?;
-    let summary_response = generate_summary(AxumState(config.clone()), axum::extract::Path(session_id)).await;
-    let summary_response = summary_response.1;
+    let summary_response = summary_for(config, session_id).await?;
     if !summary_response.success {
         return Err(summary_response.error.unwrap_or_else(|| "Failed to generate summary".to_string()));
     }

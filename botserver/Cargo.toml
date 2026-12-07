@@ -142,7 +142,11 @@ database = ["automation", "drive", "cache", "dep:botdatabase", "botcore/database
 git = ["automation", "drive", "cache", "dep:botgit"]
 
 # Admin
-attendant = ["automation", "drive", "cache", "dep:botattendant"]
+# `attendant` mounts the attendant router (`make_attendant_router`), which needs
+# the `botattendance` crate; `attendance` owns that dependency and the LLM
+# assist feature (#3287), so `attendant` implies it instead of leaving the
+# module referencing an optional crate no build enabled.
+attendant = ["automation", "drive", "cache", "dep:botattendant", "attendance"]
 security = ["automation", "drive", "cache", "dep:botsecurity", "botsecurity/cache"]
 settings = ["automation", "drive", "cache", "digest"]
 
@@ -165,13 +169,13 @@ console = ["automation", "drive", "cache", "dep:crossterm", "dep:ratatui"]
 contacts = ["automation", "drive", "cache", "dep:botcontacts", "botcontacts/tasks"]
 products = ["automation", "drive", "cache", "dep:botproducts", "botcloud/saas", "botcore/products"]
 legal = ["automation", "drive", "cache", "dep:botlegal"]
-attendance = ["automation", "drive", "cache", "dep:botattendance"]
+attendance = ["automation", "drive", "cache", "llm", "dep:botattendance", "botattendance/llm"]
 maintenance = ["automation", "drive", "cache", "dep:botmaintenance", "botcore/maintenance"]
 deployment = ["automation", "drive", "cache", "dep:botdeployment"]
 tax = ["automation", "drive", "cache", "dep:bottax"]
 vision = ["automation", "drive", "cache", "dep:botvision"]
 erp = ["automation", "drive", "cache", "dep:boterp"]
-integrations = ["automation", "drive", "cache", "dep:botintegrations"]
+integrations = ["automation", "drive", "cache"]
 hr = ["automation", "drive", "cache", "dep:bothr"]
 sales = ["automation", "drive", "cache", "dep:botsales"]
 minutes = ["automation", "drive", "cache", "dep:botminutes"]
@@ -540,7 +544,10 @@ botuifragments = { workspace = true, optional = true }
 bottax = { workspace = true, optional = true }
 botvision = { workspace = true, optional = true }
 boterp = { workspace = true, optional = true }
-botintegrations = { workspace = true, optional = true }
+# #3235 — always compiled: the channel adapters, the messaging matrix and the
+# SMS/weather keywords resolve provider credentials from the Integrations
+# connection record, so the resolver cannot be an optional dependency.
+botintegrations = { workspace = true }
 bothr = { workspace = true, optional = true }
 botsales = { workspace = true, optional = true }
 botminutes = { workspace = true, optional = true }
