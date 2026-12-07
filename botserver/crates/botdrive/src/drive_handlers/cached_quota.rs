@@ -185,6 +185,8 @@ pub(super) fn build_file_list_items(
                     is_kb: false,
                     is_public: false,
                     bucket: None,
+                    match_kind: None,
+                    match_location: None,
                 });
         } else {
             let file_name = parts[0];
@@ -204,6 +206,8 @@ pub(super) fn build_file_list_items(
                 is_kb,
                 is_public: false,
                 bucket: None,
+                match_kind: None,
+                match_location: None,
             });
         }
     }

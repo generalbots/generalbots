@@ -40,7 +40,7 @@ works and setting a new name does not.
 |---|---|---|
 | Database, cache, Drive/S3, mail, LiveKit, directory (Zitadel), vector DB, ALM, encryption keys | Vault | `gbo/tables`, `gbo/cache`, `gbo/drive`, `gbo/email`, `gbo/meet`, `gbo/directory`, `gbo/vectordb`, `gbo/alm`, `gbo/encryption` |
 | LLM provider, model and key | Vault + Settings | Per-bot path under `secret/gbo/`, global fallback `secret/gbo/llm`; the operator changes it in **Settings → Model**, as described in [LLM Configuration](./llm-config.md) |
-| Per-bot model, prompt, thresholds, feature switches | `config.csv` | See [Bot Parameters](./parameters.md) |
+| Per-bot model, prompt, thresholds, feature switches | Settings, `.gbot`, Integrations | The Settings app for model/knowledge/limits/language/media/agent, `PROMPT*.md` for the answer text, Integrations for provider fields; see [Where Each Setting Lives Now](./config-csv.md) |
 | Service endpoints, ports and paths of the local stack | Installer | The stack configuration the first-run installer writes; no operator hand-edits a unit file |
 | Agent Mode limits (CPU, memory, idle timeout, snapshot cap), Vibe project caps | Settings / project record | The Agent Mode panel and the Vibe project |
 | Timeouts, intervals, batch sizes, caps | Code | Constants next to the code that uses them |
@@ -96,6 +96,7 @@ when the file is empty the allowlist above is the whole contract.
 ## Related
 
 - [Secrets Management](./secrets-management.md) — the Vault paths and the rotation runbook
-- [Bot Parameters](./parameters.md) — `config.csv`, the per-bot settings surface
+- [Where Each Setting Lives Now](./config-csv.md) — the owners of the retired `config.csv` keys
+- [Retired CSV Keys](./parameters.md) — the keys the file carried, for audit
 - [LLM Configuration](./llm-config.md) — selecting the provider and model in Settings
 - [Installation](../01-getting-started/installation.md) — the installer that writes the stack configuration

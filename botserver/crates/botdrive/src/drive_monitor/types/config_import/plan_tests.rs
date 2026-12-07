@@ -44,10 +44,7 @@ fn one_import_maps_every_documented_key() {
         .map(|setting| (&setting.entry.value, setting.target));
     assert_eq!(
         model.map(|(value, target)| (value.as_str(), target)),
-        Some((
-            "gpt-5",
-            KeyTarget::Settings(SettingsSurface::Model)
-        ))
+        Some(("gpt-5", KeyTarget::Settings(SettingsSurface::Model)))
     );
 }
 
@@ -121,12 +118,24 @@ openai-key,sk-not-a-real-key
             .unwrap_or_else(|| panic!("{key} must be reported, never dropped silently"))
     };
     // Secrets keep the credential reason (Vault owns them)…
-    assert_eq!(by_key("whatsapp_api_key").reason, DropReason::CredentialInFile);
-    assert_eq!(by_key("teams-app-password").reason, DropReason::CredentialInFile);
+    assert_eq!(
+        by_key("whatsapp_api_key").reason,
+        DropReason::CredentialInFile
+    );
+    assert_eq!(
+        by_key("teams-app-password").reason,
+        DropReason::CredentialInFile
+    );
     // …while the non-secret provider settings name the connection that owns them.
-    assert_eq!(by_key("whatsapp_phone_number_id").reason, DropReason::ConnectionOwned);
+    assert_eq!(
+        by_key("whatsapp_phone_number_id").reason,
+        DropReason::ConnectionOwned
+    );
     assert_eq!(by_key("aws-region").reason, DropReason::ConnectionOwned);
-    assert_eq!(by_key("twilio-from-number").reason, DropReason::ConnectionOwned);
+    assert_eq!(
+        by_key("twilio-from-number").reason,
+        DropReason::ConnectionOwned
+    );
     for (key, owner) in [
         ("whatsapp_phone_number_id", "Integrations > WhatsApp"),
         ("teams-app-id", "Integrations > Microsoft Teams"),
@@ -143,7 +152,8 @@ openai-key,sk-not-a-real-key
 }
 
 #[test]
-fn identity_rows_are_reported_while_the_attendant_switches_import() {    // #3239 — an existing bot carries its identity in this file. The value is
+fn identity_rows_are_reported_while_the_attendant_switches_import() {
+    // #3239 — an existing bot carries its identity in this file. The value is
     // reported (never imported), so the prompt cannot be silently shadowed by
     // a CSV copy, while the attendant switches keep landing in their Settings
     // screen.

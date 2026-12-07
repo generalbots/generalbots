@@ -122,7 +122,10 @@ fn a_page_parses_metadata_sorts_folders_and_extracts_paging() {
     assert_eq!(file.c_tag.as_deref(), Some("\"ctag-b\""));
     assert_eq!(file.version(), Some("\"ctag-b\""));
     assert_eq!(file.parent_id.as_deref(), Some("root"));
-    assert_eq!(file.web_url.as_deref(), Some("https://onedrive.example/b.txt"));
+    assert_eq!(
+        file.web_url.as_deref(),
+        Some("https://onedrive.example/b.txt")
+    );
     assert!(file.created_at.is_some() && file.modified_at.is_some());
     assert_eq!(file.preview, PreviewKind::Text);
     assert_eq!(page.items[0].preview, PreviewKind::None);
@@ -232,7 +235,10 @@ fn export_conflicts_compare_the_ctag_and_keep_both_versions() {
         ExportDecision::Create { name } => assert_eq!(name, "report (General Bots copy).pdf"),
         other => panic!("expected a create, got {other:?}"),
     }
-    assert_eq!(keep_both_name("report.pdf"), "report (General Bots copy).pdf");
+    assert_eq!(
+        keep_both_name("report.pdf"),
+        "report (General Bots copy).pdf"
+    );
 
     // The version guard is what the write sends.
     let guarded = build_upload(
@@ -283,10 +289,7 @@ fn expired_credentials_answer_a_typed_reconnect_without_provider_detail() {
     assert_eq!(missing.status(), axum::http::StatusCode::CONFLICT);
     assert_eq!(missing.body()["code"], "not_connected");
     let read_only_error = SurfaceError::new(SurfaceCode::MissingWriteScope);
-    assert_eq!(
-        read_only_error.status(),
-        axum::http::StatusCode::FORBIDDEN
-    );
+    assert_eq!(read_only_error.status(), axum::http::StatusCode::FORBIDDEN);
     assert_eq!(read_only_error.body()["reconnect"], true);
 }
 
@@ -339,7 +342,10 @@ fn preview_and_office_types_come_from_the_reported_metadata() {
         preview_kind(Some("image/png"), "photo.png"),
         PreviewKind::Image
     );
-    assert_eq!(preview_kind(Some("application/pdf"), "a.pdf"), PreviewKind::Pdf);
+    assert_eq!(
+        preview_kind(Some("application/pdf"), "a.pdf"),
+        PreviewKind::Pdf
+    );
     assert_eq!(
         preview_kind(Some("application/octet-stream"), "notes.txt"),
         PreviewKind::Other,

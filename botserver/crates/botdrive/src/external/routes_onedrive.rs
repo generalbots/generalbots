@@ -67,10 +67,7 @@ pub fn configure() -> axum::Router<Arc<AppState>> {
         .route("/api/external-drives/onedrive/shared", get(shared))
         .route("/api/external-drives/onedrive/import", post(create_import))
         .route("/api/external-drives/onedrive/export", post(create_export))
-        .route(
-            "/api/external-drives/onedrive/reconnect",
-            post(reconnect),
-        )
+        .route("/api/external-drives/onedrive/reconnect", post(reconnect))
 }
 
 #[derive(Debug, Deserialize)]
@@ -90,8 +87,8 @@ pub async fn browse(
 ) -> ApiResult<Json<Value>> {
     require_configured()?;
     let branch_id = caller_branch(&state, &user)?;
-    let folder_id =
-        optional_item_id(params.folder_id.as_deref(), "folder_id")?.unwrap_or_else(|| "root".to_string());
+    let folder_id = optional_item_id(params.folder_id.as_deref(), "folder_id")?
+        .unwrap_or_else(|| "root".to_string());
     let page_token = params
         .page_token
         .as_deref()
@@ -292,7 +289,8 @@ pub async fn create_export(
         (StatusCode::BAD_REQUEST, Json(response))
     })?;
     let folder_id = optional_item_id(body.folder_id.as_deref(), "folder_id")?;
-    let replace_remote_id = optional_item_id(body.replace_remote_id.as_deref(), "replace_remote_id")?;
+    let replace_remote_id =
+        optional_item_id(body.replace_remote_id.as_deref(), "replace_remote_id")?;
     let branch_id = caller_branch(&state, &user)?;
     authorize_bucket(&state, &user, bucket)?;
     let policy = match body.conflict.as_deref() {
@@ -396,8 +394,11 @@ pub async fn reconnect(
     let redirect_uri = config::redirect_uri(base.as_deref());
     let verifier = crate::external::crypto::code_verifier();
     let challenge = crate::external::crypto::code_challenge(&verifier);
-    let token =
-        crate::external::crypto::state_token_with_verifier(branch_id, provider, Some(verifier.as_str()));
+    let token = crate::external::crypto::state_token_with_verifier(
+        branch_id,
+        provider,
+        Some(verifier.as_str()),
+    );
     let authorize = onedrive::authorize_url_with_pkce(
         &client.tenant_id,
         &client.client_id,

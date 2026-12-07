@@ -31,5 +31,9 @@ mod plan_tests;
 mod apply_tests;
 
 #[cfg(test)]
+#[path = "import_once_tests.rs"]
+mod import_once_tests;
+
+#[cfg(test)]
 #[path = "guard_tests.rs"]
 mod guard_tests;

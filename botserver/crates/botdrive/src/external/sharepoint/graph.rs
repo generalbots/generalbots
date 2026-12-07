@@ -72,7 +72,10 @@ pub fn safe_id(id: &str) -> Option<&str> {
     }
     if !id.chars().all(|c| {
         c.is_ascii_alphanumeric()
-            || matches!(c, '!' | '-' | '_' | '.' | '=' | '+' | ':' | ',' | '%' | '@' | '~')
+            || matches!(
+                c,
+                '!' | '-' | '_' | '.' | '=' | '+' | ':' | ',' | '%' | '@' | '~'
+            )
     }) {
         return None;
     }
@@ -246,10 +249,7 @@ pub fn build_items_url(site_id: &str, list_id: &str, query: &PageQuery) -> Optio
         query,
         "id,eTag,lastModifiedDateTime,createdDateTime,webUrl",
     ));
-    Some(with_params(
-        format!("{site}/lists/{list}/items"),
-        params,
-    ))
+    Some(with_params(format!("{site}/lists/{list}/items"), params))
 }
 
 /// `POST /sites/{site}/lists/{list}/items`.

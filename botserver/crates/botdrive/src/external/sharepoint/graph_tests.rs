@@ -3,9 +3,7 @@
 //! no Graph server and no database are involved.
 
 use super::graph::*;
-use super::parse::{
-    parse_columns, parse_libraries, parse_library_items, parse_lists, parse_rows,
-};
+use super::parse::{parse_columns, parse_libraries, parse_library_items, parse_lists, parse_rows};
 use super::request::{classify, retry_delay, MAX_ATTEMPTS, MAX_BACKOFF_SECS};
 use super::types::{ColumnKind, PageQuery};
 use crate::external::surface::SurfaceCode;
@@ -32,15 +30,18 @@ fn library_paging_clamps_the_page_and_forwards_the_skiptoken() {
 
     let root = build_library_url("b!abc-123", None, &PageQuery::default()).expect("valid drive");
     assert!(root.contains("/drives/b!abc-123/root/children"), "{root}");
-    assert!(root.contains("$top=100"), "default page size applies: {root}");
+    assert!(
+        root.contains("$top=100"),
+        "default page size applies: {root}"
+    );
     assert!(!root.contains("$skiptoken="));
 
     let folder =
         build_library_url("b!abc-123", Some("01ABC9"), &page(None, 50)).expect("valid folder");
     assert!(folder.contains("/items/01ABC9/children"), "{folder}");
 
-    let unsafe_token = build_library_url("b!abc-123", None, &page(Some("a&b=c"), 10))
-        .expect("valid drive");
+    let unsafe_token =
+        build_library_url("b!abc-123", None, &page(Some("a&b=c"), 10)).expect("valid drive");
     assert!(!unsafe_token.contains("skiptoken"), "{unsafe_token}");
 }
 
@@ -178,7 +179,10 @@ fn rows_read_fields_and_skip_odata_noise() {
     assert_eq!(row.id, "7");
     assert_eq!(row.e_tag.as_deref(), Some("\"v1\""));
     assert_eq!(row.version(), Some("\"v1\""));
-    assert_eq!(row.fields.get("Title").and_then(|v| v.as_str()), Some("Asset"));
+    assert_eq!(
+        row.fields.get("Title").and_then(|v| v.as_str()),
+        Some("Asset")
+    );
     assert!(!row.fields.contains_key("@odata.etag"));
     assert!(!row.fields.contains_key("id"));
     let at = row.modified_at.expect("timestamp parsed");
@@ -201,7 +205,10 @@ fn library_items_sort_folders_first() {
 
 #[test]
 fn retry_policy_is_bounded_and_honours_the_provider_hint() {
-    assert_eq!(retry_delay(0, None), Some(std::time::Duration::from_secs(1)));
+    assert_eq!(
+        retry_delay(0, None),
+        Some(std::time::Duration::from_secs(1))
+    );
     assert_eq!(
         retry_delay(0, Some(120)),
         Some(std::time::Duration::from_secs(MAX_BACKOFF_SECS)),

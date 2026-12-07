@@ -238,6 +238,8 @@ pub async fn recent_files(
                             is_kb: r.file_type == "kb",
                             is_public: false,
                             bucket: None,
+                            match_kind: None,
+                            match_location: None,
                         }
                     })
                     .collect();

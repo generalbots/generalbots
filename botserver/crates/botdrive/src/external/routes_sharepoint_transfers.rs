@@ -75,15 +75,13 @@ pub async fn create_import(
     let list_id = item_id(&body.list_id, "list_id")?;
     let bucket = body.destination_bucket.trim();
     authorize_bucket(&state, &user, bucket)?;
-    let key = transfer_rules::safe_destination_key(
-        "",
-        body.destination_key.as_deref().unwrap_or(""),
-    )
-    .map_err(|issue| {
-        let mut response = SurfaceError::new(SurfaceCode::PathRefused).body();
-        response["error"] = json!(issue.code());
-        (StatusCode::BAD_REQUEST, Json(response))
-    })?;
+    let key =
+        transfer_rules::safe_destination_key("", body.destination_key.as_deref().unwrap_or(""))
+            .map_err(|issue| {
+                let mut response = SurfaceError::new(SurfaceCode::PathRefused).body();
+                response["error"] = json!(issue.code());
+                (StatusCode::BAD_REQUEST, Json(response))
+            })?;
     let branch_id = caller_branch(&state, &user)?;
     let policy = parse_policy(body.conflict.as_deref())?;
     let access = access::sharepoint(&state, branch_id).await.map_err(typed)?;
@@ -185,10 +183,12 @@ pub async fn create_export(
         .drive
         .clone()
         .ok_or_else(|| typed(SurfaceError::new(SurfaceCode::DriveUnavailable)))?;
-    let bytes = drive
-        .get_object(bucket, &key)
-        .await
-        .map_err(|e| typed(SurfaceError::with_detail(SurfaceCode::NotFound, e.to_string())))?;
+    let bytes = drive.get_object(bucket, &key).await.map_err(|e| {
+        typed(SurfaceError::with_detail(
+            SurfaceCode::NotFound,
+            e.to_string(),
+        ))
+    })?;
     if bytes.len() > sharepoint::csv_io::MAX_CSV_BYTES {
         return Err(typed(SurfaceError::new(SurfaceCode::TooLarge)));
     }
@@ -201,8 +201,8 @@ pub async fn create_export(
         .await
         .map_err(typed)?;
     let requested = parse_mapping(&body.mapping);
-    let mappings = job::resolve_mappings(&columns, &requested, &table.headers)
-        .map_err(mapping_error)?;
+    let mappings =
+        job::resolve_mappings(&columns, &requested, &table.headers).map_err(mapping_error)?;
     let job_id = create_job(
         &state,
         branch_id,

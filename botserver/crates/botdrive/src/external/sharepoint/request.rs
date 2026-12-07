@@ -10,12 +10,12 @@
 //! [`SurfaceError::with_detail`](crate::external::surface::SurfaceError) for the
 //! server log.
 
-use super::parse::{
-    parse_columns, parse_libraries, parse_library_items, parse_lists, parse_rows, parse_sites,
-};
 use super::graph::{
     build_columns_url, build_create_item_url, build_item_fields_url, build_items_url,
     build_libraries_url, build_library_url, build_lists_url, build_sites_url,
+};
+use super::parse::{
+    parse_columns, parse_libraries, parse_library_items, parse_lists, parse_rows, parse_sites,
 };
 use super::types::{
     ColumnInfo, GraphPage, Library, LibraryItem, ListInfo, ListRow, PageQuery, Site,
@@ -95,12 +95,10 @@ async fn read_body(response: reqwest::Response) -> String {
 async fn get_json(http: &reqwest::Client, token: &str, url: &str) -> Result<Value, SurfaceError> {
     let mut attempt = 0;
     loop {
-        let response = http
-            .get(url)
-            .bearer_auth(token)
-            .send()
-            .await
-            .map_err(|e| SurfaceError::with_detail(SurfaceCode::ProviderError, e.to_string()))?;
+        let response =
+            http.get(url).bearer_auth(token).send().await.map_err(|e| {
+                SurfaceError::with_detail(SurfaceCode::ProviderError, e.to_string())
+            })?;
         let status = response.status();
         let retry_after = retry_after_of(&response);
         let body = read_body(response).await;
@@ -277,7 +275,10 @@ pub async fn create_row(
                 "the list did not return an id for the created row",
             )
         })?;
-    Ok((id, answer.get("eTag").and_then(Value::as_str).map(String::from)))
+    Ok((
+        id,
+        answer.get("eTag").and_then(Value::as_str).map(String::from),
+    ))
 }
 
 /// Update the fields of one list item, optionally guarded by its `eTag`.
@@ -293,14 +294,6 @@ pub async fn update_row_fields(
     let url = build_item_fields_url(site_id, list_id, item_id)
         .ok_or_else(|| SurfaceError::new(SurfaceCode::InvalidRequest))?;
     let body = Value::Object(fields.clone());
-    let answer = send_json(
-        http,
-        token,
-        reqwest::Method::PATCH,
-        &url,
-        &body,
-        if_match,
-    )
-    .await?;
+    let answer = send_json(http, token, reqwest::Method::PATCH, &url, &body, if_match).await?;
     Ok(answer.get("eTag").and_then(Value::as_str).map(String::from))
 }

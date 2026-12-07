@@ -14,8 +14,7 @@
 
 use super::access::{self, SharepointAccess};
 use super::sharepoint::{
-    self,
-    job,
+    self, job,
     types::{ColumnInfo, ColumnMapping, MappingError},
 };
 use super::surface::{SurfaceCode, SurfaceError};
@@ -139,8 +138,9 @@ impl ExportRun<'_> {
         if bytes.len() > sharepoint::csv_io::MAX_CSV_BYTES {
             return Err(SurfaceError::new(SurfaceCode::TooLarge));
         }
-        let table = sharepoint::csv_io::parse(&bytes)
-            .map_err(|error| SurfaceError::with_detail(SurfaceCode::InvalidRequest, error.code()))?;
+        let table = sharepoint::csv_io::parse(&bytes).map_err(|error| {
+            SurfaceError::with_detail(SurfaceCode::InvalidRequest, error.code())
+        })?;
         let columns = sharepoint::fetch_columns(
             &access.http,
             &access.token,
@@ -205,7 +205,11 @@ impl ExportRun<'_> {
         if self.request.dry_run {
             job::push_entry(
                 &mut self.report,
-                job::entry(&format!("row:{index}"), "planned", decision_label(&decision)),
+                job::entry(
+                    &format!("row:{index}"),
+                    "planned",
+                    decision_label(&decision),
+                ),
             );
             return;
         }
@@ -227,7 +231,10 @@ impl ExportRun<'_> {
             }
             ExportDecision::Skip { remote_id, .. } => {
                 self.skipped += 1;
-                job::push_entry(&mut self.report, job::entry(&remote_id, "skipped", "duplicate"));
+                job::push_entry(
+                    &mut self.report,
+                    job::entry(&remote_id, "skipped", "duplicate"),
+                );
             }
             ExportDecision::Conflict {
                 remote_id,
@@ -303,10 +310,17 @@ impl ExportRun<'_> {
         {
             Ok(new_version) => {
                 self.imported += 1;
-                if let Err(e) = self.record(fingerprint, remote_id, new_version.or(version.map(String::from)).as_deref()) {
+                if let Err(e) = self.record(
+                    fingerprint,
+                    remote_id,
+                    new_version.or(version.map(String::from)).as_deref(),
+                ) {
                     log::warn!("sharepoint export ledger update failed: {e}");
                 }
-                job::push_entry(&mut self.report, job::entry(remote_id, "imported", "updated"));
+                job::push_entry(
+                    &mut self.report,
+                    job::entry(remote_id, "imported", "updated"),
+                );
             }
             Err(error) if error.code() == SurfaceCode::Conflict => {
                 self.conflicts += 1;

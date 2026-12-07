@@ -300,9 +300,9 @@ fn classify_upload_status(status: u16, body: &str, provider: Provider) -> SyncEr
     match provider {
         Provider::GoogleDrive => crate::external::gdrive::classify_status(status, body),
         Provider::OneDrive => crate::external::onedrive::classify_status(status, body),
-        Provider::SharePoint => SyncError::Permanent(format!(
-            "sharepoint refused the upload (HTTP {status})"
-        )),
+        Provider::SharePoint => {
+            SyncError::Permanent(format!("sharepoint refused the upload (HTTP {status})"))
+        }
     }
 }
 

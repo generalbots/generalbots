@@ -14,7 +14,8 @@ use super::formats::{export_formats, ExportFormat};
 
 pub use crate::external::transfer_rules::{
     decide_export, import_is_duplicate, keep_both_name, safe_destination_key, ConflictPolicy,
-    ExportDecision, PathIssue, RemoteVersion, MAX_FOLDER_DEPTH, MAX_IMPORT_ITEMS, MAX_TRANSFER_BYTES,
+    ExportDecision, PathIssue, RemoteVersion, MAX_FOLDER_DEPTH, MAX_IMPORT_ITEMS,
+    MAX_TRANSFER_BYTES,
 };
 
 /// Why a transfer request was refused before anything was executed.

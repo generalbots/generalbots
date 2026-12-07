@@ -228,6 +228,40 @@ fn bot_identity_belongs_to_the_gbot_prompts_and_the_bot_record() {
 }
 
 #[test]
+fn the_shim_imports_settings_rows_and_nothing_else() {
+    // #3240 — the table and the classifier have to agree, row by row: a
+    // Settings row the shim refuses would be a key with a screen and no
+    // migration path, and a non-Settings row that is imported would put a
+    // credential, an identity value or a derived value into the settings store.
+    use super::plan::plan_from_content;
+
+    for row in KEY_ROWS {
+        let plan = plan_from_content(&format!("{},{}\n", row.key, "value-1"));
+        let imported = plan
+            .imported
+            .iter()
+            .any(|setting| setting.entry.key == row.key);
+        match row.target {
+            KeyTarget::Settings(_) => assert!(
+                imported,
+                "'{}' is a Settings row but the shim reported it: {:?}",
+                row.key,
+                plan.dropped
+                    .iter()
+                    .map(|entry| entry.reason)
+                    .collect::<Vec<_>>()
+            ),
+            other => assert!(
+                !imported,
+                "'{}' is owned by {} and must never be imported",
+                row.key,
+                other.owner_label()
+            ),
+        }
+    }
+}
+
+#[test]
 fn the_validator_rejects_a_duplicate_lowercase_and_reasonless_row() {
     use super::mapping::KeyMapping;
     let row = |key: &'static str, note: &'static str| KeyMapping {

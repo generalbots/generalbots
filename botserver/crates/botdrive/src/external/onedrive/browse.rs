@@ -201,7 +201,10 @@ fn folder_base(folder_id: Option<&str>) -> String {
         .and_then(safe_item_id)
         .filter(|id| !id.eq_ignore_ascii_case("root"))
     {
-        Some(id) => format!("{GRAPH_BASE}/me/drive/items/{}/children", percent_encode(id)),
+        Some(id) => format!(
+            "{GRAPH_BASE}/me/drive/items/{}/children",
+            percent_encode(id)
+        ),
         None => format!("{GRAPH_BASE}/me/drive/root/children"),
     }
 }
@@ -315,7 +318,10 @@ pub(super) fn parse_item(raw: &Value) -> Option<BrowseItem> {
     // name or type of its own.
     let (item, shared) = match raw.get("remoteItem") {
         Some(remote) if remote.is_object() => (remote, true),
-        _ => (raw, raw.get("shared").and_then(Value::as_bool).unwrap_or(false)),
+        _ => (
+            raw,
+            raw.get("shared").and_then(Value::as_bool).unwrap_or(false),
+        ),
     };
     let id = item.get("id").and_then(Value::as_str)?;
     if safe_item_id(id).is_none() {

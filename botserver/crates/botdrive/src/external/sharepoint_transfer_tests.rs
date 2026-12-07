@@ -22,12 +22,7 @@ fn existing(version: Option<&str>) -> RemoteVersion {
 #[test]
 fn a_re_run_skips_rows_the_ledger_already_knows() {
     let row = existing(Some("\"v1\""));
-    let decision = decide_export(
-        ConflictPolicy::Skip,
-        Some(&row),
-        None,
-        "sha256:abc",
-    );
+    let decision = decide_export(ConflictPolicy::Skip, Some(&row), None, "sha256:abc");
     assert_eq!(
         decision,
         ExportDecision::Skip {
@@ -78,12 +73,7 @@ fn a_moved_version_is_reported_as_a_conflict_without_writing() {
 #[test]
 fn keep_both_creates_a_second_row() {
     let row = existing(Some("\"v1\""));
-    let decision = decide_export(
-        ConflictPolicy::KeepBoth,
-        Some(&row),
-        None,
-        "sha256:abc",
-    );
+    let decision = decide_export(ConflictPolicy::KeepBoth, Some(&row), None, "sha256:abc");
     assert_eq!(
         decision,
         ExportDecision::Create {
@@ -110,7 +100,8 @@ fn a_read_only_connection_answers_missing_write_scope_not_a_retry() {
     assert!(error.code().reconnect());
     let body = error.body();
     assert_eq!(
-        body.get("connect_endpoint").and_then(|value| value.as_str()),
+        body.get("connect_endpoint")
+            .and_then(|value| value.as_str()),
         Some("/api/external-drives/connect")
     );
 }

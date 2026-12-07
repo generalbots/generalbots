@@ -1,4 +1,5 @@
 use super::*;
+use crate::layout_structure::LayoutLocation;
 
 /// #1638 — Drive search across the caller's buckets, matching file names and
 /// (bounded) text extracted from the file bodies.
@@ -106,10 +107,16 @@ pub async fn search_files(
                 } else {
                     ContentMatch::None
                 };
-            if !name_match && content == ContentMatch::None {
+            if !name_match && content.is_none() {
                 continue;
             }
-            let rank = if content == ContentMatch::None { 1 } else { 0 };
+            // A body match outranks a name-only match; inside each group the
+            // listing order is preserved by the stable sort below.
+            let (rank, match_kind, match_location) = match content {
+                ContentMatch::Layout(location) => (0, "layout", Some(location)),
+                ContentMatch::Text => (0, "text", None),
+                ContentMatch::None => (1, "name", None),
+            };
             hits.push((
                 rank,
                 FileListItem {
@@ -121,6 +128,8 @@ pub async fn search_files(
                     is_kb: key.contains(".gbkb"),
                     is_public: false,
                     bucket: (buckets.len() > 1).then(|| bucket.clone()),
+                    match_kind: Some(match_kind.to_string()),
+                    match_location,
                 },
             ));
         }
@@ -169,12 +178,19 @@ fn is_text_like(ext: &str) -> bool {
 
 /// How an object matched the query. `Text` is a body match read by the plain
 /// extractors; `Layout` is a body match the layout parser found inside a scan
-/// or a photo (#3102). Both outrank a name-only match.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// or a photo (#3102) together with the typed locator that says where the
+/// phrase lives. Both outrank a name-only match.
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum ContentMatch {
     None,
     Text,
-    Layout,
+    Layout(LayoutLocation),
+}
+
+impl ContentMatch {
+    fn is_none(&self) -> bool {
+        matches!(self, Self::None)
+    }
 }
 
 /// True for the formats the layout parser can read: a PDF without a text
@@ -307,12 +323,18 @@ async fn object_contains_query(
     }
 
     // No text layer: the ordinary extractors answer with nothing. Read the
-    // same bytes with the layout parser so a scan-only phrase is still a hit.
+    // same bytes with the layout parser so a scan-only phrase is still a hit,
+    // and hand the answer the locator that says which section or table holds
+    // it (the typed fallback ladder lives in `layout_structure`).
     if !layout {
         return ContentMatch::None;
     }
-    match crate::layout_ingest::layout_search_text(&bytes, name).await {
-        Some(text) if text.to_lowercase().contains(query_lower) => ContentMatch::Layout,
+    match crate::layout_ingest::layout_hit(&bytes, name).await {
+        Some(hit) if hit.text.to_lowercase().contains(query_lower) => {
+            let location = crate::layout_ingest::locate(&hit, query_lower)
+                .unwrap_or_else(|| hit.structure.whole_document());
+            ContentMatch::Layout(location)
+        }
         _ => ContentMatch::None,
     }
 }

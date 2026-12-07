@@ -84,9 +84,7 @@ pub fn parse(bytes: &[u8]) -> Result<CsvTable, CsvError> {
     if bytes.is_empty() {
         return Err(CsvError::MissingHeader);
     }
-    let mut reader = csv::ReaderBuilder::new()
-        .flexible(true)
-        .from_reader(bytes);
+    let mut reader = csv::ReaderBuilder::new().flexible(true).from_reader(bytes);
     let raw_headers = reader.headers().map_err(|_| CsvError::Unreadable)?;
     let mut headers: Vec<String> = Vec::new();
     for header in raw_headers {
@@ -94,7 +92,10 @@ pub fn parse(bytes: &[u8]) -> Result<CsvTable, CsvError> {
         if header.is_empty() {
             return Err(CsvError::MissingHeader);
         }
-        if headers.iter().any(|seen| seen.eq_ignore_ascii_case(&header)) {
+        if headers
+            .iter()
+            .any(|seen| seen.eq_ignore_ascii_case(&header))
+        {
             return Err(CsvError::DuplicateHeader);
         }
         headers.push(header);
@@ -151,9 +152,7 @@ pub fn render(headers: &[String], rows: &[Vec<String>]) -> Result<Vec<u8>, CsvEr
             .map_err(|_| CsvError::Unreadable)?;
     }
     writer.flush().map_err(|_| CsvError::Unreadable)?;
-    writer
-        .into_inner()
-        .map_err(|_| CsvError::Unreadable)
+    writer.into_inner().map_err(|_| CsvError::Unreadable)
 }
 
 /// Render one list field as a CSV cell. Complex Graph values (person, lookup,

@@ -23,7 +23,10 @@ fn both_providers_share_one_conflict_policy_type() {
         assert!(ConflictPolicy::parse(value).is_some(), "{value} must parse");
     }
     assert_eq!(ConflictPolicy::parse("replace").map(|p| p.as_str()), None);
-    assert_eq!(ConflictPolicy::parse(" overwrite ").map(|p| p.as_str()), Some("overwrite"));
+    assert_eq!(
+        ConflictPolicy::parse(" overwrite ").map(|p| p.as_str()),
+        Some("overwrite")
+    );
 }
 
 #[test]

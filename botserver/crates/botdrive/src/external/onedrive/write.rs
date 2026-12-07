@@ -11,12 +11,12 @@
 //! Everything here is pure data so the URL/header construction is asserted
 //! without a network.
 
-use super::browse::safe_item_id;
-use super::delta::{percent_encode, GRAPH_BASE};
 use super::super::onedrive_upload::sanitize_name;
 use super::super::surface::{SurfaceCode, SurfaceError};
-use super::super::upload::UploadedFile;
 use super::super::types::{Provider, SyncError};
+use super::super::upload::UploadedFile;
+use super::browse::safe_item_id;
+use super::delta::{percent_encode, GRAPH_BASE};
 use std::time::Duration;
 
 /// Upload attempts before a throttled write is reported as failed.
@@ -204,7 +204,14 @@ mod tests {
 
     #[test]
     fn a_create_in_a_folder_is_addressed_by_the_folder_id() {
-        let upload = build_upload(Some("folder-9"), "report.pdf", "application/pdf", b"x", None, None);
+        let upload = build_upload(
+            Some("folder-9"),
+            "report.pdf",
+            "application/pdf",
+            b"x",
+            None,
+            None,
+        );
         let upload = match upload {
             Some(upload) => upload,
             None => panic!("a valid folder id must build"),
@@ -227,10 +234,7 @@ mod tests {
         };
         assert!(root.url.ends_with("/me/drive/root:/notes.txt:/content"));
         assert_eq!(root.content_type, "application/octet-stream");
-        assert!(
-            root.if_match.is_none(),
-            "a create is never conditional"
-        );
+        assert!(root.if_match.is_none(), "a create is never conditional");
 
         let replace = build_upload(
             Some("folder-9"),

@@ -11,7 +11,8 @@
 use crate::external::{
     config, crypto, db, engine, routes_files, routes_gdrive, routes_onedrive, routes_upload,
     surface::{SurfaceCode, SurfaceError},
-    transfer_rules, types::Provider,
+    transfer_rules,
+    types::Provider,
 };
 use axum::{
     extract::{Query, State},

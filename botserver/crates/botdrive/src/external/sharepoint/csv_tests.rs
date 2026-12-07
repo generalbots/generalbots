@@ -42,11 +42,10 @@ fn parse_refuses_duplicate_and_empty_headers() {
 #[test]
 fn parse_pads_a_short_record_instead_of_dropping_it() {
     let table = parse(b"A,B,C\n1,2\n").expect("valid");
-    assert_eq!(table.rows, vec![vec![
-        "1".to_string(),
-        "2".to_string(),
-        String::new()
-    ]]);
+    assert_eq!(
+        table.rows,
+        vec![vec!["1".to_string(), "2".to_string(), String::new()]]
+    );
 }
 
 #[test]

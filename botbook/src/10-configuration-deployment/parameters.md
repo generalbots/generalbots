@@ -1,6 +1,22 @@
 # Configuration Parameters 🟡 BETA
 
-Complete reference of all available parameters in `config.csv`.
+The keys on this page are the ones the retired `config.csv` carried. That file is
+no longer a configuration surface: it is imported once per bot and then ignored.
+The owner of every key — a Settings screen, an integration with the secret in
+Vault, a `.gbot` prompt file, the bot record or the installer — is listed in
+[Where Each Setting Lives Now](./config-csv.md) and in the full
+[key table](../02-architecture-packages/gbot.md#where-each-setting-lives-now).
+
+The sections below are kept for audit: they record what each key meant and its
+default. Every provider credential on this page now names the **Integrations →
+provider → field** that owns it: the form renders the provider's `auth.fields`,
+saves through `PUT /api/bots/:id/integration-connections`, and stores the
+secret-shaped fields in that connection's Vault entry
+(`botintegrations/src/runtime_credentials.rs`).
+
+The `csv` blocks below reproduce the retired file's syntax so an old file can be
+read, not so a value can be set: the importer ran once per bot and nothing
+re-reads the file afterwards (epic #3233).
 
 ## Table of Contents
 
@@ -284,107 +300,141 @@ These parameters configure external database connections for use with BASIC keyw
 
 ## Teams Channel Parameters
 
-| Parameter | Description | Default | Type |
-|-----------|-------------|---------|------|
-| `teams-app-id` | Microsoft Teams App ID | Not set | String |
-| `teams-app-password` | Microsoft Teams App Password | Not set | String |
-| `teams-tenant-id` | Microsoft Teams Tenant ID | Not set | String |
-| `teams-bot-id` | Microsoft Teams Bot ID | Not set | String |
+The five values the Teams adapter reads are the fields of the Microsoft Teams
+connection in the Integrations app
+(`botserver/src/apps/integration_catalog/auth_channels.rs:161-203`):
+
+| Integrations field | Purpose | Required |
+|---|---|---|
+| **Microsoft App ID** (`app_id`) | Azure Bot registration; also the `aud` of every inbound Bot Framework token | yes |
+| **App Client Secret** (`app_password`) | Client secret of that registration — stored in Vault | yes |
+| **Tenant ID** (`tenant_id`) | Single-tenant registrations; empty means multi-tenant | no |
+| **Bot ID** (`bot_id`) | Bot identity in activity payloads; defaults to the app id | no |
+| **Bot Service URL** (`service_url`) | Bot Framework endpoint; defaults to `https://smba.trafficmanager.net` | no |
+
+The connection row keeps `app_id`, `tenant_id`, `bot_id` and `service_url`; the
+client secret is written to the connection's Vault entry
+(`botintegrations/src/runtime_credentials.rs:97-101`). The outgoing-webhook token
+`teams-security-token` is not one of these fields — see
+[Teams Channel](../06-channels/teams-channel.md#configuration).
 
 ## SMS Parameters
 
 | Parameter | Description | Default | Type |
 |-----------|-------------|---------|------|
-| `sms-provider` | SMS provider (`twilio`, `aws`, `vonage`, `messagebird`) | Not set | String |
-| `sms-default-priority` | Default priority applied to outbound messages | Not set | String |
+| `sms-provider` | Active SMS provider, read by `SEND SMS` from the bot's configuration row; no Settings screen writes it | `twilio` when unset | String |
+| `sms-default-priority` | Priority applied to an outbound message that names none | `normal` when unset | String |
 
 There is no fallback-provider setting: a failed send fails, and it is not retried
-against a second provider.
+against a second provider (`botbasic_comms/src/keywords/sms/register_send_sms_full_keyword.rs:190-250`).
+
+Each provider's credentials are the fields of its own Integrations connection.
+The connection row keeps the ids and sender numbers; the secret-shaped fields
+live in its Vault entry.
 
 ### Twilio Parameters
 
-| Parameter | Description | Default | Type |
-|-----------|-------------|---------|------|
-| `twilio-account-sid` | Twilio Account SID | Not set | String |
-| `twilio-auth-token` | Twilio Auth Token | Not set | String |
-| `twilio-phone-number` | Twilio phone number (E.164 format) | Not set | String |
-| `twilio-messaging-service-sid` | Messaging Service SID for routing | Not set | String |
-| `twilio-status-callback` | Webhook URL for delivery status | Not set | URL |
+| Integrations field | Purpose | Required |
+|---|---|---|
+| **Account SID** (`account_sid`) | `AC…` identifier from the Twilio console | yes |
+| **Auth Token** (`auth_token`) | Signs every REST call — stored in Vault | yes |
+| **From Number** (`from_number`) | Verified sender number in E.164 format | yes |
+
+No other `twilio-*` key is read: the send posts to `…/Accounts/{sid}/Messages.json`
+with `To`, `From` and `Body` only, so a Messaging Service SID and a status
+callback URL are not settings (`botbasic_comms/src/keywords/sms/send_via_twilio.rs:38-68`).
 
 ### AWS SNS Parameters
 
-| Parameter | Description | Default | Type |
-|-----------|-------------|---------|------|
-| `aws-access-key-id` | AWS Access Key ID | Not set | String |
-| `aws-secret-access-key` | AWS Secret Access Key | Not set | String |
-| `aws-region` | AWS Region (e.g., `us-east-1`) | Not set | String |
-| `aws-sns-sender-id` | Sender ID (alphanumeric) | Not set | String |
-| `aws-sns-message-type` | `Promotional` or `Transactional` | `Transactional` | String |
+| Integrations field | Purpose | Required |
+|---|---|---|
+| **Access Key ID** (`access_key_id`) | IAM key that signs the SNS request — stored in Vault | yes |
+| **Secret Access Key** (`secret_access_key`) | Matching secret — stored in Vault | yes |
+| **Region** (`region`) | SNS region, for example `us-east-1` | no (`us-east-1`) |
+
+There is no sender-id or message-type key: `AWS.SNS.SMS.SMSType` is derived from
+the message priority — `high` and `urgent` send `Transactional`, everything else
+`Promotional` (`send_via_twilio.rs:95-103`).
 
 ### Vonage (Nexmo) Parameters
 
-| Parameter | Description | Default | Type |
-|-----------|-------------|---------|------|
-| `vonage-api-key` | Vonage API Key | Not set | String |
-| `vonage-api-secret` | Vonage API Secret | Not set | String |
-| `vonage-from` | Sender number or alphanumeric ID | Not set | String |
-| `vonage-callback-url` | Delivery receipt webhook | Not set | URL |
+| Integrations field | Purpose | Required |
+|---|---|---|
+| **API Key** (`api_key`) | Vonage API key — stored in Vault | yes |
+| **API Secret** (`api_secret`) | Matching secret — stored in Vault | yes |
+| **From Number** (`from_number`) | Sender number or alphanumeric id | yes |
+
+A delivery-receipt URL and a client reference are not configuration keys; the
+send posts `api_key`, `api_secret`, `to`, `from` and `text` only
+(`send_via_twilio.rs:141-175`).
 
 ### MessageBird Parameters
 
-| Parameter | Description | Default | Type |
-|-----------|-------------|---------|------|
-| `messagebird-access-key` | MessageBird Access Key | Not set | String |
-| `messagebird-originator` | Sender number or name | Not set | String |
-| `messagebird-report-url` | Status report webhook | Not set | URL |
+| Integrations field | Purpose | Required |
+|---|---|---|
+| **API Key** (`api_key`) | Restricted access key — stored in Vault | yes |
+| **Originator** (`originator`) | Sender name or number (max 11 alphanumeric characters) | yes |
+
+No status-report URL, validity or gateway key is read
+(`send_via_twilio.rs:190-225`).
 
 ### Custom Provider Parameters
 
-**Not implemented.** A `custom` provider value and the `sms-custom-*` keys
-(`sms-custom-url`, `sms-custom-method`, `sms-custom-body-template`,
-`sms-custom-auth-header`, `sms-custom-from`) do not exist in the code. Use one of
-the supported providers above.
+**Not implemented as documented.** The `sms-custom-*` keys (`sms-custom-url`,
+`sms-custom-method`, `sms-custom-body-template`, `sms-custom-auth-header`,
+`sms-custom-from`) do not exist in the code. An unrecognised provider name is
+instead treated as a webhook name and reads `{name}-webhook-url` and
+`{name}-api-key` from the bot's configuration row
+(`botbasic_comms/src/keywords/sms/send_via_twilio.rs:226-260`); no form writes
+those keys. Use one of the supported providers above.
 
 ### Example: Twilio Configuration
-```csv
-sms-provider,twilio
-twilio-account-sid,ACxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
-twilio-auth-token,your_auth_token
-twilio-phone-number,+15551234567
-```
+
+1. Open **Integrations**, choose **Twilio**, and fill **Account SID**, **Auth
+   Token** and **From Number** in the connect form.
+2. Save with **Connect securely** — the Auth Token goes to the connection's Vault
+   entry, the SID and the number to the connection row.
+3. Set `sms-provider` to `twilio` in the bot's configuration row (it is the
+   default when unset).
 
 ### Example: AWS SNS Configuration
-```csv
-sms-provider,aws
-aws-access-key-id,AKIAIOSFODNN7EXAMPLE
-aws-secret-access-key,wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY
-aws-region,us-east-1
-aws-sns-message-type,Transactional
-```
+
+1. Open **Integrations**, choose **AWS**, and fill **Access Key ID**, **Secret
+   Access Key** and **Region**.
+2. Save with **Connect securely**.
+3. Set `sms-provider` to `aws` (or `aws_sns`/`sns`) in the bot's configuration
+   row.
 
 See [SMS Provider Configuration](./sms-providers.md) for detailed setup instructions.
 
 ## WhatsApp Parameters
 
-| Parameter | Where | Description | Default |
-|-----------|-------|-------------|---------|
-| `whatsapp-api-key` | Vault | Access token from Meta Business | not set |
-| `whatsapp-verify-token` | Vault | Expected `hub.verify_token` on the handshake | not set |
-| `whatsapp-app-secret` | Vault | HMAC key for `X-Hub-Signature-256` | not set |
-| `whatsapp-phone-number-id` | `config.csv` | Phone number id used in the Graph URL and to bind deliveries to a bot | not set |
-| `whatsapp-business-account-id` | `config.csv` | WhatsApp Business Account id | not set |
-| `whatsapp-api-url` | `config.csv` | Graph base URL, which carries the API version | `https://graph.facebook.com/v21.0` |
+The six values are the fields of the WhatsApp Business connection in the
+Integrations app (`botserver/src/apps/integration_catalog/auth_channels.rs:92-143`).
+The adapter still asks for the legacy key names, which
+`runtime_credentials::read_legacy_key` translates to these fields.
 
-`api-key`, `verify-token` and `app-secret` contain `key`/`token`/`secret`, so
-they are sensitive keys and are read from Vault only.
+| Integrations field | Description | Default |
+|-----------|-------------|---------|
+| **Access Token** (`api_key`, legacy `whatsapp_api_key`/`whatsapp-api-key`) | Bearer token from a Meta System User — stored in Vault | not set |
+| **Webhook Verify Token** (`verify_token`, legacy `whatsapp_verify_token`) | Expected `hub.verify_token` on the handshake — stored in Vault | not set |
+| **App Secret** (`app_secret`, legacy `whatsapp_app_secret`) | HMAC key for `X-Hub-Signature-256` — stored in Vault | not set |
+| **Phone Number ID** (`phone_number_id`, legacy `whatsapp_phone_number_id`) | Phone number id used in the Graph URL; also binds a delivery to a bot | not set |
+| **WABA ID** (`business_account_id`, legacy `whatsapp_business_account_id`) | WhatsApp Business Account id | not set |
+| **Graph API Base URL** (`api_url`, legacy `whatsapp_api_url`) | Graph base URL, which carries the API version | `https://graph.facebook.com/v21.0` |
+
+The three secret-shaped fields are written to the connection's Vault entry; the
+two ids and the base URL go to the connection row's `configuration` object
+(`botintegrations/src/runtime_credentials.rs:168-213`). No WhatsApp value is read
+from `bot_configuration`, the environment or the retired file.
 
 ### Example: WhatsApp Configuration
-```csv
-name,value
-whatsapp-phone-number-id,123456789012345
-whatsapp-business-account-id,987654321098765
-whatsapp-api-url,https://graph.facebook.com/v21.0
-```
+
+1. Open **Integrations**, choose **WhatsApp Business**, and fill **Access Token**,
+   **Webhook Verify Token**, **Phone Number ID**, **WABA ID** and **App Secret**.
+2. Leave **Graph API Base URL** empty to use `https://graph.facebook.com/v21.0`.
+3. Save with **Connect securely**, then restart botserver: the WhatsApp router
+   reads the six values once when it is built (`botserver/src/whatsapp/mod.rs:130-160`).
 
 See [WhatsApp Channel](../06-channels/whatsapp-channel.md) for detailed setup instructions.
 
@@ -485,9 +535,9 @@ describes what each mode actually does, and what retrieval does not yet do.
 |-----------|-------------|---------|------|
 | `rag-mode` | Retrieval strategy: `standard`, `hybrid`, `corrective`, `graph`, `agentic`, `multimodal` | `standard` | String |
 
-`rag-mode` is read from the bot's configuration row, falling back to the
-environment variable `RAG_MODE`. It is not part of the Vault LLM secret block, and
-it is not a `config.csv` key — setting it in either place has no effect.
+`rag-mode` is stored per bot by **Settings → Knowledge** (`botsettings/src/knowledge/`,
+`botcore/src/kb/settings.rs:39`); the one-shot import seeded that row once and
+editing a CSV no longer changes it. It is not part of the Vault LLM secret block.
 
 ### Retrieval keys that have no effect
 
@@ -615,14 +665,14 @@ Multiple values separated by commas: `value1,value2,value3`
 ## Configuration Precedence
 
 1. **Built-in defaults** (hardcoded)
-2. **config.csv values** (override defaults)
-3. **Environment variables** (if implemented, override config)
+2. **Per-bot settings** — the Settings apps, or a provider's Integrations
+   connection; the one-shot `config.csv` import seeded these rows once and is
+   retired
+3. **Installer-written stack values** for the endpoints and engine parameters
+   only, as listed in [Environment Variables](./environment-variables.md)
 
-Environment variables are a separate, deployment-level surface from the
-`config.csv` parameters on this page: for the complete list of names the
-server, desktop shell, agent VM manager and BotModels service read, see
-[Environment Variables](./environment-variables.md). Secrets belong in Vault,
-not in configuration files or environment values.
+No provider credential on this page is read from the environment: those keys live
+on the bot's Integrations connection, with the secret in its Vault entry.
 
 ## Special Values
 

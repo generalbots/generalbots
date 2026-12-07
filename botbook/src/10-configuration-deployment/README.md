@@ -1,108 +1,34 @@
 # Chapter 10: Configuration & Deployment 🟡 BETA
 
-This chapter covers bot configuration and deployment options. Each bot's behavior is controlled by a simple CSV configuration file in its `.gbot` package.
+The chapter covers how a running installation is configured and deployed.
+Nothing here is a file an operator edits by hand: every value has an owner, and
+the owner is the only place that changes it.
 
-## Configuration System
+## Where configuration lives
 
-botserver uses a straightforward name-value CSV format for configuration:
+| Owner | What it holds | Where |
+|---|---|---|
+| **Settings** | Per-bot model, knowledge, limits, language, media generators, agent switches | the Settings app, stored per bot |
+| **Integrations** | Provider credentials and the non-secret connection fields (ids, numbers, regions, base URLs) | the Integrations app; secrets in Vault |
+| **`.gbot` prompt files** | The bot's answer text — `PROMPT.md`, `PROMPT-{CHANNEL}.md` | the bot's repository, pulled into `{bot}.gbot/` |
+| **Bot record** | `bots.name`, `bots.description` | the bot editor |
+| **Installer and engine** | Service endpoints, engine context size, hardware-dependent values | written by the installer, derived at runtime |
+| **Vault** | Database, cache, Drive, mail, directory, vector DB, ALM credentials | `secret/gbo/*` |
+| **Environment** | The twelve variables that must exist before Vault is readable | the service unit, see [Environment Variables](./environment-variables.md) |
 
-```csv
-name,value
-setting_name,setting_value
-another_setting,another_value
-```
+The old `config.csv` key/value file is **retired**: it is imported once per bot
+and then ignored. [Where Each Setting Lives Now](./config-csv.md) is the map,
+including which key belongs to which Settings screen.
 
-## File Location
+## In this chapter
 
-```
-mybot.gbai/
-└── mybot.gbot/
-    └── config.csv
-```
+- [Where Each Setting Lives Now](./config-csv.md) — the five owners and the retired CSV
+- [LLM Configuration](./llm-config.md) — model, endpoint and cache settings
+- [Context Configuration](./context-config.md) — history, retrieval and context window
+- [Secrets Management](./secrets-management.md) — what lives in Vault and how it is fetched
+- [Environment Variables](./environment-variables.md) — the variables that are not settings
+- [System Limits](./system-limits.md) — caps that cannot be changed at runtime
 
-## Configuration Categories
-
-### Server Settings
-- Web server binding and ports
-- Site generation paths
-- Service endpoints
-
-### LLM Configuration
-- Model paths (local GGUF files)
-- Service URLs
-- Cache settings
-- Server parameters (when embedded)
-
-### Prompt Management
-- Context compaction levels
-- History retention
-- Token management
-
-### Email Integration
-- SMTP server settings
-- Authentication credentials
-- Sender configuration
-
-### Theme Customization
-- Color schemes
-- Logo URLs
-- Bot titles
-
-### Custom Database
-- External database connections
-- Authentication details
-
-## Key Features
-
-### Simple Format
-- Plain CSV with name-value pairs
-- No complex syntax
-- Human-readable
-
-### Flexible Structure
-- Empty rows for visual grouping
-- Optional settings with defaults
-- Extensible for custom needs
-
-### Local-First
-- Designed for local LLM models
-- Self-hosted services
-- No cloud dependency by default
-
-## Example Configurations
-
-### Minimal Setup
-Just the essentials to run a bot:
-```csv
-name,value
-llm-url,http://localhost:8081
-llm-model,../../../../data/llm/model.gguf
-```
-
-### Production Setup
-Full configuration with all services:
-```csv
-name,value
-,
-server_host,0.0.0.0
-server_port,8080
-,
-llm-url,http://localhost:8081
-llm-model,../../../../data/llm/production-model.gguf
-llm-cache,true
-,
-email-server,smtp.company.com
-email-from,bot@company.com
-,
-theme-title,Company Assistant
-```
-
-## Configuration Philosophy
-
-1. **Defaults Work**: Most settings have sensible defaults
-2. **Local First**: Assumes local services, not cloud APIs
-3. **Simple Values**: All values are strings, parsed as needed
-4. **No Magic**: What you see is what you get
 
 ## Installer-Managed Components (Local / Stage)
 
@@ -290,9 +216,9 @@ of these: it uses synthetic stub rows and no live target is contacted.
 
 ## See Also
 
-- [config.csv Format](./config-csv.md) - Complete reference
+- [Where Each Setting Lives Now](./config-csv.md) - The five owners and the retired CSV
 - [LLM Configuration](./llm-config.md) - Language model settings
-- [Parameters](./parameters.md) - All available parameters
+- [Retired CSV Keys](./parameters.md) - The keys the file carried, for audit
 - [System Limits](./system-limits.md) - Rate limits, package sizes, and the limits that cannot be changed at runtime
 - [Sources Sync Strategy](./sources-sync-strategy.md) - Gmail, Outlook, Drive sync to vector DB
 - [Secrets Management](./secrets-management.md) - Secure credential storage

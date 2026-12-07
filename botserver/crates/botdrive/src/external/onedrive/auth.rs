@@ -49,8 +49,12 @@ impl TokenResponse {
 /// The scopes the OneDrive consent asks for. Kept in one place because the
 /// authorize request, the code exchange and the refresh must all name the same
 /// list for Microsoft to keep the grant.
-pub const ONEDRIVE_SCOPES: &[&str] =
-    &["offline_access", "Files.Read.All", "Files.ReadWrite.AppFolder", "User.Read"];
+pub const ONEDRIVE_SCOPES: &[&str] = &[
+    "offline_access",
+    "Files.Read.All",
+    "Files.ReadWrite.AppFolder",
+    "User.Read",
+];
 
 /// Build the consent URL the user is sent to.
 ///

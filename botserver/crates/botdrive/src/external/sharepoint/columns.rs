@@ -145,10 +145,11 @@ pub fn validate_selection(
             continue;
         }
         seen_sources.push(source.to_string());
-        let Some(column) = columns
-            .iter()
-            .find(|column| column.internal_name.eq_ignore_ascii_case(mapping.target.trim()))
-        else {
+        let Some(column) = columns.iter().find(|column| {
+            column
+                .internal_name
+                .eq_ignore_ascii_case(mapping.target.trim())
+        }) else {
             errors.push(MappingError::new(
                 mapping.target.trim(),
                 MappingReason::UnknownColumn,
@@ -194,7 +195,9 @@ pub fn auto_mapping(headers: &[String], columns: &[ColumnInfo]) -> Vec<ColumnMap
                 || column.display_name.eq_ignore_ascii_case(header)
         });
         if let Some(column) = found.filter(|column| {
-            !column.read_only && column.kind != ColumnKind::Calculated && column.kind.supports_write()
+            !column.read_only
+                && column.kind != ColumnKind::Calculated
+                && column.kind.supports_write()
         }) {
             mappings.push(ColumnMapping {
                 source: header.to_string(),
@@ -375,11 +378,7 @@ pub fn build_fields(
 /// The key columns are hashed, not the whole row: correcting a description must
 /// not turn one record into two. When no mapping is marked as a key, every
 /// mapped value takes part, which is the conservative default.
-pub fn row_fingerprint(
-    mappings: &[ColumnMapping],
-    headers: &[String],
-    row: &[String],
-) -> String {
+pub fn row_fingerprint(mappings: &[ColumnMapping], headers: &[String], row: &[String]) -> String {
     let has_key = mappings.iter().any(|mapping| mapping.key);
     let mut selected: Vec<&ColumnMapping> = mappings
         .iter()

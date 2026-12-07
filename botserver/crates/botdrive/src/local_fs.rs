@@ -225,6 +225,8 @@ pub async fn list_local_files(
             is_kb: false,
             is_public: false,
             bucket: Some(bucket.clone()),
+            match_kind: None,
+            match_location: None,
         });
     }
 
@@ -314,6 +316,8 @@ fn walk_for_search<'a>(
                         is_kb: false,
                         is_public: false,
                         bucket: Some(bucket.to_string()),
+                        match_kind: Some("name".to_string()),
+                        match_location: None,
                     });
                 }
             }

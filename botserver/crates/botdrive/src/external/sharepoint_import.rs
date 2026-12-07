@@ -147,10 +147,10 @@ impl ImportRun<'_> {
             return Ok(Outcome::Written);
         }
         let headers = job::export_headers(&exported);
-        let table_rows: Vec<Vec<String>> =
-            rows.iter().map(|(_, cells)| cells.clone()).collect();
-        let bytes = sharepoint::csv_io::render(&headers, &table_rows)
-            .map_err(|error| SurfaceError::with_detail(SurfaceCode::InvalidRequest, error.code()))?;
+        let table_rows: Vec<Vec<String>> = rows.iter().map(|(_, cells)| cells.clone()).collect();
+        let bytes = sharepoint::csv_io::render(&headers, &table_rows).map_err(|error| {
+            SurfaceError::with_detail(SurfaceCode::InvalidRequest, error.code())
+        })?;
         if bytes.len() > sharepoint::csv_io::MAX_CSV_BYTES {
             return Err(SurfaceError::new(SurfaceCode::TooLarge));
         }
@@ -252,7 +252,10 @@ impl ImportRun<'_> {
                 }
                 if self.was_imported(&row.id, &tag)? {
                     self.skipped += 1;
-                    job::push_entry(&mut self.report, job::entry(&row.id, "skipped", "duplicate"));
+                    job::push_entry(
+                        &mut self.report,
+                        job::entry(&row.id, "skipped", "duplicate"),
+                    );
                     continue;
                 }
                 let cells = job::export_cells(exported, &row);

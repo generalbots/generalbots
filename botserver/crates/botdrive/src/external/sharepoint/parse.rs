@@ -223,7 +223,10 @@ pub fn parse_columns(json: &Value) -> Vec<ColumnInfo> {
                 .unwrap_or(internal_name)
                 .to_string(),
             kind,
-            required: raw.get("required").and_then(Value::as_bool).unwrap_or(false),
+            required: raw
+                .get("required")
+                .and_then(Value::as_bool)
+                .unwrap_or(false),
             read_only: raw
                 .get("readOnly")
                 .and_then(Value::as_bool)

@@ -56,26 +56,26 @@ fn mapping_rejects_unknown_read_only_and_missing_required() {
 
 #[test]
 fn mapping_rewrites_the_target_to_the_canonical_internal_name() {
-    let columns = vec![column("Title", ColumnKind::Text), column("Amount", ColumnKind::Number)];
+    let columns = vec![
+        column("Title", ColumnKind::Text),
+        column("Amount", ColumnKind::Number),
+    ];
     let resolved = validate_mapping(&columns, &[mapping("Name", "title")]).expect("valid");
     assert_eq!(resolved[0].target, "Title");
 }
 
 #[test]
 fn duplicate_source_and_duplicate_target_are_both_refused() {
-    let columns = vec![column("Title", ColumnKind::Text), column("Amount", ColumnKind::Number)];
-    let errors = validate_mapping(
-        &columns,
-        &[mapping("A", "Title"), mapping("A", "Amount")],
-    )
-    .expect_err("duplicate source");
+    let columns = vec![
+        column("Title", ColumnKind::Text),
+        column("Amount", ColumnKind::Number),
+    ];
+    let errors = validate_mapping(&columns, &[mapping("A", "Title"), mapping("A", "Amount")])
+        .expect_err("duplicate source");
     assert_eq!(errors[0].reason, MappingReason::DuplicateSource);
 
-    let errors = validate_mapping(
-        &columns,
-        &[mapping("A", "Title"), mapping("B", "title")],
-    )
-    .expect_err("duplicate target");
+    let errors = validate_mapping(&columns, &[mapping("A", "Title"), mapping("B", "title")])
+        .expect_err("duplicate target");
     assert_eq!(errors[0].reason, MappingReason::DuplicateTarget);
 }
 
@@ -87,7 +87,10 @@ fn values_convert_to_the_type_graph_expects() {
         Some(Value::String("Asset".to_string()))
     );
     let number = column("Amount", ColumnKind::Number);
-    assert_eq!(convert_value(&number, "1,234.5").expect("number"), Some(json!(1234.5)));
+    assert_eq!(
+        convert_value(&number, "1,234.5").expect("number"),
+        Some(json!(1234.5))
+    );
     assert_eq!(convert_value(&number, "1,5").ok().flatten(), None);
     let date = column("Due", ColumnKind::Date);
     assert_eq!(
@@ -95,7 +98,10 @@ fn values_convert_to_the_type_graph_expects() {
         Some(Value::String("2026-03-04T00:00:00+00:00".to_string()))
     );
     let boolean = column("Done", ColumnKind::Boolean);
-    assert_eq!(convert_value(&boolean, "yes").expect("bool"), Some(Value::Bool(true)));
+    assert_eq!(
+        convert_value(&boolean, "yes").expect("bool"),
+        Some(Value::Bool(true))
+    );
     assert_eq!(convert_value(&boolean, "maybe").ok().flatten(), None);
 }
 
@@ -143,22 +149,34 @@ fn build_fields_collects_every_problem_of_a_row() {
         "amount".to_string(),
         "status".to_string(),
     ];
-    let errors = build_fields(&columns, &mappings, &headers, &[
-        "Asset".to_string(),
-        "abc".to_string(),
-        "Pending".to_string(),
-    ])
+    let errors = build_fields(
+        &columns,
+        &mappings,
+        &headers,
+        &[
+            "Asset".to_string(),
+            "abc".to_string(),
+            "Pending".to_string(),
+        ],
+    )
     .expect_err("two bad cells");
     assert_eq!(errors.len(), 2, "{errors:?}");
 
-    let fields = build_fields(&columns, &mappings, &headers, &[
-        "Asset".to_string(),
-        "12.5".to_string(),
-        "open".to_string(),
-    ])
+    let fields = build_fields(
+        &columns,
+        &mappings,
+        &headers,
+        &["Asset".to_string(), "12.5".to_string(), "open".to_string()],
+    )
     .expect("valid row");
-    assert_eq!(fields.get("Title"), Some(&Value::String("Asset".to_string())));
-    assert_eq!(fields.get("Status"), Some(&Value::String("Open".to_string())));
+    assert_eq!(
+        fields.get("Title"),
+        Some(&Value::String("Asset".to_string()))
+    );
+    assert_eq!(
+        fields.get("Status"),
+        Some(&Value::String("Open".to_string()))
+    );
 }
 
 #[test]
@@ -220,5 +238,8 @@ fn selection_for_a_read_ignores_write_only_rules() {
 fn errors_json_never_contains_a_value() {
     let error = super::types::MappingError::new("Status", MappingReason::InvalidChoice);
     let body = errors_json(&[error]);
-    assert_eq!(body, json!([{ "field": "Status", "code": "invalid_choice" }]));
+    assert_eq!(
+        body,
+        json!([{ "field": "Status", "code": "invalid_choice" }])
+    );
 }

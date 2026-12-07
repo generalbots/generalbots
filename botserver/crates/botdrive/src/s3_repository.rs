@@ -43,6 +43,12 @@ impl S3Repository {
     ) -> Result<Self> {
         selection.warn_if_unsuitable();
 
+        // #3102 — a scan or a photo has no text layer, so the knowledge-base
+        // ingestion path needs the layout parser to read it. This is the one
+        // place every Drive client is built, so registering here covers the
+        // boot, the CLI and the tests with a single idempotent call.
+        crate::layout_ingest::install_layout_extractor();
+
         let bucket = bucket_for_region(selection, access_key, secret_key, &selection.bucket)?;
         // The fallback handle is built eagerly so a switch costs nothing at read
         // time; a handle that cannot be built simply means no failover.

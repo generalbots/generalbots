@@ -45,18 +45,12 @@ pub fn configure() -> axum::Router<Arc<AppState>> {
     use axum::routing::{get, post};
     axum::Router::new()
         .route("/api/external-drives/sharepoint/sites", get(sites))
-        .route(
-            "/api/external-drives/sharepoint/libraries",
-            get(libraries),
-        )
+        .route("/api/external-drives/sharepoint/libraries", get(libraries))
         .route("/api/external-drives/sharepoint/lists", get(lists))
         .route("/api/external-drives/sharepoint/columns", get(columns))
         .route("/api/external-drives/sharepoint/items", get(items))
         .route("/api/external-drives/sharepoint/browse", get(browse))
-        .route(
-            "/api/external-drives/sharepoint/reconnect",
-            post(reconnect),
-        )
+        .route("/api/external-drives/sharepoint/reconnect", post(reconnect))
         .merge(routes_sharepoint_transfers::configure())
 }
 
@@ -99,9 +93,7 @@ fn optional_id(value: Option<&str>, field: &str) -> Result<Option<String>, ApiEr
 }
 
 fn page_query(page_token: Option<&str>, page_size: Option<u32>) -> Result<PageQuery, ApiError> {
-    let page_token = page_token
-        .map(str::trim)
-        .filter(|token| !token.is_empty());
+    let page_token = page_token.map(str::trim).filter(|token| !token.is_empty());
     if page_token.is_some_and(|token| !sharepoint::safe_page_token(token)) {
         return Err(invalid("page_token is not valid"));
     }
@@ -215,10 +207,9 @@ pub async fn columns(
     let site_id = item_id(&params.site_id, "site_id")?;
     let list_id = item_id(&params.list_id, "list_id")?;
     let access = access::sharepoint(&state, branch_id).await.map_err(typed)?;
-    let columns =
-        sharepoint::fetch_columns(&access.http, &access.token, &site_id, &list_id)
-            .await
-            .map_err(typed)?;
+    let columns = sharepoint::fetch_columns(&access.http, &access.token, &site_id, &list_id)
+        .await
+        .map_err(typed)?;
     Ok(Json(json!({
         "site_id": site_id,
         "list_id": list_id,
@@ -242,15 +233,9 @@ pub async fn items(
     let columns = sharepoint::fetch_columns(&access.http, &access.token, &site_id, &list_id)
         .await
         .map_err(typed)?;
-    let page = sharepoint::fetch_rows(
-        &access.http,
-        &access.token,
-        &site_id,
-        &list_id,
-        &query,
-    )
-    .await
-    .map_err(typed)?;
+    let page = sharepoint::fetch_rows(&access.http, &access.token, &site_id, &list_id, &query)
+        .await
+        .map_err(typed)?;
     let visible: Vec<&ColumnInfo> = columns.iter().filter(|column| !column.hidden).collect();
     Ok(Json(json!({
         "site_id": site_id,

@@ -165,6 +165,16 @@ pub struct FileListItem {
     /// for a normal listing (the caller already knows its bucket).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bucket: Option<String>,
+    /// #3102 — why the search returned this object: the name matched, the
+    /// extracted text matched, or the layout parser read it. `None` outside a
+    /// search.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub match_kind: Option<String>,
+    /// #3102 — where inside the document the phrase lives, when the object
+    /// was read by the layout parser. A typed locator (section, table, page or
+    /// whole document), never a free-form sentence.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub match_location: Option<crate::layout_structure::LayoutLocation>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

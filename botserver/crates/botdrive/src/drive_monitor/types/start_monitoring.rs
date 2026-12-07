@@ -272,9 +272,13 @@ impl DriveMonitor {
                             }
                         }
 
-                        if file_type == "config" && needs_reindex {
+                        if file_type == "config" {
                             // #3240 — one-release shim: import the file into
-                            // Settings once, then never read it again.
+                            // Settings once, then never read it again. The call
+                            // is not gated on `needs_reindex` so the second boot
+                            // still logs `already imported`; the shim itself
+                            // returns immediately once it has spoken about this
+                            // bot, so a repeat costs no database read.
                             self.import_config_csv_once(bot_name, &obj.key, etag.clone())
                                 .await;
                         }

@@ -262,12 +262,10 @@ impl ExportRun<'_> {
         name: &str,
     ) -> Result<Option<RemoteVersion>, SurfaceError> {
         let item = match self.request.replace_remote_id.as_deref() {
-            Some(remote_id) => {
-                onedrive::item_metadata(&access.http, &access.token, remote_id)
-                    .await
-                    .map_err(|error| SurfaceError::from_sync(&error))?
-                    .ok_or_else(|| SurfaceError::new(SurfaceCode::NotFound))?
-            }
+            Some(remote_id) => onedrive::item_metadata(&access.http, &access.token, remote_id)
+                .await
+                .map_err(|error| SurfaceError::from_sync(&error))?
+                .ok_or_else(|| SurfaceError::new(SurfaceCode::NotFound))?,
             None => match self.find_by_name(access, name).await? {
                 Some(item) => item,
                 None => return Ok(None),

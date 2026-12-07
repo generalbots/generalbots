@@ -17,6 +17,7 @@ llm = []
 botlog = { workspace = true }
 botcore = { workspace = true }
 botvision = { workspace = true }
+async-trait = { workspace = true }
 dirs = { workspace = true }
 botemail = { workspace = true }
 botcoresecrets = { workspace = true }
