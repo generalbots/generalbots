@@ -15,7 +15,9 @@ pub async fn ensure_llama_servers_running(
     );
     log_jemalloc_stats();
 
-    if std::env::var("SKIP_LLM_SERVER").is_ok() {
+    // A development run against a mock or external model: the switch is
+    // honoured by a debug build and compiled out of a release one (#3244).
+    if botlib::dev_env_present!("SKIP_LLM_SERVER") {
         trace!("SKIP_LLM_SERVER set, returning early");
         info!("SKIP_LLM_SERVER set - skipping local LLM server startup (using mock/external LLM)");
         return Ok(());

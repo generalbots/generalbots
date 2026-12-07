@@ -277,10 +277,7 @@ impl Sidecar {
                 } else {
                     "1"
                 },
-            )
-            // Single-user desktop: there is no sign-in screen, so the local
-            // identity must be allowed to provision the agent workspace.
-            .env("AGENT_ALLOW_UNREGISTERED_IDENTITIES", "1");
+            );
         command.envs(agent_env::agent_env(&installers, &stack));
         if let Some(ref ui) = packaged_ui {
             command.env("BOTUI_PATH", ui);

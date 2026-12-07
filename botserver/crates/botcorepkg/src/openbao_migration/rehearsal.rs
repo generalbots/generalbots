@@ -6,6 +6,11 @@
 //! Each case builds `<dir>/<case>/stack` with copies of both programs, a
 //! former Vault on port `GB_OPENBAO_REHEARSAL_PORT` (default 18300) holding
 //! made-up secrets, and moves it. Only counts and comparisons are printed.
+//!
+//! The whole file is a test harness: `#![cfg(test)]` keeps it out of every
+//! release build, so neither the directory nor the port is a product setting
+//! (#3244). `scripts/env_allowlist.py` reads this attribute and skips the file.
+#![cfg(test)]
 
 use super::api::Api;
 use super::layout::Layout;
