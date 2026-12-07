@@ -110,6 +110,7 @@ attendant-transfer-confirm = 환승
 # -----------------------------------------------------------------------------
 attendant-ai-insights = AI 인사이트
 attendant-ai-summary = 대화 요약
+attendant-ai-tips = 팁
 attendant-ai-sentiment = 고객 감정
 attendant-sentiment-positive = 긍정적
 attendant-sentiment-neutral = 중립

@@ -101,3 +101,17 @@ drive-shared-with = { $recipient } 님과 { $role } 권한으로 공유했습니
 # Shared folder grant roles (#3033, #3100)
 drive-can-edit = 편집 가능
 drive-can-view = 보기 가능
+
+# Attach from Drive in the composer (#3290)
+assistant-attach-from-drive = Drive에서 첨부
+drive-picker-title = Drive에서 첨부
+drive-picker-search = 이 폴더 검색
+drive-picker-loading = 불러오는 중…
+drive-picker-empty = 이 폴더는 비어 있습니다.
+drive-picker-no-match = 검색과 일치하는 파일이 없습니다.
+drive-picker-list-error = Drive 목록을 불러오지 못했습니다
+drive-picker-attaching = 첨부 중
+drive-picker-attach-error = 첨부할 수 없습니다
+drive-picker-folder = 폴더
+drive-picker-too-big = 파일이 너무 큽니다(파일당 50MB 제한)
+drive-picker-no-target = 메시지 입력란을 사용할 수 없습니다.

@@ -102,3 +102,17 @@ drive-shared-with = 已与 { $recipient } 以 { $role } 身份共享。
 # Shared folder grant roles (#3033, #3100)
 drive-can-edit = 可编辑
 drive-can-view = 可查看
+
+# Attach from Drive in the composer (#3290)
+assistant-attach-from-drive = 从 Drive 添加附件
+drive-picker-title = 从 Drive 添加附件
+drive-picker-search = 搜索此文件夹
+drive-picker-loading = 正在加载…
+drive-picker-empty = 此文件夹为空。
+drive-picker-no-match = 没有与搜索匹配的文件。
+drive-picker-list-error = 无法列出 Drive
+drive-picker-attaching = 正在添加
+drive-picker-attach-error = 无法添加附件
+drive-picker-folder = 文件夹
+drive-picker-too-big = 文件过大（每个文件上限 50 MB）
+drive-picker-no-target = 消息输入框不可用。

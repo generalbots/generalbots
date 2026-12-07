@@ -1,0 +1,186 @@
+/* Drive picker inside the assistant composer (#3290).
+   The overlay itself is built by chat/chat-drive-picker.js, shared with the
+   chat composer; this stylesheet gives it the assistant shell's identity:
+   --id-* tokens only, dialog layer (z-index 300, DESIGN-SYSTEM.md §2.9). */
+
+.gb-drive-picker-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--id-space-4);
+    background: color-mix(in srgb, var(--id-paper) 42%, transparent);
+}
+
+.gb-drive-picker {
+    width: min(540px, 92vw);
+    max-height: 76vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-float);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+}
+
+.gb-drive-picker-head {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: var(--id-space-3) var(--id-space-4);
+    border-bottom: 1px solid var(--id-line-soft);
+}
+
+.gb-drive-picker-title {
+    flex: none;
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+    color: var(--id-ink);
+}
+
+.gb-drive-picker-search {
+    flex: 1;
+    min-width: 0;
+    padding: var(--id-space-1) var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font: inherit;
+    font-size: var(--id-text-xs);
+}
+
+.gb-drive-picker-search::placeholder { color: var(--id-muted); }
+
+.gb-drive-picker-search:focus {
+    outline: none;
+    border-color: var(--id-accent);
+    box-shadow: var(--id-focus);
+}
+
+.gb-drive-picker-close {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-muted);
+    font-size: var(--id-text-lg);
+    line-height: 1;
+    cursor: pointer;
+    transition: background var(--id-dur-fast) var(--id-ease);
+}
+
+.gb-drive-picker-close:hover {
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+.gb-drive-picker-close:focus-visible { box-shadow: var(--id-focus); }
+
+.gb-drive-picker-crumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--id-space-1);
+    padding: var(--id-space-2) var(--id-space-4);
+    border-bottom: 1px solid var(--id-line-soft);
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.gb-drive-picker-crumb-btn {
+    padding: 0 var(--id-space-1);
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-accent-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.gb-drive-picker-crumb-btn:hover { background: var(--id-fill); }
+
+.gb-drive-picker-sep { color: var(--id-muted); }
+
+.gb-drive-picker-status {
+    padding: var(--id-space-2) var(--id-space-4);
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+    border-bottom: 1px solid var(--id-line-soft);
+}
+
+.gb-drive-picker-status:empty { display: none; }
+
+.gb-drive-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    overflow: auto;
+    padding: var(--id-space-2);
+}
+
+.gb-drive-picker-row {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    width: 100%;
+    padding: var(--id-space-2);
+    border: 0;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-text);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+    transition: background var(--id-dur-fast) var(--id-ease);
+}
+
+.gb-drive-picker-row:hover { background: var(--id-fill); }
+
+.gb-drive-picker-row:focus-visible { box-shadow: var(--id-focus); }
+
+.gb-drive-picker-icon {
+    flex: none;
+    font-size: var(--id-text-md);
+    line-height: 1;
+}
+
+.gb-drive-picker-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--id-text-sm);
+}
+
+.gb-drive-picker-meta {
+    flex: none;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.gb-drive-picker-attach {
+    flex: none;
+    padding: var(--id-space-1) var(--id-space-2);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+}
+
+#gbDriveAttachDock { color: var(--id-text); }
+
+@media (prefers-reduced-motion: reduce) {
+    .gb-drive-picker-close,
+    .gb-drive-picker-row { transition: none; }
+}

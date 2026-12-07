@@ -234,6 +234,38 @@
         if (added) { renderFileChips(); }
     }
 
+    // A file coming from the Drive picker (chat-drive-picker.js) joins the same
+    // pending list a local attachment does, so chips, removal and the send path
+    // are identical (#3290).
+    function addPickedFile(file) {
+        if (!file) { return; }
+        if (file.size > MAX_ATTACH_BYTES) {
+            A.renderError(A.t("attach.too-big",
+                "File too large (50 MB per file limit): ") +
+                file.name + " (" + A.fmtBytes(file.size) + ")");
+            return;
+        }
+        if (isDuplicate(file)) { return; }
+        A.pendingFiles.push(file);
+        renderFileChips();
+    }
+
+    function openDrivePicker() {
+        if (!window.GBDrivePicker || typeof window.GBDrivePicker.open !== "function") {
+            A.renderError(A.t("assistant.drive-error", "Could not load Drive."));
+            return;
+        }
+        var drive = window.GBDrive || {};
+        window.GBDrivePicker.open({
+            apiFetch: A.apiFetch,
+            scope: drive.scope || "user",
+            bucket: drive.bucket || "",
+            maxBytes: MAX_ATTACH_BYTES,
+            onFile: addPickedFile
+        });
+    }
+    A.openDrivePicker = openDrivePicker;
+
     function setupAreaDrop(el) {
         if (!el) { return; }
         ["dragenter", "dragover", "dragleave", "drop"].forEach(function (ev) {
@@ -330,6 +362,8 @@
 
         if (fileEmpty) { fileEmpty.addEventListener("change", function () { handleFileSelect(fileEmpty); }); }
         if (fileDock) { fileDock.addEventListener("change", function () { handleFileSelect(fileDock); }); }
+        var driveBtn = document.getElementById("gbDriveAttachDock");
+        if (driveBtn) { driveBtn.addEventListener("click", openDrivePicker); }
         if (stopBtn) { stopBtn.addEventListener("click", function () { A.cancelGeneration(); }); }
 
         var composerInner = document.querySelector(".gb-composer-inner");

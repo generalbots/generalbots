@@ -1,10 +1,33 @@
 "use strict";
 
+// Drive picker overlay shared by the chat composer and the assistant composer
+// (#1693, #3290). `open()` with no argument keeps the chat behaviour: the
+// picked file is appended to the chat's `#messageFile` input. A shell that has
+// its own attachment pipeline passes `open({ apiFetch, scope, onFile })` and
+// receives the `File` directly instead.
 window.GBDrivePicker = window.GBDrivePicker || (function () {
   var overlay = null;
   var listEl = null;
   var crumbEl = null;
   var statusEl = null;
+  var searchEl = null;
+  var options = null;
+  var currentPath = "";
+  var currentItems = [];
+  var loading = false;
+  var loadToken = 0;
+
+  function t(key, fallback) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
+  }
+
+  function scope() {
+    return (options && options.scope) || "bot";
+  }
+
+  function bucket() {
+    return (options && options.bucket) || "";
+  }
 
   function token() {
     try {
@@ -25,6 +48,13 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     return base;
   }
 
+  function request(path, init) {
+    if (options && typeof options.apiFetch === "function") {
+      return options.apiFetch(path, init);
+    }
+    return fetch(path, init);
+  }
+
   function formatSize(bytes) {
     var n = Number(bytes) || 0;
     if (n < 1024) return n + " B";
@@ -36,6 +66,15 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     if (overlay) overlay.remove();
     document.removeEventListener("keydown", onPickerKey);
     overlay = null;
+    listEl = null;
+    crumbEl = null;
+    statusEl = null;
+    searchEl = null;
+    options = null;
+    currentPath = "";
+    currentItems = [];
+    loading = false;
+    loadToken++;
   }
 
   function onPickerKey(event) {
@@ -50,19 +89,40 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     overlay = document.createElement("div");
     overlay.className = "gb-drive-picker-overlay";
     overlay.innerHTML =
-      '<div class="gb-drive-picker" role="dialog" aria-modal="true" aria-label="Attach from Drive">' +
+      '<div class="gb-drive-picker" role="dialog" aria-modal="true">' +
       '<div class="gb-drive-picker-head">' +
-      '<span class="gb-drive-picker-title">Attach from Drive</span>' +
-      '<button type="button" class="gb-drive-picker-close" aria-label="Close" data-i18n-aria-label="action-close">×</button>' +
+      '<span class="gb-drive-picker-title"></span>' +
+      '<input type="search" class="gb-drive-picker-search" />' +
+      '<button type="button" class="gb-drive-picker-close"></button>' +
       "</div>" +
       '<div class="gb-drive-picker-crumb"></div>' +
       '<div class="gb-drive-picker-status" role="status" aria-live="polite" aria-atomic="true" hidden></div>' +
       '<div class="gb-drive-picker-list" role="list"></div>' +
       "</div>";
+
+    var title = t("drive-picker-title", "Attach from Drive");
+    var dialog = overlay.querySelector(".gb-drive-picker");
+    if (dialog) dialog.setAttribute("aria-label", title);
+    overlay.querySelector(".gb-drive-picker-title").textContent = title;
+
+    var closeBtn = overlay.querySelector(".gb-drive-picker-close");
+    closeBtn.textContent = "\u00d7";
+    closeBtn.setAttribute("aria-label", t("action-close", "Close"));
+
+    searchEl = overlay.querySelector(".gb-drive-picker-search");
+    if (searchEl) {
+      searchEl.placeholder = t("drive-picker-search", "Search this folder");
+      searchEl.setAttribute("aria-label", t("drive-picker-search", "Search this folder"));
+      searchEl.addEventListener("input", function () {
+        if (loading) return;
+        renderList(searchEl.value);
+      });
+    }
+
+    closeBtn.addEventListener("click", close);
     overlay.addEventListener("click", function (event) {
       if (event.target === overlay) close();
     });
-    overlay.querySelector(".gb-drive-picker-close").addEventListener("click", close);
     document.addEventListener("keydown", onPickerKey);
     document.body.appendChild(overlay);
     listEl = overlay.querySelector(".gb-drive-picker-list");
@@ -82,7 +142,7 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     var root = document.createElement("button");
     root.type = "button";
     root.className = "gb-drive-picker-crumb-btn";
-    root.textContent = gbT("chat-drive", "Drive");
+    root.textContent = t("chat-drive", "Drive");
     root.addEventListener("click", function () { load(""); });
     crumbEl.appendChild(root);
     var parts = String(path || "").split("/").filter(Boolean);
@@ -118,12 +178,12 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     el.appendChild(name);
     var meta = document.createElement("span");
     meta.className = "gb-drive-picker-meta";
-    meta.textContent = item.is_dir ? "folder" : formatSize(item.size);
+    meta.textContent = item.is_dir ? t("drive-picker-folder", "folder") : formatSize(item.size);
     el.appendChild(meta);
     if (!item.is_dir) {
       var attach = document.createElement("span");
       attach.className = "gb-drive-picker-attach";
-      attach.textContent = gbT("chat-attach-label", "Attach");
+      attach.textContent = t("chat-attach-label", "Attach");
       el.appendChild(attach);
     }
     el.addEventListener("click", function () {
@@ -133,52 +193,92 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     return el;
   }
 
+  function renderList(filter) {
+    if (!listEl) return;
+    var needle = String(filter || "").trim().toLowerCase();
+    listEl.innerHTML = "";
+    var shown = 0;
+    currentItems.forEach(function (item) {
+      if (needle && String(item.name).toLowerCase().indexOf(needle) < 0) return;
+      listEl.appendChild(row(item));
+      shown++;
+    });
+    if (!currentItems.length) {
+      setStatus(t("drive-picker-empty", "This folder is empty."));
+    } else if (!shown) {
+      setStatus(t("drive-picker-no-match", "No files match your search."));
+    } else {
+      setStatus("");
+    }
+  }
+
   function load(path) {
     ensureOverlay();
-    crumb(path);
-    setStatus("Loading…");
+    var token = ++loadToken;
+    currentPath = path || "";
+    loading = true;
+    crumb(currentPath);
+    if (searchEl) searchEl.value = "";
+    currentItems = [];
+    setStatus(t("drive-picker-loading", "Loading…"));
     listEl.innerHTML = "";
-    fetch("/api/files/list?scope=bot&path=" + encodeURIComponent(path || ""), {
-      headers: headers(),
-    })
+    var url = "/api/files/list?scope=" + encodeURIComponent(scope());
+    if (bucket()) url += "&bucket=" + encodeURIComponent(bucket());
+    url += "&path=" + encodeURIComponent(currentPath);
+    request(url, { headers: headers() })
       .then(function (response) {
         if (!response.ok) throw new Error("HTTP " + response.status);
         return response.json();
       })
       .then(function (items) {
-        setStatus("");
+        if (token !== loadToken) return;
         var list = Array.isArray(items) ? items : [];
-        if (!list.length) setStatus("This folder is empty.");
-        list
+        currentItems = list
           .filter(function (item) { return item && item.name; })
           .sort(function (a, b) {
             if (!!a.is_dir !== !!b.is_dir) return a.is_dir ? -1 : 1;
             return String(a.name).localeCompare(String(b.name));
-          })
-          .forEach(function (item) { listEl.appendChild(row(item)); });
+          });
+        loading = false;
+        renderList("");
       })
       .catch(function (error) {
-        setStatus("Could not list Drive: " + (error && error.message ? error.message : error));
+        if (token !== loadToken) return;
+        loading = false;
+        setStatus(t("drive-picker-list-error", "Could not list Drive") + ": " +
+          (error && error.message ? error.message : error));
       });
   }
 
   function attachFile(item) {
-    setStatus("Attaching " + item.name + "…");
-    fetch("/api/files/download-binary", {
+    var limit = options && options.maxBytes ? options.maxBytes : 0;
+    if (limit && Number(item.size) > limit) {
+      setStatus(t("drive-picker-too-big", "File too large (50 MB per file limit)") + ": " + item.name);
+      return;
+    }
+    setStatus(t("drive-picker-attaching", "Attaching") + ": " + item.name);
+    var body = { path: item.path, scope: scope() };
+    if (bucket()) body.bucket = bucket();
+    request("/api/files/download-binary", {
       method: "POST",
       headers: headers({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ path: item.path, scope: "bot" }),
+      body: JSON.stringify(body)
     })
       .then(function (response) {
         if (!response.ok) throw new Error("HTTP " + response.status);
         return response.blob();
       })
       .then(function (blob) {
-        var input = document.getElementById("messageFile");
-        if (!input) throw new Error("composer input missing");
         var file = new File([blob], item.name, {
-          type: blob.type || "application/octet-stream",
+          type: blob.type || "application/octet-stream"
         });
+        if (options && typeof options.onFile === "function") {
+          options.onFile(file);
+          close();
+          return;
+        }
+        var input = document.getElementById("messageFile");
+        if (!input) throw new Error(t("drive-picker-no-target", "The message box is not available."));
         var transfer = new DataTransfer();
         Array.prototype.slice.call(input.files || []).forEach(function (existing) {
           transfer.items.add(existing);
@@ -187,16 +287,24 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
         input.files = transfer.files;
         input.dispatchEvent(new Event("change", { bubbles: true }));
         close();
-        if (typeof notify === "function") notify(gbT("chat-notify-attached-from-drive", "Attached from Drive: ") + item.name, "success");
+        if (typeof notify === "function") {
+          notify(t("chat-notify-attached-from-drive", "Attached from Drive: ") + item.name, "success");
+        }
       })
       .catch(function (error) {
-        setStatus("Could not attach: " + (error && error.message ? error.message : error));
+        setStatus(t("drive-picker-attach-error", "Could not attach") + ": " +
+          (error && error.message ? error.message : error));
       });
   }
 
-  function open() {
+  // `opts` is optional. Without it the picker appends the file to the chat
+  // composer (`#messageFile`); with `onFile` it hands the `File` to the caller.
+  // `apiFetch` lets a shell reuse its own auth/retry wrapper (assistant).
+  function open(opts) {
+    options = opts || null;
     ensureOverlay();
     load("");
+    if (searchEl) searchEl.focus();
   }
 
   function injectButton() {
@@ -207,8 +315,8 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     button.type = "button";
     button.id = "driveAttachBtn";
     button.className = "file-btn";
-    button.title = gbT("chat-attach-from-drive", "Attach from Drive");
-    button.setAttribute("aria-label", gbT("chat-attach-from-drive", "Attach from Drive"));
+    button.title = t("chat-attach-from-drive", "Attach from Drive");
+    button.setAttribute("aria-label", t("chat-attach-from-drive", "Attach from Drive"));
     button.innerHTML =
       '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">' +
       '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' +

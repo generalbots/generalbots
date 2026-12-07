@@ -110,6 +110,7 @@ attendant-transfer-confirm = Transferir
 # -----------------------------------------------------------------------------
 attendant-ai-insights = Insights de IA
 attendant-ai-summary = Resumo da Conversa
+attendant-ai-tips = Dicas
 attendant-ai-sentiment = Sentimento do Cliente
 attendant-sentiment-positive = Positivo
 attendant-sentiment-neutral = Neutro

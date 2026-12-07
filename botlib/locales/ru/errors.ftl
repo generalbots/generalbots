@@ -137,6 +137,7 @@ mail-ui-not-configured = Учётная запись почты не настр�
 mail-ui-unreachable = Не удалось связаться с почтовым сервером { $server } на порту { $port }: проверьте настройки smtp_server и smtp_port этой учётной записи.
 mail-ui-auth-failed = Почтовый сервер { $server } отклонил учётные данные: проверьте настройки username и password этой учётной записи.
 mail-ui-oauth-not-connected = У учётной записи почты нет токена OAuth2: переподключите её в разделе «Настройки › Почта» (auth_mode = oauth2).
+mail-ui-queued = Сервер почты сейчас недоступен. Сообщение поставлено в локальную очередь и будет отправлено автоматически: повторно отправлять его не нужно.
 error-email-invalid-recipient = Неверный адрес электронной почты получателя:{ $email }
 error-email-attachment-failed = Не удалось вложить файл:{ $filename }
 error-email-template-not-found = Не найден шаблон электронной почты:{ $template }

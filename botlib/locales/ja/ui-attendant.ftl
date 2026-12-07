@@ -110,6 +110,7 @@ attendant-transfer-confirm = 転送
 # -----------------------------------------------------------------------------
 attendant-ai-insights = AI の洞察
 attendant-ai-summary = 会話の要約
+attendant-ai-tips = ヒント
 attendant-ai-sentiment = 顧客感情
 attendant-sentiment-positive = ポジティブ
 attendant-sentiment-neutral = ニュートラル

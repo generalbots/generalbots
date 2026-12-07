@@ -102,3 +102,17 @@ drive-shared-with = { $recipient } と { $role } として共有しました。
 # Shared folder grant roles (#3033, #3100)
 drive-can-edit = 編集できます
 drive-can-view = 閲覧できます
+
+# Attach from Drive in the composer (#3290)
+assistant-attach-from-drive = Drive から添付
+drive-picker-title = Drive から添付
+drive-picker-search = このフォルダーを検索
+drive-picker-loading = 読み込み中…
+drive-picker-empty = このフォルダーは空です。
+drive-picker-no-match = 検索に一致するファイルはありません。
+drive-picker-list-error = Drive の一覧を取得できませんでした
+drive-picker-attaching = 添付中
+drive-picker-attach-error = 添付できませんでした
+drive-picker-folder = フォルダー
+drive-picker-too-big = ファイルが大きすぎます（1 ファイル 50 MB まで）
+drive-picker-no-target = メッセージ欄を利用できません。

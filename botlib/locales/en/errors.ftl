@@ -137,6 +137,7 @@ mail-ui-not-configured = The mail account is not configured: set { $keys } in Se
 mail-ui-unreachable = Could not reach the mail server { $server } on port { $port }: check the smtp_server and smtp_port settings of this account.
 mail-ui-auth-failed = The mail server { $server } rejected the credentials: check the username and password settings of this account.
 mail-ui-oauth-not-connected = The mail account has no OAuth2 token: reconnect the account in Settings › Mail (auth_mode = oauth2).
+mail-ui-queued = The mail server is not reachable right now. The message is queued locally and will be sent automatically: no need to resend it.
 error-email-invalid-recipient = Invalid recipient email address: { $email }
 error-email-attachment-failed = Failed to attach file: { $filename }
 error-email-template-not-found = Email template not found: { $template }

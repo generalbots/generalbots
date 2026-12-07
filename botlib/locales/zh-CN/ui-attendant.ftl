@@ -110,6 +110,7 @@ attendant-transfer-confirm = 转乘
 # -----------------------------------------------------------------------------
 attendant-ai-insights = 人工智能洞察
 attendant-ai-summary = 谈话总结
+attendant-ai-tips = 提示
 attendant-ai-sentiment = 客户情绪
 attendant-sentiment-positive = 积极
 attendant-sentiment-neutral = 中性

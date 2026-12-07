@@ -132,6 +132,7 @@ mail-ui-not-configured = Le compte de messagerie n'est pas configuré : renseign
 mail-ui-unreachable = Impossible de joindre le serveur de messagerie { $server } sur le port { $port } : vérifiez les paramètres smtp_server et smtp_port de ce compte.
 mail-ui-auth-failed = Le serveur de messagerie { $server } a refusé les identifiants : vérifiez les paramètres username et password de ce compte.
 mail-ui-oauth-not-connected = Le compte de messagerie n'a pas de jeton OAuth2 : reconnectez le compte dans Paramètres › Mail (auth_mode = oauth2).
+mail-ui-queued = Le serveur de messagerie est injoignable pour le moment. Le message est placé dans une file locale et sera envoyé automatiquement : inutile de le renvoyer.
 error-email-invalid-recipient = Adresse e-mail du destinataire invalide : { $email }
 error-email-attachment-failed = Échec de la pièce jointe : { $filename }
 error-email-template-not-found = Modèle d'e-mail introuvable : { $template }

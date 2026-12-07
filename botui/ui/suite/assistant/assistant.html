@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="/suite/assistant/assistant-blocks.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-patterns.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-drive.css" />
+<link rel="stylesheet" href="/suite/assistant/assistant-drive-history.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-settings.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-garage.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-providers.css" />
@@ -45,6 +46,7 @@
 <link rel="stylesheet" href="/suite/assistant/assistant-blocks-mantis.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-machine.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-files.css" />
+<link rel="stylesheet" href="/suite/assistant/assistant-drive-picker.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-turn-cards.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-engine-menu.css" />
 
@@ -202,6 +204,15 @@
                         </svg>
                         <input type="file" id="gbFileDock" class="gb-file-input" multiple />
                     </label>
+                    <button type="button" class="gb-btn-icon gb-attach-btn" id="gbDriveAttachDock"
+                            aria-label="Attach from Drive" title="Attach from Drive"
+                            data-i18n-aria="assistant-attach-from-drive"
+                            data-i18n-title="assistant-attach-from-drive">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                            <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                        </svg>
+                    </button>
                     <textarea id="gbInputDock" class="gb-input-dock"
                               data-i18n-placeholder="assistant.placeholder"
                               rows="1"></textarea>
@@ -275,6 +286,7 @@
 <script src="/suite/assistant/modules/05e_send_guard.js"></script>
 <script src="/suite/assistant/modules/08d_consent_vm_wait.js"></script>
 <script src="/suite/assistant/modules/08e_confirm_dock.js"></script>
+<script src="/suite/chat/chat-drive-picker.js"></script>
 <script src="/suite/assistant/modules/05_composer.js"></script>
 <script src="/suite/assistant/modules/08f_send_busy.js"></script>
 <script src="/suite/assistant/modules/06_drive.js"></script>
@@ -284,6 +296,7 @@
 <script src="/suite/assistant/modules/18a_file_store.js"></script>
 <script src="/suite/assistant/modules/18b_pdf_view.js"></script>
 <script src="/suite/assistant/modules/06d_drive_conversations.js"></script>
+<script src="/suite/assistant/modules/06e_drive_history.js"></script>
 <script src="/suite/assistant/modules/09b_patterns.js"></script>
 <script src="/suite/assistant/modules/09c_settings_instructions.js"></script>
 <script src="/suite/assistant/modules/09d_settings_profile.js"></script>
@@ -303,6 +316,7 @@
 <script src="/suite/assistant/modules/10e_settings_providers.js"></script>
 <script src="/suite/assistant/modules/10h_settings_key_models.js"></script>
 <script src="/suite/assistant/modules/10g_settings_agents.js"></script>
+<script src="/suite/assistant/modules/10m_settings_sources.js"></script>
 <script src="/suite/assistant/modules/10i_settings_limits.js"></script>
 <script src="/suite/assistant/modules/10j_settings_agent_text.js"></script>
 <script src="/suite/assistant/modules/10k_settings_agent_runtime.js"></script>

@@ -110,6 +110,7 @@ attendant-transfer-confirm = Передача
 # -----------------------------------------------------------------------------
 attendant-ai-insights = IA Понимание
 attendant-ai-summary = Резюме обсуждения
+attendant-ai-tips = Подсказки
 attendant-ai-sentiment = Сенсибилизация клиентов
 attendant-sentiment-positive = Положительные
 attendant-sentiment-neutral = Нейтральный

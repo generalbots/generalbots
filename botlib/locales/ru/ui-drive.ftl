@@ -102,3 +102,17 @@ drive-shared-with = Доступ открыт для { $recipient } с роль�
 # Shared folder grant roles (#3033, #3100)
 drive-can-edit = Может редактировать
 drive-can-view = Может просматривать
+
+# Attach from Drive in the composer (#3290)
+assistant-attach-from-drive = Прикрепить из Drive
+drive-picker-title = Прикрепить из Drive
+drive-picker-search = Искать в этой папке
+drive-picker-loading = Загрузка…
+drive-picker-empty = Эта папка пуста.
+drive-picker-no-match = Нет файлов, соответствующих поиску.
+drive-picker-list-error = Не удалось получить список Drive
+drive-picker-attaching = Прикрепление
+drive-picker-attach-error = Не удалось прикрепить
+drive-picker-folder = папка
+drive-picker-too-big = Файл слишком большой (лимит 50 МБ на файл)
+drive-picker-no-target = Поле сообщения недоступно.

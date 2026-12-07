@@ -132,6 +132,7 @@ mail-ui-not-configured = 邮件账户未配置：请在“设置 › 邮件”�
 mail-ui-unreachable = 无法连接到邮件服务器 { $server }（端口 { $port }）：请检查此账户的 smtp_server 和 smtp_port 设置。
 mail-ui-auth-failed = 邮件服务器 { $server } 拒绝了登录凭据：请检查此账户的 username 和 password 设置。
 mail-ui-oauth-not-connected = 邮件账户没有 OAuth2 令牌：请在“设置 › 邮件”中重新连接该账户（auth_mode = oauth2）。
+mail-ui-queued = 邮件服务器暂时无法连接。邮件已保存在本地队列中，将自动发送，无需重发。
 error-email-invalid-recipient = 收件人电子邮件地址无效：{ $email }
 error-email-attachment-failed = 附加文件失败：{ $filename }
 error-email-template-not-found = 未找到电子邮件模板：{ $template }

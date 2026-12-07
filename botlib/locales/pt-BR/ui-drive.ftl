@@ -102,3 +102,17 @@ drive-shared-with = Compartilhado com { $recipient } como { $role }.
 # Shared folder grant roles (#3033, #3100)
 drive-can-edit = Pode editar
 drive-can-view = Pode visualizar
+
+# Attach from Drive in the composer (#3290)
+assistant-attach-from-drive = Anexar do Drive
+drive-picker-title = Anexar do Drive
+drive-picker-search = Pesquisar nesta pasta
+drive-picker-loading = Carregando…
+drive-picker-empty = Esta pasta está vazia.
+drive-picker-no-match = Nenhum arquivo corresponde à pesquisa.
+drive-picker-list-error = Não foi possível listar o Drive
+drive-picker-attaching = Anexando
+drive-picker-attach-error = Não foi possível anexar
+drive-picker-folder = pasta
+drive-picker-too-big = Arquivo grande demais (limite de 50 MB por arquivo)
+drive-picker-no-target = A caixa de mensagem não está disponível.

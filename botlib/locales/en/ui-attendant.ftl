@@ -110,6 +110,7 @@ attendant-transfer-confirm = Transfer
 # -----------------------------------------------------------------------------
 attendant-ai-insights = AI Insights
 attendant-ai-summary = Conversation Summary
+attendant-ai-tips = Tips
 attendant-ai-sentiment = Customer Sentiment
 attendant-sentiment-positive = Positive
 attendant-sentiment-neutral = Neutral

@@ -137,6 +137,7 @@ mail-ui-not-configured = L'account di posta non è configurato: imposta { $keys 
 mail-ui-unreachable = Impossibile raggiungere il server di posta { $server } sulla porta { $port }: controlla le impostazioni smtp_server e smtp_port di questo account.
 mail-ui-auth-failed = Il server di posta { $server } ha rifiutato le credenziali: controlla le impostazioni username e password di questo account.
 mail-ui-oauth-not-connected = L'account di posta non ha un token OAuth2: riconnetti l'account in Impostazioni › Mail (auth_mode = oauth2).
+mail-ui-queued = Il server di posta non è raggiungibile in questo momento. Il messaggio è in coda localmente e verrà inviato automaticamente: non serve reinviarlo.
 error-email-invalid-recipient = Indirizzo email del destinatario non valido: { $email }
 error-email-attachment-failed = Impossibile allegare il file: { $filename }
 error-email-template-not-found = Modello email non trovato: { $template }

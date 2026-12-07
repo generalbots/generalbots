@@ -102,3 +102,17 @@ drive-shared-with = Freigegeben für { $recipient } als { $role }.
 # Shared folder grant roles (#3033, #3100)
 drive-can-edit = Kann bearbeiten
 drive-can-view = Kann ansehen
+
+# Attach from Drive in the composer (#3290)
+assistant-attach-from-drive = Aus Drive anhängen
+drive-picker-title = Aus Drive anhängen
+drive-picker-search = In diesem Ordner suchen
+drive-picker-loading = Wird geladen…
+drive-picker-empty = Dieser Ordner ist leer.
+drive-picker-no-match = Keine Datei entspricht der Suche.
+drive-picker-list-error = Drive konnte nicht aufgelistet werden
+drive-picker-attaching = Wird angehängt
+drive-picker-attach-error = Anhängen fehlgeschlagen
+drive-picker-folder = Ordner
+drive-picker-too-big = Datei zu groß (50 MB pro Datei)
+drive-picker-no-target = Das Nachrichtenfeld ist nicht verfügbar.

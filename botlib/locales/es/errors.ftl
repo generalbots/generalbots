@@ -132,6 +132,7 @@ mail-ui-not-configured = La cuenta de correo no está configurada: define { $key
 mail-ui-unreachable = No se pudo conectar con el servidor de correo { $server } en el puerto { $port }: revisa las opciones smtp_server y smtp_port de esta cuenta.
 mail-ui-auth-failed = El servidor de correo { $server } rechazó las credenciales: revisa las opciones username y password de esta cuenta.
 mail-ui-oauth-not-connected = La cuenta de correo no tiene token OAuth2: vuelve a conectar la cuenta en Configuración › Correo (auth_mode = oauth2).
+mail-ui-queued = El servidor de correo no está accesible en este momento. El mensaje quedó en cola localmente y se enviará automáticamente: no hace falta reenviarlo.
 error-email-invalid-recipient = Dirección de correo del destinatario inválida: { $email }
 error-email-attachment-failed = Error al adjuntar archivo: { $filename }
 error-email-template-not-found = Plantilla de correo no encontrada: { $template }

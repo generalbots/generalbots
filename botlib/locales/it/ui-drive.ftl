@@ -102,3 +102,17 @@ drive-shared-with = Condiviso con { $recipient } come { $role }.
 # Shared folder grant roles (#3033, #3100)
 drive-can-edit = Può modificare
 drive-can-view = Può visualizzare
+
+# Attach from Drive in the composer (#3290)
+assistant-attach-from-drive = Allega da Drive
+drive-picker-title = Allega da Drive
+drive-picker-search = Cerca in questa cartella
+drive-picker-loading = Caricamento…
+drive-picker-empty = Questa cartella è vuota.
+drive-picker-no-match = Nessun file corrisponde alla ricerca.
+drive-picker-list-error = Impossibile elencare Drive
+drive-picker-attaching = Allegamento
+drive-picker-attach-error = Impossibile allegare
+drive-picker-folder = cartella
+drive-picker-too-big = File troppo grande (limite di 50 MB per file)
+drive-picker-no-target = La casella del messaggio non è disponibile.

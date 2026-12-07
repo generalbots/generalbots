@@ -132,6 +132,7 @@ mail-ui-not-configured = Das E-Mail-Konto ist nicht konfiguriert: { $keys } in E
 mail-ui-unreachable = Der Mailserver { $server } auf Port { $port } ist nicht erreichbar: prüfen Sie die Einstellungen smtp_server und smtp_port dieses Kontos.
 mail-ui-auth-failed = Der Mailserver { $server } hat die Anmeldedaten abgelehnt: prüfen Sie die Einstellungen username und password dieses Kontos.
 mail-ui-oauth-not-connected = Das E-Mail-Konto hat kein OAuth2-Token: verbinden Sie das Konto in Einstellungen › Mail erneut (auth_mode = oauth2).
+mail-ui-queued = Der Mailserver ist derzeit nicht erreichbar. Die Nachricht liegt lokal in der Warteschlange und wird automatisch gesendet: kein erneutes Senden nötig.
 error-email-invalid-recipient = Ungültige E-Mail-Adresse des Empfängers: { $email }
 error-email-attachment-failed = Datei konnte nicht angehängt werden: { $filename }
 error-email-template-not-found = E-Mail-Vorlage nicht gefunden: { $template }
