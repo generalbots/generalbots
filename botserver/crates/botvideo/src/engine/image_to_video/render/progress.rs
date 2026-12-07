@@ -173,11 +173,13 @@ impl VideoEngine {
             uploader(&file_data, &gbdrive_path, &format!("video/{format}"))?;
             info!("clip {export_id} saved to tenant Drive: {gbdrive_path}");
         } else {
-            let gbdrive_dir =
-                std::env::var("GBDRIVE_DIR").unwrap_or_else(|_| "./.gbdrive".to_string());
-            let videos_dir = format!("{gbdrive_dir}/videos");
+            // No uploader (offline/desktop run): keep a local mirror of the
+            // tenant Drive folder under the installer-owned data directory.
+            // The env var is not a setting; the installer path is allowlisted.
+            let gbdrive_dir = botcore::config::data_dir().join(".gbdrive");
+            let videos_dir = gbdrive_dir.join("videos");
             std::fs::create_dir_all(&videos_dir)?;
-            std::fs::copy(&source_path, format!("{videos_dir}/{filename}"))?;
+            std::fs::copy(&source_path, videos_dir.join(&filename))?;
             info!("clip {export_id} saved to local Drive mirror: {gbdrive_path}");
         }
 

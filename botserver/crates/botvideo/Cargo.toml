@@ -10,6 +10,7 @@ repository = "https://github.com/generalbots/generalbots"
 botsecurity-auth = { workspace = true }
 botsecurity-core = { workspace = true }
 botschema = { workspace = true, features = ["video"] }
+botcore = { workspace = true }
 botlib = { workspace = true, features = ["database"] }
 
 axum = { workspace = true, features = ["ws", "multipart", "macros"] }
