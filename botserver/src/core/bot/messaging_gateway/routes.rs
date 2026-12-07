@@ -1,6 +1,6 @@
 //! The HTTP surface of the messaging gateway (#3094).
 //!
-//! Three routes, all of them the gateway's own entry points:
+//! Four routes, all of them the gateway's own entry points:
 //!
 //! * `GET /api/channels/matrix` — the published capability matrix. With no
 //!   `?bot=` it reports the build's own state, so a reader sees which channels
@@ -11,6 +11,9 @@
 //!   adapter and answers with the conversation it belongs to. This is the
 //!   production entry point: the per-chat session store is filled here, never
 //!   from the platform's own payload.
+//! * `POST /api/channels/{platform}/webhook` — the platform's own payload
+//!   shape, normalised by [`super::inbound`]; the bot answers and the answer is
+//!   sent through the row's delivery path in the same request.
 //! * `POST /api/channels/{platform}/plan` — runs the delivery planner against
 //!   an answer and reports what will be sent, what will degrade, which adapter
 //!   carries it and what the typing and answer guards say. A channel setup UI
@@ -38,14 +41,18 @@ pub fn router() -> Router<Arc<AppState>> {
         .route("/api/channels/matrix/{platform}", get(platform_matrix))
         .route("/api/channels/{platform}/inbound", post(inbound))
         .route("/api/channels/{platform}/plan", post(plan))
+        .route(
+            "/api/channels/{platform}/webhook",
+            post(super::webhook::webhook),
+        )
 }
 
 /// Optional scope of the published matrix.
 #[derive(Debug, Deserialize)]
-struct MatrixQuery {
+pub(super) struct MatrixQuery {
     /// Bot id to resolve the connection for. Without it the route reports the
     /// build's own state.
-    bot: Option<String>,
+    pub(super) bot: Option<String>,
 }
 
 /// The published matrix for every documented platform.
@@ -144,7 +151,7 @@ fn chat_key(platform: &str, bot_id: Uuid, request: &super::DeliveryRequest) -> C
 
 /// The connection of one platform: the bot's credentials when a bot was named,
 /// otherwise whether this build compiled the adapter.
-fn connect(
+pub(super) fn connect(
     profile: &'static PlatformProfile,
     bot_id: Option<Uuid>,
     reader: Option<&credentials::ChannelCredentialReader>,
@@ -174,7 +181,7 @@ fn unknown_platform(platform: &str) -> serde_json::Value {
 }
 
 /// The bot a request names, or `None` when the request is build-scoped.
-fn bot_from(raw: &Option<String>) -> Option<Uuid> {
+pub(super) fn bot_from(raw: &Option<String>) -> Option<Uuid> {
     let raw = raw.as_deref()?.trim();
     if raw.is_empty() {
         return None;

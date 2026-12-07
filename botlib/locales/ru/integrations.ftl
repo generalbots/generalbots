@@ -204,3 +204,17 @@ integrations-source-remove-confirm = Удалить сервер MCP{ $name }Е�
 integrations-source-remove-title = Удалить сервер MCP
 integrations-source-removed = сервер MCP{ $name }удаляется
 integrations-source-remove-failed = Ошибка удаления сервера MCP
+
+# #3235 — provider credential fields (label, required/secret) rendered by the Integrations form.
+integrations-field-secret = Секрет
+integrations-field-configuration = Настройка
+integrations-field-required = Обязательно
+integrations-field-optional = Необязательно
+integrations-field-secret-placeholder = Хранится в хранилище секретов
+integrations-field-value-placeholder = Значение хранится вместе с подключением
+integrations-field-aria-secret = секрет
+integrations-field-aria-configuration = настройка
+integrations-field-required-error = Поле { $label } обязательно.
+integrations-connect-manual-title = Или введите учётные данные
+integrations-connect-manual-desc = Рабочее пространство без управляемого приложения OAuth может сохранить тот же набор учётных данных вручную; секреты попадут в хранилище подключения.
+integrations-visibility-label = Видимость

@@ -184,3 +184,163 @@ fn a_rocket_chat_carries_the_user_id_header_from_a_credential() {
     assert_eq!(contract.auth_header, "X-Auth-Token");
     assert_eq!(contract.const_headers[0].0, "X-User-Id");
 }
+
+/// A credential source a test can hand the transport: the production reader
+/// resolves Vault, and this one resolves a map, so the exact request a
+/// provider receives is provable offline (#3094).
+#[derive(Debug)]
+struct FixedCredentials(std::collections::HashMap<String, String>);
+
+impl FixedCredentials {
+    fn new(fields: &[(&str, &str)]) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self(
+            fields
+                .iter()
+                .map(|(key, value)| ((*key).to_string(), (*value).to_string()))
+                .collect(),
+        ))
+    }
+}
+
+impl super::super::credentials::CredentialSource for FixedCredentials {
+    fn read(&self, _bot_id: &Uuid, field: &str) -> Option<String> {
+        self.0.get(field).cloned()
+    }
+}
+
+fn mattermost_turn(text: &str) -> OutboundTurn {
+    OutboundTurn {
+        key: ChatSessionKey::new(Uuid::new_v4(), "mattermost", "chan-1"),
+        session_id: Uuid::new_v4(),
+        text: text.to_string(),
+        attachments: Vec::new(),
+        reply: None,
+        is_final: true,
+        chunk_index: None,
+    }
+}
+
+fn mattermost(server: &str, token: Option<&str>) -> super::HttpJsonAdapter {
+    let mut fields = vec![("mattermost-server-url", server)];
+    if let Some(token) = token {
+        fields.push(("mattermost-access-token", token));
+    }
+    super::HttpJsonAdapter::with_source(
+        "mattermost",
+        Uuid::new_v4(),
+        contracts::MATTERMOST,
+        FixedCredentials::new(&fields),
+    )
+}
+
+/// The provider receives exactly the documented body: the channel, the text,
+/// and — only when the turn is a reply — the root post it answers (#3094).
+#[test]
+fn the_mattermost_request_carries_the_documented_body() {
+    let adapter = mattermost("https://mm.example.org", Some("test-token"));
+    let request = adapter
+        .request(&mattermost_turn("hello bot"))
+        .expect("request");
+
+    assert_eq!(request.method, reqwest::Method::POST);
+    assert_eq!(request.url, "https://mm.example.org/api/v4/posts");
+    assert!(request.headers.iter().any(|(name, value)| {
+        name.eq_ignore_ascii_case("authorization") && value.as_str() == "Bearer test-token"
+    }));
+    assert_eq!(
+        request.body,
+        serde_json::json!({ "channel_id": "chan-1", "message": "hello bot" })
+    );
+    assert!(!request.form_encoded);
+
+    let mut reply_turn = mattermost_turn("an answer");
+    reply_turn.reply = Some(ReplyTarget {
+        platform_thread_id: Some("root-7".to_string()),
+        turn_id: Some("post-9".to_string()),
+    });
+    let request = adapter.request(&reply_turn).expect("reply request");
+    assert_eq!(
+        request.body,
+        serde_json::json!({
+            "channel_id": "chan-1",
+            "message": "an answer",
+            "root_id": "root-7",
+        })
+    );
+}
+
+/// A bot without the token the contract names fails with the field an operator
+/// has to write, and never builds a request for the provider to reject.
+#[test]
+fn a_turn_without_the_channel_credential_builds_no_request() {
+    let adapter = mattermost("https://mm.example.org", None);
+    let error = adapter
+        .request(&mattermost_turn("hello"))
+        .expect_err("a missing credential must refuse the turn");
+    assert!(error.contains("mattermost-access-token"), "{error}");
+    assert!(
+        !error.contains("mm.example.org"),
+        "the url is not an error: {error}"
+    );
+}
+
+/// End to end at the transport boundary: a real POST reaches a listening
+/// provider, and the provider reads the documented JSON body, the bearer token
+/// and the created post id read back from its answer.
+#[tokio::test]
+async fn the_provider_receives_the_documented_mattermost_post() {
+    use super::super::adapter::GatewayAdapter;
+
+    let mut server = mockito::Server::new_async().await;
+    let provider = server
+        .mock("POST", "/api/v4/posts")
+        .match_header("authorization", "Bearer test-token")
+        .match_header("content-type", "application/json")
+        .match_body(mockito::Matcher::Json(serde_json::json!({
+            "channel_id": "chan-1",
+            "message": "hello bot",
+        })))
+        .with_status(200)
+        .with_header("content-type", "application/json")
+        .with_body(serde_json::json!({ "id": "post-42" }).to_string())
+        .create_async()
+        .await;
+
+    let adapter = mattermost(&server.url(), Some("test-token"));
+    let outcome = adapter
+        .deliver(&mattermost_turn("hello bot"))
+        .await
+        .expect("the provider accepted the turn");
+
+    assert!(outcome.delivered);
+    assert_eq!(outcome.platform_message_id.as_deref(), Some("post-42"));
+    provider.assert_async().await;
+}
+
+/// A provider that rejects the turn is reported as a failure, so the caller
+/// can retry instead of publishing a delivery that never happened.
+#[tokio::test]
+async fn a_rejected_turn_is_not_reported_as_delivered() {
+    use super::super::adapter::GatewayAdapter;
+
+    let mut server = mockito::Server::new_async().await;
+    let provider = server
+        .mock("POST", "/api/v4/posts")
+        .with_status(403)
+        .with_header("content-type", "application/json")
+        .with_body(serde_json::json!({ "id": "ignored", "message": "forbidden" }).to_string())
+        .create_async()
+        .await;
+
+    let adapter = mattermost(&server.url(), Some("test-token"));
+    let error = adapter
+        .deliver(&mattermost_turn("hello bot"))
+        .await
+        .expect_err("a 403 is not a delivery");
+    assert!(error.contains("403"), "{error}");
+    assert!(
+        !error.contains("test-token"),
+        "the error never carries the token"
+    );
+    provider.assert_async().await;
+}

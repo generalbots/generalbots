@@ -28,7 +28,7 @@ rust_decimal = { workspace = true, features = ["serde-with-str", "db-diesel2-pos
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["sync", "time"] }
+tokio = { workspace = true, features = ["rt", "sync", "time"] }
 urlencoding = { workspace = true }
 uuid = { workspace = true, features = ["v4", "v7", "serde"] }
 hmac = { workspace = true }

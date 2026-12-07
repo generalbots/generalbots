@@ -204,3 +204,17 @@ integrations-source-remove-confirm = ¿Eliminar el servidor MCP { $name }? Sus h
 integrations-source-remove-title = Eliminar servidor MCP
 integrations-source-removed = Servidor MCP { $name } eliminado
 integrations-source-remove-failed = Error al eliminar el servidor MCP
+
+# #3235 — provider credential fields (label, required/secret) rendered by the Integrations form.
+integrations-field-secret = Secreto
+integrations-field-configuration = Configuración
+integrations-field-required = Obligatorio
+integrations-field-optional = Opcional
+integrations-field-secret-placeholder = Guardado en la bóveda de secretos
+integrations-field-value-placeholder = Valor guardado con la conexión
+integrations-field-aria-secret = secreto
+integrations-field-aria-configuration = configuración
+integrations-field-required-error = { $label } es obligatorio.
+integrations-connect-manual-title = O introduce las credenciales
+integrations-connect-manual-desc = Un workspace sin aplicación OAuth gestionada puede guardar el mismo conjunto de credenciales a mano; los secretos van a la bóveda de la conexión.
+integrations-visibility-label = Visibilidad

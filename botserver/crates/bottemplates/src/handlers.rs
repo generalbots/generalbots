@@ -1,7 +1,6 @@
 use axum::body::Bytes;
 use axum::extract::{Json, Path};
 use axum::http::{HeaderMap, StatusCode};
-use botcore::config::ConfigManager;
 use chrono::Utc;
 use diesel::RunQueryDsl;
 use diesel::OptionalExtension;
@@ -224,9 +223,12 @@ fn resolve_bot_id(conn: &mut diesel::PgConnection, bot_name: &str) -> Option<Uui
     }
 }
 
-/// Store the BotFather token for the deployed bot. Sensitive keys are written to
-/// Vault at `secret/gbo/{org_id}/{branch_id}/{bot_id}` by the config manager, so
-/// the token never lands in the database or a log line (#1356).
+/// Store the BotFather token for the deployed bot (#1356, #3235).
+///
+/// The token belongs to the bot's Telegram **integration connection**: the
+/// secret goes to that connection's Vault entry, so it never lands in the
+/// database or a log line, and the Telegram adapter — which resolves the
+/// credential from the connection record only — finds it immediately.
 fn provision_telegram_token(
     pool: &botcore::shared::utils::DbPool,
     conn: &mut diesel::PgConnection,
@@ -240,9 +242,18 @@ fn provision_telegram_token(
             "detail": "The bot row is created by the drive monitor after the staged tree is uploaded; set the token again once the bot exists."
         });
     };
-    let manager = ConfigManager::new(botcore::shared::utils::DbPool::clone(pool));
-    match manager.set_config(&bot_id, "telegram-bot-token", token) {
-        Ok(()) => serde_json::json!({
+    let secrets = serde_json::json!({ "bot_token": token.trim() });
+    let configuration = serde_json::json!({});
+    match botintegrations::runtime_credentials::upsert_connection_blocking(
+        pool,
+        bot_id,
+        "telegram",
+        "token",
+        "Telegram",
+        &secrets,
+        &configuration,
+    ) {
+        Ok(_) => serde_json::json!({
             "status": "provisioned",
             "bot_id": bot_id,
             "branch_id": branch,

@@ -15,6 +15,11 @@
 //! pending, never as reachable, and a channel id that resolves to one degrades
 //! with a clear reason.
 //!
+//! A gateway-http row also says whether an inbound turn reaches the bot
+//! (`answers_inbound`): `mattermost` is answered by `super::inbound`, the rest
+//! have a send contract only, so the published matrix marks them deliverable
+//! but not end to end.
+//!
 //! `credential_fields` are the exact configuration keys the adapter reads — not
 //! a prettified description of them. The matrix uses the same list to decide
 //! whether a channel is connected, so a working channel can never be reported
@@ -46,6 +51,7 @@ pub const UNKNOWN_PLATFORM: PlatformProfile = PlatformProfile {
     capabilities: MATRIX_NONE,
     limits: LIMITS_NONE,
     credential_fields: &[],
+    answers_inbound: false,
 };
 
 /// Every platform the gateway documents and can deliver to in a default build.
@@ -60,6 +66,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_FULL,
         limits: LIMITS_FULL,
         credential_fields: &[],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "telegram",
@@ -72,6 +79,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         // `bottelegram` reads these literal keys; the webhook secret is a
         // mandatory gate, so a bot without it cannot receive a turn at all.
         credential_fields: &["telegram-bot-token", "telegram-webhook-secret"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "whatsapp",
@@ -87,6 +95,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
             "whatsapp-verify-token",
             "whatsapp-app-secret",
         ],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "instagram",
@@ -102,6 +111,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
             "instagram-app-secret",
             "instagram-verify-token",
         ],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "messenger",
@@ -116,6 +126,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
             "messenger-verify-token",
             "messenger-app-secret",
         ],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "msteams",
@@ -126,6 +137,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
         credential_fields: &["teams-app-id", "teams-app-password", "teams-tenant-id"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "slack",
@@ -136,6 +148,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
         credential_fields: &["slack-bot-token", "slack-signing-secret", "slack-app-id"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "discord",
@@ -151,6 +164,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
             "discord-client-secret",
             "discord-public-key",
         ],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "matrix",
@@ -161,6 +175,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
         credential_fields: &["matrix-access-token", "matrix-server-url"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "googlechat",
@@ -171,6 +186,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
         credential_fields: &["googlechat-access-token", "googlechat-service-account"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "line",
@@ -181,6 +197,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
         credential_fields: &["line-access-token", "line-channel-secret"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "viber",
@@ -191,6 +208,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
         credential_fields: &["viber-auth-token", "viber-sender-id"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "wechat",
@@ -201,6 +219,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_WECHAT,
         limits: LIMITS_MESSENGER,
         credential_fields: &["wechat-app-id", "wechat-app-secret"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "kakao",
@@ -211,6 +230,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_KAKAO,
         limits: LIMITS_CHAT,
         credential_fields: &["kakao-access-token"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "zalo",
@@ -221,6 +241,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
         credential_fields: &["zalo-access-token", "zalo-app-secret"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "threema",
@@ -231,6 +252,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_THREEMA,
         limits: LIMITS_MESSENGER,
         credential_fields: &["threema-gateway-secret", "threema-from-id"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "wire",
@@ -241,6 +263,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         capabilities: MATRIX_CHAT,
         limits: LIMITS_MESSENGER,
         credential_fields: &["wire-access-token", "wire-client-id"],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "rocketchat",
@@ -255,6 +278,7 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
             "rocketchat-user-id",
             "rocketchat-server-url",
         ],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "mattermost",
@@ -264,7 +288,17 @@ pub const PLATFORMS: [PlatformProfile; 19] = [
         adapter: AdapterKind::Generic,
         capabilities: MATRIX_RICH,
         limits: LIMITS_CHAT,
-        credential_fields: &["mattermost-access-token", "mattermost-server-url"],
+        credential_fields: &[
+            "mattermost-access-token",
+            "mattermost-server-url",
+            "mattermost-verify-token",
+        ],
+        // The gateway's own inbound route answers Mattermost turns: the
+        // outgoing webhook is normalised, the pipeline runs and the answer
+        // leaves through the same send contract (#3094). The verify token is
+        // the webhook's own secret and is mandatory: an unconfigured token
+        // refuses every delivery.
+        answers_inbound: true,
     },
 ];
 
@@ -291,6 +325,7 @@ pub const PENDING_PLATFORMS: [PlatformProfile; 5] = [
         capabilities: MATRIX_CALL,
         limits: LIMITS_CALL,
         credential_fields: &[],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "email",
@@ -305,6 +340,7 @@ pub const PENDING_PLATFORMS: [PlatformProfile; 5] = [
         // read, and publishing a guess here would send an operator to a key
         // nothing reads.
         credential_fields: &[],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "sms",
@@ -317,6 +353,7 @@ pub const PENDING_PLATFORMS: [PlatformProfile; 5] = [
         // Twilio credentials belong to the `botchannels::twilio_sms` provider,
         // not to the gateway.
         credential_fields: &[],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "signal",
@@ -327,6 +364,7 @@ pub const PENDING_PLATFORMS: [PlatformProfile; 5] = [
         capabilities: MATRIX_SIGNAL,
         limits: LIMITS_MESSENGER,
         credential_fields: &[],
+        answers_inbound: false,
     },
     PlatformProfile {
         id: "mastodon",
@@ -337,6 +375,7 @@ pub const PENDING_PLATFORMS: [PlatformProfile; 5] = [
         capabilities: MATRIX_MASTODON,
         limits: LIMITS_CHAT,
         credential_fields: &[],
+        answers_inbound: false,
     },
 ];
 

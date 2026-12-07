@@ -1,12 +1,13 @@
 use super::auth_steps::{
-    API_KEY_STEPS, AWS_STEPS, BASIC_STEPS, GOOGLE_OAUTH2_STEPS, IMAP_STEPS, INSTAGRAM_OAUTH2_STEPS,
-    KEYLESS_STEPS, MICROSOFT_OAUTH2_STEPS, OAUTH2_STEPS, OPENAI_COMPATIBLE_STEPS, TELEGRAM_STEPS,
-    TOKEN_STEPS, TRELLO_KEY_TOKEN_STEPS, UNKNOWN_STEPS, UNSUPPORTED_STEPS, WHATSAPP_STEPS,
-    ZENDESK_TOKEN_STEPS,
+    API_KEY_STEPS, AWS_STEPS, BASIC_STEPS, GOOGLE_OAUTH2_STEPS, IMAP_STEPS, KEYLESS_STEPS,
+    MICROSOFT_OAUTH2_STEPS, OAUTH2_STEPS, OPENAI_COMPATIBLE_STEPS, TOKEN_STEPS,
+    TRELLO_KEY_TOKEN_STEPS, UNKNOWN_STEPS, UNSUPPORTED_STEPS, ZENDESK_TOKEN_STEPS,
 };
 use super::types::{AuthField, AuthMethod, AuthProfile, InputType};
 
-const fn field(
+/// Shared field constructor; `auth_channels` reuses it for the channel and
+/// carrier credential sets (#3235).
+pub(super) const fn field(
     key: &'static str,
     label: &'static str,
     input_type: InputType,
@@ -213,83 +214,6 @@ pub(crate) static MICROSOFT_OAUTH2: AuthProfile = AuthProfile {
     least_privilege: "Prefer delegated permissions and the narrowest Graph scopes required by enabled actions.",
 };
 
-pub(crate) static INSTAGRAM_OAUTH2: AuthProfile = AuthProfile {
-    method: AuthMethod::OAuth2,
-    fields: OAUTH_FIELDS,
-    instructions: "Authorize through the Meta app consent screen with Instagram Graph API permissions. The connected Instagram account must be a Business or Creator account linked to a Facebook Page; Instagram personal accounts are not supported.",
-    setup_steps: INSTAGRAM_OAUTH2_STEPS,
-    least_privilege: "Request only instagram_basic, instagram_content_publish, pages_show_list and pages_read_engagement; prefer a dedicated Meta app per tenant over a shared app.",
-};
-
-const TELEGRAM_FIELDS: &[AuthField] = &[
-    field(
-        "bot_token",
-        "Bot Token",
-        InputType::Password,
-        true,
-        true,
-        "From @BotFather — stored in the secrets vault",
-    ),
-    field(
-        "webhook_secret",
-        "Webhook Secret",
-        InputType::Password,
-        true,
-        false,
-        "X-Telegram-Bot-Api-Secret-Token check for signed deliveries",
-    ),
-];
-
-const WHATSAPP_FIELDS: &[AuthField] = &[
-    field(
-        "api_key",
-        "Access Token",
-        InputType::Password,
-        true,
-        true,
-        "Graph API access token — stored in the secrets vault",
-    ),
-    field(
-        "verify_token",
-        "Webhook Verify Token",
-        InputType::Password,
-        true,
-        false,
-        "Webhook subscription verification token",
-    ),
-    field(
-        "phone_number_id",
-        "Phone Number ID",
-        InputType::Text,
-        false,
-        true,
-        "WhatsApp Business phone number id",
-    ),
-    field(
-        "business_account_id",
-        "WABA ID",
-        InputType::Text,
-        false,
-        false,
-        "WhatsApp Business Account id",
-    ),
-];
-
-pub(crate) static TELEGRAM: AuthProfile = AuthProfile {
-    method: AuthMethod::Token,
-    fields: TELEGRAM_FIELDS,
-    instructions: "Create the bot via @BotFather and store the token in the secrets vault (Vault-only: the token is never written to config.csv). When a webhook secret is configured, deliveries must carry Telegram's signature header, otherwise unsigned deliveries are rejected.",
-    setup_steps: TELEGRAM_STEPS,
-    least_privilege: "Use a dedicated bot token per tenant; disable unused channel bindings and inline keyboards.",
-};
-
-pub(crate) static WHATSAPP: AuthProfile = AuthProfile {
-    method: AuthMethod::Token,
-    fields: WHATSAPP_FIELDS,
-    instructions: "Create a WhatsApp Business app in the Meta developer portal and store the access token in the secrets vault (Vault-only: the token is never written to config.csv).",
-    setup_steps: WHATSAPP_STEPS,
-    least_privilege: "Use a permanent System User token scoped to one phone number id; disable unused webhook fields and templates.",
-};
 
 /// No credentials required (e.g. free-tier gateway models with no auth).
 pub(crate) static KEYLESS: AuthProfile = AuthProfile {
@@ -399,4 +323,10 @@ pub(crate) static OPENAI_COMPATIBLE: AuthProfile = AuthProfile {
     instructions: "Configure any OpenAI-compatible chat-completions endpoint (base URL + model) and store its API key in the secrets vault.",
     setup_steps: OPENAI_COMPATIBLE_STEPS,
     least_privilege: "Use a dedicated restricted key and the narrowest endpoint access required.",
+};
+
+// The channel and carrier profiles live in their own file (#3235); re-exported
+// so every provider seed keeps importing `super::super::auth::{...}`.
+pub(crate) use super::auth_channels::{
+    INSTAGRAM_OAUTH2, MS_TEAMS, MESSAGEBIRD, TELEGRAM, TWILIO, VONAGE, WEATHER, WHATSAPP,
 };

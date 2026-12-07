@@ -4,7 +4,7 @@ use super::super::actions::{
     MESSAGING_ACTIONS, PROJECT_ACTIONS, SIGNATURE_ACTIONS, SPREADSHEET_ACTIONS, TASK_ACTIONS,
 };
 use super::super::auth::{
-    API_KEY, GOOGLE_OAUTH2, IMAP, MICROSOFT_OAUTH2, OAUTH2, TRELLO_KEY_TOKEN, UNKNOWN,
+    API_KEY, GOOGLE_OAUTH2, IMAP, MICROSOFT_OAUTH2, MS_TEAMS, OAUTH2, TRELLO_KEY_TOKEN, UNKNOWN,
 };
 use super::super::types::{Category, Priority, ProviderSeed, Strategy};
 use super::{provider, ProviderSpec};
@@ -21,6 +21,20 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             module: Some("botintegrations"),
             official_docs: Some("https://api.slack.com/docs"),
             auth: &OAUTH2,
+            actions: MESSAGING_ACTIONS,
+        },
+    ),
+    provider(
+        "msteams",
+        "Microsoft Teams",
+        ProviderSpec {
+            category: Category::Productivity,
+            strategy: Strategy::Integrate,
+            planned: false,
+            priority: Priority::Must,
+            module: Some("botmsteams"),
+            official_docs: Some("https://learn.microsoft.com/microsoftteams/platform/bots/"),
+            auth: &MS_TEAMS,
             actions: MESSAGING_ACTIONS,
         },
     ),

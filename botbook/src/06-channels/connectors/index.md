@@ -28,14 +28,14 @@ secrets vault and never enter a prompt, a log or this page.
 |---|---:|---:|---:|---:|---:|
 | [Featured](./featured.md) | 14 | 3 | 11 | 0 | 0 |
 | [LLM Providers](./llm.md) | 24 | 0 | 23 | 0 | 1 |
-| [Productivity](./productivity.md) | 26 | 3 | 23 | 0 | 0 |
+| [Productivity](./productivity.md) | 27 | 3 | 24 | 0 | 0 |
 | [Developer](./developer.md) | 24 | 2 | 22 | 0 | 0 |
 | [Startups](./startups.md) | 23 | 5 | 18 | 0 | 0 |
-| [Small Business](./small_business.md) | 15 | 2 | 11 | 0 | 2 |
+| [Small Business](./small_business.md) | 18 | 2 | 14 | 0 | 2 |
 | [Finance](./finance.md) | 8 | 1 | 6 | 0 | 1 |
 | [Social & Messaging](./social_messaging.md) | 16 | 0 | 15 | 0 | 1 |
-| [Lifestyle](./lifestyle.md) | 7 | 0 | 7 | 0 | 0 |
-| **Total** | **157** | **16** | **136** | **0** | **5** |
+| [Lifestyle](./lifestyle.md) | 8 | 0 | 8 | 0 | 0 |
+| **Total** | **162** | **16** | **141** | **0** | **5** |
 
 ## All providers
 
@@ -94,6 +94,7 @@ secrets vault and never enter a prompt, a log or this page.
 | [NewsCatcher](./lifestyle.md#newscatcher-newscatcher) | `newscatcher` | Lifestyle | API key | 5 | partial | [docs](https://docs.newscatcherapi.com/) |
 | [Philips Hue](./lifestyle.md#philips-hue-philips_hue) | `philips_hue` | Lifestyle | API key | 5 | partial | [docs](https://developers.meethue.com/develop/hue-api-v2/) |
 | [Readwise](./lifestyle.md#readwise-readwise) | `readwise` | Lifestyle | Token | 5 | partial | [docs](https://readwise.io/api_deets) |
+| [Weather](./lifestyle.md#weather-weather) | `weather` | Lifestyle | Unknown | 5 | partial | [docs](https://openweathermap.org/current) |
 | [Azure Claude](./llm.md#azure-claude-azure-claude) | `azure-claude` | LLM Providers | API key | 5 | partial | — |
 | [Azure GPT-5](./llm.md#azure-gpt-5-azure-gpt5) | `azure-gpt5` | LLM Providers | API key | 5 | partial | — |
 | [Bedrock](./llm.md#bedrock-bedrock) | `bedrock` | LLM Providers | API key | 5 | partial | — |
@@ -133,13 +134,14 @@ secrets vault and never enter a prompt, a log or this page.
 | [Grain](./productivity.md#grain-grain) | `grain` | Productivity | Unknown | 5 | partial | [docs](https://developers.grain.com/) |
 | [IMAP](./productivity.md#imap-imap) | `imap` | Productivity | Protocol | 5 | partial | [docs](https://www.rfc-editor.org/rfc/rfc9051) |
 | [Jotform](./productivity.md#jotform-jotform) | `jotform` | Productivity | API key | 5 | partial | [docs](https://api.jotform.com/docs/) |
+| [Microsoft Teams](./productivity.md#microsoft-teams-msteams) | `msteams` | Productivity | Unknown | 5 | partial | [docs](https://learn.microsoft.com/microsoftteams/platform/bots/) |
 | [monday](./productivity.md#monday-monday) | `monday` | Productivity | OAuth 2.0 | 5 | partial | [docs](https://developer.monday.com/api-reference/docs) |
 | [Motion](./productivity.md#motion-motion) | `motion` | Productivity | API key | 6 | partial | — |
 | [n8n](./productivity.md#n8n-n8n) | `n8n` | Productivity | API key | 5 | partial | [docs](https://docs.n8n.io/api/) |
 | [Raindrop](./productivity.md#raindrop-raindrop) | `raindrop` | Productivity | OAuth 2.0 | 5 | built | [docs](https://developer.raindrop.io/) |
 | [SharePoint](./productivity.md#sharepoint-sharepoint) | `sharepoint` | Productivity | OAuth 2.0 | 5 | partial | [docs](https://learn.microsoft.com/graph/api/resources/sharepoint) |
 | [Slack](./productivity.md#slack-slack) | `slack` | Productivity | OAuth 2.0 | 5 | partial | [docs](https://api.slack.com/docs) |
-| [Smartsheet](./productivity.md#smartsheet-smartsheet) | `smartsheet` | Productivity | OAuth 2.0 | 5 | partial | [docs](https://developers.smartsheet.com/api/smartsheet/openapi) |
+| [Smartsheet](./productivity-2.md#smartsheet-smartsheet) | `smartsheet` | Productivity | OAuth 2.0 | 5 | partial | [docs](https://developers.smartsheet.com/api/smartsheet/openapi) |
 | [Todoist](./productivity-2.md#todoist-todoist) | `todoist` | Productivity | OAuth 2.0 | 6 | partial | [docs](https://developer.todoist.com/rest/v2/) |
 | [Trello](./productivity-2.md#trello-trello) | `trello` | Productivity | API key | 5 | built | [docs](https://developer.atlassian.com/cloud/trello/rest/) |
 | [Typeform](./productivity-2.md#typeform-typeform) | `typeform` | Productivity | OAuth 2.0 | 5 | partial | [docs](https://developer.typeform.com/) |
@@ -149,12 +151,15 @@ secrets vault and never enter a prompt, a log or this page.
 | [FedEx](./small_business.md#fedex-fedex) | `fedex` | Small Business | OAuth 2.0 | 5 | unsupported | [docs](https://developer.fedex.com/api/en-us/catalog.html) |
 | [HighLevel](./small_business.md#highlevel-highlevel) | `highlevel` | Small Business | OAuth 2.0 | 6 | partial | [docs](https://marketplace.gohighlevel.com/docs/) |
 | [Lightspeed X](./small_business.md#lightspeed-x-lightspeed_x) | `lightspeed_x` | Small Business | OAuth 2.0 | 6 | partial | [docs](https://x-series-api.lightspeedhq.com/docs/introduction) |
+| [MessageBird](./small_business.md#messagebird-messagebird) | `messagebird` | Small Business | Unknown | 5 | partial | [docs](https://developers.messagebird.com/api/sms-messaging/) |
 | [Paddle](./small_business.md#paddle-paddle) | `paddle` | Small Business | API key | 5 | partial | [docs](https://developer.paddle.com/api-reference/overview) |
 | [Printful](./small_business.md#printful-printful) | `printful` | Small Business | OAuth 2.0 | 6 | partial | [docs](https://developers.printful.com/docs/) |
 | [QuickBooks](./small_business.md#quickbooks-quickbooks) | `quickbooks` | Small Business | OAuth 2.0 | 6 | partial | [docs](https://developer.intuit.com/app/developer/qbo/docs/get-started) |
 | [Square](./small_business.md#square-square) | `square` | Small Business | OAuth 2.0 | 5 | built | [docs](https://developer.squareup.com/reference/square) |
 | [Squarespace](./small_business.md#squarespace-squarespace) | `squarespace` | Small Business | API key | 6 | partial | [docs](https://developers.squarespace.com/commerce-apis/overview) |
+| [Twilio](./small_business.md#twilio-twilio) | `twilio` | Small Business | Unknown | 5 | partial | [docs](https://www.twilio.com/docs/messaging) |
 | [UPS](./small_business.md#ups-ups) | `ups` | Small Business | OAuth 2.0 | 5 | unsupported | [docs](https://developer.ups.com/api/reference) |
+| [Vonage](./small_business.md#vonage-vonage) | `vonage` | Small Business | Unknown | 5 | partial | [docs](https://developer.vonage.com/en/messaging/sms/overview) |
 | [Webflow](./small_business.md#webflow-webflow) | `webflow` | Small Business | OAuth 2.0 | 6 | partial | [docs](https://developers.webflow.com/data/reference/rest-introduction) |
 | [Whop](./small_business.md#whop-whop) | `whop` | Small Business | API key | 6 | built | [docs](https://dev.whop.com/api-reference) |
 | [WooCommerce](./small_business.md#woocommerce-woocommerce) | `woocommerce` | Small Business | Basic | 6 | partial | [docs](https://woocommerce.github.io/woocommerce-rest-api-docs/) |
@@ -163,7 +168,7 @@ secrets vault and never enter a prompt, a log or this page.
 | [Blogger](./social_messaging.md#blogger-blogger) | `blogger` | Social & Messaging | OAuth 2.0 | 6 | partial | [docs](https://developers.google.com/blogger/docs/3.0/getting_started) |
 | [Bluesky](./social_messaging.md#bluesky-bluesky) | `bluesky` | Social & Messaging | Token | 5 | partial | [docs](https://docs.bsky.app/docs/api/at-protocol-xrpc-api) |
 | [Facebook Pages](./social_messaging.md#facebook-pages-facebook_pages) | `facebook_pages` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://developers.facebook.com/docs/pages-api/) |
-| [Instagram](./social_messaging.md#instagram-instagram) | `instagram` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://developers.facebook.com/docs/instagram-platform) |
+| [Instagram](./social_messaging.md#instagram-instagram) | `instagram` | Social & Messaging | Unknown | 5 | partial | [docs](https://developers.facebook.com/docs/instagram-platform) |
 | [LinkedIn Ads](./social_messaging.md#linkedin-ads-linkedin_ads) | `linkedin_ads` | Social & Messaging | OAuth 2.0 | 6 | partial | [docs](https://learn.microsoft.com/linkedin/marketing/) |
 | [Luma](./social_messaging.md#luma-luma) | `luma` | Social & Messaging | API key | 5 | partial | [docs](https://docs.luma.com/reference/getting-started-with-your-api) |
 | [Mastodon](./social_messaging.md#mastodon-mastodon) | `mastodon` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://docs.joinmastodon.org/api/) |
@@ -171,9 +176,9 @@ secrets vault and never enter a prompt, a log or this page.
 | [Pinterest](./social_messaging.md#pinterest-pinterest) | `pinterest` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://developers.pinterest.com/docs/api/v5/) |
 | [Reddit](./social_messaging.md#reddit-reddit) | `reddit` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://www.reddit.com/dev/api/) |
 | [Signal](./social_messaging.md#signal-signal) | `signal` | Social & Messaging | Unsupported | 5 | unsupported | [docs](https://signal.org/docs/) |
-| [Telegram](./social_messaging.md#telegram-telegram) | `telegram` | Social & Messaging | Token | 5 | partial | [docs](https://core.telegram.org/bots/api) |
+| [Telegram](./social_messaging.md#telegram-telegram) | `telegram` | Social & Messaging | Unknown | 5 | partial | [docs](https://core.telegram.org/bots/api) |
 | [Twitch](./social_messaging.md#twitch-twitch) | `twitch` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://dev.twitch.tv/docs/api/) |
-| [WhatsApp Business](./social_messaging.md#whatsapp-business-whatsapp) | `whatsapp` | Social & Messaging | Token | 5 | partial | [docs](https://developers.facebook.com/docs/whatsapp/cloud-api) |
+| [WhatsApp Business](./social_messaging.md#whatsapp-business-whatsapp) | `whatsapp` | Social & Messaging | Unknown | 5 | partial | [docs](https://developers.facebook.com/docs/whatsapp/cloud-api) |
 | [YouTube Analytics](./social_messaging.md#youtube-analytics-youtube_analytics) | `youtube_analytics` | Social & Messaging | OAuth 2.0 | 5 | partial | [docs](https://developers.google.com/youtube/analytics) |
 | [Ahrefs](./startups.md#ahrefs-ahrefs) | `ahrefs` | Startups | Token | 5 | partial | [docs](https://docs.ahrefs.com/docs/api/reference/introduction) |
 | [Apollo](./startups.md#apollo-apollo) | `apollo` | Startups | API key | 6 | partial | [docs](https://docs.apollo.io/reference/api-overview) |

@@ -204,3 +204,17 @@ integrations-source-remove-confirm = MCP 서버 { $name }을(를) 삭제하시�
 integrations-source-remove-title = MCP 서버 삭제
 integrations-source-removed = MCP 서버 { $name } 삭제됨
 integrations-source-remove-failed = MCP 서버 삭제 실패
+
+# #3235 — provider credential fields (label, required/secret) rendered by the Integrations form.
+integrations-field-secret = 비밀
+integrations-field-configuration = 설정
+integrations-field-required = 필수
+integrations-field-optional = 선택
+integrations-field-secret-placeholder = 비밀 보관소에 저장됩니다
+integrations-field-value-placeholder = 연결과 함께 저장되는 값
+integrations-field-aria-secret = 비밀
+integrations-field-aria-configuration = 설정
+integrations-field-required-error = { $label } 항목은 필수입니다.
+integrations-connect-manual-title = 또는 자격 증명 입력
+integrations-connect-manual-desc = 관리형 OAuth 앱이 없는 워크스페이스에서도 동일한 자격 증명을 직접 입력할 수 있습니다. 비밀은 연결 보관소에 저장됩니다.
+integrations-visibility-label = 공개 범위

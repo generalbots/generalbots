@@ -337,6 +337,62 @@ fn llm_action_manifest_omits_secret_auth_metadata() {
     }
 }
 
+/// #3235 — the 29 provider keys `config.csv` used to hold must exist as
+/// catalog fields, otherwise the Integrations form renders nothing for them and
+/// the runtime resolver has nowhere to read. Guards the seed against drift the
+/// moment a key is added to the resolver table.
+#[cfg(feature = "integrations")]
+#[test]
+fn every_migrated_config_key_maps_to_a_catalog_field() {
+    use botintegrations::runtime_credentials::LEGACY_PROVIDER_KEYS;
+
+    for row in LEGACY_PROVIDER_KEYS {
+        let Some(provider) = provider_by_id(row.provider) else {
+            panic!(
+                "{} names provider '{}', which the catalog does not seed",
+                row.key, row.provider
+            );
+        };
+        // The first accepted name is the field the form writes; the remaining
+        // entries are aliases for values already stored (`token` from an OAuth
+        // exchange) and need not be declared.
+        let field_key = row.field();
+        let Some(field) = provider
+            .auth
+            .fields
+            .iter()
+            .find(|field| field.key == field_key)
+        else {
+            panic!(
+                "{} resolves to {}.{}, which the seed does not declare",
+                row.key, row.provider, field_key
+            );
+        };
+        assert!(
+            !field.label.trim().is_empty(),
+            "{} must publish a label for {}",
+            field.key,
+            row.provider
+        );
+        // The UI marks what the operator must fill and what is a secret; a
+        // credential-shaped field must never render as plain text.
+        if field.secret {
+            assert_eq!(
+                field.input_type,
+                InputType::Password,
+                "{}.{} is secret and must render as a password input",
+                row.provider,
+                field.key
+            );
+        }
+        assert!(
+            !provider.auth.fields.is_empty(),
+            "{} must publish credential fields",
+            row.provider
+        );
+    }
+}
+
 #[test]
 fn every_catalog_provider_declares_the_compiled_seed_source() {
     // #2346 — provenance must be on the wire, not inferred by the UI from a

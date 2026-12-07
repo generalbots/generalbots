@@ -18,6 +18,7 @@ pub mod request;
 pub mod llm_providers;
 pub mod routes;
 pub mod rows;
+pub mod runtime_credentials;
 pub mod scope;
 pub mod secrets;
 pub mod state;

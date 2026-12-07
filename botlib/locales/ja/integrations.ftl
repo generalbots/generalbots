@@ -204,3 +204,17 @@ integrations-source-remove-confirm = MCP サーバー { $name } を削除しま�
 integrations-source-remove-title = MCP サーバーを削除
 integrations-source-removed = MCP サーバー { $name } を削除しました
 integrations-source-remove-failed = MCP サーバーの削除に失敗しました
+
+# #3235 — provider credential fields (label, required/secret) rendered by the Integrations form.
+integrations-field-secret = シークレット
+integrations-field-configuration = 設定
+integrations-field-required = 必須
+integrations-field-optional = 任意
+integrations-field-secret-placeholder = シークレット保管庫に保存されます
+integrations-field-value-placeholder = 接続と一緒に保存される値
+integrations-field-aria-secret = シークレット
+integrations-field-aria-configuration = 設定
+integrations-field-required-error = { $label } は必須です。
+integrations-connect-manual-title = または認証情報を入力
+integrations-connect-manual-desc = 管理された OAuth アプリがないワークスペースでも同じ認証情報を手入力できます。シークレットは接続の保管庫に保存されます。
+integrations-visibility-label = 公開範囲

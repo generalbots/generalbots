@@ -38,31 +38,45 @@ pub fn ensure_supported(platform: &str) -> Result<(), String> {
     ))
 }
 
-/// Credentials read from the bot config (`config_value`). Instagram needs the
-/// business account id, Facebook the page id; both need the Graph token.
+/// Credentials for one publish: the Graph token plus the account the post
+/// belongs to.
 struct Credentials {
     token: String,
     account_id: String,
 }
 
-fn credentials(state: &dyn BasicRuntime, platform: &str) -> Result<Credentials, String> {
+/// Reads one provider value.
+///
+/// Instagram is an Integrations connection (#3235): its access token, account
+/// id and page id come from the connection record, never from the bot
+/// configuration or the environment. Facebook Pages keeps the bot configuration
+/// path until its own migration.
+fn credentials(
+    state: &dyn BasicRuntime,
+    platform: &str,
+    bot_id: &Uuid,
+) -> Result<Credentials, String> {
+    let read = |key: &str| -> Option<String> {
+        if botintegrations::runtime_credentials::is_provider_credential(key) {
+            return botintegrations::runtime_credentials::read_legacy_key(
+                state.db_pool(),
+                bot_id,
+                key,
+            );
+        }
+        state.config_value(key).filter(|value| !value.trim().is_empty())
+    };
     let (token_key, account_key) = match platform {
         "instagram" => ("instagram-access-token", "instagram-account-id"),
         "facebook" => ("facebook-page-access-token", "facebook-page-id"),
         other => return Err(format!("POST TO: no credentials for '{other}'")),
     };
-    let token = state
-        .config_value(token_key)
-        .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| {
-            format!("POST TO {platform}: {token_key} is not configured for this bot")
-        })?;
-    let account_id = state
-        .config_value(account_key)
-        .filter(|value| !value.trim().is_empty())
-        .ok_or_else(|| {
-            format!("POST TO {platform}: {account_key} is not configured for this bot")
-        })?;
+    let token = read(token_key).ok_or_else(|| {
+        format!("POST TO {platform}: {token_key} is not configured for this bot")
+    })?;
+    let account_id = read(account_key).ok_or_else(|| {
+        format!("POST TO {platform}: {account_key} is not configured for this bot")
+    })?;
     Ok(Credentials { token, account_id })
 }
 
@@ -157,12 +171,13 @@ async fn post_facebook(
 /// [`ensure_supported`].
 async fn publish_with_provider(
     state: &dyn BasicRuntime,
+    bot_id: &Uuid,
     platform: &str,
     media: &str,
     caption: &str,
 ) -> Result<PublishedPost, String> {
     ensure_supported(platform)?;
-    let creds = credentials(state, platform)?;
+    let creds = credentials(state, platform, bot_id)?;
     let http = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(45))
         .build()
@@ -252,7 +267,7 @@ pub async fn publish_now(
 ) -> Result<Uuid, String> {
     ensure_supported(platform)?;
     let id = insert_pending(state, user, platform, media, caption, None)?;
-    match publish_with_provider(state, platform, media, caption).await {
+    match publish_with_provider(state, &user.bot_id, platform, media, caption).await {
         Ok(published) => {
             mark_published(state, id, &published)?;
             Ok(id)
@@ -322,7 +337,7 @@ pub async fn publish_due(state: &dyn BasicRuntime) -> usize {
         // re-inserting (the row already exists and is claimed). `bot_id` is
         // kept in the row for the audit trail.
         let _bot = row.bot_id;
-        match publish_with_provider(state, &row.platform, &row.media_url, &row.content).await {
+        match publish_with_provider(state, &row.bot_id, &row.platform, &row.media_url, &row.content).await {
             Ok(result) => {
                 if mark_published(state, row.id, &result).is_ok() {
                     published += 1;

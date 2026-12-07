@@ -1,7 +1,7 @@
 use super::super::actions::{
     BOOKMARK_ACTIONS, FILE_ACTIONS, HEALTH_ACTIONS, MEDIA_ACTIONS, NEWS_ACTIONS, SMART_HOME_ACTIONS,
 };
-use super::super::auth::{API_KEY, GOOGLE_OAUTH2, OAUTH2, TOKEN, UNSUPPORTED};
+use super::super::auth::{API_KEY, GOOGLE_OAUTH2, OAUTH2, TOKEN, UNSUPPORTED, WEATHER};
 use super::super::types::{Category, Priority, ProviderSeed, Strategy};
 use super::{provider, ProviderSpec};
 
@@ -102,6 +102,22 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             official_docs: Some("https://www.last.fm/api"),
             auth: &API_KEY,
             actions: MEDIA_ACTIONS,
+        },
+    ),
+    // #3235 — the `weather-api-key` `config.csv` used to hold: the WEATHER
+    // keyword resolves it from this connection's Vault entry.
+    provider(
+        "weather",
+        "Weather",
+        ProviderSpec {
+            category: Category::Lifestyle,
+            strategy: Strategy::Integrate,
+            planned: false,
+            priority: Priority::Must,
+            module: Some("botbasic_comms"),
+            official_docs: Some("https://openweathermap.org/current"),
+            auth: &WEATHER,
+            actions: NEWS_ACTIONS,
         },
     ),
 ];

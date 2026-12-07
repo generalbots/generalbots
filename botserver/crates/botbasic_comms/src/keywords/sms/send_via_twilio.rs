@@ -1,5 +1,23 @@
 use super::*;
 
+/// One provider value for this bot, resolved from its Integrations connection
+/// (#3235): secrets come from the connection's Vault entry, the ids and sender
+/// numbers from the connection row. `bot_configuration`, the environment and
+/// the retired `config.csv` are never read for these keys.
+fn provider_value(
+    state: &dyn BasicRuntime,
+    bot_id: &Uuid,
+    key: &str,
+    provider: &str,
+) -> Result<String, String> {
+    botintegrations::runtime_credentials::read_legacy_key(state.db_pool(), bot_id, key)
+        .ok_or_else(|| {
+            format!(
+                "{provider} is not configured for this bot. Connect it in Integrations > {provider}."
+            )
+        })
+}
+
 /// #2640 — string-level validation that runs before any request (and therefore
 /// before the provider Bearer key is attached). Kept separate so the adversarial
 /// cases are testable without a running bot or contacting a network.
@@ -21,19 +39,9 @@ pub(super) async fn send_via_twilio(
     message: &str,
     priority: &SmsPriority,
 ) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
-    let config_manager = ConfigManager::new(state.db_pool().clone());
-
-    let account_sid = config_manager
-        .get_config(bot_id, "twilio-account-sid", None)
-        .map_err(|_| "Twilio account SID not configured. Set twilio-account-sid in config.")?;
-
-    let auth_token = config_manager
-        .get_config(bot_id, "twilio-auth-token", None)
-        .map_err(|_| "Twilio auth token not configured. Set twilio-auth-token in config.")?;
-
-    let from_number = config_manager
-        .get_config(bot_id, "twilio-from-number", None)
-        .map_err(|_| "Twilio from number not configured. Set twilio-from-number in config.")?;
+    let account_sid = provider_value(state, bot_id, "twilio-account-sid", "Twilio")?;
+    let auth_token = provider_value(state, bot_id, "twilio-auth-token", "Twilio")?;
+    let from_number = provider_value(state, bot_id, "twilio-from-number", "Twilio")?;
 
     let client = reqwest::Client::new();
     let url = format!(
@@ -76,18 +84,9 @@ pub(super) async fn send_via_aws_sns(
     message: &str,
     priority: &SmsPriority,
 ) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
-    let config_manager = ConfigManager::new(state.db_pool().clone());
-
-    let access_key = config_manager
-        .get_config(bot_id, "aws-access-key", None)
-        .map_err(|_| "AWS access key not configured. Set aws-access-key in config.")?;
-
-    let secret_key = config_manager
-        .get_config(bot_id, "aws-secret-key", None)
-        .map_err(|_| "AWS secret key not configured. Set aws-secret-key in config.")?;
-
-    let region = config_manager
-        .get_config(bot_id, "aws-region", Some("us-east-1"))
+    let access_key = provider_value(state, bot_id, "aws-access-key", "AWS")?;
+    let secret_key = provider_value(state, bot_id, "aws-secret-key", "AWS")?;
+    let region = provider_value(state, bot_id, "aws-region", "AWS")
         .unwrap_or_else(|_| "us-east-1".to_string());
 
     let client = reqwest::Client::new();
@@ -140,19 +139,9 @@ pub(super) async fn send_via_vonage(
     message: &str,
     priority: &SmsPriority,
 ) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
-    let config_manager = ConfigManager::new(state.db_pool().clone());
-
-    let api_key = config_manager
-        .get_config(bot_id, "vonage-api-key", None)
-        .map_err(|_| "Vonage API key not configured. Set vonage-api-key in config.")?;
-
-    let api_secret = config_manager
-        .get_config(bot_id, "vonage-api-secret", None)
-        .map_err(|_| "Vonage API secret not configured. Set vonage-api-secret in config.")?;
-
-    let from_number = config_manager
-        .get_config(bot_id, "vonage-from-number", None)
-        .map_err(|_| "Vonage from number not configured. Set vonage-from-number in config.")?;
+    let api_key = provider_value(state, bot_id, "vonage-api-key", "Vonage")?;
+    let api_secret = provider_value(state, bot_id, "vonage-api-secret", "Vonage")?;
+    let from_number = provider_value(state, bot_id, "vonage-from-number", "Vonage")?;
 
     let client = reqwest::Client::new();
 
@@ -205,17 +194,8 @@ pub(super) async fn send_via_messagebird(
     message: &str,
     priority: &SmsPriority,
 ) -> Result<Option<String>, Box<dyn std::error::Error + Send + Sync>> {
-    let config_manager = ConfigManager::new(state.db_pool().clone());
-
-    let api_key = config_manager
-        .get_config(bot_id, "messagebird-api-key", None)
-        .map_err(|_| "MessageBird API key not configured. Set messagebird-api-key in config.")?;
-
-    let originator = config_manager
-        .get_config(bot_id, "messagebird-originator", None)
-        .map_err(|_| {
-            "MessageBird originator not configured. Set messagebird-originator in config."
-        })?;
+    let api_key = provider_value(state, bot_id, "messagebird-api-key", "MessageBird")?;
+    let originator = provider_value(state, bot_id, "messagebird-originator", "MessageBird")?;
 
     let client = reqwest::Client::new();
 

@@ -74,9 +74,12 @@ impl DeliveryPath {
         !matches!(self, Self::None)
     }
 
-    /// Whether the answer path is wired end to end today: the socket and the
-    /// channel crates run the bot pipeline on an inbound turn. The generic
-    /// transport has an adapter but no inbound-to-answer wiring yet.
+    /// Whether *this path alone* runs the bot pipeline on an inbound turn.
+    ///
+    /// A gateway-http row is not answered by the transport itself, so a caller
+    /// asking "does this channel answer the bot today?" must read
+    /// [`PlatformProfile::answers_turns`], which adds the row's own inbound
+    /// route. This predicate stays the narrower statement.
     pub const fn is_end_to_end(self) -> bool {
         matches!(self, Self::Socket | Self::ChannelCrate(_))
     }
@@ -109,6 +112,15 @@ pub struct PlatformProfile {
     pub limits: DeliveryLimits,
     /// Credential fields the adapter reads from Vault, never logged.
     pub credential_fields: &'static [&'static str],
+    /// Whether this build's gateway runs the bot pipeline on an inbound turn
+    /// and sends the answer through the row's delivery path (#3094).
+    ///
+    /// Only meaningful for a [`DeliveryPath::GatewayHttp`] row: the socket and
+    /// the channel crates answer inbound turns in their own component, which
+    /// is why they report `true` without this flag. A generic row that has a
+    /// send contract but no inbound route stays `false`, so the published
+    /// matrix never counts a channel the build can receive on.
+    pub answers_inbound: bool,
 }
 
 impl PlatformProfile {
@@ -146,6 +158,21 @@ impl PlatformProfile {
             AdapterKind::Feature(name) => DeliveryPath::ChannelCrate(name),
             AdapterKind::Generic => DeliveryPath::GatewayHttp,
             AdapterKind::None => DeliveryPath::None,
+        }
+    }
+
+    /// Whether an inbound turn on this platform reaches the bot and leaves as
+    /// a sent answer in this build (#3094).
+    ///
+    /// The socket and the channel crates run the pipeline inside their own
+    /// component; a gateway-http row only answers when its inbound route is
+    /// wired, which is what [`Self::answers_inbound`] states. A generic row
+    /// with a send contract alone is deliverable but not end to end.
+    pub const fn answers_turns(&self) -> bool {
+        match self.delivery_path() {
+            DeliveryPath::Socket | DeliveryPath::ChannelCrate(_) => true,
+            DeliveryPath::GatewayHttp => self.answers_inbound,
+            DeliveryPath::None => false,
         }
     }
 }

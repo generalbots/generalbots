@@ -16,6 +16,7 @@ use urlencoding::encode;
 use uuid::Uuid;
 
 use super::adapter::{AuthStyle, DeliveryOutcome, GatewayAdapter, SendContract};
+use super::credentials::CredentialSource;
 use super::platform::PlatformProfile;
 use super::turn::OutboundTurn;
 
@@ -23,8 +24,23 @@ pub struct HttpJsonAdapter {
     profile: &'static PlatformProfile,
     bot_id: Uuid,
     contract: SendContract,
-    credentials: super::credentials::ChannelCredentialReader,
+    credentials: std::sync::Arc<dyn CredentialSource>,
     client: reqwest::Client,
+}
+
+/// One built request: everything the transport would put on the wire.
+///
+/// Kept separate from the send so a test can assert the exact method, URL,
+/// headers and body a provider receives without trusting the network, and so
+/// the adapter has a single place that resolves a credential into a request.
+/// It is not `Debug`: the URL of a query-auth platform and the auth header
+/// carry the token, and a request must never be printed.
+struct HttpRequest {
+    method: reqwest::Method,
+    url: String,
+    headers: Vec<(&'static str, String)>,
+    body: Value,
+    form_encoded: bool,
 }
 
 impl HttpJsonAdapter {
@@ -39,12 +55,27 @@ impl HttpJsonAdapter {
         contract: SendContract,
         pool: botcore::shared::utils::DbPool,
     ) -> Self {
+        let reader = super::credentials::ChannelCredentialReader::new(pool);
+        Self::with_source(platform, bot_id, contract, std::sync::Arc::new(reader))
+    }
+
+    /// An adapter over an injected credential source.
+    ///
+    /// Production always passes the Vault reader above; a test passes a fixed
+    /// map so the request a provider would receive is provable offline
+    /// (#3094).
+    fn with_source(
+        platform: &str,
+        bot_id: Uuid,
+        contract: SendContract,
+        source: std::sync::Arc<dyn CredentialSource>,
+    ) -> Self {
         let profile = super::roster::platform(platform).unwrap_or(&super::roster::UNKNOWN_PLATFORM);
         Self {
             profile,
             bot_id,
             contract,
-            credentials: super::credentials::ChannelCredentialReader::new(pool),
+            credentials: source,
             client: reqwest::Client::new(),
         }
     }
@@ -85,48 +116,76 @@ impl HttpJsonAdapter {
         build_url(self.contract, &server, chat_id, token, &txn)
     }
 
-    /// The JSON body for one turn.
-    fn body(&self, turn: &OutboundTurn) -> Value {
-        build_body(self.contract, turn, &self.literals())
-    }
+    /// The request this adapter sends for one turn: every credential resolved,
+    /// every placeholder substituted, nothing on the wire yet.
+    ///
+    /// A bot without the token the contract names fails here with the field
+    /// name, so a missing channel credential never turns into a request to a
+    /// provider that would reject it.
+    fn request(&self, turn: &OutboundTurn) -> Result<HttpRequest, String> {
+        let token = match self.token() {
+            Some(token) => token,
+            None => {
+                let field = self.profile.credential_key(&self.contract.token_field);
+                return Err(format!(
+                    "gateway: {} has no {field} credential in Vault",
+                    self.platform()
+                ));
+            }
+        };
 
-    /// Sends one request and reads the created message id back.
-    async fn post(&self, url: &str, body: &Value) -> Result<DeliveryOutcome, String> {
-        let token = self.token();
-        let literals = self.literals();
-        let mut request = self.client.request(method_of(&self.contract.method), url);
-
-        for (name, template) in self.contract.const_headers {
-            request = request.header(*name, resolve_literal(template, &literals));
+        let mut url = self.url(&turn.key.chat_id, &token)?;
+        if self.contract.auth == AuthStyle::Query && !self.contract.auth_query.is_empty() {
+            let separator = if url.contains('?') { '&' } else { '?' };
+            url = format!(
+                "{url}{separator}{}={}",
+                encode(self.contract.auth_query),
+                encode(&token)
+            );
         }
+        let literals = self.literals();
+        let mut headers: Vec<(&'static str, String)> = self
+            .contract
+            .const_headers
+            .iter()
+            .map(|(name, template)| (*name, resolve_literal(template, &literals)))
+            .collect();
 
         match self.contract.auth {
             AuthStyle::Header if !self.contract.auth_header.is_empty() => {
-                let token_text = token.as_deref().unwrap_or_else(|| "");
-                let value = format!("{}{}", self.contract.auth_prefix, token_text);
-                request = request.header(self.contract.auth_header, value);
+                let value = format!("{}{}", self.contract.auth_prefix, token);
+                headers.push((self.contract.auth_header, value));
             }
-            AuthStyle::Query if !self.contract.auth_query.is_empty() => {
-                let token_text = token.as_deref().unwrap_or_else(|| "");
-                request = request.query(&[(self.contract.auth_query, token_text)]);
-            }
-            AuthStyle::Bearer => {
-                if let Some(token) = token.as_deref() {
-                    request = request.bearer_auth(token);
-                }
-            }
-            AuthStyle::Header | AuthStyle::Query => {}
+            AuthStyle::Bearer => headers.push(("Authorization", format!("Bearer {token}"))),
+            _ => {}
         }
 
-        request = if self.contract.content_type == "application/x-www-form-urlencoded" {
-            request
+        Ok(HttpRequest {
+            method: method_of(&self.contract.method),
+            url,
+            headers,
+            body: build_body(self.contract, turn, &literals),
+            form_encoded: self.contract.content_type == "application/x-www-form-urlencoded",
+        })
+    }
+
+    /// Sends one built request and reads the created message id back.
+    async fn post(&self, request: HttpRequest) -> Result<DeliveryOutcome, String> {
+        let mut outbound = self.client.request(request.method, &request.url);
+
+        for (name, value) in &request.headers {
+            outbound = outbound.header(*name, value);
+        }
+
+        outbound = if request.form_encoded {
+            outbound
                 .header(reqwest::header::CONTENT_TYPE, self.contract.content_type)
-                .body(form_body(body))
+                .body(form_body(&request.body))
         } else {
-            request.json(body)
+            outbound.json(&request.body)
         };
 
-        let response = match request.send().await {
+        let response = match outbound.send().await {
             Ok(response) => response,
             Err(error) => {
                 return Err(format!("gateway: {} send failed: {error}", self.platform()));
@@ -169,20 +228,8 @@ impl GatewayAdapter for HttpJsonAdapter {
     }
 
     async fn deliver(&self, turn: &OutboundTurn) -> Result<DeliveryOutcome, String> {
-        let token = match self.token() {
-            Some(token) => token,
-            None => {
-                let field = self.profile.credential_key(&self.contract.token_field);
-                return Err(format!(
-                    "gateway: {} has no {field} credential in Vault",
-                    self.platform()
-                ));
-            }
-        };
-
-        let url = self.url(&turn.key.chat_id, &token)?;
-        let body = self.body(turn);
-        self.post(&url, &body).await
+        let request = self.request(turn)?;
+        self.post(request).await
     }
 }
 

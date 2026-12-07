@@ -1,5 +1,6 @@
 mod actions;
 mod auth;
+mod auth_channels;
 mod auth_steps;
 mod credentials;
 mod providers;

@@ -15,6 +15,13 @@
 //! rest. The published matrix carries that per row, so "documented" and "the
 //! gateway sends it" are never confused.
 //!
+//! A row also states whether an inbound turn reaches the bot at all
+//! ([`platform::PlatformProfile::answers_inbound`]): the socket and the channel
+//! crates answer in their own component, and one gateway-http row
+//! (`mattermost`) is answered here by [`webhook`], which normalises the
+//! platform payload (via [`inbound`]), runs the same pipeline and sends the
+//! reply through the row's own send contract.
+//!
 //! The pieces:
 //!
 //! | module | responsibility |
@@ -27,6 +34,8 @@
 //! | [`degradation`] | the localized note a sender reads |
 //! | [`credentials`] | Vault-only channel credentials |
 //! | [`adapter`], [`contracts`] | the delivery route, the transport contract and the generic JSON transport |
+//! | [`inbound`] | the payload normalisers and the inbound authenticity gate |
+//! | [`webhook`] | the anonymous inbound route that answers a turn |
 //! | [`publish`] | the published capability matrix |
 //! | [`routes`] | the HTTP surface that publishes it |
 //!
@@ -45,6 +54,7 @@ pub mod degradation;
 pub mod delivery;
 pub mod guards;
 pub mod http_json;
+pub mod inbound;
 pub mod limits;
 pub mod matrices;
 pub mod planning;
@@ -54,6 +64,7 @@ pub mod roster;
 pub mod routes;
 pub mod session;
 pub mod turn;
+pub mod webhook;
 
 pub use delivery::DeliveryRequest;
 pub use guards::TurnGuards;

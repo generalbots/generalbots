@@ -204,3 +204,17 @@ integrations-source-remove-confirm = 删除 MCP 服务器 { $name }？其工具�
 integrations-source-remove-title = 删除 MCP 服务器
 integrations-source-removed = 已删除 MCP 服务器 { $name }
 integrations-source-remove-failed = 删除 MCP 服务器失败
+
+# #3235 — provider credential fields (label, required/secret) rendered by the Integrations form.
+integrations-field-secret = 机密
+integrations-field-configuration = 配置
+integrations-field-required = 必填
+integrations-field-optional = 可选
+integrations-field-secret-placeholder = 保存在机密保管库中
+integrations-field-value-placeholder = 随连接一起保存的值
+integrations-field-aria-secret = 机密
+integrations-field-aria-configuration = 配置
+integrations-field-required-error = { $label } 为必填项。
+integrations-connect-manual-title = 或手动输入凭据
+integrations-connect-manual-desc = 没有托管 OAuth 应用的工作区也可以手动保存同一组凭据；机密会写入连接的保管库。
+integrations-visibility-label = 可见范围

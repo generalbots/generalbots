@@ -30,35 +30,10 @@ pub async fn handle_list_api_keys(State(state): State<Arc<AppState>>) -> impl In
         });
     }
 
-    let openai_key = config_manager.get_config(&default_bot_id, "openai-key", None).unwrap_or_else(|e| {
-        log::warn!("Failed to read openai-key config: {e}");
-        String::new()
-    });
-    if !openai_key.is_empty() {
-        keys.push(ApiKeyInfo {
-            id: "openai-key".to_string(),
-            name: "OpenAI API Key".to_string(),
-            provider: "OpenAI".to_string(),
-            key_preview: format!("sk-...{}", openai_key.chars().take(4).collect::<String>()),
-            created_at: "2024-01-01".to_string(),
-            last_used: None,
-        });
-    }
-
-    let anthropic_key = config_manager.get_config(&default_bot_id, "anthropic-key", None).unwrap_or_else(|e| {
-        log::warn!("Failed to read anthropic-key config: {e}");
-        String::new()
-    });
-    if !anthropic_key.is_empty() {
-        keys.push(ApiKeyInfo {
-            id: "anthropic-key".to_string(),
-            name: "Anthropic API Key".to_string(),
-            provider: "Anthropic (Claude)".to_string(),
-            key_preview: format!("sk-ant-...{}", anthropic_key.chars().take(4).collect::<String>()),
-            created_at: "2024-01-01".to_string(),
-            last_used: None,
-        });
-    }
+    // #3235 — `openai-key` and `anthropic-key` are Integrations connections
+    // now (Vault-backed, per bot). This legacy BYOK list only reports the
+    // `llm-key` value Settings > Model owns; listing the provider keys here
+    // would have read a second source that nothing writes any more.
 
     let html = render_api_keys_html(&keys);
     Html(html)
@@ -122,8 +97,6 @@ fn render_api_keys_html(keys: &[ApiKeyInfo]) -> String {
     <label style="display: block; margin-bottom: 8px; font-weight: 500;">Provider</label>
     <select id="keyProvider" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px;">
     <option value="llm-key">OpenAI Compatible</option>
-    <option value="openai-key">OpenAI</option>
-    <option value="anthropic-key">Anthropic (Claude)</option>
     <option value="google-key">Google (Gemini)</option>
     <option value="azure-key">Azure OpenAI</option>
     </select>
@@ -172,6 +145,15 @@ pub async fn handle_add_api_key(
 
     if key.is_empty() {
         return Json(serde_json::json!({ "error": "Key is required" }));
+    }
+
+    // #3235 — provider credentials have exactly one writer, the Integrations
+    // app (`PUT /api/bots/:id/integration-connections`). Writing them here
+    // would store a value no runtime reads.
+    if botintegrations::runtime_credentials::is_provider_credential(provider) {
+        return Json(serde_json::json!({
+            "error": "This provider key is managed in Integrations; open Integrations and connect the provider there.",
+        }));
     }
 
     let config_manager = state.config_manager.clone();

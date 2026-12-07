@@ -3,6 +3,7 @@ use botbasic_types::BasicRuntime;
 use log::{info, trace};
 use rhai::{Dynamic, Engine};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct WeatherData {
@@ -153,10 +154,10 @@ pub fn weather_keyword(state: Arc<dyn BasicRuntime>, user: UserSession, engine: 
 
 async fn get_weather(
     state: &Arc<dyn BasicRuntime>,
-    _user: &UserSession,
+    user: &UserSession,
     location: &str,
 ) -> Result<String, String> {
-    let api_key = get_weather_api_key(state)?;
+    let api_key = get_weather_api_key(state, &user.bot_id)?;
 
     match fetch_openweathermap_current(&api_key, location).await {
         Ok(weather) => {
@@ -173,11 +174,11 @@ async fn get_weather(
 
 async fn get_forecast(
     state: &Arc<dyn BasicRuntime>,
-    _user: &UserSession,
+    user: &UserSession,
     location: &str,
     days: u32,
 ) -> Result<String, String> {
-    let api_key = get_weather_api_key(state)?;
+    let api_key = get_weather_api_key(state, &user.bot_id)?;
 
     match fetch_openweathermap_forecast(&api_key, location, days).await {
         Ok(forecast) => {
@@ -387,14 +388,15 @@ pub fn degrees_to_compass(degrees: f64) -> String {
     directions[index].to_string()
 }
 
-fn get_weather_api_key(state: &Arc<dyn BasicRuntime>) -> Result<String, String> {
-    let key = state
-        .config_value("weather-api-key")
-        .unwrap_or_else(String::new);
-    if key.is_empty() {
-        return Err("Weather API key not configured. Please set 'weather-api-key' in the bot configuration database".to_string());
-    }
-    Ok(key)
+/// The OpenWeatherMap key comes from the bot's Integrations connection
+/// (#3235): `bot_configuration`, the environment and `config.csv` are no
+/// longer read for it.
+fn get_weather_api_key(state: &Arc<dyn BasicRuntime>, bot_id: &Uuid) -> Result<String, String> {
+    botintegrations::runtime_credentials::read_legacy_key(state.db_pool(), bot_id, "weather-api-key")
+        .ok_or_else(|| {
+            "Weather API key is not configured. Connect the Weather provider in Integrations."
+                .to_string()
+        })
 }
 
 use std::fmt::Write;

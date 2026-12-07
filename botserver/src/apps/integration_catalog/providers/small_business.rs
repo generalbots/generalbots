@@ -1,8 +1,8 @@
 use super::super::actions::{
-    ACCOUNTING_ACTIONS, COMMERCE_ACTIONS, CONTENT_ACTIONS, CRM_ACTIONS, PAYMENT_ACTIONS,
-    SHIPPING_ACTIONS,
+    ACCOUNTING_ACTIONS, COMMERCE_ACTIONS, CONTENT_ACTIONS, CRM_ACTIONS, MESSAGING_ACTIONS,
+    PAYMENT_ACTIONS, SHIPPING_ACTIONS,
 };
-use super::super::auth::{API_KEY, BASIC, OAUTH2, TOKEN};
+use super::super::auth::{API_KEY, BASIC, OAUTH2, TOKEN, MESSAGEBIRD, TWILIO, VONAGE};
 use super::super::types::{Category, Priority, ProviderSeed, Strategy};
 use super::{provider, ProviderSpec};
 
@@ -215,6 +215,51 @@ pub(super) const PROVIDERS: &[ProviderSeed] = &[
             official_docs: Some("https://developer.dhl.com/"),
             auth: &API_KEY,
             actions: SHIPPING_ACTIONS,
+        },
+    ),
+    // #3235 — the SMS carriers `config.csv` used to configure. The
+    // `botbasic_comms` SMS keywords read their credentials from this
+    // connection (secret in Vault, sender/account ids in `configuration`).
+    provider(
+        "twilio",
+        "Twilio",
+        ProviderSpec {
+            category: Category::SmallBusiness,
+            strategy: Strategy::Integrate,
+            planned: false,
+            priority: Priority::Must,
+            module: Some("botbasic_comms"),
+            official_docs: Some("https://www.twilio.com/docs/messaging"),
+            auth: &TWILIO,
+            actions: MESSAGING_ACTIONS,
+        },
+    ),
+    provider(
+        "vonage",
+        "Vonage",
+        ProviderSpec {
+            category: Category::SmallBusiness,
+            strategy: Strategy::Integrate,
+            planned: false,
+            priority: Priority::Nice,
+            module: Some("botbasic_comms"),
+            official_docs: Some("https://developer.vonage.com/en/messaging/sms/overview"),
+            auth: &VONAGE,
+            actions: MESSAGING_ACTIONS,
+        },
+    ),
+    provider(
+        "messagebird",
+        "MessageBird",
+        ProviderSpec {
+            category: Category::SmallBusiness,
+            strategy: Strategy::Integrate,
+            planned: false,
+            priority: Priority::Nice,
+            module: Some("botbasic_comms"),
+            official_docs: Some("https://developers.messagebird.com/api/sms-messaging/"),
+            auth: &MESSAGEBIRD,
+            actions: MESSAGING_ACTIONS,
         },
     ),
 ];

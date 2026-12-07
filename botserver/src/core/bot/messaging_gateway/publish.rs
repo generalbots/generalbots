@@ -48,7 +48,7 @@ pub fn row(
         name,
         transport: profile.transport,
         adapter: profile.adapter,
-        end_to_end: delivery.is_end_to_end() && super::adapter_compiled(profile),
+        end_to_end: profile.answers_turns() && super::adapter_compiled(profile),
         delivery: delivery_label,
         connection,
         capabilities,
@@ -143,7 +143,7 @@ pub fn summary() -> Value {
     let deliverable = roster::deliverable_platforms().count();
     let pending = roster::pending_platforms().count();
     let end_to_end = roster::deliverable_platforms()
-        .filter(|profile| profile.delivery_path().is_end_to_end())
+        .filter(|profile| profile.answers_turns())
         .count();
     let generic = roster::deliverable_platforms()
         .filter(|profile| matches!(profile.adapter, AdapterKind::Generic))
@@ -263,11 +263,12 @@ mod tests {
         assert_eq!(documented, roster::PLATFORMS.len() as u64);
         assert_eq!(pending, roster::PENDING_PLATFORMS.len() as u64);
         assert_eq!(total, documented + pending);
-        // The four channel-crate families are compiled by `all-apps` and the
-        // socket carries web; every other published row is the generic
-        // transport, which has no inbound-to-answer wiring yet, so it must not
-        // be counted as end to end.
-        assert_eq!(end_to_end, 5);
+        // The four channel-crate families are compiled by `all-apps`, the
+        // socket carries web, and one gateway-http row (`mattermost`) answers
+        // inbound turns through `inbound::webhook`. Every other published row
+        // is a send contract without an inbound route, so it must not be
+        // counted as end to end.
+        assert_eq!(end_to_end, 6);
         assert!(end_to_end < documented, "the honest count is smaller");
         assert_eq!(
             summary["adapters_built_in"].as_u64().unwrap_or_default()
@@ -308,13 +309,34 @@ mod tests {
             }
             assert_ne!(delivery, "none", "published row without a path");
             assert_ne!(delivery, "unavailable", "published row without a path");
+            let platform = row["platform"].as_str().unwrap_or_default();
+            let answers_inbound = roster::platform(platform).is_some_and(|p| p.answers_inbound);
             let end_to_end = row["end_to_end"].as_bool().unwrap_or(false);
             assert_eq!(
                 end_to_end,
-                delivery == "socket" || delivery.starts_with("channel-crate:"),
+                delivery == "socket"
+                    || delivery.starts_with("channel-crate:")
+                    || (delivery == "gateway-http" && answers_inbound),
                 "{delivery} disagrees with end_to_end"
             );
         }
+    }
+
+    /// #3094 — the row whose inbound route answers a turn publishes
+    /// `end_to_end: true`; every other generic row keeps `false` because it has
+    /// a send contract and no inbound-to-answer wiring.
+    #[test]
+    fn the_answered_gateway_row_is_end_to_end_and_the_others_are_not() {
+        let published = matrix(&|_| ConnectionState::Ready, &locale());
+        let mut answered: Vec<String> = Vec::new();
+        for row in published["platforms"].as_array().expect("rows") {
+            let delivery = row["delivery"].as_str().unwrap_or_default();
+            let end_to_end = row["end_to_end"].as_bool().unwrap_or(false);
+            if delivery == "gateway-http" && end_to_end {
+                answered.push(row["platform"].as_str().unwrap_or_default().to_string());
+            }
+        }
+        assert_eq!(answered, vec!["mattermost".to_string()]);
     }
 
     #[test]

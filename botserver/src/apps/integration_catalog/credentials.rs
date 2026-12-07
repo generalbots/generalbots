@@ -37,6 +37,10 @@ pub(crate) fn credential_page(id: &str) -> Option<&'static str> {
         ),
         "spotify" => Some("https://developer.spotify.com/dashboard"),
         "x" => Some("https://developer.x.com/en/portal/dashboard"),
+        // #3235 — messaging channel and carrier credential pages.
+        "msteams" => Some(
+            "https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade",
+        ),
 
         // Productivity
         "slack" => Some("https://api.slack.com/apps"),
@@ -127,6 +131,10 @@ pub(crate) fn credential_page(id: &str) -> Option<&'static str> {
         "fedex" => Some("https://developer.fedex.com/api/en-us/home.html"),
         "ups" => Some("https://developer.ups.com/apps"),
         "dhl" => Some("https://developer.dhl.com/"),
+        // #3235 — SMS carriers whose credentials the connection owns.
+        "twilio" => Some("https://console.twilio.com/us1/account/keys-credentials/api-keys"),
+        "vonage" => Some("https://dashboard.nexmo.com/settings"),
+        "messagebird" => Some("https://dashboard.messagebird.com/en/developers/access-keys"),
 
         // Finance
         "stripe" => Some("https://dashboard.stripe.com/apikeys"),
@@ -156,6 +164,7 @@ pub(crate) fn credential_page(id: &str) -> Option<&'static str> {
         "philips_hue" => Some("https://developers.meethue.com/develop/"),
         "newscatcher" => Some("https://app.newscatcherapi.com/"),
         "last_fm" => Some("https://www.last.fm/api/accounts"),
+        "weather" => Some("https://home.openweathermap.org/api_keys"),
 
         // LLM providers (keyless Kilo models and user-supplied endpoints have
         // no vendor credential page; the guide explains they need no key).
