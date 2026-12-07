@@ -13,6 +13,12 @@ outside tests is classified:
 * **allowed** — one of the names in :data:`ALLOWED`; the reason it cannot move
   is in the table and in the BotBook page
   ``10-configuration-deployment/environment-variables.md``.
+* **development-only** — one of the names in :data:`DEV_ONLY` (#3244). They are
+  a *violation* wherever a production path reads them, and no baseline row can
+  grandfather them: a developer or test knob is read through
+  ``botlib::dev_env_value!`` / ``truthy!`` / ``present!`` (compiled out of a
+  release build), a test-only value lives in the test as a constant or a
+  parameter, and the rest are gone.
 * **debt** — on the shrink-only baseline ``scripts/env_allowlist_baseline.txt``,
   i.e. one of the reads #3242-#3246 deletes. A row is ``path|NAME|count``: the
   count may fall, never rise, and ``--prune`` drops rows that no longer match.
@@ -22,15 +28,13 @@ outside tests is classified:
 Test code is exempt as the epic requires: files under ``tests/``, names ending
 ``_test.rs`` / ``_tests.rs`` / ``tests.rs`` and everything behind
 ``#[cfg(test)]`` are not scanned; comments are stripped first, so a documented
-example never counts. A read's name is resolved lexically — a string literal, or
-an identifier naming a ``const``/``static`` ``&str`` in the same file (or a
-unique such constant tree-wide). An unresolvable name is recorded as ``<expr>``
-so the call site is still ratcheted.
-
-``env::vars()`` / ``env::vars_os()`` — enumerating the whole environment — are
-not name reads and are not counted: the only two uses pass the inherited
-environment through to a child process (desktop webview isolation) or harvest
-credential-shaped values for redaction.
+example never counts. A file that starts with ``#![cfg(test)]`` is test code
+whole — the attribute is honoured so a harness compiled into a crate (for
+example the OpenBao rehearsal) needs no baseline row. A read's name is resolved
+lexically — a string literal, or an identifier naming a ``const``/``static``
+``&str`` in the same file (or a unique such constant tree-wide); an
+unresolvable name is recorded as ``<expr>`` so the call site is still ratcheted.
+``env::vars()`` / ``env::vars_os()`` are not name reads and are not counted.
 
 Usage::
 
@@ -82,6 +86,26 @@ ALLOWED: dict[str, tuple[str, str]] = {
     "GB_TEST_RIG": ("test", "Off-screen desktop shell switch; read outside `cfg(test)`."),
 }
 
+# Names that must never be read outside test code (#3244, #3241); a production
+# read of one is a violation no baseline row can excuse. A test-only value is a
+# constant or a parameter in the test, a developer knob goes through
+# `botlib::dev_env_*!` (compiled out of a release build), the rest are deleted.
+# Deleted names stay here so a reintroduction fails the build.
+# `GB_DESKTOP_ALLOW_DOWNLOAD` is absent on purpose: it is launcher wiring, still
+# a single baselined read until `conf/system/desktop-launch.json` lands (#3245).
+DEV_ONLY: frozenset[str] = frozenset({
+    # test-only (#3244)
+    "AGENT_INCUS_BIN", "GB_CLAUDE_LIVE_VM", "GB_CODEX_LIVE_VM", "GB_DIRECTORY_URL",
+    "GB_DUPLEX_LIVE_VM",
+    # dev/test/debug (#3244)
+    "AGENT_ALLOW_UNREGISTERED_IDENTITIES", "ALLOW_REMOTE_SPEECH", "CI_CD_ENABLED",
+    "EVAL_LLM_KEY", "EVAL_LLM_MODEL", "EVAL_LLM_URL", "GBO_SKIP_DIRECTORY_WAIT",
+    "GBO_SKIP_LOCAL_DIRECTORY", "GB_ALLOW_LAN", "GB_ALLOW_SAMPLEDATA",
+    "GB_FS_ALLOW_ANY", "GB_OPENBAO_REHEARSAL", "GB_OPENBAO_REHEARSAL_PORT",
+    "GB_SPLASH_PREVIEW", "GB_WIZARD_DEBUG", "SKIP_LLM_SERVER",
+    "VIBE_INCUS_FORCE_UNAVAILABLE", "VIDEO_PREVIEW_DIR",
+})
+
 # First-party Rust only. `bottest` is the harness (skipped wholesale); `botbook`,
 # `3rdparty`, `vendor` and the generated/installed trees are not sources.
 SCAN_ROOTS = ("botserver", "botui", "botapp", "botlib", "botproducts", "botschema",
@@ -100,6 +124,7 @@ CONST_RE = re.compile(
 )
 BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
 CFG_TEST_RE = re.compile(r"#\[cfg\(\s*test\s*\)\]")
+CFG_TEST_FILE_RE = re.compile(r"^\s*#!\[cfg\(\s*test\s*\)\]", re.MULTILINE)
 DYNAMIC = "<expr>"
 
 
@@ -108,6 +133,7 @@ class ScanResult:
     files: int = 0
     reads: int = 0
     allowed_reads: int = 0
+    dev_only: list[tuple[str, int, str]] = field(default_factory=list)
     debt: Counter = field(default_factory=Counter)
     first_line: dict[tuple[str, str], int] = field(default_factory=dict)
 
@@ -156,10 +182,13 @@ def is_test_path(rel: str) -> bool:
 
 
 def _read_source(full: Path) -> str:
+    """Scan-ready text, or "" for test code and unreadable files."""
     try:
         raw = full.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
+    if CFG_TEST_FILE_RE.search(strip_comments(raw[:4000])):
+        return ""  # `#![cfg(test)]` at the top: the whole file is a harness
     return strip_cfg_test(strip_comments(raw))
 
 
@@ -214,6 +243,9 @@ def scan(root: Path) -> ScanResult:
         if name in ALLOWED:
             result.allowed_reads += 1
             continue
+        if name in DEV_ONLY:
+            result.dev_only.append((rel, line, name))
+            continue
         key = (rel, name)
         result.debt[key] += 1
         result.first_line[key] = min(result.first_line.get(key, line), line)
@@ -252,7 +284,11 @@ def write_baseline(path: Path, rows: dict[tuple[str, str], int]) -> None:
 
 
 def report(result: ScanResult, baseline: dict[tuple[str, str], int]):
-    violations: list[str] = []
+    violations: list[str] = [
+        f"{rel}:{line}: {name} — development-only name read in production code; "
+        f"use botlib::dev_env_*! (debug builds) or delete the read (#3244)"
+        for rel, line, name in result.dev_only
+    ]
     stale: list[str] = []
     for key, count in sorted(result.debt.items()):
         allowed = baseline.get(key, 0)
@@ -282,10 +318,13 @@ def run(root: Path, baseline_path: Path, check: bool, prune: bool) -> int:
 
     owners = Counter(owner for owner, _reason in ALLOWED.values())
     summary = ", ".join(f"{owner} {owners[owner]}"
-                        for owner in ("vault", "logging", "installer", "test") if owners[owner])
+                        for owner in ("vault", "logging", "installer", "llm-engine", "test") if owners[owner])
     print(f"env allowlist: {len(ALLOWED)} names allowed ({summary})")
     print(f"scanned {result.files} Rust files (tests and #[cfg(test)] excluded): "
-          f"{result.reads} reads, {result.allowed_reads} allowed")
+          f"{result.reads} reads, {result.allowed_reads} allowed, "
+          f"{len(result.dev_only)} development-only (forbidden)")
+    print(f"development-only names refused everywhere outside tests: {len(DEV_ONLY)} "
+          f"(#3244)")
     print(f"grandfathered debt: {sum(result.debt.values())} reads in "
           f"{len({key[0] for key in result.debt})} files ({baseline_path.name}, #3242-#3246)")
     if violations:
@@ -362,6 +401,17 @@ def self_test() -> int:
                           "pub fn a() { let _ = std::env::var(KNOB); }\n"
                           "pub fn b() { let _ = std::env::var(KNOB); }\n", encoding="utf-8")
         expect("a raised count fails", base, baseline, 1, "count 2 > baseline 1")
+
+        source.write_text('#![cfg(test)]\n'
+                          'pub fn a() { let _ = std::env::var("GB_OPENBAO_REHEARSAL"); }\n',
+                          encoding="utf-8")
+        expect("a #![cfg(test)] file is test code", base, baseline, 0)
+
+        source.write_text('pub fn a() { let _ = std::env::var("EVAL_LLM_URL"); }\n',
+                          encoding="utf-8")
+        baseline.write_text("botserver/src/boot.rs|EVAL_LLM_URL|1\n", encoding="utf-8")
+        expect("a development-only read fails even when baselined", base, baseline, 1,
+               "development-only name")
 
     for detail in failures:
         print(f"self-test FAIL: {detail}\n", file=sys.stderr)

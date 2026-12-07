@@ -3,7 +3,10 @@
 //! throwaway container with python3, a user `duplex` and the fake peer
 //! (`src/duplex/test_peer.py`) at `/usr/local/lib/gb-duplex-peer.py`:
 //!
-//! `GB_DUPLEX_LIVE_VM=<container> AGENT_INCUS_BIN=<incus> cargo test -p botagent --lib duplex_live -- --ignored --nocapture`
+//! Edit [`LIVE_VM`] and [`INCUS_BIN`] below to the container and command of
+//! that throwaway machine, then run
+//! `cargo test -p botagent --lib duplex_live -- --ignored --nocapture`. The
+//! target is a constant, never a process variable (#3244).
 
 use std::time::{Duration, Instant};
 
@@ -18,11 +21,14 @@ use crate::duplex::{
 
 const WAIT: Duration = Duration::from_secs(60);
 
+/// The throwaway container this ignored test drives, and the Incus command
+/// that reaches it (on Windows, the WSL wrapper). A live run is not a product
+/// setting: the developer states the target here, once, in source (#3244).
+const INCUS_BIN: &str = "incus";
+const LIVE_VM: &str = "gb-duplex-live";
+
 fn live_target() -> (String, String) {
-    let bin = std::env::var("AGENT_INCUS_BIN").unwrap_or_else(|_| "incus".to_string());
-    let vm =
-        std::env::var("GB_DUPLEX_LIVE_VM").expect("GB_DUPLEX_LIVE_VM names a throwaway container");
-    (bin, vm)
+    (INCUS_BIN.to_string(), LIVE_VM.to_string())
 }
 
 fn open(bin: &str, vm: &str, mode: &str) -> DuplexSession {

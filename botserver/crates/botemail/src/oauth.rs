@@ -77,7 +77,7 @@ impl MailOAuthProvider {
             Self::Google => Ok("https://oauth2.googleapis.com/token".to_string()),
             Self::Zitadel => {
                 let base = zitadel_api_base().ok_or_else(|| {
-                    "Zitadel directory URL is not configured; set GB_DIRECTORY_URL or secret/gbo/directory".to_string()
+                    "Zitadel directory URL is not configured; set gbo/directory (url) in Vault".to_string()
                 })?;
                 Ok(format!("{base}/oauth/v2/token"))
             }

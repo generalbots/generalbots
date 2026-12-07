@@ -4,7 +4,10 @@
 //! 127.0.0.1:8765 that requests the tools named after `GBSCRIPT ` in the
 //! prompt, one per round trip:
 //!
-//! `GB_CLAUDE_LIVE_VM=<container> AGENT_INCUS_BIN=<incus> cargo test -p botagent --lib claude_bridge_live -- --ignored --nocapture --test-threads 1`
+//! Edit [`LIVE_VM`] and [`INCUS_BIN`] below to that machine and the Incus
+//! command that reaches it, then run
+//! `cargo test -p botagent --lib claude_bridge_live -- --ignored --nocapture --test-threads 1`.
+//! The target is a constant, never a process variable (#3244).
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -19,12 +22,17 @@ use crate::duplex::{DuplexOptions, DuplexSession};
 const FAKE_MODEL: &str = " ANTHROPIC_BASE_URL=http://127.0.0.1:8765 ANTHROPIC_API_KEY=sk-fake-local \
 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 DISABLE_TELEMETRY=1";
 
+/// The throwaway container this ignored test drives, and the Incus command
+/// that reaches it (on Windows, the WSL wrapper). Source, not environment
+/// (#3244).
+const INCUS_BIN: &str = "incus";
+const LIVE_VM: &str = "gb-claude-live";
+
 fn open(script: &str) -> DuplexSession {
-    let bin = std::env::var("AGENT_INCUS_BIN").unwrap_or_else(|_| "incus".to_string());
-    let vm = std::env::var("GB_CLAUDE_LIVE_VM").expect("GB_CLAUDE_LIVE_VM names a throwaway container");
+    let (bin, vm) = (INCUS_BIN, LIVE_VM);
     let tag = uuid::Uuid::new_v4().simple().to_string();
-    let command = SafeCommand::new(&bin)
-        .and_then(|c| c.args(&["exec", &vm, "-T", "--env"]))
+    let command = SafeCommand::new(bin)
+        .and_then(|c| c.args(&["exec", vm, "-T", "--env"]))
         .and_then(|c| c.trusted_arg(&format!("GB_DUPLEX_SESSION={tag}")))
         .and_then(|c| c.args(&["--", "sh", "-c"]))
         .and_then(|c| c.trusted_shell_script_arg(script))

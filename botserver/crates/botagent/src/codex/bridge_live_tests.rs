@@ -4,7 +4,10 @@
 //! for the person. Ignored by default. The container needs the `codex` user
 //! and the pinned CLI:
 //!
-//! `GB_CODEX_LIVE_VM=<container> AGENT_INCUS_BIN=<incus> cargo test -p botagent --lib codex_live -- --ignored --nocapture`
+//! Edit [`LIVE_VM`] and [`INCUS_BIN`] below to that machine and the Incus
+//! command that reaches it, then run
+//! `cargo test -p botagent --lib codex_live -- --ignored --nocapture`. The
+//! target is a constant, never a process variable (#3244).
 
 use std::time::Duration;
 
@@ -20,10 +23,14 @@ use crate::duplex::{DuplexOptions, DuplexSession, RpcClient, RpcInbox, RpcOption
 const WAIT: Duration = Duration::from_secs(120);
 const WORK: &str = "/home/codex/.gb-selfcheck/work";
 
+/// The throwaway container this ignored test drives, and the Incus command
+/// that reaches it (on Windows, the WSL wrapper). Source, not environment
+/// (#3244).
+const INCUS_BIN: &str = "incus";
+const LIVE_VM: &str = "gb-codex-live";
+
 fn target() -> (String, String) {
-    let bin = std::env::var("AGENT_INCUS_BIN").unwrap_or_else(|_| "incus".to_string());
-    let vm = std::env::var("GB_CODEX_LIVE_VM").expect("GB_CODEX_LIVE_VM names a throwaway container");
-    (bin, vm)
+    (INCUS_BIN.to_string(), LIVE_VM.to_string())
 }
 
 fn incus(bin: &str, vm: &str, flags: &[&str], script: &str) -> SafeCommand {
