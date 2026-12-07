@@ -925,6 +925,18 @@ implements (`Ctrl+K` command palette, `Ctrl+,` privacy, `/` focus chat,
 `Shift+?` help overlay, `Esc`, Drive selection keys). Shortcuts are ignored
 while a field has focus.
 
+**Sources** (assistant shell): the chat-first shell adds a `Sources` section to
+its Settings rail with the same two lists the suite Integrations page shows —
+the MCP servers with a status badge and an Enable/Disable action, and the Agent
+Skills with a SKILL.md import field and per-skill Enable/Disable/Remove. It
+reads `GET /api/sources/mcp`, `POST /api/sources/mcp/{name}/enable|disable`,
+`GET /api/sources/skills`, `POST /api/sources/skills`,
+`POST /api/sources/skills/{id}/enable|disable` and
+`DELETE /api/sources/skills/{id}` — the same endpoints as the suite page, with
+no second store. Loading, empty and failure states are rendered in the panel,
+and every result is announced in a polite status region. The generated
+`ui://` app previews stay in the Sources app.
+
 **Appearance → Text size:** Small / Default / Large / Extra large. The choice
 lives in `localStorage` under `gb-text-size` and is the same key the assistant
 shell uses, so it carries across both shells; `Ctrl+=`, `Ctrl+-` and `Ctrl+0`
