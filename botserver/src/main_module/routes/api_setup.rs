@@ -14,7 +14,9 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
         // #2756 — public and liveness-only. `?deep=1` is downgraded in the
         // handler; never route this to `readiness_response()`. Dependency
         // probes, build metadata and admission telemetry belong only on the
-        // authenticated `/ready` route below.
+        // authenticated `/ready` route below. #3162 — the one exception is the
+        // bounded, cached Vault probe, so `/health` reports `vault: sealed`
+        // with a 503 instead of a constant 200 during a secrets outage.
         .route("/health", get(crate::health_check_simple))
         .route("/ready", get(crate::main_module::health_ready))
         .route(ApiUrls::HEALTH, get(crate::health_check))
@@ -349,9 +351,6 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
 
     // Public catalog API — no auth required (before auth middleware)
     api_router = api_router.merge(super::catalog::configure_catalog_routes());
-
-    // #3096 — translation workspace: jobs, glossaries, reviewable drafts.
-    api_router = api_router.merge(crate::main_module::translation::router());
 
     api_router
 }

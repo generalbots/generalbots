@@ -470,13 +470,15 @@ jobs:
             --baseline issues/adequacy/baseline.json "${args[@]}"
 
       # #3247 — the environment is not a settings store (epic #3241). Only the
-      # twelve names in scripts/env_allowlist.py may be read: Vault's own
+      # fourteen names in scripts/env_allowlist.py may be read: Vault's own
       # connection, the log filter, the installer's stack/services/desktop
-      # switches and the test rig. Everything else is Vault, Settings, the
-      # generated stack config or a code constant. Reads #3242-#3246 are still
-      # deleting live on the shrink-only baseline; a new read — or one more read
-      # of a baselined name in a file — fails here with file:line. Pure Python,
-      # no cargo: the self-test plants a read in a temporary tree and asserts 1.
+      # switches, the local engine's two slots and the test rig. Everything else
+      # is Vault, Settings, the generated stack config or a code constant. Reads
+      # #3242-#3246 are still deleting live on the shrink-only baseline; a new
+      # read — or one more read of a baselined name in a file — fails here with
+      # file:line, and a development/test-only name (#3244) fails wherever a
+      # production path reads it, baseline or not. Pure Python, no cargo: the
+      # self-test plants a read in a temporary tree and asserts 1.
       - name: Environment allowlist guard (#3247)
         run: |
           set -euo pipefail
@@ -954,6 +956,23 @@ jobs:
           set -euo pipefail
           python3 scripts/botbook_guards.py --check
           python3 scripts/botbook_guards.py --self-test
+      - name: Retired config.csv guard (#3240)
+        # config.csv is imported once per bot and then ignored (epic #3233). A
+        # new reader, the retired sync_bot_config entry point, a documented key
+        # with no owner or an owner row no page advertises fails here. Pure
+        # Python: the owner table is read as data, so no cargo is needed.
+        run: |
+          set -euo pipefail
+          python3 scripts/check_config_csv_retired.py --self-test
+          python3 scripts/check_config_csv_retired.py
+      - name: Router merges (#3096 follow-up)
+        # A router merged twice panics at boot with "Overlapping method route"
+        # (axum routing/path_router.rs) - it compiled, deployed and exited with
+        # status 101 before listening, which took production down on 2026-12-07.
+        run: |
+          set -euo pipefail
+          python3 scripts/check_router_merges.py --self-test
+          python3 scripts/check_router_merges.py
       - name: BotBook redirect map (#3007)
         # botbook/redirects.json is the source of truth for retired pages;
         # redirects.caddy is generated from it. A stale map means a deleted page
