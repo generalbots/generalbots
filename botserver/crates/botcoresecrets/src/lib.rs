@@ -11,6 +11,7 @@ pub mod sync;
 pub mod tenant;
 pub mod token_source;
 pub mod vault_addr;
+pub mod vault_status;
 
 pub use env_defaults::init_secrets_manager;
 pub use manager::SecretsManager;
@@ -23,6 +24,7 @@ pub use sync::{csrf_secret_sync, persist_csrf_secret_in_background, put_csrf_sec
 pub use tenant::{alm_config, app_runtime, internal_api_token, TenantSecrets};
 pub use token_source::{vault_env_configured, vault_token};
 pub use vault_addr::{local_vault_addr, pick_vault_addr, vault_addr_from_env};
+pub use vault_status::{probe as probe_vault, VaultHealth, VaultState};
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};

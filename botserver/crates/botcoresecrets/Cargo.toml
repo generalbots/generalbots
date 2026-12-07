@@ -12,6 +12,7 @@ botlog = { workspace = true }
 anyhow = { workspace = true }
 diesel = { workspace = true, features = ["postgres", "uuid", "chrono", "serde_json", "r2d2", "numeric", "32-column-tables"] }
 log = { workspace = true }
+reqwest = { workspace = true }
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["full"] }
