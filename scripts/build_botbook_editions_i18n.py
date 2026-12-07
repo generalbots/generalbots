@@ -130,7 +130,7 @@ def build_locale(data: dict, edition: Path, locale: str) -> int:
     if not (dest / "index.html").exists():
         print(f"build_botbook_editions_i18n: {data['book']}/{locale}: missing index", file=sys.stderr)
         return 1
-    if not list(dest.glob("searchindex-*.js")):
+    if not list(dest.glob("searchindex*.js")):
         print(f"build_botbook_editions_i18n: {data['book']}/{locale}: missing search index", file=sys.stderr)
         return 1
     pages = len(list(dest.rglob("*.html")))
