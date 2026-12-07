@@ -138,7 +138,7 @@ pub struct LaunchRecord {
     pub projected_vram_mib: Option<u64>,
     /// Engine log byte offset at the moment the engine was spawned.
     #[serde(skip)]
-    log_mark: u64,
+    pub(crate) log_mark: u64,
 }
 
 static LAST_LAUNCH: Mutex<Option<LaunchRecord>> = Mutex::new(None);

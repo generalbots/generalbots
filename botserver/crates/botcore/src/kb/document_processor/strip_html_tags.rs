@@ -14,11 +14,12 @@ impl DocumentProcessor {
         let s2 = crate::re_cache::cached_re!(r"<[^>]*>")
             .map(|re| re.replace_all(&s1, "").to_string())
             .unwrap_or(s1);
-        let s3 = s2.replace("&nbsp;", " ")
-                   .replace("&amp;", "&")
-                   .replace("&lt;", "<")
-                   .replace("&gt;", ">")
-                   .replace("&quot;", "\"");
+        let s3 = s2
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"");
         crate::re_cache::cached_re!(r"\s+")
             .map(|re| re.replace_all(&s3, " ").to_string())
             .unwrap_or(s3)
@@ -33,13 +34,15 @@ impl DocumentProcessor {
             use calamine::{open_workbook, Reader, Xlsx};
             use std::fmt::Write;
 
-            let mut workbook: Xlsx<_> = open_workbook(&path)
-                .map_err(|e| anyhow::anyhow!("Failed to open XLSX: {e}"))?;
+            let mut workbook: Xlsx<_> =
+                open_workbook(&path).map_err(|e| anyhow::anyhow!("Failed to open XLSX: {e}"))?;
 
             let mut content = String::new();
             for sheet_name in workbook.sheet_names() {
                 if let Ok(range) = workbook.worksheet_range(&sheet_name) {
-                    if let Err(e) = writeln!(&mut content, "=== {} ===", sheet_name) { log::debug!("cannot write sheet header: {e}"); }
+                    if let Err(e) = writeln!(&mut content, "=== {} ===", sheet_name) {
+                        log::debug!("cannot write sheet header: {e}");
+                    }
 
                     for row in range.rows() {
                         let row_text: Vec<String> = row
@@ -48,9 +51,7 @@ impl DocumentProcessor {
                                 calamine::Data::Empty => String::new(),
                                 calamine::Data::String(s)
                                 | calamine::Data::DateTimeIso(s)
-                                | calamine::Data::DurationIso(s) => {
-                                    Self::strip_html_tags(s)
-                                },
+                                | calamine::Data::DurationIso(s) => Self::strip_html_tags(s),
                                 calamine::Data::Float(f) => f.to_string(),
                                 calamine::Data::Int(i) => i.to_string(),
                                 calamine::Data::Bool(b) => b.to_string(),
@@ -74,9 +75,15 @@ impl DocumentProcessor {
         .await??;
 
         if result.trim().is_empty() {
-            warn!("XLSX extraction produced empty text: {}", file_path.display());
+            warn!(
+                "XLSX extraction produced empty text: {}",
+                file_path.display()
+            );
         } else {
-            info!("Extracted XLSX with calamine library: {}", file_path.display());
+            info!(
+                "Extracted XLSX with calamine library: {}",
+                file_path.display()
+            );
         }
 
         Ok(result)
@@ -94,13 +101,15 @@ impl DocumentProcessor {
             use calamine::{open_workbook, Reader, Xls};
             use std::fmt::Write;
 
-            let mut workbook: Xls<_> = open_workbook(&path)
-                .map_err(|e| anyhow::anyhow!("Failed to open XLS: {e}"))?;
+            let mut workbook: Xls<_> =
+                open_workbook(&path).map_err(|e| anyhow::anyhow!("Failed to open XLS: {e}"))?;
 
             let mut content = String::new();
             for sheet_name in workbook.sheet_names() {
                 if let Ok(range) = workbook.worksheet_range(&sheet_name) {
-                    if let Err(e) = writeln!(&mut content, "=== {} ===", sheet_name) { log::debug!("cannot write sheet header: {e}"); }
+                    if let Err(e) = writeln!(&mut content, "=== {} ===", sheet_name) {
+                        log::debug!("cannot write sheet header: {e}");
+                    }
 
                     for row in range.rows() {
                         let row_text: Vec<String> = row
@@ -109,9 +118,7 @@ impl DocumentProcessor {
                                 calamine::Data::Empty => String::new(),
                                 calamine::Data::String(s)
                                 | calamine::Data::DateTimeIso(s)
-                                | calamine::Data::DurationIso(s) => {
-                                    Self::strip_html_tags(s)
-                                },
+                                | calamine::Data::DurationIso(s) => Self::strip_html_tags(s),
                                 calamine::Data::Float(f) => f.to_string(),
                                 calamine::Data::Int(i) => i.to_string(),
                                 calamine::Data::Bool(b) => b.to_string(),
@@ -135,9 +142,15 @@ impl DocumentProcessor {
         .await??;
 
         if result.trim().is_empty() {
-            warn!("XLS extraction produced empty text: {}", file_path.display());
+            warn!(
+                "XLS extraction produced empty text: {}",
+                file_path.display()
+            );
         } else {
-            info!("Extracted XLS with calamine library: {}", file_path.display());
+            info!(
+                "Extracted XLS with calamine library: {}",
+                file_path.display()
+            );
         }
 
         Ok(result)
@@ -177,7 +190,9 @@ impl DocumentProcessor {
             }
 
             if let Some(stream_data) = word_doc_data {
-                let text = super::extract_text_from_word_document::extract_text_from_word_document(&stream_data);
+                let text = super::extract_text_from_word_document::extract_text_from_word_document(
+                    &stream_data,
+                );
                 if !text.trim().is_empty() {
                     return Ok(text);
                 }
@@ -186,7 +201,11 @@ impl DocumentProcessor {
             let mut all_text = String::new();
             for entry in ole_reader.iterate() {
                 let name = entry.name().to_lowercase();
-                if name == "worddocument" || name == "1table" || name == "0table" || name.contains("compobj") {
+                if name == "worddocument"
+                    || name == "1table"
+                    || name == "0table"
+                    || name.contains("compobj")
+                {
                     continue;
                 }
                 if let Ok(mut slice) = ole_reader.get_entry_slice(entry) {
@@ -195,7 +214,9 @@ impl DocumentProcessor {
                         let text = String::from_utf8_lossy(&stream_data);
                         let printable: String = text
                             .chars()
-                            .filter(|c| c.is_alphanumeric() || c.is_whitespace() || *c == '.' || *c == ',')
+                            .filter(|c| {
+                                c.is_alphanumeric() || c.is_whitespace() || *c == '.' || *c == ','
+                            })
                             .collect();
                         if !printable.trim().is_empty() {
                             all_text.push_str(&printable);
@@ -214,7 +235,10 @@ impl DocumentProcessor {
         .await??;
 
         if result.trim().is_empty() {
-            warn!("DOC extraction produced empty text: {}", file_path.display());
+            warn!(
+                "DOC extraction produced empty text: {}",
+                file_path.display()
+            );
         } else {
             info!("Extracted DOC with OLE parser: {}", file_path.display());
         }
@@ -273,7 +297,10 @@ impl DocumentProcessor {
         .await??;
 
         if result.trim().is_empty() {
-            warn!("XML extraction produced empty text: {}", file_path.display());
+            warn!(
+                "XML extraction produced empty text: {}",
+                file_path.display()
+            );
             return self.fallback_text_extraction(file_path).await;
         }
 
@@ -291,7 +318,10 @@ impl DocumentProcessor {
         .await??;
 
         if result.trim().is_empty() {
-            warn!("RTF extraction produced empty text: {}", file_path.display());
+            warn!(
+                "RTF extraction produced empty text: {}",
+                file_path.display()
+            );
             return self.fallback_text_extraction(file_path).await;
         }
 

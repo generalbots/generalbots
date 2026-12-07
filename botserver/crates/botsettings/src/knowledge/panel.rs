@@ -22,20 +22,11 @@ use botcore::kb::settings::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-/// A request field the panel refuses, with the code the UI turns into a hint.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Refused {
-    /// Wire name of the field (`rag_mode`, `history_limit`, …).
-    pub field: &'static str,
-    /// Stable error code (`invalid_rag_mode`, …).
-    pub code: &'static str,
-}
+use crate::settings_scope::stored_flags;
 
-impl Refused {
-    fn new(field: &'static str, code: &'static str) -> Self {
-        Self { field, code }
-    }
-}
+/// A request field the panel refuses, with the code the UI turns into a hint.
+/// The type is shared with the other Settings panels ([`crate::settings_scope`]).
+pub use crate::settings_scope::Refused;
 
 /// Fields **Settings → Knowledge** may send. An absent field keeps the stored
 /// value; a value outside the accepted set is refused, never silently defaulted.
@@ -192,14 +183,6 @@ fn stored_number(stored: &HashMap<String, String>, key: &str) -> u32 {
         .get(key)
         .and_then(|raw| raw.trim().parse::<u32>().ok())
         .unwrap_or(0)
-}
-
-/// Which of `keys` the operator has actually stored, so the panel can mark a
-/// field as inherited rather than set.
-fn stored_flags(stored: &HashMap<String, String>, keys: &[&str]) -> HashMap<String, bool> {
-    keys.iter()
-        .map(|key| ((*key).to_string(), stored.contains_key(*key)))
-        .collect()
 }
 
 #[cfg(test)]

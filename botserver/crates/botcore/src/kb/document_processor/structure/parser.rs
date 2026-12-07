@@ -38,7 +38,8 @@ pub fn parse_structured_text(input: &str) -> Vec<Element> {
             continue;
         }
 
-        if let Some(number) = tagged_value(line, "PAGE").and_then(|value| value.parse::<u32>().ok()) {
+        if let Some(number) = tagged_value(line, "PAGE").and_then(|value| value.parse::<u32>().ok())
+        {
             flush_paragraph(&mut paragraph, &locator, &mut elements);
             flush_table(&mut table, &locator, &mut elements);
             locator.page = Some(number);

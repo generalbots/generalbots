@@ -41,9 +41,18 @@ impl Locator {
 /// them without ever splitting a row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Element {
-    Heading { level: usize, text: String },
-    Paragraph { text: String, locator: Locator },
-    Table { rows: Vec<Vec<String>>, locator: Locator },
+    Heading {
+        level: usize,
+        text: String,
+    },
+    Paragraph {
+        text: String,
+        locator: Locator,
+    },
+    Table {
+        rows: Vec<Vec<String>>,
+        locator: Locator,
+    },
 }
 
 /// Visibility gate of a document, combined with its explicit ACL.

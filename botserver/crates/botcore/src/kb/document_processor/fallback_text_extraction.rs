@@ -25,7 +25,11 @@ impl DocumentProcessor {
         };
 
         let is_section_header = |l: &str| -> bool {
-            l.chars().filter(|c| c.is_ascii_uppercase() || c.is_whitespace()).count() as f64 / l.len().max(1) as f64 > 0.6
+            l.chars()
+                .filter(|c| c.is_ascii_uppercase() || c.is_whitespace())
+                .count() as f64
+                / l.len().max(1) as f64
+                > 0.6
                 && l.len() > 3
                 && l.chars().any(|c| c.is_ascii_uppercase())
                 && !l.contains(':')
@@ -48,8 +52,12 @@ impl DocumentProcessor {
                 if !name.is_empty() && !num.is_empty() {
                     out.push(format!("{}: {}", name, num));
                 } else {
-                    if !name.is_empty() { out.push(name.to_string()); }
-                    if !num.is_empty() { out.push(num.to_string()); }
+                    if !name.is_empty() {
+                        out.push(name.to_string());
+                    }
+                    if !num.is_empty() {
+                        out.push(num.to_string());
+                    }
                 }
             }
         };
@@ -100,7 +108,7 @@ impl DocumentProcessor {
             .collect::<String>()
             .split_whitespace()
             .collect::<Vec<_>>()
-        .join(" ")
+            .join(" ")
     }
 
     pub(super) fn create_chunks(&self, text: &str, file_path: &Path) -> Vec<TextChunk> {
@@ -194,7 +202,11 @@ impl DocumentProcessor {
         }
 
         if chunk_index >= MAX_CHUNKS {
-            warn!("Truncated chunking at {} chunks for: {}", MAX_CHUNKS, file_path.display());
+            warn!(
+                "Truncated chunking at {} chunks for: {}",
+                MAX_CHUNKS,
+                file_path.display()
+            );
         }
 
         chunks
@@ -246,7 +258,10 @@ impl DocumentProcessor {
             info!("Processed batch, total documents: {}", results.len());
         }
 
-        info!("Completed processing {} documents in knowledge base", results.len());
+        info!(
+            "Completed processing {} documents in knowledge base",
+            results.len()
+        );
         Ok(results)
     }
 
@@ -263,7 +278,10 @@ impl DocumentProcessor {
         depth: usize,
     ) -> Result<()> {
         if depth > 10 {
-            warn!("Skipping deep directory to prevent stack overflow: {}", dir.display());
+            warn!(
+                "Skipping deep directory to prevent stack overflow: {}",
+                dir.display()
+            );
             return Ok(());
         }
 
@@ -277,7 +295,11 @@ impl DocumentProcessor {
                 Box::pin(self.collect_files_recursive(&path, files, depth + 1)).await?;
             } else if self.is_supported_file(&path) {
                 if metadata.len() > 50 * 1024 * 1024 {
-                    warn!("Skipping large file: {} ({})", path.display(), metadata.len());
+                    warn!(
+                        "Skipping large file: {} ({})",
+                        path.display(),
+                        metadata.len()
+                    );
                     continue;
                 }
                 files.push(path);

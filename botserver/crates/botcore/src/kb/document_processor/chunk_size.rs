@@ -103,13 +103,13 @@ impl DocumentProcessor {
                     Ok(contents)
                 }
             }
-        DocumentFormat::PDF => self.extract_pdf_text(file_path).await,
-        DocumentFormat::DOCX => self.extract_docx_text(file_path).await,
-        DocumentFormat::DOC => self.extract_doc_text(file_path).await,
-        DocumentFormat::PPTX => self.extract_pptx_text(file_path).await,
-        DocumentFormat::XLSX => self.extract_xlsx_text(file_path).await,
-        DocumentFormat::XLS => self.extract_xls_text(file_path).await,
-        DocumentFormat::HTML => self.extract_html_text(file_path).await,
+            DocumentFormat::PDF => self.extract_pdf_text(file_path).await,
+            DocumentFormat::DOCX => self.extract_docx_text(file_path).await,
+            DocumentFormat::DOC => self.extract_doc_text(file_path).await,
+            DocumentFormat::PPTX => self.extract_pptx_text(file_path).await,
+            DocumentFormat::XLSX => self.extract_xlsx_text(file_path).await,
+            DocumentFormat::XLS => self.extract_xls_text(file_path).await,
+            DocumentFormat::HTML => self.extract_html_text(file_path).await,
             DocumentFormat::CSV => self.extract_csv_text(file_path).await,
             DocumentFormat::JSON => self.extract_json_text(file_path).await,
             DocumentFormat::XML => self.extract_xml_text(file_path).await,
@@ -129,7 +129,11 @@ impl DocumentProcessor {
 
         while let Some(line) = lines.next_line().await? {
             if line_count >= MAX_LINES {
-                warn!("Truncating large file at {} lines: {}", MAX_LINES, file_path.display());
+                warn!(
+                    "Truncating large file at {} lines: {}",
+                    MAX_LINES,
+                    file_path.display()
+                );
                 break;
             }
             content.push_str(&line);
@@ -161,11 +165,17 @@ impl DocumentProcessor {
 
         match output {
             Ok(output) if output.status.success() => {
-                info!("Successfully extracted PDF with pdftotext: {}", file_path.display());
+                info!(
+                    "Successfully extracted PDF with pdftotext: {}",
+                    file_path.display()
+                );
                 Ok(String::from_utf8_lossy(&output.stdout).to_string())
             }
             _ => {
-                warn!("pdftotext failed for {}, trying library extraction", file_path.display());
+                warn!(
+                    "pdftotext failed for {}, trying library extraction",
+                    file_path.display()
+                );
                 self.extract_pdf_with_library(file_path)
             }
         }
@@ -177,7 +187,10 @@ impl DocumentProcessor {
             use pdf_extract::extract_text;
             match extract_text(file_path) {
                 Ok(text) => {
-                    info!("Successfully extracted PDF with library: {}", file_path.display());
+                    info!(
+                        "Successfully extracted PDF with library: {}",
+                        file_path.display()
+                    );
                     return Ok(text);
                 }
                 Err(e) => {
@@ -218,7 +231,9 @@ impl DocumentProcessor {
                 Err(e) => log::warn!("DOCX ZIP extraction failed for {path_display}: {e}"),
             }
 
-            Err(anyhow::anyhow!("All DOCX extraction methods failed for {path_display}"))
+            Err(anyhow::anyhow!(
+                "All DOCX extraction methods failed for {path_display}"
+            ))
         })
         .await??;
 
@@ -289,7 +304,9 @@ impl DocumentProcessor {
                 Err(e) => log::warn!("PPTX ZIP extraction failed for {path_display}: {e}"),
             }
 
-            Err(anyhow::anyhow!("All PPTX extraction methods failed for {path_display}"))
+            Err(anyhow::anyhow!(
+                "All PPTX extraction methods failed for {path_display}"
+            ))
         })
         .await??;
 

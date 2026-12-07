@@ -18,7 +18,7 @@ mod types;
 
 pub use chunker::StructuredChunker;
 pub use parser::parse_structured_text;
-pub use permissions::{AccessContext, can_read, filter_for_read};
+pub use permissions::{can_read, filter_for_read, AccessContext};
 pub use types::{
     ChunkOptions, ChunkPermissions, Element, Locator, StructuredChunk, StructuredDocument,
     Visibility,

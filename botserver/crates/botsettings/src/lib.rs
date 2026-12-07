@@ -1,9 +1,12 @@
 pub mod admin_dashboard;
 pub mod agent_mode;
 pub mod audit_log;
+pub mod knowledge;
+pub mod media_config;
 pub mod memory_store;
 pub mod menu_config;
 pub mod model_config;
+pub mod model_settings;
 pub mod on_device_ai;
 pub mod ops;
 pub mod os;
@@ -18,6 +21,7 @@ pub mod rbac;
 pub mod rbac_kb;
 pub mod rbac_ui;
 pub mod security_admin;
+mod settings_scope;
 pub mod settings_api;
 pub mod settings_billing;
 pub mod settings_credentials;
@@ -119,6 +123,9 @@ pub fn configure_settings_routes() -> Router<Arc<AppState>> {
         .merge(on_device_ai::configure_routes())
         .merge(agent_mode::configure_routes())
         .merge(model_config::configure_routes())
+        .merge(media_config::configure_routes())
+        .merge(knowledge::configure_routes())
+        .merge(model_settings::configure_routes())
 }
 
 async fn get_ops_health(State(state): State<Arc<AppState>>) -> Json<serde_json::Value> {

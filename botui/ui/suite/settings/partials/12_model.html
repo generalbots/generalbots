@@ -53,7 +53,76 @@
         <div class="mdl-detail" id="mdl-detail"></div>
     </div>
 
+    <!-- Sampling and the response cache (#3236): the two groups of model values
+         the operator owns. Stored per bot through PUT /api/ui/settings/model,
+         which refuses a value the runtime would silently replace with
+         422 {error, field}. Populated by settings-model-tuning.js. -->
+    <div class="setting-card" id="mdl-temp-card">
+        <div class="card-header">
+            <h2 data-i18n="mdl-temp-title">Generation</h2>
+        </div>
+        <div class="mdl-form">
+            <label class="mdl-label" for="mdl-temperature" data-i18n="mdl-temp-label">Temperature</label>
+            <input class="mdl-input" id="mdl-temperature" type="number" min="0" max="2" step="0.1"
+                inputmode="decimal" autocomplete="off" aria-describedby="mdl-temp-hint" />
+            <p class="mdl-muted" id="mdl-temp-hint"></p>
+            <div class="mdl-actions">
+                <button type="button" class="btn-primary btn-sm" id="mdl-temp-save"
+                    data-i18n="mdl-temp-save">Save generation</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="setting-card" id="mdl-cache-card">
+        <div class="card-header">
+            <h2 data-i18n="mdl-cache-title">Response cache</h2>
+        </div>
+        <p class="subtitle" data-i18n="mdl-cache-subtitle">
+            Reuse an answer for the same question instead of paying for it twice.
+        </p>
+        <div class="mdl-form">
+            <label class="mdl-check" for="mdl-cache-enabled">
+                <input type="checkbox" id="mdl-cache-enabled" />
+                <span data-i18n="mdl-cache-enabled">Cache answers</span>
+            </label>
+            <label class="mdl-check" for="mdl-cache-semantic">
+                <input type="checkbox" id="mdl-cache-semantic" aria-describedby="mdl-cache-semantic-note" />
+                <span data-i18n="mdl-cache-semantic">Match similar questions, not only identical text</span>
+            </label>
+            <p class="mdl-muted" id="mdl-cache-semantic-note" data-i18n="mdl-cache-semantic-note">
+                Needs the embedding engine installed on this computer.
+            </p>
+            <label class="mdl-label" for="mdl-cache-threshold" data-i18n="mdl-cache-threshold">Similarity threshold</label>
+            <input class="mdl-input" id="mdl-cache-threshold" type="number" min="0.01" max="1" step="0.01"
+                inputmode="decimal" autocomplete="off" aria-describedby="mdl-cache-threshold-hint" />
+            <p class="mdl-muted" id="mdl-cache-threshold-hint"></p>
+            <label class="mdl-label" for="mdl-cache-ttl" data-i18n="mdl-cache-ttl">Keep an answer for (seconds)</label>
+            <input class="mdl-input" id="mdl-cache-ttl" type="number" min="60" max="2592000" step="60"
+                inputmode="numeric" autocomplete="off" />
+            <div class="mdl-actions">
+                <button type="button" class="btn-primary btn-sm" id="mdl-cache-save"
+                    data-i18n="mdl-cache-save">Save cache</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- llm-server-* are NOT settings (#3236): the engine binary, context, GPU
+         offload and batching come from the installed engine and this computer.
+         Read-only, behind a disclosure, so the operator can see what the engine
+         really started with instead of editing a value the next engine update
+         would overwrite. -->
+    <details class="setting-card mdl-advanced" id="mdl-advanced">
+        <summary data-i18n="mdl-derived-title">Advanced: values the engine sets</summary>
+        <p class="mdl-muted" data-i18n="mdl-derived-subtitle">
+            These come from the installed engine and this computer, not from a
+            setting. They help diagnose the local model and cannot be edited here.
+        </p>
+        <div class="mdl-derived" id="mdl-derived-rows"></div>
+    </details>
+
+    <div class="note" id="mdl-tuning-status" role="status" aria-live="polite" aria-atomic="true"></div>
     <div class="note" id="mdl-status" role="status" aria-live="polite" aria-atomic="true"></div>
 </section>
 
 <script src="/suite/settings/settings-model-modes.js?v=1"></script>
+<script src="/suite/settings/settings-model-tuning.js?v=1"></script>

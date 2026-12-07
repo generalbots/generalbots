@@ -14,10 +14,8 @@ fn letter_text_in_a_header_is_not_lost_when_the_body_is_empty() {
         let mut zip = ZipWriter::new(&mut buffer);
         zip.start_file("word/document.xml", <FileOptions<()>>::default())
             .expect("document part");
-        zip.write_all(
-            br#"<w:document xmlns:w="w"><w:body></w:body></w:document>"#,
-        )
-        .expect("empty body");
+        zip.write_all(br#"<w:document xmlns:w="w"><w:body></w:body></w:document>"#)
+            .expect("empty body");
         zip.start_file("word/header1.xml", <FileOptions<()>>::default())
             .expect("header part");
         zip.write_all(

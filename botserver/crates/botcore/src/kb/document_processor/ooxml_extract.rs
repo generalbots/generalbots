@@ -5,22 +5,29 @@ pub fn extract_docx_text_from_zip(bytes: &[u8]) -> Result<String, String> {
     use zip::ZipArchive;
 
     let reader = Cursor::new(bytes);
-    let mut archive = ZipArchive::new(reader)
-        .map_err(|e| format!("Failed to open DOCX as ZIP: {e}"))?;
+    let mut archive =
+        ZipArchive::new(reader).map_err(|e| format!("Failed to open DOCX as ZIP: {e}"))?;
 
     for i in 0..archive.len() {
         let mut file = archive
             .by_index(i)
             .map_err(|e| format!("Failed to read ZIP entry: {e}"))?;
 
-        let is_document = file.name().map(|n| n == "word/document.xml").unwrap_or(false);
+        let is_document = file
+            .name()
+            .map(|n| n == "word/document.xml")
+            .unwrap_or(false);
         if is_document {
             let mut content = String::new();
             file.read_to_string(&mut content)
                 .map_err(|e| format!("Failed to read document.xml: {e}"))?;
 
             let paragraphs = extract_paragraphs(&content);
-            let text: String = paragraphs.iter().map(|p| p.as_str()).collect::<Vec<_>>().join("\n");
+            let text: String = paragraphs
+                .iter()
+                .map(|p| p.as_str())
+                .collect::<Vec<_>>()
+                .join("\n");
             return Ok(text);
         }
     }
@@ -82,8 +89,8 @@ pub fn extract_pptx_text_from_zip(bytes: &[u8]) -> Result<String, String> {
     use zip::ZipArchive;
 
     let reader = Cursor::new(bytes);
-    let mut archive = ZipArchive::new(reader)
-        .map_err(|e| format!("Failed to open PPTX as ZIP: {e}"))?;
+    let mut archive =
+        ZipArchive::new(reader).map_err(|e| format!("Failed to open PPTX as ZIP: {e}"))?;
 
     let mut all_texts = Vec::new();
 

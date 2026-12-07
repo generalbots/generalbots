@@ -39,7 +39,9 @@ pub(super) fn slides_html(file_name: &str, bytes: &[u8]) -> Result<String, Strin
     slides.sort_by_key(|(number, _)| *number);
     let mut body = String::new();
     for (number, xml) in slides {
-        body.push_str(&format!("<section class=\"gb-slide\"><h3>Slide {number}</h3>"));
+        body.push_str(&format!(
+            "<section class=\"gb-slide\"><h3>Slide {number}</h3>"
+        ));
         body.push_str(&pptx_slide_html(&xml));
         let notes = pptx_slide_notes(&mut archive, number);
         if !notes.is_empty() {
@@ -181,7 +183,10 @@ fn notes_target(rels_xml: &str) -> Option<String> {
 }
 
 fn rels_target_path(base_dir: &str, target: &str) -> String {
-    let mut parts: Vec<&str> = base_dir.split('/').filter(|part| !part.is_empty()).collect();
+    let mut parts: Vec<&str> = base_dir
+        .split('/')
+        .filter(|part| !part.is_empty())
+        .collect();
     for segment in target.split('/') {
         match segment {
             "" | "." => {}
@@ -254,7 +259,10 @@ mod tests {
         let xml = r#"<p:sld xmlns:a="a"><a:p><a:t>Title</a:t></a:p><a:tbl><a:tr><a:tc><a:p><a:t>A</a:t></a:p></a:tc><a:tc><a:p><a:t>B</a:t></a:p></a:tc></a:tr></a:tbl></p:sld>"#;
         let html = pptx_slide_html(xml);
         assert!(html.contains("<p>Title</p>"), "{html}");
-        assert!(html.contains("<table><tr><th>A</th><th>B</th></tr></table>"), "{html}");
+        assert!(
+            html.contains("<table><tr><th>A</th><th>B</th></tr></table>"),
+            "{html}"
+        );
         assert_eq!(html.matches("Title").count(), 1);
     }
 

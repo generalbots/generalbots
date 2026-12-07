@@ -52,8 +52,8 @@ pub(super) fn spreadsheet_html(file_name: &str, bytes: &[u8]) -> Result<String, 
 /// honoured so sparse rows keep their columns aligned.
 fn read_spreadsheet(file_name: &str, bytes: &[u8]) -> Result<Vec<Sheet>, String> {
     let reader = Cursor::new(bytes);
-    let mut archive = ZipArchive::new(reader)
-        .map_err(|error| format!("Failed to open XLSX as ZIP: {error}"))?;
+    let mut archive =
+        ZipArchive::new(reader).map_err(|error| format!("Failed to open XLSX as ZIP: {error}"))?;
 
     let shared: Vec<String> = match zip_entry_text(&mut archive, "xl/sharedStrings.xml") {
         Ok(xml) => collect_shared_strings(&xml),
@@ -99,14 +99,18 @@ fn read_spreadsheet(file_name: &str, bytes: &[u8]) -> Result<Vec<Sheet>, String>
 }
 
 /// `r:id` → worksheet part from `xl/_rels/workbook.xml.rels`.
-fn workbook_targets(archive: &mut ZipArchive<Cursor<&[u8]>>) -> std::collections::HashMap<String, String> {
+fn workbook_targets(
+    archive: &mut ZipArchive<Cursor<&[u8]>>,
+) -> std::collections::HashMap<String, String> {
     let mut targets = std::collections::HashMap::new();
     let Ok(rels) = zip_entry_text(archive, "xl/_rels/workbook.xml.rels") else {
         return targets;
     };
     let mut remaining = rels.as_str();
     while let Some(open) = remaining.find("<Relationship") {
-        let Some(end) = remaining[open..].find('>') else { break };
+        let Some(end) = remaining[open..].find('>') else {
+            break;
+        };
         let entry = &remaining[open..open + end];
         if let (Some(id), Some(target)) = (attribute(entry, "Id"), attribute(entry, "Target")) {
             targets.insert(id.to_string(), target.to_string());
@@ -134,7 +138,9 @@ fn collect_shared_strings(xml: &str) -> Vec<String> {
             remaining = &after[gt + 1..];
             continue;
         }
-        let Some(close) = after.find("</si>") else { break };
+        let Some(close) = after.find("</si>") else {
+            break;
+        };
         values.push(collect_text_runs(&after[gt + 1..close]));
         remaining = &after[close + 5..];
     }
@@ -145,9 +151,13 @@ fn collect_text_runs(xml: &str) -> String {
     let mut output = String::new();
     let mut remaining = xml;
     while let Some(open) = remaining.find("<t") {
-        let Some(gt) = remaining[open..].find('>') else { break };
+        let Some(gt) = remaining[open..].find('>') else {
+            break;
+        };
         let text_start = open + gt + 1;
-        let Some(end) = remaining[text_start..].find("</t>") else { break };
+        let Some(end) = remaining[text_start..].find("</t>") else {
+            break;
+        };
         output.push_str(&unescape_xml(&remaining[text_start..text_start + end]));
         remaining = &remaining[text_start + end + 4..];
     }
@@ -157,11 +167,18 @@ fn collect_text_runs(xml: &str) -> String {
 fn column_index(reference: &str) -> Option<usize> {
     let mut index = 0usize;
     let mut any = false;
-    for character in reference.chars().take_while(|value| value.is_ascii_alphabetic()) {
+    for character in reference
+        .chars()
+        .take_while(|value| value.is_ascii_alphabetic())
+    {
         any = true;
         index = index * 26 + (character.to_ascii_uppercase() as usize - 'A' as usize + 1);
     }
-    if any { Some(index - 1) } else { None }
+    if any {
+        Some(index - 1)
+    } else {
+        None
+    }
 }
 
 fn decode_sheet_rows(xml: &str, shared: &[String]) -> Vec<SheetRow> {
@@ -174,20 +191,26 @@ fn decode_sheet_rows(xml: &str, shared: &[String]) -> Vec<SheetRow> {
         let (row_xml, next_row) = if self_closing {
             ("", &after[gt + 1..])
         } else {
-            let Some(close) = after.find("</row>") else { break };
+            let Some(close) = after.find("</row>") else {
+                break;
+            };
             (&after[gt + 1..close], &after[close + 6..])
         };
         let mut cells: Vec<String> = Vec::new();
         let mut cell_remaining = row_xml;
         while let Some(cell_open) = cell_remaining.find("<c") {
-            let Some(cell_gt) = cell_remaining[cell_open..].find('>') else { break };
+            let Some(cell_gt) = cell_remaining[cell_open..].find('>') else {
+                break;
+            };
             let tag = &cell_remaining[cell_open + 2..cell_open + cell_gt];
             let cell_self_closing = tag.trim_end().ends_with('/');
             let content_start = cell_open + cell_gt + 1;
             let (cell_xml, next_cell) = if cell_self_closing {
                 ("", &cell_remaining[content_start..])
             } else {
-                let Some(end) = cell_remaining[content_start..].find("</c>") else { break };
+                let Some(end) = cell_remaining[content_start..].find("</c>") else {
+                    break;
+                };
                 (
                     &cell_remaining[content_start..content_start + end],
                     &cell_remaining[content_start + end + 4..],

@@ -111,6 +111,50 @@
     margin: 6px 0;
 }
 
+/* Sampling and cache (#3236): one column form, a checkbox row and the
+   read-only engine table behind the advanced disclosure. */
+#model-section .mdl-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+
+#model-section .mdl-advanced summary {
+    cursor: pointer;
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+}
+
+#model-section .mdl-derived {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 10px;
+    max-width: 720px;
+}
+
+#model-section .mdl-derived-row {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(120px, 1fr) minmax(110px, 160px);
+    gap: 10px;
+    align-items: baseline;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border, var(--id-line));
+    font-size: var(--id-text-xs);
+}
+
+#model-section .mdl-derived-row code {
+    font-family: var(--id-font-mono);
+    font-size: var(--text-2xs);
+    overflow-wrap: anywhere;
+}
+
+#model-section .mdl-derived-value {
+    overflow-wrap: anywhere;
+}
+
 /* Subscription agents (#3259): one row per linked AI account. */
 #model-section .mdl-acp-list {
     list-style: none;
