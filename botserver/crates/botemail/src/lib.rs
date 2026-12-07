@@ -23,6 +23,7 @@ pub mod attachments;
 pub mod address_list;
 pub mod html_body;
 pub mod sent_store;
+pub mod delivery;
 #[cfg(feature = "mail")]
 pub mod imap_auth;
 #[cfg(feature = "mail")]

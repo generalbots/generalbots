@@ -41,7 +41,10 @@ pub use inputs::*;
 
 #[path = "mail_provision_dkim.rs"]
 mod dkim;
-pub use dkim::{ensure_dkim_key, read_dkim_key, DkimKeyMaterial};
+pub use dkim::{
+    apply_vault_material, ensure_dkim_key, import_dkim_key_from_vault, read_dkim_key,
+    DkimKeyMaterial, VAULT_DKIM_PRIVATE_KEY_FIELD, VAULT_DKIM_PUBLIC_KEY_FIELD,
+};
 
 #[path = "mail_provision_api.rs"]
 mod api;
@@ -59,6 +62,14 @@ use crate::stalwart_config::StalwartDkim;
 
 /// Vault path the tenant mail secrets are mirrored to.
 pub const VAULT_MAIL_PATH: &str = "secret/gbo/email";
+
+/// The same path as the secret reader names it: below the mount, no `secret/`.
+///
+/// `botcoresecrets::read_path_blocking` supplies the mount itself, so passing
+/// `secret/gbo/email` would look for `secret/secret/gbo/email`. Both constants
+/// exist so the writer (the `vault` CLI, which needs the full path) and the
+/// reader (the API, which does not) cannot drift; a test asserts the relation.
+pub const VAULT_MAIL_MOUNT_PATH: &str = "gbo/email";
 
 /// Length of the generated service password.
 pub const POSTMASTER_PASSWORD_LENGTH: usize = 32;

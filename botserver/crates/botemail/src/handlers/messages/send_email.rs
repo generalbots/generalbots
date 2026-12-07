@@ -24,14 +24,35 @@ fn mail_domain(from_email: &str) -> String {
 // hiccup from becoming an HTTP 500 the user has to notice and retype.
 // NOTE: not gated on `mail` — `send_email` itself is always compiled and
 // calls this helper, so gating it broke the default-feature build.
-async fn deliver_with_retry(mailer: &SmtpTransport, email: &Message) -> Result<(), String> {
-    let mut last_error = String::new();
+//
+// #3163 — the outcome is a classified failure, not a string: a `5xx` refusal is
+// final (retrying it hammers a server that already said no) while a `4xx`, a
+// refused connection or a timeout is what the spool waits out.
+async fn deliver_with_retry(
+    mailer: &SmtpTransport,
+    email: &Message,
+) -> Result<(), crate::delivery::DeliveryFailure> {
+    use crate::delivery::DeliveryFailure;
+
+    let mut last = DeliveryFailure::Transient("the SMTP relay did not answer".to_string());
     for attempt in 0..3 {
         match mailer.send(email) {
             Ok(_) => return Ok(()),
             Err(error) => {
-                last_error = error.to_string();
-                log::warn!("SMTP attempt {} failed: {last_error}", attempt + 1);
+                last = DeliveryFailure::classify_lettre(&error);
+                log::warn!(
+                    "SMTP attempt {} failed ({}): {}",
+                    attempt + 1,
+                    if last.is_permanent() {
+                        "permanent"
+                    } else {
+                        "transient"
+                    },
+                    last.reason()
+                );
+                if last.is_permanent() {
+                    return Err(last);
+                }
                 if attempt < 2 {
                     // Stalwart closes the submission socket when a burst trips
                     // its rate limit (10 senders/60 s); a sub-second retry just
@@ -42,7 +63,7 @@ async fn deliver_with_retry(mailer: &SmtpTransport, email: &Message) -> Result<(
             }
         }
     }
-    Err(last_error)
+    Err(last)
 }
 
 pub async fn send_email(
@@ -318,15 +339,72 @@ pub async fn send_email(
     }
     let mailer = transport.build();
 
-    deliver_with_retry(&mailer, &email).await.map_err(|error| {
-        // The relay is the setting to look at; the transport text may name
-        // internals, so it goes to the log and the user gets the host/port or
-        // the rejected credentials.
-        log::warn!(
-            "Mail send failed for account {account_uuid} via {smtp_server}:{smtp_port}: {error}"
-        );
-        super::smtp_settings::delivery_failed(&locale, &smtp_server, smtp_port, &error)
-    })?;
+    // #3163 — a relay that is not reachable must not lose the message and must
+    // not fail the turn. A transient failure stores the exact bytes in the
+    // outbound spool and answers as accepted; a permanent refusal is reported by
+    // setting name, as before.
+    let mut queued_for_delivery = false;
+    match deliver_with_retry(&mailer, &email).await {
+        Ok(()) => {}
+        Err(failure) if failure.is_permanent() => {
+            let reason = failure.reason().to_string();
+            log::warn!(
+                "Mail send refused for account {account_uuid} via {smtp_server}:{smtp_port}: {reason}"
+            );
+            return Err(super::smtp_settings::delivery_failed(
+                &locale,
+                &smtp_server,
+                smtp_port,
+                &reason,
+            ));
+        }
+        Err(failure) => {
+            let reason = failure.reason().to_string();
+            let envelope = crate::delivery::OutboundEnvelope {
+                message_id: message_id.clone(),
+                from: from_email.clone(),
+                recipients: to
+                    .iter()
+                    .chain(cc.iter())
+                    .chain(bcc.iter())
+                    .map(|mailbox| mailbox.email.to_string())
+                    .collect(),
+            };
+            let raw = email.formatted();
+            let spool = crate::delivery::MailSpool::new(crate::delivery::spool_dir());
+            let spooled = tokio::task::spawn_blocking(move || {
+                spool.enqueue(&envelope, &raw, crate::delivery::now_epoch())
+            })
+            .await;
+            match spooled {
+                Ok(Ok(_)) => {
+                    queued_for_delivery = true;
+                    botlog::safe_info!(
+                        "Mail {message_id} queued in the outbound spool because the relay is \
+                         unavailable: {reason}"
+                    );
+                }
+                Ok(Err(error)) => {
+                    log::error!("Mail {message_id} could not be spooled: {error}");
+                    return Err(super::smtp_settings::delivery_failed(
+                        &locale,
+                        &smtp_server,
+                        smtp_port,
+                        &reason,
+                    ));
+                }
+                Err(error) => {
+                    log::error!("Mail {message_id} spool task failed: {error}");
+                    return Err(super::smtp_settings::delivery_failed(
+                        &locale,
+                        &smtp_server,
+                        smtp_port,
+                        &reason,
+                    ));
+                }
+            }
+        }
+    }
 
     if pixel_enabled {
         let pool = state.pool.clone();
@@ -430,12 +508,21 @@ pub async fn send_email(
     }
 
     botlog::safe_info!(
-        "Email sent successfully from account {account_uuid} with tracking_id {tracking_id}"
+        "Email accepted from account {account_uuid} with tracking_id {tracking_id} (queued: \
+         {queued_for_delivery})"
     );
+
+    // #3163 — a spooled message is accepted, not failed: the composer keeps it
+    // and the user is told it will go out on its own.
+    let message = if queued_for_delivery {
+        botlib::i18n::translate(&locale, "mail-ui-queued", &[])
+    } else {
+        "Email sent successfully".to_string()
+    };
 
     Ok(Json(ApiResponse {
         success: true,
         data: Some(()),
-        message: Some("Email sent successfully".to_string()),
+        message: Some(message),
     }))
 }

@@ -335,3 +335,126 @@ fn records_feed_the_zone_through_the_written_file() {
     assert!(template.contains("default._domainkey"));
     assert!(template.contains("MX"));
 }
+
+// ---- #3163: the DKIM pair is a deployment property, not a node property ----
+
+use std::collections::HashMap;
+
+/// A PEM shaped like a key: `validate_private_pem` checks the armour and the
+/// body, and nothing here needs a real RSA operation.
+const FAKE_PEM: &str = "-----BEGIN PRIVATE KEY-----\nTUlJQkFCQU5CZ2txaGtpRzl3MEJBUUVGQlFBSVxu\n-----END PRIVATE KEY-----\n";
+
+fn vault_fields(private: &str, public: Option<&str>) -> HashMap<String, String> {
+    let mut fields = HashMap::from([(
+        VAULT_DKIM_PRIVATE_KEY_FIELD.to_string(),
+        private.to_string(),
+    )]);
+    if let Some(public) = public {
+        fields.insert(VAULT_DKIM_PUBLIC_KEY_FIELD.to_string(), public.to_string());
+    }
+    fields
+}
+
+#[test]
+fn the_vault_read_path_is_the_mirror_path_below_the_mount() {
+    assert_eq!(VAULT_MAIL_PATH, format!("secret/{VAULT_MAIL_MOUNT_PATH}"));
+    assert!(!VAULT_MAIL_MOUNT_PATH.starts_with("secret/"));
+}
+
+#[test]
+fn a_second_node_imports_the_tenant_key_from_the_mirror() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let inputs = inputs_in(dir.path());
+
+    let imported = apply_vault_material(&inputs, &vault_fields(FAKE_PEM, Some("PUBLISHEDKEY")))
+        .expect("import")
+        .expect("the stack had no pair, so the Vault material is used");
+    assert_eq!(imported.public_key, "PUBLISHEDKEY");
+    assert!(inputs.dkim_private_key_path().is_file());
+    assert!(inputs.dkim_public_key_path().is_file());
+
+    let read_back = read_dkim_key(&inputs).expect("the imported pair must be reusable");
+    assert_eq!(read_back.public_key, "PUBLISHEDKEY");
+    assert_eq!(read_back.private_pem.trim(), FAKE_PEM.trim());
+
+    // A second run on the same node keeps what the running server signs with.
+    let again = apply_vault_material(&inputs, &vault_fields(FAKE_PEM, Some("OTHERKEY")))
+        .expect("second import");
+    assert!(again.is_none(), "a local pair must win over the mirror");
+    let read_back = read_dkim_key(&inputs).expect("pair");
+    assert_eq!(read_back.public_key, "PUBLISHEDKEY");
+}
+
+#[cfg(unix)]
+#[test]
+fn an_imported_private_key_is_owner_only() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let inputs = inputs_in(dir.path());
+    apply_vault_material(&inputs, &vault_fields(FAKE_PEM, Some("PUBLISHEDKEY")))
+        .expect("import")
+        .expect("material");
+    assert_eq!(mode_of(&inputs.dkim_private_key_path()), 0o600);
+}
+
+#[test]
+fn a_broken_private_key_from_vault_is_refused_and_writes_nothing() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let inputs = inputs_in(dir.path());
+    let error = apply_vault_material(&inputs, &vault_fields("not a pem", Some("KEY")))
+        .expect_err("a value that is not a PEM private key cannot be installed");
+    assert!(format!("{error:#}").contains("PEM"));
+    assert!(
+        !inputs.dkim_private_key_path().exists(),
+        "a rejected key must not be written"
+    );
+}
+
+#[test]
+fn an_import_without_the_public_half_reports_an_error_instead_of_panicking() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let inputs = inputs_in(dir.path());
+    // Deriving the public half needs `openssl` and a real key, so this input
+    // cannot succeed; the contract is that it reports, and that the mode of the
+    // staged key is already restrictive when it fails.
+    let result = apply_vault_material(&inputs, &vault_fields(FAKE_PEM, None));
+    assert!(result.is_err(), "a body that openssl rejects is an error");
+    #[cfg(unix)]
+    assert_eq!(mode_of(&inputs.dkim_private_key_path()), 0o600);
+}
+
+#[test]
+fn an_empty_mirror_imports_nothing() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let inputs = inputs_in(dir.path());
+    let empty: HashMap<String, String> = HashMap::new();
+    assert!(apply_vault_material(&inputs, &empty)
+        .expect("an empty field map is not an error")
+        .is_none());
+    let blank = HashMap::from([(VAULT_DKIM_PRIVATE_KEY_FIELD.to_string(), "  ".to_string())]);
+    assert!(apply_vault_material(&inputs, &blank)
+        .expect("a blank key is treated as absent")
+        .is_none());
+    assert!(!inputs.dkim_private_key_path().exists());
+}
+
+#[test]
+fn the_dkim_record_uses_the_selector_the_mirror_publishes() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let inputs = inputs_in(dir.path());
+    let records = build_records(&inputs, "PUBLISHEDKEY", "192.0.2.10");
+    let expected = format!(
+        "{}._domainkey.{}.v=DKIM1; k=rsa; p=PUBLISHEDKEY",
+        inputs.dkim_selector, inputs.platform_domain
+    );
+    let dkim = records
+        .records
+        .iter()
+        .find(|record| record.name.contains("_domainkey"))
+        .map(|record| {
+            let name = &record.name;
+            let value = &record.value;
+            format!("{name}{value}")
+        })
+        .unwrap_or_default();
+    assert_eq!(dkim, expected);
+}

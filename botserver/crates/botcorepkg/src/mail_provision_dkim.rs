@@ -17,6 +17,7 @@
 use anyhow::{bail, Context, Result};
 use botlib::security::SafeCommand;
 use log::info;
+use std::collections::HashMap;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -53,8 +54,11 @@ impl std::fmt::Debug for DkimKeyMaterial {
 ///
 /// * both files present and valid -> nothing is written (a second run is a
 ///   no-op, the caller can compare the returned material);
+/// * neither file present, Vault holds the pair -> the pair is imported, so a
+///   second mail node signs with the key the published DKIM record already
+///   describes (#3163);
 /// * key present, public half missing -> the public half is derived again;
-/// * neither present -> a new pair is generated (`0600` / `0644`).
+/// * nothing anywhere -> a new pair is generated (`0600` / `0644`).
 pub fn ensure_dkim_key(inputs: &MailProvisionInputs) -> Result<DkimKeyMaterial> {
     let private_path = inputs.dkim_private_key_path();
     let public_path = inputs.dkim_public_key_path();
@@ -66,6 +70,20 @@ pub fn ensure_dkim_key(inputs: &MailProvisionInputs) -> Result<DkimKeyMaterial> 
     }
 
     if !private_path.is_file() {
+        // #3163 — a node that has no local pair (a second node, or a host that
+        // was rebuilt from the database and the object store) must reuse the
+        // tenant key. Generating a fresh one would sign with a selector whose
+        // public half is already published, so every message would fail DKIM
+        // verification until the operator republished the record.
+        match import_dkim_key_from_vault(inputs) {
+            Ok(Some(material)) => return Ok(material),
+            Ok(None) => {}
+            Err(error) => info!(
+                "No tenant DKIM key could be imported from Vault; a new pair is \
+                 generated for {} ({error:#})",
+                inputs.platform_domain
+            ),
+        }
         generate_private_key(&private_path)?;
     }
     let private_pem = fs::read_to_string(&private_path)
@@ -76,6 +94,90 @@ pub fn ensure_dkim_key(inputs: &MailProvisionInputs) -> Result<DkimKeyMaterial> 
     let public_key = derive_public_key(&private_path)?;
     write_public_key(&public_path, &public_key)?;
     Ok(DkimKeyMaterial { private_pem, public_key })
+}
+
+/// Read the tenant key pair from Vault and install it into the stack.
+///
+/// The mirror written by `mirror_mail_secrets` is the shared copy: any node can
+/// import it and sign with the same selector, which is what makes the DKIM key
+/// a deployment property instead of a node property (#3163). A stack that
+/// already has a usable pair keeps it — the running server signs with that key,
+/// so it must never be replaced behind its back.
+///
+/// `Ok(None)` when Vault has no material for this tenant; the caller then
+/// generates a pair, which is the first-node behaviour.
+pub fn import_dkim_key_from_vault(
+    inputs: &MailProvisionInputs,
+) -> Result<Option<DkimKeyMaterial>> {
+    let fields = botcoresecrets::read_path_blocking(
+        "MAIL_DKIM_PRIVATE_KEY",
+        super::VAULT_MAIL_MOUNT_PATH,
+    )
+    .map_err(|error| {
+        anyhow::anyhow!(
+            "Vault {} is not readable for the DKIM import: {error}",
+            super::VAULT_MAIL_MOUNT_PATH
+        )
+    })?;
+    apply_vault_material(inputs, &fields)
+}
+
+/// Install a key pair that came from a Vault field map.
+///
+/// Split from the reader so the whole install (file modes, public half, reuse
+/// rules) is testable without a Vault instance.
+pub fn apply_vault_material(
+    inputs: &MailProvisionInputs,
+    fields: &HashMap<String, String>,
+) -> Result<Option<DkimKeyMaterial>> {
+    if read_dkim_key(inputs).is_some() {
+        return Ok(None);
+    }
+    let private_pem = match fields.get(VAULT_DKIM_PRIVATE_KEY_FIELD) {
+        Some(value) if !value.trim().is_empty() => value.to_string(),
+        _ => return Ok(None),
+    };
+    validate_private_pem(&private_pem)?;
+
+    let private_path = inputs.dkim_private_key_path();
+    write_private_key(&private_path, &private_pem)?;
+
+    let public_key = match fields
+        .get(VAULT_DKIM_PUBLIC_KEY_FIELD)
+        .map(|value| value.trim())
+        .filter(|value| !value.is_empty() && !value.contains("PRIVATE"))
+    {
+        Some(value) => value.to_string(),
+        None => derive_public_key(&private_path)?,
+    };
+    write_public_key(&inputs.dkim_public_key_path(), &public_key)?;
+    info!(
+        "Imported the tenant DKIM key pair from Vault {}",
+        super::VAULT_MAIL_MOUNT_PATH
+    );
+    Ok(Some(DkimKeyMaterial { private_pem, public_key }))
+}
+
+/// Field names `mirror_mail_secrets` writes for the pair.
+pub const VAULT_DKIM_PRIVATE_KEY_FIELD: &str = "dkim-private-key";
+/// Field name of the base64 public half.
+pub const VAULT_DKIM_PUBLIC_KEY_FIELD: &str = "dkim-public-key";
+
+/// Write an imported private key atomically and `0600`.
+fn write_private_key(path: &Path, pem: &str) -> Result<()> {
+    let parent = path
+        .parent()
+        .with_context(|| format!("{} has no parent directory", path.display()))?;
+    fs::create_dir_all(parent)
+        .with_context(|| format!("create the DKIM key directory {}", parent.display()))?;
+    let temp = path.with_extension("tmp");
+    remove_if_present(&temp)?;
+    fs::write(&temp, pem).with_context(|| format!("create {}", temp.display()))?;
+    restrict(&temp)?;
+    fs::rename(&temp, path).with_context(|| {
+        format!("move {} to {}", temp.display(), path.display())
+    })?;
+    restrict(path)
 }
 
 /// Read an existing pair, or `None` when either half is missing or unusable.

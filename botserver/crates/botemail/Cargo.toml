@@ -53,5 +53,9 @@ url = { workspace = true }
 futures = { workspace = true }
 qdrant-client = { workspace = true, optional = true }
 
+# #3163 — the "mail down" path is tested against a temporary spool directory.
+[dev-dependencies]
+tempfile = { workspace = true }
+
 [lints]
 workspace = true

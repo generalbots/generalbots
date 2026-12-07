@@ -258,10 +258,13 @@ pub fn register_email(components: &mut HashMap<String, ComponentConfig>) {
             ]),
             data_download_list: Vec::new(),
             exec_cmd: "{{BIN_PATH}}/stalwart-mail --config {{CONF_PATH}}/email/config.toml".to_string(),
-            // The generated `[server.listener.http]` uses implicit TLS on 8025.
-            check_cmd: "curl -f -k --connect-timeout 2 -m 5 https://localhost:8025/health >/dev/null 2>&1".to_string(),
+            // #3163 — the probe is not hand-written: it comes from
+            // `mail_health`, the same module that derives the readiness contract
+            // (and the port list above) from the generated listeners. The URL is
+            // the generated `[server.listener.http]`, which uses implicit TLS.
+            check_cmd: crate::mail_health::liveness_command(),
             exec_cmd_windows: Some("start /B {{BIN_PATH}}\\stalwart-mail.exe --config {{CONF_PATH}}\\email\\config.toml".to_string()),
-            check_cmd_windows: Some("curl -f -k --connect-timeout 2 -m 5 https://localhost:8025/health >NUL 2>&1".to_string()),
+            check_cmd_windows: Some(crate::mail_health::liveness_command_windows()),
             container: None,
         },
     );
