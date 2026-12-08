@@ -332,6 +332,7 @@
     this.queue = [];
     var dropped = this.superseded;
     this.superseded = 0;
+    var failed = 0;
     var chain = Promise.resolve();
     pending.forEach(function (item) {
       var winner = self.known[item.key];
@@ -349,10 +350,28 @@
       if (!self.opts.persist) return;
       chain = chain.then(function () {
         var result = self.opts.persist(item.key, item.value);
-        return result && typeof result.then === "function" ? result.catch(function () {}) : null;
+        if (!result || typeof result.then !== "function") return null;
+        return result.then(function (reply) {
+          // A transport-level rejection must remain durable.  The queue was
+          // optimistically drained above, so put this intent back before the
+          // next reconnect rather than silently losing it (#3210).
+          if (reply && reply.ok === false && !reply.queued) {
+            failed += 1;
+            self.setOnline(false);
+            self.enqueue(item.key, item.value);
+          }
+          return reply;
+        }).catch(function () {
+          failed += 1;
+          self.setOnline(false);
+          self.enqueue(item.key, item.value);
+          return null;
+        });
       });
     });
-    return chain.then(function () { return { synced: pending.length, dropped: dropped }; });
+    return chain.then(function () {
+      return { synced: pending.length - failed, failed: failed, dropped: dropped };
+    });
   };
 
   Engine.prototype.t = function (key, fallback, params) { return T(key, fallback, params); };
