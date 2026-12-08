@@ -1259,3 +1259,22 @@ settings-engine-stage-downloading = 正在下载并安装引擎…
 settings-engine-stage-starting = 正在用新引擎启动模型…
 settings-engine-stopped-hint = 已安装。当您在这台电脑上选择模型时会启动。
 settings-engine-running-hint = 引擎正在运行。
+
+# Starting the chosen local model from the engine card (#3087) — the
+# failure sentence names the code a refused start answers with.
+settings-engine-start = 启动本地模型
+settings-engine-start-again = 再次启动本地模型
+settings-engine-starting = 正在启动本地模型…
+settings-engine-start-ok = 本地模型正在运行。
+settings-engine-model-failed = 本地模型无法启动。
+settings-engine-start-too-old = 引擎比此模型更旧。请更新本地引擎后再次启动。
+settings-engine-start-memory = 此模型的可用内存不足。请在本页选择更小的模型。
+settings-engine-start-missing = 此计算机上缺少模型文件。请重新下载后再启动。
+settings-engine-start-no-model = 请先选择此计算机上的模型，然后再次启动。
+settings-engine-loaded = 已加载模型：{ $model }
+settings-oda-activated = { $model } 是此计算机的模型，正在运行。
+settings-oda-activated-restart = { $model } 是此计算机的模型。请重启应用后使用。
+settings-oda-activate-failed = 无法激活模型。{ $reason }
+settings-oda-confirm-switch = 切换此计算机的模型？引擎将立即以新模型重新启动。
+settings-sandbox-backends = 可用的命令后端
+settings-sandbox-saving = 正在保存会话后端…

@@ -1259,3 +1259,22 @@ settings-engine-stage-downloading = Téléchargement et installation du moteur�
 settings-engine-stage-starting = Démarrage du modèle avec le nouveau moteur…
 settings-engine-stopped-hint = Installé. Il démarre lorsque vous choisissez un modèle sur cet ordinateur.
 settings-engine-running-hint = Le moteur est en cours d'exécution.
+
+# Starting the chosen local model from the engine card (#3087) — the
+# failure sentence names the code a refused start answers with.
+settings-engine-start = Démarrer le modèle local
+settings-engine-start-again = Redémarrer le modèle local
+settings-engine-starting = Démarrage du modèle local…
+settings-engine-start-ok = Le modèle local est en cours d'exécution.
+settings-engine-model-failed = Le modèle local n'a pas pu démarrer.
+settings-engine-start-too-old = Le moteur est plus ancien que ce modèle. Mettez le moteur local à jour puis redémarrez-le.
+settings-engine-start-memory = La mémoire libre est insuffisante pour ce modèle. Choisissez-en un plus petit sur cette page.
+settings-engine-start-missing = Le fichier du modèle est absent de cet ordinateur. Téléchargez-le à nouveau puis démarrez-le.
+settings-engine-start-no-model = Choisissez d'abord un modèle de cet ordinateur, puis démarrez-le.
+settings-engine-loaded = Modèle chargé : { $model }
+settings-oda-activated = { $model } est le modèle de cet ordinateur et il est en cours d'exécution.
+settings-oda-activated-restart = { $model } est le modèle de cet ordinateur. Redémarrez l'application pour l'utiliser.
+settings-oda-activate-failed = Le modèle n'a pas pu être activé. { $reason }
+settings-oda-confirm-switch = Changer le modèle de cet ordinateur ? Le moteur redémarre maintenant avec le nouveau modèle.
+settings-sandbox-backends = Moteurs de commande disponibles
+settings-sandbox-saving = Enregistrement du moteur de session…

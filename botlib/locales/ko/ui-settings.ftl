@@ -1259,3 +1259,22 @@ settings-engine-stage-downloading = 엔진을 다운로드하고 설치하는 �
 settings-engine-stage-starting = 새 엔진으로 모델을 시작하는 중…
 settings-engine-stopped-hint = 설치됨. 이 컴퓨터에서 모델을 선택하면 시작됩니다.
 settings-engine-running-hint = 엔진이 실행 중입니다.
+
+# Starting the chosen local model from the engine card (#3087) — the
+# failure sentence names the code a refused start answers with.
+settings-engine-start = 로컬 모델 시작
+settings-engine-start-again = 로컬 모델 다시 시작
+settings-engine-starting = 로컬 모델을 시작하는 중…
+settings-engine-start-ok = 로컬 모델이 실행 중입니다.
+settings-engine-model-failed = 로컬 모델을 시작하지 못했습니다.
+settings-engine-start-too-old = 엔진이 이 모델보다 오래되었습니다. 로컬 엔진을 업데이트한 뒤 다시 시작하세요.
+settings-engine-start-memory = 이 모델에 필요한 여유 메모리가 부족합니다. 이 페이지에서 더 작은 모델을 선택하세요.
+settings-engine-start-missing = 이 컴퓨터에 모델 파일이 없습니다. 다시 다운로드한 뒤 시작하세요.
+settings-engine-start-no-model = 먼저 이 컴퓨터의 모델을 선택한 뒤 다시 시작하세요.
+settings-engine-loaded = 로드된 모델: { $model }
+settings-oda-activated = { $model }이(가) 이 컴퓨터의 모델이며 실행 중입니다.
+settings-oda-activated-restart = { $model }이(가) 이 컴퓨터의 모델입니다. 사용하려면 앱을 다시 시작하세요.
+settings-oda-activate-failed = 모델을 활성화하지 못했습니다. { $reason }
+settings-oda-confirm-switch = 이 컴퓨터의 모델을 바꿀까요? 새 모델로 엔진이 다시 시작됩니다.
+settings-sandbox-backends = 사용 가능한 명령 백엔드
+settings-sandbox-saving = 세션 백엔드를 저장하는 중…

@@ -1259,3 +1259,22 @@ settings-engine-stage-downloading = Загрузка и установка дв�
 settings-engine-stage-starting = Запуск модели с новым движком…
 settings-engine-stopped-hint = Установлен. Запускается, когда вы выбираете модель на этом компьютере.
 settings-engine-running-hint = Движок работает.
+
+# Starting the chosen local model from the engine card (#3087) — the
+# failure sentence names the code a refused start answers with.
+settings-engine-start = Запустить локальную модель
+settings-engine-start-again = Запустить локальную модель снова
+settings-engine-starting = Запуск локальной модели…
+settings-engine-start-ok = Локальная модель работает.
+settings-engine-model-failed = Локальную модель не удалось запустить.
+settings-engine-start-too-old = Движок старше этой модели. Обновите локальный движок и запустите его снова.
+settings-engine-start-memory = Для этой модели недостаточно свободной памяти. Выберите модель поменьше на этой странице.
+settings-engine-start-missing = Файл модели отсутствует на этом компьютере. Загрузите его снова и запустите.
+settings-engine-start-no-model = Сначала выберите модель этого компьютера, затем запустите её снова.
+settings-engine-loaded = Загруженная модель: { $model }
+settings-oda-activated = { $model } — модель этого компьютера, она работает.
+settings-oda-activated-restart = { $model } — модель этого компьютера. Перезапустите приложение, чтобы её использовать.
+settings-oda-activate-failed = Не удалось активировать модель. { $reason }
+settings-oda-confirm-switch = Сменить модель этого компьютера? Движок сейчас перезапустится с новой моделью.
+settings-sandbox-backends = Доступные командные бэкенды
+settings-sandbox-saving = Сохранение бэкенда сеанса…

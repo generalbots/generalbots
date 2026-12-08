@@ -1259,3 +1259,22 @@ settings-engine-stage-downloading = Die Engine wird heruntergeladen und installi
 settings-engine-stage-starting = Das Modell wird mit der neuen Engine gestartet…
 settings-engine-stopped-hint = Installiert. Sie startet, wenn du ein Modell auf diesem Rechner wählst.
 settings-engine-running-hint = Die Engine läuft.
+
+# Starting the chosen local model from the engine card (#3087) — the
+# failure sentence names the code a refused start answers with.
+settings-engine-start = Lokales Modell starten
+settings-engine-start-again = Lokales Modell erneut starten
+settings-engine-starting = Lokales Modell wird gestartet…
+settings-engine-start-ok = Das lokale Modell läuft.
+settings-engine-model-failed = Das lokale Modell konnte nicht starten.
+settings-engine-start-too-old = Die Engine ist älter als dieses Modell. Aktualisiere die lokale Engine und starte sie erneut.
+settings-engine-start-memory = Für dieses Modell ist nicht genug Arbeitsspeicher frei. Wähle auf dieser Seite ein kleineres.
+settings-engine-start-missing = Die Modelldatei fehlt auf diesem Computer. Lade sie erneut herunter und starte sie.
+settings-engine-start-no-model = Wähle zuerst ein Modell von diesem Computer und starte es dann.
+settings-engine-loaded = Geladenes Modell: { $model }
+settings-oda-activated = { $model } ist das Modell dieses Computers und läuft.
+settings-oda-activated-restart = { $model } ist das Modell dieses Computers. Starte die Anwendung neu, um es zu nutzen.
+settings-oda-activate-failed = Das Modell konnte nicht aktiviert werden. { $reason }
+settings-oda-confirm-switch = Modell dieses Computers wechseln? Die Engine startet jetzt mit dem neuen Modell neu.
+settings-sandbox-backends = Verfügbare Kommando-Backends
+settings-sandbox-saving = Sitzungs-Backend wird gespeichert…

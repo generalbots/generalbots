@@ -1259,3 +1259,22 @@ settings-engine-stage-downloading = エンジンをダウンロードしてイ�
 settings-engine-stage-starting = 新しいエンジンでモデルを開始しています…
 settings-engine-stopped-hint = インストール済み。このコンピューターでモデルを選ぶと起動します。
 settings-engine-running-hint = エンジンは実行中です。
+
+# Starting the chosen local model from the engine card (#3087) — the
+# failure sentence names the code a refused start answers with.
+settings-engine-start = ローカルモデルを起動
+settings-engine-start-again = ローカルモデルを再起動
+settings-engine-starting = ローカルモデルを起動しています…
+settings-engine-start-ok = ローカルモデルは実行中です。
+settings-engine-model-failed = ローカルモデルを起動できませんでした。
+settings-engine-start-too-old = エンジンがこのモデルより古いため起動できません。ローカルエンジンを更新してから再起動してください。
+settings-engine-start-memory = このモデルに必要な空きメモリが足りません。このページでより小さいモデルを選んでください。
+settings-engine-start-missing = このコンピューターにモデルファイルがありません。もう一度ダウンロードしてから起動してください。
+settings-engine-start-no-model = 先にこのコンピューターのモデルを選んでから、もう一度起動してください。
+settings-engine-loaded = 読み込み済みモデル: { $model }
+settings-oda-activated = { $model } はこのコンピューターのモデルで、実行中です。
+settings-oda-activated-restart = { $model } はこのコンピューターのモデルです。使用するにはアプリを再起動してください。
+settings-oda-activate-failed = モデルを有効にできませんでした。{ $reason }
+settings-oda-confirm-switch = このコンピューターのモデルを切り替えますか？エンジンは新しいモデルで再起動します。
+settings-sandbox-backends = 利用可能なコマンドバックエンド
+settings-sandbox-saving = セッションのバックエンドを保存中…

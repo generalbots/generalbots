@@ -1259,3 +1259,22 @@ settings-engine-stage-downloading = Downloading and installing the engine…
 settings-engine-stage-starting = Starting the model with the new engine…
 settings-engine-stopped-hint = Installed. It starts when you choose a model on this computer.
 settings-engine-running-hint = The engine is running.
+
+# Starting the chosen local model from the engine card (#3087) — the
+# failure sentence names the code a refused start answers with.
+settings-engine-start = Start the local model
+settings-engine-start-again = Start the local model again
+settings-engine-starting = Starting the local model…
+settings-engine-start-ok = The local model is running.
+settings-engine-model-failed = The local model could not start.
+settings-engine-start-too-old = The engine is older than this model. Update the local engine and start it again.
+settings-engine-start-memory = There is not enough free memory for this model. Pick a smaller one on this page.
+settings-engine-start-missing = The model file is missing on this computer. Download it again and start it.
+settings-engine-start-no-model = Choose a model on this computer first, then start it again.
+settings-engine-loaded = Model loaded: { $model }
+settings-oda-activated = { $model } is the on-device model and it is running.
+settings-oda-activated-restart = { $model } is the on-device model. Restart the app to use it.
+settings-oda-activate-failed = The model could not be activated. { $reason }
+settings-oda-confirm-switch = Switch the on-device model? The engine restarts now with the new model.
+settings-sandbox-backends = Available command backends
+settings-sandbox-saving = Saving session backend…
