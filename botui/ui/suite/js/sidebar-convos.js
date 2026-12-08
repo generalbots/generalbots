@@ -65,57 +65,13 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
   mod.resolveBot = resolveBot;
   mod.currentActiveSession = currentActiveSession;
 
-  var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
-    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
-  var ICON_LOCK = SVG + ' width="13" height="13"><rect x="4" y="10" width="16" height="10" rx="2">' +
-    '</rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>';
-  var ICON_RENAME = SVG + ' width="14" height="14"><path d="M12 20h9"></path>' +
-    '<path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>';
-  var ICON_DELETE = SVG + ' width="14" height="14"><polyline points="3 6 5 6 21 6"></polyline>' +
-    '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path>' +
-    '<path d="M14 11v6"></path><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg>';
-  // Row actions: the icon button, its catalogued name and the handler name.
-  var ACTIONS = [
-    ["lock", ICON_LOCK, "sidebar-conv-lock", "Lock conversation"],
-    ["rename", ICON_RENAME, "sidebar-conv-rename", "Rename conversation"],
-    ["delete", ICON_DELETE, "sidebar-conv-delete", "Delete conversation"],
-  ];
-
+  // The row builder lives with the rest of the list markup (sidebar-history.js,
+  // which already owns the shared action row) so both modules stay inside the
+  // 450-line budget; it calls back into this module through the click actions.
   function historyItem(session) {
-    var item = document.createElement("div");
-    item.className = "chat-sidebar-conv-item";
-    item.setAttribute("data-session-id", session.session_id);
-    if (session.updated_at) item.setAttribute("data-ts", session.updated_at);
-    var info = document.createElement("button");
-    info.type = "button";
-    info.className = "chat-sidebar-conv-info chat-sidebar-conv-open";
-    var name = document.createElement("span");
-    name.className = "chat-sidebar-conv-name";
-    name.textContent = session.title || "Conversation";
-    info.appendChild(name);
-    var time = document.createElement("span");
-    time.className = "chat-sidebar-conv-time";
-    time.textContent = mod.timeAgo(session.updated_at);
-    item.appendChild(info);
-    item.appendChild(time);
-    ACTIONS.forEach(function (action) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "chat-sidebar-conv-" + action[0];
-      btn.innerHTML = action[1];
-      btn.setAttribute("aria-label", t(action[2], action[3]));
-      btn.setAttribute("title", t(action[2], action[3]));
-      btn.addEventListener("click", function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (action[0] === "lock") mod.lockConversation(session.session_id, item);
-        else if (action[0] === "rename") mod.renameConversation(session.session_id, item);
-        else mod.deleteConversation(session.session_id, item);
-      });
-      item.appendChild(btn);
-    });
-    item.addEventListener("click", function () { mod.openConversation(session.session_id); });
-    return item;
+    var host = window.GBSidebarHistory;
+    if (!host || !host.item) return null;
+    return host.item(session);
   }
 
   mod.deleteConversation = function (sessionId, item) {
@@ -165,19 +121,19 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
       });
   };
 
+  // The locked-conversations row is list markup too (sidebar-history.js owns
+  // the list chrome); it calls back into this module for `showLocked()`.
   function lockedToggleButton() {
-    var lockedToggle = document.createElement("button");
-    lockedToggle.type = "button";
-    lockedToggle.className = "chat-sidebar-conv-locked-toggle";
-    lockedToggle.innerHTML = ICON_LOCK +
-      '<span>' + t("sidebar-locked-conversations", "Locked conversations") + '</span>';
-    lockedToggle.addEventListener("click", function (e) {
-      e.preventDefault();
-      mod.showLocked();
-    });
-    return lockedToggle;
+    var host = window.GBSidebarHistory;
+    if (!host || !host.lockedToggle) return null;
+    return host.lockedToggle();
   }
 
+  // Server evidence: chat_history/sessions.rs:36-48 reads only `limit` (1..200,
+  // default 50), `bot_name` and `locked=1`, then sorts the whole list
+  // (line 100) and returns the first `limit` rows — no text filter, no cursor.
+  // Null is the contract here, and the harness asserts it against the handler.
+  // Fill either name in when the server learns it; the wiring below sends it.
   var ROUTE = { limit: "limit", bot: "bot_name", search: null, offset: null };
   mod.ROUTE = ROUTE;
 
@@ -195,7 +151,10 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
   function needle() { return query().toLowerCase(); }
   function setStatus(text) {
     var el = document.getElementById("gbConvStatus");
-    if (el) el.textContent = text || "";
+    if (!el) return;
+    el.textContent = text || "";
+    // An empty state line must not leave its padded box behind.
+    el.hidden = !text;
   }
   // Held rows can always be revealed; a request is bounded by the cap and by
   // what the server last returned — a short window is the end of the list.
@@ -288,14 +247,19 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     var active = currentActiveSession() || (sel && sel.getAttribute("data-session-id")) || "";
     var count = needle() ? rows.length : Math.min(shown, rows.length);
     list.innerHTML = "";
-    for (var i = 0; i < count; i++) list.appendChild(historyItem(rows[i]));
-    list.appendChild(lockedToggleButton());
+    for (var i = 0; i < count; i++) {
+      var row = historyItem(rows[i]);
+      if (row) list.appendChild(row);
+    }
+    var toggler = lockedToggleButton();
+    if (toggler) list.appendChild(toggler);
     renderFooter(list);
     applyFilter();
     var spec = stateSpec(), text = spec ? t(spec.key, spec.fallback, spec.params) : "";
     if (spec) {
-      actionRow(list, "gbConvState", text, spec.retry ? t("action-retry", "Retry") : "")
-        .setAttribute("data-gb-conv-state", spec.key);
+      // The history script may still be loading; the row is decoration only.
+      var stateRow = actionRow(list, "gbConvState", text, spec.retry ? t("action-retry", "Retry") : "");
+      if (stateRow) stateRow.setAttribute("data-gb-conv-state", spec.key);
     }
     setStatus(text || (needle() ? t("sidebar-conv-status-matches",
       "{count} conversations match your search", { count: matched }) : ""));
@@ -305,8 +269,25 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     if (top > 0) setTimeout(function () { if (list.isConnected) list.scrollTop = top; }, 120);
   }
 
+  // The live status region the paging module writes its one-line state into.
+  // It is a sibling of the list, not a child: `paint()` replaces the list's
+  // innerHTML on every page, which would delete a child region mid-update.
+  function ensureStatus() {
+    if (document.getElementById("gbConvStatus")) return;
+    var list = listEl();
+    if (!list || !list.parentNode) return;
+    var status = document.createElement("div");
+    status.id = "gbConvStatus";
+    status.className = "chat-sidebar-history-empty chat-sidebar-conv-status";
+    status.hidden = true;
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    list.parentNode.insertBefore(status, list.nextSibling);
+  }
+
   function ensureChrome() {
     var list = listEl(), input = document.getElementById("gbConvSearch");
+    ensureStatus();
     if (input && !input.dataset.gbSearch) {
       input.dataset.gbSearch = "1";
       input.addEventListener("input", function () {

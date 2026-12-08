@@ -221,9 +221,85 @@
     return row;
   }
 
+  var SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+  var ICON_LOCK = SVG + ' width="13" height="13"><rect x="4" y="10" width="16" height="10" rx="2">' +
+    '</rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>';
+  var ICON_RENAME = SVG + ' width="14" height="14"><path d="M12 20h9"></path>' +
+    '<path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>';
+  var ICON_DELETE = SVG + ' width="14" height="14"><polyline points="3 6 5 6 21 6"></polyline>' +
+    '<path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path>' +
+    '<path d="M14 11v6"></path><path d="M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"></path></svg>';
+  // Row actions: the icon button, its catalogued name and the handler name.
+  var ACTIONS = [
+    ["lock", ICON_LOCK, "sidebar-conv-lock", "Lock conversation"],
+    ["rename", ICON_RENAME, "sidebar-conv-rename", "Rename conversation"],
+    ["delete", ICON_DELETE, "sidebar-conv-delete", "Delete conversation"],
+  ];
+
+  // One conversation row. It lives beside the other list markup (the action
+  // row and the search chrome) so both sidebar modules stay inside the
+  // 450-line budget; the click actions call back into the paging module.
+  function item(session) {
+    var convos = window.GBSidebarConvos || {};
+    var row = document.createElement("div");
+    row.className = "chat-sidebar-conv-item";
+    row.setAttribute("data-session-id", session.session_id);
+    if (session.updated_at) row.setAttribute("data-ts", session.updated_at);
+    var info = document.createElement("button");
+    info.type = "button";
+    info.className = "chat-sidebar-conv-info chat-sidebar-conv-open";
+    var name = document.createElement("span");
+    name.className = "chat-sidebar-conv-name";
+    name.textContent = session.title || "Conversation";
+    info.appendChild(name);
+    var time = document.createElement("span");
+    time.className = "chat-sidebar-conv-time";
+    time.textContent = convos.timeAgo ? convos.timeAgo(session.updated_at) : "";
+    row.appendChild(info);
+    row.appendChild(time);
+    ACTIONS.forEach(function (action) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chat-sidebar-conv-" + action[0];
+      btn.innerHTML = action[1];
+      btn.setAttribute("aria-label", t(action[2], action[3]));
+      btn.setAttribute("title", t(action[2], action[3]));
+      btn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (action[0] === "lock" && convos.lockConversation) convos.lockConversation(session.session_id, row);
+        else if (action[0] === "rename" && convos.renameConversation) convos.renameConversation(session.session_id, row);
+        else if (convos.deleteConversation) convos.deleteConversation(session.session_id, row);
+      });
+      row.appendChild(btn);
+    });
+    row.addEventListener("click", function () {
+      if (convos.openConversation) convos.openConversation(session.session_id);
+    });
+    return row;
+  }
+
+  // The "locked conversations" entry that closes the regular list.
+  function lockedToggle() {
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chat-sidebar-conv-locked-toggle";
+    btn.innerHTML = ICON_LOCK +
+      '<span>' + t("sidebar-locked-conversations", "Locked conversations") + '</span>';
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      var convos = window.GBSidebarConvos || {};
+      if (convos.showLocked) convos.showLocked();
+    });
+    return btn;
+  }
+
   window.GBSidebarHistory = {
     install: install,
     resetForBot: resetForBot,
     actionRow: actionRow,
+    item: item,
+    lockedToggle: lockedToggle,
   };
 })();
