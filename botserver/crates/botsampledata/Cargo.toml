@@ -23,5 +23,13 @@ botlib = { workspace = true }
 # (GHSA-c5rc-7x8x-v9hr) — never a reversible credential.
 botemail = { workspace = true }
 
+[dev-dependencies]
+# Offline proof that the pack's AutoTask programs are loadable (#3229): the
+# program-reference format is owned by `botautotask` (#3224) and the BASIC
+# front end by `botbasic_compiler`, so the test reuses both instead of
+# re-implementing either.
+botautotask = { workspace = true }
+botbasic_compiler = { workspace = true }
+
 [lints]
 workspace = true

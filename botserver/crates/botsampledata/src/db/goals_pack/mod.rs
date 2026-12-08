@@ -73,6 +73,17 @@ impl Cadence {
             Self::WeeklyFriday => "weekly, Friday 16:00",
         }
     }
+
+    /// The cron a goal run holds for this cadence. The schedule belongs to the
+    /// run (`goal_runs.cron`), never to the program (#3225), so the pack
+    /// declares it beside the focus and this is the value it must match.
+    pub(crate) fn cron(self) -> &'static str {
+        match self {
+            Self::Daily => "30 7 * * *",
+            Self::WeeklyMonday => "0 8 * * 1",
+            Self::WeeklyFriday => "0 16 * * 5",
+        }
+    }
 }
 
 /// One organization unit the pack needs (company → department → team).
@@ -143,14 +154,20 @@ pub(crate) struct GoalPack {
 
 mod data;
 mod plan;
+mod programs;
 mod rules;
 mod store;
 
 pub(crate) use data::*;
 pub(crate) use plan::*;
+pub(crate) use programs::*;
 pub(crate) use rules::*;
 pub(crate) use store::*;
 
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "programs_tests.rs"]
+mod programs_tests;

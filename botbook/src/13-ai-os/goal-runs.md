@@ -35,6 +35,49 @@ remaining checkpoint budget. The count continues from the paused value.
 - **API** (`/api/goals/runs`) remains the source of truth used by agents and by
   the Goals app.
 
+## Launch pack: clothing retailer
+
+The launch vertical ships as bot material, not as a second engine: the goal tree
+is seeded from `botserver/crates/botsampledata/src/db/goals_pack/` and the
+programs a run executes are committed in
+`bottemplates/clothing-retailer/clothing-retailer.gbai/clothing-retailer.gbdialog/`.
+
+| Goal | Program (`goal_runs.program_ref`) | Run schedule | Key result the checkpoint writes |
+|---|---|---|---|
+| Sell through the summer collection | `tool:sell-through-weekly` | `0 8 * * 1` | Summer collection sell-through |
+| Zero stock-outs on the top-20 SKUs | `tool:low-stock-monitor` | `30 7 * * *` | Low-stock alerts resolved same day |
+| Reach 25,000 shoppers with the summer campaign | `tool:social-queue-draft` | `0 16 * * 5` | Approved campaign posts |
+
+The binding lives in `goals_pack/programs.rs` and is checked by `validate_programs`
+before the seed writes a row: one program per launch focus, the key result named
+by the binding exists in that objective, and the cron is the one the key result's
+cadence announces (`daily at 07:30`, `weekly, Monday 08:00`, `weekly, Friday
+16:00`). Time zone is `America/Sao_Paulo` for all three.
+
+Two properties follow from #3224 and #3225:
+
+- **The program is a repo tool.** `program_ref` resolves to
+  `{bot}.gbdialog/{name}.bas` (`botautotask/src/program/mod.rs`), so an edit is a
+  repository commit that `git_bot_monitor` materializes, and a program deleted
+  from the repository pauses the run with `program_missing` instead of skipping a
+  checkpoint silently.
+- **The schedule is on the run.** No pack program declares `SET SCHEDULE`: the
+  run owns the cron, so the program stays a plain script and cannot register a
+  second trigger for the same code.
+
+The rest of the pack is deliberately human: full-price units, stock cover days,
+stock-out hours, campaign reach and the WhatsApp response rate carry no AutoTask
+and are filed with the **Check in** button. The pack also ships
+`start.bas` (the tool chips and the `USE TOOL` associations the tool gate
+requires), `seed-demo.bas` (idempotent season and ten SKUs) and the
+`.gbot/PROMPT-WEB.md` / `.gbot/PROMPT-WHATSAPP.md` prompts.
+
+The offline check is `goals_pack::programs_tests`
+(`cargo test -p botsampledata --lib goals_pack`): it parses every pack program
+through the `botbasic_compiler` front end and the tool-header parser, and asserts
+each focus has a bound program that ships. It does not execute a checkpoint: that
+needs a running server with the goal seeded and a run approved.
+
 ## Verification
 
 The 2-hour wall test (60 s interval, 120 checkpoints) completes with progress

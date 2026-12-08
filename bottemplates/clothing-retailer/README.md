@@ -61,6 +61,15 @@ reach, WhatsApp response rate — carry **no** AutoTask on purpose: they are the
 `✋ Manual` half of the demo, filed with the **Check in** button on the key
 result.
 
+These three rows are also declared in the seed crate
+(`botserver/crates/botsampledata/src/db/goals_pack/programs.rs`) so the pack can
+be checked without a database: `validate_programs` refuses the seed unless every
+launch focus has exactly one program, the key result it writes exists, and the
+cron matches the cadence the key result announces. The offline test
+`goals_pack::programs_tests` (`cargo test -p botsampledata --lib goals_pack`)
+parses every `.bas` here through the `botbasic_compiler` front end and asserts
+each bound program ships and is associated in `start.bas`.
+
 Two design notes that are not obvious:
 
 - **The schedule lives on the run, never in the program.** A `SET SCHEDULE` inside
@@ -221,19 +230,22 @@ human check-ins visibly separate from the automatic ones.
 
 ## What needs a running server
 
-Everything above is runtime behaviour. Two coupling points to verify on the first
-live run, both outside this folder:
+Everything above is runtime behaviour. Two coupling points to know before the
+first live run, both outside this folder:
 
-1. **Reads and writes must see the same database.** `SAVE`/`UPDATE` prefer the
+1. **Reads and writes resolve the same database.** `SAVE`/`UPDATE` prefer the
    bot's own database (`bot_database_manager().get_bot_pool`,
-   `botbasic_data/src/keywords/data_operations/query_table_field.rs:102`), while
-   `FIND` reads the server pool (`botbasic_data/src/keywords/find.rs:28`). If
-   those differ on your deployment, every program here fails loudly with
-   "cannot read retail_season …" instead of reporting a wrong zero — the fix is
-   to make `FIND` prefer the bot pool the way `SAVE` does.
-2. **`FIND` returns at most ten rows per call** (`SELECT … LIMIT 10`). The demo
-   season is ten SKUs on purpose; a real top-20 needs the metric-source route
-   (#3216) or a read without that cap.
+   `botbasic_data/src/keywords/data_operations/query_table_field.rs:102`) and
+   `FIND` resolves the same pool through its `data_pool` helper
+   (`botbasic_data/src/keywords/find.rs:31`), falling back to the server pool
+   only when the bot has no tenant database. The regression test is
+   `find_tests::find_and_save_resolve_the_same_bot_pool`.
+2. **`FIND` caps the rows it returns.** The default is ten
+   (`row_limit::DEFAULT_ROW_LIMIT`); a program that needs more appends the cap
+   to the filter — `FIND "retail_sku", "season_name=… LIMIT 20"` — validated to
+   `1..=1000` (`botbasic_data/src/keywords/row_limit.rs`). The demo season is ten
+   SKUs on purpose, so the programs here use the default; a top-20 catalog is a
+   trailing `LIMIT 20`, not a different read path.
 
 Also runtime-only: the WhatsApp leg (`BROADCAST … TO`) needs a phone in the
 season row **and** WhatsApp configured for the org. Without either, the monitor
@@ -246,7 +258,7 @@ Every keyword below is registered in this build; these files use only these.
 
 | Keyword | Registered at |
 |---|---|
-| `FIND "table", "key=value"` | `botbasic_data/src/keywords/find.rs:27` |
+| `FIND "table", "key=value"` (append `LIMIT n` for more than ten rows) | `botbasic_data/src/keywords/find.rs:110` |
 | `SAVE "table", #{…}` (upsert when the map carries `id`) | `botbasic_data/src/keywords/data_operations/query_table_field.rs:91` |
 | `UPDATE "table", "id='…'", #{…}` | `botbasic_data/src/keywords/data_operations/query_table_field.rs:238` |
 | `CREATE_TASK title, assignee, due, project` | `botbasic_system/src/keywords/create_task.rs:15` |

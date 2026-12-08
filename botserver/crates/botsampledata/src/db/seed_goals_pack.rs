@@ -19,13 +19,14 @@ use super::goals_pack::{
     clothing_retailer_pack, ensure_lead, ensure_season_period, ensure_unit, insert_key_result,
     insert_objective, insert_template, key_result_titles, lookup_objective_stored, lookup_unit,
     objective_titles, pending_key_results, pending_objectives, pending_template, resolve_parent,
-    season_window, template_names, validate_pack,
+    season_window, template_names, validate_pack, validate_programs,
 };
 
 /// The demo pack, scoped to the sample tenant's organization and branch.
 pub(super) fn seed_goals_pack(conn: &mut diesel::PgConnection, s: &Scopes) -> Result<(), String> {
     let pack = clothing_retailer_pack();
     validate_pack(&pack).map_err(|error| format!("goals pack refused: {error}"))?;
+    validate_programs(&pack).map_err(|error| format!("goals pack AutoTasks refused: {error}"))?;
 
     let season = season_window(Utc::now().date_naive());
     ensure_season_period(conn, s, &season)?;
