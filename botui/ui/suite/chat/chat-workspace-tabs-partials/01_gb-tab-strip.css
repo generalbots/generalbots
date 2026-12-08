@@ -375,6 +375,70 @@ sup.gb-cite-ref:hover {
     font-size: var(--text-2xs);
     color: var(--text-secondary, var(--id-muted));
 }
+/* ── AutoTask draft consent card (#3228) ── */
+
+.gb-autotask-program {
+    margin: 8px 0;
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    overflow: auto;
+    max-height: 320px;
+}
+
+.gb-autotask-program-path {
+    font-size: var(--id-text-xs);
+    color: var(--text-secondary, var(--id-muted));
+    letter-spacing: 0.03em;
+    margin-bottom: 4px;
+}
+
+.gb-autotask-code {
+    display: block;
+    padding: 8px 10px;
+    font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: var(--id-text-xs);
+    line-height: 1.5;
+    color: var(--text, var(--id-ink));
+    white-space: pre;
+}
+
+.gb-autotask-state { margin-top: 8px; color: var(--text-secondary, var(--id-muted)); }
+.gb-autotask-state:empty { display: none; }
+.gb-autotask-draft[data-state="approved"] .gb-autotask-state,
+.gb-autotask-draft[data-state="saved"] .gb-autotask-state { color: var(--id-success-text); }
+.gb-autotask-draft[data-state="refused"] .gb-autotask-state,
+.gb-autotask-draft[data-state="failed"] .gb-autotask-state,
+.gb-autotask-draft[data-state="repo"] .gb-autotask-state { color: var(--id-danger-text); }
+.gb-autotask-draft[data-state="expired"] .gb-autotask-state,
+.gb-autotask-draft[data-state="bound"] .gb-autotask-state,
+.gb-autotask-draft[data-state="forbidden"] .gb-autotask-state { color: var(--id-warn-text); }
+
+.gb-autotask-editor-input {
+    width: 100%;
+    min-height: 140px;
+    margin: 8px 0;
+    padding: 8px 10px;
+    border: 1px solid var(--border, var(--border-color, var(--id-line)));
+    border-radius: var(--id-radius-sm);
+    background: var(--surface, var(--id-surface-solid));
+    color: var(--text, var(--id-ink));
+    font-family: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: var(--id-text-xs);
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.gb-autotask-editor-input:focus-visible,
+.gb-autotask-runs-link:focus-visible { box-shadow: var(--id-focus); outline: none; }
+
+.gb-autotask-runs-link {
+    display: inline-block;
+    margin-top: 8px;
+    color: var(--id-accent-text);
+    font-size: var(--id-text-xs);
+    border-radius: var(--id-radius-sm);
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
