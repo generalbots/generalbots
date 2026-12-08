@@ -50,8 +50,9 @@
     if (status) status.textContent = message;
   }
 
-  function render(payload) {
+  function render(payload, selection) {
     host.textContent = "";
+    host.setAttribute("aria-busy", "false");
     if (!payload || !payload.backends) {
       say(t("settings-sandbox-unavailable", "The backend list is unavailable."));
       return;
@@ -62,8 +63,10 @@
     host.append(summary);
 
     var list = element("ul", "gb-sandbox-list");
+    list.setAttribute("aria-label", t("settings-sandbox-backends", "Available command backends"));
     payload.backends.forEach(function (entry) {
       var row = element("li", "gb-sandbox-row");
+      row.setAttribute("aria-label", [entry.backend || "", entry.isolation || ""].filter(Boolean).join(" — "));
       var label = element("span", "gb-sandbox-name", entry.backend || "");
       var isolation = element("span", "gb-sandbox-isolation", entry.isolation || "");
       var badge = element("span", "gb-sandbox-badge");
@@ -80,6 +83,7 @@
     overrideLabel.setAttribute("for", "gbSandboxSessionSelect");
     var select = element("select", "gb-sandbox-select");
     select.id = "gbSandboxSessionSelect";
+    select.setAttribute("aria-describedby", "sandbox-backends-status");
     var auto = element("option", "gb-sandbox-option", t("settings-sandbox-auto", "Follow the agent setting"));
     auto.value = "";
     select.append(auto);
@@ -88,10 +92,17 @@
       option.value = entry.backend || "";
       select.append(option);
     });
+    if (selection && selection.requested && selection.requested.backend) {
+      select.value = String(selection.requested.backend);
+    }
     var save = element("button", "gb-sandbox-save", t("action-save", "Save"));
     save.type = "button";
     save.addEventListener("click", function () {
       var body = { session_id: sessionId, backend: select.value || null };
+      save.disabled = true;
+      save.setAttribute("aria-busy", "true");
+      host.setAttribute("aria-busy", "true");
+      say(t("settings-sandbox-saving", "Saving session backend…"));
       fetch("/api/sandbox/session", {
         method: "PUT",
         credentials: "include",
@@ -104,6 +115,11 @@
         })
         .catch(function () {
           say(t("settings-sandbox-save-error", "The session backend could not be saved."));
+        })
+        .finally(function () {
+          save.disabled = false;
+          save.removeAttribute("aria-busy");
+          host.setAttribute("aria-busy", "false");
         });
     });
     host.append(overrideLabel, select, save);
@@ -128,8 +144,8 @@
       }),
   ])
     .then(function (results) {
-      render(results[0]);
       var selection = results[1];
+      render(results[0], selection);
       if (selection && selection.resolved && selection.resolved.backend) {
         say(t("settings-sandbox-resolved", "This session runs on {backend}.").replace("{backend}", String(selection.resolved.backend)));
       }
