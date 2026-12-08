@@ -39,8 +39,10 @@ fn botmodels_url() -> String {
         .to_string()
 }
 
+/// The installation-wide BotModels credential (#3242) — Vault only; the
+/// environment is not a source (see `botcoresecrets::botmodels`).
 fn botmodels_key() -> String {
-    std::env::var("BOTMODELS_API_KEY").unwrap_or_else(|_| "starter".to_string())
+    botcoresecrets::botmodels_key_blocking()
 }
 
 fn client() -> Result<reqwest::Client, String> {
@@ -337,5 +339,17 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(payload["status"], "degraded");
         assert_eq!(payload["healthy"], false);
+    }
+}
+
+#[cfg(test)]
+mod jukebox_secret_tests {
+    use super::botmodels_key;
+
+    /// The Jukebox proxy authenticates with the Vault key, not `BOTMODELS_API_KEY`.
+    #[test]
+    fn the_jukebox_key_ignores_the_environment() {
+        std::env::set_var("BOTMODELS_API_KEY", "environment-owned");
+        assert_ne!(botmodels_key(), "environment-owned");
     }
 }

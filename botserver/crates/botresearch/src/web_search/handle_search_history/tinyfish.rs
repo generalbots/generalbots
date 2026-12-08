@@ -53,13 +53,18 @@ fn tinyfish_limiter() -> &'static std::sync::Mutex<TinyFishLimiter> {
     LIMITER.get_or_init(|| std::sync::Mutex::new(TinyFishLimiter::new()))
 }
 
-/// Reads the key at call time. A missing key preserves the previous behaviour
-/// exactly: the scraper chain runs as if TinyFish did not exist.
+/// Reads the key at call time. Vault only (#3242): `secret/gbo/research` field
+/// `tinyfish_api_key`. A missing key preserves the previous behaviour exactly:
+/// the scraper chain runs as if TinyFish did not exist.
 pub(super) fn tinyfish_api_key() -> Option<String> {
-    std::env::var("TINYFISH_API_KEY")
-        .ok()
-        .map(|value| value.trim().to_string())
-        .filter(|value| !value.is_empty())
+    match botcoresecrets::resolve_blocking("TINYFISH_API_KEY") {
+        Ok(value) if !value.trim().is_empty() => Some(value),
+        Ok(_) => None,
+        Err(error) => {
+            log::debug!("{error}");
+            None
+        }
+    }
 }
 
 /// Parses the structured TinySearch response. Exposed for unit tests; a
@@ -218,5 +223,17 @@ mod tinyfish_tests {
             "the 31st request in a minute must be refused"
         );
         assert!(TINYFISH_PER_MINUTE < TINYFISH_PER_HOUR);
+    }
+}
+
+#[cfg(test)]
+mod secret_tests {
+    use super::tinyfish_api_key;
+
+    /// The scraper authenticates with the Vault key, not `TINYFISH_API_KEY`.
+    #[test]
+    fn the_tinyfish_key_ignores_the_environment() {
+        std::env::set_var("TINYFISH_API_KEY", "environment-owned");
+        assert_ne!(tinyfish_api_key().as_deref(), Some("environment-owned"));
     }
 }

@@ -22,8 +22,12 @@ fn botmodels_url() -> String {
     url
 }
 
+/// The installation-wide BotModels credential (#3242).
+///
+/// Vault only — `secret/gbo/system/models` field `api_key`. The environment is
+/// not a source; the bundled pythonbox key is used when Vault holds none.
 fn botmodels_key() -> String {
-    std::env::var("BOTMODELS_API_KEY").unwrap_or_else(|_| "starter".to_string())
+    botcoresecrets::botmodels_key_blocking()
 }
 
 fn client() -> Result<reqwest::Client, String> {
@@ -135,4 +139,16 @@ async fn proxy(Path(path): Path<String>, req: Request<Body>) -> impl IntoRespons
 
 pub fn configure_botmodels_gateway_routes() -> Router {
     Router::new().route("/api/botmodels/*path", any(proxy))
+}
+
+#[cfg(test)]
+mod secret_tests {
+    use super::botmodels_key;
+
+    /// The proxy key comes from Vault, never from the retired process variable.
+    #[test]
+    fn the_gateway_key_ignores_the_environment() {
+        std::env::set_var("BOTMODELS_API_KEY", "environment-owned");
+        assert_ne!(botmodels_key(), "environment-owned");
+    }
 }

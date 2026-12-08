@@ -241,6 +241,11 @@ pub static ALL_COMMANDS_CORE: &[AppCommand] = &[
     // Admin-only: storing a proposal rewrites the bot's skill store, which every
     // later session loads from. The executor denies it for a non-admin caller.
     cmd("settings", "skills.proposals.accept", "Accept a learned skill", "Store a reviewed learning proposal as a new agent-authored, versioned skill, keeping the run id it came from. Routes to POST /api/sources/skills/proposals/accept with params {proposal}.", &[("proposal", "the reviewed proposal object: skill_id, name, version, markdown and diff")], Some("app://settings?section=integrations&skill_id={skill_id?}"), true),
+    // #3099 — a learned skill is toggled from chat without leaving the
+    // conversation. Both are admin-only: the flag changes what every later
+    // session loads from the prompt block.
+    cmd("settings", "skills.enable", "Enable a skill", "Advertise a stored skill in the prompt block again (its row and provenance never changed while it was disabled). Answers {skill_id, enabled}.", &[("skill_id", "the id shown by skills.learned.list")], Some("app://settings?section=integrations"), true),
+    cmd("settings", "skills.disable", "Disable a skill", "Stop advertising a stored skill: the row and its provenance stay and skills.enable restores it. Answers {skill_id, enabled}.", &[("skill_id", "the id shown by skills.learned.list")], Some("app://settings?section=integrations"), true),
 ];
 /// #2035/#2039/#2040 — the newer verb blocks live in their own file so this
 /// table stays under the size limit. The two slices are joined once, lazily,

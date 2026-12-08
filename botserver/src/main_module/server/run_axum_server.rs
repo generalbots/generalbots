@@ -77,6 +77,12 @@ pub async fn run_axum_server(
         ));
     }
 
+    // #3165 — per-replica signals for the Prometheus scrape endpoint: request
+    // rate and error ratio, local model queue depth, the engine's readiness
+    // verdict and the background jobs this replica owns. A cluster cannot tell
+    // a sick replica from a healthy one without them.
+    crate::main_module::spawn_replica_signals(app_state.clone());
+
     let sub_router = sub_router::build_sub_router(&app_state, port, &mut api_router).await;
 
     #[cfg(feature = "deployment")]

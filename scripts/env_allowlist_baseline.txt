@@ -69,13 +69,10 @@ botserver/crates/botbasic_comms/src/keywords/send_mail/smtp_config.rs|<expr>|1
 botserver/crates/botbasic_core/src/keywords/procedures/register_call_keyword.rs|GBO_WORK_PATH|1
 botserver/crates/botbasic_core/src/security_utils.rs|GBO_STACK_PATH|1
 botserver/crates/botbasic_core/src/utils/to_array.rs|GBO_WORK_PATH|1
-botserver/crates/botbasic_data/src/keywords/detect.rs|BOTMODELS_API_KEY|1
 botserver/crates/botbasic_data/src/keywords/products.rs|DEFAULT_BOT_ID|2
 botserver/crates/botbasic_data/src/keywords/use_account/imap_index.rs|LLM_ENDPOINT|1
 botserver/crates/botbasic_system/src/keywords/app_server/serve_suite_js_file.rs|BOTUI_PATH|1
 botserver/crates/botbasic_system/src/keywords/create_site/llm_impl/create_site.rs|SITE_DOMAIN|1
-botserver/crates/botbasic_system/src/keywords/face_api/service/detect_faces.rs|AWS_ACCESS_KEY_ID|1
-botserver/crates/botbasic_system/src/keywords/face_api/service/detect_faces.rs|AWS_SECRET_ACCESS_KEY|1
 botserver/crates/botbilling/src/alerts/channel.rs|BILLING_WEBHOOK_URL|1
 botserver/crates/botbilling/src/server_capacity.rs|<expr>|1
 botserver/crates/botbrowser/src/lib.rs|BROWSER_CDP_URL|1
@@ -83,8 +80,6 @@ botserver/crates/botbrowser/src/lib.rs|BROWSER_CDP_URL_TEMPLATE|1
 botserver/crates/botcalendar/src/conflict_resolution.rs|BOT_EMAIL_LLM_MODEL|1
 botserver/crates/botcalendar/src/conflict_resolution.rs|BOT_EMAIL_LLM_URL|1
 botserver/crates/botcalendar/src/imip_send.rs|<expr>|1
-botserver/crates/botchannels-core/src/media_upload/get_platform_limits.rs|AWS_ACCESS_KEY_ID|1
-botserver/crates/botchannels-core/src/media_upload/get_platform_limits.rs|AWS_SECRET_ACCESS_KEY|1
 botserver/crates/botchannels-core/src/media_upload/get_platform_limits.rs|GCS_BUCKET|1
 botserver/crates/botchannels-core/src/media_upload/get_platform_limits.rs|MEDIA_STORAGE_TYPE|1
 botserver/crates/botchannels-core/src/media_upload/get_platform_limits.rs|S3_BUCKET|1
@@ -100,14 +95,6 @@ botserver/crates/botcloud/src/domains.rs|GB_PLATFORM_DOMAIN|1
 botserver/crates/botconsent/src/approvals/store.rs|GB_APPROVALS_SIGNING_KEY|1
 botserver/crates/botcore/build_stamp.rs|<expr>|1
 botserver/crates/botcore/src/bootstrap/bootstrap_utils/cache.rs|<expr>|1
-botserver/crates/botcore/src/config/from_vault.rs|OTTERIO_ACCESS_KEY|1
-botserver/crates/botcore/src/config/from_vault.rs|OTTERIO_BACKEND|1
-botserver/crates/botcore/src/config/from_vault.rs|OTTERIO_BUCKET|1
-botserver/crates/botcore/src/config/from_vault.rs|OTTERIO_ENDPOINT|1
-botserver/crates/botcore/src/config/from_vault.rs|OTTERIO_FALLBACK_ENDPOINT|1
-botserver/crates/botcore/src/config/from_vault.rs|OTTERIO_REGION|1
-botserver/crates/botcore/src/config/from_vault.rs|OTTERIO_SECRET_KEY|1
-botserver/crates/botcore/src/config/from_vault.rs|OTTERIO_SERVER|1
 botserver/crates/botcore/src/config/load.rs|DATABASE_URL|1
 botserver/crates/botcore/src/config/load.rs|PORT|1
 botserver/crates/botcore/src/config/load.rs|SITE_PATH|1
@@ -117,7 +104,6 @@ botserver/crates/botcore/src/organization_invitations/mod.rs|INVITE_BASE_URL|1
 botserver/crates/botcore/src/organization_invitations/mod.rs|LOGIN_URL|1
 botserver/crates/botcore/src/organization_invitations/send_invitation_email.rs|MAIL_FROM|1
 botserver/crates/botcore/src/organization_invitations/send_invitation_email.rs|MAIL_HOST|1
-botserver/crates/botcore/src/organization_invitations/send_invitation_email.rs|MAIL_PASS|1
 botserver/crates/botcore/src/organization_invitations/send_invitation_email.rs|MAIL_PORT|1
 botserver/crates/botcore/src/organization_invitations/send_invitation_email.rs|MAIL_USER|1
 botserver/crates/botcore/src/os_abstraction/linux.rs|HOME|2
@@ -127,9 +113,7 @@ botserver/crates/botcore/src/os_abstraction/macos.rs|HOME|2
 botserver/crates/botcore/src/package_manager/alm_setup.rs|USER|1
 botserver/crates/botcore/src/package_manager/cache.rs|BOTSERVER_INSTALLERS_PATH|1
 botserver/crates/botcore/src/package_manager/container/configure_iptables_nat.rs|GB_EXTERNAL_IFACE|1
-botserver/crates/botcore/src/package_manager/facade/install_binary.rs|BOOTSTRAP_DB_PASSWORD|1
 botserver/crates/botcore/src/package_manager/facade/mod.rs|GB_DESKTOP_ALLOW_DOWNLOAD|1
-botserver/crates/botcore/src/package_manager/installer/tables_cluster.rs|BOOTSTRAP_DB_PASSWORD|1
 botserver/crates/botcore/src/package_manager/installer/with_base_path.rs|<expr>|1
 botserver/crates/botcore/src/product/appearance.rs|GBO_STACK_PATH|2
 botserver/crates/botcore/src/product/get_product_name.rs|PUBLIC_BASE_URL|1
@@ -165,12 +149,11 @@ botserver/crates/botcorepkg/src/checksum.rs|GB_REQUIRE_CHECKSUMS|1
 botserver/crates/botcorepkg/src/cli_audit.rs|GB_ADVISORY_API|1
 botserver/crates/botcorepkg/src/cli_audit.rs|LANG|1
 botserver/crates/botcorepkg/src/db_utils.rs|ZITADEL_DB_PASSWORD|1
-botserver/crates/botcorepkg/src/facade_download/finalize.rs|BOOTSTRAP_DB_PASSWORD|1
 botserver/crates/botcorepkg/src/infra_defaults_env.rs|<expr>|1
 botserver/crates/botcorepkg/src/installer/llama.rs|CUDA_HOME|1
 botserver/crates/botcorepkg/src/installer/llama.rs|CUDA_PATH|1
 botserver/crates/botcorepkg/src/installer/llama.rs|VULKAN_SDK|2
-botserver/crates/botcorepkg/src/installer/manager_run.rs|<expr>|2
+botserver/crates/botcorepkg/src/installer/manager_run.rs|<expr>|1
 botserver/crates/botcorepkg/src/installer/shell.rs|SYSTEMROOT|1
 botserver/crates/botcorepkg/src/installer_vault/secret_location.rs|<expr>|1
 botserver/crates/botcorepkg/src/installer_vault/secret_store.rs|GB_SECRET_DIR|1
@@ -252,9 +235,6 @@ botserver/crates/botmonitoring/src/lib.rs|VALKEY_URL|1
 botserver/crates/botmonitoring/src/tracing/resource_attributes.rs|DEPLOYMENT_ENV|1
 botserver/crates/botmonitoring/src/tracing/resource_attributes.rs|HOSTNAME|1
 botserver/crates/botpeople/src/export.rs|PEOPLE_EXPORT_MAX_ROWS|1
-botserver/crates/botqdrant/src/qdrant_native/from_url.rs|QDRANT_API_KEY|1
-botserver/crates/botqdrant/src/qdrant_native/from_url.rs|VECTORDB_API_KEY|1
-botserver/crates/botresearch/src/web_search/handle_search_history/tinyfish.rs|TINYFISH_API_KEY|1
 botserver/crates/botsecurity-auth/src/rate_limiter.rs|AUTH_TRUSTED_PROXIES|1
 botserver/crates/botsecurity-core/src/cors/cors_test_support.rs|BOTSERVER_ENV|1
 botserver/crates/botsecurity-core/src/cors/cors_test_support.rs|CORS_ALLOW_ANY_ORIGIN|1
@@ -312,7 +292,6 @@ botserver/crates/botvideo/src/handlers/media.rs|VIDEO_UPLOAD_DIR|1
 botserver/crates/botvideo/src/render/mod.rs|<expr>|1
 botserver/crates/botvideo/src/render/mod.rs|VIDEO_EXPORT_DIR|1
 botserver/crates/botvideo/src/render/mod.rs|VIDEO_UPLOAD_DIR|1
-botserver/crates/botvision/src/layout/ocr.rs|BOTMODELS_API_KEY|1
 botserver/crates/botweba/src/persistence.rs|DATABASE_URL|1
 botserver/crates/botweba/src/weba_state.rs|WEBA_BRANCH_ID|1
 botserver/crates/botweba/src/weba_state.rs|WEBA_SNAPSHOT_DIR|1
@@ -324,7 +303,6 @@ botserver/src/api/terminal/session.rs|USERPROFILE|1
 botserver/src/basic/keywords/invoke_action.rs|GB_BOT_ID|1
 botserver/src/basic/keywords/invoke_action.rs|INVOKE_API_URL|1
 botserver/src/basic/keywords/vibe_agent.rs|VIBE_API_URL|1
-botserver/src/botmodels_gateway/mod.rs|BOTMODELS_API_KEY|1
 botserver/src/core/ai_accounts_chatgpt/mod.rs|OPENAI_OAUTH_CLIENT_ID|1
 botserver/src/core/ai_accounts_chatgpt/mod.rs|OPENAI_OAUTH_PORT|1
 botserver/src/core/ai_accounts_chatgpt/mod.rs|OPENAI_OAUTH_REDIRECT|1
@@ -348,7 +326,6 @@ botserver/src/core/peer_network_helpers.rs|<expr>|1
 botserver/src/core/peer_network_types.rs|GB_NETWORK_MODE|1
 botserver/src/core/peer_network_types.rs|HOME|1
 botserver/src/core/sandbox/config.rs|<expr>|1
-botserver/src/jukebox/mod.rs|BOTMODELS_API_KEY|1
 botserver/src/main_body.rs|GBO_NO_DOTENV|2
 botserver/src/main_body.rs|GB_LLM_CACHE_WARM|1
 botserver/src/main_module/bind_policy.rs|BOTSERVER_HOST|1
@@ -370,7 +347,6 @@ botserver/src/main_module/routes/drive_sync/mod.rs|GB_DRIVE_SYNC_DIR|1
 botserver/src/main_module/routes/drive_sync/mod.rs|HOME|1
 botserver/src/main_module/routes/feature_routers/make_saas_router.rs|OC_ALIAS|1
 botserver/src/main_module/routes/feature_routers/make_saas_router.rs|OC_PATH|1
-botserver/src/main_module/routes/feature_routers/make_saas_router.rs|STRIPE_SECRET_KEY|1
 botserver/src/main_module/routes/security_setup.rs|ZITADEL_CLIENT_ID|1
 botserver/src/main_module/routes/security_setup.rs|ZITADEL_ISSUER_URL|1
 botserver/src/main_module/server/run_axum_server.rs|BOTSERVER_ENV|1

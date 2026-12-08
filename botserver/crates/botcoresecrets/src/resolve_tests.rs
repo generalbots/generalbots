@@ -25,7 +25,10 @@ fn a_vault_read_failure_is_reported_as_unavailable() {
         Err("connection refused".to_string())
     })
     .expect_err("a reader failure must not resolve");
-    assert_eq!(error, SecretError::vault_unavailable("MESSAGE_ENCRYPTION_KEY", "gbo/encryption"));
+    assert_eq!(
+        error,
+        SecretError::vault_unavailable("MESSAGE_ENCRYPTION_KEY", "gbo/encryption")
+    );
     assert!(error.to_string().contains("gbo/encryption"));
 }
 
@@ -33,7 +36,10 @@ fn a_vault_read_failure_is_reported_as_unavailable() {
 fn a_blank_field_is_missing_not_an_empty_secret() {
     for (value, label) in [("", "empty"), ("   ", "blank"), ("\n\t", "whitespace")] {
         let error = resolve_from("MESSAGE_ENCRYPTION_KEY", |_| {
-            Ok(HashMap::from([("master_key".to_string(), value.to_string())]))
+            Ok(HashMap::from([(
+                "master_key".to_string(),
+                value.to_string(),
+            )]))
         })
         .expect_err(&format!("{label} field must fail"));
         assert_eq!(
@@ -80,7 +86,10 @@ fn the_environment_is_not_an_input() {
 
 #[test]
 fn the_internal_api_token_is_not_read_from_the_environment() {
-    std::env::set_var("INTERNAL_API_TOKEN", "internal-token-exported-by-a-unit-file");
+    std::env::set_var(
+        "INTERNAL_API_TOKEN",
+        "internal-token-exported-by-a-unit-file",
+    );
     let from_vault = resolve_from("INTERNAL_API_TOKEN", |path| {
         assert_eq!(path, "gbo/system/security");
         Ok(HashMap::from([(
@@ -94,7 +103,9 @@ fn the_internal_api_token_is_not_read_from_the_environment() {
     let error = resolve_from("INTERNAL_API_TOKEN", |_| Ok(HashMap::new()))
         .expect_err("the environment is not a source");
     assert!(error.to_string().contains("gbo/system/security"));
-    assert!(!error.to_string().contains("internal-token-exported-by-a-unit-file"));
+    assert!(!error
+        .to_string()
+        .contains("internal-token-exported-by-a-unit-file"));
 }
 
 #[test]

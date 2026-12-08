@@ -232,8 +232,9 @@ impl NotificationSender {
             .unwrap_or(587);
         let username = env_first(&["MAIL_USER", "SMTP_USER", "EMAIL_USER"])
             .map_or_else(Default::default, |v| v);
-        let password = env_first(&["MAIL_PASS", "SMTP_PASSWORD", "EMAIL_PASS"])
-            .map_or_else(Default::default, |v| v);
+        // #3242 — the password is a credential: Vault `secret/gbo/email` field
+        // `smtp_password`. The address fields stay on the environment.
+        let password = mail_password();
         let from = env_first(&["MAIL_FROM", "SMTP_FROM", "EMAIL_FROM"])?;
 
         Self::from_parts(&host, port, username, password, from)
@@ -314,4 +315,30 @@ fn env_first(names: &[&str]) -> Option<String> {
         }
     }
     None
+}
+
+/// The platform sender password (#3242).
+///
+/// Vault only (`secret/gbo/email` field `smtp_password`); the environment is not
+/// a source. A missing value leaves the relay unauthenticated, as before.
+fn mail_password() -> String {
+    match botcoresecrets::resolve_blocking("MAIL_PASS") {
+        Ok(password) => password,
+        Err(error) => {
+            log::debug!("{error}");
+            String::new()
+        }
+    }
+}
+
+#[cfg(test)]
+mod mail_secret_tests {
+    use super::mail_password;
+
+    /// The notification sender password comes from Vault, not `MAIL_PASS`.
+    #[test]
+    fn the_notification_password_ignores_the_environment() {
+        std::env::set_var("MAIL_PASS", "environment-owned");
+        assert_ne!(mail_password(), "environment-owned");
+    }
 }

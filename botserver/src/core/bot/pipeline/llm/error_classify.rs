@@ -25,6 +25,11 @@ pub enum LlmErrorCode {
     /// full or wait deadline reached). Never retried automatically: a retry
     /// would only multiply queued work.
     LocalBusy,
+    /// The local engine has no usable model right now: it is still loading, a
+    /// different model is loaded, its context is too small, or it opened fewer
+    /// slots than configured (#3165). Refused instead of queueing behind an
+    /// engine that cannot answer.
+    LocalNotReady,
 }
 
 impl LlmErrorCode {
@@ -41,6 +46,9 @@ impl LlmErrorCode {
             Self::LocalBusy => {
                 "The local model is busy with other requests. Wait a moment and try again."
             }
+            Self::LocalNotReady => {
+                "The local model is not ready. Wait a moment and try again."
+            }
         }
     }
 
@@ -53,9 +61,10 @@ impl LlmErrorCode {
 
     /// Whether the *client* may offer a retry. An admission refusal is not
     /// retried by the pipeline (that would multiply queued work) but the person
-    /// can ask again once the queue drains.
+    /// can ask again once the queue drains; a loading engine is retried by the
+    /// person at the hint the refusal carries.
     pub fn client_may_retry(&self) -> bool {
-        self.is_retryable() || matches!(self, Self::LocalBusy)
+        self.is_retryable() || matches!(self, Self::LocalBusy | Self::LocalNotReady)
     }
 }
 
@@ -68,6 +77,12 @@ impl LlmErrorCode {
 /// invisible.
 pub fn classify(error: &str) -> LlmErrorCode {
     let lower = error.to_lowercase();
+
+    // The local engine's readiness contract (#3165): it is up but cannot serve
+    // a generation (loading, wrong model, context too small, too few slots).
+    if lower.contains(botllm::local::readiness::ENGINE_NOT_READY) {
+        return LlmErrorCode::LocalNotReady;
+    }
 
     // A local admission refusal (#3279): the engine is bounded on purpose, so
     // this is "the engine is busy", not a rate limit from a remote provider.
@@ -149,6 +164,9 @@ pub const ERROR_SENTINEL: &str = "__llm_error__:";
 /// (#3279): reason, class, queue depth and retry hint. `None` for every other
 /// error.
 pub fn structured_params(error: &str) -> Option<serde_json::Value> {
+    if let Some(refusal) = botllm::local::readiness::EngineRefusal::parse(error) {
+        return Some(refusal.client_params());
+    }
     botllm::admission::AdmissionRefusal::parse(error).map(|refusal| refusal.client_params())
 }
 
@@ -269,6 +287,23 @@ mod tests {
             assert_eq!(params["queue_depth"], 4);
         }
         assert_eq!(structured_params("connection refused"), None);
+    }
+
+    #[test]
+    fn classify_a_local_engine_that_is_not_ready() {
+        let error = "LLM error: local_engine_not_ready:{\"code\":\"local_engine_not_ready\",\"state\":\"loading\",\"retry_after_ms\":5000}";
+        assert_eq!(classify(error), LlmErrorCode::LocalNotReady);
+        assert!(
+            !LlmErrorCode::LocalNotReady.is_retryable(),
+            "the pipeline must not retry behind a loading engine"
+        );
+        assert!(
+            LlmErrorCode::LocalNotReady.client_may_retry(),
+            "the person may ask again once the model is loaded"
+        );
+        let params = structured_params(error).expect("a readiness refusal carries params");
+        assert_eq!(params["state"], "loading");
+        assert_eq!(params["retry_after_ms"], 5_000);
     }
 
     #[test]

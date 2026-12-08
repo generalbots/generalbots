@@ -13,15 +13,23 @@ use super::*;
 mod instagram_route_contract_tests;
 
 #[cfg(feature = "saas")]
-pub(crate) fn make_saas_router(app_state: &Arc<AppState>) -> Router<()> {
-    use botcloud::{api, cloud_ui, stripe::StripeClient, SaasConfig, SaasService};
-    let stripe_secret = match std::env::var("STRIPE_SECRET_KEY") {
+fn stripe_secret_key() -> String {
+    // #3242 — the Stripe credential is Vault-only (`secret/gbo/stripe` field
+    // `secret_key`); the environment is not a source. An unconfigured key
+    // leaves Stripe operations failing at runtime, as before.
+    match botcoresecrets::resolve_blocking("STRIPE_SECRET_KEY") {
         Ok(key) => key,
-        Err(_) => {
-            tracing::info!("STRIPE_SECRET_KEY not set — Stripe operations will fail at runtime");
+        Err(error) => {
+            tracing::info!("{error} — Stripe operations will fail at runtime");
             String::new()
         }
-    };
+    }
+}
+
+#[cfg(feature = "saas")]
+pub(crate) fn make_saas_router(app_state: &Arc<AppState>) -> Router<()> {
+    use botcloud::{api, cloud_ui, stripe::StripeClient, SaasConfig, SaasService};
+    let stripe_secret = stripe_secret_key();
     let stripe = StripeClient::new(stripe_secret, None);
 
     // Configure oc alias from AppState drive config (loaded from Vault)
@@ -353,4 +361,16 @@ mod attendant_router;
 #[cfg(feature = "attendant")]
 pub(crate) fn make_attendant_router(app_state: &Arc<AppState>) -> Router<()> {
     attendant_router::build(app_state)
+}
+
+#[cfg(all(test, feature = "saas"))]
+mod stripe_secret_tests {
+    use super::stripe_secret_key;
+
+    /// The SaaS router authenticates with the Vault key, not `STRIPE_SECRET_KEY`.
+    #[test]
+    fn the_stripe_key_ignores_the_environment() {
+        std::env::set_var("STRIPE_SECRET_KEY", "sk_test_environment_owned");
+        assert_ne!(stripe_secret_key(), "sk_test_environment_owned");
+    }
 }

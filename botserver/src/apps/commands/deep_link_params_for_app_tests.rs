@@ -176,8 +176,8 @@ mod command_name_tests {
 mod learned_skill_tests {
     use super::*;
 
-    /// #3099 — the three learning-loop verbs are declared: a chat session can
-    /// read what was learned, derive a proposal and accept it.
+    /// #3099 — the five learning-loop verbs are declared: a chat session can
+    /// read what was learned, derive a proposal, accept it and toggle one.
     #[test]
     fn the_learning_loop_verbs_are_declared() {
         let names: Vec<&str> = all_commands().iter().map(|c| c.name).collect();
@@ -185,19 +185,24 @@ mod learned_skill_tests {
             "skills.learned.list",
             "skills.proposals.create",
             "skills.proposals.accept",
+            "skills.enable",
+            "skills.disable",
         ] {
             assert!(names.contains(&name), "missing command {name}");
         }
-        let accept = all_commands()
-            .iter()
-            .find(|c| c.name == "skills.proposals.accept")
-            .expect("accept is declared");
-        assert!(accept.admin_only, "storing a proposal is admin-only");
-        let list = all_commands()
-            .iter()
-            .find(|c| c.name == "skills.learned.list")
-            .expect("list is declared");
-        assert!(!list.admin_only, "reading the learned list is open");
+        for (name, admin_only) in [
+            ("skills.learned.list", false),
+            ("skills.proposals.create", false),
+            ("skills.proposals.accept", true),
+            ("skills.enable", true),
+            ("skills.disable", true),
+        ] {
+            let command = all_commands()
+                .iter()
+                .find(|c| c.name == name)
+                .expect("declared");
+            assert_eq!(command.admin_only, admin_only, "{name} admin flag");
+        }
     }
 
     /// #3099 — a learning command points at the Settings skills card, so the
@@ -208,6 +213,8 @@ mod learned_skill_tests {
             "skills.learned.list",
             "skills.proposals.create",
             "skills.proposals.accept",
+            "skills.enable",
+            "skills.disable",
         ] {
             let command = all_commands()
                 .iter()

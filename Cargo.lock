@@ -1225,6 +1225,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
+ "botcore",
  "botlib",
  "botlog",
  "botschema",
@@ -1386,6 +1387,7 @@ dependencies = [
  "botcore",
  "botcoresecrets",
  "botemail",
+ "botintegrations",
  "botlib",
  "botlog",
  "botschema",
@@ -1725,6 +1727,7 @@ name = "botchannels-core"
 version = "7.1.2"
 dependencies = [
  "base64 0.22.1",
+ "botcoresecrets",
  "chrono",
  "reqwest 0.12.28",
  "serde",
@@ -2059,9 +2062,13 @@ dependencies = [
  "botlog",
  "diesel",
  "log",
+ "rcgen",
+ "reqwest 0.12.28",
+ "rustls",
  "serde",
  "serde_json",
  "tokio",
+ "tokio-rustls",
  "uuid",
  "vaultrs",
 ]
@@ -2330,6 +2337,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
  "thiserror 2.0.21",
  "tokio",
  "tower 0.4.13",
@@ -2878,6 +2886,7 @@ name = "botmultimodal"
 version = "7.1.2"
 dependencies = [
  "botcore",
+ "botcoresecrets",
  "botlib",
  "botsecurity-core",
  "log",
@@ -3079,6 +3088,7 @@ name = "botresearch"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
+ "botcoresecrets",
  "botlib",
  "botsecurity-core",
  "chrono",
@@ -3131,6 +3141,8 @@ name = "botsampledata"
 version = "7.1.2"
 dependencies = [
  "argon2",
+ "botautotask",
+ "botbasic_compiler",
  "botbasic_core",
  "botcore",
  "botemail",
@@ -3668,6 +3680,7 @@ dependencies = [
  "base64 0.22.1",
  "botcoresecrets",
  "botemail",
+ "botintegrations",
  "botlib",
  "botschema",
  "botsecurity-core",
@@ -3750,6 +3763,7 @@ version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
  "botcore",
+ "botintegrations",
  "chrono",
  "diesel",
  "log",
@@ -3940,6 +3954,7 @@ name = "botvideo"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
+ "botcore",
  "botlib",
  "botschema",
  "botsecurity-auth",
@@ -3965,6 +3980,7 @@ dependencies = [
  "axum 0.7.9",
  "base64 0.22.1",
  "botcore",
+ "botcoresecrets",
  "botsecurity-core",
  "chrono",
  "diesel",

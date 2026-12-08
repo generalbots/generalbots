@@ -1,10 +1,10 @@
 //! Cost accounting for a code-execution run (#3097).
 //!
 //! A code run spends against the same per-run caps a chat turn does
-//! (`GB_RUN_MAX_TOKENS`, `GB_RUN_MAX_SECONDS`): the tokens the collected output
-//! costs and the wall clock of the whole run. What is new here is the
-//! VM-seconds: every tool call the program makes runs on a sandbox backend, and
-//! that wall time is charged to the run and reported on the trace.
+//! (**Settings → Limits**: `run-max-tokens` / `run-max-seconds`): the tokens the
+//! collected output costs and the wall clock of the whole run. What is new here
+//! is the VM-seconds: every tool call the program makes runs on a sandbox
+//! backend, and that wall time is charged to the run and reported on the trace.
 //!
 //! When a cap is breached the run stops with the existing explicit message, so
 //! the conversation sees the same "Run stopped — time cap reached (Ns; cap Ns)"

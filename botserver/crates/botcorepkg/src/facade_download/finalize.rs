@@ -138,8 +138,10 @@ pub fn run_commands_with_password(
     };
     let db_password = if !commands.iter().any(|cmd| cmd.contains("{{DB_PASSWORD}}")) {
         String::new()
-    } else if let Ok(env_pwd) = std::env::var("BOOTSTRAP_DB_PASSWORD") {
-        env_pwd
+    } else if let Some(password) = crate::db_utils::bootstrap_db_password() {
+        // #3242 — Vault `secret/gbo/tables` field `password`; the retired
+        // `BOOTSTRAP_DB_PASSWORD` variable is not a source.
+        password
     } else if !db_password_override.is_empty() {
         db_password_override.to_string()
     } else {

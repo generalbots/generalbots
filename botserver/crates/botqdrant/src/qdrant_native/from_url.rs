@@ -2,14 +2,23 @@ use super::*;
 use reqwest::header::{HeaderMap, HeaderValue};
 
 /// The Qdrant REST data plane requires the `api-key` header on every call once
-/// `service.api_key` is configured. Prefer `QDRANT_API_KEY`, fall back to the
-/// generic `VECTORDB_API_KEY` used by the rest of the tree, and ignore the
-/// placeholder seeded before Vault provisioning.
+/// `service.api_key` is configured. Both registry names (`QDRANT_API_KEY`,
+/// `VECTORDB_API_KEY`) point at `secret/gbo/vectordb` field `api_key`; the
+/// environment is not a source (#3242). The placeholder seeded before Vault
+/// provisioning is ignored.
 pub(crate) fn resolve_qdrant_api_key() -> Option<String> {
-    std::env::var("QDRANT_API_KEY")
-        .ok()
-        .or_else(|| std::env::var("VECTORDB_API_KEY").ok())
-        .filter(|key| !key.is_empty() && key != "none")
+    for name in ["QDRANT_API_KEY", "VECTORDB_API_KEY"] {
+        match botcoresecrets::resolve_blocking(name) {
+            Ok(key) if usable_api_key(&key) => return Some(key),
+            Ok(_) => {}
+            Err(error) => log::debug!("{error}"),
+        }
+    }
+    None
+}
+
+fn usable_api_key(key: &str) -> bool {
+    !key.is_empty() && key != "none"
 }
 
 /// Convert a credential into a valid HTTP header value. An unusable value is
@@ -428,3 +437,7 @@ mod tests {
         assert!(api_key_header("").is_some());
     }
 }
+
+#[cfg(test)]
+#[path = "from_url_secret_tests.rs"]
+mod secret_tests;

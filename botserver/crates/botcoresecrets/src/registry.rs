@@ -224,7 +224,8 @@ pub const SECRET_SPECS: [SecretSpec; 28] = [
         vault_key: "master_key",
         group: SecretGroup::Encryption,
         owner: "botsecurity-crypto",
-        missing_behaviour: "an ephemeral key is used and stored messages become unreadable after a restart",
+        missing_behaviour:
+            "an ephemeral key is used and stored messages become unreadable after a restart",
     },
     SecretSpec {
         name: "OPENAI_API_KEY",

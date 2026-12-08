@@ -243,6 +243,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     // or translation call that failed with "not a registered route". The
     // parameters and the returned JSON live in the chat catalog tables
     // (`api_catalog::migration_verbs` / `api_catalog::translation_verbs`).
+    ApiEndpoint { method: "GET", path: "/api/migration/inventory", summary: "what a migration import can carry: accepted bundle shape, sections, targets, limits, statuses, refusal and reason codes" },
     ApiEndpoint { method: "POST", path: "/api/migration/import", summary: "upload an external assistant export bundle and answer its dry-run plan; nothing is imported; admin-only" },
     ApiEndpoint { method: "POST", path: "/api/migration/import/:import_id/apply", summary: "apply a dry-run plan; idempotent, so a second apply creates no duplicates; admin-only" },
     ApiEndpoint { method: "GET", path: "/api/migration/import/:import_id/report", summary: "download the verification report of one import as JSON" },

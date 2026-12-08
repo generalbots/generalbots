@@ -277,11 +277,10 @@ impl FaceApiService {
         // Check if AWS credentials are configured
         // #3243 — the AWS integration settings own the region; `AWS_REGION` is
         // no longer read from the service unit.
+        // #3242 — the credentials resolve from Vault `secret/gbo/system/cloud`;
+        // the environment is not a source.
         let aws_region = botcore::config::aws_region();
-        let _aws_key = std::env::var("AWS_ACCESS_KEY_ID")
-            .map_err(|_| FaceApiError::ConfigError("AWS_ACCESS_KEY_ID not configured".to_string()))?;
-        let _aws_secret = std::env::var("AWS_SECRET_ACCESS_KEY")
-            .map_err(|_| FaceApiError::ConfigError("AWS_SECRET_ACCESS_KEY not configured".to_string()))?;
+        require_aws_credentials()?;
 
         // Use simulation for face detection
         // In production with aws-sdk-rekognition crate, this would call the real API
@@ -302,5 +301,36 @@ impl FaceApiService {
         );
 
         Ok(FaceDetectionResult::success(faces, processing_time))
+    }
+}
+
+/// The two AWS credentials the Rekognition path needs before it calls out.
+///
+/// Vault only (`secret/gbo/system/cloud`): the environment is not a source, and
+/// the failure names the path without echoing a value (#3242).
+fn require_aws_credentials() -> Result<(), FaceApiError> {
+    for name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] {
+        botcoresecrets::resolve_blocking(name)
+            .map_err(|error| FaceApiError::ConfigError(error.to_string()))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod aws_secret_tests {
+    use super::{require_aws_credentials, FaceApiError};
+
+    /// The Rekognition gate reads Vault, not `AWS_ACCESS_KEY_ID`.
+    #[test]
+    fn the_face_api_credentials_ignore_the_environment() {
+        std::env::set_var("AWS_ACCESS_KEY_ID", "environment-owned");
+        std::env::set_var("AWS_SECRET_ACCESS_KEY", "environment-owned-secret");
+        let error = require_aws_credentials()
+            .expect_err("the environment configured the face API credentials");
+        let FaceApiError::ConfigError(message) = error else {
+            panic!("unexpected failure: {error:?}");
+        };
+        assert!(message.contains("gbo/system/cloud"), "{message}");
+        assert!(!message.contains("environment-owned"));
     }
 }

@@ -142,7 +142,7 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint {
         method: "GET",
         path: "/api/ready",
-        summary: "registered in src/main_module/routes/api_setup.rs; authenticated dependency-readiness map (postgres, cache, drive, llm, vault) with `failing[]`, `reasons[]`, build metadata and admission telemetry; the loopback alias `/ready` answers the same payload, and the anonymous liveness route is `/api/health`",
+        summary: "registered in src/main_module/routes/api_setup.rs; authenticated dependency-readiness map (postgres, cache, drive, llm, vault) with `failing[]`, `reasons[]`, build metadata and admission telemetry; a loopback `llm` endpoint is judged by the engine's own contract (`/health` + `/props`: loaded model, tokens per slot, slots) and its verdict travels in `dependencies.llm.detail`; the loopback alias `/ready` answers the same payload, and the anonymous liveness route is `/api/health`",
     },
     ApiEndpoint {
         method: "GET",

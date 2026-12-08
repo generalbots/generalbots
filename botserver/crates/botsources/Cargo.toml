@@ -36,5 +36,8 @@ uuid = { workspace = true, features = ["v4", "serde"] }
 zip = { workspace = true }
 pdf-extract = { workspace = true, optional = true }
 
+# #3235 — provider credentials resolve from the Integrations connection.
+botintegrations = { workspace = true }
+
 [lints]
 workspace = true

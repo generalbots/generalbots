@@ -48,7 +48,8 @@ pub fn token_from_file(path: &Path) -> Option<String> {
 
 /// Whether the environment names a Vault address and a token for it.
 pub fn vault_env_configured() -> bool {
-    std::env::var("VAULT_ADDR").is_ok_and(|value| !value.trim().is_empty()) && vault_token().is_some()
+    std::env::var("VAULT_ADDR").is_ok_and(|value| !value.trim().is_empty())
+        && vault_token().is_some()
 }
 
 #[cfg(test)]

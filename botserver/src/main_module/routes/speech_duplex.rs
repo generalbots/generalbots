@@ -34,15 +34,19 @@ pub struct DuplexQuery {
     pub bot_id: Option<String>,
 }
 
-/// Resolve the BotModels base URL and API key: the bot's `botmodels-*`
-/// configuration first, the installer defaults second (#3243).
+/// Resolve the BotModels base URL and API key (#3238).
+///
+/// The endpoint is the loopback service the installer provisions
+/// ([`botcore::config::botmodels_base_url`]) and the credential is Vault-only
+/// (`secret/gbo/system/models` field `api_key`, #3242). The one thing a person
+/// sets is the Settings → Media switch; the retired `botmodels-host`/`-port`/
+/// `-api-key` rows pointed duplex speech at a second, hand-written instance.
 fn botmodels_endpoint(state: &Arc<AppState>, bot_uuid: Uuid) -> Option<(String, String)> {
     use botcore::config::ConfigManager;
 
     let cfg = ConfigManager::new(state.conn.clone());
     // `get_config` answers `Ok("")` for a missing key, so an explicit false is
-    // the only value that disables the service; no setting means "use the
-    // installer default endpoint".
+    // the only value that disables the service.
     // #1910/#1911 — default to enabled so duplex/STT work when BotModels is reachable.
     let enabled = match cfg.get_config(&bot_uuid, "botmodels-enabled", None) {
         Ok(value) if !value.trim().is_empty() => value.eq_ignore_ascii_case("true"),
@@ -52,47 +56,21 @@ fn botmodels_endpoint(state: &Arc<AppState>, bot_uuid: Uuid) -> Option<(String, 
         return None;
     }
 
-    // #3243 — the port is the installer default (`botmodels-port` in
-    // config.csv overrides it). `BOTMODELS_PORT` is gone.
-    let port = cfg
-        .get_config(&bot_uuid, "botmodels-port", Some("8085"))
-        .ok()
-        .filter(|port| !port.trim().is_empty())
-        .unwrap_or_else(|| botcore::config::botmodels_port().to_string());
-
-    // #3243 — the host is the per-bot setting or the installer default.
-    let base = cfg
-        .get_config(&bot_uuid, "botmodels-host", None)
-        .ok()
-        .filter(|host| !host.trim().is_empty())
-        .map(|host| {
-            let host = host.trim().to_string();
-            let host = if host == "0.0.0.0" {
-                "127.0.0.1".to_string()
-            } else {
-                host
-            };
-            if host.starts_with("http://")
-                || host.starts_with("https://")
-                || host.starts_with("ws://")
-                || host.starts_with("wss://")
-            {
-                host
-            } else {
-                format!("http://{host}:{port}")
-            }
-        })
-        .unwrap_or_else(|| format!("http://127.0.0.1:{port}"));
-
-    let key = cfg
-        .get_config(&bot_uuid, "botmodels-api-key", None)
-        .ok()
-        .filter(|key| !key.trim().is_empty())
-        .or_else(|| std::env::var("BOTMODELS_API_KEY").ok())
-        .unwrap_or(Default::default());
+    let base = botcore::config::botmodels_base_url();
+    let key = match botcoresecrets::resolve_blocking("BOTMODELS_API_KEY") {
+        Ok(key) if !key.trim().is_empty() => key,
+        Ok(_) => DEFAULT_LOCAL_BOTMODELS_KEY.to_string(),
+        Err(error) => {
+            log::debug!("{error}");
+            DEFAULT_LOCAL_BOTMODELS_KEY.to_string()
+        }
+    };
 
     Some((base.trim_end_matches('/').to_string(), key))
 }
+
+/// Key the stack's BotModels pythonbox ships with.
+const DEFAULT_LOCAL_BOTMODELS_KEY: &str = "starter";
 
 fn unavailable(message: &'static str) -> Response {
     (

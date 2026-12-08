@@ -330,15 +330,32 @@ async fn scan_barcode(
     bot_id: &uuid::Uuid,
     image_path: &str,
 ) -> Result<Value, Box<dyn std::error::Error + Send + Sync>> {
-    let host = state.config_value("botmodels-host").unwrap_or_else(String::new);
-    let key = state.config_value("botmodels-api-key").unwrap_or_else(|| "starter".to_string());
+    // #3238 — the endpoint is the installed BotModels service and the switch
+    // is the Settings → Media toggle. The retired `botmodels-host` kept a
+    // second instance on a per-bot key; the client now has one destination.
+    let cfg = botcore::config::ConfigManager::new(state.db_pool().clone());
+    let enabled = match cfg.get_config(bot_id, "botmodels-enabled", None) {
+        Ok(value) if !value.trim().is_empty() => value.trim().eq_ignore_ascii_case("true"),
+        _ => true,
+    };
+    if !enabled {
+        return Err("BotModels is off in Settings → Media; the barcode scan was not sent".into());
+    }
+    let base = botcore::config::botmodels_base_url();
+    let key = match botcoresecrets::resolve_blocking("BOTMODELS_API_KEY") {
+        Ok(key) => key,
+        Err(err) => {
+            log::debug!("{err}");
+            "starter".to_string()
+        }
+    };
 
     let client = reqwest::Client::builder()
         .timeout(Duration::from_secs(30))
         .build()?;
 
     let result = client
-        .post(format!("{}/api/barcode/scan", host))
+        .post(format!("{base}/api/barcode/scan"))
         .header("X-API-Key", &key)
         .json(&serde_json::json!({"image_path": image_path, "bot_id": bot_id.to_string()}))
         .send()

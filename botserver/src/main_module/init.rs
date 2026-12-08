@@ -233,13 +233,26 @@ pub async fn init_database(
         warn!("Failed to report database connection progress: {e}");
     }
 
-    // Get database URL from Vault
+    // Get database URL from Vault. A sealed Vault cannot answer, and the
+    // resulting pool error is the one operators misread as "PostgreSQL is
+    // down" (#3162): keep the real cause and name it in the boot error.
+    let mut vault_cause: Option<String> = None;
     if let Ok(secrets) = crate::core::secrets::SecretsManager::get() {
         if let Ok(db_url) = secrets.get_database_url().await {
             std::env::set_var("DATABASE_URL", &db_url);
             info!("Database URL obtained from Vault");
         } else {
-            warn!("Failed to get database URL from Vault, trying DATABASE_URL env var");
+            let health =
+                botcoresecrets::vault_status::probe(super::readiness::DEPENDENCY_TIMEOUT).await;
+            if health.state.blocks_service() {
+                vault_cause = Some(health.reason());
+                error!(
+                    "Database URL unavailable: {} — unseal Vault before the pool can be built",
+                    health.reason()
+                );
+            } else {
+                warn!("Failed to get database URL from Vault, trying DATABASE_URL env var");
+            }
         }
     } else {
         info!("SecretsManager not available, trying DATABASE_URL env var");
@@ -338,16 +351,21 @@ pub async fn init_database(
             pool
         }
         Err(e) => {
-            error!("Failed to create database pool: {}", e);
+            // Prefix the real cause when it is known: `vault: sealed` sends the
+            // operator to the unseal procedure instead of at PostgreSQL.
+            let detail = match vault_cause {
+                Some(cause) => format!("{cause} ({e})"),
+                None => e.to_string(),
+            };
+            error!("Failed to create database pool: {}", detail);
             if let Err(send_error) = progress_tx.send(BootstrapProgress::BootstrapError(format!(
-                "Database pool creation failed: {}",
-                e
+                "Database pool creation failed: {detail}"
             ))) {
                 warn!("Failed to report database bootstrap error progress: {send_error}");
             }
             return Err(std::io::Error::new(
                 std::io::ErrorKind::ConnectionRefused,
-                format!("Database pool creation failed: {}", e),
+                format!("Database pool creation failed: {detail}"),
             ));
         }
     };

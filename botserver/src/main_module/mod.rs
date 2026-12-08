@@ -17,6 +17,9 @@ pub mod git_bot_monitor;
 mod health;
 mod init;
 mod readiness;
+#[cfg(feature = "llm")]
+mod readiness_llm;
+mod observability;
 #[cfg(feature = "security")]
 pub mod init_tls;
 pub mod init_tasks;
@@ -58,6 +61,7 @@ pub use constants::get_noise_filters;
 #[cfg(feature = "drive")]
 pub use drive_utils::*;
 pub use health::*;
+pub use observability::spawn_replica_signals;
 pub use readiness::*;
 pub use init_tasks::init_task_scheduler;
 pub use migrations::*;

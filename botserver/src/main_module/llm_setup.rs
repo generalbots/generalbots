@@ -24,19 +24,12 @@ pub(crate) fn init_llm_provider(
             },
             |v| v,
         );
-        let embedding_url = config_manager
-            .get_config(&bot_id, "embedding-url", Some(""))
-            .unwrap_or_else(|_| "".to_string());
-        let embedding_model = config_manager
-            .get_config(&bot_id, "embedding-model", Some("all-MiniLM-L6-v2"))
-            .unwrap_or_else(|_| "all-MiniLM-L6-v2".to_string());
-        let embedding_key = match config_manager.get_config(&bot_id, "embedding-key", None) {
-            Ok(v) => Some(v),
-            Err(e) => {
-                log::debug!("embedding key config lookup failed: {e}");
-                None
-            }
-        };
+        // #3238 — the embedding request follows Settings → Model: endpoint,
+        // credential, vector size and limits are derived from the selected
+        // engine, and only the model name can differ. Reading the retired
+        // `embedding-url`/`-key` rows here made the semantic cache use a
+        // second, invisible endpoint.
+        let embedding = botcore::kb::EmbeddingConfig::from_bot_config(pool, &bot_id);
         let semantic_cache_enabled = config_manager
             .get_config(&bot_id, "llm-cache-semantic", Some("false"))
             .unwrap_or_else(|_| "false".to_string())
@@ -49,11 +42,18 @@ pub(crate) fn init_llm_provider(
             .parse::<f32>()
             .unwrap_or(0.85);
 
-        info!("Embedding URL: {}", embedding_url);
-        info!("Embedding Model: {}", embedding_model);
+        info!(
+            "Embedding endpoint: {}",
+            if embedding.embedding_url.is_empty() {
+                "hash fallback"
+            } else {
+                &embedding.embedding_url
+            }
+        );
+        info!("Embedding Model: {}", embedding.embedding_model);
         info!(
             "Embedding Key: {}",
-            if embedding_key.is_some() {
+            if embedding.embedding_key.is_some() {
                 "configured"
             } else {
                 "not set"
@@ -64,9 +64,9 @@ pub(crate) fn init_llm_provider(
 
         let embedding_service = if semantic_cache_enabled {
             Some(Arc::new(LocalEmbeddingService::new(
-                embedding_url,
-                embedding_model,
-                embedding_key,
+                embedding.embedding_url.clone(),
+                embedding.embedding_model.clone(),
+                embedding.embedding_key.clone(),
             )) as Arc<dyn EmbeddingService>)
         } else {
             None

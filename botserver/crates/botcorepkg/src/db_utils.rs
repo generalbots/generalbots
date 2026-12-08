@@ -66,6 +66,23 @@ pub fn get_secret_value_strict_sync(path: &str, key: &str) -> Result<String> {
     }
 }
 
+/// The bootstrap database password (#3242).
+///
+/// Vault only (`secret/gbo/tables` field `password`); the retired
+/// `BOOTSTRAP_DB_PASSWORD` variable is not a source. `None` means Vault has no
+/// value yet, which is the same state an absent variable used to represent, so
+/// the installer keeps its generate-or-derive fallbacks.
+pub fn bootstrap_db_password() -> Option<String> {
+    match botcoresecrets::resolve_blocking("BOOTSTRAP_DB_PASSWORD") {
+        Ok(password) if !password.is_empty() => Some(password),
+        Ok(_) => None,
+        Err(error) => {
+            log::debug!("{error}");
+            None
+        }
+    }
+}
+
 pub fn parse_database_url(url: &str) -> (String, String, String, u32, String) {
     if let Some(stripped) = url.strip_prefix("postgres://") {
         let parts: Vec<&str> = stripped.split('@').collect();
@@ -200,6 +217,18 @@ pub fn zitadel_db_password() -> Result<String> {
     secret.insert(ZITADEL_PASSWORD_KEY.to_string(), generated.clone());
     put_secret_sync(DIRECTORY_SECRET_PATH, secret)?;
     Ok(generated)
+}
+
+#[cfg(test)]
+mod bootstrap_db_password_tests {
+    use super::bootstrap_db_password;
+
+    /// The installer password comes from Vault, not `BOOTSTRAP_DB_PASSWORD`.
+    #[test]
+    fn the_bootstrap_password_ignores_the_environment() {
+        std::env::set_var("BOOTSTRAP_DB_PASSWORD", "environment-owned");
+        assert_ne!(bootstrap_db_password().as_deref(), Some("environment-owned"));
+    }
 }
 
 #[cfg(test)]

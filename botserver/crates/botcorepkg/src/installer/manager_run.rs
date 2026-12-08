@@ -50,11 +50,12 @@ fn qdrant_api_key(credentials: &HashMap<String, String>) -> (String, bool) {
         return (key.to_string(), false);
     }
     for name in ["QDRANT_API_KEY", "VECTORDB_API_KEY"] {
-        if let Some(key) = std::env::var(name)
-            .ok()
-            .filter(|key| usable_api_key(key))
-        {
-            return (key, false);
+        // #3242 — Vault only; a process variable cannot supply the key. When
+        // Vault has no value the installer generates one and exports it.
+        match botcoresecrets::resolve_blocking(name) {
+            Ok(key) if usable_api_key(&key) => return (key, false),
+            Ok(_) => {}
+            Err(error) => log::debug!("{error}"),
         }
     }
     (generate_random_string(48), true)
@@ -470,23 +471,20 @@ mod tests {
     }
 
     #[test]
-    fn vault_key_is_preferred_and_placeholder_is_rejected() {
+    fn vault_key_is_preferred_and_the_environment_is_ignored() {
         let mut credentials = HashMap::new();
         credentials.insert("VECTORDB_API_KEY".to_string(), "vault-key".to_string());
         assert_eq!(qdrant_api_key(&credentials), ("vault-key".to_string(), false));
 
+        // #3242 — a process variable cannot supply the key: the installer
+        // generates one and exports it when Vault has no value.
+        std::env::set_var("QDRANT_API_KEY", "environment-owned");
+        std::env::set_var("VECTORDB_API_KEY", "environment-owned");
         let mut placeholder = HashMap::new();
         placeholder.insert("VECTORDB_API_KEY".to_string(), "none".to_string());
-        let env_has_key = ["QDRANT_API_KEY", "VECTORDB_API_KEY"].iter().any(|name| {
-            std::env::var(name)
-                .ok()
-                .filter(|value| usable_api_key(value))
-                .is_some()
-        });
         let (key, generated) = qdrant_api_key(&placeholder);
-        assert!(usable_api_key(&key));
-        if !env_has_key {
-            assert!(generated);
+        assert_ne!(key, "environment-owned");
+        if generated {
             assert_eq!(key.len(), 48);
             assert!(key.chars().all(|c| c.is_ascii_alphanumeric()));
         }

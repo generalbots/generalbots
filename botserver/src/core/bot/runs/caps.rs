@@ -3,11 +3,11 @@
 //! A chat run gets a budget before the first token: a hard token limit and a
 //! wall-clock limit (which also bounds the VM/terminal work a turn can do).
 //! Caps are opt-in: both zero means unlimited, which keeps existing
-//! deployments unchanged. Values come from the environment so they can be set
-//! per deployment/plan today:
-//!
-//! - `GB_RUN_MAX_TOKENS` — approximate tokens for the whole turn (chars / 4);
-//! - `GB_RUN_MAX_SECONDS` — wall clock from dispatch to the latest chunk.
+//! deployments unchanged. The values are per-bot stored settings — **Settings →
+//! Limits** (`run-max-tokens` / `run-max-seconds`, see
+//! [`botcore::kb::settings::run_limits`]) — tightened by the most restrictive
+//! RBAC group policy. There is no deployment-wide environment override: a
+//! variable left in a unit file cannot cap a tenant's runs (#3237).
 //!
 //! Enforcement lives in the websocket stream loop: when `check()` reports a
 //! breach the turn stops consuming the model stream and returns an explicit
@@ -23,26 +23,22 @@ pub struct RunCaps {
 }
 
 impl RunCaps {
+    /// The platform default: no cap. A cap is a stored per-bot setting
+    /// (**Settings → Limits**) or an RBAC group policy, never a deployment-wide
+    /// environment value (#3237).
     #[must_use]
-    pub fn from_env() -> Self {
-        Self {
-            max_tokens: env_u64("GB_RUN_MAX_TOKENS"),
-            max_seconds: env_u64("GB_RUN_MAX_SECONDS"),
-        }
+    pub fn platform_default() -> Self {
+        Self::default()
     }
 
-    /// Per-bot (plan/workspace) settings override the deployment defaults.
-    /// Empty, missing or unparsable bot values keep the environment value, so
-    /// an existing deployment is unchanged until a limit is configured.
+    /// Resolve the caps from the bot's stored settings: a non-zero stored cap
+    /// overrides the platform default, a zero (or absent) one keeps it, so an
+    /// existing deployment is unchanged until a limit is configured.
     #[must_use]
-    pub fn merge(
-        bot_max_tokens: Option<&str>,
-        bot_max_seconds: Option<&str>,
-        defaults: Self,
-    ) -> Self {
+    pub fn from_settings(limits: botcore::kb::settings::RunLimits, defaults: Self) -> Self {
         Self {
-            max_tokens: parse_positive(bot_max_tokens).unwrap_or(defaults.max_tokens),
-            max_seconds: parse_positive(bot_max_seconds).unwrap_or(defaults.max_seconds),
+            max_tokens: pick(limits.max_tokens, defaults.max_tokens),
+            max_seconds: pick(limits.max_seconds, defaults.max_seconds),
         }
     }
 
@@ -67,10 +63,13 @@ impl RunCaps {
     }
 }
 
-fn parse_positive(value: Option<&str>) -> Option<u64> {
-    value
-        .and_then(|raw| raw.trim().parse::<u64>().ok())
-        .filter(|parsed| *parsed > 0)
+/// A stored cap wins when it is set; zero means "keep the default".
+fn pick(stored: u64, default: u64) -> u64 {
+    if stored > 0 {
+        stored
+    } else {
+        default
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -234,28 +233,39 @@ mod tests {
     }
 
     #[test]
-    fn bot_settings_override_environment_defaults() {
+    fn bot_settings_override_the_platform_default() {
         let defaults = RunCaps {
             max_tokens: 1000,
             max_seconds: 60,
         };
-        let caps = RunCaps::merge(Some("250"), Some("30"), defaults);
+        let limits = botcore::kb::settings::RunLimits {
+            max_tokens: 250,
+            max_seconds: 30,
+        };
+        let caps = RunCaps::from_settings(limits, defaults);
         assert_eq!(caps.max_tokens, 250);
         assert_eq!(caps.max_seconds, 30);
     }
 
     #[test]
-    fn missing_or_invalid_bot_settings_keep_defaults() {
+    fn absent_or_zero_bot_settings_keep_the_default() {
         let defaults = RunCaps {
             max_tokens: 1000,
             max_seconds: 60,
         };
-        assert_eq!(RunCaps::merge(None, None, defaults), defaults);
         assert_eq!(
-            RunCaps::merge(Some(""), Some("not-a-number"), defaults),
+            RunCaps::from_settings(botcore::kb::settings::RunLimits::default(), defaults),
             defaults
         );
-        assert_eq!(RunCaps::merge(Some("0"), Some("-5"), defaults), defaults);
+        // A stored zero is "unlimited" only when the default is unlimited too;
+        // otherwise the deployment default still applies.
+        let zero_tokens = botcore::kb::settings::RunLimits {
+            max_tokens: 0,
+            max_seconds: 45,
+        };
+        let caps = RunCaps::from_settings(zero_tokens, defaults);
+        assert_eq!(caps.max_tokens, defaults.max_tokens);
+        assert_eq!(caps.max_seconds, 45);
     }
 
     #[test]

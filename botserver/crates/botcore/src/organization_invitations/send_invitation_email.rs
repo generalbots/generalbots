@@ -19,10 +19,9 @@ impl InvitationService {
 
         #[cfg(feature = "mail")]
         {
-            // Real SMTP delivery via env-configured server (MAIL_HOST/PORT/
-            // USER/PASS/FROM — secrets come from the environment/Vault, never
-            // hardcoded). Best-effort: a failure logs and never fails the
-            // invite creation.
+            // Real SMTP delivery via env-configured address (MAIL_HOST/PORT/
+            // USER/FROM) and a Vault-only password (#3242). Best-effort: a
+            // failure logs and never fails the invite creation.
             use crate::i18n::translate;
             use lettre::transport::smtp::authentication::Credentials;
             use lettre::{Message, SmtpTransport, Transport};
@@ -35,10 +34,7 @@ impl InvitationService {
                 Ok(value) => value,
                 Err(_) => String::new(),
             };
-            let pass = match std::env::var("MAIL_PASS") {
-                Ok(value) => value,
-                Err(_) => String::new(),
-            };
+            let pass = mail_password();
             // #3113 — no real domain is baked in: without MAIL_FROM there is
             // no envelope sender, so the invitation is not delivered (the same
             // contract as a missing MAIL_HOST).
@@ -156,5 +152,33 @@ mod tests {
         assert!(is_absolute_base("http://localhost:5000"));
         assert!(!is_absolute_base("login.example.com"));
         assert!(!is_absolute_base("/invitations/accept"));
+    }
+}
+
+/// The deployment mailbox password (#3242).
+///
+/// Vault only (`secret/gbo/email` field `smtp_password`); the environment is not
+/// a source. A missing value leaves the relay unauthenticated, exactly like the
+/// previous `MAIL_PASS`-absent case.
+#[cfg(feature = "mail")]
+fn mail_password() -> String {
+    match botcoresecrets::resolve_blocking("MAIL_PASS") {
+        Ok(password) => password,
+        Err(error) => {
+            log::debug!("{error}");
+            String::new()
+        }
+    }
+}
+
+#[cfg(all(test, feature = "mail"))]
+mod mail_secret_tests {
+    use super::mail_password;
+
+    /// The invitation sender password comes from Vault, not `MAIL_PASS`.
+    #[test]
+    fn the_invitation_password_ignores_the_environment() {
+        std::env::set_var("MAIL_PASS", "environment-owned");
+        assert_ne!(mail_password(), "environment-owned");
     }
 }

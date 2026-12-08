@@ -219,10 +219,9 @@ impl MediaUploadService {
         let bucket = std::env::var("S3_BUCKET")
             .map_err(|_| MediaUploadError::ConfigError("S3_BUCKET not configured".to_string()))?;
         let region = std::env::var("S3_REGION").unwrap_or_else(|_| "us-east-1".to_string());
-        let _access_key = std::env::var("AWS_ACCESS_KEY_ID")
-            .map_err(|_| MediaUploadError::ConfigError("AWS_ACCESS_KEY_ID not configured".to_string()))?;
-        let _secret_key = std::env::var("AWS_SECRET_ACCESS_KEY")
-            .map_err(|_| MediaUploadError::ConfigError("AWS_SECRET_ACCESS_KEY not configured".to_string()))?;
+        // #3242 — the credentials resolve from Vault `secret/gbo/system/cloud`;
+        // the environment is not a source.
+        require_aws_credentials()?;
 
         let key = format!("uploads/{}/{}", upload.organization_id, upload.id);
         let content_type = &upload.content_type;
@@ -294,5 +293,36 @@ impl MediaUploadService {
             url: Some(public_url),
             thumbnail_url: None,
         })
+    }
+}
+
+/// The S3 credentials the upload path needs before it calls out.
+///
+/// Vault only (`secret/gbo/system/cloud`): the environment is not a source, and
+/// the failure names the path without echoing a value (#3242).
+fn require_aws_credentials() -> Result<(), MediaUploadError> {
+    for name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] {
+        botcoresecrets::resolve_blocking(name)
+            .map_err(|error| MediaUploadError::ConfigError(error.to_string()))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod aws_secret_tests {
+    use super::{require_aws_credentials, MediaUploadError};
+
+    /// The S3 upload gate reads Vault, not `AWS_ACCESS_KEY_ID`.
+    #[test]
+    fn the_media_upload_credentials_ignore_the_environment() {
+        std::env::set_var("AWS_ACCESS_KEY_ID", "environment-owned");
+        std::env::set_var("AWS_SECRET_ACCESS_KEY", "environment-owned-secret");
+        let error = require_aws_credentials()
+            .expect_err("the environment configured the media upload credentials");
+        let MediaUploadError::ConfigError(message) = error else {
+            panic!("unexpected failure: {error:?}");
+        };
+        assert!(message.contains("gbo/system/cloud"), "{message}");
+        assert!(!message.contains("environment-owned"));
     }
 }

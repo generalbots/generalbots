@@ -36,6 +36,7 @@ pub(crate) async fn send_classified_error_with(
         LlmErrorCode::Timeout => "error-model-timeout",
         LlmErrorCode::ContextExceeded => "error-model-context",
         LlmErrorCode::LocalBusy => "error-model-busy",
+        LlmErrorCode::LocalNotReady => "error-model-not-ready",
     };
     let msg = {
         let translated = botcore::i18n::t(&locale, i18n_key);

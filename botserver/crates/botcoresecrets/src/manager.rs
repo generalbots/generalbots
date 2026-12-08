@@ -45,8 +45,9 @@ impl SecretsManager {
             warn!("Neither VAULT_TOKEN nor VAULT_TOKEN_FILE gives a token; Vault stays disabled");
             String::new()
         });
-        let skip_verify =
-            env::var("VAULT_SKIP_VERIFY").map(|v| v == "true" || v == "1").unwrap_or(false);
+        let skip_verify = env::var("VAULT_SKIP_VERIFY")
+            .map(|v| v == "true" || v == "1")
+            .unwrap_or(false);
         let cache_ttl = env::var("VAULT_CACHE_TTL")
             .ok()
             .and_then(|v| v.parse().ok())
@@ -61,13 +62,19 @@ impl SecretsManager {
             .ok()
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| {
-                format!("{}/conf/system/certificates/botserver/client.crt", stack_path)
+                format!(
+                    "{}/conf/system/certificates/botserver/client.crt",
+                    stack_path
+                )
             });
         let client_key = env::var("VAULT_CLIENT_KEY")
             .ok()
             .filter(|value| !value.trim().is_empty())
             .unwrap_or_else(|| {
-                format!("{}/conf/system/certificates/botserver/client.key", stack_path)
+                format!(
+                    "{}/conf/system/certificates/botserver/client.key",
+                    stack_path
+                )
             });
 
         let enabled = !token.is_empty() && !addr.is_empty();
@@ -165,14 +172,21 @@ impl SecretsManager {
             return Ok(cached);
         }
 
-        let client = self.client.as_ref().ok_or_else(|| anyhow!("No Vault client"))?;
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| anyhow!("No Vault client"))?;
 
-        let result: Result<HashMap<String, String>, _> = kv2::read(client.as_ref(), "secret", path).await;
+        let result: Result<HashMap<String, String>, _> =
+            kv2::read(client.as_ref(), "secret", path).await;
 
         let data = match result {
             Ok(d) => d,
             Err(e) => {
-                debug!("Vault read failed for '{}': {}, falling back to env", path, e);
+                debug!(
+                    "Vault read failed for '{}': {}, falling back to env",
+                    path, e
+                );
                 return Self::get_from_env_static(path);
             }
         };
@@ -227,7 +241,10 @@ impl SecretsManager {
     }
 
     pub async fn put_secret(&self, path: &str, data: HashMap<String, String>) -> Result<()> {
-        let client = self.client.as_ref().ok_or_else(|| anyhow!("Vault not enabled"))?;
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| anyhow!("Vault not enabled"))?;
         kv2::set(client.as_ref(), "secret", path, &data).await?;
         self.invalidate_cache(path).await;
         info!("Secret stored at '{}'", path);
@@ -235,7 +252,10 @@ impl SecretsManager {
     }
 
     pub async fn delete_secret(&self, path: &str) -> Result<()> {
-        let client = self.client.as_ref().ok_or_else(|| anyhow!("Vault not enabled"))?;
+        let client = self
+            .client
+            .as_ref()
+            .ok_or_else(|| anyhow!("Vault not enabled"))?;
         kv2::delete_latest(client.as_ref(), "secret", path).await?;
         self.invalidate_cache(path).await;
         info!("Secret deleted at '{}'", path);
@@ -298,9 +318,7 @@ fn sanitize_field_values(path: &str, data: HashMap<String, String>) -> HashMap<S
     let mut cleaned = HashMap::with_capacity(data.len());
     for (key, value) in data {
         let stripped = match value.split_once('=') {
-            Some((name, rest))
-                if !rest.is_empty() && name.eq_ignore_ascii_case(&key) =>
-            {
+            Some((name, rest)) if !rest.is_empty() && name.eq_ignore_ascii_case(&key) => {
                 botlog::safe_warn!(
                     "Secret '{}': field '{}' was stored as a 'FIELD=value' assignment; using the bare value",
                     path, key
@@ -315,13 +333,17 @@ fn sanitize_field_values(path: &str, data: HashMap<String, String>) -> HashMap<S
 }
 
 fn get_stack_path() -> String {
-    let botserver = env::var("BOTSERVER_STACK_PATH").ok().filter(|p| !p.trim().is_empty());
+    let botserver = env::var("BOTSERVER_STACK_PATH")
+        .ok()
+        .filter(|p| !p.trim().is_empty());
     offer_stack_path(botserver).unwrap_or_else(|| "/opt/gbo".to_string())
 }
 
 fn offer_stack_path(configured: Option<String>) -> Option<String> {
     match configured {
         Some(path) => Some(path),
-        None => env::var("GBO_STACK_PATH").ok().filter(|p| !p.trim().is_empty()),
+        None => env::var("GBO_STACK_PATH")
+            .ok()
+            .filter(|p| !p.trim().is_empty()),
     }
 }

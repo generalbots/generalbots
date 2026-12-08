@@ -114,9 +114,9 @@ let pool = state.bot_database_manager().get_bot_pool(bot_id)
 
     // #3243 — the BotModels endpoint is the installer default; per-bot
     // `botmodels-host` lives in config.csv. `BOTMODELS_HOST` is gone.
+    // #3242 — the credential is Vault-only; `BOTMODELS_API_KEY` is not read.
     let botmodels_host = botcore::config::botmodels_base_url();
-    let botmodels_key =
-        std::env::var("BOTMODELS_API_KEY").unwrap_or_else(|_| "starter".to_string());
+    let botmodels_key = botmodels_key();
 
     let client = reqwest::Client::new();
     let response = client
@@ -157,6 +157,11 @@ let pool = state.bot_database_manager().get_bot_pool(bot_id)
     Ok(rows.into_iter().map(|r| r.column_name).collect())
 }
 
+/// The installation-wide BotModels credential (#3242) — Vault only.
+fn botmodels_key() -> String {
+    botcoresecrets::botmodels_key_blocking()
+}
+
 fn find_numeric_field(columns: &[String]) -> String {
     let numeric_keywords = ["salario", "salary", "valor", "value", "amount", "preco", "price", 
                            "temperatura", "temp", "pressao", "pressure", "quantidade", "quantity",
@@ -185,4 +190,16 @@ fn find_numeric_field(columns: &[String]) -> String {
     }
     
     columns.last().cloned().unwrap_or_else(|| "value".to_string())
+}
+
+#[cfg(test)]
+mod botmodels_secret_tests {
+    use super::botmodels_key;
+
+    /// `DETECT` authenticates with the Vault key, not `BOTMODELS_API_KEY`.
+    #[test]
+    fn the_detect_keyword_key_ignores_the_environment() {
+        std::env::set_var("BOTMODELS_API_KEY", "environment-owned");
+        assert_ne!(botmodels_key(), "environment-owned");
+    }
 }

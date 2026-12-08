@@ -99,13 +99,25 @@ impl PackageManager {
 /// commands resolve `{{DB_PASSWORD}}`.
 #[cfg(unix)]
 fn database_password() -> String {
-    if let Ok(password) = std::env::var("BOOTSTRAP_DB_PASSWORD") {
-        if !password.is_empty() {
-            return password;
-        }
+    // #3242 — Vault `secret/gbo/tables` field `password`; the retired
+    // `BOOTSTRAP_DB_PASSWORD` variable is not a source.
+    if let Some(password) = crate::shared::utils::bootstrap_db_password() {
+        return password;
     }
     match crate::shared::utils::get_database_url_sync() {
         Ok(url) => crate::shared::utils::parse_database_url(&url).1,
         Err(_) => String::new(),
+    }
+}
+
+#[cfg(all(test, unix))]
+mod bootstrap_db_password_tests {
+    use super::database_password;
+
+    /// `initdb` receives the Vault password, not `BOOTSTRAP_DB_PASSWORD`.
+    #[test]
+    fn the_cluster_password_ignores_the_environment() {
+        std::env::set_var("BOOTSTRAP_DB_PASSWORD", "environment-owned");
+        assert_ne!(database_password(), "environment-owned");
     }
 }

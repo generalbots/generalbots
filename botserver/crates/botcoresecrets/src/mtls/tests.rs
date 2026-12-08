@@ -46,7 +46,10 @@ fn test_stage_ordering_and_parsing() {
         RolloutStage::parse("client-cert-verification"),
         RolloutStage::ClientCertVerification
     );
-    assert_eq!(RolloutStage::parse("nonsense"), RolloutStage::CertProvisioning);
+    assert_eq!(
+        RolloutStage::parse("nonsense"),
+        RolloutStage::CertProvisioning
+    );
 }
 
 #[test]
@@ -79,7 +82,10 @@ fn test_missing_requirements_follow_stage() {
         "",
     );
     let config = MtlsConfig::from_sources(&vault, &environment);
-    assert_eq!(config.missing_requirements(), vec!["client_cert", "client_key"]);
+    assert_eq!(
+        config.missing_requirements(),
+        vec!["client_cert", "client_key"]
+    );
 
     let (vault, environment) = sources("plaintext", "plaintext-disabled", "", "", "", "", "");
     let config = MtlsConfig::from_sources(&vault, &environment);
@@ -91,15 +97,7 @@ fn test_validate_accepts_plaintext_and_rejects_missing_files() {
     assert!(MtlsConfig::default().validate().is_ok());
 
     let manifest = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
-    let (vault, environment) = sources(
-        "mtls",
-        "server-tls",
-        manifest,
-        manifest,
-        manifest,
-        "",
-        "",
-    );
+    let (vault, environment) = sources("mtls", "server-tls", manifest, manifest, manifest, "", "");
     let config = MtlsConfig::from_sources(&vault, &environment);
     assert!(config.validate().is_ok());
 

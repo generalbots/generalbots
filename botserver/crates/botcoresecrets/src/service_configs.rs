@@ -43,8 +43,11 @@ impl SecretsManager {
 
                 if let Some(output) = result {
                     if output.status.success() {
-                        if let Ok(data) = serde_json::from_slice::<serde_json::Value>(&output.stdout) {
-                            if let Some(secret_data) = data.get("data").and_then(|d| d.get("data")) {
+                        if let Ok(data) =
+                            serde_json::from_slice::<serde_json::Value>(&output.stdout)
+                        {
+                            if let Some(secret_data) = data.get("data").and_then(|d| d.get("data"))
+                            {
                                 let host = secret_data
                                     .get("host")
                                     .and_then(|v| v.as_str())
@@ -52,13 +55,24 @@ impl SecretsManager {
                                 let accesskey = secret_data
                                     .get("accesskey")
                                     .and_then(|v| v.as_str())
-                                    .ok_or_else(|| anyhow!("drive accesskey not configured in Vault"))?;
+                                    .ok_or_else(|| {
+                                        anyhow!("drive accesskey not configured in Vault")
+                                    })?;
                                 let secret = secret_data
                                     .get("secret")
                                     .and_then(|v| v.as_str())
-                                    .ok_or_else(|| anyhow!("drive secret not configured in Vault"))?;
-                                log::info!("get_drive_config: Successfully read from Vault - host={}", host);
-                                return Ok((host.to_string(), accesskey.to_string(), secret.to_string()));
+                                    .ok_or_else(|| {
+                                        anyhow!("drive secret not configured in Vault")
+                                    })?;
+                                log::info!(
+                                    "get_drive_config: Successfully read from Vault - host={}",
+                                    host
+                                );
+                                return Ok((
+                                    host.to_string(),
+                                    accesskey.to_string(),
+                                    secret.to_string(),
+                                ));
                             }
                         }
                     } else {
@@ -85,8 +99,11 @@ impl SecretsManager {
 
                 if let Some(output) = result {
                     if output.status.success() {
-                        if let Ok(data) = serde_json::from_slice::<serde_json::Value>(&output.stdout) {
-                            if let Some(secret_data) = data.get("data").and_then(|d| d.get("data")) {
+                        if let Ok(data) =
+                            serde_json::from_slice::<serde_json::Value>(&output.stdout)
+                        {
+                            if let Some(secret_data) = data.get("data").and_then(|d| d.get("data"))
+                            {
                                 let host = secret_data
                                     .get("host")
                                     .and_then(|v| v.as_str())
@@ -97,8 +114,14 @@ impl SecretsManager {
                                     .ok_or_else(|| anyhow!("cache port not configured in Vault"))?
                                     .parse()
                                     .map_err(|e| anyhow!("Invalid cache port: {}", e))?;
-                                let password = secret_data.get("password").and_then(|v| v.as_str()).map(|s| s.to_string());
-                                log::info!("get_cache_config: Successfully read from Vault - host={}", host);
+                                let password = secret_data
+                                    .get("password")
+                                    .and_then(|v| v.as_str())
+                                    .map(|s| s.to_string());
+                                log::info!(
+                                    "get_cache_config: Successfully read from Vault - host={}",
+                                    host
+                                );
                                 return Ok((host.to_string(), port, password));
                             }
                         }
@@ -116,7 +139,10 @@ impl SecretsManager {
                     log::warn!("VAULT_CACERT unavailable ({e}); Vault TLS uses -k fallback");
                     String::new()
                 });
-                log::info!("Attempting to read qdrant config from Vault: {}", vault_addr);
+                log::info!(
+                    "Attempting to read qdrant config from Vault: {}",
+                    vault_addr
+                );
                 let url = format!("{}/v1/secret/data/gbo/vectordb", vault_addr);
                 let auth = format!("X-Vault-Token: {vault_token}");
 
@@ -124,14 +150,23 @@ impl SecretsManager {
 
                 if let Some(output) = result {
                     if output.status.success() {
-                        if let Ok(data) = serde_json::from_slice::<serde_json::Value>(&output.stdout) {
-                            if let Some(secret_data) = data.get("data").and_then(|d| d.get("data")) {
-                                let url = secret_data
-                                    .get("url")
+                        if let Ok(data) =
+                            serde_json::from_slice::<serde_json::Value>(&output.stdout)
+                        {
+                            if let Some(secret_data) = data.get("data").and_then(|d| d.get("data"))
+                            {
+                                let url =
+                                    secret_data.get("url").and_then(|v| v.as_str()).ok_or_else(
+                                        || anyhow!("vectordb url not configured in Vault"),
+                                    )?;
+                                let api_key = secret_data
+                                    .get("api_key")
                                     .and_then(|v| v.as_str())
-                                    .ok_or_else(|| anyhow!("vectordb url not configured in Vault"))?;
-                                let api_key = secret_data.get("api_key").and_then(|v| v.as_str()).map(|s| s.to_string());
-                                log::info!("get_qdrant_config: Successfully read from Vault - url={}", url);
+                                    .map(|s| s.to_string());
+                                log::info!(
+                                    "get_qdrant_config: Successfully read from Vault - url={}",
+                                    url
+                                );
                                 return Ok((url.to_string(), api_key));
                             }
                         }
@@ -207,19 +242,28 @@ impl SecretsManager {
             }
         }
         let (host, port, db, user, pass) = self.get_database_config().await?;
-        Ok(format!("postgres://{}:{}@{}:{}/{}", user, pass, host, port, db))
+        Ok(format!(
+            "postgres://{}:{}@{}:{}/{}",
+            user, pass, host, port, db
+        ))
     }
 
     pub async fn get_database_credentials(&self) -> Result<(String, String)> {
         let s = self.get_secret(SecretPaths::TABLES).await?;
         Ok((
-            s.get("username").cloned().unwrap_or_else(|| "gbuser".into()),
+            s.get("username")
+                .cloned()
+                .unwrap_or_else(|| "gbuser".into()),
             s.get("password").cloned().unwrap_or_else(String::new),
         ))
     }
 
     pub async fn get_cache_password(&self) -> Result<Option<String>> {
-        Ok(self.get_secret(SecretPaths::CACHE).await?.get("password").cloned())
+        Ok(self
+            .get_secret(SecretPaths::CACHE)
+            .await?
+            .get("password")
+            .cloned())
     }
 
     pub async fn get_directory_config(&self) -> Result<(String, String, String, String)> {

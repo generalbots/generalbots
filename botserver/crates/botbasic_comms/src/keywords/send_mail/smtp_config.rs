@@ -199,7 +199,9 @@ pub(super) async fn configured_for_bot(bot_id: Uuid) -> SmtpDecision {
     let host = env_first(&["MAIL_HOST", "SMTP_HOST", "EMAIL_SERVER"]);
     let port = env_first(&["MAIL_PORT", "SMTP_PORT", "EMAIL_PORT"]);
     let username = env_first(&["MAIL_USER", "SMTP_USER", "EMAIL_USER"]);
-    let password = env_first(&["MAIL_PASS", "MAIL_PASSWORD", "SMTP_PASSWORD", "EMAIL_PASS"]);
+    // #3242 — the password is a credential: Vault `secret/gbo/email` field
+    // `smtp_password`. The non-secret address fields stay on the environment.
+    let password = mail_password();
     let from = env_first(&["MAIL_FROM", "SMTP_FROM", "EMAIL_FROM"]);
     let tls = env_first(&["MAIL_TLS", "SMTP_TLS", "EMAIL_TLS"]);
     resolve(Parts {
@@ -221,6 +223,21 @@ fn env_first(names: &[&str]) -> String {
         }
     }
     String::new()
+}
+
+/// The deployment mailbox password (#3242).
+///
+/// Vault only (`secret/gbo/email` field `smtp_password`); the environment is not
+/// a source. A missing value leaves the relay unauthenticated, which is the same
+/// outcome as before when no password was configured.
+fn mail_password() -> String {
+    match botcoresecrets::resolve_blocking("MAIL_PASS") {
+        Ok(password) => password,
+        Err(error) => {
+            log::debug!("{error}");
+            String::new()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -352,5 +369,17 @@ mod tests {
             "",
         ));
         assert_eq!(decision.missing_keys(), &["smtp_from"] as &[&str]);
+    }
+}
+
+#[cfg(test)]
+mod mail_secret_tests {
+    use super::mail_password;
+
+    /// The SMTP password comes from Vault, not `MAIL_PASS`.
+    #[test]
+    fn the_smtp_password_ignores_the_environment() {
+        std::env::set_var("MAIL_PASS", "environment-owned");
+        assert_ne!(mail_password(), "environment-owned");
     }
 }

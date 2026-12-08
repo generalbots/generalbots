@@ -1,3 +1,4 @@
+pub mod botmodels;
 pub mod env_defaults;
 pub mod hooks;
 pub mod manager;
@@ -16,6 +17,10 @@ mod vault_probe;
 pub mod vault_status;
 
 pub use env_defaults::init_secrets_manager;
+pub use botmodels::{
+    botmodels_key_blocking, botmodels_key_from, botmodels_key_optional_blocking,
+    botmodels_key_optional_from, BOTMODELS_SECRET_NAME, LOCAL_BOTMODELS_KEY,
+};
 pub use manager::SecretsManager;
 pub use paths::SecretPaths;
 pub use peer::peer_secret_sync;

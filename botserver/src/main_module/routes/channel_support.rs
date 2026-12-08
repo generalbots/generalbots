@@ -74,16 +74,29 @@ fn resolve_channel_bot_id(pool: &botcore::shared::utils::DbPool, name: &str) -> 
     }
 }
 
-/// Vault-first bot configuration reader for the messaging channel routers.
+/// Provider-credential reader for the messaging channel routers (#3235).
 ///
 /// These routers previously passed a constant `"stub"` closure, so the channel
 /// adapters read credentials such as `telegram-bot-token` as the literal string
-/// "stub" and every outbound call authenticated with an invalid token.
+/// "stub" and every outbound call authenticated with an invalid token. The
+/// reader then resolved through `ConfigManager`, which meant the value could
+/// come from `bot_configuration` (the retired `config.csv` import) or the
+/// environment. It now resolves the provider keys the Integrations app owns
+/// from the bot's active connection record and its Vault entry only; every
+/// other key keeps the bot configuration path.
 #[cfg(any(feature = "telegram", feature = "msteams"))]
 pub fn make_channel_config_reader(app_state: &Arc<AppState>) -> Arc<UuidConfigFn> {
+    let pool = app_state.conn.clone();
     let manager = botcore::config::ConfigManager::new(app_state.conn.clone());
 
     Arc::new(move |bot_id: &Uuid, key: &str, default: Option<&str>| {
+        if botintegrations::runtime_credentials::is_provider_credential(key) {
+            return match botintegrations::runtime_credentials::read_legacy_key(&pool, bot_id, key)
+            {
+                Some(value) => Ok(value),
+                None => Ok(default.unwrap_or("").to_string()),
+            };
+        }
         manager.get_config(bot_id, key, default).map_err(|e| {
             tracing::warn!("bot config read failed for '{key}': {e}");
             e.to_string()
@@ -109,6 +122,13 @@ pub fn make_channel_config_reader_by_handle(app_state: &Arc<AppState>) -> Arc<Ha
             return Ok(default.unwrap_or("").to_string());
         };
 
+        if botintegrations::runtime_credentials::is_provider_credential(key) {
+            return match botintegrations::runtime_credentials::read_legacy_key(&pool, &bot_id, key)
+            {
+                Some(value) => Ok(value),
+                None => Ok(default.unwrap_or("").to_string()),
+            };
+        }
         manager.get_config(&bot_id, key, default).map_err(|e| {
             tracing::warn!("bot config read failed for '{key}': {e}");
             e.to_string()

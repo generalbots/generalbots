@@ -141,12 +141,11 @@ impl ReqwestOcrEngine {
 
     /// Builds the engine from the installer-owned BotModels endpoint. The
     /// address is the stack default or the per-bot `botmodels-host` — never
-    /// `BOTMODELS_HOST`/`BOTMODELS_PORT` (#3243).
+    /// `BOTMODELS_HOST`/`BOTMODELS_PORT` (#3243). The credential is Vault-only
+    /// (#3242); `None` means the engine was handed no key.
     pub fn from_stack() -> Option<Self> {
         let base_url = botcore::config::botmodels_base_url();
-        let api_key = std::env::var("BOTMODELS_API_KEY")
-            .ok()
-            .filter(|key| !key.trim().is_empty());
+        let api_key = botcoresecrets::botmodels_key_optional_blocking();
         Some(Self::new(base_url, api_key, None))
     }
 
@@ -239,5 +238,19 @@ impl LayoutOcrEngine for MissingEngine {
 
     fn is_configured(&self) -> bool {
         false
+    }
+}
+
+#[cfg(test)]
+mod botmodels_secret_tests {
+    use super::ReqwestOcrEngine;
+
+    /// The engine authenticates with the Vault key, not `BOTMODELS_API_KEY`.
+    #[test]
+    fn the_ocr_engine_key_ignores_the_environment() {
+        std::env::set_var("BOTMODELS_API_KEY", "environment-owned");
+        let engine =
+            ReqwestOcrEngine::from_stack().expect("the engine builds from the stack address");
+        assert_ne!(engine.api_key.as_deref(), Some("environment-owned"));
     }
 }

@@ -72,8 +72,8 @@ impl PackageManager {
 
         let db_password = if !commands.iter().any(|cmd| cmd.contains("{{DB_PASSWORD}}")) {
             String::new()
-        } else if let Ok(env_pwd) = std::env::var("BOOTSTRAP_DB_PASSWORD") {
-            env_pwd
+        } else if let Some(password) = crate::shared::utils::bootstrap_db_password() {
+            password
         } else if !db_password_override.is_empty() {
             db_password_override.to_string()
         } else {

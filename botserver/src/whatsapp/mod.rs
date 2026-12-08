@@ -1,11 +1,9 @@
 pub use botwhatsapp::*;
 
-use std::collections::HashMap;
 use std::sync::Arc;
 
 use axum::Router;
 use botcore::shared::state::AppState;
-use botcoresecrets::manager::SecretsManager;
 use uuid::Uuid;
 
 use diesel::RunQueryDsl;
@@ -20,19 +18,14 @@ struct BotLookupRow {
 }
 
 fn find_bot_by_phone_number_id(pool: &DbPool, phone_number_id: &str) -> Option<(Uuid, String)> {
-    let mut conn = pool.get_timeout(std::time::Duration::from_secs(2)).ok()?;
-    diesel::sql_query(
-        "SELECT b.id, b.name FROM bots b \
-         JOIN bot_configuration bc ON bc.bot_id = b.id \
-         WHERE bc.config_key = 'whatsapp-phone-number-id' \
-         AND bc.config_value = $1 \
-         AND b.is_active = true \
-         LIMIT 1"
+    // #3235 — the routing id lives on the WhatsApp connection row (its
+    // `configuration.phone_number_id`); `bot_configuration` no longer answers it.
+    botintegrations::runtime_credentials::find_bot_by_connection_field(
+        pool,
+        "whatsapp",
+        "phone_number_id",
+        phone_number_id,
     )
-    .bind::<diesel::sql_types::Text, _>(phone_number_id)
-    .get_result::<BotLookupRow>(&mut conn)
-    .ok()
-    .map(|r| (r.id, r.name))
 }
 
 fn find_first_active_bot(pool: &DbPool) -> Option<(Uuid, String)> {
@@ -113,38 +106,42 @@ impl ChannelSink for WABufferedSink {
     fn supports_suggestions(&self) -> bool { false }
 }
 
-fn load_wa_config(pool: &DbPool, bot_id: &Uuid, key: &str) -> Option<String> {
-    use botcore::config::ConfigManager;
-    let cfg = ConfigManager::new(pool.clone());
-    cfg.get_config(bot_id, key, None).ok().filter(|v| !v.is_empty())
+/// Every WhatsApp credential and setting the adapter needs, resolved from the
+/// bot's active Integrations connection (#3235).
+///
+/// The retired `config.csv` path (`bot_configuration`) and the legacy
+/// `{bot}/whatsapp` Vault sub-entry are no longer consulted: the Integrations
+/// app writes these six values through
+/// `PUT /api/bots/:id/integration-connections`, secrets into the connection
+/// vault entry and the two ids/URL into the connection row.
+struct WhatsAppSettings {
+    api_url: String,
+    phone_number_id: String,
+    business_account_id: String,
+    verify_token: String,
+    api_key: String,
+    app_secret: String,
 }
 
-fn load_wa_config_from_vault(bot_id: &Uuid) -> Option<HashMap<String, String>> {
-    if let Ok(sm) = SecretsManager::get() {
-        if sm.is_enabled() {
-            let vault_path = format!("gbo/00000000-0000-0000-0000-000000000000/{}/whatsapp", bot_id);
-            let vault_path_for_log = vault_path.clone();
-            let self_owned = sm.clone();
-            let (tx, rx) = std::sync::mpsc::channel();
-            std::thread::spawn(move || {
-                let rt = tokio::runtime::Builder::new_current_thread().enable_all().build();
-                let result = if let Ok(rt) = rt {
-                    rt.block_on(async move {
-                        self_owned.get_secret(&vault_path).await.ok()
-                    })
-                } else { None };
-                if let Err(send_err) = tx.send(result)
-                {
-                    log::debug!("whatsapp config send failed: {send_err}");
-                }
-            });
-            if let Ok(Some(secrets)) = rx.recv_timeout(std::time::Duration::from_secs(5)) {
-                log::info!("WhatsApp config loaded from Vault path: {}", vault_path_for_log);
-                return Some(secrets);
-            }
-        }
+fn load_whatsapp_settings(pool: &DbPool, bot_id: &Uuid) -> WhatsAppSettings {
+    let read = |key: &str| {
+        botintegrations::runtime_credentials::read_legacy_key(pool, bot_id, key)
+            .unwrap_or_default()
+    };
+    let settings = WhatsAppSettings {
+        api_url: read("whatsapp_api_url"),
+        phone_number_id: read("whatsapp_phone_number_id"),
+        business_account_id: read("whatsapp_business_account_id"),
+        verify_token: read("whatsapp_verify_token"),
+        api_key: read("whatsapp_api_key"),
+        app_secret: read("whatsapp_app_secret"),
+    };
+    if settings.phone_number_id.is_empty() || settings.api_key.is_empty() {
+        log::warn!(
+            "WhatsApp channel is not configured for bot {bot_id}: connect it in Integrations > WhatsApp Business"
+        );
     }
-    None
+    settings
 }
 
 pub fn configure(app_state: &Arc<AppState>) -> Router<()> {
@@ -153,36 +150,22 @@ pub fn configure(app_state: &Arc<AppState>) -> Router<()> {
         .unwrap_or_else(|| (Uuid::nil(), "default".to_string()));
     log::info!("WhatsApp module: default bot_id={} name='{}'", default_bot.0, default_bot.1);
 
-    let vault_wa = load_wa_config_from_vault(&default_bot.0);
+    let settings = load_whatsapp_settings(&pool, &default_bot.0);
+    let default_api_url = "https://graph.facebook.com/v21.0".to_string();
 
-    let cfg_phone_number_id = vault_wa.as_ref()
-        .and_then(|m| m.get("whatsapp_phone_number_id").cloned())
-        .or_else(|| load_wa_config(&pool, &default_bot.0, "whatsapp-phone-number-id"))
-        .map_or_else(Default::default, |v| v);
-    let cfg_api_key = vault_wa.as_ref()
-        .and_then(|m| m.get("whatsapp_api_key").cloned())
-        .or_else(|| load_wa_config(&pool, &default_bot.0, "whatsapp-api-key"))
-        .map_or_else(Default::default, |v| v);
-    let cfg_verify_token = vault_wa.as_ref()
-        .and_then(|m| m.get("whatsapp_verify_token").cloned())
-        .or_else(|| load_wa_config(&pool, &default_bot.0, "whatsapp-verify-token"))
-        .map_or_else(Default::default, |v| v);
+    let cfg_phone_number_id = settings.phone_number_id;
+    let cfg_api_key = settings.api_key;
+    let cfg_verify_token = settings.verify_token;
     // Meta signs every delivery with the app secret. The webhook gate fails
-    // closed without it (#2113), so it is resolved through the same Vault-first
-    // path as the other credentials: `whatsapp_app_secret` in the per-bot
-    // Vault entry, `whatsapp-app-secret` in config.csv.
-    let cfg_app_secret = vault_wa.as_ref()
-        .and_then(|m| m.get("whatsapp_app_secret").cloned())
-        .or_else(|| load_wa_config(&pool, &default_bot.0, "whatsapp-app-secret"))
-        .map_or_else(Default::default, |v| v);
-    let cfg_business_account_id = vault_wa.as_ref()
-        .and_then(|m| m.get("whatsapp_business_account_id").cloned())
-        .or_else(|| load_wa_config(&pool, &default_bot.0, "whatsapp-business-account-id"))
-        .map_or_else(Default::default, |v| v);
-    let cfg_api_url = vault_wa.as_ref()
-        .and_then(|m| m.get("whatsapp_api_url").cloned())
-        .or_else(|| load_wa_config(&pool, &default_bot.0, "whatsapp-api-url"))
-        .unwrap_or_else(|| "https://graph.facebook.com/v21.0".to_string());
+    // closed without it (#2113), and it now travels with the same connection
+    // record as the access token.
+    let cfg_app_secret = settings.app_secret;
+    let cfg_business_account_id = settings.business_account_id;
+    let cfg_api_url = if settings.api_url.is_empty() {
+        default_api_url
+    } else {
+        settings.api_url
+    };
 
     let sm_pni = cfg_phone_number_id.clone();
     let sm_key = cfg_api_key.clone();

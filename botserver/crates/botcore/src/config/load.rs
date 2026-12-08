@@ -25,17 +25,14 @@ impl AppConfig {
     }
 
 pub fn from_env() -> Result<Self, Box<dyn std::error::Error>> {
-    let drive = match DriveConfig::from_vault() {
-        Ok(d) => d,
-        Err(vault_err) => {
-            log::warn!("DriveConfig::from_vault() failed: {vault_err}, trying env");
-            match DriveConfig::from_env() {
-                Ok(d) => d,
-                Err(env_err) => {
-                    log::warn!("DriveConfig::from_env() also failed: {env_err} — starting without Drive");
-                    DriveConfig::default()
-                }
-            }
+    // #3242 — the store's address and credentials come from Vault. There is no
+    // environment fallback: a sealed or unreachable Vault yields a typed error
+    // that names the path, and the boot logs it before starting without Drive.
+    let drive = match DriveConfig::from_secrets() {
+        Ok(drive) => drive,
+        Err(error) => {
+            log::error!("Drive is not configured: {error} — starting without Drive");
+            DriveConfig::default()
         }
     };
 

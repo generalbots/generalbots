@@ -108,7 +108,10 @@ const PERSIST_DELAY: Duration = Duration::from_secs(10);
 
 /// The map to write back: every key already at the path, with `csrf_secret`
 /// set to `value`. KV v2 replaces the whole secret, so nothing may be dropped.
-fn with_csrf_secret(mut existing: HashMap<String, String>, value: String) -> HashMap<String, String> {
+fn with_csrf_secret(
+    mut existing: HashMap<String, String>,
+    value: String,
+) -> HashMap<String, String> {
     existing.insert("csrf_secret".to_string(), value);
     existing
 }
@@ -192,7 +195,9 @@ pub fn persist_csrf_secret_in_background(value: String) {
         .name("csrf-secret-persist".to_string())
         .spawn(move || {
             std::thread::sleep(PERSIST_DELAY);
-            match retry_blocking(PERSIST_ATTEMPTS, PERSIST_DELAY, || put_csrf_secret_sync(&value)) {
+            match retry_blocking(PERSIST_ATTEMPTS, PERSIST_DELAY, || {
+                put_csrf_secret_sync(&value)
+            }) {
                 Ok(()) => log::info!("CSRF signing secret persisted to Vault"),
                 Err(reason) => log::warn!(
                     "Could not persist the generated CSRF signing secret to Vault ({reason}); \
@@ -223,7 +228,10 @@ mod tests {
         let mut secrets = BTreeMap::new();
         secrets.insert("csrf-secret".to_string(), "from-hyphen".to_string());
         secrets.insert("csrf_secret".to_string(), "from-underscore".to_string());
-        assert_eq!(select_csrf_secret(&secrets).as_deref(), Some("from-underscore"));
+        assert_eq!(
+            select_csrf_secret(&secrets).as_deref(),
+            Some("from-underscore")
+        );
     }
 
     #[test]
@@ -232,7 +240,10 @@ mod tests {
         existing.insert("internal_token".to_string(), "keep-me".to_string());
         existing.insert("csrf_secret".to_string(), "old".to_string());
         let merged = with_csrf_secret(existing, "new".to_string());
-        assert_eq!(merged.get("internal_token").map(String::as_str), Some("keep-me"));
+        assert_eq!(
+            merged.get("internal_token").map(String::as_str),
+            Some("keep-me")
+        );
         assert_eq!(merged.get("csrf_secret").map(String::as_str), Some("new"));
         assert_eq!(merged.len(), 2);
     }
@@ -284,6 +295,9 @@ mod tests {
         let mut secrets = BTreeMap::new();
         secrets.insert("csrf_secret".to_string(), String::new());
         secrets.insert("CSRF_SECRET".to_string(), "from-env-alias".to_string());
-        assert_eq!(select_csrf_secret(&secrets).as_deref(), Some("from-env-alias"));
+        assert_eq!(
+            select_csrf_secret(&secrets).as_deref(),
+            Some("from-env-alias")
+        );
     }
 }

@@ -46,11 +46,7 @@ impl SecretError {
     /// The failure for an empty/absent field; public so a caller that reads a
     /// key outside the registry (e.g. a non-secret client id) reports the same
     /// shape.
-    pub fn not_configured(
-        name: &'static str,
-        path: &'static str,
-        key: &'static str,
-    ) -> Self {
+    pub fn not_configured(name: &'static str, path: &'static str, key: &'static str) -> Self {
         Self::NotConfigured { name, path, key }
     }
 

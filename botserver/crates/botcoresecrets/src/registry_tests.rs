@@ -1,9 +1,7 @@
 //! Proof that the #3242 table is what the issue asked for, and that a value in
 //! the environment cannot influence resolution for any entry.
 
-use super::{
-    secret_names, spec, specs_in_group, SecretGroup, SecretSpec, SECRET_SPECS,
-};
+use super::{secret_names, spec, specs_in_group, SecretGroup, SecretSpec, SECRET_SPECS};
 use crate::resolve::{resolve_from, SecretError};
 use std::collections::{HashMap, HashSet};
 
@@ -115,7 +113,10 @@ fn every_entry_points_at_a_secret_mount_path_and_a_key() {
 #[test]
 fn a_vault_value_wins_and_an_environment_only_value_is_ignored() {
     for spec in &SECRET_SPECS {
-        let SpecFixture { env_value, vault_value } = SpecFixture::arm(spec);
+        let SpecFixture {
+            env_value,
+            vault_value,
+        } = SpecFixture::arm(spec);
 
         let from_vault = resolve_from(spec.name, |path| {
             let mut fields = HashMap::new();
@@ -133,8 +134,14 @@ fn a_vault_value_wins_and_an_environment_only_value_is_ignored() {
             "{}: expected NotConfigured, got {env_only:?}",
             spec.name
         );
-        assert!(!env_only.to_string().contains(&env_value), "leaked the env value");
-        assert!(!env_only.to_string().contains(&vault_value), "leaked a Vault value");
+        assert!(
+            !env_only.to_string().contains(&env_value),
+            "leaked the env value"
+        );
+        assert!(
+            !env_only.to_string().contains(&vault_value),
+            "leaked a Vault value"
+        );
     }
 }
 
@@ -142,7 +149,10 @@ fn a_vault_value_wins_and_an_environment_only_value_is_ignored() {
 #[test]
 fn the_failure_names_the_path_and_the_key_but_no_value() {
     for spec in &SECRET_SPECS {
-        let SpecFixture { env_value, vault_value } = SpecFixture::arm(spec);
+        let SpecFixture {
+            env_value,
+            vault_value,
+        } = SpecFixture::arm(spec);
         let error = resolve_from(spec.name, |_| Ok(HashMap::new()))
             .expect_err("an empty Vault map cannot resolve a credential");
         let message = error.to_string();

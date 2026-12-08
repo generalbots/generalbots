@@ -91,8 +91,7 @@ pub async fn init_secrets_manager() -> anyhow::Result<()> {
     botsecurity_crypto::encryption::reload_master_key_from_vault();
     Ok(())
 }
-pub fn get_database_url_sync() -> anyhow::Result<String> {
-    // Try Vault first via SecretsManager
+pub fn get_database_url_sync() -> anyhow::Result<String> {    // Try Vault first via SecretsManager
     if let Ok(manager) = botcoresecrets::SecretsManager::get_clone() {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::spawn(move || {
@@ -118,6 +117,24 @@ pub fn get_database_url_sync() -> anyhow::Result<String> {
         .or_else(|_| std::env::var("PG_URL"))
         .map_err(|_| anyhow::anyhow!("DATABASE_URL not set"))
 }
+
+/// The bootstrap database password (#3242).
+///
+/// Vault only (`secret/gbo/tables` field `password`); the retired
+/// `BOOTSTRAP_DB_PASSWORD` variable is not a source. `None` means Vault has no
+/// value yet — the same state an absent variable used to represent — so the
+/// installer keeps its derive-or-generate fallbacks.
+pub fn bootstrap_db_password() -> Option<String> {
+    match botcoresecrets::resolve_blocking("BOOTSTRAP_DB_PASSWORD") {
+        Ok(password) if !password.is_empty() => Some(password),
+        Ok(_) => None,
+        Err(error) => {
+            log::debug!("{error}");
+            None
+        }
+    }
+}
+
 /// Strict Vault read of one secret field. Unlike `get_secret` (used by
 /// `get_database_url`), this never serves an env-derived cache entry, so
 /// first-boot installers cannot render an empty DB/Zitadel password.
@@ -350,4 +367,16 @@ pub async fn create_s3_operator(
     _config: &DriveConfig,
 ) -> Result<(), Box<dyn std::error::Error>> {
     Err("S3 operator is not available in botcore — use botdrive instead".into())
+}
+
+#[cfg(test)]
+mod bootstrap_db_password_tests {
+    use super::bootstrap_db_password;
+
+    /// The installer password comes from Vault, not `BOOTSTRAP_DB_PASSWORD`.
+    #[test]
+    fn the_bootstrap_password_ignores_the_environment() {
+        std::env::set_var("BOOTSTRAP_DB_PASSWORD", "environment-owned");
+        assert_ne!(bootstrap_db_password().as_deref(), Some("environment-owned"));
+    }
 }

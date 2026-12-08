@@ -17,15 +17,12 @@
 use std::sync::OnceLock;
 
 /// Operation dispatched to the main binary for a bot-kind Vibe project.
-pub type BotProjectOpsHook = std::sync::Arc<
-    dyn Fn(&str, uuid::Uuid) -> Result<(), String> + Send + Sync,
->;
+pub type BotProjectOpsHook =
+    std::sync::Arc<dyn Fn(&str, uuid::Uuid) -> Result<(), String> + Send + Sync>;
 
 /// Called with the project's ALM repo slug after a workspace changed so the
 /// git monitor can sync/compile immediately instead of waiting for its tick.
-pub type WorkspaceResyncHook = std::sync::Arc<
-    dyn Fn(&str) -> Result<(), String> + Send + Sync,
->;
+pub type WorkspaceResyncHook = std::sync::Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
 
 /// Called with (branch_id, branch/bot name) after a branch gains its default
 /// bot — creates the default-bot Vibe project + PROD/TEST bot rows (#1500).
