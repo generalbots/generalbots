@@ -69,12 +69,12 @@ fn an_engine_that_cannot_serve_is_unreachable_not_loading() {
 }
 
 #[test]
-fn an_endpoint_without_the_contract_is_left_alone() {
-    // A local server that is not llama.cpp (or a build without `/health`) must
-    // not be refused: the request path already classifies its failures.
+fn an_endpoint_without_the_contract_fails_closed() {
+    // The loopback endpoint was selected as the local engine, so a missing
+    // contract must not allow a generation to queue behind an unknown server.
     let verdict = evaluate(&EngineFacts::default(), &Expectation::any_model());
-    assert_eq!(verdict.state, EngineState::Ready);
-    assert!(verdict.refusal().is_none());
+    assert_eq!(verdict.state, EngineState::Unreachable);
+    assert!(verdict.refusal().is_some());
 }
 
 #[test]
@@ -170,6 +170,8 @@ fn the_health_answer_separates_loading_from_unknown() {
         HealthAnswer::Loading
     );
     assert_eq!(health_answer(500, ""), HealthAnswer::Failed);
+    assert_eq!(health_answer(200, r#"{"unexpected":"ok"}"#), HealthAnswer::Unknown);
+    assert_eq!(health_answer(200, ""), HealthAnswer::Unknown);
     assert_eq!(
         health_answer(404, "<html>not found</html>"),
         HealthAnswer::Unknown

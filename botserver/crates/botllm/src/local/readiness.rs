@@ -257,9 +257,19 @@ pub fn evaluate(facts: &EngineFacts, expect: &Expectation) -> EngineReadiness {
                 Some("The local model engine cannot answer on its endpoint.".to_string()),
             )
         }
-        // `Ready` carries the model facts; `Unknown` leaves the decision to the
-        // request path, which already classifies a refused connection.
-        HealthAnswer::Ready | HealthAnswer::Unknown => {}
+        // A loopback endpoint is selected as the local engine.  An unknown
+        // health response is therefore not evidence that it can serve a
+        // generation; fail closed instead of queueing behind a proxy, stale
+        // process, or malformed health handler.
+        HealthAnswer::Unknown => {
+            return EngineReadiness::verdict(
+                State::Unreachable,
+                facts,
+                expect,
+                Some("The local model engine returned an unknown health response.".to_string()),
+            )
+        }
+        HealthAnswer::Ready => {}
     }
 
     if let Some(expected) = expect.model.as_deref() {
@@ -349,7 +359,9 @@ struct HealthError {
 /// `503 {"error":{"message":"Loading model"}}` (or `{"status":"loading"}` on
 /// newer builds) while it maps the weights, and a `5xx` when it cannot serve.
 /// Anything else — a `404` from a server without this route, a body that is not
-/// JSON — is `Unknown`, which never refuses a turn.
+/// JSON, or a successful response without a recognised status — is `Unknown`.
+/// The readiness evaluator fails closed for that state because the loopback
+/// endpoint was explicitly selected as the local engine.
 pub fn health_answer(status: u16, body: &str) -> HealthAnswer {
     let parsed: Option<HealthBody> = serde_json::from_str(body).ok();
     let failed_message = parsed
@@ -363,7 +375,7 @@ pub fn health_answer(status: u16, body: &str) -> HealthAnswer {
         .and_then(|parsed| parsed.status.as_deref())
         .unwrap_or_default()
         .to_ascii_lowercase();
-    if status == 200 && (reported.is_empty() || reported == "ok" || reported == "ready") {
+    if status == 200 && (reported == "ok" || reported == "ready") {
         return HealthAnswer::Ready;
     }
     if status == 503 || reported.contains("loading") || failed_message.contains("loading") {
