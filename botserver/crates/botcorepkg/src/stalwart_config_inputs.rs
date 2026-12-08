@@ -17,8 +17,6 @@ pub const DEFAULT_BIND_ADDRESS: &str = "0.0.0.0";
 
 /// SMTP delivery port.
 pub const SMTP_PORT: u16 = 25;
-/// IMAP port.
-pub const IMAP_PORT: u16 = 143;
 /// SMTP submission port (implicit TLS).
 pub const SUBMISSIONS_PORT: u16 = 465;
 /// IMAPS port (implicit TLS).
@@ -45,9 +43,16 @@ pub struct MailListener {
 /// Every listener the default configuration declares. The ports are the same
 /// ones `register_email` publishes, so no port is open without a listener and
 /// no listener is declared without a published port.
-pub const LISTENERS: [MailListener; 5] = [
+///
+/// There is no plaintext IMAP listener (#3163, acceptance criterion 8): the
+/// pinned 0.15 declarative listener exposes only `tls.implicit`, so nothing in
+/// the generated file can make a non-TLS IMAP socket refuse `AUTH` before
+/// `STARTTLS`. The only enforcement available is not listening, so the mailbox
+/// is served on `imaps/993` and 143 is not opened at all. Account provisioning
+/// already writes 993 (`botcoredirectory/src/provisioning.rs:178`), so no
+/// shipped client is left without a port.
+pub const LISTENERS: [MailListener; 4] = [
     MailListener { id: "smtp", port: SMTP_PORT, protocol: "smtp", implicit_tls: false },
-    MailListener { id: "imap", port: IMAP_PORT, protocol: "imap", implicit_tls: false },
     MailListener {
         id: "submissions",
         port: SUBMISSIONS_PORT,

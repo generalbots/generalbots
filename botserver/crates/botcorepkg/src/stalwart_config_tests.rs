@@ -29,7 +29,12 @@ fn render_declares_server_storage_store_and_every_listener() {
         assert!(rendered.contains(section), "missing section {section}");
     }
     assert!(rendered.contains("[server.listener.smtp]\n"));
-    assert!(rendered.contains("[server.listener.imap]\n"));
+    // #3163 — the mailbox is served on implicit TLS only; a plaintext IMAP
+    // listener must not be rendered (see `no_plaintext_listener_is_published`).
+    assert!(
+        !rendered.contains("[server.listener.imap]\n"),
+        "the generated configuration must not open a plaintext IMAP listener"
+    );
     assert!(rendered.contains("[server.listener.submissions]\n"));
     assert!(rendered.contains("[server.listener.imaps]\n"));
     assert!(rendered.contains("[server.listener.http]\n"));

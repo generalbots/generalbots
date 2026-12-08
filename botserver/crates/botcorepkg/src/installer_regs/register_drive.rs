@@ -229,7 +229,9 @@ pub fn register_email(components: &mut HashMap<String, ComponentConfig>) {
             // #3105 — every port here is a listener declared by the generated
             // `conf/email/config.toml` (`botcorepkg::stalwart_config`), and the
             // probe below uses the scheme of `[server.listener.http]`.
-            ports: vec![25, 143, 465, 993, 8025],
+            // #3163 — no 143: the mailbox is served on implicit TLS only, so a
+            // plaintext IMAP port is neither declared nor published.
+            ports: vec![25, 465, 993, 8025],
             dependencies: Vec::new(),
             linux_packages: Vec::new(),
             macos_packages: Vec::new(),

@@ -23,13 +23,23 @@ the listeners it declares are the only ports the component publishes:
 | Listener | Port | TLS | Role |
 |----------|------|-----|------|
 | `smtp` | 25 | plaintext | inbound delivery from other servers |
-| `imap` | 143 | plaintext | mailbox |
 | `submissions` | 465 | implicit TLS | outbound submission (the only authenticated port) |
 | `imaps` | 993 | implicit TLS | mailbox |
 | `http` | 8025 | implicit TLS | management API, JMAP and the health probe |
 
 There is no plaintext submission port: `mail_health::authenticated_ports()`
 returns `[465]` and a test fails if a submission listener is added without TLS.
+
+There is no plaintext IMAP port either. The mailbox is served on `imaps/993`
+only; 143 is not declared, not published and not probed. The pinned 0.15
+declarative listener exposes only `tls.implicit`, so nothing in the generated
+file can make a plaintext IMAP socket refuse `AUTH` before `STARTTLS` — the only
+enforcement the format offers is not listening. Account provisioning already
+writes 993 (`botserver/crates/botcoredirectory/src/provisioning.rs:178`), so no
+shipped client is left without a port. The guard test
+`no_plaintext_imap_listener_is_published` fails if the port returns to the
+listener table, the probe table, the rendered file, the published component
+ports or this page.
 
 ## Readiness contract
 
@@ -44,7 +54,7 @@ no login) before `evaluate` classifies the round:
 | 8025 refused | down | no | no | no |
 | 465 refused, the rest accepted | degraded | no | yes | yes |
 | 25 refused | degraded | yes | no | yes |
-| 143 and 993 refused | degraded | yes | yes | no |
+| 993 refused | degraded | yes | yes | no |
 
 `can_send = false` is the signal to queue instead of submit: the outbound path
 does not wait for the mail server to come back. The installer's own liveness
@@ -56,7 +66,7 @@ readiness answer cannot disagree about the port.
 curl -f -k --connect-timeout 2 -m 5 https://localhost:8025/health
 
 # Every listener, from a host that can reach the container
-sudo incus exec email -- ss -tlnp | grep -E ':(25|143|465|993|8025)\b'
+sudo incus exec email -- ss -tlnp | grep -E ':(25|465|993|8025)\b'
 ```
 
 ## The outbound queue (why a send is not lost)
@@ -84,8 +94,18 @@ dead/<key>.eml     the refused message, kept for inspection
 resent request cannot duplicate a message.
 
 Retry budget (`DeliveryPolicy::default()`): 6 attempts, backoff
-`30 s, 60 s, 120 s, 240 s, 480 s`, capped at 1 h. `drain_due` delivers every
-entry whose backoff elapsed; it is the pass a scheduler tick calls.
+`30 s, 60 s, 120 s, 240 s, 480 s`, capped at 1 h. The pass is
+`botemail::delivery::drain_due`, run by the boot task
+`botemail::spool_drain::spawn` (started from
+`botserver/src/main_module/background.rs`): once a minute, after a one-minute
+delay for the rest of the bootstrap. Each due message is submitted through the
+account that produced it — `queue/<key>.json` carries `user_email_accounts.id`
+(`account_id`), the drain resolves that row and rebuilds the transport with
+`botemail::smtp_transport::build`, the same builder `POST /api/email/send`
+uses. An entry accepted before #3298 has no `account_id`; the drain then
+resolves it by the envelope sender. A permanent refusal moves the message to
+`dead/` without blocking the rest of the pass, and a database that is down
+leaves the whole queue untouched for the next tick.
 
 ```bash
 # Depth of the queue and of the dead-letter directory
@@ -116,7 +136,9 @@ sudo incus exec email -- ls -l /opt/gbo/conf/email/dkim/
 cat <stack>/conf/email/dns-records.json
 
 # 5. Did the send path queue or bounce? Both are in the server log by Message-ID.
-grep -E "queued in the outbound spool|dead-lettered|refused permanently" \
+#    "Mail spool drain" is the retry pass; "Mail <id> waits" says how long until
+#    the next attempt.
+grep -E "queued in the outbound spool|dead-lettered|refused permanently|Mail spool drain|waits:" \
   /opt/gbo/logs/stdout.log | tail -20
 ```
 
@@ -144,7 +166,7 @@ sudo incus exec email -- curl -f -k --connect-timeout 2 -m 5 https://localhost:8
    composer keeps working and the queue drains after recovery.
 
 4. **Recover in this order:** management API (8025) → submission (465) →
-   inbound (25) → mailboxes (143/993). A node that answers `health` but not 465
+   inbound (25) → mailbox (993). A node that answers `health` but not 465
    is *degraded*, not ready: outbound stays queued.
 
 5. **Drain the queue after recovery** and confirm the dead-letter count did not
@@ -216,15 +238,19 @@ surviving a restart, restore from backup, a second org's domain refused).
 curl -f -k --connect-timeout 2 -m 5 https://localhost:8025/health
 sudo incus exec email -- ss -tlnp | grep -E ':(465|993)\b'
 
+# No plaintext IMAP port: this must print nothing (#3163, criterion 8).
+sudo incus exec email -- ss -tlnp | grep -E ':143\b' || echo "143 closed"
+
 # The queue drained and nothing new was dead-lettered.
 ls -1 <stack>/data/email/outbound-queue/queue/*.json 2>/dev/null | wc -l
 ls -1 <stack>/data/email/outbound-queue/dead/*.json  2>/dev/null | wc -l
 ```
 
-Expected: `health` returns 200, 465 and 993 are listening, the queue depth is 0
-or falling, and the dead-letter count is unchanged. Then send one message from
-the Mail app in the browser, confirm it arrives, and confirm the Sent copy is
-there — that exercises submission, the spool and the local store in one turn.
+Expected: `health` returns 200, 465 and 993 are listening, 143 is not, the queue
+depth is 0 or falling, and the dead-letter count is unchanged. Then send one
+message from the Mail app in the browser, confirm it arrives, and confirm the
+Sent copy is there — that exercises submission, the spool and the local store in
+one turn.
 
 ## Rollback
 

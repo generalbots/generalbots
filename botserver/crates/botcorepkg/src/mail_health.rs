@@ -18,13 +18,17 @@
 //! | [`ProbeRole::Health`] | 8025 | the node is down (nothing answers the management API) |
 //! | [`ProbeRole::Submission`] | 465 | outbound mail cannot be submitted |
 //! | [`ProbeRole::Delivery`] | 25 | inbound mail is not accepted |
-//! | [`ProbeRole::Mailbox`] | 143 / 993 | no mailbox protocol is reachable (at least one must answer) |
+//! | [`ProbeRole::Mailbox`] | 993 | no mailbox protocol is reachable (at least one must answer) |
 //!
-//! Two rules are part of the contract and are asserted by the tests:
+//! Three rules are part of the contract and are asserted by the tests:
 //!
 //! * **Submission is implicit TLS only.** The only submission listener is 465
-//!   ([`SUBMISSION_PORT`]); a plaintext submission port (587) is not published,
+//!   ([`SUBMISSIONS_PORT`]); a plaintext submission port (587) is not published,
 //!   because it would accept `AUTH` in the clear before `STARTTLS`.
+//! * **The only mailbox port is implicit TLS.** `imaps/993` is the sole mailbox
+//!   listener; 143 is not published at all (#3163, criterion 8), because the
+//!   pinned 0.15 declarative listener exposes only `tls.implicit` and nothing in
+//!   the file can make a plaintext socket refuse `AUTH` before `STARTTLS`.
 //! * **Every probe is a TCP connect**, never a login, so probing is cheap and
 //!   leaves no session or audit noise behind. The TLS handshake is the client's
 //!   job, not the health check's.
@@ -57,7 +61,7 @@ pub enum ProbeRole {
     Submission,
     /// Inbound SMTP delivery from other mail servers.
     Delivery,
-    /// Mailbox access; at least one of the mailboxes must answer.
+    /// Mailbox access; the mailbox is served on implicit TLS only (993).
     Mailbox,
 }
 
@@ -100,6 +104,10 @@ pub struct MailProbe {
 /// A port is a constant of the component registry, so the mapping belongs here
 /// and not in the configuration: the renderer, the installer's port list and
 /// this table are the same numbers.
+///
+/// 143 is not shipped as a listener (#3163, criterion 8) but keeps its arm: a
+/// plaintext IMAP listener would still be classified as a mailbox, never as the
+/// health listener, and `no_plaintext_imap_listener_is_published` fails first.
 const fn role_of_port(port: u16) -> ProbeRole {
     match port {
         25 => ProbeRole::Delivery,
@@ -113,7 +121,7 @@ const fn role_of_port(port: u16) -> ProbeRole {
 ///
 /// Spelled out because an array length must be a plain constant expression; the
 /// tests fail if it ever disagrees with [`LISTENERS`] or [`PROBES`].
-pub const PROBE_COUNT: usize = 5;
+pub const PROBE_COUNT: usize = 4;
 
 /// Build [`PROBES`] from [`LISTENERS`] at compile time.
 const fn probes_from_listeners() -> [MailProbe; PROBE_COUNT] {
@@ -343,10 +351,11 @@ pub fn evaluate(outcomes: &[ProbeOutcome]) -> MailReadiness {
         return MailReadiness::down(format!("the management API on {HTTP_PORT} did not answer"));
     }
     for outcome in outcomes {
-        // One refused listener is a reason only when its capability is missing.
-        // `imap` and `imaps` serve the same mailbox, so 143 refusing while 993
-        // answers leaves the node ready — the module contract is "at least one
-        // mailbox listener must answer", not "every listener must answer".
+        // One refused listener is a reason only when its capability is missing:
+        // a second listener of a capability that another one already answered
+        // must not degrade a node. The shipped round has one listener per
+        // capability (`mailbox` is 993 only since #3163), so this branch is
+        // exercised by the classifier tests with a synthetic round.
         let capability_missing = match outcome.role {
             ProbeRole::Health => false,
             ProbeRole::Submission => !submission,
@@ -374,7 +383,7 @@ pub fn evaluate(outcomes: &[ProbeOutcome]) -> MailReadiness {
         unavailable.push(format!("inbound delivery on {SMTP_PORT} is not served"));
     }
     if !mailbox {
-        unavailable.push("no mailbox listener (143/993) is served".to_string());
+        unavailable.push("no mailbox listener (993) is served".to_string());
     }
 
     MailReadiness {

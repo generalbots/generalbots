@@ -375,10 +375,13 @@ provisioned by `botserver/crates/botcorepkg/`:
 | `stalwart_config.rs` | renders the complete `conf/email/config.toml` from the tenant defaults |
 | `mail_provision.rs` | DKIM key, signing config, mail domain, service account, DNS records, and the Vault mirror `secret/gbo/email` |
 
-The generated configuration declares listeners on **25** (SMTP), **143**
-(IMAP), **465** (submissions, implicit TLS), **993** (IMAPS) and **8025**
-(HTTP/JMAP/admin) (`botcorepkg/src/stalwart_config_inputs.rs:17-28`). Without a
-certificate the server falls back to its self-signed one and still starts.
+The generated configuration declares listeners on **25** (SMTP), **465**
+(submissions, implicit TLS), **993** (IMAPS) and **8025** (HTTP/JMAP/admin)
+(`botcorepkg/src/stalwart_config_inputs.rs:54-64`). Without a certificate the
+server falls back to its self-signed one and still starts. There is no
+plaintext IMAP listener: 143 is not declared, because nothing in the pinned
+0.15 listener format can make a plaintext socket refuse `AUTH` before
+`STARTTLS` (#3163).
 
 Mailbox accounts are still rows in `user_email_accounts`, created through
 `POST /api/email/accounts/add` or the OAuth flow above.
@@ -400,7 +403,7 @@ Removed because no route or handler exists:
 | `attachments: []` on send | `[{filename, mime, content_base64}]` |
 | tracking fields `success`/`data.tracking_id` at the top of the list route | envelope is `success`/`data` with `TrackingStatusResponse` elements |
 | `email-read-pixel`/`server-url` in `config.csv` | `EMAIL_READ_PIXEL` and `GB_PUBLIC_URL` environment variables |
-| Stalwart on "25, 993, 587" | 25, 143, 465, 993, 8025 |
+| Stalwart on "25, 993, 587" | 25, 465, 993, 8025 |
 
 ## Known defects (docs-only pass, not fixed)
 

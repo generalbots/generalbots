@@ -6,12 +6,21 @@
 
 use super::{
     authenticated_ports, delivery_port, evaluate, health_url, liveness_command,
-    liveness_command_windows, probe_tcp, submission_port, MailProbe, MailReadiness, ProbeOutcome,
-    ProbeRole, ReadinessState, HEALTH_PATH, PROBES, PROBE_COUNT, PROBE_HOST, PROBE_TIMEOUT,
+    liveness_command_windows, probe_tcp, role_of_port, submission_port, MailProbe, MailReadiness,
+    ProbeOutcome, ProbeRole, ReadinessState, HEALTH_PATH, PROBES, PROBE_COUNT, PROBE_HOST,
+    PROBE_TIMEOUT,
 };
-use crate::stalwart_config::{HTTP_PORT, LISTENERS, SMTP_PORT, SUBMISSIONS_PORT};
+use crate::stalwart_config::{
+    render_stalwart_config, StalwartConfigInputs, HTTP_PORT, LISTENERS, SMTP_PORT,
+    SUBMISSIONS_PORT,
+};
+use std::collections::HashMap;
 use std::net::TcpListener;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+/// The plaintext IMAP port the product does not publish (#3163, criterion 8).
+const PLAINTEXT_IMAP_PORT: u16 = 143;
 
 /// A probe that talks to an ephemeral loopback port.
 fn loopback_probe(port: u16, role: ProbeRole) -> MailProbe {
@@ -73,7 +82,7 @@ fn the_roles_cover_the_four_protocols_the_platform_needs() {
     assert_eq!(health, 1, "exactly one management listener is probed");
     assert_eq!(submission, 1, "exactly one submission listener is probed");
     assert_eq!(delivery, 1, "exactly one inbound delivery listener");
-    assert_eq!(mailbox, 2, "imap and imaps are both probed");
+    assert_eq!(mailbox, 1, "the mailbox is probed on imaps/993 only (#3163)");
 }
 
 #[test]
@@ -187,6 +196,10 @@ fn a_down_submission_makes_the_node_degraded_and_unsendable() {
 
 #[test]
 fn one_answering_mailbox_listener_is_enough_to_read() {
+    // Synthetic round: the classifier must tolerate a second listener of the
+    // same capability being refused while another one answers. The shipped
+    // configuration has one mailbox listener (993) since #3163, so the branch
+    // is only reachable through `evaluate` itself.
     let readiness = evaluate(&[
         reachable(ProbeRole::Health),
         reachable(ProbeRole::Submission),
@@ -259,4 +272,137 @@ fn an_unresolvable_host_is_a_probe_failure_not_a_panic() {
     let outcome = probe_tcp("no-such-host.invalid", &probe, Duration::from_millis(200));
     assert!(!outcome.reachable);
     assert!(!outcome.detail.is_empty());
+}
+
+/// Repository root: this crate lives at `<repo>/botserver/crates/botcorepkg`.
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("..")
+}
+
+/// Port column of the listener table of the runbook the operator reads.
+///
+/// Rows look like ``| `smtp` | 25 | plaintext | inbound delivery … |``; only
+/// rows whose first cell names a listener in backticks are read, so the prose
+/// and the other tables of the page cannot be misparsed.
+fn runbook_listener_ports(runbook: &Path) -> Vec<u16> {
+    let text = match std::fs::read_to_string(runbook) {
+        Ok(text) => text,
+        Err(error) => panic!("cannot read {}: {error}", runbook.display()),
+    };
+    let mut ports = Vec::new();
+    for line in text.lines() {
+        let cells: Vec<&str> = line.split('|').collect();
+        if cells.len() < 3 || !cells[1].trim().starts_with('`') {
+            continue;
+        }
+        if let Ok(port) = cells[2].trim().parse::<u16>() {
+            ports.push(port);
+        }
+    }
+    ports
+}
+
+#[test]
+fn no_plaintext_imap_listener_is_published() {
+    // #3163, criterion 8 — one decision, and every artefact must agree with it:
+    // the listener table, the readiness probes, the rendered file, the ports the
+    // installer publishes, and the runbook an operator reads during an outage.
+    assert!(
+        LISTENERS
+            .iter()
+            .all(|listener| listener.port != PLAINTEXT_IMAP_PORT),
+        "LISTENERS ships a plaintext IMAP port: {LISTENERS:?}"
+    );
+    assert!(
+        PROBES
+            .iter()
+            .all(|probe| probe.port != PLAINTEXT_IMAP_PORT),
+        "a probe targets a port no listener serves"
+    );
+
+    let rendered = render_stalwart_config(&StalwartConfigInputs::new(
+        "/tmp/gbo-mail-health-plaintext",
+        "example.org",
+    ));
+    assert!(
+        !rendered.contains(&format!(":{PLAINTEXT_IMAP_PORT}\""))
+            && !rendered.contains("[server.listener.imap]\n"),
+        "the generated configuration must not bind {PLAINTEXT_IMAP_PORT}:\n{rendered}"
+    );
+
+    let mut components = HashMap::new();
+    crate::installer_regs::register_email(&mut components);
+    let email = match components.get("email") {
+        Some(component) => component,
+        None => panic!("the email component is registered"),
+    };
+    assert!(
+        !email.ports.contains(&PLAINTEXT_IMAP_PORT),
+        "the installer still publishes {:?}",
+        email.ports
+    );
+
+    let runbook = repo_root()
+        .join("botbook")
+        .join("src")
+        .join("10-configuration-deployment")
+        .join("operations")
+        .join("runbook-mail-outage.md");
+    let ports = runbook_listener_ports(&runbook);
+    assert_eq!(
+        ports.len(),
+        LISTENERS.len(),
+        "the runbook lists {ports:?}, the code ships {:?}",
+        LISTENERS.iter().map(|listener| listener.port).collect::<Vec<u16>>()
+    );
+    assert!(
+        !ports.contains(&PLAINTEXT_IMAP_PORT),
+        "the runbook still lists {PLAINTEXT_IMAP_PORT}: {ports:?}"
+    );
+}
+
+#[test]
+fn a_plaintext_mailbox_port_is_read_only_and_never_a_send_capability() {
+    // Even if a 143 listener came back, the contract must classify it as a
+    // mailbox: it is never the health listener, never submission, never inbound
+    // delivery, and never an authenticated port.
+    assert_eq!(
+        role_of_port(PLAINTEXT_IMAP_PORT),
+        ProbeRole::Mailbox,
+        "a 143 listener must not fall through to the health role"
+    );
+    assert!(
+        !authenticated_ports().contains(&PLAINTEXT_IMAP_PORT),
+        "a port that takes credentials in the clear must not be authenticated"
+    );
+
+    let plaintext = MailProbe {
+        id: "imap",
+        port: PLAINTEXT_IMAP_PORT,
+        protocol: "imap",
+        role: ProbeRole::Mailbox,
+        implicit_tls: false,
+    };
+    let readiness = evaluate(&[
+        reachable(ProbeRole::Health),
+        ProbeOutcome::reachable(&plaintext),
+    ]);
+    assert!(readiness.can_read, "a mailbox listener answers");
+    assert!(
+        !readiness.can_send,
+        "no mailbox listener may ever count as submission"
+    );
+    assert!(
+        !readiness.can_receive,
+        "no mailbox listener may ever count as inbound delivery"
+    );
+    assert_eq!(readiness.state, ReadinessState::Degraded);
+    assert!(
+        readiness.summary().contains("submission"),
+        "{}",
+        readiness.summary()
+    );
 }
