@@ -27,12 +27,14 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EDITIONS = ROOT / "botbook" / "editions"
 BOOK = ROOT / "botbook" / "book"
 ATLAS = ROOT / "botbook" / "src" / "common" / "screen-atlas"
+SUMMARY_LINK_RE = re.compile(r"\]\(([^)#\s]+\.md)(?:#[^)]*)?\)")
 
 EDITION_TITLES = {
     "lite": "GB Lite",
@@ -120,11 +122,35 @@ def stage_locale(data: dict, edition: Path, locale: str, stage: Path) -> None:
     )
 
 
+def validate_summary_links(stage: Path) -> list[str]:
+    """Return markdown links in the staged SUMMARY that do not resolve.
+
+    Edition SUMMARY files are generated beside placeholder pages in the staging
+    directory. Checking the staged tree (rather than the source edition) makes
+    redistribution failures visible before mdBook silently emits a partial
+    navigation tree.
+    """
+    summary = stage / "src" / "SUMMARY.md"
+    missing: list[str] = []
+    for target in SUMMARY_LINK_RE.findall(summary.read_text(encoding="utf-8")):
+        if not (summary.parent / target).is_file():
+            missing.append(target)
+    return missing
+
+
 def build_locale(data: dict, edition: Path, locale: str) -> int:
     dest = BOOK / data["book"] / locale
     with tempfile.TemporaryDirectory(prefix=f"botbook-{data['book']}-{locale}-") as tmp:
         stage = Path(tmp)
         stage_locale(data, edition, locale, stage)
+        missing = validate_summary_links(stage)
+        if missing:
+            print(
+                f"build_botbook_editions_i18n: {data['book']}/{locale}: "
+                f"SUMMARY has {len(missing)} missing link(s): {', '.join(missing[:5])}",
+                file=sys.stderr,
+            )
+            return 1
         subprocess.run(["mdbook", "build", str(stage), "-d", str(dest)], check=True)
 
     if not (dest / "index.html").exists():
