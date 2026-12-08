@@ -143,6 +143,39 @@ mod tests {
     }
 
     #[test]
+    fn malformed_advertised_addresses_fail_closed() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let network = PeerNetwork::new(enabled_config(dir.path(), 30));
+
+        for address in [
+            "http://peer.example/path",
+            "ftp://peer.example:443",
+            "peer.example/path",
+            " peer.example:443",
+        ] {
+            let mut request = registration("bad-address");
+            request.address = Some(address.to_string());
+            assert!(matches!(
+                network.register(request),
+                Err(PeerError::Invalid(_))
+            ), "{address} should be rejected");
+        }
+    }
+
+    #[test]
+    fn supported_peer_endpoint_forms_are_retained() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let network = PeerNetwork::new(enabled_config(dir.path(), 30));
+
+        for address in ["peer.example:443", "tcp://peer.example:443", "https://peer.example"] {
+            let mut request = registration("good-address");
+            request.address = Some(address.to_string());
+            let record = network.register(request).expect("valid endpoint");
+            assert_eq!(record.address.as_deref(), Some(address));
+        }
+    }
+
+    #[test]
     fn heartbeat_for_unknown_node_is_not_found() {
         let dir = tempfile::tempdir().expect("tempdir");
         let network = PeerNetwork::new(enabled_config(dir.path(), 30));

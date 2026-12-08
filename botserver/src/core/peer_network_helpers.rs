@@ -156,6 +156,31 @@ fn normalize_address(raw: Option<String>) -> Result<Option<String>, PeerError> {
                 "peer address must not contain control characters".to_string(),
             ));
         }
+        if address.chars().any(char::is_whitespace) {
+            return Err(PeerError::Invalid(
+                "peer address must not contain whitespace".to_string(),
+            ));
+        }
+
+        // A peer address is an advertised transport endpoint, not an
+        // arbitrary string.  Accept the historical `host:port` form and the
+        // explicit `tcp://`, `http://`, or `https://` forms, but fail closed
+        // on paths, queries, fragments, unknown schemes, or empty authorities
+        // so a bad node cannot poison the shared registry.
+        if let Some((scheme, authority)) = address.split_once("://") {
+            if !matches!(scheme, "tcp" | "http" | "https")
+                || authority.is_empty()
+                || authority.contains(['/', '?', '#'])
+            {
+                return Err(PeerError::Invalid(
+                    "peer address must be a host endpoint".to_string(),
+                ));
+            }
+        } else if address.contains(['/', '?', '#']) || address.starts_with(':') {
+            return Err(PeerError::Invalid(
+                "peer address must be a host endpoint".to_string(),
+            ));
+        }
     }
     Ok(address)
 }
