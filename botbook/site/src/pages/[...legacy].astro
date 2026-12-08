@@ -25,6 +25,9 @@ export async function getStaticPaths() {
 const { entry } = Astro.props as { entry: CollectionEntry<"docs"> };
 const { Content } = await render(entry);
 const data = entry.data;
+const ownerBook = data.movedToBook
+  ? data.movedToBook[0].toUpperCase() + data.movedToBook.slice(1)
+  : "";
 ---
 
 <Shell title={`${data.title} · Reference`} description={data.description} active="legacy">
@@ -48,7 +51,7 @@ const data = entry.data;
           <span hidden data-pagefind-meta="part">{data.part}</span>
 
           <p class="eyebrow">// COMPLETE REFERENCE</p>
-          <h1 class="page-title" data-pagefind-meta="title">{data.title}</h1>
+          <h1 class="page-title" data-pagefind-meta="title" data-page-slug={data.pageSlug}>{data.title}</h1>
 
           <div class="page-meta">
             <span>Chapter {String(data.order).padStart(2, "0")}</span>
@@ -56,6 +59,19 @@ const data = entry.data;
             <span>English</span>
             <span class="spacer">Stable reference URL</span>
           </div>
+
+          {
+            data.movedTo && (
+              <div class="callout" data-owner={data.movedTo}>
+                <p>
+                  <strong>This chapter belongs to the {ownerBook} edition.</strong>{" "}
+                  <a href={data.movedTo}>{data.movedToTitle}</a> owns this material
+                  in that book; the text below is the chapter kept at its original
+                  address.
+                </p>
+              </div>
+            )
+          }
 
           <div class="prose-body" data-pagefind-body>
             <Content />

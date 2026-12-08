@@ -2,6 +2,7 @@
 """Static checks for the built Astro BotBook site (dist/)."""
 from __future__ import annotations
 
+import json
 import re
 import sys
 from html.parser import HTMLParser
@@ -9,12 +10,35 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 DIST = Path(__file__).resolve().parents[1] / "dist"
+BOOK = Path(__file__).resolve().parents[2]  # botbook/
+LEDGER = BOOK / "editions" / "absorbed.json"
 BOOKS = {"lite": 60, "standard": 60, "ops": 60, "dev": 56}
 FORBIDDEN = [
     "migrated into the new BotBook structure",
     "[[TITLE]]",
     "This chapter connects the concept to the current Rust modules",
 ]
+
+
+def legacy_slug(rel: str) -> str:
+    """The address mdBook and the Astro shell give a legacy chapter."""
+    if rel == "README.md" or rel.endswith("/README.md"):
+        parent = rel[: -len("README.md")].rstrip("/")
+        return "index" if not parent else f"{parent}/index"
+    return rel[:-3]
+
+
+def owner_rows() -> dict[str, str]:
+    """Legacy chapter address -> the edition page the ledger hands it to (#3275)."""
+    if not LEDGER.is_file():
+        return {}
+    data = json.loads(LEDGER.read_text(encoding="utf-8"))
+    rows: dict[str, str] = {}
+    for key, rels in data.get("owners", {}).items():
+        book, _, slug = key.partition("/")
+        for rel in rels:
+            rows[legacy_slug(rel)] = f"/{book}/en/{slug}.html"
+    return rows
 
 
 class Page(HTMLParser):
@@ -79,6 +103,7 @@ def main() -> int:
     errors: list[str] = []
     titles: dict[str, str] = {}
     chapters: dict[str, list[Path]] = {book: [] for book in BOOKS}
+    rendered_slugs: dict[str, str] = {}
 
     for path in pages:
         text = path.read_text(encoding="utf-8", errors="replace")
@@ -107,6 +132,11 @@ def main() -> int:
         for needle in FORBIDDEN:
             if needle in text:
                 errors.append(f"{rel}: contains forbidden text {needle!r}")
+
+        pointer = re.search(r'data-owner="([^"]+)"', text)
+        rendered = re.search(r'data-page-slug="([^"]+)"', text)
+        if rendered:
+            rendered_slugs[rendered.group(1)] = pointer.group(1) if pointer else ""
 
         name, _, _ = parser.title.partition(" · ")
         if name:
@@ -140,6 +170,26 @@ def main() -> int:
     if len(legacy) < 700:
         errors.append(f"legacy reference has only {len(legacy)} pages")
 
+    rows = owner_rows()
+    pointed = 0
+    for slug, href in sorted(rows.items()):
+        rendered = rendered_slugs.get(slug)
+        if rendered is None:
+            # The chapter is a ledger row but no page renders it: another page
+            # owns its address (see the note below). Publishing that chapter is
+            # a content decision, not something this verifier can fix.
+            continue
+        if rendered != href:
+            errors.append(f"{slug}: owner pointer {rendered!r} != ledger {href!r}")
+            continue
+        pointed += 1
+    shadowed = sorted(slug for slug in rows if slug not in rendered_slugs)
+    stray = sorted(
+        slug for slug, href in rendered_slugs.items() if href and slug not in rows
+    )
+    for slug in stray:
+        errors.append(f"{slug}: owner pointer to {rendered_slugs[slug]} but no ledger row")
+
     pagefind = DIST / "pagefind" / "pagefind.js"
     if not pagefind.exists():
         errors.append("pagefind/pagefind.js missing")
@@ -151,6 +201,9 @@ def main() -> int:
     for book, expected in BOOKS.items():
         print(f"verify-site: {book}: {len(chapters[book])}/{expected} chapters")
     print(f"verify-site: legacy reference: {len(legacy)} recovered pages")
+    print(f"verify-site: legacy pointers: {pointed}/{len(rows)} redistributed chapters")
+    for slug in shadowed:
+        print(f"verify-site: note: {slug} is a ledger row but no page renders it")
     if errors:
         print(f"verify-site: FAILED with {len(errors)} error(s)")
         for error in errors[:40]:

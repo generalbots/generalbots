@@ -166,6 +166,18 @@ A merged batch updates the ledger in the same commit; the 196 generated pages
 (`*/generated/`, `12-ecosystem-reference/schema/`) are Reference material and do
 not appear in it.
 
+**The old URL points at the owner.** The Astro site still publishes every legacy
+address, so a reader who kept a link must be told where the chapter went.
+`botbook/site/scripts/prepare-content.py` turns each ledger row into
+`movedTo` / `movedToTitle` / `movedToBook` frontmatter, and
+`botbook/site/src/pages/[...legacy].astro` renders it as a callout above the
+chapter body: the owner page title, a link to `/<book>/en/<slug>.html`, and the
+statement that the text below is the chapter kept at its address. The generator
+never decides ownership — it only renders the ledger. `scripts/verify-site.py`
+fails the publish when a redistributed chapter renders no pointer, when the
+pointer disagrees with the ledger, or when a pointer exists without a row.
+Book-scope rows get no pointer: they were not redistributed.
+
 ## App screens
 
 The SVGs in `src/assets/suite/` are generated (#3276) by

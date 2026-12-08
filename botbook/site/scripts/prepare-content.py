@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Turn the four English BotBook TOCs into Astro content and navigation.
 
-Source of truth: botbook/editions/<book>/toc.json. Generated files are
-disposable; edit the TOC, not src/content.
+Source of truth: botbook/editions/<book>/toc.json for each edition, plus
+botbook/editions/absorbed.json for which edition page owns a legacy chapter
+(#3275). Generated files are disposable; edit the TOC and the ledger, not
+src/content.
 """
 from __future__ import annotations
 
 import json
+import posixpath
 import re
 import shutil
 from pathlib import Path
@@ -18,9 +21,11 @@ NAV = SITE / "src/data/nav.json"
 BOOKS = ["lite", "standard", "ops", "dev"]
 SRC = ROOT / "botbook/src"
 SUMMARY = SRC / "SUMMARY.md"
+LEDGER = ROOT / "botbook/editions/absorbed.json"
 
 LINK = re.compile(r"\[([^\]]+)\]\(([^)\s]+?)(#[^)]*)?\)")
 HREF = re.compile(r'(href=")([^"]+)(")')
+MD_LINK = re.compile(r"\]\(([^)\s#]+?\.md)(#[^)]*)?\)")
 
 
 def legacy_slug(path: Path) -> str:
@@ -111,6 +116,62 @@ def demote_h1(body: str) -> str:
     return "\n".join(out)
 
 
+def load_ledger(locale: str) -> dict[str, dict[str, str]]:
+    """Legacy chapter -> the edition page that owns it (#3275).
+
+    ``botbook/editions/absorbed.json`` is the checked source of truth for
+    ownership; this script only turns a ledger row into the pointer a reader
+    needs at the old address. An owner the edition does not publish is reported
+    and skipped — the audit script owns failing on it.
+    """
+    if not LEDGER.is_file():
+        print(f"prepare-content: {LEDGER.relative_to(ROOT)} missing; no owner pointers")
+        return {}
+    data = json.loads(LEDGER.read_text(encoding="utf-8"))
+    titles: dict[str, dict[str, str]] = {}
+    for book in BOOKS:
+        toc = json.loads((ROOT / f"botbook/editions/{book}/toc.json").read_text(encoding="utf-8"))
+        titles[book] = {
+            page["slug"]: page["titles"][locale]
+            for part in toc["parts"]
+            for page in part["pages"]
+        }
+    owners: dict[str, dict[str, str]] = {}
+    for key, rels in data.get("owners", {}).items():
+        book, _, slug = key.partition("/")
+        title = titles.get(book, {}).get(slug)
+        if title is None:
+            print(f"prepare-content: owner {key} has no page in {book}; no pointer")
+            continue
+        for rel in rels:
+            owners[rel] = {
+                "book": book,
+                "title": title,
+                "href": f"/{book}/{locale}/{slug}.html",
+            }
+    return owners
+
+
+def rewrite_edition_links(body: str, slug: str, known: set[str]) -> str:
+    """Point an edition page's relative `.md` links at the page it publishes.
+
+    The edition bodies are written for mdBook, where a relative `x.md` link is
+    rewritten to the rendered `x.html`. The site serves the same bodies as
+    `.html`, so a `.md` link 404s there. Only links whose target is a page of
+    this edition are rewritten; anything else is left for the site verifier.
+    """
+    base = posixpath.dirname(slug)
+
+    def repl(match: re.Match[str]) -> str:
+        target, fragment = match.group(1), match.group(2) or ""
+        resolved = posixpath.normpath(posixpath.join(base, target))[: -len(".md")]
+        if resolved not in known:
+            return match.group(0)
+        return f"]({target[:-3]}.html{fragment})"
+
+    return MD_LINK.sub(repl, body)
+
+
 def add_legacy(nav_books: dict[str, dict]) -> None:
     """Recover the previous book (src/SUMMARY.md) at its original addresses."""
     if not SUMMARY.is_file():
@@ -119,6 +180,7 @@ def add_legacy(nav_books: dict[str, dict]) -> None:
     target_dir.mkdir(parents=True, exist_ok=True)
     for old in target_dir.glob("*.md"):
         old.unlink()
+    owners = load_ledger("en")
 
     parts: list[dict] = []
     current: dict | None = None
@@ -182,6 +244,11 @@ def add_legacy(nav_books: dict[str, dict]) -> None:
                 "minutes": minutes,
                 "headings": headings(body),
             }
+            owner = owners.get(str(page["path"].relative_to(SRC.resolve())))
+            if owner is not None:
+                frontmatter["movedTo"] = owner["href"]
+                frontmatter["movedToTitle"] = owner["title"]
+                frontmatter["movedToBook"] = owner["book"]
             lines_out = ["---"]
             for key, value in frontmatter.items():
                 lines_out.append(f"{key}: {json.dumps(value, ensure_ascii=False)}")
@@ -208,6 +275,8 @@ def add_legacy(nav_books: dict[str, dict]) -> None:
         "parts": nav_parts,
     }
     print(f"prepare-content: legacy: {order} pages, {len(nav_parts)} parts")
+    if owners:
+        print(f"prepare-content: legacy: {len(owners)} chapters point at their owner page")
 
 
 def first_sentence(markdown: str, limit: int = 170) -> str:
@@ -271,6 +340,7 @@ def main() -> int:
         for old in target_dir.glob("*.md"):
             old.unlink()
 
+        known = set(titles)
         nav_parts = []
         order = 0
         for index, part in enumerate(data["parts"]):
@@ -279,7 +349,7 @@ def main() -> int:
             for page in part["pages"]:
                 slug = page["slug"]
                 order += 1
-                body = pages[slug][locale].strip()
+                body = rewrite_edition_links(pages[slug][locale].strip(), slug, known)
                 title = titles[slug]
                 description = first_sentence(body)
                 minutes = max(1, round(len(body.split()) / 200))

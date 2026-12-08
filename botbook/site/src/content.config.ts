@@ -19,6 +19,11 @@ const docs = defineCollection({
         id: z.string(),
       }),
     ),
+    // Set on a legacy chapter that a BotBook edition now owns (#3275): the old
+    // address keeps working and points at the page that owns the material.
+    movedTo: z.string().optional(),
+    movedToTitle: z.string().optional(),
+    movedToBook: z.enum(["lite", "standard", "ops", "dev"]).optional(),
   }),
 });
 
