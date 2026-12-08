@@ -48,7 +48,7 @@ function loadModules() {
     window: {},
     document: {
       dispatchEvent: function () {},
-      body: { appendChild: function () {}, removeChild: function () {} },
+      body: { appendChild: function () {}, removeChild: function () {}, addEventListener: function () {} },
       createElement: function () { return noopEl; },
       getElementById: function () { return null; },
       querySelector: function () { return null; },
@@ -59,6 +59,10 @@ function loadModules() {
     localStorage: { getItem: function () { return null; }, setItem: function () {} },
     sessionStorage: { getItem: function () { return null; }, setItem: function () {} },
     fetch: function () { return Promise.resolve({ ok: true, json: function () { return Promise.resolve({}); }, text: function () { return Promise.resolve(""); }, blob: function () { return Promise.resolve({}); } }); },
+    gbCopyText: function (text) {
+      sandbox.__gbClipboard = text;
+      return Promise.resolve();
+    },
     console: console,
     setTimeout: function () {},
     clearTimeout: function () {},
