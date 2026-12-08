@@ -234,46 +234,18 @@
         if (added) { renderFileChips(); }
     }
 
-    // A file coming from the Drive picker (chat-drive-picker.js) joins the same
-    // pending list a local attachment does, so chips, removal and the send path
-    // are identical (#3290).
-    function addPickedFile(file) {
-        if (!file) { return; }
-        if (file.size > MAX_ATTACH_BYTES) {
-            A.renderError(A.t("attach.too-big",
-                "File too large (50 MB per file limit): ") +
-                file.name + " (" + A.fmtBytes(file.size) + ")");
-            return;
-        }
-        if (isDuplicate(file)) { return; }
-        A.pendingFiles.push(file);
-        renderFileChips();
+    function focusComposerInput() {
+        var input = document.getElementById("gbInputDock") || document.getElementById("gbInputEmpty");
+        if (input) { input.focus(); }
     }
+    A.focusComposerInput = focusComposerInput;
 
-    function openDrivePicker() {
-        if (!window.GBDrivePicker || typeof window.GBDrivePicker.open !== "function") {
-            A.renderError(A.t("assistant.drive-error", "Could not load Drive."));
-            return;
-        }
-        var drive = window.GBDrive || {};
-        window.GBDrivePicker.open({
-            apiFetch: A.apiFetch,
-            scope: drive.scope || "user",
-            bucket: drive.bucket || "",
-            maxBytes: MAX_ATTACH_BYTES,
-            onFile: addPickedFile
-        });
-    }
-    A.openDrivePicker = openDrivePicker;
-
-    function syncDriveButton(button) {
-        if (!button) { return; }
-        var features = A.compiledFeatures || [];
-        var available = features.indexOf("drive") !== -1;
-        button.hidden = !available;
-        button.setAttribute("aria-hidden", available ? "false" : "true");
-        button.tabIndex = available ? 0 : -1;
-    }
+    // Shared with 05i_drive_attach.js: a file picked in Drive must join the same
+    // pending list, with the same limit and the same chips, as one from disk
+    // (#3290).
+    A.pendingFileLimit = MAX_ATTACH_BYTES;
+    A.isPendingFile = isDuplicate;
+    A.renderFileChips = renderFileChips;
 
     function setupAreaDrop(el) {
         if (!el) { return; }
@@ -373,8 +345,8 @@
         if (fileDock) { fileDock.addEventListener("change", function () { handleFileSelect(fileDock); }); }
         var driveBtn = document.getElementById("gbDriveAttachDock");
         if (driveBtn) {
-            syncDriveButton(driveBtn);
-            driveBtn.addEventListener("click", openDrivePicker);
+            A.syncDriveButton(driveBtn);
+            driveBtn.addEventListener("click", A.openDrivePicker);
         }
         if (stopBtn) { stopBtn.addEventListener("click", function () { A.cancelGeneration(); }); }
 

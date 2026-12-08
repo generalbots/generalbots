@@ -12,6 +12,9 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   var statusEl = null;
   var searchEl = null;
   var options = null;
+  // Element that opened the dialog: closing puts the caret back on it, so a
+  // keyboard user never lands on <body> after Escape or after attaching.
+  var opener = null;
   var currentPath = "";
   var currentItems = [];
   var loading = false;
@@ -63,6 +66,11 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   }
 
   function close() {
+    // Only reclaim the caret when the dialog (or nothing) still owns it: a shell
+    // that moves focus while handling `onFile` keeps its own target (#3290).
+    var active = typeof document.activeElement !== "undefined" ? document.activeElement : null;
+    var ownsFocus = !active || active === document.body ||
+      !!(overlay && typeof overlay.contains === "function" && overlay.contains(active));
     if (overlay) overlay.remove();
     document.removeEventListener("keydown", onPickerKey);
     overlay = null;
@@ -75,6 +83,11 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     currentItems = [];
     loading = false;
     loadToken++;
+    var back = opener;
+    opener = null;
+    if (ownsFocus && back && typeof back.focus === "function") {
+      try { back.focus(); } catch (e) {   }
+    }
   }
 
   function onPickerKey(event) {
@@ -331,6 +344,7 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   // `apiFetch` lets a shell reuse its own auth/retry wrapper (assistant).
   function open(opts) {
     options = opts || null;
+    opener = typeof document.activeElement !== "undefined" ? document.activeElement : null;
     ensureOverlay();
     load("");
     if (searchEl) searchEl.focus();
