@@ -8,6 +8,10 @@ use crate::error::BotResult;
 #[path = "bundle_plural_tests.rs"]
 mod plural_tests;
 
+#[cfg(test)]
+#[path = "catalog_note_tests.rs"]
+mod catalog_note_tests;
+
 #[derive(Debug)]
 pub struct I18nBundle {
     bundles: HashMap<String, LocaleBundle>,

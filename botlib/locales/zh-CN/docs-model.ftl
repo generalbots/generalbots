@@ -1,6 +1,5 @@
 # Docs structured document model (#2423) — zh-CN frontend catalog. Identical key sets in all 10 locales.
 
-docs-model-note-local = 仅本地 — 不保存到服务器
 docs-collab-synced = 已与服务器同步
 docs-collab-sync-failed = 无法与服务器同步
 docs-model-title = 结构化文档模型

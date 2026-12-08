@@ -9,7 +9,6 @@ docs-review-compare = 比较文档
 docs-review-dashboard = 审阅仪表板
 docs-review-permissions = 权限预览
 docs-review-close = 关闭
-docs-review-note-local = 仅本地 — 不会保存到服务器
 docs-review-undo = 撤销上一步操作
 docs-review-status-undone = 已撤销上一步操作
 docs-review-mode-label = 视图模式

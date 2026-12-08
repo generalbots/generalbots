@@ -9,7 +9,6 @@ docs-review-compare = Confronta documenti
 docs-review-dashboard = Rivedere il cruscotto
 docs-review-permissions = Anteprima permessi
 docs-review-close = Chiudi
-docs-review-note-local = Solo locale
 docs-review-undo = Annulla l'ultima azione
 docs-review-status-undone = Ultima azione annullata
 docs-review-mode-label = Modalità visualizzazione

@@ -1,6 +1,5 @@
 # Docs structured document model (#2423) — es frontend catalog. Identical key sets in all 10 locales.
 
-docs-model-note-local = Solo local — no se guarda en el servidor
 docs-collab-synced = Sincronizado con el servidor
 docs-collab-sync-failed = No se pudo sincronizar con el servidor
 docs-model-title = Modelo estructurado de documento

@@ -9,7 +9,6 @@ docs-review-compare = 文書を比較
 docs-review-dashboard = レビュー ダッシュボード
 docs-review-permissions = 権限プレビュー
 docs-review-close = 閉じる
-docs-review-note-local = ローカルのみ — サーバーには保存されません
 docs-review-undo = 最後の操作を取り消す
 docs-review-status-undone = 最後の操作を取り消しました
 docs-review-mode-label = 表示モード

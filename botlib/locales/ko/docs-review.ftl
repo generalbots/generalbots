@@ -9,7 +9,6 @@ docs-review-compare = 문서 비교
 docs-review-dashboard = 검토 대시보드
 docs-review-permissions = 권한 미리 보기
 docs-review-close = 닫기
-docs-review-note-local = 로컬 전용 — 서버에 저장되지 않음
 docs-review-undo = 마지막 작업 실행 취소
 docs-review-status-undone = 마지막 작업을 실행 취소했습니다
 docs-review-mode-label = 보기 모드

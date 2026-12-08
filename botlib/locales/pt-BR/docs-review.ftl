@@ -9,7 +9,6 @@ docs-review-compare = Comparar documentos
 docs-review-dashboard = Painel de revisão
 docs-review-permissions = Pré-visualização de permissões
 docs-review-close = Fechar
-docs-review-note-local = Apenas local — não salvo no servidor
 docs-review-undo = Desfazer última ação
 docs-review-status-undone = Última ação desfeita
 docs-review-mode-label = Modo de visualização
