@@ -41,8 +41,6 @@ pub enum TransferStatus {
 
     NoAttendants,
 
-    CrmDisabled,
-
     AttendantNotFound,
 
     Error,
@@ -104,7 +102,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use uuid::Uuid;
 
-mod is_crm_enabled;
+mod attendants;
 mod execute_transfer;
 mod register_transfer_to_human_keyword;
 mod get_tool_definition;
@@ -113,7 +111,7 @@ mod get_tool_definition;
 #[path = "tool_definition_tests.rs"]
 mod tool_definition_tests;
 
-pub use is_crm_enabled::*;
+pub use attendants::*;
 pub use execute_transfer::*;
 pub use register_transfer_to_human_keyword::*;
 pub use get_tool_definition::*;

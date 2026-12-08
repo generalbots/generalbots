@@ -166,6 +166,18 @@ a new browser tab: images, PDFs, text, audio and video use the raw file
 endpoint, while Office documents use the sanitized server-side preview. The
 explicit **Download** button keeps the save-to-disk behavior.
 
+**Attach from Drive** opens the Drive picker. Besides browsing, previewing and
+attaching an existing file, the picker header carries an **Upload** control: the
+chosen files are written to the folder the picker is showing through
+`POST /api/files/write`, with the body the Drive app already sends (`path`,
+base64 `content`, `scope: "bot"`, `botui/ui/suite/chat/chat-drive-upload.js`).
+The write goes through the shared upload policy, and a file above the Drive
+budget (75 MB of file behind the 100 MB request cap) is refused before any
+request leaves the browser. When the upload finishes the picker re-lists the
+folder, so the new file can be attached with one click, and the outcome is
+announced in a `role="status"` region: an expired session, a folder without
+write access, an over-limit file and a server failure each read differently.
+
 ### App availability
 
 The assistant is told only about applications the product profile actually

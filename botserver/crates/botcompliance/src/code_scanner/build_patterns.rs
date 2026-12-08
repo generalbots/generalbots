@@ -241,28 +241,6 @@ impl CodeScanner {
             }
         }
 
-        let config_path = bot_path.join("config.csv");
-        if config_path.exists() {
-            let vault_configured = self.check_vault_config(&config_path).await?;
-            if !vault_configured {
-                let issue = CodeIssue {
-                    id: uuid::Uuid::new_v4().to_string(),
-                    severity: IssueSeverity::Info,
-                    issue_type: IssueType::MissingVault,
-                    title: "Vault Not Configured".to_string(),
-                    description: "This bot is not configured to use Vault for secrets management.".to_string(),
-                    file_path: config_path.to_string_lossy().to_string(),
-                    line_number: None,
-                    code_snippet: None,
-                    remediation: "Add VAULT_ADDR and VAULT_TOKEN to configuration for secure secret management.".to_string(),
-                    category: "Configuration".to_string(),
-                    detected_at: Utc::now(),
-                };
-                stats.add_issue(&issue.severity);
-                issues.push(issue);
-            }
-        }
-
         issues.sort_by(|a, b| b.severity.cmp(&a.severity));
 
         Ok(BotScanResult {
@@ -324,14 +302,6 @@ impl CodeScanner {
         }
 
         result
-    }
-
-    async fn check_vault_config(&self, config_path: &Path) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
-        let content = tokio::fs::read_to_string(config_path).await?;
-        let has_vault = content.to_lowercase().contains("vault_addr")
-            || content.to_lowercase().contains("vault_token")
-            || content.to_lowercase().contains("vault-");
-        Ok(has_vault)
     }
 }
 

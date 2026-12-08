@@ -152,6 +152,7 @@ A key marked **yes** is copied into Settings by the one-time import. A key marke
 | `whatsapp_api_key` | Integrations > WhatsApp | no — Vault | WhatsApp Cloud API token: a Vault credential. |
 | `whatsapp_api_url` | Integrations | yes | WhatsApp Cloud API base URL: a provider field. |
 | `whatsapp_app_secret` | Integrations > WhatsApp | no — Vault | App secret used to verify the webhook HMAC: a Vault credential. |
+| `whatsapp_phone_number_id` | Integrations > WhatsApp | yes | WhatsApp phone number id, underscore spelling: a provider field. |
 | `whatsapp_verify_token` | Integrations > WhatsApp | no — Vault | Webhook verification token: a Vault credential. |
 <!-- config-keys:end -->
 

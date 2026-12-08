@@ -70,27 +70,17 @@ ENTRY_POINT_EXEMPT = IMPORTER_DIR + "guard_tests.rs"
 NO_READ: dict[str, str] = {
     "botserver/crates/botdrive/src/drive_monitor/types/classify_file.rs":
         "classifies the object as `config` so the importer can find it",
-    "botserver/crates/botdrive/src/drive_handlers/move_file.rs":
-        "bot creation still seeds a header; dropping the seed is a follow-up",
-    "botserver/src/main_module/routes/bot_tree/slugify_bot_name.rs":
-        "bot creation still seeds an empty header; dropping the seed is a follow-up",
     "botserver/src/main_module/git_bot_monitor/bot_config.rs":
         "refuses to commit the file into the bot repository (#3240)",
     "botserver/crates/botattendance/src/prompt_tests.rs":
         "test fixture: a legacy file on disk proves the prompt ignores it",
     "botserver/crates/botcompliance/src/code_scanner/tests.rs":
-        "test fixture: a legacy file on disk proves the scanner reads it",
+        "test fixture: a legacy file on disk is scanned for secrets like any other CSV",
 }
 
-#: Readers that still have to be migrated. Shrink only.
-PENDING_READERS: dict[str, str] = {
-    "botserver/crates/botbasic_comms/src/keywords/transfer_to_human/is_crm_enabled.rs":
-        "reads crm-enabled/transfer from the CSV; move it to Settings > Agent",
-    "botserver/crates/botattendance/src/queue_csv.rs":
-        "reads the same toggle for attendants; same migration",
-    "botserver/crates/botcompliance/src/code_scanner/build_patterns.rs":
-        "the scanner audits a legacy file for a Vault address; audit the settings store instead",
-}
+#: Readers that still have to be migrated. Shrink only. Empty since the final
+#: pass of #3240 removed the CRM/transfer gates and the Vault audit.
+PENDING_READERS: dict[str, str] = {}
 
 
 def read(root: Path, relative: str) -> str:

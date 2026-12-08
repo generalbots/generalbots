@@ -1,49 +1,7 @@
 use crate::queue_types::AttendantCSV;
-use log::{warn, info};
+use log::warn;
 use std::path::PathBuf;
 use uuid::Uuid;
-
-pub fn is_transfer_enabled(bot_id: Uuid, work_path: &str) -> bool {
-    let config_path = PathBuf::from(work_path)
-        .join(format!("{}.gbai", bot_id))
-        .join("config.csv");
-
-    if !config_path.exists() {
-        let alt_path = PathBuf::from(work_path).join("config.csv");
-        if alt_path.exists() {
-            return check_config_for_crm_enabled(&alt_path);
-        }
-        warn!("Config file not found: {}", config_path.display());
-        return false;
-    }
-
-    check_config_for_crm_enabled(&config_path)
-}
-
-fn check_config_for_crm_enabled(config_path: &PathBuf) -> bool {
-    match std::fs::read_to_string(config_path) {
-        Ok(content) => {
-            for line in content.lines() {
-                let line_lower = line.to_lowercase();
-                if (line_lower.contains("crm-enabled") || line_lower.contains("crm_enabled"))
-                    && line_lower.contains("true")
-                {
-                    info!("CRM enabled via crm-enabled setting");
-                    return true;
-                }
-                if line_lower.contains("transfer") && line_lower.contains("true") {
-                    info!("CRM enabled via legacy transfer setting");
-                    return true;
-                }
-            }
-            false
-        }
-        Err(e) => {
-            log::error!("Failed to read config file: {}", e);
-            false
-        }
-    }
-}
 
 pub fn read_attendants_csv(bot_id: Uuid, work_path: &str) -> Vec<AttendantCSV> {
     let attendant_path = PathBuf::from(work_path)

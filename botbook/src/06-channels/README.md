@@ -69,8 +69,8 @@ fields that provider declares. For example:
 6. **BotModels** — Settings → Media enables it; the endpoint is derived by the
    installer.
 
-A bot's assistant and CRM toggles (for example `crm-enabled`, the
-`attendant-*` switches) live in Settings → Agent, not in this file.
+A bot's assistant and attendant toggles (the `attendant-*` switches) live in
+Settings → Agent, not in this file.
 
 ## Auto-Managed Services
 

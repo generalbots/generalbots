@@ -9,7 +9,6 @@ impl std::fmt::Display for IssueType {
             Self::FragileCode => write!(f, "Fragile Code"),
             Self::ConfigurationIssue => write!(f, "Configuration Issue"),
             Self::UnderscoreInKeyword => write!(f, "Underscore in Keyword"),
-            Self::MissingVault => write!(f, "Missing Vault Config"),
             Self::InsecurePattern => write!(f, "Insecure Pattern"),
             Self::DeprecatedIfInput => write!(f, "Deprecated IF...input Pattern"),
         }

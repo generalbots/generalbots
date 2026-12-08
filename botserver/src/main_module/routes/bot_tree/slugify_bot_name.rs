@@ -51,18 +51,7 @@ pub(super) async fn seed_bot_drive_objects(
     .await
     .map_err(|e| format!("seed config.bas: {e}"))?;
 
-    // 3. {bot}.gbot/config.csv — per-bot configuration header.
-    let config_csv = "name,value\n".to_string();
-    s3.put_object(
-        bucket,
-        &format!("{prefix}/{bot_slug}.gbot/config.csv"),
-        config_csv.into_bytes(),
-        Some("text/csv"),
-    )
-    .await
-    .map_err(|e| format!("seed gbot config: {e}"))?;
-
-    // 4. {bot}.gbkb/docs/.keep — knowledge-base directory marker.
+    // 3. {bot}.gbkb/docs/.keep — knowledge-base directory marker.
     s3.put_object(
         bucket,
         &format!("{prefix}/{bot_slug}.gbkb/docs/.keep"),

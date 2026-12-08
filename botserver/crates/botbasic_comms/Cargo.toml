@@ -26,6 +26,8 @@ botschema = { workspace = true, features = ["calendar", "people"] }
 botlib = { workspace = true, features = ["database", "http-client"] }
 botbasic_types = { workspace = true }
 botbasic_core = { workspace = true }
+# #3235 — provider credentials resolve from the Integrations connection.
+botintegrations = { workspace = true }
 botbasic_data = { workspace = true }
 rhai = { workspace = true, features = ["sync"] }
 diesel = { workspace = true, features = ["postgres", "uuid", "chrono", "serde_json", "r2d2", "numeric", "32-column-tables"] }

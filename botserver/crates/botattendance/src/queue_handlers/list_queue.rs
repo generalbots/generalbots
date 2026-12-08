@@ -86,10 +86,6 @@ pub async fn list_attendants(
         }
     };
     let work_path = std::env::var("WORK_PATH").unwrap_or_else(|_| "./work".to_string());
-    if !is_transfer_enabled(bot_id, &work_path) {
-        warn!("Transfer not enabled for bot {}", bot_id);
-        return (StatusCode::OK, Json(vec![] as Vec<AttendantStats>));
-    }
     let attendant_csvs = read_attendants_csv(bot_id, &work_path);
     let attendants: Vec<AttendantStats> = attendant_csvs
         .into_iter()

@@ -175,12 +175,12 @@ session query has no `WHERE` clause beyond the 50-row limit
 (`queue_handlers/list_queue.rs:3-63`).
 
 `attendants` resolves `bot_id`, and when it is absent takes the first active bot
-row. It then requires `crm-enabled=true` (or the legacy `transfer=true`) in the
-bot's `config.csv`; otherwise it answers `200` with `[]`
-(`queue_handlers/list_queue.rs:64-109`, `queue_csv.rs:6-46`). Names come from
+row. It then answers with the roster, or `[]` when `attendant.csv` lists nobody;
+the retired `config.csv` `crm-enabled` gate is gone with the file (#3240)
+(`queue_handlers/list_queue.rs:64-105`, `queue_csv.rs:6-45`). Names come from
 `work/{bot_id}.gbai/attendant.csv`, whose first row is skipped and whose columns
 are `id,name,channel,preferences,department,aliases,phone,email,teams,google`
-(`queue_csv.rs:48-87`) — at least four must be present or the row is dropped.
+(`queue_csv.rs:6-45`) — at least four must be present or the row is dropped.
 
 `assign` merges `assigned_to`, `assigned_at` and `status: "assigned"` into
 `context_data` and emits `session.assigned` (`queue_handlers/list_queue.rs:110-157`).

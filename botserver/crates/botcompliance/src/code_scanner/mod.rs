@@ -23,7 +23,6 @@ pub enum IssueType {
     FragileCode,
     ConfigurationIssue,
     UnderscoreInKeyword,
-    MissingVault,
     InsecurePattern,
     DeprecatedIfInput,
 }

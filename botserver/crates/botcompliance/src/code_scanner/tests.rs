@@ -176,7 +176,6 @@ fn issue_types_have_human_readable_labels() {
         (IssueType::FragileCode, "Fragile Code"),
         (IssueType::ConfigurationIssue, "Configuration Issue"),
         (IssueType::UnderscoreInKeyword, "Underscore in Keyword"),
-        (IssueType::MissingVault, "Missing Vault Config"),
         (IssueType::InsecurePattern, "Insecure Pattern"),
         (IssueType::DeprecatedIfInput, "Deprecated IF...input Pattern"),
     ];
@@ -248,7 +247,7 @@ async fn scanning_a_file_skips_comments_and_numbers_lines() {
 }
 
 #[tokio::test]
-async fn scanning_a_bot_counts_files_and_reports_a_missing_vault() {
+async fn scanning_a_bot_counts_files_and_reports_secrets() {
     let dir = temp_dir("scan_bot");
     let bot = dir.join("demo.gbdialog");
     fs::create_dir_all(&bot).expect("bot dir");
@@ -264,32 +263,15 @@ async fn scanning_a_bot_counts_files_and_reports_a_missing_vault() {
     assert_eq!(result.bot_name, "demo.gbdialog");
     assert_eq!(
         result.files_scanned, 3,
-        "start.bas, data.csv and config.csv are all scanned"
+        "start.bas, data.csv and config.csv are all scanned for secrets"
     );
     assert_eq!(result.stats.critical, 1);
-    assert_eq!(result.stats.info, 1, "the missing Vault config is info level");
-    assert_eq!(result.stats.total, 2);
+    assert_eq!(result.stats.info, 0, "no per-bot Vault finding is reported");
+    assert_eq!(result.stats.total, 1);
     assert_eq!(
         result.issues[0].severity,
         IssueSeverity::Critical,
         "issues are sorted most severe first"
-    );
-    assert!(result
-        .issues
-        .iter()
-        .any(|issue| issue.issue_type == IssueType::MissingVault));
-
-    write_file(&bot.join("config.csv"), "vault_addr=https://vault:8200\n");
-    let configured = scanner()
-        .scan_bot(&bot)
-        .await
-        .expect("the bot directory must be scannable");
-    assert!(
-        !configured
-            .issues
-            .iter()
-            .any(|issue| issue.issue_type == IssueType::MissingVault),
-        "a vault_addr entry clears the missing Vault finding"
     );
 
     fs::remove_dir_all(&dir).ok();

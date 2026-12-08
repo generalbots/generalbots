@@ -8,19 +8,6 @@ pub async fn execute_transfer(
     let work_path = "./work";
     let bot_id = session.bot_id;
 
-    if !is_crm_enabled(bot_id, work_path) {
-        return TransferResult {
-            success: false,
-            status: TransferStatus::CrmDisabled,
-            queue_position: None,
-            assigned_to: None,
-            assigned_to_name: None,
-            estimated_wait_seconds: None,
-            message: "CRM features are not enabled. Set 'crm-enabled' to 'true' in the bot configuration database"
-                .to_string(),
-        };
-    }
-
     let attendants = read_attendants(bot_id, work_path);
     if attendants.is_empty() {
         return TransferResult {

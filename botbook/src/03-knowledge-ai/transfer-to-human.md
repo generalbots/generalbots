@@ -7,7 +7,7 @@ The `TRANSFER TO HUMAN` keyword enables seamless handoff from bot conversations 
 - [Overview](#overview)
 - [How It Works](#how-it-works)
 - [Configuration](#configuration)
-  - [Enable CRM Features](#enable-crm-features)
+  - [Create the attendant roster](#create-the-attendant-roster)
   - [Configure Attendants](#configure-attendants)
 - [The `needs_human` Flag](#the-needs_human-flag)
   - [Checking the Flag in BASIC](#checking-the-flag-in-basic)
@@ -45,7 +45,6 @@ The `TRANSFER TO HUMAN` keyword enables seamless handoff from bot conversations 
   - [3. Handle Off-Hours](#3-handle-off-hours)
   - [4. VIP Routing](#4-vip-routing)
 - [Troubleshooting](#troubleshooting)
-  - ["CRM not enabled" Error](#crm-not-enabled-error)
   - ["No attendants configured" Error](#no-attendants-configured-error)
   - [Transfer Not Finding Attendant by Name](#transfer-not-finding-attendant-by-name)
   - [Queue Not Updating](#queue-not-updating)
@@ -86,29 +85,24 @@ Customer Message → Check needs_human
 
 ## Configuration
 
-### Enable CRM Features
+### Create the attendant roster
 
-Add the following to your bot's `config.csv`:
+The roster is the only switch: a bot whose `attendant.csv` lists at least one
+attendant accepts a transfer, and a bot without one answers `no_attendants`.
+The retired `config.csv` used to hold a `crm-enabled` opt-in; it had no owner
+table row and no Settings screen could write it, so it was removed with the
+file (#3240).
 
-```csv
-name,value
+The five LLM-assist switches live in the bot settings, written by
+Settings → Agent:
 
-# Required: Enable CRM/Transfer functionality
-crm-enabled,true
-
-# Optional: Enable LLM-assisted attendant features
-attendant-llm-tips,true
-attendant-polish-message,true
-attendant-smart-replies,true
-attendant-auto-summary,true
-attendant-sentiment-analysis,true
-```
-
-The `crm-enabled` setting activates:
-- Transfer to human functionality
-- Attendant queue management
-- WebSocket notifications
-- LLM assist features (if configured)
+| Setting | Effect |
+|---------|--------|
+| `attendant-llm-tips` | suggestion cards for the attendant |
+| `attendant-polish-message` | rewrite the attendant's reply |
+| `attendant-smart-replies` | generate reply candidates |
+| `attendant-auto-summary` | summary of the conversation |
+| `attendant-sentiment-analysis` | sentiment badge on the conversation |
 
 ### Configure Attendants
 
@@ -290,7 +284,7 @@ The `TRANSFER TO HUMAN` keyword returns a result object:
 | Property | Type | Description |
 |----------|------|-------------|
 | `success` | Boolean | Whether the transfer was successful |
-| `status` | String | Status: `queued`, `assigned`, `connected`, `no_attendants`, `crm_disabled`, `attendant_not_found`, `error` |
+| `status` | String | Status: `queued`, `assigned`, `connected`, `no_attendants`, `attendant_not_found`, `error` |
 | `queue_position` | Integer | Position in queue (if queued) |
 | `assigned_to` | String | Attendant ID (if assigned) |
 | `assigned_to_name` | String | Attendant name (if assigned) |
@@ -320,9 +314,6 @@ SELECT CASE result.status
     CASE "attendant_not_found"
         TALK "That person is not available. Let me find someone else."
         TRANSFER TO HUMAN
-        
-    CASE "crm_disabled"
-        TALK "I'm sorry, human support is not configured for this bot."
         
     CASE ELSE
         TALK "Something went wrong. Please try again."
@@ -454,7 +445,7 @@ result = POST "/api/attendance/transfer", body
 
 ## Attendant Console
 
-When CRM is enabled, the **Attendant Console** becomes available at `/suite/attendant/`. This provides a full-featured interface for human agents:
+When the bot has an attendant roster, the **Attendant Console** becomes available at `/suite/attendant/`. This provides a full-featured interface for human agents:
 
 ### Features
 
@@ -467,9 +458,8 @@ When CRM is enabled, the **Attendant Console** becomes available at `/suite/atte
 
 ### Accessing the Console
 
-1. Enable `crm-enabled,true` in config.csv
-2. Create `attendant.csv` with your team
-3. Navigate to `/suite/attendant/` or click "Attendant" in the Suite menu
+1. Create `attendant.csv` with your team
+2. Navigate to `/suite/attendant/` or click "Attendant" in the Suite menu
 
 ---
 
@@ -590,10 +580,6 @@ END IF
 
 ## Troubleshooting
 
-### "CRM not enabled" Error
-
-Add `crm-enabled,true` to your config.csv file.
-
 ### "No attendants configured" Error
 
 Create `attendant.csv` in your bot's `.gbai` folder with at least one attendant.
@@ -667,10 +653,9 @@ POST /api/attendance/resolve/{session_id}
 
 ### Messages Not Reaching Attendant
 
-1. Check `crm-enabled,true` in config.csv
-2. Verify attendant.csv exists with valid entries
-3. Ensure attendant status is `online`
-4. Check WebSocket connection in browser console
+1. Verify `attendant.csv` exists with valid entries
+2. Ensure attendant status is `online`
+3. Check WebSocket connection in browser console
 
 ### Attendant Commands Not Working on WhatsApp
 

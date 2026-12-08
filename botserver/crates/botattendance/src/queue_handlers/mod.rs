@@ -10,12 +10,12 @@ pub(crate) use crate::AttendanceConfig;
 pub(crate) use axum::{ extract::{Path, Query, State}, http::{HeaderMap, StatusCode}, response::IntoResponse, Json, };
 pub(crate) use chrono::Utc;
 pub(crate) use diesel::prelude::*;
-pub(crate) use log::{warn, info};
+pub(crate) use log::info;
 pub(crate) use std::collections::HashMap;
 pub(crate) use std::sync::Arc;
 pub(crate) use uuid::Uuid;
 pub(crate) use botsecurity_crypto::encryption::{decrypt_field, derive_scope_key};
-pub use queue_csv::{ find_attendant_by_identifier, find_attendants_by_channel, find_attendants_by_department, is_transfer_enabled, read_attendants_csv, };
+pub use queue_csv::{ find_attendant_by_identifier, find_attendants_by_channel, find_attendants_by_department, read_attendants_csv, };
 
 mod list_queue;
 mod resolve_conversation;

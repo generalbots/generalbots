@@ -62,7 +62,7 @@ const fn stack(key: &'static str, source: &'static str, note: &'static str) -> K
 }
 
 /// Every key the retired `config.csv` documented, with its new owner.
-pub const KEY_ROWS: [KeyMapping; 108] = [
+pub const KEY_ROWS: [KeyMapping; 109] = [
     cred(
         "anthropic-key",
         "Integrations > Anthropic",
@@ -564,6 +564,11 @@ pub const KEY_ROWS: [KeyMapping; 108] = [
         "whatsapp_api_url",
         "Integrations > WhatsApp",
         "WhatsApp Cloud API base URL: stored on the WhatsApp connection.",
+    ),
+    conn(
+        "whatsapp_phone_number_id",
+        "Integrations > WhatsApp",
+        "WhatsApp phone number id, underscore spelling: stored on the WhatsApp connection.",
     ),
     cred(
         "whatsapp_verify_token",

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use super::mapping::key_mapping;
 
 /// Files that may name `config.csv` without reading it.
-const ALLOWED_MENTIONS: [(&str, &str); 4] = [
+const ALLOWED_MENTIONS: [(&str, &str); 3] = [
     (
         "drive_monitor/types/classify_file.rs",
         "classifies the object so the importer can find it",
@@ -26,10 +26,6 @@ const ALLOWED_MENTIONS: [(&str, &str); 4] = [
     (
         "drive_monitor/types/mod.rs",
         "declares the importer module and names it in one comment",
-    ),
-    (
-        "drive_handlers/move_file.rs",
-        "bot creation seeds an empty legacy file; removing the seed is a follow-up",
     ),
 ];
 

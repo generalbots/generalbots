@@ -425,17 +425,11 @@ pub async fn create_bot(
         format!("{name}.gbkb/.keep"),
         format!("{name}.gbdrive/.keep"),
         format!("{name}.gbot/.keep"),
-        format!("{name}.gbot/config.csv"),
     ];
     for path in &seed_paths {
-        let content = if path.ends_with("config.csv") {
-            "system-prompt,\nhistory-limit,6\n".as_bytes().to_vec()
-        } else {
-            Vec::new()
-        };
         let key = format!("{}{path}", location.bot_prefix);
         drive
-            .put_object(&bucket_name, &key, content, Some("text/plain"))
+            .put_object(&bucket_name, &key, Vec::new(), Some("text/plain"))
             .await
             .map_err(|e| {
                 err(

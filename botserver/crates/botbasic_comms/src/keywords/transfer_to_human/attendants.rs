@@ -1,45 +1,13 @@
+//! Attendant roster for `TRANSFER TO HUMAN`.
+//!
+//! The roster is the only switch: a bot that lists attendants can transfer,
+//! one that lists none answers `no_attendants`. The retired `config.csv`
+//! used to hold a `crm-enabled` opt-in, which no owner table row reserved and
+//! no Settings screen could write — after #3240 it could only ever be false,
+//! so the read is gone with the file.
+
 use super::*;
 
-pub fn is_crm_enabled(bot_id: Uuid, work_path: &str) -> bool {
-    let config_path = PathBuf::from(work_path)
-        .join(format!("{}.gbai", bot_id))
-        .join("config.csv");
-
-    if !config_path.exists() {
-        let alt_path = PathBuf::from(work_path).join("config.csv");
-        if alt_path.exists() {
-            return check_config_for_crm(&alt_path);
-        }
-        warn!("Config file not found: {}", config_path.display());
-        return false;
-    }
-
-    check_config_for_crm(&config_path)
-}
-pub(super) fn check_config_for_crm(config_path: &PathBuf) -> bool {
-    match std::fs::read_to_string(config_path) {
-        Ok(content) => {
-            for line in content.lines() {
-                let line_lower = line.to_lowercase();
-
-                if (line_lower.contains("crm-enabled") || line_lower.contains("crm_enabled"))
-                    && line_lower.contains("true")
-                {
-                    return true;
-                }
-
-                if line_lower.contains("transfer") && line_lower.contains("true") {
-                    return true;
-                }
-            }
-            false
-        }
-        Err(e) => {
-            log::error!("Failed to read config file: {}", e);
-            false
-        }
-    }
-}
 pub fn read_attendants(bot_id: Uuid, work_path: &str) -> Vec<Attendant> {
     let attendant_path = PathBuf::from(work_path)
         .join(format!("{}.gbai", bot_id))

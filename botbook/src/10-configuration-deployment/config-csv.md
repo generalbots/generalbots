@@ -118,7 +118,7 @@ The mapping cannot drift from what is documented or read:
 
 ## Related
 
-- [.gbot Bot Configuration](../02-architecture-packages/gbot.md) — the `.gbot` directory and the full 108-key table
+- [.gbot Bot Configuration](../02-architecture-packages/gbot.md) — the `.gbot` directory and the full 109-key table
 - [Settings - User Preferences](../07-user-interface/apps/settings.md) — the per-bot Settings screens
 - [Integrations - Connector Platform](../07-user-interface/apps/integrations.md) — provider credentials and connection fields
 - [Secrets Management](./secrets-management.md) — what lives in Vault and how it is fetched
