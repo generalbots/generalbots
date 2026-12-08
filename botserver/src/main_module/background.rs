@@ -169,7 +169,7 @@ pub async fn start_background_services(
     #[cfg(feature = "mail")]
     {
         let spool = botemail::delivery::MailSpool::new(botemail::delivery::spool_dir());
-        botemail::spool_drain::spawn(app_state.conn.clone(), spool);
+        let _ = botemail::spool_drain::spawn(app_state.conn.clone(), spool);
     }
 
     // start_config_watcher(app_state.clone()).await;
