@@ -116,3 +116,11 @@ drive-picker-attach-error = Não foi possível anexar
 drive-picker-folder = pasta
 drive-picker-too-big = Arquivo grande demais (limite de 50 MB por arquivo)
 drive-picker-no-target = A caixa de mensagem não está disponível.
+
+# #3291 — inline version history and share links in the Drive views
+drive-versions-failed = Não foi possível carregar o histórico de versões.
+drive-versions-restore-failed = Não foi possível restaurar esta versão.
+drive-version-restored = Versão restaurada
+drive-link-copied = Link copiado para a área de transferência
+drive-copy-failed = Não foi possível copiar o link para a área de transferência.
+drive-link-failed = Não foi possível criar o link de compartilhamento.

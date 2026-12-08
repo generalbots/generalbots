@@ -31,19 +31,10 @@ function duplicateItem(path, bucket) {
     });
 }
 
-async function copyLink(path) {
-    try {
-        showNotification("Creating secure link...", "info");
-        var link = await apiRequest("/share-link", {
-            method: "POST",
-            body: JSON.stringify({ bucket: getEffectiveBucket(), path: path, scope: currentScope }),
-        });
-        var fullUrl = window.location.origin + link.url;
-        if (!(await gbCopyText(fullUrl))) throw new Error("clipboard unavailable");
-        showNotification("Link copied to clipboard", "success");
-    } catch (err) {
-        showNotification("Copy link failed: " + err.message, "error");
-    }
+/* Mint (or reuse) a public link and copy it. The dialog-ready implementation
+   lives in modules/97_file_actions.js so every Drive surface shares it. */
+function copyLink(path) {
+    window.GBDriveFileActions.driveApp().share({ path: path });
 }
 
 async function copyPathToClipboard(path) {

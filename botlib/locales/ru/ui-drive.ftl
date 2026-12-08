@@ -116,3 +116,11 @@ drive-picker-attach-error = Не удалось прикрепить
 drive-picker-folder = папка
 drive-picker-too-big = Файл слишком большой (лимит 50 МБ на файл)
 drive-picker-no-target = Поле сообщения недоступно.
+
+# #3291 — inline version history and share links in the Drive views
+drive-versions-failed = Не удалось загрузить историю версий.
+drive-versions-restore-failed = Не удалось восстановить эту версию.
+drive-version-restored = Версия восстановлена
+drive-link-copied = Ссылка скопирована в буфер обмена
+drive-copy-failed = Не удалось скопировать ссылку в буфер обмена.
+drive-link-failed = Не удалось создать ссылку для общего доступа.

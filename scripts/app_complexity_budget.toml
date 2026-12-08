@@ -125,8 +125,11 @@ loc = 21344
 
 [apps."drive"]
 routes = 26
-js_modules = 37
-loc = 11286
+# #3291 added modules/97_file_actions.js (393) + styles/file-actions.css:
+# one dialog shared by the version-history and share-link actions, replacing
+# the string-built modal in 98_actions_versions.js.
+js_modules = 38
+loc = 11357
 
 [apps."editor"]
 routes = 0

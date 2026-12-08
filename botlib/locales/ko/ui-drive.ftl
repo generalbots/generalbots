@@ -115,3 +115,11 @@ drive-picker-attach-error = 첨부할 수 없습니다
 drive-picker-folder = 폴더
 drive-picker-too-big = 파일이 너무 큽니다(파일당 50MB 제한)
 drive-picker-no-target = 메시지 입력란을 사용할 수 없습니다.
+
+# #3291 — inline version history and share links in the Drive views
+drive-versions-failed = 버전 기록을 불러오지 못했습니다.
+drive-versions-restore-failed = 이 버전을 복원하지 못했습니다.
+drive-version-restored = 버전이 복원되었습니다
+drive-link-copied = 링크를 클립보드에 복사했습니다
+drive-copy-failed = 링크를 클립보드에 복사하지 못했습니다.
+drive-link-failed = 공유 링크를 만들지 못했습니다.

@@ -116,3 +116,11 @@ drive-picker-attach-error = 添付できませんでした
 drive-picker-folder = フォルダー
 drive-picker-too-big = ファイルが大きすぎます（1 ファイル 50 MB まで）
 drive-picker-no-target = メッセージ欄を利用できません。
+
+# #3291 — inline version history and share links in the Drive views
+drive-versions-failed = バージョン履歴を読み込めませんでした。
+drive-versions-restore-failed = このバージョンを復元できませんでした。
+drive-version-restored = バージョンを復元しました
+drive-link-copied = リンクをクリップボードにコピーしました
+drive-copy-failed = リンクをクリップボードにコピーできませんでした。
+drive-link-failed = 共有リンクを作成できませんでした。

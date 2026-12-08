@@ -1,0 +1,204 @@
+/* Version-history and share-link dialog shared by every Drive surface (#3291).
+   Loaded on demand by modules/97_file_actions.js, so the Drive app, the
+   assistant inline Drive view and the chat Drive picker render the same dialog.
+   Every colour, size, radius, shadow and layer comes from an --id-* token. */
+
+.gb-fa-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--id-space-4);
+  background: var(--id-overlay);
+  z-index: var(--z-modal-backdrop);
+}
+
+.gb-fa-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(560px, 100%);
+  max-height: min(80vh, 640px);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+  font-family: var(--id-font);
+  font-size: var(--id-text-base);
+  z-index: var(--z-modal);
+}
+
+.gb-fa-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-3);
+  padding: var(--id-space-4) var(--id-space-5);
+  border-bottom: 1px solid var(--id-line);
+}
+
+.gb-fa-title {
+  margin: 0;
+  font: inherit;
+  font-size: var(--id-text-lg);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gb-fa-close {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--id-radius-sm);
+  color: var(--id-muted);
+  font-size: var(--id-text-3xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.gb-fa-close:hover {
+  color: var(--id-text);
+  background: var(--id-accent-soft);
+}
+
+.gb-fa-close:focus-visible,
+.gb-fa-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+}
+
+.gb-fa-body {
+  flex: 1;
+  padding: var(--id-space-5);
+  overflow-y: auto;
+}
+
+.gb-fa-empty {
+  margin: 0;
+  color: var(--id-muted);
+  font-size: var(--id-text-sm);
+  text-align: center;
+}
+
+.gb-fa-version {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-3);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+}
+
+.gb-fa-version + .gb-fa-version {
+  margin-top: var(--id-space-2);
+}
+
+.gb-fa-version-local {
+  border-style: dashed;
+}
+
+.gb-fa-version-info {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  min-width: 0;
+}
+
+.gb-fa-when {
+  font-size: var(--id-text-sm);
+  color: var(--id-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gb-fa-meta {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-fa-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 var(--id-space-4);
+  background: var(--id-paper);
+  color: var(--id-text);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  font-family: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+
+.gb-fa-btn:hover {
+  background: var(--id-accent-soft);
+}
+
+.gb-fa-btn-accent {
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  border-color: transparent;
+}
+
+.gb-fa-btn-accent:hover {
+  background: var(--id-accent-hover);
+}
+
+.gb-fa-btn[disabled] {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.gb-fa-status {
+  margin: 0;
+  padding: 0 var(--id-space-5) var(--id-space-4);
+  min-height: var(--id-text-base);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+}
+
+.gb-fa-status-error {
+  color: var(--id-danger-text);
+}
+
+.gb-fa-announce {
+  position: fixed;
+  left: 50%;
+  bottom: var(--id-space-5);
+  transform: translateX(-50%);
+  max-width: min(480px, 90vw);
+  padding: var(--id-space-2) var(--id-space-4);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  box-shadow: var(--id-shadow-float);
+  font-family: var(--id-font);
+  font-size: var(--id-text-sm);
+  z-index: var(--z-toast);
+}
+
+.gb-fa-announce:empty {
+  display: none;
+}
+
+.gb-fa-announce-error {
+  color: var(--id-danger-text);
+  border-color: var(--id-danger-line);
+}
+
+@media (max-width: 640px) {
+  .gb-fa-dialog {
+    max-height: 92vh;
+  }
+
+  .gb-fa-body {
+    padding: var(--id-space-4);
+  }
+}

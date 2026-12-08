@@ -116,3 +116,11 @@ drive-picker-attach-error = Anhängen fehlgeschlagen
 drive-picker-folder = Ordner
 drive-picker-too-big = Datei zu groß (50 MB pro Datei)
 drive-picker-no-target = Das Nachrichtenfeld ist nicht verfügbar.
+
+# #3291 — inline version history and share links in the Drive views
+drive-versions-failed = Der Versionsverlauf konnte nicht geladen werden.
+drive-versions-restore-failed = Diese Version konnte nicht wiederhergestellt werden.
+drive-version-restored = Version wiederhergestellt
+drive-link-copied = Link in die Zwischenablage kopiert
+drive-copy-failed = Der Link konnte nicht in die Zwischenablage kopiert werden.
+drive-link-failed = Der Freigabelink konnte nicht erstellt werden.

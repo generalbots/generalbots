@@ -116,3 +116,11 @@ drive-picker-attach-error = Impossible de joindre
 drive-picker-folder = dossier
 drive-picker-too-big = Fichier trop volumineux (limite de 50 Mo par fichier)
 drive-picker-no-target = La zone de message n’est pas disponible.
+
+# #3291 — inline version history and share links in the Drive views
+drive-versions-failed = Impossible de charger l'historique des versions.
+drive-versions-restore-failed = Impossible de restaurer cette version.
+drive-version-restored = Version restaurée
+drive-link-copied = Lien copié dans le presse-papiers
+drive-copy-failed = Impossible de copier le lien dans le presse-papiers.
+drive-link-failed = Impossible de créer le lien de partage.

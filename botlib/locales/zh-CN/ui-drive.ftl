@@ -116,3 +116,11 @@ drive-picker-attach-error = 无法添加附件
 drive-picker-folder = 文件夹
 drive-picker-too-big = 文件过大（每个文件上限 50 MB）
 drive-picker-no-target = 消息输入框不可用。
+
+# #3291 — inline version history and share links in the Drive views
+drive-versions-failed = 无法加载版本历史。
+drive-versions-restore-failed = 无法恢复此版本。
+drive-version-restored = 版本已恢复
+drive-link-copied = 链接已复制到剪贴板
+drive-copy-failed = 无法将链接复制到剪贴板。
+drive-link-failed = 无法创建分享链接。

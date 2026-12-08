@@ -28,6 +28,12 @@ function showContextMenu(x, y, path, type, bucket) {
     var useInChatLabel = window.gbT
         ? window.gbT("drive-use-in-chat", "Use in chat")
         : "Use in chat";
+    var versionHistoryLabel = window.gbT
+        ? window.gbT("versions-title", "Version history")
+        : "Version history";
+    var copyLinkLabel = window.gbT
+        ? window.gbT("app-copy-link", "Copy link")
+        : "Copy link";
     var hideMenu = "document.getElementById('context-menu').style.display='none';";
     var hasClipboard = clipboardFiles.length > 0;
     var isStarred = (window._starredPaths && window._starredPaths[path]) ||
@@ -41,12 +47,12 @@ function showContextMenu(x, y, path, type, bucket) {
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.downloadFile(\'' + ep + '\', \'' + eb + '\')">' + icons.download + '<span>Download</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.useInChat(\'' + ep + '\', \'' + eb + '\')">' + icons.chat + '<span>' + useInChatLabel + '</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.shareFile(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>Share link</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyLink(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>Copy link</span></div>'
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyLink(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.link + '<span>' + escapeHtml(copyLinkLabel) + '</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.toggleStar(\'' + ep + '\', \'' + (eb || currentBucket) + '\', ' + (isStarred ? "false" : "true") + ')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg><span>' + (isStarred ? "Remove from starred" : "Add to starred") + '</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.openComments(\'' + ep + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="margin-right:8px;"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg><span>Comments</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.askAIOnFile(\'' + ep + '\')">' + icons.ai + '<span>Ask AI</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.duplicateItem(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.duplicate + '<span>Duplicate</span></div>'
-        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.showVersionHistory(\'' + ep + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>Version history</span></div>';
+        + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.showVersionHistory(\'' + ep + '\')"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg><span>' + escapeHtml(versionHistoryLabel) + '</span></div>';
     html += '<div class="context-menu-divider"></div>';
     html += '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.copyToClipboard(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.copy + '<span>Copy</span></div>'
         + '<div class="context-menu-item" onclick="' + hideMenu + 'DriveModule.cutToClipboard(\'' + ep + '\', \'' + (eb || currentBucket) + '\')">' + icons.cut + '<span>Cut</span></div>'
