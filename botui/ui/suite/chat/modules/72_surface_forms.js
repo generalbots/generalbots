@@ -40,8 +40,8 @@
             });
         } else {
             input = document.createElement("input");
-            input.type = type === "number" || type === "date" || type === "email" || type === "password"
-                ? type : "text";
+            input.type = type === "secret" || type === "number" || type === "date" || type === "email" || type === "password"
+                ? (type === "secret" ? "password" : type) : "text";
         }
         input.id = id;
         input.name = field.id || "field_" + index;
@@ -86,7 +86,9 @@
                 var input = form.querySelectorAll("input, textarea, select")[index];
                 if (!input) return;
                 var key = field.id || "field_" + index;
-                values[key] = input.value;
+                // Credential fields are handled by the integration endpoint;
+                // never put their value on the surface event consumed by chat.
+                if (field.type !== "secret") values[key] = input.value;
                 if (field.required && !String(input.value || "").trim()) {
                     missing.push(field.label || key);
                     input.setAttribute("aria-invalid", "true");
