@@ -102,9 +102,14 @@ pub fn upload_name_for(key: &str) -> String {
 }
 
 impl SttEndpoint {
-    /// Bot config wins (`botmodels-host`/`-port`/`-api-key`), the Vault key is
-    /// the installation-wide credential, then the local default. Returns `None`
-    /// only when the bot explicitly disables BotModels.
+    /// The switch is Settings → Media; the endpoint is the installed BotModels
+    /// service and the credential is the Vault one. Returns `None` only when
+    /// the bot explicitly disables BotModels.
+    ///
+    /// #3238 — the per-bot `botmodels-host`/`-port`/`-api-key` keys are retired:
+    /// a second destination per bot is exactly the drift the config.csv
+    /// retirement removes. `from_env` already resolved this way; `resolve` now
+    /// agrees with it.
     pub fn resolve(state: &AppState, bot_id: Uuid) -> Option<Self> {
         let cfg = ConfigManager::new(state.conn.clone());
 
@@ -118,30 +123,9 @@ impl SttEndpoint {
             return None;
         }
 
-        // #3243 — the port is the per-bot setting or the installer default.
-        let port = cfg
-            .get_config(&bot_id, "botmodels-port", Some(DEFAULT_PORT))
-            .ok()
-            .filter(|port| !port.trim().is_empty())
-            .unwrap_or_else(|| botcore::config::botmodels_port().to_string());
-
-        // #3243 — the host is the per-bot setting; the installer default
-        // applies when the bot does not name one.
-        let host = cfg
-            .get_config(&bot_id, "botmodels-host", None)
-            .ok()
-            .filter(|host| !host.trim().is_empty());
-
-        let api_key = cfg
-            .get_config(&bot_id, "botmodels-api-key", None)
-            .ok()
-            .filter(|key| !key.trim().is_empty())
-            .or_else(botmodels_api_key_from_vault)
-            .unwrap_or_else(|| DEFAULT_KEY.to_string());
-
         Some(Self {
-            base_url: normalize_base(host.as_deref(), &port),
-            api_key,
+            base_url: botcore::config::botmodels_base_url(),
+            api_key: botmodels_api_key_from_vault().unwrap_or_else(|| DEFAULT_KEY.to_string()),
         })
     }
 
