@@ -185,13 +185,16 @@ bodies are the sanitizer's plain message, not a stack trace.
 
 ## OCR engine configuration
 
-The parser builds its engine from the process environment
-(`layout/ocr.rs:142-181`):
+The parser builds its engine from the installer-owned endpoint and a Vault
+credential (`layout/ocr.rs:142-181`):
 
-| Variable | Use |
+| Source | Use |
 |---|---|
-| `BOTMODELS_HOST` / `BOTMODELS_URL` | Base address; a bare host gets `BOTMODELS_PORT` (default `8085`) |
-| `BOTMODELS_API_KEY` | Sent as `X-API-Key`; empty is treated as absent |
+| `botcore::config::botmodels_base_url()` | Base address; the stack default or the per-bot `botmodels-host` |
+| Vault `secret/gbo/system/models` field `api_key` | Sent as `X-API-Key`; absent is treated as no key |
+
+The retired `BOTMODELS_HOST` / `BOTMODELS_URL` / `BOTMODELS_PORT` /
+`BOTMODELS_API_KEY` process variables are no longer read here (#3242/#3243).
 
 The engine call is `POST {base}/api/vision/ocr`, multipart with `file`, optional
 `page` and `lang`, and a 180-second timeout per call

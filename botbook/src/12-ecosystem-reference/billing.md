@@ -80,10 +80,12 @@ plans:
 
 ### Configuration
 
-Add Stripe credentials to your environment:
+`STRIPE_SECRET_KEY` is a credential: it comes from Vault `secret/gbo/stripe`
+field `secret_key`, never from the process environment (#3242). An empty value
+leaves Stripe operations failing at runtime with a log line naming the path.
+The remaining Stripe settings are still read from the environment:
 
 ```bash
-STRIPE_SECRET_KEY=sk_live_...
 STRIPE_PUBLISHABLE_KEY=pk_live_...
 STRIPE_WEBHOOK_SECRET=whsec_...
 STRIPE_PRICE_ID_PRO_MONTHLY=price_...

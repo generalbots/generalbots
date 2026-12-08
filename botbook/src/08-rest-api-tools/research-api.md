@@ -230,7 +230,7 @@ Every web caller — chat, the `web.search` API command and the agent
 
 | Order | Provider | Condition |
 |---|---|---|
-| 1 | TinyFish (`tinyfish`) | only when `TINYFISH_API_KEY` is set; used when it returns at least one result |
+| 1 | TinyFish (`tinyfish`) | only when the Vault field `tinyfish_api_key` in `secret/gbo/research` is set; used when it returns at least one result |
 | 2 | Google News RSS (`google_news`) | only for news-worded queries (“news”, “notícia”, “headline”, “últimas”, …) |
 | 3 | DuckDuckGo HTML, then lite (`duckduckgo`) | skipped as a success for news-worded queries |
 | 4 | Google News again | fallback when DuckDuckGo returned nothing |
@@ -239,8 +239,9 @@ Every web caller — chat, the `web.search` API command and the agent
 
 TinyFish is free but metered: **30 requests/minute and 500/hour**, one
 process-wide limiter, 10 s timeout; over quota or on error the chain falls
-through (`handle_search_history/tinyfish.rs:3-9,41,129`). The key is an
-environment variable, `TINYFISH_API_KEY` (`:59`), never a config row.
+through (`handle_search_history/tinyfish.rs:3-9,41,129`). The key is a Vault
+credential, `secret/gbo/research` field `tinyfish_api_key` (#3242); the
+environment is not a source and there is no config row.
 
 ## Web summarize and deep research
 

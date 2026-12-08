@@ -173,9 +173,11 @@ deleted objects for 90 days (`storage_backends.rs:118-138`).
 
 ### Credentials
 
-Drive credentials are read from Vault at `secret/gbo/drive`; environment
-variables are the fallback for a deployment without Vault
-(`botcore/src/config/from_vault.rs:7-88` and `:91-126`).
+Drive credentials are read from Vault at `secret/gbo/drive`; the environment is
+not a source (#3242, `botcore/src/config/from_vault.rs`). A sealed or
+unreachable Vault is reported as a typed error that names the path
+(`gbo/drive`) and the field, and the boot logs it before starting without
+Drive; a missing field fails the same way instead of leaving an empty store.
 
 | Key | Required | Meaning |
 |---|---|---|
@@ -188,8 +190,8 @@ variables are the fallback for a deployment without Vault
 
 Environment equivalents: `OTTERIO_ACCESS_KEY`, `OTTERIO_SECRET_KEY`,
 `OTTERIO_ENDPOINT`, `OTTERIO_BUCKET`, `OTTERIO_SERVER`, `OTTERIO_REGION`,
-`OTTERIO_BACKEND`, `OTTERIO_FALLBACK_ENDPOINT`
-(`botcore/src/config/from_vault.rs:94-125`).
+`OTTERIO_BACKEND` and `OTTERIO_FALLBACK_ENDPOINT` were the pre-#3242 fallback
+and are no longer read: every field above comes from the same Vault path.
 
 ### Read failover
 

@@ -58,11 +58,18 @@ window.GBAssistant = window.GBAssistant || {};
         return text + " " + units[i];
     };
 
-    /* The shipped catalogs (assistant/i18n/*.js) are the only ones that can
-       translate the shell. A language subtag finds its regional catalog
-       ("pt-PT" → "pt-BR", "en-GB" → "en"); a locale with no catalog at all
-       keeps its own code so dates and numbers stay regional and A.t falls back
-       to English — a selection is never silently replaced by another language. */
+    /* The shell reads the same catalogue as the suite: GET /api/i18n/{locale}
+       (botlib/locales/*.ftl). The bundled catalogs (assistant/i18n/*.js) stay
+       first, so the shell works offline; the server catalogue covers the
+       locales the shell ships no file for (de, es, fr, ja, ko, zh-CN) and keeps
+       a shared key worded exactly like the suite (issue #3293). */
+    A.catalogDicts = {};
+    A.catalogRequests = {};
+
+    /* A language subtag finds its regional catalog ("pt-PT" → "pt-BR",
+       "en-GB" → "en"); a locale with no bundled catalog keeps its own code so
+       dates and numbers stay regional — a selection is never silently replaced
+       by another language. */
     A.catalogLocale = function (code) {
         var dicts = window.GBAssistantLocales || {};
         var value = String(code || "");
@@ -91,15 +98,81 @@ window.GBAssistant = window.GBAssistant || {};
         if (catalog) { A.locale = catalog; }
     };
 
-    A.t = function (key, fallback) {
+    /* Same resolution order as the suite (suite/js/i18n.js: t → tOr): active
+       locale → English → the minimal map → the caller's English fallback → the
+       key itself. Placeholders are filled from `params` with the suite's
+       `{ $name }` / `{name}` forms. */
+    var MINIMAL = {
+        "label-loading": "Loading...",
+        "status-error": "Error",
+        "action-retry": "Retry"
+    };
+
+    function bundledDict(code) {
         var dicts = window.GBAssistantLocales || {};
-        var lang = String(A.locale || "").split("-")[0];
-        var dict = dicts[A.catalogLocale(A.locale)] || dicts[lang] || dicts["en"] || {};
-        return dict[key] || fallback || key;
+        var catalog = A.catalogLocale(code);
+        if (catalog && dicts[catalog]) { return dicts[catalog]; }
+        var lang = String(code || "").split("-")[0];
+        return dicts[lang] || {};
+    }
+
+    A.serverDict = function (code) {
+        var dicts = A.catalogDicts || {};
+        var value = String(code || "");
+        if (dicts[value]) { return dicts[value]; }
+        var lang = value.split("-")[0];
+        var codes = Object.keys(dicts);
+        for (var i = 0; i < codes.length; i++) {
+            if (codes[i].split("-")[0] === lang) { return dicts[codes[i]]; }
+        }
+        return {};
+    };
+
+    /* One request per locale per page load; a failure (offline sidecar) keeps
+       the bundled catalogs and never blocks the boot. */
+    A.loadCatalog = function (code) {
+        var value = String(code || "");
+        if (!value) { return Promise.resolve({}); }
+        if (A.catalogDicts[value]) { return Promise.resolve(A.catalogDicts[value]); }
+        if (A.catalogRequests[value]) { return A.catalogRequests[value]; }
+        var path = "/api/i18n/" + encodeURIComponent(value);
+        var request = Promise.resolve(
+            typeof A.apiFetch === "function" ? A.apiFetch(path) : fetch(A.origin + path)
+        ).then(function (response) {
+            return response && response.ok ? response.json() : null;
+        }).then(function (payload) {
+            var translations = payload && payload.translations ? payload.translations : {};
+            A.catalogDicts[value] = translations;
+            return translations;
+        }).catch(function () {
+            A.catalogDicts[value] = {};
+            return {};
+        });
+        A.catalogRequests[value] = request;
+        return request;
+    };
+
+    A.fill = function (text, params) {
+        if (typeof text !== "string" || !params || typeof params !== "object") { return text; }
+        return text.replace(/\{\s*\$?([\w.-]+)\s*\}/g, function (token, name) {
+            return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : token;
+        });
+    };
+
+    A.t = function (key, fallback, params) {
+        var value = bundledDict(A.locale)[key];
+        if (value === undefined) { value = A.serverDict(A.locale)[key]; }
+        if (value === undefined) { value = bundledDict("en")[key]; }
+        if (value === undefined) { value = A.serverDict("en")[key]; }
+        if (value === undefined) { value = MINIMAL[key]; }
+        if (value === undefined) {
+            value = (fallback === undefined || fallback === null) ? key : fallback;
+        }
+        return A.fill(value, params);
     };
 
     if (typeof window.gbT !== "function") {
-        window.gbT = function (key, fallback) { return A.t(key, fallback); };
+        window.gbT = function (key, fallback, params) { return A.t(key, fallback, params); };
     }
 
 

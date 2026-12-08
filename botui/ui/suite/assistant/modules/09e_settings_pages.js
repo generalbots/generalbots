@@ -90,7 +90,21 @@
         if (typeof A.renderStatus === "function") { A.renderStatus(); }
         if (typeof A.renderGreeting === "function") { A.renderGreeting(); }
         if (typeof A.renderUser === "function") { A.renderUser(); }
+        if (typeof A.announce === "function") {
+            A.announce(A.t("settings-language-changed", "Language changed"));
+        }
         A.renderSettings();
+        /* A locale with no bundled catalog reads the suite catalogue; when it
+           lands, the page is painted again in the new language. */
+        if (typeof A.loadCatalog === "function") {
+            A.loadCatalog(code).then(function () {
+                if (typeof A.translatePage === "function") { A.translatePage(); }
+                A.renderSettings();
+                if (typeof A.announce === "function") {
+                    A.announce(A.t("settings-language-changed", "Language changed"));
+                }
+            });
+        }
     }
 
     A.renderLanguage = function (panel) {
@@ -104,10 +118,16 @@
             });
         }
 
+        /* Every visible string is a catalogue key (data-i18n) so the page reads
+           in all ten locales the API lists; the text inside the markup is the
+           English fallback the suite also carries. */
         function paint() {
-            var heading = A.t("settings.language", tr("Idioma", "Language"));
-            panel.innerHTML = A.settingsHeading(heading, tr("Idioma do aplicativo.", "App language.")) +
-                '<div class="gb-sp-langs" role="group" aria-label="' + esc(heading) + '">' +
+            panel.innerHTML = '<header class="gb-set-heading">' +
+                    '<span class="gb-set-kicker" data-i18n="settings-language">Language</span>' +
+                    '<h1 data-i18n="settings-language-desc">Choose your preferred language</h1>' +
+                    '<p data-i18n="settings-language-affects">Affects all text in the application</p>' +
+                '</header>' +
+                '<div class="gb-sp-langs" role="group" data-i18n-aria-label="settings-language-display" aria-label="Display language">' +
                 localeList.map(function (entry) {
                     var on = isSelected(entry[0]);
                     return '<button type="button" class="gb-sp-lang" data-lang="' + esc(entry[0]) +
@@ -117,6 +137,7 @@
             panel.querySelectorAll("[data-lang]").forEach(function (button) {
                 button.onclick = function () { chooseLocale(button.dataset.lang); };
             });
+            if (typeof A.translatePage === "function") { A.translatePage(); }
         }
     };
 

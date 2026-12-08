@@ -874,9 +874,11 @@ tar -czf vault-backup.tar.gz botserver-stack/data/vault/
 
 Chat `SEND MAIL` resolves `smtp_host`, `smtp_port`, `smtp_user`,
 `smtp_password`, `smtp_from` and the optional `smtp_tls` from
-`gbo/{bot_id}/email`, then `gbo/email`, then the
-`MAIL_HOST`/`MAIL_PORT`/`MAIL_USER`/`MAIL_PASS`/`MAIL_FROM` environment
-variables. Without `smtp_tls`, port 465 uses implicit TLS, every other port
+`gbo/{bot_id}/email`, then `gbo/email`. `smtp_password` is a credential: the
+environment cannot supply it (#3242) — the non-secret address fields
+(`MAIL_HOST`/`MAIL_PORT`/`MAIL_USER`/`MAIL_FROM`, each with `SMTP_*`/`EMAIL_*`
+aliases) are still read from the environment when no Vault entry names them.
+Without `smtp_tls`, port 465 uses implicit TLS, every other port
 STARTTLS, and a loopback host talks plaintext; `smtp_tls` accepts `starttls`,
 `implicit` or `none`. When a field is missing the keyword answers in the
 conversation with the field names instead of sending or pretending to save a

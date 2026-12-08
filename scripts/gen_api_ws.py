@@ -64,6 +64,73 @@ def read_all_ws() -> str:
     return "".join(read(path) for path in files("botserver/src/core/bot/ws/**/*.rs"))
 
 
+def roster_frames() -> str:
+    """Group-chat frames of the named-agent roster (#3089), when it exists.
+
+    Derived, like the rest of this page: the refused-frame type comes from the
+    outbound scan, the stamped fields from the run sink, the refusal codes from
+    ``RosterError::code`` and the reserved handle from the roster model.
+    """
+    hook = "botserver/src/core/bot/ws/roster_route.rs"
+    if not os.path.exists(os.path.join(ROOT, hook)):
+        return ""
+    sink = read("botserver/src/core/bot/ws/session/bus_sink.rs")
+    stamped = sorted(set(re.findall(r'"(agent_[a-z_]+)"', sink)))
+    error = read("botserver/crates/botagent/src/roster/error.rs")
+    start = error.find("pub fn code")
+    end = error.find("pub fn http_status")
+    codes: list[str] = []
+    if start >= 0 and end > start:
+        codes = sorted(set(re.findall(r'=> "([a-z_]+)"', error[start:end])))
+    gate = (
+        'with the `agent-vm` feature, which the default build enables'
+        if 'cfg(feature = "agent-vm")' in read("botserver/src/core/bot/ws/session/inbound.rs")
+        else "by this build"
+    )
+    reserved = ""
+    match = re.search(
+        r'pub const USER_HANDLE: &str = "([^"]+)";',
+        read("botserver/crates/botagent/src/roster/agent.rs"),
+    )
+    if match:
+        reserved = f"`@{match.group(1)}`"
+    lines = [
+        "\n## Named-agent replies (#3089)\n\n",
+        "A chat message that names roster handles is a group message: each agent\n",
+        "that answers gets its own turn on the same thread. The hook is\n",
+        "`botserver/src/core/bot/ws/roster_route.rs`, compiled\n",
+        f"{gate}.\n\n",
+        "| Item | Value |\n|---|---|\n",
+        "| Addressed handle | `@name` over letters, digits, `-`, `_` and `.`; an `@` after a letter or digit belongs to an e-mail address |\n",
+    ]
+    if reserved:
+        lines.append(
+            f"| Human participant | {reserved} names the person, never an agent |\n"
+        )
+    lines += [
+        "| Turn order | the roster's own order (creation time, then handle), never the order the handles appear in the text |\n",
+        "| Broadcast | a message that addresses only the human handle reaches every enabled agent; a message with no `@` at all is an ordinary single turn |\n",
+        "| Refusal frame | `gb.agent_refused`, carrying `error_code` and the typed `refusal` object; no model turn is spent |\n",
+    ]
+    if codes:
+        lines.append(
+            "| Refusal codes | "
+            + ", ".join(f"`{code}`" for code in codes)
+            + " (`RosterError::code()` in `botserver/crates/botagent/src/roster/error.rs`) |\n"
+        )
+    if stamped:
+        lines.append(
+            "| Attribution | every frame of the turn carries "
+            + ", ".join(f"`{field}`" for field in stamped)
+            + " (`botserver/src/core/bot/ws/session/bus_sink.rs`) |\n"
+        )
+    lines.append(
+        "| Roster routes | `GET`/`POST /api/agents` and `GET`/`PATCH`/`DELETE "
+        "/api/agents/:id` (`botserver/crates/botagent/src/api/roster.rs`) |\n"
+    )
+    return "".join(lines)
+
+
 def build_ws() -> str:
     message_types = CONST_RE.findall(read("botlib/src/message_types.rs"))
     handshake = QUERY_FIELD_RE.findall(read("botserver/src/core/bot/ws/handler.rs"))
@@ -154,6 +221,8 @@ def build_ws() -> str:
                 "gb.takeover": "takeover state change (`payload.state`, `payload.surface`)",
             }.get(name, "see the emitting file above")
             lines.append(f"| `{name}` | {meaning} |\n")
+
+    lines.append(roster_frames())
 
     lines += [
         "\n## Delivery rules\n\n",

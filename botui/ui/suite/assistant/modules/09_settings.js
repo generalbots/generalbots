@@ -5,15 +5,17 @@
     var currentSection = "model";
     var EXTRA_SECTIONS = [];
     A.registerSettingsSection = function (section) { EXTRA_SECTIONS.push(section); };
+    /* id, pt, en, icon, catalogue key — the key is what the shell paints; the
+       English text stays as the fallback the suite also carries. */
     var sections = [
-        ["account", "Conta", "Account", "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"],
-        ["instructions", "Persona", "Persona", "M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M9 13v2M15 13v2"],
-        ["memory", "Memória", "Memory", "M6 3h12v18l-6-4-6 4zM9 8h6M9 12h4"],
-        ["language", "Idioma", "Language", "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"],
-        ["model", "Modelo", "Model", "M4 4h16v16H4zM9 9h6v6H9zM15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"],
-        ["limits", "Limites", "Limits", "M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0"],
-        ["shortcuts", "Atalhos de teclado", "Keyboard shortcuts", "M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"],
-        ["about", "Sobre", "About", "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 16v-4M12 8h.01"]
+        ["account", "Conta", "Account", "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z", "settings-account"],
+        ["instructions", "Persona", "Persona", "M12 8V4H8M4 8h16v12H4zM2 14h2M20 14h2M9 13v2M15 13v2", "settings-persona"],
+        ["memory", "Memória", "Memory", "M6 3h12v18l-6-4-6 4zM9 8h6M9 12h4", "settings-memory"],
+        ["language", "Idioma", "Language", "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20", "settings-language"],
+        ["model", "Modelo", "Model", "M4 4h16v16H4zM9 9h6v6H9zM15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2", "mdl-title"],
+        ["limits", "Limites", "Limits", "M12 14l4-4M3.34 19a10 10 0 1 1 17.32 0", "settings-limits"],
+        ["shortcuts", "Atalhos de teclado", "Keyboard shortcuts", "M2 6h20v12H2zM6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10", "a11y-keyboard-shortcuts"],
+        ["about", "Sobre", "About", "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 16v-4M12 8h.01", "nav-about"]
     ];
     var signOutPath = "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9";
 
@@ -49,7 +51,7 @@
             sections.forEach(function (section, index) {
                 nav += '<button type="button" class="gb-set-tab" data-section="' + section[0] +
                     '"><i class="gb-set-gutter" aria-hidden="true"></i><span class="gb-set-tab-in" data-num="0' + (index + 1) + '">' + A.settingsIcon(section[3], 15) +
-                    '<span class="gb-set-tab-label">' + esc(tr(section[1], section[2])) + '</span></span></button>';
+                    '<span class="gb-set-tab-label">' + esc(A.t(section[4], section[2])) + '</span></span></button>';
             });
             EXTRA_SECTIONS.forEach(function (s) {
                 nav += '<button type="button" class="gb-set-tab" data-section="' + s.id +

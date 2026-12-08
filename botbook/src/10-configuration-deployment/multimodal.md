@@ -259,21 +259,23 @@ The SEE keyword uses vision models to understand visual content and return natur
 ## Starting BotModels
 
 Run it from `botmodels/` so the relative model paths resolve. The service's
-`API_KEY` must equal the value botserver sends as `BOTMODELS_API_KEY`; otherwise
-HTTP calls return `401` and voice sockets close with code `1008`. The sanctioned
-`restart.sh` derives it automatically.
+`API_KEY` must equal the key botserver sends, which it resolves from Vault
+`secret/gbo/system/models` field `api_key` (#3242; the bundled pythonbox listens
+with `starter` when Vault holds none); otherwise HTTP calls return `401` and
+voice sockets close with code `1008`. The sanctioned `restart.sh` derives it
+automatically.
 
 ```bash
 cd botmodels
 python -m pip install -r requirements.txt
 python scripts/provision_models.py --install
-API_KEY="$BOTMODELS_API_KEY" python -m uvicorn src.main:app --host 127.0.0.1 --port 8085
+API_KEY="<the api_key from secret/gbo/system/models>" python -m uvicorn src.main:app --host 127.0.0.1 --port 8085
 ```
 
 For production with HTTPS:
 
 ```bash
-API_KEY="$BOTMODELS_API_KEY" python -m uvicorn src.main:app \
+API_KEY="<the api_key from secret/gbo/system/models>" python -m uvicorn src.main:app \
     --host 127.0.0.1 \
     --port 8085 \
     --ssl-keyfile key.pem \
@@ -436,9 +438,10 @@ the local model service by `botserver/src/core/bot/pipeline/turn_hooks.rs`:
 | image (`.png`, `.jpg`, `.gif`, `.webp`, `.bmp`, `.heic`) | `/api/vision/describe` | caption block |
 | video (`.mp4`, `.mov`, `.webm`, `.avi`, `.mkv`) | `/api/vision/describe-video` | description of six sampled frames |
 
-The call uses the bot's `botmodels-*` settings, falling back to
-`BOTMODELS_HOST`/`BOTMODELS_API_KEY` in the server environment. When the
-service is disabled or unreachable, the model is told plainly that the media
+The call uses the bot's `botmodels-*` settings, falling back to the installed
+BotModels endpoint and the Vault key in `secret/gbo/system/models` (#3242; the
+`BOTMODELS_HOST`/`BOTMODELS_API_KEY` process variables are no longer read). When
+the service is disabled or unreachable, the model is told plainly that the media
 content is unavailable; it is never asked to invent a transcript or caption.
 
 ## GB7 test scripts

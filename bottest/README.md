@@ -266,8 +266,9 @@ Rules for a new test knob:
 
 The e2e rig has its own switch, `GB_TEST_RIG=1`, which is allowlisted because
 the off-screen desktop shell reads it outside `cfg(test)`. Live virtual-machine
-tests name their container explicitly (`GB_CLAUDE_LIVE_VM`,
-`GB_CODEX_LIVE_VM`, `GB_DUPLEX_LIVE_VM`) and only exist in `*_live_tests.rs`.
+tests (`*_live_tests.rs`) state their throwaway container and Incus command as
+constants at the top of the test file — `INCUS_BIN` and `LIVE_VM` — so a live
+run reads no process variable (#3244).
 
 ---
 

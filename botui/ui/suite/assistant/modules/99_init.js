@@ -36,6 +36,16 @@
         translatePage();
         A.initMantisShell();
 
+        /* The suite catalogue arrives after the first paint (it is large);
+           when it does, the page is translated again so shared keys and the
+           locales with no bundled file (de, es, fr, ja, ko, zh-CN) light up. */
+        Promise.all([A.loadCatalog(A.locale), A.loadCatalog("en")]).then(function () {
+            translatePage();
+            if (A.currentView === "settings" && typeof A.renderSettings === "function") {
+                A.renderSettings();
+            }
+        }).catch(function () {   });
+
         await A.loadProduct();
         if (typeof A.restoreAccent === "function") { A.restoreAccent(); }
         if (typeof A.bootPattern === "function") { A.bootPattern(); }
@@ -124,9 +134,9 @@
             var pv = A.t(pk, null);
             if (pv && pv !== pk) { phs[j].placeholder = pv; }
         }
-        var arias = document.querySelectorAll("[data-i18n-aria]");
+        var arias = document.querySelectorAll("[data-i18n-aria], [data-i18n-aria-label]");
         for (var a = 0; a < arias.length; a++) {
-            var ak = arias[a].getAttribute("data-i18n-aria");
+            var ak = arias[a].getAttribute("data-i18n-aria") || arias[a].getAttribute("data-i18n-aria-label");
             var av = A.t(ak, null);
             if (av && av !== ak) { arias[a].setAttribute("aria-label", av); }
         }
