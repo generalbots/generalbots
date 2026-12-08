@@ -12,7 +12,11 @@ use std::time::{Duration, Instant};
 use botcore::shared::state::AppState;
 
 /// Every dependency probe is bounded so `/ready` can never hang its caller.
-pub const DEPENDENCY_TIMEOUT: Duration = Duration::from_millis(500);
+/// Budget for one dependency probe. 500 ms was too tight for a cold TLS
+/// handshake to Vault: the probe timed out and /api/health answered
+/// "vault: unreachable" while the listener was healthy (seen in production on
+/// 2026-12-07). Three seconds still fails fast enough to be useful.
+pub const DEPENDENCY_TIMEOUT: Duration = Duration::from_millis(3000);
 
 /// One dependency's readiness result. Errors are logged, never returned to
 /// clients: only the coarse status, the measured latency and — when the cause

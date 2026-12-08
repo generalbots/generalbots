@@ -222,7 +222,9 @@ pub async fn probe(timeout: Duration) -> VaultHealth {
     let response = match client.get(&url).send().await {
         Ok(response) => response,
         Err(e) => {
-            log::debug!("Vault health probe did not answer: {e}");
+            // warn, not debug: a probe that cannot reach the store is the one
+            // signal an operator needs, and INFO-level production logs hid it.
+            log::warn!("Vault health probe did not answer: {e}");
             return VaultHealth::without_answer(VaultState::Unreachable);
         }
     };
