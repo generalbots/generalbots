@@ -185,6 +185,13 @@ def evaluate(series: dict[str, Any], min_samples: int = DEFAULT_MIN_SAMPLES) -> 
         "every sample after the first reports status ok",
     ))
 
+    poll_failures = int(series.get("failures", 0) or 0)
+    criteria.append(_criterion(
+        "poll_errors", "PASS" if poll_failures == 0 else "FAIL",
+        f"{poll_failures} failed live polls",
+        "no /ready or /api/database/pool-budget poll fails",
+    ))
+
     first_budget = (samples[0].get("budget") or {})
     refusals = (budget.get("refusals", 0) or 0) - (first_budget.get("refusals", 0) or 0)
     failures = (budget.get("checkout_failures", 0) or 0) - (first_budget.get("checkout_failures", 0) or 0)
@@ -390,6 +397,7 @@ def self_test() -> int:
     degraded = {"profile": "laptop", "samples": [
         sample(i * 5.0, 512000, 210, status="degraded" if i == n - 1 else "ok")
         for i in range(n)]}
+    poll_error = {"profile": "laptop", "failures": 1, "samples": clean["samples"]}
     short = {"profile": "laptop", "samples": clean["samples"][:2]}
 
     expectations = [
@@ -400,6 +408,7 @@ def self_test() -> int:
         ("refusals", refused, 1),
         ("queue stuck", stuck, 1),
         ("degraded last", degraded, 1),
+        ("poll error", poll_error, 1),
         ("too few samples", short, 1),
     ]
     failures: list[str] = []
