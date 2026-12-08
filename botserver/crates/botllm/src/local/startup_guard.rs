@@ -233,9 +233,13 @@ pub fn gate_slots() -> Option<usize> {
 /// engine and admission gate appear healthy while using different capacity.
 pub fn gate_slots_error() -> Option<String> {
     let raw = std::env::var(GATE_SLOTS_ENV).ok()?;
-    parse_gate_slots(&raw)
+    validate_gate_slots(Some(&raw))
         .err()
         .map(|reason| format!("{CODE_GATE_SLOTS_INVALID}: {GATE_SLOTS_ENV}={raw:?} {reason}"))
+}
+
+fn validate_gate_slots(raw: Option<&str>) -> Result<Option<usize>, &'static str> {
+    raw.map(parse_gate_slots).transpose()
 }
 
 fn parse_gate_slots(raw: &str) -> Result<usize, &'static str> {
