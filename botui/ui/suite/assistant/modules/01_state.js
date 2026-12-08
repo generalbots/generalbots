@@ -65,6 +65,7 @@ window.GBAssistant = window.GBAssistant || {};
        a shared key worded exactly like the suite (issue #3293). */
     A.catalogDicts = {};
     A.catalogRequests = {};
+    A.catalogLookup = {};
 
     /* A language subtag finds its regional catalog ("pt-PT" → "pt-BR",
        "en-GB" → "en"); a locale with no bundled catalog keeps its own code so
@@ -119,13 +120,17 @@ window.GBAssistant = window.GBAssistant || {};
     A.serverDict = function (code) {
         var dicts = A.catalogDicts || {};
         var value = String(code || "");
-        if (dicts[value]) { return dicts[value]; }
-        var lang = value.split("-")[0];
-        var codes = Object.keys(dicts);
-        for (var i = 0; i < codes.length; i++) {
-            if (codes[i].split("-")[0] === lang) { return dicts[codes[i]]; }
+        if (A.catalogLookup[value]) { return A.catalogLookup[value]; }
+        var found = dicts[value] || {};
+        if (!dicts[value]) {
+            var lang = value.split("-")[0];
+            var codes = Object.keys(dicts);
+            for (var i = 0; i < codes.length; i++) {
+                if (codes[i].split("-")[0] === lang) { found = dicts[codes[i]]; break; }
+            }
         }
-        return {};
+        A.catalogLookup[value] = found;
+        return found;
     };
 
     /* One request per locale per page load; a failure (offline sidecar) keeps
@@ -143,9 +148,11 @@ window.GBAssistant = window.GBAssistant || {};
         }).then(function (payload) {
             var translations = payload && payload.translations ? payload.translations : {};
             A.catalogDicts[value] = translations;
+            A.catalogLookup = {};
             return translations;
         }).catch(function () {
             A.catalogDicts[value] = {};
+            A.catalogLookup = {};
             return {};
         });
         A.catalogRequests[value] = request;

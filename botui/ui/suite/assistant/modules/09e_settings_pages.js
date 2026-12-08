@@ -124,16 +124,17 @@
         function paint() {
             panel.innerHTML = '<header class="gb-set-heading">' +
                     '<span class="gb-set-kicker" data-i18n="settings-language">Language</span>' +
-                    '<h1 data-i18n="settings-language-desc">Choose your preferred language</h1>' +
-                    '<p data-i18n="settings-language-affects">Affects all text in the application</p>' +
+                    '<h1 data-i18n="settings-display-language">Display Language</h1>' +
+                    '<p data-i18n="settings-language-desc">Choose your preferred language</p>' +
                 '</header>' +
-                '<div class="gb-sp-langs" role="group" data-i18n-aria-label="settings-display-language" aria-label="Display language">' +
+                '<div class="gb-sp-langs" role="group" data-i18n-aria-label="settings-display-language" aria-label="Display Language">' +
                 localeList.map(function (entry) {
                     var on = isSelected(entry[0]);
                     return '<button type="button" class="gb-sp-lang" data-lang="' + esc(entry[0]) +
                         '" aria-pressed="' + on + '"><code>' + esc(entry[0].toUpperCase()) + '</code><span>' +
                         esc(entry[1]) + '</span>' + (on ? A.settingsIcon("M20 6 9 17l-5-5", 16, 2.2) : "") + '</button>';
-                }).join("") + '</div>';
+                }).join("") + '</div>' +
+                '<p class="gb-set-hint" data-i18n="settings-language-affects">Affects all text in the application</p>';
             panel.querySelectorAll("[data-lang]").forEach(function (button) {
                 button.onclick = function () { chooseLocale(button.dataset.lang); };
             });
