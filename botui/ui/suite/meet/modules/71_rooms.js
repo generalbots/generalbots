@@ -9,10 +9,14 @@
             '<aside class="mm-rooms" aria-label="' + MM.escape(MM.t("meet-msg-title", "Messages")) + '">' +
             '<div class="mm-rooms-head">' +
             '<h2 data-i18n="meet-msg-title">Messages</h2>' +
+            '<button type="button" class="mm-icon-btn" id="mm-discover-btn" ' +
+            'data-i18n-title="meet-msg-discover" data-i18n-aria-label="meet-msg-discover">' +
+            '<span aria-hidden="true">&#128269;</span></button>' +
             '<button type="button" class="mm-icon-btn" id="mm-new-room" ' +
             'data-i18n-title="meet-msg-new-room" data-i18n-aria-label="meet-msg-new-room">+</button>' +
             "</div>" +
             '<div class="mm-create-slot" id="mm-create-slot"></div>' +
+            '<div class="mm-discover-slot" id="mm-discover-slot"></div>' +
             '<ul class="mm-room-list" id="mm-room-list"></ul>' +
             '<button type="button" class="mm-mentions" id="mm-mentions-btn">' +
             '<span aria-hidden="true">&#128276;</span> ' +
@@ -27,6 +31,15 @@
             '<p class="mm-room-topic" id="mm-room-topic" hidden></p>' +
             "</div>" +
             '<span class="mm-room-meta" id="mm-room-meta"></span>' +
+            '<button type="button" class="mm-btn-link" id="mm-members-btn" ' +
+            'data-i18n-title="meet-msg-members" data-i18n-aria-label="meet-msg-members" ' +
+            'aria-label="Members">' +
+            '<span aria-hidden="true">&#128101;</span> ' +
+            '<span class="mm-badge" id="mm-members-count" hidden>0</span></button>' +
+            '<button type="button" class="mm-btn-link" id="mm-settings-btn" ' +
+            'data-i18n-title="meet-msg-settings" data-i18n-aria-label="meet-msg-settings" ' +
+            'aria-label="Settings">' +
+            '<span aria-hidden="true">&#9881;</span></button>' +
             '<button type="button" class="mm-btn-link mm-pins-toggle" id="mm-pins-btn" hidden>' +
             '<span data-i18n="meet-msg-pinned">Pinned</span> ' +
             '<span class="mm-badge" id="mm-pins-count" hidden>0</span>' +
@@ -45,6 +58,8 @@
             "</header>" +
             '<div class="mm-search-results" id="mm-search-results" hidden></div>' +
             '<div class="mm-pins-panel" id="mm-pins-panel" hidden></div>' +
+            '<div class="mm-members-panel" id="mm-members-panel" hidden></div>' +
+            '<div class="mm-settings-panel" id="mm-settings-panel" hidden></div>' +
             '<div class="mm-members" id="mm-members" role="list" ' +
             'data-i18n-aria-label="meet-msg-members"></div>' +
             '<ol class="mm-messages" id="mm-messages" aria-live="polite"></ol>' +
@@ -123,9 +138,23 @@
         if (mentions) mentions.addEventListener("click", MM.toggleMentions);
     }
 
+    function renderRoomsState(key, fallback) {
+        var list = document.getElementById("mm-room-list");
+        if (!list) return;
+        list.innerHTML = "";
+        var item = document.createElement("li");
+        item.className = "mm-room-state";
+        item.textContent = MM.t(key, fallback);
+        list.appendChild(item);
+    }
+
     MM.loadRooms = function () {
+        var list = document.getElementById("mm-room-list");
+        if (list) list.setAttribute("aria-busy", "true");
+        renderRoomsState("meet-msg-rooms-loading", "Loading rooms\u2026");
         return MM.api("")
             .then(function (rooms) {
+                if (list) list.removeAttribute("aria-busy");
                 MM.state.rooms = Array.isArray(rooms) ? rooms : [];
                 renderRooms();
                 if (!MM.state.roomId && MM.state.rooms.length) {
@@ -133,6 +162,8 @@
                 }
             })
             .catch(function (error) {
+                if (list) list.removeAttribute("aria-busy");
+                renderRoomsState("meet-msg-rooms-error", "Could not load rooms");
                 MM.setStatus(MM.errorText(error));
             });
     };

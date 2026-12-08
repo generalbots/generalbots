@@ -1,0 +1,185 @@
+/* Meet — members panel, room settings and join-by-room-id (#3147).
+   Identity tokens only: no ad-hoc colors, fonts, radii or shadows. */
+
+/* Panels sit in the same column as the pins panel */
+.mm-members-panel,
+.mm-settings-panel {
+    border-bottom: var(--id-stroke) solid var(--id-line);
+    background: var(--id-paper);
+    padding: var(--id-gutter);
+    max-height: 40vh;
+    overflow-y: auto;
+}
+
+.mm-members-panel[hidden],
+.mm-settings-panel[hidden],
+.mm-discover[hidden] {
+    display: none;
+}
+
+.mm-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--id-space-2);
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+}
+
+.mm-panel-title {
+    font-weight: 600;
+}
+
+/* Members: presence dot, name + join date, role badge */
+.mm-member-list {
+    list-style: none;
+    margin: var(--id-space-2) 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+}
+
+.mm-member-row {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    padding: 6px 8px;
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+}
+
+.mm-member-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+}
+
+.mm-member-name {
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.mm-member-joined {
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.mm-role-badge {
+    font-size: var(--id-text-xs);
+    padding: 0 6px;
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    color: var(--id-muted);
+    white-space: nowrap;
+}
+
+.mm-role-badge.is-owner {
+    background: var(--id-accent-soft);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
+
+.mm-role-badge.is-moderator {
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
+
+/* Settings: read-only facts in a two-column grid */
+.mm-facts {
+    margin: var(--id-space-2) 0 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--id-space-1) var(--id-space-2);
+}
+
+.mm-fact {
+    display: contents;
+}
+
+.mm-fact dt {
+    font-size: var(--id-text-xs);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--id-muted);
+}
+
+.mm-fact dd {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+    overflow-wrap: anywhere;
+}
+
+.mm-settings-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    margin-top: var(--id-space-3);
+}
+
+.mm-settings-label {
+    font-size: var(--id-text-sm);
+    color: var(--id-ink);
+}
+
+.mm-settings-section select {
+    font-family: var(--id-font);
+    font-size: var(--id-text-base);
+    color: var(--id-ink);
+    background: var(--id-surface-solid);
+    border: var(--id-stroke) solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    padding: 6px 8px;
+}
+
+.mm-hint {
+    margin: 0;
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
+}
+
+.mm-settings-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--id-space-1);
+    margin-top: var(--id-space-3);
+}
+
+.mm-settings-status {
+    margin: var(--id-space-2) 0 0;
+    font-size: var(--id-text-sm);
+    color: var(--id-text);
+}
+
+.mm-settings-status:empty {
+    display: none;
+}
+
+/* Sidebar: join a room by id */
+.mm-discover-slot:empty {
+    display: none;
+}
+
+.mm-discover {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    padding: var(--id-gutter);
+    border-bottom: var(--id-stroke) solid var(--id-line);
+    background: var(--id-fill);
+}
+
+/* Loading and error rows in the room list */
+.mm-room-state {
+    list-style: none;
+    padding: 8px;
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+}
