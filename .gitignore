@@ -25,6 +25,7 @@ dump.rdb
 *.orig
 .antigravitycli/
 .claude/settings.local.json
+/.local/
 .playwright-mcp/
 .vibe/
 test-results/

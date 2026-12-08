@@ -57,13 +57,24 @@ impl BootstrapManager {
         for component in &plan {
             if pm.is_installed(component) {
                 info!("{} already installed; skipping", component);
-                continue;
+            } else {
+                info!("Installing {}...", component);
+                match pm.install(component).await {
+                    Ok(Some(_)) => info!("{} installed successfully", component),
+                    Ok(None) => info!("{} installation returned no result", component),
+                    Err(e) => warn!("Failed to install {}: {}", component, e),
+                }
             }
-            info!("Installing {}...", component);
-            match pm.install(component).await {
-                Ok(Some(_)) => info!("{} installed successfully", component),
-                Ok(None) => info!("{} installation returned no result", component),
-                Err(e) => warn!("Failed to install {}: {}", component, e),
+            // Local PostgreSQL needs the Vault-generated password at initdb.
+            // Prepare Vault before installing the database on a fresh dev stack.
+            if *component == "vault"
+                && std::env::var("GB_ROOTLESS_WEB").as_deref() == Ok("1")
+            {
+                let vault_pm = PackageManager::new(self.install_mode.clone(), self.tenant.clone())?;
+                tokio::task::spawn_blocking(move || vault_pm.start("vault").map(|_| ())).await??;
+                if crate::shared::utils::bootstrap_db_password().is_none() {
+                    anyhow::bail!("Vault did not provide the local PostgreSQL bootstrap password");
+                }
             }
         }
 

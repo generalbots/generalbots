@@ -68,6 +68,7 @@ pub const SUITE_DIRS: &[&str] = &[
     "workspace",
     "project",
     "goals",
+    "links",
     "vibe",
     // Additional Apps (static HTML - always included)
     "banking",

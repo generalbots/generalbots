@@ -1,4 +1,58 @@
 #!/bin/bash
+set -e
+
+if [ "${1:-}" = "--user" ]; then
+  cd "$(dirname "$0")"
+  umask 077
+  prefix="$(realpath -m "${GB_LOCAL_PREFIX:-$PWD/.local}")"
+  export GB_LOCAL_PREFIX="$prefix"
+  export CARGO_HOME="${CARGO_HOME:-$prefix/cargo}" RUSTUP_HOME="${RUSTUP_HOME:-$prefix/rustup}"
+  export PATH="$CARGO_HOME/bin:$PATH"
+  ./DEV-DEPENDENCIES.sh --user
+  export LIBRARY_PATH="$prefix/lib${LIBRARY_PATH:+:$LIBRARY_PATH}"
+  export LD_LIBRARY_PATH="$prefix/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+  if [ "$(uname -m)" = x86_64 ] && [ "$(uname -s)" = Linux ]; then
+    export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER="$(command -v gcc || command -v cc)"
+    export RUSTFLAGS="${RUSTFLAGS-}"
+  fi
+  features=()
+  if [ -n "${GB_BOTSERVER_FEATURES:-}" ]; then
+    features=(--features "$GB_BOTSERVER_FEATURES")
+  fi
+  cargo build --locked -p botserver -p botui "${features[@]}"
+  export PORT="${PORT:-3080}"
+  export GB_ROOTLESS_WEB=1
+  export BOTSERVER_ENV="${BOTSERVER_ENV:-development}"
+  export BOTSERVER_URL="${BOTSERVER_URL:-http://127.0.0.1:$PORT}"
+  export BOTSERVER_STACK_PATH="${BOTSERVER_STACK_PATH:-$prefix/web-stack}"
+  export BOTSERVER_INSTALLERS_PATH="${BOTSERVER_INSTALLERS_PATH:-$prefix/installers}"
+  mkdir -p "$BOTSERVER_STACK_PATH" "$BOTSERVER_INSTALLERS_PATH"
+  export TMPDIR="$prefix/tmp"
+  export GB_SECRET_DIR="${GB_SECRET_DIR:-$BOTSERVER_STACK_PATH/conf/vault/credentials}"
+  install -d -m 700 "$TMPDIR" "$GB_SECRET_DIR"
+  if [ ! -e "$BOTSERVER_STACK_PATH/.product" ]; then
+    (
+      set -o noclobber
+      {
+        awk '!/^services_off=/' botserver/.product
+        printf '\nservices_off=directory\n'
+      } > "$BOTSERVER_STACK_PATH/.product"
+    )
+  fi
+  build_dir="$(realpath "${CARGO_TARGET_DIR:-target}/debug")"
+  (cd "$BOTSERVER_STACK_PATH" && exec "$build_dir/botserver" --noconsole) > "$prefix/botserver.log" 2>&1 &
+  server_pid=$!
+  "$build_dir/botui" > "$prefix/botui.log" 2>&1 &
+  ui_pid=$!
+  trap 'kill "$server_pid" "$ui_pid" 2>/dev/null || true' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  echo "Starting botserver ($server_pid) and botui ($ui_pid). Logs are in $prefix."
+  status=0
+  wait -n "$server_pid" "$ui_pid" || status=$?
+  echo "A web service exited. See $prefix/botserver.log and $prefix/botui.log." >&2
+  exit "$((status == 0 ? 1 : status))"
+fi
 
 echo "=== Fast Restart: botserver + botui + botmodels ==="
 

@@ -178,14 +178,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     return lockedToggle;
   }
 
-  // #3295 — search and paging for the conversation list.
-  // `chat_history/sessions.rs:36-48` reads only `limit` (1..200), `bot_name` and
-  // `locked`: no title filter, no offset/cursor, no `total`/`has_more`. Nothing
-  // below invents a parameter. A query filters the held rows and widens the
-  // window once to the cap; "show more" reveals 30 more held rows and only then
-  // asks for a bigger `limit`, sized from what the server returned; the list
-  // stops at 200 and says so. ROUTE names what the route would need — set
-  // `search`/`offset` to the names it gains and this code pages on the server.
   var ROUTE = { limit: "limit", bot: "bot_name", search: null, offset: null };
   mod.ROUTE = ROUTE;
 
@@ -252,8 +244,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     return null;
   }
 
-  // The row builder lives in sidebar-history.js; this wrapper keeps the call
-  // sites short and hands the retry of a failed page back to this module.
   function actionRow(list, id, text, label, run, disabled) {
     var host = window.GBSidebarHistory;
     if (!host || !host.actionRow) return null;   // history script not loaded yet
@@ -312,7 +302,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     list.setAttribute("aria-busy", phase === "loading" || moreBusy ? "true" : "false");
     highlightActive(active);
     list.scrollTop = top;
-    // `sidebar-history.js` regroups the list a tick after a mutation.
     if (top > 0) setTimeout(function () { if (list.isConnected) list.scrollTop = top; }, 120);
   }
 
@@ -333,6 +322,8 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
       if (list.scrollTop + list.clientHeight >= list.scrollHeight - 24) mod.loadMore();
     });
   }
+
+  window.addEventListener("gb-sidebar-search-ready", ensureChrome);
 
   function onSearch() {
     if (ROUTE.search) {                       // the route learned to filter: ask it
@@ -406,8 +397,11 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     var list = listEl();
     if (!list) return;
     list.innerHTML = "";
-    var hint = addRow(list, "div", "chat-sidebar-signin-hint",
-      t("sidebar-sign-in-conversations", "Sign in to see your conversations"));
+    var hint = document.createElement("button");
+    hint.type = "button";
+    hint.className = "chat-sidebar-signin-hint";
+    hint.textContent = t("sidebar-sign-in-conversations", "Sign in to see your conversations");
+    list.appendChild(hint);
     hint.addEventListener("click", function () {
       window.location.href = (window.GB_LOGIN_URL || "/login") +
         "?redirect=" + encodeURIComponent(window.location.href);

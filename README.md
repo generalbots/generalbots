@@ -168,6 +168,15 @@ Windows and macOS builds are published as `-windows` and `-macos` pre-releases s
 
 ### Run it
 
+For a rootless Linux development session with the web services, run
+`./restart.sh --user` from the checkout. It runs `./DEV-DEPENDENCIES.sh --user`,
+builds BotServer and BotUI, and keeps both processes attached to the terminal.
+The setup uses the host C toolchain and prepares a local PostgreSQL client
+library. BotUI listens on port 3000 and BotServer on port 3080 by default.
+Set `PORT` and `BOTUI_PORT` to choose other ports.
+The default web development profile skips bundled Zitadel. Configure an identity
+provider if you need to test sign-in.
+
 ```bash
 git clone https://github.com/generalbots/generalbots
 cd generalbots

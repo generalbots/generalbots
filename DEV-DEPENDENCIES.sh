@@ -7,31 +7,125 @@
 # development packages for the desktop shell, Rust, and the cargo audit tools.
 #
 # Running bots from a published binary? DEPENDENCIES.sh alone is enough.
-# Usage: sudo ./DEV-DEPENDENCIES.sh
-set -e
-[ "$EUID" -ne 0 ] && { echo "Run as root (use sudo)"; exit 1; }
+# Usage: sudo ./DEV-DEPENDENCIES.sh            # system-wide setup
+#        ./DEV-DEPENDENCIES.sh --user         # no-root setup
+set -eo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+USER_MODE=0
+if [ "${1:-}" = "--user" ]; then USER_MODE=1; shift; fi
+if [ "${1:-}" != "" ]; then echo "Usage: $0 [--user]" >&2; exit 2; fi
+if [ "$USER_MODE" -eq 0 ] && [ "$EUID" -ne 0 ]; then
+  echo "Run as root (use sudo), or use: $0 --user" >&2
+  exit 1
+fi
+
+if [ "$USER_MODE" -eq 1 ]; then
+  umask 077
+  # Keep every writable install inside the checkout; never write /usr, $HOME,
+  # or system package databases in user mode.
+  LOCAL_PREFIX="$(realpath -m "${GB_LOCAL_PREFIX:-$SCRIPT_DIR/.local}")"
+  export CARGO_HOME="${CARGO_HOME:-$LOCAL_PREFIX/cargo}"
+  export RUSTUP_HOME="${RUSTUP_HOME:-$LOCAL_PREFIX/rustup}"
+  export PATH="$CARGO_HOME/bin:$LOCAL_PREFIX/bin:$PATH"
+  mkdir -p "$LOCAL_PREFIX/bin"
+  echo "User mode: local prefix $LOCAL_PREFIX"
+fi
+
+install_user_libpq() {
+  local runtime package_dir deb
+  runtime="$(cc -print-file-name=libpq.so.5)"
+  if [ ! -f "$runtime" ]; then
+    runtime="$LOCAL_PREFIX/sysroot/usr/lib/$(cc -print-multiarch)/libpq.so.5"
+    if [ ! -f "$runtime" ]; then
+      command -v apt-get >/dev/null && command -v dpkg-deb >/dev/null || {
+        echo "libpq.so.5 is required. Install the PostgreSQL client library or make it visible to cc." >&2
+        return 1
+      }
+      package_dir="$(mktemp -d "$LOCAL_PREFIX/libpq.XXXXXX")"
+      (
+        cd "$package_dir"
+        mkdir -p lists/partial
+        apt_options=(-o "Dir::State::lists=$package_dir/lists")
+        apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update &&
+          apt-get "${apt_options[@]}" download libpq5
+      )
+      for deb in "$package_dir"/libpq5_*.deb; do
+        dpkg-deb -x "$deb" "$LOCAL_PREFIX/sysroot"
+      done
+    fi
+    [ -f "$runtime" ] || { echo "Could not locate the extracted libpq.so.5" >&2; return 1; }
+    ln -sfn "$(realpath "$runtime")" "$LOCAL_PREFIX/lib/libpq.so.5"
+    runtime="$LOCAL_PREFIX/lib/libpq.so.5"
+  fi
+  ln -sfn "$(realpath "$runtime")" "$LOCAL_PREFIX/lib/libpq.so"
+  echo "PostgreSQL client: $runtime"
+}
+
+cache_user_runtime() {
+  local cache_dir="${BOTSERVER_INSTALLERS_PATH:-$LOCAL_PREFIX/installers}"
+  local component url filename digest partial suffix=""
+  case "$(uname -m)" in
+    x86_64) ;;
+    aarch64) suffix="_arm64" ;;
+    *) return 0 ;;
+  esac
+  mkdir -p "$cache_dir"
+  # Use the same pinned release files the BotServer package manager expects.
+  for component in openbao tables; do
+    read -r url filename digest < <(awk -F '"' -v component="$component" -v suffix="$suffix" '
+      /^\[/ { match_section = ($0 == "[components." component "]") }
+      match_section && $1 == "url" suffix " = " { url = $2 }
+      match_section && $1 == "filename" suffix " = " { filename = $2 }
+      match_section && $1 == "sha256" suffix " = " { digest = $2 }
+      END { if (url && filename && digest) print url, filename, digest }
+    ' "$SCRIPT_DIR/botserver/3rdparty.toml")
+    if [[ "$url" != https://* || ! "$filename" =~ ^[A-Za-z0-9._-]+$ || ! "$digest" =~ ^[a-f0-9]{64}$ ]]; then
+      echo "Invalid runtime download metadata for $component." >&2
+      return 1
+    fi
+    [ -f "$cache_dir/$filename" ] && continue
+    partial="$(mktemp "$cache_dir/.download.XXXXXX")"
+    if curl -fsSL --proto '=https' --proto-redir '=https' --max-time 300 "$url" -o "$partial" &&
+      printf '%s  %s\n' "$digest" "$partial" | sha256sum -c -; then
+      mv -f "$partial" "$cache_dir/$filename"
+    else
+      rm -f "$partial"
+      echo "Unable to cache the verified runtime package for $component." >&2
+      return 1
+    fi
+  done
+}
 # Runtime set first; a missing runtime package (for example incus on a distro
 # that needs a third-party repository) must not abort the build toolchain.
-bash "$SCRIPT_DIR/DEPENDENCIES.sh" --install || echo "WARNING: runtime dependencies incomplete; verify with ./PROD-DEPENDENCIES.sh --check"
+if [ "$USER_MODE" -eq 0 ]; then
+  bash "$SCRIPT_DIR/DEPENDENCIES.sh" --install || echo "WARNING: runtime dependencies incomplete; verify with ./PROD-DEPENDENCIES.sh --check"
+else
+  echo "Web-only user mode: skipping desktop/runtime checks (WebKitGTK, GTK, Incus)."
+fi
 OS=$(grep -oP '(?<=^ID=).+' /etc/os-release 2>/dev/null | tr -d '"' || echo "unknown")
 install_debian() { apt-get install -y -qq clang lld build-essential pkg-config libssl-dev libpq-dev cmake git libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev curl wget file unzip jq protobuf-compiler libprotobuf-dev libsqlite3-dev libfontconfig1-dev libfreetype6-dev libexpat1-dev libonig-dev; }
 install_fedora() { dnf install -y -q clang lld gcc gcc-c++ make pkg-config openssl-devel postgresql-devel cmake git glib2-devel gobject-introspection-devel gtk3-devel webkit2gtk3-devel javascriptcoregtk-devel libappindicator-gtk3-devel librsvg2-devel libsoup3-devel curl wget file unzip jq protobuf-compiler protobuf-devel sqlite-devel fontconfig-devel freetype-devel expat-devel oniguruma-devel; }
 install_arch() { pacman -Sy --noconfirm clang lld gcc make pkg-config openssl libpq cmake git glib2 gtk3 webkit2gtk4 javascriptcoregtk libappindicator librsvg libsoup curl wget file unzip jq protobuf sqlite fontconfig freetype2 expat oniguruma; }
-case $OS in
-ubuntu|debian|linuxmint|pop) install_debian ;;
-fedora|rhel|centos|rocky|almalinux) install_fedora ;;
-arch|manjaro) install_arch ;;
-*) echo "Unsupported OS: $OS"; exit 1 ;;
-esac
+if [ "$USER_MODE" -eq 0 ]; then
+  case $OS in
+  ubuntu|debian|linuxmint|pop) install_debian ;;
+  fedora|rhel|centos|rocky|almalinux) install_fedora ;;
+  arch|manjaro) install_arch ;;
+  *) echo "Unsupported OS: $OS"; exit 1 ;;
+  esac
+fi
 
 install_rust() {
-  if command -v cargo &> /dev/null; then
+  if command -v cargo &> /dev/null && cargo --version >/dev/null 2>&1; then
     echo "Rust/Cargo already installed: $(cargo --version)"
   else
     echo "Installing Rust via rustup..."
-    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
-    . "$HOME/.cargo/env"
+    if command -v rustup >/dev/null 2>&1; then
+      rustup default stable
+    else
+      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain stable
+    fi
+    . "${CARGO_HOME:-$HOME/.cargo}/env"
     echo "Rust installed: $(cargo --version), $(rustc --version)"
   fi
 }
@@ -61,7 +155,7 @@ setup_cargo_config() {
   CARGO_DIR="$SCRIPT_DIR/.cargo"
   mkdir -p "$CARGO_DIR"
   if [ ! -f "$CARGO_DIR/config.toml" ]; then
-    cat > "$CARGO_DIR/config.toml" <<'CARGOCONF'
+    cat > "$CARGO_DIR/config.toml" <<CARGOCONF
 [build]
 jobs = -1
 
@@ -76,6 +170,19 @@ CARGOCONF
 }
 
 install_rust
+if [ "$USER_MODE" -eq 1 ]; then
+  if ! command -v cc >/dev/null; then
+    echo "A host C compiler (cc) is required for the web build." >&2
+    exit 1
+  fi
+  mkdir -p "$LOCAL_PREFIX/lib"
+  install_user_libpq
+  if [ "$(uname -s)" = Linux ]; then
+    cache_user_runtime
+  fi
+  echo "Build and run the web services with: ./restart.sh --user"
+  exit 0
+fi
 install_mold
 install_cargo_tools
 setup_cargo_config

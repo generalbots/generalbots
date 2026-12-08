@@ -73,6 +73,7 @@
       filterValue = e.target.value;
       scheduleGroup();
     });
+    window.dispatchEvent(new CustomEvent("gb-sidebar-search-ready"));
     mo = new MutationObserver(scheduleGroup);
     observeHost();
     scheduleGroup();
