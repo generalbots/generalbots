@@ -297,7 +297,7 @@ pub fn classify(body: &str) -> Result<Option<ProvisionStatus>> {
             )),
         };
     }
-    if value.get("data").is_some() {
+    if value.get("data").is_some_and(|data| !data.is_null()) {
         return Ok(Some(ProvisionStatus::Created));
     }
     Ok(None)

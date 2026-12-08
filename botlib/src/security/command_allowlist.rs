@@ -14,6 +14,9 @@ use std::sync::LazyLock;
 // (e.g. `vault`, not `vault.exe`).
 pub static ALLOWED_COMMANDS: LazyLock<HashSet<&'static str>> = LazyLock::new(|| {
     HashSet::from([
+        // DKIM key generation for the mail stack (#3163): RSA only, the output
+        // never leaves the module.
+        "openssl",
         "pdftotext",
         "pandoc",
         "nvidia-smi",

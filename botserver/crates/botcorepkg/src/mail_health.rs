@@ -272,7 +272,8 @@ pub struct MailReadiness {
     pub can_receive: bool,
     /// At least one mailbox listener answers.
     pub can_read: bool,
-    /// Human-readable reasons, one per missing capability. No secrets.
+    /// Human-readable reasons: one per missing capability, naming each refused
+    /// listener of a capability that is missing. No secrets.
     pub unavailable: Vec<String>,
 }
 
@@ -342,7 +343,17 @@ pub fn evaluate(outcomes: &[ProbeOutcome]) -> MailReadiness {
         return MailReadiness::down(format!("the management API on {HTTP_PORT} did not answer"));
     }
     for outcome in outcomes {
-        if !outcome.reachable && outcome.role != ProbeRole::Health {
+        // One refused listener is a reason only when its capability is missing.
+        // `imap` and `imaps` serve the same mailbox, so 143 refusing while 993
+        // answers leaves the node ready — the module contract is "at least one
+        // mailbox listener must answer", not "every listener must answer".
+        let capability_missing = match outcome.role {
+            ProbeRole::Health => false,
+            ProbeRole::Submission => !submission,
+            ProbeRole::Delivery => !delivery,
+            ProbeRole::Mailbox => !mailbox,
+        };
+        if !outcome.reachable && capability_missing {
             unavailable.push(format!(
                 "{} listener '{}' on {}: {}",
                 outcome.role.as_str(),
