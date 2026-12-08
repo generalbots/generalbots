@@ -220,6 +220,9 @@
 <!-- #2516 — first-paint split: the composer + send path below is synchronous;
      the two optional helpers here are deferred and keep their relative order. -->
 <script defer src="/suite/chat/chat-drive-picker.js?v=2"></script>
+<!-- #3294 — upload into Drive from the picker (same POST /api/files/write the
+     assistant Drive view uses). -->
+<script defer src="/suite/chat/chat-drive-upload.js?v=1"></script>
 <script defer src="/suite/chat/chat-code-ux.js?v=3"></script>
 <script src="/suite/chat/chat-render.js?v=7"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
@@ -290,6 +293,7 @@
 <script src="/suite/chat/assistant-parity/01_workshop.js?v=3"></script>
 <script src="/suite/chat/assistant-parity/02_model_dock.js?v=2"></script>
 <script src="/suite/chat/assistant-parity/03_drive_actions.js?v=1"></script>
+<script src="/suite/chat/assistant-parity/03b_drive_history.js?v=1"></script>
 <script src="/suite/chat/assistant-parity/04_blocks.js?v=1"></script>
 <script src="/suite/chat/assistant-parity/05_attach_panel.js?v=1"></script>
 <!-- VM consent + subscription agents: additive, reuse chat's WS and consent API. -->
