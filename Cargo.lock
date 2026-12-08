@@ -2208,6 +2208,7 @@ dependencies = [
  "botlib",
  "botsecurity-core",
  "botuifragments",
+ "botzip",
  "calamine",
  "chrono",
  "diesel",
@@ -3583,6 +3584,7 @@ dependencies = [
  "botsecurity-core",
  "botsheet-core",
  "botuifragments",
+ "botzip",
  "calamine",
  "cfb 0.14.0",
  "chrono",
@@ -3640,6 +3642,7 @@ dependencies = [
  "botsecurity-auth",
  "botsecurity-core",
  "botuifragments",
+ "botzip",
  "chrono",
  "diesel",
  "futures-util",
@@ -4051,6 +4054,13 @@ dependencies = [
  "serde_json",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "botzip"
+version = "7.1.2"
+dependencies = [
+ "zip",
 ]
 
 [[package]]
