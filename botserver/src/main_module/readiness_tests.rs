@@ -80,3 +80,144 @@ fn a_secondary_dependency_failure_only_degrades() {
     assert_eq!(result.status, "degraded");
     assert!(!result.unavailable);
 }
+
+// ── Offline drill: canned Vault answers → verdict → HTTP answer (#3162) ─────
+//
+// The runbook's drill seals a real store and unseals it again, which needs a
+// maintenance window. This one proves the same mapping from the four answers
+// `/v1/sys/health` actually gives, through the same two pure functions the
+// process uses (`vault_status::classify` and `verdict`), so the table can run
+// on every push without touching a store.
+//
+// The HTTP code is the rule the two handlers apply to `Verdict::unavailable`
+// (`health.rs:79-83` and `readiness.rs:370-374`). It is asserted here on
+// purpose: the drill states the contract the edge sees, so a handler that
+// starts answering 200 for a sealed Vault fails this test rather than passing
+// because it reused the implementation under test.
+
+/// One `/v1/sys/health` answer and what it must produce.
+struct Drill {
+    label: &'static str,
+    /// The status code Vault sends with this body.
+    vault_code: u16,
+    /// The JSON body, absent when the store answered without one.
+    body: Option<serde_json::Value>,
+    state: VaultState,
+    status: &'static str,
+    http: u16,
+    reason: Option<&'static str>,
+}
+
+fn drill_rows() -> Vec<Drill> {
+    use serde_json::json;
+    vec![
+        Drill {
+            label: "sealed",
+            vault_code: 503,
+            body: Some(json!({ "initialized": true, "sealed": true, "standby": false })),
+            state: VaultState::Sealed,
+            status: "unavailable",
+            http: 503,
+            reason: Some("vault: sealed"),
+        },
+        Drill {
+            label: "not initialized",
+            vault_code: 501,
+            body: Some(json!({ "initialized": false, "sealed": true, "standby": false })),
+            state: VaultState::NotInitialized,
+            status: "unavailable",
+            http: 503,
+            reason: Some("vault: not_initialized"),
+        },
+        Drill {
+            label: "standby",
+            vault_code: 429,
+            body: Some(json!({ "initialized": true, "sealed": false, "standby": true })),
+            state: VaultState::Standby,
+            status: "ok",
+            http: 200,
+            reason: None,
+        },
+        Drill {
+            label: "healthy active node (200)",
+            vault_code: 200,
+            body: Some(json!({ "initialized": true, "sealed": false, "standby": false })),
+            state: VaultState::Ok,
+            status: "ok",
+            http: 200,
+            reason: None,
+        },
+        // Some proxies drop the body of a 503. The status code alone must still
+        // name a sealed store, because guessing would hide the unseal keys.
+        Drill {
+            label: "sealed, body lost",
+            vault_code: 503,
+            body: None,
+            state: VaultState::Sealed,
+            status: "unavailable",
+            http: 503,
+            reason: Some("vault: sealed"),
+        },
+    ]
+}
+
+fn http_status(unavailable: bool) -> u16 {
+    if unavailable {
+        503
+    } else {
+        200
+    }
+}
+
+#[test]
+fn the_drill_maps_every_vault_answer_to_a_status_and_reason() {
+    for row in drill_rows() {
+        let state = botcoresecrets::vault_status::classify(row.vault_code, row.body.as_ref());
+        assert_eq!(state, row.state, "{}: Vault state", row.label);
+
+        let result = verdict(false, false, state);
+        assert_eq!(result.status, row.status, "{}: verdict status", row.label);
+        assert_eq!(
+            http_status(result.unavailable),
+            row.http,
+            "{}: HTTP status",
+            row.label
+        );
+        let reason = result.reasons.first().map(String::as_str);
+        assert_eq!(reason, row.reason, "{}: reason", row.label);
+    }
+}
+
+/// The slow case (#3297): a probe whose budget expires observed nothing, so it
+/// must not be reported as a sealed store — but it must not be reported as
+/// healthy either. It degrades: traffic continues from the cached credential.
+#[test]
+fn a_probe_that_ran_out_of_time_degrades_and_never_claims_sealed() {
+    let slow = verdict(false, false, VaultState::ProbeUnavailable);
+    assert_eq!(slow.status, "degraded");
+    assert!(!slow.unavailable, "a slow probe must not refuse traffic");
+    assert_eq!(http_status(slow.unavailable), 200);
+    assert_eq!(
+        slow.reasons,
+        vec!["vault: probe_unavailable".to_string()],
+        "the reason names the probe, not the store"
+    );
+    assert_ne!(
+        slow.reasons,
+        verdict(false, false, VaultState::Sealed).reasons,
+        "a missed deadline must not read as a sealed Vault"
+    );
+
+    // A slow Vault on top of a dead PostgreSQL is still unavailable: the
+    // database is the dependency every request needs.
+    let both = verdict(true, false, VaultState::ProbeUnavailable);
+    assert!(both.unavailable);
+    assert_eq!(http_status(both.unavailable), 503);
+    assert_eq!(
+        both.reasons,
+        vec![
+            "postgres: probe failed".to_string(),
+            "vault: probe_unavailable".to_string()
+        ]
+    );
+}

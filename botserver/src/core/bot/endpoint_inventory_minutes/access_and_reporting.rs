@@ -141,6 +141,11 @@ pub(crate) const ROUTES: &[ApiEndpoint] = &[
     },
     ApiEndpoint {
         method: "GET",
+        path: "/api/ready",
+        summary: "registered in src/main_module/routes/api_setup.rs; authenticated dependency-readiness map (postgres, cache, drive, llm, vault) with `failing[]`, `reasons[]`, build metadata and admission telemetry; the loopback alias `/ready` answers the same payload, and the anonymous liveness route is `/api/health`",
+    },
+    ApiEndpoint {
+        method: "GET",
         path: "/api/reports/billing/aging",
         summary: "registered in crates/botanalytics/src/reports.rs",
     },

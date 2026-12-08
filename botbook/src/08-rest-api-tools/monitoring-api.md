@@ -43,7 +43,11 @@ There is **no anonymous** monitoring route: the public health checks are
 `GET /health` and `GET /api/health`, which answer a liveness body
 (`{"status","service","version","tls"}` plus `database` on `/api/health`) and
 never the dependency probes — `?deep=1` is downgraded
-(`src/main_module/health.rs:379-402`, `routes/api_setup.rs:16-20`).
+(`src/main_module/health.rs:112-170`, `routes/api_setup.rs:20-32`). The
+dependency map itself is the authenticated `GET /api/ready` (unprefixed alias
+`GET /ready`), which is also the only surface that carries build metadata and
+admission telemetry; it is mounted under `/api` because a public host proxies
+only `/api/*` and `/ws` to botserver.
 
 `/ws/logs` is explicitly denied in the public list so it cannot ride the public
 `/ws/:bot_name` pattern (`botsecurity-auth/src/auth_api/public_routes.rs:214`).

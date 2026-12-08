@@ -18,6 +18,16 @@ pub fn setup_api_routes() -> Router<Arc<AppState>> {
         // bounded, cached Vault probe, so `/health` reports `vault: sealed`
         // with a 503 instead of a constant 200 during a secrets outage.
         .route("/health", get(crate::health_check_simple))
+        // #3162 — the deep readiness map is reachable on the deployed edge as
+        // `/api/ready`. Every public host proxies only `/api/*` (and `/ws`) to
+        // botserver, so an unprefixed `/ready` is answered by the static UI
+        // server with 404 while `/api/health` works. The unprefixed `/ready`
+        // stays mounted as the loopback alias the desktop sidecar probes
+        // (`botapp/src/desktop/sidecar/probe.rs:16`) and the runbook uses.
+        // Neither path is in the anonymous list: the payload carries build
+        // metadata and admission telemetry (#2756, #2757), so a caller must
+        // present a token. Load balancers use the public `/api/health`.
+        .route("/api/ready", get(crate::main_module::health_ready))
         .route("/ready", get(crate::main_module::health_ready))
         .route(ApiUrls::HEALTH, get(crate::health_check))
         .route(
