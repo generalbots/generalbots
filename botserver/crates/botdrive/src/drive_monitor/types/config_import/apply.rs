@@ -20,6 +20,10 @@ pub const IMPORTED_AT_KEY: &str = "config-csv-imported-at";
 pub const IMPORTED_DIGEST_KEY: &str = "config-csv-imported-digest";
 /// Human summary printed in the same log line as the marker.
 pub const IMPORTED_SUMMARY_KEY: &str = "config-csv-imported-summary";
+/// Durable telemetry state. Only `complete` is evidence that the bot is safe.
+pub const IMPORT_STATUS_KEY: &str = "config-csv-import-status";
+pub const IMPORT_STATUS_COMPLETE: &str = "complete";
+pub const IMPORT_STATUS_FAILED: &str = "failed";
 
 /// The settings store the importer writes to (`bot_configuration` for plain
 /// keys, Vault for sensitive ones — `ConfigManager` decides).
@@ -47,12 +51,23 @@ pub enum ApplyOutcome {
     Applied(ApplyReport),
 }
 
+fn write_if_changed(store: &dyn SettingsStore, key: &str, value: &str) -> Result<()> {
+    if store.read(key).as_deref() == Some(value) {
+        return Ok(());
+    }
+    store.write(key, value)
+}
+
 /// Apply `plan` for a bot whose `config.csv` was never imported.
 ///
 /// `now` is an RFC 3339 timestamp supplied by the caller so the tests can pin
 /// the marker; the runtime passes the current time.
 pub fn apply_plan(store: &dyn SettingsStore, plan: &ImportPlan, now: &str) -> Result<ApplyOutcome> {
     if let Some(at) = store.read(IMPORTED_AT_KEY) {
+        // Backfill telemetry for bots migrated by an earlier shim revision.
+        // Failure to write telemetry must not make a completed import unsafe
+        // to read; the durable completion marker remains authoritative.
+        let _ = write_if_changed(store, IMPORT_STATUS_KEY, IMPORT_STATUS_COMPLETE);
         return Ok(ApplyOutcome::AlreadyImported { at });
     }
 
@@ -89,6 +104,12 @@ pub fn apply_plan(store: &dyn SettingsStore, plan: &ImportPlan, now: &str) -> Re
         store
             .write(IMPORTED_AT_KEY, now)
             .context("writing the config.csv import marker")?;
+        write_if_changed(store, IMPORT_STATUS_KEY, IMPORT_STATUS_COMPLETE)
+            .context("writing the config.csv import status")?;
+    } else {
+        // Keep the import retryable while making the reason visible to fleet
+        // telemetry without recording any values from the CSV.
+        let _ = store.write(IMPORT_STATUS_KEY, IMPORT_STATUS_FAILED);
     }
     Ok(ApplyOutcome::Applied(report))
 }

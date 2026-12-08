@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use super::apply::{
     apply_plan, ApplyOutcome, SettingsStore, IMPORTED_AT_KEY, IMPORTED_DIGEST_KEY,
-    IMPORTED_SUMMARY_KEY,
+    IMPORTED_SUMMARY_KEY, IMPORT_STATUS_KEY, IMPORT_STATUS_COMPLETE, IMPORT_STATUS_FAILED,
 };
 use super::plan::plan_from_content;
 
@@ -72,6 +72,10 @@ fn the_first_import_writes_the_settings_it_owns_and_the_marker() {
     assert!(rows
         .get(IMPORTED_SUMMARY_KEY)
         .is_some_and(|summary| summary.contains("2 key(s) imported")));
+    assert_eq!(
+        rows.get(IMPORT_STATUS_KEY).map(String::as_str),
+        Some(IMPORT_STATUS_COMPLETE)
+    );
     assert!(
         !rows.contains_key("openai-key"),
         "a credential must never reach the settings store"
@@ -120,7 +124,7 @@ fn an_already_equal_value_is_counted_unchanged() {
         }
         ApplyOutcome::AlreadyImported { .. } => panic!("no marker yet"),
     }
-    assert_eq!(store.writes(), before + 3, "only the three marker rows");
+    assert_eq!(store.writes(), before + 4, "three import markers plus status");
 }
 
 #[test]
@@ -138,5 +142,9 @@ fn a_failed_write_leaves_the_file_retryable() {
     assert!(
         !store.snapshot().contains_key(IMPORTED_AT_KEY),
         "a partial import must not be marked done"
+    );
+    assert_eq!(
+        store.snapshot().get(IMPORT_STATUS_KEY).map(String::as_str),
+        Some(IMPORT_STATUS_FAILED)
     );
 }
