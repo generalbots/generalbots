@@ -142,6 +142,23 @@ pub fn content_hash(source: &str) -> String {
     format!("fnv1a64:{hash:016x}")
 }
 
+/// Returns whether a bound program may still execute.
+///
+/// A run is bound to the source fingerprint it was approved against. Any
+/// missing or empty fingerprint is treated as stale so legacy/incomplete rows
+/// cannot silently execute a repository program. This is deliberately kept as
+/// a small pure gate so checkpoint runners can apply the same rule before
+/// invoking the Rhai sandbox.
+#[must_use]
+pub fn is_stale(bound_hash: Option<&str>, current_hash: Option<&str>) -> bool {
+    match (bound_hash.map(str::trim), current_hash.map(str::trim)) {
+        (Some(bound), Some(current)) if !bound.is_empty() && !current.is_empty() => {
+            bound != current
+        }
+        _ => true,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,6 +230,17 @@ mod tests {
     fn the_same_source_hashes_the_same_and_an_edit_does_not() {
         assert_eq!(content_hash("TALK \"a\"\n"), content_hash("TALK \"a\"\n"));
         assert_ne!(content_hash("TALK \"a\"\n"), content_hash("TALK \"b\"\n"));
+    }
+
+    #[test]
+    fn an_edited_or_missing_fingerprint_is_stale() {
+        let original = content_hash("TALK \"a\"\n");
+        let edited = content_hash("TALK \"b\"\n");
+        assert!(!is_stale(Some(&original), Some(&original)));
+        assert!(is_stale(Some(&original), Some(&edited)));
+        assert!(is_stale(Some(&original), None));
+        assert!(is_stale(None, Some(&original)));
+        assert!(is_stale(Some("  "), Some(&original)));
     }
 
     #[test]
