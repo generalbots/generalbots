@@ -3,7 +3,7 @@
 //! The verdict is pure, so the rules that decide `unavailable` versus
 //! `degraded` are proven without a server, a Vault or a database.
 
-use super::verdict;
+use super::{replica_id_from_values, verdict};
 use botcoresecrets::VaultState;
 
 #[test]
@@ -79,6 +79,23 @@ fn a_secondary_dependency_failure_only_degrades() {
     let result = verdict(false, true, VaultState::Ok);
     assert_eq!(result.status, "degraded");
     assert!(!result.unavailable);
+}
+
+#[test]
+fn replica_identity_prefers_config_and_sanitizes_labels() {
+    assert_eq!(
+        replica_id_from_values(Some(" app/blue #1 "), Some("host-a")),
+        "app_blue__1"
+    );
+    assert_eq!(replica_id_from_values(None, Some("host-a")), "host-a");
+    assert_eq!(replica_id_from_values(Some("   "), Some("host-a")), "host-a");
+    assert_eq!(replica_id_from_values(None, None), "unknown");
+}
+
+#[test]
+fn replica_identity_is_bounded() {
+    let long = "a".repeat(100);
+    assert_eq!(replica_id_from_values(Some(&long), None).len(), 64);
 }
 
 // ── Offline drill: canned Vault answers → verdict → HTTP answer (#3162) ─────

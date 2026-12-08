@@ -19,6 +19,40 @@ use botcore::shared::state::AppState;
 /// a real ceiling rather than a race against the scheduler.
 pub const DEPENDENCY_TIMEOUT: Duration = Duration::from_millis(3000);
 
+/// Stable, low-cardinality identity for HA readiness observations.
+///
+/// Operators may set `GB_REPLICA_ID` to the deployment's instance id.  The
+/// hostname is a useful local fallback, but arbitrary host punctuation is
+/// normalized so dashboards cannot be split into unbounded label values.  The
+/// value is intentionally emitted only by authenticated `/ready`, never by
+/// anonymous `/health`.
+pub fn replica_id_from_values(configured: Option<&str>, hostname: Option<&str>) -> String {
+    let raw = configured
+        .or(hostname)
+        .unwrap_or("unknown")
+        .trim();
+    let mut result = String::with_capacity(raw.len().min(64));
+    for ch in raw.chars().take(64) {
+        if ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.') {
+            result.push(ch);
+        } else {
+            result.push('_');
+        }
+    }
+    if result.is_empty() {
+        "unknown".to_string()
+    } else {
+        result
+    }
+}
+
+fn replica_id() -> String {
+    replica_id_from_values(
+        std::env::var("GB_REPLICA_ID").ok().as_deref(),
+        std::env::var("HOSTNAME").ok().as_deref(),
+    )
+}
+
 /// One dependency's readiness result. Errors are logged, never returned to
 /// clients: only the coarse status, the measured latency and — when the cause
 /// is known — a secret-free reason leave this process.
@@ -333,6 +367,7 @@ pub async fn readiness_response(state: &Arc<AppState>) -> (StatusCode, axum::Jso
         axum::Json(serde_json::json!({
             "status": verdict.status,
             "service": "botserver",
+            "replica_id": replica_id(),
             "version": botcore::product::build_info::version(),
             "tls": super::tls_state::snapshot(),
             "build_date": build_date,
