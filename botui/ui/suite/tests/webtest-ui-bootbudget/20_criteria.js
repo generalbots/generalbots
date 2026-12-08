@@ -26,11 +26,11 @@ var CHAT_DEFERRED = [
 
 test("[STATIC] chat defers optional modules while desktop keeps its boot graph", function () {
   equal(measure(DESKTOP).deferAsync, 0, "desktop deferAsync");
-  equal(measure(CHAT).deferAsync, 15, "chat deferAsync");
+  equal(measure(CHAT).deferAsync, 24, "chat deferAsync");
 });
 
 test("[STATIC] progressive defer adoption is present across shipped suite HTML", function () {
-  equal(all().total.deferAsync, 15, "suite-wide deferAsync");
+  equal(all().total.deferAsync, 24, "suite-wide deferAsync");
   assert(all().total.blockingScriptSrc < all().total.scriptSrc,
     "deferred scripts must not be counted as blocking");
 });

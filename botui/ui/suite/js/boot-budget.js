@@ -1,5 +1,11 @@
 "use strict";
 
+/* Boot-budget loader: injects optional modules after the first paint.
+
+   Stated mobile target (not a measured claim): 350 KB compressed JS and
+   120 KB CSS at 390px, measured by Lighthouse in #2421. This file only moves
+   modules out of the parser-blocking path; it measures nothing itself. */
+
 (function (global) {
   var COMPACT_QUERY = "(max-width: 767px)";
   var doc = global.document;
@@ -48,7 +54,7 @@
       "/suite/chat/modules/71_run_timeline_rows.js?v=11",
       "/suite/chat/modules/71_run_timeline_frames.js?v=12",
       "/suite/chat/modules/72_surface_renderer.js?v=4",
-      "/suite/chat/modules/72_surface_forms.js?v=5",
+      "/suite/chat/modules/72_surface_forms.js?v=6",
       "/suite/chat/modules/72_surface_cards.js?v=6",
       "/suite/chat/modules/74_viz.js?v=1",
       "/suite/chat/modules/73_app_frame.js?v=8",
@@ -60,6 +66,30 @@
       "/suite/chat/modules/77_camera_preview.js?v=1",
       "/suite/chat/modules/77_camera.js?v=3",
       "/suite/chat/modules/78_voice_mode.js?v=4"
+    ]
+  };
+
+  /* #3296 — the chat page also carries shared app modules (Related links, the
+     goal picker, the Drive upload decorator) and their two stylesheets. They
+     are only needed once the person opens a picker or panel, so they load after
+     the first paint in every viewport instead of blocking the chat boot graph.
+     Nothing here is desktop-only, hence a separate list from DEFERRED. */
+  var LATE = {
+    desktop: [],
+    chat: [
+      "/suite/chat/chat-drive-upload.js?v=2",
+      "/suite/links/links.js?v=1",
+      "/suite/goals/modules/10_goal_picker_model.js?v=1",
+      "/suite/goals/modules/11_goal_picker_dom.js?v=1",
+      "/suite/goals/modules/12_goal_picker_surfaces.js?v=1"
+    ]
+  };
+
+  var LATE_CSS = {
+    desktop: [],
+    chat: [
+      "/suite/links/links.css?v=1",
+      "/suite/goals/goal-picker.css?v=1"
     ]
   };
 
@@ -165,11 +195,15 @@
   }
 
   function injectInOrder(urls, scope) {
+    loadInOrder(urls, function () { runPostInit(scope); });
+  }
+
+  function loadInOrder(urls, done) {
     var index = 0;
 
     function next() {
       if (index >= urls.length) {
-        runPostInit(scope);
+        done();
         return;
       }
       var url = urls[index++];
@@ -189,16 +223,34 @@
     next();
   }
 
+  function injectStyles(urls) {
+    for (var i = 0; i < urls.length; i++) {
+      if (doc.querySelector('link[data-gb-late-css="' + urls[i] + '"]')) continue;
+      var el = doc.createElement("link");
+      el.rel = "stylesheet";
+      el.href = urls[i];
+      el.setAttribute("data-gb-late-css", urls[i]);
+      (doc.head || doc.body).appendChild(el);
+    }
+  }
+
+  function injectLate(scope) {
+    injectStyles(LATE_CSS[scope] || []);
+    loadInOrder(LATE[scope] || [], function () {});
+  }
+
   function onReady(scope) {
     applyCompactAffordances(scope);
     if (isCompact()) {
       state[scope].ready = true;
+      injectLate(scope);
       announce(scope, "compact");
       return;
     }
     if (state[scope].injected) return;
     state[scope].injected = true;
     afterFirstPaint(function () {
+      injectLate(scope);
       injectInOrder(DEFERRED[scope] || [], scope);
     });
   }
@@ -244,6 +296,8 @@
     init: init,
     isCompact: isCompact,
     deferred: DEFERRED,
+    late: LATE,
+    lateStyles: LATE_CSS,
     ensureImportSecurityNotices: ensureImportSecurityNotices
   };
 

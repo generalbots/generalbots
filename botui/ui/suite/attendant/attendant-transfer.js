@@ -1,4 +1,10 @@
 
+            // Catalog lookup with the English fallback the design system requires
+            // of every string a JS file renders.
+            function attendantText(key, fallback) {
+                return window.gbT ? window.gbT(key, fallback) : fallback;
+            }
+
             function showTransferModal() {
                 if (!currentSessionId) return;
 
@@ -209,7 +215,7 @@
                         }
                     } else {
                         document.getElementById("sentimentValue").innerHTML =
-                            `<span class="sentiment-indicator sentiment-neutral">' + (window.GBIcons ? window.GBIcons.html("circle", 13) : "") + ' Neutral</span>`;
+                            `<span class="sentiment-indicator sentiment-neutral">${window.GBIcons ? window.GBIcons.html("circle", 13) : ""} ${attendantText("attendant-sentiment-neutral", "Neutral")}</span>`;
                     }
 
                     if (llmAssistConfig.smart_replies_enabled) {
@@ -221,7 +227,7 @@
                 } catch (error) {
                     console.error("Failed to load insights:", error);
                     document.getElementById("sentimentValue").innerHTML =
-                        `<span class="sentiment-indicator sentiment-neutral">' + (window.GBIcons ? window.GBIcons.html("circle", 13) : "") + ' Neutral</span>`;
+                        `<span class="sentiment-indicator sentiment-neutral">${window.GBIcons ? window.GBIcons.html("circle", 13) : ""} ${attendantText("attendant-sentiment-neutral", "Neutral")}</span>`;
                     document.getElementById("summaryValue").textContent =
                         `Customer ${conv?.user_name || "Anonymous"} via ${conv?.channel || "web"}`;
                     loadDefaultReplies();
@@ -322,8 +328,8 @@
                         tipsDiv.className = "ai-insight";
                         tipsDiv.innerHTML = `
                             <div class="insight-header">
-                                <span class="insight-icon" aria-hidden="true">' + (window.GBIcons ? window.GBIcons.html("bulb", 16) : "") + '</span>
-                                <span class="insight-label">Tips</span>
+                                <span class="insight-icon" aria-hidden="true">${window.GBIcons ? window.GBIcons.html("bulb", 16) : ""}</span>
+                                <span class="insight-label">${attendantText("attendant-ai-tips", "Tips")}</span>
                             </div>
                             <div class="insight-value" id="tipsValue"></div>
                         `;

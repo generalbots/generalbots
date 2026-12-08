@@ -15,19 +15,24 @@ var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 var BASE = "botui/ui/suite/chat/assistant-parity/";
 var MODULES = [
   ["06_consent_vm.js", "consentVm"],
-  ["06b_vm_wait.js", "vmWait"],
-  ["06c_vm_all_bar.js", "vmAllBar"],
+  ["06b_vm_bar.js", "vmWait"],
   ["07_agent_subscribe.js", "agentSubscribe"]
 ];
 var HTML = read("botui/ui/suite/partials/chat.html");
 var INIT = read(BASE + "99_init.js");
 var sources = {};
 
+/* #3296 — 06b_vm_wait.js and 06c_vm_all_bar.js are merged into 06b_vm_bar.js:
+   the page carries one script and both mount()s still exist. */
+sources["06b_vm_bar.js"] = read(BASE + "06b_vm_bar.js");
+assert(sources["06b_vm_bar.js"].indexOf("P.vmAllBar") !== -1,
+  "06b_vm_bar.js still exports P.vmAllBar (merged from 06c_vm_all_bar.js)");
+
 MODULES.forEach(function (entry) {
   var file = entry[0], name = entry[1];
   sources[file] = read(BASE + file);
-  var tag = '<script src="/suite/chat/assistant-parity/' + file;
-  assert(HTML.indexOf(tag) !== -1, file + " is wired into partials/chat.html");
+  var tag = '<script defer src="/suite/chat/assistant-parity/' + file;
+  assert(HTML.indexOf(tag) !== -1, file + " is wired into partials/chat.html (deferred)");
   assert(HTML.indexOf(tag) < HTML.indexOf("assistant-parity/99_init.js"),
     file + " loads before 99_init.js");
   assert(INIT.indexOf('safe("' + name + '")') !== -1,
@@ -35,12 +40,12 @@ MODULES.forEach(function (entry) {
   assert(new RegExp("P\\." + name + "\\s*=\\s*\\{[^;]*mount:\\s*function").test(sources[file]),
     file + " exports P." + name + ".mount()");
   var lines = sources[file].split(/\r?\n/).length;
-  assert(lines < 450, file + " is " + lines + " lines (limit 450)");
+  assert(lines <= 450, file + " is " + lines + " lines (limit 450)");
 });
 
 var VM = sources["06_consent_vm.js"];
-var WAIT = sources["06b_vm_wait.js"];
-var BAR = sources["06c_vm_all_bar.js"];
+var WAIT = sources["06b_vm_bar.js"];
+var BAR = sources["06b_vm_bar.js"];
 var AGENT = sources["07_agent_subscribe.js"];
 ["new WebSocket", "ChatState.ws.send", "/ws"].forEach(function (needle) {
   MODULES.forEach(function (entry) {

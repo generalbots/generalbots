@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="/suite/chat/chat-conversation-header.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-model-accounts.css?v=1" />
 <!-- Assistant parity: additive surface, chat's own CSS is untouched. -->
-<link rel="stylesheet" href="/suite/chat/assistant-parity/assistant-parity.css?v=4" />
+<link rel="stylesheet" href="/suite/chat/assistant-parity/assistant-parity.css?v=5" />
 <link rel="stylesheet" href="/suite/css/free-model-disclosure.css?v=1" />
 <div class="chat-layout gb-app" id="chat-app" data-gb-app="chat" style="opacity: 1; visibility: visible;">
     <div class="chat-content-wrapper" id="chatContentWrapper">
@@ -220,17 +220,12 @@
 <!-- #2516 — first-paint split: the composer + send path below is synchronous;
      the two optional helpers here are deferred and keep their relative order. -->
 <script defer src="/suite/chat/chat-drive-picker.js?v=2"></script>
-<!-- #3294 — upload into Drive from the picker (same POST /api/files/write the
-     assistant Drive view uses). -->
-<script defer src="/suite/chat/chat-drive-upload.js?v=1"></script>
+<!-- #3294/#3296 — Drive upload from the picker plus the shared Related and
+     goal-picker modules are registered in boot-budget.js and injected after
+     first paint with their two stylesheets: they only matter once the person
+     opens a picker or panel. -->
 <script defer src="/suite/chat/chat-code-ux.js?v=3"></script>
-<script src="/suite/chat/chat-render.js?v=7"></script>
-<link rel="stylesheet" href="/suite/links/links.css?v=1" />
-<link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
-<script src="/suite/links/links.js?v=1"></script>
-<script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
-<script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
-<script src="/suite/goals/modules/12_goal_picker_surfaces.js?v=1"></script>
+<script src="/suite/chat/chat-render.js?v=8"></script>
 <script src="/suite/chat/chat-turn-indicator.js?v=1"></script>
 <script src="/suite/chat/chat-turn-state.js?v=2"></script>
 <script src="/suite/chat/messages/10_scroll.js?v=37"></script>
@@ -288,26 +283,24 @@
 <script src="/suite/js/chat-agent-mode.js?v=4"></script>
 <!-- gb-search.js belongs to the shell taskbar (desktop.html); chat never
      calls GBUniversalSearch. -->
-<!-- Assistant parity modules: additive behaviour, loaded before the boot so
-     each mount() can attach to chat's existing DOM. -->
-<script src="/suite/chat/assistant-parity/01_workshop.js?v=3"></script>
-<script src="/suite/chat/assistant-parity/02_model_dock.js?v=2"></script>
-<script src="/suite/chat/assistant-parity/03_drive_actions.js?v=1"></script>
-<script src="/suite/chat/assistant-parity/03b_drive_history.js?v=1"></script>
-<script src="/suite/chat/assistant-parity/04_blocks.js?v=1"></script>
-<script src="/suite/chat/assistant-parity/05_attach_panel.js?v=1"></script>
-<!-- VM consent + subscription agents: additive, reuse chat's WS and consent API. -->
-<script src="/suite/chat/assistant-parity/06_consent_vm.js?v=1"></script>
-<script src="/suite/chat/assistant-parity/06b_vm_wait.js?v=1"></script>
-<script src="/suite/chat/assistant-parity/06c_vm_all_bar.js?v=1"></script>
-<script src="/suite/chat/assistant-parity/07_agent_subscribe.js?v=1"></script>
+<!-- Assistant parity modules. #3296 — the click-driven parts (workshop, drive
+     actions, drive versions, attach panel, usage drawer) are loaded by
+     99_init.js right after this file, so the page keeps five fewer blocking
+     tags; everything that must exist before the first message renders stays
+     here and is mounted immediately. -->
+<script defer src="/suite/chat/assistant-parity/02_model_dock.js?v=2"></script>
+<script defer src="/suite/chat/assistant-parity/04_blocks.js?v=1"></script>
+<!-- VM consent + subscription agents: additive, reuse chat's WS and consent API.
+     06b carries both VM bars (waiting-for-permission confirm + allow-all). -->
+<script defer src="/suite/chat/assistant-parity/06_consent_vm.js?v=1"></script>
+<script defer src="/suite/chat/assistant-parity/06b_vm_bar.js?v=1"></script>
+<script defer src="/suite/chat/assistant-parity/07_agent_subscribe.js?v=1"></script>
 <script defer src="/suite/js/free-model-disclosure.js?v=1"></script>
 <script defer src="/suite/chat/assistant-parity/09_free_disclosure.js?v=1"></script>
-<script src="/suite/chat/assistant-parity/10_status.js?v=2"></script>
-<script src="/suite/chat/assistant-parity/11_send_guard.js?v=2"></script>
-<script src="/suite/chat/assistant-parity/12_author_heading.js?v=2"></script>
-<script src="/suite/chat/assistant-parity/13_usage.js?v=1"></script>
-<script src="/suite/chat/assistant-parity/99_init.js?v=2"></script>
+<script defer src="/suite/chat/assistant-parity/10_status.js?v=2"></script>
+<script defer src="/suite/chat/assistant-parity/11_send_guard.js?v=2"></script>
+<script defer src="/suite/chat/assistant-parity/12_author_heading.js?v=2"></script>
+<script defer src="/suite/chat/assistant-parity/99_init.js?v=3"></script>
 <script src="/suite/chat/tour.js?v=1"></script>
 <!-- Optional surfaces are registered in boot-budget.js and injected after first
      paint on desktop only; compact mode skips them and gates their buttons. -->

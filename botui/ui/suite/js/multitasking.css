@@ -88,52 +88,12 @@
 }
 .gb-desktop-chip-x:hover { color: var(--id-danger-text); }
 
-/* --- Snap assist --- */
-.snap-assist-zone {
-  position: fixed;
-  z-index: var(--z-overlay, 1600);
-  background: rgba(80, 140, 255, 0.18);
-  border: 2px dashed rgba(80, 140, 255, 0.7);
-  border-radius: 8px;
-  pointer-events: none;
-  display: none;
-}
-.snap-assist-zone.visible { display: block; }
-
-/* --- Virtual desktops --- */
-.virtual-desktop-switcher {
-  position: fixed;
-  bottom: 48px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(20, 20, 28, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 12px;
-  padding: 8px 10px;
-  display: none;
-  z-index: var(--z-sticky, 100);
-  gap: 6px;
-}
-.virtual-desktop-switcher.visible { display: flex; }
-.vd-item {
-  background: transparent;
-  color: var(--id-muted);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
-  padding: 6px 12px;
-  cursor: pointer;
-  font-size: var(--text-2xs);
-}
-.vd-item.active { background: rgba(80, 140, 255, 0.25); color: #fff; }
-.vd-item:hover { background: rgba(255, 255, 255, 0.1); }
-.vd-add {
-  background: transparent;
-  border: none;
-  color: var(--id-accent-text);
-  font-size: var(--text-md);
-  cursor: pointer;
-  padding: 0 8px;
-}
+/* --- Snap assist / virtual desktops ---
+   #3296 — the `.snap-assist-zone`, `.virtual-desktop-switcher` and `.vd-*`
+   rules styled an earlier implementation: snap-assist.js builds `snap-picker` /
+   `snap-ghost`, and virtual-desktops.js builds the tray strip
+   (`gb-desktops-strip`, `gb-desktop-chip`). Nothing creates these classes, so
+   they were dropped from the desktop boot graph. */
 
 /* --- Mission Control --- */
 .mission-control-overlay {
