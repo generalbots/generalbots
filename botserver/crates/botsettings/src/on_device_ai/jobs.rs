@@ -76,6 +76,11 @@ fn fail(job: &Job, message: String) {
 }
 
 /// Start (or join) a download for `spec`. Returns the job id.
+///
+/// #3165 — the registry above is per process, so on a cluster every replica
+/// would open the same `{file}.part`. The claim file in the models directory
+/// makes exactly one replica the writer; the others are told who owns it and
+/// can poll the shared artifact instead of racing it.
 pub(crate) fn start(spec: &'static ModelSpec, dir: &Path) -> Result<String, String> {
     let mut jobs = JOBS
         .lock()
@@ -86,6 +91,26 @@ pub(crate) fn start(spec: &'static ModelSpec, dir: &Path) -> Result<String, Stri
     {
         return Ok(existing.id.clone());
     }
+    let lease = match super::download_lease::acquire(
+        dir,
+        spec.file,
+        &super::download_lease::owner_id(),
+        super::download_lease::STALE_AFTER,
+    )? {
+        super::download_lease::Acquired::Owned(lease) => lease,
+        super::download_lease::Acquired::Busy { owner, age_secs } => {
+            log::info!(
+                "[on_device_ai] download of {} is owned by {owner} (claimed {age}s ago); this \
+                 replica waits for the shared file",
+                spec.id,
+                age = age_secs.unwrap_or(0)
+            );
+            return Err(format!(
+                "download_owned_elsewhere:{{\"owner\":\"{owner}\",\"age_secs\":{}}}",
+                age_secs.unwrap_or(0)
+            ));
+        }
+    };
     let id = Uuid::new_v4().to_string();
     let job = Arc::new(Job {
         id: id.clone(),
@@ -102,7 +127,7 @@ pub(crate) fn start(spec: &'static ModelSpec, dir: &Path) -> Result<String, Stri
     drop(jobs);
     let dir = dir.to_path_buf();
     tokio::spawn(async move {
-        run(job, spec, dir).await;
+        run(job, spec, dir, lease).await;
     });
     Ok(id)
 }
@@ -167,7 +192,12 @@ pub(crate) fn progress(model_id: &str) -> Option<u8> {
     Some(((done as f64 / total as f64) * 100.0).round().clamp(0.0, 100.0) as u8)
 }
 
-async fn run(job: Arc<Job>, spec: &'static ModelSpec, dir: PathBuf) {
+async fn run(
+    job: Arc<Job>,
+    spec: &'static ModelSpec,
+    dir: PathBuf,
+    lease: super::download_lease::Lease,
+) {
     if let Err(error) = std::fs::create_dir_all(&dir) {
         fail(&job, format!("models_dir_unavailable: {error}"));
         return;
@@ -186,7 +216,7 @@ async fn run(job: Arc<Job>, spec: &'static ModelSpec, dir: PathBuf) {
     job.bytes_done.store(resume_from, Ordering::SeqCst);
 
     if !spec.repo.is_empty() {
-        match fetch_into(&job, spec, &part, resume_from).await {
+        match fetch_into(&job, spec, &part, resume_from, &lease).await {
             Ok(()) => {}
             Err(DownloadError::Cancelled) => {
                 set_state(&job, STATE_CANCELLED);
@@ -248,6 +278,7 @@ async fn fetch_into(
     spec: &'static ModelSpec,
     part: &Path,
     resume_from: u64,
+    lease: &super::download_lease::Lease,
 ) -> Result<(), DownloadError> {
     // No total timeout: a large GGUF takes far longer than any request budget.
     // Only the connection is bounded, so a dead endpoint fails fast.
@@ -325,6 +356,9 @@ async fn fetch_into(
             .map_err(|error| DownloadError::Failed(format!("write_failed: {error}")))?;
         job.bytes_done
             .fetch_add(chunk.len() as u64, Ordering::SeqCst);
+        // #3165 — keep the claim alive while bytes arrive, so another replica
+        // never takes over a download that is making progress.
+        lease.refresh();
     }
     tokio::io::AsyncWriteExt::flush(&mut file)
         .await

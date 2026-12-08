@@ -121,6 +121,7 @@ error-llm-context-length = 输入太长。请缩短您的消息。
 error-llm-invalid-response = 收到来自 AI 服务的无效响应。
 error-llm-empty-response = 抱歉，我现在无法处理您的消息。请几秒钟后重试。
 error-model-busy = 本地模型正忙于其他请求。请稍候再试。
+error-model-not-ready = 本地模型尚未就绪。请稍候再试。
 
 # =============================================================================
 # Email Errors

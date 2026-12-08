@@ -346,6 +346,7 @@ error-memory-not-updated = 저장된 메모리를 업데이트하지 못했습�
 error-model-auth = 언어 모델이 인증 정보를 거부했습니다. 설정에서 키를 확인하세요.
 error-model-context = 대화가 모델이 한 번에 읽을 수 있는 길이를 넘었습니다. 새 대화를 시작하거나 메시지를 줄여 주세요.
 error-model-busy = 로컬 모델이 다른 요청으로 바쁩니다. 잠시 후 다시 시도하세요.
+error-model-not-ready = 로컬 모델이 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.
 error-model-error = 언어 모델이 오류를 반환했습니다. 다시 시도하세요.
 error-model-rate-limited = 언어 모델이 현재 요청을 제한하고 있습니다. 잠시 후 다시 시도하세요.
 error-model-timeout = 언어 모델의 응답이 너무 오래 걸렸습니다. 다시 시도하세요.

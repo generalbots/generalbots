@@ -147,6 +147,23 @@ impl LLMProvider for OpenAIClient {
             }
         }
 
+        // #3165 — a `llama-server` that is still mapping its weights answers
+        // `/health` with 503 and then *queues* the completion instead of
+        // refusing it, so the turn would hang behind a model that cannot answer
+        // yet. Ask the engine for its contract first and refuse with a typed
+        // error the person can read.
+        if OpenAIClient::is_loopback_endpoint(&self.base_url) {
+            let expectation = crate::local::readiness::Expectation::for_request(
+                model,
+                Some(crate::admission::local_gate().policy().slots()),
+            );
+            crate::local::readiness::ensure_ready(&self.base_url, &expectation)
+                .await
+                .map_err(|refusal| {
+                    Box::new(refusal) as Box<dyn std::error::Error + Send + Sync>
+                })?;
+        }
+
         // #3279 — the engine on this machine has its own bounded, class-aware
         // admission. Its refusal is typed (`local_llm_busy`) so the turn can
         // tell the person it is waiting instead of retrying into a longer

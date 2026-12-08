@@ -358,6 +358,7 @@ error-model-error = Языковая модель вернула ошибку. �
 error-model-timeout = Языковая модель слишком долго отвечала. Попробуй еще раз.
 error-model-context = Разговор длиннее, чем модель может прочитать сразу.
 error-model-busy = Локальная модель занята другими запросами. Подождите немного и попробуйте снова.
+error-model-not-ready = Локальная модель ещё не готова. Подождите немного и попробуйте снова.
 
 # Agent workspace start before a subscription turn
 workspace-step-starting-vm = Запуск виртуальной машины

@@ -121,6 +121,7 @@ error-llm-context-length = La saisie est trop longue. Veuillez raccourcir votre 
 error-llm-invalid-response = Réponse non valide reçue du service AI.
 error-llm-empty-response = Désolé, je n'ai pas pu traiter votre message pour le moment. Veuillez réessayer dans quelques secondes.
 error-model-busy = Le modèle local est occupé par d'autres requêtes. Patientez un instant et réessayez.
+error-model-not-ready = Le modèle local n'est pas encore prêt. Patientez un instant et réessayez.
 
 # =============================================================================
 # Email Errors

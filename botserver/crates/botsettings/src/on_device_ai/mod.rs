@@ -28,6 +28,7 @@ pub(crate) mod engine_guard_startup;
 pub mod engine_integrity;
 pub(crate) mod hardware;
 mod jobs;
+pub mod download_lease;
 pub mod launch_plan;
 pub(crate) mod model_metadata;
 mod start_failure;
@@ -206,6 +207,13 @@ async fn start_download(
         Ok(job_id) => {
             crate::model_config::prepare_engine();
             Ok(Json(json!({ "job_id": job_id })))
+        }
+        // #3165 — another replica owns this download (the claim file in the
+        // models directory names it). Not an error the person caused, and not
+        // a 500: the same artifact will appear when the owner finishes.
+        Err(reason) if reason.starts_with("download_owned_elsewhere:") => {
+            log::info!("[on_device_ai] download for {id} is owned by another replica: {reason}");
+            Err(error(StatusCode::CONFLICT, "download_owned_elsewhere"))
         }
         Err(reason) => {
             log::error!("[on_device_ai] cannot start download for {id}: {reason}");

@@ -73,6 +73,49 @@ fn describe_metric(name: &str) -> (&'static str, &'static str) {
         ),
         "users.total" => ("gauge", "Total registered users."),
         "users.active" => ("gauge", "Users active in the last seven days."),
+        "gb_replica_info" => (
+            "gauge",
+            "Always 1; the replica label identifies this process (host-pid).",
+        ),
+        "gb_replica_uptime_seconds" => (
+            "gauge",
+            "Seconds since this replica started publishing its signals.",
+        ),
+        "gb_replica_http_requests_per_minute" => (
+            "gauge",
+            "Requests served by this replica in the last minute.",
+        ),
+        "gb_replica_http_error_ratio" => (
+            "gauge",
+            "Share of this replica's requests in the last minute that answered 5xx.",
+        ),
+        "gb_replica_http_errors_per_minute" => (
+            "gauge",
+            "5xx responses from this replica in the last minute.",
+        ),
+        "gb_llm_slots_total" => ("gauge", "Generations the local engine admits at once."),
+        "gb_llm_slots_active" => ("gauge", "Local engine slots in use, per work class."),
+        "gb_llm_queue_depth" => ("gauge", "Callers waiting for a local engine slot."),
+        "gb_llm_refused_queue_full" => ("gauge", "Requests refused because the queue was full."),
+        "gb_llm_refused_wait_timeout" => {
+            ("gauge", "Requests refused after their queue deadline.")
+        },
+        "gb_llm_engine_ready" => (
+            "gauge",
+            "1 when the local engine reports a loaded model, a usable window and enough slots.",
+        ),
+        "gb_llm_engine_state" => (
+            "gauge",
+            "The last local engine verdict, as a labelled series (state=ready|loading|...).",
+        ),
+        "gb_llm_engine_ctx_per_slot" => {
+            ("gauge", "Context tokens one local engine slot reports.")
+        },
+        "gb_llm_engine_slots" => ("gauge", "Slots the local engine reports as opened."),
+        "gb_job_lease" => (
+            "gauge",
+            "1 while this replica owns the named background job (e.g. a model download).",
+        ),
         "sessions.total" => ("gauge", "Total user sessions."),
         "storage.gb" => ("gauge", "Knowledge-base storage in gigabytes."),
         _ if name.ends_with("_count") => ("counter", "Accumulated event count."),

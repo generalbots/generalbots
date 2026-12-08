@@ -12,10 +12,11 @@ use std::time::{Duration, Instant};
 use botcore::shared::state::AppState;
 
 /// Every dependency probe is bounded so `/ready` can never hang its caller.
-/// Budget for one dependency probe. 500 ms was too tight for a cold TLS
-/// handshake to Vault: the probe timed out and /api/health answered
-/// "vault: unreachable" while the listener was healthy (seen in production on
-/// 2026-12-07). Three seconds still fails fast enough to be useful.
+/// Budget for one dependency probe. 500 ms reported a healthy Vault as
+/// `unreachable` in production (2026-12-07): the cause was not the budget but
+/// the probe sharing the process runtime, whose workers were seconds behind
+/// (#3297). The Vault probe now runs on its own thread, so three seconds are
+/// a real ceiling rather than a race against the scheduler.
 pub const DEPENDENCY_TIMEOUT: Duration = Duration::from_millis(3000);
 
 /// One dependency's readiness result. Errors are logged, never returned to
@@ -27,6 +28,11 @@ pub struct DependencyProbe {
     latency_ms: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<String>,
+    /// Component facts a dashboard needs and a client must not have to guess
+    /// (#3165): the local engine's state, model, window and slots. Never any
+    /// prompt, tenant or credential content.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<serde_json::Value>,
 }
 
 impl DependencyProbe {
@@ -35,6 +41,7 @@ impl DependencyProbe {
             status: "ok",
             latency_ms: elapsed_ms(started),
             reason: None,
+            detail: None,
         }
     }
 
@@ -43,6 +50,7 @@ impl DependencyProbe {
             status: "fail",
             latency_ms: elapsed_ms(started),
             reason: None,
+            detail: None,
         }
     }
 
@@ -51,6 +59,7 @@ impl DependencyProbe {
             status: "not_configured",
             latency_ms: 0,
             reason: None,
+            detail: None,
         }
     }
 
@@ -61,7 +70,14 @@ impl DependencyProbe {
             status: "fail",
             latency_ms: elapsed_ms(started),
             reason: Some(reason),
+            detail: None,
         }
+    }
+
+    /// Attach the component facts that explain this status.
+    pub fn with_detail(mut self, detail: serde_json::Value) -> Self {
+        self.detail = Some(detail);
+        self
     }
 
     pub fn is_failed(&self) -> bool {
@@ -180,76 +196,6 @@ async fn check_drive(
     from_outcome(ok, started)
 }
 
-/// Extracts host and port from an LLM endpoint URL without depending on the
-/// feature-gated `monitoring` module.
-#[cfg(feature = "llm")]
-fn llm_host_port(url: &str, default_port: u16) -> Option<(String, u16)> {
-    let rest = url
-        .strip_prefix("http://")
-        .or_else(|| url.strip_prefix("https://"))
-        .unwrap_or(url);
-    let authority = rest.split(['/', '?', '#']).next()?;
-    let authority = authority.rsplit('@').next()?;
-    let (host, port) = match authority.rsplit_once(':') {
-        Some((host, port)) => (host, port.parse::<u16>().ok()?),
-        None => (authority, default_port),
-    };
-    let host = host.trim_start_matches('[').trim_end_matches(']');
-    if host.is_empty() {
-        return None;
-    }
-    Some((host.to_string(), port))
-}
-
-#[cfg(feature = "llm")]
-async fn check_llm(state: &Arc<AppState>) -> DependencyProbe {
-    let started = Instant::now();
-    if state.llm_provider.is_none() {
-        return DependencyProbe::not_configured();
-    }
-    // #3243 — the endpoint comes from Settings → Model (`gbo/llm`), never from
-    // `LLM_URL`/`OLLAMA_HOST`. With no endpoint configured there is nothing to
-    // probe, so the dependency is reported as configured.
-    let url = botcore::config::llm_url();
-    if url.trim().is_empty() {
-        return DependencyProbe::ok(started);
-    }
-    let Some((host, port)) = llm_host_port(&url, 8081) else {
-        return DependencyProbe::ok(started);
-    };
-    let outcome = tokio::time::timeout(
-        DEPENDENCY_TIMEOUT,
-        tokio::task::spawn_blocking(move || {
-            use std::net::{TcpStream, ToSocketAddrs};
-            let Ok(addresses) = (host.as_str(), port).to_socket_addrs() else {
-                return false;
-            };
-            for address in addresses {
-                if TcpStream::connect_timeout(&address, DEPENDENCY_TIMEOUT).is_ok() {
-                    return true;
-                }
-            }
-            false
-        }),
-    )
-    .await;
-    let ok = match outcome {
-        Ok(Ok(value)) => value,
-        Ok(Err(e)) => {
-            log::error!("[ready] llm probe task failed: {e}");
-            false
-        }
-        Err(_) => {
-            log::error!(
-                "[ready] llm probe timed out after {}ms",
-                DEPENDENCY_TIMEOUT.as_millis()
-            );
-            false
-        }
-    };
-    from_outcome(ok, started)
-}
-
 /// Probes Vault through the unauthenticated health endpoint (#2385, #3162).
 /// The previous implementation reported a hardcoded `not_configured`, so a
 /// sealed Vault made the process answer `502` everywhere while `/ready` still
@@ -336,7 +282,7 @@ pub async fn readiness_response(state: &Arc<AppState>) -> (StatusCode, axum::Jso
     let llm_future = async {
         #[cfg(feature = "llm")]
         {
-            check_llm(state).await
+            super::readiness_llm::check_llm(state).await
         }
         #[cfg(not(feature = "llm"))]
         {

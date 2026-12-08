@@ -221,6 +221,9 @@ pub fn acquire(
     let token = new_token();
     let aside = models_dir.join(format!("{model_file}.lock.stale-{token}"));
     if let Err(error) = std::fs::rename(&lock, &aside) {
+        // Another contender renamed the stale claim first, or the directory is
+        // not writable: either way this process must not write the file.
+        log::debug!("[on_device_ai] stale claim takeover lost for {model_file}: {error}");
         let existing = read_existing(&lock);
         return Ok(Acquired::Busy {
             owner: existing

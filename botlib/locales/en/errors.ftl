@@ -358,6 +358,7 @@ error-model-error = The language model returned an error. Try again.
 error-model-timeout = The language model took too long to answer. Try again.
 error-model-context = The conversation is longer than the model can read at once. Start a new conversation or shorten the message.
 error-model-busy = The local model is busy with other requests. Wait a moment and try again.
+error-model-not-ready = The local model is not ready yet. Wait a moment and try again.
 
 # Agent workspace start before a subscription turn
 workspace-step-starting-vm = Starting the virtual machine

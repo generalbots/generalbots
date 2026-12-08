@@ -360,6 +360,7 @@ error-model-error = O modelo de linguagem retornou um erro. Tente novamente.
 error-model-timeout = O modelo de linguagem demorou demais para responder. Tente novamente.
 error-model-context = A conversa é maior do que o modelo consegue ler de uma vez. Comece uma nova conversa ou encurte a mensagem.
 error-model-busy = O modelo local está ocupado com outras solicitações. Aguarde um momento e tente novamente.
+error-model-not-ready = O modelo local ainda não está pronto. Aguarde um momento e tente novamente.
 
 # Início da máquina virtual antes de um turno de assinatura
 workspace-step-starting-vm = Iniciando a máquina virtual
