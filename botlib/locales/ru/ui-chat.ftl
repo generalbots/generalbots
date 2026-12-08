@@ -492,3 +492,28 @@ chat-engine-error-back-at = Он возвращается в %, когда.
 
 # #3007 — region name for the chat composer
 chat-message-composer = Поле сообщения
+
+# -----------------------------------------------------------------------------
+# Connect a provider from the conversation (#3289)
+# -----------------------------------------------------------------------------
+chat-connect-title = Подключить интеграцию
+chat-connect-title-name = Подключить { $name }
+chat-connect-loading = Загрузка полей провайдера…
+chat-connect-unsupported = Этого провайдера пока нельзя подключить из чата. Откройте приложение «Интеграции», чтобы настроить его.
+chat-connect-no-workspace = Рабочего пространства с активным ботом пока нет, поэтому учётные данные некуда сохранить.
+chat-connect-unavailable = Каталог интеграций не ответил. Откройте приложение «Интеграции», чтобы продолжить.
+chat-connect-invalid = Значения отклонены. Проверьте поля и повторите попытку.
+chat-connect-expired = Сеанс истёк. Войдите снова и повторите попытку.
+chat-connect-forbidden = Это рабочее пространство не разрешает подключать этого провайдера.
+chat-connect-exists = Этот провайдер уже подключён.
+chat-connect-vault = Хранилище учётных данных недоступно. Ничего не сохранено; повторите попытку чуть позже.
+chat-connect-missing = Заполните: { $list }
+chat-connect-storing = Сохранение учётных данных…
+chat-connect-display-name = Подключение { $name }
+chat-connect-failed = Не удалось создать подключение. Повторите попытку.
+chat-connect-submit = Подключить безопасно
+chat-connect-submit-done = Подключено
+chat-connect-done = Подключено. Подключение { $id } готово.
+chat-connect-done-plain = Подключено и готово.
+chat-connect-oauth = Этот провайдер подключается на собственном экране согласия; ключ здесь не вводится.
+chat-connect-authorize = Авторизовать { $name }

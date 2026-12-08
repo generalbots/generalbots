@@ -492,3 +492,28 @@ chat-conversation-untitled = 제목 없는 대화
 
 # #3007 — region name for the chat composer
 chat-message-composer = 메시지 작성 영역
+
+# -----------------------------------------------------------------------------
+# Connect a provider from the conversation (#3289)
+# -----------------------------------------------------------------------------
+chat-connect-title = 연동 연결
+chat-connect-title-name = { $name } 연결
+chat-connect-loading = 공급자 필드를 불러오는 중…
+chat-connect-unsupported = 이 공급자는 아직 채팅에서 연결할 수 없습니다. 설정하려면 연동 앱을 여세요.
+chat-connect-no-workspace = 활성 봇이 있는 작업 공간이 아직 없어서 자격 증명을 저장할 곳이 없습니다.
+chat-connect-unavailable = 연동 카탈로그가 응답하지 않았습니다. 계속하려면 연동 앱을 여세요.
+chat-connect-invalid = 값이 거부되었습니다. 필드를 확인하고 다시 시도하세요.
+chat-connect-expired = 세션이 만료되었습니다. 다시 로그인한 뒤 재시도하세요.
+chat-connect-forbidden = 이 작업 공간에서는 이 공급자를 연결할 수 없습니다.
+chat-connect-exists = 이 공급자는 이미 연결되어 있습니다.
+chat-connect-vault = 자격 증명 보관소를 사용할 수 없습니다. 아무것도 저장되지 않았습니다. 잠시 후 다시 시도하세요.
+chat-connect-missing = 입력하세요: { $list }
+chat-connect-storing = 자격 증명을 저장하는 중…
+chat-connect-display-name = { $name } 연결
+chat-connect-failed = 연결을 만들 수 없습니다. 다시 시도하세요.
+chat-connect-submit = 안전하게 연결
+chat-connect-submit-done = 연결됨
+chat-connect-done = 연결되었습니다. 연결 { $id } 이(가) 준비되었습니다.
+chat-connect-done-plain = 연결되어 준비되었습니다.
+chat-connect-oauth = 이 공급자는 자체 동의 화면에서 연결합니다. 여기에는 키를 입력하지 않습니다.
+chat-connect-authorize = { $name } 승인

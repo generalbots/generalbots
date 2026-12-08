@@ -470,3 +470,28 @@ chat-engine-error-back-at = Kommt %when zurück.
 
 # #3007 — region name for the chat composer
 chat-message-composer = Nachrichtenfeld
+
+# -----------------------------------------------------------------------------
+# Connect a provider from the conversation (#3289)
+# -----------------------------------------------------------------------------
+chat-connect-title = Eine Integration verbinden
+chat-connect-title-name = { $name } verbinden
+chat-connect-loading = Felder des Anbieters werden geladen…
+chat-connect-unsupported = Dieser Anbieter kann noch nicht im Chat verbunden werden. Öffnen Sie die App Integrationen für die Einrichtung.
+chat-connect-no-workspace = Es gibt noch keinen Arbeitsbereich mit einem aktiven Bot, daher kann die Anmeldeinformation nirgendwo gespeichert werden.
+chat-connect-unavailable = Der Integrationskatalog hat nicht geantwortet. Öffnen Sie die App Integrationen, um fortzufahren.
+chat-connect-invalid = Die Werte wurden abgelehnt. Prüfen Sie die Felder und versuchen Sie es erneut.
+chat-connect-expired = Ihre Sitzung ist abgelaufen. Melden Sie sich erneut an und versuchen Sie es noch einmal.
+chat-connect-forbidden = Dieser Arbeitsbereich erlaubt es Ihnen nicht, diesen Anbieter zu verbinden.
+chat-connect-exists = Dieser Anbieter ist bereits verbunden.
+chat-connect-vault = Der Zugangsdaten-Tresor ist nicht verfügbar. Es wurde nichts gespeichert; versuchen Sie es gleich noch einmal.
+chat-connect-missing = Bitte ausfüllen: { $list }
+chat-connect-storing = Anmeldeinformation wird gespeichert…
+chat-connect-display-name = Verbindung { $name }
+chat-connect-failed = Die Verbindung konnte nicht hergestellt werden. Versuchen Sie es erneut.
+chat-connect-submit = Sicher verbinden
+chat-connect-submit-done = Verbunden
+chat-connect-done = Verbunden. Verbindung { $id } ist bereit.
+chat-connect-done-plain = Verbunden und bereit.
+chat-connect-oauth = Dieser Anbieter verbindet sich über seinen eigenen Zustimmungsbildschirm; hier wird kein Schlüssel eingegeben.
+chat-connect-authorize = { $name } autorisieren

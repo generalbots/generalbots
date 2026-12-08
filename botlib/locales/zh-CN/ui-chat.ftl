@@ -470,3 +470,28 @@ chat-engine-error-back-at = 将于 %when 恢复。
 
 # #3007 — region name for the chat composer
 chat-message-composer = 消息输入区
+
+# -----------------------------------------------------------------------------
+# Connect a provider from the conversation (#3289)
+# -----------------------------------------------------------------------------
+chat-connect-title = 连接一个集成
+chat-connect-title-name = 连接 { $name }
+chat-connect-loading = 正在加载该提供方的字段…
+chat-connect-unsupported = 该提供方暂时无法在聊天中连接。请打开“集成”应用进行设置。
+chat-connect-no-workspace = 尚无包含活动机器人的工作区，凭据无处保存。
+chat-connect-unavailable = 集成目录没有响应。请打开“集成”应用继续。
+chat-connect-invalid = 数值被拒绝。请检查各字段后重试。
+chat-connect-expired = 会话已过期。请重新登录后重试。
+chat-connect-forbidden = 此工作区不允许连接该提供方。
+chat-connect-exists = 该提供方已连接。
+chat-connect-vault = 凭据保管库不可用。未保存任何内容；请稍后重试。
+chat-connect-missing = 请填写：{ $list }
+chat-connect-storing = 正在保存凭据…
+chat-connect-display-name = { $name } 连接
+chat-connect-failed = 无法创建连接。请重试。
+chat-connect-submit = 安全连接
+chat-connect-submit-done = 已连接
+chat-connect-done = 已连接。连接 { $id } 已就绪。
+chat-connect-done-plain = 已连接并就绪。
+chat-connect-oauth = 该提供方通过其自己的授权页面连接；此处不输入密钥。
+chat-connect-authorize = 授权 { $name }

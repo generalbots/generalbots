@@ -492,3 +492,28 @@ chat-engine-error-back-at = Ritorna %quando.
 
 # #3007 — region name for the chat composer
 chat-message-composer = Composizione messaggio
+
+# -----------------------------------------------------------------------------
+# Connect a provider from the conversation (#3289)
+# -----------------------------------------------------------------------------
+chat-connect-title = Connetti un'integrazione
+chat-connect-title-name = Connetti { $name }
+chat-connect-loading = Caricamento dei campi del provider…
+chat-connect-unsupported = Questo provider non può ancora essere connesso dalla chat. Apri l'app Integrazioni per configurarlo.
+chat-connect-no-workspace = Non esiste ancora uno spazio di lavoro con un bot attivo, quindi la credenziale non ha dove andare.
+chat-connect-unavailable = Il catalogo delle integrazioni non ha risposto. Apri l'app Integrazioni per continuare.
+chat-connect-invalid = I valori sono stati rifiutati. Controlla i campi e riprova.
+chat-connect-expired = La tua sessione è scaduta. Accedi di nuovo e riprova.
+chat-connect-forbidden = Questo spazio di lavoro non ti consente di connettere questo provider.
+chat-connect-exists = Questo provider è già connesso.
+chat-connect-vault = L'archivio delle credenziali non è disponibile. Non è stato salvato nulla; riprova tra poco.
+chat-connect-missing = Compila: { $list }
+chat-connect-storing = Salvataggio della credenziale…
+chat-connect-display-name = Connessione { $name }
+chat-connect-failed = Non è stato possibile creare la connessione. Riprova.
+chat-connect-submit = Connetti in modo sicuro
+chat-connect-submit-done = Connesso
+chat-connect-done = Connesso. La connessione { $id } è pronta.
+chat-connect-done-plain = Connesso e pronto.
+chat-connect-oauth = Questo provider si connette tramite la propria schermata di consenso; qui non si digita alcuna chiave.
+chat-connect-authorize = Autorizza { $name }

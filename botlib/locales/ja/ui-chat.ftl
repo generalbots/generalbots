@@ -470,3 +470,28 @@ chat-engine-error-back-at = %when に戻ります。
 
 # #3007 — region name for the chat composer
 chat-message-composer = メッセージ入力欄
+
+# -----------------------------------------------------------------------------
+# Connect a provider from the conversation (#3289)
+# -----------------------------------------------------------------------------
+chat-connect-title = 連携を接続
+chat-connect-title-name = { $name } を接続
+chat-connect-loading = プロバイダーの項目を読み込んでいます…
+chat-connect-unsupported = このプロバイダーはまだチャットから接続できません。設定には「連携」アプリを開いてください。
+chat-connect-no-workspace = 有効なボットを持つワークスペースがまだないため、認証情報の保存先がありません。
+chat-connect-unavailable = 連携カタログが応答しませんでした。続けるには「連携」アプリを開いてください。
+chat-connect-invalid = 値が拒否されました。項目を確認して再試行してください。
+chat-connect-expired = セッションの有効期限が切れました。もう一度サインインして再試行してください。
+chat-connect-forbidden = このワークスペースではこのプロバイダーを接続できません。
+chat-connect-exists = このプロバイダーはすでに接続されています。
+chat-connect-vault = 認証情報の保管庫が利用できません。何も保存されていません。しばらくしてから再試行してください。
+chat-connect-missing = 入力してください: { $list }
+chat-connect-storing = 認証情報を保存しています…
+chat-connect-display-name = { $name } の接続
+chat-connect-failed = 接続を作成できませんでした。再試行してください。
+chat-connect-submit = 安全に接続
+chat-connect-submit-done = 接続済み
+chat-connect-done = 接続しました。接続 { $id } は準備完了です。
+chat-connect-done-plain = 接続して準備完了。
+chat-connect-oauth = このプロバイダーは独自の同意画面で接続します。ここにキーは入力しません。
+chat-connect-authorize = { $name } を認可

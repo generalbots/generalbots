@@ -44,6 +44,19 @@ button that opens the exact vendor screen where the token, key or OAuth app is
 created. The guide is read-only: secrets are submitted through the connect form
 and stored in the vault, never shown back in the detail panel.
 
+The same form is available without leaving the conversation. When the assistant
+explains how to connect a provider it offers an `app://integrations?provider=…`
+link, and the chat renders that provider's own fields as a card in the message,
+next to the *Open in app* button. The card reads the same catalog entry
+(`GET /api/apps/integrations/catalog/:provider`) and posts the same body to the
+same route the app uses (`POST /api/bots/{bot_id}/integration-connections`,
+resolved by `GET /api/apps/integrations/context`), so a provider with a
+credential completes there and a provider without one links to its consent
+screen. Secrets are typed into `type=password` inputs and go straight from the
+browser to the control plane: they never enter the WebSocket frame, the stored
+message, the prompt or a log, and the card reports the outcome in a live status
+region.
+
 ### Connect with OAuth
 
 A packaged desktop ships a **managed public client** for Google and Microsoft,
