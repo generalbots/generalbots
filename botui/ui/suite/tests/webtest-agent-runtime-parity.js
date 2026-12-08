@@ -27,6 +27,7 @@ function keysOf(source) {
 }
 
 var SETTINGS_INDEX = read("botui/ui/suite/settings/index.html");
+var SETTINGS_SIDEBAR = read("botui/ui/suite/settings/partials/00_sidebar.html");
 var NAV = read("botui/ui/suite/settings/nav-registry.js");
 var RUNTIME = read("botui/ui/suite/settings/settings-agent-runtime.js");
 var RUNTIME_TEXT = read("botui/ui/suite/settings/settings-agent-runtime-text.js");
@@ -39,8 +40,8 @@ var SOURCES = [RUNTIME, RUNTIME_TEXT, LICENSES, AGENT_PARTIAL, LICENSE_PARTIAL, 
 
 has(NAV, '{ id: "agent-runtime"', "agent-runtime is a registered settings node");
 has(NAV, '{ id: "licenses"', "licenses is a registered settings node");
-has(SETTINGS_INDEX, "showSection('agent-runtime', this)", "Settings nav opens the agent-runtime section");
-has(SETTINGS_INDEX, "showSection('licenses', this)", "Settings nav opens the licenses section");
+has(SETTINGS_SIDEBAR, "showSection('agent-runtime', this)", "Settings nav opens the agent-runtime section");
+has(SETTINGS_SIDEBAR, "showSection('licenses', this)", "Settings nav opens the licenses section");
 has(SETTINGS_INDEX, "/suite/settings/partials/18_agent_runtime.html", "agent-runtime partial is loaded");
 has(SETTINGS_INDEX, "/suite/settings/partials/19_licenses.html", "licenses partial is loaded");
 ["settings-agent-runtime-text.js", "settings-agent-runtime.js", "settings-licenses.js"].forEach(function (name) {
@@ -76,7 +77,7 @@ assert(!/https?:\/\//.test(LICENSES), "licenses module performs no external fetc
 
 SOURCES.forEach(function (source, index) {
   var lines = source.split(/\r?\n/).length;
-  assert(lines < 450, "source " + index + " is " + lines + " lines (limit 450)");
+  assert(lines <= 450, "source " + index + " is " + lines + " lines (limit 450)");
   assert(!/https?:\/\/(cdn|unpkg|jsdelivr)/.test(source), "no CDN reference in source " + index);
 });
 

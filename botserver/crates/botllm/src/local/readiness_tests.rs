@@ -187,6 +187,31 @@ fn props_report_the_loaded_model_window_and_slots() {
 }
 
 #[test]
+fn the_props_fixture_satisfies_the_readiness_contract() {
+    let (model, per_slot_ctx, slots) = props_facts(include_str!(
+        "fixtures/llama_props_qwen.json"
+    ))
+    .expect("the committed llama.cpp props fixture must parse");
+    let verdict = evaluate(
+        &EngineFacts {
+            health: HealthAnswer::Ready,
+            model,
+            per_slot_ctx,
+            slots,
+        },
+        &Expectation {
+            model: Some("qwen-local".to_string()),
+            min_per_slot_ctx: MIN_PER_SLOT_CTX,
+            slots: Some(2),
+        },
+    );
+    assert_eq!(verdict.state, EngineState::Ready);
+    assert_eq!(verdict.per_slot_ctx, Some(4096));
+    assert_eq!(verdict.slots, Some(2));
+    assert!(verdict.reason.is_none());
+}
+
+#[test]
 fn the_origin_drops_the_completion_path() {
     assert_eq!(
         origin("http://127.0.0.1:8081/v1/chat/completions"),

@@ -415,9 +415,21 @@
         var link = element("a", "surface-submit", connectText("chat-connect-authorize", "Authorize { $name }", { name: profile.name }));
         link.target = "_blank";
         link.rel = "noopener";
+        var resumeKey = "gb_oauth_resume";
+        var resumeState = {
+            provider_id: String(profile.id || ""),
+            bot_id: String(workspace.bot_id || ""),
+            started_at: Date.now()
+        };
+        try {
+            window.sessionStorage.setItem(resumeKey, JSON.stringify(resumeState));
+        } catch (error) {
+            /* Private browsing and restricted frames may deny session storage. */
+        }
+        var resumeTarget = "/chat?gb_oauth_resume=" + encodeURIComponent(String(profile.id || ""));
         link.href = "/api/bots/" + encodeURIComponent(String(workspace.bot_id || "")) +
             "/integrations/oauth/" + encodeURIComponent(profile.id) +
-            "/start?return_to=" + encodeURIComponent("/chat");
+            "/start?return_to=" + encodeURIComponent(resumeTarget);
         body.appendChild(link);
     };
 

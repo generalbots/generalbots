@@ -17,4 +17,7 @@ assert.strictEqual((source.match(/stateEl\.setAttribute\("role", "status"\)/g) |
 assert.strictEqual((source.match(/stateEl\.setAttribute\("aria-live", "polite"\)/g) || []).length, 1);
 assert.strictEqual((source.match(/stateEl\.setAttribute\("aria-atomic", "true"\)/g) || []).length, 1);
 assert(source.includes('setState(card, stateForResult(result))'), "live card state is updated on approval refusal");
+assert(source.includes('postJson("/api/goals/automation/approve", payload)'), "approval uses the existing automation endpoint");
+assert(source.includes('setState(card, draft.key_result_id ? "approved" : "saved")'), "successful approval enters a terminal consent state");
+assert(source.includes('result.body.run_id'), "approval response carries the bound run id into the card");
 console.log("#3228 approval/refusal live states passed");
