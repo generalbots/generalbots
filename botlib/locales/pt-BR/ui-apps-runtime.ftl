@@ -915,3 +915,11 @@ sheet-conflict-resolved = Resolvido — sua edição foi salva.
 sheet-conflict-unavailable = A célula mudou; recarregue antes de editá-la novamente.
 sheet-conflict-peer-updated = Outro autor salvou esta célula primeiro — mostrando o valor dele
 sheet-collab-reconciled = Sincronizadas { $count } alteração(ões) que você perdeu
+
+# Sheet recalculation report (#3309)
+sheet-recalc-warning-title = O recálculo parou antes do fim
+sheet-recalc-warning-body = Valor anterior mantido em { $count } célula(s): { $cells }.
+sheet-recalc-warning-more = e mais { $count }
+sheet-recalc-warning-cap = O limite de recálculo foi atingido; aumente BOTSHEET_MAX_RECALC_CELLS para recalculá-las.
+sheet-recalc-warning-cycle = { $count } delas estão em um ciclo de referência e não podem ser calculadas.
+sheet-recalc-warning-dismiss = Dispensar

@@ -59,6 +59,12 @@
           return out;
         }).catch(function () { return { ok: false }; });
       }).then(function (out) {
+        // #3309 — the cap does not refuse the edit: the cells it did not
+        // reach keep their previous value and the reply carries them in
+        // `recalc.skipped`. Surface that report instead of losing it.
+        if (window.SheetRecalcWarning && typeof window.SheetRecalcWarning.report === "function") {
+          window.SheetRecalcWarning.report(out);
+        }
         // The accepted write advanced the sheet version: move the cursor to it
         // and remember the cell's own version, so a late (older) peer frame
         // cannot overwrite this edit.

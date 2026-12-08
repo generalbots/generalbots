@@ -916,3 +916,11 @@ sheet-conflict-resolved = Решено — ваше изменение сохр�
 sheet-conflict-unavailable = Ячейка изменилась; перезагрузите перед повторным редактированием.
 sheet-conflict-peer-updated = Другой автор сохранил эту ячейку первым — показано его значение
 sheet-collab-reconciled = Синхронизировано пропущенных изменений: { $count }
+
+# Sheet recalculation report (#3309)
+sheet-recalc-warning-title = Пересчёт остановился раньше времени
+sheet-recalc-warning-body = { $count } ячеек сохранили прежнее значение: { $cells }.
+sheet-recalc-warning-more = и ещё { $count }
+sheet-recalc-warning-cap = Достигнут предел пересчёта; увеличьте BOTSHEET_MAX_RECALC_CELLS, чтобы пересчитать их.
+sheet-recalc-warning-cycle = { $count } из них входят в циклическую ссылку и не могут быть вычислены.
+sheet-recalc-warning-dismiss = Скрыть

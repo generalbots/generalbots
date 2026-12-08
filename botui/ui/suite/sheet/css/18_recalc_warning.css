@@ -1,0 +1,73 @@
+/* #3309 — the recalculation report: cells kept at their previous value.
+ *
+ * The per-edit cap does not refuse the edit. The server answers the write with
+ * `recalc.skipped` and the editor names those cells here, above the grid, so a
+ * lost recalculation is visible instead of silent. Tokens only (DESIGN-SYSTEM).
+ */
+.sheet-recalc-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--id-space-2);
+  margin: var(--id-space-2) var(--id-space-3) 0;
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 1px solid var(--id-warn);
+  border-left-width: 3px;
+  border-radius: var(--id-radius-sm);
+  background: var(--id-warn-soft);
+  color: var(--id-warn-text);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-sm);
+  line-height: 1.4;
+  flex-shrink: 0;
+}
+
+.sheet-recalc-warning.is-floating {
+  position: fixed;
+  top: var(--id-gutter);
+  left: var(--id-gutter);
+  right: var(--id-gutter);
+  z-index: 9000;
+  margin: 0;
+  box-shadow: var(--id-shadow-float);
+}
+
+.sheet-recalc-warning-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.sheet-recalc-warning-title {
+  font-weight: 600;
+}
+
+.sheet-recalc-warning-cells {
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+  overflow-wrap: anywhere;
+}
+
+.sheet-recalc-warning-hint {
+  margin-top: var(--id-space-1);
+  color: var(--id-muted);
+}
+
+.sheet-recalc-warning-dismiss {
+  flex-shrink: 0;
+  padding: 2px var(--id-space-2);
+  border: 1px solid var(--id-warn);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font: inherit;
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+
+.sheet-recalc-warning-dismiss:hover {
+  background: var(--id-fill);
+}
+
+.sheet-recalc-warning-dismiss:focus-visible {
+  box-shadow: var(--id-focus);
+  outline: none;
+}

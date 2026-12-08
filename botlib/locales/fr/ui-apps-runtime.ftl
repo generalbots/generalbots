@@ -696,3 +696,11 @@ sheet-conflict-resolved = Résolu — votre modification a été enregistrée.
 sheet-conflict-unavailable = La cellule a changé ; rechargez avant de la modifier à nouveau.
 sheet-conflict-peer-updated = Un autre auteur a enregistré cette cellule en premier — affichage de sa valeur
 sheet-collab-reconciled = { $count } modification(s) manquée(s) synchronisée(s)
+
+# Sheet recalculation report (#3309)
+sheet-recalc-warning-title = Le recalcul s’est arrêté avant la fin
+sheet-recalc-warning-body = Valeur précédente conservée dans { $count } cellule(s) : { $cells }.
+sheet-recalc-warning-more = et { $count } de plus
+sheet-recalc-warning-cap = Le plafond de recalcul a été atteint ; augmentez BOTSHEET_MAX_RECALC_CELLS pour les recalculer.
+sheet-recalc-warning-cycle = { $count } d’entre elles forment un cycle de références et ne peuvent pas être calculées.
+sheet-recalc-warning-dismiss = Ignorer

@@ -696,3 +696,11 @@ sheet-conflict-resolved = 解決しました — あなたの編集を保存し�
 sheet-conflict-unavailable = セルが変更されました。再度編集する前に再読み込みしてください。
 sheet-conflict-peer-updated = 別の作成者がこのセルを先に保存しました — 相手の値を表示しています
 sheet-collab-reconciled = 見逃した変更を { $count } 件同期しました
+
+# Sheet recalculation report (#3309)
+sheet-recalc-warning-title = 再計算は途中で停止しました
+sheet-recalc-warning-body = 以前の値を保持したセル: { $count } 個 — { $cells }。
+sheet-recalc-warning-more = ほか { $count } 件
+sheet-recalc-warning-cap = 再計算の上限に達しました。再計算するには BOTSHEET_MAX_RECALC_CELLS を増やしてください。
+sheet-recalc-warning-cycle = そのうち { $count } 個は循環参照のため計算できません。
+sheet-recalc-warning-dismiss = 閉じる

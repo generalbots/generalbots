@@ -81,7 +81,9 @@ The work to close the gap is tracked in [Sheet Parity Plan](./sheet-parity-plan.
 
 ### Guardrail refusals and viewport reads
 
-When the server refuses a cell edit (for example at the 1,000-cell recalculation cap), the previous value is restored in the grid and the formula bar, the server's message is shown as a toast and announced through a connected `role="status" aria-live="polite"` region, and the refused edit never becomes an undo step.
+A cell edit is refused — `400`, before anything is written — when the cascade's estimated memory exceeds the workbook tier's budget: the previous value is restored in the grid and the formula bar, the server's message is shown as a toast and announced through a connected `role="status" aria-live="polite"` region, and the refused edit never becomes an undo step (`botserver/crates/botsheet/src/handlers/cascade.rs`).
+
+The recalculation cap is a different condition and does not refuse the edit. A pass that reaches `BOTSHEET_MAX_RECALC_CELLS` (default 1,000, clamped to 100,000; `botserver/crates/botsheet-core/src/limits.rs`) leaves the cells it did not reach at their previous value and answers `success: true` with `recalc.skipped`, which names each of them with the reason `cap` or `cycle` (`botserver/crates/botsheet-core/src/types/requests/cells.rs`). The editor shows that list in a warning strip above the grid and announces it through a `role="status" aria-live="polite"` region.
 
 Viewport reads use `GET /api/sheet/:id/window?range=<A1:RANGE>&sheet=<index>` with `If-None-Match`/ETag caching: an unchanged window answers `304` and reuses the cached cells. The cache is bounded (40 ranges, at most 1,000 rows × 256 columns per request); any miss, error or over-sized range falls back to `POST /api/sheet/range`, so the grid keeps its previous behaviour.
 
@@ -357,13 +359,13 @@ The examples below show the intended conversational flow. Chat-driven sheet crea
 
 ## Configuration
 
-Current grid limits are compiled in, not configurable:
+Current grid size is compiled in; the per-edit recalculation cap is configurable without a rebuild:
 
 | Limit | Current value | Desktop spreadsheets |
 |-------|---------------|---------------------|
 | Column limit | 16,384 (`XFD`) — virtualised headers, cells and scroll; only the visible column window is rendered | 16,384 (`XFD`) |
 | Rows | 1,048,576 (aligned with the desktop standard) | 1,048,576 |
-| Recalculated cells per edit | 1,000 (logs and skips cycle members instead of silently truncating) | unlimited |
+| Recalculated cells per edit | 1,000 by default; `BOTSHEET_MAX_RECALC_CELLS` raises it up to 100,000. Cells past the cap keep their previous value and are listed in `recalc.skipped` | unlimited |
 
 Canvas rendering of the grid remains the open part of [Sheet Parity Plan](./sheet-parity-plan.md) issue 6.
 

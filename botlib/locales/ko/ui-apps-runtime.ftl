@@ -891,3 +891,11 @@ sheet-conflict-resolved = 해결됨 — 편집이 저장되었습니다.
 sheet-conflict-unavailable = 셀이 변경되었습니다. 다시 편집하기 전에 새로 고치세요.
 sheet-conflict-peer-updated = 다른 작성자가 이 셀을 먼저 저장했습니다 — 상대 값을 표시합니다
 sheet-collab-reconciled = 놓친 변경 { $count }개를 동기화했습니다
+
+# Sheet recalculation report (#3309)
+sheet-recalc-warning-title = 재계산이 중간에 중단되었습니다
+sheet-recalc-warning-body = 이전 값을 유지한 셀 { $count }개: { $cells }.
+sheet-recalc-warning-more = 외 { $count }개
+sheet-recalc-warning-cap = 재계산 한도에 도달했습니다. 다시 계산하려면 BOTSHEET_MAX_RECALC_CELLS 값을 높이세요.
+sheet-recalc-warning-cycle = 그중 { $count }개는 순환 참조라 계산할 수 없습니다.
+sheet-recalc-warning-dismiss = 닫기

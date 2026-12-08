@@ -916,3 +916,11 @@ sheet-conflict-resolved = Resolved — your edit was saved.
 sheet-conflict-unavailable = The cell changed; reload before editing it again.
 sheet-conflict-peer-updated = Another author saved this cell first — showing their value
 sheet-collab-reconciled = Synced { $count } change(s) you missed
+
+# Sheet recalculation report (#3309)
+sheet-recalc-warning-title = Recalculation stopped early
+sheet-recalc-warning-body = { $count } cell(s) kept their previous value: { $cells }.
+sheet-recalc-warning-more = and { $count } more
+sheet-recalc-warning-cap = The recalculation cap was reached; raise BOTSHEET_MAX_RECALC_CELLS to recalculate them.
+sheet-recalc-warning-cycle = { $count } of them sit in a reference cycle and cannot be calculated.
+sheet-recalc-warning-dismiss = Dismiss

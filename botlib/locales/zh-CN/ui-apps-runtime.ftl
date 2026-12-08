@@ -696,3 +696,11 @@ sheet-conflict-resolved = 已解决 — 你的编辑已保存。
 sheet-conflict-unavailable = 单元格已更改；请重新加载后再编辑。
 sheet-conflict-peer-updated = 另一位作者先保存了此单元格 — 正在显示其值
 sheet-collab-reconciled = 已同步你错过的 { $count } 处更改
+
+# Sheet recalculation report (#3309)
+sheet-recalc-warning-title = 重新计算提前停止
+sheet-recalc-warning-body = 保留原值的单元格 { $count } 个：{ $cells }。
+sheet-recalc-warning-more = 另有 { $count } 个
+sheet-recalc-warning-cap = 已达到重新计算上限；请提高 BOTSHEET_MAX_RECALC_CELLS 后重新计算。
+sheet-recalc-warning-cycle = 其中 { $count } 个处于循环引用中，无法计算。
+sheet-recalc-warning-dismiss = 关闭

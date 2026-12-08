@@ -916,3 +916,11 @@ sheet-conflict-resolved = Risolto — la tua modifica è stata salvata.
 sheet-conflict-unavailable = La cella è cambiata; ricarica prima di modificarla di nuovo.
 sheet-conflict-peer-updated = Un altro autore ha salvato questa cella prima — mostro il suo valore
 sheet-collab-reconciled = Sincronizzate { $count } modifica/che persa/e
+
+# Sheet recalculation report (#3309)
+sheet-recalc-warning-title = Ricalcolo interrotto prima della fine
+sheet-recalc-warning-body = Valore precedente mantenuto in { $count } cella/e: { $cells }.
+sheet-recalc-warning-more = e altre { $count }
+sheet-recalc-warning-cap = Il limite di ricalcolo è stato raggiunto; aumenta BOTSHEET_MAX_RECALC_CELLS per ricalcolarle.
+sheet-recalc-warning-cycle = { $count } di queste sono in un ciclo di riferimenti e non possono essere calcolate.
+sheet-recalc-warning-dismiss = Chiudi
