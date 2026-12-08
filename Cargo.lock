@@ -1113,7 +1113,7 @@ name = "botagent"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botlib",
  "botschema",
@@ -1140,7 +1140,7 @@ version = "7.1.2"
 dependencies = [
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bigdecimal",
  "botcoresecrets",
  "botlib",
@@ -1169,7 +1169,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botlog",
  "botsecurity",
@@ -1338,7 +1338,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botbanking",
  "botbasic_core",
  "botbasic_types",
@@ -1379,7 +1379,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bigdecimal",
  "botbasic_core",
  "botbasic_data",
@@ -1460,7 +1460,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botbasic_core",
  "botbasic_types",
  "botcore",
@@ -1497,7 +1497,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botbasic_core",
  "botbasic_data",
  "botbasic_types",
@@ -1597,7 +1597,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botsecurity-core",
  "chromiumoxide",
@@ -1618,7 +1618,7 @@ version = "7.1.2"
 dependencies = [
  "async-stream",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botlib",
  "botschema",
  "botsecurity-auth",
@@ -1701,7 +1701,7 @@ version = "7.1.2"
 dependencies = [
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botchannels-core",
  "botsecurity-core",
  "chrono",
@@ -1726,7 +1726,7 @@ dependencies = [
 name = "botchannels-core"
 version = "7.1.2"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcoresecrets",
  "chrono",
  "reqwest 0.12.28",
@@ -1755,7 +1755,7 @@ version = "0.1.0"
 dependencies = [
  "argon2",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bigdecimal",
  "botbilling",
  "botcoredirectory",
@@ -1816,7 +1816,7 @@ name = "botconnectors"
 version = "0.1.0"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botcoresecrets",
  "botlib",
@@ -1887,7 +1887,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botbasic_types",
  "botcorepkg",
  "botcoresecrets",
@@ -1944,7 +1944,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botlib",
  "botschema",
  "chrono",
@@ -2001,7 +2001,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcoresecrets",
  "botlib",
  "botlog",
@@ -2027,7 +2027,7 @@ name = "botcorepkg"
 version = "7.1.2"
 dependencies = [
  "anyhow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcoresecrets",
  "botlib",
  "chrono",
@@ -2118,7 +2118,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botsecurity-auth",
  "botsecurity-core",
@@ -2137,7 +2137,7 @@ name = "botdeployment"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcorepkg",
  "botcoresecrets",
  "botlib",
@@ -2202,7 +2202,7 @@ name = "botdocs"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botdrive",
  "botlib",
@@ -2252,7 +2252,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botbasic_core",
  "botcore",
  "botcoresecrets",
@@ -2295,7 +2295,7 @@ name = "boteditor"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botsecurity-core",
  "diesel",
@@ -2313,7 +2313,7 @@ dependencies = [
  "anyhow",
  "axum 0.7.9",
  "axum-extra",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcalendar",
  "botcoresecrets",
  "botlib",
@@ -2500,7 +2500,7 @@ dependencies = [
  "aws-credential-types",
  "aws-sigv4",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botcoresecrets",
  "botdrive",
@@ -2738,7 +2738,7 @@ name = "botmarketplace"
 version = "0.1.0"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botlib",
  "botschema",
  "botsecurity",
@@ -2761,7 +2761,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botcoresecrets",
  "botlib",
@@ -2792,7 +2792,7 @@ name = "botmemory"
 version = "0.1.0"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botlib",
  "botschema",
  "botsecurity-core",
@@ -2827,7 +2827,7 @@ dependencies = [
 name = "botmodelsbridge"
 version = "7.1.2"
 dependencies = [
- "base64 0.22.1",
+ "base64 0.23.1",
  "botsecurity",
  "chrono",
  "log",
@@ -2864,7 +2864,7 @@ version = "7.1.2"
 dependencies = [
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botlib",
  "botschema",
  "botsecurity-core",
@@ -2948,7 +2948,7 @@ name = "botplan"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botlib",
  "botllm",
@@ -3005,7 +3005,7 @@ name = "botproducts"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bigdecimal",
  "botlib",
  "botschema",
@@ -3047,7 +3047,7 @@ name = "botproviders"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "chrono",
  "hex",
  "hmac 0.12.1",
@@ -3188,7 +3188,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botschema",
  "botsecurity-auth",
  "botsecurity-core",
@@ -3216,7 +3216,7 @@ dependencies = [
  "argon2",
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcoresecrets",
  "botlib",
  "botsecurity-core",
@@ -3252,7 +3252,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botlib",
  "chrono",
  "diesel",
@@ -3287,7 +3287,7 @@ version = "7.1.2"
 dependencies = [
  "aes-gcm",
  "anyhow",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcoresecrets",
  "botlib",
  "botsecurity-core",
@@ -3341,7 +3341,7 @@ dependencies = [
  "async-trait",
  "axum 0.7.9",
  "axum-server",
- "base64 0.22.1",
+ "base64 0.23.1",
  "bigdecimal",
  "botagent",
  "botanalytics",
@@ -3574,7 +3574,7 @@ version = "7.1.2"
 dependencies = [
  "async-trait",
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botcoresecrets",
  "botdrive",
@@ -3609,7 +3609,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botlib",
  "chrono",
@@ -3631,7 +3631,7 @@ name = "botslides"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botbasic_core",
  "botcore",
  "botdrive",
@@ -3677,7 +3677,7 @@ name = "botsources"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcoresecrets",
  "botemail",
  "botintegrations",
@@ -3780,7 +3780,7 @@ version = "7.1.2"
 dependencies = [
  "anyhow",
  "async-trait",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botbasic_compiler",
  "botbasic_types",
  "botbilling",
@@ -3919,7 +3919,7 @@ name = "botvibe"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botautotask",
  "botcontacts",
  "botcore",
@@ -3978,7 +3978,7 @@ name = "botvision"
 version = "7.1.2"
 dependencies = [
  "axum 0.7.9",
- "base64 0.22.1",
+ "base64 0.23.1",
  "botcore",
  "botcoresecrets",
  "botsecurity-core",
