@@ -19,5 +19,10 @@ tokio = { workspace = true, features = ["full"] }
 uuid = { workspace = true, features = ["v4", "v5"] }
 vaultrs = { workspace = true }
 
+[dev-dependencies]
+rcgen = { workspace = true, features = ["crypto", "ring", "pem"] }
+rustls = { workspace = true, features = ["ring", "std"] }
+tokio-rustls = { workspace = true }
+
 [lints]
 workspace = true

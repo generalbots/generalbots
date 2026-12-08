@@ -9,7 +9,7 @@ it is, so the first command usually answers the question.
 
 | Route | Auth | Answers |
 |-------|------|---------|
-| `GET /ready` | session/bearer | dependency-aware readiness; `status`, `failing[]`, `reasons[]`, one entry per dependency with `status`, `latency_ms` and — when it is known — `reason` |
+| `GET /api/ready` (alias `GET /ready`) | session/bearer | dependency-aware readiness; `status`, `failing[]`, `reasons[]`, one entry per dependency with `status`, `latency_ms` and — when it is known — `reason` |
 | `GET /api/health` | none (public surface) | liveness plus the database probe and the same verdict |
 | `GET /health` | none | liveness; answers `503` with `reason: "vault: sealed"` when the secrets store cannot serve |
 | `GET /v1/sys/health` (Vault) | none | the source of the state: `initialized`, `sealed`, `standby`, `performance_standby` |
@@ -18,18 +18,32 @@ The verdict is computed by `verdict()` in
 `botserver/src/main_module/readiness.rs`; the Vault state vocabulary is produced
 by `botserver/crates/botcoresecrets/src/vault_status.rs`.
 
+The deep route is served as `/api/ready` because a public host proxies only
+`/api/*` (and `/ws`) to botserver — an unprefixed `/ready` was answered by the
+static UI server with `404` while `/api/health` worked. The unprefixed `/ready`
+stays mounted for loopback callers (the desktop sidecar probe and the commands
+below). Neither readiness path is anonymous: the payload carries build metadata
+and admission telemetry, so a monitoring probe without a token uses
+`/api/health`.
+
 | `vault` state | Meaning | Readiness |
 |---------------|---------|-----------|
 | `ok` | reachable, unsealed, initialized | `ok` |
 | `standby` / `performance_standby` | unsealed, serving through a standby | `ok` |
 | `sealed` | reachable, no key applied since the last start | `unavailable` (503) |
 | `not_initialized` | empty store; nothing to unseal | `unavailable` (503) |
-| `unreachable` | no answer (process down, wrong address, TLS refusal) | `degraded` (200) |
+| `unreachable` | the probe ran and got no answer (process down, wrong address, connection refused, TLS refusal) | `degraded` (200) |
+| `probe_unavailable` | the probe could not run: the client could not be built (missing `VAULT_CACERT`), or its budget expired before an answer arrived | `degraded` (200) |
 | `not_configured` | `VAULT_ADDR` is not set for this build | not a finding |
 
-`unreachable` degrades rather than refusing traffic on purpose: a process that
-already holds a cached credential can still answer for a while. Sealed and
-uninitialized cannot serve anything, so they fail readiness.
+`probe_unavailable` exists because "we could not ask" is not "the store is
+down" (#3297). The probe runs the HTTP call on its own thread with its own
+runtime and reports `probe_unavailable` when its budget expires, so a busy
+process can no longer report a Vault that answers `curl` in tens of
+milliseconds as `unreachable`. Both non-answer states degrade rather than
+refuse traffic on purpose: a process that already holds a cached credential can
+still answer for a while. Sealed and uninitialized cannot serve anything, so
+they fail readiness.
 
 ## Trigger
 
@@ -223,9 +237,19 @@ operator actions are the exception, and both are recoverable:
   logs `vault: sealed` in the same event — the loop is visible, not silent.
 - Drill: restart the Vault container on a test host and confirm that
   `/health` answers `503` with `vault: sealed`, `scripts/vault-unseal.sh`
-  recovers it with three keys, and `/ready` returns to `ok` after restarting
-  botserver. Record the elapsed time in the game-day table on
+  recovers it with three keys, and `/api/ready` returns to `ok` after
+  restarting botserver. Record the elapsed time in the game-day table on
   [Operations](./README.md).
+- Drill that needs no host and no store (runs on every push):
+  - `python3 scripts/readiness_route_drill.py` proves the readiness paths the
+    edge serves (`/api/ready` mounted, `/ready` alias kept, neither anonymous,
+    `/api/ready` in the endpoint inventory so the route contract bites).
+  - `cargo test -p botserver --bin botserver readiness` runs
+    `the_drill_maps_every_vault_answer_to_a_status_and_reason`: one canned
+    `/v1/sys/health` answer per row (`initialized:false`, `sealed:true`,
+    `standby:true`, a healthy `200`, and a `503` whose body was lost) through
+    the same `classify` + `verdict` functions the process uses, asserting the
+    HTTP status and `reason` the edge would see.
 
 | Scenario | Expected | Observed | Gap found | Issue |
 |----------|----------|----------|-----------|-------|

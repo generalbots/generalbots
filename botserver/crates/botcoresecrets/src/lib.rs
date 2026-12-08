@@ -11,6 +11,8 @@ pub mod sync;
 pub mod tenant;
 pub mod token_source;
 pub mod vault_addr;
+/// The Vault health probe: transport, client and its own thread (#3297).
+mod vault_probe;
 pub mod vault_status;
 
 pub use env_defaults::init_secrets_manager;

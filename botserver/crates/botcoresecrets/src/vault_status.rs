@@ -12,9 +12,11 @@
 //! No token is sent and no secret value is read: the health endpoint is
 //! unauthenticated by design, which is what makes it usable while Vault is
 //! sealed and cannot serve a token-scoped read.
-
-use std::path::Path;
-use std::time::Duration;
+//!
+//! Two things are kept apart on purpose (#3297): a store that answered badly,
+//! and a probe that never got to ask. A probe is a measurement of the
+//! *dependency*, so it runs on its own thread and its own runtime — a busy
+//! process must not turn its own missed deadline into "the store is down".
 
 /// Health endpoint, relative to the Vault address.
 pub const HEALTH_PATH: &str = "/v1/sys/health";
@@ -34,8 +36,14 @@ pub enum VaultState {
     Sealed,
     /// Reachable but never initialized: there is no store to unseal.
     NotInitialized,
-    /// No answer at all (process down, wrong address, TLS refusal, timeout).
+    /// No answer at all: the probe ran, and the connection was refused, reset
+    /// or could not complete the TLS handshake.
     Unreachable,
+    /// The probe could not be built or could not finish: no usable client
+    /// (missing/unreadable CA, no TLS backend) or its budget expired before an
+    /// answer arrived (#3297). Distinct from `Unreachable` on purpose: nothing
+    /// was observed, so the store must not be reported as broken.
+    ProbeUnavailable,
 }
 
 impl VaultState {
@@ -50,6 +58,7 @@ impl VaultState {
             Self::Sealed => "sealed",
             Self::NotInitialized => "not_initialized",
             Self::Unreachable => "unreachable",
+            Self::ProbeUnavailable => "probe_unavailable",
         }
     }
 
@@ -79,7 +88,7 @@ pub struct VaultHealth {
 }
 
 impl VaultHealth {
-    fn without_answer(state: VaultState) -> Self {
+    pub(crate) fn without_answer(state: VaultState) -> Self {
         Self {
             state,
             status_code: None,
@@ -141,7 +150,11 @@ pub fn addr_configured() -> bool {
     std::env::var("VAULT_ADDR").is_ok_and(|value| !value.trim().is_empty())
 }
 
-fn skip_verify() -> bool {
+/// The probe itself lives in [`crate::vault_probe`] (transport and threading);
+/// this module owns the vocabulary an operator acts on.
+pub use crate::vault_probe::probe;
+
+pub(crate) fn skip_verify() -> bool {
     std::env::var("VAULT_SKIP_VERIFY").is_ok_and(|value| value == "true" || value == "1")
 }
 
@@ -149,10 +162,15 @@ fn skip_verify() -> bool {
 /// installer writes into the stack. Both names are on the environment
 /// allowlist because they configure the connection *to* the secret store
 /// (#3241) — nothing else here is read from the environment.
-fn ca_cert_path() -> String {
+///
+/// The flag says whether the path was configured explicitly: an explicitly
+/// configured CA that is missing is a configuration error the probe must
+/// report, while a stack default that has not been installed yet may fall back
+/// to the system roots.
+pub(crate) fn ca_cert_path() -> (String, bool) {
     if let Ok(value) = std::env::var("VAULT_CACERT") {
         if !value.trim().is_empty() {
-            return value;
+            return (value, true);
         }
     }
     let stack = std::env::var("BOTSERVER_STACK_PATH")
@@ -164,90 +182,12 @@ fn ca_cert_path() -> String {
                 .filter(|value| !value.trim().is_empty())
         })
         .unwrap_or_else(|| "/opt/gbo".to_string());
-    format!("{stack}/conf/system/certificates/ca/ca.crt")
+    (format!("{stack}/conf/system/certificates/ca/ca.crt"), false)
 }
 
-/// Builds the HTTP client for the probe. Certificate failures are reported as
-/// a client-build error so the caller can classify the probe as unreachable
-/// instead of claiming a state it never observed.
-///
-/// The probe presents no client certificate: `SecretsManager` does not install
-/// one on its Vault client either (`manager.rs` only logs that the files
-/// exist), so a probe that required mTLS would disagree with the client whose
-/// health it reports.
-fn probe_client(timeout: Duration) -> Result<reqwest::Client, String> {
-    let mut builder = reqwest::Client::builder()
-        .timeout(timeout)
-        .connect_timeout(timeout.min(Duration::from_secs(2)));
-
-    if skip_verify() {
-        log::warn!("Vault health probe runs with TLS verification disabled (VAULT_SKIP_VERIFY)");
-        return builder
-            .danger_accept_invalid_certs(true)
-            .build()
-            .map_err(|e| format!("could not build Vault probe client: {e}"));
-    }
-
-    let ca = ca_cert_path();
-    if Path::new(&ca).is_file() {
-        let pem = std::fs::read(&ca).map_err(|e| format!("could not read Vault CA: {e}"))?;
-        let certificate = reqwest::Certificate::from_pem(&pem)
-            .map_err(|e| format!("could not parse Vault CA: {e}"))?;
-        builder = builder.add_root_certificate(certificate);
-    }
-
-    builder
-        .build()
-        .map_err(|e| format!("could not build Vault probe client: {e}"))
-}
-
-/// Probes `/v1/sys/health` with a bounded timeout. Never fails: an error is
-/// classified as `Unreachable`, because a probe must not become an outage of
-/// its own.
-pub async fn probe(timeout: Duration) -> VaultHealth {
-    if !addr_configured() {
-        return VaultHealth::without_answer(VaultState::NotConfigured);
-    }
-    let addr = crate::vault_addr::pick_vault_addr(std::env::var("VAULT_ADDR").ok().as_deref());
-    let url = format!("{}{HEALTH_PATH}", addr.trim_end_matches('/'));
-
-    let client = match probe_client(timeout) {
-        Ok(client) => client,
-        Err(e) => {
-            log::warn!("Vault health probe unavailable: {e}");
-            return VaultHealth::without_answer(VaultState::Unreachable);
-        }
-    };
-
-    let response = match client.get(&url).send().await {
-        Ok(response) => response,
-        Err(e) => {
-            // warn, not debug: a probe that cannot reach the store is the one
-            // signal an operator needs, and INFO-level production logs hid it.
-            log::warn!("Vault health probe did not answer: {e}");
-            return VaultHealth::without_answer(VaultState::Unreachable);
-        }
-    };
-
-    let status_code = response.status().as_u16();
-    let body_text = response.text().await.unwrap_or_default();
-    let body: Option<serde_json::Value> = serde_json::from_str(&body_text).ok();
-    let state = classify(status_code, body.as_ref());
-    VaultHealth {
-        state,
-        status_code: Some(status_code),
-        initialized: body
-            .as_ref()
-            .and_then(|value| value.get("initialized"))
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(false),
-        sealed: body
-            .as_ref()
-            .and_then(|value| value.get("sealed"))
-            .and_then(serde_json::Value::as_bool)
-            .unwrap_or(state == VaultState::Sealed),
-    }
-}
+#[cfg(test)]
+#[path = "vault_status_https_tests.rs"]
+mod https_tests;
 
 #[cfg(test)]
 mod tests {
