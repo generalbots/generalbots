@@ -1,5 +1,11 @@
 use super::*;
 
+const DEFAULT_VIBE_VM_IDLE_SECS: i64 = 5 * 60;
+
+fn vibe_vm_idle_secs() -> i64 {
+    DEFAULT_VIBE_VM_IDLE_SECS
+}
+
 pub async fn configure_vibe_routes(app_state: &Arc<AppState>) -> axum::Router {
     let pool = app_state.conn.clone();
     // #1444 M2 — the skills store shares the pool (hydrate + write-through);
@@ -57,10 +63,7 @@ pub async fn configure_vibe_routes(app_state: &Arc<AppState>) -> axum::Router {
     {
         let lifecycle = vm_lifecycle.clone();
         tokio::spawn(async move {
-            let idle_secs: i64 = std::env::var("GB_VIBE_VM_IDLE_SECS")
-                .ok()
-                .and_then(|v| v.parse().ok())
-                .unwrap_or(5 * 60);
+            let idle_secs = vibe_vm_idle_secs();
             let run = |label: &str| match lifecycle.reap(idle_secs) {
                 Ok(reaped) if !reaped.is_empty() => {
                     info!("Vibe VM reaper ({label}): {}", reaped.join(", "));
@@ -304,4 +307,15 @@ pub async fn configure_vibe_routes(app_state: &Arc<AppState>) -> axum::Router {
         .merge(botvibe::browser_memory_api::browser_memory_router(browser_memory))
         .merge(botvibe::browser_driver_api::browser_driver_router(browser_driver))
         .merge(botvibe::proactivity_api::proactivity_router(proactivity))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{vibe_vm_idle_secs, DEFAULT_VIBE_VM_IDLE_SECS};
+
+    #[test]
+    fn vibe_vm_idle_policy_uses_code_default() {
+        assert_eq!(vibe_vm_idle_secs(), DEFAULT_VIBE_VM_IDLE_SECS);
+        assert_eq!(vibe_vm_idle_secs(), 300);
+    }
 }
