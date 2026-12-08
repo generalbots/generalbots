@@ -115,6 +115,21 @@
         return found;
     };
 
+    /** Reads a picked file as bare base64 (no data: prefix) for Drive writes. */
+    MM.readBase64 = function (file) {
+        return new Promise(function (resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function () {
+                var result = String(reader.result || "");
+                resolve(result.indexOf(",") >= 0 ? result.split(",")[1] : result);
+            };
+            reader.onerror = function () {
+                reject(new Error("read_failed"));
+            };
+            reader.readAsDataURL(file);
+        });
+    };
+
     MM.setStatus = function (text) {
         var status = document.getElementById("mm-status");
         if (status) status.textContent = text || "";

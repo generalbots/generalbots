@@ -12,11 +12,7 @@
             '<button type="button" class="mm-icon-btn" id="mm-new-room" ' +
             'data-i18n-title="meet-msg-new-room" data-i18n-aria-label="meet-msg-new-room">+</button>' +
             "</div>" +
-            '<form class="mm-new-room" id="mm-new-room-form" hidden>' +
-            '<input type="text" id="mm-room-name" maxlength="120" required ' +
-            'data-i18n-placeholder="meet-msg-room-name" />' +
-            '<button type="submit" class="mm-btn" data-i18n="meet-msg-create">Create</button>' +
-            "</form>" +
+            '<div class="mm-create-slot" id="mm-create-slot"></div>' +
             '<ul class="mm-room-list" id="mm-room-list"></ul>' +
             '<button type="button" class="mm-mentions" id="mm-mentions-btn">' +
             '<span aria-hidden="true">&#128276;</span> ' +
@@ -26,8 +22,15 @@
             "</aside>" +
             '<div class="mm-main">' +
             '<header class="mm-head">' +
+            '<div class="mm-head-titles">' +
             '<h3 id="mm-room-title"></h3>' +
+            '<p class="mm-room-topic" id="mm-room-topic" hidden></p>' +
+            "</div>" +
             '<span class="mm-room-meta" id="mm-room-meta"></span>' +
+            '<button type="button" class="mm-btn-link mm-pins-toggle" id="mm-pins-btn" hidden>' +
+            '<span data-i18n="meet-msg-pinned">Pinned</span> ' +
+            '<span class="mm-badge" id="mm-pins-count" hidden>0</span>' +
+            "</button>" +
             '<label class="mm-pref"><span data-i18n="meet-msg-notif-pref">Notify</span>' +
             '<select id="mm-notification-pref">' +
             '<option value="all" data-i18n="meet-msg-notif-all">All messages</option>' +
@@ -41,6 +44,7 @@
             '<span aria-hidden="true">&times;</span></button>' +
             "</header>" +
             '<div class="mm-search-results" id="mm-search-results" hidden></div>' +
+            '<div class="mm-pins-panel" id="mm-pins-panel" hidden></div>' +
             '<div class="mm-members" id="mm-members" role="list" ' +
             'data-i18n-aria-label="meet-msg-members"></div>' +
             '<ol class="mm-messages" id="mm-messages" aria-live="polite"></ol>' +
@@ -105,41 +109,18 @@
 
     function bindRoomEvents() {
         var newRoom = document.getElementById("mm-new-room");
-        var form = document.getElementById("mm-new-room-form");
-        if (newRoom && form) {
+        if (newRoom) {
             newRoom.addEventListener("click", function () {
-                form.hidden = !form.hidden;
-                var input = document.getElementById("mm-room-name");
-                if (input && !form.hidden) input.focus();
-            });
-            form.addEventListener("submit", function (event) {
-                event.preventDefault();
-                createRoom();
+                if (typeof MM.openCreateDialog === "function") {
+                    MM.openCreateDialog();
+                    return;
+                }
+                var slot = document.getElementById("mm-create-slot");
+                if (slot) slot.hidden = !slot.hidden;
             });
         }
         var mentions = document.getElementById("mm-mentions-btn");
         if (mentions) mentions.addEventListener("click", MM.toggleMentions);
-    }
-
-    function createRoom() {
-        var input = document.getElementById("mm-room-name");
-        var name = input ? input.value.trim() : "";
-        if (!name) return;
-        MM.api("/create", {
-            method: "POST",
-            body: JSON.stringify({ name: name, participants: [], conversation_type: "channel" })
-        })
-            .then(function (room) {
-                if (input) input.value = "";
-                var form = document.getElementById("mm-new-room-form");
-                if (form) form.hidden = true;
-                MM.state.rooms.unshift(room);
-                renderRooms();
-                MM.selectRoom(room.id);
-            })
-            .catch(function (error) {
-                MM.setStatus(MM.errorText(error));
-            });
     }
 
     MM.loadRooms = function () {
@@ -156,9 +137,62 @@
             });
     };
 
+    /**
+     * One room row. Exposed so the channel module can group the same row under
+     * its kind heading without duplicating badge logic.
+     */
+    MM.roomItem = function (room) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "mm-room" + (room.id === MM.state.roomId ? " is-active" : "");
+        button.dataset.roomId = room.id;
+        if (room.is_private) button.className += " is-private";
+        var name = document.createElement("span");
+        name.className = "mm-room-name";
+        name.textContent = room.name;
+        button.appendChild(name);
+        if (room.is_private) {
+            var lock = document.createElement("span");
+            lock.className = "mm-room-lock";
+            lock.textContent = "\u{1F512}";
+            lock.setAttribute("aria-hidden", "true");
+            button.appendChild(lock);
+        }
+        if (room.unread_count > 0) {
+            var badge = document.createElement("span");
+            badge.className = "mm-badge";
+            badge.textContent = String(room.unread_count);
+            badge.setAttribute(
+                "aria-label",
+                room.unread_count + " " + MM.t("meet-msg-unread", "unread")
+            );
+            button.appendChild(badge);
+        }
+        if (room.mention_count > 0) {
+            var mentionBadge = document.createElement("span");
+            mentionBadge.className = "mm-badge mm-badge-mention";
+            mentionBadge.textContent = "@" + String(room.mention_count);
+            mentionBadge.setAttribute(
+                "aria-label",
+                room.mention_count + " " + MM.t("meet-msg-mentions", "mentions")
+            );
+            button.appendChild(mentionBadge);
+        }
+        button.addEventListener("click", function () {
+            MM.selectRoom(room.id);
+        });
+        return button;
+    };
+
     function renderRooms() {
         var list = document.getElementById("mm-room-list");
         if (!list) return;
+        // The channel module groups rows under their kind heading; the flat
+        // list is the fallback when that module is absent.
+        if (typeof MM.renderChannelList === "function") {
+            MM.renderChannelList(list);
+            return;
+        }
         list.innerHTML = "";
         if (!MM.state.rooms.length) {
             var empty = document.createElement("li");
@@ -169,41 +203,12 @@
         }
         MM.state.rooms.forEach(function (room) {
             var item = document.createElement("li");
-            var button = document.createElement("button");
-            button.type = "button";
-            button.className = "mm-room" + (room.id === MM.state.roomId ? " is-active" : "");
-            button.dataset.roomId = room.id;
-            var name = document.createElement("span");
-            name.className = "mm-room-name";
-            name.textContent = room.name;
-            button.appendChild(name);
-            if (room.unread_count > 0) {
-                var badge = document.createElement("span");
-                badge.className = "mm-badge";
-                badge.textContent = String(room.unread_count);
-                badge.setAttribute(
-                    "aria-label",
-                    room.unread_count + " " + MM.t("meet-msg-unread", "unread")
-                );
-                button.appendChild(badge);
-            }
-            if (room.mention_count > 0) {
-                var mentionBadge = document.createElement("span");
-                mentionBadge.className = "mm-badge mm-badge-mention";
-                mentionBadge.textContent = "@" + String(room.mention_count);
-                mentionBadge.setAttribute(
-                    "aria-label",
-                    room.mention_count + " " + MM.t("meet-msg-mentions", "mentions")
-                );
-                button.appendChild(mentionBadge);
-            }
-            button.addEventListener("click", function () {
-                MM.selectRoom(room.id);
-            });
-            item.appendChild(button);
+            item.appendChild(MM.roomItem(room));
             list.appendChild(item);
         });
     }
+
+    MM.renderRooms = renderRooms;
 
     MM.selectRoom = function (roomId) {
         if (!roomId) return;
@@ -212,16 +217,20 @@
         MM.closeThread();
         MM.closeSearch();
         MM.closeMentions();
+        if (typeof MM.closePins === "function") MM.closePins();
         renderRooms();
         var room = MM.roomById(roomId);
-        var title = document.getElementById("mm-room-title");
-        if (title) title.textContent = room ? room.name : "";
-        var meta = document.getElementById("mm-room-meta");
-        if (meta) {
-            meta.textContent = room ? room.conversation_type : "";
+        if (typeof MM.updateChannelHeader === "function") {
+            MM.updateChannelHeader(room);
+        } else {
+            var title = document.getElementById("mm-room-title");
+            if (title) title.textContent = room ? room.name : "";
         }
         return MM.loadMembers()
             .then(function () {
+                if (typeof MM.updateChannelHeader === "function") {
+                    MM.updateChannelHeader(MM.roomById(roomId));
+                }
                 return MM.loadMessages();
             })
             .then(function () {

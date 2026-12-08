@@ -25,6 +25,16 @@
         message: "posted a message"
     };
 
+    // Static key map instead of a concatenated key: the i18n gate (#2542) only
+    // sees literal catalog keys, and a dynamic suffix renders a raw key when a
+    // new kind appears.
+    var KIND_KEYS = {
+        mention: "meet-msg-notification-mention",
+        reply: "meet-msg-notification-reply",
+        thread_reply: "meet-msg-notification-thread-reply",
+        message: "meet-msg-notification-message"
+    };
+
     MM.state.presence = MM.state.presence || {};
     MM.state.notifications = MM.state.notifications || [];
     MM.state.notificationPref = MM.state.notificationPref || "mentions";
@@ -252,8 +262,9 @@
             room.textContent = item.conversation_name;
             var text = document.createElement("span");
             text.className = "mm-mention-text";
+            var kindKey = KIND_KEYS[item.kind] || KIND_KEYS.message;
             var kindLabel = MM.t(
-                "meet-msg-notification-" + (item.kind || "message"),
+                kindKey,
                 KIND_FALLBACK[item.kind] || KIND_FALLBACK.message
             );
             text.textContent = (item.sender_name || "") + " " + kindLabel;

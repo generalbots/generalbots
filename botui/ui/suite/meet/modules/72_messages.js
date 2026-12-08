@@ -106,6 +106,10 @@
             edited.textContent = MM.t("meet-msg-edited", "edited");
             head.appendChild(edited);
         }
+        if (typeof MM.pinnedChip === "function") {
+            var pinnedChip = MM.pinnedChip(message);
+            if (pinnedChip) head.appendChild(pinnedChip);
+        }
         item.appendChild(head);
 
         var body = document.createElement("div");
@@ -205,6 +209,10 @@
                 MM.react(message.id, "👍");
             });
             row.appendChild(quick);
+            if (typeof MM.pinAction === "function") {
+                var pinButton = MM.pinAction(message);
+                if (pinButton) row.appendChild(pinButton);
+            }
         }
         if (isMine(message) && !message.is_deleted) {
             var edit = document.createElement("button");
@@ -353,7 +361,7 @@
         var bot = window.__INITIAL_BOT_NAME__ || window.__BOT_NAME__ || "default";
         var bucket = bot + ".gbai";
         var jobs = Array.prototype.map.call(files, function (file) {
-            return readBase64(file).then(function (encoded) {
+            return MM.readBase64(file).then(function (encoded) {
                 var safeName = String(file.name || "file").replace(/[^\w.\-]+/g, "_");
                 var path = "meet/" + MM.state.roomId + "/" + Date.now() + "-" + safeName;
                 return fetch("/api/files/write", {
@@ -379,20 +387,6 @@
                 MM.setStatus(MM.t("meet-msg-attachment-failed", "Upload failed"));
             });
     };
-
-    function readBase64(file) {
-        return new Promise(function (resolve, reject) {
-            var reader = new FileReader();
-            reader.onload = function () {
-                var result = String(reader.result || "");
-                resolve(result.indexOf(",") >= 0 ? result.split(",")[1] : result);
-            };
-            reader.onerror = function () {
-                reject(new Error("read_failed"));
-            };
-            reader.readAsDataURL(file);
-        });
-    }
 
     MM.suggestMentions = function (input) {
         var menu = document.getElementById("mm-mention-menu");
