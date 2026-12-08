@@ -32,6 +32,7 @@ pub const CODE_CTX_TOO_SMALL: &str = "config_ctx_too_small";
 pub const CODE_CTX_INVALID: &str = "config_ctx_invalid";
 pub const CODE_SLOTS_ABOVE_GATE: &str = "config_slots_mismatch";
 pub const CODE_PARALLEL_INVALID: &str = "config_parallel_invalid";
+pub const CODE_GATE_SLOTS_INVALID: &str = "config_gate_slots_invalid";
 
 /// The most slots a single engine is allowed to open on this path.
 const MAX_PARALLEL: u32 = 64;
@@ -224,8 +225,25 @@ pub fn current_profile() -> Profile {
 pub fn gate_slots() -> Option<usize> {
     std::env::var(GATE_SLOTS_ENV)
         .ok()
-        .and_then(|raw| raw.trim().parse::<usize>().ok())
-        .filter(|slots| *slots > 0)
+        .and_then(|raw| parse_gate_slots(&raw).ok())
+}
+
+/// Validate the operator-provided capacity before the launcher falls back to
+/// the admission policy's default.  Treating a typo as "unset" makes the
+/// engine and admission gate appear healthy while using different capacity.
+pub fn gate_slots_error() -> Option<String> {
+    let raw = std::env::var(GATE_SLOTS_ENV).ok()?;
+    parse_gate_slots(&raw)
+        .err()
+        .map(|reason| format!("{CODE_GATE_SLOTS_INVALID}: {GATE_SLOTS_ENV}={raw:?} {reason}"))
+}
+
+fn parse_gate_slots(raw: &str) -> Result<usize, &'static str> {
+    match raw.trim().parse::<usize>() {
+        Ok(slots) if slots > 0 => Ok(slots),
+        Ok(_) => Err("must be greater than zero"),
+        Err(_) => Err("must be a positive integer"),
+    }
 }
 
 /// Ask `nvidia-smi` for the first card's name and free memory.

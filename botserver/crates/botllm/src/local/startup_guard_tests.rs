@@ -35,6 +35,13 @@ fn a_valid_service_profile_passes_with_its_values() {
 }
 
 #[test]
+fn gate_capacity_parser_rejects_values_that_would_silently_fall_back() {
+    assert_eq!(super::parse_gate_slots("3"), Ok(3));
+    assert!(super::parse_gate_slots("0").is_err());
+    assert!(super::parse_gate_slots("not-a-number").is_err());
+}
+
+#[test]
 fn a_service_refuses_to_run_every_layer_on_the_processor() {
     let refusal = check(&raw("0", "1", "32000"), &gpu(7_800)).expect_err("must refuse");
     assert!(refusal.starts_with(CODE_GPU_OFFLOAD_DISABLED), "{refusal}");

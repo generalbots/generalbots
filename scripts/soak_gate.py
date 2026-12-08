@@ -121,6 +121,7 @@ def collect(base: str, token: str, duration: float, interval: float,
     return {
         "issue": 3283,
         "profile": profile,
+        "measurement_mode": "measured",
         "interval_s": interval,
         "duration_s": duration,
         "pid": pid,
@@ -262,8 +263,19 @@ def evaluate(series: dict[str, Any], min_samples: int = DEFAULT_MIN_SAMPLES) -> 
         criteria.append(_criterion("fd_growth", "SKIP", "no fds in the series", "--pid not supplied"))
 
     ok = all(entry["status"] != "FAIL" for entry in criteria)
+    # An offline/self-test series can exercise the evaluator without proving a
+    # deployment capacity claim. Keep `ok` useful for CI's structural guard,
+    # but expose the distinction explicitly so callers cannot mistake a
+    # skipped RSS/fd soak for measured capacity.
+    measurement_mode = series.get("measurement_mode", "simulated")
+    measured = measurement_mode == "measured"
+    skipped = [entry["name"] for entry in criteria if entry["status"] == "SKIP"]
     return {
         "ok": ok,
+        "claim_ready": bool(ok and measured and not skipped),
+        "measurement_mode": measurement_mode,
+        "unverified": not measured or bool(skipped),
+        "skipped": skipped,
         "unusable": None,
         "profile": series.get("profile"),
         "criteria": criteria,
@@ -275,7 +287,7 @@ def first_failure(samples: list[dict[str, Any]]) -> dict[str, Any] | None:
     """The earliest sample at which a per-sample bound was crossed."""
     base = samples[0].get("budget") or {}
     base_llm = (samples[0].get("ready") or {}).get("llm_admission") or {}
-    for sample in samples:
+    for sample in samples[1:]:
         ready = sample.get("ready") or {}
         budget = sample.get("budget") or {}
         checks = [
@@ -303,7 +315,8 @@ def render(report: dict[str, Any]) -> str:
         return f"soak gate: UNUSABLE {report['unusable']}"
     lines = [
         f"soak gate: profile={report.get('profile') or 'unknown'} "
-        f"criteria={len(report['criteria'])}"
+        f"criteria={len(report['criteria'])} "
+        f"mode={report.get('measurement_mode', 'simulated')}"
     ]
     for entry in report["criteria"]:
         lines.append(
@@ -313,6 +326,11 @@ def render(report: dict[str, Any]) -> str:
     if first:
         lines.append(f"  FIRST FAILURE {first['name']} at {first['t_s']}s")
     lines.append("RESULT: " + ("ok" if report["ok"] else "FAILED"))
+    if report.get("claim_ready"):
+        lines.append("CLAIM: measured capacity envelope verified")
+    else:
+        reason = "simulated/offline series" if report.get("measurement_mode") != "measured" else "runtime criteria skipped"
+        lines.append(f"CLAIM: UNVERIFIED ({reason})")
     return "\n".join(lines)
 
 
@@ -380,6 +398,12 @@ def self_test() -> int:
             failures.append(f"{label}: expected {'FAIL' if expected_failed else 'PASS'}")
         if report.get("unusable") and label != "too few samples":
             failures.append(f"{label}: unexpected UNUSABLE {report['unusable']}")
+    simulated_report = evaluate(clean)
+    if simulated_report["measurement_mode"] != "simulated" or simulated_report["claim_ready"]:
+        failures.append("simulated series: must remain explicitly unverified")
+    measured_report = evaluate({**clean, "measurement_mode": "measured"})
+    if not measured_report["claim_ready"]:
+        failures.append("complete measured series: should be claim-ready")
     for failure in failures:
         print(f"SELF-TEST FAIL {failure}")
     print("RESULT: " + ("ok" if not failures else "FAILED"))

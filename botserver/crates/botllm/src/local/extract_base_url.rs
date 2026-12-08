@@ -159,6 +159,10 @@ pub fn start_llm_server(
     // service profile that would silently run every layer on the processor, a
     // context that cannot hold a conversation, or slots the admission gate was
     // not told about is refused here with a typed code instead of degrading.
+    if let Some(refusal) = super::startup_guard::gate_slots_error() {
+        log::error!("[llm_startup_guard] not starting the local chat engine: {refusal}");
+        return Err(std::io::Error::other(refusal).into());
+    }
     let guard = super::startup_guard::RawConfig {
         model_file: &model_path,
         gpu_layers: &gpu_layers,
