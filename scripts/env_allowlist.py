@@ -78,6 +78,7 @@ ALLOWED: dict[str, tuple[str, str]] = {
     "GB_STACK_PATH": ("installer", "Legacy alias of the stack root, accepted for old installs."),
     "GB_SERVICES_ON": ("installer", "Which services to provision, e.g. `directory` on GB Lite."),
     "GB_DESKTOP_MODE": ("installer", "Selects product file and secret backend before either loads."),
+    "GB_ROOTLESS_WEB": ("installer", "Launcher mode for the rootless web stack; bootstrap uses it before Vault is available to start Vault and seed PostgreSQL without root."),
     # — Local engine: the launcher and the process it guards must agree on the
     # same two facts before any Settings store is readable (#3279, #3284).
     "GB_LLM_LOCAL_SLOTS": ("llm-engine", "The engine's real --parallel; the admission gate and the startup guard read it back to prove they agree."),
