@@ -1298,6 +1298,9 @@ jobs:
           # reported list, a flip PUTs the documented {"enabled":[...]} body and
           # a refused save restores the previous switches.
           node botui/ui/suite/tests/webtest-settings-agent-models.js
+          # #3260 — the unlinked state: the catalogue is shown read-only with the
+          # reason, no switch is flippable and nothing is written until linked.
+          node botui/ui/suite/tests/webtest-settings-agent-models-unlinked.js
           # #3235 — Integrations: every catalog credential field renders with
           # its label/required/secret markers and the connect form posts the
           # secrets-only body the connection endpoint expects (one provider per

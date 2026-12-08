@@ -45,6 +45,26 @@ The [Memory app](./memory.md) is the other surface: a longer, explorable list of
 durable memories with pinning, kinds and import/export. The Memory app's **Edit
 in Settings** button deep-links to this section.
 
+## AI accounts
+
+**Settings › AI accounts** lists the subscription agents this edition can run —
+Claude Code, ChatGPT plan, Codex and Antigravity. Each agent's card carries its
+connection state and the actions that belong to that state: **Connect** while
+nothing is linked, **Disconnect**, **Use in chat** and **Use for Vibe** once it
+is.
+
+Under the card is the agent's model list. For a connected agent each row is a
+switch: the models switched on are the ones the chat menu offers, a model
+switched off leaves the menu, and a conversation that still had it selected is
+refused with a sentence pointing back here. The list is read from the agent
+itself (`GET /api/ai-accounts/:provider/models`), saved in one call
+(`PUT /api/ai-accounts/:provider/models`) and survives a reload.
+
+For an agent that is *not* connected the same catalogue is shown read-only, with
+the reason: the chat menu only lists models of a connected agent, so the
+switches would save a choice that changes nothing. **Use in chat** and **Use for
+Vibe** appear only after the account is connected.
+
 ## Administrators
 
 An `admin` deep link — the old Admin panel, or `/suite/settings/index.html?view=admin`

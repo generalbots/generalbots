@@ -287,9 +287,13 @@ async function scenarioNoAccount() {
     body && body.textContent.indexOf("No account is linked for this agent yet.") === 0,
     body && body.textContent);
   check("no toggle is rendered without an account", inputs(env.dom).length === 0, String(inputs(env.dom).length));
-  check("no model list is read for an unlinked agent",
-    !env.log.some(function (e) { return e.path === "/api/ai-accounts/claude-code/models"; }),
-    JSON.stringify(env.log.map(function (e) { return e.path; })));
+  /* #3260: an unlinked agent's catalogue IS read now (the server answers it
+     without a link check) so the panel can show it read-only. What must never
+     happen while unlinked is a WRITE — see
+     webtest-settings-agent-models-unlinked.js for the full read-only contract. */
+  check("no write is attempted for an unlinked agent",
+    !env.log.some(function (e) { return e.method === "PUT"; }),
+    JSON.stringify(env.log.map(function (e) { return e.method + " " + e.path; })));
   var connect = env.dom.document.querySelector('[data-ai-connect="claude-code"]');
   check("the action the explanation points at is on the card", connect && connect.hidden === false);
 }
