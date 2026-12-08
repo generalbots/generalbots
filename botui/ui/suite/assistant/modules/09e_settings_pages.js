@@ -127,7 +127,7 @@
                     '<h1 data-i18n="settings-language-desc">Choose your preferred language</h1>' +
                     '<p data-i18n="settings-language-affects">Affects all text in the application</p>' +
                 '</header>' +
-                '<div class="gb-sp-langs" role="group" data-i18n-aria-label="settings-language-display" aria-label="Display language">' +
+                '<div class="gb-sp-langs" role="group" data-i18n-aria-label="settings-display-language" aria-label="Display language">' +
                 localeList.map(function (entry) {
                     var on = isSelected(entry[0]);
                     return '<button type="button" class="gb-sp-lang" data-lang="' + esc(entry[0]) +

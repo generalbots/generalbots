@@ -14,6 +14,13 @@ settings-account = Счет
 settings-notifications = Уведомления
 settings-privacy = Личность
 settings-security = Безопасность
+
+# -----------------------------------------------------------------------------
+# Settings navigation of the assistant shell (#3293)
+# -----------------------------------------------------------------------------
+settings-persona = Персона
+settings-back-to-chat = Назад к беседе
+settings-sign-out = Выйти
 settings-language = Язык
 settings-theme = Тема
 settings-theme-light = Легкий

@@ -14,6 +14,13 @@ settings-account = 账户
 settings-notifications = 通知
 settings-privacy = 隐私
 settings-security = 安全设置
+
+# -----------------------------------------------------------------------------
+# Settings navigation of the assistant shell (#3293)
+# -----------------------------------------------------------------------------
+settings-persona = 角色设定
+settings-back-to-chat = 返回对话
+settings-sign-out = 退出登录
 settings-language = 语言
 settings-theme = 主题
 settings-theme-light = 光

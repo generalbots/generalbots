@@ -14,6 +14,13 @@ settings-account = アカウント
 settings-notifications = 通知
 settings-privacy = プライバシー
 settings-security = セキュリティ設定
+
+# -----------------------------------------------------------------------------
+# Settings navigation of the assistant shell (#3293)
+# -----------------------------------------------------------------------------
+settings-persona = ペルソナ
+settings-back-to-chat = 会話に戻る
+settings-sign-out = サインアウト
 settings-language = 言語
 settings-theme = テーマ
 settings-theme-light = ライト

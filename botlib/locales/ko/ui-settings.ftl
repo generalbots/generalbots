@@ -14,6 +14,13 @@ settings-account = 계정
 settings-notifications = 알림
 settings-privacy = 개인정보 보호
 settings-security = 보안 설정
+
+# -----------------------------------------------------------------------------
+# Settings navigation of the assistant shell (#3293)
+# -----------------------------------------------------------------------------
+settings-persona = 페르소나
+settings-back-to-chat = 대화로 돌아가기
+settings-sign-out = 로그아웃
 settings-language = 언어
 settings-theme = 테마
 settings-theme-light = 빛

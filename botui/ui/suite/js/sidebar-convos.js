@@ -193,17 +193,15 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
 
   // #3295 — search and paging for the conversation list.
   //
-  // GET /api/chat/history/sessions (`chat_history/sessions.rs:36-48`) reads
-  // `limit` (clamped 1..200), `bot_name` and `locked` and nothing else: the
-  // route has no title filter and no offset/cursor, and its answer carries no
-  // `total`/`has_more`. It cannot filter or page for us, so the client half is
-  // explicit instead of inventing parameters: a typed query filters the rows in
-  // hand and widens the window once, to the documented 200 cap; "show more"
-  // reveals the next 30 held rows and asks for a larger `limit` only when it
-  // must, sized from the rows the server actually returned — never from a page
-  // counter; the list stops at the cap and says so.
-  // ROUTE names the two parameters the route would need. Set `search`/`offset`
-  // to the names it gains and this same code filters and pages on the server.
+  // GET /api/chat/history/sessions (`chat_history/sessions.rs:36-48`) reads only
+  // `limit` (1..200), `bot_name` and `locked`: no title filter, no offset/cursor,
+  // and no `total`/`has_more` in the answer. The route cannot filter or page for
+  // us, so nothing here invents a parameter — a query filters the held rows and
+  // widens the window once to the cap, "show more" reveals the next 30 held rows
+  // and only then asks for a bigger `limit`, sized from the rows the server
+  // returned, and the list stops at 200 and says so. ROUTE names the parameters
+  // the route would need: point `search`/`offset` at the names it gains and this
+  // code filters and pages on the server instead.
   var ROUTE = { limit: "limit", bot: "bot_name", search: null, offset: null };
   mod.ROUTE = ROUTE;
 
@@ -211,46 +209,30 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
   var rows = [], shown = 0, listed = 0, matched = 0;
   var exhausted = false, widenTried = false, widening = false;
   var moreFailed = false, moreBusy = false;
-  var phase = "idle";                    // idle | loading | ready | error
-  var retryWant = 0, retryMore = false, debounce = 0;
+  var phase = "idle", retryWant = 0, retryMore = false, debounce = 0;
 
   function listEl() { return document.getElementById("chatConversations"); }
-  function searchEl() { return document.getElementById("gbConvSearch"); }
   function query() {
-    var input = searchEl();
+    var input = document.getElementById("gbConvSearch");
     return input && input.value ? String(input.value).trim() : "";
   }
   function needle() { return query().toLowerCase(); }
-
+  function setStatus(text) {
+    var el = document.getElementById("gbConvStatus");
+    if (el) el.textContent = text || "";
+  }
   // Held rows can always be revealed; a request is bounded by the cap and by
   // what the server last returned — a short window is the end of the list.
   function hasMore() {
-    if (phase !== "ready") return false;
-    return shown < rows.length || (!exhausted && listed < CAP);
+    return phase === "ready" && (shown < rows.length || (!exhausted && listed < CAP));
   }
-  function nextLimit() {
-    return ROUTE.offset ? PAGE : Math.min(CAP, listed + PAGE);
-  }
-  function emptyState(key, fallback, params) {
-    var el = document.createElement("div");
-    el.className = "chat-sidebar-history-empty";
-    el.textContent = t(key, fallback, params);
+
+  function addRow(list, tag, cls, text) {
+    var el = document.createElement(tag);
+    el.className = cls;
+    el.textContent = text;
+    list.appendChild(el);
     return el;
-  }
-  function setStatus(text) {
-    var el = document.getElementById("gbConvStatus");
-    if (!el) {
-      var list = listEl();
-      if (!list || !list.parentNode) return;
-      el = document.createElement("div");
-      el.id = "gbConvStatus";
-      el.setAttribute("role", "status");
-      el.setAttribute("aria-live", "polite");
-      el.style.cssText = "position:absolute;width:1px;height:1px;overflow:hidden;" +
-        "clip-path:inset(50%);white-space:nowrap";
-      list.parentNode.insertBefore(el, list);
-    }
-    el.textContent = text || "";
   }
 
   function fetchSessions(limit, more) {
@@ -274,87 +256,74 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     rows = fresh.concat(rows.filter(function (s) { return !seen[s.session_id]; }));
   }
 
+  var LOADING = { key: "sidebar-conv-loading", fallback: "Loading conversations…" };
+
   function stateSpec() {
-    if (phase === "loading" && !rows.length) {
-      return { key: "sidebar-conv-loading", fallback: "Loading conversations…" };
-    }
+    if (phase === "loading" && !rows.length) return LOADING;
     if (phase === "error") {
       return { key: "sidebar-history-unavailable", fallback: "History unavailable", retry: true };
     }
     if (needle() && !matched) {
-      if (widening) return { key: "sidebar-conv-loading", fallback: "Loading conversations…" };
+      if (widening) return LOADING;
       return { key: "sidebar-conv-no-matches", fallback: "No conversation matches “{query}”",
         params: { query: query() } };
     }
     if (phase === "ready" && !rows.length) {
       return { key: "sidebar-no-conversations", fallback: "No conversations yet" };
     }
-    if (!needle() && rows.length && !hasMore() && !moreFailed && !widening) {
+    if (rows.length && !hasMore() && !moreFailed && !widening) {
       return { key: "sidebar-conv-end", fallback: "End of conversation list" };
     }
     return null;
   }
 
-  function renderState(list, spec) {
-    var old = document.getElementById("gbConvState");
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    if (!spec) {
-      setStatus(needle() ? t("sidebar-conv-status-matches",
-        "{count} conversations match your search", { count: matched }) : "");
-      return;
-    }
-    var row = emptyState(spec.key, spec.fallback, spec.params);
+  function stateRow(list, spec) {
+    var text = t(spec.key, spec.fallback, spec.params);
+    var row = addRow(list, "div", "chat-sidebar-history-empty", text);
     row.id = "gbConvState";
     row.setAttribute("data-gb-conv-state", spec.key);
     if (spec.retry) {
-      var btn = document.createElement("button");
+      var btn = addRow(row, "button", "chat-sidebar-conv-back", t("action-retry", "Retry"));
       btn.type = "button";
-      btn.className = "chat-sidebar-conv-back";
-      btn.textContent = t("action-retry", "Retry");
       btn.addEventListener("click", function (e) {
         e.preventDefault();
         e.stopPropagation();
-        retryFailed();
+        if (retryWant) loadPage(retryWant, retryMore);
+        else mod.loadHistory();
       });
-      row.appendChild(btn);
     }
-    list.appendChild(row);
-    setStatus(t(spec.key, spec.fallback, spec.params));
+    setStatus(text);
+    return row;
   }
 
   function renderFooter(list) {
     var old = document.getElementById("gbConvMore");
     if (old && old.parentNode) old.parentNode.removeChild(old);
     if (needle() || !(hasMore() || moreFailed || moreBusy)) return;
-    var row = document.createElement("div");
+    var row = addRow(list, "div", "", "");
     row.id = "gbConvMore";
     if (moreFailed) {
-      var line = emptyState("sidebar-conv-load-failed", "Could not load more conversations");
-      line.id = "gbConvMoreError";
-      row.appendChild(line);
+      addRow(row, "div", "chat-sidebar-history-empty",
+        t("sidebar-conv-load-failed", "Could not load more conversations")).id = "gbConvMoreError";
     }
-    var btn = document.createElement("button");
+    var btn = addRow(row, "button", "chat-sidebar-conv-back",
+      moreBusy ? t("sidebar-conv-loading", "Loading conversations…")
+        : moreFailed ? t("action-retry", "Retry")
+          : t("sidebar-conv-show-more", "Show more conversations"));
     btn.type = "button";
-    btn.className = "chat-sidebar-conv-back";
-    btn.textContent = moreBusy ? t("sidebar-conv-loading", "Loading conversations…")
-      : moreFailed ? t("action-retry", "Retry")
-        : t("sidebar-conv-show-more", "Show more conversations");
-    if (moreBusy) btn.disabled = true;
+    btn.disabled = moreBusy;
     btn.addEventListener("click", function (e) {
       e.preventDefault();
       e.stopPropagation();
-      if (moreFailed || moreBusy) retryFailed();
+      if (moreFailed) loadPage(retryWant, retryMore);
       else mod.loadMore();
     });
-    row.appendChild(btn);
-    list.appendChild(row);
   }
 
   function applyFilter() {
-    var list = listEl();
-    if (!list) return;
-    var q = needle();
+    var list = listEl(), q = needle();
     matched = 0;
+    if (!list) return;
     list.querySelectorAll(".chat-sidebar-conv-item").forEach(function (item) {
       var name = item.querySelector(".chat-sidebar-conv-name");
       var hit = !q || ((name && name.textContent) || "").toLowerCase().indexOf(q) !== -1;
@@ -376,16 +345,22 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     list.appendChild(lockedToggleButton());
     renderFooter(list);
     applyFilter();
-    renderState(list, stateSpec());
+    var stale = document.getElementById("gbConvState");
+    if (stale && stale.parentNode) stale.parentNode.removeChild(stale);
+    var spec = stateSpec();
+    if (spec) stateRow(list, spec);
+    setStatus(spec ? t(spec.key, spec.fallback, spec.params)
+      : needle() ? t("sidebar-conv-status-matches", "{count} conversations match your search",
+        { count: matched }) : "");
     list.setAttribute("aria-busy", phase === "loading" || moreBusy ? "true" : "false");
     highlightActive(active);
     list.scrollTop = top;
-    // `sidebar-history.js` empties and regroups the list a tick after a mutation.
+    // `sidebar-history.js` regroups the list a tick after a mutation.
     if (top > 0) setTimeout(function () { if (list.isConnected) list.scrollTop = top; }, 120);
   }
 
   function ensureChrome() {
-    var list = listEl(), input = searchEl();
+    var list = listEl(), input = document.getElementById("gbConvSearch");
     if (input && !input.dataset.gbSearch) {
       input.dataset.gbSearch = "1";
       input.addEventListener("input", function () {
@@ -459,11 +434,6 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
       });
   }
 
-  function retryFailed() {
-    if (!retryWant) { mod.loadHistory(); return; }
-    loadPage(retryWant, retryMore);           // the exact request that failed
-  }
-
   mod.loadMore = function () {
     if (moreBusy || !hasMore()) return;
     if (shown < rows.length) {                // rows already held: no request
@@ -471,21 +441,21 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
       paint();
       return;
     }
-    loadPage(nextLimit(), true);
+    // No cursor to send: the next window is the one the server just filled,
+    // plus a page, capped at the documented limit maximum.
+    loadPage(ROUTE.offset ? PAGE : Math.min(CAP, listed + PAGE), true);
   };
 
   function renderSignInHint() {
     var list = listEl();
     if (!list) return;
     list.innerHTML = "";
-    var hint = document.createElement("div");
-    hint.className = "chat-sidebar-signin-hint";
-    hint.textContent = t("sidebar-sign-in-conversations", "Sign in to see your conversations");
+    var hint = addRow(list, "div", "chat-sidebar-signin-hint",
+      t("sidebar-sign-in-conversations", "Sign in to see your conversations"));
     hint.addEventListener("click", function () {
       window.location.href = (window.GB_LOGIN_URL || "/login") +
         "?redirect=" + encodeURIComponent(window.location.href);
     });
-    list.appendChild(hint);
   }
 
   mod.loadHistory = function () {

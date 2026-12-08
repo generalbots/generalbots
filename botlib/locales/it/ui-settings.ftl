@@ -14,6 +14,13 @@ settings-account = Account
 settings-notifications = Notifiche
 settings-privacy = Privacy
 settings-security = Sicurezza
+
+# -----------------------------------------------------------------------------
+# Settings navigation of the assistant shell (#3293)
+# -----------------------------------------------------------------------------
+settings-persona = Persona
+settings-back-to-chat = Torna alla conversazione
+settings-sign-out = Esci
 settings-language = Lingua
 settings-theme = Tema
 settings-theme-light = Luce
