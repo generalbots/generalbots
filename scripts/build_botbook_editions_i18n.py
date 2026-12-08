@@ -42,6 +42,7 @@ EDITION_TITLES = {
     "ops": "Running General Bots",
     "dev": "General Bots for developers",
 }
+EXPECTED_EDITIONS = frozenset(EDITION_TITLES)
 
 
 def load(path: Path) -> dict:
@@ -51,6 +52,47 @@ def load(path: Path) -> dict:
 
 def edition_ids() -> list[str]:
     return sorted(path.parent.name for path in EDITIONS.glob("*/toc.json"))
+
+
+def validate_edition_registry() -> list[str]:
+    """Return structural registry errors before any output directory is written."""
+    problems: list[str] = []
+    seen_books: dict[str, str] = {}
+    registered: set[str] = set()
+    for toc in sorted(EDITIONS.glob("*/toc.json")):
+        edition_id = toc.parent.name
+        try:
+            data = load(toc)
+        except (OSError, json.JSONDecodeError) as exc:
+            problems.append(f"{edition_id}: invalid toc.json: {exc}")
+            continue
+        book = data.get("book")
+        if not isinstance(book, str) or not book:
+            problems.append(f"{edition_id}: missing book id")
+            continue
+        registered.add(edition_id)
+        if book != edition_id:
+            problems.append(f"{edition_id}: book id {book!r} does not match directory")
+        if book in seen_books:
+            problems.append(f"{edition_id}: book id {book!r} duplicates {seen_books[book]}")
+        else:
+            seen_books[book] = edition_id
+        if book not in EDITION_TITLES:
+            problems.append(f"{edition_id}: no public title registered for {book!r}")
+        default = data.get("default_locale")
+        locales = data.get("locales")
+        codes = [entry.get("code") for entry in locales] if isinstance(locales, list) else []
+        if not isinstance(locales, list) or not codes or any(not isinstance(code, str) or not code for code in codes):
+            problems.append(f"{edition_id}: locales must contain non-empty codes")
+        elif len(codes) != len(set(codes)):
+            problems.append(f"{edition_id}: duplicate locale code")
+        if default not in codes:
+            problems.append(f"{edition_id}: default locale {default!r} is not registered")
+    missing = EXPECTED_EDITIONS - registered
+    problems.extend(f"{edition}: missing toc.json" for edition in sorted(missing))
+    unexpected = registered - EXPECTED_EDITIONS
+    problems.extend(f"{edition}: unexpected public edition" for edition in sorted(unexpected))
+    return problems
 
 
 def summary_path(edition: Path, locale: str, default: str) -> Path:
@@ -266,6 +308,12 @@ def main() -> int:
     parser.add_argument("--locale")
     parser.add_argument("--clean", action="store_true")
     args = parser.parse_args()
+
+    registry_problems = validate_edition_registry()
+    if registry_problems:
+        for problem in registry_problems:
+            print(f"build_botbook_editions_i18n: {problem}", file=sys.stderr)
+        return 1
 
     if shutil.which("mdbook") is None:
         print("build_botbook_editions_i18n: mdbook is not installed (need 0.5.x)", file=sys.stderr)

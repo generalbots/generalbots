@@ -32,7 +32,12 @@ import sys
 import tempfile
 from pathlib import Path
 
-from build_botbook_editions_i18n import load as load_edition, stage_locale, validate_summary_links
+from build_botbook_editions_i18n import (
+    load as load_edition,
+    stage_locale,
+    validate_edition_registry,
+    validate_summary_links,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "botbook" / "src"
@@ -156,7 +161,7 @@ def preflight_build_inputs(quiet: bool) -> int:
     generated placeholder pages, while remaining usable on machines that do
     not have the optional ``mdbook`` binary installed.
     """
-    problems: list[str] = []
+    problems: list[str] = [f"registry: {problem}" for problem in validate_edition_registry()]
     combinations = 0
     for edition in sorted(EDITIONS.iterdir()):
         toc = edition / "toc.json"
