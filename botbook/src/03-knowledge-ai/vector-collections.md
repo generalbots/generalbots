@@ -12,7 +12,7 @@ When botserver encounters a .gbkb folder, it scans for documents in supported fo
 
 This automatic process means no manual indexing configuration is required. Add files to a folder, and they become searchable. Remove files, and they disappear from search results.
 
-> **Accuracy note (December 2026).** Documents on the `.gbkb` indexing path are split into chunks of 1,000 characters with a 200-character overlap (`botcore/src/kb/document_processor/document_processor.rs:3-9`, `fallback_text_extraction.rs:106-190`), and each chunk is embedded and stored as its own record. The Drive/office file index is the exception: it stores one whole-file embedding per file (`botqdrant/src/vectordb_indexer/index_user_files.rs:24-41`). Chunk size and overlap are hardcoded constants — there is no user-facing setting for either (see [Retrieval and RAG](./hybrid-search.md#limits-what-these-modes-are-not)).
+> **Accuracy note (December 2026).** Documents on the `.gbkb` indexing path are split into chunks of 1,000 characters with a 200-character overlap (`botcore/src/kb/document_processor/document_processor.rs:3-9`, `fallback_text_extraction.rs:106-190`), and each chunk is embedded and stored as its own record. The Drive/office file index also stores one embedding per chunk. Chunk size and overlap are hardcoded constants — there is no user-facing setting for either (see [Retrieval and RAG](./hybrid-search.md#limits-what-these-modes-are-not)).
 
 ## The Indexing Pipeline
 
