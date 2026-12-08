@@ -158,6 +158,16 @@ pub(super) async fn approve(
     };
     // The card's code is the program: a title or body change makes it stale.
     let draft = authoring::restore(&request, &body.code).map_err(|error| refusal(&locale, &error))?;
+    // Reject a second binding before writing the approved program.  Besides
+    // avoiding a misleading successful consent, this keeps a failed
+    // duplicate approval from committing an orphaned program revision.
+    if let Some(key_result_id) = draft.key_result_id() {
+        let mut conn = state
+            .conn
+            .get()
+            .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
+        ensure_no_active_run(&mut conn, Some(key_result_id), &locale)?;
+    }
     let key_results = ScopedKeyResults {
         pool: state.conn.clone(),
         bot_id: scope.bot_id,
@@ -175,7 +185,6 @@ pub(super) async fn approve(
             .conn
             .get()
             .map_err(|error| api_error_db(&locale, StatusCode::INTERNAL_SERVER_ERROR, error))?;
-        ensure_no_active_run(&mut conn, Some(key_result_id), &locale)?;
         let interval = botanalytics::goals::clamp_interval(
             body.interval_seconds.unwrap_or(DEFAULT_INTERVAL_SECS),
         );

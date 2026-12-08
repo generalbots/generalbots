@@ -46,6 +46,10 @@ pub struct AutomationRow {
     pub last_run_at: Option<chrono::DateTime<chrono::Utc>>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub last_outcome: Option<String>,
+    // #3289 — the UI exposes the last run status; derive it from the existing
+    // outcome column so status visibility does not require a schema migration.
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    pub last_run_status: Option<String>,
 }
 
 fn error_response(status: StatusCode, error: IntegrationError) -> ResponseError {
@@ -91,7 +95,10 @@ pub async fn list(
     let scope = resolve_scope(&state.pool, &user, uuid).map_err(|e| error_response(StatusCode::FORBIDDEN, e))?;
     let mut conn = state.pool.get().map_err(|_| error_response(StatusCode::INTERNAL_SERVER_ERROR, IntegrationError::VaultUnavailable))?;
     let rows: Vec<AutomationRow> = diesel::sql_query(
-        "SELECT id, bot_id, provider_slug, action_key, params, schedule, enabled, last_run_at, last_outcome \
+        "SELECT id, bot_id, provider_slug, action_key, params, schedule, enabled, last_run_at, last_outcome, \
+                CASE WHEN last_outcome IS NULL THEN NULL \
+                     WHEN last_outcome LIKE 'error:%' THEN 'failure' \
+                     ELSE 'success' END AS last_run_status \
          FROM integration_automations \
          WHERE org_id = $1 AND branch_id = $2 AND bot_id = $3 AND owner_user_id = $4 \
          ORDER BY created_at DESC LIMIT 500",
