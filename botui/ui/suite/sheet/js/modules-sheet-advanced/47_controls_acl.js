@@ -4,9 +4,9 @@
   var C = window.SheetControls;
 
   var STATUS = {
-    "sheet-ctrl-acl-visible": "The role can read this range in the policy.",
-    "sheet-ctrl-acl-invisible": "The role is hidden from this range in the policy.",
-    "sheet-ctrl-acl-nomatch": "No rule covers this role and range.",
+    "sheet-ctrl-acl-visible": "The role may write this range.",
+    "sheet-ctrl-acl-invisible": "The role is denied this range by a rule.",
+    "sheet-ctrl-acl-nomatch": "No rule covers this role and range, so the range is open to it.",
   };
 
   function statusText(key) {
@@ -15,7 +15,7 @@
 
   function roles(value) {
     return String(value || "").split(/[;,]/).map(function (item) {
-      return item.trim();
+      return item.trim().toLowerCase();
     }).filter(function (item) { return item.length > 0; });
   }
 
@@ -38,13 +38,17 @@
 
   function preview(range, role) {
     var clean = String(range || "").trim().toUpperCase();
-    var who = String(role || "").trim();
+    var who = String(role || "").trim().toLowerCase();
     if (!clean || !who) return "sheet-ctrl-acl-nomatch";
     var match = C.state().acl.filter(function (rule) { return rule.range === clean; })[0];
     if (!match) return "sheet-ctrl-acl-nomatch";
     if (match.hidden.indexOf(who) !== -1) return "sheet-ctrl-acl-invisible";
-    if (match.readable.indexOf(who) !== -1) return "sheet-ctrl-acl-visible";
-    return "sheet-ctrl-acl-nomatch";
+    // Mirrors the server: an empty allowed list admits every role, a non-empty
+    // one admits only what it names.
+    if (match.readable.length === 0 || match.readable.indexOf(who) !== -1) {
+      return "sheet-ctrl-acl-visible";
+    }
+    return "sheet-ctrl-acl-invisible";
   }
 
   function render(container, ctx) {
@@ -57,7 +61,7 @@
     }
     var grid = make("div", "ss-ctrl-form");
     var note = make("p", "ss-ctrl-scope-note", C.t("sheet-ctrl-acl-note",
-      "Policy editor only. Access is enforced on the server and is outside this preview."));
+      "Write access is enforced by the server: a role listed as hidden, or outside the allowed list, cannot edit cells in the range. Seeing the range is not restricted yet — the grid still loads the whole sheet."));
     note.setAttribute("data-i18n", "sheet-ctrl-acl-note");
     grid.appendChild(note);
 
@@ -88,17 +92,17 @@
     var range = make("input", "ss-ctrl-input");
     range.type = "text";
     range.id = "ss-ctrl-acl-range";
-    range.placeholder = C.t("sheet-ctrl-acl-range", "Named range");
+    range.placeholder = C.t("sheet-ctrl-acl-range", "Range (A1)");
     range.setAttribute("data-i18n-placeholder", "sheet-ctrl-acl-range");
     var readable = make("input", "ss-ctrl-input");
     readable.type = "text";
     readable.id = "ss-ctrl-acl-readable";
-    readable.placeholder = C.t("sheet-ctrl-acl-readable", "Roles allowed to read");
+    readable.placeholder = C.t("sheet-ctrl-acl-readable", "Roles allowed to write");
     readable.setAttribute("data-i18n-placeholder", "sheet-ctrl-acl-readable");
     var hidden = make("input", "ss-ctrl-input");
     hidden.type = "text";
     hidden.id = "ss-ctrl-acl-hidden";
-    hidden.placeholder = C.t("sheet-ctrl-acl-hidden", "Roles hidden from range");
+    hidden.placeholder = C.t("sheet-ctrl-acl-hidden", "Roles denied (no write)");
     hidden.setAttribute("data-i18n-placeholder", "sheet-ctrl-acl-hidden");
     var add = make("button", "ss-ctrl-button", C.t("sheet-ctrl-acl-add", "Add access rule"));
     add.type = "button";

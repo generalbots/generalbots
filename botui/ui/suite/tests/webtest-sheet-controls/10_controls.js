@@ -440,6 +440,7 @@ test("wire() carries the server-owned rules only", function () {
   state.history = [{ by: "local-only" }];
   state.protection.locked = true;
   state.protection.target = "A1:B2";
+  state.acl = [{ range: "c3:c9", readable: ["editor"], hidden: ["viewer"] }];
   var wire = c.core.wire(state);
   assert(wire.classification.level === "restricted", "classification lost");
   assert(wire.classification.exportPolicy === "deny", "export policy lost");
@@ -452,7 +453,10 @@ test("wire() carries the server-owned rules only", function () {
     "protection lost");
   assert(wire.audit.entries === undefined, "the client must never send the audit trail");
   assert(wire.history === undefined, "the client must never send provenance");
-  assert(wire.inputs === undefined && wire.acl === undefined && wire.links === undefined,
+  assert(wire.rangeAccess.length === 1 && wire.rangeAccess[0].range === "C3:C9",
+    "range access rules travel to the server, which enforces them on writes (#3303)");
+  assert(wire.acl === undefined, "the tab's local list is sent as rangeAccess only");
+  assert(wire.inputs === undefined && wire.links === undefined,
     "preview-only tabs must not be sent to the server");
 });
 
@@ -516,7 +520,7 @@ test("the review surface lists every enforced rule", function () {
   ["sheet-ctrl-review-classification", "sheet-ctrl-review-export",
     "sheet-ctrl-review-watermark", "sheet-ctrl-review-external",
     "sheet-ctrl-review-retention", "sheet-ctrl-review-on-export",
-    "sheet-ctrl-review-protection"].forEach(function (key) {
+    "sheet-ctrl-review-protection", "sheet-ctrl-review-range-access"].forEach(function (key) {
     assert(typeof byKey[key] === "string" && byKey[key].length > 0, key + " missing");
   });
   assert(byKey["sheet-ctrl-review-watermark"] === "DO NOT COPY", "watermark value wrong");

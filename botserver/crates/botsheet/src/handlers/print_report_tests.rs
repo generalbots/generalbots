@@ -1,8 +1,10 @@
-//! Contract expectations for `POST /api/sheet/print-report` (#3200):
-//! typed refusals, page-setup resolution and the download headers.
+//! Contract expectations for `POST /api/sheet/print-report` (#3200, #3304):
+//! typed refusals, page-setup resolution, the download headers and a whole
+//! sheet rendering to a readable PDF.
 
 use super::*;
 use crate::types::{PrintSetup, PrintTitles};
+use botsheet_core::types::CellData;
 use chrono::Utc;
 use std::collections::HashMap;
 
@@ -138,4 +140,50 @@ fn excel_paper_codes_map_onto_the_supported_sizes() {
     assert_eq!(paper_from_code(8), Paper::A3);
     assert_eq!(paper_from_code(9), Paper::A4);
     assert_eq!(paper_from_code(123), Paper::A4);
+}
+
+/// #3304 — the endpoint's own render path, from the dialog payload to the
+/// bytes: a 3x3 print area must come back as a complete PDF document whose
+/// content stream carries all nine cell values.
+#[test]
+fn a_three_by_three_sheet_renders_a_valid_pdf_with_its_values() {
+    let values = [
+        "alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota",
+    ];
+    let mut data = HashMap::new();
+    for (index, value) in values.iter().enumerate() {
+        let row = index / 3;
+        let col = index % 3;
+        data.insert(
+            format!("{row},{col}"),
+            CellData {
+                value: Some((*value).to_string()),
+                ..CellData::default()
+            },
+        );
+    }
+    let worksheet = Worksheet {
+        name: "Report".to_string(),
+        data,
+        ..Worksheet::default()
+    };
+
+    let request = PrintReportRequest {
+        id: "sheet-1".to_string(),
+        range: "A1:C3".to_string(),
+        ..PrintReportRequest::default()
+    };
+    let range = ReportRange::parse(&request.range).expect("A1:C3 is a valid area");
+    assert_eq!(range.cell_count(), 9);
+
+    let options = report_options(&request, &worksheet, None);
+    let pdf = render_report(&worksheet, range, &options).expect("the report must render");
+    let text = String::from_utf8_lossy(&pdf);
+
+    assert!(text.starts_with("%PDF-1.4"), "not a PDF 1.4 document");
+    assert!(text.ends_with("%%EOF\n"), "the document is not terminated");
+    assert!(text.contains("(A1:C3)"), "the page header names the area");
+    for value in values {
+        assert!(text.contains(&format!("({value})")), "missing value {value}");
+    }
 }

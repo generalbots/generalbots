@@ -231,6 +231,7 @@ pub async fn handle_append_audit(
 /// worksheet's explicit `locked_cells` list.
 pub fn guard_block(
     sheet: &botsheet_core::types::Spreadsheet,
+    user_id: &str,
     worksheet_index: usize,
     start_row: u32,
     start_col: u32,
@@ -265,6 +266,12 @@ pub fn guard_block(
     }
     let last_row = start_row.saturating_add(rows.saturating_sub(1));
     let last_col = start_col.saturating_add(cols.saturating_sub(1));
+    // #3303 — the range-access rules name a share role, and the server derives
+    // that role from the workbook's grant table. The block is priced as a
+    // rectangle, so a paste over a whole column stays O(1) per rule.
+    if let Some(error) = deny_role_block(sheet, user_id, start_row, start_col, last_row, last_col) {
+        return Err(error);
+    }
     match deny_block(
         &sheet.id, start_row, start_col, last_row, last_col, formatting,
     ) {
@@ -329,6 +336,38 @@ pub fn deny_block(
     } else {
         None
     }
+}
+
+/// Refuses a write the range-access rules deny for the caller's share role
+/// (#3303). The role is derived from the workbook grant table
+/// ([`botsheet_core::state::shared_role`]); the request never supplies it, so a
+/// client cannot claim to be the owner.
+///
+/// Only the workbook owner administers the policy, and only the owner is exempt:
+/// an `editor` the policy hides from a range still cannot write that range.
+pub fn deny_role_write(
+    sheet: &botsheet_core::types::Spreadsheet,
+    user_id: &str,
+    row: u32,
+    col: u32,
+) -> Option<SheetError> {
+    deny_role_block(sheet, user_id, row, col, row, col)
+}
+
+/// Rectangle form of [`deny_role_write`], used by the bulk and paste paths so
+/// an intersecting range is refused before the first cell is written.
+pub fn deny_role_block(
+    sheet: &botsheet_core::types::Spreadsheet,
+    user_id: &str,
+    start_row: u32,
+    start_col: u32,
+    end_row: u32,
+    end_col: u32,
+) -> Option<SheetError> {
+    let role = botsheet_core::state::shared_role(user_id, sheet);
+    enterprise_policy(&sheet.id)
+        .range_access_denial(role, start_row, start_col, end_row, end_col)
+        .map(refusal)
 }
 
 /// Refuses an export the classification/watermark rule forbids.

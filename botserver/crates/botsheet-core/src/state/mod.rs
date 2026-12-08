@@ -148,6 +148,30 @@ pub fn can_write_sheet(user_id: &str, sheet: &crate::types::Spreadsheet) -> bool
     )
 }
 
+/// The share role a caller holds on a workbook, in the vocabulary the
+/// range-access rules use (#3303): `owner`, `editor` or `viewer`.
+///
+/// The role is derived from the same grant table as [`can_write_sheet`], so the
+/// permission that decides "may write at all" and the role a range rule names
+/// are one decision. A grant recorded by display name only (no resolved id) is
+/// not matched here, exactly as in [`can_write_sheet`]; such a caller is a
+/// `viewer` and any rule naming another role leaves the range untouched.
+#[must_use]
+pub fn shared_role(user_id: &str, sheet: &crate::types::Spreadsheet) -> &'static str {
+    if sheet.owner_id == user_id || is_legacy_owned(&sheet.owner_id) {
+        return "owner";
+    }
+    match sheet
+        .acl
+        .get(user_id)
+        .map(|role| role.trim().to_ascii_lowercase())
+        .as_deref()
+    {
+        Some("edit" | "editor" | "write" | "owner") => "editor",
+        _ => "viewer",
+    }
+}
+
 /// Returns `Ok(())` when the user may mutate the sheet; otherwise an
 /// `Access denied` error suitable for a 403-style response.
 pub fn ensure_write_allowed(

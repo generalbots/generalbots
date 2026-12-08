@@ -319,6 +319,88 @@ async fn a_bulk_write_respects_the_worksheet_protection_it_used_to_skip() {
 }
 
 #[tokio::test]
+async fn a_range_access_rule_refuses_the_hidden_role_and_lets_the_owner_through() {
+    let drive = Arc::new(MemDrive::default());
+    let state = state_with(drive);
+    let sheet_id = new_workbook(&state).await;
+    handle_share_sheet(
+        State(state.clone()),
+        Some(Extension(alice())),
+        Json(ShareRequest {
+            sheet_id: sheet_id.clone(),
+            email: "bob@example.com".to_string(),
+            permission: "edit".to_string(),
+            user_id: Some("u-bob".to_string()),
+        }),
+    )
+    .await
+    .expect("shared as editor");
+    put_policy(
+        &state,
+        &sheet_id,
+        alice(),
+        policy(|next| {
+            next.range_access = vec![botsheet_core::types::RangeAccessRule {
+                range: "A1:B2".to_string(),
+                readable: Vec::new(),
+                hidden: vec!["editor".to_string()],
+            }];
+        }),
+    )
+    .await
+    .expect("range access stored");
+
+    // The editor's role is derived from the grant, so the rule applies to bob.
+    let error = handle_update_cell(
+        State(state.clone()),
+        Some(Extension(bob())),
+        Json(cell_request(&sheet_id, 1, 1)),
+    )
+    .await
+    .expect_err("the editor is hidden from B2");
+    assert_eq!(error.0, StatusCode::FORBIDDEN);
+    assert_eq!(code(&error.1), "policy_range_role_denied");
+
+    // The same refusal prices a bulk write before the first cell is touched.
+    let error = handle_set_cells(
+        State(state.clone()),
+        Some(Extension(bob())),
+        Json(crate::handlers::create::SetCellsRequest {
+            sheet_id: sheet_id.clone(),
+            worksheet_index: 0,
+            range: "A1:B2".to_string(),
+            values: Some(json!([["x", "y"], ["z", "w"]])),
+            styles: None,
+            formats: None,
+            merge: None,
+            conditional: None,
+        }),
+    )
+    .await
+    .expect_err("the bulk write intersects the hidden range");
+    assert_eq!(error.0, StatusCode::FORBIDDEN);
+    assert_eq!(code(&error.1), "policy_range_role_denied");
+
+    // Outside the rule the editor still writes…
+    handle_update_cell(
+        State(state.clone()),
+        Some(Extension(bob())),
+        Json(cell_request(&sheet_id, 30, 8)),
+    )
+    .await
+    .expect("outside the rule is writable");
+
+    // …and the owner administers the policy, so the rule does not bind the owner.
+    handle_update_cell(
+        State(state),
+        Some(Extension(alice())),
+        Json(cell_request(&sheet_id, 1, 1)),
+    )
+    .await
+    .expect("the owner keeps writing the range it protects");
+}
+
+#[tokio::test]
 async fn the_policy_lives_in_the_workbook_json_and_no_table_appears() {
     let drive = Arc::new(MemDrive::default());
     let state = state_with(drive.clone());

@@ -3,6 +3,7 @@ pub mod chart_report;
 pub mod collab_message;
 pub mod core;
 pub mod enterprise_policy;
+pub mod enterprise_policy_access;
 pub mod enterprise_policy_rules;
 pub mod enterprise_policy_store;
 pub mod fidelity;
@@ -30,6 +31,7 @@ pub use enterprise_policy::{
     MAX_HISTORY_ENTRIES, MAX_RETENTION_DAYS, POLICY_VERSION,
 };
 pub use enterprise_policy_rules::{parse_range as parse_policy_range, protection_covers};
+pub use enterprise_policy_access::{RangeAccessRule, MAX_RANGE_ACCESS_RULES};
 pub use enterprise_policy_store::{
     embed_policy_in_workbook_json, enterprise_policy, forget_enterprise_policy,
     policy_from_workbook_bytes, policy_from_workbook_json, set_enterprise_policy,

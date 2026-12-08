@@ -209,6 +209,9 @@ impl EnterprisePolicy {
                 }
             ));
         }
+        if self.range_access != next.range_access {
+            parts.push(format!("range_access={}", next.range_access.len()));
+        }
         if parts.is_empty() {
             "policy saved without rule changes".to_string()
         } else {

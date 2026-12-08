@@ -12,16 +12,17 @@ You can see other people in a document, spreadsheet or deck: the shared collabor
 
 Treat the editors as single-author tools with visibility aids today. If two people need to edit the same file, coordinate who is writing rather than relying on the app to merge.
 
-## Enterprise controls are previews
+## Enterprise controls: server rules and named previews
 
-The **Enterprise controls** workspace in Sheet — protection targets, input ranges, range-to-role access maps, classification labels, export gating, external-link allowlist, audit trail and snapshot badge — is a local policy preview stored in the browser. It states plainly that there is no server enforcement, signing or persistence. The same applies to the print-and-report workspace: print areas, page setup, dashboards and scheduled reports are rendered locally; there is no real PDF export with engine parity and no cron or e-mail delivery.
+The **Enterprise controls** workspace in Sheets keeps its policy in the workbook JSON, and the sheet handlers decide it before anything mutates: worksheet and range protection refuse single-cell, bulk, paste and format writes (`botserver/crates/botsheet/src/handlers/policy.rs`); a range-access rule that denies a role refuses that role's writes with `policy_range_role_denied`; export gating, the watermark and the audit-on-export rule are applied when the file is produced (`botserver/crates/botsheet/src/handlers/export_import.rs:66`, `handlers/print_report.rs:97`); the external-share rule refuses a grantee that resolves to no account (`handlers/crud/handle_save_sheet.rs:348`); the audit trail is trimmed to its retention window on append; the snapshot is signed and verified by the server; and a `vault://` credential reference is resolved against the secret store (`handlers/credentials.rs:19`).
 
-Consequences you should plan around:
+A range-access rule names the workbook's own share roles — `owner`, `editor`, `viewer`, derived from the grant table (`botserver/crates/botsheet-core/src/state/mod.rs`). A rule naming any other role never matches a caller: an allowed list that names only such a role leaves the owner as the only writer of the range, and a hidden list that names it denies nobody. The owner is never refused, because the owner administers the policy.
 
-- Marking a range as protected in the browser is not a server-enforced write restriction.
-- A classification label produces a banner and watermark preview; it does not watermark an exported file.
-- The cell-change audit trail and snapshot hash are local conveniences, not reconstructable retention or signed evidence.
-- Credentials for data connectors are represented as `vault://` references in a local simulation; no Vault resolution or network fetch happens.
+What still does not happen:
+
+- **Hiding a range from a role is not enforced.** The grid loads the whole worksheet, so a role denied a range still reads its cells; only its writes are refused.
+- **The external-link allowlist and the input-range list are browser checks.** No handler reads them.
+- **Scheduled reports have no cron and no email delivery.** A saved report is a stored definition; the dashboard canvas and the Preview tab stay in the browser. The print area itself is not a preview: **Export PDF** posts the first print area to `POST /api/sheet/print-report` (`botui/ui/suite/sheet/js/modules-sheet-advanced/54b_reporting_export.js:14`), and the server renders it with the workbook layout engine into PDF bytes (`botserver/crates/botsheet/src/handlers/print_report.rs:67`, `botserver/crates/botsheet/src/pdf/report.rs:163`).
 
 ## File-format fidelity is partial
 

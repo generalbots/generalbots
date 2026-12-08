@@ -148,6 +148,13 @@ pub async fn handle_update_cell(
     if let Some(error) = crate::handlers::policy::deny_write(&sheet.id, req.row, req.col, false) {
         return Err(error);
     }
+    // #3303 — a range-access rule that hides the caller's share role refuses the
+    // write too; the role comes from the workbook grants, not from the request.
+    if let Some(error) =
+        crate::handlers::policy::deny_role_write(&sheet, &user_id, req.row, req.col)
+    {
+        return Err(error);
+    }
 
     // #2435: refuse the cascade before mutating, avoiding stale written values.
     let index = req.worksheet_index;

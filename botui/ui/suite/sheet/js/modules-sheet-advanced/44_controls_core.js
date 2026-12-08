@@ -10,10 +10,15 @@
 // `/api/sheet/policy`.
 //
 // Only the fields the server owns are sent (classification, watermark,
-// external sharing, audit retention, protection). Input ranges, range access
-// and the link allowlist stay browser previews and are marked as such; the
-// snapshot (#3198) is signed and verified by the server and arrives in the
-// same view, so the cache mirrors it like any other server-owned rule.
+// external sharing, audit retention, protection, range access). A range-access
+// rule is enforced on writes: the server derives the caller's share role
+// (owner/editor/viewer) and refuses a cell the rule hides from it (#3303), so
+// the rule travels in the same payload as the other server-owned rules.
+// Hiding a range from *reading* is not enforced — the grid still loads the
+// whole worksheet — and the tab says so; input ranges and the external-link
+// allowlist also stay browser previews and are marked as such. The snapshot
+// (#3198) is signed and verified by the server and arrives in the same view,
+// so the cache mirrors it like any other server-owned rule.
 
 (function () {
   var dialogSeq = 0;
@@ -95,6 +100,24 @@
     };
   }
 
+  // Range-access rules as the server returns them: `rangeAccess` on the wire,
+  // `{range, readable, hidden}` in the tab. Anything that is not a rule with a
+  // range is dropped, so a damaged document cannot blank the list silently.
+  function normalizeRules(rules) {
+    var out = [];
+    rules.forEach(function (rule) {
+      if (!rule || typeof rule !== "object") return;
+      var range = String(rule.range || "").trim().toUpperCase();
+      if (!range) return;
+      out.push({
+        range: range,
+        readable: Array.isArray(rule.readable) ? rule.readable.map(String) : [],
+        hidden: Array.isArray(rule.hidden) ? rule.hidden.map(String) : [],
+      });
+    });
+    return out;
+  }
+
   function normalize(parsed) {
     var base = emptyState();
     if (!parsed || typeof parsed !== "object") return base;
@@ -124,7 +147,8 @@
     }
     if (Array.isArray(parsed.internalDomains)) base.internalDomains = parsed.internalDomains.slice();
     if (Array.isArray(parsed.inputs)) base.inputs = parsed.inputs;
-    if (Array.isArray(parsed.acl)) base.acl = parsed.acl;
+    if (Array.isArray(parsed.rangeAccess)) base.acl = normalizeRules(parsed.rangeAccess);
+    else if (Array.isArray(parsed.acl)) base.acl = normalizeRules(parsed.acl);
     if (parsed.links && typeof parsed.links === "object") {
       if (Array.isArray(parsed.links.allowlist)) base.links.allowlist = parsed.links.allowlist;
       if (Array.isArray(parsed.links.current)) base.links.current = parsed.links.current;
@@ -169,6 +193,7 @@
         passwordHash: source.protection.hash || null,
         allowances: source.protection.allowances,
       },
+      rangeAccess: normalizeRules(Array.isArray(source.acl) ? source.acl : []),
     };
   }
 

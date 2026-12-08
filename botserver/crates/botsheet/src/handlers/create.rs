@@ -272,6 +272,7 @@ pub async fn handle_set_cells(
         // server already models; both gates run before the first mutation.
         crate::handlers::policy::guard_block(
             &sheet,
+            &user_id,
             req.worksheet_index,
             start_row,
             start_col,

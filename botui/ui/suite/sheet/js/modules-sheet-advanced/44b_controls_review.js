@@ -66,6 +66,16 @@
       : C.t("sheet-ctrl-review-off", "Off");
   }
 
+  // Range-to-role rules (#3303) are enforced on writes, so the effective policy
+  // must name them: a reviewer has to see that a range is restricted.
+  function rangeAccessText(state) {
+    var rules = Array.isArray(state.acl) ? state.acl : [];
+    if (!rules.length) return C.t("sheet-ctrl-review-range-none", "No range rules");
+    return C.t("sheet-ctrl-review-range-count", "{count} range rule(s)", {
+      count: String(rules.length),
+    });
+  }
+
   // The rows the review surface shows. Pure: the harness asserts the contract
   // without a DOM.
   function summary(state) {
@@ -77,6 +87,7 @@
       { key: "sheet-ctrl-review-retention", value: String(state.audit.retentionDays) },
       { key: "sheet-ctrl-review-on-export", value: yesNo(state.audit.onExport) },
       { key: "sheet-ctrl-review-protection", value: protectionText(state) },
+      { key: "sheet-ctrl-review-range-access", value: rangeAccessText(state) },
     ];
   }
 

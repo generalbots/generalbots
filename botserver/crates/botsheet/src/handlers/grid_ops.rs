@@ -137,6 +137,7 @@ pub async fn handle_paste(
         let cols = (first.1.min(last.1)..=first.1.max(last.1)).count() as u32;
         crate::handlers::policy::guard_block(
             &sheet,
+            &user_id,
             req.worksheet_index,
             first.0.min(last.0),
             first.1.min(last.1),

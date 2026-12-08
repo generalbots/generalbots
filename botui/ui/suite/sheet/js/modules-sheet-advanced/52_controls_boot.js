@@ -19,7 +19,9 @@
     { id: "classification", key: "sheet-ctrl-tab-classification", fallback: "Classification", module: "SheetControlsClassification", enforced: true },
     { id: "audit", key: "sheet-ctrl-tab-audit", fallback: "Audit trail", module: "SheetControlsAudit", enforced: true },
     { id: "inputs", key: "sheet-ctrl-tab-inputs", fallback: "Input ranges", module: "SheetControlsInputs" },
-    { id: "acl", key: "sheet-ctrl-tab-acl", fallback: "Range access", module: "SheetControlsAcl" },
+    // #3303 — a range-access rule is enforced on writes (the tab states that
+    // hiding a range from *reading* is not), so it is not a preview-only tab.
+    { id: "acl", key: "sheet-ctrl-tab-acl", fallback: "Range access", module: "SheetControlsAcl", enforced: true },
     { id: "links", key: "sheet-ctrl-tab-links", fallback: "External links", module: "SheetControlsLinks" },
     { id: "snapshot", key: "sheet-ctrl-tab-snapshot", fallback: "Snapshot", module: "SheetControlsSnapshot" },
   ];

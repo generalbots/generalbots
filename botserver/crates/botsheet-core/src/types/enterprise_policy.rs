@@ -42,6 +42,7 @@ pub mod codes {
     pub const EXPORT_APPROVAL_REQUIRED: &str = "policy_export_approval_required";
     pub const EXTERNAL_SHARE_DENIED: &str = "policy_external_share_denied";
     pub const RANGE_PROTECTED: &str = "policy_range_protected";
+    pub const RANGE_ROLE_DENIED: &str = "policy_range_role_denied";
     pub const RANGE_TARGET_INVALID: &str = "policy_range_target_invalid";
     pub const DOMAIN_INVALID: &str = "policy_domain_invalid";
     pub const WORKSHEET_PROTECTED: &str = "worksheet_protected";
@@ -257,6 +258,10 @@ pub struct EnterprisePolicy {
     pub audit: AuditPolicy,
     #[serde(default)]
     pub protection: ProtectionPolicy,
+    /// Range-to-role rules (#3303): the write gate for a role the workbook
+    /// marks read-only on a range. Reading the range is still a UI preview.
+    #[serde(default)]
+    pub range_access: Vec<super::enterprise_policy_access::RangeAccessRule>,
     #[serde(default)]
     pub updated_at: Option<DateTime<Utc>>,
     #[serde(default)]
@@ -284,6 +289,7 @@ impl Default for EnterprisePolicy {
             internal_domains: Vec::new(),
             audit: AuditPolicy::default(),
             protection: ProtectionPolicy::default(),
+            range_access: Vec::new(),
             updated_at: None,
             updated_by: None,
             history: Vec::new(),
@@ -320,6 +326,7 @@ impl EnterprisePolicy {
         self.audit.retention_days = self.audit.retention_days.clamp(1, MAX_RETENTION_DAYS);
         self.watermark.text = self.watermark.text.trim().to_string();
         self.protection.target = self.protection.target.trim().to_uppercase();
+        self.range_access = self.normalized_range_access();
         self.internal_domains = normalize_domains(&self.internal_domains);
         trim_tail(&mut self.audit.entries, MAX_AUDIT_ENTRIES);
         trim_tail(&mut self.history, MAX_HISTORY_ENTRIES);
@@ -350,6 +357,7 @@ impl EnterprisePolicy {
                 "Range protection needs an A1 range such as A1:C10",
             ));
         }
+        self.validate_range_access()?;
         if let Some(bad) = self
             .internal_domains
             .iter()
