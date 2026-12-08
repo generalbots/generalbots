@@ -159,8 +159,7 @@
     var defs = [
       ["use-in-chat", "chat-drive-parity-use-in-chat", "Use in conversation"], ["rename", "chat-drive-parity-rename", "Rename"],
       ["download", "chat-drive-parity-download", "Download"], ["delete", "chat-drive-parity-delete", "Delete"],
-      ["preview", "chat-drive-parity-preview", "Preview"]
-    ];
+      ["preview", "chat-drive-parity-preview", "Preview"], ["versions", "chat-drive-parity-versions", "Version history"], ["share-link", "chat-drive-parity-share-link", "Copy share link"]];
     defs.forEach(function (def) {
       var item = document.createElement("button");
       item.type = "button";
@@ -362,6 +361,10 @@
     else if (action === "download") download(data);
     else if (action === "delete") remove(data);
     else if (action === "preview") preview(data);
+    else if (action === "versions" || action === "share-link") {
+      if (P.driveHistory) P.driveHistory[action === "versions" ? "versions" : "share"](data);
+      else setStatus(t("chat-drive-parity-unavailable", "This action is unavailable in this deployment."));
+    }
   }
   function onClick(event) {
     var more = closest(event.target, "." + MORE);

@@ -1,0 +1,106 @@
+/* == Version history and share link (inline Drive view) =================
+   Loaded after assistant-drive.css; every value comes from the --id-* tokens
+   (DESIGN-SYSTEM.md §2). The dialog is the same panel the Drive app renders
+   for /api/files/versions/list. */
+
+.gb-drv-modal {
+    position: fixed; inset: 0;
+    z-index: var(--id-z-window, 400);
+    display: flex; align-items: center; justify-content: center;
+    padding: var(--id-space-4);
+    background: color-mix(in srgb, var(--id-overlay) 70%, transparent);
+}
+
+.gb-drv-modal-box {
+    display: flex; flex-direction: column;
+    width: min(560px, 100%); max-height: min(80vh, 640px);
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-float);
+    overflow: hidden;
+}
+
+.gb-drv-modal-head {
+    display: flex; align-items: center; gap: var(--id-space-3);
+    padding: var(--id-space-4) var(--id-space-5);
+    border-bottom: 1px solid var(--id-line);
+}
+
+.gb-drv-modal-title {
+    flex: 1; min-width: 0; margin: 0;
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-md); font-weight: 600;
+    color: var(--id-ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.gb-drv-modal-close {
+    flex: 0 0 auto; width: 30px; height: 30px;
+    border: 1px solid transparent; border-radius: var(--id-radius-sm);
+    background: transparent; color: var(--id-muted);
+    font-size: var(--id-text-xl); line-height: 1;
+    cursor: pointer;
+}
+.gb-drv-modal-close:hover { background: var(--id-fill); color: var(--id-ink); }
+.gb-drv-modal-close:focus-visible { box-shadow: var(--id-focus); }
+
+.gb-drv-modal-body {
+    flex: 1; overflow-y: auto;
+    padding: var(--id-space-4) var(--id-space-5);
+    display: flex; flex-direction: column; gap: var(--id-space-2);
+}
+.gb-drv-modal-body::-webkit-scrollbar { width: 6px; }
+.gb-drv-modal-body::-webkit-scrollbar-thumb {
+    background: var(--id-scrollbar-thumb); border-radius: 3px;
+}
+
+.gb-drv-modal-empty {
+    margin: 0; padding: var(--id-space-4) 0;
+    text-align: center;
+    font-size: var(--id-text-sm); color: var(--id-muted); line-height: 1.6;
+}
+
+.gb-drv-version {
+    display: flex; align-items: center; gap: var(--id-space-3);
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+}
+
+.gb-drv-version-info {
+    flex: 1; min-width: 0;
+    display: flex; flex-direction: column; gap: 2px;
+}
+.gb-drv-version-when { font-size: var(--id-text-sm); color: var(--id-ink); }
+.gb-drv-version-meta { font-size: var(--id-text-xs); color: var(--id-muted); }
+.gb-drv-version-restore { flex: 0 0 auto; }
+
+.gb-drv-modal-status {
+    padding: 0 var(--id-space-5);
+    font-size: var(--id-text-xs); color: var(--id-muted);
+}
+.gb-drv-modal-status:not(:empty) { padding-bottom: var(--id-space-3); }
+
+.gb-drv-announce {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    z-index: var(--id-z-window, 400);
+    max-width: min(460px, calc(100vw - 48px));
+    padding: var(--id-space-2) var(--id-space-4);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-float);
+    color: var(--id-ink);
+    font-family: var(--id-font-sans); font-size: var(--id-text-sm);
+    text-align: center;
+}
+.gb-drv-announce:empty { display: none; }
+.gb-drv-announce-error {
+    border-color: var(--id-danger-line);
+    color: var(--id-danger-text);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gb-drv-modal-box, .gb-drv-announce { transition: none; }
+}

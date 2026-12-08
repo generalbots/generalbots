@@ -21,6 +21,12 @@
             items.push({ label: pt ? "Usar numa conversa" : "Use in a conversation", icon: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z", action: "use-in-chat" });
         }
         items.push({ label: A.t("drive.download", "Download"), icon: "M12 3v12M7 10l5 5 5-5M5 21h14", action: "download" });
+        if (!isDir && !opts.noVersions) {
+            items.push({ label: A.t("drive.version-history", "Version history"), icon: "M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 8v4l3 2", action: "versions" });
+        }
+        if (!isDir && !opts.noShare) {
+            items.push({ label: A.t("drive.share-link", "Copy share link"), icon: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71", action: "share-link" });
+        }
         if (!opts.noRename) {
             items.push({ label: A.t("drive.rename", "Rename"), icon: "M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z", action: "rename" });
         }
@@ -58,6 +64,8 @@
             else if (action === "download") downloadFile(path, name);
             else if (action === "delete") confirmDelete(path, name, isDir);
             else if (action === "use-in-chat") useFileInChat(path, name);
+            else if (action === "versions") D.showVersions(path, name);
+            else if (action === "share-link") D.copyShareLink(path);
         });
         D.ctxEl.addEventListener("keydown", function (e) {
             if (e.key !== "Escape") return;

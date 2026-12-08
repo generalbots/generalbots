@@ -41,7 +41,15 @@ Under the **Default** theme Drive wears the assistant identity: paper and ink su
 | **Move** | Right-click > Move to |
 | **Star** | Right-click > Star |
 | **Share** | Right-click > Share |
+| **Copy share link** | Right-click > Copy share link — creates a revocable public link and copies it to the clipboard |
+| **Version history** | Right-click > Version history — lists the saved revisions with their time and size; **Restore** puts one back |
 | **Delete** | Right-click > Delete |
+
+The same **Version history** and **Copy share link** entries exist in the Drive
+view of the assistant and in the chat attachment picker, and all three talk to
+the same endpoints (`/api/files/versions/list`, `/api/files/versions/restore`,
+`/api/files/share-link`). A revision is written automatically every time a file
+is overwritten; the newest 20 are kept.
 
 ### View Modes
 

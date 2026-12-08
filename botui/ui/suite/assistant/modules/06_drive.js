@@ -336,6 +336,8 @@
                 if (D.inboxMode) {
                     ctxOpts.noDelete = true;
                     ctxOpts.noRename = true;
+                    ctxOpts.noVersions = true;
+                    ctxOpts.noShare = true;
                 }
                 D.showCtxMenu(e, row.getAttribute("data-path"), row.getAttribute("data-name"),
                     row.getAttribute("data-is-dir") === "true", ctxOpts);
