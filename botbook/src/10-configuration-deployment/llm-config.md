@@ -20,6 +20,30 @@ The `llm-model` parameter accepts relative paths like `../../../../data/llm/mode
 
 botserver supports GGUF quantized models for CPU and GPU inference. Quantization levels include Q3_K_M, Q4_K_M, and Q5_K_M for reduced memory usage with acceptable quality trade-offs, while F16 and F32 provide full precision for maximum quality.
 
+### Local-engine acceptance without hardware (#3284)
+
+The startup guard has a hardware-independent GGUF contract: it reads only the
+GGUF v2/v3 header metadata `*.context_length` and `*.block_count`, bounded to a
+32 MiB metadata read and 4,096 entries. A valid header supplies the trained
+context and layer count; a non-GGUF file, unsupported version, truncated header,
+missing metadata, or oversized metadata returns “unknown” and never becomes a
+fabricated capacity or GPU result. The guard may cap an automatically selected
+context to a reported trained context, but it does not claim that a model fits
+VRAM or that inference works.
+
+The companion readiness contract is a llama.cpp-shaped `/props` response: the
+model alias/path, `default_generation_settings.n_ctx` (tokens per slot), and
+`total_slots` are parsed and compared with the requested model, minimum window,
+and slot count. The committed fixture
+`botserver/crates/botllm/src/local/fixtures/llama_props_qwen.json` exercises that
+parser and readiness evaluator without starting llama.cpp, requiring a GPU, or
+opening a model file. The focused Rust checks are:
+
+```bash
+cargo test -p botsettings on_device_ai::model_metadata --lib
+cargo test -p botllm local::readiness --lib
+```
+
 ## LLM Server Configuration
 
 ### Running Embedded Server

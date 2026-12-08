@@ -271,6 +271,21 @@ mod tests {
     }
 
     #[test]
+    fn an_edited_program_with_the_old_card_hash_commits_nothing() {
+        let writer = RecordingWriter::default();
+        let draft = drafted(None, "TALK \"restock\"\n");
+        let edited = drafted(None, "TALK \"anything\"\n");
+
+        let refused = approve(Some(&writer), None, &edited, draft.hash());
+        assert_eq!(
+            refused.err().map(|error| error.code()),
+            Some("draft_not_approved")
+        );
+        assert!(writer.files.borrow().is_empty());
+        assert!(writer.writes.borrow().is_empty());
+    }
+
+    #[test]
     fn a_key_result_out_of_scope_is_refused_before_the_write() {
         let writer = RecordingWriter::default();
         let gone = Uuid::new_v4();

@@ -1,5 +1,30 @@
 "use strict";
 
+/* OAuth callbacks return here with a provider marker. Consume it once so a
+ * completed flow cannot be resumed accidentally by a later chat visit. */
+function clearOAuthResumeState() {
+  if (typeof window === "undefined" || !window.location) return;
+  var params = new URLSearchParams(window.location.search || "");
+  var providerId = params.get("gb_oauth_resume");
+  if (!providerId) return;
+  try {
+    var raw = window.sessionStorage.getItem("gb_oauth_resume");
+    var state = raw ? JSON.parse(raw) : null;
+    if (state && String(state.provider_id || "") === providerId) {
+      window.sessionStorage.removeItem("gb_oauth_resume");
+    }
+  } catch (error) {
+    /* Storage may be unavailable or contain malformed stale data. */
+  }
+  if (window.history && typeof window.history.replaceState === "function") {
+    params.delete("gb_oauth_resume");
+    var query = params.toString();
+    window.history.replaceState({}, document.title, window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+  }
+}
+
+clearOAuthResumeState();
+
 function renderMentionInMessage(content) {
   return content.replace(/@(\w+):([^\s]+)/g, function (match, type, name) {
     var entityType = EntityTypes[type.toLowerCase()];

@@ -31,7 +31,7 @@ const DEFAULT_SPLASH_MIN_MS: u64 = if cfg!(feature = "gblite") { 10000 } else { 
 /// off-screen so the WebView2 engine still renders (DevTools screenshots
 /// capture the render tree) but nothing appears on the owner's desktop.
 pub(crate) fn is_test_rig() -> bool {
-    std::env::var("GB_TEST_RIG").as_deref() == Ok("1")
+    botlib::dev_env_truthy!("GB_TEST_RIG")
 }
 
 /// Moves a window far off-screen and hides it from the taskbar, so it renders
