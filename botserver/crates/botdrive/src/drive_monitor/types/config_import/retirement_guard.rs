@@ -18,6 +18,20 @@ pub enum MigrationState {
     Failed,
 }
 
+/// Decode the durable status value emitted by the importer.
+///
+/// Missing, empty, or future values deliberately become `Unknown`: telemetry
+/// is an observation used to decide whether the compatibility shim may be
+/// removed, so an unrecognised value must never make retirement look safe.
+pub fn migration_state(value: Option<&str>) -> MigrationState {
+    match value.map(str::trim) {
+        Some("complete") => MigrationState::Complete,
+        Some("pending") => MigrationState::Pending,
+        Some("failed") => MigrationState::Failed,
+        _ => MigrationState::Unknown,
+    }
+}
+
 /// Return true only when every observed bot has a durable completion marker
 /// and at least one bot was observed. Empty inventories are intentionally not
 /// safe: an empty scan is not evidence that no old deployment exists.
@@ -34,7 +48,17 @@ pub fn retirement_allowed(states: impl IntoIterator<Item = MigrationState>) -> b
 
 #[cfg(test)]
 mod tests {
-    use super::{retirement_allowed, MigrationState};
+    use super::{migration_state, retirement_allowed, MigrationState};
+
+    #[test]
+    fn durable_status_decoding_fails_closed() {
+        assert_eq!(migration_state(Some("complete")), MigrationState::Complete);
+        assert_eq!(migration_state(Some(" pending ")), MigrationState::Pending);
+        assert_eq!(migration_state(Some("failed")), MigrationState::Failed);
+        for value in [None, Some(""), Some("unknown"), Some("COMPLETE")] {
+            assert_eq!(migration_state(value), MigrationState::Unknown);
+        }
+    }
 
     #[test]
     fn empty_inventory_is_not_proof() {
