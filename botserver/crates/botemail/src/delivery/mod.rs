@@ -40,6 +40,10 @@ use serde::{Deserialize, Serialize};
 mod spool;
 pub use spool::{MailSpool, SpoolEntry};
 
+#[path = "router.rs"]
+mod router;
+pub use router::{RoutedTransport, TransportRouter};
+
 /// Attempts a message gets before it is dead-lettered.
 pub const DEFAULT_MAX_ATTEMPTS: u32 = 6;
 
@@ -60,6 +64,14 @@ pub struct OutboundEnvelope {
     pub from: String,
     /// Envelope recipients (`RCPT TO`), one entry each.
     pub recipients: Vec<String>,
+    /// `user_email_accounts.id` of the mailbox that composed the message.
+    ///
+    /// A retry has to authenticate as the account that produced it, so the id
+    /// travels with the spooled entry (#3298). An entry written before that
+    /// change carries an empty value and the drain resolves the account by the
+    /// envelope sender instead.
+    #[serde(default)]
+    pub account_id: String,
 }
 
 impl OutboundEnvelope {
@@ -371,6 +383,7 @@ pub fn drain_due(
             message_id: entry.message_id.clone(),
             from: entry.from.clone(),
             recipients: entry.recipients.clone(),
+            account_id: entry.account_id.clone(),
         };
         match deliver(spool, transport, &envelope, &raw, policy, now_epoch) {
             Ok(DeliveryOutcome::Delivered) => summary.delivered += 1,
@@ -425,3 +438,7 @@ pub fn now_epoch() -> i64 {
 #[cfg(test)]
 #[path = "tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "drain_tests.rs"]
+mod drain_tests;

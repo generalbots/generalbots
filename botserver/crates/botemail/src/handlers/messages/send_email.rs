@@ -142,7 +142,7 @@ pub async fn send_email(
     // Password accounts authenticate with the stored password. OAuth2 accounts
     // (Microsoft 365, Outlook.com, Gmail) carry a bearer token, and the
     // mechanism must be declared explicitly or the server rejects the AUTH.
-    let (credentials, oauth_mechanism) = if auth_mode == "oauth2" {
+    let (credentials, oauth2) = if auth_mode == "oauth2" {
         let credentials_pool = state.pool.clone();
         let token = tokio::task::spawn_blocking(move || {
             let mut db_conn = credentials_pool
@@ -158,10 +158,7 @@ pub async fn send_email(
             log::warn!("Mail send: OAuth2 token unavailable for account {account_uuid}: {error}");
             super::smtp_settings::oauth_not_connected(&locale)
         })?;
-        (
-            Credentials::new(username.clone(), token),
-            Some(Mechanism::Xoauth2),
-        )
+        (Credentials::new(username.clone(), token), true)
     } else {
         let password = decrypt_password(&encrypted_password).map_err(|error| {
             // The stored password cannot be decoded: a password-setting problem,
@@ -171,7 +168,7 @@ pub async fn send_email(
             );
             super::smtp_settings::not_configured(&locale, &["password"])
         })?;
-        (Credentials::new(username.clone(), password), None)
+        (Credentials::new(username.clone(), password), false)
     };
 
     let from_addr = if display_name.is_empty() {
@@ -317,27 +314,19 @@ pub async fn send_email(
             .map_err(|e| EmailError(format!("Failed to build email: {e}")))?
     };
 
-    // SmtpTransport::relay is implicit TLS (SMTPS/465). Using it for a
-    // submission port (587) makes rustls speak TLS to a plaintext socket and
-    // fails with "corrupt message of type InvalidContentType". Select the
-    // STARTTLS builder for submission ports, keeping implicit TLS on 465.
-    let transport_builder = if smtp_port == 465 {
-        SmtpTransport::relay(&smtp_server)
-    } else {
-        SmtpTransport::starttls_relay(&smtp_server)
-    }
+    // #3298 — the composer and the spool drain build the transport the same
+    // way, so a queued message is retried against the settings it was accepted
+    // with.
+    let mailer = crate::smtp_transport::build(
+        &smtp_server,
+        smtp_port,
+        credentials,
+        oauth2,
+    )
     .map_err(|error| {
-        log::warn!("Mail send: SMTP transport for {smtp_server}:{smtp_port} rejected: {error}");
-        super::smtp_settings::delivery_failed(&locale, &smtp_server, smtp_port, &error.to_string())
+        log::warn!("Mail send: {error}");
+        super::smtp_settings::delivery_failed(&locale, &smtp_server, smtp_port, &error)
     })?;
-
-    let mut transport = transport_builder
-        .port(u16::try_from(smtp_port).unwrap_or(587))
-        .credentials(credentials);
-    if let Some(mechanism) = oauth_mechanism {
-        transport = transport.authentication(vec![mechanism]);
-    }
-    let mailer = transport.build();
 
     // #3163 — a relay that is not reachable must not lose the message and must
     // not fail the turn. A transient failure stores the exact bytes in the
@@ -363,6 +352,7 @@ pub async fn send_email(
             let envelope = crate::delivery::OutboundEnvelope {
                 message_id: message_id.clone(),
                 from: from_email.clone(),
+                account_id: account_uuid.to_string(),
                 recipients: to
                     .iter()
                     .chain(cc.iter())
@@ -406,106 +396,28 @@ pub async fn send_email(
         }
     }
 
-    if pixel_enabled {
-        let pool = state.pool.clone();
-        let to_email = request.to.clone();
-        let subject = subject.clone();
-        let cc_clone = request.cc.clone();
-        let bcc_clone = request.bcc.clone();
-        let from_email_clone = from_email.clone();
-
-        if let Err(e) = tokio::task::spawn_blocking(move || {
-            tracking::save_email_tracking_record(
-                pool,
-                EmailTrackingParams {
-                    tracking_id,
-                    account_id: account_uuid,
-                    bot_id: Uuid::nil(),
-                    from_email: &from_email_clone,
-                    to_email: &to_email,
-                    cc: cc_clone.as_deref(),
-                    bcc: bcc_clone.as_deref(),
-                    subject: &subject,
-                },
-            )
-        })
-        .await
-        {
-            log::warn!("Email tracking record task failed for {tracking_id}: {e}");
-        }
-    }
-
-    // #3083 — record the outbound send on the CRM timeline (best-effort).
-    {
-        let pool = state.pool.clone();
-        let headers = headers.clone();
-        let recipients = crate::crm_activity::recipient_addresses(
-            &request.to,
-            request.cc.as_deref(),
-            request.bcc.as_deref(),
-        );
-        let subject = subject.clone();
-        let from_email = from_email.clone();
-        let crm_message_id = tracking_id.to_string();
-        if let Err(error) = tokio::task::spawn_blocking(move || {
-            crate::crm_activity::record_outbound(
-                &pool,
-                &headers,
-                &crate::crm_activity::OutboundEmail {
-                    from_email: &from_email,
-                    recipients: &recipients,
-                    subject: &subject,
-                    message_id: &crm_message_id,
-                },
-            );
-        })
-        .await
-        {
-            log::warn!("CRM activity task failed for message {tracking_id}: {error}");
-        }
-    }
-
-    // #3075 D1 — SMTP delivery does not put the message in the sender's Sent
-    // mailbox. Store the copy in the local Sent folder (the store the Sent view
-    // reads) and mirror it into the IMAP Sent Items mailbox.
-    {
-        let pool = state.pool.clone();
-        let forward_to = to
-            .iter()
-            .map(|mailbox| mailbox.email.to_string())
-            .collect::<Vec<_>>()
-            .join(", ");
-        let forward_cc = if cc.is_empty() {
-            None
-        } else {
-            Some(
-                cc.iter()
-                    .map(|mailbox| mailbox.email.to_string())
-                    .collect::<Vec<_>>()
-                    .join(", "),
-            )
-        };
-        let copy = crate::sent_store::OutgoingCopy {
+    // #3298 — the records that follow the hand-off (tracking pixel, CRM
+    // timeline, local Sent copy) live in `after_send`, which also keeps this
+    // handler inside the 450-line limit.
+    after_send::record(
+        &state,
+        &headers,
+        &request,
+        &after_send::SentSummary {
             account_id: account_uuid,
-            from_email: from_email.clone(),
-            to: forward_to,
-            cc: forward_cc,
-            subject: subject.clone(),
-            body: stored_body,
-            is_html: request.is_html,
-            has_attachments: !request.attachments.is_empty(),
-            message_id: message_id.clone(),
-            in_reply_to: reply.in_reply_to.clone(),
-        };
-        let raw_message = email.formatted();
-        if let Err(error) = tokio::task::spawn_blocking(move || {
-            crate::sent_store::record_sent(&pool, &copy, &raw_message);
-        })
-        .await
-        {
-            log::warn!("Sent copy task failed for {message_id}: {error}");
-        }
-    }
+            tracking_id,
+            from_email: &from_email,
+            subject: &subject,
+            message_id: &message_id,
+            in_reply_to: reply.in_reply_to.as_deref(),
+            body: &stored_body,
+            raw: &email.formatted(),
+            pixel_enabled,
+            to: &to,
+            cc: &cc,
+        },
+    )
+    .await;
 
     botlog::safe_info!(
         "Email accepted from account {account_uuid} with tracking_id {tracking_id} (queued: \

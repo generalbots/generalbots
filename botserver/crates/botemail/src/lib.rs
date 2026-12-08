@@ -24,6 +24,8 @@ pub mod address_list;
 pub mod html_body;
 pub mod sent_store;
 pub mod delivery;
+pub mod smtp_transport;
+pub mod spool_drain;
 #[cfg(feature = "mail")]
 pub mod imap_auth;
 #[cfg(feature = "mail")]

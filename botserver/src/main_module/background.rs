@@ -161,6 +161,17 @@ pub async fn start_background_services(
     #[cfg(feature = "digest")]
     crate::main_module::settings_digest::spawn(app_state.clone());
 
+    // #3298 — the outbound mail spool had no drain: `delivery::drain_due` was
+    // called only by its own tests, so a message accepted while the relay was
+    // down stayed in `data/email/outbound-queue/` for good even though the
+    // composer answered that it "will be sent automatically". The task retries
+    // each due message through the account that produced it, every minute.
+    #[cfg(feature = "mail")]
+    {
+        let spool = botemail::delivery::MailSpool::new(botemail::delivery::spool_dir());
+        botemail::spool_drain::spawn(app_state.conn.clone(), spool);
+    }
+
     // start_config_watcher(app_state.clone()).await;
 }
 

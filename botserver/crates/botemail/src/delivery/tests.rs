@@ -14,14 +14,14 @@ use std::cell::RefCell;
 
 /// A transport that answers a scripted list of results, then repeats one answer
 /// (or accepts, when no repeat is armed).
-struct FakeTransport {
+pub(super) struct FakeTransport {
     script: RefCell<Vec<Result<(), DeliveryFailure>>>,
     repeat: Option<DeliveryFailure>,
     calls: RefCell<usize>,
 }
 
 impl FakeTransport {
-    fn answering(answers: Vec<Result<(), DeliveryFailure>>) -> Self {
+    pub(super) fn answering(answers: Vec<Result<(), DeliveryFailure>>) -> Self {
         Self {
             script: RefCell::new(answers),
             repeat: None,
@@ -30,7 +30,7 @@ impl FakeTransport {
     }
 
     /// Every submission fails the same way.
-    fn always(answer: DeliveryFailure) -> Self {
+    pub(super) fn always(answer: DeliveryFailure) -> Self {
         Self {
             script: RefCell::new(Vec::new()),
             repeat: Some(answer),
@@ -39,11 +39,11 @@ impl FakeTransport {
     }
 
     /// Every submission is accepted.
-    fn accepting() -> Self {
+    pub(super) fn accepting() -> Self {
         Self::answering(Vec::new())
     }
 
-    fn calls(&self) -> usize {
+    pub(super) fn calls(&self) -> usize {
         *self.calls.borrow()
     }
 }
@@ -62,15 +62,16 @@ impl MailTransport for FakeTransport {
     }
 }
 
-fn envelope(id: &str) -> OutboundEnvelope {
+pub(super) fn envelope(id: &str) -> OutboundEnvelope {
     OutboundEnvelope {
         message_id: format!("<{id}@example.org>"),
         from: "postmaster@example.org".to_string(),
         recipients: vec!["customer@example.net".to_string()],
+        account_id: "11111111-1111-1111-1111-111111111111".to_string(),
     }
 }
 
-fn temp_spool() -> (tempfile::TempDir, MailSpool) {
+pub(super) fn temp_spool() -> (tempfile::TempDir, MailSpool) {
     let dir = tempfile::tempdir().expect("temp dir");
     let spool = MailSpool::new(dir.path().join("outbound-queue"));
     (dir, spool)

@@ -14,10 +14,7 @@ pub(crate) use axum::{
 };
 pub(crate) use base64::{engine::general_purpose, Engine as _};
 pub(crate) use diesel::prelude::*;
-pub(crate) use lettre::{
-    transport::smtp::authentication::{Credentials, Mechanism},
-    Message, SmtpTransport, Transport,
-};
+pub(crate) use lettre::{transport::smtp::authentication::Credentials, Message, SmtpTransport, Transport};
 #[cfg(feature = "mail")]
 pub(crate) use mailparse::{parse_mail, MailHeaderMap};
 pub(crate) use std::sync::Arc;
@@ -47,6 +44,7 @@ pub struct BulkAddLabelRequest {
 }
 
 mod add_label_to_emails_bulk;
+mod after_send;
 mod archive_emails_bulk;
 mod create_label;
 mod decrypt_password;

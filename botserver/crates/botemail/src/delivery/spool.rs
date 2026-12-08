@@ -39,6 +39,10 @@ pub struct SpoolEntry {
     pub from: String,
     /// Envelope recipients.
     pub recipients: Vec<String>,
+    /// `user_email_accounts.id` of the composing mailbox (#3298); empty on an
+    /// entry accepted before the drain existed.
+    #[serde(default)]
+    pub account_id: String,
     /// Failed attempts so far.
     pub attempts: u32,
     /// Unix second of the next attempt (0 means "now").
@@ -57,6 +61,7 @@ impl SpoolEntry {
             message_id: envelope.message_id.clone(),
             from: envelope.from.clone(),
             recipients: envelope.recipients.clone(),
+            account_id: envelope.account_id.clone(),
             attempts: 0,
             next_attempt_epoch: 0,
             last_error: String::new(),
@@ -203,6 +208,7 @@ impl MailSpool {
                 message_id: message_id.to_string(),
                 from: String::new(),
                 recipients: Vec::new(),
+                account_id: String::new(),
                 attempts: 0,
                 next_attempt_epoch: now_epoch,
                 last_error: String::new(),
