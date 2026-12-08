@@ -19,7 +19,8 @@ use std::net::Ipv4Addr;
 use crate::infra_defaults::InfraDefaults;
 use crate::mail_provision::MailDnsRecords;
 
-use super::ReplicaSet;
+use super::{violations_result, ReplicaSet, Violation};
+
 
 /// Current unix time, the serial base of the rendered zone.
 #[must_use]
@@ -96,8 +97,8 @@ struct Record {
 }
 
 /// Join parenthesised multi-line records (`SOA`) into single logical lines.
-fn logical_records(text: &str) -> (Vec<Record>, Vec<String>) {
-    let mut errors: Vec<String> = Vec::new();
+fn logical_records(text: &str) -> (Vec<Record>, Vec<Violation>) {
+    let mut errors: Vec<Violation> = Vec::new();
     let mut joined: Vec<String> = Vec::new();
     let mut pending: Option<String> = None;
     for raw in text.lines() {
@@ -116,7 +117,7 @@ fn logical_records(text: &str) -> (Vec<Record>, Vec<String>) {
         joined.push(merged.replace('(', " ").replace(')', " "));
     }
     if pending.is_some() {
-        errors.push("unterminated '(' in a record".to_string());
+        errors.push(Violation::file("unterminated '(' in a record"));
     }
 
     let mut records: Vec<Record> = Vec::new();
@@ -155,7 +156,10 @@ fn logical_records(text: &str) -> (Vec<Record>, Vec<String>) {
             .map(|rest| rest.join(" "))
             .unwrap_or_else(String::new);
         if rtype.is_empty() {
-            errors.push(format!("record without a type: {text_record}"));
+            errors.push(Violation::about(
+                tokens[0],
+                format!("record without a type: {text_record}"),
+            ));
             continue;
         }
         records.push(Record {
@@ -173,6 +177,11 @@ fn logical_records(text: &str) -> (Vec<Record>, Vec<String>) {
 /// `A` record that is not an address, a duplicate line a resolver would serve
 /// twice — before CoreDNS is restarted on it.
 pub fn validate_zone(text: &str) -> Result<(), String> {
+    violations_result(zone_violations(text))
+}
+
+/// Every broken rule, with the record owner it is about.
+pub(crate) fn zone_violations(text: &str) -> Vec<Violation> {
     let (records, mut errors) = logical_records(text);
     let mut origin: Option<String> = None;
     let mut zone_ttl = false;
@@ -203,13 +212,13 @@ pub fn validate_zone(text: &str) -> Result<(), String> {
             "SOA" => {
                 let parts: Vec<&str> = record.rdata.split_whitespace().collect();
                 if parts.len() < 3 {
-                    errors.push("SOA record is incomplete".to_string());
+                    errors.push(Violation::about(&record.owner, "SOA record is incomplete"));
                 } else {
                     match parts[2].parse::<u32>() {
                         Ok(value) if value > 0 => serial = Some(value),
-                        _ => errors.push(format!(
-                            "SOA serial '{}' is not a positive number",
-                            parts[2]
+                        _ => errors.push(Violation::about(
+                            &record.owner,
+                            format!("SOA serial '{}' is not a positive number", parts[2]),
                         )),
                     }
                 }
@@ -217,22 +226,31 @@ pub fn validate_zone(text: &str) -> Result<(), String> {
             "NS" => {
                 name_servers += 1;
                 if !record.rdata.trim_end().ends_with('.') {
-                    errors.push(format!("NS target '{}' is not absolute", record.rdata));
+                    errors.push(Violation::about(
+                        &record.owner,
+                        format!("NS target '{}' is not absolute", record.rdata),
+                    ));
                 }
             }
             "A" => {
                 addresses += 1;
                 if record.rdata.parse::<Ipv4Addr>().is_err() {
-                    errors.push(format!(
-                        "A record of '{}' is not an address: '{}'",
-                        record.owner, record.rdata
+                    errors.push(Violation::about(
+                        &record.owner,
+                        format!(
+                            "A record of '{}' is not an address: '{}'",
+                            record.owner, record.rdata
+                        ),
                     ));
                 }
                 if let Some(origin) = &origin {
                     let owner = record.owner.trim_end_matches('.').to_ascii_lowercase();
                     let relative = !owner.contains('.');
                     if owner != "@" && !relative && !owner.ends_with(origin.as_str()) {
-                        errors.push(format!("'{}' is outside the zone {origin}", record.owner));
+                        errors.push(Violation::about(
+                            &record.owner,
+                            format!("'{}' is outside the zone {origin}", record.owner),
+                        ));
                     }
                 }
             }
@@ -245,9 +263,12 @@ pub fn validate_zone(text: &str) -> Result<(), String> {
             record.rdata
         );
         if seen.contains(&key) {
-            errors.push(format!(
-                "duplicate record {} {} {}",
-                record.owner, record.rtype, record.rdata
+            errors.push(Violation::about(
+                &record.owner,
+                format!(
+                    "duplicate record {} {} {}",
+                    record.owner, record.rtype, record.rdata
+                ),
             ));
         } else {
             seen.push(key);
@@ -255,24 +276,21 @@ pub fn validate_zone(text: &str) -> Result<(), String> {
     }
 
     if origin.is_none() {
-        errors.push("zone has no $ORIGIN".to_string());
+        errors.push(Violation::file("zone has no $ORIGIN"));
     }
     if !zone_ttl {
-        errors.push("zone has no $TTL".to_string());
+        errors.push(Violation::file("zone has no $TTL"));
     }
     if serial.is_none() {
-        errors.push("zone has no SOA serial".to_string());
+        errors.push(Violation::file("zone has no SOA serial"));
     }
     if name_servers == 0 {
-        errors.push("zone has no NS record".to_string());
+        errors.push(Violation::file("zone has no NS record"));
     }
     if addresses == 0 {
-        errors.push("zone has no A record".to_string());
+        errors.push(Violation::file("zone has no A record"));
     }
 
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors.join("; "))
-    }
+    errors
 }
+

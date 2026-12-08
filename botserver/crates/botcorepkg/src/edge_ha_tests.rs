@@ -8,16 +8,16 @@ use std::path::PathBuf;
 
 use super::caddy::{common_snippet, site_blocks};
 use super::{
-    probe_url, render_caddyfile_ha, render_meet_config_ha, render_zone_replicas, serial_now,
-    validate_caddyfile_ha, validate_meet_ha, validate_zone, CaddyHa, MeetHa, ReplicaSet,
-    MEET_READY_PATH, MEET_READY_STATUS,
+    probe_url, render_caddyfile_ha, render_chat_vhost, render_meet_config_ha, render_zone_replicas,
+    serial_now, validate_caddyfile_ha, validate_meet_ha, validate_zone, CaddyHa, MeetHa,
+    ReplicaSet, MEET_READY_PATH, MEET_READY_STATUS,
 };
 use crate::dns_config::render_zone;
 use crate::infra_defaults::{InfraDefaults, ServiceRole};
 use crate::meet_config::{render_meet_config, MeetConfigInputs, MeetKeys, HTTP_PORT};
 use crate::proxy_config::{render_caddyfile, MailAdminExposure, ProxyUpstreams};
 
-fn defaults() -> InfraDefaults {
+pub(crate) fn defaults() -> InfraDefaults {
     let mut defaults = InfraDefaults::for_single_host("example.org", "192.0.2.20");
     defaults.acme_email = "ops@example.org".to_string();
     defaults
@@ -26,7 +26,7 @@ fn defaults() -> InfraDefaults {
         .with_service_address(ServiceRole::Alm, "192.0.2.40")
 }
 
-fn two_way() -> ReplicaSet {
+pub(crate) fn two_way() -> ReplicaSet {
     let defaults = defaults();
     let mut replicas = ReplicaSet::from_defaults(&defaults);
     replicas.push(ServiceRole::System, "192.0.2.21");
@@ -34,7 +34,7 @@ fn two_way() -> ReplicaSet {
     replicas
 }
 
-fn caddyfile(replicas: &ReplicaSet) -> String {
+pub(crate) fn caddyfile(replicas: &ReplicaSet) -> String {
     render_caddyfile_ha(
         &defaults(),
         ProxyUpstreams::default(),
@@ -131,7 +131,7 @@ fn login_is_the_only_site_that_serves_signup() {
 }
 
 /// One site block of a rendered file: the host header up to its closing brace.
-fn site_block(text: &str, host: &str) -> String {
+pub(crate) fn site_block(text: &str, host: &str) -> String {
     let header = format!("{host} {{");
     let start = match text.find(&header) {
         Some(at) => at,
@@ -279,23 +279,9 @@ const FIXTURE_CADDYFILE: &str = include_str!("../testdata/edge/Caddyfile.ha");
 /// The chat vhost template: one host, botserver and the suite UI, with the two
 /// probe paths on the botserver side (#3162). `check_edge_configs.py` gates the
 /// same bytes, so a dropped `/ready` fails both sides at once.
-const FIXTURE_CHAT_VHOST: &str = include_str!("../testdata/edge/chat-vhost.caddy");
+pub(crate) const FIXTURE_CHAT_VHOST: &str = include_str!("../testdata/edge/chat-vhost.caddy");
 const FIXTURE_ZONE: &str = include_str!("../testdata/edge/example.org.zone");
 const FIXTURE_MEET: &str = include_str!("../testdata/edge/meet-config.yaml");
-
-#[test]
-fn the_chat_vhost_routes_the_api_websocket_and_probes_to_botserver() {
-    for path in ["/api/*", "/ws", "/ws/*", "/ready", "/health"] {
-        assert!(
-            FIXTURE_CHAT_VHOST.contains(path),
-            "the chat vhost must route {path} to botserver"
-        );
-    }
-    assert!(
-        FIXTURE_CHAT_VHOST.contains("handle {"),
-        "the UI needs a catch-all `handle` after the botserver routes"
-    );
-}
 
 #[test]
 fn the_committed_fixtures_pass_the_guards() {
@@ -310,18 +296,18 @@ fn a_second_write_of_identical_bytes_is_a_no_op() {
     let _ = std::fs::create_dir_all(&directory);
     let path = directory.join("Caddyfile.ha");
 
-    let first = super::write_generated(&path, "first\n");
+    let first = super::write::write_generated(&path, "first\n");
     assert!(
         matches!(&first, Ok(super::GeneratedWrite::Written { backup: None })),
         "a new file must be created without a backup: {first:?}"
     );
-    let second = super::write_generated(&path, "first\n");
+    let second = super::write::write_generated(&path, "first\n");
     let unchanged = matches!(&second, Ok(super::GeneratedWrite::Unchanged));
     assert!(
         unchanged,
         "identical bytes must not be rewritten: {second:?}"
     );
-    let third = super::write_generated(&path, "second\n");
+    let third = super::write::write_generated(&path, "second\n");
     assert!(
         matches!(
             &third,
@@ -349,6 +335,16 @@ fn the_fixtures_are_the_rendered_bytes() {
     assert_eq!(
         render_meet_config_ha(&meet_inputs(), &MeetHa::coordinated("cache:6379")),
         FIXTURE_MEET
+    );
+    assert_eq!(
+        render_chat_vhost(
+            &defaults(),
+            ProxyUpstreams::default(),
+            &two_way(),
+            &CaddyHa::default(),
+        )
+        .as_deref(),
+        Some(FIXTURE_CHAT_VHOST)
     );
 }
 

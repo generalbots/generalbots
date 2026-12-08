@@ -36,6 +36,22 @@ use super::ReplicaSet;
 const ADMIN_MATCHER: &str = "@edge_ha_admin_blocked";
 /// Matcher name of the login/signup redirect.
 const AUTH_MATCHER: &str = "@edge_ha_auth_paths";
+/// Matcher of the chat host's botserver side (#3162).
+///
+/// Fixed, because three artifacts must agree on it: the renderer, the validator
+/// and the committed template `testdata/edge/chat-vhost.caddy`.
+pub(crate) const CHAT_MATCHER: &str = "@gb_chat_botserver";
+/// The chat vhost's botserver paths: the API, both WebSocket forms and the two
+/// paths a monitor probes (`/ready` answers `404` from the static UI, which is
+/// the incident of #3162).
+pub(crate) const CHAT_MATCHER_LINE: &str =
+    "@gb_chat_botserver path /api/* /ws /ws/* /ready /health";
+/// Comment above the botserver side of a chat vhost.
+pub(crate) const CHAT_BOTSERVER_NOTE: &str =
+    "# botserver: the API, the WebSocket, and the two paths a monitor probes.";
+/// Comment above the UI catch-all of a chat vhost.
+pub(crate) const CHAT_UI_NOTE: &str =
+    "# the suite UI: pages, assets, the chat shell. Everything botserver did not take.";
 
 /// Timeouts, ejection thresholds and limits of the rendered proxy.
 ///
@@ -122,7 +138,7 @@ fn health_uri(role: ServiceRole) -> Option<&'static str> {
 }
 
 /// `host:port` for one upstream, bracketing a bare IPv6 address.
-fn upstream(address: &str, port: u16) -> String {
+pub(crate) fn upstream(address: &str, port: u16) -> String {
     let address = address.trim();
     if address.starts_with('[') || !address.contains(':') {
         format!("{address}:{port}")
@@ -131,12 +147,12 @@ fn upstream(address: &str, port: u16) -> String {
     }
 }
 
-fn secs(value: u64) -> String {
+pub(crate) fn secs(value: u64) -> String {
     format!("{value}s")
 }
 
 /// Caddyfile directive for the configured TLS mode (empty for ACME).
-fn tls_directive(mode: TlsMode) -> &'static str {
+pub(crate) fn tls_directive(mode: TlsMode) -> &'static str {
     match mode {
         TlsMode::Acme => "",
         TlsMode::Internal => "\ttls internal\n",
@@ -146,7 +162,7 @@ fn tls_directive(mode: TlsMode) -> &'static str {
 /// The shared header/compression snippet. Kept byte-identical to the one
 /// `proxy_config` renders so the two files never disagree on security headers;
 /// `tests::common_snippet_matches_proxy_config` enforces it.
-pub(super) fn common_snippet() -> String {
+pub(crate) fn common_snippet() -> String {
     let mut out = String::new();
     out.push_str("(common) {\n");
     out.push_str("\tencode zstd gzip\n");
@@ -245,70 +261,139 @@ pub fn render_caddyfile_ha(
             );
         }
 
-        let addresses = replicas.addresses(site.role);
-        let mut pool: Vec<String> = Vec::new();
-        for address in addresses {
-            pool.push(upstream(address, site.upstream_port));
-        }
-        if pool.is_empty() {
-            // A caller-supplied set may omit a role; the defaults always carry
-            // one address, and a site with no upstream is never rendered.
-            match defaults.host(site.role) {
-                Some(host) => pool.push(upstream(&host.address, site.upstream_port)),
-                None => continue,
+        let pool = match pool_for(defaults, replicas, site.role, site.upstream_port) {
+            Some(pool) => pool,
+            None => continue,
+        };
+
+        if site.role == ServiceRole::Chat {
+            // #3162 — the chat host is two upstreams: botserver owns the API,
+            // both WebSocket forms and the two probe paths, the UI takes
+            // everything else. Without this split `/ready` and `/health` reach
+            // the static UI server and answer `404` while the process is fine.
+            let botserver = pool_for(
+                defaults,
+                replicas,
+                ServiceRole::System,
+                upstreams.botserver,
+            );
+            if let Some(botserver) = botserver {
+                out.push('\t');
+                out.push_str(CHAT_BOTSERVER_NOTE);
+                out.push('\n');
+                out.push('\t');
+                out.push_str(CHAT_MATCHER_LINE);
+                out.push('\n');
+                out.push_str(&format!("\thandle {CHAT_MATCHER} {{\n"));
+                render_pool(
+                    &mut out,
+                    &botserver,
+                    policy,
+                    health_uri(ServiceRole::System),
+                    "\t\t",
+                );
+                out.push_str("\t}\n");
             }
+            out.push('\t');
+            out.push_str(CHAT_UI_NOTE);
+            out.push('\n');
+            out.push_str("\thandle {\n");
+            render_pool(&mut out, &pool, policy, health_uri(site.role), "\t\t");
+            out.push_str("\t}\n");
+        } else {
+            render_pool(&mut out, &pool, policy, health_uri(site.role), "\t");
         }
-        out.push_str(&format!("\treverse_proxy {} {{\n", pool.join(" ")));
-        out.push_str("\t\tlb_policy first\n");
-        out.push_str(&format!(
-            "\t\tlb_try_duration {}\n",
-            secs(policy.try_duration_secs)
-        ));
-        out.push_str(&format!(
-            "\t\tlb_try_interval {}ms\n",
-            policy.try_interval_ms
-        ));
-        if let Some(path) = health_uri(site.role) {
-            out.push_str(&format!("\t\thealth_uri {path}\n"));
-            out.push_str(&format!(
-                "\t\thealth_interval {}\n",
-                secs(policy.health_interval_secs)
-            ));
-            out.push_str(&format!(
-                "\t\thealth_timeout {}\n",
-                secs(policy.health_timeout_secs)
-            ));
-            out.push_str("\t\thealth_status 2xx\n");
-        }
-        out.push_str(&format!("\t\tmax_fails {}\n", policy.max_fails));
-        out.push_str(&format!(
-            "\t\tfail_duration {}\n",
-            secs(policy.fail_duration_secs)
-        ));
-        out.push_str("\t\tunhealthy_status 500 502 503 504\n");
-        out.push_str("\t\tflush_interval -1\n");
-        out.push_str("\t\ttransport http {\n");
-        out.push_str(&format!(
-            "\t\t\tdial_timeout {}\n",
-            secs(policy.dial_timeout_secs)
-        ));
-        out.push_str(&format!(
-            "\t\t\tresponse_header_timeout {}\n",
-            secs(policy.response_header_timeout_secs)
-        ));
-        out.push_str(&format!(
-            "\t\t\tkeepalive {}\n",
-            secs(policy.keepalive_secs)
-        ));
-        out.push_str("\t\t}\n");
-        out.push_str("\t}\n");
         out.push_str("}\n\n");
     }
     out
 }
 
+/// `host:port` tokens of one role's upstream pool, in failover order.
+///
+/// A caller-supplied set may omit a role; the defaults always carry one address,
+/// and a role with no address at all renders no pool (the site is skipped).
+pub(crate) fn pool_for(
+    defaults: &InfraDefaults,
+    replicas: &ReplicaSet,
+    role: ServiceRole,
+    port: u16,
+) -> Option<Vec<String>> {
+    let mut pool: Vec<String> = replicas
+        .addresses(role)
+        .iter()
+        .map(|address| upstream(address, port))
+        .collect();
+    if pool.is_empty() {
+        let host = defaults.host(role)?;
+        pool.push(upstream(&host.address, port));
+    }
+    Some(pool)
+}
+
+/// One `reverse_proxy` block, `indent` being the indentation of its first line.
+///
+/// The same writer renders a site's single upstream and each side of the chat
+/// host's split, so both carry identical retry, ejection and streaming policy.
+fn render_pool(
+    out: &mut String,
+    pool: &[String],
+    policy: &CaddyHa,
+    health: Option<&str>,
+    indent: &str,
+) {
+    let inner = format!("{indent}\t");
+    out.push_str(&format!("{indent}reverse_proxy {} {{\n", pool.join(" ")));
+    out.push_str(&format!("{inner}lb_policy first\n"));
+    out.push_str(&format!(
+        "{inner}lb_try_duration {}\n",
+        secs(policy.try_duration_secs)
+    ));
+    out.push_str(&format!(
+        "{inner}lb_try_interval {}ms\n",
+        policy.try_interval_ms
+    ));
+    if let Some(path) = health {
+        out.push_str(&format!("{inner}health_uri {path}\n"));
+        out.push_str(&format!(
+            "{inner}health_interval {}\n",
+            secs(policy.health_interval_secs)
+        ));
+        out.push_str(&format!(
+            "{inner}health_timeout {}\n",
+            secs(policy.health_timeout_secs)
+        ));
+        out.push_str(&format!("{inner}health_status 2xx\n"));
+    }
+    out.push_str(&format!("{inner}max_fails {}\n", policy.max_fails));
+    out.push_str(&format!(
+        "{inner}fail_duration {}\n",
+        secs(policy.fail_duration_secs)
+    ));
+    out.push_str(&format!("{inner}unhealthy_status 500 502 503 504\n"));
+    out.push_str(&format!("{inner}flush_interval -1\n"));
+    out.push_str(&format!("{inner}transport http {{\n"));
+    out.push_str(&format!(
+        "{inner}\tdial_timeout {}\n",
+        secs(policy.dial_timeout_secs)
+    ));
+    out.push_str(&format!(
+        "{inner}\tresponse_header_timeout {}\n",
+        secs(policy.response_header_timeout_secs)
+    ));
+    out.push_str(&format!(
+        "{inner}\tkeepalive {}\n",
+        secs(policy.keepalive_secs)
+    ));
+    out.push_str(&format!("{inner}}}\n"));
+    out.push_str(&format!("{indent}}}\n"));
+}
+
 #[path = "caddy_validate.rs"]
 mod validate;
 
+pub(crate) use validate::caddyfile_violations;
+// `site_blocks` is the test helper for a rendered file; keep the re-export in
+// test builds only so a non-test build carries no unused import.
+#[cfg(test)]
 pub(crate) use validate::site_blocks;
 pub use validate::validate_caddyfile_ha;

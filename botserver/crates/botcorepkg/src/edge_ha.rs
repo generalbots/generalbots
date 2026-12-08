@@ -20,9 +20,10 @@
 //! renderer serves a one-host install and a two-host cluster.
 //!
 //! `#3242` removed the environment fallbacks from the LiveKit secrets, so the
-//! HA inputs follow the same rule: the caller resolves the Redis address and
-//! the TURN material from Vault and passes them in. Nothing in this module
-//! reads `std::env`.
+//! HA inputs follow the same rule: the caller resolves the Redis address (the
+//! operator's `conf/edge-replicas.json`, see [`apply_edge_configs`]) and the
+//! TURN material from Vault and passes them in. Nothing in this module reads
+//! `std::env`.
 //!
 //! The output is plain text that the existing writers can persist; a structural
 //! validator lives next to each renderer ([`validate_caddyfile_ha`],
@@ -30,20 +31,93 @@
 //! working file is replaced. `scripts/check_edge_configs.py` runs the same
 //! checks over the committed fixtures, and `caddy validate` when a `caddy`
 //! binary is available.
+//!
+//! **The production entry point is [`apply_edge_configs`]**: the installer calls
+//! it before an edge component starts, it reads the operator's replica inventory
+//! (`conf/edge-replicas.json`), renders the three files and hands each render to
+//! its structural parser *before* `write_generated` may replace the live file.
+//! A render the parser refuses becomes [`EdgeApplyError::Rejected`], which names
+//! the offending site or zone owner, and the live file stays byte-identical.
 
 use crate::infra_defaults::{InfraDefaults, ServiceRole};
 
+mod apply;
 mod caddy;
+mod chat_vhost;
 mod meet;
 mod write;
 mod zone;
 
+pub use apply::{
+    apply_caddyfile_ha, apply_edge_configs, apply_edge_configs_with, apply_zone_ha, inventory_path,
+    validate_render, write_validated, EdgeApplied, EdgeApplyError, EdgeApplyReport, EdgeInventory,
+    EdgeRejected, EdgeSurface, EDGE_INVENTORY_FILE,
+};
 pub use caddy::{render_caddyfile_ha, validate_caddyfile_ha, CaddyHa};
+pub use chat_vhost::render_chat_vhost;
 pub use meet::{
     probe_url, render_meet_config_ha, validate_meet_ha, MeetHa, MEET_READY_PATH, MEET_READY_STATUS,
 };
-pub use write::{write_generated, GeneratedWrite};
+pub use write::GeneratedWrite;
 pub use zone::{render_zone_replicas, serial_now, validate_zone};
+
+/// One rule a rendered edge file broke, and the site or zone owner it is about.
+///
+/// The `validate_*` helpers join the messages into the `String` they return;
+/// [`apply_edge_configs`] keeps the structured form so a refusal can name the
+/// offending site/zone instead of only quoting the parser.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Violation {
+    /// Site host (`system.example.org`) or zone owner (`system`) the rule is
+    /// about; `None` for a rule about the file as a whole.
+    pub subject: Option<String>,
+    /// The rule, in the parser's own words.
+    pub message: String,
+}
+
+impl Violation {
+    /// A rule about one site or record.
+    pub(crate) fn about(subject: &str, message: impl Into<String>) -> Self {
+        Self {
+            subject: Some(subject.to_string()),
+            message: message.into(),
+        }
+    }
+
+    /// A rule about the whole file (`admin off`, `$ORIGIN`, unbalanced braces).
+    pub(crate) fn file(message: impl Into<String>) -> Self {
+        Self {
+            subject: None,
+            message: message.into(),
+        }
+    }
+}
+
+/// The `Result<(), String>` the public validators return: every message in the
+/// order the parser found it, or `Ok(())`.
+pub(crate) fn violations_result(violations: Vec<Violation>) -> Result<(), String> {
+    if violations.is_empty() {
+        return Ok(());
+    }
+    Err(violations
+        .iter()
+        .map(|violation| violation.message.as_str())
+        .collect::<Vec<&str>>()
+        .join("; "))
+}
+
+/// Subjects of a violation list, in first-seen order and without duplicates.
+pub(crate) fn violation_subjects(violations: &[Violation]) -> Vec<String> {
+    let mut subjects: Vec<String> = Vec::new();
+    for violation in violations {
+        if let Some(subject) = &violation.subject {
+            if !subjects.iter().any(|known| known == subject) {
+                subjects.push(subject.clone());
+            }
+        }
+    }
+    subjects
+}
 
 /// One service role and the addresses it is reachable on, in failover order.
 ///
@@ -149,3 +223,12 @@ impl ReplicaSet {
 #[cfg(test)]
 #[path = "edge_ha_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "edge_ha_apply_tests.rs"]
+mod apply_tests;
+
+#[cfg(test)]
+#[path = "edge_ha_chat_tests.rs"]
+mod chat_tests;
+

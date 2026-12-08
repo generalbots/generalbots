@@ -63,22 +63,47 @@ chat.example.org {
 	respond @edge_ha_admin_blocked 403
 	@edge_ha_auth_paths path /login /login/* /signup /signup/*
 	redir @edge_ha_auth_paths https://login.example.org{uri} 308
-	reverse_proxy 192.0.2.20:3000 192.0.2.21:3000 {
-		lb_policy first
-		lb_try_duration 5s
-		lb_try_interval 250ms
-		health_uri /health
-		health_interval 5s
-		health_timeout 2s
-		health_status 2xx
-		max_fails 2
-		fail_duration 30s
-		unhealthy_status 500 502 503 504
-		flush_interval -1
-		transport http {
-			dial_timeout 2s
-			response_header_timeout 10s
-			keepalive 30s
+	# botserver: the API, the WebSocket, and the two paths a monitor probes.
+	@gb_chat_botserver path /api/* /ws /ws/* /ready /health
+	handle @gb_chat_botserver {
+		reverse_proxy 192.0.2.20:8080 192.0.2.21:8080 {
+			lb_policy first
+			lb_try_duration 5s
+			lb_try_interval 250ms
+			health_uri /health
+			health_interval 5s
+			health_timeout 2s
+			health_status 2xx
+			max_fails 2
+			fail_duration 30s
+			unhealthy_status 500 502 503 504
+			flush_interval -1
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 10s
+				keepalive 30s
+			}
+		}
+	}
+	# the suite UI: pages, assets, the chat shell. Everything botserver did not take.
+	handle {
+		reverse_proxy 192.0.2.20:3000 192.0.2.21:3000 {
+			lb_policy first
+			lb_try_duration 5s
+			lb_try_interval 250ms
+			health_uri /health
+			health_interval 5s
+			health_timeout 2s
+			health_status 2xx
+			max_fails 2
+			fail_duration 30s
+			unhealthy_status 500 502 503 504
+			flush_interval -1
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 10s
+				keepalive 30s
+			}
 		}
 	}
 }

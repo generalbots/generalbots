@@ -27,6 +27,9 @@
 
 use crate::meet_config::{render_meet_config, MeetConfigInputs, GENERATED_MARKER, HTTP_PORT};
 
+use super::{violations_result, Violation};
+
+
 /// Path of the readiness probe on the media node's HTTP listener.
 pub const MEET_READY_PATH: &str = "/";
 /// Status the readiness probe must return.
@@ -159,43 +162,58 @@ fn nested_value<'a>(config: &'a str, section: &str, key: &str) -> Option<&'a str
 
 /// Structural guard for a rendered HA configuration.
 pub fn validate_meet_ha(config: &str) -> Result<(), String> {
-    let mut errors: Vec<String> = Vec::new();
+    violations_result(meet_violations(config))
+}
+
+/// Every broken rule, with the stanza it is about.
+pub(crate) fn meet_violations(config: &str) -> Vec<Violation> {
+    let mut errors: Vec<Violation> = Vec::new();
     if !config.starts_with(GENERATED_MARKER) {
-        errors.push(format!("config does not start with '{GENERATED_MARKER}'"));
+        errors.push(Violation::file(format!(
+            "config does not start with '{GENERATED_MARKER}'"
+        )));
     }
     if top_level_occurrences(config, "port") != 1 {
-        errors.push("config must carry exactly one `port:`".to_string());
+        errors.push(Violation::file(
+            "config must carry exactly one `port:`".to_string(),
+        ));
     }
     if !config.contains(&format!("port: {HTTP_PORT}\n")) {
-        errors.push(format!("`port:` must be {HTTP_PORT}"));
+        errors.push(Violation::about("port", format!("`port:` must be {HTTP_PORT}")));
     }
     if top_level_occurrences(config, "keys") != 1 {
-        errors.push("config must carry exactly one `keys:` block".to_string());
+        errors.push(Violation::about(
+            "keys",
+            "config must carry exactly one `keys:` block",
+        ));
     }
     match top_level_occurrences(config, "redis") {
         0 => {}
         1 => {
             if !config.contains("redis:\n") {
-                errors.push("`redis:` must open a block".to_string());
+                errors.push(Violation::about("redis", "`redis:` must open a block"));
             }
             match nested_value(config, "redis", "address") {
                 Some(value) if !value.trim_matches('"').trim().is_empty() => {}
-                _ => errors.push("`redis:` has no address".to_string()),
+                _ => errors.push(Violation::about("redis", "`redis:` has no address")),
             }
             let redis_at = config.find("redis:\n").unwrap_or(usize::MAX);
             let logging_at = config.find("logging:\n").unwrap_or(usize::MAX);
             if redis_at > logging_at {
-                errors.push("`redis:` must precede `logging:`".to_string());
+                errors.push(Violation::about(
+                    "redis",
+                    "`redis:` must precede `logging:`",
+                ));
             }
         }
-        _ => errors.push("config carries more than one `redis:` block".to_string()),
+        _ => errors.push(Violation::about(
+            "redis",
+            "config carries more than one `redis:` block",
+        )),
     }
     if config.contains("CHANGEME") || config.contains("TODO") {
-        errors.push("config carries a placeholder".to_string());
+        errors.push(Violation::file("config carries a placeholder"));
     }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors.join("; "))
-    }
+    errors
 }
+

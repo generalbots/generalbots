@@ -66,10 +66,39 @@ impl PackageManager {
                 Err(error) => warn!("Could not generate the service topology: {error}"),
             }
 
+            // #3164 — the edge files (Caddyfile, tenant zone, LiveKit config)
+            // are rendered for the replica inventory the operator declares in
+            // `conf/edge-replicas.json`. Every render is parsed by its
+            // structural guard before it may replace the live file, so a
+            // renderer bug aborts this start instead of leaving a broken edge.
+            // Only the three edge components are held to it, so a malformed
+            // inventory cannot keep the database from starting. Without an
+            // inventory nothing is rendered and the single-replica writers
+            // below keep the files, exactly as before.
+            let edge_component = matches!(component.name.as_str(), "dns" | "proxy" | "meet");
+            let (edge_ha, edge_ha_meet) = if edge_component {
+                match botcorepkg::edge_ha::apply_edge_configs(&self.base_path) {
+                    Ok(Some(report)) => {
+                        info!("Edge HA configuration: {report}");
+                        (true, report.meet.is_some())
+                    }
+                    Ok(None) => (false, false),
+                    Err(error) => {
+                        return Err(anyhow::anyhow!(
+                            "cannot apply the edge HA configuration: {error}"
+                        ))
+                    }
+                }
+            } else {
+                (false, false)
+            };
+
             // #3109 — render the tenant Corefile and zone from `InfraDefaults`
             // before CoreDNS starts (also when it is already running, so a
-            // changed address is picked up). Idempotent and backed up.
-            if component.name == "dns" {
+            // changed address is picked up). Idempotent and backed up. A
+            // declared replica set already rendered the zone (one A record per
+            // replica) through the validated HA path above.
+            if component.name == "dns" && !edge_ha {
                 match botcorepkg::dns_config::ensure_defaults(&self.base_path) {
                     Ok(outcome) => info!("Generated DNS defaults: {outcome}"),
                     Err(error) => warn!("Could not generate DNS defaults: {error}"),
@@ -96,13 +125,27 @@ impl PackageManager {
 
             // #3108 — render and validate `conf/Caddyfile` before the proxy
             // starts. A rejected config aborts this start instead of launching
-            // a broken proxy.
+            // a broken proxy. A declared replica set already rendered it above;
+            // `caddy validate` stays the second gate whenever the binary exists
+            // (the structural parser is the first, and it runs before the write).
             if component.name == "proxy" {
-                botcorepkg::proxy_config::prepare_proxy(
-                    &self.base_path,
-                    &botcorepkg::proxy_config::caddy_binary(&bin_path),
-                )
-                .map_err(|error| anyhow::anyhow!("cannot prepare the default Caddyfile: {error}"))?;
+                let caddy_bin = botcorepkg::proxy_config::caddy_binary(&bin_path);
+                if edge_ha {
+                    let caddyfile = self
+                        .base_path
+                        .join(botcorepkg::proxy_config::CONF_DIR)
+                        .join(botcorepkg::proxy_config::CADDYFILE_NAME);
+                    if caddy_bin.is_file() {
+                        botcorepkg::proxy_config::validate_caddyfile(&caddy_bin, &caddyfile)
+                            .map_err(|error| {
+                                anyhow::anyhow!("the generated HA Caddyfile is invalid: {error}")
+                            })?;
+                    }
+                } else {
+                    botcorepkg::proxy_config::prepare_proxy(&self.base_path, &caddy_bin).map_err(
+                        |error| anyhow::anyhow!("cannot prepare the default Caddyfile: {error}"),
+                    )?;
+                }
             }
 
             // #3105 — render `conf/email/config.toml` before the health probe
@@ -116,8 +159,9 @@ impl PackageManager {
             // #3110 — `exec_cmd` reads `conf/meet/config.yaml` and the
             // certificate pair it passes on the command line. Render both before
             // the health probe and the spawn, so a restart repairs a missing file
-            // and a changed key pair is picked up.
-            if component.name == "meet" {
+            // and a changed key pair is picked up. A declared media cluster
+            // already rendered the coordinated config (and its key pair).
+            if component.name == "meet" && !edge_ha_meet {
                 botcorepkg::meet_config::ensure_meet_config(&self.base_path).map_err(|error| {
                     anyhow::anyhow!("cannot render the LiveKit config: {error:#}")
                 })?;

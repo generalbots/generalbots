@@ -23,6 +23,7 @@ AUTH_MATCHER = "@edge_ha_auth_paths"
 MEET_HTTP_PORT = 7880
 # The chat host's two upstreams, and the paths that must reach botserver. The
 # probe paths are named separately so a report can say why losing one hurts.
+CHAT_MATCHER = "@gb_chat_botserver"
 CHAT_VHOST_PATHS = ("/api/*", "/ws", "/ws/*", "/ready", "/health")
 CHAT_VHOST_PROBE_PATHS = ("/ready", "/health")
 
@@ -62,6 +63,47 @@ def upstream_tokens(line: str) -> list[str]:
     return rest.split()
 
 
+def chat_split_errors(host: str, body: list[str], proxies: list[str]) -> list[str]:
+    """The chat host's split: a botserver matcher, a UI catch-all, two pools.
+
+    Mirrors ``check_chat_split`` in
+    ``botserver/crates/botcorepkg/src/edge_ha/caddy_validate.rs``. Only the chat
+    host is allowed two ``reverse_proxy`` lines; ``/ready`` and ``/health`` must
+    be on the botserver side or the public paths answer ``404`` from the UI.
+    """
+    errors: list[str] = []
+    matcher = next(
+        (line for line in body if line.strip().startswith(f"{CHAT_MATCHER} path ")),
+        None,
+    )
+    if matcher is None:
+        errors.append(f"{host} serves two upstreams but names no botserver matcher")
+    else:
+        declared = matcher.split("path ", 1)[1].split()
+        for required in CHAT_VHOST_PATHS:
+            if required not in declared:
+                errors.append(f"{host} does not route {required} to botserver")
+        if matcher.strip() != f"{CHAT_MATCHER} path {' '.join(CHAT_VHOST_PATHS)}":
+            errors.append(f"{host} must publish the botserver matcher verbatim")
+    if not any(line.strip() == f"handle {CHAT_MATCHER} {{" for line in body):
+        errors.append(f"{host} has no `handle {CHAT_MATCHER} {{` for botserver")
+    if not any(line.strip() == "handle {" for line in body):
+        errors.append(f"{host} has no catch-all `handle {{` for the UI")
+    if len(proxies) != 2:
+        errors.append(
+            f"{host} must carry two reverse_proxy lines (botserver + UI), "
+            f"found {len(proxies)}"
+        )
+    else:
+        sides = {
+            tuple(sorted({token.rsplit(":", 1)[-1] for token in upstream_tokens(line)}))
+            for line in proxies
+        }
+        if len(sides) == 1:
+            errors.append(f"{host} sends both the API and the UI to the same upstream")
+    return errors
+
+
 def check_caddyfile(text: str) -> list[str]:
     errors: list[str] = []
     braces = text.replace("{uri}", "")
@@ -80,7 +122,12 @@ def check_caddyfile(text: str) -> list[str]:
     for host, body in sites:
         joined = "\n".join(body)
         proxy_lines = [line for line in body if line.strip().startswith("reverse_proxy ")]
-        if len(proxy_lines) != 1:
+        if host.startswith("chat."):
+            # The one host that serves two upstreams (#3162); every other site
+            # keeps exactly one pool. Mirrors `check_chat_split` in
+            # `caddy_validate.rs`.
+            errors.extend(chat_split_errors(host, body, proxy_lines))
+        elif len(proxy_lines) != 1:
             errors.append(f"{host} must have exactly one reverse_proxy")
         pool = upstream_tokens(proxy_lines[0]) if proxy_lines else []
         if not pool:

@@ -33,7 +33,12 @@ impl std::fmt::Display for GeneratedWrite {
 }
 
 /// Write `content` to `path` when it differs, backing up the previous bytes.
-pub fn write_generated(path: &Path, content: &str) -> Result<GeneratedWrite> {
+///
+/// Crate-internal on purpose (#3164): the only way to reach it from outside
+/// `edge_ha` is [`super::write_validated`], which parses the render first. A
+/// public unvalidated write is exactly the gap that let a bad render replace a
+/// working file.
+pub(crate) fn write_generated(path: &Path, content: &str) -> Result<GeneratedWrite> {
     if let Ok(existing) = std::fs::read_to_string(path) {
         if existing == content {
             return Ok(GeneratedWrite::Unchanged);
