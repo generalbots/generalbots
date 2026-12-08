@@ -394,3 +394,8 @@ sidebar-conv-delete = Unterhaltung löschen
 
 # #3007 round 2 — conversation search field name
 sidebar-conv-search = Unterhaltung suchen…
+
+# #3295 — conversation list search and paging
+sidebar-conv-show-more = Weitere Unterhaltungen anzeigen
+sidebar-conv-load-failed = Weitere Unterhaltungen konnten nicht geladen werden
+sidebar-conv-status-matches = {count} Unterhaltungen entsprechen Ihrer Suche

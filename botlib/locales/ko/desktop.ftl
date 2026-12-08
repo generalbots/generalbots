@@ -394,3 +394,8 @@ sidebar-conv-delete = 대화 삭제
 
 # #3007 round 2 — conversation search field name
 sidebar-conv-search = 대화 찾기…
+
+# #3295 — conversation list search and paging
+sidebar-conv-show-more = 대화 더 보기
+sidebar-conv-load-failed = 대화를 더 불러오지 못했습니다
+sidebar-conv-status-matches = 검색과 일치하는 대화 {count}개

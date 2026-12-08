@@ -394,3 +394,8 @@ sidebar-conv-delete = 会話を削除
 
 # #3007 round 2 — conversation search field name
 sidebar-conv-search = 会話を検索…
+
+# #3295 — conversation list search and paging
+sidebar-conv-show-more = 会話をさらに表示
+sidebar-conv-load-failed = 追加の会話を読み込めませんでした
+sidebar-conv-status-matches = 検索に一致した会話: {count} 件

@@ -398,3 +398,8 @@ sidebar-conv-delete = Удалить беседу
 
 # #3007 round 2 — conversation search field name
 sidebar-conv-search = Найти беседу…
+
+# #3295 — conversation list search and paging
+sidebar-conv-show-more = Показать ещё беседы
+sidebar-conv-load-failed = Не удалось загрузить дополнительные беседы
+sidebar-conv-status-matches = Бесед по вашему запросу: {count}

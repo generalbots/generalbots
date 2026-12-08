@@ -400,3 +400,8 @@ sidebar-conv-delete = Excluir conversa
 
 # #3007 round 2 — conversation search field name
 sidebar-conv-search = Encontrar uma conversa…
+
+# #3295 — conversation list search and paging
+sidebar-conv-show-more = Mostrar mais conversas
+sidebar-conv-load-failed = Não foi possível carregar mais conversas
+sidebar-conv-status-matches = {count} conversas correspondem à sua busca

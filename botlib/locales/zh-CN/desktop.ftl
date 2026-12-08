@@ -394,3 +394,8 @@ sidebar-conv-delete = 删除会话
 
 # #3007 round 2 — conversation search field name
 sidebar-conv-search = 查找会话…
+
+# #3295 — conversation list search and paging
+sidebar-conv-show-more = 显示更多会话
+sidebar-conv-load-failed = 无法加载更多会话
+sidebar-conv-status-matches = {count} 个会话与您的搜索匹配
