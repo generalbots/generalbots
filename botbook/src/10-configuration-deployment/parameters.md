@@ -61,7 +61,7 @@ re-reads the file afterwards (epic #3233).
   - [Retrieval keys that have no effect](#retrieval-keys-that-have-no-effect)
   - [Selecting a mode](#selecting-a-mode)
 - [Code Sandbox Parameters](#code-sandbox-parameters)
-  - [Example: Python Sandbox](#example-python-sandbox)
+  - [Example: Python Sandbox (Vault fields)](#example-python-sandbox-vault-fields)
 - [SSE Streaming Parameters](#sse-streaming-parameters)
 - [Parameter Types](#parameter-types)
   - [Boolean](#boolean)

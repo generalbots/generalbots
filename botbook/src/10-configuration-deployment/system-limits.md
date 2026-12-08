@@ -106,7 +106,7 @@ alongside the per-bot limits.
 | Profile | Requests / second | Burst | Used by |
 |---|---|---|---|
 | `api()` | 100 | 150 | The API surface, applied at server start |
-| `strict()` | 50 | 100 | Authentication-sensitive routes |
+| `strict()` | 10 | 10 | Authentication-sensitive routes |
 | `relaxed()` | 500 | 1,000 | High-volume read paths |
 
 The window for the platform counters is 60 s with a burst multiplier of 1.5
@@ -119,15 +119,23 @@ bot's configuration, not from `config.csv`:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `sandbox-enabled` | `true` | Whether sandbox execution is permitted |
-| `sandbox-runtime` | — | Runtime selector |
+| `sandbox-enabled` | `false` | Whether sandbox execution is permitted |
+| `sandbox-runtime` | `firecracker` | Runtime selector (see below) |
 | `sandbox-timeout` | 30 s | Wall-clock limit for one execution |
 | `sandbox-memory-mb` (alias `sandbox-memory-limit`) | 256 MiB | Memory ceiling |
 | `sandbox-cpu-percent` (alias `sandbox-cpu-limit`) | 50% | CPU ceiling |
-| `sandbox-network` (alias `sandbox-network-enabled`) | — | Whether the sandbox may reach the network |
+| `sandbox-network` (alias `sandbox-network-enabled`) | `false` | Whether the sandbox may reach the network |
 | `sandbox-python-packages` | — | Comma-separated packages made available |
 
-Source: `botserver/crates/botbasic_ai/src/keywords/code_sandbox.rs`.
+Source: `botserver/crates/botbasic_ai/src/keywords/code_sandbox/from_bot_config.rs`
+and `read_bot_config_from_vault.rs` — the keys are fields of the bot's Vault
+secret `gbo/{org}/{branch}/{bot}`, and the defaults are `SandboxConfig::default()`.
+
+Of the runtime values, `firecracker` (the default) is not available in the build
+and refuses to execute, `docker` runs an isolated `docker run` on the host,
+`process` needs `GB_SANDBOX_ALLOW_UNISOLATED_PROCESS=true`, and `lxc` spawns
+`lxc-execute` — recorded debt in `scripts/container_runtime_allowlist.txt`, not a
+supported backend. The container layer of the platform is **Incus**.
 
 > An earlier revision cited this file as
 > `botserver/src/basic/keywords/code_sandbox.rs`. That path no longer exists — the
