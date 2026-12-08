@@ -160,6 +160,13 @@ pub async fn find_object(
 }
 
 pub async fn read_object(state: &Arc<AppState>, scope: &DriveScope, key: &str) -> Option<Vec<u8>> {
+    // #3278 — direct reads must use the same ownership decision as listings
+    // and lookups. Never let a caller turn a key obtained elsewhere into a
+    // cross-user or cross-tenant Drive read.
+    if !scope.admits(key) {
+        log::info!("drive bridge: refused out-of-scope read");
+        return None;
+    }
     let drive = state.drive.clone()?;
     match drive.get_object(&scope.bucket, key).await {
         Ok(bytes) => Some(bytes),
@@ -167,6 +174,39 @@ pub async fn read_object(state: &Arc<AppState>, scope: &DriveScope, key: &str) -
             log::warn!("drive bridge: read {key} failed: {e}");
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ALICE: Uuid = Uuid::from_u128(0x0b7c2a9e111142228333944455556666);
+    const BOB: Uuid = Uuid::from_u128(0x1c8d3baf222243338444a55556666777);
+
+    fn scope_for(user_id: Uuid) -> DriveScope {
+        DriveScope {
+            bucket: "tenant.gborg".to_string(),
+            bot_prefix: "sales.gbai/beiner.gbdrive/".to_string(),
+            user_prefix: None,
+            user_id,
+        }
+    }
+
+    #[test]
+    fn direct_read_gate_allows_owner_and_shared_keys_only() {
+        let scope = scope_for(ALICE);
+        assert!(scope.admits("sales.gbai/beiner.gbdrive/inbox/policy.md"));
+        assert!(scope.admits("sales.gbai/beiner.gbdrive/conversations/shared/release.md"));
+        assert!(scope.admits(&format!(
+            "sales.gbai/beiner.gbdrive/{}notes/private.md",
+            artifact_scope::person_prefix(ALICE)
+        )));
+        assert!(!scope.admits(&format!(
+            "sales.gbai/beiner.gbdrive/{}notes/private.md",
+            artifact_scope::person_prefix(BOB)
+        )));
+        assert!(!scope.admits("other.gbai/beiner.gbdrive/conversations/shared/release.md"));
     }
 }
 
