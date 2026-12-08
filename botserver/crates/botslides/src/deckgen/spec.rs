@@ -253,8 +253,28 @@ fn validate_chart(chart: &ChartSpec) -> Result<(), String> {
 /// The checks are also the security boundary: no text field may carry `<` or
 /// `>`, so no payload can smuggle markup, attributes or a script into a slide.
 pub fn validate_deck_spec(spec: &DeckSpec) -> Result<(), String> {
+    let reject_markup = |field: &str, value: &str| {
+        if value.contains('<') || value.contains('>') {
+            Err(format!("{field} carries markup in its text"))
+        } else {
+            Ok(())
+        }
+    };
     if spec.topic.trim().is_empty() {
         return Err("a deck spec needs a topic".to_string());
+    }
+    for (field, value) in [
+        ("topic", spec.topic.as_str()),
+        ("audience", spec.audience.as_str()),
+        ("theme", spec.theme.as_str()),
+        ("poster headline", spec.poster.headline.as_str()),
+        ("poster subhead", spec.poster.subhead.as_str()),
+        ("poster call_to_action", spec.poster.call_to_action.as_str()),
+    ] {
+        reject_markup(field, value)?;
+    }
+    for (index, fact) in spec.poster.facts.iter().enumerate() {
+        reject_markup(&format!("poster fact {index}"), fact)?;
     }
     if spec.page_count < MIN_SLIDES || spec.page_count > MAX_SLIDES {
         return Err(format!(
@@ -281,12 +301,22 @@ pub fn validate_deck_spec(spec: &DeckSpec) -> Result<(), String> {
             ));
         }
         for text in std::iter::once(&slide.title).chain(slide.bullets.iter()) {
-            if text.contains('<') || text.contains('>') {
-                return Err(format!("slide {index} carries markup in its text"));
-            }
+            reject_markup(&format!("slide {index}"), text)?;
+        }
+        if let Some(notes) = &slide.notes {
+            reject_markup(&format!("slide {index} notes"), notes)?;
         }
         match &slide.chart {
-            Some(chart) => validate_chart(chart)?,
+            Some(chart) => {
+                reject_markup(&format!("slide {index} chart title"), &chart.title)?;
+                for label in &chart.labels {
+                    reject_markup(&format!("slide {index} chart label"), label)?;
+                }
+                for series in &chart.series {
+                    reject_markup(&format!("slide {index} chart series label"), &series.label)?;
+                }
+                validate_chart(chart)?
+            }
             None if slide.layout == SlideLayout::Chart => {
                 return Err(format!("slide {index} is a chart slide without a chart"))
             }

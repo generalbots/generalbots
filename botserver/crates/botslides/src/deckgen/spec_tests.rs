@@ -62,6 +62,23 @@ fn markup_in_any_field_is_rejected() {
 }
 
 #[test]
+fn markup_in_notes_chart_or_poster_text_is_rejected() {
+    let mut bad = spec();
+    bad.slides[0].notes = Some("<script>alert(1)</script>".to_string());
+    assert!(validate_deck_spec(&bad).is_err());
+
+    let mut bad = spec();
+    bad.slides[1].layout = SlideLayout::Chart;
+    bad.slides[1].chart = Some(chart());
+    bad.slides[1].chart.as_mut().unwrap().labels[0] = "<img>".to_string();
+    assert!(validate_deck_spec(&bad).is_err());
+
+    let mut bad = spec();
+    bad.poster.subhead = "<b>unsafe</b>".to_string();
+    assert!(validate_deck_spec(&bad).is_err());
+}
+
+#[test]
 fn the_slide_count_must_match_the_requested_page_count() {
     let mut bad = spec();
     bad.page_count = 6;
