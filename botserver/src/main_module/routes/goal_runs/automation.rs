@@ -191,9 +191,9 @@ pub(super) async fn approve(
         let run = diesel::sql_query(
             "INSERT INTO goal_runs \
                 (objective_id, key_result_id, user_id, interval_seconds, timeout_seconds, mode, \
-                 program_ref, auto_check_in, instruction, next_checkpoint_at, max_failures) \
+                 program_ref, program_content_hash, auto_check_in, instruction, next_checkpoint_at, max_failures) \
              VALUES ($1, $2, $3, $4, $5, 'real', $6, $7, $8, \
-                     NOW() + ($4 * INTERVAL '1 second'), $9) \
+                     $9, NOW() + ($4 * INTERVAL '1 second'), $10) \
              RETURNING id::text AS id",
         )
         .bind::<diesel::sql_types::Uuid, _>(body.objective_id)
@@ -204,6 +204,7 @@ pub(super) async fn approve(
             botanalytics::goals::clamp_timeout(botanalytics::goals::DEFAULT_TIMEOUT_SECS) as i32,
         )
         .bind::<diesel::sql_types::Text, _>(&binding.program_ref)
+        .bind::<diesel::sql_types::Text, _>(&binding.content_hash)
         .bind::<diesel::sql_types::Bool, _>(body.auto_check_in.unwrap_or(true))
         .bind::<diesel::sql_types::Text, _>(&body.description)
         .bind::<diesel::sql_types::Integer, _>(

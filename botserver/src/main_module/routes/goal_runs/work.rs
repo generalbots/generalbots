@@ -22,7 +22,9 @@ use async_trait::async_trait;
 use botanalytics::goals::{
     resolve_metric_source_value, ProgramRef, RunWork, WorkOutcome, REASON_PROGRAM_FAILED,
 };
-use botautotask::program::{ProgramName, REASON_PROGRAM_MISSING, REASON_PROGRAM_NOT_IN_REPO};
+use botautotask::program::{
+    content_hash, is_stale, ProgramName, REASON_PROGRAM_MISSING, REASON_PROGRAM_NOT_IN_REPO,
+};
 use botcore::shared::state::AppState;
 use diesel::prelude::*;
 use diesel::sql_types::{Nullable, Text, Uuid as SqlUuid};
@@ -76,7 +78,7 @@ impl RunWork for BotRunWork {
                 return WorkOutcome::failure(error.code(), String::new());
             }
         };
-        let source = match read_program(bot_name, &name).await {
+        let (source, current_source) = match read_program(bot_name, &name).await {
             Some(source) => source,
             None => {
                 // The file is not in the materialized `.gbdialog`. Before
@@ -94,6 +96,15 @@ impl RunWork for BotRunWork {
                 return WorkOutcome::failure(REASON_PROGRAM_MISSING, String::new());
             }
         };
+        let Some(bound_hash) = context.program_content_hash.as_deref() else {
+            log::warn!("goal run {} refused unbound program '{}'; re-approval required", self.run_id, name.as_str());
+            return WorkOutcome::failure("program_stale", String::new());
+        };
+        // Hash the authored `.bas`, not the generated `.ast` execution form.
+        if program_is_stale(bound_hash, &current_source) {
+            log::warn!("goal run {} refused stale program '{}'", self.run_id, name.as_str());
+            return WorkOutcome::failure("program_stale", String::new());
+        }
         run_program(self.state.clone(), context, source).await
     }
 
@@ -123,6 +134,14 @@ impl RunWork for BotRunWork {
     }
 }
 
+/// Shared boundary used immediately before the script runner. Keeping the
+/// hash calculation here makes it difficult for callers to accidentally gate
+/// the generated AST instead of the authored source.
+fn program_is_stale(bound_hash: &str, authored_source: &str) -> bool {
+    let current_hash = content_hash(authored_source);
+    is_stale(Some(bound_hash), Some(&current_hash))
+}
+
 /// Run metadata the program reads as variables.
 #[derive(Debug, Clone)]
 struct ProgramContext {
@@ -133,6 +152,7 @@ struct ProgramContext {
     branch_id: Option<Uuid>,
     key_result_id: Option<Uuid>,
     objective_id: Uuid,
+    program_content_hash: Option<String>,
 }
 
 #[derive(Debug, QueryableByName)]
@@ -143,6 +163,8 @@ struct ContextRow {
     user_id: Uuid,
     #[diesel(sql_type = Nullable<SqlUuid>)]
     key_result_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<Text>)]
+    program_content_hash: Option<String>,
     #[diesel(sql_type = SqlUuid)]
     bot_id: Uuid,
     #[diesel(sql_type = SqlUuid)]
@@ -153,7 +175,7 @@ struct ContextRow {
 
 fn load_context(conn: &mut PgConnection, run_id: &str) -> Option<ProgramContext> {
     let row = diesel::sql_query(
-        "SELECT r.objective_id, r.user_id, r.key_result_id, \
+        "SELECT r.objective_id, r.user_id, r.key_result_id, r.program_content_hash, \
                 k.bot_id, k.org_id, k.branch_id \
            FROM goal_runs r JOIN okr_key_results k ON k.id = r.key_result_id \
           WHERE r.id = $1::uuid",
@@ -172,6 +194,7 @@ fn load_context(conn: &mut PgConnection, run_id: &str) -> Option<ProgramContext>
         branch_id: Some(row.branch_id),
         key_result_id: row.key_result_id,
         objective_id: row.objective_id,
+        program_content_hash: row.program_content_hash,
     })
 }
 
@@ -192,8 +215,9 @@ fn bot_name_for(conn: &mut PgConnection, bot_id: Uuid) -> Option<String> {
 
 /// Reads the compiled tool, falling back to the `.bas` source while the
 /// DriveMonitor has not compiled it yet (same order as the event dispatcher).
-/// `name` is already validated, so the relative path is a flat repo file.
-async fn read_program(bot_name: &str, name: &ProgramName) -> Option<String> {
+/// Returns `(execution_source, authored_bas_source)` so stale checks compare
+/// the bound hash with the human-authored source rather than generated AST.
+async fn read_program(bot_name: &str, name: &ProgramName) -> Option<(String, String)> {
     let relative = format!(
         "{bot_name}.gborg/{bot_name}.gbai/{bot_name}.gbdialog/{}",
         name.file_name()
@@ -204,22 +228,24 @@ async fn read_program(bot_name: &str, name: &ProgramName) -> Option<String> {
     }
     let work = botcore::shared::utils::get_work_path();
     let bas = std::path::Path::new(&work).join(&relative);
-    let ast = bas.with_extension("ast");
-    if let Ok(source) = tokio::fs::read_to_string(&ast).await {
-        if !source.trim().is_empty() {
-            return Some(source);
-        }
-    }
-    match tokio::fs::read_to_string(&bas).await {
-        Ok(source) => Some(source),
+    let authored = match tokio::fs::read_to_string(&bas).await {
+        Ok(source) if !source.trim().is_empty() => source,
         Err(error) => {
             log::warn!(
                 "goal run program {bot_name}/{} is not available: {error}",
                 name.as_str()
             );
-            None
+            return None;
+        }
+        _ => return None,
+    };
+    let ast = bas.with_extension("ast");
+    if let Ok(compiled) = tokio::fs::read_to_string(&ast).await {
+        if !compiled.trim().is_empty() {
+            return Some((compiled, authored));
         }
     }
+    Some((authored.clone(), authored))
 }
 
 /// Locations of the goals-private program store the epic rejects (#3222
@@ -327,4 +353,27 @@ fn program_variables(context: &ProgramContext) -> Vec<(String, String)> {
 fn sanitized(error: &str) -> String {
     botsecurity_core::error_sanitizer::log_and_sanitize_str(error, "goal_runs::program", None)
         .message
+}
+
+#[cfg(test)]
+mod tests {
+    use super::program_is_stale;
+    use botautotask::program::content_hash;
+
+    #[test]
+    fn unchanged_bound_source_is_allowed() {
+        let source = "RETURN 42\n";
+        assert!(!program_is_stale(&content_hash(source), source));
+    }
+
+    #[test]
+    fn edited_bound_source_is_refused_before_execution() {
+        let approved = "RETURN 42\n";
+        assert!(program_is_stale(&content_hash(approved), "RETURN 43\n"));
+    }
+
+    #[test]
+    fn missing_binding_is_fail_closed() {
+        assert!(program_is_stale("", "RETURN 42\n"));
+    }
 }

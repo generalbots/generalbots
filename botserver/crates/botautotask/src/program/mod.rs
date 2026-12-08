@@ -22,6 +22,10 @@ pub mod references_sql;
 pub mod removal;
 pub mod write;
 
+// Checkpoint runners use the same fingerprint implementation as authoring and
+// repository lookup; keeping one exported gate prevents hash drift.
+pub use lookup::{content_hash, is_stale};
+
 /// Machine code: the run referenced a program that is not in the repository.
 pub const REASON_PROGRAM_MISSING: &str = "program_missing";
 /// Machine code: the reference names a private store, not a repo tool.
