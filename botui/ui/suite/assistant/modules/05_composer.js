@@ -266,6 +266,15 @@
     }
     A.openDrivePicker = openDrivePicker;
 
+    function syncDriveButton(button) {
+        if (!button) { return; }
+        var features = A.compiledFeatures || [];
+        var available = features.indexOf("drive") !== -1;
+        button.hidden = !available;
+        button.setAttribute("aria-hidden", available ? "false" : "true");
+        button.tabIndex = available ? 0 : -1;
+    }
+
     function setupAreaDrop(el) {
         if (!el) { return; }
         ["dragenter", "dragover", "dragleave", "drop"].forEach(function (ev) {
@@ -363,7 +372,10 @@
         if (fileEmpty) { fileEmpty.addEventListener("change", function () { handleFileSelect(fileEmpty); }); }
         if (fileDock) { fileDock.addEventListener("change", function () { handleFileSelect(fileDock); }); }
         var driveBtn = document.getElementById("gbDriveAttachDock");
-        if (driveBtn) { driveBtn.addEventListener("click", openDrivePicker); }
+        if (driveBtn) {
+            syncDriveButton(driveBtn);
+            driveBtn.addEventListener("click", openDrivePicker);
+        }
         if (stopBtn) { stopBtn.addEventListener("click", function () { A.cancelGeneration(); }); }
 
         var composerInner = document.querySelector(".gb-composer-inner");
