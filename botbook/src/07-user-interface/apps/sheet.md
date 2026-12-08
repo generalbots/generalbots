@@ -114,7 +114,7 @@ These are real and will bite immediately. Each is tracked in [Sheet Parity Plan]
 
 | Limitation | Example | Result today |
 |---|---|---|
-| Cross-worksheet dependents are not recalculated on edit | `Sheet1!B1` holds `=Sheet2!A1`; edit `Sheet2!A1` | The reference resolves when entered, but a later edit on the other worksheet does not refresh `Sheet1!B1`; it keeps its previous value until that cell is edited itself |
+| Cross-worksheet recalculation | Edit `Sheet2!A1` when `Sheet1!B1` refers to it | An edit can refresh dependent formulas on other worksheets through the workbook dependency graph. Recalculation is subject to the dependent-cell and memory limits |
 | Recalculation capped at 1000 dependent cells | a large model | cycles logged and skipped; the cap still applies |
 
 ### Formula auditing
@@ -149,7 +149,7 @@ The toolbar's **Advanced charts** button opens a local-only type picker with a l
 | CSV | Available | Available | Exported values are unformatted |
 | TSV | Available | Available | — |
 | JSON | Available | Available | Internal document shape |
-| `.xlsx` | Partial | Partial | Values, formulas, number format codes, cell styles, merged cells, column widths, row heights, frozen panes, hidden rows/columns, defined names, per-sheet protection, tables, autofilter, hyperlinks, images, data validation, conditional formatting (with font/fill fidelity), rich-text runs, comments/notes, print setup, print areas/titles and external links are read. **Pivot tables are still dropped from the model** — charts and rich text are re-extracted from the raw package, and pivot tables are preserved byte-for-byte on save but not modelled. |
+| `.xlsx` | Partial | Partial | Values, formulas, number format codes, cell styles, merged cells, column widths, row heights, frozen panes, hidden rows/columns, defined names, per-sheet protection, tables, autofilter, hyperlinks, images, data validation, conditional formatting (with font/fill fidelity), rich-text runs, comments/notes, print setup, print areas/titles and external links are read. Pivot tables import into the worksheet model. Preserve-and-passthrough save-back retains the original pivot parts. Regenerated packages can omit them. |
 | `.xls` / `.xlsb` | Partial | — | Cell values, typed cells and formulas are read via calamine; styles, merges, charts and layout are not (BIFF reader exposes values/formulas only). |
 | Markdown | — | Available | — |
 | PDF | — | Available | Real PDF 1.4 export — one page set per worksheet, repeated header row, `application/pdf` content type |
@@ -395,7 +395,7 @@ All worksheets are reachable through the tab bar (add/switch/delete/rename). If 
 
 ### Import lost part of the file
 
-See the import table above for exactly what is dropped. Pivot tables are still not modelled on import (they survive an edit round-trip byte-for-byte but do not render); rich-text runs now import but are not yet rendered in the grid.
+See the import table above for exactly what is dropped. Pivot tables import into the worksheet model. Preserve-and-passthrough save-back retains the original pivot parts. Regenerated packages can omit them. Rich-text runs import into the model.
 
 ### Chart is not displayed
 
