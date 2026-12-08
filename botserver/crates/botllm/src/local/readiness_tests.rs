@@ -34,6 +34,8 @@ fn a_loaded_model_with_a_usable_window_is_ready() {
     assert_eq!(verdict.slots, Some(2));
     assert_eq!(verdict.required_per_slot_ctx, MIN_PER_SLOT_CTX);
     assert_eq!(verdict.expected_slots, Some(2));
+    assert_eq!(verdict.effective_per_slot_ctx, Some(8_192));
+    assert_eq!(verdict.effective_slots, Some(2));
 }
 
 #[test]
@@ -120,6 +122,8 @@ fn a_window_below_the_floor_is_refused() {
         .as_deref()
         .unwrap_or_default()
         .contains("1024"));
+    assert_eq!(verdict.effective_per_slot_ctx, None);
+    assert_eq!(verdict.effective_slots, None);
 }
 
 #[test]
@@ -137,6 +141,8 @@ fn fewer_slots_than_the_gate_admits_is_refused() {
         .as_deref()
         .unwrap_or_default()
         .contains("admits 3"));
+    assert_eq!(verdict.effective_per_slot_ctx, None);
+    assert_eq!(verdict.effective_slots, None);
 }
 
 #[test]

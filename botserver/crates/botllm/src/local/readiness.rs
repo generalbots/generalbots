@@ -182,6 +182,13 @@ pub struct EngineReadiness {
     /// Slot capacity the admission gate expects from the engine.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub expected_slots: Option<u32>,
+    /// Capacity that callers may safely use.  It is only published when the
+    /// complete readiness contract passed; observed values on a failing
+    /// engine are diagnostic, not an admission grant.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effective_per_slot_ctx: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub effective_slots: Option<u32>,
     /// English sentence naming the objection; `None` when ready.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -195,6 +202,7 @@ impl EngineReadiness {
         expect: &Expectation,
         reason: Option<String>,
     ) -> Self {
+        let effective = state.is_ready();
         Self {
             state,
             model: facts.model.clone(),
@@ -202,6 +210,8 @@ impl EngineReadiness {
             slots: facts.slots,
             required_per_slot_ctx: expect.min_per_slot_ctx,
             expected_slots: expect.slots,
+            effective_per_slot_ctx: effective.then_some(facts.per_slot_ctx).flatten(),
+            effective_slots: effective.then_some(facts.slots).flatten(),
             reason,
             retry_after_ms: state.retry_after_ms(),
         }
