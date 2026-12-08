@@ -145,6 +145,7 @@ def validate_snippet(text: str) -> list[str]:
     """
     problems: list[str] = []
     seen: set[str] = set()
+    targets: dict[str, str] = {}
     for number, raw in enumerate(text.splitlines(), 1):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -154,16 +155,40 @@ def validate_snippet(text: str) -> list[str]:
             problems.append(f"line {number}: not a 'redir <old> <new> 301' rule: {raw!r}")
             continue
         old, new, code = match.groups()
+        targets[old] = new
         if old in seen:
             problems.append(f"line {number}: duplicate rule for {old}")
         seen.add(old)
         if not old.startswith("/") or not new.startswith("/"):
             problems.append(f"line {number}: paths must be absolute: {raw!r}")
+        if not new.endswith(".html"):
+            problems.append(f"line {number}: target must be a published .html path: {raw!r}")
         if code != "301":
             problems.append(f"line {number}: expected a permanent 301, found {code}")
+    for old, new in targets.items():
+        if new in targets:
+            problems.append(f"redirect chain: {old} -> {new} -> {targets[new]}")
     if not seen:
         problems.append("the snippet contains no redirect rules")
     return problems
+
+
+def self_test() -> int:
+    """Exercise the artifact-level checks without touching repository files."""
+    valid = "redir /legacy.html /guide/index.html 301\n"
+    cases = (
+        (valid, False, "valid rule"),
+        ("redir /a.html /b.html 302\n", True, "non-301 rule"),
+        ("redir /a.html /b 301\n", True, "non-HTML target"),
+        ("redir /a.html /b.html 301\nredir /b.html /c.html 301\n", True, "redirect chain"),
+    )
+    for snippet, should_fail, label in cases:
+        failed = bool(validate_snippet(snippet))
+        if failed != should_fail:
+            print(f"self-test: {label} behaved unexpectedly", file=sys.stderr)
+            return 1
+    print(f"gen_botbook_redirects: self-test passed ({len(cases)} cases)")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -172,7 +197,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--check", action="store_true", help="exit 1 when redirects.caddy is stale or invalid")
     parser.add_argument("--print", dest="show", action="store_true", help="print the snippet, write nothing")
+    parser.add_argument("--self-test", action="store_true", help="exercise snippet validation")
     args = parser.parse_args(argv)
+
+    if args.self_test:
+        return self_test()
 
     mapping, problems = load()
     if problems:
