@@ -20,7 +20,7 @@
   var LATE = [
     "01_workshop.js?v=4",
     "03_drive_actions.js?v=2",
-    "03b_drive_history.js?v=2",
+    "03b_drive_history.js?v=3",
     "05_attach_panel.js?v=1",
     "13_usage.js?v=1"
   ];
