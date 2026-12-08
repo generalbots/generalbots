@@ -116,6 +116,15 @@ ls -1 <stack>/data/email/outbound-queue/dead/*.json  2>/dev/null | wc -l
 cat <stack>/data/email/outbound-queue/queue/<key>.json
 ```
 
+The reporter does not need the shell: the Mail app draws an outbox strip above
+the mailbox panes, and the same data is on `GET /api/email/queue`, scoped to the
+caller's own mailboxes (`data.queued` and `data.dead`, each entry carrying
+`created_epoch`, `next_attempt_epoch`, `attempts` and `last_error`; `data.now`
+is the server clock the ages are measured against). Ask for that route with the
+user's bearer token when they say a message "disappeared". It answers `503
+queue_unreadable` rather than an empty list when the spool directory cannot be
+read, so an empty `queued` there is trustworthy.
+
 ## Diagnosis
 
 ```bash

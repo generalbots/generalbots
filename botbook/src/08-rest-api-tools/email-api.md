@@ -313,7 +313,11 @@ Configuration is resolved in this order, first complete entry wins
 1. Vault `secret/gbo/{bot_id}/email`
 2. Vault `secret/gbo/email`
 3. environment: `MAIL_HOST`/`SMTP_HOST`/`EMAIL_SERVER`, `MAIL_PORT`, `MAIL_USER`,
-   `MAIL_PASS`, `MAIL_FROM`, `MAIL_TLS` (each with `SMTP_*`/`EMAIL_*` aliases)
+   `MAIL_FROM`, `MAIL_TLS` (each with `SMTP_*`/`EMAIL_*` aliases)
+
+`smtp_password` is a credential and comes from Vault only (#3242); `MAIL_PASS`
+and its aliases are no longer read, so an environment-only relay is
+unauthenticated.
 
 Field names inside Vault are `smtp_host`, `smtp_port`, `smtp_user`,
 `smtp_password`, `smtp_from`, optional `smtp_tls`; the seed value `none` counts

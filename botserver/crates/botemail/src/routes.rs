@@ -24,6 +24,10 @@ pub fn configure(state: Arc<crate::models::AppState>) -> Router {
         .route("/api/email/oauth/callback", get(oauth::mail_oauth_callback))
         .route("/api/email/list", post(messages::list_emails))
         .route("/api/email/send", post(messages::send_email))
+        // #3298 — what the outbound spool still holds, with each message's
+        // waiting time and next retry. Answers 503 (not an empty list) when the
+        // spool cannot be read.
+        .route("/api/email/queue", get(messages::queue_status))
         .route("/api/email/draft", post(messages::save_draft))
         .route("/api/email/bulk/archive", post(messages::archive_emails_bulk))
         .route("/api/email/bulk/mark-read", post(messages::mark_emails_read_bulk))

@@ -255,36 +255,17 @@ impl MailSpool {
 
     /// Every queued message, in id order.
     pub fn entries(&self) -> Result<Vec<SpoolEntry>, String> {
-        let queue = self.queue_dir();
-        let read = match fs::read_dir(&queue) {
-            Ok(read) => read,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(format!("read the mail spool {}: {error}", queue.display())),
-        };
-        let mut entries = Vec::new();
-        for item in read {
-            let item = match item {
-                Ok(item) => item,
-                Err(error) => {
-                    log::warn!("Mail spool entry skipped: {error}");
-                    continue;
-                }
-            };
-            let path = item.path();
-            if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
-                continue;
-            }
-            match read_entry(&path) {
-                Some(entry) => entries.push(entry),
-                None => log::warn!("Mail spool entry {} is unreadable", path.display()),
-            }
-        }
-        entries.sort_by(|left, right| {
-            left.next_attempt_epoch
-                .cmp(&right.next_attempt_epoch)
-                .then_with(|| left.message_id.cmp(&right.message_id))
-        });
-        Ok(entries)
+        read_entries(&self.queue_dir())
+    }
+
+    /// Every message kept after a permanent refusal (#3298).
+    ///
+    /// A mirror of [`Self::entries`] over `dead/`, so a caller can name the
+    /// messages that will never be sent — `dead_depth` only counts them. The
+    /// entry carries the refusal in `last_error`, which is all the UI says
+    /// ("not sent — see the log") and all an operator needs to triage it.
+    pub fn dead_entries(&self) -> Result<Vec<SpoolEntry>, String> {
+        read_entries(&self.dead_dir())
     }
 
     fn queue_dir(&self) -> PathBuf {
@@ -294,6 +275,43 @@ impl MailSpool {
     fn dead_dir(&self) -> PathBuf {
         self.root.join("dead")
     }
+}
+
+/// Every `<key>.json` entry in `dir`, sorted the way a queue is served.
+///
+/// A directory that does not exist is an empty spool, not a failure: the spool
+/// is created on the first write. Any other read error is returned, because a
+/// queue that cannot be read must not answer as a queue that is empty (#3298).
+fn read_entries(dir: &Path) -> Result<Vec<SpoolEntry>, String> {
+    let read = match fs::read_dir(dir) {
+        Ok(read) => read,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(format!("read the mail spool {}: {error}", dir.display())),
+    };
+    let mut entries = Vec::new();
+    for item in read {
+        let item = match item {
+            Ok(item) => item,
+            Err(error) => {
+                log::warn!("Mail spool entry skipped: {error}");
+                continue;
+            }
+        };
+        let path = item.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("json") {
+            continue;
+        }
+        match read_entry(&path) {
+            Some(entry) => entries.push(entry),
+            None => log::warn!("Mail spool entry {} is unreadable", path.display()),
+        }
+    }
+    entries.sort_by(|left, right| {
+        left.next_attempt_epoch
+            .cmp(&right.next_attempt_epoch)
+            .then_with(|| left.message_id.cmp(&right.message_id))
+    });
+    Ok(entries)
 }
 
 /// A file name for one `Message-ID`.

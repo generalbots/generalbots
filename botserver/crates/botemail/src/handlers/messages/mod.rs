@@ -50,6 +50,8 @@ mod create_label;
 mod decrypt_password;
 mod list_folders;
 mod list_messages;
+// #3298 — what the outbound spool is still holding, scoped to the caller.
+mod queue_status;
 mod reply_headers;
 mod send_email;
 mod smtp_settings;
@@ -62,6 +64,7 @@ pub use create_label::*;
 pub use decrypt_password::*;
 pub use list_folders::*;
 pub use list_messages::*;
+pub use queue_status::*;
 pub use send_email::*;
 #[cfg(feature = "mail")]
 pub use sync_account::*;

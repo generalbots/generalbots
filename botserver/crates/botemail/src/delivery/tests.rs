@@ -197,6 +197,36 @@ fn a_permanent_bounce_is_dead_lettered_and_never_raises() {
     );
 }
 
+// #3298 — the queue UI has to name the messages that will never be sent, not
+// just count them: `dead_depth` alone cannot tell "two dead letters" from
+// "the same one twice".
+#[test]
+fn dead_entries_names_every_refused_message_with_its_reason() {
+    let (_dir, spool) = temp_spool();
+    let refused = envelope("bounces-2");
+    spool
+        .enqueue(&refused, b"raw", 1_700_000_000)
+        .expect("the spool is writable");
+    spool
+        .dead_letter(&refused.message_id, "550 5.1.1 unknown user", 1_700_000_060)
+        .expect("the refusal is recorded");
+
+    let dead = spool
+        .dead_entries()
+        .expect("the dead-letter directory is readable");
+
+    assert_eq!(dead.len(), 1);
+    assert_eq!(
+        dead.len(),
+        spool.dead_depth(),
+        "the list and the count agree"
+    );
+    assert_eq!(dead[0].message_id, refused.message_id);
+    assert_eq!(dead[0].recipients, refused.recipients);
+    assert_eq!(dead[0].last_error, "550 5.1.1 unknown user");
+    assert!(spool.entries().expect("the queue is readable").is_empty());
+}
+
 #[test]
 fn the_attempt_budget_ends_in_the_dead_letter_directory() {
     let (_dir, spool) = temp_spool();
