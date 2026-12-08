@@ -6,6 +6,7 @@ semantics. It verifies the source contract that every macro in botlib's
 development-only reader has a debug-only environment read and a release branch
 that supplies no environment value.
 """
+import ast
 from pathlib import Path
 import re
 
@@ -13,19 +14,24 @@ import re
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "botlib" / "src" / "dev_env.rs"
 MACROS = ("dev_env_value", "dev_env_truthy", "dev_env_present")
-DEV_ONLY = (
-    "AGENT_ALLOW_UNREGISTERED_IDENTITIES", "ALLOW_REMOTE_SPEECH", "CI_CD_ENABLED",
-    "EVAL_LLM_KEY", "EVAL_LLM_MODEL", "EVAL_LLM_URL", "GBO_SKIP_DIRECTORY_WAIT",
-    "GBO_SKIP_LOCAL_DIRECTORY", "GB_ALLOW_LAN", "GB_ALLOW_SAMPLEDATA", "GB_FS_ALLOW_ANY",
-    "GB_OPENBAO_REHEARSAL", "GB_OPENBAO_REHEARSAL_PORT", "GB_SPLASH_PREVIEW",
-    "GB_WIZARD_DEBUG", "SKIP_LLM_SERVER", "VIBE_INCUS_FORCE_UNAVAILABLE", "VIDEO_PREVIEW_DIR",
-    "GB_CLAUDE_LIVE_VM", "GB_CODEX_LIVE_VM", "GB_DIRECTORY_URL", "GB_DUPLEX_LIVE_VM",
-)
 RAW_READ = re.compile(r"\b(?:std::env|env)::var(?:_os)?\s*\(\s*\"([^\"]+)\"")
+
+
+def canonical_dev_only() -> set[str]:
+    """Load DEV_ONLY from the canonical allowlist, avoiding list drift."""
+    allowlist = ast.parse((ROOT / "scripts" / "env_allowlist.py").read_text(encoding="utf-8"))
+    for node in ast.walk(allowlist):
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        if targets and any(isinstance(target, ast.Name) and target.id == "DEV_ONLY" for target in targets):
+            call = node.value
+            if isinstance(call, ast.Call) and isinstance(call.args[0], ast.Set):
+                return {value.value for value in call.args[0].elts if isinstance(value, ast.Constant)}
+    raise RuntimeError("could not load DEV_ONLY from scripts/env_allowlist.py")
 
 
 def main() -> int:
     text = SOURCE.read_text(encoding="utf-8")
+    dev_only = canonical_dev_only()
     problems: list[str] = []
     for macro in MACROS:
         start = text.find(f"macro_rules! {macro}")
@@ -52,7 +58,7 @@ def main() -> int:
             if re.search(r"^\s*#!\[cfg\(\s*test\s*\)\]", source, re.MULTILINE):
                 continue
             for match in RAW_READ.finditer(source):
-                if match.group(1) in DEV_ONLY:
+                if match.group(1) in dev_only:
                     problems.append(
                         f"raw production read of {match.group(1)} in {path.relative_to(ROOT)}"
                     )

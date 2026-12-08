@@ -10,6 +10,10 @@ const source = fs.readFileSync(
     path.join(__dirname, "..", "..", "chat", "chat-goals.js"),
     "utf8"
 );
+const serverSource = fs.readFileSync(
+    path.join(__dirname, "..", "..", "..", "..", "..", "botserver", "src", "main_module", "routes", "goal_runs", "automation.rs"),
+    "utf8"
+);
 
 assert(source.includes('code === "error-goals-automation-forbidden"'), "forbidden approval maps to a refusal state");
 assert(source.includes('code === "error-goals-automation-invalid"'), "invalid approval maps to a refusal state");
@@ -28,4 +32,8 @@ assert(source.includes('code === "draft_not_approved"'), "stale consent hashes a
 assert(source.includes('return "expired"'), "stale consent is shown as expired");
 assert(source.includes('stateEl.setAttribute("aria-atomic", "true")'), "discard/stale status updates are announced atomically");
 assert(source.includes('discardBtn = makeButton("chat-autotask-draft-discard"'), "discard has an accessible named control");
+assert(serverSource.includes('if user == scope.owner_id'), "server permits the key-result owner");
+assert(serverSource.includes('role.eq_ignore_ascii_case("admin")'), "server permits admins");
+assert(serverSource.includes('StatusCode::FORBIDDEN'), "server refuses unauthorized binders");
+assert(serverSource.includes('error-goals-automation-forbidden'), "permission refusal has a stable error code");
 console.log("#3228 approval/refusal live states passed");

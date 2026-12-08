@@ -23,11 +23,19 @@ function clearOAuthResumeState() {
     var query = params.toString();
     window.history.replaceState({}, document.title, window.location.pathname + (query ? "?" + query : "") + window.location.hash);
   }
-  if (status === "connected" && typeof document !== "undefined" && document.body) {
+  if ((status === "connected" || status === "error") && typeof document !== "undefined" && document.body) {
     var banner = document.createElement("div");
     banner.className = "surface-help gb-oauth-status";
     banner.setAttribute("role", "status");
-    banner.textContent = "Provider connected successfully.";
+    if (status === "connected") {
+      banner.textContent = "Provider connected successfully.";
+    } else {
+      banner.textContent = "Provider connection was not completed. ";
+      var retry = document.createElement("a");
+      retry.href = "/integrations";
+      retry.textContent = "Try again";
+      banner.appendChild(retry);
+    }
     document.body.insertBefore(banner, document.body.firstChild);
   }
 }

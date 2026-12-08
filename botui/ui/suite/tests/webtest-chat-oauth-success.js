@@ -17,8 +17,11 @@ const renderer = fs.readFileSync(
 assert.ok(form.includes("gb_oauth_status=connected"));
 assert.match(renderer, /params\.get\("gb_oauth_status"\)/);
 assert.match(renderer, /status === "connected"/);
+assert.match(renderer, /status === "error"/);
 assert.match(renderer, /params\.delete\("gb_oauth_status"\)/);
 assert.match(renderer, /setAttribute\("role", "status"\)/);
 assert.match(renderer, /Provider connected successfully\./);
+assert.match(renderer, /Provider connection was not completed\./);
+assert.match(renderer, /retry\.href = "\/integrations"/);
 
 console.log("#3289 OAuth callback success UI contract passed");
