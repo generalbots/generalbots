@@ -24,9 +24,13 @@
 //!   HTTP `429` when the queue is full, `503` on a wait timeout) instead of
 //!   waiting forever.
 //! - **Observable**: [`snapshot`] reports active and queued requests per
-//!   class, queue wait and completion latency, and refusals by reason; every
-//!   refusal and every queue transition is logged with the `gb.llm_admission`
-//!   target.
+//!   class, queue wait, time to first token, decode throughput and completion
+//!   latency, and refusals by reason; every refusal and every queue transition
+//!   is logged with the `gb.llm_admission` target. Time to first token and
+//!   decode throughput are measured by the stream itself
+//!   ([`LocalPermit::observe_first_token`],
+//!   [`LocalPermit::observe_content_bytes`]) so a stalled prefill is visible
+//!   separately from a slow decode.
 //!
 //! Only loopback endpoints go through the gate; remote providers keep their
 //! existing behaviour (`retry::call_gate`). The caller declares its class with
@@ -35,12 +39,14 @@
 
 mod context;
 mod gate;
+mod permit;
 pub mod policy;
 mod refusal;
 mod state;
 
 pub use context::{current, CallContext};
-pub use gate::{local_gate, AdmissionSnapshot, ClassSnapshot, LocalAdmission, LocalPermit};
+pub use gate::{local_gate, AdmissionSnapshot, ClassSnapshot, LocalAdmission};
+pub use permit::LocalPermit;
 pub use policy::{AdmissionPolicy, QueueNotice, WorkClass};
 pub use refusal::{AdmissionRefusal, RefusalReason, BUSY_CODE};
 
@@ -52,7 +58,7 @@ pub async fn acquire() -> Result<LocalPermit, AdmissionRefusal> {
     local_gate().acquire(&current()).await
 }
 
-/// Active slots, queue depth, waits and refusals — no prompt content.
+/// Active slots, queue depth, waits, latency and refusals — no prompt content.
 pub fn snapshot() -> AdmissionSnapshot {
     local_gate().snapshot()
 }

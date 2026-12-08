@@ -321,8 +321,9 @@ pub async fn readiness_response(state: &Arc<AppState>) -> (StatusCode, axum::Jso
     let build_date = botcore::product::build_info::build_date();
     let commit = botcore::product::build_info::commit();
     // #3279 — local-engine admission telemetry: active slots, queue depth per
-    // class, queue wait and completion latency, refusals by reason. It stays
-    // on this authenticated route, never on the anonymous liveness payload.
+    // class, queue wait, time to first token, decode throughput, completion
+    // latency and refusals by reason. It stays on this authenticated route,
+    // never on the anonymous liveness payload.
     #[cfg(feature = "llm")]
     let llm_admission = botllm::admission::snapshot();
     #[cfg(not(feature = "llm"))]

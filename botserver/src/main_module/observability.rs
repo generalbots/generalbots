@@ -164,6 +164,49 @@ async fn publish_llm(collector: &MetricsCollector) {
             &[("replica", replica_id()), ("class", class)],
         )
         .await;
+        // #3279 — the whole latency budget of a turn, so a saturated engine is
+        // visible before it turns into refusals: time spent on the queue, time
+        // to the first word, and the pace of the rest of the answer.
+        for (stat, value) in [
+            ("avg", snapshot.queue_wait_avg_ms),
+            ("max", snapshot.queue_wait_max_ms),
+        ] {
+            gauge(
+                collector,
+                "gb_llm_queue_wait_ms",
+                value as f64,
+                &[("replica", replica_id()), ("class", class), ("stat", stat)],
+            )
+            .await;
+        }
+        for (stat, value) in [
+            ("avg", snapshot.completion_avg_ms),
+            ("max", snapshot.completion_max_ms),
+        ] {
+            gauge(
+                collector,
+                "gb_llm_generation_ms",
+                value as f64,
+                &[("replica", replica_id()), ("class", class), ("stat", stat)],
+            )
+            .await;
+        }
+        for (stat, value) in [("avg", snapshot.ttft_avg_ms), ("max", snapshot.ttft_max_ms)] {
+            gauge(
+                collector,
+                "gb_llm_ttft_ms",
+                value as f64,
+                &[("replica", replica_id()), ("class", class), ("stat", stat)],
+            )
+            .await;
+        }
+        gauge(
+            collector,
+            "gb_llm_decode_bytes_per_second",
+            snapshot.decode_bytes_per_sec as f64,
+            &[("replica", replica_id()), ("class", class)],
+        )
+        .await;
     }
     gauge(
         collector,

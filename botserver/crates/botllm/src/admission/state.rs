@@ -51,6 +51,26 @@ impl Inner {
         bump_max(&self.metrics.hold_max_ms[index], hold_ms);
     }
 
+    /// What the generation did with its slot: when the first delta reached the
+    /// caller, how much content it emitted and how long the slot was held.
+    ///
+    /// A generation that never produced content (a refused, cancelled or failed
+    /// attempt) contributes to neither time-to-first-token nor decode
+    /// throughput: counting it would report throughput for work that produced
+    /// nothing.
+    pub(super) fn record_stream(&self, class: WorkClass, sample: StreamSample) {
+        let index = class.index();
+        if let Some(ttft_ms) = sample.ttft_ms {
+            self.metrics.ttft_total_ms[index].fetch_add(ttft_ms, Ordering::Relaxed);
+            self.metrics.ttft_count[index].fetch_add(1, Ordering::Relaxed);
+            self.metrics.ttft_max_ms[index]
+                .fetch_max(ttft_ms, Ordering::Relaxed);
+            self.metrics.decode_total_ms[index]
+                .fetch_add(sample.hold_ms.saturating_sub(ttft_ms), Ordering::Relaxed);
+        }
+        self.metrics.content_bytes_total[index].fetch_add(sample.content_bytes, Ordering::Relaxed);
+    }
+
     pub(super) fn record_refusal(&self, reason: super::refusal::RefusalReason) {
         self.metrics.refused.fetch_add(1, Ordering::Relaxed);
         match reason {
@@ -80,6 +100,18 @@ pub(super) struct Waiter {
     pub(super) tenant: Option<String>,
 }
 
+/// One generation's stream outcome, reported before its permit is released.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct StreamSample {
+    /// Milliseconds from admission to the first content delta; `None` when the
+    /// attempt emitted no content at all.
+    pub(super) ttft_ms: Option<u64>,
+    /// Content bytes the generation emitted after admission.
+    pub(super) content_bytes: u64,
+    /// Milliseconds the slot was held (admission to release).
+    pub(super) hold_ms: u64,
+}
+
 #[derive(Debug)]
 pub(super) struct Metrics {
     pub(super) admitted: [AtomicU64; WorkClass::COUNT],
@@ -91,6 +123,11 @@ pub(super) struct Metrics {
     pub(super) hold_total_ms: [AtomicU64; WorkClass::COUNT],
     pub(super) hold_max_ms: [AtomicU64; WorkClass::COUNT],
     pub(super) finished: [AtomicU64; WorkClass::COUNT],
+    pub(super) ttft_total_ms: [AtomicU64; WorkClass::COUNT],
+    pub(super) ttft_max_ms: [AtomicU64; WorkClass::COUNT],
+    pub(super) ttft_count: [AtomicU64; WorkClass::COUNT],
+    pub(super) decode_total_ms: [AtomicU64; WorkClass::COUNT],
+    pub(super) content_bytes_total: [AtomicU64; WorkClass::COUNT],
 }
 
 impl Default for Metrics {
@@ -105,6 +142,11 @@ impl Default for Metrics {
             hold_total_ms: std::array::from_fn(|_| AtomicU64::new(0)),
             hold_max_ms: std::array::from_fn(|_| AtomicU64::new(0)),
             finished: std::array::from_fn(|_| AtomicU64::new(0)),
+            ttft_total_ms: std::array::from_fn(|_| AtomicU64::new(0)),
+            ttft_max_ms: std::array::from_fn(|_| AtomicU64::new(0)),
+            ttft_count: std::array::from_fn(|_| AtomicU64::new(0)),
+            decode_total_ms: std::array::from_fn(|_| AtomicU64::new(0)),
+            content_bytes_total: std::array::from_fn(|_| AtomicU64::new(0)),
         }
     }
 }
@@ -191,6 +233,15 @@ pub(super) fn average(total: u64, count: u64) -> u64 {
     } else {
         total / count
     }
+}
+
+/// A rate over a measured span: `units * 1000 / elapsed_ms`, clamped instead of
+/// dividing by zero when nothing has been measured yet.
+pub(super) fn per_second(units: u64, elapsed_ms: u64) -> u64 {
+    if elapsed_ms == 0 {
+        return 0;
+    }
+    units.saturating_mul(1000) / elapsed_ms
 }
 
 pub(super) fn elapsed_ms(duration: Duration) -> u64 {

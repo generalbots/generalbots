@@ -168,12 +168,12 @@ impl LLMProvider for OpenAIClient {
         // admission. Its refusal is typed (`local_llm_busy`) so the turn can
         // tell the person it is waiting instead of retrying into a longer
         // queue. Remote providers keep the process-wide gate (#1393).
-        let _local = if OpenAIClient::is_loopback_endpoint(&self.base_url) {
+        let local_permit = if OpenAIClient::is_loopback_endpoint(&self.base_url) {
             Some(crate::admission::acquire().await?)
         } else {
             None
         };
-        let _remote_gate = if _local.is_none() {
+        let _remote_gate = if local_permit.is_none() {
             Some(retry::call_gate().acquire().await)
         } else {
             None
@@ -325,7 +325,12 @@ impl LLMProvider for OpenAIClient {
             outcome
         };
 
-        let consumer = crate::openai_stream_sse::consume_sse_stream(chunk_rx, tx, model);
+        let consumer = crate::openai_stream_sse::consume_sse_stream(
+            chunk_rx,
+            tx,
+            model,
+            local_permit.as_ref(),
+        );
 
         let (reader_result, consumer_result) = tokio::join!(reader, consumer);
         reader_result?;

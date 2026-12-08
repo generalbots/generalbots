@@ -299,3 +299,137 @@ async fn queue_notices_report_waiting_and_admission() {
     assert!(snapshot.interactive.queue_wait_max_ms >= 1);
     assert!(snapshot.interactive.queue_wait_avg_ms >= 1);
 }
+
+#[tokio::test]
+async fn a_soak_of_stopped_attempts_leaks_no_slot() {
+    let gate = Arc::new(LocalAdmission::with_policy(policy(1, 16, 16, 5_000)));
+    for _ in 0..50 {
+        let held = gate.acquire(&interactive("holder")).await;
+        assert!(held.is_ok(), "the holder takes the only slot");
+        // A person sends a turn and stops it while it is still queued.
+        let waiter = {
+            let gate = Arc::clone(&gate);
+            tokio::spawn(async move { gate.acquire(&interactive("stopped")).await })
+        };
+        tokio::time::sleep(Duration::from_millis(2)).await;
+        waiter.abort();
+        let _ = waiter.await;
+        drop(held);
+    }
+    settle().await;
+    let snapshot = gate.snapshot();
+    assert_eq!(
+        snapshot.interactive.active, 0,
+        "no generation holds a slot after the soak"
+    );
+    assert_eq!(
+        snapshot.interactive.queued, 0,
+        "a stopped turn never stays in the queue"
+    );
+    assert_eq!(
+        snapshot.admitted_total, 50,
+        "only the holders were admitted; stops are not admissions"
+    );
+    assert_eq!(
+        snapshot.refused_total, 0,
+        "stopping a turn is not an admission refusal"
+    );
+}
+
+#[tokio::test]
+async fn a_permit_reports_ttft_and_decode_throughput() {
+    let gate = LocalAdmission::with_policy(policy(1, 8, 8, 200));
+    let permit = gate.acquire(&interactive("alice")).await;
+    assert!(permit.is_ok(), "an idle engine admits");
+    let permit = match permit {
+        Ok(permit) => permit,
+        Err(error) => panic!("an idle engine must admit: {error}"),
+    };
+    assert_eq!(
+        gate.snapshot().interactive.ttft_avg_ms,
+        0,
+        "nothing is measured before the first delta"
+    );
+
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    permit.observe_first_token();
+    permit.observe_first_token();
+    permit.observe_content_bytes(120);
+    permit.observe_content_bytes(80);
+    tokio::time::sleep(Duration::from_millis(40)).await;
+    drop(permit);
+
+    let snapshot = gate.snapshot();
+    assert!(
+        snapshot.interactive.ttft_avg_ms >= 20,
+        "time to first token counts from admission, got {} ms",
+        snapshot.interactive.ttft_avg_ms
+    );
+    assert!(
+        snapshot.interactive.ttft_max_ms >= snapshot.interactive.ttft_avg_ms,
+        "the maximum can never be below the average"
+    );
+    assert!(
+        snapshot.interactive.decode_bytes_per_sec >= 1,
+        "200 content bytes over ~40 ms of decode is a measurable rate"
+    );
+    assert_eq!(
+        snapshot.agent.ttft_avg_ms, 0,
+        "another class is not affected by this generation"
+    );
+}
+
+#[tokio::test]
+async fn the_stream_reports_its_first_delta_to_the_permit() {
+    let gate = LocalAdmission::with_policy(policy(1, 8, 8, 200));
+    let permit = match gate.acquire(&interactive("alice")).await {
+        Ok(permit) => permit,
+        Err(error) => panic!("an idle engine must admit: {error}"),
+    };
+    let (chunk_tx, chunk_rx) = tokio::sync::mpsc::channel(16);
+    let (tx, mut rx) = tokio::sync::mpsc::channel(64);
+    let frame = "data: {\"choices\":[{\"delta\":{\"content\":\"hello\"}}]}\n\n";
+    if let Err(error) = chunk_tx.send(Ok(frame.as_bytes().to_vec())).await {
+        panic!("chunk not queued: {error}");
+    }
+    drop(chunk_tx);
+
+    let consumed =
+        crate::openai_stream_sse::consume_sse_stream(chunk_rx, tx, "gpt-4o", Some(&permit)).await;
+    assert!(consumed.is_ok(), "the stream consumes the content delta");
+    assert_eq!(rx.recv().await.as_deref(), Some("hello"));
+
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    drop(permit);
+    let snapshot = gate.snapshot();
+    // The decode rate is only non-zero when the gate saw both a first delta
+    // and content bytes: this is the stream-to-gate wiring under test.
+    assert!(
+        snapshot.interactive.decode_bytes_per_sec > 0,
+        "the content the stream emitted reaches the gate's decode rate"
+    );
+}
+
+#[tokio::test]
+async fn a_generation_without_content_reports_no_ttft() {
+    let gate = LocalAdmission::with_policy(policy(1, 8, 8, 200));
+    let permit = gate.acquire(&interactive("alice")).await;
+    assert!(permit.is_ok(), "an idle engine admits");
+    if let Ok(permit) = permit {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        drop(permit);
+    }
+    let snapshot = gate.snapshot();
+    assert_eq!(
+        snapshot.interactive.ttft_avg_ms, 0,
+        "an attempt that emitted nothing has no time to first token"
+    );
+    assert_eq!(
+        snapshot.interactive.decode_bytes_per_sec, 0,
+        "no content means no decode throughput"
+    );
+    assert!(
+        snapshot.interactive.completion_avg_ms >= 10,
+        "the slot was held, so completion latency is still measured"
+    );
+}

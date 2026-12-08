@@ -202,7 +202,10 @@ Watch two numbers while the run is in progress: `llm_admission.interactive`
 and the pool-budget `peak_tenant_connections` against `tenant_capacity`. A
 sustained non-zero queue with a flat refusal counter means the slots are
 under-sized for the profile; a rising refusal counter means the workload is past
-the envelope and the answer is another node, not a retry.
+the envelope and the answer is another node, not a retry. When the queue is
+clean but the turn still feels slow, read the per-class `ttft_avg_ms` (prefill)
+and `decode_bytes_per_sec` (decode): the first points at the engine or the
+prompt, the second at the model and the host.
 
 ## Postmortem template
 

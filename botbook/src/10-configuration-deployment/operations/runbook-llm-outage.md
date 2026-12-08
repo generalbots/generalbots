@@ -88,6 +88,11 @@ healthy one without reading its logs.
 | `gb_replica_http_error_ratio` | Share of those that answered 5xx |
 | `gb_llm_queue_depth{class}` | Callers waiting for a local engine slot |
 | `gb_llm_slots_active{class}` · `gb_llm_slots_total` | Admitted capacity and what is in use |
+| `gb_llm_queue_wait_ms{class,stat}` | Time a caller spent waiting for a slot (`stat` is `avg` or `max`) |
+| `gb_llm_ttft_ms{class,stat}` | Admission to the first content delta (`stat` is `avg` or `max`) |
+| `gb_llm_decode_bytes_per_second{class}` | Pace of the answer once it starts |
+| `gb_llm_generation_ms{class,stat}` | How long one generation held its slot (`stat` is `avg` or `max`) |
+| `gb_llm_refused_queue_full` · `gb_llm_refused_wait_timeout` | Refusals by reason |
 | `gb_llm_engine_ready` · `gb_llm_engine_state{state}` | The last engine verdict |
 | `gb_llm_engine_ctx_per_slot` · `gb_llm_engine_slots` | What the engine reports it opened |
 | `gb_job_lease{model}` | `1` while this replica owns the model download |

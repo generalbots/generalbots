@@ -5,14 +5,20 @@ use log::{info, trace};
 use serde_json::Value;
 use tokio::sync::mpsc;
 
+use crate::admission::LocalPermit;
 use crate::llm_models::get_handler;
 
 /// Drains the provider's SSE byte stream, forwarding content, reasoning and
 /// tool-call deltas to `tx` until the provider closes the stream.
+///
+/// `permit`, when the request was admitted, receives the first-delta timestamp
+/// and the emitted content bytes so the gate can report time-to-first-token and
+/// decode throughput for this class.
 pub(crate) async fn consume_sse_stream(
     mut chunk_rx: mpsc::Receiver<Result<Vec<u8>, String>>,
     tx: mpsc::Sender<String>,
     model: &str,
+    permit: Option<&LocalPermit>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let handler = get_handler(model);
         let mut stream_state = String::new();
@@ -124,6 +130,10 @@ pub(crate) async fn consume_sse_stream(
                                 let processed = handler.process_content_streaming(content, &mut stream_state);
                                 if !processed.content.is_empty() {
                                     content_sent += processed.content.len();
+                                    if let Some(permit) = permit {
+                                        permit.observe_first_token();
+                                        permit.observe_content_bytes(processed.content.len());
+                                    }
                                     if let Err(e) = tx.send(processed.content).await {
                                         log::warn!("openai_stream_sse: content chunk send failed: {e}");
                                     }
@@ -258,7 +268,7 @@ mod sse_tests {
         drop(chunk_tx);
 
         let consumer = tokio::spawn(async move {
-            consume_sse_stream(chunk_rx, tx, "gpt-4o").await
+            consume_sse_stream(chunk_rx, tx, "gpt-4o", None).await
         });
 
         let mut emitted = Vec::new();
@@ -387,7 +397,7 @@ mod sse_tests {
         let (tx, mut rx) = mpsc::channel(64);
 
         let consumer = tokio::spawn(async move {
-            consume_sse_stream(chunk_rx, tx, "gpt-4o").await
+            consume_sse_stream(chunk_rx, tx, "gpt-4o", None).await
         });
 
         // Send a chunk and wait for the delta BEFORE closing the sender.

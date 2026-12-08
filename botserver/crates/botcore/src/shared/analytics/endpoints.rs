@@ -96,6 +96,22 @@ fn describe_metric(name: &str) -> (&'static str, &'static str) {
         "gb_llm_slots_total" => ("gauge", "Generations the local engine admits at once."),
         "gb_llm_slots_active" => ("gauge", "Local engine slots in use, per work class."),
         "gb_llm_queue_depth" => ("gauge", "Callers waiting for a local engine slot."),
+        "gb_llm_queue_wait_ms" => (
+            "gauge",
+            "Milliseconds callers spent waiting for a slot, per class (avg|max).",
+        ),
+        "gb_llm_generation_ms" => (
+            "gauge",
+            "Milliseconds a local slot was held by one generation, per class (avg|max).",
+        ),
+        "gb_llm_ttft_ms" => (
+            "gauge",
+            "Milliseconds from admission to the first content delta, per class (avg|max).",
+        ),
+        "gb_llm_decode_bytes_per_second" => (
+            "gauge",
+            "Content bytes per second of decode time, per work class.",
+        ),
         "gb_llm_refused_queue_full" => ("gauge", "Requests refused because the queue was full."),
         "gb_llm_refused_wait_timeout" => {
             ("gauge", "Requests refused after their queue deadline.")

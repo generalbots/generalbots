@@ -84,14 +84,14 @@ pub(crate) async fn generate(
         // admission gate instead of the process-wide remote gate; a refusal
         // (queue full / wait timeout) travels out as a typed error and is
         // never retried into a longer queue.
-        let _local = if OpenAIClient::is_loopback_endpoint(&client.base_url) {
+        let local_permit = if OpenAIClient::is_loopback_endpoint(&client.base_url) {
             Some(crate::admission::acquire().await?)
         } else {
             None
         };
         // #1393 — serialize remote calls process-wide (chat + vibe + scaffold
         // share one provider key; free tiers enforce per-client concurrency ~1).
-        let _remote_gate = if _local.is_none() {
+        let _remote_gate = if local_permit.is_none() {
             Some(retry::call_gate().acquire().await)
         } else {
             None

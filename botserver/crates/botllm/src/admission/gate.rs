@@ -9,9 +9,10 @@ use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use super::context::CallContext;
+use super::permit::LocalPermit;
 use super::policy::{AdmissionPolicy, QueueNotice, WorkClass};
 use super::refusal::{AdmissionRefusal, RefusalReason};
-use super::state::{average, elapsed_ms, Inner, QueueState, Waiter};
+use super::state::{average, elapsed_ms, per_second, Inner, QueueState, Waiter};
 
 /// Per-class view of the gate, serialised on the authenticated `/ready` route.
 #[derive(Debug, Clone, serde::Serialize)]
@@ -24,6 +25,12 @@ pub struct ClassSnapshot {
     pub queue_wait_max_ms: u64,
     pub completion_avg_ms: u64,
     pub completion_max_ms: u64,
+    /// Admission to first content delta, averaged over generations that
+    /// produced content.
+    pub ttft_avg_ms: u64,
+    pub ttft_max_ms: u64,
+    /// Content bytes per second of decode time (slot held minus TTFT).
+    pub decode_bytes_per_sec: u64,
 }
 
 /// Everything the gate knows, without any prompt or tenant content.
@@ -183,6 +190,7 @@ impl LocalAdmission {
         let index = class.index();
         let admitted = self.inner.metrics.admitted[index].load(Ordering::Relaxed);
         let finished = self.inner.metrics.finished[index].load(Ordering::Relaxed);
+        let with_content = self.inner.metrics.ttft_count[index].load(Ordering::Relaxed);
         ClassSnapshot {
             active: state.active[index],
             queued: state.queued[index],
@@ -198,6 +206,15 @@ impl LocalAdmission {
                 finished,
             ),
             completion_max_ms: self.inner.metrics.hold_max_ms[index].load(Ordering::Relaxed),
+            ttft_avg_ms: average(
+                self.inner.metrics.ttft_total_ms[index].load(Ordering::Relaxed),
+                with_content,
+            ),
+            ttft_max_ms: self.inner.metrics.ttft_max_ms[index].load(Ordering::Relaxed),
+            decode_bytes_per_sec: per_second(
+                self.inner.metrics.content_bytes_total[index].load(Ordering::Relaxed),
+                self.inner.metrics.decode_total_ms[index].load(Ordering::Relaxed),
+            ),
         }
     }
 
@@ -263,13 +280,12 @@ impl LocalAdmission {
         let index = ctx.class.index();
         self.inner.metrics.admitted[index].fetch_add(1, Ordering::Relaxed);
         self.inner.record_wait(ctx.class, waited_ms);
-        LocalPermit {
-            inner: Arc::clone(&self.inner),
-            class: ctx.class,
-            tenant: ctx.tenant.clone(),
+        LocalPermit::new(
+            Arc::clone(&self.inner),
+            ctx.class,
+            ctx.tenant.clone(),
             waited_ms,
-            held_from: Instant::now(),
-        }
+        )
     }
 
     fn refuse(
@@ -328,46 +344,6 @@ impl Drop for QueueGuard {
             }
             self.inner.wake_waiters();
         }
-    }
-}
-
-/// One admitted generation. Dropping it (normal end, error, cancellation) frees
-/// the slot and records how long the engine was held.
-#[derive(Debug)]
-pub struct LocalPermit {
-    inner: Arc<Inner>,
-    class: WorkClass,
-    tenant: Option<String>,
-    waited_ms: u64,
-    held_from: Instant,
-}
-
-impl LocalPermit {
-    pub fn class(&self) -> WorkClass {
-        self.class
-    }
-
-    pub fn waited_ms(&self) -> u64 {
-        self.waited_ms
-    }
-}
-
-impl Drop for LocalPermit {
-    fn drop(&mut self) {
-        let hold_ms = elapsed_ms(self.held_from.elapsed());
-        {
-            let mut state = self.inner.lock_state();
-            state.release(self.class, self.tenant.as_deref());
-        }
-        self.inner.record_hold(self.class, hold_ms);
-        self.inner.wake_waiters();
-        log::debug!(
-            target: "gb.llm_admission",
-            "event=llm_admission_released class={} wait_ms={} hold_ms={}",
-            self.class.as_str(),
-            self.waited_ms,
-            hold_ms
-        );
     }
 }
 
