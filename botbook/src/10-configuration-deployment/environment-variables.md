@@ -57,6 +57,34 @@ list is a ceiling that may only fall, and the guard fails on a new one. A
 deployment configures the owner, not the fallback: an environment value that
 also exists in Vault is the one that loses.
 
+### Development-only reads and the release proof (#3244)
+
+Names classified as development-only in `scripts/env_allowlist.py` are not an
+environment contract. Production Rust must either delete the read or use one
+of the `botlib::dev_env_value!`, `botlib::dev_env_truthy!` or
+`botlib::dev_env_present!` macros. Those macros put the `std::env` read behind
+`cfg(debug_assertions)`; their release branch receives no environment value and
+always returns the disabled result. A test harness may set a development name
+to exercise the debug branch, but a release build cannot be configured by that
+name.
+
+The proof is two complementary checks, both required when changing a
+development switch:
+
+```bash
+python3 scripts/env_allowlist.py --check
+python3 scripts/env_allowlist.py --self-test
+cargo test -p botlib dev_env --lib
+```
+
+`--check` rejects a raw production read even if it is added to the shrink-only
+baseline; `--self-test` proves that rejection still fires. The `botlib` tests
+exercise the release (`debug_build = false`) and debug helper branches,
+including the macros, and therefore document the release-proof boundary. This
+does not apply to installer-owned wiring such as `GB_ROOTLESS_WEB` or
+`AGENT_INCUS_BIN`, which are operational inputs rather than development
+switches.
+
 ## `.env` files
 
 `botserver/.env.example` carries the Vault connection only, and `.env` itself is

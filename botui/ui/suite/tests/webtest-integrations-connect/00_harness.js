@@ -173,7 +173,7 @@ function buildForm(html) {
       return bySelector[selector] || null;
     },
     querySelectorAll: function (selector) {
-      if (selector === "input") return inputs;
+      if (selector === "input" || selector === "input, textarea, select") return inputs;
       return [];
     },
     checkValidity: function () {

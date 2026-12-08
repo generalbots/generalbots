@@ -63,6 +63,7 @@
             '<p class="integrations-connect-success" data-connect-success hidden role="status"></p>' +
             '<div class="integrations-connect-actions">' +
             '<button class="integrations-button" type="submit" data-action="connect-provider">Connect</button>' +
+            '<button class="integrations-button integrations-button-subtle" type="button" data-action="cancel-connect">Cancel</button>' +
             '</div></form></section>';
     }
 

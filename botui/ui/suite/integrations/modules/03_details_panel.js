@@ -18,6 +18,17 @@
     var clearFormInputs = helpers.clearFormInputs;
     var connectErrorMessage = helpers.connectErrorMessage;
     var canStoreCredentials = helpers.canStoreCredentials;
+    namespace.cancelConnectForm = function (root, form) {
+        if (!form || !form.matches("[data-connect-form]")) return;
+        form.querySelectorAll("input, textarea, select").forEach(function (field) {
+            if (field.name !== "visibility" && field.name !== "display_name") field.value = "";
+        });
+        var errorLine = form.querySelector("[data-connect-error]");
+        var successLine = form.querySelector("[data-connect-success]");
+        if (errorLine) { errorLine.hidden = true; errorLine.textContent = ""; }
+        if (successLine) { successLine.hidden = true; successLine.textContent = ""; }
+        namespace.announce(root, "Connection setup cancelled; no connection was created.");
+    };
     namespace.submitConnectForm = async function (root, form) {
         var state = namespace.getState(root);
         var provider = state.providerMap.get(state.selectedProviderId);

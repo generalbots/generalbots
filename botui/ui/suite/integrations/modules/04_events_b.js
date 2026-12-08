@@ -66,6 +66,11 @@
             }
         } else if (action === "revoke-connection" && button && button.dataset.connectionId) {
             namespace.revokeConnection(root, button.dataset.connectionId);
+        } else if (action === "cancel-connect" && button) {
+            var form = button.closest("[data-connect-form]");
+            if (typeof namespace.cancelConnectForm === "function") {
+                namespace.cancelConnectForm(root, form);
+            }
         }
     }
 

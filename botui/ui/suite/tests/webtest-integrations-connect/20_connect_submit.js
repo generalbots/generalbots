@@ -53,6 +53,23 @@ module.exports = async function submitTests(app) {
     await app.NS.submitConnectForm(harness.makeRoot(), harness.buildForm(app.NS.detailsHelpers.credentialForm(unwired, "uid", "Connect", "note")));
     assertEqual(app.requests.length, before, "an unwired provider must not reach the control plane");
   });
+
+  await harness.testAsync("cancelling setup clears fields without creating a connection", async function () {
+    var provider = app.provider("twilio");
+    var form = harness.buildForm(app.NS.detailsHelpers.credentialForm(provider, "uid", "Connect", "note"));
+    fill(form, provider);
+    form.elements.display_name.value = "Temporary connection";
+    var before = app.requests.length;
+    app.NS.cancelConnectForm(harness.makeRoot(), form);
+    assertEqual(app.requests.length, before, "cancel must not call the control plane");
+    provider.auth.fields.forEach(function (field) {
+      assertEqual(form.elements[field.key].value, "", field.key + ": cancelled secret/config field is cleared");
+    });
+    assertEqual(form.elements.display_name.value, "Temporary connection", "display name remains for a later retry");
+    assert(app.announcements.some(function (message) {
+      return message.indexOf("Connection setup cancelled") === 0;
+    }), "cancel is announced");
+  });
 };
 
 async function runProvider(app, provider) {
