@@ -26,7 +26,7 @@ What still does not happen:
 
 ## File-format fidelity is partial
 
-DOCX, PPTX and XLSX round-trips are not lossless. In the spreadsheet, pivot tables are dropped from the modelled workbook (the original package bytes can survive a save-back, but the feature is not modelled), charts and rich text are re-extracted from the raw package, and some BIFF formats expose values and formulas only. In Docs, equation OMML round-trip, print-quality layout and tagged PDF are not implemented; the Pages and layout workspace is a deterministic local pagination preview, not a PDF rendering engine.
+DOCX, PPTX and XLSX round-trips are not lossless. In the spreadsheet, pivot tables are dropped from the modelled workbook (the original package bytes can survive a save-back, but the feature is not modelled), charts and rich text are re-extracted from the raw package, and some BIFF formats expose values and formulas only. In Docs, equation OMML round-trip and tagged PDF export are implemented, and the PDF writer provides print-quality layout; the Pages and layout workspace remains a deterministic local pagination preview rather than the PDF renderer.
 
 Export what you need and open the exported file in a desktop office application before treating it as final. The per-app chapters and the [Office Fidelity Contract](./../07-user-interface/apps/office-fidelity.md) list the individual gaps.
 

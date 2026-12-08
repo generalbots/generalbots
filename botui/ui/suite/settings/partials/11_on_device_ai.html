@@ -20,9 +20,7 @@
             <p class="oda-muted" data-i18n="settings-engine-loading">Checking the local engine…</p>
         </div>
         <div class="oda-engine-progress" id="oda-engine-progress" hidden>
-            <div class="oda-progress is-indeterminate" id="oda-engine-track" role="progressbar" aria-valuemin="0" aria-valuemax="100">
-                <span id="oda-engine-bar"></span>
-            </div>
+            <progress class="oda-progress is-indeterminate" id="oda-engine-bar" max="100" value="0" aria-labelledby="oda-engine-stage"></progress>
             <span class="oda-muted" id="oda-engine-stage"></span>
         </div>
         <div class="oda-actions" id="oda-engine-actions" hidden>

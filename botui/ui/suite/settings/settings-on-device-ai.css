@@ -166,15 +166,13 @@
 }
 
 #on-device-ai-section .oda-engine-progress .oda-progress {
+    width: 100%;
+    height: 4px;
+    accent-color: var(--id-accent);
     background: var(--id-line);
 }
 
-#on-device-ai-section .oda-engine-progress .oda-progress span {
-    background: var(--id-accent);
-}
-
-#on-device-ai-section .oda-progress.is-indeterminate span {
-    width: 35%;
+#on-device-ai-section .oda-progress.is-indeterminate {
     animation: oda-engine-slide 1.2s var(--id-ease-standard) infinite;
 }
 

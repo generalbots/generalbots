@@ -213,8 +213,9 @@
       var total = job && job.bytes_total ? job.bytes_total : 0;
       var percent = total > 0 ? Math.min(100, Math.round((job.bytes_done / total) * 100)) : 0;
       if (bar) {
-        bar.parentNode.classList.toggle("is-indeterminate", percent === 0);
-        bar.style.width = percent > 0 ? percent + "%" : "";
+        bar.classList.toggle("is-indeterminate", percent === 0);
+        bar.value = percent;
+        bar.setAttribute("aria-valuenow", String(percent));
       }
     }
 
