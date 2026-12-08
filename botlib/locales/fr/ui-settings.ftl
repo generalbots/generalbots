@@ -1281,3 +1281,35 @@ settings-oda-activate-failed = Le modèle n'a pas pu être activé. { $reason }
 settings-oda-confirm-switch = Changer le modèle de cet ordinateur ? Le moteur redémarre maintenant avec le nouveau modèle.
 settings-sandbox-backends = Moteurs de commande disponibles
 settings-sandbox-saving = Enregistrement du moteur de session…
+
+# #3246 — Vibe limits: the branch policy record (cap / run timeout / price)
+# and the per-project run limits the Settings → Vibe panel edits.
+settings-vibe-limits-title = Limites Vibe
+settings-vibe-limits-desc = Combien de projets une branche conserve, combien de temps une exécution peut durer et le prix d'un modèle absent de la table des prix. Stockés dans l'enregistrement de la branche, pas dans l'environnement.
+settings-vibe-limits-cap = Projets par type
+settings-vibe-limits-cap-desc = Combien de projets d'un même type cette branche peut conserver.
+settings-vibe-limits-timeout = Délai d'exécution (secondes)
+settings-vibe-limits-timeout-desc = Plafond strict d'une exécution de l'agent.
+settings-vibe-limits-price = Prix par million de tokens
+settings-vibe-limits-price-desc = Utilisé pour un modèle sans prix dans la table.
+settings-vibe-limits-range-cap = entre 1 et 100
+settings-vibe-limits-range-timeout = entre 30 et 86400 secondes (24 heures)
+settings-vibe-limits-range-price = zéro ou plus
+settings-vibe-limits-ceiling = Autorisé : { $range }
+settings-vibe-limits-number = Saisissez un nombre pour { $field }.
+settings-vibe-limits-out-of-range = { $field } doit être { $range }.
+settings-vibe-limits-save = Enregistrer les limites de la branche
+settings-vibe-limits-saving = Enregistrement…
+settings-vibe-limits-saved = Limites de la branche enregistrées.
+settings-vibe-limits-save-fail = Impossible d'enregistrer les limites : { $error }
+settings-vibe-limits-admin-only = Seul un administrateur de l'organisation peut modifier les limites de la branche.
+settings-vibe-limits-forbidden = Vous n'avez pas la permission de consulter ou modifier ces limites.
+settings-vibe-limits-loading = Chargement des limites Vibe…
+settings-vibe-limits-load-fail = Impossible de charger les limites Vibe : { $error }
+settings-vibe-limits-no-branch = Aucun projet Vibe pour l'instant : les limites de la branche affichent les valeurs du code. Créez un projet pour les modifier.
+settings-vibe-limits-project-title = Limites du projet
+settings-vibe-limits-project-desc = Valeurs propres au projet pour le délai et le prix. Le plafond de projets appartient à la branche.
+settings-vibe-limits-project = Projet
+settings-vibe-limits-project-none = Aucun projet
+settings-vibe-limits-project-save = Enregistrer les limites du projet
+settings-vibe-limits-project-saved = Limites du projet enregistrées.

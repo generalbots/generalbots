@@ -1,0 +1,106 @@
+<!-- Settings → Vibe → Vibe limits (#3246). Loaded inside #vibe-section by
+     04_integrations_billing.html; the fields are filled and saved by
+     settings-vibe-limits.js. Endpoints: GET|PUT /api/vibe/policy and
+     GET|PUT /api/vibe/projects/:id/limits.
+
+     The three numbers used to be VIBE_* variables: they are stored in the branch
+     record (vibe_policy) and, for the two run-scoped values, in the project
+     record. The server refuses an out-of-range write, so each field mirrors the
+     code ceiling from botvibe/src/policy.rs and settings-vibe-limits.js refuses
+     the same values before sending. -->
+    <div class="setting-card" id="vibe-limits-card">
+        <div class="card-header">
+            <h2 data-i18n="settings-vibe-limits-title">Vibe limits</h2>
+            <span class="subtitle" data-i18n="settings-vibe-limits-desc">How many projects a branch keeps, how long one run may take and the price of a model missing from the price table. Stored in the branch record, not in the environment.</span>
+        </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <span class="setting-title" data-i18n="settings-vibe-limits-cap">Projects per kind</span>
+                <span class="setting-desc" data-i18n="settings-vibe-limits-cap-desc">How many projects of one kind this branch may keep.</span>
+                <span class="setting-desc" id="vibe-limit-cap-ceiling"></span>
+            </div>
+            <div class="form-group" style="margin:0;min-width:150px">
+                <input id="vibe-limit-cap" type="number" min="1" max="100" step="1" inputmode="numeric"
+                    autocomplete="off" aria-label="Projects per kind"
+                    data-i18n-aria-label="settings-vibe-limits-cap" aria-describedby="vibe-limit-cap-ceiling">
+            </div>
+        </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <span class="setting-title" data-i18n="settings-vibe-limits-timeout">Run timeout (seconds)</span>
+                <span class="setting-desc" data-i18n="settings-vibe-limits-timeout-desc">Hard cap on one agent run.</span>
+                <span class="setting-desc" id="vibe-limit-timeout-ceiling"></span>
+            </div>
+            <div class="form-group" style="margin:0;min-width:150px">
+                <input id="vibe-limit-timeout" type="number" min="30" max="86400" step="1" inputmode="numeric"
+                    autocomplete="off" aria-label="Run timeout in seconds"
+                    data-i18n-aria-label="settings-vibe-limits-timeout" aria-describedby="vibe-limit-timeout-ceiling">
+            </div>
+        </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <span class="setting-title" data-i18n="settings-vibe-limits-price">Price per 1M tokens</span>
+                <span class="setting-desc" data-i18n="settings-vibe-limits-price-desc">Used for a model that has no price in the table.</span>
+                <span class="setting-desc" id="vibe-limit-price-ceiling"></span>
+            </div>
+            <div class="form-group" style="margin:0;min-width:150px">
+                <input id="vibe-limit-price" type="number" min="0" step="0.01" inputmode="decimal"
+                    autocomplete="off" aria-label="Price per million tokens"
+                    data-i18n-aria-label="settings-vibe-limits-price" aria-describedby="vibe-limit-price-ceiling">
+            </div>
+        </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <span class="setting-title" id="vibe-limits-status" role="status" aria-live="polite" aria-atomic="true"></span>
+                <div class="note" id="vibe-limits-alert" role="alert" aria-live="assertive" aria-atomic="true" hidden></div>
+            </div>
+            <button type="button" class="btn-primary btn-sm" id="vibe-limits-save"
+                data-i18n="settings-vibe-limits-save">Save branch limits</button>
+        </div>
+    </div>
+
+    <div class="setting-card" id="vibe-project-limits-card">
+        <div class="card-header">
+            <h2 data-i18n="settings-vibe-limits-project-title">Project limits</h2>
+            <span class="subtitle" data-i18n="settings-vibe-limits-project-desc">Per-project overrides for run timeout and price. The project cap belongs to the branch.</span>
+        </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <span class="setting-title" data-i18n="settings-vibe-limits-project">Project</span>
+            </div>
+            <div class="form-group" style="margin:0;min-width:220px">
+                <select id="vibe-limits-project" aria-label="Project"
+                    data-i18n-aria-label="settings-vibe-limits-project"></select>
+            </div>
+        </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <span class="setting-title" data-i18n="settings-vibe-limits-timeout">Run timeout (seconds)</span>
+                <span class="setting-desc" id="vibe-project-timeout-ceiling"></span>
+            </div>
+            <div class="form-group" style="margin:0;min-width:150px">
+                <input id="vibe-project-timeout" type="number" min="30" max="86400" step="1" inputmode="numeric"
+                    autocomplete="off" aria-label="Run timeout in seconds"
+                    data-i18n-aria-label="settings-vibe-limits-timeout" aria-describedby="vibe-project-timeout-ceiling">
+            </div>
+        </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <span class="setting-title" data-i18n="settings-vibe-limits-price">Price per 1M tokens</span>
+                <span class="setting-desc" id="vibe-project-price-ceiling"></span>
+            </div>
+            <div class="form-group" style="margin:0;min-width:150px">
+                <input id="vibe-project-price" type="number" min="0" step="0.01" inputmode="decimal"
+                    autocomplete="off" aria-label="Price per million tokens"
+                    data-i18n-aria-label="settings-vibe-limits-price" aria-describedby="vibe-project-price-ceiling">
+            </div>
+        </div>
+        <div class="setting-row">
+            <div class="setting-info">
+                <span class="setting-title" id="vibe-project-limits-status" role="status" aria-live="polite" aria-atomic="true"></span>
+                <div class="note" id="vibe-project-limits-alert" role="alert" aria-live="assertive" aria-atomic="true" hidden></div>
+            </div>
+            <button type="button" class="btn-primary btn-sm" id="vibe-limits-project-save"
+                data-i18n="settings-vibe-limits-project-save">Save project limits</button>
+        </div>
+    </div>

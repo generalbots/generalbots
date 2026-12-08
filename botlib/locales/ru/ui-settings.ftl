@@ -1281,3 +1281,35 @@ settings-oda-activate-failed = Не удалось активировать мо
 settings-oda-confirm-switch = Сменить модель этого компьютера? Движок сейчас перезапустится с новой моделью.
 settings-sandbox-backends = Доступные командные бэкенды
 settings-sandbox-saving = Сохранение бэкенда сеанса…
+
+# #3246 — Vibe limits: the branch policy record (cap / run timeout / price)
+# and the per-project run limits the Settings → Vibe panel edits.
+settings-vibe-limits-title = Лимиты Vibe
+settings-vibe-limits-desc = Сколько проектов хранит ветка, сколько может длиться запуск и цена модели, которой нет в таблице цен. Хранятся в записи ветки, а не в окружении.
+settings-vibe-limits-cap = Проектов на тип
+settings-vibe-limits-cap-desc = Сколько проектов одного типа может хранить эта ветка.
+settings-vibe-limits-timeout = Тайм-аут запуска (секунды)
+settings-vibe-limits-timeout-desc = Жёсткий предел одного запуска агента.
+settings-vibe-limits-price = Цена за 1 млн токенов
+settings-vibe-limits-price-desc = Используется для модели без цены в таблице.
+settings-vibe-limits-range-cap = от 1 до 100
+settings-vibe-limits-range-timeout = от 30 до 86400 секунд (24 часа)
+settings-vibe-limits-range-price = ноль или больше
+settings-vibe-limits-ceiling = Допустимо: { $range }
+settings-vibe-limits-number = Введите число для «{ $field }».
+settings-vibe-limits-out-of-range = «{ $field }» должно быть { $range }.
+settings-vibe-limits-save = Сохранить лимиты ветки
+settings-vibe-limits-saving = Сохранение…
+settings-vibe-limits-saved = Лимиты ветки сохранены.
+settings-vibe-limits-save-fail = Не удалось сохранить лимиты: { $error }
+settings-vibe-limits-admin-only = Менять лимиты ветки может только администратор организации.
+settings-vibe-limits-forbidden = У вас нет прав просматривать или менять эти лимиты.
+settings-vibe-limits-loading = Загрузка лимитов Vibe…
+settings-vibe-limits-load-fail = Не удалось загрузить лимиты Vibe: { $error }
+settings-vibe-limits-no-branch = Проектов Vibe пока нет, поэтому лимиты ветки показывают значения из кода. Создайте проект, чтобы их изменить.
+settings-vibe-limits-project-title = Лимиты проекта
+settings-vibe-limits-project-desc = Переопределения для проекта: тайм-аут и цена. Предел проектов относится к ветке.
+settings-vibe-limits-project = Проект
+settings-vibe-limits-project-none = Проектов пока нет
+settings-vibe-limits-project-save = Сохранить лимиты проекта
+settings-vibe-limits-project-saved = Лимиты проекта сохранены.

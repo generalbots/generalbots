@@ -1281,3 +1281,35 @@ settings-oda-activate-failed = モデルを有効にできませんでした。{
 settings-oda-confirm-switch = このコンピューターのモデルを切り替えますか？エンジンは新しいモデルで再起動します。
 settings-sandbox-backends = 利用可能なコマンドバックエンド
 settings-sandbox-saving = セッションのバックエンドを保存中…
+
+# #3246 — Vibe limits: the branch policy record (cap / run timeout / price)
+# and the per-project run limits the Settings → Vibe panel edits.
+settings-vibe-limits-title = Vibe の上限
+settings-vibe-limits-desc = ブランチが保持できるプロジェクト数、1 回の実行時間、価格表にないモデルの価格です。環境変数ではなくブランチのレコードに保存されます。
+settings-vibe-limits-cap = 種類ごとのプロジェクト数
+settings-vibe-limits-cap-desc = このブランチが同じ種類で保持できるプロジェクト数。
+settings-vibe-limits-timeout = 実行タイムアウト（秒）
+settings-vibe-limits-timeout-desc = 1 回のエージェント実行の厳格な上限。
+settings-vibe-limits-price = 100 万トークンあたりの価格
+settings-vibe-limits-price-desc = 価格表にないモデルに使われます。
+settings-vibe-limits-range-cap = 1〜100
+settings-vibe-limits-range-timeout = 30〜86400 秒（24 時間）
+settings-vibe-limits-range-price = 0 以上
+settings-vibe-limits-ceiling = 許可範囲: { $range }
+settings-vibe-limits-number = { $field } に数値を入力してください。
+settings-vibe-limits-out-of-range = { $field } は { $range } である必要があります。
+settings-vibe-limits-save = ブランチの上限を保存
+settings-vibe-limits-saving = 保存中…
+settings-vibe-limits-saved = ブランチの上限を保存しました。
+settings-vibe-limits-save-fail = 上限を保存できませんでした: { $error }
+settings-vibe-limits-admin-only = ブランチの上限を変更できるのは組織の管理者だけです。
+settings-vibe-limits-forbidden = この上限を表示または変更する権限がありません。
+settings-vibe-limits-loading = Vibe の上限を読み込み中…
+settings-vibe-limits-load-fail = Vibe の上限を読み込めませんでした: { $error }
+settings-vibe-limits-no-branch = Vibe プロジェクトがまだないため、ブランチの上限はコードの既定値を表示しています。編集するにはプロジェクトを作成してください。
+settings-vibe-limits-project-title = プロジェクトの上限
+settings-vibe-limits-project-desc = プロジェクトごとの実行時間と価格の上書き。プロジェクト数の上限はブランチに属します。
+settings-vibe-limits-project = プロジェクト
+settings-vibe-limits-project-none = プロジェクトはまだありません
+settings-vibe-limits-project-save = プロジェクトの上限を保存
+settings-vibe-limits-project-saved = プロジェクトの上限を保存しました。

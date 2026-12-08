@@ -1281,3 +1281,35 @@ settings-oda-activate-failed = Não foi possível ativar o modelo. { $reason }
 settings-oda-confirm-switch = Trocar o modelo deste computador? O motor reinicia agora com o modelo novo.
 settings-sandbox-backends = Backends de comando disponíveis
 settings-sandbox-saving = Salvando o backend da sessão…
+
+# #3246 — Vibe limits: the branch policy record (cap / run timeout / price)
+# and the per-project run limits the Settings → Vibe panel edits.
+settings-vibe-limits-title = Limites do Vibe
+settings-vibe-limits-desc = Quantos projetos um ramo mantém, quanto pode durar uma execução e o preço de um modelo ausente da tabela de preços. Ficam no registro do ramo, não no ambiente.
+settings-vibe-limits-cap = Projetos por tipo
+settings-vibe-limits-cap-desc = Quantos projetos de um mesmo tipo este ramo pode manter.
+settings-vibe-limits-timeout = Tempo limite da execução (segundos)
+settings-vibe-limits-timeout-desc = Limite rígido de uma execução do agente.
+settings-vibe-limits-price = Preço por 1M de tokens
+settings-vibe-limits-price-desc = Usado para um modelo sem preço na tabela.
+settings-vibe-limits-range-cap = entre 1 e 100
+settings-vibe-limits-range-timeout = entre 30 e 86400 segundos (24 horas)
+settings-vibe-limits-range-price = zero ou mais
+settings-vibe-limits-ceiling = Permitido: { $range }
+settings-vibe-limits-number = Informe um número para { $field }.
+settings-vibe-limits-out-of-range = { $field } deve ser { $range }.
+settings-vibe-limits-save = Salvar limites do ramo
+settings-vibe-limits-saving = Salvando…
+settings-vibe-limits-saved = Limites do ramo salvos.
+settings-vibe-limits-save-fail = Não foi possível salvar os limites: { $error }
+settings-vibe-limits-admin-only = Apenas um administrador da organização pode alterar os limites do ramo.
+settings-vibe-limits-forbidden = Você não tem permissão para ver ou alterar estes limites.
+settings-vibe-limits-loading = Carregando limites do Vibe…
+settings-vibe-limits-load-fail = Não foi possível carregar os limites do Vibe: { $error }
+settings-vibe-limits-no-branch = Ainda não há projeto Vibe, então os limites do ramo mostram os padrões do código. Crie um projeto para editá-los.
+settings-vibe-limits-project-title = Limites do projeto
+settings-vibe-limits-project-desc = Substituições por projeto para tempo limite e preço. O limite de projetos pertence ao ramo.
+settings-vibe-limits-project = Projeto
+settings-vibe-limits-project-none = Nenhum projeto ainda
+settings-vibe-limits-project-save = Salvar limites do projeto
+settings-vibe-limits-project-saved = Limites do projeto salvos.

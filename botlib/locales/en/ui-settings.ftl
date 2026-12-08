@@ -1281,3 +1281,35 @@ settings-oda-activate-failed = The model could not be activated. { $reason }
 settings-oda-confirm-switch = Switch the on-device model? The engine restarts now with the new model.
 settings-sandbox-backends = Available command backends
 settings-sandbox-saving = Saving session backend…
+
+# #3246 — Vibe limits: the branch policy record (cap / run timeout / price)
+# and the per-project run limits the Settings → Vibe panel edits.
+settings-vibe-limits-title = Vibe limits
+settings-vibe-limits-desc = How many projects a branch keeps, how long one run may take and the price of a model missing from the price table. Stored in the branch record, not in the environment.
+settings-vibe-limits-cap = Projects per kind
+settings-vibe-limits-cap-desc = How many projects of one kind this branch may keep.
+settings-vibe-limits-timeout = Run timeout (seconds)
+settings-vibe-limits-timeout-desc = Hard cap on one agent run.
+settings-vibe-limits-price = Price per 1M tokens
+settings-vibe-limits-price-desc = Used for a model that has no price in the table.
+settings-vibe-limits-range-cap = between 1 and 100
+settings-vibe-limits-range-timeout = between 30 and 86400 seconds (24 hours)
+settings-vibe-limits-range-price = zero or more
+settings-vibe-limits-ceiling = Allowed: { $range }
+settings-vibe-limits-number = Enter a number for { $field }.
+settings-vibe-limits-out-of-range = { $field } must be { $range }.
+settings-vibe-limits-save = Save branch limits
+settings-vibe-limits-saving = Saving…
+settings-vibe-limits-saved = Branch limits saved.
+settings-vibe-limits-save-fail = Could not save the limits: { $error }
+settings-vibe-limits-admin-only = Only an organization admin can change branch limits.
+settings-vibe-limits-forbidden = You do not have permission to view or change these limits.
+settings-vibe-limits-loading = Loading Vibe limits…
+settings-vibe-limits-load-fail = Could not load the Vibe limits: { $error }
+settings-vibe-limits-no-branch = No Vibe project yet, so the branch limits show the code defaults. Create a project to edit them.
+settings-vibe-limits-project-title = Project limits
+settings-vibe-limits-project-desc = Per-project overrides for run timeout and price. The project cap belongs to the branch.
+settings-vibe-limits-project = Project
+settings-vibe-limits-project-none = No projects yet
+settings-vibe-limits-project-save = Save project limits
+settings-vibe-limits-project-saved = Project limits saved.

@@ -204,6 +204,10 @@
                     <div class="empty-state"><p data-i18n="settings-loading-agent-providers">Loading agent providers…</p></div>
                 </div>
             </div>
+
+            <!-- #3246 — Vibe limits live with the Vibe section but in their own
+                 partial: the panel markup and the two endpoints it edits. -->
+            <div hx-get="/suite/settings/partials/21_vibe_limits.html" hx-trigger="load" hx-swap="outerHTML"></div>
         </section>
 
         <!-- Privacy Section -->

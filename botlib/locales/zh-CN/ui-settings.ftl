@@ -1281,3 +1281,35 @@ settings-oda-activate-failed = 无法激活模型。{ $reason }
 settings-oda-confirm-switch = 切换此计算机的模型？引擎将立即以新模型重新启动。
 settings-sandbox-backends = 可用的命令后端
 settings-sandbox-saving = 正在保存会话后端…
+
+# #3246 — Vibe limits: the branch policy record (cap / run timeout / price)
+# and the per-project run limits the Settings → Vibe panel edits.
+settings-vibe-limits-title = Vibe 限制
+settings-vibe-limits-desc = 分支可保留的项目数量、单次运行时长，以及价格表中缺失模型的单价。保存在分支记录中，而不是环境变量中。
+settings-vibe-limits-cap = 每种类型的项目数
+settings-vibe-limits-cap-desc = 该分支可保留的同一类型项目数。
+settings-vibe-limits-timeout = 运行超时（秒）
+settings-vibe-limits-timeout-desc = 单次代理运行的硬性上限。
+settings-vibe-limits-price = 每百万 token 的价格
+settings-vibe-limits-price-desc = 用于价格表中没有价格的模型。
+settings-vibe-limits-range-cap = 1 到 100
+settings-vibe-limits-range-timeout = 30 到 86400 秒（24 小时）
+settings-vibe-limits-range-price = 0 或更大
+settings-vibe-limits-ceiling = 允许范围：{ $range }
+settings-vibe-limits-number = 请为{ $field }输入数字。
+settings-vibe-limits-out-of-range = { $field }必须为{ $range }。
+settings-vibe-limits-save = 保存分支限制
+settings-vibe-limits-saving = 正在保存…
+settings-vibe-limits-saved = 分支限制已保存。
+settings-vibe-limits-save-fail = 无法保存限制：{ $error }
+settings-vibe-limits-admin-only = 只有组织管理员可以更改分支限制。
+settings-vibe-limits-forbidden = 你没有查看或更改这些限制的权限。
+settings-vibe-limits-loading = 正在加载 Vibe 限制…
+settings-vibe-limits-load-fail = 无法加载 Vibe 限制：{ $error }
+settings-vibe-limits-no-branch = 还没有 Vibe 项目，因此分支限制显示代码默认值。创建项目后即可编辑。
+settings-vibe-limits-project-title = 项目限制
+settings-vibe-limits-project-desc = 针对单个项目覆盖运行时长和价格。项目数量上限属于分支。
+settings-vibe-limits-project = 项目
+settings-vibe-limits-project-none = 尚无项目
+settings-vibe-limits-project-save = 保存项目限制
+settings-vibe-limits-project-saved = 项目限制已保存。

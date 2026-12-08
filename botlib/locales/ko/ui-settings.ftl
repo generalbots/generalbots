@@ -1281,3 +1281,35 @@ settings-oda-activate-failed = 모델을 활성화하지 못했습니다. { $rea
 settings-oda-confirm-switch = 이 컴퓨터의 모델을 바꿀까요? 새 모델로 엔진이 다시 시작됩니다.
 settings-sandbox-backends = 사용 가능한 명령 백엔드
 settings-sandbox-saving = 세션 백엔드를 저장하는 중…
+
+# #3246 — Vibe limits: the branch policy record (cap / run timeout / price)
+# and the per-project run limits the Settings → Vibe panel edits.
+settings-vibe-limits-title = Vibe 한도
+settings-vibe-limits-desc = 브랜치가 보관하는 프로젝트 수, 한 번의 실행 시간, 가격표에 없는 모델의 가격입니다. 환경 변수가 아니라 브랜치 레코드에 저장됩니다.
+settings-vibe-limits-cap = 유형별 프로젝트 수
+settings-vibe-limits-cap-desc = 이 브랜치가 같은 유형으로 보관할 수 있는 프로젝트 수.
+settings-vibe-limits-timeout = 실행 제한 시간(초)
+settings-vibe-limits-timeout-desc = 에이전트 실행 한 번의 엄격한 상한.
+settings-vibe-limits-price = 100만 토큰당 가격
+settings-vibe-limits-price-desc = 가격표에 없는 모델에 사용됩니다.
+settings-vibe-limits-range-cap = 1에서 100 사이
+settings-vibe-limits-range-timeout = 30에서 86400초(24시간) 사이
+settings-vibe-limits-range-price = 0 이상
+settings-vibe-limits-ceiling = 허용 범위: { $range }
+settings-vibe-limits-number = { $field }에 숫자를 입력하세요.
+settings-vibe-limits-out-of-range = { $field }은(는) { $range }이어야 합니다.
+settings-vibe-limits-save = 브랜치 한도 저장
+settings-vibe-limits-saving = 저장 중…
+settings-vibe-limits-saved = 브랜치 한도를 저장했습니다.
+settings-vibe-limits-save-fail = 한도를 저장할 수 없습니다: { $error }
+settings-vibe-limits-admin-only = 조직 관리자만 브랜치 한도를 변경할 수 있습니다.
+settings-vibe-limits-forbidden = 이 한도를 보거나 변경할 권한이 없습니다.
+settings-vibe-limits-loading = Vibe 한도를 불러오는 중…
+settings-vibe-limits-load-fail = Vibe 한도를 불러올 수 없습니다: { $error }
+settings-vibe-limits-no-branch = 아직 Vibe 프로젝트가 없어 브랜치 한도가 코드 기본값을 보여 줍니다. 프로젝트를 만들어 편집하세요.
+settings-vibe-limits-project-title = 프로젝트 한도
+settings-vibe-limits-project-desc = 프로젝트별 실행 시간과 가격 재정의. 프로젝트 수 한도는 브랜치에 속합니다.
+settings-vibe-limits-project = 프로젝트
+settings-vibe-limits-project-none = 아직 프로젝트 없음
+settings-vibe-limits-project-save = 프로젝트 한도 저장
+settings-vibe-limits-project-saved = 프로젝트 한도를 저장했습니다.

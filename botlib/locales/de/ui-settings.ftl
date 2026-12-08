@@ -1281,3 +1281,35 @@ settings-oda-activate-failed = Das Modell konnte nicht aktiviert werden. { $reas
 settings-oda-confirm-switch = Modell dieses Computers wechseln? Die Engine startet jetzt mit dem neuen Modell neu.
 settings-sandbox-backends = Verfügbare Kommando-Backends
 settings-sandbox-saving = Sitzungs-Backend wird gespeichert…
+
+# #3246 — Vibe limits: the branch policy record (cap / run timeout / price)
+# and the per-project run limits the Settings → Vibe panel edits.
+settings-vibe-limits-title = Vibe-Limits
+settings-vibe-limits-desc = Wie viele Projekte ein Zweig behält, wie lange ein Lauf dauern darf und der Preis eines Modells, das in der Preistabelle fehlt. Gespeichert im Zweigdatensatz, nicht in der Umgebung.
+settings-vibe-limits-cap = Projekte je Typ
+settings-vibe-limits-cap-desc = Wie viele Projekte eines Typs dieser Zweig behalten darf.
+settings-vibe-limits-timeout = Laufzeitlimit (Sekunden)
+settings-vibe-limits-timeout-desc = Harte Obergrenze für einen Agentenlauf.
+settings-vibe-limits-price = Preis pro 1 Mio. Token
+settings-vibe-limits-price-desc = Wird für ein Modell ohne Preis in der Tabelle verwendet.
+settings-vibe-limits-range-cap = zwischen 1 und 100
+settings-vibe-limits-range-timeout = zwischen 30 und 86400 Sekunden (24 Stunden)
+settings-vibe-limits-range-price = null oder mehr
+settings-vibe-limits-ceiling = Erlaubt: { $range }
+settings-vibe-limits-number = Geben Sie eine Zahl für { $field } ein.
+settings-vibe-limits-out-of-range = { $field } muss { $range } sein.
+settings-vibe-limits-save = Limits des Zweigs speichern
+settings-vibe-limits-saving = Wird gespeichert…
+settings-vibe-limits-saved = Limits des Zweigs gespeichert.
+settings-vibe-limits-save-fail = Limits konnten nicht gespeichert werden: { $error }
+settings-vibe-limits-admin-only = Nur ein Organisationsadministrator kann die Limits des Zweigs ändern.
+settings-vibe-limits-forbidden = Sie dürfen diese Limits weder einsehen noch ändern.
+settings-vibe-limits-loading = Vibe-Limits werden geladen…
+settings-vibe-limits-load-fail = Vibe-Limits konnten nicht geladen werden: { $error }
+settings-vibe-limits-no-branch = Noch kein Vibe-Projekt, daher zeigen die Limits des Zweigs die Codewerte. Legen Sie ein Projekt an, um sie zu bearbeiten.
+settings-vibe-limits-project-title = Projekt-Limits
+settings-vibe-limits-project-desc = Überschreibungen je Projekt für Laufzeit und Preis. Die Projektgrenze gehört zum Zweig.
+settings-vibe-limits-project = Projekt
+settings-vibe-limits-project-none = Noch keine Projekte
+settings-vibe-limits-project-save = Projekt-Limits speichern
+settings-vibe-limits-project-saved = Projekt-Limits gespeichert.
