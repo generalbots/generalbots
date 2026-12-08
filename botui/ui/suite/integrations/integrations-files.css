@@ -1,0 +1,444 @@
+/* Files tab (#3141) — tree, list, preview and transfer bar.
+   Colours, radii, spacing and motion come from the identity tokens declared on
+   .integrations-app; nothing here introduces a new value. */
+
+.integrations-app .integrations-files-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+.integrations-app .integrations-files-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 160px;
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+    font-weight: 650;
+}
+
+.integrations-app .integrations-files-field select,
+.integrations-app .integrations-files-field input {
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius);
+    background: var(--integrations-surface);
+    color: var(--integrations-text);
+    font-size: var(--id-text-sm);
+}
+
+.integrations-app .integrations-files-search-field { flex: 1 1 240px; }
+.integrations-app .integrations-files-search-field input { width: 100%; }
+
+.integrations-app .integrations-files-connection {
+    margin: 0 0 16px;
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-files-connection.is-error {
+    color: var(--integrations-error);
+    font-weight: 650;
+}
+
+.integrations-app .integrations-files-layout {
+    display: grid;
+    grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.integrations-app .integrations-files-tree {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 220px;
+    max-height: 520px;
+    overflow: auto;
+    padding: 14px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-lg);
+    background: var(--integrations-surface);
+    box-shadow: var(--integrations-shadow);
+}
+
+.integrations-app .integrations-files-tree-section { display: flex; flex-direction: column; gap: 4px; }
+
+.integrations-app .integrations-files-tree-heading {
+    margin: 0 0 2px;
+    color: var(--integrations-faint);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.integrations-app .integrations-files-tree-node {
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: var(--integrations-radius-sm);
+    background: transparent;
+    color: var(--integrations-text);
+    font-size: var(--id-text-sm);
+    text-align: left;
+    cursor: pointer;
+}
+
+.integrations-app .integrations-files-tree-node:hover { background: var(--integrations-soft); }
+
+.integrations-app .integrations-files-tree-node[aria-current="true"] {
+    background: var(--integrations-active);
+    color: var(--integrations-accent);
+    font-weight: 700;
+}
+
+.integrations-app .integrations-files-tree-message {
+    margin: 0;
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-files-tree-message.is-error { color: var(--integrations-error); }
+
+.integrations-app .integrations-files-main {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.integrations-app .integrations-files-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+.integrations-app .integrations-files-crumb {
+    min-height: 32px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: var(--integrations-radius-sm);
+    background: transparent;
+    color: var(--integrations-accent);
+    font-size: var(--id-text-xs);
+    font-weight: 650;
+    cursor: pointer;
+}
+
+.integrations-app .integrations-files-crumb:hover { background: var(--integrations-soft); }
+.integrations-app .integrations-files-crumb[aria-current="page"] { color: var(--integrations-text); }
+
+.integrations-app .integrations-files-crumb-separator {
+    color: var(--integrations-faint);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-files-table-wrap {
+    overflow: auto;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-lg);
+    background: var(--integrations-surface);
+    box-shadow: var(--integrations-shadow);
+}
+
+.integrations-app .integrations-files-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--id-text-sm);
+}
+
+.integrations-app .integrations-files-table th {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--integrations-border);
+    color: var(--integrations-faint);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.integrations-app .integrations-files-row td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--integrations-border-soft);
+    vertical-align: middle;
+}
+
+.integrations-app .integrations-files-row:hover { background: var(--integrations-soft); }
+.integrations-app .integrations-files-row[aria-selected="true"] { background: var(--integrations-accent-soft); }
+
+.integrations-app .integrations-files-row:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 3px var(--integrations-focus);
+}
+
+.integrations-app .integrations-files-check { width: 44px; }
+
+.integrations-app .integrations-files-check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--integrations-accent);
+}
+
+.integrations-app .integrations-files-name { min-width: 220px; }
+
+.integrations-app .integrations-files-open {
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: var(--integrations-text);
+    font-size: var(--id-text-sm);
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.integrations-app .integrations-files-open:hover {
+    color: var(--integrations-accent);
+    text-decoration: underline;
+}
+
+.integrations-app .integrations-files-row.is-folder .integrations-files-open { color: var(--integrations-accent); }
+
+.integrations-app .integrations-files-type,
+.integrations-app .integrations-files-size,
+.integrations-app .integrations-files-modified {
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+    white-space: nowrap;
+}
+
+.integrations-app .integrations-files-status-error { color: var(--integrations-error); }
+.integrations-app .integrations-files-more { align-self: flex-start; }
+
+.integrations-app .integrations-files-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-lg);
+    background: var(--integrations-elevated);
+}
+
+.integrations-app .integrations-files-preview-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.integrations-app .integrations-files-preview-header h3 {
+    margin: 0;
+    font-size: var(--id-text-md);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-files-preview-close {
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-surface);
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+
+.integrations-app .integrations-files-preview-meta {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 16px;
+    margin: 0;
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-files-preview-meta dt {
+    color: var(--integrations-faint);
+    font-weight: 650;
+}
+
+.integrations-app .integrations-files-preview-meta dd {
+    margin: 0;
+    color: var(--integrations-text);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-files-preview-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.integrations-app .integrations-files-preview-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 40px;
+}
+
+.integrations-app .integrations-files-preview-note,
+.integrations-app .integrations-files-preview-error {
+    margin: 0;
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-files-preview-error { color: var(--integrations-error); }
+
+.integrations-app .integrations-files-preview-formats {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--integrations-text);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-files-preview-image {
+    max-width: 100%;
+    max-height: 420px;
+    object-fit: contain;
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-soft);
+}
+
+.integrations-app .integrations-files-preview-frame {
+    width: 100%;
+    height: 420px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-surface);
+}
+
+.integrations-app .integrations-files-preview-text {
+    max-height: 420px;
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-soft);
+    color: var(--integrations-text);
+    font-family: var(--id-font-mono);
+    font-size: var(--id-text-xs);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-files-transfer {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-lg);
+    background: var(--integrations-surface);
+    box-shadow: var(--integrations-shadow);
+}
+
+.integrations-app .integrations-files-transfer-summary {
+    margin: 0;
+    color: var(--integrations-text);
+    font-size: var(--id-text-sm);
+    font-weight: 650;
+}
+
+.integrations-app .integrations-files-destination summary {
+    min-height: 36px;
+    color: var(--integrations-accent);
+    font-size: var(--id-text-xs);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.integrations-app .integrations-files-destination-path {
+    margin: 8px 0;
+    color: var(--integrations-text);
+    font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-files-destination-path.is-error { color: var(--integrations-error); }
+
+.integrations-app .integrations-files-destination-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.integrations-app .integrations-files-quota {
+    margin: 0 0 8px;
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+}
+
+.integrations-app .integrations-files-destination-folders { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+
+.integrations-app .integrations-files-destination-folder {
+    min-height: 34px;
+    padding: 6px 12px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--id-radius-pill);
+    background: var(--integrations-surface);
+    color: var(--integrations-text);
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+
+.integrations-app .integrations-files-destination-folder:hover { background: var(--integrations-soft); }
+
+.integrations-app .integrations-files-transfer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.integrations-app .integrations-files-transfer-actions .integrations-inline-error { flex: 1 1 260px; }
+.integrations-app .integrations-files-jobs { margin-top: 16px; }
+
+.integrations-app .integrations-files-jobs-heading {
+    margin: 0 0 8px;
+    color: var(--integrations-faint);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.integrations-app .integrations-files-jobs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.integrations-app .integrations-files-job {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 12px;
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-elevated);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-files-job-name { font-weight: 650; overflow-wrap: anywhere; }
+
+.integrations-app .integrations-files-job-status,
+.integrations-app .integrations-files-job-progress { color: var(--integrations-muted); }
+
+.integrations-app .integrations-files-job.is-completed .integrations-files-job-status { color: var(--integrations-success); }
+
+.integrations-app .integrations-files-job.is-failed .integrations-files-job-status,
+.integrations-app .integrations-files-job.is-error .integrations-files-job-status,
+.integrations-app .integrations-files-job.is-partial .integrations-files-job-status { color: var(--integrations-error); }
+
+@media (max-width: 900px) {
+    .integrations-app .integrations-files-layout { grid-template-columns: 1fr; }
+    .integrations-app .integrations-files-tree { max-height: 220px; }
+    .integrations-app .integrations-files-table th,
+    .integrations-app .integrations-files-row td { padding: 8px; }
+}

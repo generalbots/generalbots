@@ -246,6 +246,12 @@
             }
         });
         namespace.renderConnectedLoading(root);
+        try {
+            var deepLink = new URLSearchParams(window.location.search || "");
+            if (deepLink.get("tab") === "files" || deepLink.get("provider")) {
+                namespace.setTab(root, "files", false);
+            }
+        } catch (ignore) { /* no URL API */ }
         namespace.loadCatalog(root);
         namespace.fetchContext(root).then(function () { namespace.loadConnected(root); });
     }

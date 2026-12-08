@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="/suite/integrations/integrations-detail-content.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-responsive.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-sources.css">
+<link rel="stylesheet" href="/suite/integrations/integrations-files.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-runner.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-provenance.css">
 
@@ -39,6 +40,8 @@
                     aria-selected="false" tabindex="-1" data-i18n="status-connected">Connected</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="automations"
                     aria-selected="false" tabindex="-1" data-i18n="integrations-automations-tab">Automations</button>
+                <button class="integrations-tab" type="button" role="tab" data-tab="files"
+                    aria-selected="false" tabindex="-1" data-i18n="integrations-files-tab">Files</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="sources"
                     aria-selected="false" tabindex="-1" data-i18n="dashboards-data-sources">Data Sources</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="provider-source"
@@ -159,6 +162,104 @@
                 <div data-automations-view aria-busy="true"></div>
             </section>
 
+            <section class="integrations-panel" role="tabpanel" data-panel="files" hidden>
+                <div class="integrations-section-heading">
+                    <div>
+                        <p class="integrations-eyebrow" data-i18n="integrations-files-eyebrow">Provider files</p>
+                        <h2 data-i18n="integrations-files-title">Files</h2>
+                        <p data-i18n="integrations-files-desc">Browse the drives, libraries and folders of a connected account, preview a file and import the selection into General Bots Drive.</p>
+                    </div>
+                    <button class="integrations-button integrations-button-subtle" type="button"
+                        data-action="refresh-files" data-i18n="integrations-files-refresh">Refresh files</button>
+                </div>
+
+                <div class="integrations-files-toolbar">
+                    <label class="integrations-files-field">
+                        <span data-i18n="integrations-files-provider">Provider</span>
+                        <select data-files-provider></select>
+                    </label>
+                    <label class="integrations-files-field integrations-files-search-field">
+                        <span data-i18n="integrations-files-search">Search files</span>
+                        <input type="search" data-files-search autocomplete="off"
+                            placeholder="Name contains…" data-i18n-placeholder="integrations-files-search-placeholder"
+                            aria-label="Search files" data-i18n-aria-label="integrations-files-search">
+                    </label>
+                    <label class="integrations-files-field">
+                        <span data-i18n="integrations-files-sort">Sort files</span>
+                        <select data-files-sort>
+                            <option value="name" data-i18n="integrations-files-name">Name</option>
+                            <option value="type" data-i18n="integrations-files-type">Type</option>
+                            <option value="size" data-i18n="integrations-files-size">Size</option>
+                            <option value="modified" data-i18n="integrations-files-modified">Modified</option>
+                        </select>
+                    </label>
+                </div>
+
+                <p class="integrations-files-connection" data-files-connection role="status" aria-live="polite"></p>
+
+                <div class="integrations-files-layout">
+                    <nav class="integrations-files-tree" data-files-tree
+                        aria-label="Drives and folders" data-i18n-aria-label="integrations-files-tree-aria"></nav>
+                    <div class="integrations-files-main">
+                        <nav class="integrations-files-breadcrumb" data-files-breadcrumb
+                            aria-label="Folder path" data-i18n-aria-label="integrations-files-breadcrumb-aria" hidden></nav>
+                        <p class="integrations-result-status" data-files-status role="status" aria-live="polite"
+                            data-i18n="integrations-files-loading">Loading files…</p>
+                        <div class="integrations-files-table-wrap" data-files-listwrap hidden>
+                            <table class="integrations-files-table" data-files-table role="grid"
+                                aria-multiselectable="true" aria-label="Provider files" data-i18n-aria-label="integrations-files-table-aria">
+                                <thead>
+                                    <tr role="row">
+                                        <th scope="col" class="integrations-files-check">
+                                            <input type="checkbox" data-files-select-all
+                                                aria-label="Select all files in this folder" data-i18n-aria-label="integrations-files-select-all">
+                                        </th>
+                                        <th scope="col" data-i18n="integrations-files-name">Name</th>
+                                        <th scope="col" data-i18n="integrations-files-type">Type</th>
+                                        <th scope="col" data-i18n="integrations-files-size">Size</th>
+                                        <th scope="col" data-i18n="integrations-files-modified">Modified</th>
+                                    </tr>
+                                </thead>
+                                <tbody data-files-rows></tbody>
+                            </table>
+                        </div>
+                        <button class="integrations-button integrations-button-subtle integrations-files-more"
+                            type="button" data-files-more hidden data-i18n="integrations-files-more">Load more files</button>
+                        <div class="integrations-files-preview" data-files-preview hidden></div>
+                    </div>
+                </div>
+
+                <div class="integrations-files-transfer" data-files-transfer hidden>
+                    <p class="integrations-files-transfer-summary" data-files-transfer-summary role="status" aria-live="polite"></p>
+                    <details class="integrations-files-destination" data-files-destination>
+                        <summary data-i18n="integrations-files-destination">Destination</summary>
+                        <p class="integrations-files-destination-path" data-files-destination-path></p>
+                        <div class="integrations-files-destination-controls">
+                            <label class="integrations-files-field">
+                                <span data-i18n="integrations-files-bucket">GB bucket</span>
+                                <select data-files-bucket></select>
+                            </label>
+                            <label class="integrations-files-field" data-files-format-field hidden>
+                                <span data-i18n="integrations-files-format">Export format</span>
+                                <select data-files-format></select>
+                            </label>
+                        </div>
+                        <p class="integrations-files-quota" data-files-quota role="status" aria-live="polite" hidden></p>
+                        <nav class="integrations-files-breadcrumb" data-files-destination-crumbs
+                            aria-label="Destination folder" data-i18n-aria-label="integrations-files-destination-aria" hidden></nav>
+                        <div class="integrations-files-destination-folders" data-files-destination-folders></div>
+                    </details>
+                    <div class="integrations-files-transfer-actions">
+                        <p class="integrations-inline-error" data-files-error hidden role="alert"></p>
+                        <button class="integrations-button" type="button" data-action="files-reconnect"
+                            data-files-reconnect hidden data-i18n="integrations-files-reconnect">Reconnect</button>
+                        <button class="integrations-button" type="button" data-action="import-files"
+                            data-i18n="integrations-files-import">Import to GB</button>
+                    </div>
+                </div>
+                <div class="integrations-files-jobs" data-files-jobs hidden></div>
+            </section>
+
             <section class="integrations-panel" role="tabpanel" data-panel="sources" hidden>
                 <div class="integrations-section-heading">
                     <div>
@@ -236,5 +337,12 @@
 <script src="/suite/integrations/modules/09_lifecycle.js"></script>
 <script src="/suite/integrations/modules/09_connected_controls.js"></script>
 <script src="/suite/integrations/modules/09_sources_trust.js"></script>
+<script src="/suite/integrations/modules/10_files_state.js?v=1"></script>
+<script src="/suite/integrations/modules/10b_files_tree.js?v=1"></script>
+<script src="/suite/integrations/modules/10c_files_list.js?v=1"></script>
+<script src="/suite/integrations/modules/10d_files_preview.js?v=1"></script>
+<script src="/suite/integrations/modules/10e_files_destination.js?v=1"></script>
+<script src="/suite/integrations/modules/10f_files_transfer.js?v=1"></script>
+<script src="/suite/integrations/modules/10g_files_events.js?v=1"></script>
 <script src="/suite/integrations/modules/99_init.js"></script>
 <script src="/suite/integrations/tour.js?v=1"></script>

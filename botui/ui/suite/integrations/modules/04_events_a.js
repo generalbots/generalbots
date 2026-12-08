@@ -252,6 +252,9 @@
             typeof namespace.loadProviderDefinitions === "function") {
             namespace.loadProviderDefinitions(root);
         }
+        if (name === "files" && typeof namespace.filesActivate === "function") {
+            namespace.filesActivate(root);
+        }
     }
 
 })(window.GBIntegrationsCatalog = window.GBIntegrationsCatalog || {});

@@ -354,29 +354,41 @@
         return namespace.states.get(root);
     };
 
-    namespace.fetchContext = async function (root) {
+    // Concurrent callers (the Files tab and the page bootstrap) share one
+    // request: returning `context` while it was still loading made a caller
+    // proceed with an empty bot name and resolve the wrong Drive bucket.
+    namespace.fetchContext = function (root) {
         var state = namespace.getState(root);
-        if (!state || state.contextStatus === "loading" || state.contextStatus === "ready") {
-            return namespace.context;
+        if (!state) {
+            return Promise.resolve(namespace.context);
+        }
+        if (state.contextStatus === "ready" || state.contextStatus === "error") {
+            return Promise.resolve(namespace.context);
+        }
+        if (state.contextPromise) {
+            return state.contextPromise;
         }
         state.contextStatus = "loading";
-        try {
-            var payload = await namespace.fetchJson(namespace.contextUrl);
-            namespace.context.botId = namespace.text(payload.bot_id, "");
-            namespace.context.botName = namespace.text(payload.bot_name, "");
-            namespace.context.loaded = !!namespace.context.botId;
-            namespace.context.reason = namespace.text(payload.reason, "");
-            namespace.context.error = "";
-            state.contextStatus = "ready";
-        } catch (error) {
-            namespace.context.botId = "";
-            namespace.context.botName = "";
-            namespace.context.loaded = false;
-            namespace.context.reason = "";
-            namespace.context.error = error && error.message ? error.message : "context unavailable";
-            state.contextStatus = "error";
-        }
-        return namespace.context;
+        state.contextPromise = (async function () {
+            try {
+                var payload = await namespace.fetchJson(namespace.contextUrl);
+                namespace.context.botId = namespace.text(payload.bot_id, "");
+                namespace.context.botName = namespace.text(payload.bot_name, "");
+                namespace.context.loaded = !!namespace.context.botId;
+                namespace.context.reason = namespace.text(payload.reason, "");
+                namespace.context.error = "";
+                state.contextStatus = "ready";
+            } catch (error) {
+                namespace.context.botId = "";
+                namespace.context.botName = "";
+                namespace.context.loaded = false;
+                namespace.context.reason = "";
+                namespace.context.error = error && error.message ? error.message : "context unavailable";
+                state.contextStatus = "error";
+            }
+            return namespace.context;
+        })();
+        return state.contextPromise;
     };
 
     namespace.connectionsUrl = function () {
