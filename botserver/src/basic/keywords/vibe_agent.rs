@@ -6,7 +6,7 @@
 //! short-lived thread + runtime, mirroring the pattern used by the other
 //! botserver-local keywords (set_answer_mode, send_mail).
 //!
-//! The base URL comes from `VIBE_API_URL` (default `http://localhost:8080`).
+//! The base URL comes from the app runtime secret (default loopback).
 
 use rhai::{Dynamic, Engine};
 
@@ -15,7 +15,7 @@ const DEFAULT_VIBE_URL: &str = "http://localhost:8080";
 fn vibe_base_url() -> String {
     let (_, vibe) = botcoresecrets::app_runtime();
     if vibe.is_empty() {
-        std::env::var("VIBE_API_URL").unwrap_or_else(|_| DEFAULT_VIBE_URL.to_string())
+        DEFAULT_VIBE_URL.to_string()
     } else {
         vibe
     }

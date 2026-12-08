@@ -340,8 +340,7 @@ impl SecretsManager {
                     caddy_api_url
                 };
                 let vibe = if vibe_api_url.is_empty() {
-                    std::env::var("VIBE_API_URL")
-                        .unwrap_or_else(|_| "http://127.0.0.1:8080".to_string())
+                    "http://127.0.0.1:8080".to_string()
                 } else {
                     vibe_api_url
                 };
@@ -350,8 +349,7 @@ impl SecretsManager {
         }
         let caddy =
             std::env::var("CADDY_API_URL").unwrap_or_else(|_| "http://127.0.0.1:2019".to_string());
-        let vibe =
-            std::env::var("VIBE_API_URL").unwrap_or_else(|_| "http://127.0.0.1:8080".to_string());
+        let vibe = "http://127.0.0.1:8080".to_string();
         (caddy, vibe)
     }
 

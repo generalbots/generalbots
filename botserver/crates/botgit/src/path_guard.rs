@@ -24,17 +24,12 @@ const MAX_PATH_LEN: usize = 4096;
 
 /// Root that hosts every vibe project workspace (mirrors
 /// `botvibe::harness::workspace_root()` so the Source Control dialog reads
-/// the SAME repo the Vibe agent edits). `VIBE_WORKSPACE_ROOT` wins when set;
-/// otherwise the platform stack data directory is used. This is derived from
-/// the bot/tenant runtime configuration, never from an HTTP parameter.
+/// the SAME repo the Vibe agent edits). This is derived from the platform stack
+/// configuration, never from an environment variable or HTTP parameter.
 pub fn vibe_workspace_root() -> PathBuf {
-    std::env::var("VIBE_WORKSPACE_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| {
-            PathBuf::from(botlib::security::get_stack_path())
-                .join("data")
-                .join("vibe-workspaces")
-        })
+    PathBuf::from(botlib::security::get_stack_path())
+        .join("data")
+        .join("vibe-workspaces")
 }
 
 /// True for an absolute Windows path (`C:\…`, `\\server\share`). The slash

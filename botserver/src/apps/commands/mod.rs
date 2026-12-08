@@ -42,7 +42,7 @@ pub(crate) const UI_ONLY_PREVIEW_APPS: &[&str] = &["approvals", "events"];
 
 #[cfg(test)]
 mod surface_guard_tests {
-    use super::{all_commands, commands_for_app, UI_ONLY_PREVIEW_APPS};
+    use super::{all_commands, command_by_name, commands_for_app, UI_ONLY_PREVIEW_APPS};
     use crate::apps::registry;
 
     /// #2036 — build-time guard: every registered app must expose at least one
@@ -104,5 +104,20 @@ mod surface_guard_tests {
             "duplicate command names: {}",
             duplicates.join(", ")
         );
+    }
+
+    #[test]
+    fn conversational_automation_has_runs_tab_fallback() {
+        let command = command_by_name("goals.authorize_automation")
+            .expect("#3228 command must be present in the catalog");
+        assert_eq!(command.app, "goals");
+        assert_eq!(
+            command.deep_link,
+            Some("app://goals?tab=runs&okr_id={objective_id}&kr_id={key_result_id?}")
+        );
+        assert!(command
+            .params
+            .iter()
+            .any(|(name, _)| *name == "objective_id"));
     }
 }

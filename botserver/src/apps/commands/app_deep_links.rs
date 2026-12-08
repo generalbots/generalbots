@@ -146,11 +146,25 @@ pub static APP_DEEP_LINKS_CORE: &[(&str, &[DeepLinkParam])] = &[
     ),
     (
         "goals",
-        &[DeepLinkParam {
-            key: "okr_id",
-            description: "OKR id",
-            example: "okr-1",
-        }],
+        &[
+            DeepLinkParam {
+                key: "okr_id",
+                description: "OKR id",
+                example: "okr-1",
+            },
+            // #3228 — approval falls back to the Runs tab when chat cannot
+            // submit the consent payload directly.
+            DeepLinkParam {
+                key: "tab",
+                description: "goals tab to open",
+                example: "runs",
+            },
+            DeepLinkParam {
+                key: "kr_id",
+                description: "key result id",
+                example: "kr-1",
+            },
+        ],
     ),
     (
         "minutes",

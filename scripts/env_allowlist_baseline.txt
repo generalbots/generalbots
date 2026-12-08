@@ -178,7 +178,6 @@ botserver/crates/botcoresecrets/src/tenant.rs|ALM_URL|1
 botserver/crates/botcoresecrets/src/tenant.rs|CADDY_API_URL|2
 botserver/crates/botcoresecrets/src/tenant.rs|FORGEJO_DEFAULT_ORG|1
 botserver/crates/botcoresecrets/src/tenant.rs|FORGEJO_URL|1
-botserver/crates/botcoresecrets/src/tenant.rs|VIBE_API_URL|2
 botserver/crates/botdeployment/src/gateway.rs|DEPLOY_GATEWAY_URL|1
 botserver/crates/botdeployment/src/gateway.rs|DEPLOY_KEY|1
 botserver/crates/botdeployment/src/gateway_server/gateway_state.rs|CADDY_API_URL|1
@@ -207,7 +206,6 @@ botserver/crates/botemail/src/handlers/oauth.rs|MAIL_OAUTH_REDIRECT_BASE|1
 botserver/crates/botemail/src/oauth.rs|<expr>|2
 botserver/crates/botemail/src/oauth/zitadel.rs|<expr>|1
 botserver/crates/botemail/src/oauth/zitadel.rs|ZITADEL_DOMAIN|1
-botserver/crates/botgit/src/path_guard.rs|VIBE_WORKSPACE_ROOT|1
 botserver/crates/botintegrations/src/automations.rs|INTEGRATION_AUTOMATIONS|1
 botserver/crates/botllm/src/admission/policy.rs|<expr>|2
 botserver/crates/botllm/src/openai_stream.rs|LLM_READ_TIMEOUT_SECS|1
@@ -302,7 +300,6 @@ botserver/src/api/terminal/session.rs|HOME|1
 botserver/src/api/terminal/session.rs|USERPROFILE|1
 botserver/src/basic/keywords/invoke_action.rs|GB_BOT_ID|1
 botserver/src/basic/keywords/invoke_action.rs|INVOKE_API_URL|1
-botserver/src/basic/keywords/vibe_agent.rs|VIBE_API_URL|1
 botserver/src/core/ai_accounts_chatgpt/mod.rs|OPENAI_OAUTH_CLIENT_ID|1
 botserver/src/core/ai_accounts_chatgpt/mod.rs|OPENAI_OAUTH_PORT|1
 botserver/src/core/ai_accounts_chatgpt/mod.rs|OPENAI_OAUTH_REDIRECT|1

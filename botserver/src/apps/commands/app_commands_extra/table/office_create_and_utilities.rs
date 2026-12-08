@@ -187,6 +187,20 @@ pub(super) static OFFICE_CREATE_AND_UTILITIES: &[AppCommand] = &[
         Some("app://goals"),
         false,
     ),
+    // #3228 — conversational authoring has draft/approve HTTP routes; this
+    // catalog entry provides a safe Runs-tab consent fallback.
+    cmd(
+        "goals",
+        "goals.authorize_automation",
+        "Authorize automation",
+        "Open the Runs tab to review and authorize a conversational automation draft.",
+        &[
+            ("objective_id", "objective uuid"),
+            ("key_result_id", "optional key result uuid"),
+        ],
+        Some("app://goals?tab=runs&okr_id={objective_id}&kr_id={key_result_id?}"),
+        false,
+    ),
     // ——— #2035 — the 18 apps that had no verb at all.
     cmd(
         "about",
