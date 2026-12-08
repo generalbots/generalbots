@@ -123,6 +123,15 @@ CONST_RE = re.compile(
     r"\b(?:const|static)\s+([A-Z_][A-Z0-9_]*)\s*:\s*&\s*(?:'static\s+)?str\s*=\s*\"([^\"]*)\""
 )
 BLOCK_COMMENT_RE = re.compile(r"/\*.*?\*/", re.DOTALL)
+
+# A read whose name is an identifier, not a literal, hides the real names from
+# this check: the value could be any string. Files allowed to do it are listed
+# with the reason, and each must name its keys as literals in the same module.
+LOOKUP_DELEGATES: dict[str, str] = {
+    "botapp/src/desktop/sidecar/agent_env.rs":
+        "the launcher probes four names through a closure (agent_env_for's "
+        "tuple); every one is a literal there",
+}
 CFG_TEST_RE = re.compile(r"#\[cfg\(\s*test\s*\)\]")
 CFG_TEST_FILE_RE = re.compile(r"^\s*#!\[cfg\(\s*test\s*\)\]", re.MULTILINE)
 DYNAMIC = "<expr>"
@@ -134,6 +143,7 @@ class ScanResult:
     reads: int = 0
     allowed_reads: int = 0
     dev_only: list[tuple[str, int, str]] = field(default_factory=list)
+    delegated: list[tuple[str, int]] = field(default_factory=list)
     debt: Counter = field(default_factory=Counter)
     first_line: dict[tuple[str, str], int] = field(default_factory=dict)
 
@@ -239,6 +249,11 @@ def scan(root: Path) -> ScanResult:
                             match.group(2), local))
     unique = {name: value for name, value in seen.items() if name not in ambiguous}
     for (rel, line), literal, ident, local in pending:
+        if literal is None and rel in LOOKUP_DELEGATES:
+            result.delegated.append((rel, line))
+            continue
+        if literal is None and ident is not None and ident in local:
+            pass
         name = _resolve(literal, ident, local, unique)
         if name in ALLOWED:
             result.allowed_reads += 1
@@ -382,6 +397,12 @@ def self_test() -> int:
 
         source.write_text('pub fn a() { let _ = std::env::var("VAULT_ADDR"); }\n', encoding="utf-8")
         expect("allowlisted read passes", base, baseline, 0, "env allowlist: OK")
+
+        # A read whose name is an identifier hides the literal names from the
+        # check; it must be refused unless the file is a documented delegate.
+        source.write_text('pub fn a(name: &str) { let _ = std::env::var_os(name); }\n',
+                          encoding="utf-8")
+        expect("a non-literal read fails", base, baseline, 1, "env allowlist: FAIL")
 
         source.write_text('pub fn a() { let _ = std::env::var("VAULT_ADDR"); }\n'
                           '#[cfg(test)]\nmod t { fn f() { let _ = std::env::var("GB_X"); } }\n',

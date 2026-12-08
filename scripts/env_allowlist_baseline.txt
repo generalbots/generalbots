@@ -23,7 +23,6 @@ botapp/src/desktop/sidecar.rs|BOTSERVER_BIN|1
 botapp/src/desktop/sidecar.rs|BOTSERVER_INSTALLERS_PATH|1
 botapp/src/desktop/sidecar.rs|GB_DESKTOP_OFFLINE|1
 botapp/src/desktop/sidecar.rs|PATH|1
-botapp/src/desktop/sidecar/agent_env.rs|<expr>|1
 botapp/src/desktop/splash.rs|GB_SPLASH_MIN_MS|1
 botapp/src/desktop/update.rs|GB_GITHUB_TOKEN|1
 botapp/src/desktop/webkit_permissions.rs|<expr>|1
