@@ -12,8 +12,9 @@
 //! every modelled cell that matches the source verbatim and reports how many
 //! were preserved vs re-emitted, so an untouched save is byte-identical.
 //!
-//! Since #3266 the package is written through [`super::xlsx_zip_preserve`]: an
-//! entry whose bytes did not change is copied as raw compressed data, so its
+//! Since #3266 the package is written through [`super::xlsx_zip_preserve`] —
+//! the shared `botcore::office_zip` rewriter used by Sheets, Docs and Slides:
+//! an entry whose bytes did not change is copied as raw compressed data, so its
 //! payload, compression method, timestamp, unix mode and the archive comment
 //! survive the save exactly.
 

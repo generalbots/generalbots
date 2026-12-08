@@ -27,6 +27,8 @@ pub mod performance;
 pub mod product;
 pub mod rate_limit;
 pub mod export;
+// #3266 — the one OOXML package rewriter shared by Sheets, Docs and Slides.
+pub mod office_zip;
 
 pub use shared::state::AppState;
 pub use shared::utils::DbPool;

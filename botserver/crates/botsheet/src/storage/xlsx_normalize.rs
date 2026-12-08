@@ -5,8 +5,6 @@
 //! `rust_xlsxwriter` — and most generators, including our own export — emit.
 //! A workbook exported here could therefore not be re-imported (#2152).
 
-use std::io::{Cursor, Read, Write};
-
 /// Repairs `<mergeCell ref="B6:C6"/<mergeCell …` — a tag that lost its `>`
 /// because an older layout patcher wrote `"` where it meant `"">` (#2152).
 /// Without this a workbook patched by the previous build cannot be opened at
@@ -42,54 +40,37 @@ pub fn expand_merge_cells(xml: &str) -> String {
 
 /// Rebuilds the package with the repaired worksheet parts. Returns the input
 /// untouched when nothing needed fixing.
+///
+/// A repair rewrites one worksheet part; every other entry — charts, media,
+/// macros, custom XML — is copied as raw compressed data by the shared rewriter
+/// (#3266), so fixing one sheet no longer re-deflates and re-stamps the whole
+/// workbook.
 pub fn normalise_merge_cells(bytes: &[u8]) -> Result<Vec<u8>, String> {
     if !bytes.starts_with(b"PK\x03\x04") {
         return Ok(bytes.to_vec());
     }
-    let mut archive =
-        zip::ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("open package: {e}"))?;
+    let mut parts = super::xlsx_zip_preserve::read_entries(bytes)?;
     let mut repaired = false;
-    let mut parts: Vec<(String, Vec<u8>)> = Vec::with_capacity(archive.len());
-    for index in 0..archive.len() {
-        let mut entry = archive
-            .by_index(index)
-            .map_err(|e| format!("read entry {index}: {e}"))?;
-        let name = entry
-            .name()
-            .map(|n| n.to_string())
-            .unwrap_or_else(|_| String::new());
-        let mut buffer = Vec::new();
-        entry
-            .read_to_end(&mut buffer)
-            .map_err(|e| format!("decompress {name}: {e}"))?;
-        if name.starts_with("xl/worksheets/") && name.ends_with(".xml") {
-            if let Ok(text) = std::str::from_utf8(&buffer) {
-                let patched = expand_merge_cells(&repair_missing_tag_end(text));
-                if patched.len() != text.len() {
-                    repaired = true;
-                    buffer = patched.into_bytes();
-                }
-            }
+    for (name, buffer) in parts.iter_mut() {
+        if !(name.starts_with("xl/worksheets/") && name.ends_with(".xml")) {
+            continue;
         }
-        parts.push((name, buffer));
+        let patched = match std::str::from_utf8(buffer) {
+            Ok(text) => {
+                let patched = expand_merge_cells(&repair_missing_tag_end(text));
+                (patched.len() != text.len()).then(|| patched.into_bytes())
+            }
+            Err(_) => None,
+        };
+        if let Some(patched) = patched {
+            repaired = true;
+            *buffer = patched;
+        }
     }
     if !repaired {
         return Ok(bytes.to_vec());
     }
-    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    let options = zip::write::SimpleFileOptions::default();
-    for (name, buffer) in parts {
-        writer
-            .start_file(name, options)
-            .map_err(|e| format!("rebuild package: {e}"))?;
-        writer
-            .write_all(&buffer)
-            .map_err(|e| format!("rebuild package: {e}"))?;
-    }
-    let cursor = writer
-        .finish()
-        .map_err(|e| format!("finish package: {e}"))?;
-    Ok(cursor.into_inner())
+    super::xlsx_zip_preserve::write_package(bytes, &parts)
 }
 
 #[cfg(test)]
@@ -126,5 +107,79 @@ mod tests {
     fn non_zip_input_passes_through() {
         let bytes = b"not a package";
         assert_eq!(normalise_merge_cells(bytes).expect("ok"), bytes.to_vec());
+    }
+
+    /// #3266 — a repair rewrites the worksheet part only. Every other entry is
+    /// copied as raw compressed data, so fixing one sheet cannot re-deflate or
+    /// re-stamp the rest of the workbook.
+    #[test]
+    fn a_repair_keeps_the_untouched_parts_raw() {
+        use std::io::{Cursor, Read, Write};
+        use zip::write::SimpleFileOptions;
+        use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter};
+
+        const MEDIA: &str = "xl/media/logo.png";
+        const SHEET: &str = "xl/worksheets/sheet1.xml";
+        const COMMENT: &str = "normalise must keep this comment";
+        let mtime = DateTime::from_date_and_time(1993, 5, 17, 9, 41, 23).expect("timestamp");
+        let deflated = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .last_modified_time(mtime);
+        let stored = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Stored)
+            .last_modified_time(mtime)
+            .unix_permissions(0o100644);
+
+        let mut buffer = Cursor::new(Vec::new());
+        {
+            let mut zip = ZipWriter::new(&mut buffer);
+            zip.start_file("xl/workbook.xml", deflated)
+                .expect("workbook");
+            zip.write_all(b"<workbook/>").expect("write");
+            zip.start_file(MEDIA, stored).expect("media");
+            zip.write_all(b"\x89PNG\r\n\x1a\n\x00\x01payload")
+                .expect("write");
+            zip.start_file(SHEET, stored).expect("sheet");
+            zip.write_all(
+                br#"<worksheet><mergeCells count="1"><mergeCell ref="B6:C6"/></mergeCells></worksheet>"#,
+            )
+            .expect("write");
+            zip.set_raw_comment(COMMENT.as_bytes().to_vec().into_boxed_slice())
+                .expect("comment");
+            zip.finish().expect("finish");
+        }
+        let original = buffer.into_inner();
+
+        let repaired = normalise_merge_cells(&original).expect("repair");
+
+        let raw = |bytes: &[u8], name: &str| {
+            let mut archive = ZipArchive::new(Cursor::new(bytes.to_vec())).expect("zip");
+            let entry = archive.by_name(name).expect("entry");
+            let start = entry.header_start() as usize;
+            let end = entry.data_start().expect("data") as usize + entry.compressed_size() as usize;
+            bytes[start..end].to_vec()
+        };
+        assert_eq!(
+            raw(&original, MEDIA),
+            raw(&repaired, MEDIA),
+            "media stays raw"
+        );
+        assert_eq!(
+            raw(&original, "xl/workbook.xml"),
+            raw(&repaired, "xl/workbook.xml"),
+            "an untouched part is not re-emitted"
+        );
+        assert_ne!(raw(&original, SHEET), raw(&repaired, SHEET));
+        let archive = ZipArchive::new(Cursor::new(repaired.clone())).expect("zip");
+        assert_eq!(archive.comment(), COMMENT.as_bytes());
+        drop(archive);
+        let mut archive = ZipArchive::new(Cursor::new(repaired)).expect("zip");
+        let mut xml = String::new();
+        archive
+            .by_name(SHEET)
+            .expect("sheet")
+            .read_to_string(&mut xml)
+            .expect("read");
+        assert!(xml.contains(r#"<mergeCell ref="B6:C6"></mergeCell>"#));
     }
 }
