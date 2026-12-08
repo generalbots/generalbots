@@ -20,22 +20,22 @@ The system uses the same `PROMPT.md` and bot personality configured for the bot,
 
 ## Configuration
 
-Add these settings to your bot's `config.csv`:
+The five switches are stored per bot by **Settings → Agent** (the five
+`attendant-*` rows) and read from `bot_configuration`. `config.csv` is imported
+once and then ignored (#3233), so a value written there is not a live setting.
 
-```csv
-name,value
+| Switch | Setting row | Effect |
+|---|---|---|
+| Tips | `attendant-llm-tips` | Suggests what to say next while the attendant types |
+| Polish message | `attendant-polish-message` | Rewrites the attendant's draft before it is sent |
+| Smart replies | `attendant-smart-replies` | Offers three short replies |
+| Auto summary | `attendant-auto-summary` | Summarises the conversation when the attendant joins |
+| Sentiment analysis | `attendant-sentiment-analysis` | Tracks the customer's emotional state |
 
-# Enable all LLM assist features
-attendant-llm-tips,true
-attendant-polish-message,true
-attendant-smart-replies,true
-attendant-auto-summary,true
-attendant-sentiment-analysis,true
-
-# Optional: Set bot personality for context
-bot-system-prompt,You are a friendly customer service assistant for Acme Corp
-bot-description,Premium support for enterprise customers
-```
+The bot's personality is **not** a setting: it is the `.gbot` prompt
+(`PROMPT-{CHANNEL}.md`, falling back to `PROMPT.md`) committed in the bot's
+repository. `/api/attendance/llm/*` is mounted next to the legacy
+`/api/attendance/llm-assist/*` prefix, so both paths answer.
 
 ### Selective Enablement
 
@@ -485,7 +485,6 @@ If suggestions seem generic:
 
 1. Verify the attendant is registered in `attendant.csv`
 2. Check that the phone number matches exactly
-3. Ensure `crm-enabled,true` is set
 
 ---
 
