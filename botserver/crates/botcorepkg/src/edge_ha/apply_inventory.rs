@@ -76,6 +76,13 @@ impl EdgeInventory {
                 detail: format!("is not the expected document: {error}"),
             })?;
 
+        if let Some(field) = declared.caddy.first_zero_field() {
+            return Err(EdgeApplyError::Inventory {
+                source: source.to_string(),
+                detail: format!("caddy.{field} must be greater than zero"),
+            });
+        }
+
         let mut replicas = ReplicaSet::from_defaults(defaults);
         for (name, addresses) in &declared.roles {
             let role = role_for(name).ok_or_else(|| EdgeApplyError::Inventory {
@@ -175,6 +182,30 @@ struct DeclaredCaddy {
 }
 
 impl DeclaredCaddy {
+    /// Zero disables the retry/health/timeout policy in the generated
+    /// Caddyfile. Refuse it at the inventory boundary instead of silently
+    /// producing an edge that cannot fail over or detect a dead replica.
+    fn first_zero_field(&self) -> Option<&'static str> {
+        [
+            ("max_body_mb", self.max_body_mb == Some(0)),
+            ("try_duration_secs", self.try_duration_secs == Some(0)),
+            ("try_interval_ms", self.try_interval_ms == Some(0)),
+            ("health_interval_secs", self.health_interval_secs == Some(0)),
+            ("health_timeout_secs", self.health_timeout_secs == Some(0)),
+            ("fail_duration_secs", self.fail_duration_secs == Some(0)),
+            ("max_fails", self.max_fails == Some(0)),
+            ("dial_timeout_secs", self.dial_timeout_secs == Some(0)),
+            (
+                "response_header_timeout_secs",
+                self.response_header_timeout_secs == Some(0),
+            ),
+            ("keepalive_secs", self.keepalive_secs == Some(0)),
+            ("grace_period_secs", self.grace_period_secs == Some(0)),
+        ]
+        .into_iter()
+        .find_map(|(field, is_zero)| is_zero.then_some(field))
+    }
+
     /// The shipped policy with the declared fields replaced.
     fn into_policy(self) -> CaddyHa {
         let shipped = CaddyHa::default();

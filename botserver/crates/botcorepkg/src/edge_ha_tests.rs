@@ -100,6 +100,32 @@ fn a_single_replica_caddyfile_is_still_valid() {
 }
 
 #[test]
+fn edge_inventory_rejects_zero_caddy_policy_values() {
+    let defaults = defaults();
+    for field in [
+        "max_body_mb",
+        "try_duration_secs",
+        "try_interval_ms",
+        "health_interval_secs",
+        "health_timeout_secs",
+        "fail_duration_secs",
+        "max_fails",
+        "dial_timeout_secs",
+        "response_header_timeout_secs",
+        "keepalive_secs",
+        "grace_period_secs",
+    ] {
+        let text = format!(r#"{{"caddy":{{"{field}":0}}}}"#);
+        let error = super::EdgeInventory::from_json(&text, &defaults, "test-inventory")
+            .expect_err("zero edge policy values must fail closed");
+        assert!(
+            error.to_string().contains(&format!("caddy.{field}")),
+            "unexpected error for {field}: {error}"
+        );
+    }
+}
+
+#[test]
 fn each_site_probes_the_path_its_service_publishes() {
     let text = caddyfile(&two_way());
     assert!(text.contains("health_uri /health"));
