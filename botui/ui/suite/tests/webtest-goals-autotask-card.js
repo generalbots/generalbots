@@ -91,6 +91,22 @@ const STATE_KEY = {
     failed: "chat-autotask-draft-failed"
 };
 
+function testAllChatLocalesHaveConsentStrings() {
+    const localeRoot = path.join(ROOT, "botlib", "locales");
+    const locales = fs.readdirSync(localeRoot).filter((name) =>
+        fs.existsSync(path.join(localeRoot, name, "ui-chat.ftl"))
+    );
+    assert.strictEqual(locales.length, 10, "the consent test covers all ten UI locales");
+    locales.forEach((locale) => {
+        const text = fs.readFileSync(path.join(localeRoot, locale, "ui-chat.ftl"), "utf8");
+        Object.keys(STRINGS).forEach((key) => {
+            assert(new RegExp("^" + key.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&") + "\\s*=", "m").test(text),
+                locale + " is missing " + key);
+        });
+    });
+    console.log("ok all ten locales contain the consent-card strings");
+}
+
 /* ── stub DOM ─────────────────────────────────────────────────────────── */
 
 function makeDom() {
@@ -433,6 +449,7 @@ function testMarkerInMessageRendersCard() {
 }
 
 (async function run() {
+    testAllChatLocalesHaveConsentStrings();
     testMarkerRoundTrip();
     testCardEscapesProgramAndSendsNothing();
     await testApprovePostsDocumentedBody();
