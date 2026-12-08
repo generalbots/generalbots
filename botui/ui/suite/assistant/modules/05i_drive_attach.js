@@ -58,7 +58,27 @@
         button.tabIndex = available ? 0 : -1;
     }
 
+    // The composer binds this button when it composes its row, which can run
+    // before this module is loaded (#3290): the click then lands on a listener
+    // that is not openDrivePicker and nothing happens. Delegate once, in the
+    // capture phase so it wins, and stay idempotent - a second handler must not
+    // open a second overlay.
+    function bindDriveDockOnce() {
+        if (bindDriveDockOnce.bound) { return; }
+        bindDriveDockOnce.bound = true;
+        document.addEventListener("click", function (event) {
+            var target = event.target;
+            var button = target && target.closest ? target.closest("#gbDriveAttachDock") : null;
+            if (!button) { return; }
+            if (document.querySelector(".gb-drive-picker-overlay")) { return; }
+            event.preventDefault();
+            event.stopPropagation();
+            openDrivePicker();
+        }, true);
+    }
+
     A.addPickedFile = addPickedFile;
     A.openDrivePicker = openDrivePicker;
     A.syncDriveButton = syncDriveButton;
+    bindDriveDockOnce();
 })();
