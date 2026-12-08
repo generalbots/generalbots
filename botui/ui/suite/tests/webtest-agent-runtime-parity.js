@@ -58,6 +58,12 @@ has(RUNTIME, 'agent_runtime_remove', "Tauri remove command");
 has(RUNTIME, 'window.GBSettingsAgentRuntime', "public runtime API is exposed");
 has(RUNTIME, 'aria-live="polite"', "progress region is announced");
 has(RUNTIME, "GBSettingsOnSection", "runtime hooks the existing Settings nav");
+has(RUNTIME, 'fetch("/api/ui/agent-mode/settings"', "Agent Mode settings use the authenticated API");
+has(RUNTIME, 'method: "PUT"', "Agent Mode settings persist through PUT");
+has(RUNTIME, 'credentials: "same-origin"', "Agent Mode settings keep same-origin credentials");
+["vm_cpu", "vm_memory", "idle_timeout_secs", "max_snapshots_per_session", "vm_launch_wait_secs"].forEach(function (field) {
+  has(RUNTIME, '"' + field + '"', "Agent Mode exposes " + field);
+});
 
 has(GATE, "window.GBChatAssistantParity", "chat gate registers on the parity namespace");
 has(GATE, "P.agentRuntimeReady", "Assistant's agentRuntimeReady equivalent exists");

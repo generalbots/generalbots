@@ -7,6 +7,7 @@ function clearOAuthResumeState() {
   var params = new URLSearchParams(window.location.search || "");
   var providerId = params.get("gb_oauth_resume");
   if (!providerId) return;
+  var status = params.get("gb_oauth_status");
   try {
     var raw = window.sessionStorage.getItem("gb_oauth_resume");
     var state = raw ? JSON.parse(raw) : null;
@@ -18,8 +19,16 @@ function clearOAuthResumeState() {
   }
   if (window.history && typeof window.history.replaceState === "function") {
     params.delete("gb_oauth_resume");
+    params.delete("gb_oauth_status");
     var query = params.toString();
     window.history.replaceState({}, document.title, window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+  }
+  if (status === "connected" && typeof document !== "undefined" && document.body) {
+    var banner = document.createElement("div");
+    banner.className = "surface-help gb-oauth-status";
+    banner.setAttribute("role", "status");
+    banner.textContent = "Provider connected successfully.";
+    document.body.insertBefore(banner, document.body.firstChild);
   }
 }
 

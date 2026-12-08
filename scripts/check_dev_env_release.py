@@ -7,11 +7,21 @@ development-only reader has a debug-only environment read and a release branch
 that supplies no environment value.
 """
 from pathlib import Path
+import re
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "botlib" / "src" / "dev_env.rs"
 MACROS = ("dev_env_value", "dev_env_truthy", "dev_env_present")
+DEV_ONLY = (
+    "AGENT_ALLOW_UNREGISTERED_IDENTITIES", "ALLOW_REMOTE_SPEECH", "CI_CD_ENABLED",
+    "EVAL_LLM_KEY", "EVAL_LLM_MODEL", "EVAL_LLM_URL", "GBO_SKIP_DIRECTORY_WAIT",
+    "GBO_SKIP_LOCAL_DIRECTORY", "GB_ALLOW_LAN", "GB_ALLOW_SAMPLEDATA", "GB_FS_ALLOW_ANY",
+    "GB_OPENBAO_REHEARSAL", "GB_OPENBAO_REHEARSAL_PORT", "GB_SPLASH_PREVIEW",
+    "GB_WIZARD_DEBUG", "SKIP_LLM_SERVER", "VIBE_INCUS_FORCE_UNAVAILABLE", "VIDEO_PREVIEW_DIR",
+    "GB_CLAUDE_LIVE_VM", "GB_CODEX_LIVE_VM", "GB_DIRECTORY_URL", "GB_DUPLEX_LIVE_VM",
+)
+RAW_READ = re.compile(r"\b(?:std::env|env)::var(?:_os)?\s*\(\s*\"([^\"]+)\"")
 
 
 def main() -> int:
@@ -32,6 +42,20 @@ def main() -> int:
             problems.append(f"{macro}: missing release branch")
         if "Option::None" not in body:
             problems.append(f"{macro}: release branch does not supply None")
+    for base in (ROOT / "botlib", ROOT / "botserver", ROOT / "botapp"):
+        for path in base.rglob("*.rs"):
+            if path == SOURCE or any(part in {"tests", "test"} for part in path.parts):
+                continue
+            if path.name.endswith(("_test.rs", "_tests.rs", "tests.rs")):
+                continue
+            source = path.read_text(encoding="utf-8", errors="replace")
+            if re.search(r"^\s*#!\[cfg\(\s*test\s*\)\]", source, re.MULTILINE):
+                continue
+            for match in RAW_READ.finditer(source):
+                if match.group(1) in DEV_ONLY:
+                    problems.append(
+                        f"raw production read of {match.group(1)} in {path.relative_to(ROOT)}"
+                    )
     if problems:
         for problem in problems:
             print(f"dev-env release proof: {problem}")

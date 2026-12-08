@@ -426,7 +426,8 @@
         } catch (error) {
             /* Private browsing and restricted frames may deny session storage. */
         }
-        var resumeTarget = "/chat?gb_oauth_resume=" + encodeURIComponent(String(profile.id || ""));
+        var resumeTarget = "/chat?gb_oauth_resume=" + encodeURIComponent(String(profile.id || "")) +
+            "&gb_oauth_status=connected";
         link.href = "/api/bots/" + encodeURIComponent(String(workspace.bot_id || "")) +
             "/integrations/oauth/" + encodeURIComponent(profile.id) +
             "/start?return_to=" + encodeURIComponent(resumeTarget);

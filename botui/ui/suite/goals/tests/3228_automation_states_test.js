@@ -24,4 +24,8 @@ assert(source.includes('setState(card, "discarded")'), "discard transitions the 
 assert(source.includes('current.area.value = ""'), "discard clears the editable program");
 assert(source.includes('if (state === "discarded") current.draft = null'), "discard removes the pending draft");
 assert(source.includes('discarded: true'), "discard is terminal and cannot be approved afterward");
+assert(source.includes('code === "draft_not_approved"'), "stale consent hashes are recognized");
+assert(source.includes('return "expired"'), "stale consent is shown as expired");
+assert(source.includes('stateEl.setAttribute("aria-atomic", "true")'), "discard/stale status updates are announced atomically");
+assert(source.includes('discardBtn = makeButton("chat-autotask-draft-discard"'), "discard has an accessible named control");
 console.log("#3228 approval/refusal live states passed");
