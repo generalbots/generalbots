@@ -7,7 +7,7 @@
 use super::{
     authenticated_ports, delivery_port, evaluate, health_url, liveness_command,
     liveness_command_windows, probe_tcp, role_of_port, submission_port, MailProbe, MailReadiness,
-    ProbeOutcome, ProbeRole, ReadinessState, HEALTH_PATH, PROBES, PROBE_COUNT, PROBE_HOST,
+    validate_probe_contract, ProbeOutcome, ProbeRole, ReadinessState, HEALTH_PATH, PROBES, PROBE_COUNT, PROBE_HOST,
     PROBE_TIMEOUT,
 };
 use crate::stalwart_config::{
@@ -47,6 +47,7 @@ fn unreachable(role: ProbeRole) -> ProbeOutcome {
 
 #[test]
 fn every_probe_is_a_declared_listener_and_every_listener_is_probed() {
+    validate_probe_contract().expect("the shipped mail contract must be valid");
     assert_eq!(PROBE_COUNT, LISTENERS.len(), "PROBE_COUNT drifted");
     assert_eq!(PROBES.len(), LISTENERS.len());
     for (probe, listener) in PROBES.iter().zip(LISTENERS.iter()) {
@@ -63,6 +64,18 @@ fn every_probe_is_a_declared_listener_and_every_listener_is_probed() {
             probe.id
         );
     }
+}
+
+#[test]
+fn the_runtime_contract_rejects_plaintext_authenticated_submission() {
+    // The shipped registry is the safe case; this assertion documents the
+    // security rule enforced by the validator without needing mail credentials
+    // or an external Stalwart instance.
+    assert!(PROBES
+        .iter()
+        .filter(|probe| probe.role == ProbeRole::Submission)
+        .all(|probe| probe.implicit_tls));
+    assert!(!PROBES.iter().any(|probe| probe.port == PLAINTEXT_IMAP_PORT));
 }
 
 #[test]

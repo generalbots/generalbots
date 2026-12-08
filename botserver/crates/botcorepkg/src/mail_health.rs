@@ -150,6 +150,41 @@ const fn probes_from_listeners() -> [MailProbe; PROBE_COUNT] {
 /// Every listener the readiness contract expects to answer.
 pub const PROBES: [MailProbe; PROBE_COUNT] = probes_from_listeners();
 
+/// Validate the listener/readiness contract before opening any sockets.
+///
+/// This is intentionally defensive: the values are normally compile-time
+/// constants, but they are also assembled from generated configuration and
+/// installer metadata. A drifted or duplicated port must fail closed rather
+/// than make readiness report a capability for the wrong listener.
+pub fn validate_probe_contract() -> Result<(), String> {
+    if PROBES.len() != LISTENERS.len() || PROBES.len() != PROBE_COUNT {
+        return Err("mail probe/listener counts differ".to_string());
+    }
+
+    for (index, probe) in PROBES.iter().enumerate() {
+        let listener = LISTENERS[index];
+        if probe.id != listener.id || probe.port != listener.port || probe.protocol != listener.protocol {
+            return Err(format!("probe {} does not match listener registry", probe.id));
+        }
+        if probe.role == ProbeRole::Submission && !probe.implicit_tls {
+            return Err(format!("submission listener {} is not implicit TLS", probe.id));
+        }
+        if probe.port == 143 {
+            return Err("plaintext IMAP listener is not allowed".to_string());
+        }
+        for other in PROBES.iter().take(index) {
+            if probe.id == other.id || probe.port == other.port {
+                return Err(format!("duplicate mail listener {}:{}", probe.id, probe.port));
+            }
+        }
+    }
+
+    if !PROBES.iter().any(|probe| probe.port == HTTP_PORT && probe.role == ProbeRole::Health) {
+        return Err("management health listener is missing".to_string());
+    }
+    Ok(())
+}
+
 /// Liveness URL of a mail host, with the scheme of the health listener.
 #[must_use]
 pub fn health_url(host: &str) -> String {
@@ -428,6 +463,10 @@ pub fn probe_tcp(host: &str, probe: &MailProbe, timeout: Duration) -> ProbeOutco
 /// Probe every listener of `host` and classify the round.
 #[must_use]
 pub fn probe(host: &str, timeout: Duration) -> MailReadiness {
+    if let Err(reason) = validate_probe_contract() {
+        log::error!("Mail readiness contract is invalid: {reason}");
+        return MailReadiness::down(reason);
+    }
     let outcomes: Vec<ProbeOutcome> = PROBES
         .iter()
         .map(|probe| probe_tcp(host, probe, timeout))
