@@ -212,16 +212,31 @@ pub fn data_dir_from(installed: Option<&str>) -> PathBuf {
 /// The stack root the installer exported, if any. Only the two allowlisted
 /// names are read; neither is a setting.
 fn installed_stack_path() -> Option<String> {
-    let installer = std::env::var("BOTSERVER_STACK_PATH").ok();
-    if let Some(value) = installer.and_then(trimmed) {
-        return Some(value);
-    }
-    match std::env::var("GB_STACK_PATH") {
-        Ok(value) => trimmed(value),
-        Err(err) => {
-            log::debug!("GB_STACK_PATH not set: {err}");
+    resolve_installed_stack_path(
+        std::env::var("BOTSERVER_STACK_PATH").ok().as_deref(),
+        std::env::var("GB_STACK_PATH").ok().as_deref(),
+    )
+}
+
+/// Resolve the installer path during the `GB_STACK_PATH` →
+/// `BOTSERVER_STACK_PATH` migration.  A conflicting pair is invalid rather
+/// than silently selecting one root and potentially reading the wrong data.
+pub(crate) fn resolve_installed_stack_path(
+    installer: Option<&str>,
+    legacy: Option<&str>,
+) -> Option<String> {
+    let installer = installer.and_then(|value| trimmed(value.to_string()));
+    let legacy = legacy.and_then(|value| trimmed(value.to_string()));
+    match (installer, legacy) {
+        (Some(installer), Some(legacy)) if installer != legacy => {
+            log::error!(
+                "conflicting stack path variables: BOTSERVER_STACK_PATH and GB_STACK_PATH"
+            );
             None
         }
+        (Some(installer), _) => Some(installer),
+        (_, Some(legacy)) => Some(legacy),
+        (None, None) => None,
     }
 }
 

@@ -6,6 +6,30 @@
 
 use super::*;
 
+#[test]
+fn stack_path_migration_prefers_the_new_name_when_legacy_matches() {
+    assert_eq!(
+        resolve_installed_stack_path(Some(" /srv/gbo "), Some("/srv/gbo")),
+        Some("/srv/gbo".to_string())
+    );
+}
+
+#[test]
+fn stack_path_migration_accepts_legacy_name_until_removed() {
+    assert_eq!(
+        resolve_installed_stack_path(None, Some("/legacy/gbo")),
+        Some("/legacy/gbo".to_string())
+    );
+}
+
+#[test]
+fn stack_path_migration_rejects_conflicting_names() {
+    assert_eq!(
+        resolve_installed_stack_path(Some("/new/gbo"), Some("/old/gbo")),
+        None
+    );
+}
+
 fn secret(pairs: &[(&str, &str)]) -> HashMap<String, String> {
     pairs
         .iter()
