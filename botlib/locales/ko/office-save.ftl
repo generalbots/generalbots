@@ -44,6 +44,17 @@ office-save-warning-html-only = 열린 Office 파일은 업데이트되지 않�
 office-save-warning-rich-text-flattened = 서식 있는 텍스트가 일반 텍스트로 변환되었습니다.
 office-save-warning-formula-structure-lost = 수식의 공유/배열 구조가 손실되었습니다.
 office-save-warning-worksheet-not-patched = 워크시트 일부가 수정되지 않았습니다. 해당 셀이 편집기와 다를 수 있습니다.
+# #3301 — a refused write-back: the untouched file, the reason and the
+# change that could not be preserved.
+office-save-target-untouched = 연 파일은 변경되지 않았습니다: {path}
+office-save-reason-doc-save-fidelity-refused = 서식을 잃지 않고는 파일을 다시 쓸 수 없습니다
+office-save-reason-package-not-refreshed = 저장된 Word 패키지를 갱신하지 못했습니다
+office-save-reason-not-representable = Docs는 .docx 및 .html 파일만 다시 쓸 수 있습니다
+office-save-reason-regenerate-failed = 텍스트에서 문서를 다시 만들지 못했습니다
+office-save-patch-not-preserved = 보존하지 못한 변경 사항:
+office-save-patch-paragraph-count-drift = 파일에는 문단이 {source}개, 편집기에는 {model}개 있습니다. 위치로 맞추면 파일이 손상됩니다.
+office-save-patch-unpatchable-paragraph = {paragraph}번 문단에는 서식을 훼손하지 않고 다시 쓸 수 있는 텍스트가 없습니다.
+office-save-patch-package-unreadable = 저장된 패키지를 읽을 수 없습니다({detail}).
 office-save-warning-unknown = 경고: {code}
 office-save-more-warnings = 외 {count}개의 경고
 

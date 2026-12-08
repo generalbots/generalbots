@@ -44,6 +44,17 @@ office-save-warning-html-only = 開いた Office ファイルは更新されず�
 office-save-warning-rich-text-flattened = リッチテキストはプレーンテキストに変換されました。
 office-save-warning-formula-structure-lost = 数式の共有/配列構造が失われました。
 office-save-warning-worksheet-not-patched = ワークシートの一部が更新されていません。セルがエディターと一致しない可能性があります。
+# #3301 — a refused write-back: the untouched file, the reason and the
+# change that could not be preserved.
+office-save-target-untouched = 開いたファイルは変更されていません: {path}
+office-save-reason-doc-save-fidelity-refused = 書式を失わずにファイルを書き換えられませんでした
+office-save-reason-package-not-refreshed = 保存された Word パッケージを更新できませんでした
+office-save-reason-not-representable = Docs が書き戻せるのは .docx と .html ファイルだけです
+office-save-reason-regenerate-failed = テキストから文書を再構築できませんでした
+office-save-patch-not-preserved = 保持できなかった変更:
+office-save-patch-paragraph-count-drift = ファイルには {source} 段落、エディタには {model} 段落あります。位置で対応付けるとファイルが壊れます。
+office-save-patch-unpatchable-paragraph = 段落 {paragraph} には、書式を壊さずに書き換えられるテキストがありません。
+office-save-patch-package-unreadable = 保存されたパッケージを読み取れませんでした（{detail}）。
 office-save-warning-unknown = 警告: {code}
 office-save-more-warnings = 他 {count} 件の警告
 

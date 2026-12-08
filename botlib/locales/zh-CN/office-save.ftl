@@ -44,6 +44,17 @@ office-save-warning-html-only = 打开的 Office 文件未更新；仅更改了 
 office-save-warning-rich-text-flattened = 富文本已转换为纯文本。
 office-save-warning-formula-structure-lost = 公式的共享/数组结构已丢失。
 office-save-warning-worksheet-not-patched = 某个工作表部分未被修改；其单元格可能与编辑器不一致。
+# #3301 — a refused write-back: the untouched file, the reason and the
+# change that could not be preserved.
+office-save-target-untouched = 打开的文件未被修改：{path}
+office-save-reason-doc-save-fidelity-refused = 无法在不丢失格式的情况下重写该文件
+office-save-reason-package-not-refreshed = 无法刷新已存储的 Word 包
+office-save-reason-not-representable = Docs 只能写回 .docx 和 .html 文件
+office-save-reason-regenerate-failed = 无法根据文本重建文档
+office-save-patch-not-preserved = 无法保留的更改：
+office-save-patch-paragraph-count-drift = 文件有 {source} 个段落，编辑器有 {model} 个：按位置匹配会损坏文件。
+office-save-patch-unpatchable-paragraph = 第 {paragraph} 段没有可在不破坏其格式的情况下重写的文本。
+office-save-patch-package-unreadable = 无法读取已存储的包（{detail}）。
 office-save-warning-unknown = 警告：{code}
 office-save-more-warnings = 以及另外 {count} 条警告
 

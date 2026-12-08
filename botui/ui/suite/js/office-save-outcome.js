@@ -33,7 +33,46 @@
     no_snapshot: ["office-save-reason-no-snapshot", "no source workbook was retained"],
     "no-snapshot": ["office-save-reason-no-snapshot", "no source workbook was retained"],
     non_ooxml_source: ["office-save-reason-non-ooxml-source", "the source file is not an OOXML package"],
-    "non-ooxml-source": ["office-save-reason-non-ooxml-source", "the source file is not an OOXML package"]
+    "non-ooxml-source": ["office-save-reason-non-ooxml-source", "the source file is not an OOXML package"],
+    // #3301 — botdocs `SaveBackError::FidelityRefused::code()`: the opened
+    // `.docx` was not patched because the patch would have destroyed something.
+    doc_save_fidelity_refused: [
+      "office-save-reason-doc-save-fidelity-refused",
+      "the file could not be rewritten without losing its formatting"
+    ],
+    // #3264 — the DOCX package stored beside the document was not refreshed.
+    docx_patch_refused: [
+      "office-save-reason-package-not-refreshed",
+      "the stored Word package could not be refreshed"
+    ],
+    // The other two refusals that still reach a 200 with the Docs copy saved
+    // (botdocs `payload.rs::keeps_docs_copy`).
+    doc_save_not_representable: [
+      "office-save-reason-not-representable",
+      "Docs can only write back .docx and .html files"
+    ],
+    doc_save_regenerate_failed: [
+      "office-save-reason-regenerate-failed",
+      "the document could not be rebuilt from the text"
+    ]
+  };
+
+  // #3301 — the typed reasons a DOCX patch was refused, from
+  // `botdocs::docx_patch::DocxPatchWarning::code()`. Each one names the change
+  // that could not be preserved; values carry the file/model counts.
+  var PATCH_WARNING_KEYS = {
+    paragraph_count_drift: [
+      "office-save-patch-paragraph-count-drift",
+      "The file has {source} paragraph(s) and the editor has {model}: matching them by position would corrupt the file."
+    ],
+    unpatchable_paragraph: [
+      "office-save-patch-unpatchable-paragraph",
+      "Paragraph {paragraph} has no text that can be rewritten without destroying its formatting."
+    ],
+    package_unreadable: [
+      "office-save-patch-package-unreadable",
+      "The stored package could not be read ({detail})."
+    ]
   };
 
   var WARNING_KEYS = {
@@ -80,6 +119,28 @@
     return codes;
   }
 
+  /* #3301 — `docx_patch.warnings` are objects (`{code, source, model}`); keep
+   * the parameters so the notice can name the actual paragraphs or counts. */
+  function patchWarnings(patch) {
+    var list = patch && Array.isArray(patch.warnings) ? patch.warnings : [];
+    var out = [];
+    list.forEach(function (warning) {
+      if (!warning || !warning.code) return;
+      var params = {};
+      Object.keys(warning).forEach(function (key) {
+        if (key !== "code") params[key] = warning[key];
+      });
+      out.push({ code: String(warning.code), params: params });
+    });
+    return out;
+  }
+
+  function saveTarget(value) {
+    if (!value || typeof value !== "object") return null;
+    var target = { bucket: value.bucket || null, path: value.path || null, in_place: value.in_place === true };
+    return target.path || target.bucket ? target : null;
+  }
+
   function normalize(input, opts) {
     var response = input || {};
     var options = opts || {};
@@ -94,12 +155,18 @@
     }
     var report = response.passthrough || response.report || {};
     var warnings = warningCodes(response);
+    // #3301 — a refused DOCX write-back carries the typed paragraphs in
+    // `docx_patch` and the object left byte-for-byte untouched in
+    // `untouched_source` (botdocs `DocsSaveResponse`).
+    var patch = response.docx_patch || report.docx_patch || null;
+    var patchReasons = patchWarnings(patch);
+    var untouched = saveTarget(response.untouched_source || response.untouchedSource);
     var warningCount = pickNumber(
       response.passthrough_warning_count,
       response.warning_count,
-      report.warning_count,
-      warnings.length
+      report.warning_count
     );
+    if (warningCount === null) warningCount = warnings.length + patchReasons.length;
     var fidelity = response.fidelity || response.save_fidelity || null;
     var reason = response.reason || response.fidelity_reason || null;
     var ok = response.success !== false && response.ok !== false;
@@ -120,6 +187,14 @@
       reemitted: pickNumber(response.cells_reemitted, response.cellsReemitted, report.cells_reemitted),
       warningCount: warningCount || 0,
       warnings: warnings,
+      patch: patch
+        ? {
+            preserved: numberOrNull(patch.preserved),
+            reemitted: numberOrNull(patch.re_emitted),
+            warnings: patchReasons
+          }
+        : null,
+      untouched: untouched,
       message: response.message || response.error || null,
       filename: options.filename || null
     };
@@ -127,6 +202,11 @@
 
   function isDegraded(outcome) {
     if (!outcome.ok) return true;
+    // #3301 — the opened file was deliberately left untouched: the edit reached
+    // only the Docs copy, so the save must never look like a clean one. The
+    // fidelity code alone cannot say this (`model_only` also covers a document
+    // that simply has no Drive file), so `untouched_source` decides it.
+    if (outcome.untouched) return true;
     if (outcome.warningCount > 0) return true;
     if (!outcome.fidelity) return false;
     if (outcome.fidelity === "html" && outcome.target && outcome.target.in_place === false) {
@@ -143,6 +223,7 @@
     numberOrNull: numberOrNull,
     FIDELITY_KEYS: FIDELITY_KEYS,
     REASON_KEYS: REASON_KEYS,
-    WARNING_KEYS: WARNING_KEYS
+    WARNING_KEYS: WARNING_KEYS,
+    PATCH_WARNING_KEYS: PATCH_WARNING_KEYS
   };
 })();

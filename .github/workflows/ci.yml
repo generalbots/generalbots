@@ -1305,6 +1305,9 @@ jobs:
           # `integration_catalog::connect_form_fixture`).
           node botui/ui/suite/tests/webtest-integrations-connect.js
           node botui/ui/suite/tests/webtest-ui-mobile-office.js
+          # #3301 — a refused DOCX write-back is visible: the untouched file, the
+          # reason and the paragraph that could not be preserved, never a raw code.
+          node botui/ui/suite/tests/3301_docs_refusal_notice_test.js
           node botui/ui/suite/mail/tests/3212_imip_invite_test.js
           node botui/ui/suite/calendar/tests/3212_calendar_rsvp_test.js
 

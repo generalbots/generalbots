@@ -45,6 +45,17 @@ office-save-warning-html-only = The opened Office file was not updated; only the
 office-save-warning-rich-text-flattened = Rich text was flattened to plain text.
 office-save-warning-formula-structure-lost = The formula's shared/array structure was lost.
 office-save-warning-worksheet-not-patched = A worksheet part was left untouched; its cells may not match the editor.
+# #3301 — a refused write-back: the untouched file, the reason and the
+# change that could not be preserved.
+office-save-target-untouched = The opened file was left untouched: {path}
+office-save-reason-doc-save-fidelity-refused = the file could not be rewritten without losing its formatting
+office-save-reason-package-not-refreshed = the stored Word package could not be refreshed
+office-save-reason-not-representable = Docs can only write back .docx and .html files
+office-save-reason-regenerate-failed = the document could not be rebuilt from the text
+office-save-patch-not-preserved = Changes that could not be preserved:
+office-save-patch-paragraph-count-drift = The file has {source} paragraph(s) and the editor has {model}: matching them by position would corrupt the file.
+office-save-patch-unpatchable-paragraph = Paragraph {paragraph} has no text that can be rewritten without destroying its formatting.
+office-save-patch-package-unreadable = The stored package could not be read ({detail}).
 office-save-warning-unknown = Warning: {code}
 office-save-more-warnings = and {count} more warning(s)
 

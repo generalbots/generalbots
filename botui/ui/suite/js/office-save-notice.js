@@ -93,6 +93,9 @@
         ? t("office-save-export-file", "File: {path}", { path: state.filename })
         : null;
     }
+    // #3301 — a refused write-back names the untouched file itself, so the
+    // generic "written as a copy" path is both redundant and misleading here.
+    if (state.untouched) return null;
     if (state.target) {
       var path = state.target.path || state.target.bucket || "";
       if (!path) return null;
@@ -118,18 +121,44 @@
     return t(entry[0], entry[1]);
   }
 
+  /* #3301 — name the object the server deliberately did not write. */
+  function untouchedLine(state) {
+    if (!state.untouched) return null;
+    var path = state.untouched.path || state.untouched.bucket || "";
+    if (!path) return null;
+    return t("office-save-target-untouched", "The opened file was left untouched: {path}", { path: path });
+  }
+
+  function patchWarningText(warning) {
+    var entry = outcome().PATCH_WARNING_KEYS[warning.code];
+    if (!entry) {
+      return t("office-save-warning-unknown", "Warning: {code}", { code: warning.code });
+    }
+    return t(entry[0], entry[1], warning.params);
+  }
+
   function reasonLine(state) {
     if (!state.reason) return null;
     var entry = outcome().REASON_KEYS[state.reason];
+    var params = null;
+    if (!entry) {
+      // #3301 — `regenerated` names the warning that forced the rebuild.
+      var warning = ((state.patch && state.patch.warnings) || []).filter(function (item) {
+        return item.code === state.reason;
+      })[0];
+      entry = outcome().PATCH_WARNING_KEYS[state.reason];
+      if (entry && warning) params = warning.params;
+    }
     var text = entry
-      ? t(entry[0], entry[1])
+      ? t(entry[0], entry[1], params)
       : t("office-save-warning-unknown", "Warning: {code}", { code: state.reason });
     return t("office-save-reason", "Why: {reason}", { reason: text });
   }
 
   function warningLine(state) {
     if (!state.ok) return null;
-    if (state.fidelity === "not_written") {
+    // #3301/#3272 — the editor content was saved and the Drive file was not.
+    if (state.untouched || state.fidelity === "not_written") {
       return t("office-save-warning-not-written", "The editor content was saved, but the Drive file was not updated.");
     }
     if (state.fidelity === "html" && state.target && state.target.in_place === false) {
@@ -149,6 +178,11 @@
     host.setAttribute("aria-atomic", "true");
     host.className = "gb-office-save " + (!state.ok ? "is-error" : outcome().isDegraded(state) ? "is-warn" : "is-ok");
 
+    // #3301 — the dedupe key must see which paragraph was refused.
+    var patchWarnings = (state.patch && state.patch.warnings) || [];
+    var patchKey = patchWarnings
+      .map(function (warning) { return warning.code + ":" + JSON.stringify(warning.params); })
+      .join(",");
     var signature = [
       state.kind,
       state.ok,
@@ -160,7 +194,9 @@
       state.reemitted,
       state.warningCount,
       state.message,
-      state.filename
+      state.filename,
+      state.untouched ? state.untouched.path : "",
+      patchKey
     ].join("|");
     if (options.dedupe && host.getAttribute("data-gb-office-signature") === signature) {
       return state;
@@ -203,8 +239,17 @@
     }
 
     addLine(body, targetLine(state), null);
+    addLine(body, untouchedLine(state), "is-warn");
     addLine(body, fidelityLine(state), null);
     addLine(body, reasonLine(state), outcome().isDegraded(state) ? "is-warn" : null);
+
+    // #3301 — these are part of `warningCount`; never count them twice.
+    if (patchWarnings.length) {
+      addLine(body, t("office-save-patch-not-preserved", "Changes that could not be preserved:"), "is-warn");
+      patchWarnings.forEach(function (warning) {
+        addLine(body, patchWarningText(warning), "is-warn");
+      });
+    }
 
     if (state.preserved !== null) {
       addLine(body, t("office-save-cells-preserved", "Cells kept byte-identical: {count}", { count: state.preserved }), null);
@@ -213,7 +258,9 @@
       addLine(body, t("office-save-cells-reemitted", "Cells re-emitted: {count}", { count: state.reemitted }), null);
     }
 
-    var remaining = state.warningCount - Math.min(state.warnings.length, MAX_LISTED_WARNINGS);
+    // #3301 — the patch warnings already rendered above are part of
+    // `warningCount`; they must not be counted again as "more warnings".
+    var remaining = state.warningCount - patchWarnings.length - Math.min(state.warnings.length, MAX_LISTED_WARNINGS);
     state.warnings.slice(0, MAX_LISTED_WARNINGS).forEach(function (code) {
       var entry = outcome().WARNING_KEYS[code];
       addLine(

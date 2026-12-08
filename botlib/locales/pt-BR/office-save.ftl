@@ -44,6 +44,17 @@ office-save-warning-html-only = O arquivo Office aberto não foi atualizado; ape
 office-save-warning-rich-text-flattened = O texto rico foi convertido em texto simples.
 office-save-warning-formula-structure-lost = A estrutura compartilhada/matriz da fórmula foi perdida.
 office-save-warning-worksheet-not-patched = Uma parte da planilha não foi atualizada; as células dela podem não corresponder ao editor.
+# #3301 — a refused write-back: the untouched file, the reason and the
+# change that could not be preserved.
+office-save-target-untouched = O arquivo aberto não foi alterado: {path}
+office-save-reason-doc-save-fidelity-refused = não foi possível regravar o arquivo sem perder a formatação
+office-save-reason-package-not-refreshed = não foi possível atualizar o pacote do Word armazenado
+office-save-reason-not-representable = O Docs só grava de volta arquivos .docx e .html
+office-save-reason-regenerate-failed = não foi possível reconstruir o documento a partir do texto
+office-save-patch-not-preserved = Alterações que não puderam ser preservadas:
+office-save-patch-paragraph-count-drift = O arquivo tem {source} parágrafo(s) e o editor tem {model}: casá-los por posição corromperia o arquivo.
+office-save-patch-unpatchable-paragraph = O parágrafo {paragraph} não tem texto que possa ser regravado sem destruir a formatação dele.
+office-save-patch-package-unreadable = Não foi possível ler o pacote armazenado ({detail}).
 office-save-warning-unknown = Aviso: {code}
 office-save-more-warnings = e mais {count} aviso(s)
 

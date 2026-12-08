@@ -44,6 +44,17 @@ office-save-warning-html-only = Открытый файл Office не обнов
 office-save-warning-rich-text-flattened = Форматированный текст был приведён к простому тексту.
 office-save-warning-formula-structure-lost = Общая/матричная структура формулы потеряна.
 office-save-warning-worksheet-not-patched = Часть листа не была изменена; её ячейки могут не совпадать с редактором.
+# #3301 — a refused write-back: the untouched file, the reason and the
+# change that could not be preserved.
+office-save-target-untouched = Открытый файл не был изменён: {path}
+office-save-reason-doc-save-fidelity-refused = не удалось перезаписать файл без потери форматирования
+office-save-reason-package-not-refreshed = не удалось обновить сохранённый пакет Word
+office-save-reason-not-representable = Docs может перезаписывать только файлы .docx и .html
+office-save-reason-regenerate-failed = не удалось восстановить документ из текста
+office-save-patch-not-preserved = Изменения, которые не удалось сохранить:
+office-save-patch-paragraph-count-drift = В файле {source} абзац(ев), в редакторе {model}: сопоставление по позиции повредит файл.
+office-save-patch-unpatchable-paragraph = В абзаце {paragraph} нет текста, который можно перезаписать без разрушения форматирования.
+office-save-patch-package-unreadable = Не удалось прочитать сохранённый пакет ({detail}).
 office-save-warning-unknown = Предупреждение: {code}
 office-save-more-warnings = и ещё {count} предупреждений
 
