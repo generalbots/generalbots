@@ -517,3 +517,26 @@ chat-connect-done = Connected. Connection { $id } is ready.
 chat-connect-done-plain = Connected and ready.
 chat-connect-oauth = This provider connects on its own consent screen; no key is typed here.
 chat-connect-authorize = Authorize { $name }
+
+# #3228 — conversational AutoTask draft consent card (chat-goals.js).
+chat-autotask-draft-title = AutoTask draft
+chat-autotask-draft-goal = Binds to
+chat-autotask-draft-program = Program source
+chat-autotask-draft-actions = Draft actions
+chat-autotask-draft-approve = Approve
+chat-autotask-draft-edit = Edit
+chat-autotask-draft-discard = Discard
+chat-autotask-draft-save = Update draft
+chat-autotask-draft-cancel-edit = Cancel edit
+chat-autotask-draft-editor-hint = Edit the program; saving creates a new draft.
+chat-autotask-draft-edit-hint = New draft. Approve again to bind it.
+chat-autotask-draft-approved = Program approved and bound. The first checkpoint is scheduled.
+chat-autotask-draft-saved = Program approved and saved.
+chat-autotask-draft-discarded = Draft discarded. Nothing was saved.
+chat-autotask-draft-expired = This draft expired. Request a new draft before approving.
+chat-autotask-draft-bound = This key result already has a running AutoTask.
+chat-autotask-draft-refused = The program was refused: it does not parse.
+chat-autotask-draft-forbidden = You are not allowed to bind a program to this key result.
+chat-autotask-draft-repo-required = This bot has no repository, so the program cannot be committed.
+chat-autotask-draft-failed = The approval could not be sent. Try again.
+chat-autotask-draft-open-runs = Open the Runs tab

@@ -495,3 +495,26 @@ chat-connect-done = Verbunden. Verbindung { $id } ist bereit.
 chat-connect-done-plain = Verbunden und bereit.
 chat-connect-oauth = Dieser Anbieter verbindet sich über seinen eigenen Zustimmungsbildschirm; hier wird kein Schlüssel eingegeben.
 chat-connect-authorize = { $name } autorisieren
+
+# #3228 — conversational AutoTask draft consent card (chat-goals.js).
+chat-autotask-draft-title = AutoTask-Entwurf
+chat-autotask-draft-goal = Gebunden an
+chat-autotask-draft-program = Programmquelle
+chat-autotask-draft-actions = Entwurfsaktionen
+chat-autotask-draft-approve = Genehmigen
+chat-autotask-draft-edit = Bearbeiten
+chat-autotask-draft-discard = Verwerfen
+chat-autotask-draft-save = Entwurf aktualisieren
+chat-autotask-draft-cancel-edit = Bearbeitung abbrechen
+chat-autotask-draft-editor-hint = Bearbeiten Sie das Programm; Speichern erstellt einen neuen Entwurf.
+chat-autotask-draft-edit-hint = Neuer Entwurf. Erneut genehmigen, um ihn zu binden.
+chat-autotask-draft-approved = Programm genehmigt und gebunden. Der erste Checkpoint ist geplant.
+chat-autotask-draft-saved = Programm genehmigt und gespeichert.
+chat-autotask-draft-discarded = Entwurf verworfen. Es wurde nichts gespeichert.
+chat-autotask-draft-expired = Dieser Entwurf ist abgelaufen. Fordern Sie vor der Genehmigung einen neuen Entwurf an.
+chat-autotask-draft-bound = Dieses Schlüsselergebnis hat bereits einen laufenden AutoTask.
+chat-autotask-draft-refused = Das Programm wurde abgelehnt: es lässt sich nicht interpretieren.
+chat-autotask-draft-forbidden = Sie dürfen kein Programm an dieses Schlüsselergebnis binden.
+chat-autotask-draft-repo-required = Dieser Bot hat kein Repository, daher kann das Programm nicht gespeichert werden.
+chat-autotask-draft-failed = Die Genehmigung konnte nicht gesendet werden. Versuchen Sie es erneut.
+chat-autotask-draft-open-runs = Register „Ausführungen“ öffnen

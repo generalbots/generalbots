@@ -517,3 +517,26 @@ chat-connect-done = Conectado. A conexão { $id } está pronta.
 chat-connect-done-plain = Conectado e pronto.
 chat-connect-oauth = Este provedor conecta pela própria tela de consentimento; nenhuma chave é digitada aqui.
 chat-connect-authorize = Autorizar { $name }
+
+# #3228 — conversational AutoTask draft consent card (chat-goals.js).
+chat-autotask-draft-title = Rascunho de AutoTask
+chat-autotask-draft-goal = Vincula-se a
+chat-autotask-draft-program = Código do programa
+chat-autotask-draft-actions = Ações do rascunho
+chat-autotask-draft-approve = Aprovar
+chat-autotask-draft-edit = Editar
+chat-autotask-draft-discard = Descartar
+chat-autotask-draft-save = Atualizar rascunho
+chat-autotask-draft-cancel-edit = Cancelar edição
+chat-autotask-draft-editor-hint = Edite o programa; salvar cria um novo rascunho.
+chat-autotask-draft-edit-hint = Novo rascunho. Aprove novamente para vinculá-lo.
+chat-autotask-draft-approved = Programa aprovado e vinculado. O primeiro checkpoint está agendado.
+chat-autotask-draft-saved = Programa aprovado e salvo.
+chat-autotask-draft-discarded = Rascunho descartado. Nada foi salvo.
+chat-autotask-draft-expired = Este rascunho expirou. Peça um novo rascunho antes de aprovar.
+chat-autotask-draft-bound = Este resultado-chave já tem um AutoTask em execução.
+chat-autotask-draft-refused = O programa foi recusado: não é possível interpretá-lo.
+chat-autotask-draft-forbidden = Você não tem permissão para vincular um programa a este resultado-chave.
+chat-autotask-draft-repo-required = Este bot não tem repositório, então o programa não pode ser gravado.
+chat-autotask-draft-failed = Não foi possível enviar a aprovação. Tente novamente.
+chat-autotask-draft-open-runs = Abrir a aba Execuções

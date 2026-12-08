@@ -517,3 +517,26 @@ chat-connect-done = 연결되었습니다. 연결 { $id } 이(가) 준비되었�
 chat-connect-done-plain = 연결되어 준비되었습니다.
 chat-connect-oauth = 이 공급자는 자체 동의 화면에서 연결합니다. 여기에는 키를 입력하지 않습니다.
 chat-connect-authorize = { $name } 승인
+
+# #3228 — conversational AutoTask draft consent card (chat-goals.js).
+chat-autotask-draft-title = AutoTask 초안
+chat-autotask-draft-goal = 연결 대상
+chat-autotask-draft-program = 프로그램 소스
+chat-autotask-draft-actions = 초안 작업
+chat-autotask-draft-approve = 승인
+chat-autotask-draft-edit = 편집
+chat-autotask-draft-discard = 폐기
+chat-autotask-draft-save = 초안 업데이트
+chat-autotask-draft-cancel-edit = 편집 취소
+chat-autotask-draft-editor-hint = 프로그램을 편집하세요. 저장하면 새 초안이 됩니다.
+chat-autotask-draft-edit-hint = 새 초안입니다. 연결하려면 다시 승인하세요.
+chat-autotask-draft-approved = 프로그램이 승인되고 연결되었습니다. 첫 체크포인트가 예약되었습니다.
+chat-autotask-draft-saved = 프로그램이 승인되고 저장되었습니다.
+chat-autotask-draft-discarded = 초안이 폐기되었습니다. 저장된 내용은 없습니다.
+chat-autotask-draft-expired = 이 초안은 만료되었습니다. 승인하기 전에 새 초안을 요청하세요.
+chat-autotask-draft-bound = 이 핵심 결과에는 이미 실행 중인 AutoTask가 있습니다.
+chat-autotask-draft-refused = 프로그램이 거부되었습니다: 해석할 수 없습니다.
+chat-autotask-draft-forbidden = 이 핵심 결과에 프로그램을 연결할 권한이 없습니다.
+chat-autotask-draft-repo-required = 이 봇에는 저장소가 없어 프로그램을 저장할 수 없습니다.
+chat-autotask-draft-failed = 승인을 보낼 수 없습니다. 다시 시도하세요.
+chat-autotask-draft-open-runs = 실행 탭 열기

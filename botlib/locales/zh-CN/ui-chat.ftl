@@ -495,3 +495,26 @@ chat-connect-done = 已连接。连接 { $id } 已就绪。
 chat-connect-done-plain = 已连接并就绪。
 chat-connect-oauth = 该提供方通过其自己的授权页面连接；此处不输入密钥。
 chat-connect-authorize = 授权 { $name }
+
+# #3228 — conversational AutoTask draft consent card (chat-goals.js).
+chat-autotask-draft-title = AutoTask 草稿
+chat-autotask-draft-goal = 绑定到
+chat-autotask-draft-program = 程序源码
+chat-autotask-draft-actions = 草稿操作
+chat-autotask-draft-approve = 批准
+chat-autotask-draft-edit = 编辑
+chat-autotask-draft-discard = 丢弃
+chat-autotask-draft-save = 更新草稿
+chat-autotask-draft-cancel-edit = 取消编辑
+chat-autotask-draft-editor-hint = 编辑程序；保存后会生成新草稿。
+chat-autotask-draft-edit-hint = 新草稿。再次批准即可绑定。
+chat-autotask-draft-approved = 程序已批准并绑定。首次检查点已安排。
+chat-autotask-draft-saved = 程序已批准并保存。
+chat-autotask-draft-discarded = 草稿已丢弃。未保存任何内容。
+chat-autotask-draft-expired = 此草稿已过期。批准前请先请求新草稿。
+chat-autotask-draft-bound = 此关键结果已有正在运行的 AutoTask。
+chat-autotask-draft-refused = 程序被拒绝：无法解析。
+chat-autotask-draft-forbidden = 您无权将程序绑定到此关键结果。
+chat-autotask-draft-repo-required = 此机器人没有仓库，因此无法提交程序。
+chat-autotask-draft-failed = 无法发送批准。请重试。
+chat-autotask-draft-open-runs = 打开“运行”标签页

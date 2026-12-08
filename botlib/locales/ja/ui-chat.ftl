@@ -495,3 +495,26 @@ chat-connect-done = 接続しました。接続 { $id } は準備完了です。
 chat-connect-done-plain = 接続して準備完了。
 chat-connect-oauth = このプロバイダーは独自の同意画面で接続します。ここにキーは入力しません。
 chat-connect-authorize = { $name } を認可
+
+# #3228 — conversational AutoTask draft consent card (chat-goals.js).
+chat-autotask-draft-title = AutoTask の下書き
+chat-autotask-draft-goal = 紐付け先
+chat-autotask-draft-program = プログラムのソース
+chat-autotask-draft-actions = 下書きの操作
+chat-autotask-draft-approve = 承認
+chat-autotask-draft-edit = 編集
+chat-autotask-draft-discard = 破棄
+chat-autotask-draft-save = 下書きを更新
+chat-autotask-draft-cancel-edit = 編集をキャンセル
+chat-autotask-draft-editor-hint = プログラムを編集します。保存すると新しい下書きになります。
+chat-autotask-draft-edit-hint = 新しい下書きです。紐付けるには再度承認してください。
+chat-autotask-draft-approved = プログラムを承認して紐付けました。最初のチェックポイントが予定されています。
+chat-autotask-draft-saved = プログラムを承認して保存しました。
+chat-autotask-draft-discarded = 下書きを破棄しました。保存されたものはありません。
+chat-autotask-draft-expired = この下書きは期限切れです。承認する前に新しい下書きを依頼してください。
+chat-autotask-draft-bound = この主要な結果にはすでに実行中の AutoTask があります。
+chat-autotask-draft-refused = プログラムは拒否されました。解析できません。
+chat-autotask-draft-forbidden = この主要な結果にプログラムを紐付ける権限がありません。
+chat-autotask-draft-repo-required = このボットにはリポジトリがないため、プログラムを保存できません。
+chat-autotask-draft-failed = 承認を送信できませんでした。もう一度お試しください。
+chat-autotask-draft-open-runs = 「実行」タブを開く

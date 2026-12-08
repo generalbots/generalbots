@@ -517,3 +517,26 @@ chat-connect-done = Подключено. Подключение { $id } гот�
 chat-connect-done-plain = Подключено и готово.
 chat-connect-oauth = Этот провайдер подключается на собственном экране согласия; ключ здесь не вводится.
 chat-connect-authorize = Авторизовать { $name }
+
+# #3228 — conversational AutoTask draft consent card (chat-goals.js).
+chat-autotask-draft-title = Черновик AutoTask
+chat-autotask-draft-goal = Привязан к
+chat-autotask-draft-program = Исходный код программы
+chat-autotask-draft-actions = Действия с черновиком
+chat-autotask-draft-approve = Утвердить
+chat-autotask-draft-edit = Изменить
+chat-autotask-draft-discard = Отклонить
+chat-autotask-draft-save = Обновить черновик
+chat-autotask-draft-cancel-edit = Отменить изменение
+chat-autotask-draft-editor-hint = Измените программу; сохранение создаст новый черновик.
+chat-autotask-draft-edit-hint = Новый черновик. Утвердите его снова, чтобы привязать.
+chat-autotask-draft-approved = Программа утверждена и привязана. Первая контрольная точка запланирована.
+chat-autotask-draft-saved = Программа утверждена и сохранена.
+chat-autotask-draft-discarded = Черновик отклонён. Ничего не сохранено.
+chat-autotask-draft-expired = Срок действия черновика истёк. Запросите новый черновик перед утверждением.
+chat-autotask-draft-bound = У этого ключевого результата уже есть работающий AutoTask.
+chat-autotask-draft-refused = Программа отклонена: её невозможно разобрать.
+chat-autotask-draft-forbidden = У вас нет прав привязывать программу к этому ключевому результату.
+chat-autotask-draft-repo-required = У этого бота нет репозитория, поэтому программу нельзя сохранить.
+chat-autotask-draft-failed = Не удалось отправить утверждение. Повторите попытку.
+chat-autotask-draft-open-runs = Открыть вкладку «Запуски»

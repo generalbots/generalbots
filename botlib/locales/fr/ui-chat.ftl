@@ -495,3 +495,26 @@ chat-connect-done = Connecté. La connexion { $id } est prête.
 chat-connect-done-plain = Connecté et prêt.
 chat-connect-oauth = Ce fournisseur se connecte via son propre écran de consentement ; aucune clé n'est saisie ici.
 chat-connect-authorize = Autoriser { $name }
+
+# #3228 — conversational AutoTask draft consent card (chat-goals.js).
+chat-autotask-draft-title = Brouillon d'AutoTask
+chat-autotask-draft-goal = Lié à
+chat-autotask-draft-program = Source du programme
+chat-autotask-draft-actions = Actions du brouillon
+chat-autotask-draft-approve = Approuver
+chat-autotask-draft-edit = Modifier
+chat-autotask-draft-discard = Rejeter
+chat-autotask-draft-save = Mettre à jour le brouillon
+chat-autotask-draft-cancel-edit = Annuler la modification
+chat-autotask-draft-editor-hint = Modifiez le programme ; enregistrer crée un nouveau brouillon.
+chat-autotask-draft-edit-hint = Nouveau brouillon. Approuvez à nouveau pour le lier.
+chat-autotask-draft-approved = Programme approuvé et lié. Le premier point de contrôle est planifié.
+chat-autotask-draft-saved = Programme approuvé et enregistré.
+chat-autotask-draft-discarded = Brouillon rejeté. Rien n'a été enregistré.
+chat-autotask-draft-expired = Ce brouillon a expiré. Demandez un nouveau brouillon avant d'approuver.
+chat-autotask-draft-bound = Ce résultat clé a déjà un AutoTask en cours d'exécution.
+chat-autotask-draft-refused = Le programme a été refusé : il ne peut pas être interprété.
+chat-autotask-draft-forbidden = Vous n'êtes pas autorisé à lier un programme à ce résultat clé.
+chat-autotask-draft-repo-required = Ce bot n'a pas de dépôt, le programme ne peut donc pas être enregistré.
+chat-autotask-draft-failed = L'approbation n'a pas pu être envoyée. Réessayez.
+chat-autotask-draft-open-runs = Ouvrir l'onglet Exécutions
