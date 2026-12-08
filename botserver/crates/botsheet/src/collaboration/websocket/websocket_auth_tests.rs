@@ -9,7 +9,7 @@
 //! foreign-key token yields an error instead of an identity, so the upgrade is
 //! refused and no writable guest session is created.
 
-use super::{extract_user_from_token, reason_code, unauthorized};
+use super::{canonical_user_id, extract_user_from_token, reason_code, unauthorized};
 use axum::http::StatusCode;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use botsecurity_core::verified_jwt::{resolve_saas_jwt_secret, JwtVerifyError};
@@ -44,9 +44,13 @@ fn claims() -> serde_json::Value {
 
 #[test]
 fn a_valid_token_yields_the_collaborator() {
+    let expected_id = match canonical_user_id("u1") {
+        Ok(id) => id,
+        Err(error) => panic!("a non-empty subject must resolve: {error:?}"),
+    };
     assert_eq!(
         extract_user_from_token(&token(claims())),
-        Ok(("u1".to_string(), "ana@example.com".to_string()))
+        Ok((expected_id, "ana@example.com".to_string()))
     );
 }
 
@@ -56,10 +60,42 @@ fn the_subject_is_the_display_name_when_no_email_is_present() {
         "sub": "u2",
         "exp": chrono::Utc::now().timestamp() + 3600,
     }));
+    let expected_id = match canonical_user_id("u2") {
+        Ok(id) => id,
+        Err(error) => panic!("a non-empty subject must resolve: {error:?}"),
+    };
     assert_eq!(
         extract_user_from_token(&token),
-        Ok(("u2".to_string(), "u2".to_string()))
+        Ok((expected_id, "u2".to_string()))
     );
+}
+
+/// #3210 — the socket and the REST handlers must name the same person, or a
+/// REST-recorded undo history can never be reverted by an `undo` frame.
+#[test]
+fn a_zitadel_subject_resolves_to_the_same_uuid_the_rest_middleware_uses() {
+    // Pinned against `botsecurity-auth/src/saas_jwt_auth.rs` and
+    // `botcoredirectory`'s `stable_user_uuid`: both derive the `users.id` of a
+    // numeric Zitadel subject with `UUIDv5(NAMESPACE_DNS, "zitadel:{sub}")`.
+    assert_eq!(
+        canonical_user_id("380726576955786242"),
+        Ok("7abd9115-8b4c-5fda-a77c-249563796719".to_string())
+    );
+    // A subject that is already a UUID is the same id, not a second one.
+    let uuid = "11111111-1111-1111-1111-111111111111";
+    assert_eq!(canonical_user_id(uuid), Ok(uuid.to_string()));
+    // Surrounding whitespace from a claim must not fork the identity.
+    assert_eq!(
+        canonical_user_id(" 380726576955786242 "),
+        canonical_user_id("380726576955786242")
+    );
+    // A blank subject can never own a workbook.
+    assert_eq!(
+        canonical_user_id("   "),
+        Err(JwtVerifyError::MissingSubject)
+    );
+    // Two different collaborators must never collapse into one id.
+    assert_ne!(canonical_user_id("u1"), canonical_user_id("u2"));
 }
 
 #[test]

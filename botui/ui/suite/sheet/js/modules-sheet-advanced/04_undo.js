@@ -112,6 +112,24 @@
     return null;
   }
 
+  // #3210 — with a live collaboration socket the server plans and commits the
+  // inverse: per author, and only while that author still wins the cell, so the
+  // browser must not replay its own snapshot. With no socket there is no server
+  // history, and the local engine stays the path (and the offline queue).
+  function remoteStep(direction) {
+    const remote = window.SheetHistoryRemote;
+    return !!(remote && remote.request(direction) === true);
+  }
+
+  // Whether the server holds a step to take. A `null` depth means no ack has
+  // arrived yet, so the action should still be offered.
+  function serverHas(direction) {
+    const remote = window.SheetHistoryRemote;
+    if (!remote || !remote.available()) return false;
+    const depth = remote.depth();
+    return direction === "undo" && (depth === null || depth > 0);
+  }
+
   function t(key, fallback, params) {
     if (window.SheetI18n && window.SheetI18n.t) return window.SheetI18n.t(key, fallback, params);
     return fallback || key;
@@ -237,6 +255,7 @@
       window.__gbSuspendUndo = false;
     },
     undo: function () {
+      if (remoteStep("undo")) { updateButtons(); return true; }
       const shared = engine();
       if (shared) {
         const other = popMine(undoStack);
@@ -267,6 +286,7 @@
       return true;
     },
     redo: function () {
+      if (remoteStep("redo")) { updateButtons(); return true; }
       const shared = engine();
       if (shared) {
         const other = popMine(redoStack);
@@ -291,10 +311,30 @@
       return true;
     },
     canUndo: function () {
-      return undoStack.some(function (entry) { return !entry.author || entry.author === me(); });
+      const mine = undoStack.some(function (entry) { return !entry.author || entry.author === me(); });
+      return mine || serverHas("undo");
     },
     canRedo: function () {
       return redoStack.some(function (entry) { return !entry.author || entry.author === me(); });
+    },
+    // The server answered this author's latest step: on success the entry moves
+    // to the opposite stack, on a refusal it was spent and is dropped. The
+    // shared register already holds the new value (the ack applies via
+    // SheetVersion).
+    settledRemote: function (direction, applied) {
+      if (applied === null) return;   // nothing spent on either side
+      const undo = direction !== "redo";
+      const entry = popMine(undo ? undoStack : redoStack);
+      if (entry && applied !== false) (undo ? redoStack : undoStack).push(entry);
+      const shared = engine();
+      if (shared && typeof shared.stacksFor === "function") {
+        const stacks = shared.stacksFor(me());
+        const from = undo ? stacks.undo : stacks.redo;
+        const to = undo ? stacks.redo : stacks.undo;
+        const record = from.pop();
+        if (record && applied !== false) to.push(record);
+      }
+      updateButtons();
     },
     // Consumers outside this module: 04a_undo_keys.js (fill + navigation) and
     // 19_notes.js (stable comment anchors).

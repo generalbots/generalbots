@@ -6,12 +6,18 @@
 //! [`botsecurity_core::verified_jwt::verify_saas_jwt`]: HS256 pinned, HMAC
 //! compared in constant time, `exp`/`nbf` enforced. A refusal carries a stable
 //! machine-readable code so the client sees why the upgrade was rejected.
+//!
+//! #3210 — the id this module returns is the actor every collaboration write is
+//! attributed to, so it has to be the *same* id the REST sheet handlers use, or
+//! per-author undo, the op log cursor and the ACL all address two different
+//! people. See [`canonical_user_id`].
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use botsecurity_core::verified_jwt::{verify_saas_jwt, JwtVerifyError};
 use serde::Deserialize;
+use uuid::Uuid;
 
 #[derive(Debug, Deserialize, Default)]
 pub struct WsAuthQuery {
@@ -19,17 +25,53 @@ pub struct WsAuthQuery {
     pub token: String,
 }
 
+/// Canonical user id for a verified token subject.
+///
+/// The REST sheet middleware (`botserver/src/sheet/user_middleware.rs`) hands
+/// every handler `AuthenticatedUser::user_id`, which the SaaS provider derives
+/// as `Uuid::parse_str(sub)` or `UUIDv5("zitadel:{sub}")`
+/// (`botsecurity-auth/src/saas_jwt_auth.rs`). A SaaS subject is the directory
+/// user id — a decimal string under Zitadel — so passing the raw claim through
+/// made the socket a *different* collaborator than the same person's REST
+/// writes:
+///
+/// * the undo history recorded by `POST /api/sheet/cell` was keyed by the UUID
+///   while an `undo` frame asked for the raw subject, so every server-side undo
+///   came back `empty` (#3210),
+/// * `GET /api/sheet/:id/ops?since=` read the REST session's op log while the
+///   socket appended to a second one, so a reconnect replayed only half the
+///   edits (#3208),
+/// * ACL grants recorded per UUID never matched the socket caller.
+///
+/// Both spellings are folded into the one id the rest of the server uses for
+/// `users.id`. An empty subject cannot name an owner and is refused.
+pub fn canonical_user_id(sub: &str) -> Result<String, JwtVerifyError> {
+    let trimmed = sub.trim();
+    if trimmed.is_empty() {
+        return Err(JwtVerifyError::MissingSubject);
+    }
+    match Uuid::parse_str(trimmed) {
+        Ok(uuid) => Ok(uuid.to_string()),
+        Err(_) => Ok(Uuid::new_v5(
+            &Uuid::NAMESPACE_DNS,
+            format!("zitadel:{trimmed}").as_bytes(),
+        )
+        .to_string()),
+    }
+}
+
 /// Resolves `(user_id, display_name)` from a **verified** sheet token.
 ///
 /// The display name prefers the verified `email` claim and falls back to the
-/// subject, so a collaborator never gets to choose their own label.
+/// subject, so a collaborator never gets to choose their own label. The id is
+/// the canonical one from [`canonical_user_id`], never the raw claim.
 pub fn extract_user_from_token(token: &str) -> Result<(String, String), JwtVerifyError> {
     let verified = verify_saas_jwt(token)?;
     let name = verified
         .email
         .clone()
         .unwrap_or_else(|| verified.sub.clone());
-    Ok((verified.sub, name))
+    Ok((canonical_user_id(&verified.sub)?, name))
 }
 
 /// Stable machine-readable code for a refusal, safe to log and to return.

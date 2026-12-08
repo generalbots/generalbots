@@ -1,16 +1,172 @@
 "use strict";
 /*
- * Keyboard, navigation and fill for the sheet history (#3210).
+ * Keyboard, navigation, fill and the server history for the sheet (#3210).
  *
  * Split out of 04_undo.js so that file stays the history/adapters module and
- * this one owns the key bindings. Fill records one atomic entry through
- * `SheetUndo.pushEntry`, which also registers the change set on the shared
- * per-author engine, so Ctrl+D / Ctrl+R stay undoable as a single step.
+ * this one owns the entry points: key bindings, fill recording, and the
+ * transport that asks the server to plan an undo. Fill records one atomic entry
+ * through `SheetUndo.pushEntry`, which also registers the change set on the
+ * shared per-author engine, so Ctrl+D / Ctrl+R stay undoable as a single step.
+ *
+ * #3210 — the server keeps the authoritative per-author history
+ * (`botsheet/src/collaboration/undo.rs`). `undo`/`redo` frames reach it over the
+ * collaboration socket and answer with `undo_ack` / `undo_refused`; the inverse
+ * cells in the ack are what this browser repaints. The local `GBUndoEngine`
+ * stack remains the offline path, so a disconnected tab keeps undoing.
  */
 (function () {
+  let pending = null;      // "undo" | "redo" while a frame is in flight
+  let pendingTimer = null;
+  let serverDepth = null;  // undo steps the server last reported for us
+
   function undoApi() {
     return window.SheetUndo || null;
   }
+
+  function tr(key, fallback, params) {
+    if (window.SheetI18n && window.SheetI18n.t) return window.SheetI18n.t(key, fallback, params);
+    return fallback || key;
+  }
+
+  function collab() {
+    return window.GBCollab || null;
+  }
+
+  function docId() {
+    if (window.SheetCore && window.SheetCore.currentSheetId) return window.SheetCore.currentSheetId();
+    return window.__SHEET_INITIAL_ID || "current";
+  }
+
+  function socketOpen() {
+    const c = collab();
+    return !!(c && typeof c.isConnected === "function" && c.isConnected() &&
+      c.ws && c.ws.readyState === 1);
+  }
+
+  /** Repaint the cells the server committed, at most once per seq. */
+  function applyRemoteCells(cells, version) {
+    const api = undoApi();
+    const g = api && api.grid ? api.grid() : null;
+    if (version && window.SheetVersion && window.SheetVersion.observe) {
+      window.SheetVersion.observe(docId(), version);
+    }
+    (cells || []).forEach(function (cell) {
+      if (!cell) return;
+      const msg = {
+        row: cell.row,
+        col: cell.col,
+        value: cell.value,
+        seq: cell.seq,
+        user_id: api && api.me ? api.me() : "",
+      };
+      if (window.SheetVersion && window.SheetVersion.applyRemote) {
+        window.SheetVersion.applyRemote(docId(), g, msg);
+        return;
+      }
+      if (!g || !g.cells) return;
+      const key = cell.row + "," + cell.col;
+      const data = g.cells.get(key) || {};
+      data.value = cell.value == null ? "" : String(cell.value);
+      g.cells.set(key, data);
+      g.lastRenderedRange = null;
+      if (g.requestRange) g.requestRange();
+    });
+  }
+
+  function settle(direction, applied) {
+    pending = null;
+    if (pendingTimer) { clearTimeout(pendingTimer); pendingTimer = null; }
+    const api = undoApi();
+    if (api && api.settledRemote) api.settledRemote(direction, applied);
+  }
+
+  function onAck(msg) {
+    const direction = pending || "undo";
+    if (msg && typeof msg.remaining === "number") serverDepth = msg.remaining;
+    applyRemoteCells(msg && msg.applied, msg && msg.version);
+    settle(direction, true);
+    const api = undoApi();
+    const applied = msg && msg.applied ? msg.applied.length : 0;
+    if (api && api.showToast && msg && msg.skipped && applied) {
+      api.showToast(tr("collab-undo-partial",
+        "Undid only your own changes: { $count } cell(s) belong to a collaborator.",
+        { count: msg.skipped }));
+    }
+  }
+
+  function onRefused(msg) {
+    const direction = pending || "undo";
+    // `empty` means the server holds no step for this author (the process
+    // restarted since the edit): nothing was spent on either side, and the next
+    // press falls back to the local stack. Any other reason spent the step, so
+    // the local stack must stop offering it.
+    const empty = !!msg && msg.reason === "empty";
+    if (empty) serverDepth = 0;
+    settle(direction, empty ? null : false);
+    const api = undoApi();
+    if (!api || !api.showToast || empty) return;
+    api.showToast(tr("collab-undo-skipped",
+      "A collaborator changed this cell — nothing was undone."));
+  }
+
+  const REPLIES = { undo_ack: onAck, undo_refused: onRefused };
+
+  /**
+   * Routes the control replies the sheet's own message callback cannot see.
+   * The collaboration socket dispatches every inbound frame through one
+   * method; the sheet's handler lives in the boot module and only knows
+   * presence/edits, so the two control replies are claimed here and every
+   * other frame is passed through untouched.
+   */
+  function watch(c) {
+    if (!c || c.__sheetHistoryWatched) return;
+    const original = c._dispatch;
+    if (typeof original !== "function") return;
+    c.__sheetHistoryWatched = true;
+    c._dispatch = function (msg) {
+      const handle = msg && REPLIES[msg.msg_type];
+      if (handle) {
+        try {
+          handle(msg);
+        } catch (error) {
+          if (window.gbLogError) window.gbLogError(error, "sheet-history:reply");
+        }
+        return;
+      }
+      return original.apply(this, arguments);
+    };
+  }
+
+  /**
+   * Asks the server to undo/redo the caller's latest step. Returns false when
+   * there is no live socket, so the caller keeps the local (offline) path.
+   */
+  function request(direction) {
+    const c = collab();
+    watch(c);
+    if (!socketOpen()) return false;
+    if (pending) return true;
+    if (!c.send(direction, {})) return false;
+    pending = direction;
+    // A frame that is never answered must not swallow the next keystroke.
+    if (pendingTimer) clearTimeout(pendingTimer);
+    pendingTimer = setTimeout(function () {
+      pending = null;
+      pendingTimer = null;
+    }, 5000);
+    return true;
+  }
+
+  window.SheetHistoryRemote = {
+    request: request,
+    available: socketOpen,
+    /** Undo steps the server last reported, or null while unknown. */
+    depth: function () { return serverDepth; },
+  };
+
+  // Install the reply route now: an undo_ack can arrive for a request another
+  // module made (a toolbar button) before this file's first keystroke.
+  watch(collab());
 
   function grid() {
     const api = undoApi();
