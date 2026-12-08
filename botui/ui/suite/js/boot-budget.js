@@ -77,7 +77,7 @@
   var LATE = {
     desktop: [],
     chat: [
-      "/suite/chat/chat-drive-upload.js?v=2",
+      "/suite/chat/chat-drive-upload.js?v=3",
       "/suite/links/links.js?v=1",
       "/suite/goals/modules/10_goal_picker_model.js?v=1",
       "/suite/goals/modules/11_goal_picker_dom.js?v=1",

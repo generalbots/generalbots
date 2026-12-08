@@ -2,12 +2,12 @@
 
 // #3294 — upload into Drive from the chat Drive picker.
 //
-// The picker (`chat-drive-picker.js`) is a black box here: this module decorates
-// its header, reads the folder it shows from its breadcrumb (the reading
-// `assistant-parity/03_drive_actions.js` already uses) and re-lists that folder
-// through the picker's own affordance, so the new file appears without a reload.
-// The request is the assistant Drive view's (`06b_drive_shell.js:262-272`):
-// POST /api/files/write with { path, content (base64), scope }.
+// The picker (`chat-drive-picker.js`) owns the target, the auth header and the
+// request wrapper; this module only decorates its header with an upload control
+// and asks it to re-list the folder afterwards, so an upload lands exactly where
+// the person is browsing. The request is the assistant Drive view's
+// (`06b_drive_shell.js:262-272`): POST /api/files/write with
+// { path, content (base64), scope, bucket? }.
 window.GBDriveUpload = window.GBDriveUpload || (function () {
   // Drive caps an upload request body at 100 MB and the payload is base64, so
   // ~75 MB is the real file ceiling: the headroom rule the assistant applies.
@@ -33,23 +33,12 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
     return fallback;
   }
 
-  function token() {
-    try {
-      if (typeof window.getChatAccessToken === "function") return window.getChatAccessToken() || "";
-      if (window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
-        return window.GBSecurity.getToken() || "";
-      }
-      return sessionStorage.getItem("gb-access-token") || "";
-    } catch (e) {
-      return "";
-    }
-  }
-
-  function headers(extra) {
-    var value = token();
-    var base = extra || {};
-    if (value) base.Authorization = "Bearer " + value;
-    return base;
+  // The picker owns the target (scope/bucket/path), the auth header and the
+  // request wrapper, so an upload lands exactly where the person is browsing —
+  // including the assistant's user-scope picker. It only exists while an
+  // overlay is open, which is the precondition of every caller here.
+  function picker() {
+    return window.GBDrivePicker || null;
   }
 
   function injectStyles() {
@@ -99,23 +88,25 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
     if (button) button.disabled = !!on;
   }
 
-  // Folder shown by the picker, read from its own breadcrumb: the first button
-  // is the Drive root, every later one is a path segment.
-  function folder() {
-    var root = overlay();
-    if (!root) return "";
-    var crumbs = root.querySelectorAll(".gb-drive-picker-crumb-btn");
-    var parts = [];
-    for (var i = 1; i < crumbs.length; i++) parts.push((crumbs[i].textContent || "").trim());
-    return parts.join("/");
+  // Folder shown by the picker, straight from its state — never reconstructed
+  // from breadcrumb text, which is localized and could not round-trip a name.
+  // Frozen once at the start of an upload: closing the picker mid-transfer must
+  // not move the remaining files to another scope.
+  function target() {
+    var api = picker();
+    var state = (api && typeof api.state === "function" ? api.state() : null) || {};
+    return {
+      path: state.path || "",
+      scope: state.scope || "bot",
+      bucket: state.bucket || ""
+    };
   }
 
   function refresh() {
-    var root = overlay();
-    if (!root) return;
-    var crumbs = root.querySelectorAll(".gb-drive-picker-crumb-btn");
-    var last = crumbs.length ? crumbs[crumbs.length - 1] : null;
-    if (last && typeof last.click === "function") last.click();
+    var api = picker();
+    if (!api || typeof api.reload !== "function") return;
+    if (!overlay()) return;
+    api.reload();
   }
 
   function humanSize(bytes) {
@@ -127,8 +118,8 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
 
   // Base64 inflates by 4/3 and the request also carries the JSON envelope and
   // the path, so the real ceiling is lower than the file size suggests.
-  function overLimit(file, folderPath) {
-    var path = (folderPath ? folderPath + "/" : "") + file.name;
+  function overLimit(file, folder) {
+    var path = (folder ? folder + "/" : "") + file.name;
     return Math.ceil(file.size / 3) * 4 + path.length * 4 + 1024 > DRIVE_BODY_MAX;
   }
 
@@ -169,17 +160,30 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
       "The server could not save the file. Try again in a moment.");
   }
 
-  function post(file, folderPath) {
+  // The wire body the assistant Drive view sends (#3294): the picker's own
+  // scope and bucket, the folder it shows, the base64 payload.
+  function bodyFor(file, folder, content) {
+    var body = {
+      path: folder.path ? folder.path + "/" + file.name : file.name,
+      content: content,
+      scope: folder.scope
+    };
+    if (folder.bucket) body.bucket = folder.bucket;
+    return body;
+  }
+
+  function post(file, folder) {
+    var api = picker();
+    if (!api || typeof api.write !== "function") {
+      return Promise.reject(userError(t("chat-drive-upload-error-server",
+        "The server could not save the file. Try again in a moment.")));
+    }
     return readBase64(file).then(function (content) {
-      var filePath = folderPath ? folderPath + "/" + file.name : file.name;
-      return window.fetch("/api/files/write", {
-        method: "POST",
-        headers: headers({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ path: filePath, content: content, scope: "bot" })
-      }).catch(function () {
-        throw userError(t("chat-drive-upload-error-network",
-          "Could not reach the server. Check the connection and try again."));
-      });
+      return api.write(bodyFor(file, folder, content));
+    }).catch(function (error) {
+      if (error && error.userMessage) throw error;
+      throw userError(t("chat-drive-upload-error-network",
+        "Could not reach the server. Check the connection and try again."));
     }).then(function (response) {
       if (response.ok) return response;
       return response.json().catch(function () { return null; }).then(function (body) {
@@ -211,11 +215,11 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
 
   function start(files) {
     if (busy || !files || !files.length) return;
-    var target = folder();
+    var folder = target();
     var accepted = [];
     var failures = [];
     Array.prototype.forEach.call(files, function (file) {
-      if (!overLimit(file, target)) {
+      if (!overLimit(file, folder.path)) {
         accepted.push(file);
         return;
       }
@@ -232,10 +236,7 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
     var index = 0;
     setBusy(true);
     injectStyles();
-    if (accepted.length) {
-      track(0, true);
-      announce(progressText(1, accepted.length, accepted[0].name), false);
-    }
+    if (accepted.length) track(0, true);
 
     function finish() {
       track(0, false);
@@ -252,7 +253,7 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
       var file = accepted[index];
       announce(progressText(index + 1, accepted.length, file.name), false);
       track((index / accepted.length) * 100, true);
-      post(file, target).then(function () {
+      post(file, folder).then(function () {
         done++;
         index++;
         track((index / accepted.length) * 100, true);
@@ -276,6 +277,11 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
     var root = overlay();
     var head = root ? root.querySelector(".gb-drive-picker-head") : null;
     if (!head) return;
+    // A picker that cannot say where it points (an older cached copy) must not
+    // get an upload control: placing a file in the wrong scope is worse than
+    // showing no control until the shell reloads it.
+    var api = picker();
+    if (!api || typeof api.write !== "function" || typeof api.state !== "function") return;
     injectStyles();
 
     if (!head.querySelector(".gb-drive-upload-btn")) {
@@ -374,5 +380,5 @@ window.GBDriveUpload = window.GBDriveUpload || (function () {
   }
   document.addEventListener("gb-chat-ready", mount);
 
-  return { mount: mount, refresh: refresh, folder: folder, upload: start };
+  return { mount: mount, refresh: refresh, target: target, upload: start };
 })();

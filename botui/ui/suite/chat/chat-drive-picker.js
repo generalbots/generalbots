@@ -297,6 +297,35 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
       });
   }
 
+  // Everything a decorator needs to act on the folder the person is looking at:
+  // the scope/bucket the picker was opened with and the path it currently shows.
+  function state() {
+    return {
+      scope: scope(),
+      bucket: bucket(),
+      path: currentPath,
+      items: currentItems.slice()
+    };
+  }
+
+  // Re-list the folder in place (after an upload), keeping the picker open.
+  function reload() {
+    if (!overlay) return;
+    load(currentPath);
+  }
+
+  // POST /api/files/write with this picker's scope, bucket and auth, so a
+  // caller (the upload decorator) never guesses where the open folder lives or
+  // duplicates the token lookup. The body is the assistant's (#3294):
+  // { bucket?, path, content (base64), scope }.
+  function write(body) {
+    return request("/api/files/write", {
+      method: "POST",
+      headers: headers({ "Content-Type": "application/json" }),
+      body: JSON.stringify(body || {})
+    });
+  }
+
   // `opts` is optional. Without it the picker appends the file to the chat
   // composer (`#messageFile`); with `onFile` it hands the `File` to the caller.
   // `apiFetch` lets a shell reuse its own auth/retry wrapper (assistant).
@@ -335,5 +364,5 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
   }
   document.addEventListener("gb-chat-ready", injectButton);
 
-  return { open: open };
+  return { open: open, state: state, reload: reload, write: write };
 })();
