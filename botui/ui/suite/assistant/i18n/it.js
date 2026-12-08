@@ -70,6 +70,7 @@ window.GBAssistantLocales["it"] = {
     "assistant.open-model-settings":      "Apri impostazioni modello",
     "assistant.retry":            "Riprova.",
     "assistant.load-error":       "Impossibile caricare questa conversazione.",
+    "assistant.export-error":     "Impossibile esportare la conversazione",
     "assistant.scroll-bottom":    "Vai alla fine",
     "assistant.sources":          "Fonti",
     "assistant.details":          "Dettagli",

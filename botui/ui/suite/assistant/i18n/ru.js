@@ -70,6 +70,7 @@ window.GBAssistantLocales["ru"] = {
     "assistant.open-model-settings":      "Открыть параметры модели",
     "assistant.retry":            "Попробуй еще раз.",
     "assistant.load-error":       "Не смог загрузить этот разговор.",
+    "assistant.export-error":     "Не удалось экспортировать разговор",
     "assistant.scroll-bottom":    "Конец",
     "assistant.sources":          "Источники",
     "assistant.details":          "Подробности",
