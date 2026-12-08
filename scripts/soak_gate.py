@@ -61,6 +61,7 @@ RSS_TREND_MAX_PCT = 5.0
 FD_GROWTH_MAX = 32
 DEFAULT_MIN_SAMPLES = 12
 SMOKE_MIN_SAMPLES = 3
+MEASUREMENT_MODES = frozenset({"measured", "simulated"})
 
 
 def _fetch(url: str, token: str, timeout: float = 10.0) -> dict[str, Any]:
@@ -154,6 +155,18 @@ def _criterion(name: str, status: str, observed: str, limit: str) -> dict[str, s
 def evaluate(series: dict[str, Any], min_samples: int = DEFAULT_MIN_SAMPLES) -> dict[str, Any]:
     """Apply every criterion to a sample series."""
     samples = series.get("samples") or []
+    measurement_mode = series.get("measurement_mode", "simulated")
+    if measurement_mode not in MEASUREMENT_MODES:
+        return {
+            "ok": False,
+            "claim_ready": False,
+            "measurement_mode": measurement_mode,
+            "unverified": True,
+            "skipped": [],
+            "unusable": f"invalid measurement_mode {measurement_mode!r}; expected measured or simulated",
+            "profile": series.get("profile"),
+            "criteria": [],
+        }
     if len(samples) < min_samples:
         return {"ok": False, "unusable": f"{len(samples)} samples, need {min_samples}", "criteria": []}
 
@@ -267,7 +280,6 @@ def evaluate(series: dict[str, Any], min_samples: int = DEFAULT_MIN_SAMPLES) -> 
     # deployment capacity claim. Keep `ok` useful for CI's structural guard,
     # but expose the distinction explicitly so callers cannot mistake a
     # skipped RSS/fd soak for measured capacity.
-    measurement_mode = series.get("measurement_mode", "simulated")
     measured = measurement_mode == "measured"
     skipped = [entry["name"] for entry in criteria if entry["status"] == "SKIP"]
     return {
@@ -404,6 +416,9 @@ def self_test() -> int:
     measured_report = evaluate({**clean, "measurement_mode": "measured"})
     if not measured_report["claim_ready"]:
         failures.append("complete measured series: should be claim-ready")
+    invalid_report = evaluate({**clean, "measurement_mode": "hardware-ish"})
+    if invalid_report.get("unusable") is None or invalid_report.get("claim_ready"):
+        failures.append("invalid measurement mode: must fail closed")
     for failure in failures:
         print(f"SELF-TEST FAIL {failure}")
     print("RESULT: " + ("ok" if not failures else "FAILED"))
