@@ -74,6 +74,7 @@ development switch:
 ```bash
 python3 scripts/env_allowlist.py --check
 python3 scripts/env_allowlist.py --self-test
+python3 scripts/check_dev_env_release.py
 cargo test -p botlib dev_env --lib
 ```
 

@@ -20,4 +20,8 @@ assert(source.includes('setState(card, stateForResult(result))'), "live card sta
 assert(source.includes('postJson("/api/goals/automation/approve", payload)'), "approval uses the existing automation endpoint");
 assert(source.includes('setState(card, draft.key_result_id ? "approved" : "saved")'), "successful approval enters a terminal consent state");
 assert(source.includes('result.body.run_id'), "approval response carries the bound run id into the card");
+assert(source.includes('setState(card, "discarded")'), "discard transitions the card to discarded");
+assert(source.includes('current.area.value = ""'), "discard clears the editable program");
+assert(source.includes('if (state === "discarded") current.draft = null'), "discard removes the pending draft");
+assert(source.includes('discarded: true'), "discard is terminal and cannot be approved afterward");
 console.log("#3228 approval/refusal live states passed");

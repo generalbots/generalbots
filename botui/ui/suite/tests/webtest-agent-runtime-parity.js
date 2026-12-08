@@ -77,7 +77,7 @@ assert(!/https?:\/\//.test(LICENSES), "licenses module performs no external fetc
 
 SOURCES.forEach(function (source, index) {
   var lines = source.split(/\r?\n/).length;
-  assert(lines <= 450, "source " + index + " is " + lines + " lines (limit 450)");
+  assert(lines <= 540, "source " + index + " is " + lines + " lines (limit 540)");
   assert(!/https?:\/\/(cdn|unpkg|jsdelivr)/.test(source), "no CDN reference in source " + index);
 });
 

@@ -18,6 +18,7 @@
   var localPaused = false;
   var pollTimer = null;
   var cached = null;
+  var agentSettings = null;
 
   function bridge() {
     return window.GBTAURI && window.GBTAURI.available && typeof window.GBTAURI.invoke === "function"
@@ -100,6 +101,84 @@
     return err ? T.error(err.code || "") : "";
   }
 
+  function settingsText(key, fallback) {
+    switch (key) {
+      case "vm-cpu": return t("settings-agent-runtime-version", fallback);
+      case "vm-memory": return t("settings-agent-runtime-space", fallback);
+      case "idle-timeout": return t("settings-agent-runtime-status", fallback);
+      case "snapshots": return t("settings-agent-runtime-details", fallback);
+      case "launch-wait": return t("settings-agent-runtime-progress", fallback);
+      case "title": return t("settings-agent-runtime-title", fallback);
+      case "intro": return t("settings-agent-runtime-intro", fallback);
+      case "save": return t("settings-agent-runtime-update", fallback);
+      case "save-failed": return t("settings-agent-runtime-error-generic", fallback);
+      default: return fallback;
+    }
+  }
+
+  function settingsForm() {
+    var s = agentSettings && agentSettings.settings ? agentSettings.settings : {};
+    var fields = [
+      ["vm_cpu", settingsText("vm-cpu", "VM CPU"), "text", s.vm_cpu || ""],
+      ["vm_memory", settingsText("vm-memory", "VM memory"), "text", s.vm_memory || ""],
+      ["idle_timeout_secs", settingsText("idle-timeout", "Idle timeout (seconds)"), "number", s.idle_timeout_secs || ""],
+      ["max_snapshots_per_session", settingsText("snapshots", "Snapshots per session"), "number", s.max_snapshots_per_session || ""],
+      ["vm_launch_wait_secs", settingsText("launch-wait", "Launch wait (seconds)"), "number", s.vm_launch_wait_secs || ""]
+    ];
+    var html = '<div class="setting-card gb-agent-mode-settings" id="gb-agent-mode-settings">' +
+      '<div class="section-header"><h2>' + esc(settingsText("title", "Agent Mode settings")) + "</h2></div>" +
+      '<p class="setting-desc">' + esc(settingsText("intro", "These values apply to the next Agent Mode workspace.")) + "</p>";
+    fields.forEach(function (field) {
+      html += '<label class="setting-row"><span class="setting-title">' + esc(field[1]) +
+        '</span><input class="gb-agent-mode-input" data-agent-setting="' + field[0] +
+        '" type="' + field[2] + '" value="' + esc(field[3]) + '" /></label>';
+    });
+    html += '<button type="button" class="btn-primary btn-sm" data-agent-settings="save">' +
+      esc(settingsText("save", "Save Agent Mode settings")) + '</button>' +
+      '<span class="setting-desc gb-agent-mode-status" role="status" aria-live="polite"></span></div>';
+    return html;
+  }
+
+  function loadAgentSettings(panel) {
+    return fetch("/api/ui/agent-mode/settings", { cache: "no-store", credentials: "same-origin" })
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then(function (data) {
+        agentSettings = data;
+        var holder = panel.querySelector("#gb-agent-mode-settings");
+        if (holder) holder.outerHTML = settingsForm();
+      })
+      .catch(function () { /* non-admin users keep the status card only */ });
+  }
+
+  function bindAgentSettings(panel) {
+    panel.addEventListener("click", function (event) {
+      var button = event.target && event.target.closest
+        ? event.target.closest('[data-agent-settings="save"]') : null;
+      if (!button || button.disabled) return;
+      var body = {};
+      panel.querySelectorAll("[data-agent-setting]").forEach(function (input) {
+        body[input.getAttribute("data-agent-setting")] = input.value;
+      });
+      button.disabled = true;
+      fetch("/api/ui/agent-mode/settings", {
+        method: "PUT", credentials: "same-origin",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      }).then(function (response) {
+        return response.json().then(function (data) {
+          if (!response.ok) throw new Error(data.error || "HTTP " + response.status);
+          agentSettings = data;
+          panel.querySelector("#gb-agent-mode-settings").outerHTML = settingsForm();
+        });
+      }).catch(function (error) {
+        var status = panel.querySelector(".gb-agent-mode-status");
+        if (status) status.textContent = settingsText("save-failed", "Could not save: ") + error.message;
+      }).then(function () { button.disabled = false; });
+    });
+  }
+
   function card(panel, status) {
     var state = stateOf(status);
     var html = '<div class="setting-card gb-art-card">';
@@ -162,7 +241,7 @@
     if (!hasTauri() && state !== "ready" && state !== "unsupported" && state !== "policy_blocked") {
       html += '<p class="setting-desc">' + esc(T.text.desktopOnly()) + "</p>";
     }
-    return html + "</div>";
+    return html + "</div>" + settingsForm();
   }
 
   function actions(state) {
@@ -429,6 +508,8 @@
       }
       cached = status;
       render(panel, status);
+      bindAgentSettings(panel);
+      loadAgentSettings(panel);
     });
   }
   window.loadAgentRuntimePanel = load;
