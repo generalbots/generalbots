@@ -61,6 +61,31 @@ reach, WhatsApp response rate — carry **no** AutoTask on purpose: they are the
 `✋ Manual` half of the demo, filed with the **Check in** button on the key
 result.
 
+## Acceptance boundary
+
+The repository-level contract is intentionally narrower than the live-org
+demo. It is checked with:
+
+```bash
+cargo test --locked -p botsampledata --lib goals_pack
+```
+
+That check proves the pack is structurally valid, idempotent, that the stored
+template shape can be decoded/applied, and that each bound `.bas` program is
+present, associated in `start.bas`, and accepted by the BASIC front end. It
+does **not** claim that a fresh organization has completed the full week:
+
+| Acceptance item | Repository proof | Live UAT required |
+|---|---|---|
+| Seeded objectives, units and template | `validate_pack` plus seed tests | Fresh-org Goals screen |
+| AutoTask bindings and schedules | `validate_programs` and compiler-front-end tests | Approved runs and cron/time-travel trigger |
+| All four metric paths update | Data/program source contracts | One full simulated week |
+| Failure and recovery path | Program source is present | Two failures, auto-pause, alert and human task |
+| Correct Goals icons/links and i18n | Not covered by this crate | Browser UAT with Retail/POS entities |
+
+Until the live columns are exercised, #3229 should remain open even when the
+offline command is green.
+
 These three rows are also declared in the seed crate
 (`botserver/crates/botsampledata/src/db/goals_pack/programs.rs`) so the pack can
 be checked without a database: `validate_programs` refuses the seed unless every
