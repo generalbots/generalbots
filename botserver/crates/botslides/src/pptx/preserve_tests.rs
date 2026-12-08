@@ -62,6 +62,32 @@ fn one_edited_paragraph_rewrites_only_that_paragraph() {
 }
 
 #[test]
+fn an_edited_multi_run_paragraph_is_refused_to_protect_run_formatting() {
+    let body = text_box(10, 20, 400, 100, &["Bold plain"], true)
+        .replace(
+            "<a:p><a:r><a:t>Bold plain</a:t></a:r></a:p>",
+            "<a:p><a:r><a:rPr b=\"1\"/><a:t>Bold</a:t></a:r><a:r><a:t> plain</a:t></a:r></a:p>",
+        );
+    let original = full_deck(&[&body], &[None]);
+    let result = preserve_pptx(
+        &original,
+        &source_of(&original),
+        &[model(vec![shape(
+            &["Changed text"],
+            (10.0, 20.0, 400.0, 100.0),
+        )])],
+    )
+    .expect("preserve");
+    match result {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+            assert_eq!(report.re_emitted, 0);
+        }
+        other => panic!("a multi-run edit must not flatten formatting: {other:?}"),
+    }
+}
+
+#[test]
 fn an_added_paragraph_is_inserted_next_to_its_neighbour() {
     let original = full_deck(&[&text_box(10, 20, 400, 100, &["One", "Three"], true)], &[None]);
     let patched = match preserve_pptx(

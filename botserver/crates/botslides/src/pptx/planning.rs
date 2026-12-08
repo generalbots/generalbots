@@ -78,6 +78,13 @@ pub fn plan_slide(
             });
             return None;
         }
+        if let Some(paragraph) = plan.run_formatting_unsupported {
+            report.warn(PptxPatchWarning::RunFormattingUnsupported {
+                part: source.part.clone(),
+                paragraph,
+            });
+            return None;
+        }
         if plan.insert_unanchored {
             report.warn(PptxPatchWarning::ParagraphInsertUnanchored {
                 part: source.part.clone(),

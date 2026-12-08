@@ -20,6 +20,9 @@ pub struct ParagraphPlan {
     pub re_emitted: usize,
     /// A changed paragraph with no `<a:t>` run: writing it would have to guess.
     pub unanchored: Option<usize>,
+    /// A changed paragraph has multiple source runs whose formatting cannot
+    /// be represented by the flat editor model.
+    pub run_formatting_unsupported: Option<usize>,
     /// The model added a paragraph and the shape has none to borrow from.
     pub insert_unanchored: bool,
 }
@@ -53,7 +56,13 @@ fn plan_positional(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphP
             plan.preserved += 1;
             continue;
         }
-        if has_run(shape, index) {
+        if shape
+            .paragraphs
+            .get(index)
+            .is_some_and(|paragraph| paragraph.runs.len() > 1)
+        {
+            plan.run_formatting_unsupported = Some(index);
+        } else if has_run(shape, index) {
             plan.ops.push(ParagraphOp::Rewrite {
                 index,
                 text: (*model_text).to_string(),
@@ -79,6 +88,14 @@ fn plan_aligned(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphPlan
     for (index, matched) in source_match.iter().enumerate() {
         match matched {
             Some(model_index) if source[index] == model[*model_index] => plan.preserved += 1,
+            Some(model_index)
+                if shape
+                    .paragraphs
+                    .get(index)
+                    .is_some_and(|paragraph| paragraph.runs.len() > 1) =>
+            {
+                plan.run_formatting_unsupported = Some(index);
+            }
             Some(model_index) if has_run(shape, index) => {
                 plan.ops.push(ParagraphOp::Rewrite {
                     index,
