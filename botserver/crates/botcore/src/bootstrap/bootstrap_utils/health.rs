@@ -76,14 +76,11 @@ pub fn vector_db_health_check() -> bool {
         "".to_string()
     };
 
-    let urls = [
-        format!("{}/healthz", qdrant_url),
-        qdrant_url.replace("http://", "https://") + "/healthz",
-    ];
+    let urls = qdrant_health_urls(&qdrant_url);
 
-    for url in &urls {
+    for url in urls {
         if let Ok(output) = SafeCommand::new("curl")
-            .and_then(|c| c.args(&["-sfk", "--connect-timeout", "2", "-m", "3", url]))
+            .and_then(|c| c.args(&["-sfk", "--connect-timeout", "2", "-m", "3", url.as_str()]))
             .and_then(|c| c.execute())
         {
             if output.status.success() {
@@ -92,11 +89,24 @@ pub fn vector_db_health_check() -> bool {
         }
     }
 
-    if port_listening(6333) == Some(true) {
-        return true;
+    false
+}
+
+/// Build health endpoints only from an explicit, usable Qdrant URL.
+///
+/// A listening port is not proof that Qdrant is healthy: another process can
+/// own the port, or Qdrant can be serving an error response. HA startup must
+/// therefore fail closed until the configured data store answers `/healthz`.
+fn qdrant_health_urls(base: &str) -> Vec<String> {
+    let base = base.trim().trim_end_matches('/');
+    let Ok(parsed) = url::Url::parse(base) else {
+        return Vec::new();
+    };
+    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+        return Vec::new();
     }
 
-    false
+    vec![format!("{base}/healthz")]
 }
 
 /// Check if Zitadel directory is healthy
@@ -228,6 +238,30 @@ fn alm_ci_pgrep() -> Result<std::process::Output, anyhow::Error> {
         .and_then(|c| c.args(&["/FI", "IMAGENAME eq forgejo-runner.exe"]))
         .and_then(|c| c.execute())
         .map_err(|e| anyhow::anyhow!("{e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::qdrant_health_urls;
+
+    #[test]
+    fn qdrant_health_requires_explicit_http_endpoint() {
+        assert_eq!(
+            qdrant_health_urls("https://qdrant.example:6333/"),
+            vec!["https://qdrant.example:6333/healthz"]
+        );
+        assert!(qdrant_health_urls("").is_empty());
+        assert!(qdrant_health_urls("qdrant:6333").is_empty());
+        assert!(qdrant_health_urls("file:///tmp/qdrant").is_empty());
+    }
+
+    #[test]
+    fn qdrant_health_normalizes_trailing_slashes_without_fallbacks() {
+        assert_eq!(
+            qdrant_health_urls("http://127.0.0.1:6333///"),
+            vec!["http://127.0.0.1:6333/healthz"]
+        );
+    }
 }
 
 #[cfg(not(target_os = "windows"))]
