@@ -47,7 +47,7 @@
         container.innerHTML = '<div class="gb-set-scroll" id="gbSettingsScroll"></div>';
         if (navHost) {
             var nav = '<div class="gb-set-nav"><button type="button" class="gb-set-back" id="gbSetBack">' +
-                A.settingsIcon("m15 6-6 6 6 6", 14, 3) + '<span>' + esc(A.t("settings.back", "Back to conversation")) + '</span></button>';
+                A.settingsIcon("m15 6-6 6 6 6", 14, 3) + '<span>' + esc(A.t("settings-back-to-chat", "Back to conversation")) + '</span></button>';
             sections.forEach(function (section, index) {
                 nav += '<button type="button" class="gb-set-tab" data-section="' + section[0] +
                     '"><i class="gb-set-gutter" aria-hidden="true"></i><span class="gb-set-tab-in" data-num="0' + (index + 1) + '">' + A.settingsIcon(section[3], 15) +
@@ -60,7 +60,7 @@
             });
             nav += '<button type="button" class="gb-set-tab gb-set-nav-signout" id="gbSetNavSignOut"><i class="gb-set-gutter" aria-hidden="true"></i>' +
                 '<span class="gb-set-tab-in">' + A.settingsIcon(signOutPath, 15, 1.8) + '<span class="gb-set-tab-label">' +
-                esc(A.t("assistant.sign-out", "Sign out")) + '</span></span></button></div>';
+                esc(A.t("settings-sign-out", "Sign out")) + '</span></span></button></div>';
             navHost.innerHTML = nav;
             navHost.querySelector("#gbSetBack").onclick = function () { A.switchView("chat"); };
             navHost.querySelector("#gbSetNavSignOut").onclick = function () { A.signOut(); };
@@ -116,7 +116,7 @@
         var fn = renderers[id];
         if (typeof fn !== "function") { panel.innerHTML = ""; return; }
         panel.innerHTML = '<div class="gb-set-loading"><span class="gb-set-loading-dot"></span>' +
-            esc(A.t("assistant.connecting", "Loading...")) + '</div>';
+            esc(A.t("label-loading", "Loading...")) + '</div>';
         try {
             Promise.resolve(fn(panel)).catch(function (e) {
                 if (panel.isConnected) { panel.innerHTML = sectionError(e); }
@@ -130,7 +130,7 @@
         var msg = e && e.message ? e.message : String(e);
         return '<div class="gb-set-error"><p>' + esc(msg) + '</p>' +
             '<button class="gb-set-btn-sm" onclick="var A=window.GBAssistant;if(A&&A.renderSettings)A.renderSettings();">' +
-            esc(A.t("settings.retry", "Tentar novamente")) + '</button></div>';
+            esc(A.t("action-retry", "Retry")) + '</button></div>';
     }
 
     A.openSettings = function (section) {
