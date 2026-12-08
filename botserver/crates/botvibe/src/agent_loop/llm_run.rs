@@ -47,6 +47,14 @@ impl AgentLoop {
         // unchanged.
         self.inject_planner_guidance(run, &mut context).await;
 
+        // #3246 — the unknown-model price fallback comes from the project
+        // record / branch policy; read once per run, not once per LLM call.
+        let cost_fallback_per_1m = crate::policy::for_run(
+            self.state.db_pool(),
+            run.config.project_id.as_deref(),
+        )
+        .llm_cost_per_1m_tokens;
+
         let mut empty_parse_rounds: u32 = 0;
         let mut verify_failures: u32 = 0;
         for step in 0..max_steps {
@@ -105,7 +113,12 @@ impl AgentLoop {
             // accounting reflect actual spend instead of a hardcoded 0.0.
             if let Some(usage) = llm_usage {
                 let model = run.config.model.clone().unwrap_or_else(String::new);
-                let cost = estimate_llm_cost(&model, usage.prompt_tokens, usage.completion_tokens);
+                let cost = estimate_llm_cost(
+                    &model,
+                    usage.prompt_tokens,
+                    usage.completion_tokens,
+                    cost_fallback_per_1m,
+                );
                 let mut meta = std::collections::HashMap::new();
                 meta.insert("input_tokens".to_string(), usage.prompt_tokens.to_string());
                 meta.insert("output_tokens".to_string(), usage.completion_tokens.to_string());

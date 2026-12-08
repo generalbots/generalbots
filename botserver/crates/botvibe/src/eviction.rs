@@ -1,6 +1,7 @@
 //! Project cap policy — a branch keeps at most
 //! [`MAX_PROJECTS_PER_KIND`](crate::settings::MAX_PROJECTS_PER_KIND) projects of
-//! each kind (bot / website / custom).
+//! each kind (bot / website / custom) unless its `vibe_policy` record says
+//! otherwise (#3246).
 //!
 //! `#2570` — reaching the cap REFUSES the new project. It used to satisfy the
 //! cap by deleting the oldest project of the same kind on that branch, wiping
@@ -17,12 +18,21 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::projects::{Project, ProjectRegistry};
+use crate::types::DbPool;
 use crate::vm_lifecycle::VmLifecycle;
 
-/// Maximum projects of one kind per branch (#3246: a code policy constant, so
-/// an environment variable cannot raise the disk guard).
+/// Code default for the cap (#3246: never read from the environment, so a stray
+/// `VIBE_MAX_PROJECTS_PER_KIND` cannot raise the disk guard).
 pub fn max_projects_per_kind() -> usize {
     crate::settings::MAX_PROJECTS_PER_KIND.max(1)
+}
+
+/// Effective cap for one branch: its `vibe_policy` record when it has one,
+/// otherwise [`max_projects_per_kind`].
+pub fn cap_for_branch(pool: &DbPool, branch_id: Uuid) -> usize {
+    crate::policy::load(pool, branch_id)
+        .max_projects_per_kind
+        .max(1)
 }
 
 /// Delete every asset owned by a project (best-effort, errors returned as
@@ -92,7 +102,7 @@ pub async fn delete_project_assets(p: &Project, lifecycle: &VmLifecycle) -> Vec<
 }
 
 /// Refuse a new `project_type` project on `branch_id` once the branch already
-/// holds `max_projects_per_kind()` of them (`#2570`).
+/// holds its effective cap (`vibe_policy` record or the code default, `#2570`).
 ///
 /// Runs before the insert, so the branch is allowed to hold exactly `cap`
 /// projects: a newcomer is the `cap + 1`-th and gets a message naming the cap
@@ -102,7 +112,7 @@ pub fn enforce_project_cap(
     branch_id: Uuid,
     project_type: &str,
 ) -> Result<(), String> {
-    let cap = max_projects_per_kind();
+    let cap = cap_for_branch(registry.pool(), branch_id);
     let query = crate::projects::ListProjectsQuery {
         branch_id: Some(branch_id),
         project_type: Some(project_type.to_string()),

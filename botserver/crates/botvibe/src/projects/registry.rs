@@ -77,6 +77,9 @@ impl ProjectRegistry {
     pub fn ensure_schema(&self) -> Result<(), String> {
         let mut conn = self.conn()?;
         ensure_schema_sql(&mut conn, VIBE_PROJECTS_SCHEMA, "vibe_projects schema")?;
+        // #3246 — the branch-scoped limits table travels with the projects
+        // table: both are created here, so no Diesel migration is needed.
+        ensure_schema_sql(&mut conn, crate::policy::POLICY_SCHEMA, "vibe_policy schema")?;
         Ok(())
     }
 

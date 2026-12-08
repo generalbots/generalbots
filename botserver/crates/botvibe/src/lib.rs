@@ -7,6 +7,7 @@
 
 pub mod types;
 pub mod settings;
+pub mod policy;
 pub mod bootstrap;
 pub mod bootstrap_backfill;
 pub mod prompt_manager;

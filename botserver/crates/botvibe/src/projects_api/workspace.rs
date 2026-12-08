@@ -310,6 +310,14 @@ pub fn projects_router(
             "/api/vibe/projects/:project_id/history",
             get(project_run_history),
         )
+        // #3246 — Vibe limits (project cap, run timeout, unknown-model price)
+        // live in the branch `vibe_policy` record and the project record, and
+        // are edited from Settings → Vibe. No `VIBE_*` variable feeds them.
+        .route("/api/vibe/policy", get(get_policy).put(put_policy))
+        .route(
+            "/api/vibe/projects/:project_id/limits",
+            get(get_project_limits).put(put_project_limits),
+        )
         .layer(Extension(lifecycle))
         .layer(Extension(registry))
         .layer(Extension(rbac))

@@ -2,14 +2,6 @@
 
 use super::*;
 
-/// #1386 — hard cap on one run. The default (600s) fits fast providers, while
-/// a large local model or a congested gateway needs several minutes per turn
-/// and would otherwise die as "Agent loop timed out". #3246: the cap is a code
-/// constant now, not a `VIBE_RUN_TIMEOUT_SECS` escape hatch.
-pub(crate) fn run_timeout_cap() -> u64 {
-    crate::settings::RUN_TIMEOUT_SECS
-}
-
 // vibe33 #813 — transient provider failures must not kill the run.
 pub(crate) const MAX_LLM_RETRIES: u32 = 6;
 
@@ -59,7 +51,19 @@ impl AgentLoop {
         self.broadcast_event(run, "running", "Autonomous agent loop started", 0);
         let config = run.config.clone();
         let max_steps = config.max_tool_calls.min(DEFAULT_MAX_STEPS);
-        let timeout_duration = Duration::from_secs(config.timeout_seconds.min(run_timeout_cap()));
+        // #1386 — hard cap on one run: the default (600s) fits fast providers,
+        // while a large local model or a congested gateway needs several
+        // minutes per turn and would otherwise die as "Agent loop timed out".
+        // #3246 — the cap comes from the project record / branch policy,
+        // defaulting to the code constant when neither carries a value; a
+        // `VIBE_RUN_TIMEOUT_SECS` left in a unit file has no effect.
+        let policy = crate::policy::for_run(self.state.db_pool(), config.project_id.as_deref());
+        let timeout_duration = Duration::from_secs(
+            config
+                .timeout_seconds
+                .min(policy.run_timeout_secs)
+                .max(1),
+        );
         // #1270 — shared with the LLM retry loop so it can stop retrying
         // when the remaining run time can no longer fit another attempt.
         let deadline = tokio::time::Instant::now() + timeout_duration;
