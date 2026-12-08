@@ -1,0 +1,60 @@
+# Chat vhost template (#3164) — one public host, two upstreams.
+#
+# Why this file exists: a chat host serves the suite UI (pages, static assets,
+# the chat shell) *and* the botserver API. `/api/*` and the WebSocket paths are
+# botserver's; everything else is the UI. The two probe paths are botserver's as
+# well, and that is the trap: a vhost that forgets them answers `404` on the
+# public `/ready` while the process itself answers it in milliseconds, because
+# the request lands on the static UI server instead of botserver (#3162).
+#
+# This is the shape a rendered vhost must emit. `scripts/check_edge_configs.py`
+# gates these bytes, so a future template that drops `/ready` or `/health` fails
+# the build instead of being rediscovered on a host.
+{
+	admin off
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}
+
+chat.example.org {
+	import common
+	request_body {
+		max_size 25MB
+	}
+	# botserver: the API, the WebSocket, and the two paths a monitor probes.
+	@gb_chat_botserver path /api/* /ws /ws/* /ready /health
+	handle @gb_chat_botserver {
+		reverse_proxy 192.0.2.20:8080 192.0.2.21:8080 {
+			lb_policy first
+			lb_try_duration 5s
+			lb_try_interval 250ms
+			flush_interval -1
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 10s
+			}
+		}
+	}
+	# the suite UI: pages, assets, the chat shell. Everything botserver did not take.
+	handle {
+		reverse_proxy 192.0.2.20:3000 192.0.2.21:3000 {
+			lb_policy first
+			lb_try_duration 5s
+			lb_try_interval 250ms
+			flush_interval -1
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 10s
+			}
+		}
+	}
+}

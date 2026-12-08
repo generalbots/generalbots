@@ -276,8 +276,26 @@ fn readiness_is_the_path_the_component_already_probes() {
 /// tests read, so a hand-edited fixture cannot pass the Python gate while the
 /// Rust guard disagrees.
 const FIXTURE_CADDYFILE: &str = include_str!("../testdata/edge/Caddyfile.ha");
+/// The chat vhost template: one host, botserver and the suite UI, with the two
+/// probe paths on the botserver side (#3162). `check_edge_configs.py` gates the
+/// same bytes, so a dropped `/ready` fails both sides at once.
+const FIXTURE_CHAT_VHOST: &str = include_str!("../testdata/edge/chat-vhost.caddy");
 const FIXTURE_ZONE: &str = include_str!("../testdata/edge/example.org.zone");
 const FIXTURE_MEET: &str = include_str!("../testdata/edge/meet-config.yaml");
+
+#[test]
+fn the_chat_vhost_routes_the_api_websocket_and_probes_to_botserver() {
+    for path in ["/api/*", "/ws", "/ws/*", "/ready", "/health"] {
+        assert!(
+            FIXTURE_CHAT_VHOST.contains(path),
+            "the chat vhost must route {path} to botserver"
+        );
+    }
+    assert!(
+        FIXTURE_CHAT_VHOST.contains("handle {"),
+        "the UI needs a catch-all `handle` after the botserver routes"
+    );
+}
 
 #[test]
 fn the_committed_fixtures_pass_the_guards() {

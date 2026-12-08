@@ -13,7 +13,11 @@ rots, so this gate:
    and uses `named-checkzone` when BIND's tools are installed;
 3. checks the LiveKit configuration for the coordination block, the key store
    and the readiness port;
-4. fails when a fixture is orphaned: every file must be read by
+4. checks the chat vhost template — the one host that serves two upstreams —
+   for the API/WebSocket split **and** for `/ready` and `/health`, which live on
+   botserver: a vhost that leaves them on the UI side answers `404` publicly
+   while the process answers instantly (#3162);
+5. fails when a fixture is orphaned: every file must be read by
    `edge_ha_tests.rs`, so the Rust tests validate the same bytes this script
    checks.
 
@@ -38,6 +42,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from edge_config_checks import (  # sibling module; the path above makes it importable
     AUTH_MATCHER,
     check_caddyfile,
+    check_chat_vhost,
     check_meet,
     check_zone,
     external_available,
@@ -48,6 +53,7 @@ from edge_config_checks import (  # sibling module; the path above makes it impo
 REPO = Path(__file__).resolve().parent.parent
 FIXTURE_DIR = REPO / "botserver" / "crates" / "botcorepkg" / "testdata" / "edge"
 CADDYFILE = FIXTURE_DIR / "Caddyfile.ha"
+CHAT_VHOST = FIXTURE_DIR / "chat-vhost.caddy"
 ZONE = FIXTURE_DIR / "example.org.zone"
 MEET = FIXTURE_DIR / "meet-config.yaml"
 RUST_TESTS = REPO / "botserver" / "crates" / "botcorepkg" / "src" / "edge_ha_tests.rs"
@@ -59,7 +65,7 @@ def orphan_errors() -> list[str]:
         return [f"{RUST_TESTS.relative_to(REPO)} is missing"]
     tests = RUST_TESTS.read_text(encoding="utf-8")
     errors: list[str] = []
-    for fixture in (CADDYFILE, ZONE, MEET):
+    for fixture in (CADDYFILE, CHAT_VHOST, ZONE, MEET):
         if fixture.name not in tests:
             errors.append(f"{fixture.name} is not read by edge_ha_tests.rs")
     return errors
@@ -70,6 +76,7 @@ def scan() -> dict[str, list[str]]:
     results: dict[str, list[str]] = {}
     for fixture, checker, extra in (
         (CADDYFILE, check_caddyfile, external_caddy),
+        (CHAT_VHOST, check_chat_vhost, None),
         (ZONE, check_zone, external_zone),
         (MEET, check_meet, None),
     ):
@@ -99,6 +106,38 @@ def self_test() -> int:
             "caddy retry removed on two replicas",
             CADDYFILE.read_text(encoding="utf-8").replace("\t\tlb_try_duration 5s\n", ""),
             "caddy",
+        ),
+        (
+            "chat vhost lost /ready",
+            CHAT_VHOST.read_text(encoding="utf-8").replace(
+                "/ws/* /ready /health", "/ws/* /health", 1
+            ),
+            "chat",
+        ),
+        (
+            "chat vhost lost /health",
+            CHAT_VHOST.read_text(encoding="utf-8").replace(
+                "/ws/* /ready /health", "/ws/* /ready", 1
+            ),
+            "chat",
+        ),
+        (
+            "chat vhost lost the botserver split",
+            CHAT_VHOST.read_text(encoding="utf-8").replace(
+                "@gb_chat_botserver path /api/* /ws /ws/* /ready /health",
+                "@gb_chat_botserver path /api/*",
+                1,
+            ),
+            "chat",
+        ),
+        (
+            "chat vhost sends both sides to one upstream",
+            CHAT_VHOST.read_text(encoding="utf-8").replace(
+                "reverse_proxy 192.0.2.20:3000 192.0.2.21:3000 {",
+                "reverse_proxy 192.0.2.20:8080 192.0.2.21:8080 {",
+                1,
+            ),
+            "chat",
         ),
         (
             "zone address broken",
@@ -131,7 +170,12 @@ def self_test() -> int:
             "zone",
         ),
     ]
-    checks = {"caddy": check_caddyfile, "zone": check_zone, "meet": check_meet}
+    checks = {
+        "caddy": check_caddyfile,
+        "chat": check_chat_vhost,
+        "zone": check_zone,
+        "meet": check_meet,
+    }
     failures = 0
     for name, text, kind in cases:
         errors = checks[kind](text)
