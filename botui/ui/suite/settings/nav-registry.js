@@ -3,6 +3,35 @@
 
   var ALL = ["cloud", "desktop", "os"];
 
+  // #3260 — the advanced-section gate below asks `window.GBPreviewMode`, which is
+  // defined by the desktop shell's window manager. The settings page does not
+  // load that bundle, so the gate always answered "off": an advanced section
+  // (AI accounts among them) could never be revealed, and the "Preview: off"
+  // chip had nothing to call. The store is the same key the window manager
+  // uses, so both sides stay one switch.
+  var PREVIEW_KEY = "gb-preview-mode";
+
+  function previewStored() {
+    try { return !!(window.localStorage && window.localStorage.getItem(PREVIEW_KEY) === "1"); }
+    catch (e) { return false; }
+  }
+
+  function ensurePreviewMode() {
+    if (window.GBPreviewMode && typeof window.GBPreviewMode.isOn === "function") { return; }
+    window.GBPreviewMode = {
+      isOn: previewStored,
+      set: function (on) {
+        try { window.localStorage.setItem(PREVIEW_KEY, on ? "1" : "0"); } catch (e) { }
+        if (window.GBNavRegistry && typeof window.GBNavRegistry.applyNavVisibility === "function") {
+          window.GBNavRegistry.applyNavVisibility();
+        }
+        try {
+          window.dispatchEvent(new CustomEvent("gb-preview-changed", { detail: { preview: !!on } }));
+        } catch (e) { }
+      },
+    };
+  }
+
   var NODES = [
     { id: "profile", group: "personal", depth: "essential", editions: ALL, scope: "personal" },
     { id: "security", group: "personal", depth: "essential", editions: ALL, scope: "personal" },
@@ -148,4 +177,9 @@
     peerMode: peerMode,
     applyNavVisibility: applyNavVisibility
   };
+
+  ensurePreviewMode();
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", ensurePreviewMode, { once: true });
+  }
 })(window);
