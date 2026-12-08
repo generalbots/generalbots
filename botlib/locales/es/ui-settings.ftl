@@ -492,7 +492,7 @@ settings-plan-placeholder = Plan: —
 settings-preview-placeholder = Vista previa: —
 
 # semantic i18n key (#2542)
-settings-oda-subtitle = Modelos que se ejecutan en esta máquina. Descarga un modelo compatible con el hardware, actívalo y el motor local lo usará en su próximo inicio. No se utilizan claves de API aquí.
+settings-oda-subtitle = Modelos que se ejecutan en este equipo. Descarga un modelo compatible con el hardware y actívalo: el motor local lo carga enseguida. Aquí no se usan claves de API.
 
 # semantic i18n key (#2542)
 settings-oda-detecting-hardware = Detectando hardware…

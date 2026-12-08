@@ -11,6 +11,10 @@
     pendingDelete: {}
   };
 
+  function msg(key, fallback, params) {
+    return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+  }
+
   function token() {
     if (typeof window.getGBAccessToken === "function") {
       var value = window.getGBAccessToken();
@@ -325,20 +329,23 @@
       if (profile) payload.profile = profile;
       json("/api/llm/local/activate", { method: "POST", body: JSON.stringify(payload) })
         .then(function (body) {
-          say(
-            "Saved. " + body.active + " is the on-device model; restart the local model to load it."
-          );
+          // The server starts the runtime before it saves the choice
+          // (on_device_ai/mod.rs:312-361), so only ask for a restart when it says so.
+          say(body && body.restarted
+            ? msg("settings-oda-activated", "{ $model } is the on-device model and it is running.", { model: body.active })
+            : msg("settings-oda-activated-restart", "{ $model } is the on-device model. Restart the app to use it.", { model: body.active }));
           load();
         })
         .catch(function (error) {
-          var code = window.GBLocalEngine
-            ? window.GBLocalEngine.errorText(error.message)
+          var text = window.GBLocalEngineModel
+            ? window.GBLocalEngineModel.startErrorText(error.message)
             : error.message;
-          say("Cannot activate: " + code);
+          say(msg("settings-oda-activate-failed", "The model could not be activated. { $reason }", { reason: text }));
+          if (window.GBLocalEngine) window.GBLocalEngine.load();
         });
     };
     var askSwitch = function () {
-      confirmModal("Switch the on-device model? It is used the next time the local model starts.", "Confirm").then(function (ok) {
+      confirmModal(msg("settings-oda-confirm-switch", "Switch the on-device model? The engine restarts now with the new model."), "Confirm").then(function (ok) {
         if (ok) doActivate();
       });
     };

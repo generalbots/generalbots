@@ -23,12 +23,20 @@
             <progress class="oda-progress is-indeterminate" id="oda-engine-bar" max="100" value="0" aria-labelledby="oda-engine-stage"></progress>
             <span class="oda-muted" id="oda-engine-stage"></span>
         </div>
+        <p class="oda-muted" id="oda-engine-loaded" role="status" aria-live="polite" aria-atomic="true" hidden></p>
         <div class="oda-actions" id="oda-engine-actions" hidden>
             <button type="button" class="btn-primary btn-sm" id="oda-engine-install" data-i18n="settings-engine-install">
                 Install the local engine
             </button>
             <button type="button" class="btn-secondary btn-sm" id="oda-engine-verify" data-i18n="settings-engine-verify">
                 Verify files
+            </button>
+        </div>
+        <div class="oda-actions" id="oda-engine-model-actions">
+            <!-- Loads the chosen local model; named failure codes from
+                 settings-local-engine-model.js. -->
+            <button type="button" class="btn-secondary btn-sm" id="oda-engine-start" data-i18n="settings-engine-start" hidden>
+                Start the local model
             </button>
         </div>
         <div class="note" id="oda-engine-status" role="status" aria-live="polite" aria-atomic="true"></div>

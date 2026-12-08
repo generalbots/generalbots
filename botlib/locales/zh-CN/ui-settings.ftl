@@ -492,7 +492,7 @@ settings-plan-placeholder = 套餐：—
 settings-preview-placeholder = 预览：—
 
 # semantic i18n key (#2542)
-settings-oda-subtitle = 在此设备上运行的模型。下载适合硬件的模型并激活，本地引擎将在下次启动时使用它。此处不使用 API 密钥。
+settings-oda-subtitle = 在这台计算机上运行的模型。下载适合硬件的模型并激活，本地引擎会立即加载它。此处不使用 API 密钥。
 
 # semantic i18n key (#2542)
 settings-oda-detecting-hardware = 正在检测硬件…

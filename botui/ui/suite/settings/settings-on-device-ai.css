@@ -141,6 +141,11 @@
     margin: 0 0 var(--id-space-1);
 }
 
+/* The model the running engine really serves (#3087), from local_runtime.loaded_model. */
+#on-device-ai-section #oda-engine-loaded {
+    margin: var(--id-space-2) 0 0;
+}
+
 #on-device-ai-section .oda-engine-body .oda-warn {
     color: var(--id-warn-text);
 }

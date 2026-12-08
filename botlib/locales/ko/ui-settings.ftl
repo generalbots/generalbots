@@ -492,7 +492,7 @@ settings-plan-placeholder = 플랜: —
 settings-preview-placeholder = 미리보기: —
 
 # semantic i18n key (#2542)
-settings-oda-subtitle = 이 기기에서 실행되는 모델입니다. 하드웨어에 맞는 모델을 다운로드하고 활성화하면 로컬 엔진이 다음 시작 시 해당 모델을 사용합니다. 여기서는 API 키가 사용되지 않습니다.
+settings-oda-subtitle = 이 컴퓨터에서 실행되는 모델입니다. 하드웨어에 맞는 모델을 다운로드해 활성화하면 로컬 엔진이 즉시 불러옵니다. API 키는 사용하지 않습니다.
 
 # semantic i18n key (#2542)
 settings-oda-detecting-hardware = 하드웨어 감지 중…

@@ -70,6 +70,20 @@
   var stageText = TXT.stageText;
   var blockedText = TXT.blockedText;
 
+  // Modules that add actions to this card (settings-local-engine-model.js)
+  // read every rendered state through here.
+  var listeners = [];
+
+  function notify(status, job) {
+    listeners.forEach(function (fn) {
+      try {
+        fn(status, job);
+      } catch (error) {
+        window.gbLogError ? gbLogError(error, "settings-local-engine:listeners") : console.error(error);
+      }
+    });
+  }
+
   function say(message, isError) {
     var node = el("oda-engine-status");
     if (!node) return;
@@ -242,6 +256,7 @@
       !!st.installed && !installing
     );
     if (verifyButton) verifyButton.disabled = state.busy;
+    notify(st, job);
   }
 
   function stopPoll() {
@@ -377,7 +392,11 @@
             : "The engine files match the installation."
         ));
       } else {
-        say(errorText(result.code || "engine_integrity_failed"), true);
+        // Name the code and the server reason, not only the sentence
+        // (local_runtime.rs:213-222 returns both).
+        var code = String(result.code || "engine_integrity_failed");
+        var reason = String(result.reason || "").trim();
+        say(errorText(code) + " (" + code + ")" + (reason ? " " + reason : ""), true);
       }
       return load();
     }).catch(function (error) {
@@ -401,5 +420,27 @@
 
   document.addEventListener("click", onClick);
 
-  window.GBLocalEngine = { load: load, errorText: errorText, state: state };
+  window.GBLocalEngine = {
+    load: load,
+    json: json,
+    errorText: errorText,
+    state: state,
+    // Called with (status, job) after every render; returns the unsubscribe.
+    onStatus: function (fn) {
+      if (typeof fn !== "function") return function () {};
+      listeners.push(fn);
+      if (state.status) {
+        try {
+          fn(state.status, state.job);
+        } catch (error) {
+          window.gbLogError ? gbLogError(error, "settings-local-engine:listeners") : console.error(error);
+        }
+      }
+      return function () {
+        listeners = listeners.filter(function (item) {
+          return item !== fn;
+        });
+      };
+    }
+  };
 })();
