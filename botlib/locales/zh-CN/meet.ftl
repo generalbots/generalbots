@@ -12,6 +12,7 @@ meet-copy-meeting-link = 复制会议链接
 # Meet — messaging: rooms, threads, reactions, mentions, search (#3149)
 meet-msg-title = 消息
 meet-msg-new-room = 新房间
+meet-msg-discover = 发现公开房间
 meet-msg-room-name = 房间名称
 meet-msg-create = 创建
 meet-msg-send = 发送

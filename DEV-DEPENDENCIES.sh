@@ -32,8 +32,12 @@ if [ "$USER_MODE" -eq 1 ]; then
 fi
 
 install_user_libpq() {
-  local runtime package_dir deb
+  local runtime package_dir deb bundled
   runtime="$(cc -print-file-name=libpq.so.5)"
+  bundled="${BOTSERVER_STACK_PATH:-$LOCAL_PREFIX/web-stack}/bin/tables/lib/libpq.so.5.18"
+  if [ ! -f "$runtime" ] && [ -f "$bundled" ]; then
+    runtime="$bundled"
+  fi
   if [ ! -f "$runtime" ]; then
     runtime="$LOCAL_PREFIX/sysroot/usr/lib/$(cc -print-multiarch)/libpq.so.5"
     if [ ! -f "$runtime" ]; then
@@ -152,9 +156,30 @@ install_cargo_tools() {
 }
 
 setup_cargo_config() {
-  CARGO_DIR="$SCRIPT_DIR/.cargo"
+  if [ "$USER_MODE" -eq 1 ]; then
+    CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
+  else
+    CARGO_DIR="$SCRIPT_DIR/.cargo"
+  fi
   mkdir -p "$CARGO_DIR"
-  if [ ! -f "$CARGO_DIR/config.toml" ]; then
+  if [ "$USER_MODE" -eq 1 ]; then
+    local rust_lld host_linker
+    rust_lld="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/ {print $2}')/bin/rust-lld"
+    [ -x "$rust_lld" ] || { echo "Rust's bundled rust-lld was not found: $rust_lld" >&2; return 1; }
+    ln -sfn "$rust_lld" "$LOCAL_PREFIX/bin/ld"
+    ln -sfn "$rust_lld" "$LOCAL_PREFIX/bin/ld.lld"
+    host_linker="$(command -v gcc || command -v cc)"
+    [ -n "$host_linker" ] || { echo "A host C compiler (gcc or cc) is required." >&2; return 1; }
+    cat > "$CARGO_DIR/config.toml" <<CARGOCONF
+[build]
+jobs = -1
+
+[target.x86_64-unknown-linux-gnu]
+linker = "$host_linker"
+rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-L$LOCAL_PREFIX/lib"]
+CARGOCONF
+    echo "Created .cargo/config.toml with rootless gcc + rust-lld"
+  elif [ ! -f "$CARGO_DIR/config.toml" ]; then
     cat > "$CARGO_DIR/config.toml" <<CARGOCONF
 [build]
 jobs = -1
@@ -180,6 +205,7 @@ if [ "$USER_MODE" -eq 1 ]; then
   if [ "$(uname -s)" = Linux ]; then
     cache_user_runtime
   fi
+  setup_cargo_config
   echo "Build and run the web services with: ./restart.sh --user"
   exit 0
 fi

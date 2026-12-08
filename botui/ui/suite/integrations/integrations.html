@@ -39,6 +39,8 @@
                     aria-selected="true" tabindex="0" data-i18n="integrations-explore-tab">Explore</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="connected"
                     aria-selected="false" tabindex="-1" data-i18n="status-connected">Connected</button>
+                <button class="integrations-tab" type="button" role="tab" data-tab="files"
+                    aria-selected="false" tabindex="-1" data-i18n="integrations-files-tab">Files</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="automations"
                     aria-selected="false" tabindex="-1" data-i18n="integrations-automations-tab">Automations</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="files"
@@ -127,6 +129,25 @@
                     Loading connected services
                 </p>
                 <div class="integrations-connected" data-connected-view aria-busy="true"></div>
+            </section>
+            <section class="integrations-panel" role="tabpanel" data-panel="files" hidden>
+                <div class="integrations-section-heading"><div><p class="integrations-eyebrow" data-i18n="integrations-files-eyebrow">Connected storage</p><h2 data-i18n="integrations-files-title">Browse files</h2><p data-i18n="integrations-files-desc">Browse connected cloud storage and import selected files.</p></div></div>
+                <div class="integrations-toolbar">
+                    <label class="integrations-sort-control"><span class="integrations-control-label" data-i18n="integrations-files-provider">Provider</span><select data-files-provider><option value="gdrive">Google Drive</option><option value="onedrive">OneDrive</option><option value="sharepoint">SharePoint</option></select></label>
+                    <label class="integrations-sort-control" data-sharepoint-drive-field hidden><span class="integrations-control-label" data-i18n="integrations-files-library-id">SharePoint library ID</span><input type="text" data-sharepoint-drive placeholder="Library ID"></label>
+                    <label class="integrations-search"><span class="integrations-control-label" data-i18n="integrations-files-search">Search files</span><span class="integrations-search-control"><input type="search" data-files-search data-i18n-placeholder="integrations-files-search" data-i18n-aria-label="integrations-files-search"></span></label>
+                    <button class="integrations-button integrations-button-subtle" type="button" data-files-browse data-i18n="action-refresh">Refresh</button>
+                </div>
+                <p class="integrations-result-status" data-files-status role="status" aria-live="polite" data-i18n="integrations-files-hint">Choose a provider and browse a folder.</p>
+                <nav class="integrations-files-breadcrumb" data-files-breadcrumb aria-label="Folder path"></nav>
+                <div class="integrations-files-list" data-files-list role="listbox" aria-label="Files" aria-multiselectable="true"></div>
+                <div class="integrations-toolbar">
+                    <label class="integrations-run-field"><span data-i18n="integrations-files-destination">GB destination bucket</span><input type="text" data-files-destination required></label>
+                    <label class="integrations-run-field"><span data-i18n="integrations-files-prefix">Destination folder</span><input type="text" data-files-prefix></label>
+                    <span data-files-selection role="status" aria-live="polite"></span>
+                    <button class="integrations-button" type="button" data-files-import disabled data-i18n="integrations-files-import">Import selected</button>
+                </div>
+                <div data-files-preview></div><div data-files-jobs role="status" aria-live="polite"></div>
             </section>
             <section class="integrations-panel" role="tabpanel" data-panel="automations" hidden>
                 <div class="integrations-section-heading">
@@ -429,6 +450,7 @@
 <script src="/suite/integrations/modules/09_automation_schema.js"></script>
 <script src="/suite/integrations/modules/09_lifecycle.js"></script>
 <script src="/suite/integrations/modules/09_connected_controls.js"></script>
+<script src="/suite/integrations/modules/10_files.js?v=1"></script>
 <script src="/suite/integrations/modules/09_sources_trust.js"></script>
 <script src="/suite/integrations/modules/10_files_state.js?v=1"></script>
 <script src="/suite/integrations/modules/10b_files_tree.js?v=1"></script>

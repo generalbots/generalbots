@@ -33,10 +33,7 @@ if [ "${1:-}" = "--user" ]; then
   if [ ! -e "$BOTSERVER_STACK_PATH/.product" ]; then
     (
       set -o noclobber
-      {
-        awk '!/^services_off=/' botserver/.product
-        printf '\nservices_off=directory\n'
-      } > "$BOTSERVER_STACK_PATH/.product"
+      cat botserver/.product > "$BOTSERVER_STACK_PATH/.product"
     )
   fi
   build_dir="$(realpath "${CARGO_TARGET_DIR:-target}/debug")"

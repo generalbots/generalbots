@@ -135,12 +135,10 @@ const INSTRUCTIONS: &str = "\
 To act: integrations.actions.list {provider} then integrations.invoke {provider, action, params}; \
 only call actions whose \"implemented\" flag is true.
 To connect: integrations.connect.start {provider} returns that provider's own credential fields \
-(secret fields are typed into the form, never into chat), its setup steps, least_privilege and the \
-connect path; for an oauth2 provider open GET /api/bots/<bot_id>/integrations/oauth/<provider>/start \
-and send the link. Ask for the fields one at a time in the provider's order, show the matching setup \
-step (step 2 of 4), say secrets are stored in the vault, and offer app://integrations?provider=<provider> \
-for the full form. After connecting, prove it with a harmless read action through integrations.invoke \
-before the real one, then finish the original request without asking the user to repeat it.
+with the setup steps, least_privilege and connection path. Render the provider form inline in chat. \
+The client shows setup steps and sends credentials directly to the connection endpoint; the model \
+never sees the values. For OAuth use the inline authorize control. Verify a connected provider with \
+a harmless read action through integrations.invoke before attempting the original request.
 Offer a setup at most once per turn and per provider, only for a provider matched above, and state \
 what it will and will not do. If the user declines, call integrations.decline {provider} and do not \
 offer it again unless the user reopens that provider's subject.

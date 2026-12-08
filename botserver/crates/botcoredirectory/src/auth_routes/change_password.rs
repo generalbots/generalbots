@@ -152,7 +152,7 @@ pub async fn reset_local_admin_password(
     write_admin_record(&path, &record_with_password(&record, new_password)).map_err(LocalResetError::Io)?;
     let sessions_revoked = revoke_user_sessions(&user_id, &email, None).await;
     persist_local_admin(state, &user_id, &email);
-    let access_token = mint_local_session(&user_id, &email).await;
+    let access_token = mint_local_session(&user_id, &email, "admin").await;
     remember_desktop_session(&access_token);
     let directory_updated =
         sync_directory_admin_password(Arc::clone(state), new_password.to_string(), path).await;

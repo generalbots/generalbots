@@ -14,6 +14,8 @@
             '<span aria-hidden="true">&#128269;</span></button>' +
             '<button type="button" class="mm-icon-btn" id="mm-new-room" ' +
             'data-i18n-title="meet-msg-new-room" data-i18n-aria-label="meet-msg-new-room">+</button>' +
+            '<button type="button" class="mm-btn-link" id="mm-discover-rooms" ' +
+            'data-i18n="meet-msg-discover">Discover</button>' +
             "</div>" +
             '<div class="mm-create-slot" id="mm-create-slot"></div>' +
             '<div class="mm-discover-slot" id="mm-discover-slot"></div>' +
@@ -136,6 +138,41 @@
         }
         var mentions = document.getElementById("mm-mentions-btn");
         if (mentions) mentions.addEventListener("click", MM.toggleMentions);
+        var discover = document.getElementById("mm-discover-rooms");
+        if (discover) discover.addEventListener("click", loadDiscoverableRooms);
+    }
+
+    function loadDiscoverableRooms() {
+        MM.api("/discover").then(function (rooms) {
+            var list = document.getElementById("mm-room-list");
+            if (!list) return;
+            list.innerHTML = "";
+            (Array.isArray(rooms) ? rooms : []).forEach(function (room) {
+                var item = document.createElement("li");
+                var button = document.createElement("button");
+                button.type = "button";
+                button.className = "mm-room";
+                button.textContent = room.name + " · " + room.participant_count;
+                button.addEventListener("click", function () {
+                    MM.api("/" + encodeURIComponent(room.id) + "/join", {
+                        method: "POST",
+                        body: JSON.stringify({ user_id: "00000000-0000-0000-0000-000000000000" })
+                    })
+                        .then(function () { return MM.loadRooms(); })
+                        .catch(function (error) { MM.setStatus(MM.errorText(error)); });
+                });
+                item.appendChild(button);
+                list.appendChild(item);
+            });
+            if (!rooms.length) {
+                var empty = document.createElement("li");
+                empty.className = "mm-room-empty";
+                empty.textContent = MM.t("meet-msg-empty-rooms", "No rooms yet");
+                list.appendChild(empty);
+            }
+        }).catch(function (error) {
+            MM.setStatus(MM.errorText(error));
+        });
     }
 
     function renderRoomsState(key, fallback) {

@@ -94,8 +94,8 @@
             A.announce(A.t("settings-language-changed", "Language changed"));
         }
         A.renderSettings();
-        /* A locale with no bundled catalog reads the suite catalogue; when it
-           lands, the page is painted again in the new language. */
+        /* The suite catalogue supplies keys absent from a partial bundled
+           locale; repaint once it arrives. */
         if (typeof A.loadCatalog === "function") {
             A.loadCatalog(code).then(function () {
                 if (typeof A.translatePage === "function") { A.translatePage(); }

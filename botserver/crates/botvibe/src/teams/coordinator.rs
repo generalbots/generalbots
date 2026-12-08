@@ -62,6 +62,7 @@ impl TeamCoordinator {
             auto_approve: false,
             max_tool_calls: 50,
             timeout_seconds: 600,
+            llm_cost_per_1m_tokens: crate::settings::LLM_COST_PER_1M_TOKENS,
             model: None,
             llm_key: None,
             llm_url: None,

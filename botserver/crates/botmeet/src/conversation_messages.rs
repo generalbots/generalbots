@@ -126,6 +126,27 @@ pub async fn send_message(
     sender_name: &str,
     author_role: MemberRole,
 ) -> Result<MessageResponse, ConversationError> {
+    // Enforce the persisted stream policy inside the write path so every API
+    // route and future caller observes the same restriction.
+    #[derive(diesel::QueryableByName)]
+    struct PostingPolicyRow {
+        #[diesel(sql_type = Text)]
+        posting_policy: String,
+    }
+    let mut policy_conn = pool.get().map_err(|e| internal(&e))?;
+    let posting_policy = sql_query(
+        "SELECT posting_policy FROM meet_conversations WHERE id = $1",
+    )
+    .bind::<DieselUuid, _>(conversation_id)
+    .get_result::<PostingPolicyRow>(&mut policy_conn)
+    .optional()
+    .map_err(|e| internal(&e))?
+    .ok_or(ConversationError::UnknownRoom)?
+    .posting_policy;
+    drop(policy_conn);
+    if posting_policy == "moderators" && !author_role.can_moderate() {
+        return Err(ConversationError::NotModerator);
+    }
     let content = req.content.trim().to_string();
     let attachments = validate_attachments(req.attachments.as_deref().unwrap_or(&[]))?;
     if content.is_empty() && attachments.is_empty() {

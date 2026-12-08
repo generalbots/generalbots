@@ -30,13 +30,23 @@ use crate::conversation_threads;
 use crate::conversation_types::{
     AttachFilesRequest, DeleteMessageResponse, EditMessageRequest, FollowThreadRequest,
     MarkReadRequest, MessageResponse, ReactToMessageRequest, ReactionSummary, SearchMessagesQuery,
-    SendMessageRequest, SuccessResponse, ThreadSummary,
+    PostingPolicyRequest, PostingPolicyResponse, SendMessageRequest, SuccessResponse, ThreadSummary,
 };
 
 #[derive(Debug, Deserialize)]
 pub struct MessageListQuery {
     /// Present for the thread panel; absent for the channel view.
     pub thread_root_id: Option<Uuid>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RoomDiscoveryQuery {
+    pub q: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ModerationDeleteRequest {
+    pub reason: String,
 }
 
 type ApiError = (StatusCode, Json<serde_json::Value>);
@@ -88,6 +98,32 @@ pub async fn list_conversations(
     }
 }
 
+pub async fn discover_rooms(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Query(query): Query<RoomDiscoveryQuery>,
+) -> Result<Json<Vec<crate::conversation_types::ConversationResponse>>, ApiError> {
+    let scope = scope_for(&state.conn, &user).await;
+    let Some(org_id) = scope.org_id else {
+        return Ok(Json(Vec::new()));
+    };
+    crate::conversation_store::discover_public_rooms(
+        &state.conn,
+        org_id,
+        scope.branch_id,
+        query.q.as_deref().unwrap_or(""),
+    )
+    .await
+    .map(Json)
+    .map_err(|error| {
+        log::error!("meet room discovery failed: {error}");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error_code": "internal_error" })),
+        )
+    })
+}
+
 pub async fn get_messages(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -128,6 +164,38 @@ pub async fn send_message(
     .map_err(|error| error_response(&error))
 }
 
+pub async fn get_posting_policy(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(conversation_id): Path<Uuid>,
+) -> Result<Json<PostingPolicyResponse>, ApiError> {
+    membership(&state, &user, conversation_id).await?;
+    crate::conversation_store::get_posting_policy(&state.conn, conversation_id)
+        .await
+        .map(Json)
+        .map_err(|error| error_response(&error))
+}
+
+pub async fn set_posting_policy(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(conversation_id): Path<Uuid>,
+    Json(request): Json<PostingPolicyRequest>,
+) -> Result<Json<PostingPolicyResponse>, ApiError> {
+    let member = membership(&state, &user, conversation_id).await?;
+    if !member.role.can_moderate() {
+        return Err(error_response(&crate::conversation_errors::ConversationError::NotModerator));
+    }
+    crate::conversation_store::set_posting_policy(
+        &state.conn,
+        conversation_id,
+        &request.posting_policy,
+    )
+    .await
+    .map(Json)
+    .map_err(|error| error_response(&error))
+}
+
 pub async fn edit_message(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -160,6 +228,31 @@ pub async fn delete_message(
         message_id,
         member.user_id,
         member.role,
+    )
+    .await
+    .map(Json)
+    .map_err(|error| error_response(&error))
+}
+
+pub async fn moderate_delete_message(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path((conversation_id, message_id)): Path<(Uuid, Uuid)>,
+    Json(req): Json<ModerationDeleteRequest>,
+) -> Result<Json<DeleteMessageResponse>, ApiError> {
+    let member = membership(&state, &user, conversation_id).await?;
+    if !member.role.can_moderate() {
+        return Err(error_response(
+            &crate::conversation_errors::ConversationError::NotModerator,
+        ));
+    }
+    crate::conversation_moderation::delete_message(
+        &state.conn,
+        conversation_id,
+        message_id,
+        member.user_id,
+        member.role,
+        &req.reason,
     )
     .await
     .map(Json)

@@ -78,6 +78,7 @@ impl PackageManager {
             (
                 "secret/gbo/directory",
                 vec![
+                    ("password".to_string(), crate::package_manager::generate_random_string(32)),
                     ("url".to_string(), "".to_string()),
                     ("host".to_string(), "localhost".to_string()),
                     ("port".to_string(), "8300".to_string()),

@@ -12,6 +12,7 @@ meet-copy-meeting-link = 회의 링크 복사
 # Meet — messaging: rooms, threads, reactions, mentions, search (#3149)
 meet-msg-title = 메시지
 meet-msg-new-room = 새 방
+meet-msg-discover = 공개 방 찾기
 meet-msg-room-name = 방 이름
 meet-msg-create = 만들기
 meet-msg-send = 보내기

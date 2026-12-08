@@ -15,9 +15,60 @@ use crate::conversations::{
     ConversationResponse, CreateConversationRequest, JoinConversationRequest,
     LeaveConversationRequest, ParticipantResponse, SuccessResponse,
 };
+use crate::conversation_errors::ConversationError;
+use crate::conversation_types::PostingPolicyResponse;
 
 pub use botlib::db_pool::DbPool;
 pub type PgConnection = diesel::PgConnection;
+
+pub async fn get_posting_policy(
+    pool: &DbPool,
+    conversation_id: Uuid,
+) -> Result<PostingPolicyResponse, ConversationError> {
+    let mut conn = pool.get().map_err(|e| {
+        log::error!("meet posting policy connection failed: {e}");
+        ConversationError::Internal
+    })?;
+    #[derive(diesel::QueryableByName)]
+    struct PolicyRow {
+        #[diesel(sql_type = Text)]
+        posting_policy: String,
+    }
+    let row = sql_query("SELECT posting_policy FROM meet_conversations WHERE id = $1")
+        .bind::<DieselUuid, _>(conversation_id)
+        .get_result::<PolicyRow>(&mut conn)
+        .optional()
+        .map_err(|e| {
+            log::error!("meet posting policy read failed: {e}");
+            ConversationError::Internal
+        })?
+        .ok_or(ConversationError::UnknownRoom)?;
+    Ok(PostingPolicyResponse { conversation_id, posting_policy: row.posting_policy })
+}
+
+pub async fn set_posting_policy(
+    pool: &DbPool,
+    conversation_id: Uuid,
+    policy: &str,
+) -> Result<PostingPolicyResponse, ConversationError> {
+    if policy != "everyone" && policy != "moderators" {
+        return Err(ConversationError::InvalidJoinPolicy);
+    }
+    let mut conn = pool.get().map_err(|e| {
+        log::error!("meet posting policy connection failed: {e}");
+        ConversationError::Internal
+    })?;
+    let updated = sql_query("UPDATE meet_conversations SET posting_policy = $2 WHERE id = $1")
+        .bind::<DieselUuid, _>(conversation_id)
+        .bind::<Text, _>(policy)
+        .execute(&mut conn)
+        .map_err(|e| {
+            log::error!("meet posting policy update failed: {e}");
+            ConversationError::Internal
+        })?;
+    if updated == 0 { return Err(ConversationError::UnknownRoom); }
+    Ok(PostingPolicyResponse { conversation_id, posting_policy: policy.to_string() })
+}
 
 /// Resolves a nil bot id to the default bot so requests without an explicit
 /// bot still persist to a real row (mirrors the pattern in botautotask).
@@ -245,6 +296,53 @@ pub async fn list_conversations_for_user(
             last_message: row
                 .last_message
                 .and_then(|value| serde_json::from_value(value).ok()),
+        })
+        .collect())
+}
+
+/// Public, active rooms visible in the caller's tenant. Private rooms never
+/// enter discovery, and callers do not receive member identities here.
+pub async fn discover_public_rooms(
+    pool: &DbPool,
+    org_id: Uuid,
+    branch_id: Option<Uuid>,
+    search: &str,
+) -> Result<Vec<ConversationResponse>> {
+    let mut conn = pool.get()?;
+    let rows: Vec<ConversationListRow> = sql_query(
+        "SELECT c.id, c.name, c.description, c.conversation_type, c.is_private,
+                COALESCE(c.created_by, '00000000-0000-0000-0000-000000000000'::uuid) AS created_by,
+                c.created_at, c.updated_at,
+                (SELECT COUNT(*)::bigint FROM meet_conversation_members cm
+                    WHERE cm.conversation_id = c.id AND cm.status = 'active') AS participant_count,
+                0::bigint AS unread_count, 0::bigint AS mention_count,
+                NULL::jsonb AS last_message
+         FROM meet_conversations c
+         WHERE c.is_private = FALSE
+           AND c.org_id = $1
+           AND (c.branch_id IS NULL OR c.branch_id = $2)
+           AND (c.name ILIKE '%' || $3 || '%' OR COALESCE(c.description, '') ILIKE '%' || $3 || '%')
+         ORDER BY c.updated_at DESC LIMIT 100",
+    )
+    .bind::<DieselUuid, _>(org_id)
+    .bind::<Nullable<DieselUuid>, _>(branch_id)
+    .bind::<Text, _>(search.trim())
+    .get_results(&mut conn)?;
+    Ok(rows
+        .into_iter()
+        .map(|row| ConversationResponse {
+            id: row.id,
+            name: row.name,
+            description: row.description,
+            conversation_type: row.conversation_type,
+            is_private: row.is_private,
+            participant_count: row.participant_count.max(0) as u32,
+            unread_count: 0,
+            mention_count: 0,
+            created_by: row.created_by,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            last_message: None,
         })
         .collect())
 }

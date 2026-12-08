@@ -83,8 +83,9 @@ pub(crate) async fn execute(
                 "least_privilege": item.auth.least_privilege,
                 "action_count": item.action_count,
                 "connect_path": "/api/bots/{bot_id}/integration-connections",
-                "ui_hint": format!("Settings -> Integrations -> {}", item.name),
-                "note": "Ask the user for each credential, then submit it through the connect form. Never echo a secret back.",
+                "presentation": "inline_chat",
+                "oauth_start_path": format!("/api/bots/{{bot_id}}/integrations/oauth/{}/start", item.id),
+                "note": "Render the inline connection form. Password input values go directly to the connection endpoint and must never enter chat.",
             }))
         }
         "integrations.actions.list" => {

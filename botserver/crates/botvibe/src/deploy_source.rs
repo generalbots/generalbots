@@ -161,6 +161,7 @@ mod tests {
             status: "active".to_string(),
             environment: "development".to_string(),
             payload: serde_json::json!({}),
+            limits: serde_json::json!({}),
             created_at: chrono::Utc::now(),
             updated_at: chrono::Utc::now(),
         }

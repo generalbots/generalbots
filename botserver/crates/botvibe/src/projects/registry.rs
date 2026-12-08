@@ -92,7 +92,7 @@ impl ProjectRegistry {
         // failing on the unique (branch_id, name) constraint.
         let existing = diesel::sql_query(
             "SELECT id, org_id, branch_id, name, project_type, repository, framework, \
-             custom_domain, source_control, status, environment, payload, created_at, updated_at \
+             custom_domain, source_control, status, environment, payload, limits, created_at, updated_at \
              FROM vibe_projects WHERE branch_id = $1 AND name = $2",
         )
         .bind::<diesel::sql_types::Uuid, _>(branch_id)
@@ -103,6 +103,11 @@ impl ProjectRegistry {
         if let Some(row) = existing {
             return Ok(row.into_project());
         }
+
+        let default_limits = serde_json::json!({
+            "run_timeout_secs": crate::settings::RUN_TIMEOUT_SECS,
+            "llm_cost_per_1m_tokens": crate::settings::LLM_COST_PER_1M_TOKENS
+        });
 
         // #1372 — reject unknown kinds instead of silently coercing them to
         // `apps` (which provisions a VM on Run).
@@ -145,8 +150,8 @@ impl ProjectRegistry {
         diesel::sql_query(
             "INSERT INTO vibe_projects \
              (id, org_id, branch_id, name, project_type, repository, framework, custom_domain, \
-              source_control, status, environment, payload, created_at, updated_at) \
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW(), NOW())",
+              source_control, status, environment, payload, limits, created_at, updated_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NOW(), NOW())",
         )
         .bind::<diesel::sql_types::Uuid, _>(id)
         .bind::<diesel::sql_types::Uuid, _>(org_id)
@@ -160,6 +165,7 @@ impl ProjectRegistry {
         .bind::<diesel::sql_types::Text, _>("pending")
         .bind::<diesel::sql_types::Text, _>(&environment)
         .bind::<diesel::sql_types::Jsonb, _>(&payload)
+        .bind::<diesel::sql_types::Jsonb, _>(&default_limits)
         .execute(&mut conn)
         .map_err(|e| format!("insert project: {e}"))?;
 
@@ -176,6 +182,7 @@ impl ProjectRegistry {
             status: "pending".to_string(),
             environment,
             payload,
+            limits: default_limits,
             created_at: Utc::now(),
             updated_at: Utc::now(),
         })
@@ -189,7 +196,7 @@ impl ProjectRegistry {
 
         let mut sql = String::from(
             "SELECT id, org_id, branch_id, name, project_type, repository, framework, \
-             custom_domain, source_control, status, environment, payload, created_at, updated_at \
+             custom_domain, source_control, status, environment, payload, limits, created_at, updated_at \
              FROM vibe_projects WHERE 1=1",
         );
         if !query.all_branches {
@@ -237,7 +244,7 @@ impl ProjectRegistry {
         let mut conn = self.conn()?;
         let row = diesel::sql_query(
             "SELECT id, org_id, branch_id, name, project_type, repository, framework, \
-             custom_domain, source_control, status, environment, payload, created_at, updated_at \
+             custom_domain, source_control, status, environment, payload, limits, created_at, updated_at \
              FROM vibe_projects WHERE id = $1",
         )
         .bind::<diesel::sql_types::Uuid, _>(id)
@@ -313,6 +320,9 @@ impl ProjectRegistry {
     }
 
     pub fn update(&self, id: Uuid, req: &UpdateProjectRequest) -> Result<bool, String> {
+        if let Some(limits) = req.limits.as_ref() {
+            super::validate_project_limits(limits)?;
+        }
         let mut conn = self.conn()?;
         let mut assignments: Vec<String> = Vec::new();
         let mut binds: Vec<String> = Vec::new();
@@ -364,8 +374,18 @@ impl ProjectRegistry {
             assignments.push(format!("payload = ${}", binds.len() + 1));
         }
 
-        if assignments.is_empty() {
+        if assignments.is_empty() && req.limits.is_none() {
             return Ok(false);
+        }
+        if assignments.is_empty() {
+            let limits = req.limits.as_ref().ok_or_else(|| "project limits missing".to_string())?;
+            super::validate_project_limits(limits)?;
+            return diesel::sql_query("UPDATE vibe_projects SET limits = $2, updated_at = NOW() WHERE id = $1")
+                .bind::<diesel::sql_types::Uuid, _>(id)
+                .bind::<diesel::sql_types::Jsonb, _>(limits)
+                .execute(&mut conn)
+                .map(|n| n > 0)
+                .map_err(|e| format!("update project limits: {e}"));
         }
         assignments.push("updated_at = NOW()".to_string());
 
@@ -385,7 +405,16 @@ impl ProjectRegistry {
         let affected = query_builder
             .execute(&mut conn)
             .map_err(|e| format!("update project: {e}"))?;
-        Ok(affected > 0)
+        let mut changed = affected > 0;
+        if let Some(limits) = req.limits.as_ref() {
+            super::validate_project_limits(limits)?;
+            changed |= diesel::sql_query("UPDATE vibe_projects SET limits = $2, updated_at = NOW() WHERE id = $1")
+                .bind::<diesel::sql_types::Uuid, _>(id)
+                .bind::<diesel::sql_types::Jsonb, _>(limits)
+                .execute(&mut conn)
+                .map_err(|e| format!("update project limits: {e}"))? > 0;
+        }
+        Ok(changed)
     }
 
     pub fn delete(&self, id: Uuid) -> Result<bool, String> {

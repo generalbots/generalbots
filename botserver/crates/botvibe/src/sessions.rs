@@ -279,6 +279,8 @@ async fn resume_session(
         auto_approve: req.auto_approve.unwrap_or(false),
         max_tool_calls: req.max_tool_calls.unwrap_or(50),
         timeout_seconds: req.timeout_seconds.unwrap_or(600),
+        llm_cost_per_1m_tokens: session.run.as_ref().map(|r| r.config.llm_cost_per_1m_tokens)
+            .unwrap_or(crate::settings::LLM_COST_PER_1M_TOKENS),
         model: req.model,
         llm_key: None,
         llm_url: None,

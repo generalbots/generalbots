@@ -47,7 +47,8 @@
         input.name = field.id || "field_" + index;
         if (field.placeholder && type !== "select") input.placeholder = field.placeholder;
         if (field.required) input.required = true;
-        if (field.value !== undefined && field.value !== null) input.value = field.value;
+        if (input.type === "password") input.autocomplete = "off";
+        else if (field.value !== undefined && field.value !== null) input.value = field.value;
         wrapper.appendChild(label);
         wrapper.appendChild(input);
         if (field.help) {
@@ -88,7 +89,7 @@
                 var key = field.id || "field_" + index;
                 // Credential fields are handled by the integration endpoint;
                 // never put their value on the surface event consumed by chat.
-                if (field.type !== "secret") values[key] = input.value;
+                if (input.type !== "password") values[key] = input.value;
                 if (field.required && !String(input.value || "").trim()) {
                     missing.push(field.label || key);
                     input.setAttribute("aria-invalid", "true");
@@ -103,6 +104,7 @@
                 if (firstInvalid) firstInvalid.focus();
                 return;
             }
+            clearSecrets(form);
             error.hidden = true;
             submit.disabled = true;
             submit.textContent = gbT("chat-sending", "Sending…");
@@ -277,7 +279,7 @@
             return {
                 id: String(raw.key),
                 label: String(raw.label || raw.key),
-                type: secret ? "password" : kind === "number" ? "number" : "text",
+                type: secret ? "secret" : kind === "number" ? "number" : "text",
                 required: raw.required !== false,
                 placeholder: String(raw.placeholder || ""),
                 secret: secret,
@@ -288,6 +290,10 @@
             name: String(provider.name || provider.id || slug),
             method: String(auth.method || "").toLowerCase(),
             leastPrivilege: typeof auth.least_privilege === "string" ? auth.least_privilege : "",
+            setupSteps: (Array.isArray(auth.setup_steps) ? auth.setup_steps : []).map(function (step) {
+                return typeof step === "string" ? step : step && typeof step === "object"
+                    ? String(step.description || step.title || step.label || "") : "";
+            }).filter(Boolean),
             fields: fields,
         };
     }
@@ -307,6 +313,11 @@
             ? "surface-callout tone-success" : tone === "warn" ? "surface-callout tone-error" : "surface-callout";
     }
 
+    function clearSecrets(form) {
+        form.querySelectorAll('input[type="password"]').forEach(function (input) {
+            input.value = "";
+        });
+    }
     function connectSubmit(card, profile, workspace, form) {
         var secrets = {};
         var configuration = {};
@@ -346,13 +357,14 @@
             body: JSON.stringify({
                 provider_slug: profile.id,
                 display_name: connectText("chat-connect-display-name", "{ $name } connection", { name: profile.name }),
-                auth_kind: profile.method,
+                auth_kind: ["keyless", "imap"].includes(profile.method) ? "protocol" : profile.method,
                 secrets: secrets,
                 configuration: configuration,
                 granted_scopes: [],
                 visibility: "private",
             }),
         }).then(function (response) {
+            clearSecrets(form);
             return response.text().then(function (text) {
                 var data = null;
                 try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }
@@ -376,6 +388,7 @@
             connectSay(card, id ? connectText("chat-connect-done", "Connected. Connection { $id } is ready.", { id: id })
                 : connectText("chat-connect-done-plain", "Connected and ready."), "ok");
         }).catch(function () {
+            clearSecrets(form);
             submit.disabled = false;
             connectSay(card, connectText("chat-connect-failed",
                 "The connection could not be created. Try again."), "warn");
@@ -385,53 +398,42 @@
     SR.renderConnect = function (card, profile, workspace) {
         var body = card.querySelector("[data-gb-connect-body]");
         if (!body) return;
-        body.textContent = "";
-        if (profile.leastPrivilege) body.appendChild(element("p", "surface-help", profile.leastPrivilege));
         var form = document.createElement("form");
         form.className = "surface-form";
         form.noValidate = true;
         form.setAttribute("data-gb-connect-form", "true");
-        profile.fields.forEach(function (field, index) {
-            form.appendChild(fieldInput(field, index));
-        });
+        profile.fields.forEach(function (field, index) { form.appendChild(fieldInput(field, index)); });
         var submit = element("button", "surface-submit", connectText("chat-connect-submit", "Connect securely"));
         submit.type = "submit";
         form.appendChild(submit);
         form.addEventListener("submit", function (event) {
             event.preventDefault();
-            if (form.getAttribute("data-gb-connect-complete")) return;
-            connectSubmit(card, profile, workspace, form);
+            if (!form.getAttribute("data-gb-connect-complete") && !submit.disabled) {
+                connectSubmit(card, profile, workspace, form);
+            }
         });
-        body.appendChild(form);
+        SR.renderConnectSteps(body, profile, form, connectText);
     };
 
-    /* An OAuth provider has no field to type: the consent screen is the form. */
     SR.renderConnectOAuth = function (card, profile, workspace) {
         var body = card.querySelector("[data-gb-connect-body]");
         if (!body) return;
-        body.textContent = "";
-        body.appendChild(element("p", "surface-help", connectText("chat-connect-oauth",
-            "This provider connects on its own consent screen; no key is typed here.")));
         var link = element("a", "surface-submit", connectText("chat-connect-authorize", "Authorize { $name }", { name: profile.name }));
         link.target = "_blank";
         link.rel = "noopener";
-        var resumeKey = "gb_oauth_resume";
-        var resumeState = {
-            provider_id: String(profile.id || ""),
-            bot_id: String(workspace.bot_id || ""),
-            started_at: Date.now()
-        };
-        try {
-            window.sessionStorage.setItem(resumeKey, JSON.stringify(resumeState));
-        } catch (error) {
-            /* Private browsing and restricted frames may deny session storage. */
-        }
+        link.addEventListener("click", function () {
+            try {
+                window.sessionStorage.setItem("gb_oauth_resume", JSON.stringify({
+                    provider_id: String(profile.id || ""), bot_id: String(workspace.bot_id || ""), started_at: Date.now()
+                }));
+            } catch (error) { /* Storage may be disabled. */ }
+        });
         var resumeTarget = "/chat?gb_oauth_resume=" + encodeURIComponent(String(profile.id || "")) +
             "&gb_oauth_status=connected";
         link.href = "/api/bots/" + encodeURIComponent(String(workspace.bot_id || "")) +
             "/integrations/oauth/" + encodeURIComponent(profile.id) +
             "/start?return_to=" + encodeURIComponent(resumeTarget);
-        body.appendChild(link);
+        SR.renderConnectSteps(body, profile, link, connectText);
     };
 
     SR.connectProfile = connectProfile;

@@ -252,14 +252,13 @@ function deepLinkTargetIsReal(appId, params) {
  * straight to the connection control plane, never through the WebSocket.
  */
 var CONNECT_SLUG = /^[A-Za-z0-9._-]{1,64}$/;
-var CONNECT_KINDS = { api_key: 1, basic: 1, token: 1, access_key: 1, oauth2: 1, protocol: 1 };
+var CONNECT_KINDS = { api_key: 1, basic: 1, token: 1, access_key: 1, oauth2: 1, protocol: 1, keyless: 1, imap: 1 };
 var CONNECT_LOAD_FAILED = {
   workspace: ["chat-connect-no-workspace",
     "There is no workspace with an active bot yet, so the credential has nowhere to go."],
   catalogue: ["chat-connect-unavailable",
     "The integration catalogue did not respond. Open the Integrations app to continue."],
 };
-var connectWorkspace = null;
 var connectWaits = 0;
 
 function connectText(key, fallback, params) {
@@ -317,13 +316,15 @@ function hydrateConnectCard(card) {
   var slug = card.getAttribute("data-gb-connect") || "";
   if (!CONNECT_SLUG.test(slug) || card.getAttribute("data-gb-connect-busy")) return;
   card.setAttribute("data-gb-connect-busy", "1");
-  var workspace = connectWorkspace
-    ? Promise.resolve(connectWorkspace)
-    : connectApi("/api/apps/integrations/context").then(function (result) {
-      if (!result.ok || !result.data || !result.data.connections_url) throw new Error("workspace");
-      connectWorkspace = result.data;
-      return connectWorkspace;
-    });
+  var botId = window.ChatState && window.ChatState.currentBotId;
+  var target = "/api/apps/integrations/context";
+  if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(botId || "")) {
+    target += "?bot_id=" + encodeURIComponent(botId);
+  }
+  var workspace = connectApi(target).then(function (result) {
+    if (!result.ok || !result.data || !result.data.connections_url) throw new Error("workspace");
+    return result.data;
+  });
   Promise.all([connectApi("/api/apps/integrations/catalog/" + encodeURIComponent(slug)), workspace])
     .then(function (results) {
       card.removeAttribute("data-gb-connect-busy");
@@ -342,7 +343,7 @@ function hydrateConnectCard(card) {
       var profile = renderer.connectProfile(results[0].ok ? results[0].data : null, slug);
       var heading = card.querySelector(".surface-head h3");
       if (heading) heading.textContent = connectText("chat-connect-title-name", "Connect { $name }", { name: profile.name });
-      if (!CONNECT_KINDS[profile.method] || (!profile.fields.length && profile.method !== "oauth2")) {
+      if (!CONNECT_KINDS[profile.method] || (!profile.fields.length && profile.method !== "oauth2" && profile.method !== "keyless")) {
         card.setAttribute("data-gb-connect-state", "unsupported");
         connectNotify(card, connectText("chat-connect-unsupported",
           "This provider cannot be connected from chat yet. Open the Integrations app for its setup."));

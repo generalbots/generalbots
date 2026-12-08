@@ -149,9 +149,10 @@ reorder point, and zero alerts and zero approved posts before the first run.
 the **Dashboard** view:
 
 - the objective *"Sell through 80% of the summer collection before end of
-  season"* with its three key results;
-- the two child objectives aligned under it (*Zero stock-outs on the top-20
-  SKUs*, *Reach 25,000 shoppers…*);
+  season"* with its three sell-through key results;
+- the aligned *Zero stock-outs on the top-20 SKUs* department objective and
+  *Reach 25,000 shoppers with the summer WhatsApp campaign* team objective,
+  each with its own three key results;
 - every key result carries the **Manual** badge — nothing runs yet. That is the
   "before" picture.
 
