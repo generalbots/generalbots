@@ -176,6 +176,9 @@ fn production_fails_closed_when_the_secret_cannot_be_persisted() {
 
     match error {
         JwtSecretError::NotPersisted { reason } => assert!(reason.contains("read-only")),
+        JwtSecretError::ConflictingEnvironmentSecrets => {
+            panic!("a single configured environment secret must not conflict")
+        }
     }
 }
 
@@ -207,6 +210,39 @@ fn an_env_provided_secret_does_not_fail_closed_when_the_file_is_read_only() {
 
     assert_eq!(resolved.source, JwtSecretSource::EnvSaasJwtSecret);
     assert_eq!(resolved.secret, FROM_ENV_SAAS);
+}
+
+#[test]
+fn conflicting_environment_secrets_fail_closed_for_ha() {
+    let error = resolve_with(
+        JwtSecretInputs {
+            env_saas_jwt_secret: Some(FROM_ENV_SAAS),
+            env_jwt_secret: Some(FROM_ENV_JWT),
+            ..Default::default()
+        },
+        RELEASE,
+        |_secret: &str| panic!("conflicting secrets must not reach persistence"),
+    )
+    .expect_err("different environment secrets would split HA token validity");
+
+    assert_eq!(error, JwtSecretError::ConflictingEnvironmentSecrets);
+}
+
+#[test]
+fn matching_environment_secrets_are_accepted_for_ha() {
+    let resolved = resolve_with(
+        JwtSecretInputs {
+            env_saas_jwt_secret: Some(FROM_ENV_SAAS),
+            env_jwt_secret: Some(FROM_ENV_SAAS),
+            ..Default::default()
+        },
+        RELEASE,
+        |_secret: &str| Ok(()),
+    )
+    .expect("matching aliases preserve HA token validity");
+
+    assert_eq!(resolved.secret, FROM_ENV_SAAS);
+    assert_eq!(resolved.source, JwtSecretSource::EnvSaasJwtSecret);
 }
 
 #[test]

@@ -100,6 +100,9 @@ pub enum JwtSecretError {
     /// A production deployment could not persist the generated secret, so the
     /// minter and the next process' verifier would disagree.
     NotPersisted { reason: String },
+    /// Both supported environment names were configured with different
+    /// values. Continuing would make HA nodes disagree about token validity.
+    ConflictingEnvironmentSecrets,
 }
 
 impl std::fmt::Display for JwtSecretError {
@@ -110,6 +113,11 @@ impl std::fmt::Display for JwtSecretError {
                 "no SaaS JWT secret configured and the generated one could not be persisted \
                  ({reason}); set {ENV_SAAS_JWT_SECRET} or {ENV_JWT_SECRET}, or make {} writable",
                 CONFIG_FILE
+            ),
+            Self::ConflictingEnvironmentSecrets => write!(
+                f,
+                "{ENV_SAAS_JWT_SECRET} and {ENV_JWT_SECRET} contain different secrets; \
+                 unset one or make them identical before starting"
             ),
         }
     }
@@ -265,6 +273,17 @@ pub fn resolve_with<F>(
 where
     F: FnOnce(&str) -> Result<(), String>,
 {
+    if let (Some(saas), Some(legacy)) = (
+        usable(inputs.env_saas_jwt_secret),
+        usable(inputs.env_jwt_secret),
+    ) {
+        if saas != legacy {
+            log::error!(
+                "SaaS JWT environment variables disagree; refusing to resolve a signing secret"
+            );
+            return Err(JwtSecretError::ConflictingEnvironmentSecrets);
+        }
+    }
     let resolved = resolve_secret(inputs, policy);
     match resolved.source {
         // Already durable, or deliberately not written to disk.

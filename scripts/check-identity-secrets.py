@@ -295,6 +295,9 @@ def self_test() -> int:
         outside = Path(scratch) / "runtime" / "unseal-keys"
         outside.parent.mkdir(parents=True)
         outside.write_text(fixture_line + "\n", encoding="utf-8")
+        # Temporary files inherit the process umask, so make the planted
+        # insecure mode explicit before checking the permission gate.
+        outside.chmod(0o644)
         expect("key-outside-repo", "world-readable key outside", outside,
                check_key_path(str(outside), checkout), should_fire=True)
         outside.chmod(0o600)
