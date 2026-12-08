@@ -177,6 +177,11 @@ pub struct EngineReadiness {
     pub per_slot_ctx: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub slots: Option<u32>,
+    /// Minimum context required per slot by the effective readiness check.
+    pub required_per_slot_ctx: u32,
+    /// Slot capacity the admission gate expects from the engine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expected_slots: Option<u32>,
     /// English sentence naming the objection; `None` when ready.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
@@ -184,12 +189,19 @@ pub struct EngineReadiness {
 }
 
 impl EngineReadiness {
-    fn verdict(state: EngineState, facts: &EngineFacts, reason: Option<String>) -> Self {
+    fn verdict(
+        state: EngineState,
+        facts: &EngineFacts,
+        expect: &Expectation,
+        reason: Option<String>,
+    ) -> Self {
         Self {
             state,
             model: facts.model.clone(),
             per_slot_ctx: facts.per_slot_ctx,
             slots: facts.slots,
+            required_per_slot_ctx: expect.min_per_slot_ctx,
+            expected_slots: expect.slots,
             reason,
             retry_after_ms: state.retry_after_ms(),
         }
@@ -221,6 +233,7 @@ pub fn evaluate(facts: &EngineFacts, expect: &Expectation) -> EngineReadiness {
             return EngineReadiness::verdict(
                 State::Loading,
                 facts,
+                expect,
                 Some(
                     "The local model is still loading; the engine will answer shortly.".to_string(),
                 ),
@@ -230,6 +243,7 @@ pub fn evaluate(facts: &EngineFacts, expect: &Expectation) -> EngineReadiness {
             return EngineReadiness::verdict(
                 State::Unreachable,
                 facts,
+                expect,
                 Some("The local model engine cannot answer on its endpoint.".to_string()),
             )
         }
@@ -244,6 +258,7 @@ pub fn evaluate(facts: &EngineFacts, expect: &Expectation) -> EngineReadiness {
                 return EngineReadiness::verdict(
                     State::ModelMismatch,
                     facts,
+                    expect,
                     Some(format!(
                         "The local engine loaded {loaded} but {expected} was configured."
                     )),
@@ -257,6 +272,7 @@ pub fn evaluate(facts: &EngineFacts, expect: &Expectation) -> EngineReadiness {
             return EngineReadiness::verdict(
                 State::ContextTooSmall,
                 facts,
+                expect,
                 Some(format!(
                     "The local engine gives every slot {ctx} tokens; at least {} are required.",
                     expect.min_per_slot_ctx
@@ -270,6 +286,7 @@ pub fn evaluate(facts: &EngineFacts, expect: &Expectation) -> EngineReadiness {
             return EngineReadiness::verdict(
                 State::SlotsShort,
                 facts,
+                expect,
                 Some(format!(
                     "The local engine opened {opened} slot(s) but the gate admits {expected}."
                 )),
@@ -277,7 +294,7 @@ pub fn evaluate(facts: &EngineFacts, expect: &Expectation) -> EngineReadiness {
         }
     }
 
-    EngineReadiness::verdict(State::Ready, facts, None)
+    EngineReadiness::verdict(State::Ready, facts, expect, None)
 }
 
 /// Whether the loaded model is the one that was configured.

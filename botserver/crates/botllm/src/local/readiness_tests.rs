@@ -32,6 +32,8 @@ fn a_loaded_model_with_a_usable_window_is_ready() {
     assert!(verdict.refusal().is_none());
     assert_eq!(verdict.per_slot_ctx, Some(8_192));
     assert_eq!(verdict.slots, Some(2));
+    assert_eq!(verdict.required_per_slot_ctx, MIN_PER_SLOT_CTX);
+    assert_eq!(verdict.expected_slots, Some(2));
 }
 
 #[test]
@@ -208,6 +210,8 @@ fn the_props_fixture_satisfies_the_readiness_contract() {
     assert_eq!(verdict.state, EngineState::Ready);
     assert_eq!(verdict.per_slot_ctx, Some(4096));
     assert_eq!(verdict.slots, Some(2));
+    assert_eq!(verdict.required_per_slot_ctx, MIN_PER_SLOT_CTX);
+    assert_eq!(verdict.expected_slots, Some(2));
     assert!(verdict.reason.is_none());
 }
 
