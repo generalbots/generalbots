@@ -399,3 +399,6 @@ sidebar-conv-search = 会話を検索…
 sidebar-conv-show-more = 会話をさらに表示
 sidebar-conv-load-failed = 追加の会話を読み込めませんでした
 sidebar-conv-status-matches = 検索に一致した会話: {count} 件
+sidebar-conv-loading = 会話を読み込み中…
+sidebar-conv-no-matches = 「{query}」に一致する会話はありません
+sidebar-conv-end = 会話リストの最後です

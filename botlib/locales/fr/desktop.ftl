@@ -399,3 +399,6 @@ sidebar-conv-search = Rechercher une conversation…
 sidebar-conv-show-more = Afficher plus de conversations
 sidebar-conv-load-failed = Impossible de charger plus de conversations
 sidebar-conv-status-matches = {count} conversations correspondent à votre recherche
+sidebar-conv-loading = Chargement des conversations…
+sidebar-conv-no-matches = Aucune conversation ne correspond à « {query} »
+sidebar-conv-end = Fin de la liste des conversations

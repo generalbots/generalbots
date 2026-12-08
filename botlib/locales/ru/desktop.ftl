@@ -403,3 +403,6 @@ sidebar-conv-search = Найти беседу…
 sidebar-conv-show-more = Показать ещё беседы
 sidebar-conv-load-failed = Не удалось загрузить дополнительные беседы
 sidebar-conv-status-matches = Бесед по вашему запросу: {count}
+sidebar-conv-loading = Загрузка бесед…
+sidebar-conv-no-matches = Нет беседы, соответствующей «{query}»
+sidebar-conv-end = Конец списка бесед

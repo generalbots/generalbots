@@ -399,3 +399,6 @@ sidebar-conv-search = 대화 찾기…
 sidebar-conv-show-more = 대화 더 보기
 sidebar-conv-load-failed = 대화를 더 불러오지 못했습니다
 sidebar-conv-status-matches = 검색과 일치하는 대화 {count}개
+sidebar-conv-loading = 대화 불러오는 중…
+sidebar-conv-no-matches = “{query}”와 일치하는 대화가 없습니다
+sidebar-conv-end = 대화 목록 끝

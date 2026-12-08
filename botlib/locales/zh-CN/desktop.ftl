@@ -399,3 +399,6 @@ sidebar-conv-search = 查找会话…
 sidebar-conv-show-more = 显示更多会话
 sidebar-conv-load-failed = 无法加载更多会话
 sidebar-conv-status-matches = {count} 个会话与您的搜索匹配
+sidebar-conv-loading = 正在加载会话…
+sidebar-conv-no-matches = 没有与“{query}”匹配的会话
+sidebar-conv-end = 会话列表结尾

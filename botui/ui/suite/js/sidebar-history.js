@@ -196,8 +196,33 @@
     scheduleGroup();
   });
 
+  // A localized empty/status row with an optional action button; `id` keeps it
+  // findable across the repaint that follows every page. Shared with
+  // sidebar-convos.js, which supplies its own retry callback.
+  function actionRow(list, id, text, label, run, disabled) {
+    var row = document.createElement("div");
+    row.className = "chat-sidebar-history-empty";
+    row.id = id;
+    row.textContent = text;
+    list.appendChild(row);
+    if (!label) return row;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chat-sidebar-conv-back";
+    btn.textContent = label;
+    btn.disabled = !!disabled;
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof run === "function") run();
+    });
+    row.appendChild(btn);
+    return row;
+  }
+
   window.GBSidebarHistory = {
     install: install,
     resetForBot: resetForBot,
+    actionRow: actionRow,
   };
 })();

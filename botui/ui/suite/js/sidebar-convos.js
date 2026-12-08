@@ -252,27 +252,12 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     return null;
   }
 
-  // A localized row with an optional action button; `id` keeps it findable
-  // across the repaint that follows every page.
+  // The row builder lives in sidebar-history.js; this wrapper keeps the call
+  // sites short and hands the retry of a failed page back to this module.
   function actionRow(list, id, text, label, run, disabled) {
-    var row = document.createElement("div");
-    row.className = "chat-sidebar-history-empty";
-    row.id = id;
-    row.textContent = text;
-    list.appendChild(row);
-    if (!label) return row;
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "chat-sidebar-conv-back";
-    btn.textContent = label;
-    btn.disabled = !!disabled;
-    btn.addEventListener("click", function (e) {
-      e.preventDefault();
-      e.stopPropagation();
-      (run || retryFailed)();
-    });
-    row.appendChild(btn);
-    return row;
+    var host = window.GBSidebarHistory;
+    if (!host || !host.actionRow) return null;   // history script not loaded yet
+    return host.actionRow(list, id, text, label, run || retryFailed, disabled);
   }
 
   function retryFailed() {
