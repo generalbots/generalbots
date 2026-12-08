@@ -136,8 +136,15 @@ pub(super) fn resume_cadence(
     cron: Option<&str>,
     cron_tz: &str,
 ) -> Result<Cadence, ApiError> {
+    let mode = ScheduleMode::parse_label(mode).ok_or_else(|| {
+        api_error(
+            locale,
+            StatusCode::BAD_REQUEST,
+            "error-goal-run-schedule-mode-invalid",
+        )
+    })?;
     Cadence::new(
-        ScheduleMode::from_label(mode),
+        mode,
         interval_seconds,
         cron,
         Some(cron_tz),
@@ -154,6 +161,19 @@ pub(super) fn is_unique_violation(error: &diesel::result::Error) -> bool {
             _
         )
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ScheduleMode;
+
+    #[test]
+    fn persisted_schedule_modes_are_strictly_parsed() {
+        assert_eq!(ScheduleMode::parse_label("interval"), Some(ScheduleMode::Interval));
+        assert_eq!(ScheduleMode::parse_label(" cron "), Some(ScheduleMode::Cron));
+        assert_eq!(ScheduleMode::parse_label("future-mode"), None);
+        assert_eq!(ScheduleMode::parse_label(""), None);
+    }
 }
 
 #[derive(Debug, Deserialize)]

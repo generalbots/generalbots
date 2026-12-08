@@ -83,6 +83,17 @@ impl RunMode {
             _ => Self::Real,
         }
     }
+
+    /// Parses the persisted database label without silently upgrading unknown
+    /// data to a real run. Callers loading stored rows should use this strict
+    /// form and fail closed when the value is corrupt or from a newer schema.
+    pub fn parse_label(label: &str) -> Option<Self> {
+        match label.trim().to_ascii_lowercase().as_str() {
+            "real" => Some(Self::Real),
+            "demo" => Some(Self::Demo),
+            _ => None,
+        }
+    }
 }
 
 /// A program a run executes. Programs live in the bot's git-owned `.gbdialog`

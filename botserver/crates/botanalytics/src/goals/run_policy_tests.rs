@@ -14,6 +14,10 @@ fn the_demo_flag_is_off_by_default_and_off_for_unexpected_values() {
     assert_eq!(RunMode::from_label("demo"), RunMode::Demo);
     assert_eq!(RunMode::from_label("real"), RunMode::Real);
     assert_eq!(RunMode::from_label("anything-else"), RunMode::Real);
+    assert_eq!(RunMode::parse_label(" real "), Some(RunMode::Real));
+    assert_eq!(RunMode::parse_label("DEMO"), Some(RunMode::Demo));
+    assert_eq!(RunMode::parse_label("anything-else"), None);
+    assert_eq!(RunMode::parse_label(""), None);
 }
 
 #[test]

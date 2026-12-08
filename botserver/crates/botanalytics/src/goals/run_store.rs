@@ -133,10 +133,16 @@ pub fn load_run_slot(conn: &mut PgConnection, id: &str) -> Result<Option<RunSlot
         }
         _ => false,
     };
+    let mode = RunMode::parse_label(&row.mode).ok_or_else(|| {
+        format!(
+            "goal run {} has unsupported mode {:?}; refusing to execute",
+            row.id, row.mode
+        )
+    })?;
     Ok(Some(RunSlot {
         id: row.id,
         status: row.status,
-        mode: RunMode::from_label(&row.mode),
+        mode,
         program_ref,
         auto_check_in: row.auto_check_in,
         interval_seconds: u64::try_from(row.interval_seconds.max(1)).unwrap_or(1),
