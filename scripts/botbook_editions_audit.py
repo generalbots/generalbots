@@ -21,6 +21,7 @@ Usage
     python3 scripts/botbook_editions_audit.py           # report (exit 0)
     python3 scripts/botbook_editions_audit.py --check   # exit 1 on a violation
     python3 scripts/botbook_editions_audit.py --quiet   # exit code only
+    python3 scripts/botbook_editions_audit.py --self-test # exercise registry guards
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ GENERATED_PREFIXES = (
     "12-ecosystem-reference/schema/",
 )
 EDITION_IDS = ("lite", "standard", "ops", "dev")
+CANONICAL_LEDGER_EDITIONS = ["lite", "standard", "ops", "dev"]
 LINK_RE = re.compile(r"\]\(\./?([^)#\s]+?\.md)(?:#[^)]*)?\)")
 
 
@@ -85,11 +87,21 @@ def edition_pages() -> dict[str, dict[str, str]]:
     return pages
 
 
-def audit(check: bool, quiet: bool) -> int:
-    if not LEDGER.is_file():
-        print(f"editions_audit: {LEDGER.relative_to(ROOT)} is missing", file=sys.stderr)
+def audit(check: bool, quiet: bool, ledger_path: Path = LEDGER) -> int:
+    if not ledger_path.is_file():
+        print(f"editions_audit: {ledger_path.relative_to(ROOT)} is missing", file=sys.stderr)
         return 1
-    ledger = json.loads(read(LEDGER))
+    ledger = json.loads(read(ledger_path))
+    declared_editions = ledger.get("editions")
+    if declared_editions != CANONICAL_LEDGER_EDITIONS:
+        actual = declared_editions if isinstance(declared_editions, list) else repr(declared_editions)
+        message = (
+            "editions_audit: FAIL — absorbed.json editions must be exactly "
+            f"{CANONICAL_LEDGER_EDITIONS}, got {actual}"
+        )
+        if not quiet:
+            print(message)
+        return 1
     owners: dict[str, list[str]] = ledger.get("owners", {})
     book_scope: dict[str, str] = ledger.get("book_scope", {})
     pages = edition_pages()
@@ -154,6 +166,28 @@ def audit(check: bool, quiet: bool) -> int:
     return 0
 
 
+def self_test() -> int:
+    """Verify the ledger registry guard without changing repository files."""
+    with tempfile.TemporaryDirectory(prefix="botbook-editions-audit-test-") as tmp:
+        path = Path(tmp) / "absorbed.json"
+        data = json.loads(read(LEDGER))
+        failures: list[str] = []
+        for label, value in (("missing", ["dev"]), ("stale", [*EDITION_IDS, "future"])):
+            mutated = dict(data)
+            mutated["editions"] = value
+            path.write_text(json.dumps(mutated), encoding="utf-8")
+            if audit(check=True, quiet=True, ledger_path=path) == 0:
+                failures.append(label)
+        path.write_text(json.dumps(data), encoding="utf-8")
+        if audit(check=True, quiet=True, ledger_path=path) != 0:
+            failures.append("valid")
+    if failures:
+        print(f"self-test FAIL: {', '.join(failures)}")
+        return 1
+    print("self-test: registry guard rejects missing/stale editions and accepts the canonical set")
+    return 0
+
+
 def preflight_build_inputs(quiet: bool) -> int:
     """Stage every edition/locale and validate links without invoking mdBook.
 
@@ -197,12 +231,15 @@ def main() -> int:
     )
     parser.add_argument("--check", action="store_true", help="exit 1 on a violation")
     parser.add_argument("--quiet", action="store_true", help="exit code only")
+    parser.add_argument("--self-test", action="store_true", help="exercise registry guards")
     parser.add_argument(
         "--preflight",
         action="store_true",
         help="stage all edition/locales and validate SUMMARY links without mdBook",
     )
     args = parser.parse_args()
+    if args.self_test:
+        return self_test()
     if args.preflight:
         return preflight_build_inputs(args.quiet)
     return audit(args.check, args.quiet)
