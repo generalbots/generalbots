@@ -64,6 +64,7 @@
     var state = models[provider];
     if (!state) {
       state = models[provider] = {
+        status: "",
         list: [],
         on: {},
         savedOn: {},
@@ -128,7 +129,7 @@
     }).join("");
   }
 
-  function shell(node) {
+  function shell(node, provider) {
     if (node.querySelector("[data-ai-models-body]")) return;
     var title = t("settings-ai-models-title", "Models in the chat menu");
     node.innerHTML =
@@ -137,8 +138,9 @@
         '<span class="setting-desc" data-ai-models-count></span>' +
       "</div>" +
       '<p class="setting-desc">' + esc(t("settings-ai-models-tip", "Switch on the models of this agent that should appear in the chat menu.")) + "</p>" +
+      '<p class="setting-desc" data-ai-models-off-hint>' + esc(t("settings-ai-models-off-hint", "A model switched off leaves the chat menu; a conversation that still has it selected is refused as switched off and points back here.")) + "</p>" +
       '<div data-ai-models-body role="group" aria-label="' + esc(title) + '"></div>' +
-      '<p class="setting-desc" data-ai-models-msg role="status" aria-live="polite" aria-atomic="true"></p>';
+      '<p class="setting-desc" data-ai-models-msg="' + esc(provider) + '" role="status" aria-live="polite" aria-atomic="true"></p>';
   }
 
   function bindInputs(provider) {
@@ -158,9 +160,11 @@
     var state = stateOf(provider);
     var node = box(provider);
     if (!node) return;
-    shell(node);
+    shell(node, provider);
     var body = node.querySelector("[data-ai-models-body]");
-    if (state.loading) {
+    if (state.status && state.status !== "linked") {
+      body.innerHTML = '<p class="setting-desc">' + esc(t("settings-ai-models-not-linked", "No account is linked for this agent yet. Connect it above and its models will appear here.")) + "</p>";
+    } else if (state.loading) {
       body.innerHTML = '<p class="setting-desc">' + esc(t("settings-ai-models-loading", "Reading the agent's models…")) + "</p>";
     } else if (state.error) {
       body.innerHTML = '<p class="setting-desc" style="color:var(--id-danger-text)">' + esc(t("settings-ai-models-read-failed", "Could not read the agent's models:")) + " " + esc(state.error) + "</p>";
@@ -283,8 +287,22 @@
   }
 
   window.GBSettingsAgentModels = {
-    mount: function (provider) {
+    /* `status` is the account status the panel already knows ("linked",
+       "connecting", "off", …). Only a linked account reads the model list;
+       any other status paints the explanation instead of an empty box. */
+    mount: function (provider, status) {
       var state = stateOf(provider);
+      var next = status || "linked";
+      state.status = next;
+      if (next !== "linked") {
+        state.list = [];
+        state.on = {};
+        state.savedOn = {};
+        state.loaded = false;
+        state.loading = false;
+        draw(provider);
+        return;
+      }
       if (!state.loaded && !state.loading) load(provider);
       else draw(provider);
     },

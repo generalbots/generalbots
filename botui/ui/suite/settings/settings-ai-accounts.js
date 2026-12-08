@@ -154,7 +154,7 @@
               '<button type="button" class="btn-primary btn-sm" data-ai-submit="' + escapeHtml(provider) + '" style="margin-left:8px">' + escapeHtml(t("settings-ai-submit-code", "Submit code")) + "</button>" +
             "</div>"
           : "") +
-        (linked && hasModelList(provider) ? '<div data-ai-models="' + escapeHtml(provider) + '"></div>' : "") +
+        (hasModelList(provider) ? '<div data-ai-models="' + escapeHtml(provider) + '"></div>' : "") +
       "</div>"
     );
   }
@@ -175,8 +175,9 @@
     bind(accounts);
     accounts.forEach(function (account) {
       if (!modelPanels || !hasModelList(account.provider)) return;
-      if (account.status !== "linked") modelPanels.forget(account.provider);
-      else modelPanels.mount(account.provider);
+      /* The account status decides what the box says: "linked" reads the
+         agent's models; any other status paints the explanation. */
+      modelPanels.mount(account.provider, account.status);
     });
     if (modelPanels) modelPanels.paintUseInChat();
     var connecting = accounts.some(function (account) { return account.status === "connecting"; });
