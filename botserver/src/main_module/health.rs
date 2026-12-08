@@ -74,7 +74,10 @@ pub async fn health_check(
     .unwrap_or(Ok(false))
     .unwrap_or(false);
 
-    let vault = botcoresecrets::vault_status::probe(super::readiness::DEPENDENCY_TIMEOUT).await;
+    // Keep the public health surfaces on the same bounded Vault probe cache.
+    // `/api/health` is polled by every HA replica and must not create a fresh
+    // Vault request per monitor tick (or behave differently from `/health`).
+    let vault = cached_vault_health().await;
     let verdict = super::readiness::verdict(!db_ok, false, vault.state);
     let code = if verdict.unavailable {
         StatusCode::SERVICE_UNAVAILABLE
