@@ -149,6 +149,7 @@
         agentSettings = data;
         var holder = panel.querySelector("#gb-agent-mode-settings");
         if (holder) holder.outerHTML = settingsForm();
+        else panel.insertAdjacentHTML("beforeend", settingsForm());
       })
       .catch(function () { /* non-admin users keep the status card only */ });
   }
@@ -241,7 +242,7 @@
     if (!hasTauri() && state !== "ready" && state !== "unsupported" && state !== "policy_blocked") {
       html += '<p class="setting-desc">' + esc(T.text.desktopOnly()) + "</p>";
     }
-    return html + "</div>" + settingsForm();
+    return html + "</div>" + (agentSettings ? settingsForm() : "");
   }
 
   function actions(state) {

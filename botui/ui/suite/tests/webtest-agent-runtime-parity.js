@@ -61,6 +61,8 @@ has(RUNTIME, "GBSettingsOnSection", "runtime hooks the existing Settings nav");
 has(RUNTIME, 'fetch("/api/ui/agent-mode/settings"', "Agent Mode settings use the authenticated API");
 has(RUNTIME, 'method: "PUT"', "Agent Mode settings persist through PUT");
 has(RUNTIME, 'credentials: "same-origin"', "Agent Mode settings keep same-origin credentials");
+has(RUNTIME, 'if (!response.ok) throw new Error("HTTP " + response.status)', "settings form waits for authorized GET");
+has(RUNTIME, '/* non-admin users keep the status card only */', "unauthorized users keep status-only Agent Mode UI");
 ["vm_cpu", "vm_memory", "idle_timeout_secs", "max_snapshots_per_session", "vm_launch_wait_secs"].forEach(function (field) {
   has(RUNTIME, '"' + field + '"', "Agent Mode exposes " + field);
 });

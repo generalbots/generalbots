@@ -23,5 +23,8 @@ assert.match(renderer, /setAttribute\("role", "status"\)/);
 assert.match(renderer, /Provider connected successfully\./);
 assert.match(renderer, /Provider connection was not completed\./);
 assert.match(renderer, /retry\.href = "\/integrations"/);
+assert.match(renderer, /state && String\(state\.provider_id \|\| ""\) === providerId/);
+assert.match(renderer, /window\.sessionStorage\.removeItem\("gb_oauth_resume"\)/);
+assert.ok(!renderer.includes("retry.href = \"http"), "retry stays same-origin");
 
 console.log("#3289 OAuth callback success UI contract passed");

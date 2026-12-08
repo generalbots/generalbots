@@ -261,6 +261,7 @@
         card.setAttribute("data-state", state);
         card.className = "gb-consent-card gb-autotask-draft gb-autotask-" + state;
         var terminal = !!TERMINAL[state];
+        card.setAttribute("aria-disabled", terminal ? "true" : "false");
         setDisabled(card, terminal);
         if (terminal) current.editor.hidden = true;
         current.link.hidden = !terminal;
