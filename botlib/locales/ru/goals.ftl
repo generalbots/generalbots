@@ -262,3 +262,18 @@ goals-objective-title-field = Название
 goals-objective-description-field = Описание
 goals-objective-save = Сохранить цель
 goals-objective-cancel = Отмена
+
+# #3228 — Runs-tab AutoTask authoring wizard.
+goals-autotask-title = Создать AutoTask
+goals-autotask-hint = Выберите ключевой результат и опишите задачу обычным языком. Проверьте созданную программу BASIC перед подтверждением; до этого ничего не сохраняется.
+goals-autotask-objective = Цель
+goals-autotask-key-result = Ключевой результат
+goals-autotask-description = Опишите, что должна делать задача
+goals-autotask-program = Программа BASIC
+goals-autotask-program-hint = Созданный исходный код BASIC появится в карточке согласия для проверки.
+goals-autotask-draft = Создать черновик
+goals-autotask-no-objectives = Перед созданием AutoTask добавьте цель и ключевой результат.
+goals-autotask-pick-objective = Выберите цель
+goals-autotask-pick-key-result = Выберите ключевой результат
+goals-autotask-error = Не удалось создать черновик. Проверьте права и повторите попытку.
+goals-autotask-working = Создаётся черновик для проверки…

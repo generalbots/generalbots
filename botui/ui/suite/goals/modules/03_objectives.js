@@ -19,6 +19,7 @@
       }
       const data = await response.json();
       state.objectives = Array.isArray(data) ? data : (data.objectives || []);
+      document.dispatchEvent(new CustomEvent("goals:objectives-loaded"));
       const appEl = document.querySelector(".goals-app");
       if (appEl) appEl.classList.toggle("has-objectives", state.objectives.length > 0);
       renderObjectives();

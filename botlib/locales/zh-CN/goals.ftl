@@ -262,3 +262,18 @@ goals-objective-title-field = 标题
 goals-objective-description-field = 描述
 goals-objective-save = 保存目标
 goals-objective-cancel = 取消
+
+# #3228 — Runs-tab AutoTask authoring wizard.
+goals-autotask-title = 创建 AutoTask
+goals-autotask-hint = 选择关键结果并用自然语言描述任务。批准前请检查生成的 BASIC 程序；在此之前不会保存任何内容。
+goals-autotask-objective = 目标
+goals-autotask-key-result = 关键结果
+goals-autotask-description = 描述任务应执行的操作
+goals-autotask-program = BASIC 程序
+goals-autotask-program-hint = 生成的 BASIC 源代码会显示在同意卡片上供你审核。
+goals-autotask-draft = 生成草稿
+goals-autotask-no-objectives = 请先创建目标和关键结果，再创建 AutoTask。
+goals-autotask-pick-objective = 选择目标
+goals-autotask-pick-key-result = 选择关键结果
+goals-autotask-error = 无法创建草稿。请检查权限后重试。
+goals-autotask-working = 正在创建可供审核的草稿…

@@ -1,6 +1,6 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/goals/goals-objectives.css?v=2" />
-<link rel="stylesheet" href="/suite/goals/goals-runs.css?v=2" />
+<link rel="stylesheet" href="/suite/goals/goals-runs.css?v=3" />
 <link rel="stylesheet" href="/suite/goals/goals-modal.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-templates.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-a11y.css?v=1" />
@@ -303,6 +303,7 @@
 
             <!-- Runs View: long-horizon checkpoint runs (#1706) -->
             <div id="runs-view" class="view-container" role="tabpanel" aria-labelledby="goals-tab-runs" tabindex="0">
+                <section class="goals-autotask-wizard" id="goals-autotask-wizard" aria-labelledby="goals-autotask-title"></section>
                 <div class="runs-toolbar">
                     <div>
                         <h2 data-i18n="goals-runs-title">Goal Runs</h2>
@@ -387,8 +388,10 @@
 <script src="/suite/goals/goals-inline.js?v=3"></script>
 <script src="/suite/goals/modules/01_state_utils.js?v=2"></script>
 <script src="/suite/goals/modules/02_shell.js?v=2"></script>
-<script src="/suite/goals/modules/03_objectives.js?v=2"></script>
+<script src="/suite/goals/modules/03_objectives.js?v=3"></script>
 <script src="/suite/goals/modules/04_runs.js?v=2"></script>
+<script src="/suite/chat/chat-goals.js?v=2"></script>
+<script src="/suite/goals/modules/15_autotask_wizard.js?v=1"></script>
 <script src="/suite/goals/modules/05_crud.js?v=3"></script>
 <script src="/suite/goals/modules/06_boot.js?v=2"></script>
 <script src="/suite/goals/modules/07_links.js?v=1"></script>

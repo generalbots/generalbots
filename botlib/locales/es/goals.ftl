@@ -262,3 +262,18 @@ goals-objective-title-field = Título
 goals-objective-description-field = Descripción
 goals-objective-save = Guardar objetivo
 goals-objective-cancel = Cancelar
+
+# #3228 — Runs-tab AutoTask authoring wizard.
+goals-autotask-title = Crear un AutoTask
+goals-autotask-hint = Elige un resultado clave y describe la tarea en lenguaje natural. Revisa el programa BASIC generado antes de aprobarlo; no se guardará nada hasta entonces.
+goals-autotask-objective = Objetivo
+goals-autotask-key-result = Resultado clave
+goals-autotask-description = Describe lo que debe hacer la tarea
+goals-autotask-program = Programa BASIC
+goals-autotask-program-hint = El código BASIC generado aparecerá en la tarjeta de consentimiento para revisarlo.
+goals-autotask-draft = Generar borrador
+goals-autotask-no-objectives = Crea un objetivo y un resultado clave antes de crear un AutoTask.
+goals-autotask-pick-objective = Elige un objetivo
+goals-autotask-pick-key-result = Elige un resultado clave
+goals-autotask-error = No se pudo crear el borrador. Comprueba tus permisos e inténtalo de nuevo.
+goals-autotask-working = Creando un borrador para revisar…
