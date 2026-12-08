@@ -42,6 +42,63 @@ curl -s -o /dev/null -w '%{http_code}\n' <llm-url>
 sudo incus exec llm -- pgrep -a llama-server || sudo incus exec llm -- systemctl status llm
 ```
 
+## Local engine: readiness, not the port
+
+A `llama-server` binds its port before it has loaded the weights, and it queues
+a completion instead of refusing one. A chat turn therefore cannot use "the port
+answers" as its contract: the guard in front of a local generation asks the
+engine's own `/health` and `/props` (`botllm::local::readiness`) and refuses the
+turn with the code `local_engine_not_ready` when the engine cannot serve. The
+refusal carries `state` and `retry_after_ms` in `error_params`, so the person
+sees a sentence instead of a stalled answer.
+
+States and what they mean:
+
+| `state` | Meaning | Action |
+|---|---|---|
+| `loading` | The process is up, the weights are still being mapped | Wait; the refusal says when to retry |
+| `unreachable` | The engine answered 5xx or nothing is listening | Start the engine |
+| `model_mismatch` | `/props` names a different model file than Settings → Model | Activate the intended model |
+| `context_too_small` | One slot sees under 2 048 tokens | Raise the context size |
+| `slots_short` | The engine opened fewer slots than the admission gate admits | Restart the engine or lower the slot count |
+
+```bash
+# What the engine says about itself (loopback engine from Settings → Model).
+curl -s http://127.0.0.1:8081/health
+curl -s http://127.0.0.1:8081/props | head -c 400
+
+# What the replica reports, including the verdict and the admitted capacity.
+curl -s http://localhost:8080/api/ready | python3 -m json.tool | grep -A9 '"llm"'
+```
+
+`/api/ready` carries the verdict in `dependencies.llm.detail` (`state`, `model`,
+`per_slot_ctx`, `slots`) and marks the replica `degraded` — not `unavailable` —
+while the local engine cannot answer, because every route that does not need the
+model keeps working.
+
+## Per-replica signals
+
+`GET /metrics` (Prometheus text format) answers with the series below. Every one
+of them carries `replica="<host>-<pid>"`, so a sick node can be told from a
+healthy one without reading its logs.
+
+| Series | Meaning |
+|---|---|
+| `gb_replica_http_requests_per_minute` | Requests this replica served in the last minute |
+| `gb_replica_http_error_ratio` | Share of those that answered 5xx |
+| `gb_llm_queue_depth{class}` | Callers waiting for a local engine slot |
+| `gb_llm_slots_active{class}` · `gb_llm_slots_total` | Admitted capacity and what is in use |
+| `gb_llm_engine_ready` · `gb_llm_engine_state{state}` | The last engine verdict |
+| `gb_llm_engine_ctx_per_slot` · `gb_llm_engine_slots` | What the engine reports it opened |
+| `gb_job_lease{model}` | `1` while this replica owns the model download |
+
+A model download is single-writer across replicas: the claim file
+`{file}.lock` in the models directory names the owner, is refreshed while bytes
+arrive, and is taken over only when it has not been refreshed for 90 s
+(`botsettings::on_device_ai::download_lease`). A second replica answers the start
+request with `409 download_owned_elsewhere` instead of writing the same `.part`
+file.
+
 ## Mitigation
 
 1. **Switch provider or model.** Model routing supports a fallback chain; the

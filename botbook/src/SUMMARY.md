@@ -237,7 +237,7 @@
    - [WAIT Keyword](./04-basic-scripting/keyword-wait.md)
    - [Data Operations](./04-basic-scripting/keywords-data.md)
    - [File Operations](./04-basic-scripting/keywords-file.md)
-   - [GPIO & IoT Keywords](./04-basic-scripting/keywords-gpio.md)
+   - [GPIO & IoT Keywords (not implemented)](./04-basic-scripting/keywords-gpio.md)
    - [HTTP & API Operations](./04-basic-scripting/keywords-http.md)
    - [KB Statistics Keywords](./04-basic-scripting/keywords-kb-statistics.md)
    - [Lead Scoring Keywords](./04-basic-scripting/keywords-lead-scoring.md)

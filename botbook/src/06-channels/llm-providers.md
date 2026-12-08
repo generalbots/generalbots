@@ -17,7 +17,7 @@ General Bots supports multiple Large Language Model (LLM) providers, both cloud-
   - [Azure OpenAI](#azure-openai)
   - [Cerebras](#cerebras)
 - [The OpenAI-Compatible Tier](#the-openai-compatible-tier)
-  - [`llm-provider` values that exist in code](#llm-provider-values-that-exist-in-code)
+  - [`llm-provider` values that select the OpenAI-compatible client](#llm-provider-values-that-select-the-openai-compatible-client)
   - [Reference pricing and behaviour](#reference-pricing-and-behaviour)
   - [Operating caps](#operating-caps)
   - [Token ceilings](#token-ceilings)
@@ -29,17 +29,15 @@ General Bots supports multiple Large Language Model (LLM) providers, both cloud-
   - [Recommended Local Models](#recommended-local-models)
   - [Model Download URLs](#model-download-urls)
   - [Embedding Models](#embedding-models)
-- [Hybrid Configuration](#hybrid-configuration)
 - [Model Selection Guide](#model-selection-guide)
   - [By Use Case](#by-use-case)
   - [By Budget](#by-budget)
 - [Configuration Reference](#configuration-reference)
-  - [config.csv Parameters](#configcsv-parameters)
+  - [Parameters and their owner](#parameters-and-their-owner)
   - [API Keys](#api-keys)
 - [Security Considerations](#security-considerations)
 - [Performance Optimization](#performance-optimization)
   - [Caching](#caching)
-  - [Batching](#batching)
   - [Context Management](#context-management)
 - [Troubleshooting](#troubleshooting)
   - [Common Issues](#common-issues)
@@ -53,7 +51,24 @@ LLMs are the intelligence behind General Bots' conversational capabilities. You 
 
 - **Cloud Providers** — External APIs (OpenAI, Anthropic, Google, etc.)
 - **Local Models** — Self-hosted models via llama.cpp
-- **Hybrid** — Use local for simple tasks, cloud for complex reasoning
+
+One screen owns the choice. **Settings → Model** writes the provider, endpoint,
+model, temperature and cache values to the `gbo/llm` Vault secret, and
+`botcore::config::settings_source` reads them back
+(`botserver/crates/botcore/src/config/settings_source.rs`). The same secret
+holds the provider key in its `openai_key` field, and every bot inherits it —
+`ConfigManager::central_llm_field` maps `llm-url`/`llm-model`/`llm-provider`/
+`llm-key` onto that one secret
+(`botserver/crates/botcore/src/config/resolve_bot_identity.rs:33`).
+
+`config.csv` is not a configuration surface: it is imported once per bot and
+then ignored (#3240). No `LLM_URL`, `LLM_MODEL`, `LLM_KEY` or `LLM_PROVIDER`
+variable is read either — `settings_source.rs:1-10` states the rule and the
+process environment is never consulted. A bot is one model at a time: there is no
+second "fast" or "fallback" model setting, and the only automatic substitution
+is the free-model fallback
+(`botserver/src/core/bot/pipeline/llm/free_model_fallback.rs`), which replaces a
+free model the gateway stopped serving and persists the replacement.
 
 ## Cloud Providers
 
@@ -67,13 +82,8 @@ The most widely known LLM provider, offering the GPT-5 flagship model.
 | GPT-oss 120B | 128K | Open-weight, agent workflows | Medium |
 | GPT-oss 20B | 128K | Cost-effective open-weight | Fast |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,openai
-llm-model,gpt-5
-```
+**Configuration:** provider `openai`, model `gpt-5` — chosen in
+**Settings → Model**.
 
 **Strengths:**
 - Most advanced all-in-one model
@@ -95,13 +105,8 @@ Known for safety, helpfulness, and extended thinking capabilities.
 | Claude Opus 4.5 | 200K | Most capable, complex reasoning | Slow |
 | Claude Sonnet 4.5 | 200K | Best balance of capability/speed | Fast |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,anthropic
-llm-model,claude-sonnet-4.5
-```
+**Configuration:** provider `anthropic`, model `claude-sonnet-4.5` — chosen in
+**Settings → Model**.
 
 **Strengths:**
 - Extended thinking mode for multi-step tasks
@@ -124,24 +129,18 @@ Google's multimodal AI models with strong reasoning capabilities. General Bots n
 
 **Configuration for AI Studio (Public API):**
 
-```csv
-name,value
-llm-provider,google
-llm-model,gemini-1.5-pro
-llm-url,https://generativelanguage.googleapis.com
-llm-key,AIza...
-```
+Model `gemini-1.5-pro` and endpoint
+`https://generativelanguage.googleapis.com` in **Settings → Model**; the key is
+the secret's `openai_key`. The names `google` and `gemini` both resolve to the
+Vertex client, which serves the AI Studio endpoint
+(`botllm::provider_resolve::provider_type_from_name`).
 
 **Configuration for Vertex AI (Enterprise):**
 
-```csv
-name,value
-llm-provider,vertex
-llm-model,gemini-1.5-pro
-llm-url,https://us-central1-aiplatform.googleapis.com
-llm-key,~/.vertex.json
-```
-*Note: The bots will handle the Google OAuth2 JWT authentication internally if you provide the path or the raw JSON to a Service Account.*
+The same screen: provider `vertex`, endpoint
+`https://us-central1-aiplatform.googleapis.com`, model `gemini-1.5-pro`. The key
+field may hold a service-account file path or its raw JSON; the client builds the
+OAuth2 JWT assertion itself (`botllm/src/vertex/get_access_token.rs`).
 
 **Strengths:**
 - Large context window (the exact size is model-dependent)
@@ -159,13 +158,11 @@ Integration with real-time data from X platform.
 |-------|---------|----------|-------|
 | Grok 4 | 128K | Real-time research, analysis | Fast |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,xai
-llm-model,grok-4
-```
+**Configuration:** model `grok-4` and the xAI chat-completions endpoint in
+**Settings → Model**. `llm-provider` has no `xai` row in the catalog
+(`botllm::provider_catalog`), so leave it empty and let the endpoint's host
+decide, or set `openai` — the host speaks the OpenAI shape and runs on the
+generic client with `openai_compatible_default` limits.
 
 **Strengths:**
 - Real-time data access from X
@@ -186,13 +183,8 @@ Ultra-fast inference using custom LPU hardware. Offers open-source models at hig
 | Llama 4 Maverick | 1M | Complex tasks | Very Fast |
 | Qwen3 | 128K | Efficient MoE architecture | Extremely Fast |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,groq
-llm-model,llama-4-scout
-```
+**Configuration:** provider `groq`, model `llama-4-scout` — chosen in
+**Settings → Model**.
 
 **Strengths:**
 - Low-latency inference; the host's operating caps and per-request token ceiling live in `botllm::provider_catalog`
@@ -212,13 +204,10 @@ European AI company offering efficient, open-weight models.
 |-------|---------|----------|-------|
 | Mixtral-8x22B | 64K | Multi-language, coding | Fast |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,mistral
-llm-model,mixtral-8x22b
-```
+**Configuration:** model `mixtral-8x22b` against the Mistral endpoint in
+**Settings → Model**. The catalog has no Mistral row, so leave `llm-provider`
+empty (the endpoint decides) — the host then runs on the generic
+OpenAI-compatible client.
 
 **Strengths:**
 - European data sovereignty (GDPR)
@@ -240,14 +229,10 @@ Known for efficient, capable models with exceptional reasoning.
 | DeepSeek-V3.1 | 128K | General purpose, optimized cost | Fast |
 | DeepSeek-R3 | 128K | Reasoning, math, science | Medium |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,deepseek
-llm-model,deepseek-r3
-llm-server-url,https://api.deepseek.com
-```
+**Configuration:** model `deepseek-r3` and the DeepSeek chat-completions
+endpoint in **Settings → Model**. The endpoint is the `llm-url` field — there is
+no `llm-server-url` setting in the code — and the catalog has no DeepSeek row, so
+the host runs on the generic OpenAI-compatible client.
 
 **Strengths:**
 - Low list price per million tokens (see the reference pricing table)
@@ -270,19 +255,14 @@ AWS managed service for foundation models, supporting Claude, Llama, Nova, and o
 | Llama 3.1 70B | Open-weight performance |
 | Nova Pro | Cost-effective AWS-native |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,bedrock
-llm-model,anthropic.claude-sonnet-4-5-20250929-v1:0
-llm-url,https://bedrock-runtime.us-east-1.amazonaws.com/model/anthropic.claude-sonnet-4-5-20250929-v1:0/invoke
-llm-key,YOUR_BEDROCK_API_KEY
-```
+**Configuration:** provider `bedrock`, the model id and the `bedrock-runtime`
+invoke URL in **Settings → Model**; the key is the secret's `openai_key`. Region
+and AWS credentials belong to **Integrations → AWS** (see the key table), not to
+the model screen.
 
 **Strengths:**
 - Native AWS integration
-- Hosted through the Azure OpenAI-compatible endpoint (`azure-gpt5`)
+- Own client (`LLMProviderType::Bedrock`), not the Azure path
 - Multiple model families in one API
 
 ### Azure OpenAI
@@ -294,15 +274,9 @@ OpenAI models reached through Microsoft Azure (`azure-gpt5` in `botllm::provider
 | GPT-5 | Advanced reasoning, flagship |
 | GPT-5 mini | Cost-effective general use |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,azureclaude
-llm-model,gpt-5
-llm-url,https://YOUR_RESOURCE.openai.azure.com/openai/deployments/YOUR_DEPLOYMENT/chat/completions?api-version=2024-02-15-preview
-llm-key,YOUR_AZURE_API_KEY
-```
+**Configuration:** provider `azure-gpt5`, model `gpt-5`, and the deployment's
+chat-completions URL in **Settings → Model**; the key is the secret's
+`openai_key`. The `azure-claude` variant exists for Anthropic models on Azure.
 
 **Strengths:**
 - High enterprise compliance (HIPAA, SOC2)
@@ -317,15 +291,9 @@ Ultra-fast inference powered by Wafer-Scale Engine hardware, specifically tuned 
 |-------|---------|----------|-------|
 | Llama 3.1 70B | 8K | High-speed general tasks | Extremely Fast |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,cerebras
-llm-model,llama3.1-8b
-llm-url,https://api.cerebras.ai/v1/chat/completions
-llm-key,YOUR_CEREBRAS_API_KEY
-```
+**Configuration:** provider `cerebras`, model `llama3.1-8b`, and the
+chat-completions URL in **Settings → Model**; the key is the secret's
+`openai_key`.
 
 **Strengths:**
 - Highest tokens-per-second available
@@ -343,7 +311,7 @@ ceiling was an inline `if base_url.contains("groq")`. They are now a
 carrying its detection patterns, operating caps, token ceiling and reference
 pricing.
 
-### `llm-provider` values that exist in code
+### `llm-provider` values that select the OpenAI-compatible client
 
 | Value | Host | Notes |
 |---|---|---|
@@ -356,8 +324,12 @@ pricing.
 | `requesty` | `router.requesty.ai` | gateway, BYOK included |
 
 `LLMProviderType::OpenAI` is URL-polymorphic: it serves all seven, plus NVIDIA
-NIM, Groq and any self-hosted server that speaks the shape. A value of `openai`
-on a Groq URL still gets Groq's limits, because limits belong to the **host**.
+NIM, Groq, xAI, Mistral, DeepSeek and any self-hosted server that speaks the
+shape. A value of `openai` on a Groq URL still gets Groq's limits, because limits
+belong to the **host**. The providers with a different wire format have their own
+values — `claude`, `azure-claude`, `azure-gpt5`, `glm`, `bedrock`, `vertex`,
+`kiro` (`LLMProviderType::config_name`). An empty or unrecognised name falls back
+to host detection (`provider_type_from_name`).
 
 ### Reference pricing and behaviour
 
@@ -434,15 +406,9 @@ Bilingual (English/Chinese) models available through an OpenAI-compatible host.
 | GLM-4 | 128K | General purpose | Medium |
 | GLM-4-Long | 1M | Long document analysis | Medium |
 
-**Configuration (config.csv):**
-
-```csv
-name,value
-llm-provider,glm
-llm-model,glm-4
-llm-url,https://open.bigmodel.cn/api/paas/v4/chat/completions
-llm-key,YOUR_ZHIPU_API_KEY
-```
+**Configuration:** provider `glm`, model `glm-4`, and the Zhipu
+chat-completions URL in **Settings → Model**; the key is the secret's
+`openai_key`.
 
 **Strengths:**
 - Excellent bilingual performance
@@ -454,14 +420,18 @@ Run models on your own hardware for privacy, cost control, and offline operation
 
 ### Setting Up Local LLM
 
-General Bots uses **llama.cpp** server for local inference:
+General Bots uses **llama.cpp** server for local inference. The installer
+provisions it; the operator only selects the mode:
 
-```csv
-name,value
-llm-provider,local
-llm-server-url,http://localhost:8081
-llm-model,DeepSeek-R3-Distill-Qwen-1.5B
-```
+- **Settings → Model** infers the **Local** mode from a loopback endpoint
+  (`botsettings/src/model_config/mod.rs`, `ModelMode::Local`) — there is no
+  `local` value for `llm-provider`.
+- The installer registers the engine at `127.0.0.1:8081` (chat) and
+  `127.0.0.1:8082` (embeddings) and starts both
+  (`botcorepkg/src/installer_regs/register_drive.rs:209`).
+- The model file names are staged in the installed stack; the embedding default
+  is `bge-small-en-v1.5-f32.gguf`
+  (`botcorepkg/src/installer_vault/seed_defaults.rs:119`).
 
 ### Recommended Local Models
 
@@ -492,32 +462,29 @@ llm-model,DeepSeek-R3-Distill-Qwen-1.5B
 
 ### Model Download URLs
 
-Add models to `installer.rs` data_download_list:
-
-```rust
-// Qwen3 14B - Recommended for mid-range GPU
-"https://huggingface.co/Qwen/Qwen3-14B-GGUF/resolve/main/qwen3-14b-q4_k_m.gguf"
-
-// DeepSeek R1 Distill - For CPU or minimal GPU
-"https://huggingface.co/unsloth/DeepSeek-R3-Distill-Qwen-1.5B-GGUF/resolve/main/DeepSeek-R3-Distill-Qwen-1.5B-Q4_K_M.gguf"
-
-// GPT-oss 20B - Good balance for agents
-"https://huggingface.co/openai/gpt-oss-20b-GGUF/resolve/main/gpt-oss-20b-q4_k_m.gguf"
-
-// Gemma 3 27B - For quality local inference
-"https://huggingface.co/google/gemma-3-27b-it-GGUF/resolve/main/gemma-3-27b-it-q4_k_m.gguf"
-```
+The installer owns the download list. Models are declared once in
+`botserver/3rdparty.toml` under `[models.deepseek_small]` and
+`[models.bge_embedding]`, and the `llm` component registers them through
+`get_model_url` in
+`botcorepkg/src/installer_regs/register_drive.rs:209`
+(`botcorepkg/src/installer/urls.rs:72`). Adding a model means adding a
+`[models.*]` entry with its archive URL and checksum, not editing a source array.
 
 ### Embedding Models
 
-For vector search, you need an embedding model:
+For vector search the installer starts an embedding engine on
+`127.0.0.1:8082` and **Settings → Model** points at it:
 
-```csv
-name,value
-embedding-provider,local
-embedding-server-url,http://localhost:8082
-embedding-model,bge-small-en-v1.5
-```
+| Field | Key | Stored |
+|---|---|---|
+| endpoint | `embedding-url` | settings store |
+| model | `embedding-model` | settings store |
+| dimensions | `embedding-dimensions` | settings store |
+| key | `embedding-key` | the `gbo/llm` Vault secret |
+
+The same screen holds `embedding-batch-size`, `embedding-concurrent` and
+`embedding-timeout` (all `settings`-owned keys); none of them is read from
+`config.csv` (`mapping_rows.rs`, `Surface::Model`).
 
 Recommended embedding models:
 
@@ -527,22 +494,6 @@ Recommended embedding models:
 | bge-base-en-v1.5 | 768 | 440MB | Better |
 | bge-large-en-v1.5 | 1024 | 1.3GB | Best |
 | nomic-embed-text | 768 | 550MB | Good |
-
-## Hybrid Configuration
-
-Use different models for different tasks:
-
-```csv
-name,value
-llm-provider,anthropic
-llm-model,claude-sonnet-4.5
-llm-fast-provider,groq
-llm-fast-model,llama-3.3-70b
-llm-fallback-provider,local
-llm-fallback-model,DeepSeek-R3-Distill-Qwen-1.5B
-embedding-provider,local
-embedding-model,bge-small-en-v1.5
-```
 
 ## Model Selection Guide
 
@@ -572,39 +523,55 @@ embedding-model,bge-small-en-v1.5
 
 ## Configuration Reference
 
-### config.csv Parameters
+### Parameters and their owner
 
-All LLM configuration belongs in `config.csv`, not environment variables:
+**Settings → Model** is the only surface. It writes the model choice to the
+`gbo/llm` Vault secret and the remaining values to the per-bot settings store;
+the request reads them through `botcore::config::settings_source` and
+`ConfigManager::central_llm_field`. `config.csv` is not a surface: the importer
+copied these keys once per bot and the file is inert afterwards (#3240).
 
-| Parameter | Description | Example |
-|-----------|-------------|---------|
-| `llm-provider` | Provider name — see the table above | `openai`, `claude`, `vertex`, `glm`, `cerebras`, `local` |
-| `llm-model` | Model identifier | `gpt-5` |
-| `llm-url` | API endpoint | — |
-| `llm-server-ctx-size` | Context window size | `128000` |
-| `llm-temperature` | Response randomness (0-2) | `0.7` |
-| `llm-cache` | Enable response caching | `false` |
-| `llm-cache-ttl` | Cache time-to-live (seconds) | `3600` |
+| Key | Owner | Meaning | Default |
+|---|---|---|---|
+| `llm-provider` | Settings → Model | provider name or brand; empty lets the endpoint's host decide | — |
+| `llm-model` | Settings → Model | model identifier | — |
+| `llm-url` | Settings → Model | chat-completions endpoint | — |
+| `llm-key` | Settings → Model (Vault) | provider key, stored as `openai_key` in `gbo/llm` | — |
+| `llm-temperature` | Settings → Model → Generation | sampling temperature, `0..=2` | `0.7` |
+| `llm-cache` | Settings → Model → Response cache | exact-match answer cache | `true` |
+| `llm-cache-semantic` | Settings → Model → Response cache | embedding-similarity cache | `false` |
+| `llm-cache-threshold` | Settings → Model → Response cache | similarity needed to reuse an answer | `0.85` |
+| `llm-cache-ttl` | Settings → Model → Response cache | seconds a cached answer stays valid | `3600` |
+| `embedding-url`, `embedding-model` | Settings → Model | embedding endpoint and model | installer defaults |
+| `embedding-key` | Settings → Model (Vault) | embedding endpoint key | — |
+| `llm-server-*` | installed engine | engine flags, shown read-only under Model → Advanced — not stored, not settable | — |
+
+The defaults are the constants in `botsettings::model_settings::panel`, which are
+the same numbers the read path uses (`botserver/src/main_module/llm_setup.rs`,
+`botllm/src/cache/with_db_pool.rs`). `llm-server-*` must not be set anywhere: the
+panel shows what the engine actually started with, and a stored copy would pin a
+stale value after the next engine update (`panel.rs:13-21`).
+
+There is no `llm-server-url`, `llm-api-key`, `llm-cache-enabled`,
+`llm-cache-similarity-threshold`, `llm-batch-enabled`, `llm-batch-size`,
+`llm-fast-*`, `llm-fallback-*` or `llm-log-*` key in the code — those spellings
+appear in no Rust file, so a configuration that uses them changes nothing.
 
 ### API Keys
 
-API keys are stored in **Vault**, not in config files or environment variables:
+Provider keys are Vault credentials. **Settings → Model** writes the key into the
+`gbo/llm` secret as `openai_key`, beside `url`, `model`, `provider` and
+`embedding_key` (`botserver/crates/botcore/src/config/settings_source.rs:19-21`).
+A provider account that also drives non-LLM actions lives in **Integrations**,
+which stores the secret in the connection's Vault entry and keeps only the
+non-secret fields on the connection row
+(`botintegrations/src/runtime_credentials.rs`; the key table gives
+`anthropic-key` → Integrations → Anthropic and `aws-access-key` → Integrations →
+AWS).
 
-```bash
-# Store API key in Vault
-vault kv put gbo/llm/openai api_key="sk-..."
-vault kv put gbo/llm/anthropic api_key="sk-ant-..."
-vault kv put gbo/llm/google api_key="AIza..."
-```
-
-Reference in config.csv:
-
-```csv
-name,value
-llm-provider,openai
-llm-model,gpt-5
-llm-api-key,vault:gbo/llm/openai/api_key
-```
+A `config.csv` row cannot carry a Vault reference: credential rows are reported,
+never copied, because the file is imported once and never re-read
+([Where Each Setting Lives Now](../10-configuration-deployment/config-csv.md)).
 
 ## Security Considerations
 
@@ -626,36 +593,30 @@ llm-api-key,vault:gbo/llm/openai/api_key
 
 ### Caching
 
-Enable semantic caching to reduce API calls:
+Response caching is a **Settings → Model → Response cache** setting; the read
+path reads the same keys with the same defaults
+(`botllm/src/cache/with_db_pool.rs`):
 
-```csv
-name,value
-llm-cache-enabled,true
-llm-cache-ttl,3600
-llm-cache-similarity-threshold,0.92
-```
-
-### Batching
-
-For bulk operations, use batch APIs when available:
-
-```csv
-name,value
-llm-batch-enabled,true
-llm-batch-size,10
-```
+| Key | Meaning | Default |
+|---|---|---|
+| `llm-cache` | exact-match answer cache | `true` |
+| `llm-cache-semantic` | cache on embedding similarity; needs the embedding engine | `false` |
+| `llm-cache-threshold` | similarity a question needs to reuse an answer | `0.85` |
+| `llm-cache-ttl` | lifetime of a cached answer, in seconds | `3600` |
 
 ### Context Management
 
-Optimize context window usage with episodic memory:
+Conversation memory is a **Settings → Knowledge** setting, not a model one:
 
-```csv
-name,value
-episodic-memory-enabled,true
-episodic-memory-threshold,4
-episodic-memory-history,2
-episodic-memory-auto-summarize,true
-```
+| Key | Meaning |
+|---|---|
+| `episodic-memory-enabled` | toggle read by the memory keywords |
+| `episodic-memory-threshold` | compaction threshold |
+| `episodic-memory-history` | exchanges kept |
+| `episodic-memory-model` | model that summarizes |
+
+There is no `episodic-memory-auto-summarize` key: summarization follows
+`episodic-memory-model`, and the four keys above are the whole family.
 
 See [Episodic Memory](../03-knowledge-ai/episodic-memory.md) for details.
 
@@ -685,14 +646,10 @@ See [Episodic Memory](../03-knowledge-ai/episodic-memory.md) for details.
 
 ### Logging
 
-Enable LLM logging for debugging:
-
-```csv
-name,value
-llm-log-requests,true
-llm-log-responses,false
-llm-log-timing,true
-```
+There is no per-request LLM logging switch. Provider traffic is logged through
+the usual filter: set `RUST_LOG=info` in production (an allowlisted variable —
+`scripts/env_allowlist.py`), and read `botserver.log`. The retired `llm-log-*`
+keys exist in no Rust file.
 
 ## Model Comparison
 
@@ -717,7 +674,7 @@ llm-log-timing,true
 
 ## Next Steps
 
-- [config.csv Reference](../10-configuration-deployment/config-csv.md) — Complete configuration guide
+- [Where Each Setting Lives Now](../10-configuration-deployment/config-csv.md) — the map of every retired `config.csv` key and its owner
 - [Secrets Management](../10-configuration-deployment/secrets-management.md) — Vault integration
 - [Semantic Caching](../03-knowledge-ai/caching.md) — Cache configuration
 - [NVIDIA GPU Setup](nvidia.md) — GPU configuration for local models

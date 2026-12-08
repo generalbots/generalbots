@@ -116,7 +116,7 @@ BASIC in General Bots isn't about controlling conversation flow - it's about pro
 - [ERP Template](./templates/erp.md)
 - [MODEL ROUTE Keywords](./keyword-model-route.md)
 - [USE MCP](./keyword-use-mcp.md)
-- [GPIO & IoT Keywords](./keywords-gpio.md)
+- [GPIO & IoT Keywords (not implemented)](./keywords-gpio.md)
 - [Lead Scoring Keywords](./keywords-lead-scoring.md)
 ## Related
 

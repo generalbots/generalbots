@@ -576,31 +576,52 @@ rag-mode,hybrid
 
 ## Code Sandbox Parameters
 
-| Parameter | Description | Default | Type |
-|-----------|-------------|---------|------|
-| `sandbox-enabled` | Enable code sandbox | `true` | Boolean |
-| `sandbox-runtime` | Isolation backend (process/lxc/docker/firecracker) | `process` | String |
-| `sandbox-timeout` | Maximum execution time | `30` | Seconds |
-| `sandbox-memory-mb` | Memory limit in megabytes | `256` | MB |
-| `sandbox-cpu-percent` | CPU usage limit | `50` | Percent |
-| `sandbox-network` | Allow network access | `false` | Boolean |
-| `sandbox-python-packages` | Pre-installed Python packages | (none) | Comma-separated |
-| `sandbox-allowed-paths` | Accessible filesystem paths | `/data,/tmp` | Comma-separated |
+These keys are **not** `config.csv` keys and have no row in the importer's table.
+They are fields of the bot's Vault secret `gbo/{org}/{branch}/{bot}`, read by the
+code sandbox when the Python keyword runs
+(`botserver/crates/botbasic_ai/src/keywords/code_sandbox/read_bot_config_from_vault.rs`,
+`from_bot_config.rs:22`). The defaults below are the code defaults of
+`SandboxConfig::default()`.
 
-### Example: Python Sandbox
-```csv
-sandbox-enabled,true
-sandbox-runtime,process
-sandbox-timeout,60
-sandbox-memory-mb,512
-sandbox-cpu-percent,75
-sandbox-network,false
-sandbox-python-packages,numpy,pandas,requests,matplotlib
-sandbox-allowed-paths,/data,/tmp,/uploads
+| Key | Description | Default | Type |
+|-----------|-------------|---------|------|
+| `sandbox-enabled` | Enable code sandbox (per-bot opt-in) | `false` | Boolean |
+| `sandbox-runtime` | Isolation backend — see the next table | `firecracker` | String |
+| `sandbox-timeout` | Maximum execution time | `30` | Seconds |
+| `sandbox-memory-mb` (alias `sandbox-memory-limit`) | Memory limit in megabytes | `256` | MB |
+| `sandbox-cpu-percent` (alias `sandbox-cpu-limit`) | CPU usage limit | `50` | Percent |
+| `sandbox-network` (alias `sandbox-network-enabled`) | Allow network access | `false` | Boolean |
+| `sandbox-python-packages` | Pre-installed Python packages | (none) | Comma-separated |
+| `sandbox-allowed-paths` | Accessible filesystem paths | `/data` plus the temp directory | Comma-separated |
+
+### Which `sandbox-runtime` values do something
+
+`SandboxRuntime::from` accepts four names and maps anything else to `Unknown`,
+which refuses to run (`sandbox_runtime.rs`, `mod.rs:104`):
+
+| Value | What executes | Status |
+|---|---|---|
+| `firecracker` | nothing — the backend is not available in the build | default; execution fails closed instead of falling back to the host |
+| `docker` | `docker run` on the host, image per language | implemented, but outside the platform's container layer (Incus) |
+| `lxc` | `lxc-execute` | **not a supported backend**: the container layer is Incus, and this spawn is recorded debt in `scripts/container_runtime_allowlist.txt` |
+| `process` | the botserver host process | unsafe; refused unless `GB_SANDBOX_ALLOW_UNISOLATED_PROCESS=true` |
+| anything else | nothing | `Unknown`, refused |
+
+### Example: Python Sandbox (Vault fields)
+
+```text
+sandbox-enabled=true
+sandbox-runtime=docker
+sandbox-timeout=60
+sandbox-memory-mb=512
+sandbox-cpu-percent=75
+sandbox-network=false
+sandbox-python-packages=numpy,pandas,requests,matplotlib
+sandbox-allowed-paths=/data,/tmp,/uploads
 ```
 
-Set `sandbox-runtime,lxc` (or `docker`, `firecracker`) only when that backend
-is installed on the host; `process` is the default and needs nothing extra.
+Changing these means writing the bot's Vault secret; a `config.csv` row with the
+same name is reported at import and read by nothing.
 
 ## SSE Streaming Parameters
 
@@ -737,14 +758,24 @@ rag-mode,standard
 `agentic` and `graph` modes each add one or more LLM calls per question.
 
 ### For Code Execution
-```csv
-sandbox-enabled,true
-sandbox-runtime,process
-sandbox-timeout,30
-sandbox-memory-mb,512
-sandbox-network,false
-sandbox-python-packages,numpy,pandas,requests
+
+These are fields of the bot's Vault config secret, not `config.csv` rows:
+
+```text
+sandbox-enabled=true
+sandbox-runtime=docker
+sandbox-timeout=30
+sandbox-memory-mb=512
+sandbox-network=false
+sandbox-python-packages=numpy,pandas,requests
 ```
+
+`docker` is the only backend that both runs and isolates without an unsafe
+override on a stock host; it needs a docker daemon. `firecracker` (the default)
+is not available in the build and refuses to execute, and `lxc` spawns
+`lxc-execute`, which the container policy forbids
+(`scripts/container_runtime_allowlist.txt`). No Incus-backed sandbox runtime
+exists today.
 
 ## Validation Rules
 
