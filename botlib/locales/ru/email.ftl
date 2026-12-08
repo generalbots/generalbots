@@ -264,3 +264,18 @@ mail-conversation-empty = Обсуждений пока нет
 mail-list-error-title = Не удалось загрузить письма
 mail-list-error-desc = Произошла ошибка. Повторите попытку позже.
 mail-thread-refresh = Обновить обсуждение
+
+# #3298 — письмо в очереди сообщает, сколько оно ждёт и когда будет повтор.
+mail-queue-title = Исходящие — ожидают отправки
+mail-queue-to = кому: { $recipients }
+mail-queue-waiting = в очереди { $age } · повтор через { $wait }
+mail-queue-waiting-due = в очереди { $age } · повтор сейчас
+mail-queue-attempts-none = ещё не отправлялось
+mail-queue-attempts-one = 1 неудачная попытка
+mail-queue-attempts-many = неудачных попыток: { $count }
+mail-queue-dead = не отправлено — см. журнал
+mail-queue-dead-count = не отправлено сообщений: { $count } — см. журнал
+mail-queue-duration-seconds = { $count } с
+mail-queue-duration-minutes = { $count } мин
+mail-queue-duration-hours = { $count } ч
+mail-queue-duration-days = { $count } д

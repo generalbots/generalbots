@@ -264,3 +264,18 @@ mail-conversation-empty = Noch keine Unterhaltungen
 mail-list-error-title = E-Mails konnten nicht geladen werden
 mail-list-error-desc = Es ist ein Fehler aufgetreten. Bitte später erneut versuchen.
 mail-thread-refresh = Unterhaltung aktualisieren
+
+# #3298 — eine wartende Nachricht nennt die Wartezeit und den nächsten Versuch.
+mail-queue-title = Postausgang — wartet auf Versand
+mail-queue-to = an { $recipients }
+mail-queue-waiting = seit { $age } in der Warteschlange · neuer Versuch in { $wait }
+mail-queue-waiting-due = seit { $age } in der Warteschlange · neuer Versuch jetzt
+mail-queue-attempts-none = noch nicht versucht
+mail-queue-attempts-one = 1 Versuch fehlgeschlagen
+mail-queue-attempts-many = { $count } Versuche fehlgeschlagen
+mail-queue-dead = nicht gesendet — siehe Protokoll
+mail-queue-dead-count = { $count } Nachrichten wurden nicht gesendet — siehe Protokoll
+mail-queue-duration-seconds = { $count } s
+mail-queue-duration-minutes = { $count } min
+mail-queue-duration-hours = { $count } h
+mail-queue-duration-days = { $count } T

@@ -264,3 +264,18 @@ mail-conversation-empty = スレッドはまだありません
 mail-list-error-title = メールを読み込めませんでした
 mail-list-error-desc = エラーが発生しました。後でもう一度お試しください。
 mail-thread-refresh = スレッドを更新
+
+# #3298 — 待機中のメッセージは待ち時間と次回の再試行を示します。
+mail-queue-title = 送信トレイ — 送信待ち
+mail-queue-to = { $recipients } 宛
+mail-queue-waiting = 待機 { $age } · 次回 { $wait } 後
+mail-queue-waiting-due = 待機 { $age } · まもなく再試行
+mail-queue-attempts-none = まだ試行していません
+mail-queue-attempts-one = 1 回失敗
+mail-queue-attempts-many = { $count } 回失敗
+mail-queue-dead = 未送信 — ログを確認してください
+mail-queue-dead-count = { $count } 件が未送信です — ログを確認してください
+mail-queue-duration-seconds = { $count } 秒
+mail-queue-duration-minutes = { $count } 分
+mail-queue-duration-hours = { $count } 時間
+mail-queue-duration-days = { $count } 日

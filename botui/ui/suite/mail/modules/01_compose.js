@@ -416,6 +416,12 @@
         }
         window.__mailPendingAttachments = [];
         mailStatus(mailT("mail-sent", "Email sent"), "success");
+        // #3298 — a spooled message is accepted, not failed. Refresh the outbox
+        // strip so a message the relay could not take shows its waiting time
+        // instead of disappearing behind "Email sent".
+        if (window.GBMailQueue && typeof window.GBMailQueue.refresh === "function") {
+          window.GBMailQueue.refresh();
+        }
         closeCompose();
         if (typeof refreshMailList === "function") refreshMailList();
       })

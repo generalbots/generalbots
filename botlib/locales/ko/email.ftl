@@ -264,3 +264,18 @@ mail-conversation-empty = 아직 대화가 없습니다
 mail-list-error-title = 이메일을 불러올 수 없습니다
 mail-list-error-desc = 오류가 발생했습니다. 나중에 다시 시도하세요.
 mail-thread-refresh = 대화 새로 고침
+
+# #3298 — 대기 중인 메시지는 기다린 시간과 다음 재시도를 알려 줍니다.
+mail-queue-title = 보낼 편지함 — 발송 대기
+mail-queue-to = { $recipients } 수신
+mail-queue-waiting = { $age } 대기 · { $wait } 후 재시도
+mail-queue-waiting-due = { $age } 대기 · 곧 재시도
+mail-queue-attempts-none = 아직 시도하지 않음
+mail-queue-attempts-one = 1회 실패
+mail-queue-attempts-many = { $count }회 실패
+mail-queue-dead = 발송되지 않음 — 로그를 확인하세요
+mail-queue-dead-count = { $count }개 메시지가 발송되지 않았습니다 — 로그를 확인하세요
+mail-queue-duration-seconds = { $count }초
+mail-queue-duration-minutes = { $count }분
+mail-queue-duration-hours = { $count }시간
+mail-queue-duration-days = { $count }일

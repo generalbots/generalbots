@@ -264,3 +264,18 @@ mail-conversation-empty = No conversations yet
 mail-list-error-title = Unable to load emails
 mail-list-error-desc = There was an error. Please try again later.
 mail-thread-refresh = Refresh conversation
+
+# #3298 — a queued message states how long it has waited and when it retries.
+mail-queue-title = Outbox — waiting to be sent
+mail-queue-to = to { $recipients }
+mail-queue-waiting = queued { $age } · retry in { $wait }
+mail-queue-waiting-due = queued { $age } · retry now
+mail-queue-attempts-none = not tried yet
+mail-queue-attempts-one = 1 failed attempt
+mail-queue-attempts-many = { $count } failed attempts
+mail-queue-dead = not sent — see the log
+mail-queue-dead-count = { $count } messages were not sent — see the log
+mail-queue-duration-seconds = { $count } s
+mail-queue-duration-minutes = { $count } min
+mail-queue-duration-hours = { $count } h
+mail-queue-duration-days = { $count } d

@@ -264,3 +264,18 @@ mail-conversation-empty = Aún no hay conversaciones
 mail-list-error-title = No se pudieron cargar los correos
 mail-list-error-desc = Se produjo un error. Inténtalo de nuevo más tarde.
 mail-thread-refresh = Actualizar conversación
+
+# #3298 — un mensaje en cola dice cuánto lleva esperando y cuándo se reintenta.
+mail-queue-title = Bandeja de salida — esperando envío
+mail-queue-to = para { $recipients }
+mail-queue-waiting = en cola hace { $age } · reintento en { $wait }
+mail-queue-waiting-due = en cola hace { $age } · reintento ahora
+mail-queue-attempts-none = aún no se intentó
+mail-queue-attempts-one = 1 intento fallido
+mail-queue-attempts-many = { $count } intentos fallidos
+mail-queue-dead = no enviado — consulta el registro
+mail-queue-dead-count = { $count } mensajes no se enviaron — consulta el registro
+mail-queue-duration-seconds = { $count } s
+mail-queue-duration-minutes = { $count } min
+mail-queue-duration-hours = { $count } h
+mail-queue-duration-days = { $count } d

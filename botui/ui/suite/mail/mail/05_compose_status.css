@@ -6,3 +6,68 @@
     color: var(--id-accent-text);
     font-size: var(--id-text-sm);
 }
+
+/* #3298 — the outbox strip: a queued message says how long it has waited. */
+.mail-queue-status {
+    margin: var(--id-space-2) var(--id-space-3) 0;
+    padding: var(--id-space-2) var(--id-space-3);
+    border: 1px solid var(--id-line);
+    border-left: 3px solid var(--id-warn);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-warn-soft);
+    color: var(--id-text);
+    font-size: var(--id-text-xs);
+}
+
+.mail-queue-status[hidden],
+.mail-queue-dead[hidden] {
+    display: none;
+}
+
+.mail-queue-title {
+    margin: 0 0 var(--id-space-1);
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    color: var(--id-warn-text);
+}
+
+.mail-queue-items {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.mail-queue-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--id-space-2);
+}
+
+.mail-queue-recipients {
+    color: var(--id-muted);
+}
+
+.mail-queue-line {
+    color: var(--id-ink);
+}
+
+.mail-queue-item[data-dead="1"] .mail-queue-line {
+    color: var(--id-danger-text);
+    font-weight: 600;
+}
+
+.mail-queue-attempts {
+    color: var(--id-muted);
+}
+
+/* The permanent failure is announced, not just painted. */
+.mail-queue-dead {
+    margin: var(--id-space-1) 0 0;
+    color: var(--id-danger-text);
+    font-weight: 600;
+}

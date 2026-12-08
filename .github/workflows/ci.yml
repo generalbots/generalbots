@@ -1288,6 +1288,9 @@ jobs:
           node botui/ui/suite/tests/webtest-sanitize-xss.js
           node botui/ui/suite/tests/webtest-ui-aria.js
           node botui/ui/suite/tests/webtest-route-contract.js
+          # #3298 — the Mail outbox strip: a queued message shows its waiting
+          # time and next retry from the spool entry, a dead-letter is announced.
+          node botui/ui/suite/tests/webtest-mail-queue-status.js
           # #3236 — Settings → Model: the model/provider/url fields are editable
           # and the API key only ever reaches the Vault-backed /api/llm/config.
           node botui/ui/suite/tests/webtest-settings-model-key.js

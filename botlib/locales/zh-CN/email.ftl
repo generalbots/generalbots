@@ -264,3 +264,18 @@ mail-conversation-empty = 还没有会话
 mail-list-error-title = 无法加载邮件
 mail-list-error-desc = 出现错误。请稍后重试。
 mail-thread-refresh = 刷新会话
+
+# #3298 — 排队中的邮件显示已等待多久以及何时重试。
+mail-queue-title = 发件箱 — 等待发送
+mail-queue-to = 收件人 { $recipients }
+mail-queue-waiting = 已排队 { $age } · { $wait } 后重试
+mail-queue-waiting-due = 已排队 { $age } · 即将重试
+mail-queue-attempts-none = 尚未尝试
+mail-queue-attempts-one = 失败 1 次
+mail-queue-attempts-many = 失败 { $count } 次
+mail-queue-dead = 未发送 — 请查看日志
+mail-queue-dead-count = { $count } 封邮件未发送 — 请查看日志
+mail-queue-duration-seconds = { $count } 秒
+mail-queue-duration-minutes = { $count } 分钟
+mail-queue-duration-hours = { $count } 小时
+mail-queue-duration-days = { $count } 天
