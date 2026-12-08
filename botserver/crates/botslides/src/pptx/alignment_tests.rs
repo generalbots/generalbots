@@ -4,7 +4,7 @@
 use super::alignment::align_slides;
 use super::model::{ModelShape, ModelSlide};
 use super::source::{SourceSlide, SourceTexts};
-use crate::ooxml::GeometryPx;
+use crate::ooxml::{GeometryPx, TextFormat};
 
 fn source_slide(part: &str, texts: &[&str]) -> SourceSlide {
     SourceSlide {
@@ -36,6 +36,7 @@ fn model_slide(texts: &[&str]) -> ModelSlide {
                 width: 100.0,
                 height: 100.0,
             },
+            format: TextFormat::default(),
         }],
         tables: Vec::new(),
         pictures: 0,

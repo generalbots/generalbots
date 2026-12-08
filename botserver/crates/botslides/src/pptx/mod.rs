@@ -35,6 +35,10 @@ mod export_tests;
 mod preserve_tests;
 
 #[cfg(test)]
+#[path = "preserve_format_tests.rs"]
+mod preserve_format_tests;
+
+#[cfg(test)]
 #[path = "alignment_tests.rs"]
 mod alignment_tests;
 

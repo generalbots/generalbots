@@ -6,6 +6,7 @@
 //! express is a typed [`PptxPatchWarning`] in the report and a `None` result,
 //! so a caller never has to guess why a save was refused.
 
+use crate::ooxml::format::diff;
 use crate::ooxml::notes::plan_notes;
 use crate::ooxml::paragraphs::plan_shape;
 use crate::ooxml::plan::{CellEdit, ShapePatch, SlidePatch, TablePatch};
@@ -95,11 +96,24 @@ pub fn plan_slide(
         report.re_emitted = report.re_emitted.saturating_add(plan.re_emitted);
 
         let geometry = moved_geometry(index, shape_index, source_shape, model_shape, report)?;
-        if !plan.ops.is_empty() || geometry.is_some() {
+        // #3268 — a formatting-only edit (bold, size, colour, font, alignment)
+        // is not a rewrite: the run text stays and only the `a:rPr`/`a:pPr`
+        // elements the user changed are patched. A value the shape holds
+        // differently across its runs is refused instead of flattened.
+        let format_diff = diff(&source_shape.format, &model_shape.format);
+        if let Some(attribute) = format_diff.problem {
+            report.warn(PptxPatchWarning::FormattingUnsupported {
+                part: source.part.clone(),
+                attribute: attribute.to_string(),
+            });
+            return None;
+        }
+        if !plan.ops.is_empty() || geometry.is_some() || format_diff.changed {
             shape_patches.push(ShapePatch {
                 shape: shape_index,
                 paragraphs: plan.ops,
                 geometry,
+                format: format_diff.changed.then(|| model_shape.format.clone()),
             });
         }
     }

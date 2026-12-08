@@ -12,7 +12,7 @@ use botslides::pptx::{
     load_pptx, model_slides, preserve_pptx, slide_paragraphs, ModelSlide, ModelShape,
     PreservedPptx, SourceTexts,
 };
-use botslides::ooxml::GeometryPx;
+use botslides::ooxml::{GeometryPx, TextFormat};
 
 fn fixture() -> Option<Vec<u8>> {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join(
@@ -83,6 +83,7 @@ fn model_of(paragraphs: &[&str]) -> Vec<ModelSlide> {
                 width: 400.0,
                 height: 100.0,
             },
+            format: TextFormat::default(),
         }],
         tables: Vec::new(),
         pictures: 0,
@@ -155,6 +156,7 @@ fn a_shape_added_by_the_editor_is_refused() {
             width: 400.0,
             height: 100.0,
         },
+        format: TextFormat::default(),
     });
     match preserve_pptx(&original, &source, &model).expect("preserve") {
         PreservedPptx::Refused(report) => {
@@ -226,6 +228,19 @@ fn the_imported_model_saves_without_a_rebuild() {
         "the model and the package must hold the same slides"
     );
     let model = model_slides(&imported);
+    // #3268 — formatting is compared byte-for-byte between the imported model
+    // and the package, so an untouched deck can never be patched by accident.
+    for (source_slide, model_slide) in source.slides.iter().zip(model.iter()) {
+        for (source_shape, model_shape) in
+            source_slide.shapes.iter().zip(model_slide.shapes.iter())
+        {
+            assert_eq!(
+                model_shape.format,
+                source_shape.format.baseline(),
+                "the import must mirror the package formatting"
+            );
+        }
+    }
     match preserve_pptx(&original, &source, &model).expect("untouched") {
         PreservedPptx::Unchanged(bytes, report) => {
             assert_eq!(bytes, original);

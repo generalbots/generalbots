@@ -53,6 +53,10 @@ pub enum PptxPatchWarning {
     /// plain text, so flattening it into the first run would lose run-level
     /// formatting; refuse the save instead.
     RunFormattingUnsupported { part: String, paragraph: usize },
+    /// The model changed a formatting field this shape holds differently
+    /// across its runs (or paragraphs), so one element-level value cannot be
+    /// written without flattening the author's variation.
+    FormattingUnsupported { part: String, attribute: String },
     /// A new paragraph has no source paragraph to borrow its formatting from.
     ParagraphInsertUnanchored { part: String },
     /// The model's table shape differs from the package table (a row or column
@@ -83,6 +87,7 @@ impl PptxPatchWarning {
             Self::GroupedShapeGeometry { .. } => "grouped_shape_geometry",
             Self::ParagraphUnanchored { .. } => "paragraph_unanchored",
             Self::RunFormattingUnsupported { .. } => "run_formatting_unsupported",
+            Self::FormattingUnsupported { .. } => "formatting_unsupported",
             Self::ParagraphInsertUnanchored { .. } => "paragraph_insert_unanchored",
             Self::TableStructureChanged { .. } => "table_structure_changed",
             Self::TableCellUnanchored { .. } => "table_cell_unanchored",

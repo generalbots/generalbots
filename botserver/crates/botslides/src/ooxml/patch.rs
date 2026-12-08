@@ -7,6 +7,7 @@
 //! stay exactly as the author saved them. The ZIP itself is written by
 //! [`super::package`], which raw-copies every untouched entry.
 
+use super::format_patch::plan_shape_format;
 use super::package::rewrite_package;
 use super::plan::{GeometryPx, ParagraphOp, SlidePatch};
 use super::scan::{escape_xml, find_open, scan_shapes, Shape};
@@ -91,6 +92,36 @@ fn patch_slide_xml(xml: &str, patch: &SlidePatch) -> Result<Option<String>, Stri
         }
         for op in &shape_patch.paragraphs {
             push_paragraph_edit(xml, shape, op, &patch.part, &mut edits, &mut seq)?;
+        }
+        if let Some(desired) = &shape_patch.format {
+            // A formatting edit and a removed paragraph never write the same
+            // bytes; a run inside a paragraph that is being dropped is skipped
+            // because the removal already takes its properties with it.
+            let removed: Vec<(usize, usize)> = shape_patch
+                .paragraphs
+                .iter()
+                .filter_map(|op| match op {
+                    ParagraphOp::Remove { index } => {
+                        shape.paragraphs.get(*index).map(|paragraph| (paragraph.start, paragraph.end))
+                    }
+                    _ => None,
+                })
+                .collect();
+            for format_edit in plan_shape_format(xml, &shape.format, desired) {
+                let dropped = removed
+                    .iter()
+                    .any(|(start, end)| format_edit.start >= *start && format_edit.end <= *end);
+                if dropped {
+                    continue;
+                }
+                edits.push(Edit {
+                    start: format_edit.start,
+                    end: format_edit.end,
+                    replacement: format_edit.replacement,
+                    seq,
+                });
+                seq = seq.saturating_add(1);
+            }
         }
     }
 

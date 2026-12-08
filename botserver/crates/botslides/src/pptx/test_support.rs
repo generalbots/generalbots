@@ -11,7 +11,7 @@ use zip::{CompressionMethod, ZipArchive};
 
 use super::model::{ModelShape, ModelSlide};
 use super::source::SourceTexts;
-use crate::ooxml::{GeometryPx, OoxmlPresentation};
+use crate::ooxml::{GeometryPx, OoxmlPresentation, TextFormat};
 
 pub(super) const PX: i64 = 12_700;
 
@@ -212,6 +212,15 @@ fn parse(bytes: &[u8]) -> OoxmlPresentation {
 }
 
 pub(super) fn shape(paragraphs: &[&str], rect: (f64, f64, f64, f64)) -> ModelShape {
+    styled_shape(paragraphs, rect, TextFormat::default())
+}
+
+/// The same shape with the formatting the canvas would hold for it (#3268).
+pub(super) fn styled_shape(
+    paragraphs: &[&str],
+    rect: (f64, f64, f64, f64),
+    format: TextFormat,
+) -> ModelShape {
     ModelShape {
         paragraphs: paragraphs.iter().map(|text| text.to_string()).collect(),
         rect: GeometryPx {
@@ -220,6 +229,7 @@ pub(super) fn shape(paragraphs: &[&str], rect: (f64, f64, f64, f64)) -> ModelSha
             width: rect.2,
             height: rect.3,
         },
+        format,
     }
 }
 

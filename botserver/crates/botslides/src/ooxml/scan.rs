@@ -12,6 +12,8 @@
 //! moved text box can be written back into the original package and a grouped
 //! one can be refused instead of silently flattened.
 
+use super::format::{scan_format, ShapeFormat};
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paragraph {
     /// Unescaped concatenation of every `<a:t>` run in the paragraph.
@@ -35,7 +37,9 @@ pub struct ShapeGeometry {
 }
 
 /// One `<p:sp>` of a slide, in document order.
-#[derive(Debug, Clone, PartialEq, Eq)]
+///
+/// `PartialEq` only: the scanned formatting carries floating point sizes.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Shape {
     pub start: usize,
     pub end: usize,
@@ -55,6 +59,9 @@ pub struct Shape {
     /// type. Notes pages use it to tell speaker text from the generated slide
     /// image / slide number placeholders (#3268).
     pub placeholder: Option<String>,
+    /// Run and paragraph formatting of the shape, with the byte ranges a
+    /// formatting patch rewrites (#3268).
+    pub format: ShapeFormat,
 }
 
 /// Every paragraph of a slide (or of a shape fragment) in document order.
@@ -119,6 +126,7 @@ pub fn scan_shapes(xml: &str) -> Vec<Shape> {
                 geometry: shape_geometry(xml, start, end),
                 grouped: group_depth_before(xml, start) > 0,
                 placeholder: placeholder_type(block),
+                format: scan_format(xml, start, end),
             }
         })
         .collect()

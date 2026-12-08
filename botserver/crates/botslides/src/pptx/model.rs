@@ -6,7 +6,9 @@
 //! a shape. This module is that projection, plus the counters for content the
 //! patch path does not model (pictures, charts, tables, anything else).
 
+use crate::ooxml::format::{normalize_align, normalize_color};
 use crate::ooxml::GeometryPx;
+use crate::ooxml::TextFormat;
 use crate::types::{Presentation, Slide, SlideElement};
 
 /// Paragraphs of one slide as the editor model sees them: each text element
@@ -27,6 +29,9 @@ pub fn slide_paragraphs(slide: &Slide) -> Vec<String> {
 pub struct ModelShape {
     pub paragraphs: Vec<String>,
     pub rect: GeometryPx,
+    /// Text formatting the canvas holds for this shape (#3268). Import fills
+    /// it from the package, so an untouched deck compares equal on both sides.
+    pub format: TextFormat,
 }
 
 /// One native table of the editor model.
@@ -151,5 +156,32 @@ fn model_shape(element: &SlideElement) -> ModelShape {
             width: element.width,
             height: element.height,
         },
+        format: text_format(element),
+    }
+}
+
+/// The canvas formatting, in the vocabulary the patch writes. Every field is
+/// the value import read from the package, so `None` really means "the package
+/// holds no explicit value" and a difference is always an edit.
+fn text_format(element: &SlideElement) -> TextFormat {
+    let style = &element.style;
+    TextFormat {
+        bold: match style.font_weight.as_deref() {
+            Some(weight) if weight.eq_ignore_ascii_case("bold") => Some(true),
+            Some(weight) if weight.eq_ignore_ascii_case("normal") => Some(false),
+            _ => None,
+        },
+        italic: match style.font_style.as_deref() {
+            Some(value) if value.eq_ignore_ascii_case("italic") => Some(true),
+            Some(value) if value.eq_ignore_ascii_case("normal") => Some(false),
+            _ => None,
+        },
+        size_px: style.font_size.filter(|value| value.is_finite() && *value > 0.0),
+        color: style.color.as_deref().and_then(normalize_color),
+        font: style
+            .font_family
+            .clone()
+            .filter(|family| !family.trim().is_empty()),
+        align: style.text_align.as_deref().and_then(normalize_align),
     }
 }

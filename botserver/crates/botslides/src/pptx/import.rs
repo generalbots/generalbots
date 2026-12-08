@@ -131,10 +131,6 @@ fn parse_shape_element(sp_xml: &str) -> Option<SlideElement> {
     let id = uuid::Uuid::new_v4().to_string();
 
     if !text.trim().is_empty() || is_tx_box {
-        let style = ElementStyle {
-            font_size: Some(24.0),
-            ..Default::default()
-        };
         return Some(SlideElement {
             id,
             element_type: "text".to_string(),
@@ -147,18 +143,19 @@ fn parse_shape_element(sp_xml: &str) -> Option<SlideElement> {
                 text: Some(text),
                 ..Default::default()
             },
-            style,
+            style: text_style(sp_xml),
             animations: Vec::new(),
             z_index: 0,
             locked: false,
         });
     }
 
-    // Fall back to a shape so non-text content is still represented.
-    let style = ElementStyle {
-        fill: Some("#cccccc".to_string()),
-        ..ElementStyle::default()
-    };
+    // Fall back to a shape so non-text content is still represented. Its text
+    // formatting is still mirrored from the package: the preserve path compares
+    // every `p:sp` with a model shape, so an empty placeholder must carry the
+    // alignment its source paragraph has or an untouched save would patch it.
+    let mut style = text_style(sp_xml);
+    style.fill = Some("#cccccc".to_string());
     Some(SlideElement {
         id,
         element_type: "shape".to_string(),
@@ -176,6 +173,38 @@ fn parse_shape_element(sp_xml: &str) -> Option<SlideElement> {
         z_index: 0,
         locked: false,
     })
+}
+
+/// The formatting the source shape already carries, so an untouched deck hands
+/// the package back byte-identical (#3268). Sizes are stored in editor pixels
+/// (`a:rPr/@sz` hundredths of a point = px * 75).
+fn text_style(sp_xml: &str) -> ElementStyle {
+    let format = crate::ooxml::format::scan_format(sp_xml, 0, sp_xml.len()).baseline();
+    ElementStyle {
+        font_size: format.size_px,
+        font_weight: format.bold.map(weight_name),
+        font_style: format.italic.map(style_name),
+        color: format.color,
+        font_family: format.font,
+        text_align: format.align,
+        ..Default::default()
+    }
+}
+
+fn weight_name(bold: bool) -> String {
+    if bold {
+        "bold".to_string()
+    } else {
+        "normal".to_string()
+    }
+}
+
+fn style_name(italic: bool) -> String {
+    if italic {
+        "italic".to_string()
+    } else {
+        "normal".to_string()
+    }
 }
 
 fn parse_xfrm(sp_xml: &str) -> (f64, f64, f64, f64) {

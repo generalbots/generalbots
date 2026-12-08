@@ -26,6 +26,28 @@ impl GeometryPx {
     }
 }
 
+/// The minimal run/paragraph formatting the canvas carries (#3268).
+///
+/// Import mirrors the package into these fields, so an untouched deck compares
+/// equal on both sides and a save rewrites nothing. A difference is therefore
+/// always an edit the user made, and `None` means "the package holds no
+/// explicit value" — clearing a value the source had removes its element.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TextFormat {
+    /// `<a:rPr b="1">`: bold run.
+    pub bold: Option<bool>,
+    /// `<a:rPr i="1">`: italic run.
+    pub italic: Option<bool>,
+    /// Font size in editor pixels (`a:rPr/@sz` = px * 75).
+    pub size_px: Option<f64>,
+    /// Explicit `RRGGBB` run colour, lower case.
+    pub color: Option<String>,
+    /// `<a:latin typeface="...">` of the run.
+    pub font: Option<String>,
+    /// `left` | `center` | `right` | `justify`, from `a:pPr/@algn`.
+    pub align: Option<String>,
+}
+
 /// One paragraph edit, addressed by its position in the source shape.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ParagraphOp {
@@ -50,6 +72,9 @@ pub struct ShapePatch {
     pub paragraphs: Vec<ParagraphOp>,
     /// A model rectangle that differs from the package one.
     pub geometry: Option<GeometryPx>,
+    /// Text formatting the model changed; `None` when the package already
+    /// holds exactly what the canvas shows (#3268).
+    pub format: Option<TextFormat>,
 }
 
 /// One table cell whose text the model changed.
@@ -78,9 +103,8 @@ pub struct SlidePatch {
 
 impl SlidePatch {
     pub fn is_empty(&self) -> bool {
-        self.shapes
-            .iter()
-            .all(|shape| shape.paragraphs.is_empty() && shape.geometry.is_none())
-            && self.tables.iter().all(|table| table.cells.is_empty())
+        self.shapes.iter().all(|shape| {
+            shape.paragraphs.is_empty() && shape.geometry.is_none() && shape.format.is_none()
+        }) && self.tables.iter().all(|table| table.cells.is_empty())
     }
 }

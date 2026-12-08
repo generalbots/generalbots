@@ -77,6 +77,7 @@ fn only_the_planned_part_changes() {
                 text: "Two edited".to_string(),
             }],
             geometry: None,
+            format: None,
         }],
         tables: Vec::new(),
     };
@@ -108,6 +109,7 @@ fn an_inserted_paragraph_inherits_its_neighbour_formatting() {
                 text: "Inserted".to_string(),
             }],
             geometry: None,
+            format: None,
         }],
         tables: Vec::new(),
     };
@@ -148,6 +150,7 @@ fn a_removed_paragraph_leaves_the_others_verbatim() {
             shape: 0,
             paragraphs: vec![ParagraphOp::Remove { index: 1 }],
             geometry: None,
+            format: None,
         }],
         tables: Vec::new(),
     };
@@ -181,6 +184,7 @@ fn a_moved_shape_writes_only_the_rectangle_numbers() {
                 width: 200.0,
                 height: 100.0,
             }),
+            format: None,
         }],
         tables: Vec::new(),
     };
@@ -205,6 +209,7 @@ fn a_plan_that_resolves_to_nothing_keeps_the_package() {
                 text: "Same".to_string(),
             }],
             geometry: None,
+            format: None,
         }],
         tables: Vec::new(),
     };
