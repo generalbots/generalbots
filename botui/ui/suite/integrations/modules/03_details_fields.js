@@ -229,6 +229,25 @@
         return '<span class="integrations-provider-mark" aria-hidden="true">' + namespace.escapeHtml(mark) + '</span>';
     }
 
+    // #3235 — the connect form is offered for every provider something in the
+    // control plane consumes: a live adapter (`llm_available`) or a channel /
+    // carrier module (`botwhatsapp`, `botmsteams`, `botbasic_comms`). A
+    // provider with neither stays read-only ("Configuration requires adapter")
+    // because collecting a secret nothing reads would be a lie. Storing the
+    // credentials and serving them to the assistant are different questions:
+    // the WhatsApp/Teams/carrier seeds declare no LLM action, yet their
+    // connection is the only place the channel still reads its keys.
+    function canStoreCredentials(provider) {
+        if (!provider) {
+            return false;
+        }
+        if (provider.llm_available === true) {
+            return true;
+        }
+        var moduleName = String(provider.module || "").trim().toLowerCase();
+        return moduleName !== "" && moduleName !== "core";
+    }
+
     function collectFieldValues(provider, form, secrets, configuration) {
         fieldSource(provider).forEach(function (rawField) {
             var field = normalizeField(rawField, provider);
@@ -364,6 +383,7 @@
         renderActions: renderActions,
         fieldSource: fieldSource,
         normalizeField: normalizeField,
+        canStoreCredentials: canStoreCredentials,
         fieldMetadata: fieldMetadata,
         fieldPlaceholder: fieldPlaceholder,
         fieldAriaLabel: fieldAriaLabel,

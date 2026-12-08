@@ -30,11 +30,11 @@
                 var inputId = uid + "-connect-" + index;
                 var errorId = inputId + "-error";
                 return '<label class="integrations-field"><span class="integrations-field-label"><span>' + namespace.escapeHtml(field.label) + '</span>' +
-                    '<span class="integrations-field-meta">' + fieldMetadata(field) + '</span></span>' +
+                    '<span class="integrations-field-meta">' + helpers().fieldMetadata(field) + '</span></span>' +
                     '<input type="' + type + '" id="' + namespace.escapeHtml(inputId) + '" name="' + namespace.escapeHtml(field.key) + '"' +
                     (field.required ? " required" : "") + ' autocomplete="' + (field.secret ? "new-password" : "off") + '"' +
-                    ' placeholder="' + namespace.escapeHtml(fieldPlaceholder(field)) + '"' +
-                    ' aria-label="' + namespace.escapeHtml(fieldAriaLabel(field)) + '"' +
+                    ' placeholder="' + namespace.escapeHtml(helpers().fieldPlaceholder(field)) + '"' +
+                    ' aria-label="' + namespace.escapeHtml(helpers().fieldAriaLabel(field)) + '"' +
                     ' aria-describedby="' + namespace.escapeHtml(errorId) + '"' +
                     ' data-connect-input="true">' +
                     '<span class="integrations-field-error" id="' + namespace.escapeHtml(errorId) + '" data-field-error="' + namespace.escapeHtml(field.key) + '" hidden></span>' +

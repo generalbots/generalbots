@@ -1291,6 +1291,12 @@ jobs:
           # #3236 — Settings → Model: the model/provider/url fields are editable
           # and the API key only ever reaches the Vault-backed /api/llm/config.
           node botui/ui/suite/tests/webtest-settings-model-key.js
+          # #3235 — Integrations: every catalog credential field renders with
+          # its label/required/secret markers and the connect form posts the
+          # secrets-only body the connection endpoint expects (one provider per
+          # family; the catalog capture is re-checked by the botserver test
+          # `integration_catalog::connect_form_fixture`).
+          node botui/ui/suite/tests/webtest-integrations-connect.js
           node botui/ui/suite/tests/webtest-ui-mobile-office.js
           node botui/ui/suite/mail/tests/3212_imip_invite_test.js
           node botui/ui/suite/calendar/tests/3212_calendar_rsvp_test.js

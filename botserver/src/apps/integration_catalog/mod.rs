@@ -283,6 +283,8 @@ pub fn llm_actions(provider_id: &str) -> Option<Vec<LlmAction>> {
 }
 
 #[cfg(test)]
+mod connect_form_fixture;
+#[cfg(test)]
 mod status_tests;
 #[cfg(test)]
 mod tests;

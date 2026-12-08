@@ -44,6 +44,17 @@ button that opens the exact vendor screen where the token, key or OAuth app is
 created. The guide is read-only: secrets are submitted through the connect form
 and stored in the vault, never shown back in the detail panel.
 
+The connect form is offered for every provider the control plane actually wires
+up: one with a live adapter, or one consumed by a channel or carrier module
+(`botwhatsapp`, `botmsteams`, `botbasic_comms`). A provider with neither keeps
+the read-only *Configuration requires adapter* badge, because asking for a
+secret that nothing reads would be misleading
+(`botui/ui/suite/integrations/modules/03_details_fields.js`,
+`canStoreCredentials`). Storing a connection and serving it to the assistant are
+separate questions: the WhatsApp, Microsoft Teams and SMS carrier seeds declare
+no LLM action, yet their connection record is the only place the keys are read
+from, so the same form is what stores them.
+
 The same form is available without leaving the conversation. When the assistant
 explains how to connect a provider it offers an `app://integrations?provider=…`
 link, and the chat renders that provider's own fields as a card in the message,

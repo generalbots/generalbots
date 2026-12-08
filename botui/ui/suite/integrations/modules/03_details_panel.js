@@ -17,10 +17,16 @@
     var clearFieldErrors = helpers.clearFieldErrors;
     var clearFormInputs = helpers.clearFormInputs;
     var connectErrorMessage = helpers.connectErrorMessage;
+    var canStoreCredentials = helpers.canStoreCredentials;
     namespace.submitConnectForm = async function (root, form) {
         var state = namespace.getState(root);
         var provider = state.providerMap.get(state.selectedProviderId);
-        if (!provider || !provider.llm_available || !form.matches("[data-connect-form]")) {
+        // #3235 — storing a connection and serving it to the assistant are
+        // different questions; the form is offered when either holds.
+        var canConnect = provider && (typeof canStoreCredentials === "function"
+            ? canStoreCredentials(provider)
+            : provider.llm_available === true);
+        if (!canConnect || !form.matches("[data-connect-form]")) {
             return;
         }
         var progress = form.querySelector("[data-connect-progress]");
@@ -224,7 +230,12 @@
             '<p class="integrations-readonly-note">' + namespace.escapeHtml(provider.auth.instructions) + '</p>' : '';
         var adapterTitle = "Configuration requires adapter";
         var adapterCopy = "Planned setup only. This control plane does not submit or persist credentials.";
-        var connectSection = renderConnectSection(provider, state.uid);
+        // #3235 — a provider wired to a channel/carrier module (`botwhatsapp`,
+        // `botmsteams`, `botbasic_comms`) declares no LLM action but still owns
+        // credentials, so the connect form is offered for it; a provider with
+        // neither an adapter nor a module keeps the read-only badge.
+        var canStore = typeof canStoreCredentials === "function" ? canStoreCredentials(provider) : provider.llm_available === true;
+        var connectSection = canStore ? renderConnectSection(provider, state.uid) : null;
         if (connectSection && state.rotateTarget && state.rotateTarget.providerSlug === provider.id) {
             connectSection = connectSection.replace('<h4>Connect securely</h4>', '<h4>Rotate credentials</h4>');
             connectSection = connectSection.replace('<span>Vault-backed</span>', '<span>Updates stored secrets</span>');
@@ -232,10 +243,9 @@
             connectSection = connectSection.replace('<p class="integrations-connect-help">Values travel once over an authenticated request; secret keys are written to the server-side vault and never displayed again.</p>',
                 '<p class="integrations-connect-help" data-rotate-note>Enter new secret values for the selected connection. Secrets are written to the server-side vault and the credential version increments after a successful rotation.</p>');
         }
-        var adapterBlock = provider.llm_available ?
-            (connectSection ||
-                '<div class="integrations-adapter-state"><strong>Available to assistants</strong><p>The language model can use implemented actions, but this provider declares no connectable fields yet.</p></div>') :
-            '<div class="integrations-adapter-state"><strong>' + namespace.escapeHtml(adapterTitle) + '</strong><p>' + namespace.escapeHtml(adapterCopy) + '</p></div>';
+        var adapterBlock = connectSection || (provider.llm_available ?
+            '<div class="integrations-adapter-state"><strong>Available to assistants</strong><p>The language model can use implemented actions, but this provider declares no connectable fields yet.</p></div>' :
+            '<div class="integrations-adapter-state"><strong>' + namespace.escapeHtml(adapterTitle) + '</strong><p>' + namespace.escapeHtml(adapterCopy) + '</p></div>');
         var warning = state.detailStatus === "error" ? '<div class="integrations-inline-warning"><strong>Latest detail could not be loaded</strong>' +
             '<p>Showing the provider information already available from the catalog.</p><button class="integrations-button" type="button" data-action="retry-detail">Try detail again</button></div>' :
             (state.detailStatus === "loading" ? '<p class="integrations-readonly-note" role="status" aria-live="polite">Refreshing provider detail...</p>' : '');

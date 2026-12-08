@@ -1,0 +1,173 @@
+{
+  "_comment": "Captured from the compile-time catalog seed; the shape is exactly what GET /api/apps/integrations/catalog serves inside providers[].auth. Regenerate with /tmp/opencode/gen_integrations_fixture.py (see #3235).",
+  "providers": [
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp Business",
+      "family": "messaging channel (Meta WhatsApp Cloud API)",
+      "module": "botwhatsapp",
+      "llm_available": false,
+      "auth": {
+        "method": "token",
+        "fields": [
+          {
+            "key": "api_key",
+            "label": "Access Token",
+            "input_type": "password",
+            "secret": true,
+            "required": true,
+            "placeholder": "Graph API access token — stored in the secrets vault"
+          },
+          {
+            "key": "verify_token",
+            "label": "Webhook Verify Token",
+            "input_type": "password",
+            "secret": true,
+            "required": false,
+            "placeholder": "Webhook subscription verification token"
+          },
+          {
+            "key": "phone_number_id",
+            "label": "Phone Number ID",
+            "input_type": "text",
+            "secret": false,
+            "required": true,
+            "placeholder": "WhatsApp Business phone number id"
+          },
+          {
+            "key": "business_account_id",
+            "label": "WABA ID",
+            "input_type": "text",
+            "secret": false,
+            "required": false,
+            "placeholder": "WhatsApp Business Account id"
+          },
+          {
+            "key": "api_url",
+            "label": "Graph API Base URL",
+            "input_type": "text",
+            "secret": false,
+            "required": false,
+            "placeholder": "https://graph.facebook.com/v21.0"
+          },
+          {
+            "key": "app_secret",
+            "label": "App Secret",
+            "input_type": "password",
+            "secret": true,
+            "required": false,
+            "placeholder": "Signs every webhook delivery — stored in the secrets vault"
+          }
+        ]
+      }
+    },
+    {
+      "id": "msteams",
+      "name": "Microsoft Teams",
+      "family": "productivity bot (Microsoft Bot Framework)",
+      "module": "botmsteams",
+      "llm_available": false,
+      "auth": {
+        "method": "basic",
+        "fields": [
+          {
+            "key": "app_id",
+            "label": "Microsoft App ID",
+            "input_type": "text",
+            "secret": false,
+            "required": true,
+            "placeholder": "Application (client) ID of the Azure Bot registration"
+          },
+          {
+            "key": "app_password",
+            "label": "App Client Secret",
+            "input_type": "password",
+            "secret": true,
+            "required": true,
+            "placeholder": "Client secret of the app registration — stored in the secrets vault"
+          },
+          {
+            "key": "tenant_id",
+            "label": "Tenant ID",
+            "input_type": "text",
+            "secret": false,
+            "required": false,
+            "placeholder": "Directory (tenant) id; empty means multi-tenant botframework.com"
+          },
+          {
+            "key": "bot_id",
+            "label": "Bot ID",
+            "input_type": "text",
+            "secret": false,
+            "required": false,
+            "placeholder": "Bot handle used in activity payloads (defaults to the app id)"
+          },
+          {
+            "key": "service_url",
+            "label": "Bot Service URL",
+            "input_type": "text",
+            "secret": false,
+            "required": false,
+            "placeholder": "https://smba.trafficmanager.net"
+          }
+        ]
+      }
+    },
+    {
+      "id": "twilio",
+      "name": "Twilio",
+      "family": "SMS carrier (Twilio REST API)",
+      "module": "botbasic_comms",
+      "llm_available": false,
+      "auth": {
+        "method": "basic",
+        "fields": [
+          {
+            "key": "account_sid",
+            "label": "Account SID",
+            "input_type": "text",
+            "secret": false,
+            "required": true,
+            "placeholder": "AC… identifier from the Twilio console"
+          },
+          {
+            "key": "auth_token",
+            "label": "Auth Token",
+            "input_type": "password",
+            "secret": true,
+            "required": true,
+            "placeholder": "Signs every REST call — stored in the secrets vault"
+          },
+          {
+            "key": "from_number",
+            "label": "From Number",
+            "input_type": "text",
+            "secret": false,
+            "required": true,
+            "placeholder": "+15551234567"
+          }
+        ]
+      }
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "family": "lifestyle API key (weather)",
+      "module": "botbasic_comms",
+      "llm_available": false,
+      "auth": {
+        "method": "api_key",
+        "fields": [
+          {
+            "key": "api_key",
+            "label": "API Key",
+            "input_type": "password",
+            "secret": true,
+            "required": true,
+            "placeholder": "Stored in the secrets vault"
+          }
+        ]
+      }
+    }
+  ]
+}
