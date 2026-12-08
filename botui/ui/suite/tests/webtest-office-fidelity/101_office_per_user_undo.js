@@ -195,6 +195,14 @@ h.test("#3210 flushing replays each queued edit exactly once", function () {
   h.assertEqual(engine.queueSize(), 0, "queue is drained before the transport answers");
 });
 
+h.staticTest("#3210 flush requeues synchronous transport failures", function () {
+  var engine = h.readRepo(ENGINE);
+  h.assert(engine.indexOf("try {\n          result = self.opts.persist") !== -1,
+    "flush protects synchronous transport calls");
+  h.assert(engine.indexOf("self.enqueue(item.key, item.value);") !== -1,
+    "failed synchronous replays are requeued");
+});
+
 h.test("#3210 worksheet add/delete shifts anchors like a structural edit", function () {
   var engine = bootEngine();
   var doomed = engine.createAnchor(2, 0, 1);

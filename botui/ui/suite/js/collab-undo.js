@@ -349,7 +349,18 @@
       self.apply(item.key, item.value);
       if (!self.opts.persist) return;
       chain = chain.then(function () {
-        var result = self.opts.persist(item.key, item.value);
+        var result;
+        try {
+          result = self.opts.persist(item.key, item.value);
+        } catch (_) {
+          // A synchronous transport failure is just as much an offline
+          // failure as a rejected promise. Keep the intent durable for the
+          // next reconnect instead of rejecting flush and losing it.
+          failed += 1;
+          self.setOnline(false);
+          self.enqueue(item.key, item.value);
+          return null;
+        }
         if (!result || typeof result.then !== "function") return null;
         return result.then(function (reply) {
           // A transport-level rejection must remain durable.  The queue was
