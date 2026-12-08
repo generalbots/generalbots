@@ -85,4 +85,7 @@ fn an_empty_edit_list_returns_the_same_entries() {
     let output = rewrite_package_editing(&original, &PackageEdits::new()).expect("edits");
     assert_eq!(part_names(&output).expect("names"), part_names(&original).expect("names"));
     assert_eq!(part(&output, "ppt/presentation.xml"), "<p:presentation/>");
+    // The shared rewriter hands back the very same file when nothing is edited
+    // (#3266); the slides-local copy used to rebuild the container.
+    assert_eq!(output, original, "an empty edit list must not touch the container");
 }
