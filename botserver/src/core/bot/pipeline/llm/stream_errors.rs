@@ -224,7 +224,9 @@ pub(super) async fn send_queue_status(
         "content": "",
         "message_type": 2,
         "is_complete": false,
-        "thinking": true,
+        // A queued turn is not generating yet. The client receives the
+        // explicit `queued` state and only switches to thinking on admission.
+        "thinking": !queued,
         "queued": queued,
         "queue_depth": depth,
         "queue_wait_ms": waited_ms,

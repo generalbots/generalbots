@@ -106,11 +106,13 @@ pub(super) async fn run(
     // so a turn that is only waiting for a slot is never shown as generating.
     let (queue_tx, mut queue_rx) = mpsc::channel::<botllm::admission::QueueNotice>(8);
     let mut queue_open = true;
+    let mut generating = false;
     let prompt_clone = user_text.to_string();
     let messages_clone = messages.clone();
     let llm_key_clone = llm_key.clone();
     let llm_model_clone = llm_model.clone();
-    let call = botllm::admission::CallContext::interactive(user_id.to_string())
+    let tenant = crate::core::bot::pipeline::llm::admission_tenant(state, bot_uuid).await;
+    let call = botllm::admission::CallContext::interactive(tenant.clone())
         .with_notices(queue_tx.clone());
     let mut stream_handle = tokio::spawn(call.scope(async move {
         botlog::safe_info!("LLM spawn task starting: model={}", llm_model_clone);
@@ -175,6 +177,7 @@ pub(super) async fn run(
             notice = queue_rx.recv(), if queue_open => {
                 match notice {
                     Some(notice) => {
+                        generating = matches!(notice, botllm::admission::QueueNotice::Admitted { .. });
                         let frame = frames::queue_status(turn, &notice);
                         if let Err(e) = ws_sender.send(Message::Text(frame.to_string())).await {
                             log::warn!("turn queue status frame send failed: {e}");
@@ -186,6 +189,7 @@ pub(super) async fn run(
             chunk = stream_rx.recv() => {
                 match chunk {
                     Some(chunk) => {
+                        generating = true;
                         // #2562 — detect error sentinel from the LLM task.
                         if let Some(err_msg) =
                             crate::core::bot::pipeline::llm::error_classify::parse_sentinel(&chunk)
@@ -301,8 +305,9 @@ pub(super) async fn run(
                                 let tools2 = steer_tools.clone();
                                 // #3279 — the steered follow-up is still the
                                 // person's turn: same class, same gate.
+                                generating = false;
                                 let steer_call =
-                                    botllm::admission::CallContext::interactive(user_id.to_string())
+                                    botllm::admission::CallContext::interactive(tenant.clone())
                                         .with_notices(queue_tx.clone());
                                 stream_handle = tokio::spawn(steer_call.scope(async move {
                                     if let Err(e) = llm2
@@ -331,7 +336,7 @@ pub(super) async fn run(
                 }
             }
             _ = keepalive_interval.tick() => {
-                if let Err(e) = ws_sender.send(Message::Text(frames::keepalive(turn).to_string())).await {
+                if let Err(e) = ws_sender.send(Message::Text(frames::keepalive(turn, generating).to_string())).await {
                     log::warn!("turn keepalive frame send failed: {e}");
                 }
             }

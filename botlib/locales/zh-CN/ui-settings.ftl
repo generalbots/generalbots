@@ -1159,6 +1159,7 @@ lim-none-acp = 代理尚未报告套餐配额。请查看代理账户。
 lim-none-key = 提供商不报告密钥支出。请查看提供商控制台。
 lim-none-free = 免费服务规定了额度但不报告。
 lim-none-local = 本地模型没有使用配额，上限取决于本机性能。
+lim-local-capacity-live = 生成槽位：{ $slots }；运行中：{ $active }；等待中：交互请求 { $interactive } 个，后台请求 { $agent } 个；平均排队时间：{ $wait } 毫秒。
 lim-w-5h = 5 小时窗口
 lim-w-weekly = 每周限制
 lim-w-daily = 每日限制

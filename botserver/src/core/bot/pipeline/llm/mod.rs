@@ -29,6 +29,24 @@ mod turn_end;
 
 pub use stream::stream_llm_response;
 
+/// Group interactive requests by the organization that owns the bot.
+pub(crate) async fn admission_tenant(
+    state: &botcore::shared::state::AppState,
+    bot_id: Uuid,
+) -> String {
+    let pool = state.conn.clone();
+    let lookup = tokio::task::spawn_blocking(move || {
+        use botcoresession::schema::bots::dsl::{bots, id, org_id};
+        use diesel::prelude::*;
+        let mut conn = pool.try_get()?;
+        bots.filter(id.eq(bot_id)).select(org_id).first::<Uuid>(&mut conn).ok()
+    });
+    match tokio::time::timeout(std::time::Duration::from_secs(1), lookup).await {
+        Ok(Ok(Some(org))) if !org.is_nil() => org.to_string(),
+        _ => bot_id.to_string(),
+    }
+}
+
 /// Loads the session's tool set with a 10 s timeout so a slow DB cannot stall
 /// the streaming LLM loop; any failure yields an empty tool list.
 async fn get_session_tools_with_timeout(

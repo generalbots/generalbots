@@ -1159,6 +1159,7 @@ lim-none-acp = エージェントがプラン割り当てを報告していま�
 lim-none-key = プロバイダーはキーの使用料を報告しません。プロバイダーのダッシュボードを確認してください。
 lim-none-free = 無料サービスは許可量を設定しますが、報告しません。
 lim-none-local = ローカルモデルには使用割り当てがありません。上限はこのコンピューターの性能です。
+lim-local-capacity-live = 生成スロット: { $slots }、稼働中: { $active }、待機中: 対話 { $interactive } 件・バックグラウンド { $agent } 件、平均待ち時間: { $wait } ms。
 lim-w-5h = 5時間ウィンドウ
 lim-w-weekly = 週間上限
 lim-w-daily = 日次上限
