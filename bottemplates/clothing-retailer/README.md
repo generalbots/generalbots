@@ -84,7 +84,9 @@ does **not** claim that a fresh organization has completed the full week:
 | Correct Goals icons/links and i18n | Not covered by this crate | Browser UAT with Retail/POS entities |
 
 Until the live columns are exercised, #3229 should remain open even when the
-offline command is green.
+offline command is green. The first two live columns are also blocked in code
+today, not just in the browser: see
+[Known live blockers](#known-live-blockers-verified-in-code).
 
 These three rows are also declared in the seed crate
 (`botserver/crates/botsampledata/src/db/goals_pack/programs.rs`) so the pack can
@@ -111,8 +113,15 @@ One browser window with the chat open, a second tab on the Goals app. Everything
 below is what you click or type — nothing is implied.
 
 **0 · Preconditions (once, before the audience).** A fresh org with the sample
-data seeded (`botsampledata`) and this template installed. Chat opens at
-`http://localhost:3000/clothing-retailer`.
+data seeded (`botsampledata`) and this template staged into the bot's work tree.
+Chat opens at `http://localhost:3000/clothing-retailer`.
+
+> **Read [Known live blockers](#known-live-blockers-verified-in-code) first.**
+> Steps 4, 6 and 8 create a run through `POST /api/goals/runs`, and that
+> endpoint stores `program_ref` *without* the program fingerprint the execute
+> gate demands. On a build without that fix the run is refused with
+> `program_stale` on every tick, so steps 5–8 show a paused run instead of a
+> check-in. The script is the target state; the blockers section is the gap.
 
 Set the two shell variables the API steps use (browser console, then the shell):
 
@@ -175,12 +184,19 @@ from the bot's git-owned `.gbdialog`, writes its own check-in (`source=auto`) an
 keeps a failure budget of 3. `*/2 * * * *` is the on-camera cadence; the
 production cadence is `0 8 * * 1` (step 6). Keep the returned run id.
 
+> **Blocked today** — see [known live blockers](#known-live-blockers-verified-in-code).
+> The Runs API does not record the program fingerprint, so this run is refused
+> with `program_stale` at every tick. On a build without the fix, show that
+> refusal as the failure path and skip to step 7: the point of the demo (nothing
+> runs unapproved) still lands.
+
 **5 · The Monday run (60 s).** Goals → **Runs**: the new card appears with a
 **Running** badge and *checkpoints 0*. Within two minutes the runner ticks on its
 own — the card moves to *checkpoints 1*, *value* shows the sell-through
 percentage and *Last output* carries the report the program returned. Open the
 key result: the check-in is there and marked automatic. Its badge is now
-**Running** instead of `✋ Manual`.
+**Running** instead of `✋ Manual`. *(Requires the binding fix above; without it
+the card shows `checkpoints 1` and `program_stale` instead.)*
 
 **6 · Lock the cadence to Monday 08:00 (30 s).** A run's schedule cannot be
 edited while it runs, and stopping a run ends its background loop, so the
@@ -249,14 +265,52 @@ phone. Restock a size — raise its `on_hand` above the reorder point in `seed-d
 and run that tool again — then tick once more: the monitor closes the alert and
 the same-day ratio moves. The paused card from step 7 stays in the list as the audit trail.
 
+> **Blocked today** — this recovery run hits the same fingerprint gate as step 4.
+> Until the Runs API binds the program, the recovery that can be shown is the
+> **tool chip**: press **Check low stock now** in chat, which runs
+> `low-stock-monitor` through the ordinary tool path (no goal run, no
+> fingerprint) and produces the restock tasks, the WhatsApp status and the
+> same-day ratio. The check-in then needs the Goals **Check in** button.
+
 That is the whole story: objective → key results → one approved AutoTask →
 scheduled work → a failure that pauses instead of spinning → recovery, with the
 human check-ins visibly separate from the automatic ones.
 
+## Known live blockers (verified in code)
+
+Two gaps sit outside this folder and both stop the demo stage rather than the
+programs. They are stated here so nobody reads a green offline test as a green
+demo.
+
+1. **A run created through the Runs API cannot execute any program.** An
+   execution is gated on the approved revision's fingerprint:
+   `program_content_hash` must match the authored `.bas`
+   (`botserver/src/main_module/routes/goal_runs/work.rs:99` and `:104`), and
+   `NULL` is fail-closed by design (migration
+   `6.9.31-goal-run-program-fingerprint`: *"legacy runs must be rebound before
+   they can execute a repository program"*). `POST /api/goals/runs` stores
+   `program_ref` and nothing else
+   (`goal_runs/handlers.rs:121`), while only the conversational approval writes
+   the hash (`goal_runs/automation.rs:194`, `.bind(…binding.content_hash)` at
+   `:207`). So a run pointing at `tool:sell-through-weekly` fails every
+   checkpoint with `program_stale` until the two paths agree — either the Runs
+   API binds the repo program's hash at creation, or an approval exists for a
+   program that already ships.
+2. **The approval path renames the program.** The approver derives the tool name
+   from the key result title (`botautotask/src/program/authoring/mod.rs`,
+   `ProgramDraft::name`), so approving this pack's body would commit
+   `summer-collection-sell-through.bas`, not bind `sell-through-weekly.bas`.
+   The pack's own programs therefore stay the shipped reference until blocker 1
+   is resolved; nothing here can be bound through the authoring door as it
+   stands.
+
+Neither gap changes the material in this folder: every program is a plain
+`.gbdialog` tool and the offline contract below is unaffected.
+
 ## What needs a running server
 
-Everything above is runtime behaviour. Two coupling points to know before the
-first live run, both outside this folder:
+Everything above is runtime behaviour. Three coupling points to know before the
+first live run, all outside this folder:
 
 1. **Reads and writes resolve the same database.** `SAVE`/`UPDATE` prefer the
    bot's own database (`bot_database_manager().get_bot_pool`,
@@ -271,6 +325,16 @@ first live run, both outside this folder:
    `1..=1000` (`botbasic_data/src/keywords/row_limit.rs`). The demo season is ten
    SKUs on purpose, so the programs here use the default; a top-20 catalog is a
    trailing `LIMIT 20`, not a different read path.
+3. **This pack is not a `bots/` template, so the deploy endpoint cannot stage
+   it.** `templates_source_dir()` resolves `work/templates` and falls back to
+   `bottemplates/bots` (`bottemplates/src/storage.rs:9`), and
+   `find_template_dir` walks that tree three levels deep (`:24`). The pack is
+   committed one level up, at `bottemplates/clothing-retailer/`, so
+   `POST /api/templates/deploy/:id` finds no source and no `app_templates` row
+   is synced for it. Staging on a fresh org is therefore a copy of
+   `clothing-retailer.gbai/` into `{work}/{org}.gborg/{bot}.gbai/`, or a
+   botserver change that also walks the pack root; the goal tree itself is
+   seeded by `botsampledata` either way.
 
 Also runtime-only: the WhatsApp leg (`BROADCAST … TO`) needs a phone in the
 season row **and** WhatsApp configured for the org. Without either, the monitor
@@ -283,12 +347,12 @@ Every keyword below is registered in this build; these files use only these.
 
 | Keyword | Registered at |
 |---|---|
-| `FIND "table", "key=value"` (append `LIMIT n` for more than ten rows) | `botbasic_data/src/keywords/find.rs:110` |
+| `FIND "table", "key=value"` (append `LIMIT n` for more than ten rows) | `botbasic_data/src/keywords/find.rs:115` |
 | `SAVE "table", #{…}` (upsert when the map carries `id`) | `botbasic_data/src/keywords/data_operations/query_table_field.rs:91` |
 | `UPDATE "table", "id='…'", #{…}` | `botbasic_data/src/keywords/data_operations/query_table_field.rs:238` |
 | `CREATE_TASK title, assignee, due, project` | `botbasic_system/src/keywords/create_task.rs:15` |
 | `BROADCAST text TO [recipient]` | `botbasic_comms/src/keywords/universal_messaging/register_universal_messaging.rs:192` |
-| `TALK`, `PRINT` | `botbasic_core/src/keywords/hearing/talk.rs:129`, `botbasic_core/src/keywords/print.rs:12` |
+| `TALK`, `PRINT` | `botbasic_core/src/keywords/hearing/talk.rs:129`, `botbasic_core/src/keywords/print.rs:10` |
 | `ADD SUGGESTION TOOL "x" AS "label"`, `CLEAR SUGGESTIONS` | `botbasic_comms/src/keywords/add_suggestion/registration.rs:89` and `:13` |
 | `USE TOOL "x"` | `botbasic_ai/src/keywords/use_tool.rs:43` (function form `:89`) |
 | `THROW("…")` | `botbasic_core/src/keywords/errors/mod.rs:29` |
@@ -310,6 +374,29 @@ Three conventions these files follow, because the engine requires them:
   an upsert.
 - **No `BEGIN SYSTEM PROMPT` in `.bas`.** Only `BEGIN TALK`/`BEGIN MAIL` are
   converted; the assistant instructions live in `.gbot/PROMPT-*.md`.
+
+## Labels and i18n
+
+The five chips in `start.bas` carry authored English labels, not `bot-suggest-*`
+catalogue keys. `resolve_label` keeps a string the catalogue does not define
+exactly as authored (`botbasic_comms/src/keywords/add_suggestion/labels.rs:45`),
+so the chips work today but do not follow the session locale. Making them
+translatable is a `botlib/locales/<locale>/bot-templates.ftl` change outside this
+folder — one `bot-suggest-*` key per chip, then swap the literal in `start.bas`:
+
+| Tool chip | Label today | Catalogue key to add |
+|---|---|---|
+| `seed-demo` | Seed the demo season | `bot-suggest-clothing-seed-the-demo-season` |
+| `sell-through-weekly` | Run the Monday check-in | `bot-suggest-clothing-run-the-monday-check-in` |
+| `low-stock-monitor` | Check low stock now | `bot-suggest-clothing-check-low-stock-now` |
+| `social-queue-draft` | Draft this week's social queue | `bot-suggest-clothing-draft-the-social-queue` |
+| `social-queue` | Show the social queue | `bot-suggest-clothing-show-the-social-queue` |
+
+`TALK` bodies and the two prompts stay in English on purpose: business content is
+authored per template. The runtime appends the response-language contract to
+whatever prompt it resolved (`botserver/src/core/bot/ws/prompt.rs`), so the
+assistant still answers a Portuguese or Japanese owner in their own language
+while the template keeps one source language.
 
 ## Renaming the season
 

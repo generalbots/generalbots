@@ -65,12 +65,44 @@ Two properties follow from #3224 and #3225:
   run owns the cron, so the program stays a plain script and cannot register a
   second trigger for the same code.
 
+One precondition governs whether a run may execute a program at all. The run
+stores the approved revision's fingerprint in `program_content_hash`
+(migration `6.9.31-goal-run-program-fingerprint`), and a `NULL` value is
+fail-closed: the execution gate refuses the program with `program_stale`
+(`botserver/src/main_module/routes/goal_runs/work.rs`). Only the conversational
+approval writes that column — `bind(...)` supplies `binding.content_hash` to the
+`INSERT INTO goal_runs` in
+`botserver/src/main_module/routes/goal_runs/automation.rs` — while
+`POST /api/goals/runs` stores `program_ref` and leaves the fingerprint empty
+(`botserver/src/main_module/routes/goal_runs/handlers.rs`). The approval door
+also derives the tool name from the key result
+(`botserver/crates/botautotask/src/program/authoring/mod.rs`,
+`ProgramDraft::name`), so approving a shipped program under its own file name is
+not available yet. The pack README records the consequence instead of glossing
+it: a run created through the Runs API for `tool:sell-through-weekly` is refused
+on every tick until the two write paths agree.
+
+The pack is committed at `bottemplates/clothing-retailer/`, one level above the
+`bots/` tree the template deploy endpoint walks
+(`botserver/crates/bottemplates/src/storage.rs`), so staging the bot on a fresh
+organization is a copy of its `.gbai` into the bot's work tree; the goal tree is
+seeded by `botsampledata` either way.
+
 The rest of the pack is deliberately human: full-price units, stock cover days,
 stock-out hours, campaign reach and the WhatsApp response rate carry no AutoTask
 and are filed with the **Check in** button. The pack also ships
 `start.bas` (the tool chips and the `USE TOOL` associations the tool gate
-requires), `seed-demo.bas` (idempotent season and ten SKUs) and the
-`.gbot/PROMPT-WEB.md` / `.gbot/PROMPT-WHATSAPP.md` prompts.
+requires), `seed-demo.bas` (idempotent season and ten SKUs), `social-queue.bas`
+(the drafts still waiting for a person) and `approve-post.bas` (the human gate:
+one draft by id, counted into the season's approved-post total, with publishing
+left to the Social app) plus the `.gbot/PROMPT-WEB.md` / `.gbot/PROMPT-WHATSAPP.md`
+prompts.
+
+The store data those programs read belongs to the bot, not the platform: the
+pack's `tables.bas` declares `retail_season`, `retail_sku`, `retail_post` and
+`retail_alert`, and the compiler creates them in the bot's own database before
+any other script compiles. A `SAVE` with an `id` in the map is an upsert, which
+is why re-running `seed-demo` resets the demo season instead of duplicating it.
 
 The offline check is `goals_pack::programs_tests`
 (`cargo test -p botsampledata --lib goals_pack`): it parses every pack program

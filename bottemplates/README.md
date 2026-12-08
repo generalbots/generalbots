@@ -7,6 +7,8 @@ Pre-built bot packages for common business use cases. Templates are organized by
 ## Structure Overview
 
 - **`bots/`**: Bot definition packages (.gbai) organized by category.
+- **`clothing-retailer/`**: A launch pack — a bot plus the AutoTask programs a goal run executes (see below).
+- **`gbgov/`**: The government edition's embedded default assistant.
 - **`apps/`**: Source code templates for various languages (Rust, Python, Node.js).
 - **`sites/`**: Simple HTMX-based web site templates.
 
@@ -45,6 +47,34 @@ Customer relationship and e-commerce.
 | `store.gbai` | E-commerce product catalog |
 
 *(See individual folders for the complete list of 45+ templates)*
+
+---
+
+## 🎯 Launch packs (vertical goal packs)
+
+A launch pack is not a generic `bots/` template: it pairs a bot (programs in
+`.gbdialog`, prompts in `.gbot`) with a goal pack that `botsampledata` seeds into
+the sample tenant, and the goal runs it describes execute the pack's own `.bas`
+programs from the bot's git-owned repository.
+
+| Folder | Description |
+|--------|-------------|
+| `clothing-retailer/` | Retail launch pack (#3229): one summer-season objective, three AutoTasks — weekly sell-through check-in, daily low-stock monitor with a WhatsApp alert, weekly Social queue draft — and a human approval gate that never publishes on its own. |
+
+Each pack carries its own `README.md`: the file inventory, the keywords it uses
+with the registration line of each, the tables its `tables.bas` creates, the
+5-minute demo script, and the live-only acceptance boundary. Two rules apply to
+every pack program:
+
+- **The run owns the schedule.** A `SET SCHEDULE` inside a program adds a second
+  scheduler competing with the goal run, so programs stay plain.
+- **A program writes a forward-scored key result.** A run completes when
+  `value >= target`, so an inverse reading (target 0) would close the run at its
+  first successful checkpoint; inverse readings stay human check-ins.
+
+Packs live one level above `bots/` on purpose, so the template deploy endpoint
+does not stage them: copy `{pack}.gbai/` into the bot's work tree (the pack
+README names the exact path and the reason).
 
 ---
 
