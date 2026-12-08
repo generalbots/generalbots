@@ -53,6 +53,19 @@ settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
 
+settings-attendant-assist-title = Assistenza dell'operatore
+settings-attendant-assist-intro = Cosa può chiedere al modello la console dell'operatore in una conversazione. Ogni interruttore viene salvato appena cambia.
+settings-attendant-assist-hint = Sono gli stessi cinque interruttori letti dal pannello dell'operatore e dal runtime.
+settings-attendant-tips = Suggerisci consigli all'operatore
+settings-attendant-polish = Riscrivere la bozza dell'operatore
+settings-attendant-smart-replies = Suggerisci risposte pronte
+settings-attendant-summary = Riassumere la conversazione automaticamente
+settings-attendant-sentiment = Leggere l'umore del cliente con il modello
+settings-attendant-saving = Salvataggio…
+settings-attendant-saved = Salvato.
+settings-attendant-save-failed = Impossibile salvare: {reason}
+settings-attendant-unavailable = Il servizio delle impostazioni dell'operatore non ha risposto.
+
 settings-sandbox-title = Sandbox dei comandi
 settings-sandbox-intro = Scegli il backend che esegue un comando e bloccarlo per questa sessione.
 settings-sandbox-unavailable = L'elenco dei backend non è disponibile.

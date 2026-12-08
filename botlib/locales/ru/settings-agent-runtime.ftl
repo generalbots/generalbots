@@ -53,6 +53,19 @@ settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
 
+settings-attendant-assist-title = Помощь оператору
+settings-attendant-assist-intro = Что консоль оператора может поручить модели в разговоре. Каждый переключатель сохраняется сразу.
+settings-attendant-assist-hint = Это те же пять переключателей, которые читают панель оператора и среда выполнения.
+settings-attendant-tips = Подсказывать советы оператору
+settings-attendant-polish = Переписывать черновик оператора
+settings-attendant-smart-replies = Предлагать готовые ответы
+settings-attendant-summary = Автоматически резюмировать разговор
+settings-attendant-sentiment = Определять настроение клиента моделью
+settings-attendant-saving = Сохранение…
+settings-attendant-saved = Сохранено.
+settings-attendant-save-failed = Не удалось сохранить: {reason}
+settings-attendant-unavailable = Служба настроек оператора не ответила.
+
 settings-sandbox-title = Песочница команд
 settings-sandbox-intro = Выберите бэкенд, который выполняет команду, и закрепите его для этой сессии.
 settings-sandbox-unavailable = Список бэкендов недоступен.

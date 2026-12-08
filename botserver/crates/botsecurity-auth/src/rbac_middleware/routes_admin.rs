@@ -132,6 +132,9 @@ pub(crate) fn admin_routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/timeclock/**", "DELETE", ""),
         RoutePermission::new("/api/attendance/**", "GET", ""),
         RoutePermission::new("/api/attendance/**", "POST", ""),
+        // #3239 — Settings > Agent saves the five `attendant-*` switches through
+        // `PUT /api/attendance/llm/config/:bot_id`, the same gate the read uses.
+        RoutePermission::new("/api/attendance/**", "PUT", ""),
 
         // Sales / CRM deals. #2540: /api/sales/* are now 410 tombstones, but
         // the permissions must stay — default_deny would turn the migration

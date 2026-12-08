@@ -7,4 +7,38 @@
         <p class="subtitle" data-i18n="settings-agent-runtime-intro">Use subscription assistants that run commands in an isolated environment on this computer.</p>
     </div>
     <div id="agent-runtime-card" role="status" aria-live="polite" aria-atomic="false"></div>
+
+    <!-- #3239 — the five `attendant-*` switches: read from and written to
+         `bot_configuration` through /api/attendance/llm/config/{bot}. Each
+         toggle saves immediately and reports through the status line. -->
+    <div class="setting-card" id="attendant-assist-card">
+        <div class="card-header">
+            <h2 data-i18n="settings-attendant-assist-title">Attendant assist</h2>
+        </div>
+        <p class="setting-desc" data-i18n="settings-attendant-assist-intro">What the attendant console may ask the model to do in a conversation. Each switch saves as soon as it changes.</p>
+        <div id="attendant-assist-rows" role="group" data-i18n-aria-label="settings-attendant-assist-title">
+            <label class="setting-row">
+                <span class="setting-title" data-i18n="settings-attendant-tips">Suggest tips for the attendant</span>
+                <span class="toggle"><input type="checkbox" data-attendant-toggle="tips_enabled" data-i18n-aria-label="settings-attendant-tips" /><span class="toggle-slider"></span></span>
+            </label>
+            <label class="setting-row">
+                <span class="setting-title" data-i18n="settings-attendant-polish">Rewrite the attendant's draft message</span>
+                <span class="toggle"><input type="checkbox" data-attendant-toggle="polish_enabled" data-i18n-aria-label="settings-attendant-polish" /><span class="toggle-slider"></span></span>
+            </label>
+            <label class="setting-row">
+                <span class="setting-title" data-i18n="settings-attendant-smart-replies">Suggest ready replies</span>
+                <span class="toggle"><input type="checkbox" data-attendant-toggle="smart_replies_enabled" data-i18n-aria-label="settings-attendant-smart-replies" /><span class="toggle-slider"></span></span>
+            </label>
+            <label class="setting-row">
+                <span class="setting-title" data-i18n="settings-attendant-summary">Summarise the conversation automatically</span>
+                <span class="toggle"><input type="checkbox" data-attendant-toggle="auto_summary_enabled" data-i18n-aria-label="settings-attendant-summary" /><span class="toggle-slider"></span></span>
+            </label>
+            <label class="setting-row">
+                <span class="setting-title" data-i18n="settings-attendant-sentiment">Read the customer's sentiment with the model</span>
+                <span class="toggle"><input type="checkbox" data-attendant-toggle="sentiment_enabled" data-i18n-aria-label="settings-attendant-sentiment" /><span class="toggle-slider"></span></span>
+            </label>
+        </div>
+        <p class="setting-desc" data-i18n="settings-attendant-assist-hint">These are the same five switches the attendant panel and the runtime read.</p>
+        <p class="setting-desc" id="attendant-assist-status" role="status" aria-live="polite" aria-atomic="true"></p>
+    </div>
 </section>

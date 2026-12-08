@@ -22,6 +22,8 @@ pub mod llm_assist_prompts;
 #[cfg(feature = "llm")]
 pub mod llm_assist_handlers;
 #[cfg(feature = "llm")]
+pub mod llm_assist_write;
+#[cfg(feature = "llm")]
 pub mod llm_assist_commands;
 #[cfg(feature = "llm")]
 pub mod prompt;

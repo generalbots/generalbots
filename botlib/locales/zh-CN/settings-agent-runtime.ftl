@@ -53,6 +53,19 @@ settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
 
+settings-attendant-assist-title = 客服辅助
+settings-attendant-assist-intro = 客服控制台在对话中可请求模型完成的操作。每个开关更改后立即保存。
+settings-attendant-assist-hint = 与客服面板和运行时读取的是同样五个开关。
+settings-attendant-tips = 为客服提供建议
+settings-attendant-polish = 重写客服的草稿
+settings-attendant-smart-replies = 建议现成回复
+settings-attendant-summary = 自动总结对话
+settings-attendant-sentiment = 用模型判断客户情绪
+settings-attendant-saving = 正在保存…
+settings-attendant-saved = 已保存。
+settings-attendant-save-failed = 无法保存：{reason}
+settings-attendant-unavailable = 客服设置服务未响应。
+
 settings-sandbox-title = 命令沙盒
 settings-sandbox-intro = 选择执行命令的后端，并为本会话固定。
 settings-sandbox-unavailable = 后端列表不可用。

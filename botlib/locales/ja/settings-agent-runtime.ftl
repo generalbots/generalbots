@@ -53,6 +53,19 @@ settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
 
+settings-attendant-assist-title = オペレーター支援
+settings-attendant-assist-intro = 会話の中でオペレーター画面がモデルに依頼できる内容です。各スイッチは変更するとすぐ保存されます。
+settings-attendant-assist-hint = オペレーター画面と実行環境が読む同じ5つのスイッチです。
+settings-attendant-tips = オペレーターにヒントを提案
+settings-attendant-polish = オペレーターの下書きを書き直す
+settings-attendant-smart-replies = 定型の返信を提案
+settings-attendant-summary = 会話を自動で要約
+settings-attendant-sentiment = モデルで顧客の感情を読み取る
+settings-attendant-saving = 保存しています…
+settings-attendant-saved = 保存しました。
+settings-attendant-save-failed = 保存できませんでした: {reason}
+settings-attendant-unavailable = オペレーター設定サービスが応答しませんでした。
+
 settings-sandbox-title = コマンドサンドボックス
 settings-sandbox-intro = コマンドを実行するバックエンドを選び、このセッションに固定します。
 settings-sandbox-unavailable = バックエンド一覧を利用できません。

@@ -53,6 +53,19 @@ settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
 
+settings-attendant-assist-title = Assistance de l'agent
+settings-attendant-assist-intro = Ce que la console de l'agent peut demander au modèle dans une conversation. Chaque interrupteur est enregistré dès qu'il change.
+settings-attendant-assist-hint = Ce sont les cinq mêmes interrupteurs que lisent le panneau de l'agent et le runtime.
+settings-attendant-tips = Suggérer des conseils à l'agent
+settings-attendant-polish = Réécrire le brouillon de l'agent
+settings-attendant-smart-replies = Suggérer des réponses prêtes
+settings-attendant-summary = Résumer la conversation automatiquement
+settings-attendant-sentiment = Lire le sentiment du client avec le modèle
+settings-attendant-saving = Enregistrement…
+settings-attendant-saved = Enregistré.
+settings-attendant-save-failed = Enregistrement impossible : {reason}
+settings-attendant-unavailable = Le service des réglages de l'agent n'a pas répondu.
+
 settings-sandbox-title = Bac à sable des commandes
 settings-sandbox-intro = Choisissez le backend qui exécute une commande et épinglez-le pour cette session.
 settings-sandbox-unavailable = La liste des backends est indisponible.

@@ -131,6 +131,63 @@ fn suite_panel_calls_match_the_registered_routes() {
     }
 }
 
+/// #3239 — Settings > Agent saves the five `attendant-*` switches through
+/// `PUT` on the same path the panel reads. `PATCH` stays unregistered, so the
+/// assertion below cannot pass vacuously: only `GET` and `PUT` are mounted.
+#[tokio::test]
+async fn the_config_path_accepts_the_write_the_settings_panel_sends() {
+    const WRITE_PATHS: [&str; 2] = [
+        "/api/attendance/llm/config/default",
+        "/api/attendance/llm-assist/config/default",
+    ];
+    for path in WRITE_PATHS {
+        assert_eq!(
+            status(Method::PATCH, path).await,
+            StatusCode::METHOD_NOT_ALLOWED,
+            "{path}: PATCH must stay unregistered so the PUT check is real"
+        );
+        let put = status(Method::PUT, path).await;
+        assert!(
+            put != StatusCode::METHOD_NOT_ALLOWED && put != StatusCode::NOT_FOUND,
+            "{path} must accept PUT (an empty body fails validation, not routing): {put}"
+        );
+    }
+}
+
+/// The editor that owns the toggles calls the same route the handler registers.
+/// A rename in either place fails here, which is the exact drift that left the
+/// five switches without a writer (#3239).
+#[test]
+fn settings_agent_module_calls_the_registered_config_route() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let module = root.join("../botui/ui/suite/settings/settings-agent-runtime.js");
+    let source = std::fs::read_to_string(&module).expect("settings agent module");
+    let called = panel_llm_paths(&source);
+    assert!(
+        called
+            .iter()
+            .any(|path| path.starts_with("/api/attendance/llm/config/")),
+        "{} no longer calls /api/attendance/llm/config/…, so the toggles write \
+         nothing; calls found: {called:?}",
+        module.display()
+    );
+    let registered = botattendance::routes::llm_assist_route_paths();
+    for path in called {
+        // The module appends the bot reference to the literal, so the scan can
+        // end on the separator; that segment is the `:bot_id` parameter.
+        let shaped = if path.ends_with('/') {
+            format!("{path}:param")
+        } else {
+            path.clone()
+        };
+        assert!(
+            matches_registered(&shaped, registered),
+            "the settings module calls {shaped} but configure_attendance_routes \
+             registers {registered:?}"
+        );
+    }
+}
+
 /// Every `/api/attendance/llm…` literal in a JS source, deduplicated.
 fn panel_llm_paths(source: &str) -> Vec<String> {
     let mut paths: Vec<String> = Vec::new();

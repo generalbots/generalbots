@@ -2,7 +2,7 @@
 
 # API / attendance
 
-28 routes in the `attendance` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+30 routes in the `attendance` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -15,12 +15,14 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/attendance/insights/:param` | registered in crates/botattendance/src/routes.rs | yes | `botserver/crates/botattendance/src/routes.rs` |
 | GET | `/api/attendance/kanban` | registered in crates/botattendance/src/routes.rs | yes | `botserver/crates/botattendance/src/routes.rs` |
 | GET | `/api/attendance/llm-assist/config/:param` | registered in crates/botattendance/src/routes.rs | yes | `botserver/crates/botattendance/src/routes.rs` |
+| PUT | `/api/attendance/llm-assist/config/:param` | registered in crates/botattendance/src/routes.rs; saves the five attendant-* switches in bot_configuration (#3239) | yes | `botserver/crates/botattendance/src/routes.rs` |
 | POST | `/api/attendance/llm-assist/polish` | registered in crates/botattendance/src/routes.rs | yes | `botserver/crates/botattendance/src/routes.rs` |
 | POST | `/api/attendance/llm-assist/replies` | registered in crates/botattendance/src/routes.rs | yes | `botserver/crates/botattendance/src/routes.rs` |
 | POST | `/api/attendance/llm-assist/sentiment` | registered in crates/botattendance/src/routes.rs | yes | `botserver/crates/botattendance/src/routes.rs` |
 | GET | `/api/attendance/llm-assist/summary/:param` | registered in crates/botattendance/src/routes.rs | yes | `botserver/crates/botattendance/src/routes.rs` |
 | POST | `/api/attendance/llm-assist/tips` | registered in crates/botattendance/src/routes.rs | yes | `botserver/crates/botattendance/src/routes.rs` |
 | GET | `/api/attendance/llm/config/:param` | schema not modeled | no | `botserver/crates/botattendance/src/routes.rs` |
+| PUT | `/api/attendance/llm/config/:param` | schema not modeled | no | `botserver/crates/botattendance/src/routes.rs` |
 | POST | `/api/attendance/llm/polish` | schema not modeled | no | `botserver/crates/botattendance/src/routes.rs` |
 | POST | `/api/attendance/llm/sentiment` | schema not modeled | no | `botserver/crates/botattendance/src/routes.rs` |
 | POST | `/api/attendance/llm/smart-replies` | schema not modeled | no | `botserver/crates/botattendance/src/routes.rs` |

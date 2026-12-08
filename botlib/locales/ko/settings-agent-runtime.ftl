@@ -53,6 +53,19 @@ settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
 
+settings-attendant-assist-title = 상담원 지원
+settings-attendant-assist-intro = 상담원 콘솔이 대화에서 모델에 요청할 수 있는 기능입니다. 각 스위치는 변경 즉시 저장됩니다.
+settings-attendant-assist-hint = 상담원 패널과 런타임이 읽는 동일한 다섯 개의 스위치입니다.
+settings-attendant-tips = 상담원에게 팁 제안
+settings-attendant-polish = 상담원 초안 다시 쓰기
+settings-attendant-smart-replies = 준비된 답변 제안
+settings-attendant-summary = 대화 자동 요약
+settings-attendant-sentiment = 모델로 고객 감정 읽기
+settings-attendant-saving = 저장 중…
+settings-attendant-saved = 저장했습니다.
+settings-attendant-save-failed = 저장하지 못했습니다: {reason}
+settings-attendant-unavailable = 상담원 설정 서비스가 응답하지 않았습니다.
+
 settings-sandbox-title = 명령 샌드박스
 settings-sandbox-intro = 명령을 실행할 백엔드를 선택하고 이 세션에 고정하세요.
 settings-sandbox-unavailable = 백엔드 목록을 사용할 수 없습니다.

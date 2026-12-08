@@ -53,6 +53,19 @@ settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
 
+settings-attendant-assist-title = Attendant assist
+settings-attendant-assist-intro = What the attendant console may ask the model to do in a conversation. Each switch saves as soon as it changes.
+settings-attendant-assist-hint = These are the same five switches the attendant panel and the runtime read.
+settings-attendant-tips = Suggest tips for the attendant
+settings-attendant-polish = Rewrite the attendant's draft message
+settings-attendant-smart-replies = Suggest ready replies
+settings-attendant-summary = Summarise the conversation automatically
+settings-attendant-sentiment = Read the customer's sentiment with the model
+settings-attendant-saving = Saving…
+settings-attendant-saved = Saved.
+settings-attendant-save-failed = Could not save: {reason}
+settings-attendant-unavailable = The attendant settings service did not answer.
+
 settings-sandbox-title = Command sandbox
 settings-sandbox-intro = Choose the backend that runs a command, and pin it for this session.
 settings-sandbox-unavailable = The backend list is unavailable.

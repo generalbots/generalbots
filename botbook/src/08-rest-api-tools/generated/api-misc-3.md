@@ -189,6 +189,7 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/api/ready` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 | GET | `/ready` | schema not modeled | no | `botserver/src/main_module/routes/api_setup.rs` |
 
 ## `refresh`

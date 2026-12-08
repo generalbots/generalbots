@@ -26,6 +26,9 @@ use botsecurity_crypto::encryption::{encrypt_field, derive_scope_key};
 /// prefix's own spelling. `llm_assist_route_paths` keeps the list next to the
 /// registration for the contract test (#3287).
 ///
+/// `config/:bot_id` answers `GET` (what the panel shows) and accepts `PUT` (what
+/// Settings > Agent saves, #3239); both verbs are one path.
+///
 /// The registrations below are literal strings on purpose:
 /// `scripts/check_route_contract.py` matches the catalog against literal
 /// `.route("…")` calls, so a loop that builds the path with `format!` would look
@@ -79,6 +82,7 @@ pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
     #[cfg(feature = "llm")]
     let router = {
         use crate::llm_assist_handlers as assist;
+        use crate::llm_assist_write as write;
 
         router
             .route("/api/attendance/llm/tips", post(assist::generate_tips))
@@ -86,13 +90,13 @@ pub fn configure_attendance_routes() -> Router<Arc<AttendanceConfig>> {
             .route("/api/attendance/llm/smart-replies", post(assist::generate_smart_replies))
             .route("/api/attendance/llm/summary/:session_id", get(assist::generate_summary))
             .route("/api/attendance/llm/sentiment", post(assist::analyze_sentiment))
-            .route("/api/attendance/llm/config/:bot_id", get(assist::get_llm_config))
+            .route("/api/attendance/llm/config/:bot_id", get(assist::get_llm_config).put(write::put_llm_config))
             .route("/api/attendance/llm-assist/tips", post(assist::generate_tips))
             .route("/api/attendance/llm-assist/polish", post(assist::polish_message))
             .route("/api/attendance/llm-assist/replies", post(assist::generate_smart_replies))
             .route("/api/attendance/llm-assist/summary/:session_id", get(assist::generate_summary))
             .route("/api/attendance/llm-assist/sentiment", post(assist::analyze_sentiment))
-            .route("/api/attendance/llm-assist/config/:bot_id", get(assist::get_llm_config))
+            .route("/api/attendance/llm-assist/config/:bot_id", get(assist::get_llm_config).put(write::put_llm_config))
     };
 
     router

@@ -21,7 +21,10 @@ The system uses the same `PROMPT.md` and bot personality configured for the bot,
 ## Configuration
 
 The five switches are stored per bot by **Settings → Agent** (the five
-`attendant-*` rows) and read from `bot_configuration`. `config.csv` is imported
+`attendant-*` rows) and read from `bot_configuration`. The Agent page shows them
+as toggles and saves each one as soon as it changes, through
+`PUT /api/attendance/llm/config/{bot_id}`; the panel and the runtime read the
+same rows. `config.csv` is imported
 once and then ignored (#3233), so a value written there is not a live setting.
 
 | Switch | Setting row | Effect |
@@ -400,6 +403,23 @@ The LLM reads these comments to understand the bot's personality and applies the
 | GET | `/api/attendance/llm/summary/{session_id}` | Get summary |
 | POST | `/api/attendance/llm/sentiment` | Analyze sentiment |
 | GET | `/api/attendance/llm/config/{bot_id}` | Get config |
+| PUT | `/api/attendance/llm/config/{bot_id}` | Change one or more switches |
+
+### Update Switches
+
+Settings → Agent sends one switch per request and reports the result in a
+status line; anything else may call the same route:
+
+```basic
+PUT /api/attendance/llm/config/{bot_id}
+{ "smart_replies_enabled": true }
+```
+
+The answer is the same five booleans the `GET` returns (plus `bot_id`). A body
+with a field that is not a switch, or a value that is not a boolean, is refused
+with `422 {"error": …, "field": …}` instead of being stored; a reference no bot
+matches answers `404 {"error": "bot_not_found"}`
+(`botserver/crates/botattendance/src/llm_assist_write.rs`).
 
 ### Check Configuration
 
@@ -461,10 +481,12 @@ Enable `attendant-auto-summary` if your team has shift changes or frequent trans
 
 ### "Feature is disabled" Message
 
-Add the feature to your `config.csv`:
+Open Settings → Agent and switch the feature on; the toggle writes the row the
+runtime reads. The equivalent request:
 
-```csv
-attendant-smart-replies,true
+```basic
+PUT /api/attendance/llm/config/{bot_id}
+{ "smart_replies_enabled": true }
 ```
 
 ### Slow Response Times

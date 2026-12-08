@@ -53,6 +53,19 @@ settings-agent-runtime-reason-failed = the installation stopped with an error
 settings-agent-runtime-reason-paused = the installation was paused
 settings-agent-runtime-reason-stalled = the installation stopped making progress
 
+settings-attendant-assist-title = Assistenten-Unterstützung
+settings-attendant-assist-intro = Was die Assistenten-Konsole das Modell in einem Gespräch fragen darf. Jeder Schalter wird sofort gespeichert.
+settings-attendant-assist-hint = Es sind dieselben fünf Schalter, die das Assistenten-Panel und die Laufzeit lesen.
+settings-attendant-tips = Tipps für den Assistenten vorschlagen
+settings-attendant-polish = Den Entwurf des Assistenten umschreiben
+settings-attendant-smart-replies = Fertige Antworten vorschlagen
+settings-attendant-summary = Das Gespräch automatisch zusammenfassen
+settings-attendant-sentiment = Die Stimmung des Kunden mit dem Modell lesen
+settings-attendant-saving = Wird gespeichert…
+settings-attendant-saved = Gespeichert.
+settings-attendant-save-failed = Speichern fehlgeschlagen: {reason}
+settings-attendant-unavailable = Der Einstellungsdienst des Assistenten hat nicht geantwortet.
+
 settings-sandbox-title = Befehls-Sandbox
 settings-sandbox-intro = Wählen Sie das Backend, das einen Befehl ausführt, und heften Sie es für diese Sitzung.
 settings-sandbox-unavailable = Die Backend-Liste ist nicht verfügbar.

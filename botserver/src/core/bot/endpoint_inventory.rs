@@ -71,6 +71,7 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/attendance/insights/:session_id", summary: "registered in crates/botattendance/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/attendance/kanban", summary: "registered in crates/botattendance/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/attendance/llm-assist/config/:bot_id", summary: "registered in crates/botattendance/src/routes.rs" },
+    ApiEndpoint { method: "PUT", path: "/api/attendance/llm-assist/config/:bot_id", summary: "registered in crates/botattendance/src/routes.rs; saves the five attendant-* switches in bot_configuration (#3239)" },
     ApiEndpoint { method: "POST", path: "/api/attendance/llm-assist/polish", summary: "registered in crates/botattendance/src/routes.rs" },
     ApiEndpoint { method: "POST", path: "/api/attendance/llm-assist/replies", summary: "registered in crates/botattendance/src/routes.rs" },
     ApiEndpoint { method: "POST", path: "/api/attendance/llm-assist/sentiment", summary: "registered in crates/botattendance/src/routes.rs" },

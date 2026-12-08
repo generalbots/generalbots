@@ -27,7 +27,7 @@ crate to the build and no route to the server.
   - [What each handler actually does](#what-each-handler-actually-does)
 - [WebSocket](#websocket)
 - [Webhooks](#webhooks)
-- [LLM assist (compiled out)](#llm-assist-compiled-out)
+- [LLM assist](#llm-assist)
 - [What the console calls](#what-the-console-calls)
 - [Not present](#not-present)
 - [See also](#see-also)
@@ -52,23 +52,25 @@ Thirteen paths, sixteen method-and-path pairs, all in the one router:
 | GET, PUT, DELETE | `/api/attendance/webhooks/:id` | `webhooks::get_webhook`, `update_webhook`, `delete_webhook` |
 | POST | `/api/attendance/webhooks/:id/test` | `webhooks::test_webhook` |
 
-> **The generated page over-reports.** `scripts/gen_api_reference.py` reads every
-> verb in the 400 characters after a `.route(` call
-> (`scripts/gen_api_reference.py:113-116`) and does not evaluate `#[cfg]`. It
-> writes 45 rows for the 16 pairs above: the six compiled-out `llm-assist`
-> routes below are counted, and verbs are lent between adjacent registrations, so
-> `GET`, `PUT` and `DELETE` appear under paths that register none (for example
-> `DELETE /api/attendance/ws`). The table above is authoritative.
+> **The generated page over-reports verbs.** `scripts/gen_api_reference.py`
+> reads every verb in the 400 characters after a `.route(` call
+> (`scripts/gen_api_reference.py:113-116`) and does not evaluate `#[cfg]`, so
+> verbs are lent between adjacent registrations: `GET`, `PUT` and `DELETE`
+> appear under paths that register none (for example `DELETE /api/attendance/ws`).
+> The table above is authoritative.
 
-### Declared but not in the shipped build
+### Declared and mounted
 
-The six `llm-assist` routes sit behind the crate's own `llm` feature
-(`routes.rs:36-43`, `botserver/crates/botattendance/Cargo.toml` `[features] llm = []`).
-Nothing in the workspace enables that feature — `botserver/Cargo.toml:510`
-depends on `botattendance` without features — so the routes are compiled out of
-every build, including the default `all-apps` build.
+The six legacy `llm-assist` paths (seven with the write verb) sit behind the
+crate's `llm` feature, which is the crate's default
+(`botserver/crates/botattendance/Cargo.toml:39-40`) and which `botserver`'s
+`attendance` feature names explicitly (`botserver/Cargo.toml:172`); `attendant`
+implies `attendance` (`:149`), the default profile pulls `all-apps` (`:17`,
+`:281`), and `allbutooxmlsdk` lists `attendant` and `attendance` (`:292-303`).
+The default build therefore mounts them; `attendance_route_contract_tests.rs`
+fails when a build drops them (#3287).
 
-Two other surfaces in the crate are also not reachable:
+Two other surfaces in the crate are not reachable:
 
 | Surface | State |
 |---|---|
@@ -79,10 +81,11 @@ Two other surfaces in the crate are also not reachable:
 
 No `/api/attendance/**` path appears in `platform_public_routes()`
 (`botserver/crates/botsecurity-auth/src/auth_api/public_routes.rs:21`), so
-the auth middleware requires a session. RBAC then admits `GET` and `POST` for
-**any** authenticated caller (`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_admin.rs:133-134`);
-the middleware's default is deny, and no `PUT`/`DELETE` rule is registered, so a
-non-admin `PUT` or `DELETE` on this family is denied.
+the auth middleware requires a session. RBAC then admits `GET`, `POST` and `PUT`
+for **any** authenticated caller
+(`botserver/crates/botsecurity-auth/src/rbac_middleware/routes_admin.rs:128-137`);
+the middleware's default is deny, and no `DELETE` rule is registered, so a
+`DELETE` on this family is denied.
 
 The tenant model is weak: the queue, insights and Kanban handlers read
 `user_sessions` **without any branch filter**
@@ -279,10 +282,12 @@ redaction string — the remote body is never echoed (`webhooks.rs:304-321`). Th
 test payload's `bot_id` field is filled with `branch_id`, a mismatch worth
 knowing when writing a receiver (`webhooks.rs:287`).
 
-## LLM assist (compiled out)
+## LLM assist
 
-Six routes are declared for the Attendant console's assist panel, all behind the
-crate's `llm` feature and therefore absent from the binary:
+Six legacy paths — seven method-and-path pairs with the write verb — serve the
+Attendant console's assist panel and the Settings → Agent editor. They are
+mounted under both prefixes (`/api/attendance/llm/*`, which the console calls,
+and `/api/attendance/llm-assist/*`, the crate's own spelling):
 
 | Method | Path | Body | Answer |
 |---|---|---|---|
@@ -292,25 +297,36 @@ crate's `llm` feature and therefore absent from the binary:
 | GET | `/api/attendance/llm-assist/summary/:session_id` | path UUID | `{success, summary, error?}` |
 | POST | `/api/attendance/llm-assist/sentiment` | `{session_id, message, history[]?}` | `{success, sentiment, error?}` |
 | GET | `/api/attendance/llm-assist/config/:bot_id` | path UUID | five booleans plus `any_enabled` |
+| PUT | `/api/attendance/llm-assist/config/:bot_id` | `{tips_enabled?, polish_enabled?, smart_replies_enabled?, auto_summary_enabled?, sentiment_enabled?}` | the same five booleans |
+
+The smart-replies path keeps each prefix's own spelling: `smart-replies` under
+`/llm/` and `replies` under `/llm-assist/` (`routes.rs:83-99`).
 
 The request and response shapes are
 `botserver/crates/botattendance/src/llm_assist_types.rs:25-166`; `tone` defaults
 to `professional`; `history` entries are `{role, content, timestamp?}`. Each
-feature is switched by a `config.csv` key — `attendant-llm-tips`,
+feature is switched by one `bot_configuration` row — `attendant-llm-tips`,
 `attendant-polish-message`, `attendant-smart-replies`,
-`attendant-auto-summary`, `attendant-sentiment-analysis`
-(`llm_assist_config.rs:35-57`) — and a disabled feature answers `200` with an
-empty payload and an explanatory `error` string.
+`attendant-auto-summary`, `attendant-sentiment-analysis` (the field table in
+`llm_assist_config.rs:27-40`, read by `LlmAssistConfig::from_lookup`,
+`:138-147`) — and a disabled feature answers `200` with an empty payload and an
+explanatory `error` string.
 
-Even with the feature enabled the assist panel would not answer: the mounted
-router supplies an `llm_generate` stub that returns an empty string and a
-`config_get` stub that returns `""` (`make_saas_router.rs:354-364`), so every
-call would fall through to the keyword/template fallback.
+`PUT` is what Settings → Agent writes: one switch per request, each saved as
+soon as it changes. A non-boolean or unknown field answers
+`422 {"error", "field"}`; the bot reference is resolved server-side and the row
+is written under that bot's own branch (`llm_assist_write.rs`,
+`llm_assist_config.rs::save_switches`).
 
-The console does not call these paths. It calls `/api/attendance/llm/tips`,
-`/llm/polish`, `/llm/smart-replies`, `/llm/sentiment`, `/llm/summary/:id` and
-`/llm/config/:id` (`botui/ui/suite/attendant/attendant-transfer.js:169,181,198,248,311,389`),
-a prefix that exists in no router.
+The callbacks the router needs are wired to the running server in
+`make_attendant_router.rs:61-94`: `llm_generate` calls the deployment's
+provider, `process_content` uses the chat handler and `config_get` reads the
+bot's own Vault path.
+
+The console calls `/api/attendance/llm/tips`, `/llm/polish`,
+`/llm/smart-replies`, `/llm/sentiment`, `/llm/summary/:id` and
+`/llm/config/:id` (`botui/ui/suite/attendant/attendant-transfer.js:169,181,198,248,311,389`);
+both prefixes are registered over the same handlers (`routes.rs:33-99`).
 
 ## What the console calls
 
@@ -326,7 +342,7 @@ with `fetch`, not through HTMX fragments:
 | `POST /api/attendance/transfer` | `attendant-transfer.js:51` | yes |
 | `POST /api/attendance/resolve/{id}` | `attendant-transfer.js:88` | **no** — the route is `POST /resolve` with a body, so this is a `404` |
 | `PUT /api/attendance/attendants/{id}/status` | `attendant-transfer.js:141` | **no** — no such route |
-| `/api/attendance/llm/*` | `attendant-transfer.js:169-389` | **no** — see above |
+| `/api/attendance/llm/*` | `attendant-transfer.js:169-389` | yes — both prefixes are mounted |
 
 The crate has no `/api/ui/attendance/**` fragments and this page therefore
 documents none.
@@ -347,7 +363,7 @@ documents none.
 | `PUT/DELETE` answering `{deleted: true}` or an updated-at stub | `DELETE` is `204`; `PUT` returns the whole row |
 | `/api/attendance/insights/:id` returning an emotional timeline, urgency score or action list | One sentiment word, one canned reply, constant topics and language |
 | SLA endpoints, compliance percentages, breach counters | No routes; the monitor is never started |
-| `/api/attendance/llm-assist/*` in the shipped build | Compiled out behind an unused crate feature |
+| `/api/attendance/llm-assist/*` in the shipped build | Mounted; the crate's `llm` feature is on by default and `botserver`'s `attendance` feature names it |
 
 ## See also
 
