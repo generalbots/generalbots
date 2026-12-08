@@ -209,6 +209,7 @@
         var stateEl = el("div", "gb-autotask-state");
         stateEl.setAttribute("role", "status");
         stateEl.setAttribute("aria-live", "polite");
+        stateEl.setAttribute("aria-atomic", "true");
 
         var area = el("textarea", "gb-autotask-editor-input");
         area.value = String(draft.code || "");

@@ -1,0 +1,6 @@
+{
+  "default_generation_settings": {"n_ctx": 4096, "temperature": 0.8},
+  "total_slots": 2,
+  "model_path": "/data/llm/qwen.gguf",
+  "model_alias": "qwen-local"
+}

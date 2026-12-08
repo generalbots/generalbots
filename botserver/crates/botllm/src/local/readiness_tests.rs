@@ -170,12 +170,10 @@ fn the_health_answer_separates_loading_from_unknown() {
 
 #[test]
 fn props_report_the_loaded_model_window_and_slots() {
-    let body = r#"{
-        "default_generation_settings": {"n_ctx": 4096, "temperature": 0.8},
-        "total_slots": 2,
-        "model_path": "/data/llm/qwen.gguf",
-        "model_alias": "qwen-local"
-    }"#;
+    // A captured llama.cpp-shaped response is a contract fixture only; this
+    // proves parsing and context/slot semantics without requiring a GPU or a
+    // running local engine.
+    let body = include_str!("fixtures/llama_props_qwen.json");
     assert_eq!(
         props_facts(body),
         Some((Some("qwen-local".to_string()), Some(4096), Some(2)))
