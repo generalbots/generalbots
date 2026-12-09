@@ -141,12 +141,13 @@ impl ReqwestOcrEngine {
 
     /// Builds the engine from the installer-owned BotModels endpoint. The
     /// address is the stack default or the per-bot `botmodels-host` — never
-    /// `BOTMODELS_HOST`/`BOTMODELS_PORT` (#3243). The credential is Vault-only
-    /// (#3242); `None` means the engine was handed no key.
+    /// `BOTMODELS_HOST`/`BOTMODELS_PORT` (#3243). The credential is Vault-owned
+    /// (#3242); a transient Vault timeout falls back to the local BotModels key
+    /// instead of sending no key, which answered every OCR call with HTTP 422.
     pub fn from_stack() -> Option<Self> {
         let base_url = botcore::config::botmodels_base_url();
-        let api_key = botcoresecrets::botmodels_key_optional_blocking();
-        Some(Self::new(base_url, api_key, None))
+        let api_key = botcoresecrets::botmodels_key_blocking();
+        Some(Self::new(base_url, Some(api_key), None))
     }
 
     /// Accepts a full URL or a bare `host[:port]`, as the stack configures it.
@@ -193,7 +194,9 @@ impl LayoutOcrEngine for ReqwestOcrEngine {
                 form = form.text("page", page.to_string());
             }
             if let Some(language) = self.language.as_ref().or(request.language.as_ref()) {
-                form = form.text("lang", language.clone());
+                // BotModels' OCR form field is `language`; `lang` was ignored
+                // and every call silently ran as English.
+                form = form.text("language", language.clone());
             }
 
             let mut call = self

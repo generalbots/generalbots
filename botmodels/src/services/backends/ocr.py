@@ -34,6 +34,17 @@ class TesseractBackend(Backend):
         except Exception:  # noqa: BLE001 - any failure means unavailable
             return False
 
+    def _load(self) -> None:
+        """The system binary is the model; confirm it runs, load nothing.
+
+        The base loader raises ``NotImplementedError``, so without this
+        override a host that has Tesseract installed still answered "not
+        loaded" on every call.
+        """
+        import pytesseract
+
+        pytesseract.get_tesseract_version()
+
     def extract(self, image, languages: str = "eng") -> dict:
         self.ensure_loaded()
 
@@ -43,28 +54,80 @@ class TesseractBackend(Backend):
         data = pytesseract.image_to_data(
             image, lang=languages, output_type=Output.DICT
         )
-        words: list[str] = []
-        confidences: list[float] = []
-
-        for text, conf in zip(data["text"], data["conf"]):
-            stripped = text.strip()
-            if not stripped:
-                continue
-            try:
-                confidence = float(conf)
-            except (TypeError, ValueError):
-                continue
-            if confidence < 0:
-                continue
-            words.append(stripped)
-            confidences.append(confidence)
-
+        lines = _lines_of(data)
+        confidences = [
+            word["confidence"] for line in lines for word in line["words"]
+        ]
         return {
-            "text": " ".join(words),
+            # Keep the printed layout: the layout parser splits tables on line
+            # breaks and runs of two or more spaces. Collapsing the page to one
+            # space-joined string would erase every column boundary.
+            "text": "\n".join(_line_text(line) for line in lines),
             "confidence": round(sum(confidences) / len(confidences) / 100, 3)
             if confidences
             else 0.0,
         }
+
+
+def _lines_of(data: dict) -> list[dict]:
+    """Groups Tesseract's words into printed rows, in page order.
+
+    Tesseract assigns every disconnected column its own block, so grouping by
+    ``(block, paragraph, line)`` would put each table column on a separate
+    row. Grouping by vertical position rebuilds the printed row instead.
+    """
+    words: list[dict] = []
+    for index, text in enumerate(data.get("text", [])):
+        stripped = (text or "").strip()
+        if not stripped:
+            continue
+        try:
+            confidence = float(data["conf"][index])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if confidence < 0:
+            continue
+        words.append(
+            {
+                "text": stripped,
+                "top": int(data["top"][index]),
+                "left": int(data["left"][index]),
+                "width": int(data["width"][index]),
+                "height": int(data["height"][index]),
+                "confidence": confidence,
+            }
+        )
+    if not words:
+        return []
+    words.sort(key=lambda word: (word["top"], word["left"]))
+    heights = sorted(word["height"] for word in words)
+    tolerance = max(1, int(0.6 * heights[len(heights) // 2]))
+    lines: list[dict] = []
+    for word in words:
+        if lines and abs(word["top"] - lines[-1]["top"]) <= tolerance:
+            lines[-1]["words"].append(word)
+        else:
+            lines.append({"top": word["top"], "words": [word]})
+    for line in lines:
+        line["words"].sort(key=lambda word: word["left"])
+    return lines
+
+
+def _line_text(line: dict) -> str:
+    """Joins one line's words, keeping a visible gap at column boundaries."""
+    parts: list[str] = []
+    previous: Optional[dict] = None
+    for word in line["words"]:
+        if previous is None:
+            parts.append(word["text"])
+        else:
+            gap = word["left"] - (previous["left"] + previous["width"])
+            # A gap wider than a printed space is a column boundary; the
+            # parser reads two spaces as a cell split and one as a word.
+            threshold = 1.2 * max(previous["height"], word["height"], 1)
+            parts.append(("  " if gap > threshold else " ") + word["text"])
+        previous = word
+    return "".join(parts)
 
 
 class PaddleOcrBackend(Backend):
