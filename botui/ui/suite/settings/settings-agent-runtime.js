@@ -160,8 +160,12 @@
         ? event.target.closest('[data-agent-settings="save"]') : null;
       if (!button || button.disabled) return;
       var body = {};
+      var numeric = {
+        idle_timeout_secs: true, max_snapshots_per_session: true, vm_launch_wait_secs: true
+      };
       panel.querySelectorAll("[data-agent-setting]").forEach(function (input) {
-        body[input.getAttribute("data-agent-setting")] = input.value;
+        var key = input.getAttribute("data-agent-setting");
+        body[key] = numeric[key] ? Number(input.value) : input.value;
       });
       button.disabled = true;
       fetch("/api/ui/agent-mode/settings", {
