@@ -367,6 +367,12 @@ rcgen = { version = "=0.14.8", default-features = false }
 x509-parser = "=0.15.1"
 native-tls = "=0.2.18"
 
+# ─── LLM PRICING ───
+# Dated, source-cited list prices (USD per 1M tokens) with no required
+# dependencies and no network access. The smart router reads the input price
+# from it instead of a hand-kept match (#2592).
+llm-prices = "1.8.0"
+
 # ─── REGEX / TEXT ───
 regex = "1.11"
 urlencoding = "2.1"

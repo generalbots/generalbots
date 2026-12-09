@@ -21,6 +21,7 @@ governor = { workspace = true }
 hex = { workspace = true }
 jsonwebtoken = { workspace = true }
 log = { workspace = true }
+llm-prices = "1.8.0"
 rand = { workspace = true }
 redis = { workspace = true, features = ["tokio-comp"] }
 regex = { workspace = true }

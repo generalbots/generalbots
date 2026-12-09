@@ -56,6 +56,23 @@ fn goal_names_are_parsed_case_insensitively_with_a_balanced_default() {
 }
 
 #[test]
+fn list_prices_come_from_llm_prices_per_1k_input_tokens() {
+    // Published list prices (USD per 1M input tokens), read from `llm-prices`
+    // on 2026-11-18: gpt-5.6-sol $4, claude-sonnet-5-5 $2, gpt-4o-mini $0.15.
+    // #2592 — the old match had gpt-4o-mini (0.0015) above gpt-5.6-sol
+    // (0.00125), so the Cost goal picked the model that is ~27x more expensive.
+    assert!((cost_per_1k_input_tokens("gpt-5.6-sol") - 0.004).abs() < 1e-12);
+    assert!((cost_per_1k_input_tokens("claude-sonnet-5-5") - 0.002).abs() < 1e-12);
+    assert!((cost_per_1k_input_tokens("gpt-4o-mini") - 0.00015).abs() < 1e-12);
+    assert!(
+        cost_per_1k_input_tokens("gpt-4o-mini") < cost_per_1k_input_tokens("gpt-5.6-sol"),
+        "the cheap model must price lower than the expensive one"
+    );
+    // An unknown model keeps the historical fallback and never looks free.
+    assert!((cost_per_1k_input_tokens("not-a-real-model") - 0.01).abs() < 1e-12);
+}
+
+#[test]
 fn speed_goal_picks_the_lowest_latency() {
     assert_eq!(
         select_model(&sample_models(), OptimizationGoal::Speed, None, None).as_deref(),

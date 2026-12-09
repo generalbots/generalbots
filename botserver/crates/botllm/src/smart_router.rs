@@ -34,6 +34,20 @@ impl OptimizationGoal {
     }
 }
 
+/// USD per 1K input tokens for `model`, taken from the dated, source-cited
+/// `llm-prices` table (#2592).
+///
+/// The table's `input` is USD per 1M tokens; the router compares thousands of
+/// tokens (`max_cost`), so the value is divided by 1_000. A model the table
+/// does not list keeps the previous 0.01 fallback: an unknown price must not
+/// make a model look free and win every cost comparison.
+pub fn cost_per_1k_input_tokens(model: &str) -> f64 {
+    match llm_prices::lookup(model) {
+        Some(price) => price.input.map(|per_million| per_million / 1000.0).unwrap_or(0.01),
+        None => 0.01,
+    }
+}
+
 /// Model returned when no candidate satisfies the requested constraints.
 pub const DEFAULT_MODEL: &str = "gpt-5.6-sol";
 
@@ -205,15 +219,11 @@ pub async fn enhanced_llm_call(
         .await
         .map_err(|e| format!("LLM error: {}", e))?;
 
-    // Track performance
+    // Track performance. `avg_cost_per_token` holds the published input price
+    // per 1K tokens (`llm-prices`), so the Cost goal and the `max_cost`
+    // ceiling compare real list prices instead of a hand-kept match (#2592).
     let latency = start_time.elapsed().as_millis() as u64;
-    let cost_per_token = match actual_model.as_str() {
-        "gpt-5.6-sol" => 0.00125,
-        "gpt-4o-mini" => 0.0015,
-        "claude-sonnet-5-5" => 0.003,
-        "claude-3-sonnet" => 0.015,
-        _ => 0.01,
-    };
+    let cost_per_token = cost_per_1k_input_tokens(&actual_model);
 
     router
         .track_performance(&actual_model, latency, cost_per_token, true)
