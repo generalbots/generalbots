@@ -1,0 +1,171 @@
+/* Migration cutover (#3139): readiness gates, approval rows, switch rows,
+ * verification checks and the coexistence handoff list.
+ * Loaded after migration.css and migration-console.css.
+ * Tokens only — DESIGN-SYSTEM.md; no ad-hoc colour, font, radius or shadow. */
+
+.gb-mig-cutover-gates {
+  display: grid;
+  gap: var(--id-space-1);
+}
+
+.gb-mig-cutover-gate {
+  display: grid;
+  gap: 2px;
+  padding: var(--id-space-2) var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-left: 3px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface);
+}
+
+.gb-mig-cutover-gate[data-state="ready"] { border-left-color: var(--id-success); }
+.gb-mig-cutover-gate[data-state="blocked"] { border-left-color: var(--id-danger); }
+.gb-mig-cutover-gate[data-state="unknown"] { border-left-color: var(--id-warn); }
+
+.gb-mig-cutover-gate-head,
+.gb-mig-cutover-switch-head {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+
+.gb-mig-cutover-switch-head { grid-template-columns: minmax(0, 1fr) auto; }
+
+.gb-mig-cutover-gate-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: var(--id-stroke) solid var(--id-line);
+  background: var(--id-fill);
+  color: var(--id-muted);
+  font-size: var(--id-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-mig-cutover-gate[data-state="ready"] .gb-mig-cutover-gate-mark {
+  border-color: var(--id-success-line);
+  background: var(--id-success-soft);
+  color: var(--id-success-text);
+}
+
+.gb-mig-cutover-gate[data-state="blocked"] .gb-mig-cutover-gate-mark {
+  border-color: var(--id-danger-line);
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+
+.gb-mig-cutover-gate[data-state="unknown"] .gb-mig-cutover-gate-mark {
+  border-color: var(--id-warn);
+  background: var(--id-warn-soft);
+  color: var(--id-warn-text);
+}
+
+.gb-mig-cutover-gate-title {
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+  color: var(--id-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gb-mig-cutover-gate-detail {
+  grid-column: 2 / -1;
+  margin: 0;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-mig-cutover-gate-evidence {
+  grid-column: 2 / -1;
+  margin: 0;
+  font-size: var(--id-text-xs);
+  color: var(--id-text);
+  overflow-wrap: anywhere;
+}
+
+.gb-mig-cutover-approval-row,
+.gb-mig-cutover-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2) 0;
+  border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.gb-mig-cutover-check:last-child,
+.gb-mig-cutover-approval-row:last-child { border-bottom: 0; }
+
+.gb-mig-cutover-check .gb-mig-pill {
+  background: var(--id-fill);
+  color: var(--id-text);
+  max-width: 60%;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.gb-mig-cutover-check .gb-mig-pill[data-state="ready"] {
+  background: var(--id-success-soft);
+  color: var(--id-success-text);
+}
+
+.gb-mig-cutover-check .gb-mig-pill[data-state="blocked"] {
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
+}
+
+.gb-mig-cutover-check .gb-mig-pill[data-state="stale"] {
+  background: var(--id-warn-soft);
+  color: var(--id-warn-text);
+}
+
+.gb-mig-cutover-switch-row {
+  display: grid;
+  gap: var(--id-space-1);
+  padding: var(--id-space-2) 0;
+  border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.gb-mig-cutover-switch-row:last-child { border-bottom: 0; }
+
+.gb-mig-cutover-table {
+  display: grid;
+  gap: 0;
+  margin-bottom: var(--id-space-2);
+}
+
+.gb-mig-cutover-table-head {
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  border-bottom: var(--id-stroke) solid var(--id-line);
+  padding-bottom: var(--id-space-1);
+}
+
+.gb-mig-cutover-table .gb-mig-num[data-tone="ok"] { color: var(--id-success-text); }
+.gb-mig-cutover-table .gb-mig-num[data-tone="danger"] { color: var(--id-danger-text); }
+
+.gb-mig-cutover-list {
+  margin: 0;
+  padding: 0 0 0 var(--id-space-4);
+  display: grid;
+  gap: var(--id-space-1);
+  font-size: var(--id-text-xs);
+  color: var(--id-text);
+}
+
+.gb-mig-cutover-list-item[data-tone="warn"] { color: var(--id-warn-text); }
+.gb-mig-cutover-list-item[data-tone="ok"] { color: var(--id-success-text); }
+
+/* The handoff is a link styled as a button. */
+a.gb-mig-btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+a.gb-mig-btn:hover { background: var(--id-fill); }
+a.gb-mig-btn:focus-visible { box-shadow: var(--id-focus); border-color: var(--id-accent); }

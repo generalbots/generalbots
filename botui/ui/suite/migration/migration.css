@@ -1,0 +1,303 @@
+/* Migration console — inventory, mapping and dry run.
+ * Tokens only (DESIGN-SYSTEM.md): every colour, space, radius and shadow
+ * comes from identity/tokens.css. No raw colour, font, radius or shadow. */
+
+.gb-migration {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-4);
+  padding: var(--id-space-4);
+  color: var(--id-ink);
+  font-family: var(--id-font);
+  font-size: var(--id-text-base);
+  min-height: 0;
+}
+
+.gb-mig-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--id-space-3);
+  padding-bottom: var(--id-space-3);
+  border-bottom: 1px solid var(--id-line);
+}
+
+.gb-mig-eyebrow {
+  margin: 0 0 var(--id-space-1);
+  font-size: var(--id-text-xs);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--id-muted);
+}
+
+.gb-mig-header h1 {
+  margin: 0;
+  font-size: var(--id-text-2xl);
+  font-weight: 600;
+  color: var(--id-ink);
+}
+
+.gb-mig-intro {
+  margin: var(--id-space-2) 0 0;
+  max-width: 72ch;
+  font-size: var(--id-text-sm);
+  color: var(--id-text);
+}
+
+.gb-mig-header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+
+.gb-mig-job {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding: 2px var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-fill);
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+  color: var(--id-text);
+}
+
+/* Buttons ---------------------------------------------------------------- */
+
+.gb-mig-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding: 6px var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font-family: inherit;
+  font-size: var(--id-text-sm);
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background var(--id-dur-fast) var(--id-ease-standard),
+    border-color var(--id-dur-fast) var(--id-ease-standard);
+}
+
+.gb-mig-btn:hover { background: var(--id-fill); }
+.gb-mig-btn:focus-visible { box-shadow: var(--id-focus); border-color: var(--id-accent); }
+.gb-mig-btn[disabled] { opacity: .45; cursor: not-allowed; }
+
+.gb-mig-btn-accent {
+  border-color: var(--id-accent);
+  background: var(--id-accent);
+  color: var(--id-on-accent);
+  box-shadow: var(--id-shadow-btn-pri);
+}
+
+.gb-mig-btn-accent:hover { background: var(--id-accent-hover); }
+.gb-mig-btn-danger { color: var(--id-danger-text); border-color: var(--id-danger-line); }
+.gb-mig-btn-danger:hover { background: var(--id-danger-soft); }
+
+/* Banner / status -------------------------------------------------------- */
+
+.gb-mig-banner {
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-left: 3px solid var(--id-warn);
+  border-radius: var(--id-radius-panel);
+  background: var(--id-warn-soft);
+  font-size: var(--id-text-sm);
+  color: var(--id-text);
+}
+
+.gb-mig-banner[data-tone="danger"] {
+  border-left-color: var(--id-danger);
+  background: var(--id-danger-soft);
+}
+
+.gb-mig-banner[data-tone="info"] {
+  border-left-color: var(--id-accent);
+  background: var(--id-accent-soft);
+}
+
+.gb-mig-banner strong { color: var(--id-ink); font-weight: 600; }
+
+.gb-mig-status {
+  min-height: var(--id-space-5);
+  font-size: var(--id-text-sm);
+  color: var(--id-text);
+}
+
+.gb-mig-status[data-tone="error"] { color: var(--id-danger-text); }
+.gb-mig-status[data-tone="ok"] { color: var(--id-success-text); }
+
+/* Tabs ------------------------------------------------------------------- */
+
+.gb-mig-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-1);
+  border-bottom: 1px solid var(--id-line);
+}
+
+.gb-mig-tab {
+  padding: var(--id-space-2) var(--id-space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--id-muted);
+  font-family: inherit;
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+}
+
+.gb-mig-tab:hover { color: var(--id-ink); }
+.gb-mig-tab:focus-visible { box-shadow: var(--id-focus); }
+.gb-mig-tab[aria-selected="true"] {
+  color: var(--id-ink);
+  border-bottom-color: var(--id-accent);
+  font-weight: 600;
+}
+
+/* Panels and toolbar ----------------------------------------------------- */
+
+.gb-mig-panel { display: flex; flex-direction: column; gap: var(--id-space-3); min-height: 0; }
+.gb-mig-panel[hidden] { display: none; }
+
+.gb-mig-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--id-space-3);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  background: var(--id-paper);
+}
+
+.gb-mig-field { display: flex; flex-direction: column; gap: var(--id-space-1); }
+.gb-mig-field > span { font-size: var(--id-text-xs); color: var(--id-muted); }
+
+.gb-mig-field input,
+.gb-mig-field select,
+.gb-mig-field textarea {
+  padding: 5px var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font-family: inherit;
+  font-size: var(--id-text-sm);
+}
+
+.gb-mig-field input:focus-visible,
+.gb-mig-field select:focus-visible,
+.gb-mig-field textarea:focus-visible {
+  border-color: var(--id-accent);
+  box-shadow: var(--id-focus);
+}
+
+.gb-mig-toolbar-spacer { flex: 1 1 auto; }
+.gb-mig-actions { display: flex; flex-wrap: wrap; gap: var(--id-space-2); }
+
+/* Inventory summary ------------------------------------------------------ */
+
+.gb-mig-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: var(--id-space-2);
+}
+
+.gb-mig-stat {
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-card);
+}
+
+.gb-mig-stat-label {
+  display: block;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.gb-mig-stat-value {
+  display: block;
+  margin-top: var(--id-space-1);
+  font-size: var(--id-text-2xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-mig-stat[data-tone="danger"] .gb-mig-stat-value { color: var(--id-danger-text); }
+.gb-mig-stat[data-tone="warn"] .gb-mig-stat-value { color: var(--id-warn-text); }
+
+/* Surface chips ---------------------------------------------------------- */
+
+.gb-mig-surfaces { display: flex; flex-wrap: wrap; gap: var(--id-space-1); }
+
+.gb-mig-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--id-space-1);
+  padding: var(--id-space-1) var(--id-space-2);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  font-size: var(--id-text-xs);
+  cursor: pointer;
+}
+
+.gb-mig-chip[aria-pressed="true"] {
+  border-color: var(--id-accent);
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
+}
+
+.gb-mig-chip:focus-visible { box-shadow: var(--id-focus); }
+
+/* Split: tree + item table ---------------------------------------------- */
+
+.gb-mig-split {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+  gap: var(--id-space-3);
+  align-items: start;
+  min-height: 0;
+}
+
+@media (max-width: 860px) {
+  .gb-mig-split { grid-template-columns: minmax(0, 1fr); }
+}
+
+.gb-mig-card {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  background: var(--id-surface-solid);
+  overflow: hidden;
+}
+
+.gb-mig-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-3);
+  border-bottom: 1px solid var(--id-line);
+  background: var(--id-fill);
+}
+
+.gb-mig-card-head h2 {
+  margin: 0;
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+  color: var(--id-ink);
+}
+
+.gb-mig-card-head span { font-size: var(--id-text-xs); color: var(--id-muted); }
+

@@ -1,0 +1,252 @@
+/* Execution console (#3135): progress bars, surface cards, log tail, timeline,
+ * error groups, dead letters and the report tables.
+ * Loaded after migration.css and migration-console.css.
+ * Tokens only — DESIGN-SYSTEM.md; no ad-hoc colour, font, radius or shadow. */
+
+/* Progress bars ---------------------------------------------------------- */
+
+.gb-mig-exec-bar {
+  position: relative;
+  height: 8px;
+  border-radius: var(--id-radius-pill);
+  background: var(--id-fill);
+  overflow: hidden;
+}
+
+.gb-mig-exec-bar-lg { height: 14px; }
+
+.gb-mig-exec-bar-fill {
+  height: 100%;
+  width: 0;
+  background: var(--id-accent);
+  border-radius: inherit;
+  transition: width var(--id-dur-medium) var(--id-ease-standard);
+}
+
+[data-state="paused"] .gb-mig-exec-bar-fill { background: var(--id-warn); }
+[data-state="failed"] .gb-mig-exec-bar-fill { background: var(--id-danger); }
+
+/* Pills: execution states (the shell defines ready/blocked/stale) --------- */
+
+.gb-mig-pill[data-state="done"] { background: var(--id-success-soft); color: var(--id-success-text); }
+.gb-mig-pill[data-state="running"] { background: var(--id-accent-soft); color: var(--id-accent-text); }
+.gb-mig-pill[data-state="paused"] { background: var(--id-warn-soft); color: var(--id-warn-text); }
+.gb-mig-pill[data-state="failed"] { background: var(--id-danger-soft); color: var(--id-danger-text); }
+.gb-mig-pill[data-state="pending"] { background: var(--id-fill); color: var(--id-muted); }
+
+/* Per-surface cards ------------------------------------------------------ */
+
+.gb-mig-exec-surfaces {
+  display: grid;
+  gap: var(--id-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+}
+
+.gb-mig-exec-surface {
+  display: grid;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface);
+}
+
+.gb-mig-exec-surface-head {
+  display: flex;
+  gap: var(--id-space-2);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gb-mig-exec-surface-name {
+  margin: 0;
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+  color: var(--id-ink);
+}
+
+.gb-mig-exec-meta {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--id-space-2);
+  margin: 0;
+  font-size: var(--id-text-xs);
+}
+
+.gb-mig-exec-meta dt { color: var(--id-muted); }
+.gb-mig-exec-meta dd { margin: 0; color: var(--id-text); font-variant-numeric: tabular-nums; }
+.gb-mig-exec-meta dd[data-tone="danger"] { color: var(--id-danger-text); }
+
+/* Log tail --------------------------------------------------------------- */
+
+.gb-mig-exec-log {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  background: var(--id-surface-solid);
+  font-family: var(--id-font-mono);
+  font-size: var(--id-text-xs);
+  scrollbar-gutter: stable;
+}
+
+.gb-mig-exec-log-line {
+  display: grid;
+  grid-template-columns: 118px 96px minmax(0, 1fr);
+  gap: var(--id-space-2);
+  padding: 2px var(--id-space-2);
+  border-bottom: 1px solid var(--id-line-soft);
+  color: var(--id-text);
+}
+
+.gb-mig-exec-log-line[data-level="error"] { color: var(--id-danger-text); }
+.gb-mig-exec-log-line[data-level="warn"] { color: var(--id-warn-text); }
+
+.gb-mig-exec-log-time,
+.gb-mig-exec-log-surface { color: var(--id-muted); }
+.gb-mig-exec-log-text { overflow-wrap: anywhere; }
+
+/* Timeline --------------------------------------------------------------- */
+
+.gb-mig-exec-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--id-space-1);
+}
+
+.gb-mig-exec-timeline-row {
+  display: grid;
+  grid-template-columns: 118px 96px minmax(0, 1fr);
+  gap: var(--id-space-2);
+  font-size: var(--id-text-xs);
+  padding: 2px 0;
+  border-bottom: 1px solid var(--id-line-soft);
+}
+
+.gb-mig-exec-timeline-when { color: var(--id-muted); font-variant-numeric: tabular-nums; }
+.gb-mig-exec-timeline-kind { color: var(--id-ink); font-weight: 600; }
+.gb-mig-exec-timeline-note { color: var(--id-text); overflow-wrap: anywhere; }
+
+/* Errors ----------------------------------------------------------------- */
+
+.gb-mig-exec-error-group {
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  padding: var(--id-space-2);
+  margin-bottom: var(--id-space-2);
+  background: var(--id-surface);
+}
+
+.gb-mig-exec-error-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+  align-items: center;
+  cursor: pointer;
+  font-size: var(--id-text-sm);
+}
+
+.gb-mig-exec-error-code { font-family: var(--id-font-mono); color: var(--id-danger-text); }
+.gb-mig-exec-error-surface { color: var(--id-ink); font-weight: 600; }
+.gb-mig-exec-error-count { color: var(--id-muted); font-size: var(--id-text-xs); }
+.gb-mig-exec-error-window,
+.gb-mig-exec-error-action { margin: var(--id-space-1) 0 0; font-size: var(--id-text-xs); color: var(--id-muted); }
+
+.gb-mig-exec-error-items {
+  margin: var(--id-space-2) 0 0;
+  padding-left: var(--id-space-4);
+  font-size: var(--id-text-xs);
+}
+
+.gb-mig-exec-error-item { display: grid; gap: 2px; padding: 2px 0; }
+.gb-mig-exec-error-message { color: var(--id-text); overflow-wrap: anywhere; }
+.gb-mig-exec-error-retries { color: var(--id-muted); }
+
+/* Dead letters ----------------------------------------------------------- */
+
+.gb-mig-exec-dead-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1.6fr) 96px minmax(0, 1fr) auto;
+  gap: var(--id-space-2);
+  align-items: center;
+  padding: 2px 0;
+  font-size: var(--id-text-xs);
+  border-bottom: 1px solid var(--id-line-soft);
+}
+
+.gb-mig-exec-dead-reason { color: var(--id-warn-text); }
+
+/* Surface order ---------------------------------------------------------- */
+
+.gb-mig-exec-priority {
+  margin: 0;
+  padding-left: var(--id-space-4);
+  display: grid;
+  gap: var(--id-space-1);
+}
+
+.gb-mig-exec-priority-row {
+  display: flex;
+  gap: var(--id-space-2);
+  align-items: center;
+  font-size: var(--id-text-sm);
+}
+
+/* Reports ---------------------------------------------------------------- */
+
+.gb-mig-exec-report-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--id-space-2);
+  margin: 0 0 var(--id-space-3);
+}
+
+.gb-mig-exec-report-meta dt { font-size: var(--id-text-xs); color: var(--id-muted); }
+.gb-mig-exec-report-meta dd { margin: 0; font-size: var(--id-text-sm); color: var(--id-ink); }
+
+.gb-mig-exec-report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--id-text-xs);
+}
+
+.gb-mig-exec-report-table th,
+.gb-mig-exec-report-table td {
+  text-align: left;
+  padding: var(--id-space-1) var(--id-space-2);
+  border-bottom: 1px solid var(--id-line-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.gb-mig-exec-report-table th { color: var(--id-muted); font-weight: 600; }
+
+.gb-mig-exec-signature {
+  display: grid;
+  gap: 2px;
+  margin-top: var(--id-space-2);
+  padding: var(--id-space-2);
+  border: 1px dashed var(--id-line);
+  border-radius: var(--id-radius-sm);
+}
+
+.gb-mig-exec-signature-label { font-size: var(--id-text-xs); color: var(--id-muted); }
+
+.gb-mig-exec-notify { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--id-space-1); }
+
+.gb-mig-exec-notify-row {
+  display: flex;
+  gap: var(--id-space-2);
+  align-items: center;
+  font-size: var(--id-text-xs);
+  color: var(--id-text);
+}
+
+/* Narrow screens (360 px) ------------------------------------------------ */
+
+@media (max-width: 640px) {
+  .gb-mig-exec-log-line,
+  .gb-mig-exec-timeline-row { grid-template-columns: minmax(0, 1fr); }
+  .gb-mig-exec-dead-row { grid-template-columns: auto minmax(0, 1fr); }
+}

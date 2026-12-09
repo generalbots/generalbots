@@ -1,0 +1,244 @@
+<link rel="stylesheet" href="/suite/migration/migration.css" />
+<link rel="stylesheet" href="/suite/migration/migration-console.css" />
+<link rel="stylesheet" href="/suite/migration/migration-exec.css" />
+<link rel="stylesheet" href="/suite/migration/migration-cutover.css" />
+
+<div class="gb-app gb-migration" data-gb-app="migration" data-migration-app>
+  <header class="gb-mig-header">
+    <div>
+      <p class="gb-mig-eyebrow" data-i18n="migration-eyebrow">Migration</p>
+      <h1 data-i18n="migration-title">Inventory, mapping and dry run</h1>
+      <p class="gb-mig-intro" data-i18n="migration-intro">
+        Read the source before anything moves: scan what exists, decide who becomes
+        whom, then validate the whole plan without writing to the target.
+      </p>
+    </div>
+    <div class="gb-mig-header-actions">
+      <span class="gb-mig-job" data-job-chip hidden></span>
+      <button class="gb-mig-btn" type="button" data-action="refresh" data-i18n="action-refresh">Refresh</button>
+    </div>
+  </header>
+
+  <div class="gb-mig-banner" data-engine-banner role="status" aria-live="polite" hidden></div>
+
+  <nav class="gb-mig-tabs" role="tablist" aria-label="Migration views" data-i18n-aria-label="migration-views-aria-label">
+    <button class="gb-mig-tab" type="button" role="tab" id="migTabInventory"
+      aria-controls="migPanelInventory" aria-selected="true" tabindex="0"
+      data-tab="inventory" data-i18n="migration-tab-inventory">Inventory</button>
+    <button class="gb-mig-tab" type="button" role="tab" id="migTabMapping"
+      aria-controls="migPanelMapping" aria-selected="false" tabindex="-1"
+      data-tab="mapping" data-i18n="migration-tab-mapping">Mapping</button>
+    <button class="gb-mig-tab" type="button" role="tab" id="migTabDryRun"
+      aria-controls="migPanelDryRun" aria-selected="false" tabindex="-1"
+      data-tab="dryrun" data-i18n="migration-tab-dryrun">Dry run</button>
+  </nav>
+
+  <main class="gb-mig-main">
+    <section class="gb-mig-panel" id="migPanelInventory" role="tabpanel"
+      aria-labelledby="migTabInventory" data-panel="inventory">
+      <div class="gb-mig-toolbar">
+        <label class="gb-mig-field">
+          <span data-i18n="migration-inventory-snapshot">Snapshot</span>
+          <select data-snapshot aria-label="Inventory snapshot" data-i18n-aria-label="migration-inventory-snapshot-aria-label"></select>
+        </label>
+        <label class="gb-mig-field">
+          <span data-i18n="migration-inventory-status">Item status</span>
+          <select data-filter-status aria-label="Filter by item status" data-i18n-aria-label="migration-filter-status-aria-label">
+            <option value="all" data-i18n="label-all">All</option>
+            <option value="supported" data-i18n="migration-status-supported">Supported</option>
+            <option value="unsupported" data-i18n="migration-status-unsupported">Unsupported</option>
+            <option value="oversized" data-i18n="migration-status-oversized">Oversized</option>
+          </select>
+        </label>
+        <label class="gb-mig-field">
+          <span data-i18n="migration-inventory-search">Search</span>
+          <input type="search" data-filter-search autocomplete="off"
+            placeholder="Name, owner or path" data-i18n-placeholder="migration-inventory-search-placeholder"
+            aria-label="Search inventory" data-i18n-aria-label="migration-inventory-search-aria-label" />
+        </label>
+        <div class="gb-mig-toolbar-spacer"></div>
+        <div class="gb-mig-actions">
+          <button class="gb-mig-btn" type="button" data-action="rescan"
+            data-i18n="migration-inventory-rescan">Rescan source</button>
+          <button class="gb-mig-btn" type="button" data-action="export-inventory" data-format="csv"
+            data-i18n="migration-export-csv">Export CSV</button>
+          <button class="gb-mig-btn" type="button" data-action="export-inventory" data-format="json"
+            data-i18n="migration-export-json">Export JSON</button>
+        </div>
+      </div>
+
+      <div class="gb-mig-surfaces" role="group" aria-label="Filter by surface"
+        data-i18n-aria-label="migration-filter-surface-aria-label" data-surface-filters></div>
+
+      <div class="gb-mig-stats" data-inventory-stats></div>
+
+      <div class="gb-mig-split">
+        <div class="gb-mig-card">
+          <div class="gb-mig-card-head">
+            <h2 data-i18n="migration-inventory-tree">Folder tree</h2>
+            <span data-i18n="migration-inventory-tree-hint">Size and item count per level</span>
+          </div>
+          <div class="gb-mig-viewport" data-inventory-tree role="tree"
+            aria-label="Inventory folder tree" data-i18n-aria-label="migration-inventory-tree-aria-label"></div>
+        </div>
+        <div class="gb-mig-card">
+          <div class="gb-mig-card-head">
+            <h2 data-i18n="migration-inventory-items">Items</h2>
+            <span data-inventory-count role="status" aria-live="polite"></span>
+          </div>
+          <div class="gb-mig-viewport" data-inventory-list></div>
+        </div>
+      </div>
+
+      <p class="gb-mig-note" data-i18n="migration-counts-note">
+        Every count and size on this screen is read from the server snapshot. The
+        browser never estimates silently and never writes to the source.
+      </p>
+    </section>
+
+    <section class="gb-mig-panel" id="migPanelMapping" role="tabpanel"
+      aria-labelledby="migTabMapping" data-panel="mapping" hidden>
+      <div class="gb-mig-toolbar">
+        <label class="gb-mig-field">
+          <span data-i18n="migration-mapping-search">Find source user</span>
+          <input type="search" data-map-search autocomplete="off"
+            placeholder="Name or address" data-i18n-placeholder="migration-mapping-search-placeholder"
+            aria-label="Find source user" data-i18n-aria-label="migration-mapping-search-aria-label" />
+        </label>
+        <label class="gb-mig-field">
+          <span data-i18n="migration-mapping-filter">Show</span>
+          <select data-map-filter aria-label="Filter mapping rows" data-i18n-aria-label="migration-map-filter-aria-label">
+            <option value="all" data-i18n="migration-mapping-filter-all">All rows</option>
+            <option value="unmatched" data-i18n="migration-mapping-filter-unmatched">Unmatched only</option>
+            <option value="matched" data-i18n="migration-mapping-filter-matched">Matched only</option>
+            <option value="dirty" data-i18n="migration-mapping-filter-dirty">Unsaved changes</option>
+          </select>
+        </label>
+        <div class="gb-mig-toolbar-spacer"></div>
+        <div class="gb-mig-actions">
+          <button class="gb-mig-btn" type="button" data-action="map-selected" data-i18n="migration-map-selected">Map selected</button>
+          <button class="gb-mig-btn" type="button" data-action="skip-selected" data-i18n="migration-skip-selected">Skip selected</button>
+          <button class="gb-mig-btn" type="button" data-action="export-map" data-i18n="migration-export-map">Export map</button>
+          <button class="gb-mig-btn" type="button" data-action="save-map" data-i18n="migration-save-map">Save map</button>
+        </div>
+      </div>
+
+      <div class="gb-mig-toolbar">
+        <label class="gb-mig-field">
+          <span data-i18n="migration-import-map">Import a map (CSV)</span>
+          <input type="file" accept=".csv,text/csv" data-map-file
+            aria-label="Map CSV file" data-i18n-aria-label="migration-map-file-aria-label" />
+        </label>
+        <button class="gb-mig-btn" type="button" data-action="import-map" data-i18n="migration-validate-import">Validate import</button>
+        <div class="gb-mig-toolbar-spacer"></div>
+        <span class="gb-mig-pill" data-map-version data-i18n="migration-map-version-none">Map not saved yet</span>
+      </div>
+
+      <div class="gb-mig-banner" data-import-summary role="status" aria-live="polite" hidden></div>
+
+      <div class="gb-mig-split">
+        <div class="gb-mig-card">
+          <div class="gb-mig-card-head">
+            <h2 data-i18n="migration-unmatched-title">Unmatched queue</h2>
+            <span data-unmatched-count role="status" aria-live="polite"></span>
+          </div>
+          <div class="gb-mig-viewport" data-unmatched-queue></div>
+          <p class="gb-mig-note" data-i18n="migration-unmatched-note">
+            A job cannot be scheduled while this queue has rows. Map, create a
+            target user or skip each row with a reason.
+          </p>
+        </div>
+        <div class="gb-mig-card">
+          <div class="gb-mig-card-head">
+            <h2 data-i18n="migration-identity-title">Identity map</h2>
+            <span data-identity-count role="status" aria-live="polite"></span>
+          </div>
+          <div class="gb-mig-viewport" data-identity-table></div>
+        </div>
+      </div>
+
+      <p class="gb-mig-note" data-i18n="migration-identity-note">
+        Exact primary address matches first, then aliases. Admin and SuperAdmin
+        roles are never assigned automatically.
+      </p>
+    </section>
+
+    <section class="gb-mig-panel" id="migPanelDryRun" role="tabpanel"
+      aria-labelledby="migTabDryRun" data-panel="dryrun" hidden>
+      <div class="gb-mig-toolbar">
+        <div class="gb-mig-actions">
+          <button class="gb-mig-btn gb-mig-btn-accent" type="button" data-action="run-dryrun"
+            data-i18n="migration-dryrun-run">Run dry run</button>
+          <button class="gb-mig-btn" type="button" data-action="download-report"
+            data-i18n="migration-dryrun-download">Download report</button>
+        </div>
+        <div class="gb-mig-toolbar-spacer"></div>
+        <span class="gb-mig-pill" data-dryrun-state data-i18n="migration-dryrun-not-run">Not run</span>
+      </div>
+
+      <div class="gb-mig-banner" data-dryrun-banner role="status" aria-live="polite" hidden></div>
+
+      <div class="gb-mig-card">
+        <div class="gb-mig-card-head">
+          <h2 data-i18n="migration-dryrun-estimate">Estimate</h2>
+          <span data-report-signature class="gb-mig-mono"></span>
+        </div>
+        <div class="gb-mig-estimate" data-dryrun-estimate></div>
+      </div>
+
+      <div class="gb-mig-card">
+        <div class="gb-mig-card-head">
+          <h2 data-i18n="migration-dryrun-conflicts">Conflicts</h2>
+          <span data-conflict-counts role="status" aria-live="polite"></span>
+        </div>
+        <div class="gb-mig-viewport" data-conflict-list></div>
+        <p class="gb-mig-note" data-i18n="migration-dryrun-conflicts-note">
+          Blocking conflicts must be resolved. A warning can be accepted with a
+          written reason. Info rows will be skipped by the execution plan.
+        </p>
+      </div>
+
+      <p class="gb-mig-note" data-i18n="migration-dryrun-gonogo-note">
+        A dry run validates the current snapshot and map version without writing
+        to the target. Changing the map or rescanning invalidates the result.
+      </p>
+    </section>
+  </main>
+
+  <div class="gb-mig-status" data-status role="status" aria-live="polite" aria-atomic="true"></div>
+</div>
+
+<script src="/suite/migration/modules/01_state.js"></script>
+<script src="/suite/migration/modules/00_preview.js"></script>
+<script src="/suite/migration/modules/02_api.js"></script>
+<script src="/suite/migration/modules/03_inventory.js"></script>
+<script src="/suite/migration/modules/03b_inventory_export.js"></script>
+<script src="/suite/migration/modules/04_mapping.js"></script>
+<script src="/suite/migration/modules/04b_mapping_actions.js"></script>
+<script src="/suite/migration/modules/05_dryrun.js"></script>
+<script src="/suite/migration/modules/06_events.js"></script>
+<script src="/suite/migration/modules/07_exec_preview.js"></script>
+<script src="/suite/migration/modules/07a_exec_api.js"></script>
+<script src="/suite/migration/modules/07b_exec_state.js"></script>
+<script src="/suite/migration/modules/07c_exec_stream.js"></script>
+<script src="/suite/migration/modules/07d_exec_render.js"></script>
+<script src="/suite/migration/modules/07e_exec_controls.js"></script>
+<script src="/suite/migration/modules/07f_exec_errors.js"></script>
+<script src="/suite/migration/modules/07g_exec_report.js"></script>
+<script src="/suite/migration/modules/07g2_exec_template.js"></script>
+<script src="/suite/migration/modules/07h_exec_mount.js"></script>
+<script src="/suite/migration/modules/08a_cutover_api.js"></script>
+<script src="/suite/migration/modules/08b2_cutover_gates.js"></script>
+<script src="/suite/migration/modules/08b_cutover_state.js"></script>
+<script src="/suite/migration/modules/08c_cutover_template.js"></script>
+<script src="/suite/migration/modules/08d_cutover_render_gates.js"></script>
+<script src="/suite/migration/modules/08e_cutover_render_ops.js"></script>
+<script src="/suite/migration/modules/08f_cutover_render_safety.js"></script>
+<script src="/suite/migration/modules/08g2_cutover_actions.js"></script>
+<script src="/suite/migration/modules/08g_cutover_mount.js"></script>
+<script src="/suite/migration/modules/08h_cutover_preview.js"></script>
+<script src="/suite/migration/modules/08_scope_registry.js"></script>
+<script src="/suite/migration/modules/09_scope_probe.js"></script>
+<script src="/suite/migration/modules/10_scope_view.js"></script>
+<script src="/suite/migration/modules/11_scope_mount.js"></script>
+<script src="/suite/migration/modules/99_init.js"></script>
