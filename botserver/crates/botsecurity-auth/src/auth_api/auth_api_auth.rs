@@ -7,11 +7,43 @@ use super::error::AuthError;
 use super::types::AuthenticatedUser;
 use crate::auth_provider::AuthProviderRegistry;
 
+/// Resolves one bearer-equivalent credential to an identity.
+///
+/// JWT-shaped values go to the provider chain first (local JWT, SaaS/cloud JWT,
+/// Zitadel); anything it rejects — and anything that is not a JWT, i.e. an
+/// opaque suite session token — is then looked up in the session store. Every
+/// transport (header, `?token=`, `gb-access-token` cookie) runs through this one
+/// function, so the cookie fallback is exactly as strict as the header (#3313).
+async fn identity_from_credential(
+    token: &str,
+    registry: &AuthProviderRegistry,
+) -> Result<AuthenticatedUser, AuthError> {
+    debug!("Authenticating bearer-equivalent token (length={})", token.len());
+
+    if is_jwt_format(token) {
+        match registry.authenticate_token(token).await {
+            Ok(user) => return Ok(user),
+            Err(error) => {
+                debug!(
+                    "JWT authentication failed: {error:?}, falling back to session validation"
+                );
+            }
+        }
+    } else {
+        debug!("Token is not JWT format, treating as session ID");
+    }
+
+    validate_session_sync(token)
+}
+
 pub async fn authenticate_with_extracted_data(
     data: ExtractedAuthData,
     config: &AuthConfig,
     registry: &AuthProviderRegistry,
 ) -> Result<AuthenticatedUser, AuthError> {
+    // A presented API key is a claim of identity in its own right: it is either
+    // verified by a provider or the request is rejected. It is never silently
+    // replaced by a weaker credential (GHSA-jvq2).
     if let Some(key) = data.api_key {
         let mut user = registry.authenticate_api_key(&key).await?;
         if let Some(bid) = data.bot_id {
@@ -20,105 +52,24 @@ pub async fn authenticate_with_extracted_data(
         return Ok(user);
     }
 
-    if let Some(token) = data.bearer_token {
-        debug!("Authenticating bearer token (length={})", token.len());
-
-        // Check if token is JWT format - if so, try providers first
-        if is_jwt_format(&token) {
-            debug!("Token appears to be JWT format, trying JWT providers");
-            match registry.authenticate_token(&token).await {
-                Ok(mut user) => {
-                    debug!("JWT authentication successful for user: {}", user.user_id);
-                    if let Some(bid) = data.bot_id {
-                        user = user.with_current_bot(bid);
-                    }
-                    return Ok(user);
-                }
-                Err(e) => {
-                    debug!(
-                        "JWT authentication failed: {:?}, falling back to session validation",
-                        e
-                    );
-                }
-            }
-        } else {
-            debug!("Token is not JWT format, treating as session ID");
-        }
-
-        // Treat token as session ID (Zitadel session or other)
-        match validate_session_sync(&token) {
+    let mut last_error = None;
+    for (source, token) in data.credentials_in_order() {
+        match identity_from_credential(&token, registry).await {
             Ok(mut user) => {
-                debug!("Session validation successful");
+                debug!(
+                    "Credential from the {source} identified user {}",
+                    user.user_id
+                );
                 if let Some(bid) = data.bot_id {
                     user = user.with_current_bot(bid);
                 }
                 return Ok(user);
             }
-            Err(e) => {
-                warn!("Session validation failed: {:?}", e);
-                return Err(e);
+            Err(error) => {
+                warn!("Credential from the {source} rejected: {error:?}");
+                last_error = Some(error);
             }
         }
-    }
-
-    if let Some(token) = data.query_token {
-        debug!("Authenticating query token (length={})", token.len());
-
-        // Browser WS clients may send the raw bearer token or the JWT itself.
-        let token = token
-            .strip_prefix(&config.bearer_prefix)
-            .map(|s| s.to_string())
-            .or_else(|| {
-                if token.starts_with("Bearer ") {
-                    None
-                } else {
-                    Some(token.clone())
-                }
-            });
-
-        if let Some(token) = token {
-            if is_jwt_format(&token) {
-                match registry.authenticate_token(&token).await {
-                    Ok(mut user) => {
-                        debug!(
-                            "Query-token JWT authentication successful for user: {}",
-                            user.user_id
-                        );
-                        if let Some(bid) = data.bot_id {
-                            user = user.with_current_bot(bid);
-                        }
-                        return Ok(user);
-                    }
-                    Err(e) => {
-                        debug!(
-                            "Query-token JWT authentication failed: {:?}, falling back to session validation",
-                            e
-                        );
-                    }
-                }
-            }
-
-            match validate_session_sync(&token) {
-                Ok(mut u) => {
-                    debug!("Query-token session validation successful");
-                    if let Some(bid) = data.bot_id {
-                        u = u.with_current_bot(bid);
-                    }
-                    return Ok(u);
-                }
-                Err(e) => {
-                    warn!("Query-token session validation failed: {:?}", e);
-                }
-            }
-        }
-    }
-
-    if let Some(sid) = data.session_id {
-        let mut user = validate_session_sync(&sid)?;
-        if let Some(bid) = data.bot_id {
-            user = user.with_current_bot(bid);
-        }
-        return Ok(user);
     }
 
     if !config.require_auth {
@@ -129,7 +80,7 @@ pub async fn authenticate_with_extracted_data(
         return Ok(AuthenticatedUser::desktop_local());
     }
 
-    Err(AuthError::MissingToken)
+    Err(last_error.unwrap_or(AuthError::MissingToken))
 }
 
 pub async fn extract_user_with_providers(

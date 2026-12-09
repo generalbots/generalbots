@@ -14,6 +14,20 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // report the typed schedule-locked/validation error.
         RoutePermission::new("/api/goals/**", "PATCH", ""),
 
+        // #3313 — Security › Protection status. The Settings panel polls
+        // `GET /api/security/protection/status` for every signed-in operator
+        // (`settings-protection.js`), and the payload is read-only host
+        // diagnostics: tool name, version, signature age, last scan, running
+        // state. No file content, no credential, no tenant data. The broad
+        // `/api/security/**` rule further down is Admin/SuperAdmin, and the
+        // table returns on the FIRST match, so these exact read paths must be
+        // declared here — without them an authenticated non-admin got a 403
+        // that looked like the auth failure in #3313. Every mutating sibling
+        // (install/run/update/enable/disable) and both quarantine listings stay
+        // admin-only through that broad rule.
+        RoutePermission::new("/api/security/protection/status", "GET", ""),
+        RoutePermission::new("/api/security/protection/{tool}/status", "GET", ""),
+
         // Settings (user's own settings). #2775 — the
         // /api/settings/security/* handlers (botsettings::security_admin) are
         // admin-shaped: TLS, rate-limit, CORS, MFA, password policy, API keys

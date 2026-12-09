@@ -404,7 +404,7 @@ fn an_x_user_id_header_alone_is_rejected() {
     assert!(extracted.api_key.is_none());
     assert!(extracted.bearer_token.is_none());
     assert!(extracted.query_token.is_none());
-    assert!(extracted.session_id.is_none());
+    assert!(extracted.cookie_token.is_none());
 }
 
 /// #2122 — the provider chain returns `MissingToken` (→ 401) for a request

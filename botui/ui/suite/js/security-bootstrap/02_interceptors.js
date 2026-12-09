@@ -35,6 +35,37 @@
     return !!sessionToken();
   }
 
+  // #3313 — a missing token is a STATE, never an HTTP response.
+  //
+  // The old interceptor answered every private same-origin API call with a
+  // hand-built 401-shaped object and never touched the network. That made
+  // a broken auth path indistinguishable from a working one (nothing in the
+  // Network panel), indicted the server for a client decision, and cost a whole
+  // debugging session. Pages now get a typed state they can render, and the
+  // request is always issued so the server's real answer is observable.
+  function signInState() {
+    return hasSession()
+      ? { signedIn: true, reason: null, source: "store" }
+      : { signedIn: false, reason: "no-token", source: "store" };
+  }
+
+  var announced = {};
+
+  function announceNotSignedIn(url) {
+    var key = String(url || "");
+    if (announced[key]) return;
+    announced[key] = true;
+    try {
+      window.dispatchEvent(
+        new CustomEvent("gb:security:not-signed-in", {
+          detail: { url: url, reason: "no-token", source: "store" },
+        }),
+      );
+    } catch (e) {
+      gbLog.warn("[GBSecurity] could not announce the signed-out state:", e);
+    }
+  }
+
   function isApiPath(url) {
     try {
       return new URL(url, window.location.href).pathname.indexOf("/api/") === 0;
@@ -70,20 +101,27 @@
     return false;
   }
 
-  function noSessionResponse(url) {
-    return {
-      ok: false,
-      status: 401,
-      statusText: "",
-      url: url,
-      headers: { get: function () { return null; } },
-      json: function () { return Promise.resolve({}); },
-      text: function () { return Promise.resolve(""); },
-      clone: function () { return noSessionResponse(url); },
-    };
+  // True when the request needs a session this page does not have.
+  function needsMissingSession(url, self) {
+    return (
+      isApiPath(url) &&
+      self.isSameOrigin(url) &&
+      !self.isPublicEndpoint(url) &&
+      !isPublicNoSessionPath(url) &&
+      !hasSession()
+    );
   }
 
   Object.assign(GBSecurity, {
+    // #3313 — the single, typed answer to "may this page act as a signed-in
+    // user?". A page renders its signed-out surface from this, instead of a
+    // fabricated 401 surfacing as if it came from the server.
+    getSignInState: signInState,
+
+    isSignedIn: function () {
+      return signInState().signedIn;
+    },
+
     init: function () {
       if (this.initialized) {
         console.warn("[GBSecurity] Already initialized");
@@ -156,14 +194,14 @@
       }
 
       document.addEventListener("htmx:configRequest", function (event) {
-        if (
-          !hasSession() &&
-          isApiPath(event.detail.path) &&
-          !self.isPublicEndpoint(event.detail.path) &&
-          !isPublicNoSessionPath(event.detail.path)
-        ) {
-          event.preventDefault();
-          return;
+        // #3313 — the request is never cancelled here any more. Cancelling it
+        // hid both the diagnostic and the server's real answer; the page is
+        // told it has no session and the request goes out, so the Network panel
+        // shows what really happened (cookie-only sessions are a legitimate
+        // server-side identity — the page cannot see an HttpOnly cookie, so it
+        // must not decide the caller is signed out).
+        if (needsMissingSession(event.detail.path, self)) {
+          announceNotSignedIn(event.detail.path);
         }
         var token = self.getToken();
         var sessionId = self.getSessionId();
@@ -211,14 +249,14 @@
         init = init || {};
         init.headers = init.headers || {};
 
-        if (
-          isApiPath(url) &&
-          self.isSameOrigin(url) &&
-          !self.isPublicEndpoint(url) &&
-          !isPublicNoSessionPath(url) &&
-          !hasSession()
-        ) {
-          return Promise.resolve(noSessionResponse(url));
+        // #3313 — announce the signed-out state, then send the request anyway.
+        // Nothing here may synthesise an HTTP response: a page that cannot see
+        // the HttpOnly `gb-access-token` cookie is not authoritative about
+        // whether the caller is signed in, and a request that never leaves the
+        // browser is invisible in the Network panel — the exact reason the
+        // earlier debugging session blamed the server for a client decision.
+        if (needsMissingSession(url, self)) {
+          announceNotSignedIn(url);
         }
 
         gbLog.debug(

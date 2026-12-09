@@ -1,4 +1,25 @@
 //! Credential extraction from an HTTP request.
+//!
+//! # The suite API identity rule (#3313)
+//!
+//! `Authorization: Bearer <token>` is the **canonical** credential; the
+//! header-less transports are documented fallbacks, tried only when the
+//! preceding one does not resolve to a verified identity:
+//!
+//! 1. `Authorization: Bearer <token>` — canonical. Also `Basic user:<token>`,
+//!    the only shape native calendar/mail clients can produce.
+//! 2. `?token=` — browser WebSocket upgrades and iframe loads cannot set a
+//!    header.
+//! 3. the `gb-access-token` cookie — what `/api/auth/suite-sso` sets
+//!    `HttpOnly`, so page JavaScript can neither read it nor copy it into a
+//!    header. Without this fallback a browser session that signed in through
+//!    the login domain looks authenticated on public routes and 401 everywhere
+//!    else (the exact "half-accepted" symptom in #3313).
+//! 4. the legacy `session_id` cookie.
+//!
+//! Every source is verified by the **same** validator: the provider chain
+//! (local JWT, SaaS/cloud JWT, API key) and then the session store. No handler
+//! reads a credential itself, so the rule cannot drift per endpoint.
 
 use crate::auth_api::{config::AuthConfig, error::AuthError, types::AuthenticatedUser};
 use axum::body::Body;
@@ -6,7 +27,18 @@ use uuid::Uuid;
 
 use super::tokens::{validate_bearer_token_sync, validate_session_sync};
 
+/// Cookie that carries the same credential as `Authorization: Bearer`.
+///
+/// `/api/auth/suite-sso` sets it with `HttpOnly` (see
+/// `cloud_sso_handler::pages::session_cookie`), which is why the middleware —
+/// not the page — has to read it.
+pub const ACCESS_TOKEN_COOKIE: &str = "gb-access-token";
+
 /// Extracts the caller's identity from the credentials a request carries.
+///
+/// The order is the documented identity rule at the top of this module; a later
+/// source is only consulted when every earlier one fails to verify, so an
+/// explicit header always describes the caller when it is valid.
 ///
 /// `X-API-Key` is not consulted here (GHSA-jvq2). A shared key is a real
 /// credential only once it has been checked against the key store or the
@@ -20,32 +52,62 @@ pub fn extract_user_from_request(
     request: &axum::http::Request<Body>,
     config: &AuthConfig,
 ) -> Result<AuthenticatedUser, AuthError> {
-    if let Some(auth_header) = request
+    let mut last_error = None;
+
+    let header_token = request
         .headers()
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-    {
-        // `Basic user:token` is how native clients (calendar, mail) present the
-        // credential, since they have no field for a bearer token.
-        let token = auth_header
-            .strip_prefix(&config.bearer_prefix)
-            .map(str::to_string)
-            .or_else(|| super::tokens::basic_password_as_token(auth_header));
-        if let Some(token) = token {
-            let mut user = validate_bearer_token_sync(&token, config)?;
+        .and_then(|auth_header| {
+            // `Basic user:token` is how native clients (calendar, mail) present
+            // the credential, since they have no field for a bearer token.
+            auth_header
+                .strip_prefix(&config.bearer_prefix)
+                .map(str::to_string)
+                .or_else(|| super::tokens::basic_password_as_token(auth_header))
+        });
 
-            if let Some(bot_id) = extract_bot_id_from_request(request, config) {
-                user = user.with_current_bot(bot_id);
+    let candidates = [
+        header_token,
+        extract_query_token(request),
+        extract_cookie_token(request, config),
+    ];
+
+    for token in candidates.into_iter().flatten() {
+        match identity_from_token_sync(&token, config) {
+            Ok(user) => {
+                return Ok(match extract_bot_id_from_request(request, config) {
+                    Some(bot_id) => user.with_current_bot(bot_id),
+                    None => user,
+                })
             }
-
-            return Ok(user);
+            Err(error) => last_error = Some(error),
         }
     }
 
-    // Browser WebSocket clients cannot set headers; allow the bearer
-    // token via `?token=` query param for WS upgrades (/api/terminal/ws)
-    // and XHR-delivered WebSocket session bootstraps.
-    if let Some(tok) = request
+    Err(last_error.unwrap_or(AuthError::MissingToken))
+}
+
+/// Verifies one bearer-equivalent token without I/O that needs a runtime.
+///
+/// JWT-shaped values go through signature/expiry verification; everything else
+/// is treated as a session id and must exist in the session store. This mirrors
+/// the async provider chain in `authenticate_with_extracted_data`.
+fn identity_from_token_sync(
+    token: &str,
+    config: &AuthConfig,
+) -> Result<AuthenticatedUser, AuthError> {
+    if super::tokens::is_jwt_format(token) {
+        return validate_bearer_token_sync(token, config);
+    }
+    validate_session_sync(token)
+}
+
+/// Browser WebSocket clients cannot set headers; allow the bearer token via
+/// `?token=` for WS upgrades (/api/terminal/ws) and XHR-delivered WebSocket
+/// session bootstraps.
+pub fn extract_query_token(request: &axum::http::Request<Body>) -> Option<String> {
+    request
         .uri()
         .query()
         .and_then(|q| {
@@ -59,39 +121,22 @@ pub fn extract_user_from_request(
             })
         })
         .map(|v| v.replace("%20", " ").replace("%2B", "+").trim().to_string())
-    {
-        if let Some(token) = tok
-            .strip_prefix(&config.bearer_prefix)
-            .map(|s| s.to_string())
-            .or_else(|| {
-                if tok.starts_with("Bearer ") {
-                    None
-                } else {
-                    Some(tok.clone())
-                }
-            })
-        {
-            let mut user = validate_bearer_token_sync(&token, config)?;
+        .filter(|token| !token.is_empty())
+}
 
-            if let Some(bot_id) = extract_bot_id_from_request(request, config) {
-                user = user.with_current_bot(bot_id);
-            }
-
-            return Ok(user);
-        }
-    }
-
-    if let Some(session_id) = extract_session_from_cookies(request, &config.session_cookie_name) {
-        let mut user = validate_session_sync(&session_id)?;
-
-        if let Some(bot_id) = extract_bot_id_from_request(request, config) {
-            user = user.with_current_bot(bot_id);
-        }
-
-        return Ok(user);
-    }
-
-    Err(AuthError::MissingToken)
+/// The bearer-equivalent credential carried by a cookie, if any.
+///
+/// `gb-access-token` is read first because it is what the suite/cloud SSO hop
+/// sets; the legacy `session_id` cookie stays honoured for clients that still
+/// use it.
+pub fn extract_cookie_token(
+    request: &axum::http::Request<Body>,
+    config: &AuthConfig,
+) -> Option<String> {
+    extract_session_from_cookies(request, ACCESS_TOKEN_COOKIE)
+        .or_else(|| extract_session_from_cookies(request, &config.session_cookie_name))
+        .map(|token| token.trim().to_string())
+        .filter(|token| !token.is_empty())
 }
 
 pub fn extract_bot_id_from_request(

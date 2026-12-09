@@ -1,4 +1,9 @@
 //! Structured credential fields read from a request.
+//!
+//! The fields are the transport shape of one identity rule (see
+//! `extraction.rs`): `Authorization: Bearer` is canonical, the cookie is the
+//! documented fallback the browser cannot put in a header. `credentials_in_order`
+//! is the single place that decides the precedence the middleware applies.
 
 use crate::auth_api::config::AuthConfig;
 use axum::body::Body;
@@ -6,7 +11,8 @@ use tracing::{debug, warn};
 use uuid::Uuid;
 
 use super::extraction::{
-    authorization_scheme, extract_bot_id_from_request, extract_session_from_cookies,
+    authorization_scheme, extract_bot_id_from_request, extract_cookie_token,
+    extract_query_token,
 };
 use super::tokens::basic_password_as_token;
 
@@ -14,7 +20,8 @@ pub struct ExtractedAuthData {
     pub api_key: Option<String>,
     pub bearer_token: Option<String>,
     pub query_token: Option<String>,
-    pub session_id: Option<String>,
+    /// `gb-access-token` (or the legacy `session_id`) cookie value.
+    pub cookie_token: Option<String>,
     pub bot_id: Option<Uuid>,
 }
 
@@ -25,24 +32,6 @@ impl ExtractedAuthData {
             .get(&config.api_key_header)
             .and_then(|v| v.to_str().ok())
             .map(|s| s.to_string());
-
-        // Browser WebSocket clients cannot set headers; allow the bearer token
-        // via the `?token=` query param for WS upgrades (/api/terminal/ws,
-        // /api/browser/.../ws) and XHR-delivered WS session bootstraps.
-        let query_token: Option<String> = request
-            .uri()
-            .query()
-            .and_then(|q| {
-                q.split('&').find_map(|kv| {
-                    let (k, v) = kv.split_once('=')?;
-                    if k == "token" && !v.is_empty() {
-                        Some(v)
-                    } else {
-                        None
-                    }
-                })
-            })
-            .map(|v| v.replace("%20", " ").replace("%2B", "+").trim().to_string());
 
         let raw_auth = request
             .headers()
@@ -94,7 +83,8 @@ impl ExtractedAuthData {
             None
         }));
 
-        let session_id = extract_session_from_cookies(request, &config.session_cookie_name);
+        let query_token = extract_query_token(request);
+        let cookie_token = extract_cookie_token(request, config);
 
         // `X-User-ID` is caller-supplied and therefore NOT a credential
         // (#2122). It is only ever logged, for correlation with the internal
@@ -117,8 +107,30 @@ impl ExtractedAuthData {
             api_key,
             bearer_token,
             query_token,
-            session_id,
+            cookie_token,
             bot_id,
         }
+    }
+
+    /// The credentials to try, canonical first, as `(source, token)` pairs.
+    ///
+    /// The provider chain walks this list in order and stops at the first
+    /// verified identity, so an explicit `Authorization` header wins over the
+    /// cookie a page happens to carry, while a stale header cannot lock a
+    /// cookie-authenticated browser out.
+    pub fn credentials_in_order(&self) -> Vec<(&'static str, String)> {
+        [
+            ("Authorization header", self.bearer_token.as_ref()),
+            ("token query parameter", self.query_token.as_ref()),
+            ("gb-access-token cookie", self.cookie_token.as_ref()),
+        ]
+        .into_iter()
+        .filter_map(|(source, token)| {
+            token
+                .map(|value| value.trim())
+                .filter(|value| !value.is_empty())
+                .map(|value| (source, value.to_string()))
+        })
+        .collect()
     }
 }

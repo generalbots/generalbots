@@ -49,6 +49,10 @@ mod routes_handoff_tests;
 #[cfg(test)]
 #[path = "routes_pos_tests.rs"]
 mod routes_pos_tests;
+// #3313 — the protection-status read rule vs. the admin-only mutations.
+#[cfg(test)]
+#[path = "routes_protection_status_tests.rs"]
+mod routes_protection_status_tests;
 #[cfg(test)]
 mod tests;
 

@@ -190,7 +190,7 @@ h.staticTest("#2943 the chat browser/terminal action pollers arm only through th
     "the terminal pending endpoint must stay unchanged");
 });
 
-h.staticTest("#2943 follow-up one central fetch gate drops guaranteed-401 requests with no session", function () {
+h.staticTest("#3313 the client never fabricates a response when the page has no session token", function () {
   var src = readGate(INTERCEPTOR);
   h.assert(src.length > 8000,
     "non-vacuity: 02_interceptors.js is the shipped central interceptor, not a stub");
@@ -199,34 +199,50 @@ h.staticTest("#2943 follow-up one central fetch gate drops guaranteed-401 reques
   contains(src, "function hasSession()", "the gate must use one shared session predicate");
   contains(src, 'typeof window.getGBAccessToken === "function" && window.getGBAccessToken()',
     "getGBAccessToken() is the single session authority for this gate too");
-  contains(src, "function noSessionResponse(url)",
-    "the gate must return a Response-shaped sentinel that callers can drain");
+
+  // The old sentinel answered {status: 401} without issuing anything: a made-up
+  // HTTP response no server ever sent. It must be gone for good.
+  absent(src, "noSessionResponse", "no hand-built Response sentinel may exist");
+  absent(src, "return Promise.resolve(", "the interceptor must never resolve a fake response");
+  absent(src, "status: 401", "the interceptor must never invent a 401 status");
+
+  // A missing token is a typed state instead: the page can render it.
+  contains(src, "function signInState()", "the signed-out state must be a value, not a response");
+  contains(src, "getSignInState: signInState",
+    "the state must be exposed for a page to render its signed-out surface");
+  contains(src, "gb:security:not-signed-in",
+    "the signed-out state must be announced as a typed event");
+  contains(src, 'reason: "no-token"', "the state carries a machine-readable reason");
 
   var fetchFn = span(src, "window.fetch = function (input, init) {", "\n      };");
-  h.assert(fetchFn.length > 1500, "non-vacuity: interceptor body must be substantial, got " + fetchFn.length);
-  var gate = span(fetchFn, "        // #2943: drop guaranteed-401 private fetches", "\n        }");
-  var flat = gate.replace(/\s/g, "");
-  contains(flat, "isApiPath(url)&&self.isSameOrigin(url)&&!self.isPublicEndpoint(url)&&!isPublicNoSessionPath(url)&&!hasSession()",
-    "the gate must require an API path, same origin, a private endpoint and no session");
-  contains(src.replace(/\s/g, ""), 'pathname.indexOf("/api/")===0',
-    "static /suite assets must never be dropped by the API gate");
-  contains(flat, "returnPromise.resolve(noSessionResponse(url));",
-    "no network request may be issued without a session");
-
-  var atGate = fetchFn.indexOf("!hasSession()");
-  var atReturn = fetchFn.indexOf("return Promise.resolve(noSessionResponse(url));");
+  h.assert(fetchFn.length > 1000, "non-vacuity: interceptor body must be substantial, got " + fetchFn.length);
+  contains(fetchFn, "if (needsMissingSession(url, self)) {",
+    "the interceptor must detect the missing session");
+  var atAnnounce = fetchFn.indexOf("announceNotSignedIn(url);");
   var atFetch = fetchFn.indexOf("return originalFetch");
-  h.assert(atGate !== -1 && atReturn > atGate && atFetch > atReturn,
-    "order must be session gate -> sentinel return -> network fetch " +
-    "(gate=" + atGate + " return=" + atReturn + " fetch=" + atFetch + ")");
-  absent(gate, "GBToasts", "the central gate must not emit a second toast");
-  absent(gate, "showPollHintOnce", "the single hint stays owned by GBCollabPollScheduler");
+  h.assert(atAnnounce !== -1 && atFetch > atAnnounce,
+    "order must be announce -> network fetch " +
+    "(announce=" + atAnnounce + " fetch=" + atFetch + ")");
+  h.assertEqual(countIn(fetchFn, "return originalFetch"), 1,
+    "the only return path is the real network call");
+  absent(fetchFn, "GBToasts", "the interceptor must not emit a second toast");
+  absent(fetchFn, "showPollHintOnce", "the single hint stays owned by GBCollabPollScheduler");
 
-  var htmxFn = span(src, "document.addEventListener(\"htmx:configRequest\", function (event) {",
+  // The predicate keeps the public exemption, so anonymous endpoints are not
+  // reported as a broken session.
+  var gate = span(src, "function needsMissingSession(url, self) {", "\n  }");
+  contains(gate, "isApiPath(url)", "the gate must require an API path");
+  contains(gate, "self.isSameOrigin(url)", "the gate must require a same-origin request");
+  contains(gate, "!self.isPublicEndpoint(url)", "the gate must exclude public endpoints");
+  contains(gate, "!isPublicNoSessionPath(url)", "the gate must exclude the public allowlist");
+  contains(gate, "!hasSession()", "the gate must require that no session token exists");
+
+  var htmxFn = span(src, 'document.addEventListener("htmx:configRequest", function (event) {',
     "\n      });");
-  contains(htmxFn.replace(/\s/g, ""),
-    "if(!hasSession()&&isApiPath(event.detail.path)&&!self.isPublicEndpoint(event.detail.path)&&!isPublicNoSessionPath(event.detail.path)){event.preventDefault();return;}",
-    "htmx must cancel guaranteed-401 private API requests without a session");
+  contains(htmxFn, "announceNotSignedIn(event.detail.path);",
+    "htmx must report the signed-out state");
+  absent(htmxFn, "event.preventDefault()",
+    "htmx must not cancel the request: it would be invisible in the network panel");
 });
 
 h.staticTest("#2943 follow-up public endpoints stay reachable without a session", function () {
@@ -244,15 +260,19 @@ h.staticTest("#2943 follow-up public endpoints stay reachable without a session"
     "a trailing-slash prefix (i18n) must not gain a second separator");
   contains(src, "path.indexOf(prefix + suffix) === 0",
     "prefix matching must respect a path boundary (so /api/autotask is not /api/auth)");
-  contains(src, "!self.isPublicEndpoint(url) &&",
-    "the pre-existing anonymous routes must still bypass the gate");
+  contains(src, "pathname.indexOf(\"/api/\") === 0",
+    "static /suite assets must never be reported as an API call");
   contains(src, "init.headers = self.buildAuthHeaders(init.headers);",
     "authenticated header injection must be unchanged");
-  var fetchFn = span(src, "window.fetch = function (input, init) {", "\n      };");
-  var atExempt = fetchFn.indexOf("!isPublicNoSessionPath(url)");
-  var atSession = fetchFn.indexOf("!hasSession()");
+
+  // The exemption is evaluated inside the predicate, which is the only place
+  // that decides a request "needs" a session (#3313 moved the gate there so
+  // both the fetch and the htmx interceptors share it).
+  var gate = span(src, "function needsMissingSession(url, self) {", "\n  }");
+  var atExempt = gate.indexOf("!isPublicNoSessionPath(url)");
+  var atSession = gate.indexOf("!hasSession()");
   h.assert(atExempt !== -1 && atSession > atExempt,
-    "the public exemption must be evaluated before the session gate " +
+    "the public exemption must be evaluated before the session check " +
     "(exempt=" + atExempt + " session=" + atSession + ")");
 });
 
