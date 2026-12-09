@@ -183,16 +183,15 @@ pub fn write_conversation(
          tenant_id, active_email_account_id, branch_id, session_id, data, expires_at, locked, \
          lock_pin_hash) \
          VALUES ($1::uuid, $2, $3::uuid, $4, 0, '{}'::jsonb, NULL, $5, 0, NOW(), NOW(), NOW(), \
-         NULL, NULL, $6::uuid, NULL, $7::jsonb, NULL, false, NULL) \
+         NULL, NULL, $6::uuid, '', $7::jsonb, NULL, false, NULL) \
          ON CONFLICT (id) DO UPDATE SET title = EXCLUDED.title, \
          message_count = EXCLUDED.message_count, data = EXCLUDED.data, \
          updated_at = NOW(), last_activity = NOW()",
     )
     .bind::<DieselUuid, _>(session)
-    // `user_sessions.user_id` is a uuid column. Binding the string made the
-    // session insert fail with "column user_id is of type uuid but expression
-    // is of type text" — the only item the acceptance bundle lost.
-    .bind::<DieselUuid, _>(scope.user_id)
+    // `user_sessions.user_id` is `character varying` in the canonical schema
+    // (see chat_history_lock.rs), so bind it as text.
+    .bind::<Text, _>(scope.user_id.to_string())
     .bind::<DieselUuid, _>(scope.bot_id)
     .bind::<Text, _>(clipped(&conversation.title, MAX_LABEL))
     .bind::<diesel::sql_types::Integer, _>(message_count(conversation))
