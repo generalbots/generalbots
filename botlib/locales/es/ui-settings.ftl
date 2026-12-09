@@ -1313,3 +1313,45 @@ settings-vibe-limits-project = Proyecto
 settings-vibe-limits-project-none = Aún no hay proyectos
 settings-vibe-limits-project-save = Guardar límites del proyecto
 settings-vibe-limits-project-saved = Límites del proyecto guardados.
+
+# Assistant › Account and password surface (#3293).
+# The assistant settings pages paint Portuguese/English text; the shell maps
+# the English value back to one of these keys (A.settingsKeyFor, in
+# botui/ui/suite/assistant/modules/01_state.js) so the surface reads in all
+# ten locales. Keep the English value identical to the string in
+# 09d_settings_profile.js: the index matches by exact text.
+settings-account-title = Cuenta
+settings-account-subtitle = ¿Quién está usando el asistente?
+settings-account-appearance = Cómo apareces en el chat
+settings-account-name-placeholder = ¿Cómo quieres que te llamemos?
+settings-account-avatar-colour = Color del avatar
+settings-account-preview = Vista previa
+settings-account-preview-message = Resume esta carta en tres puntos.
+settings-account-name = Nombre
+settings-account-email = Correo
+settings-account-access = Acceso
+settings-account-created = Creado en el primer arranque de este equipo
+settings-account-save-fail = No se pudo guardar tu perfil.
+settings-account-role-user = Usuario
+settings-account-swatch-graphite = Grafito
+settings-account-swatch-accent = Acento
+settings-password-change = Cambiar contraseña
+settings-password-current = Contraseña actual
+settings-password-new = Nueva contraseña
+settings-password-confirm = Confirma la nueva contraseña
+settings-password-hint = Al menos 8 caracteres, con una letra mayúscula, una minúscula, un número y un símbolo. Las demás sesiones se cerrarán.
+settings-password-show = Mostrar contraseñas
+settings-password-changed = Contraseña cambiada. Usa la nueva la próxima vez que entres.
+settings-password-error-too-short = La nueva contraseña necesita al menos 8 caracteres.
+settings-password-error-too-long = La nueva contraseña puede tener como máximo 128 caracteres.
+settings-password-error-needs-lowercase = La nueva contraseña necesita una letra minúscula.
+settings-password-error-needs-uppercase = La nueva contraseña necesita una letra mayúscula.
+settings-password-error-needs-digit = La nueva contraseña necesita un número.
+settings-password-error-needs-symbol = La nueva contraseña necesita un símbolo, como ! o #.
+settings-password-error-unchanged = La nueva contraseña debe ser distinta de la actual.
+settings-password-error-current-wrong = La contraseña actual no es correcta.
+settings-password-error-refused = El directorio rechazó esta contraseña. Elige otra.
+settings-password-error-directory-unavailable = El servicio de contraseñas no está disponible ahora. Inténtalo de nuevo en un momento.
+settings-password-error-not-saved = No se pudo guardar la nueva contraseña.
+settings-password-error-mismatch = La nueva contraseña y su confirmación no coinciden.
+settings-password-error-generic = No se pudo cambiar la contraseña. Inténtalo de nuevo.

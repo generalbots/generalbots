@@ -138,7 +138,7 @@
             })
         }).then(function () { D.refreshFiles(); })
           .catch(function (e) {
-              D.showToast(A.t("drive.rename-error", "Erro ao renomear") + ": " + (e.message || e), "error");
+              D.showToast(A.t("drive.rename-error", "Rename failed") + ": " + (e.message || e), "error");
               D.refreshFiles();
           });
     }
@@ -166,7 +166,7 @@
                 URL.revokeObjectURL(url);
             }
         }).catch(function (e) {
-            D.showToast(A.t("drive.download-error", "Erro ao baixar") + ": " + (e.message || e), "error");
+            D.showToast(A.t("drive.download-error", "Download failed") + ": " + (e.message || e), "error");
         });
     }
 
@@ -258,13 +258,13 @@
             ghost.click();
             ghost.remove();
         }).catch(function (e) {
-            D.showToast(A.t("drive.preview-error", "Erro ao visualizar") + ": " + (e.message || e), "error");
+            D.showToast(A.t("drive.preview-error", "Preview failed") + ": " + (e.message || e), "error");
         });
     };
 
     function useFileInChat(path, name) {
         var MAX_ATTACH = 50 * 1024 * 1024;
-        D.showToast(A.t("drive.fetching", "Carregando arquivo..."));
+        D.showToast(A.t("drive.fetching", "Loading file..."));
         var isInbox = D.inboxMode || (path && path.indexOf("inbox/") >= 0);
         var fetchPromise;
         if (isInbox) {
@@ -302,11 +302,11 @@
             A.pendingFiles.push(file);
             A.switchView("chat");
             useFileInChat._renderChips();
-            D.showToast(A.t("drive.attached", "Arquivo anexado à conversa"));
+            D.showToast(A.t("drive.attached", "File attached to conversation"));
             var inp = document.getElementById("gbInputDock") || document.getElementById("gbInputEmpty");
             if (inp) inp.focus();
         }).catch(function (e) {
-            D.showToast(A.t("drive.download-error", "Erro ao baixar") + ": " + (e.message || e), "error");
+            D.showToast(A.t("drive.download-error", "Download failed") + ": " + (e.message || e), "error");
         });
     }
     useFileInChat._renderChips = function () {

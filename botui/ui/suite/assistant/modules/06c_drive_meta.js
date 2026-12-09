@@ -8,8 +8,6 @@
     var rootPrefix = null;
     var inboxAll = [];
 
-    function portuguese() { return document.documentElement.lang.toLowerCase().startsWith("pt"); }
-
     D.pathPrefix = function (path) {
         path = path || "";
         var prefix = rootPrefix != null ? rootPrefix : ((/^users\/[^/]+\//.exec(path) || [""])[0]);
@@ -36,19 +34,22 @@
     D.showEmpty = function () {
         var list = document.getElementById("gbDrvList");
         if (!list) return;
-        var pt = portuguese();
         var input = document.getElementById("gbDrvSearchInput");
         var q = D.searching && input ? input.value.trim() : "";
-        var title = q ? (pt ? "Nada encontrado" : "Nothing found") : A.t("drive.empty-title", "No files yet");
-        var text = q ? (pt ? "Nenhum arquivo com “" + q + "” no nome." : "No file with “" + q + "” in its name.") :
-            D.inboxMode ? (pt ? "Os arquivos que você anexar numa conversa aparecem aqui." : "Files you attach in a conversation show up here.") :
-            (pt ? "Envie arquivos pelo botão acima ou arraste para cá. Depois, use qualquer um deles numa conversa." :
-                "Upload files with the button above or drag them here. Then use any of them in a conversation.");
+        /* Every string is a catalogue key: the Drive empty state used to switch
+           on the document language between a Portuguese and an English literal,
+           so it could never read in the other eight locales (#3293). */
+        var title = q ? A.t("drive.empty-search-title", "Nothing found")
+            : A.t("drive.empty-title", "No files yet");
+        var text = q ? A.t("drive.empty-search-desc", "No file with “{query}” in its name.", { query: q }) :
+            D.inboxMode ? A.t("drive.empty-inbox-desc", "Files you attach in a conversation show up here.") :
+            A.t("drive.empty-desc-long", "Upload files with the button above or drag them here. Then use any of them in a conversation.");
         list.innerHTML = '<div class="gb-drv-empty-wrap"><button type="button" class="gb-drv-empty-upload">' +
             '<span class="gb-drv-empty-icon">' + D.svg(D.PATHS.upload, 22, 1.8) + '</span>' +
             '<strong>' + esc(title) + '</strong>' +
             '<span class="gb-drv-empty-text">' + esc(text) + '</span>' +
-            '<span class="gb-drv-empty-limit">' + (pt ? "PDF · WORD · EXCEL · IMAGENS · ATÉ " : "PDF · WORD · EXCEL · IMAGES · UP TO ") + (D.MAX_UPLOAD_MB || 75) + " MB" +
+            '<span class="gb-drv-empty-limit">' + esc(A.t("drive.empty-limit", "PDF · WORD · EXCEL · IMAGES · UP TO")) + " " +
+            (D.MAX_UPLOAD_MB || 75) + " MB" +
             '</span></button></div>';
         list.querySelector("button").onclick = function () {
             document.getElementById("gbDrvFileInput").click();

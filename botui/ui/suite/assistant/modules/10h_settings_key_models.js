@@ -11,7 +11,6 @@ var L = { "pt-BR": {
   count:"%n DE %t LIGADOS", saving:"Salvando…",
   saved:"Salvo.",
   fetchFail:"Não foi possível buscar os modelos (%e).", saveFail:"Não foi possível salvar (%e).",
-  empty:"O provedor não devolveu nenhum modelo.", noMatch:"Nenhum modelo com esse nome.",
   unavailable:"Este servidor ainda não oferece modelos por chave.", said:"O provedor disse:",
   urlNeeded:"Informe o endereço do servidor.", keyNeeded:"Cole a chave de API." },
 en: {
@@ -22,11 +21,15 @@ en: {
   count:"%n OF %t ON", saving:"Saving…",
   saved:"Saved.",
   fetchFail:"Could not fetch the models (%e).", saveFail:"Could not save (%e).",
-  empty:"The provider returned no models.", noMatch:"No model by that name.",
   unavailable:"This server does not offer key-based models yet.", said:"The provider said:",
   urlNeeded:"Enter the server address.", keyNeeded:"Paste the API key." } };
 function M() { return A._modelProviders; }
+/* Two strings of this table read from the catalogue instead: the module table
+   below is a Portuguese/English pair, which would leave the eight remaining
+   locales on English (#3293). */
 function g(k) {
+  if (k === "empty") { return A.t("key-models-empty", "The provider returned no models."); }
+  if (k === "noMatch") { return A.t("key-models-no-match", "No model by that name."); }
   var l = A.locale && A.locale.startsWith("pt") ? L["pt-BR"] : L.en;
   return l[k] || L.en[k] || M().t(k);
 }

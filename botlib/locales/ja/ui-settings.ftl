@@ -1313,3 +1313,45 @@ settings-vibe-limits-project = プロジェクト
 settings-vibe-limits-project-none = プロジェクトはまだありません
 settings-vibe-limits-project-save = プロジェクトの上限を保存
 settings-vibe-limits-project-saved = プロジェクトの上限を保存しました。
+
+# Assistant › Account and password surface (#3293).
+# The assistant settings pages paint Portuguese/English text; the shell maps
+# the English value back to one of these keys (A.settingsKeyFor, in
+# botui/ui/suite/assistant/modules/01_state.js) so the surface reads in all
+# ten locales. Keep the English value identical to the string in
+# 09d_settings_profile.js: the index matches by exact text.
+settings-account-title = アカウント
+settings-account-subtitle = アシスタントを使っているのは誰ですか。
+settings-account-appearance = チャットでの表示
+settings-account-name-placeholder = 何と呼ばれたいですか
+settings-account-avatar-colour = アバターの色
+settings-account-preview = プレビュー
+settings-account-preview-message = この手紙を3つの要点にまとめてください。
+settings-account-name = 名前
+settings-account-email = メール
+settings-account-access = アクセス
+settings-account-created = このコンピューターの初回起動時に作成
+settings-account-save-fail = プロフィールを保存できませんでした。
+settings-account-role-user = ユーザー
+settings-account-swatch-graphite = グラファイト
+settings-account-swatch-accent = アクセント
+settings-password-change = パスワードを変更
+settings-password-current = 現在のパスワード
+settings-password-new = 新しいパスワード
+settings-password-confirm = 新しいパスワードを確認
+settings-password-hint = 8文字以上で、大文字・小文字・数字・記号を含めてください。他のセッションはサインアウトされます。
+settings-password-show = パスワードを表示
+settings-password-changed = パスワードを変更しました。次回のサインインには新しいパスワードを使用してください。
+settings-password-error-too-short = 新しいパスワードは8文字以上必要です。
+settings-password-error-too-long = 新しいパスワードは最大128文字です。
+settings-password-error-needs-lowercase = 新しいパスワードには小文字が必要です。
+settings-password-error-needs-uppercase = 新しいパスワードには大文字が必要です。
+settings-password-error-needs-digit = 新しいパスワードには数字が必要です。
+settings-password-error-needs-symbol = 新しいパスワードには記号（! や # など）が必要です。
+settings-password-error-unchanged = 新しいパスワードは現在のものと違う必要があります。
+settings-password-error-current-wrong = 現在のパスワードが正しくありません。
+settings-password-error-refused = ディレクトリがこのパスワードを拒否しました。別のものを選んでください。
+settings-password-error-directory-unavailable = パスワードサービスが現在利用できません。しばらくしてから再度お試しください。
+settings-password-error-not-saved = 新しいパスワードを保存できませんでした。
+settings-password-error-mismatch = 新しいパスワードと確認用の入力が一致しません。
+settings-password-error-generic = パスワードを変更できませんでした。もう一度お試しください。

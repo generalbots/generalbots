@@ -1313,3 +1313,45 @@ settings-vibe-limits-project = Projeto
 settings-vibe-limits-project-none = Nenhum projeto ainda
 settings-vibe-limits-project-save = Salvar limites do projeto
 settings-vibe-limits-project-saved = Limites do projeto salvos.
+
+# Assistant › Account and password surface (#3293).
+# The assistant settings pages paint Portuguese/English text; the shell maps
+# the English value back to one of these keys (A.settingsKeyFor, in
+# botui/ui/suite/assistant/modules/01_state.js) so the surface reads in all
+# ten locales. Keep the English value identical to the string in
+# 09d_settings_profile.js: the index matches by exact text.
+settings-account-title = Conta
+settings-account-subtitle = Quem está usando.
+settings-account-appearance = Como você aparece no chat
+settings-account-name-placeholder = Como quer ser chamado
+settings-account-avatar-colour = Cor do avatar
+settings-account-preview = Prévia
+settings-account-preview-message = Resuma este ofício em três tópicos.
+settings-account-name = Nome
+settings-account-email = E-mail
+settings-account-access = Acesso
+settings-account-created = Criado na primeira execução deste computador
+settings-account-save-fail = Não foi possível salvar.
+settings-account-role-user = Usuário
+settings-account-swatch-graphite = Grafite
+settings-account-swatch-accent = Acento
+settings-password-change = Alterar senha
+settings-password-current = Senha atual
+settings-password-new = Nova senha
+settings-password-confirm = Confirme a nova senha
+settings-password-hint = Pelo menos 8 caracteres, com letra maiúscula, letra minúscula, número e símbolo. As outras sessões serão encerradas.
+settings-password-show = Mostrar senhas
+settings-password-changed = Senha alterada. Use a nova senha na próxima vez que entrar.
+settings-password-error-too-short = A nova senha precisa ter pelo menos 8 caracteres.
+settings-password-error-too-long = A nova senha pode ter no máximo 128 caracteres.
+settings-password-error-needs-lowercase = A nova senha precisa de uma letra minúscula.
+settings-password-error-needs-uppercase = A nova senha precisa de uma letra maiúscula.
+settings-password-error-needs-digit = A nova senha precisa de um número.
+settings-password-error-needs-symbol = A nova senha precisa de um símbolo, como ! ou #.
+settings-password-error-unchanged = A nova senha precisa ser diferente da atual.
+settings-password-error-current-wrong = A senha atual não está correta.
+settings-password-error-refused = O diretório recusou esta senha. Escolha outra.
+settings-password-error-directory-unavailable = O serviço de senhas não está disponível agora. Tente de novo em instantes.
+settings-password-error-not-saved = Não foi possível salvar a nova senha.
+settings-password-error-mismatch = A nova senha e a confirmação não são iguais.
+settings-password-error-generic = Não foi possível alterar a senha. Tente de novo.

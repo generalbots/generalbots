@@ -59,10 +59,13 @@ window.GBAssistant = window.GBAssistant || {};
     };
 
     /* The shell reads the same catalogue as the suite: GET /api/i18n/{locale}
-       (botlib/locales/*.ftl). The bundled catalogs (assistant/i18n/*.js) stay
-       first, so the shell works offline; the server catalogue covers the
-       locales the shell ships no file for (de, es, fr, ja, ko, zh-CN) and keeps
-       a shared key worded exactly like the suite (issue #3293). */
+       (botlib/locales/*.ftl). The four hand-authored catalogs (assistant/i18n/
+       {en,it,pt-BR,ru}.js) stay first, so those locales open offline; the other
+       six (de, es, fr, ja, ko, zh-CN) have no bundled file at all and read the
+       suite catalogue, which also keeps shared keys worded like the suite
+       (issue #3293). An English alias in the bundled directory would answer for
+       every key and hide the server catalogue — that is why the six stubs were
+       removed instead of translated. */
     A.catalogDicts = {};
     A.catalogRequests = {};
     A.catalogLookup = {};
@@ -149,10 +152,12 @@ window.GBAssistant = window.GBAssistant || {};
             var translations = payload && payload.translations ? payload.translations : {};
             A.catalogDicts[value] = translations;
             A.catalogLookup = {};
+            resetSettingsIndex();
             return translations;
         }).catch(function () {
             A.catalogDicts[value] = {};
             A.catalogLookup = {};
+            resetSettingsIndex();
             return {};
         });
         A.catalogRequests[value] = request;
@@ -176,6 +181,52 @@ window.GBAssistant = window.GBAssistant || {};
             value = (fallback === undefined || fallback === null) ? key : fallback;
         }
         return A.fill(value, params);
+    };
+
+    /* Settings pages were written before the catalogue existed: they call
+       `A.settingsText(pt, en)` with the text they paint instead of a key, so
+       518 strings across 21 modules could never read in a locale other than
+       pt-BR/en (#3293). Rather than key every call site by hand, the shell
+       indexes the loaded English catalogue by value once. Auto keys are
+       skipped, and a value carried by two different keys is skipped too: the
+       same English may mean two things, and a wrong translation is worse than
+       English. The few common words that fall in that hole are listed in
+       SETTINGS_OVERRIDES with their own key. */
+    var SETTINGS_OVERRIDES = {
+        "Account": "settings-account-title",
+        "Name": "settings-account-name",
+        "Email": "settings-account-email",
+        "Preview": "settings-account-preview",
+        "User": "settings-account-role-user"
+    };
+    var SETTINGS_INDEX = null;
+
+    function resetSettingsIndex() { SETTINGS_INDEX = null; }
+
+    A.settingsKeyFor = function (text) {
+        if (typeof text !== "string" || !text) { return ""; }
+        if (Object.prototype.hasOwnProperty.call(SETTINGS_OVERRIDES, text)) {
+            return SETTINGS_OVERRIDES[text];
+        }
+        if (SETTINGS_INDEX === null) {
+            SETTINGS_INDEX = {};
+            /* The server dictionary goes first: it carries every locale, while
+               a bundled key only covers the four hand-authored catalogs. */
+            var dicts = [A.serverDict("en"), bundledDict("en")];
+            for (var d = 0; d < dicts.length; d++) {
+                var dict = dicts[d] || {};
+                for (var key in dict) {
+                    if (!Object.prototype.hasOwnProperty.call(dict, key)) { continue; }
+                    if (key.indexOf("auto-") === 0 || key.indexOf(".") >= 0) { continue; }
+                    var value = dict[key];
+                    if (typeof value !== "string" || !value || value.indexOf("{") >= 0) { continue; }
+                    if (SETTINGS_INDEX[value] === undefined) { SETTINGS_INDEX[value] = key; }
+                    else if (SETTINGS_INDEX[value] !== key) { SETTINGS_INDEX[value] = ""; }
+                }
+            }
+        }
+        var found = SETTINGS_INDEX[text];
+        return typeof found === "string" ? found : "";
     };
 
     if (typeof window.gbT !== "function") {

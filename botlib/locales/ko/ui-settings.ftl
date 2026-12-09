@@ -1313,3 +1313,45 @@ settings-vibe-limits-project = 프로젝트
 settings-vibe-limits-project-none = 아직 프로젝트 없음
 settings-vibe-limits-project-save = 프로젝트 한도 저장
 settings-vibe-limits-project-saved = 프로젝트 한도를 저장했습니다.
+
+# Assistant › Account and password surface (#3293).
+# The assistant settings pages paint Portuguese/English text; the shell maps
+# the English value back to one of these keys (A.settingsKeyFor, in
+# botui/ui/suite/assistant/modules/01_state.js) so the surface reads in all
+# ten locales. Keep the English value identical to the string in
+# 09d_settings_profile.js: the index matches by exact text.
+settings-account-title = 계정
+settings-account-subtitle = 어시스턴트를 사용하는 사람
+settings-account-appearance = 채팅에서 표시되는 모습
+settings-account-name-placeholder = 어떻게 불러 드릴까요
+settings-account-avatar-colour = 아바타 색상
+settings-account-preview = 미리보기
+settings-account-preview-message = 이 편지를 세 가지 요점으로 요약해 주세요.
+settings-account-name = 이름
+settings-account-email = 이메일
+settings-account-access = 액세스
+settings-account-created = 이 컴퓨터의 첫 실행 시 생성됨
+settings-account-save-fail = 프로필을 저장하지 못했습니다.
+settings-account-role-user = 사용자
+settings-account-swatch-graphite = 그라파이트
+settings-account-swatch-accent = 강조 색
+settings-password-change = 비밀번호 변경
+settings-password-current = 현재 비밀번호
+settings-password-new = 새 비밀번호
+settings-password-confirm = 새 비밀번호 확인
+settings-password-hint = 8자 이상, 대문자·소문자·숫자·기호를 포함해야 합니다. 다른 세션은 로그아웃됩니다.
+settings-password-show = 비밀번호 표시
+settings-password-changed = 비밀번호가 변경되었습니다. 다음 로그인 때 새 비밀번호를 사용하세요.
+settings-password-error-too-short = 새 비밀번호는 8자 이상이어야 합니다.
+settings-password-error-too-long = 새 비밀번호는 최대 128자입니다.
+settings-password-error-needs-lowercase = 새 비밀번호에는 소문자가 필요합니다.
+settings-password-error-needs-uppercase = 새 비밀번호에는 대문자가 필요합니다.
+settings-password-error-needs-digit = 새 비밀번호에는 숫자가 필요합니다.
+settings-password-error-needs-symbol = 새 비밀번호에는 기호(예: ! 또는 #)가 필요합니다.
+settings-password-error-unchanged = 새 비밀번호는 현재 비밀번호와 달라야 합니다.
+settings-password-error-current-wrong = 현재 비밀번호가 올바르지 않습니다.
+settings-password-error-refused = 디렉터리가 이 비밀번호를 거부했습니다. 다른 비밀번호를 선택하세요.
+settings-password-error-directory-unavailable = 비밀번호 서비스를 지금 사용할 수 없습니다. 잠시 후 다시 시도하세요.
+settings-password-error-not-saved = 새 비밀번호를 저장하지 못했습니다.
+settings-password-error-mismatch = 새 비밀번호와 확인 입력이 일치하지 않습니다.
+settings-password-error-generic = 비밀번호를 변경하지 못했습니다. 다시 시도하세요.

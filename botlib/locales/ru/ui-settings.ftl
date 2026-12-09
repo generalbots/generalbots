@@ -1313,3 +1313,45 @@ settings-vibe-limits-project = Проект
 settings-vibe-limits-project-none = Проектов пока нет
 settings-vibe-limits-project-save = Сохранить лимиты проекта
 settings-vibe-limits-project-saved = Лимиты проекта сохранены.
+
+# Assistant › Account and password surface (#3293).
+# The assistant settings pages paint Portuguese/English text; the shell maps
+# the English value back to one of these keys (A.settingsKeyFor, in
+# botui/ui/suite/assistant/modules/01_state.js) so the surface reads in all
+# ten locales. Keep the English value identical to the string in
+# 09d_settings_profile.js: the index matches by exact text.
+settings-account-title = Аккаунт
+settings-account-subtitle = Кто использует ассистента?
+settings-account-appearance = Как вы выглядите в чате
+settings-account-name-placeholder = Как к вам обращаться?
+settings-account-avatar-colour = Цвет аватара
+settings-account-preview = Предпросмотр
+settings-account-preview-message = Изложите это письмо в трёх пунктах.
+settings-account-name = Имя
+settings-account-email = Эл. почта
+settings-account-access = Доступ
+settings-account-created = Создано при первом запуске этого компьютера
+settings-account-save-fail = Не удалось сохранить профиль.
+settings-account-role-user = Пользователь
+settings-account-swatch-graphite = Графит
+settings-account-swatch-accent = Акцент
+settings-password-change = Изменить пароль
+settings-password-current = Текущий пароль
+settings-password-new = Новый пароль
+settings-password-confirm = Подтвердите новый пароль
+settings-password-hint = Не менее 8 символов, с заглавной и строчной буквой, цифрой и символом. Другие сеансы будут завершены.
+settings-password-show = Показать пароли
+settings-password-changed = Пароль изменён. Используйте новый пароль при следующем входе.
+settings-password-error-too-short = Новый пароль должен содержать не менее 8 символов.
+settings-password-error-too-long = Новый пароль может содержать не более 128 символов.
+settings-password-error-needs-lowercase = Новый пароль должен содержать строчную букву.
+settings-password-error-needs-uppercase = Новый пароль должен содержать заглавную букву.
+settings-password-error-needs-digit = Новый пароль должен содержать цифру.
+settings-password-error-needs-symbol = Новый пароль должен содержать символ, например ! или #.
+settings-password-error-unchanged = Новый пароль должен отличаться от текущего.
+settings-password-error-current-wrong = Текущий пароль неверен.
+settings-password-error-refused = Служба каталога отклонила этот пароль. Выберите другой.
+settings-password-error-directory-unavailable = Служба паролей сейчас недоступна. Повторите попытку через мгновение.
+settings-password-error-not-saved = Не удалось сохранить новый пароль.
+settings-password-error-mismatch = Новый пароль и его подтверждение не совпадают.
+settings-password-error-generic = Не удалось изменить пароль. Повторите попытку.

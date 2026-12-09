@@ -70,7 +70,7 @@
             var src = srcOf(row);
             if (e.target.closest(".gb-drv-conv-dl")) {
                 F.fetchBlob(src).then(function (blob) { return F.saveBlob(blob, src.name); }).catch(function (err) {
-                    D.showToast(t("Erro ao baixar", "Download failed") + (err && err.status ? " (HTTP " + err.status + ")" : ""), "error");
+                    D.showToast(A.t("drive.download-error", "Download failed") + (err && err.status ? " (HTTP " + err.status + ")" : ""), "error");
                 });
                 return;
             }

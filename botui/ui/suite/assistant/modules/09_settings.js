@@ -19,7 +19,25 @@
     ];
     var signOutPath = "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9";
 
-    function tr(pt, en) { return A.locale && A.locale.startsWith("pt") ? pt : en; }
+    /* The settings pages pass the Portuguese and the English text they paint.
+       pt-BR keeps the hand-authored Portuguese (that is the wording the layout
+       was measured against); every other locale reads the catalogue through
+       `A.settingsKeyFor`, so the nine remaining locales see their own language
+       instead of English (#3293). A string with no catalogue entry — or with
+       an ambiguous one — still falls back to English, which is what those
+       locales saw before. */
+    function tr(pt, en) {
+        if (typeof en !== "string") { return typeof pt === "string" ? pt : ""; }
+        if (String(A.locale || "").indexOf("pt") === 0) {
+            return typeof pt === "string" && pt ? pt : en;
+        }
+        var key = typeof A.settingsKeyFor === "function" ? A.settingsKeyFor(en) : "";
+        if (key) {
+            var value = A.t(key, null);
+            if (typeof value === "string" && value && value !== key) { return value; }
+        }
+        return en;
+    }
     A.settingsText = tr;
 
     function esc(s) {

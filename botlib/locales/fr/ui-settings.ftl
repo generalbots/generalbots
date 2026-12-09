@@ -1313,3 +1313,45 @@ settings-vibe-limits-project = Projet
 settings-vibe-limits-project-none = Aucun projet
 settings-vibe-limits-project-save = Enregistrer les limites du projet
 settings-vibe-limits-project-saved = Limites du projet enregistrées.
+
+# Assistant › Account and password surface (#3293).
+# The assistant settings pages paint Portuguese/English text; the shell maps
+# the English value back to one of these keys (A.settingsKeyFor, in
+# botui/ui/suite/assistant/modules/01_state.js) so the surface reads in all
+# ten locales. Keep the English value identical to the string in
+# 09d_settings_profile.js: the index matches by exact text.
+settings-account-title = Compte
+settings-account-subtitle = Qui utilise l’assistant ?
+settings-account-appearance = Comment vous apparaissez dans le chat
+settings-account-name-placeholder = Comment devons-nous vous appeler ?
+settings-account-avatar-colour = Couleur de l’avatar
+settings-account-preview = Aperçu
+settings-account-preview-message = Résumez cette lettre en trois points.
+settings-account-name = Nom
+settings-account-email = E-mail
+settings-account-access = Accès
+settings-account-created = Créé lors du premier lancement de cet ordinateur
+settings-account-save-fail = Impossible d’enregistrer votre profil.
+settings-account-role-user = Utilisateur
+settings-account-swatch-graphite = Graphite
+settings-account-swatch-accent = Accent
+settings-password-change = Changer le mot de passe
+settings-password-current = Mot de passe actuel
+settings-password-new = Nouveau mot de passe
+settings-password-confirm = Confirmer le nouveau mot de passe
+settings-password-hint = Au moins 8 caractères, avec une majuscule, une minuscule, un chiffre et un symbole. Les autres sessions seront fermées.
+settings-password-show = Afficher les mots de passe
+settings-password-changed = Mot de passe modifié. Utilisez le nouveau à votre prochaine connexion.
+settings-password-error-too-short = Le nouveau mot de passe doit contenir au moins 8 caractères.
+settings-password-error-too-long = Le nouveau mot de passe peut contenir au plus 128 caractères.
+settings-password-error-needs-lowercase = Le nouveau mot de passe doit contenir une minuscule.
+settings-password-error-needs-uppercase = Le nouveau mot de passe doit contenir une majuscule.
+settings-password-error-needs-digit = Le nouveau mot de passe doit contenir un chiffre.
+settings-password-error-needs-symbol = Le nouveau mot de passe doit contenir un symbole, comme ! ou #.
+settings-password-error-unchanged = Le nouveau mot de passe doit être différent de l’actuel.
+settings-password-error-current-wrong = Le mot de passe actuel est incorrect.
+settings-password-error-refused = L’annuaire a refusé ce mot de passe. Choisissez-en un autre.
+settings-password-error-directory-unavailable = Le service des mots de passe est indisponible pour le moment. Réessayez dans un instant.
+settings-password-error-not-saved = Le nouveau mot de passe n’a pas pu être enregistré.
+settings-password-error-mismatch = Le nouveau mot de passe et sa confirmation ne correspondent pas.
+settings-password-error-generic = Impossible de changer le mot de passe. Réessayez.

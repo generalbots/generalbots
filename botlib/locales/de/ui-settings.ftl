@@ -1313,3 +1313,45 @@ settings-vibe-limits-project = Projekt
 settings-vibe-limits-project-none = Noch keine Projekte
 settings-vibe-limits-project-save = Projekt-Limits speichern
 settings-vibe-limits-project-saved = Projekt-Limits gespeichert.
+
+# Assistant › Account and password surface (#3293).
+# The assistant settings pages paint Portuguese/English text; the shell maps
+# the English value back to one of these keys (A.settingsKeyFor, in
+# botui/ui/suite/assistant/modules/01_state.js) so the surface reads in all
+# ten locales. Keep the English value identical to the string in
+# 09d_settings_profile.js: the index matches by exact text.
+settings-account-title = Konto
+settings-account-subtitle = Wer nutzt den Assistenten?
+settings-account-appearance = So erscheinen Sie im Chat
+settings-account-name-placeholder = Wie dürfen wir Sie nennen?
+settings-account-avatar-colour = Avatarfarbe
+settings-account-preview = Vorschau
+settings-account-preview-message = Fassen Sie diesen Brief in drei Punkten zusammen.
+settings-account-name = Name
+settings-account-email = E-Mail
+settings-account-access = Zugang
+settings-account-created = Beim ersten Start dieses Computers erstellt
+settings-account-save-fail = Ihr Profil konnte nicht gespeichert werden.
+settings-account-role-user = Benutzer
+settings-account-swatch-graphite = Graphit
+settings-account-swatch-accent = Akzent
+settings-password-change = Passwort ändern
+settings-password-current = Aktuelles Passwort
+settings-password-new = Neues Passwort
+settings-password-confirm = Neues Passwort bestätigen
+settings-password-hint = Mindestens 8 Zeichen, mit Großbuchstaben, Kleinbuchstaben, einer Zahl und einem Symbol. Andere Sitzungen werden abgemeldet.
+settings-password-show = Passwörter anzeigen
+settings-password-changed = Passwort geändert. Verwenden Sie beim nächsten Anmelden das neue Passwort.
+settings-password-error-too-short = Das neue Passwort braucht mindestens 8 Zeichen.
+settings-password-error-too-long = Das neue Passwort darf höchstens 128 Zeichen haben.
+settings-password-error-needs-lowercase = Das neue Passwort braucht einen Kleinbuchstaben.
+settings-password-error-needs-uppercase = Das neue Passwort braucht einen Großbuchstaben.
+settings-password-error-needs-digit = Das neue Passwort braucht eine Zahl.
+settings-password-error-needs-symbol = Das neue Passwort braucht ein Symbol, etwa ! oder #.
+settings-password-error-unchanged = Das neue Passwort muss sich vom aktuellen unterscheiden.
+settings-password-error-current-wrong = Das aktuelle Passwort ist nicht korrekt.
+settings-password-error-refused = Der Verzeichnisdienst hat dieses Passwort abgelehnt. Wählen Sie ein anderes.
+settings-password-error-directory-unavailable = Der Passwortdienst ist gerade nicht verfügbar. Versuchen Sie es gleich noch einmal.
+settings-password-error-not-saved = Das neue Passwort konnte nicht gespeichert werden.
+settings-password-error-mismatch = Das neue Passwort und seine Bestätigung stimmen nicht überein.
+settings-password-error-generic = Das Passwort konnte nicht geändert werden. Versuchen Sie es erneut.

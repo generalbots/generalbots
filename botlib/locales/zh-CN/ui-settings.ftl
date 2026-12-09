@@ -1313,3 +1313,45 @@ settings-vibe-limits-project = 项目
 settings-vibe-limits-project-none = 尚无项目
 settings-vibe-limits-project-save = 保存项目限制
 settings-vibe-limits-project-saved = 项目限制已保存。
+
+# Assistant › Account and password surface (#3293).
+# The assistant settings pages paint Portuguese/English text; the shell maps
+# the English value back to one of these keys (A.settingsKeyFor, in
+# botui/ui/suite/assistant/modules/01_state.js) so the surface reads in all
+# ten locales. Keep the English value identical to the string in
+# 09d_settings_profile.js: the index matches by exact text.
+settings-account-title = 账户
+settings-account-subtitle = 谁在使用助手
+settings-account-appearance = 你在聊天中的显示方式
+settings-account-name-placeholder = 我们该怎么称呼你
+settings-account-avatar-colour = 头像颜色
+settings-account-preview = 预览
+settings-account-preview-message = 把这封信归纳为三点。
+settings-account-name = 姓名
+settings-account-email = 电子邮箱
+settings-account-access = 访问权限
+settings-account-created = 在此电脑首次运行时创建
+settings-account-save-fail = 无法保存你的个人资料。
+settings-account-role-user = 用户
+settings-account-swatch-graphite = 石墨黑
+settings-account-swatch-accent = 强调色
+settings-password-change = 更改密码
+settings-password-current = 当前密码
+settings-password-new = 新密码
+settings-password-confirm = 确认新密码
+settings-password-hint = 至少 8 个字符，包含大写字母、小写字母、数字和符号。其他会话将被退出登录。
+settings-password-show = 显示密码
+settings-password-changed = 密码已更改。下次登录时请使用新密码。
+settings-password-error-too-short = 新密码至少需要 8 个字符。
+settings-password-error-too-long = 新密码最多 128 个字符。
+settings-password-error-needs-lowercase = 新密码需要包含小写字母。
+settings-password-error-needs-uppercase = 新密码需要包含大写字母。
+settings-password-error-needs-digit = 新密码需要包含数字。
+settings-password-error-needs-symbol = 新密码需要包含符号，例如 ! 或 #。
+settings-password-error-unchanged = 新密码必须与当前密码不同。
+settings-password-error-current-wrong = 当前密码不正确。
+settings-password-error-refused = 目录服务拒绝了此密码。请选择其他密码。
+settings-password-error-directory-unavailable = 密码服务当前不可用。请稍后重试。
+settings-password-error-not-saved = 无法保存新密码。
+settings-password-error-mismatch = 新密码与确认输入不一致。
+settings-password-error-generic = 无法更改密码。请重试。
