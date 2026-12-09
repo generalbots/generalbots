@@ -351,7 +351,7 @@ redis = { version = "0.27", default-features = false }
 
 # ─── SECURITY / CRYPTO ───
 jsonwebtoken = { version = "=10.4.0", features = ["aws_lc_rs", "use_pem"] }
-base64 = "=0.22.1"
+base64 = "=0.23.1"
 aes-gcm = "=0.10.3"
 argon2 = "=0.5.3"
 hmac = "=0.12.1"
@@ -472,12 +472,12 @@ mime_guess = "2.0"
 mockito = "1.7.0"
 wiremock = "0.6"
 cookie = "0.18"
-chromiumoxide = { version = "0.7", features = ["tokio-runtime"], default-features = false }
+chromiumoxide = { version = "0.8", features = ["tokio-runtime"], default-features = false }
 insta = { version = "1.40", features = ["json", "yaml"] }
 
 # ─── PROCESS CONTROL ───
 nix = { version = "0.29", features = ["signal", "process"] }
-which = "7"
+which = "8"
 
 # ─── MISC ───
 # #2012 — no workspace member inherits `image` any more (the only one was an
