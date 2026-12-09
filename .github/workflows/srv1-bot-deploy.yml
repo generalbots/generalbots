@@ -218,10 +218,14 @@ jobs:
           fi
           TARGET="$SRV1_USER@$SRV1_HOST"
 
-          "${SSH[@]}" "$TARGET" "bash -s -- '${{ github.sha }}'" <<'REMOTE'
+          # Write the deploy script to a file on srv1 instead of feeding it to
+          # `bash -s` on stdin. `incus exec` otherwise inherits the script as
+          # stdin, consumes the remaining lines while stopping the services,
+          # and the remote shell exits 0 with nothing installed.
+          "${SSH[@]}" "$TARGET" 'cat > /tmp/srv1-bot-deploy.sh' <<'REMOTE'
           set -euo pipefail
 
-          COMMIT="$1"
+          COMMIT="${1:-unknown}"
           BOT="bot"
           BIN="/opt/gbo/bin"
 
@@ -231,50 +235,79 @@ jobs:
             SUDO=(sudo)
           fi
 
-          incus_exec() { "${SUDO[@]}" incus exec "$BOT" -- "$@"; }
+          # Never let a child command consume the script from stdin.
+          incus_exec() { "${SUDO[@]}" incus exec "$BOT" -- "$@" </dev/null; }
           health() {
-            incus_exec curl -fsS -o /dev/null http://localhost:5858/health &&
+            incus_exec systemctl is-active --quiet botserver &&
+              incus_exec systemctl is-active --quiet botui &&
+              incus_exec curl -fsS -o /dev/null http://localhost:5858/health &&
               incus_exec curl -fsS -o /dev/null http://localhost:5859/health &&
               incus_exec curl -fsS -o /dev/null http://localhost:5859/suite/desktop.html
           }
           rollback() {
-            echo "::warning::health gate failed; restoring the previous binaries"
+            echo "::warning::deploy failed; restoring the previous binaries"
             incus_exec systemctl stop botserver botui || true
-            incus_exec sh -c "if [ -f $BIN/botserver.old ]; then cp -f $BIN/botserver.old $BIN/botserver; fi"
-            incus_exec sh -c "if [ -f $BIN/botui.old ]; then cp -f $BIN/botui.old $BIN/botui; fi"
+            incus_exec sh -c "if [ -f $BIN/botserver.old ]; then cp -f $BIN/botserver.old $BIN/botserver; fi" || true
+            incus_exec sh -c "if [ -f $BIN/botui.old ]; then cp -f $BIN/botui.old $BIN/botui; fi" || true
             incus_exec systemctl start botserver botui || true
+          }
+          on_error() {
+            status=$?
+            trap - ERR
+            echo "::error::deploy failed (exit $status)"
+            rollback
+            exit "$status"
+          }
+          verify_binary() {
+            local src="$1" dst="$2" want got
+            want=$(sha256sum "$src" | awk '{print $1}')
+            got=$(incus_exec sha256sum "$dst" | awk '{print $1}')
+            [ "$want" = "$got" ] || { echo "::error::checksum mismatch for $dst"; return 1; }
+            echo "verified $dst ($want)"
           }
 
           echo "Deploying commit $COMMIT to the $BOT container"
           printf 'commit=%s\ndeployed=%s\n' "$COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$BIN/BUILD-INFO"
+
           incus_exec systemctl stop botserver botui || true
 
-          # Wait for the running binaries to release the files; `incus file push`
-          # fails with "text file busy" otherwise.
-          for _ in $(seq 1 20); do
-            if ! incus_exec pgrep -x botserver >/dev/null 2>&1 && ! incus_exec pgrep -x botui >/dev/null 2>&1; then
+          # Wait for systemd to report both units inactive, not merely for the
+          # process names to disappear. The old server must not still answer the
+          # health gate while the new binaries are swapped in.
+          for _ in $(seq 1 30); do
+            if ! incus_exec systemctl is-active --quiet botserver && ! incus_exec systemctl is-active --quiet botui; then
               break
             fi
-            sleep 1
+            sleep 2
           done
+          if incus_exec systemctl is-active --quiet botserver || incus_exec systemctl is-active --quiet botui; then
+            echo "::error::services did not stop; aborting before touching binaries"
+            exit 1
+          fi
 
-          incus_exec sh -c "if [ -f $BIN/botserver ]; then cp -f $BIN/botserver $BIN/botserver.old; fi"
-          incus_exec sh -c "if [ -f $BIN/botui ]; then cp -f $BIN/botui $BIN/botui.old; fi"
+          trap on_error ERR
+          incus_exec cp -f "$BIN/botserver" "$BIN/botserver.old"
+          incus_exec cp -f "$BIN/botui" "$BIN/botui.old"
 
-          "${SUDO[@]}" incus file push "$BIN/botserver.new" "$BOT$BIN/botserver"
-          "${SUDO[@]}" incus file push "$BIN/botui.new" "$BOT$BIN/botui"
+          "${SUDO[@]}" incus file push "$BIN/botserver.new" "$BOT$BIN/botserver" </dev/null
+          "${SUDO[@]}" incus file push "$BIN/botui.new" "$BOT$BIN/botui" </dev/null
           incus_exec chmod +x "$BIN/botserver" "$BIN/botui"
+          verify_binary "$BIN/botserver.new" "$BIN/botserver"
+          verify_binary "$BIN/botui.new" "$BIN/botui"
           rm -f "$BIN/botserver.new" "$BIN/botui.new"
 
           incus_exec systemctl start botserver botui
 
           for attempt in $(seq 1 60); do
             if health; then
-              # Record the running commit only after the gate passes, so a
-              # rolled-back deploy never claims a newer commit than it runs.
-              "${SUDO[@]}" incus file push "$BIN/BUILD-INFO" "$BOT$BIN/BUILD-INFO"
-              echo "healthy after ${attempt} check(s)"
-              exit 0
+              # Stability window: the first health check can still hit a
+              # shutting-down old process. Require the new pair to stay up.
+              sleep 10
+              if health; then
+                "${SUDO[@]}" incus file push "$BIN/BUILD-INFO" "$BOT$BIN/BUILD-INFO" </dev/null || true
+                echo "healthy and stable after ${attempt} check(s)"
+                exit 0
+              fi
             fi
             sleep 5
           done
@@ -285,6 +318,8 @@ jobs:
           rollback
           exit 1
           REMOTE
+
+          "${SSH[@]}" "$TARGET" "bash /tmp/srv1-bot-deploy.sh '${{ github.sha }}'"
 
       - name: Summary
         run: |
