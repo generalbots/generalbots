@@ -377,7 +377,11 @@ pub(super) fn build_base_router(
 
     if ui_path_exists {
         // #3087 — ServeDir answers `text/html` with no charset; declare UTF-8.
-        let utf8 = || tower::ServiceBuilder::new().map_response(with_utf8_charset);
+        let utf8_router = |dir: ServeDir| {
+            axum::Router::new()
+                .fallback_service(dir)
+                .layer(axum::middleware::map_response(with_utf8_charset))
+        };
         // Unmatched paths serve the desktop shell, because the suite routes its
         // applications on the client. A path belonging to a machine-facing
         // surface is not an application route though: answering the shell meant
@@ -391,9 +395,9 @@ pub(super) fn build_base_router(
             .to_string_lossy()
             .into_owned();
         base_router
-            .nest_service("/auth", utf8().service(ServeDir::new(format!("{}/auth", ui_path))))
-            .nest_service("/suite", utf8().service(ServeDir::new(&ui_path)))
-            .nest_service("/themes", utf8().service(ServeDir::new(format!("{}/../themes", ui_path))))
+            .nest("/auth", utf8_router(ServeDir::new(format!("{}/auth", ui_path))))
+            .nest("/suite", utf8_router(ServeDir::new(&ui_path)))
+            .nest("/themes", utf8_router(ServeDir::new(format!("{}/../themes", ui_path))))
             .fallback(
                 move |uri: axum::http::Uri, headers: axum::http::HeaderMap| {
                     let shell_path = shell_path.clone();

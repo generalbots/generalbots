@@ -13,7 +13,7 @@
 /// script it loaded were decoded as windows-1252 by the browser: a UTF-8 middle
 /// dot rendered as mojibake (#3087). The served bytes are already UTF-8, so this
 /// only adds the fact to the header and never touches the body.
-pub(super) fn with_utf8_charset(mut response: axum::response::Response) -> axum::response::Response {
+pub(super) async fn with_utf8_charset(mut response: axum::response::Response) -> axum::response::Response {
     use axum::http::header::CONTENT_TYPE;
 
     let declared = response
