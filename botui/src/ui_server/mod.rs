@@ -13,6 +13,33 @@ pub mod tls_policy;
 mod ws_proxy_loop;
 pub mod ws;
 
+/// Declares UTF-8 on a text response that did not state a charset.
+///
+/// The suite is served from disk with `ServeDir`, which derives `text/html`
+/// from the extension and stops there. The browser then decoded the page and
+/// every script it loaded as windows-1252, so a UTF-8 middle dot arrived as
+/// `Â·` and one settings card read mojibake (#3087). The bytes are already
+/// UTF-8: this only says so.
+pub(crate) async fn with_utf8_charset(
+    mut response: axum::response::Response,
+) -> axum::response::Response {
+    use axum::http::header::CONTENT_TYPE;
+
+    let declared = response
+        .headers()
+        .get(CONTENT_TYPE)
+        .and_then(|value| value.to_str().ok())
+        .map(str::to_owned);
+    if let Some(mime) = declared {
+        if mime.starts_with("text/") && !mime.contains("charset") {
+            if let Ok(value) = axum::http::HeaderValue::from_str(&format!("{mime}; charset=utf-8")) {
+                response.headers_mut().insert(CONTENT_TYPE, value);
+            }
+        }
+    }
+    response
+}
+
 /// Content type for a file served from the embedded asset map.
 ///
 /// The embed path used to answer plain `text/html` / `text/javascript` with no
@@ -267,7 +294,8 @@ pub fn configure_router() -> Router {
         router
             .fallback(get(index))
             .with_state(state)
-            .layer(DefaultBodyLimit::max(proxy_body_limit_bytes())),
+            .layer(DefaultBodyLimit::max(proxy_body_limit_bytes()))
+            .layer(axum::middleware::map_response(with_utf8_charset)),
     )
 }
 
