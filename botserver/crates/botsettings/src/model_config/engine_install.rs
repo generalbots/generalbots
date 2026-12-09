@@ -79,7 +79,15 @@ pub(super) async fn install() -> Result<(), String> {
 }
 
 async fn run(attempt: &Attempt) -> Result<(), String> {
-    let pm = PackageManager::new(InstallMode::Local, None).map_err(|e| e.to_string())?;
+    // The engine lives at `<stack>/bin/llm`, and that is what the status and
+    // verify handlers read. `PackageManager::new(Local)` instead resolves the
+    // base from the process CWD, which in a production container is
+    // `/opt/gbo/bin` — so the archive landed in the stray
+    // `/opt/gbo/bin/botserver-stack` and the card kept saying "Not installed".
+    // Pin the manager to the same stack path the rest of the settings read.
+    let stack = std::path::PathBuf::from(botcore::shared::utils::get_stack_path());
+    let pm = PackageManager::with_base_path(InstallMode::Local, None, stack)
+        .map_err(|e| e.to_string())?;
     match attempt {
         Attempt::Pinned(_) => {
             pm.install("llm").await.map_err(|e| e.to_string())?;
