@@ -228,7 +228,7 @@ fn a_notes_edit_patches_only_the_notes_body() {
 }
 
 #[test]
-fn notes_without_a_notes_page_are_refused() {
+fn notes_without_a_notes_page_are_refused_when_the_deck_has_no_master() {
     let original = full_deck(&[&text_box(10, 20, 400, 100, &["Body"], true)], &[None]);
     match preserve_pptx(
         &original,
@@ -241,10 +241,10 @@ fn notes_without_a_notes_page_are_refused() {
     .expect("preserve")
     {
         PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "notes_part_missing");
+            assert_eq!(report.warning_codes(), "notes_master_missing");
             assert_eq!(report.re_emitted, 0);
         }
-        other => panic!("a missing notes page must be refused: {other:?}"),
+        other => panic!("a deck without a notes master must be refused: {other:?}"),
     }
 }
 

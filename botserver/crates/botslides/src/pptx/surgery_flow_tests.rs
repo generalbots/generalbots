@@ -119,7 +119,7 @@ fn deleting_every_slide_is_refused() {
 }
 
 #[test]
-fn a_new_slide_with_notes_is_refused() {
+fn a_new_slide_with_notes_needs_a_notes_master() {
     let original = full_deck(&[&text_box(10, 20, 400, 100, &["Body"], true)], &[None]);
     let with_notes = model_with(
         vec![shape(&["Second"], (10.0, 20.0, 400.0, 100.0))],
@@ -136,9 +136,9 @@ fn a_new_slide_with_notes_is_refused() {
     .expect("preserve")
     {
         PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "notes_part_missing");
+            assert_eq!(report.warning_codes(), "notes_master_missing");
         }
-        other => panic!("adding a notes page needs part surgery: {other:?}"),
+        other => panic!("a notes page needs a master to attach to: {other:?}"),
     }
 }
 

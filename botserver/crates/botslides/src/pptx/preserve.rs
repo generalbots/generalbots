@@ -16,12 +16,14 @@
 //! * a table cell retyped → only that cell's run changes;
 //! * a slide added/deleted/reordered → part surgery: a fresh `slideN.xml` is
 //!   wired in (or the part, its rels, its notes page and their content-type
-//!   overrides are dropped) and every other part keeps its bytes.
+//!   overrides are dropped) and every other part keeps its bytes;
+//! * speaker notes edited on a slide with no notes page → the `notesSlideN.xml`
+//!   part, its relationships and its content type are created (#3268).
 //!
 //! Everything else is refused with a typed [`PptxPatchWarning`]: a shape added
 //! to an existing slide, a picture/chart/smart-art the model cannot express, a
-//! grouped shape being moved, a table whose grid changed, a notes page that
-//! would have to be created. A refused patch never writes a package — it
+//! grouped shape being moved, a table whose grid changed, speaker notes for a
+//! deck that ships no notes master. A refused patch never writes a package — it
 //! reports the warning and leaves the source untouched, so the caller can never
 //! claim a lossy rebuild as a save.
 
@@ -30,8 +32,11 @@ use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::{align_slides, SlideAlignment};
 use super::model::ModelSlide;
+use super::notes_create::{apply_notes_creations, notes_master, NewNotes};
 use super::planning::plan_slide;
-use super::surgery::{apply_slide_changes, inherited_layout, NewSlide, SlideChanges};
+use super::surgery::{
+    apply_slide_changes_tracked, inherited_layout, NewSlide, SlideChanges,
+};
 use super::source::SourceTexts;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -61,36 +66,59 @@ pub fn preserve_pptx(
         return Ok(refused_from(report));
     }
 
-    // A new slide is written as a fresh part. Notes and embedded media would
-    // need parts this path does not create, so they are refused instead of
-    // writing a slide with a dangling relationship.
+    // A new slide is written as a fresh part. Embedded media would need parts
+    // this path does not copy, so they are refused instead of writing a slide
+    // with a dangling relationship.
     for index in &alignment.added {
-        let slide = &model[*index];
-        if !slide.notes.is_empty() {
-            report.warn(PptxPatchWarning::NotesPartMissing { slide: *index });
-            return Ok(refused_from(report));
-        }
-        if slide.needs_media {
+        if model[*index].needs_media {
             report.warn(PptxPatchWarning::SlideAddUnsupported { slide: *index });
             return Ok(refused_from(report));
         }
     }
 
     let mut patches = Vec::new();
+    let mut notes: Vec<(usize, NewNotes)> = Vec::new();
     for (model_index, source_index) in &alignment.pairs {
-        let Some(slide_patches) = plan_slide(
-            *model_index,
-            &source.slides[*source_index],
-            &model[*model_index],
-            &mut report,
-        ) else {
+        let source_slide = &source.slides[*source_index];
+        let model_slide = &model[*model_index];
+        let Some(slide_patches) = plan_slide(*model_index, source_slide, model_slide, &mut report)
+        else {
             return Ok(refused_from(report));
         };
         patches.extend(slide_patches);
+        if source_slide.notes.is_none() && !model_slide.notes.is_empty() {
+            // The slide has no notes page: the page is created after the patch
+            // pass, so the slide part is patched exactly once.
+            notes.push((
+                *model_index,
+                NewNotes {
+                    slide_part: source_slide.part.clone(),
+                    lines: model_slide.notes.clone(),
+                },
+            ));
+        }
+    }
+
+    // A new slide's notes page is addressed once the surgery names its part;
+    // only whether it wants one is known here.
+    let added_notes: Vec<usize> = alignment
+        .added
+        .iter()
+        .copied()
+        .filter(|index| !model[*index].notes.is_empty())
+        .collect();
+    if (!notes.is_empty() || !added_notes.is_empty()) && notes_master(original)?.is_none() {
+        let slide = notes
+            .first()
+            .map(|(index, _)| *index)
+            .or_else(|| added_notes.first().copied())
+            .unwrap_or_default();
+        report.warn(PptxPatchWarning::NotesMasterMissing { slide });
+        return Ok(refused_from(report));
     }
 
     let changes = build_changes(original, source, model, &alignment);
-    if patches.is_empty() && changes.is_none() {
+    if patches.is_empty() && changes.is_none() && notes.is_empty() {
         return Ok(PreservedPptx::Unchanged(original.to_vec(), report));
     }
 
@@ -108,7 +136,31 @@ pub fn preserve_pptx(
             // The deck-level rewrite itself is the change.
             parts_written += 1;
         }
-        bytes = apply_slide_changes(&bytes, changes)?;
+        let applied = apply_slide_changes_tracked(&bytes, changes)?;
+        for (model_index, part) in applied.created {
+            if let Some(slide) = model.get(model_index) {
+                if !slide.notes.is_empty() {
+                    notes.push((
+                        model_index,
+                        NewNotes {
+                            slide_part: part,
+                            lines: slide.notes.clone(),
+                        },
+                    ));
+                }
+            }
+        }
+        bytes = applied.bytes;
+    }
+    if !notes.is_empty() {
+        let written: usize = notes
+            .iter()
+            .map(|(_, creation)| creation.lines.len())
+            .sum();
+        report.re_emitted = report.re_emitted.saturating_add(written);
+        let creations: Vec<NewNotes> = notes.into_iter().map(|(_, notes)| notes).collect();
+        parts_written += creations.len();
+        bytes = apply_notes_creations(&bytes, &creations)?;
     }
     if parts_written == 0 {
         // The plan addressed nothing the scanner could find again: never

@@ -57,10 +57,29 @@ impl SlideChanges<'_> {
     }
 }
 
+/// The package after the surgery, plus the parts it created.
+pub struct AppliedSlides {
+    pub bytes: Vec<u8>,
+    /// `(model index, part)` for every slide part that was written fresh, so the
+    /// caller can address it again (a new slide that also gained speaker notes).
+    pub created: Vec<(usize, String)>,
+}
+
 /// Applies the structural change to the package.
 pub fn apply_slide_changes(original: &[u8], changes: &SlideChanges) -> Result<Vec<u8>, String> {
+    Ok(apply_slide_changes_tracked(original, changes)?.bytes)
+}
+
+/// Applies the structural change and reports which parts it created.
+pub fn apply_slide_changes_tracked(
+    original: &[u8],
+    changes: &SlideChanges,
+) -> Result<AppliedSlides, String> {
     if changes.is_empty() {
-        return Ok(original.to_vec());
+        return Ok(AppliedSlides {
+            bytes: original.to_vec(),
+            created: Vec::new(),
+        });
     }
     let Some(presentation) = read_part_text(original, PRESENTATION)? else {
         return Err("the package has no ppt/presentation.xml".to_string());
@@ -91,6 +110,7 @@ pub fn apply_slide_changes(original: &[u8], changes: &SlideChanges) -> Result<Ve
     let mut tags: Vec<String> = Vec::with_capacity(changes.order.len());
     let mut new_relations: Vec<(String, String)> = Vec::new();
     let mut new_parts: Vec<(String, String, Option<String>)> = Vec::new();
+    let mut created: Vec<(usize, String)> = Vec::new();
     let mut new_index = 0usize;
     for slot in &changes.order {
         match slot {
@@ -125,6 +145,7 @@ pub fn apply_slide_changes(original: &[u8], changes: &SlideChanges) -> Result<Ve
                 new_relations.push((rid.clone(), target));
                 tags.push(format!("<p:sldId id=\"{next_id}\" r:id=\"{rid}\"/>"));
                 next_id = next_id.saturating_add(1);
+                created.push((new_slide.model_index, part.clone()));
                 new_parts.push((part, new_slide.xml.to_string(), new_slide.layout_target.clone()));
             }
         }
@@ -177,7 +198,8 @@ pub fn apply_slide_changes(original: &[u8], changes: &SlideChanges) -> Result<Ve
         }
     }
 
-    rewrite_package_editing(original, &edits)
+    let bytes = rewrite_package_editing(original, &edits)?;
+    Ok(AppliedSlides { bytes, created })
 }
 
 /// `slides/slide3.xml` → `ppt/slides/slide3.xml`.

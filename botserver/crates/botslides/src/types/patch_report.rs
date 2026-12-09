@@ -24,9 +24,10 @@ pub enum PptxPatchWarning {
     /// A slide added by the editor needs package parts the surgery cannot
     /// create (an embedded image or a chart part).
     SlideAddUnsupported { slide: usize },
-    /// The model holds speaker notes but the slide has no notes page: adding
-    /// one means creating a part, its relationship and its content type.
-    NotesPartMissing { slide: usize },
+    /// The model holds speaker notes, the slide has no notes page, and the
+    /// package ships no notes master: a notes page without one makes PowerPoint
+    /// repair the deck.
+    NotesMasterMissing { slide: usize },
     /// The notes page holds body shapes the model text cannot be mapped onto.
     NotesStructureChanged { slide: usize },
     /// A changed note paragraph has no `<a:t>` run to write into.
@@ -78,7 +79,7 @@ impl PptxPatchWarning {
         match self {
             Self::EmptyPresentation => "empty_presentation",
             Self::SlideAddUnsupported { .. } => "slide_add_unsupported",
-            Self::NotesPartMissing { .. } => "notes_part_missing",
+            Self::NotesMasterMissing { .. } => "notes_master_missing",
             Self::NotesStructureChanged { .. } => "notes_structure_changed",
             Self::NotesUnanchored { .. } => "notes_unanchored",
             Self::NotesInsertUnanchored { .. } => "notes_insert_unanchored",

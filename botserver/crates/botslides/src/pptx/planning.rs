@@ -182,10 +182,10 @@ fn plan_notes_edit(
         }
         None if model_notes.is_empty() => Some(None),
         None => {
-            // Adding a notes page means creating a part, its relationship and
-            // its content-type override — outside what this path writes.
-            report.warn(PptxPatchWarning::NotesPartMissing { slide: index });
-            None
+            // The model holds speaker text and the slide has no notes page: the
+            // page itself is created by `preserve` (a part, its relationships
+            // and its content type), so nothing is patched here.
+            Some(None)
         }
     }
 }

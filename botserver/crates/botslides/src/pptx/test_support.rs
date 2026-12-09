@@ -102,6 +102,15 @@ pub(super) fn package(entries: &[(String, String)]) -> Vec<u8> {
 /// A full deck: slide list, relationships, content types, one part per body and
 /// an optional notes page per slide.
 pub(super) fn full_deck(bodies: &[&str], notes: &[Option<&str>]) -> Vec<u8> {
+    deck(bodies, notes, false)
+}
+
+/// The same deck with a notes master, so a save may create a notes page (#3268).
+pub(super) fn full_deck_with_notes_master(bodies: &[&str], notes: &[Option<&str>]) -> Vec<u8> {
+    deck(bodies, notes, true)
+}
+
+fn deck(bodies: &[&str], notes: &[Option<&str>], with_notes_master: bool) -> Vec<u8> {
     let slide_ids: String = (0..bodies.len())
         .map(|index| format!("<p:sldId id=\"{}\" r:id=\"rId{}\"/>", 256 + index, 2 + index))
         .collect();
@@ -123,6 +132,12 @@ pub(super) fn full_deck(bodies: &[&str], notes: &[Option<&str>]) -> Vec<u8> {
             index + 1
         ));
     }
+    if with_notes_master {
+        relationships.push_str(&format!(
+            "<Relationship Id=\"rId{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster\" Target=\"notesMasters/notesMaster1.xml\"/>",
+            2 + bodies.len()
+        ));
+    }
     let mut overrides = String::from(
         "<Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/>",
     );
@@ -141,6 +156,15 @@ pub(super) fn full_deck(bodies: &[&str], notes: &[Option<&str>]) -> Vec<u8> {
             "<p:sldMaster/>".to_string(),
         ),
     ];
+    if with_notes_master {
+        overrides.push_str(
+            "<Override PartName=\"/ppt/notesMasters/notesMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml\"/>",
+        );
+        entries.push((
+            "ppt/notesMasters/notesMaster1.xml".to_string(),
+            "<p:notesMaster/>".to_string(),
+        ));
+    }
     for (index, body) in bodies.iter().enumerate() {
         let number = index + 1;
         overrides.push_str(&format!(

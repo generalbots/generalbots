@@ -16,6 +16,7 @@ mod export;
 mod import;
 mod merge;
 mod model;
+mod notes_create;
 pub(crate) mod order;
 mod planning;
 mod preserve;
@@ -47,12 +48,17 @@ mod alignment_tests;
 mod surgery_flow_tests;
 
 #[cfg(test)]
+#[path = "notes_create_tests.rs"]
+mod notes_create_tests;
+
+#[cfg(test)]
 #[path = "test_support.rs"]
 mod test_support;
 
 pub use export::export_to_pptx;
 pub use import::load_pptx;
 pub use model::{model_slides, slide_paragraphs, ModelShape, ModelSlide, ModelTable};
+pub use notes_create::notes_master;
 pub use alignment::{align_slides, SlideAlignment};
 pub use preserve::{preserve_pptx, PreservedPptx};
 pub use preserve_export::{export_presentation_pptx, ExportedPptx};
