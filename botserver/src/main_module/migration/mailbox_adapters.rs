@@ -6,6 +6,7 @@
 //! never part of serializable/debuggable records or error messages.
 
 use chrono::{DateTime, Utc};
+use mailparse::MailHeaderMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -188,7 +189,7 @@ impl GraphMailboxAdapter {
         let delta = optional_string(&page, "@odata.deltaLink");
         Ok(DeltaPage {
             items,
-            next_cursor: next.or(delta.clone()),
+            next_cursor: next.clone().or(delta.clone()),
             complete: next.is_none() && delta.is_some(),
         })
     }
@@ -361,7 +362,7 @@ impl ImapMailboxAdapter {
         let parsed = mailparse::parse_mail(raw)
             .map_err(|_| "IMAP message MIME could not be parsed".to_string())?;
         let header = |name: &str| parsed.headers.get_first_value(name);
-        let flags: Vec<String> = message.flags().map(|flag| flag.to_string()).collect();
+        let flags: Vec<String> = message.flags().into_iter().map(|flag| flag.to_string()).collect();
         let body = parsed.get_body().ok();
         let content_type = parsed.ctype.mimetype.to_ascii_lowercase();
         let (body_text, body_html) = if content_type == "text/html" {

@@ -1,5 +1,6 @@
 //! General Bots Drive archive/file metadata adapter.
-use super::{sha256, FileDescriptor, FileMetadata};
+use super::{FileDescriptor, FileMetadata};
+use super::common::sha256;
 
 pub fn descriptor(source_org: &str, source_branch: &str, item_id: &str) -> FileDescriptor {
     FileDescriptor { provider: "general_bots".into(), drive_id: format!("{source_org}:{source_branch}"), item_id: item_id.into() }
