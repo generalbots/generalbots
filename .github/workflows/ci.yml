@@ -1349,6 +1349,8 @@ jobs:
           node botui/ui/suite/tests/webtest-docs-large.js
           # #3210 — an offline review decision replays into the server state.
           node botui/ui/suite/tests/webtest-docs-offline.js
+          # #3314 — the server product profile wins over the Tauri heuristic.
+          node botui/ui/suite/tests/3314_edition_precedence.js
           node botui/ui/suite/tests/webtest-office-large.js
 
       # #2470 — data-protection safety guards (pre-restore snapshot + path

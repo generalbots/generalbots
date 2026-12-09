@@ -79,21 +79,66 @@
   var BY_ID = {};
   NODES.forEach(function (node) { BY_ID[node.id] = node; });
 
-  function config() {
-    return window.productConfig || {};
+  // #3314 — the deployment edition is a property of the server, not of the
+  // page. `GET /api/product` derives it from the `.product` file (or the
+  // desktop-local build) and always answers `cloud`, `desktop` or `os`
+  // (botcore/src/product/get_product_name.rs:109-123). The first detector ran
+  // the other way round and treated `window.GBTAURI` as proof of a desktop —
+  // but `js/tauri-api.js:45` publishes `GBTAURI` on *every* page that loads it,
+  // and the settings document does (settings/index.html:9). A cloud deployment
+  // that had not resolved a product config was therefore reported as desktop:
+  // the eight OS/System items were offered and `dns`/`billing` were gated off.
+  var PROFILE_URL = "/api/product";
+  var profile = null;          // last `/api/product` body; null = never answered
+  var profileAsked = false;
+
+  // A profile answers the edition question when it carries the server's own
+  // signal: the resolved `edition` string, or one of the shell flags product
+  // files used before #1889.
+  function profileAnswers(candidate) {
+    if (!candidate || typeof candidate !== "object") { return false; }
+    return Object.prototype.hasOwnProperty.call(candidate, "edition") ||
+      candidate.shell_mode === true || candidate.no_security === true ||
+      candidate.desktop === true || candidate.desktop_local === true ||
+      candidate.is_desktop === true;
+  }
+
+  // Injected by the desktop shell (desktop-inline/04_auth_fullscreen_a.js:77)
+  // or fetched once below; the injected copy wins because it is the same body
+  // and the page that set it may refresh it.
+  function productProfile() {
+    if (profileAnswers(window.productConfig)) { return window.productConfig; }
+    return profileAnswers(profile) ? profile : null;
+  }
+
+  // `GBTAURI` alone is not evidence of a desktop: tauri-api.js publishes the
+  // object on every page. Only a real IPC bridge (or a stub without the
+  // `available` flag) counts.
+  function tauriPresent() {
+    if (window.__TAURI_INTERNALS__) { return true; }
+    var api = window.GBTAURI;
+    return !!api && api.available !== false;
   }
 
   function edition() {
-    var declared = String(config().edition || "").toLowerCase();
-    if (declared === "cloud" || declared === "desktop" || declared === "os") {
-      return declared;
+    var product = productProfile();
+    if (product) {
+      var declared = String(product.edition || "").toLowerCase();
+      if (declared === "cloud" || declared === "desktop" || declared === "os") {
+        return declared;
+      }
+      if (product.shell_mode === true || product.no_security === true) {
+        return "os";
+      }
+      if (product.desktop === true || product.desktop_local === true ||
+        product.is_desktop === true) {
+        return "desktop";
+      }
+      // The server answered and is none of the above: a cloud deployment,
+      // whatever the page thinks it is running inside.
+      return "cloud";
     }
-    if (config().shell_mode === true || config().no_security === true) {
-      return "os";
-    }
-    if (window.GBTAURI || window.__TAURI_INTERNALS__) {
-      return "desktop";
-    }
+    if (tauriPresent()) { return "desktop"; }
     return "cloud";
   }
 
@@ -241,6 +286,37 @@
       });
   }
 
+  // #3314 — same shape as the identity pass above: one guarded request, then
+  // re-apply the nav with the server's answer. The standalone settings document
+  // loads no `js/base/01_product_config.js`, so `window.productConfig` stays
+  // null there and the edition has to come from `/api/product`; inside the
+  // desktop shell the injected config is already present and no request is
+  // made. No polling loop, and no second copy of the request.
+  function resolveProductProfile() {
+    if (profileAsked) { return; }
+    profileAsked = true;
+    if (productProfile()) { return; }
+    if (typeof window.fetch !== "function") {
+      report("product profile", new Error("/api/product unavailable: no fetch"));
+      return;
+    }
+    window.fetch(PROFILE_URL, { credentials: "same-origin", cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok) {
+          throw new Error("/api/product answered HTTP " + response.status);
+        }
+        return response.json();
+      })
+      .then(function (payload) {
+        if (!profileAnswers(payload)) { return; }
+        profile = payload;
+        applyNavVisibility();
+      })
+      .catch(function (error) {
+        report("product profile", error);
+      });
+  }
+
   function isVisible(id, options) {
     var node = BY_ID[id];
     if (!node) { return true; }
@@ -297,6 +373,7 @@
   };
 
   ensurePreviewMode();
+  resolveProductProfile();
   resolveIdentity();
   if (typeof document !== "undefined" && document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", ensurePreviewMode, { once: true });
