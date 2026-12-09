@@ -11,6 +11,7 @@ var GRID_EDITING = "botui/ui/suite/sheet/js/constants/04_grid_editing.js";
 var BOOT = "botui/ui/suite/sheet/js/constants/06_boot.js";
 var VALIDATION_EDITOR = "botui/ui/suite/sheet/js/modules-sheet-advanced/09_validation_editor.js";
 var UNDO = "botui/ui/suite/sheet/js/modules-sheet-advanced/04_undo.js";
+var SHEET_KEYS = "botui/ui/suite/sheet/js/modules-sheet-advanced/04a_undo_keys.js";
 var LOCALES = ["en", "pt-BR", "es", "fr", "de", "ja", "ko", "zh-CN"];
 
 function contains(relPath, needle, msg) {
@@ -182,17 +183,19 @@ h.staticTest("#2435 updateCell discriminates non-2xx into {ok:false,error} while
 });
 
 h.staticTest("#2435 undo never records a refused edit and no hardcoded error literal was introduced (status-error key reused)", function () {
-  var wrap = between(UNDO, "    a.updateCell = function (ref, value) {", "  function showToast(msg) {");
+  var wrap = between(SHEET_KEYS, "    writer.updateCell = function (ref, value) {",
+    "  /** Undo/redo buttons plus the edit wrap");
   h.assert(wrap.indexOf("const res = orig(ref, value);") !== -1,
     "the undo wrapper must delegate to the real updateCell");
   h.assert(wrap.indexOf("guardrail refusal resolves with {ok:false}.") !== -1,
     "the refusal contract must be documented at the recording site");
   h.assert(wrap.indexOf("res.then(function (result) {") !== -1 &&
-    wrap.indexOf("if (result && result.ok === false) return;") !== -1,
+    wrap.indexOf("if (result && result.ok === false && !result.queued) return;") !== -1,
     "a refusal must short-circuit before any undo entry is pushed");
   h.assert(wrap.indexOf('pushEntry("Edit", oldSnap, newSnap);') !== -1,
     "successful edits must still be recorded as undoable");
-  ordered(wrap, "if (result && result.ok === false) return;", 'pushEntry("Edit", oldSnap, newSnap);',
+  ordered(wrap, "if (result && result.ok === false && !result.queued) return;",
+    'pushEntry("Edit", oldSnap, newSnap);',
     "the refusal guard must precede pushEntry");
 
   var serverLiterals = [
@@ -200,7 +203,7 @@ h.staticTest("#2435 undo never records a refused edit and no hardcoded error lit
     "recalculation memory budget exceeded",
     "too many dependent formulas"
   ];
-  [SHEET_API, GRID_EDITING, BOOT, VALIDATION_EDITOR, UNDO, WIN_CACHE].forEach(function (rel) {
+  [SHEET_API, GRID_EDITING, BOOT, VALIDATION_EDITOR, UNDO, SHEET_KEYS, WIN_CACHE].forEach(function (rel) {
     var src = h.readRepo(rel);
     serverLiterals.forEach(function (literal) {
       h.assert(src.indexOf(literal) === -1,

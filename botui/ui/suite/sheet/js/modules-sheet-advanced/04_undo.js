@@ -36,12 +36,17 @@
     const who = me();
     if (!shared.__sheetBound) {
       shared.__sheetBound = true;
+      // The engine keys a cell by its anchor, the grid by its coordinates
+      // (04_undo_anchors.js): an undo only touches the cell it reverted.
+      const anchored = window.SheetAnchors && window.SheetAnchors.adapters
+        ? window.SheetAnchors.adapters(readKey, applyKey, persistKey)
+        : { read: readKey, apply: applyKey, persist: persistKey };
       shared.configure({
         actor: who,
         app: "sheet",
-        read: readKey,
-        apply: applyKey,
-        persist: persistKey,
+        read: anchored.read,
+        apply: anchored.apply,
+        persist: anchored.persist,
       });
     } else if (who !== "local" && shared.actor && shared.actor() === "local") {
       // The collaboration identity arrives after boot; keep every entry under
@@ -110,6 +115,43 @@
       if (!stack[i].author || stack[i].author === who) return stack.splice(i, 1)[0];
     }
     return null;
+  }
+
+  // #3210 — anchors restart per document, so history that belongs to the
+  // workbook that is no longer open must not survive: its ids would resolve to
+  // another cell. Returns true when the document changed.
+  function bindDocument() {
+    const anchors = window.SheetAnchors;
+    if (!anchors || typeof anchors.ensure !== "function") return false;
+    if (!anchors.ensure()) return false;
+    undoStack = [];
+    redoStack = [];
+    pendingBulk = null;
+    return true;
+  }
+
+  // Why an entry cannot be reverted here right now: `null` when it can,
+  // `other` when its cell lives on another worksheet, `orphaned` when the cell
+  // (or its worksheet) is gone.
+  function blockedReason(entry) {
+    const anchors = window.SheetAnchors;
+    if (!anchors || typeof anchors.statusOf !== "function") return null;
+    for (const key in entry.anchors || {}) {
+      const state = anchors.statusOf(entry.anchors[key]);
+      if (state === "other" || state === "orphaned") return state;
+    }
+    return null;
+  }
+
+  // Nothing was spent: the step stays on the stack for when its worksheet (or
+  // document) is open again — never retarget the visible sheet.
+  function refuse(entry, stack, reason) {
+    stack.push(entry);
+    showToast(reason === "orphaned"
+      ? t("collab-undo-cell-gone", "That cell is no longer on the sheet — nothing was undone.")
+      : t("collab-undo-other-worksheet", "That change is on another worksheet — switch to it to undo."));
+    updateButtons();
+    return false;
   }
 
   // #3210 — with a live collaboration socket the server plans and commits the
@@ -201,23 +243,38 @@
   }
 
   function pushEntry(label, oldSnap, newSnap) {
+    bindDocument();
+    const anchors = cellAnchors(newSnap);
     const shared = engine();
-    if (shared && !shared.noteBulk(changesOf({ old: oldSnap, new: newSnap }))) return;
-    const entry = { label: label, old: oldSnap, new: newSnap, author: me() };
+    if (shared && !shared.noteBulk(changesOf({ old: oldSnap, new: newSnap, anchors: anchors }))) return;
+    const entry = { label: label, old: oldSnap, new: newSnap, anchors: anchors, author: me() };
     undoStack.push(entry);
     if (undoStack.length > MAX_UNDO) undoStack.shift();
     redoStack = [];
   }
 
+  // Stamp each changed cell with the anchor that keeps its identity while
+  // rows, columns and worksheets move (#3210). A page without the anchor
+  // registry keeps the literal position.
+  function cellAnchors(snap) {
+    const anchors = {};
+    const registry = window.SheetAnchors;
+    if (!registry || typeof registry.keyFor !== "function") return anchors;
+    for (const key in snap) anchors[key] = registry.keyFor(key);
+    return anchors;
+  }
+
   // Flatten a snapshot entry into the engine's {key, before, after} contract,
-  // normalising to the same text the adapter reads back (formula wins).
+  // normalising to the same text the adapter reads back (formula wins). The
+  // engine key is the cell's anchor, never its position.
   function changesOf(entry) {
     const changes = [];
     for (const key in entry.new) {
       const before = entry.old[key];
       const after = entry.new[key];
+      const anchor = entry.anchors && entry.anchors[key];
       changes.push({
-        key: key,
+        key: anchor === undefined ? key : anchor,
         before: before === null ? "" : (before.formula || before.value || ""),
         after: after === null ? "" : (after.formula || after.value || ""),
       });
@@ -256,10 +313,13 @@
     },
     undo: function () {
       if (remoteStep("undo")) { updateButtons(); return true; }
+      bindDocument();
       const shared = engine();
       if (shared) {
         const other = popMine(undoStack);
         if (!other) return false;
+        const away = blockedReason(other);
+        if (away) return refuse(other, undoStack, away);
         const result = shared.undo();
         if (!result || !result.ok) {
           // A peer overwrote the cell since our edit: keep their value.
@@ -279,6 +339,8 @@
       }
       const entry = popMine(undoStack);
       if (!entry) return false;
+      const away = blockedReason(entry);
+      if (away) return refuse(entry, undoStack, away);
       redoStack.push(entry);
       applySnapshot(entry.old);
       persistQuietly(entry.old);
@@ -287,10 +349,13 @@
     },
     redo: function () {
       if (remoteStep("redo")) { updateButtons(); return true; }
+      bindDocument();
       const shared = engine();
       if (shared) {
         const other = popMine(redoStack);
         if (!other) return false;
+        const away = blockedReason(other);
+        if (away) return refuse(other, redoStack, away);
         const result = shared.redo();
         if (!result || !result.ok) {
           showToast(t("collab-undo-skipped",
@@ -304,6 +369,8 @@
       }
       const entry = popMine(redoStack);
       if (!entry) return false;
+      const awayEntry = blockedReason(entry);
+      if (awayEntry) return refuse(entry, redoStack, awayEntry);
       undoStack.push(entry);
       applySnapshot(entry.new);
       persistQuietly(entry.new);
@@ -341,6 +408,7 @@
     grid: grid,
     api: api,
     colName: colName,
+    parseRef: parseRef,
     snapshot: snapshot,
     pushEntry: pushEntry,
     updateButtons: updateButtons,
@@ -354,50 +422,6 @@
     const r = document.getElementById("redoBtn");
     if (u) u.style.opacity = window.SheetUndo.canUndo() ? "1" : "0.35";
     if (r) r.style.opacity = window.SheetUndo.canRedo() ? "1" : "0.35";
-  }
-
-  function wrapUpdateCell() {
-    const a = api();
-    if (!a || a.__undoWrapped) return;
-    a.__undoWrapped = true;
-    const orig = a.updateCell.bind(a);
-    a.updateCell = function (ref, value) {
-      const suspended = window.__gbSuspendUndo === true;
-      const p = parseRef(ref);
-      const key = p ? p.row + "," + p.col : null;
-      const before = key && grid() ? grid().cells.get(key) : null;
-      const strVal = value == null ? "" : String(value);
-      if (!suspended && !strVal.startsWith("=") && key && window.SheetCore && window.SheetCore.validateEdit) {
-        const check = window.SheetCore.validateEdit(p.row, p.col, strVal);
-        if (!check.valid) {
-          showToast(check.message || t("sheet-invalid-value", "Invalid value"));
-          if (grid() && key) {
-            const node = grid().bodyInner.querySelector('[data-row="' + p.row + '"][data-col="' + p.col + '"]');
-            if (node) {
-              const cur = grid().cells.get(key);
-              node.textContent = cur && cur.value != null ? cur.value : "";
-              node.blur();
-            }
-          }
-          return Promise.resolve(null);
-        }
-      }
-      const res = orig(ref, value);
-      if (!suspended && key) {
-        const oldSnap = {};
-        oldSnap[key] = before ? { value: before.value != null ? String(before.value) : "", formula: before.formula || "" } : null;
-        const newValue = value == null ? "" : String(value);
-        const newSnap = {};
-        newSnap[key] = { value: newValue.startsWith("=") ? "" : newValue, formula: newValue.startsWith("=") ? newValue : (before ? before.formula || "" : "") };
-        res.then(function (result) {
-          // A queued (offline) write still happened locally: keep it undoable.
-          if (result && result.ok === false && !result.queued) return;
-          pushEntry("Edit", oldSnap, newSnap);
-          updateButtons();
-        });
-      }
-      return res;
-    };
   }
 
   function showToast(msg) {
@@ -417,24 +441,5 @@
     toast.__timer = setTimeout(function () { toast.style.display = "none"; }, 2600);
   }
 
-  function wire() {
-    if (!api()) {
-      setTimeout(wire, 100);
-      return;
-    }
-    wrapUpdateCell();
-    const ub = document.getElementById("undoBtn");
-    const rb = document.getElementById("redoBtn");
-    if (ub) {
-      ub.onclick = function (e) { e.preventDefault(); window.SheetUndo.undo(); };
-      ub.setAttribute("title", "Undo (Ctrl+Z)");
-    }
-    if (rb) {
-      rb.onclick = function (e) { e.preventDefault(); window.SheetUndo.redo(); };
-      rb.setAttribute("title", "Redo (Ctrl+Y)");
-    }
-    updateButtons();
-  }
-
-  setTimeout(wire, 0);
+  // Button and edit wiring are entry points: 04a_undo_keys.js owns them.
 })();

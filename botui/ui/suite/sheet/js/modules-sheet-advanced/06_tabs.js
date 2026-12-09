@@ -115,10 +115,16 @@
     rehydrateGrid();
   }
 
-  // Worksheet add/delete is a structural edit: stable comment anchors on the
-  // following worksheets shift, and anchors on a deleted sheet are orphaned
-  // (#3210, mirrors botsheet/src/collaboration/anchors.rs).
+  // Worksheet add/delete is a structural edit: stable cell anchors (and the
+  // comment anchors) on the following worksheets shift, and anchors on a
+  // deleted sheet are orphaned (#3210, mirrors botsheet/src/collaboration/
+  // anchors.rs). Undo entries are anchored, so they follow their cell.
   function shiftAnchors(kind, index) {
+    const anchors = window.SheetAnchors;
+    if (anchors && typeof anchors.shift === "function") {
+      anchors.shift(kind, index);
+      return;
+    }
     const shared = window.GBUndoEngine;
     if (!shared || typeof shared[kind] !== "function") return;
     shared[kind](index);

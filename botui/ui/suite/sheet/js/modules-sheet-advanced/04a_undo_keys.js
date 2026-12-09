@@ -335,6 +335,83 @@
     }
   }
 
+  /* --------------------------------------------- undo entry points (#3210) */
+
+  /**
+   * The user's edit reaches the grid through `SheetAPI.updateCell`. Capturing
+   * it here keeps 04_undo the history/adapters module and this file the entry
+   * points (keys, fill, buttons, edit capture).
+   */
+  function wrapUpdateCell() {
+    const writer = sheetApi();
+    const api = undoApi();
+    if (!writer || !api || writer.__undoWrapped) return;
+    writer.__undoWrapped = true;
+    const orig = writer.updateCell.bind(writer);
+    writer.updateCell = function (ref, value) {
+      const suspended = window.__gbSuspendUndo === true;
+      const p = api.parseRef ? api.parseRef(ref) : null;
+      const key = p ? p.row + "," + p.col : null;
+      const g = grid();
+      const before = key && g ? g.cells.get(key) : null;
+      const strVal = value == null ? "" : String(value);
+      if (!suspended && !strVal.startsWith("=") && key && window.SheetCore && window.SheetCore.validateEdit) {
+        const check = window.SheetCore.validateEdit(p.row, p.col, strVal);
+        if (!check.valid) {
+          api.showToast(check.message || tr("sheet-invalid-value", "Invalid value"));
+          if (g && g.bodyInner) {
+            const node = g.bodyInner.querySelector('[data-row="' + p.row + '"][data-col="' + p.col + '"]');
+            if (node) {
+              const cur = g.cells.get(key);
+              node.textContent = cur && cur.value != null ? cur.value : "";
+              node.blur();
+            }
+          }
+          return Promise.resolve(null);
+        }
+      }
+      const res = orig(ref, value);
+      // A guardrail refusal resolves with {ok:false}. Nothing was written, so
+      // nothing may be recorded as undoable.
+      if (!suspended && key) {
+        const oldSnap = {};
+        oldSnap[key] = before ? { value: before.value != null ? String(before.value) : "", formula: before.formula || "" } : null;
+        const newValue = value == null ? "" : String(value);
+        const newSnap = {};
+        newSnap[key] = { value: newValue.startsWith("=") ? "" : newValue, formula: newValue.startsWith("=") ? newValue : (before ? before.formula || "" : "") };
+        res.then(function (result) {
+          // A queued (offline) write still happened locally: keep it undoable.
+          if (result && result.ok === false && !result.queued) return;
+          api.pushEntry("Edit", oldSnap, newSnap);
+          api.updateButtons();
+        });
+      }
+      return res;
+    };
+  }
+
+  /** Undo/redo buttons plus the edit wrap, once the sheet API is present. */
+  function wireUndo() {
+    if (!sheetApi()) {
+      setTimeout(wireUndo, 100);
+      return;
+    }
+    wrapUpdateCell();
+    const ub = document.getElementById("undoBtn");
+    const rb = document.getElementById("redoBtn");
+    const undoTitle = window.gbT ? window.gbT("action-undo", "Undo (Ctrl+Z)") : "Undo (Ctrl+Z)";
+    const redoTitle = window.gbT ? window.gbT("action-redo", "Redo (Ctrl+Y)") : "Redo (Ctrl+Y)";
+    if (ub) {
+      ub.onclick = function (e) { e.preventDefault(); window.SheetUndo.undo(); };
+      ub.setAttribute("title", undoTitle);
+    }
+    if (rb) {
+      rb.onclick = function (e) { e.preventDefault(); window.SheetUndo.redo(); };
+      rb.setAttribute("title", redoTitle);
+    }
+    if (window.SheetUndo && window.SheetUndo.updateButtons) window.SheetUndo.updateButtons();
+  }
+
   function bind() {
     if (document.__saUndoKeysBound) return;
     document.__saUndoKeysBound = true;
@@ -343,4 +420,7 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
   else bind();
+
+  // The button/edit wiring waits for SheetAPI, exactly like the undo module did.
+  setTimeout(wireUndo, 0);
 })();

@@ -92,11 +92,20 @@
     observe(docId, cell.seq);
     paint(grid, cell.row, cell.col, cell.value);
     if (window.GBUndoEngine && typeof window.GBUndoEngine.observeRemote === "function") {
-      window.GBUndoEngine.observeRemote(key, {
-        actor: msg.user_id || msg.user_name || "peer",
-        clock: cell.seq || 0,
-        value: cell.value
-      });
+      // #3210 — the register is keyed by cell anchor, so a peer's win must land
+      // under the same key the local undo entry was recorded with. A cell this
+      // browser never edited has no anchor and no history to guard.
+      var engineKey = key;
+      if (window.SheetAnchors && typeof window.SheetAnchors.lookup === "function") {
+        engineKey = window.SheetAnchors.lookup(key);
+      }
+      if (engineKey) {
+        window.GBUndoEngine.observeRemote(engineKey, {
+          actor: msg.user_id || msg.user_name || "peer",
+          clock: cell.seq || 0,
+          value: cell.value
+        });
+      }
     }
     return true;
   }
