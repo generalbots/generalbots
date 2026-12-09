@@ -3,7 +3,7 @@ use axum::middleware::from_fn_with_state;
 
 pub fn configure_scim_routes() -> Router<Arc<AppState>> {
     let verifier = Arc::new(ScimTokenVerifier::from_env());
-    Router::new()
+    let scim = Router::new()
         .route("/scim/v2/Users", get(list_users).post(create_user))
         .route("/scim/v2/Users/:user_id", get(get_user).put(update_user).delete(delete_user))
         .route("/scim/v2/Users/:user_id/replace", post(replace_user))
@@ -14,7 +14,14 @@ pub fn configure_scim_routes() -> Router<Arc<AppState>> {
         .route("/scim/v2/ServiceProviderConfig", get(service_provider_config))
         .route("/scim/v2/ResourceTypes", get(resource_types))
         .route("/scim/v2/Schemas", get(schemas))
-        .layer(from_fn_with_state(verifier, scim_auth_middleware))
+        .layer(from_fn_with_state(verifier, scim_auth_middleware));
+    // #3154 — the directory admin surface (lifecycle, offboarding, policy,
+    // status) shares this mount point because both halves need `AppState`: SCIM
+    // for its dedicated bearer tokens, admin for the directory client. It is
+    // merged *after* the SCIM layer, so `/api/directory/**` is not asked for a
+    // SCIM token and keeps its own Admin/SuperAdmin gate from the RBAC
+    // middleware (`routes_admin.rs`).
+    scim.merge(crate::admin_routes::configure())
 }
 pub(super) async fn service_provider_config() -> Json<serde_json::Value> {
     Json(serde_json::json!({

@@ -1,9 +1,16 @@
 pub mod api;
+// #3154 — directory lifecycle/offboarding/policy/status surface (admin-gated
+// by `/api/directory/**` in the RBAC middleware).
+pub mod admin_routes;
+pub mod audit;
 pub mod group_authz;
 pub mod provisioning;
 pub mod auth_routes;
 pub mod bootstrap;
 pub mod client;
+pub mod rbac_mapping;
+// #3154 — the settings-store read of the group → role map (`bot_configuration`).
+pub mod rbac_settings;
 pub mod router;
 pub mod scim;
 pub mod ui_api;

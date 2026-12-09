@@ -154,5 +154,7 @@ mod sanitize_api_base;
 mod create_user_with_phone;
 mod search_users_by_metadata;
 mod set_user_password;
+// #3154 — deactivate/reactivate/lock/unlock/delete and machine-user secrets.
+pub mod lifecycle;
 
 use default_project_id::*;

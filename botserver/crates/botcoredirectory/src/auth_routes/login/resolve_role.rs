@@ -111,6 +111,52 @@ fn db_user_is_admin(state: &Arc<AppState>, user_id: &str, email: &str) -> Option
     }
 }
 
+/// Whether the canonical `users` row for this identity is **active**.
+///
+/// `None` means no row (a directory-only account, which is allowed) or a
+/// database that cannot answer — callers must treat `None` as "no local
+/// verdict" and keep the existing behaviour rather than locking everyone out.
+/// `is_active` is nullable in the database, so a NULL counts as active.
+pub(super) fn db_user_is_active(
+    state: &Arc<AppState>,
+    user_id: &str,
+    email: &str,
+) -> Option<bool> {
+    #[derive(diesel::QueryableByName)]
+    struct ActiveRow {
+        #[diesel(sql_type = diesel::sql_types::Bool)]
+        is_active: bool,
+    }
+
+    let mut conn = match state.conn.get() {
+        Ok(conn) => conn,
+        Err(e) => {
+            warn!("Active-account lookup: database pool unavailable: {e}");
+            return None;
+        }
+    };
+
+    let uuid = stable_user_uuid(user_id);
+    match diesel::sql_query(
+        "SELECT COALESCE(u.is_active, TRUE) AS is_active \
+         FROM users u \
+         WHERE (u.id = $1 OR lower(u.email) = lower($2)) \
+         ORDER BY (u.id = $1) DESC \
+         LIMIT 1",
+    )
+    .bind::<diesel::sql_types::Uuid, _>(uuid)
+    .bind::<diesel::sql_types::Text, _>(email)
+    .get_result::<ActiveRow>(&mut conn)
+    {
+        Ok(row) => Some(row.is_active),
+        Err(diesel::result::Error::NotFound) => None,
+        Err(e) => {
+            warn!("Active-account lookup failed for {email}: {e}");
+            None
+        }
+    }
+}
+
 /// Parses the directory user id into a UUID, deriving the same stable UUIDv5
 /// the rest of the server uses for numeric Zitadel ids.
 fn stable_user_uuid(user_id: &str) -> Uuid {

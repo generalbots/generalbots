@@ -222,6 +222,11 @@ pub(super) async fn create_group(
         }))
     })?;
 
+    drop(auth_service);
+    // #3154 — a group the deployment's map knows about must reach the RBAC
+    // tables the login reads; an unmapped group writes nothing at all.
+    sync_group_to_rbac(&state, &metadata_key, &scim_group.display_name, &member_ids);
+
     let mut created = scim_group;
     created.id = Some(metadata_key.clone());
     created.meta = Some(ScimMeta {
@@ -278,6 +283,11 @@ pub(super) async fn update_group(
         }))
     })?;
 
+    drop(auth_service);
+    // #3154 — re-apply the mapping so a renamed group (or a changed member
+    // list) is reflected in `rbac_groups` / `rbac_user_groups` immediately.
+    sync_group_to_rbac(&state, &group_key, &scim_group.display_name, &member_ids);
+
     let mut updated = scim_group;
     updated.id = Some(group_key);
     Ok(Json(updated))
@@ -310,6 +320,21 @@ pub(super) async fn delete_group(
         }))
     })?.lock().await;
 
+    // #3154 — learn the group's display name before the metadata row is gone,
+    // so its RBAC memberships can be revoked (matching by the metadata key would
+    // revoke nothing: the map is keyed by name).
+    let group_name = auth_service
+        .http_get(format!(
+            "{}/metadata/organization/{}",
+            auth_service.api_url(),
+            percent_encode_path_segment(&group_key)
+        ))
+        .await
+        .ok()
+        .and_then(|metadata| metadata.get("value").and_then(|v| v.as_str()).map(str::to_string))
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+        .and_then(|value| value.get("name").and_then(|n| n.as_str()).map(str::to_string));
+
     auth_service.http_delete(
         format!("{}/metadata/organization/{}", auth_service.api_url(), percent_encode_path_segment(&group_key)),
     ).await.map_err(|e| {
@@ -321,5 +346,68 @@ pub(super) async fn delete_group(
         }))
     })?;
 
+    drop(auth_service);
+    if let Some(name) = group_name {
+        revoke_group_in_rbac(&state, &name);
+    }
+
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// #3154 — mirrors one SCIM group into the RBAC tables the login reads.
+///
+/// An unmapped group is logged and skipped: no `rbac_groups` row, no membership,
+/// so an IdP group the deployment never mapped cannot grant a role (criterion 4).
+fn sync_group_to_rbac(
+    state: &Arc<AppState>,
+    metadata_key: &str,
+    group_name: &str,
+    member_ids: &[String],
+) {
+    let map = crate::rbac_mapping::GroupRoleMap::deployment_map(&state.conn);
+    if !map.is_mapped(group_name) {
+        botlog::safe_info!(
+            "SCIM group {} ({}) is not mapped to a GB role; no RBAC row written",
+            group_name,
+            metadata_key
+        );
+        return;
+    }
+    let mut conn = match state.conn.get() {
+        Ok(conn) => conn,
+        Err(error) => {
+            log::error!("SCIM group {group_name}: RBAC mirror skipped, pool: {error}");
+            return;
+        }
+    };
+    match crate::scim::group_rbac::apply_group(&mut conn, &map, group_name, member_ids) {
+        Ok(outcome) => botlog::safe_info!(
+            "SCIM group {} mirrored to RBAC: mapped={} role={:?} linked={} unresolved={}",
+            group_name,
+            outcome.mapped,
+            outcome.role,
+            outcome.members_linked,
+            outcome.members_unresolved
+        ),
+        Err(error) => log::error!("SCIM group {group_name}: RBAC mirror failed: {error}"),
+    }
+}
+
+/// #3154 — drops the memberships of a group the directory deleted.
+fn revoke_group_in_rbac(state: &Arc<AppState>, group_name: &str) {
+    let mut conn = match state.conn.get() {
+        Ok(conn) => conn,
+        Err(error) => {
+            log::error!("SCIM group {group_name}: RBAC revoke skipped, pool: {error}");
+            return;
+        }
+    };
+    match crate::scim::group_rbac::revoke_group(&mut conn, group_name) {
+        Ok(rows) => botlog::safe_info!(
+            "SCIM group {} deleted from the directory; RBAC memberships removed: {}",
+            group_name,
+            rows
+        ),
+        Err(error) => log::error!("SCIM group {group_name}: RBAC revoke failed: {error}"),
+    }
 }

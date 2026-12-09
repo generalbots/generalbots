@@ -257,6 +257,30 @@ pub async fn login(
                 }
             };
 
+            // #3154 — a deactivated account must not receive a session. The
+            // identity provider refuses its password, but a directory that is
+            // reachable while the GB row was disabled (or an account
+            // deactivated through the suite API) would otherwise still log in.
+            // `None` (no local row / database unavailable) keeps the previous
+            // behaviour: the directory's verdict stands.
+            if matches!(
+                resolve_role::db_user_is_active(&state, &user_id_str, &req.email),
+                Some(false)
+            ) {
+                warn!(
+                    "Login refused for {}: the account is deactivated in GB",
+                    req.email
+                );
+                return Err((
+                    StatusCode::FORBIDDEN,
+                    Json(ErrorResponse {
+                        error: "This account is deactivated. Contact your administrator."
+                            .to_string(),
+                        details: None,
+                    }),
+                ));
+            }
+
             let api_token = format!(
                 "gb_{}_{}",
                 uuid::Uuid::new_v4(),
