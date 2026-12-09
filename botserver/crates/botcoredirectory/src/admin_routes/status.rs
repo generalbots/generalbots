@@ -70,7 +70,7 @@ pub async fn directory_status(State(state): State<Arc<AppState>>) -> Json<serde_
         },
         "group_role_map": {
             "source": "bot_configuration_settings_over_code_table",
-            "settings_key_prefix": crate::rbac_mapping::SETTINGS_KEY_PREFIX,
+            "settings_key_prefix": crate::rbac_settings::SETTINGS_KEY_PREFIX,
             "entries": map.len(),
             "pairs": map.pairs(),
             "unmapped_groups_grant_nothing": true,
