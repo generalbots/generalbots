@@ -694,3 +694,19 @@ tasks-comments-select-task = コメントするタスクを先に選択してく
 tasks-comments-title = タスク #{$taskId} のコメント
 tasks-share-button = タスクを共有
 tasks-share-title = タスク #{$taskId} を共有
+
+# #3156 — calendar resources/contacts parity (iCal routes, conflict + import copy)
+calendar-export-ical = iCal をエクスポート
+calendar-import-ical = iCal をインポート
+calendar-no-description = 説明なし
+calendar-no-location = 場所なし
+calendar-conflict-local-confirm = この時間帯は既存の予定と重複しています。それでも予約しますか？
+calendar-conflict-server-confirm = {$names} と競合しています。それでも保存しますか？
+calendar-dialog-unavailable = 操作はキャンセルされました（ダイアログを利用できません）。
+calendar-delete-failed = 削除に失敗しました: {$error}
+calendar-load-failed = 読み込めませんでした: {$error}
+calendar-export-failed = カレンダーをエクスポートできませんでした。
+calendar-importing = インポート中…
+calendar-import-success = {$count} 件の予定をインポートしました。
+calendar-import-failed = インポートに失敗しました: {$error}
+calendar-create-failed = カレンダーを作成できませんでした。

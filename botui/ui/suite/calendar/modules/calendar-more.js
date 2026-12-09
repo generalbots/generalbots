@@ -9,6 +9,13 @@
 
     var drawImpl = (window.CalendarModule && window.CalendarModule.__drawEvents) || function () {};
 
+    // #3156 — every user-facing string goes through the catalog; the shell
+    // falls back to the English text when a locale lacks the key.
+    function t(key, fallback, params) {
+        if (typeof window.gbT === 'function') return window.gbT(key, fallback, params || {});
+        return fallback;
+    }
+
     function checkConflict(start, end) {
         if (window.CalendarModule && window.CalendarModule.__checkConflict) {
             return window.CalendarModule.__checkConflict(start, end);
@@ -203,7 +210,10 @@
                     location: location,
                     description: description,
                     organizer: 'user',
-                    calendar_id: null,
+                    // #3156 — the form's calendar choice (or the active one)
+                    // is the calendar the event belongs to; the nil UUID keeps
+                    // the server's default-calendar fallback.
+                    calendar_id: calendarId,
                     attendees: attendeeList,
                     reminder_minutes: reminderField ? (reminderValues[reminderField.value] || null) : null,
                     recurrence: repeatField ? (repeatValues[repeatField.value] || null) : null
@@ -216,9 +226,13 @@
 
                 function calConfirm(message, onYes, onNo) {
                     if (window.GBModal && typeof window.GBModal.confirm === 'function') {
-                        window.GBModal.confirm(message, 'Confirm', onYes, onNo || function () {});
+                        window.GBModal.confirm(message, t('action-confirm', 'Confirm'), onYes, onNo || function () {});
                     } else if (window.GBToasts && typeof window.GBToasts.show === 'function') {
-                        window.GBToasts.show('Calendar', message + ' Action cancelled (dialog unavailable).', 'warning');
+                        window.GBToasts.show(
+                            t('nav-calendar', 'Calendar'),
+                            message + ' ' + t('calendar-dialog-unavailable', 'Action cancelled (dialog unavailable).'),
+                            'warning'
+                        );
                         if (typeof onNo === 'function') onNo();
                     } else {
                         console.warn('Confirm unavailable, cancelling:', message);
@@ -275,7 +289,7 @@
                         .then(function (conflictRes) {
                             if (conflictRes && conflictRes.has_conflicts) {
                                 var names = conflictRes.conflicts.map(function (c) { return c.title; }).slice(0, 3).join(', ');
-                                calConfirm('Server detected conflicts with: ' + names + '. Save anyway?', function () {
+                                calConfirm(t('calendar-conflict-server-confirm', 'Conflicts with: {names}. Save anyway?', { names: names }), function () {
                                     sendEventSave();
                                 });
                                 return;
@@ -289,7 +303,7 @@
                 }
 
                 if (checkConflict(startVal, endVal)) {
-                    calConfirm('This slot overlaps with an existing event. Do you want to book it anyway?', function () {
+                    calConfirm(t('calendar-conflict-local-confirm', 'This slot overlaps with an existing event. Book it anyway?'), function () {
                         proceedAfterLocalCheck();
                     });
                     return;

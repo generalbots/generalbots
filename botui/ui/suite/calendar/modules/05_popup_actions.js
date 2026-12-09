@@ -4,9 +4,21 @@
 // Wire them to the existing modal and to the calendar PATCH/DELETE routes.
 (function () {
     var currentId = null;
+    var REMINDER_SELECT = { 5: "5m", 15: "15m", 60: "1h", 1440: "1d" };
+    var REMINDER_VALUES = { "5m": 5, "15m": 15, "1h": 60, "1d": 1440 };
+    var REPEAT_SELECT = {
+        "FREQ=DAILY": "daily",
+        "FREQ=WEEKLY": "weekly",
+        "FREQ=MONTHLY": "monthly"
+    };
+    var REPEAT_VALUES = {
+        daily: "FREQ=DAILY",
+        weekly: "FREQ=WEEKLY",
+        monthly: "FREQ=MONTHLY"
+    };
 
-    function t(key, fallback) {
-        if (typeof window.gbT === "function") return window.gbT(key, fallback);
+    function t(key, fallback, params) {
+        if (typeof window.gbT === "function") return window.gbT(key, fallback, params || {});
         if (typeof window._t === "function") {
             var value = window._t(key, fallback);
             if (value && value !== key) return value;
@@ -47,6 +59,18 @@
         set("end", inputValue(evt.end_time));
         set("location", evt.location || "");
         set("attendees", Array.isArray(evt.attendees) ? evt.attendees.join(", ") : "");
+        // #3156 — the edit form used to ignore the stored series fields, so a
+        // PUT rewrote an all-day recurring event as a single non-all-day one.
+        var allDay = form.querySelector('[name="all_day"]');
+        if (allDay) allDay.checked = evt.all_day === true;
+        var reminder = form.querySelector('[name="reminder"]');
+        if (reminder) {
+            reminder.value = REMINDER_SELECT[evt.reminder_minutes] || "";
+        }
+        var repeat = form.querySelector('[name="repeat"]');
+        if (repeat) {
+            repeat.value = REPEAT_SELECT[evt.recurrence] || "";
+        }
         var desc = form.querySelector('textarea[name="description"]');
         if (desc) desc.value = evt.description || "";
         form.setAttribute("data-edit-event-id", evt.id);
@@ -61,7 +85,7 @@
     }
 
     function removeEvent(id) {
-        fetch("/api/calendar/events/" + encodeURIComponent(id), { method: "DELETE" })
+        fetch("/api/calendar/events/" + encodeURIComponent(id), { method: "DELETE", headers: authHeaders() })
             .then(function (r) {
                 if (!r.ok) throw new Error("HTTP " + r.status);
                 currentId = null;
@@ -70,7 +94,11 @@
             })
             .catch(function (err) {
                 if (window.GBToasts && window.GBToasts.show) {
-                    window.GBToasts.show(t("nav-calendar", "Calendar"), "Delete failed: " + err.message, "error");
+                    window.GBToasts.show(
+                        t("nav-calendar", "Calendar"),
+                        t("calendar-delete-failed", "Delete failed: {error}", { error: err.message }),
+                        "error"
+                    );
                 }
             });
     }
@@ -92,6 +120,55 @@
 
     // The "Add calendar" button targets #calendar-modal-content, which the
     // shell never creates. Fetch the fragment and host it in a real modal.
+    //
+    // #3156 — the injected fragment is a plain form whose `hx-post` would have
+    // sent form-encoded fields to a JSON handler (`handlers/calendars.rs:4`), and
+    // htmx never processes content written with `innerHTML`. The submit is
+    // handled here instead, against the same route.
+    function bindCalendarForm(host) {
+        var form = host.querySelector(".calendar-form");
+        if (!form || form.dataset.gbCalendarBound) return;
+        form.dataset.gbCalendarBound = "1";
+        form.addEventListener("submit", function (e) {
+            e.preventDefault();
+            var nameInput = form.querySelector('input[name="name"]');
+            var colorInput = form.querySelector('input[name="color"]:checked');
+            var name = nameInput ? String(nameInput.value || "").trim() : "";
+            if (!name) return;
+            var payload = { name: name };
+            if (colorInput) payload.color = colorInput.value;
+            fetch("/api/calendar/calendars", {
+                method: "POST",
+                headers: jsonHeaders(),
+                body: JSON.stringify(payload)
+            })
+                .then(function (r) {
+                    if (!r.ok) throw new Error("HTTP " + r.status);
+                    window.GBCloseCalendarModal();
+                    refreshCalendars();
+                })
+                .catch(function (err) {
+                    if (window.GBToasts && window.GBToasts.show) {
+                        window.GBToasts.show(
+                            t("nav-calendar", "Calendar"),
+                            t("calendar-create-failed", "Could not create the calendar.") + " (" + err.message + ")",
+                            "error"
+                        );
+                    }
+                });
+        });
+    }
+
+    function refreshCalendars() {
+        if (window.htmx && typeof window.htmx.ajax === "function") {
+            window.htmx.ajax("GET", "/api/ui/calendar/calendars", {
+                target: "#calendars-list",
+                swap: "innerHTML"
+            });
+        }
+        reload();
+    }
+
     function showCalendarForm() {
         var host = document.getElementById("calendar-modal-content");
         if (!host) {
@@ -112,11 +189,16 @@
                 var inner = host.querySelector(".modal-content");
                 if (!inner) return;
                 inner.innerHTML = html.replace(/closeModal\(\)/g, "window.GBCloseCalendarModal()");
+                bindCalendarForm(host);
                 host.classList.remove("hidden");
             })
             .catch(function (err) {
                 if (window.GBToasts && window.GBToasts.show) {
-                    window.GBToasts.show(t("nav-calendar", "Calendar"), "Load failed: " + err.message, "error");
+                    window.GBToasts.show(
+                        t("nav-calendar", "Calendar"),
+                        t("calendar-load-failed", "Could not load: {error}", { error: err.message }),
+                        "error"
+                    );
                 }
             });
     }
@@ -132,6 +214,10 @@
     function authHeaders() {
         var token = typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
         return token ? { Authorization: "Bearer " + token } : {};
+    }
+
+    function jsonHeaders() {
+        return Object.assign({ "Content-Type": "application/json" }, authHeaders());
     }
 
     function attendeeState(eventId) {
@@ -274,8 +360,21 @@
             start_time: new Date(form.querySelector('[name="start"]').value).toISOString(),
             end_time: new Date(form.querySelector('[name="end"]').value).toISOString(),
             organizer: "user",
-            all_day: false
+            // #3156 — all_day/recurrence/reminder/calendar were dropped or
+            // hardcoded here; the PUT now carries the form's (pre-filled)
+            // values so editing keeps the series and the day-long flag.
+            all_day: !!(form.querySelector('[name="all_day"]') || {}).checked
         };
+        var reminderField = form.querySelector('[name="reminder"]');
+        if (reminderField) {
+            payload.reminder_minutes = REMINDER_VALUES[reminderField.value] || null;
+        }
+        var repeatField = form.querySelector('[name="repeat"]');
+        if (repeatField) {
+            payload.recurrence = REPEAT_VALUES[repeatField.value] || null;
+        }
+        var evt = eventById(id);
+        if (evt && evt.calendar_id) payload.calendar_id = evt.calendar_id;
         var location = form.querySelector('[name="location"]');
         if (location) payload.location = location.value;
         var desc = form.querySelector('textarea[name="description"]');
@@ -286,7 +385,7 @@
         }
         fetch("/api/calendar/events/" + encodeURIComponent(id), {
             method: "PUT",
-            headers: { "Content-Type": "application/json" },
+            headers: jsonHeaders(),
             body: JSON.stringify(payload)
         })
             .then(function (r) {
@@ -300,7 +399,11 @@
             })
             .catch(function (err) {
                 if (window.GBToasts && window.GBToasts.show) {
-                    window.GBToasts.show(t("nav-calendar", "Calendar"), "Save failed: " + err.message, "error");
+                    window.GBToasts.show(
+                        t("nav-calendar", "Calendar"),
+                        t("calendar-save-failed", "Failed to save event") + " (" + err.message + ")",
+                        "error"
+                    );
                 }
             });
     }, true);

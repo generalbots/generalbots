@@ -40,14 +40,25 @@
         loadEvents();
     }
 
+    // #3156 — the hour gutter was hardcoded to English 12-hour labels, so a
+    // 24-hour or non-English user read the wrong time. The label now comes
+    // from the shared formatter (suite locale); the numeric fallback keeps a
+    // readable gutter when Intl is unavailable.
+    function hourLabel(hour) {
+        if (typeof window.gbFormatTime === 'function') {
+            const label = window.gbFormatTime(new Date(2020, 0, 1, hour), { hour: 'numeric' });
+            if (label) return label;
+        }
+        return String(hour);
+    }
+
     function generateTimeSlots() {
         const dayTimeSlots = document.getElementById('day-time-slots');
         const weekTimeSlots = document.getElementById('week-time-slots');
 
         let html = '';
         for (let i = 0; i < 24; i++) {
-            const hour = i === 0 ? '12 AM' : i < 12 ? `${i} AM` : i === 12 ? '12 PM' : `${i - 12} PM`;
-            html += `<div class="time-slot">${hour}</div>`;
+            html += `<div class="time-slot">${hourLabel(i)}</div>`;
         }
 
         if (dayTimeSlots) dayTimeSlots.innerHTML = html;
@@ -73,7 +84,7 @@
         const year = CS.currentDate.getFullYear();
         const month = CS.currentDate.getMonth();
 
-        CS.miniCalTitle.textContent = gbFormatDate(new Date(year, month), { locale: 'en-US',
+        CS.miniCalTitle.textContent = gbFormatDate(new Date(year, month), {
             month: 'long',
             year: 'numeric'
         });
@@ -134,7 +145,7 @@
         const dayName = document.getElementById('day-view-name');
         const dayNumber = document.getElementById('day-view-number');
 
-        if (dayName) dayName.textContent = gbFormatDate(CS.selectedDate, { locale: 'en-US', weekday: 'long' });
+        if (dayName) dayName.textContent = gbFormatDate(CS.selectedDate, { weekday: 'long' });
         if (dayNumber) {
             dayNumber.textContent = CS.selectedDate.getDate();
             const today = new Date();
@@ -168,7 +179,7 @@
 
             html += `
                 <div class="week-day-header">
-                    <span class="day-name">${gbFormatDate(day, { locale: 'en-US', weekday: 'short' })}</span>
+                    <span class="day-name">${gbFormatDate(day, { weekday: 'short' })}</span>
                     <span class="day-number ${isToday ? 'today' : ''}">${day.getDate()}</span>
                 </div>
             `;
@@ -239,7 +250,7 @@
         let title = '';
         switch (CS.currentView) {
             case 'day':
-                title = gbFormatDate(CS.selectedDate, { locale: 'en-US',
+                title = gbFormatDate(CS.selectedDate, {
                     weekday: 'long',
                     month: 'long',
                     day: 'numeric',
@@ -250,14 +261,13 @@
                 const weekStart = getWeekStart(CS.selectedDate);
                 const weekEnd = new Date(weekStart);
                 weekEnd.setDate(weekStart.getDate() + 6);
-                if (weekStart.getMonth() === weekEnd.getMonth()) {
-                    title = `${gbFormatDate(weekStart, { locale: 'en-US', month: 'long' })} ${weekStart.getDate()} - ${weekEnd.getDate()}, ${weekStart.getFullYear()}`;
-                } else {
-                    title = `${gbFormatDate(weekStart, { locale: 'en-US', month: 'short' })} ${weekStart.getDate()} - ${gbFormatDate(weekEnd, { locale: 'en-US', month: 'short' })} ${weekEnd.getDate()}, ${weekEnd.getFullYear()}`;
-                }
+                // #3156 — a hand-built "Dec 7 - 13, 2026" string cannot be
+                // right in every locale; both ends are formatted by Intl.
+                title = `${gbFormatDate(weekStart, { month: 'short', day: 'numeric' })} – ` +
+                    gbFormatDate(weekEnd, { month: 'short', day: 'numeric', year: 'numeric' });
                 break;
             case 'month':
-                title = gbFormatDate(CS.currentDate, { locale: 'en-US',
+                title = gbFormatDate(CS.currentDate, {
                     month: 'long',
                     year: 'numeric'
                 });
@@ -308,6 +318,17 @@
         loadEvents();
     }
 
+    function authHeaders() {
+        var token = '';
+        try {
+            token = (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
+                (window.localStorage ? localStorage.getItem('gb-access-token') : '');
+        } catch (e) {
+            token = '';
+        }
+        return token ? { Authorization: 'Bearer ' + token } : {};
+    }
+
     function loadEvents() {
         let start, end;
         if (CS.currentView === 'month') {
@@ -330,8 +351,12 @@
             end = dayEnd.toISOString();
         }
 
-        fetch(`/api/calendar/events?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`)
-            .then(r => r.json())
+        fetch(`/api/calendar/events?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
+            { headers: authHeaders() })
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(data => {
                 var valid = Array.isArray(data);
                 CS.events = valid ? data : [];

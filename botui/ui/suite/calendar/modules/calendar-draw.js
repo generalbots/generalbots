@@ -18,6 +18,13 @@
             .replace(/'/g, '&#39;');
     }
 
+    // #3156 — user-facing fallbacks come from the catalog, not from English
+    // literals baked into the renderer.
+    function t(key, fallback) {
+        if (typeof window.gbT === 'function') return window.gbT(key, fallback);
+        return fallback;
+    }
+
     function getWeekStart(date) {
         var base = window.CalendarModule || {};
         return base.getWeekStart ? base.getWeekStart(date) : (function () {
@@ -148,11 +155,13 @@
         var colorEl = document.getElementById('popup-color');
 
         if (titleEl) titleEl.textContent = evt.title || '';
-        if (descEl) descEl.textContent = evt.description || 'No description';
+        if (descEl) descEl.textContent = evt.description || t('calendar-no-description', 'No description');
         if (descRow) descRow.style.display = evt.description ? '' : 'none';
-        if (locEl) locEl.textContent = evt.location || 'No location';
+        if (locEl) locEl.textContent = evt.location || t('calendar-no-location', 'No location');
         if (locRow) locRow.style.display = evt.location ? '' : 'none';
-        if (calEl) calEl.textContent = evt.calendar_id || 'Personal';
+        // The calendar name is resolved by the popup wrapper below — never
+        // print the raw calendar UUID here.
+        if (calEl) calEl.textContent = '';
         if (colorEl) colorEl.style.background = evt.color || 'var(--id-accent)';
 
         var start = new Date(evt.start_time);
@@ -173,7 +182,15 @@
                 return new Intl.DateTimeFormat(locale).format(d);
             } catch (_) { return ''; }
         };
-        if (timeEl) timeEl.textContent = fmtDate(start) + ' ' + fmtTime(start) + ' - ' + fmtTime(end);
+        // #3156 — an all-day event has no wall-clock range; printing
+        // "00:00 - 00:00" made it look like it shifted across timezones.
+        if (timeEl) {
+            if (evt.all_day) {
+                timeEl.textContent = fmtDate(start);
+            } else {
+                timeEl.textContent = fmtDate(start) + ' ' + fmtTime(start) + ' - ' + fmtTime(end);
+            }
+        }
 
         popup.style.left = (e.clientX + 10) + 'px';
         popup.style.top = (e.clientY + 10) + 'px';

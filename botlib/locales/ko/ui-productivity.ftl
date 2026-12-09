@@ -704,3 +704,19 @@ tasks-comments-select-task = 댓글을 작성할 작업을 먼저 선택하세�
 tasks-comments-title = 작업 #{$taskId} 댓글
 tasks-share-button = 작업 공유
 tasks-share-title = 작업 #{$taskId} 공유
+
+# #3156 — calendar resources/contacts parity (iCal routes, conflict + import copy)
+calendar-export-ical = iCal 내보내기
+calendar-import-ical = iCal 가져오기
+calendar-no-description = 설명 없음
+calendar-no-location = 장소 없음
+calendar-conflict-local-confirm = 이 시간대는 기존 일정과 겹칩니다. 그래도 예약할까요?
+calendar-conflict-server-confirm = {$names} 항목과 충돌합니다. 그래도 저장할까요?
+calendar-dialog-unavailable = 작업이 취소되었습니다(대화 상자를 사용할 수 없음).
+calendar-delete-failed = 삭제 실패: {$error}
+calendar-load-failed = 불러올 수 없습니다: {$error}
+calendar-export-failed = 캘린더를 내보낼 수 없습니다.
+calendar-importing = 가져오는 중…
+calendar-import-success = 일정 {$count}개를 가져왔습니다.
+calendar-import-failed = 가져오기 실패: {$error}
+calendar-create-failed = 캘린더를 만들 수 없습니다.

@@ -168,10 +168,13 @@
                 <h3 data-i18n="calendar-import-export">Import / Export</h3>
             </div>
             <div class="ical-actions">
-                <a
-                    href="/api/calendar/export.ics"
+                <!-- #3156 — both controls talk to the per-calendar routes
+                     (`/api/calendar/calendars/:id/export|import`); the old
+                     href/action pointed at routes the server never registers. -->
+                <button
+                    type="button"
                     class="btn-secondary ical-btn"
-                    download="calendar.ics"
+                    id="calendar-export-ical"
                 >
                     <svg
                         width="14"
@@ -180,6 +183,7 @@
                         fill="none"
                         stroke="currentColor"
                         stroke-width="2"
+                        aria-hidden="true"
                     >
                         <path
                             d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
@@ -187,10 +191,12 @@
                         <polyline points="7 10 12 15 17 10"></polyline>
                         <line x1="12" y1="15" x2="12" y2="3"></line>
                     </svg>
-                    Export iCal
-                </a>
+                    <span data-i18n="calendar-export-ical">Export iCal</span>
+                </button>
                 <button
+                    type="button"
                     class="btn-secondary ical-btn"
+                    data-ical-import-open
                     onclick="document.getElementById('ical-import-modal').classList.remove('hidden')"
                 >
                     <svg
@@ -200,6 +206,7 @@
                         fill="none"
                         stroke="currentColor"
                         stroke-width="2"
+                        aria-hidden="true"
                     >
                         <path
                             d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"
@@ -207,7 +214,7 @@
                         <polyline points="17 8 12 3 7 8"></polyline>
                         <line x1="12" y1="3" x2="12" y2="15"></line>
                     </svg>
-                    Import iCal
+                    <span data-i18n="calendar-import-ical">Import iCal</span>
                 </button>
             </div>
         </div>
@@ -417,11 +424,8 @@
         </div>
         <div class="modal-body">
             <form
-                hx-post="/api/calendar/import"
-                hx-encoding="multipart/form-data"
-                hx-target="#import-result"
-                hx-swap="innerHTML"
-                hx-on::after-request="if(event.detail.successful) { setTimeout(() => { document.getElementById('ical-import-modal').classList.add('hidden'); location.reload(); }, 1500); }"
+                id="ical-import-form"
+                novalidate
             >
                 <div class="form-group">
                     <label data-i18n="calendar-select-ics-file">Select .ics file</label>
@@ -443,9 +447,7 @@
                     <label data-i18n="calendar-import-to-calendar-label">Import to calendar</label>
                     <select
                         name="calendar_id"
-                        hx-get="/api/ui/calendar/calendars"
-                        hx-trigger="intersect once"
-                        hx-swap="innerHTML"
+                        id="ical-calendar-select"
                     >
                         <option value="" data-i18n="calendar-default-calendar">Default Calendar</option>
                     </select>
@@ -470,13 +472,15 @@
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="calendar-loading">Loading calendar…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="calendar-unavailable">Calendar unavailable</span></div>
 <script src="/suite/calendar/calendar-templates.js?v=1"></script>
-<script src="/suite/calendar/calendar.js?v=5"></script>
-<script src="/suite/calendar/modules/calendar-draw.js?v=2"></script>
+<script src="/suite/calendar/calendar.js?v=6"></script>
+<script src="/suite/calendar/modules/calendar-draw.js?v=3"></script>
 <script src="/suite/calendar/modules/04_invites.js?v=1"></script>
 <script src="/suite/calendar/modules/05b_rsvp.js?v=1"></script>
-<script src="/suite/calendar/modules/calendar-more.js?v=6"></script>
-<script src="/suite/calendar/modules/05_popup_actions.js?v=3"></script>
+<script src="/suite/calendar/modules/calendar-more.js?v=7"></script>
+<script src="/suite/calendar/modules/05_popup_actions.js?v=4"></script>
 <script src="/suite/calendar/modules/06_links.js?v=1"></script>
+<script src="/suite/calendar/modules/07_ical.js?v=1"></script>
+<script src="/suite/calendar/modules/08_attendee_contacts.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

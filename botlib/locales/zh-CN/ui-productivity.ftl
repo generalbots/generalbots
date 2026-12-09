@@ -694,3 +694,19 @@ tasks-comments-select-task = 请先选择要评论的任务。
 tasks-comments-title = 任务 #{$taskId} 评论
 tasks-share-button = 共享任务
 tasks-share-title = 共享任务 #{$taskId}
+
+# #3156 — calendar resources/contacts parity (iCal routes, conflict + import copy)
+calendar-export-ical = 导出 iCal
+calendar-import-ical = 导入 iCal
+calendar-no-description = 无描述
+calendar-no-location = 无地点
+calendar-conflict-local-confirm = 该时段与已有事件重叠。仍要预订吗？
+calendar-conflict-server-confirm = 与以下事件冲突：{$names}。仍要保存吗？
+calendar-dialog-unavailable = 操作已取消（对话框不可用）。
+calendar-delete-failed = 删除失败：{$error}
+calendar-load-failed = 无法加载：{$error}
+calendar-export-failed = 无法导出日历。
+calendar-importing = 正在导入…
+calendar-import-success = 已导入 {$count} 个事件。
+calendar-import-failed = 导入失败：{$error}
+calendar-create-failed = 无法创建日历。

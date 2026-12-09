@@ -694,3 +694,19 @@ tasks-comments-select-task = Wähle zuerst eine Aufgabe aus, um sie zu kommentie
 tasks-comments-title = Kommentare zur Aufgabe #{$taskId}
 tasks-share-button = Aufgabe teilen
 tasks-share-title = Aufgabe #{$taskId} teilen
+
+# #3156 — calendar resources/contacts parity (iCal routes, conflict + import copy)
+calendar-export-ical = iCal exportieren
+calendar-import-ical = iCal importieren
+calendar-no-description = Keine Beschreibung
+calendar-no-location = Kein Ort
+calendar-conflict-local-confirm = Dieser Zeitraum überschneidet sich mit einem bestehenden Termin. Trotzdem buchen?
+calendar-conflict-server-confirm = Konflikte mit: {$names}. Trotzdem speichern?
+calendar-dialog-unavailable = Aktion abgebrochen (Dialog nicht verfügbar).
+calendar-delete-failed = Löschen fehlgeschlagen: {$error}
+calendar-load-failed = Konnte nicht geladen werden: {$error}
+calendar-export-failed = Der Kalender konnte nicht exportiert werden.
+calendar-importing = Wird importiert…
+calendar-import-success = {$count} Termin(e) importiert.
+calendar-import-failed = Import fehlgeschlagen: {$error}
+calendar-create-failed = Der Kalender konnte nicht erstellt werden.

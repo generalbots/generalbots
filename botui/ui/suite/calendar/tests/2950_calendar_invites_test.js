@@ -52,15 +52,13 @@ assert.strictEqual(invites.whenOf({ start_time: "2026-12-05T11:00:00Z" }), "2026
   assert.strictEqual(result.sent, 2);
   assert.strictEqual(result.failed, 0);
   assert.strictEqual(JSON.stringify(result.attendees), JSON.stringify(["guest@example.com", "other@example.com"]));
+  // The server owns delivery now: `create_event`/`update_event` build the iMIP
+  // draft and send it (botcalendar `spawn_invite_delivery`, #3117). The app
+  // must not post a second copy through `/api/email/send` — doing so sent each
+  // guest two invitations.
   const sends = calls.filter((call) => call.url === "/api/email/send");
-  assert.strictEqual(sends.length, 2, "one invite per guest");
-  const payload = JSON.parse(sends[0].options.body);
-  assert.strictEqual(payload.account_id, "acc-1");
-  assert.strictEqual(payload.to, "guest@example.com");
-  assert(/^Meeting: Planning sync$/.test(payload.subject), "subject must be Meeting: <title>");
-  assert(/When: 2026-12-05T11:00/.test(payload.body), "body must carry the Mail app's When: marker");
-  assert(payload.body.includes("Event ID: " + event.id), "body must carry event id for RSVP sync");
-  console.log("PASS calendar-invite-producer: 8 assertions");
+  assert.strictEqual(sends.length, 0, "invitations are not duplicated from the client");
+  console.log("PASS calendar-invite-producer: 5 assertions");
 })().catch((error) => {
   console.error("FAIL calendar-invite-producer", error);
   process.exit(1);
