@@ -109,18 +109,136 @@
     return !!(window.GBPreviewMode && window.GBPreviewMode.isOn());
   }
 
-  function isAdmin() {
-    try {
-      var user = gbStoreGet("gb-user", {}) || {};
-      if (Array.isArray(user.roles) && user.roles.length) {
-        return user.roles.some(function (role) {
-          return String(role).toLowerCase().indexOf("admin") !== -1;
-        });
+  // #3087 — `gbStoreGet` is defined by suite/js/gb-shared_b.js:199 and only
+  // loaded by the desktop shell (suite/desktop.html:29). The standalone
+  // settings document does not load that file, so the old bare call threw
+  // `ReferenceError: gbStoreGet is not defined`, the surrounding try/catch
+  // swallowed it, and isAdmin() answered false for a real admin — hiding
+  // every `scope: "admin"` node. Read the store directly (JSON in
+  // localStorage) and only use the shell helper when it exists.
+  var USER_KEY = "gb-user";
+  var ADMIN_FLAG = "management_is_admin";
+  var identityAsked = false;
+
+  function report(where, error) {
+    if (typeof window.gbLogError === "function") {
+      window.gbLogError(error, where);
+      return;
+    }
+    if (window.console && window.console.error) {
+      window.console.error("[settings-nav] " + where, error);
+    }
+  }
+
+  function storeGet(key, fallback) {
+    if (typeof window.gbStoreGet === "function") {
+      try {
+        return window.gbStoreGet(key, fallback);
+      } catch (e) {
+        report("gbStoreGet(" + key + ")", e);
       }
-      if (user.is_admin === true) { return true; }
-      if (localStorage.getItem("management_is_admin") === "true") { return true; }
-    } catch (e) {   }
-    return false;
+    }
+    var raw;
+    try {
+      raw = window.localStorage && window.localStorage.getItem(key);
+    } catch (e) {
+      report("localStorage.getItem(" + key + ")", e);
+      return fallback;
+    }
+    if (raw === null || raw === "") { return fallback; }
+    try {
+      var parsed = JSON.parse(raw);
+      return parsed === null ? fallback : parsed;
+    } catch (e) {
+      report("JSON.parse(" + key + ")", e);
+      return fallback;
+    }
+  }
+
+  function isAdminRole(role) {
+    var value = String(role).toLowerCase();
+    // Same rule as the Settings RBAC adapters (settings/main/04_current_user.js
+    // checkAdminAccess and settings/settings-preferences.js
+    // currentUserIsAdmin): any role naming "admin" or "super".
+    return value.indexOf("admin") !== -1 || value.indexOf("super") !== -1;
+  }
+
+  function isAdmin() {
+    var user = storeGet(USER_KEY, {}) || {};
+    if (Array.isArray(user.roles) && user.roles.length) {
+      return user.roles.some(isAdminRole);
+    }
+    if (user.is_admin === true) { return true; }
+    var flag = storeGet(ADMIN_FLAG, false);
+    return flag === true || flag === "true";
+  }
+
+  function authToken() {
+    if (typeof window.getGBAccessToken === "function") {
+      try {
+        var fromShell = window.getGBAccessToken();
+        if (fromShell) { return fromShell; }
+      } catch (e) {
+        report("getGBAccessToken", e);
+      }
+    }
+    try {
+      var ls = window.localStorage;
+      return (ls && (ls.getItem("gb-access-token") ||
+        ls.getItem("gb-ws-token") ||
+        ls.getItem("management_token"))) ||
+        (window.sessionStorage && window.sessionStorage.getItem("gb-access-token")) ||
+        "";
+    } catch (e) {
+      report("auth token", e);
+      return "";
+    }
+  }
+
+  function adoptRoles(roles) {
+    if (!Array.isArray(roles) || !roles.length) { return false; }
+    var user = storeGet(USER_KEY, {}) || {};
+    user.roles = roles;
+    try {
+      window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+    } catch (e) {
+      report("store roles", e);
+    }
+    return true;
+  }
+
+  // #3087 — the page's RBAC adapters persist roles only after their own
+  // `/api/auth/me` resolves, which is later than the first nav pass. Confirm
+  // the authenticated identity here (same endpoint, bearer token already on
+  // the page) and re-apply the nav as soon as the roles are known, so the
+  // result no longer depends on which module's request wins.
+  function resolveIdentity() {
+    if (identityAsked) { return; }
+    identityAsked = true;
+    var known = storeGet(USER_KEY, {});
+    if (known && Array.isArray(known.roles) && known.roles.length) { return; }
+    if (typeof window.fetch !== "function") {
+      report("identity", new Error("/api/auth/me unavailable: no fetch"));
+      return;
+    }
+    var token = authToken();
+    var headers = token ? { Authorization: "Bearer " + token } : {};
+    window.fetch("/api/auth/me", { headers: headers, credentials: "same-origin", cache: "no-store" })
+      .then(function (response) {
+        if (!response.ok) {
+          report("identity", new Error("/api/auth/me answered HTTP " + response.status));
+          return null;
+        }
+        return response.json();
+      })
+      .then(function (payload) {
+        var me = payload && (payload.user || payload);
+        if (!me || !adoptRoles(me.roles)) { return; }
+        applyNavVisibility();
+      })
+      .catch(function (error) {
+        report("identity", error);
+      });
   }
 
   function isVisible(id, options) {
@@ -179,7 +297,8 @@
   };
 
   ensurePreviewMode();
-  if (document.readyState === "loading") {
+  resolveIdentity();
+  if (typeof document !== "undefined" && document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", ensurePreviewMode, { once: true });
   }
 })(window);

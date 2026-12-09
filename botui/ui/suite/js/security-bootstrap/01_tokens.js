@@ -3,6 +3,20 @@
   "use strict";
   var N = (document.__gb_mod_security_bootstrap = {});
   var S = (N.s = { _accessToken: null, _refreshToken: null, _tokenExpires: null, _sessionId: null, _userData: null });
+  // #3087 — this bundle can be the first script on a standalone page (the
+  // settings route), and the shared logger (js/gb-shared_b.js:197) loads after
+  // it: the bare gbLog.debug below then threw ReferenceError, so the security
+  // interceptors never installed and the page's own API calls answered 401.
+  // A no-op stub keeps the bootstrap running; gb-shared_b replaces it with the
+  // real logger when it loads.
+  if (!window.gbLog) {
+    window.gbLog = {
+      debug: function () {},
+      info: function () {},
+      warn: function () {},
+      error: function () {},
+    };
+  }
    gbLog.debug("[GBSecurity] Loading...");
 
 
