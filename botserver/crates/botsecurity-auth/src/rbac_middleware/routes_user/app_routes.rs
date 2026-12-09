@@ -39,6 +39,13 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/ai-accounts/**", "GET", ""),
         RoutePermission::new("/api/ai-accounts/**", "POST", ""),
         RoutePermission::new("/api/ai-accounts/**", "PUT", ""),
+        // #3246 — the Vibe policy and per-project limits routes were mounted
+        // behind auth but absent from the default-deny catalogue, so even an org
+        // admin got 403 "No matching route permission found" before the handler
+        // ran. The handlers still enforce their own roles (require_admin for the
+        // branch policy, viewer/developer for a project's limits).
+        RoutePermission::new("/api/vibe/**", "GET", ""),
+        RoutePermission::new("/api/vibe/**", "PUT", ""),
         // Sandbox configuration for the chat client (#1674)
         RoutePermission::new("/api/sandbox/config", "GET", ""),
         // Truthful preview status of a published sandbox resource. The handler
