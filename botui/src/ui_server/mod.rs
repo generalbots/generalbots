@@ -301,7 +301,12 @@ pub fn configure_router() -> Router {
             .fallback(get(index))
             .with_state(state)
             .layer(DefaultBodyLimit::max(proxy_body_limit_bytes()))
-            .layer(axum::middleware::map_response(with_utf8_charset)),
+            .layer(axum::middleware::map_response(with_utf8_charset))
+            // #3312 — fallback-served suite pages must receive the login
+            // origin just like pages returned by the static-file wrappers.
+            .layer(axum::middleware::from_fn(
+                html_login_url::inject_login_url_middleware,
+            )),
     )
 }
 

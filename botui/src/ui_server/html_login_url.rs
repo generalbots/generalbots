@@ -14,7 +14,11 @@
 //! bodies are touched — JS, CSS, JSON and image responses pass through
 //! untouched.
 
-use axum::http::{header::CONTENT_TYPE, HeaderValue};
+use axum::{
+    extract::Request,
+    http::{header::CONTENT_TYPE, HeaderValue},
+    middleware::Next,
+};
 use axum::response::{IntoResponse, Response};
 #[cfg(not(feature = "embed-ui"))]
 use tower::Service;
@@ -51,11 +55,11 @@ pub fn is_html_content_type(value: &str) -> bool {
         .is_some_and(|mime| mime.eq_ignore_ascii_case("text/html"))
 }
 
-/// Inject the login global before `</head>`.
+/// Inject the login global before `</head>`, or at the start of an HTML
+/// fragment that has no head element.
 ///
-/// A body that is not UTF-8, has no `</head>`, or already carries
-/// `GB_LOGIN_URL` is returned unchanged, so a page injected twice keeps a
-/// single copy of the script.
+/// A body that is not UTF-8 or already carries `GB_LOGIN_URL` is returned
+/// unchanged, so a page injected twice keeps a single copy of the script.
 pub fn inject_login_url(bytes: Vec<u8>) -> Vec<u8> {
     match String::from_utf8(bytes) {
         Ok(html) => inject_into_html_string(html).into_bytes(),
@@ -68,10 +72,12 @@ fn inject_into_html_string(mut html: String) -> String {
     if html.contains("GB_LOGIN_URL") {
         return html;
     }
-    let Some(head_end) = html.find("</head>") else {
-        return html;
-    };
-    html.insert_str(head_end, &login_url_script());
+    let script = login_url_script();
+    if let Some(head_end) = html.find("</head>") {
+        html.insert_str(head_end, &script);
+    } else {
+        html.insert_str(0, &script);
+    }
     html
 }
 
@@ -119,6 +125,24 @@ pub async fn inject_into_response(response: Response) -> Response {
             .insert(axum::http::header::CONTENT_LENGTH, length);
     }
     Response::from_parts(parts, axum::body::Body::from(injected))
+}
+
+/// Apply the same injection to fallback-served HTML as to `ServeDir` pages.
+///
+/// Some suite paths are resolved by the catch-all index handler rather than a
+/// directory service. Keeping this middleware at the finished suite router
+/// makes the contract independent of which route produced the HTML.
+pub(crate) async fn inject_login_url_middleware(
+    request: Request,
+    next: Next,
+) -> Response {
+    let inject = request.method() == axum::http::Method::GET;
+    let response = next.run(request).await;
+    if inject {
+        inject_into_response(response).await
+    } else {
+        response
+    }
 }
 
 /// Wrapper that runs a static-file service (`ServeDir`/`ServeFile`) and adds
@@ -287,9 +311,12 @@ mod tests {
     }
 
     #[test]
-    fn bodies_without_a_head_are_returned_unchanged() {
+    fn fragments_without_a_head_receive_the_login_global() {
         let fragment = b"<div class=\"bot-message\">hi</div>".to_vec();
-        assert_eq!(inject_login_url(fragment.clone()), fragment);
+        let injected = inject_login_url(fragment);
+        let html = String::from_utf8(injected).expect("injected fragment is utf-8");
+        assert_eq!(html.matches("window.GB_LOGIN_URL").count(), 1);
+        assert!(html.ends_with("<div class=\"bot-message\">hi</div>"));
     }
 
     #[test]
