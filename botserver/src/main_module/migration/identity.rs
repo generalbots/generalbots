@@ -66,7 +66,16 @@ pub fn tool_name(slug: &str, tool: &str) -> String {
 /// while a file whose content changed resolves to a new one (so an update is
 /// visible instead of silently keeping the stale copy).
 pub fn file_path(source_key: &str, fingerprint: &str, file_name: &str) -> String {
-    format!("{DRIVE_PREFIX}files/{source_key}/{fingerprint}/{file_name}")
+    format!("{DRIVE_PREFIX}{}", file_relative_path(source_key, fingerprint, file_name))
+}
+
+/// The same path relative to the importer's area, for callers that already add
+/// [`DRIVE_PREFIX`] through [`TenantScope::key`]. Passing the prefixed form to
+/// `scope.key` wrote the object under `migration-import/migration-import/…`
+/// while the index row and the report named the single-prefix path, so Drive
+/// listed a file whose bytes were somewhere else.
+pub fn file_relative_path(source_key: &str, fingerprint: &str, file_name: &str) -> String {
+    format!("files/{source_key}/{fingerprint}/{file_name}")
 }
 
 /// The `drive_files` index row of an imported file. The table is unique on

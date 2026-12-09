@@ -84,7 +84,7 @@ pub async fn put_file(
     put(
         state,
         scope,
-        &identity::file_path(
+        &identity::file_relative_path(
             &file.source_key(),
             &file.fingerprint(),
             &identity::file_name(&file.path),
