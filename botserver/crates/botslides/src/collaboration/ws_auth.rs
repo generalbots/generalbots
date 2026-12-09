@@ -6,12 +6,17 @@
 //! [`botsecurity_core::verified_jwt::verify_saas_jwt`]: HS256 pinned, HMAC
 //! compared in constant time, `exp`/`nbf` enforced. A refusal carries a stable
 //! machine-readable code so the client sees why the upgrade was rejected.
+//!
+//! #3210 — the id this module returns is the actor every presence frame,
+//! presenter claim and mention is attributed to, so it has to be the *same* id
+//! the Slides REST handlers use for the same person. See [`canonical_user_id`].
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
 use botsecurity_core::verified_jwt::{self, JwtVerifyError};
 use serde::Deserialize;
+use uuid::Uuid;
 
 #[derive(Debug, Deserialize, Default)]
 pub struct WsAuthQuery {
@@ -47,14 +52,51 @@ fn verify_token(token: &str) -> Result<verified_jwt::VerifiedJwt, JwtVerifyError
 /// Resolves `(user_id, display_name)` from a **verified** deck token.
 ///
 /// The display name prefers the verified `email` claim and falls back to the
-/// subject, so a collaborator never gets to choose their own label.
+/// subject, so a collaborator never gets to choose their own label. The id is
+/// the canonical one from [`canonical_user_id`], never the raw claim.
 pub fn extract_user_from_token(token: &str) -> Result<(String, String), JwtVerifyError> {
     let verified = verify_token(token)?;
     let name = verified
         .email
         .clone()
         .unwrap_or_else(|| verified.sub.clone());
-    Ok((verified.sub, name))
+    Ok((canonical_user_id(&verified.sub)?, name))
+}
+
+/// Canonical user id for a verified token subject.
+///
+/// The Slides REST middleware (`botserver/src/slides/user_middleware.rs`) hands
+/// every handler `AuthenticatedUser::user_id`, which the SaaS provider derives
+/// as `Uuid::parse_str(sub)` or `UUIDv5(NAMESPACE_DNS, "zitadel:{sub}")`
+/// (`botsecurity-auth/src/saas_jwt_auth.rs:77-79`, the same derivation as
+/// `botcoredirectory`'s `stable_user_uuid` at
+/// `botcoredirectory/src/auth_routes/login/resolve_role.rs:160-170`).
+///
+/// A SaaS subject is the directory user id — a decimal string under Zitadel — so
+/// passing the raw claim through made the socket a *third* spelling of the same
+/// person: `access::resolve_deck_scope` compares grants against
+/// `SlidesUser.id`/`SlidesUser.name` (`botslides/src/access.rs:64-67`) and the
+/// storage prefix is `users/{uuid}/presentations` (`botslides/src/storage.rs:64`),
+/// while presence, typing, selections, the presenter claim and the mention
+/// record's `from_user_id` were keyed by the raw claim. A client that resolves
+/// those against the REST identity saw a stranger, and no grant could ever match
+/// the socket actor.
+///
+/// Both spellings are folded into the one id the rest of the server uses for
+/// `users.id`. An empty subject cannot name an owner and is refused.
+pub fn canonical_user_id(sub: &str) -> Result<String, JwtVerifyError> {
+    let trimmed = sub.trim();
+    if trimmed.is_empty() {
+        return Err(JwtVerifyError::MissingSubject);
+    }
+    match Uuid::parse_str(trimmed) {
+        Ok(uuid) => Ok(uuid.to_string()),
+        Err(_) => Ok(Uuid::new_v5(
+            &Uuid::NAMESPACE_DNS,
+            format!("zitadel:{trimmed}").as_bytes(),
+        )
+        .to_string()),
+    }
 }
 
 /// Stable machine-readable code for a refusal, safe to log and to return.

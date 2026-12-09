@@ -61,6 +61,10 @@ async fn authorize_canvas_ws(
         return Err(CanvasAccessError::InvalidCanvasId);
     }
     let id = Uuid::parse_str(canvas_id).map_err(|_| CanvasAccessError::InvalidCanvasId)?;
+    // #3210 — `ws_auth::canonical_user_id` already folded a numeric Zitadel
+    // subject into the `users.id` UUID the REST handlers use, so a verified
+    // caller always parses here. The guard stays: an identity that is not a
+    // UUID can never match `created_by` or a collaborator grant.
     let caller = match Uuid::parse_str(user_id.trim()) {
         Ok(caller) if !caller.is_nil() => caller,
         _ => return Err(CanvasAccessError::InvalidIdentity),
