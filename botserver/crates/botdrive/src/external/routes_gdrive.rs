@@ -94,13 +94,39 @@ pub struct BrowseParams {
     pub folder_id: Option<String>,
     pub drive_id: Option<String>,
     pub q: Option<String>,
+    pub drive_wide: Option<bool>,
     pub page_token: Option<String>,
     pub page_size: Option<u32>,
     pub full_text: Option<bool>,
     pub folders_only: Option<bool>,
 }
 
-/// `GET /api/external-drives/gdrive/browse` — one folder page.
+impl BrowseParams {
+    pub(super) fn into_query(self) -> BrowseQuery {
+        let search = self.q.filter(|term| !term.trim().is_empty());
+        let folders_only = self.folders_only.unwrap_or(false);
+        let parent_id = if self.drive_wide == Some(true) && search.is_some() && !folders_only {
+            None
+        } else {
+            Some(
+                self.folder_id
+                    .filter(|folder| !folder.trim().is_empty())
+                    .unwrap_or_else(|| "root".to_string()),
+            )
+        };
+        BrowseQuery {
+            parent_id,
+            drive_id: self.drive_id.filter(|drive| !drive.trim().is_empty()),
+            search,
+            page_token: self.page_token.filter(|token| !token.is_empty()),
+            page_size: self.page_size.unwrap_or(0),
+            full_text: self.full_text.unwrap_or(false),
+            folders_only,
+        }
+    }
+}
+
+/// `GET /api/external-drives/gdrive/browse` — a folder page or an explicit drive-wide search.
 pub async fn browse_folder(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
@@ -109,20 +135,7 @@ pub async fn browse_folder(
     require_configured()?;
     let branch_id = caller_branch(&state, &user)?;
     let access = access::gdrive(&state, branch_id).await.map_err(surface)?;
-    let query = BrowseQuery {
-        parent_id: Some(
-            params
-                .folder_id
-                .filter(|folder| !folder.trim().is_empty())
-                .unwrap_or_else(|| "root".to_string()),
-        ),
-        drive_id: params.drive_id.filter(|drive| !drive.trim().is_empty()),
-        search: params.q.filter(|term| !term.trim().is_empty()),
-        page_token: params.page_token.filter(|token| !token.is_empty()),
-        page_size: params.page_size.unwrap_or(0),
-        full_text: params.full_text.unwrap_or(false),
-        folders_only: params.folders_only.unwrap_or(false),
-    };
+    let query = params.into_query();
     let page = gdrive::list_children(&access.http, &access.token, &query)
         .await
         .map_err(|error| surface(SurfaceError::from_sync(&error)))?;

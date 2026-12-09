@@ -41,6 +41,7 @@
                 folder_id: node.folderId || "root",
                 drive_id: node.driveId || "",
                 q: search,
+                drive_wide: search ? true : "",
                 page_token: files.nextPageToken
             });
         }
@@ -106,7 +107,8 @@
             files.nextPageToken = namespace.text(payload.next_page_token, "");
             files.hasMore = payload.has_more === true || !!files.nextPageToken;
             files.canWrite = payload.can_write === true;
-            files.status = files.items.length ? "ready" : "empty";
+            var moreSearchResults = node.provider === "gdrive" && files.query && files.hasMore;
+            files.status = files.items.length || moreSearchResults ? "ready" : "empty";
             namespace.filesRenderFiles(root);
         } catch (error) {
             if (requestId !== files.request) {
@@ -261,6 +263,7 @@
             return;
         }
         body.innerHTML = "";
+        var driveSearch = files.query && files.node && files.node.provider === "gdrive";
         var message = "";
         var isError = false;
         if (files.status === "loading") {
@@ -269,9 +272,13 @@
             message = files.error || t("integrations-files-error-generic", "The request failed.");
             isError = true;
         } else if (files.status === "empty") {
-            message = files.query
-                ? t("integrations-files-no-search-results", "No file matches this search in the current folder.")
-                : t("integrations-files-empty-folder", "This folder has no files.");
+            if (driveSearch) {
+                message = t("label-no-results", "No results found");
+            } else {
+                message = files.query
+                    ? t("integrations-files-no-search-results", "No file matches this search in the current folder.")
+                    : t("integrations-files-empty-folder", "This folder has no files.");
+            }
         }
         statusRegion.className = "integrations-result-status" + (isError ? " integrations-files-status-error" : "");
         statusRegion.textContent = message;
@@ -290,6 +297,9 @@
             selectAll.checked = items.length > 0 && selectedCount === items.length;
             selectAll.indeterminate = selectedCount > 0 && selectedCount < items.length;
             selectAll.disabled = !items.length;
+            var selectAllKey = driveSearch ? "action-select-all" : "integrations-files-select-all";
+            selectAll.setAttribute("data-i18n-aria-label", selectAllKey);
+            selectAll.setAttribute("aria-label", t(selectAllKey, driveSearch ? "Select all" : "Select all files in this folder"));
         }
         var more = root.querySelector("[data-files-more]");
         if (more) {
@@ -357,9 +367,18 @@
                 siteId: files.node ? files.node.siteId : "",
                 label: entry.name
             };
-            namespace.filesBrowse(root, node, {
-                crumbs: files.crumbs.concat([node])
-            });
+            var crumbs = files.crumbs;
+            if (node.provider === "gdrive" && files.query) {
+                files.query = "";
+                window.clearTimeout(files.searchTimer);
+                var search = root.querySelector("[data-files-search]");
+                if (search) {
+                    search.value = "";
+                }
+                // A drive-wide match need not be below the previously open folder.
+                crumbs = [];
+            }
+            namespace.filesBrowse(root, node, { crumbs: crumbs.concat([node]) });
             return;
         }
         if (typeof namespace.filesPreview === "function") {
