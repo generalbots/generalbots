@@ -135,13 +135,16 @@ impl CallerIdentity {
     }
 }
 
-/// Same stable subject derivation used by the directory and marketplace, so a
-/// verified numeric Zitadel `sub` owns a real UUID instead of the nil sentinel.
+/// Owner id of a verified token subject.
+///
+/// Delegates to [`botsecurity_core::canonical_identity::canonical_user_id`] — the
+/// single derivation the directory, the marketplace and the SaaS auth provider
+/// use — so a verified numeric Zitadel `sub` owns a real UUID instead of the nil
+/// sentinel. Seeding the v5 with the untrimmed claim (as this used to) named two
+/// owners for `" 123 "` and `"123"`, because only the UUID parse was normalised.
+/// A blank subject owns nothing: every ownership guard refuses the nil sentinel.
 fn subject_uuid(sub: &str) -> Uuid {
-    match Uuid::parse_str(sub.trim()) {
-        Ok(id) => id,
-        Err(_) => Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{sub}").as_bytes()),
-    }
+    botsecurity_core::canonical_identity::canonical_user_id(sub).unwrap_or(Uuid::nil())
 }
 
 fn claims_grant_admin(roles: &[String]) -> bool {

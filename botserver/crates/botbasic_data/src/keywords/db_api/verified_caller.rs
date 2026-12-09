@@ -25,6 +25,7 @@
 use super::*;
 use axum::Extension;
 use botsecurity::auth::{AuthenticatedUser, Role};
+use botsecurity::botsecurity_core::canonical_identity;
 use botsecurity::botsecurity_core::verified_jwt::{bearer_token, verify_saas_jwt};
 use diesel::sql_types::{Text, Uuid as SqlUuid};
 use diesel::QueryableByName;
@@ -114,15 +115,14 @@ impl VerifiedCaller {
             DbApiAuthError::Unauthenticated
         })?;
         // Cloud/suite tokens carry a UUID `sub`; a Zitadel numeric subject is
-        // mapped to the same deterministic UUID the SaaS auth provider derives,
-        // so RBAC lookups agree with the rest of the server.
-        let user_id = match Uuid::parse_str(claims.sub.trim()) {
-            Ok(user_id) => user_id,
-            Err(_) => Uuid::new_v5(
-                &Uuid::NAMESPACE_DNS,
-                format!("zitadel:{}", claims.sub).as_bytes(),
-            ),
-        };
+        // mapped through the one derivation the rest of the server uses
+        // (`botsecurity_core::canonical_identity`), so RBAC lookups agree with
+        // the SaaS auth provider and with the office sockets. The previous body
+        // parsed the trimmed claim but seeded the v5 with the untrimmed one, so
+        // `" 123 "` and `"123"` named two callers. A blank subject names no
+        // caller: fail closed.
+        let user_id = canonical_identity::canonical_user_id(&claims.sub)
+            .ok_or(DbApiAuthError::Unauthenticated)?;
         Ok(Self {
             user_id,
             email: claims.email,

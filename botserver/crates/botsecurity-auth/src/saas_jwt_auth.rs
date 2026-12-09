@@ -20,8 +20,8 @@ use crate::auth::{AuthError, AuthenticatedUser, Role};
 use crate::auth_provider::AuthProvider;
 use crate::jwt::revocation::{blacklist_verdict, global_blacklist, BlacklistVerdict};
 use async_trait::async_trait;
+use botsecurity_core::canonical_identity;
 use botsecurity_core::verified_jwt::verify_hs256_jwt;
-use uuid::Uuid;
 
 pub struct SaasJwtAuthProvider {
     secret: String,
@@ -74,9 +74,14 @@ impl AuthProvider for SaasJwtAuthProvider {
             log::warn!("saas-jwt token carries no jti (pre-#2631); it cannot be revoked until exp");
         }
 
-        let user_id = Uuid::parse_str(&claims.sub).unwrap_or_else(|_| {
-            Uuid::new_v5(&Uuid::NAMESPACE_DNS, format!("zitadel:{}", claims.sub).as_bytes())
-        });
+        // The `users.id` of the subject — the one derivation every transport
+        // uses (`botsecurity_core::canonical_identity`), so this provider, the
+        // session cache and the office sockets name the same person. A local copy
+        // here is what let them drift (#3210). The verifier already trimmed the
+        // claim and refused an empty one, so `None` is unreachable; it still fails
+        // closed instead of inventing an id.
+        let user_id =
+            canonical_identity::canonical_user_id(&claims.sub).ok_or(AuthError::InvalidToken)?;
         let email = claims.email.unwrap_or_else(String::new);
         let username = email.split('@').next().unwrap_or("user").to_string();
 
@@ -95,3 +100,7 @@ impl AuthProvider for SaasJwtAuthProvider {
         Err(AuthError::InvalidApiKey)
     }
 }
+
+#[cfg(test)]
+#[path = "saas_jwt_auth_tests.rs"]
+mod saas_jwt_auth_tests;

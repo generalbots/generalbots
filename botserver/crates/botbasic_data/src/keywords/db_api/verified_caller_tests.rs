@@ -98,6 +98,38 @@ fn valid_assertion_is_accepted() {
     );
 }
 
+/// A padded `sub` must name the same caller as the unpadded one.
+///
+/// The resolver used to parse the trimmed claim but seed the v5 with the
+/// untrimmed one, so `" 123 "` and `"123"` were two different principals.
+/// `c40ef278-b009-5431-8179-8622d5de257a` is
+/// `uuid.uuid5(NAMESPACE_DNS, "zitadel:123")`, computed independently.
+#[test]
+fn a_whitespace_padded_subject_names_the_same_caller() {
+    let padded = mint(
+        &json!({
+            "sub": " 123 ",
+            "exp": chrono::Utc::now().timestamp() + 120,
+        }),
+        &secret(),
+    );
+    let plain = mint(
+        &json!({
+            "sub": "123",
+            "exp": chrono::Utc::now().timestamp() + 120,
+        }),
+        &secret(),
+    );
+
+    let padded_id = caller_from(None, &bearer_headers(&padded)).map(|caller| caller.user_id);
+    let plain_id = caller_from(None, &bearer_headers(&plain)).map(|caller| caller.user_id);
+    assert_eq!(padded_id, plain_id);
+    assert_eq!(
+        plain_id.ok().map(|id| id.to_string()),
+        Some("c40ef278-b009-5431-8179-8622d5de257a".to_string())
+    );
+}
+
 #[test]
 fn wrong_signature_is_rejected() {
     let token = mint(
