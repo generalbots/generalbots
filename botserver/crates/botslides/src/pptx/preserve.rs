@@ -14,20 +14,25 @@
 //!   only the paragraphs that changed (slide text and speaker notes alike);
 //! * a text box moved/resized → only `a:off`/`a:ext` of that shape change;
 //! * a table cell retyped → only that cell's run changes;
+//! * a table row/column added or removed → `<a:tblGrid>` and the row list are
+//!   rebuilt from cloned rows/cells, so every surviving cell keeps its XML;
+//! * a shape added to an existing slide → a clone of its neighbour with the
+//!   model's paragraphs and rectangle (a removed one drops its `p:sp` block);
 //! * a slide added/deleted/reordered → part surgery: a fresh `slideN.xml` is
 //!   wired in (or the part, its rels, its notes page and their content-type
 //!   overrides are dropped) and every other part keeps its bytes;
 //! * speaker notes edited on a slide with no notes page → the `notesSlideN.xml`
 //!   part, its relationships and its content type are created (#3268).
 //!
-//! Everything else is refused with a typed [`PptxPatchWarning`]: a shape added
-//! to an existing slide, a picture/chart/smart-art the model cannot express, a
-//! grouped shape being moved, a table whose grid changed, speaker notes for a
-//! deck that ships no notes master. A refused patch never writes a package — it
-//! reports the warning and leaves the source untouched, so the caller can never
-//! claim a lossy rebuild as a save.
+//! Everything else is refused with a typed [`PptxPatchWarning`]: a
+//! picture/chart/smart-art added or removed that the model cannot express, a
+//! grouped shape being moved or cloned next to, a table with merged cells, a
+//! shape or cell with no XML to write into, speaker notes for a deck that ships
+//! no notes master. A refused patch never writes a package — it reports the
+//! warning and leaves the source untouched, so the caller can never claim a
+//! lossy rebuild as a save.
 
-use crate::ooxml::update_pptx_parts;
+use crate::ooxml::update_pptx_parts_and_structure;
 use crate::types::{PptxPatchReport, PptxPatchWarning};
 
 use super::alignment::{align_slides, SlideAlignment};
@@ -77,15 +82,18 @@ pub fn preserve_pptx(
     }
 
     let mut patches = Vec::new();
+    let mut structures = Vec::new();
     let mut notes: Vec<(usize, NewNotes)> = Vec::new();
     for (model_index, source_index) in &alignment.pairs {
         let source_slide = &source.slides[*source_index];
         let model_slide = &model[*model_index];
-        let Some(slide_patches) = plan_slide(*model_index, source_slide, model_slide, &mut report)
-        else {
+        let Some(edits) = plan_slide(*model_index, source_slide, model_slide, &mut report) else {
             return Ok(refused_from(report));
         };
-        patches.extend(slide_patches);
+        patches.extend(edits.patches);
+        if let Some(structure) = edits.structure {
+            structures.push(structure);
+        }
         if source_slide.notes.is_none() && !model_slide.notes.is_empty() {
             // The slide has no notes page: the page is created after the patch
             // pass, so the slide part is patched exactly once.
@@ -118,14 +126,16 @@ pub fn preserve_pptx(
     }
 
     let changes = build_changes(original, source, model, &alignment);
-    if patches.is_empty() && changes.is_none() && notes.is_empty() {
+    if patches.is_empty() && structures.is_empty() && changes.is_none() && notes.is_empty() {
         return Ok(PreservedPptx::Unchanged(original.to_vec(), report));
     }
 
     let mut parts_written = 0usize;
     let mut bytes = original.to_vec();
-    if !patches.is_empty() {
-        let patched = update_pptx_parts(original, &patches)?;
+    if !patches.is_empty() || !structures.is_empty() {
+        // Text and structure are written in one pass over each part, so a shape
+        // index never shifts between the two plans.
+        let patched = update_pptx_parts_and_structure(original, &patches, &structures)?;
         parts_written = patched.slides_patched;
         bytes = patched.bytes;
     }

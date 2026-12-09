@@ -34,13 +34,10 @@ pub enum PptxPatchWarning {
     NotesUnanchored { part: String, paragraph: usize },
     /// A new note paragraph has no source paragraph to borrow from.
     NotesInsertUnanchored { part: String },
-    /// A slide holds a different number of text shapes than the package. A
-    /// shape was added or deleted; its XML cannot be derived from the model.
-    ShapeCountChanged {
-        slide: usize,
-        source: usize,
-        model: usize,
-    },
+    /// A shape the model added has no package shape to clone (the slide holds
+    /// no ungrouped shape with a rectangle), or a matched shape is missing from
+    /// the package. Writing it would have to invent XML.
+    ShapeInsertUnanchored { slide: usize, shape: usize },
     /// The model gained content the patch path does not model (a picture, a
     /// table, a chart). Keeping the package would drop it silently.
     ElementAdded { slide: usize, kind: String },
@@ -60,10 +57,12 @@ pub enum PptxPatchWarning {
     FormattingUnsupported { part: String, attribute: String },
     /// A new paragraph has no source paragraph to borrow its formatting from.
     ParagraphInsertUnanchored { part: String },
-    /// The model's table shape differs from the package table (a row or column
-    /// was added/removed). Grid surgery needs validation of `a:gridCol`,
-    /// `gridSpan`/`rowSpan` and the cell list.
+    /// The model's table grid cannot be rebuilt: an empty or ragged grid, or no
+    /// cell slot to clone. Writing it would land cells in the wrong place.
     TableStructureChanged { slide: usize, table: usize },
+    /// The table carries `gridSpan`/`rowSpan`/`hMerge`/`vMerge` cells, so a
+    /// rebuilt grid would break the merge.
+    TableGridMerged { slide: usize, table: usize },
     /// The table cell changed but has no `<a:t>` run to write into.
     TableCellUnanchored {
         slide: usize,
@@ -83,7 +82,7 @@ impl PptxPatchWarning {
             Self::NotesStructureChanged { .. } => "notes_structure_changed",
             Self::NotesUnanchored { .. } => "notes_unanchored",
             Self::NotesInsertUnanchored { .. } => "notes_insert_unanchored",
-            Self::ShapeCountChanged { .. } => "shape_count_changed",
+            Self::ShapeInsertUnanchored { .. } => "shape_insert_unanchored",
             Self::ElementAdded { .. } => "element_added",
             Self::GroupedShapeGeometry { .. } => "grouped_shape_geometry",
             Self::ParagraphUnanchored { .. } => "paragraph_unanchored",
@@ -91,6 +90,7 @@ impl PptxPatchWarning {
             Self::FormattingUnsupported { .. } => "formatting_unsupported",
             Self::ParagraphInsertUnanchored { .. } => "paragraph_insert_unanchored",
             Self::TableStructureChanged { .. } => "table_structure_changed",
+            Self::TableGridMerged { .. } => "table_grid_merged",
             Self::TableCellUnanchored { .. } => "table_cell_unanchored",
         }
     }

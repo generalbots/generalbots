@@ -107,3 +107,55 @@ fn flatten(paragraphs: &[String]) -> String {
         .collect::<Vec<_>>()
         .join("\n")
 }
+
+/// Align two lists of block keys — the shapes of one slide, or the rows and
+/// columns of one table (#3268).
+///
+/// The rule is the slide rule: the longest common subsequence anchors the
+/// entries that kept their text, and inside each gap the leftovers pair up
+/// positionally. An entry whose text changed therefore keeps its slot (and its
+/// formatting, which is patched in place) instead of becoming a deletion plus
+/// an insertion. What remains is a genuine addition or deletion.
+///
+/// Returns, per model entry, the source entry it reuses, plus the source
+/// entries the model dropped.
+pub fn align_entries(source: &[String], model: &[String]) -> (Vec<Option<usize>>, Vec<usize>) {
+    let source_refs: Vec<&str> = source.iter().map(String::as_str).collect();
+    let model_refs: Vec<&str> = model.iter().map(String::as_str).collect();
+    let anchors = common_pairs(&source_refs, &model_refs);
+    let mut mapping: Vec<Option<usize>> = vec![None; model.len()];
+    let mut paired: Vec<bool> = vec![false; source.len()];
+    let (mut source_cursor, mut model_cursor) = (0usize, 0usize);
+
+    for (source_index, model_index) in anchors
+        .iter()
+        .copied()
+        .chain(std::iter::once((source.len(), model.len())))
+    {
+        let source_gap = source_index.saturating_sub(source_cursor);
+        let model_gap = model_index.saturating_sub(model_cursor);
+        let shared = source_gap.min(model_gap);
+        for offset in 0..shared {
+            mapping[model_cursor + offset] = Some(source_cursor + offset);
+            paired[source_cursor + offset] = true;
+        }
+        if source_index < source.len() && model_index < model.len() {
+            if let Some(slot) = mapping.get_mut(model_index) {
+                *slot = Some(source_index);
+            }
+            if let Some(flag) = paired.get_mut(source_index) {
+                *flag = true;
+            }
+        }
+        source_cursor = source_index.saturating_add(1);
+        model_cursor = model_index.saturating_add(1);
+    }
+
+    let removed = paired
+        .iter()
+        .enumerate()
+        .filter(|(_, used)| !**used)
+        .map(|(index, _)| index)
+        .collect();
+    (mapping, removed)
+}

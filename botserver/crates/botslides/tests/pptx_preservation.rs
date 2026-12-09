@@ -144,7 +144,7 @@ fn an_added_paragraph_is_patched_not_regenerated() {
 }
 
 #[test]
-fn a_shape_added_by_the_editor_is_refused() {
+fn a_shape_added_by_the_editor_is_patched_into_the_slide() {
     let original = sample_pptx("One");
     let source = source_of(&original);
     let mut model = model_of(&["One"]);
@@ -159,10 +159,14 @@ fn a_shape_added_by_the_editor_is_refused() {
         format: TextFormat::default(),
     });
     match preserve_pptx(&original, &source, &model).expect("preserve") {
-        PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "shape_count_changed");
+        PreservedPptx::Patched(bytes, report) => {
+            assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+            let xml = part(&bytes, "ppt/slides/slide1.xml");
+            assert!(xml.contains(">New box<"), "the new shape reaches the slide: {xml}");
+            assert!(xml.contains(">One<"), "the original text stays: {xml}");
+            assert_eq!(xml.matches("<p:sp").count(), 2, "{xml}");
         }
-        other => panic!("expected a typed refusal, got {other:?}"),
+        other => panic!("expected a patched slide, got {other:?}"),
     }
 }
 

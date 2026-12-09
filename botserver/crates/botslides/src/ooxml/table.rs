@@ -3,12 +3,24 @@
 //!
 //! The editor model holds a table as `TableData`; the package holds it as a
 //! graphic frame whose grid is `a:tblGrid` + `a:tr`/`a:tc`. A cell text edit can
-//! be patched in place — only the runs of that one cell change. Adding a row or
-//! a column cannot: it needs grid-col widths, `gridSpan`/`rowSpan` validation
-//! and a consistent row list, so the preserve path refuses it with a typed
-//! warning instead of writing a half-valid table.
+//! be patched in place — only the runs of that one cell change. A grid edit
+//! (row/column added or removed) is rebuilt from cloned slots instead: the
+//! `<a:tblGrid>` columns and the row list are re-emitted from the source XML
+//! with the model's texts, so every surviving cell keeps its fill, border and
+//! font byte for byte. A cell that spans rows/columns is refused: a rebuilt grid
+//! would break the span.
 
-use super::scan::{find_open, paragraphs};
+use super::scan::{attribute_text, attribute_value_range, find_open, paragraphs};
+
+/// One `<a:gridCol>` of a table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GridColumn {
+    /// Element range of `<a:gridCol …/>`.
+    pub start: usize,
+    pub end: usize,
+    /// `@w` in EMU, when it parses.
+    pub width: Option<i64>,
+}
 
 /// One cell of a table frame.
 #[derive(Debug, Clone)]
@@ -30,6 +42,22 @@ pub struct TableFrame {
     pub end: usize,
     /// Rows of cells, in document order.
     pub rows: Vec<Vec<TableCellText>>,
+    /// Element range of every `<a:tr>`.
+    pub row_ranges: Vec<(usize, usize)>,
+    /// Height of every row (`a:tr/@h`) in EMU, when it parses.
+    pub row_heights: Vec<Option<i64>>,
+    /// The `<a:gridCol>` elements of `<a:tblGrid>`.
+    pub grid: Vec<GridColumn>,
+    /// Element range of `<a:tblGrid>…</a:tblGrid>`.
+    pub grid_range: Option<(usize, usize)>,
+    /// The `<a:tr>` list: first row start to last row end. `None` when the table
+    /// has no rows at all, so a rebuild can still write fresh ones.
+    pub rows_range: Option<(usize, usize)>,
+    /// `a:ext/@cx` and `@cy` value ranges of the graphic frame.
+    pub frame_ext: Option<((usize, usize), (usize, usize))>,
+    /// A cell carries `gridSpan`/`rowSpan`/`hMerge`/`vMerge`: rebuilding the
+    /// grid would break the span, so a structural edit is refused.
+    pub merged: bool,
 }
 
 impl TableFrame {
@@ -55,18 +83,40 @@ pub fn scan_tables(xml: &str) -> Vec<TableFrame> {
         let Some(table_start) = find_open(frame, 0, "<a:tbl") else {
             continue;
         };
-        let rows = row_blocks(frame, table_start)
-            .into_iter()
+        let row_blocks = row_blocks(frame, table_start);
+        let rows = row_blocks
+            .iter()
             .map(|(row_start, row_end)| {
-                cell_blocks(frame, row_start, row_end)
+                cell_blocks(frame, *row_start, *row_end)
                     .into_iter()
-                    .map(|(cell_start, cell_end)| {
-                        cell_text(frame, cell_start, cell_end, start)
-                    })
+                    .map(|(cell_start, cell_end)| cell_text(frame, cell_start, cell_end, start))
                     .collect()
             })
             .collect();
-        out.push(TableFrame { start, end, rows });
+        out.push(TableFrame {
+            start,
+            end,
+            rows,
+            row_ranges: row_blocks
+                .iter()
+                .map(|(from, to)| (start + from, start + to))
+                .collect(),
+            row_heights: row_blocks
+                .iter()
+                .map(|(from, _)| row_height(&frame[*from..]))
+                .collect(),
+            grid: grid_columns(frame, start),
+            grid_range: element_range(frame, "<a:tblGrid", "</a:tblGrid>")
+                .map(|(from, to)| (start + from, start + to)),
+            rows_range: row_blocks
+                .first()
+                .zip(row_blocks.last())
+                .map(|(first, last)| (start + first.0, start + last.1)),
+            frame_ext: frame_ext(frame, start),
+            merged: ["gridSpan=", "rowSpan=", "hMerge=", "vMerge="]
+                .iter()
+                .any(|needle| frame.contains(needle)),
+        });
     }
     out
 }
@@ -109,6 +159,58 @@ fn cell_text(frame: &str, start: usize, end: usize, base: usize) -> TableCellTex
         start: base + start,
         end: base + end,
     }
+}
+
+/// The `<a:gridCol>` elements and widths of a frame's table.
+fn grid_columns(frame: &str, base: usize) -> Vec<GridColumn> {
+    let Some((grid_start, grid_end)) = element_range(frame, "<a:tblGrid", "</a:tblGrid>") else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let mut cursor = grid_start;
+    while let Some(open) = find_open(frame, cursor, "<a:gridCol") {
+        if open >= grid_end {
+            break;
+        }
+        let Some(tag_end) = frame[open..].find('>') else {
+            break;
+        };
+        let end = open + tag_end + 1;
+        out.push(GridColumn {
+            start: base + open,
+            end: base + end,
+            width: attribute_text(&frame[open..end], "w").and_then(|w| w.trim().parse().ok()),
+        });
+        cursor = end;
+    }
+    out
+}
+
+/// `a:ext/@cx` and `a:ext/@cy` value ranges of the frame's own `p:xfrm`.
+fn frame_ext(frame: &str, base: usize) -> Option<((usize, usize), (usize, usize))> {
+    let xfrm = find_open(frame, 0, "<p:xfrm")?;
+    let xfrm_close = frame[xfrm..].find("</p:xfrm>")? + xfrm;
+    let area = &frame[xfrm..xfrm_close];
+    let ext = find_open(area, 0, "<a:ext")?;
+    Some((
+        attribute_value_range(area, ext, "cx")
+            .map(|(from, to)| (base + xfrm + from, base + xfrm + to))?,
+        attribute_value_range(area, ext, "cy")
+            .map(|(from, to)| (base + xfrm + from, base + xfrm + to))?,
+    ))
+}
+
+fn row_height(tr: &str) -> Option<i64> {
+    let tag_end = tr.find('>')?;
+    attribute_text(&tr[..=tag_end], "h").and_then(|h| h.trim().parse().ok())
+}
+
+/// Element range of the first block that opens with `open` and closes with
+/// `close`, in source coordinates.
+fn element_range(xml: &str, open: &str, close: &str) -> Option<(usize, usize)> {
+    let start = find_open(xml, 0, open)?;
+    let close_at = xml[start..].find(close)? + start;
+    Some((start, close_at + close.len()))
 }
 
 fn row_blocks(frame: &str, from: usize) -> Vec<(usize, usize)> {

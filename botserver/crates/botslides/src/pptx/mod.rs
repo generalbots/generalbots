@@ -7,9 +7,9 @@
 //! XML, so the crate needs no OOXML SDK to read or write a deck.
 //!
 //! A deck imported from an uploaded `.pptx` is saved back into that same
-//! package (see `preserve`): text, paragraph, rectangle and table-cell edits
-//! patch the original slide XML, so theme, masters, layouts, notes, charts and
-//! media survive a save (#2041, #3268).
+//! package (see `preserve`): text, paragraph, rectangle, table-cell, table-grid
+//! and shape add/remove edits patch the original slide XML, so theme, masters,
+//! layouts, notes, charts and media survive a save (#2041, #3268).
 mod alignment;
 mod chart;
 mod export;
@@ -21,11 +21,13 @@ pub(crate) mod order;
 mod planning;
 mod preserve;
 mod preserve_export;
+mod shape_plan;
 mod source;
 mod static_parts;
 mod surgery;
 mod surgery_parts;
 mod table;
+mod table_plan;
 
 #[cfg(test)]
 #[path = "export_tests.rs"]
@@ -46,6 +48,10 @@ mod alignment_tests;
 #[cfg(test)]
 #[path = "surgery_flow_tests.rs"]
 mod surgery_flow_tests;
+
+#[cfg(test)]
+#[path = "structure_tests.rs"]
+mod structure_tests;
 
 #[cfg(test)]
 #[path = "notes_create_tests.rs"]

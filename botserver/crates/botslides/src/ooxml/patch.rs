@@ -1,21 +1,23 @@
-//! Splice edited text, paragraphs, rectangles and cells into slide parts (#3268).
+//! Splice edited text, paragraphs, rectangles, cells and structure into slide
+//! parts (#3268).
 //!
-//! Since #3268 a part is rewritten from a [`SlidePatch`]: paragraph rewrites,
-//! paragraph inserts/deletes inside an existing shape, a moved/resized shape
-//! rectangle and a table cell text. Every edit is a byte splice on the original
+//! A part is rewritten from one [`SlidePatch`] (text, rectangles, cell text) and
+//! one [`SlideStructure`] (a shape the model added or removed, a table whose
+//! grid changed) in a **single pass**: both plans are addressed in the source
+//! package's coordinates, so applying them separately would shift the shape and
+//! table indices of the second one. Every edit is a byte splice on the original
 //! slide XML, so tags, attributes and the parts the model does not represent
 //! stay exactly as the author saved them. The ZIP itself is written by
 //! [`super::package`], which raw-copies every untouched entry.
 
+use super::edits::{apply_edits, emu_value, single_line, Edit};
 use super::format_patch::plan_shape_format;
 use super::package::rewrite_package;
-use super::plan::{GeometryPx, ParagraphOp, SlidePatch};
-use super::scan::{escape_xml, find_open, scan_shapes, Shape};
+use super::paragraphs::render_paragraph;
+use super::plan::{GeometryPx, ParagraphOp, SlidePatch, SlideStructure};
+use super::scan::{escape_xml, scan_shapes, Shape};
+use super::structure::slide_structure_edits;
 use super::table;
-
-const PX_TO_EMU: f64 = 12_700.0; // 914400 / 72
-/// Guards the `as i64` conversion: no slide rectangle is ever this large.
-const MAX_EMU: f64 = 1.0e12;
 
 /// A patched package and how many slide parts were rewritten.
 pub struct PatchedPackage {
@@ -23,31 +25,46 @@ pub struct PatchedPackage {
     pub slides_patched: usize,
 }
 
-/// Writes every plan into the original package, leaving all other parts —
+/// Writes every text plan into the original package, leaving all other parts —
 /// theme, masters, layouts, notes, charts, media — byte-identical.
 pub fn update_pptx_parts(
     original: &[u8],
     patches: &[SlidePatch],
 ) -> Result<PatchedPackage, String> {
-    if patches.is_empty() {
+    update_pptx_parts_and_structure(original, patches, &[])
+}
+
+/// Writes the text plan and the structural plan of each part in one pass.
+pub fn update_pptx_parts_and_structure(
+    original: &[u8],
+    patches: &[SlidePatch],
+    structures: &[SlideStructure],
+) -> Result<PatchedPackage, String> {
+    if patches.is_empty() && structures.is_empty() {
         // A save with no edit must hand back the very same file.
         return Ok(PatchedPackage {
             bytes: original.to_vec(),
             slides_patched: 0,
         });
     }
-    let targets: Vec<String> = patches.iter().map(|patch| patch.part.clone()).collect();
+    let mut targets: Vec<String> = patches.iter().map(|patch| patch.part.clone()).collect();
+    for structure in structures {
+        if !targets.contains(&structure.part) {
+            targets.push(structure.part.clone());
+        }
+    }
     let mut slides_patched = 0usize;
 
     let bytes = rewrite_package(original, &targets, |name, content| {
-        let Some(patch) = patches.iter().find(|patch| patch.part == name) else {
-            return Ok(None);
-        };
-        if patch.is_empty() {
+        let patch = patches.iter().find(|patch| patch.part == name);
+        let structure = structures.iter().find(|value| value.part == name);
+        let planned = patch.filter(|patch| !patch.is_empty());
+        let structural = structure.filter(|value| !value.is_empty());
+        if planned.is_none() && structural.is_none() {
             return Ok(None);
         }
         let current = String::from_utf8_lossy(content);
-        match patch_slide_xml(&current, patch)? {
+        match patch_slide_xml(&current, planned, structural)? {
             Some(patched) => {
                 slides_patched = slides_patched.saturating_add(1);
                 Ok(Some(patched.into_bytes()))
@@ -62,24 +79,45 @@ pub fn update_pptx_parts(
     })
 }
 
-/// One byte splice: replaces `start..end` with `replacement`. An insertion is a
-/// splice whose `start` and `end` are the same position.
-struct Edit {
-    start: usize,
-    end: usize,
-    replacement: String,
-    /// Build order, so splices that land on the same offset keep the model's
-    /// order (a stable sort alone would reverse consecutive insertions).
-    seq: usize,
-}
-
 /// Splices one slide part. `Ok(None)` means the plan changed nothing.
-fn patch_slide_xml(xml: &str, patch: &SlidePatch) -> Result<Option<String>, String> {
+fn patch_slide_xml(
+    xml: &str,
+    patch: Option<&SlidePatch>,
+    structure: Option<&SlideStructure>,
+) -> Result<Option<String>, String> {
     let shapes = scan_shapes(xml);
     let tables = table::scan_tables(xml);
     let mut edits: Vec<Edit> = Vec::new();
     let mut seq = 0usize;
 
+    if let Some(patch) = patch {
+        plan_edits(xml, patch, &shapes, &tables, &mut edits, &mut seq)?;
+    }
+    if let Some(structure) = structure {
+        let structural = slide_structure_edits(xml, structure)?;
+        // Structural splices run after the text ones so a shape that is both
+        // edited and cloned keeps the model's order at a shared offset.
+        for (offset, mut edit) in structural.into_iter().enumerate() {
+            edit.seq = edits.len().saturating_add(offset);
+            edits.push(edit);
+        }
+    }
+
+    if edits.is_empty() {
+        return Ok(None);
+    }
+    apply_edits(xml, edits).map(Some)
+}
+
+/// Every text/geometry/cell splice of one [`SlidePatch`].
+fn plan_edits(
+    xml: &str,
+    patch: &SlidePatch,
+    shapes: &[Shape],
+    tables: &[table::TableFrame],
+    edits: &mut Vec<Edit>,
+    seq: &mut usize,
+) -> Result<(), String> {
     for shape_patch in &patch.shapes {
         let shape = shapes.get(shape_patch.shape).ok_or_else(|| {
             format!(
@@ -88,10 +126,10 @@ fn patch_slide_xml(xml: &str, patch: &SlidePatch) -> Result<Option<String>, Stri
             )
         })?;
         if let Some(geometry) = shape_patch.geometry {
-            push_geometry_edits(shape, geometry, &mut edits, &mut seq);
+            push_geometry_edits(shape, geometry, edits, seq);
         }
         for op in &shape_patch.paragraphs {
-            push_paragraph_edit(xml, shape, op, &patch.part, &mut edits, &mut seq)?;
+            push_paragraph_edit(xml, shape, op, &patch.part, edits, seq)?;
         }
         if let Some(desired) = &shape_patch.format {
             // A formatting edit and a removed paragraph never write the same
@@ -101,9 +139,10 @@ fn patch_slide_xml(xml: &str, patch: &SlidePatch) -> Result<Option<String>, Stri
                 .paragraphs
                 .iter()
                 .filter_map(|op| match op {
-                    ParagraphOp::Remove { index } => {
-                        shape.paragraphs.get(*index).map(|paragraph| (paragraph.start, paragraph.end))
-                    }
+                    ParagraphOp::Remove { index } => shape
+                        .paragraphs
+                        .get(*index)
+                        .map(|paragraph| (paragraph.start, paragraph.end)),
                     _ => None,
                 })
                 .collect();
@@ -114,13 +153,13 @@ fn patch_slide_xml(xml: &str, patch: &SlidePatch) -> Result<Option<String>, Stri
                 if dropped {
                     continue;
                 }
-                edits.push(Edit {
-                    start: format_edit.start,
-                    end: format_edit.end,
-                    replacement: format_edit.replacement,
-                    seq,
-                });
-                seq = seq.saturating_add(1);
+                edits.push(Edit::new(
+                    format_edit.start,
+                    format_edit.end,
+                    format_edit.replacement,
+                    *seq,
+                ));
+                *seq = seq.saturating_add(1);
             }
         }
     }
@@ -154,25 +193,21 @@ fn patch_slide_xml(xml: &str, patch: &SlidePatch) -> Result<Option<String>, Stri
             })?;
             let text = single_line(&cell_edit.text);
             for (run_index, (start, end)) in runs.iter().enumerate() {
-                edits.push(Edit {
-                    start: *start,
-                    end: *end,
-                    replacement: if run_index == 0 {
+                edits.push(Edit::new(
+                    *start,
+                    *end,
+                    if run_index == 0 {
                         escape_xml(&text)
                     } else {
                         String::new()
                     },
-                    seq,
-                });
-                seq = seq.saturating_add(1);
+                    *seq,
+                ));
+                *seq = seq.saturating_add(1);
             }
         }
     }
-
-    if edits.is_empty() {
-        return Ok(None);
-    }
-    apply_edits(xml, edits).map(Some)
+    Ok(())
 }
 
 fn push_geometry_edits(
@@ -199,12 +234,7 @@ fn push_geometry_edits(
         if value == current[index] {
             continue;
         }
-        edits.push(Edit {
-            start: range.0,
-            end: range.1,
-            replacement: value.to_string(),
-            seq: *seq,
-        });
+        edits.push(Edit::new(range.0, range.1, value.to_string(), *seq));
         *seq = seq.saturating_add(1);
     }
 }
@@ -229,16 +259,18 @@ fn push_paragraph_edit(
                 return Err(format!("{part}: paragraph {index} has no text run"));
             }
             for (run_index, (start, end)) in paragraph.runs.iter().enumerate() {
-                edits.push(Edit {
-                    start: *start,
-                    end: *end,
-                    replacement: if run_index == 0 {
+                let start = *start;
+                let end = *end;
+                edits.push(Edit::new(
+                    start,
+                    end,
+                    if run_index == 0 {
                         escape_xml(text)
                     } else {
                         String::new()
                     },
-                    seq: *seq,
-                });
+                    *seq,
+                ));
                 *seq = seq.saturating_add(1);
             }
         }
@@ -246,12 +278,12 @@ fn push_paragraph_edit(
             let paragraph = shape.paragraphs.get(*index).ok_or_else(|| {
                 format!("{part}: paragraph {index} is not in the source shape")
             })?;
-            edits.push(Edit {
-                start: paragraph.start,
-                end: paragraph.end,
-                replacement: String::new(),
-                seq: *seq,
-            });
+            edits.push(Edit::new(
+                paragraph.start,
+                paragraph.end,
+                String::new(),
+                *seq,
+            ));
             *seq = seq.saturating_add(1);
         }
         ParagraphOp::Insert {
@@ -273,103 +305,9 @@ fn push_paragraph_edit(
             } else {
                 paragraph.start
             };
-            edits.push(Edit {
-                start: position,
-                end: position,
-                replacement: rendered,
-                seq: *seq,
-            });
+            edits.push(Edit::insert(position, rendered, *seq));
             *seq = seq.saturating_add(1);
         }
     }
     Ok(())
-}
-
-/// The whole `<a:p>` is replaced by a copy of `template`'s paragraph and run
-/// properties carrying `text`. A new bullet must inherit the indent, level and
-/// font of the bullet it was typed next to, not the deck default.
-fn render_paragraph(template: &str, text: &str) -> Option<String> {
-    let open_end = template.find('>')? + 1;
-    let open = template.get(..open_end)?;
-    let close_start = template.len().checked_sub("</a:p>".len())?;
-    let body = template.get(open_end..close_start)?;
-    let properties = leading_element(body, "<a:pPr");
-    let run_properties = run_properties(body);
-    Some(format!(
-        "{open}{properties}<a:r>{run_properties}<a:t>{}</a:t></a:r></a:p>",
-        escape_xml(text)
-    ))
-}
-
-/// The `<a:pPr>`/`<a:rPr>` element a body starts with, verbatim — empty when
-/// the first child is something else.
-fn leading_element<'a>(body: &'a str, tag: &str) -> &'a str {
-    if !body.starts_with(tag) {
-        return "";
-    }
-    let Some(tag_end) = body.find('>') else {
-        return "";
-    };
-    if body.get(..tag_end).unwrap_or("").ends_with('/') {
-        return body.get(..=tag_end).unwrap_or("");
-    }
-    let close_tag = format!("</{}>", tag.trim_start_matches('<'));
-    match body.find(&close_tag) {
-        Some(close) => body.get(..close + close_tag.len()).unwrap_or(""),
-        None => "",
-    }
-}
-
-fn run_properties(body: &str) -> &str {
-    let Some(open) = find_open(body, 0, "<a:r") else {
-        return "";
-    };
-    let Some(tag_end) = body.get(open..).and_then(|rest| rest.find('>')) else {
-        return "";
-    };
-    let inner_start = open + tag_end + 1;
-    let Some(inner) = body.get(inner_start..) else {
-        return "";
-    };
-    let Some(close) = inner.find("</a:r>") else {
-        return "";
-    };
-    leading_element(inner.get(..close).unwrap_or(""), "<a:rPr")
-}
-
-fn emu_value(px: f64) -> Option<i64> {
-    let value = (px * PX_TO_EMU).round();
-    if value.is_finite() && value.abs() < MAX_EMU {
-        Some(value as i64)
-    } else {
-        None
-    }
-}
-
-fn single_line(text: &str) -> String {
-    text.chars()
-        .map(|character| match character {
-            '\n' | '\r' => ' ',
-            other => other,
-        })
-        .collect()
-}
-
-/// Applies splices from the end of the string backwards, so every offset stays
-/// valid, and keeps model order for splices that share one position.
-fn apply_edits(xml: &str, mut edits: Vec<Edit>) -> Result<String, String> {
-    edits.sort_by(|a, b| {
-        b.start
-            .cmp(&a.start)
-            .then(b.end.cmp(&a.end))
-            .then(b.seq.cmp(&a.seq))
-    });
-    let mut result = xml.to_string();
-    for edit in edits {
-        if edit.start > edit.end || edit.end > xml.len() {
-            return Err("patch offsets do not address the source slide".to_string());
-        }
-        result.replace_range(edit.start..edit.end, &edit.replacement);
-    }
-    Ok(result)
 }

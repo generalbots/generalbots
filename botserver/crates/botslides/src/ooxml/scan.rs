@@ -243,7 +243,11 @@ fn shape_geometry(xml: &str, start: usize, end: usize) -> Option<ShapeGeometry> 
 
 /// Byte range of an attribute value inside the opening tag that starts at
 /// `tag_start`. `None` when the tag does not carry the attribute.
-fn attribute_value_range(xml: &str, tag_start: usize, name: &str) -> Option<(usize, usize)> {
+pub(crate) fn attribute_value_range(
+    xml: &str,
+    tag_start: usize,
+    name: &str,
+) -> Option<(usize, usize)> {
     let tag_end = xml[tag_start..].find('>')? + tag_start;
     let tag = &xml[tag_start..tag_end];
     let needle = format!("{name}=\"");

@@ -108,3 +108,92 @@ impl SlidePatch {
         }) && self.tables.iter().all(|table| table.cells.is_empty())
     }
 }
+
+/// A shape the model added to a slide that already exists in the package
+/// (#3268). The package has no XML for it, so the patch clones the nearest
+/// source shape — its `p:nvSpPr`/`p:spPr`/`p:txBody` frame, its fill, borders
+/// and effects — and writes the model's paragraphs and rectangle into the copy.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShapeInsert {
+    /// Source shape index to clone, in the slide's `p:sp` document order.
+    pub anchor: usize,
+    /// Write the clone after the anchor, or before it.
+    pub after: bool,
+    /// The model's paragraphs, one entry per line.
+    pub paragraphs: Vec<String>,
+    /// The rectangle the canvas shows; `None` keeps the anchor's rectangle.
+    pub geometry: Option<GeometryPx>,
+    /// The canvas formatting, written over the clone's own `a:rPr`/`a:pPr` so
+    /// the new shape looks like the editor shows it.
+    pub format: Option<TextFormat>,
+}
+
+/// The shapes a model gained or lost, addressed by source index.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct ShapeStructure {
+    pub inserted: Vec<ShapeInsert>,
+    pub removed: Vec<usize>,
+}
+
+impl ShapeStructure {
+    pub fn is_empty(&self) -> bool {
+        self.inserted.is_empty() && self.removed.is_empty()
+    }
+}
+
+/// One column of a rebuilt table grid. The `<a:gridCol w>` of `source` is
+/// cloned; `None` duplicates the nearest resolved column (a new column starts
+/// with the width of its neighbour, which is what PowerPoint inserts).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableColumnPlan {
+    pub source: Option<usize>,
+}
+
+/// One cell of a rebuilt table grid: the source cell cloned for its fill,
+/// border and font, plus the text the model holds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableCellPlan {
+    pub template_row: usize,
+    pub template_column: usize,
+    pub text: String,
+}
+
+/// One row of a rebuilt table grid. The source row supplies the `<a:tr>`
+/// attributes (height) even when the row itself is new.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableRowPlan {
+    pub template_row: usize,
+    pub cells: Vec<TableCellPlan>,
+}
+
+/// A table whose grid changed: the whole `<a:tblGrid>` and row list are rebuilt
+/// from cloned source slots, so every surviving cell keeps its exact XML.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableGridPlan {
+    pub columns: Vec<TableColumnPlan>,
+    pub rows: Vec<TableRowPlan>,
+}
+
+/// One table to rebuild, addressed by its index in the slide's
+/// `p:graphicFrame` table order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TableGridPatch {
+    pub table: usize,
+    pub grid: TableGridPlan,
+}
+
+/// Every structural edit of one slide part — shapes added/removed and table
+/// grids rebuilt (#3268). Text-level edits stay in [`SlidePatch`]; the two are
+/// applied in one pass over the part, so shape indices never shift between them.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SlideStructure {
+    pub part: String,
+    pub shapes: ShapeStructure,
+    pub tables: Vec<TableGridPatch>,
+}
+
+impl SlideStructure {
+    pub fn is_empty(&self) -> bool {
+        self.shapes.is_empty() && self.tables.is_empty()
+    }
+}

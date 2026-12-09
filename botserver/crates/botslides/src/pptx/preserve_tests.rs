@@ -1,11 +1,12 @@
 //! #3268 — the preserve path must cover every edit the UI offers: retyped
 //! text, paragraph insert/delete, a moved or resized text box, a table cell and
-//! speaker notes. Everything else is refused with a typed warning and the
+//! speaker notes. Structural and unmodelled edits live in `structure_tests`;
+//! everything the patch cannot express is refused with a typed warning and the
 //! source package is left untouched — never a silent regeneration.
 
 use super::preserve::{preserve_pptx, PreservedPptx};
 use super::test_support::{full_deck, model, model_with, part, shape, source_of, table, text_box};
-use crate::types::{PptxPatchReport, PptxPatchWarning};
+use crate::types::PptxPatchReport;
 
 fn untouched_report(original: &[u8], model: &[super::model::ModelSlide]) -> PptxPatchReport {
     match preserve_pptx(original, &source_of(original), model).expect("preserve") {
@@ -245,75 +246,6 @@ fn notes_without_a_notes_page_are_refused_when_the_deck_has_no_master() {
             assert_eq!(report.re_emitted, 0);
         }
         other => panic!("a deck without a notes master must be refused: {other:?}"),
-    }
-}
-
-#[test]
-fn a_new_shape_is_refused_and_the_source_is_untouched() {
-    let original = full_deck(&[&text_box(10, 20, 400, 100, &["Body"], true)], &[None]);
-    match preserve_pptx(
-        &original,
-        &source_of(&original),
-        &[model(vec![
-            shape(&["Body"], (10.0, 20.0, 400.0, 100.0)),
-            shape(&["New box"], (10.0, 200.0, 400.0, 100.0)),
-        ])],
-    )
-    .expect("preserve")
-    {
-        PreservedPptx::Refused(report) => {
-            assert_eq!(
-                report.warnings,
-                vec![PptxPatchWarning::ShapeCountChanged {
-                    slide: 0,
-                    source: 1,
-                    model: 2
-                }]
-            );
-            assert_eq!(report.re_emitted, 0, "nothing was written");
-        }
-        other => panic!("an added shape must be refused, not regenerated: {other:?}"),
-    }
-}
-
-#[test]
-fn a_moved_grouped_shape_is_refused() {
-    let grouped = format!(
-        "<p:grpSp><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"127000\" cy=\"127000\"/>\
-         <a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"127000\" cy=\"127000\"/></a:xfrm></p:grpSpPr>{}</p:grpSp>",
-        text_box(10, 20, 400, 100, &["Body"], true)
-    );
-    let original = full_deck(&[&grouped], &[None]);
-    match preserve_pptx(
-        &original,
-        &source_of(&original),
-        &[model(vec![shape(&["Body"], (50.0, 20.0, 400.0, 100.0))])],
-    )
-    .expect("preserve")
-    {
-        PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "grouped_shape_geometry");
-        }
-        other => panic!("a grouped shape cannot be moved: {other:?}"),
-    }
-}
-
-#[test]
-fn a_new_table_row_is_refused() {
-    let original = full_deck(&[&table(&[&["Name", "Total"], &["Rice", "10"]])], &[None]);
-    let mut slide = model(Vec::new());
-    slide.tables = vec![super::model::ModelTable {
-        rows: vec![
-            vec!["Name".to_string(), "Total".to_string()],
-            vec!["Rice".to_string(), "10".to_string()],
-            vec!["Beans".to_string(), "8".to_string()],
-        ],
-    }];
-    match preserve_pptx(&original, &source_of(&original), &[slide]).expect("preserve") {
-        PreservedPptx::Refused(report) => {
-            assert_eq!(report.warning_codes(), "table_structure_changed");
-        }
-        other => panic!("a new table row needs grid surgery: {other:?}"),
     }
 }
 

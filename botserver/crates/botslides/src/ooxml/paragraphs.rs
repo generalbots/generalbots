@@ -8,7 +8,7 @@
 //! paragraph (so the new `<a:p>` borrows its bullet and run properties).
 
 use super::plan::ParagraphOp;
-use super::scan::Shape;
+use super::scan::{escape_xml, find_open, Shape};
 
 /// What a shape needs, plus the counts for the patch report.
 #[derive(Debug, Default, PartialEq)]
@@ -124,6 +124,60 @@ fn plan_aligned(shape: &Shape, source: &[&str], model: &[&str]) -> ParagraphPlan
         plan.re_emitted += 1;
     }
     plan
+}
+
+/// The whole `<a:p>` is replaced by a copy of `template`'s paragraph and run
+/// properties carrying `text`. A new bullet must inherit the indent, level and
+/// font of the bullet it was typed next to, not the deck default. A new shape
+/// borrows its text frame the same way (#3268), which is why the renderer lives
+/// here and not inside the text patch.
+pub(crate) fn render_paragraph(template: &str, text: &str) -> Option<String> {
+    let open_end = template.find('>')? + 1;
+    let open = template.get(..open_end)?;
+    let close_start = template.len().checked_sub("</a:p>".len())?;
+    let body = template.get(open_end..close_start)?;
+    let properties = leading_element(body, "<a:pPr");
+    let run_properties = run_properties(body);
+    Some(format!(
+        "{open}{properties}<a:r>{run_properties}<a:t>{}</a:t></a:r></a:p>",
+        escape_xml(text)
+    ))
+}
+
+/// The `<a:pPr>`/`<a:rPr>` element a body starts with, verbatim — empty when
+/// the first child is something else.
+fn leading_element<'a>(body: &'a str, tag: &str) -> &'a str {
+    if !body.starts_with(tag) {
+        return "";
+    }
+    let Some(tag_end) = body.find('>') else {
+        return "";
+    };
+    if body.get(..tag_end).unwrap_or("").ends_with('/') {
+        return body.get(..=tag_end).unwrap_or("");
+    }
+    let close_tag = format!("</{}>", tag.trim_start_matches('<'));
+    match body.find(&close_tag) {
+        Some(close) => body.get(..close + close_tag.len()).unwrap_or(""),
+        None => "",
+    }
+}
+
+fn run_properties(body: &str) -> &str {
+    let Some(open) = find_open(body, 0, "<a:r") else {
+        return "";
+    };
+    let Some(tag_end) = body.get(open..).and_then(|rest| rest.find('>')) else {
+        return "";
+    };
+    let inner_start = open + tag_end + 1;
+    let Some(inner) = body.get(inner_start..) else {
+        return "";
+    };
+    let Some(close) = inner.find("</a:r>") else {
+        return "";
+    };
+    leading_element(inner.get(..close).unwrap_or(""), "<a:rPr")
 }
 
 fn has_run(shape: &Shape, index: usize) -> bool {

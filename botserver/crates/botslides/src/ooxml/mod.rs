@@ -7,6 +7,7 @@
 //! paragraphs and geometry (#3268) and writes an edited model back into the
 //! package without re-authoring it.
 
+mod edits;
 pub mod format;
 mod format_patch;
 pub mod notes;
@@ -15,15 +16,18 @@ pub mod paragraphs;
 pub mod patch;
 pub mod plan;
 pub mod scan;
+mod structure;
 pub mod table;
 
 pub use package::{
     part_names, read_part_bytes, read_part_text, rewrite_package, rewrite_package_editing,
     PackageEdits,
 };
-pub use patch::{update_pptx_parts, PatchedPackage};
+pub use patch::{update_pptx_parts, update_pptx_parts_and_structure, PatchedPackage};
 pub use plan::{
-    CellEdit, GeometryPx, ParagraphOp, ShapePatch, SlidePatch, TablePatch, TextFormat,
+    CellEdit, GeometryPx, ParagraphOp, ShapeInsert, ShapePatch, ShapeStructure, SlidePatch,
+    SlideStructure, TableCellPlan, TableColumnPlan, TableGridPatch, TableGridPlan, TablePatch,
+    TableRowPlan, TextFormat,
 };
 pub use scan::{paragraph_texts, scan_shapes, shape_blocks};
 
