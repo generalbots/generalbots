@@ -302,3 +302,55 @@
     .gb-parity-fast-label { display: none; }
     .gb-parity-fast-toggle { padding: 0 7px; }
 }
+
+/* Assistant Workshop toolbar button */
+#chat-app .gb-parity-workshop-btn {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: calc(var(--id-space-10) + var(--id-space-1));
+    height: calc(var(--id-space-10) + var(--id-space-1));
+    padding: 0;
+    border: 1px solid var(--id-accent-text);
+    border-radius: var(--id-radius-control);
+    cursor: pointer;
+    background: var(--id-surface-solid);
+    color: var(--id-accent-text);
+    box-shadow: var(--id-shadow-card);
+    transition: background-color var(--id-dur-fast) var(--id-ease);
+}
+
+#chat-app .gb-parity-workshop-btn:hover {
+    background: color-mix(in srgb, var(--id-accent-soft), var(--id-surface-solid));
+}
+
+#chat-app .gb-parity-workshop-btn:active {
+    background: var(--id-fill);
+    box-shadow: none;
+}
+
+#chat-app .gb-parity-workshop-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--id-focus);
+}
+
+#chat-app .gb-parity-workshop-btn svg {
+    display: block;
+    width: var(--id-space-5);
+    height: var(--id-space-5);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #chat-app .gb-parity-workshop-btn {
+        transition: none;
+    }
+}
+
+@media (forced-colors: active) {
+    #chat-app .gb-parity-workshop-btn:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+    }
+}
