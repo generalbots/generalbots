@@ -201,6 +201,11 @@ routes = 0
 js_modules = 2
 loc = 721
 
+[apps."migration"]
+routes = 0
+js_modules = 34
+loc = 8665
+
 [apps."minutes"]
 routes = 1
 js_modules = 2
@@ -350,6 +355,11 @@ loc = 368
 routes = 0
 js_modules = 1
 loc = 365
+
+[apps."translation"]
+routes = 0
+js_modules = 7
+loc = 1747
 
 [apps."vibe"]
 routes = 31
