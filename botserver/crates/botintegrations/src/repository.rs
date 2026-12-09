@@ -104,7 +104,7 @@ pub fn insert(
     diesel::sql_query(
         "INSERT INTO integration_connections \
          (id, org_id, branch_id, bot_id, owner_user_id, provider_slug, display_name, auth_kind, status, vault_path, granted_scopes, visibility, configuration, expires_at) \
-         VALUES ($5, $1, $2, $3, $4, $6, $7, $8, 'active', $9, $10, $12, $11, $13)",
+         VALUES ($5, $1, $2, $3, $4, $6, $7, $8, 'active', $9, $10, $11, $12, $13)",
     )
     .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
     .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
