@@ -8,8 +8,9 @@ use uuid::Uuid;
 use crate::conversation_access::MemberRole;
 use crate::conversation_attachments::retained_attachments;
 use crate::conversation_errors::ConversationError;
-use crate::conversation_messages::{internal, DeleteMessageResponse};
+use crate::conversation_messages::internal;
 use crate::conversation_store::DbPool;
+use crate::conversation_types::DeleteMessageResponse;
 
 #[derive(diesel::QueryableByName)]
 struct AttachmentRow {
@@ -72,7 +73,7 @@ pub async fn delete_message(
         .bind::<Text, _>(reason)
         .execute(conn)
         .map_err(|e| internal(&e))?;
-        let files = serde_json::from_value(row.attachments).unwrap_or_default();
+        let files: Vec<String> = serde_json::from_value(row.attachments).unwrap_or_default();
         Ok(DeleteMessageResponse {
             success: true,
             message_key: "meet-message-deleted".to_string(),
