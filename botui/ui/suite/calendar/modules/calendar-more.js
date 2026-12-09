@@ -23,6 +23,16 @@
         return false;
     }
 
+    // #3156 — the calendar <select> is filled with the workspace's real
+    // calendars by modules/03_calendar_select.js; see that file for the
+    // handler contract (`CalendarEventInput.calendar_id: Option<Uuid>`).
+    function populateCalendarSelect(select) {
+        if (window.CalendarSelect && typeof window.CalendarSelect.populate === 'function') {
+            return window.CalendarSelect.populate(select);
+        }
+        return Promise.resolve('');
+    }
+
     function bindEvents() {
         document.querySelectorAll('.view-btn').forEach(function (btn) {
             btn.addEventListener('click', function () {
@@ -82,6 +92,11 @@
             CS.eventModal = modal;
             if (!modal) return;
             modal.classList.remove('hidden');
+            // #3156 — a new event starts in the primary calendar; an
+            // already-chosen value is only preserved while editing.
+            var calendarSelect = modal.querySelector('select[name="calendar_id"]');
+            if (calendarSelect) calendarSelect.value = '';
+            populateCalendarSelect(calendarSelect);
             var first = modal.querySelector('input[name="title"]');
             if (first) first.focus();
         }
@@ -158,6 +173,11 @@
                         var modal = document.getElementById('event-modal');
                         if (modal) {
                             modal.classList.remove('hidden');
+                            // #3156 — creating from a day cell starts in the
+                            // primary calendar, like the New Event button.
+                            var calendarSelect = modal.querySelector('select[name="calendar_id"]');
+                            if (calendarSelect) calendarSelect.value = '';
+                            populateCalendarSelect(calendarSelect);
                             var startInput = modal.querySelector('input[name="start"]');
                             var endInput = modal.querySelector('input[name="end"]');
                             if (startInput && endInput) {
@@ -199,9 +219,13 @@
                     ? window.CalendarInvites.parseAttendees(attendeesRaw)
                     : [];
 
-                var calendarId = (eventForm.querySelector('input[name="calendar_id"]') || {}).value ||
-                    (window.CalendarModule && window.CalendarModule.currentCalendarId) ||
-                    '00000000-0000-0000-0000-000000000000';
+                var calendarSelect = eventForm.querySelector('select[name="calendar_id"]') ||
+                    eventForm.querySelector('input[name="calendar_id"]');
+                // #3156 — the field is a <select> of real calendar UUIDs; an
+                // empty value means "workspace default" and travels as `null`
+                // (`CalendarEventInput.calendar_id: Option<Uuid>`). A friendly
+                // "personal/work/family" string is never sent.
+                var calendarId = (calendarSelect && calendarSelect.value) || null;
                 var body = {
                     title: title,
                     start_time: new Date(startVal).toISOString(),
@@ -210,9 +234,7 @@
                     location: location,
                     description: description,
                     organizer: 'user',
-                    // #3156 — the form's calendar choice (or the active one)
-                    // is the calendar the event belongs to; the nil UUID keeps
-                    // the server's default-calendar fallback.
+                    // #3156 — the calendar the user picked, by its real UUID.
                     calendar_id: calendarId,
                     attendees: attendeeList,
                     reminder_minutes: reminderField ? (reminderValues[reminderField.value] || null) : null,
@@ -336,7 +358,10 @@
     var base = window.CalendarModule || {};
     window.CalendarModule = Object.assign({}, base, {
         __bindEvents: bindEvents,
-        __drawEvents: drawImpl
+        __drawEvents: drawImpl,
+        // #3156 — the edit flow (05_popup_actions.js) and the offline
+        // regression drive the calendar <select> through this entry point.
+        __populateCalendarSelect: populateCalendarSelect
     });
 
     var bootInit = window.CalendarModule.init;

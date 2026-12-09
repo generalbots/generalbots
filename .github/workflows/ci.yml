@@ -1317,6 +1317,8 @@ jobs:
           node botui/ui/suite/tests/3301_docs_refusal_notice_test.js
           node botui/ui/suite/mail/tests/3212_imip_invite_test.js
           node botui/ui/suite/calendar/tests/3212_calendar_rsvp_test.js
+          # #3156 — the event form offers every real calendar, not three fake ones.
+          node botui/ui/suite/calendar/tests/3156_calendar_select_test.js
 
       # #2457 — Office fidelity gate. The harness scores the docx/pptx/xlsx
       # corpus and prints a per-app fidelity matrix on every PR. It exits

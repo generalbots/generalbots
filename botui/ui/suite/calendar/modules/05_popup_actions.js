@@ -73,6 +73,15 @@
         }
         var desc = form.querySelector('textarea[name="description"]');
         if (desc) desc.value = evt.description || "";
+        // #3156 — the edit form shows the calendar the event lives in; the PUT
+        // below sends the select's value, so an untouched edit keeps the
+        // original calendar and a changed one moves the event.
+        var calendarSelect = form.querySelector('select[name="calendar_id"]');
+        if (calendarSelect && window.CalendarModule && window.CalendarModule.__populateCalendarSelect) {
+            window.CalendarModule.__populateCalendarSelect(calendarSelect).then(function () {
+                if (evt.calendar_id) calendarSelect.value = evt.calendar_id;
+            });
+        }
         form.setAttribute("data-edit-event-id", evt.id);
         modal.classList.remove("hidden");
         hidePopup();
@@ -374,7 +383,15 @@
             payload.recurrence = REPEAT_VALUES[repeatField.value] || null;
         }
         var evt = eventById(id);
-        if (evt && evt.calendar_id) payload.calendar_id = evt.calendar_id;
+        // #3156 — the calendar <select> is the source of truth for the save;
+        // the stored event is only the fallback when the list is unavailable.
+        var calendarSelect = form.querySelector('select[name="calendar_id"]');
+        var chosenCalendar = calendarSelect && calendarSelect.value;
+        if (chosenCalendar) {
+            payload.calendar_id = chosenCalendar;
+        } else if (evt && evt.calendar_id) {
+            payload.calendar_id = evt.calendar_id;
+        }
         var location = form.querySelector('[name="location"]');
         if (location) payload.location = location.value;
         var desc = form.querySelector('textarea[name="description"]');
