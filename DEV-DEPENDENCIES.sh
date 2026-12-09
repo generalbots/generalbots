@@ -32,9 +32,10 @@ if [ "$USER_MODE" -eq 1 ]; then
 fi
 
 install_user_libpq() {
-  local runtime package_dir deb bundled
+  local runtime package_dir deb bundled bundled_root
   runtime="$(cc -print-file-name=libpq.so.5)"
-  bundled="${BOTSERVER_STACK_PATH:-$LOCAL_PREFIX/web-stack}/bin/tables/lib/libpq.so.5.18"
+  bundled_root="${BOTSERVER_STACK_PATH:-$LOCAL_PREFIX/web-stack}/bin/tables"
+  bundled="$bundled_root/lib/libpq.so.5.18"
   if [ ! -f "$runtime" ] && [ -f "$bundled" ]; then
     runtime="$bundled"
   fi
@@ -62,6 +63,12 @@ install_user_libpq() {
     runtime="$LOCAL_PREFIX/lib/libpq.so.5"
   fi
   ln -sfn "$(realpath "$runtime")" "$LOCAL_PREFIX/lib/libpq.so"
+  # pq-sys links `-lpq` when building tests and binaries. Keep the bundled
+  # static archive visible to the rootless Cargo config as well; the runtime
+  # .so alone is insufficient for rust-lld's library search.
+  if [ -f "$bundled_root/lib/libpq.a" ]; then
+    ln -sfn "$(realpath "$bundled_root/lib/libpq.a")" "$LOCAL_PREFIX/lib/libpq.a"
+  fi
   echo "PostgreSQL client: $runtime"
 }
 
