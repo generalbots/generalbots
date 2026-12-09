@@ -1,6 +1,7 @@
 pub mod api_error;
 pub mod antivirus;
 pub mod audit;
+pub mod canonical_identity;
 pub mod command_guard;
 pub mod content_disposition;
 pub mod constant_time;

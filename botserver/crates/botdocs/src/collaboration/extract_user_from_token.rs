@@ -14,17 +14,15 @@
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::Json;
+use botsecurity_core::canonical_identity;
 use botsecurity_core::verified_jwt::{verify_saas_jwt, JwtVerifyError};
-use uuid::Uuid;
 
 /// Canonical user id for a verified token subject.
 ///
 /// The Docs REST middleware (`botserver/src/docs/user_middleware.rs`) hands
 /// every handler `AuthenticatedUser::user_id`, which the SaaS provider derives
-/// as `Uuid::parse_str(sub)` or `UUIDv5(NAMESPACE_DNS, "zitadel:{sub}")`
-/// (`botsecurity-auth/src/saas_jwt_auth.rs:77-79`, the same derivation as
-/// `botcoredirectory`'s `stable_user_uuid` at
-/// `botcoredirectory/src/auth_routes/login/resolve_role.rs:160-170`).
+/// with [`botsecurity_core::canonical_identity::canonical_user_id`] — the same
+/// derivation `botcoredirectory`'s `stable_user_uuid` calls.
 ///
 /// A SaaS subject is the directory user id — a decimal string under Zitadel — so
 /// passing the raw claim through made the socket a *different* collaborator than
@@ -41,18 +39,9 @@ use uuid::Uuid;
 /// Both spellings are folded into the one id the rest of the server uses for
 /// `users.id`. An empty subject cannot name an owner and is refused.
 pub(super) fn canonical_user_id(sub: &str) -> Result<String, JwtVerifyError> {
-    let trimmed = sub.trim();
-    if trimmed.is_empty() {
-        return Err(JwtVerifyError::MissingSubject);
-    }
-    match Uuid::parse_str(trimmed) {
-        Ok(uuid) => Ok(uuid.to_string()),
-        Err(_) => Ok(Uuid::new_v5(
-            &Uuid::NAMESPACE_DNS,
-            format!("zitadel:{trimmed}").as_bytes(),
-        )
-        .to_string()),
-    }
+    canonical_identity::canonical_user_id(sub)
+        .map(|id| id.to_string())
+        .ok_or(JwtVerifyError::MissingSubject)
 }
 
 /// Resolves `(user_id, display_name)` from a **verified** document token.

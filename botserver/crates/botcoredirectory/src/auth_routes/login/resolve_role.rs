@@ -157,16 +157,18 @@ pub(super) fn db_user_is_active(
     }
 }
 
-/// Parses the directory user id into a UUID, deriving the same stable UUIDv5
-/// the rest of the server uses for numeric Zitadel ids.
+/// Parses the directory user id into the canonical `users.id`.
+///
+/// A UUID is used as-is; any other id (Zitadel's numeric subjects) is folded
+/// through the one derivation the rest of the server uses —
+/// [`canonical_user_id`](botsecurity::botsecurity_core::canonical_identity::canonical_user_id).
+///
+/// A blank id names nobody: it maps to `Uuid::nil()`, which matches no `users`
+/// row, so the email predicate below is the only match left — the same outcome
+/// the previous `UUIDv5("zitadel:")` seed produced, without inventing an id.
 fn stable_user_uuid(user_id: &str) -> Uuid {
-    match Uuid::parse_str(user_id.trim()) {
-        Ok(uuid) => uuid,
-        Err(_) => Uuid::new_v5(
-            &Uuid::NAMESPACE_DNS,
-            format!("zitadel:{}", user_id.trim()).as_bytes(),
-        ),
-    }
+    botsecurity::botsecurity_core::canonical_identity::canonical_user_id(user_id)
+        .unwrap_or(Uuid::nil())
 }
 
 #[cfg(test)]
@@ -201,12 +203,18 @@ mod tests {
         let first = stable_user_uuid("380726576955786242");
         let second = stable_user_uuid("380726576955786242");
         assert_eq!(first, second);
-        assert_eq!(
-            first,
-            Uuid::new_v5(
-                &Uuid::NAMESPACE_DNS,
-                b"zitadel:380726576955786242"
-            )
-        );
+        // Pinned with an independent `uuid.uuid5(NAMESPACE_DNS, …)` run: the
+        // same id `botsecurity_core::canonical_identity` and `users.id` use.
+        assert_eq!(first.to_string(), "7abd9115-8b4c-5fda-a77c-249563796719");
+        // A UUID id is already canonical and must not be re-derived.
+        let uuid = "11111111-1111-1111-1111-111111111111";
+        assert_eq!(stable_user_uuid(uuid).to_string(), uuid);
+    }
+
+    #[test]
+    fn a_blank_directory_id_names_no_row() {
+        // `users.id = nil` matches nothing, so the email predicate decides —
+        // the behaviour before this change, without deriving an id for nobody.
+        assert_eq!(stable_user_uuid("   "), Uuid::nil());
     }
 }

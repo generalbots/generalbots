@@ -22,6 +22,11 @@
 //! HS256 tokens signed with the persisted `saas_jwt_secret`, so one verifier
 //! covers both. Opaque suite tokens (`gb_*`) are not JWTs and are resolved
 //! through the session cache by their consumers instead.
+//!
+//! A verified `sub` is a *directory* id (a decimal string under Zitadel), not
+//! the `users.id` the rest of the server keys on. Fold it through
+//! [`crate::canonical_identity::canonical_user_id`] — the single derivation —
+//! before comparing it with stored identities (#3210).
 
 use axum::http::HeaderMap;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
