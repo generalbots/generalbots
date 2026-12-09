@@ -145,8 +145,17 @@ pub(crate) async fn put_project_limits(
     if user.user_id.is_nil() {
         return forbidden("forbidden: anonymous users cannot change Vibe limits".into());
     }
-    if let Err(e) = rbac.require_role(user.user_id, project_id, ProjectRole::Developer) {
-        return forbidden(e);
+    // The panel that shows these limits is the branch-policy panel, which only
+    // an org admin may save; an org admin must be able to edit the project
+    // record too, even without a `project_members` row of their own (#3246).
+    let org_admin = match rbac.is_org_admin(user.user_id) {
+        Ok(value) => value,
+        Err(e) => return err_response(e),
+    };
+    if !org_admin {
+        if let Err(e) = rbac.require_role(user.user_id, project_id, ProjectRole::Developer) {
+            return forbidden(e);
+        }
     }
     if update.max_projects_per_kind.is_some() {
         return err_response(
