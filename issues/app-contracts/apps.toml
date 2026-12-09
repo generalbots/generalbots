@@ -138,6 +138,11 @@ routes = ["/api/meet", "/api/meet/create", "/api/meet/dashboard/stats"]
 [app.memory]
 routes = ["/api/memory/items", "/api/memory/export", "/api/memory/import"]
 
+[app.migration]
+no_api = true
+reason = "the console renders the engine-missing state honestly; no /api/migrations route exists yet"
+issue = 3124
+
 [app.minutes]
 routes = ["/api/minutes", "/api/minutes/documents", "/api/minutes/forms/action"]
 
@@ -224,6 +229,9 @@ routes = ["/api/templates", "/api/templates/list"]
 
 [app.terminal]
 routes = ["/api/terminal/exec", "/api/terminal/audit", "/api/terminal/create"]
+
+[app.translation]
+routes = ["/api/translation", "/api/translation/jobs", "/api/translation/glossaries"]
 
 [app.tickets]
 routes = ["/api/tickets", "/api/tickets/canned", "/api/tickets/categories"]

@@ -50,7 +50,7 @@ EXPECTED_ALWAYS = {
     "chat", "drive", "browser", "clock-widget", "jukebox", "player",
     "calculator", "notes", "notepad", "photos", "timer", "weather", "integrations",
     "docs", "sheet", "slides", "paper", "crm", "billing",
-    "products", "tasks", "calendar", "mail", "preview",
+    "products", "tasks", "calendar", "mail", "preview", "translation",
 }
 
 
