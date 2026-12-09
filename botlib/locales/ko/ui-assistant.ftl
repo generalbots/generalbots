@@ -288,3 +288,8 @@ assistant-shell-machine = 가상 머신
 assistant-shell-close = 닫기
 assistant-drive-close = 닫기
 assistant-drive-folders = 폴더
+
+# Composer (#3293)
+assistant-engine = 엔진
+assistant-enter-sends = Enter 전송 · Shift+Enter 줄바꿈
+assistant-use-drive-file = Drive 파일 사용

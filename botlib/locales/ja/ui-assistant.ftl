@@ -288,3 +288,8 @@ assistant-shell-machine = 仮想マシン
 assistant-shell-close = 閉じる
 assistant-drive-close = 閉じる
 assistant-drive-folders = フォルダー
+
+# Composer (#3293)
+assistant-engine = エンジン
+assistant-enter-sends = Enter で送信・Shift+Enter で改行
+assistant-use-drive-file = Drive のファイルを使う

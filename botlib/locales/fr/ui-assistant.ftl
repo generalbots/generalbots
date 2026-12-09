@@ -288,3 +288,8 @@ assistant-shell-machine = Machine virtuelle
 assistant-shell-close = Fermer
 assistant-drive-close = Fermer
 assistant-drive-folders = Dossiers
+
+# Composer (#3293)
+assistant-engine = Moteur
+assistant-enter-sends = Entrée envoie · Maj+Entrée ajoute une ligne
+assistant-use-drive-file = Utiliser un fichier Drive

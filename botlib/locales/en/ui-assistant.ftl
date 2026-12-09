@@ -296,3 +296,8 @@ assistant-shell-machine = Virtual machine
 assistant-shell-close = Close
 assistant-drive-close = Close
 assistant-drive-folders = Folders
+
+# Composer (#3293)
+assistant-engine = Engine
+assistant-enter-sends = Enter sends · Shift+Enter adds a line
+assistant-use-drive-file = Use a Drive file

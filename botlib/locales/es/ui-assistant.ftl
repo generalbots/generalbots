@@ -288,3 +288,8 @@ assistant-shell-machine = Máquina virtual
 assistant-shell-close = Cerrar
 assistant-drive-close = Cerrar
 assistant-drive-folders = Carpetas
+
+# Composer (#3293)
+assistant-engine = Engine
+assistant-enter-sends = Enter envía · Shift+Enter añade una línea
+assistant-use-drive-file = Usar un archivo de Drive

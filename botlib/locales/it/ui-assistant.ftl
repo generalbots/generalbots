@@ -290,3 +290,8 @@ assistant-shell-machine = Macchina virtuale
 assistant-shell-close = Chiudi
 assistant-drive-close = Chiudi
 assistant-drive-folders = Cartelle
+
+# Composer (#3293)
+assistant-engine = Motore
+assistant-enter-sends = Invio invia · Shift+Enter va a capo
+assistant-use-drive-file = Usa un file di Drive

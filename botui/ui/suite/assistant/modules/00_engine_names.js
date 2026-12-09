@@ -3,26 +3,29 @@
     window.GBAssistant = window.GBAssistant || {};
     var A = window.GBAssistant;
 
+    /* [pt-BR, English fallback, catalogue id]. The catalogue carries all ten
+       locales, so a de/ja/… shell reads its own word instead of English
+       (#3293); pt-BR keeps the hand-authored Portuguese it was measured with. */
     var NAMES = {
         local: {
-            short:  ["Local", "Local"],
-            group:  ["Modelos locais", "Local models"],
-            detail: ["Neste computador", "On this computer"]
+            short:  ["Local", "Local", "chat-vm-engine-local-short"],
+            group:  ["Modelos locais", "Local models", "chat-vm-engine-local-group"],
+            detail: ["Neste computador", "On this computer", "chat-vm-engine-local-detail"]
         },
         free: {
-            short:  ["Gratuito", "Free"],
-            group:  ["Modelo gratuito", "Free model"],
-            detail: ["Modelo gratuito", "Free model"]
+            short:  ["Gratuito", "Free", "chat-vm-engine-free-short"],
+            group:  ["Modelo gratuito", "Free model", "chat-vm-engine-free-group"],
+            detail: ["Modelo gratuito", "Free model", "chat-vm-engine-free-detail"]
         },
         own_key: {
-            short:  ["Chave própria", "Own key"],
-            group:  ["Chaves próprias", "Own keys"],
-            detail: ["Servidor ou chave própria", "Own server or key"]
+            short:  ["Chave própria", "Own key", "chat-vm-engine-own-short"],
+            group:  ["Chaves próprias", "Own keys", "chat-vm-engine-own-group"],
+            detail: ["Servidor ou chave própria", "Own server or key", "chat-vm-engine-own-detail"]
         },
         acp: {
-            short:  ["Assinatura", "Subscription"],
-            group:  ["Assinaturas", "Subscriptions"],
-            detail: ["Agente por assinatura", "Subscription agent"]
+            short:  ["Assinatura", "Subscription", "chat-vm-engine-sub-short"],
+            group:  ["Assinaturas", "Subscriptions", "chat-vm-engine-sub-group"],
+            detail: ["Agente por assinatura", "Subscription agent", "chat-vm-engine-sub-detail"]
         }
     };
 
@@ -40,7 +43,12 @@
         if (!entry) { return type || ""; }
         var pair = entry[tier || "short"];
         if (!pair) { return type; }
-        return pt() ? pair[0] : pair[1];
+        if (pt()) { return pair[0]; }
+        var translated = A.t ? A.t(pair[2], null) : null;
+        if (typeof translated === "string" && translated && translated !== pair[2]) {
+            return translated;
+        }
+        return pair[1];
     };
 
     A.engineNameByLimitKind = function (kind, tier) {

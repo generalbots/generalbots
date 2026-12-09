@@ -6,7 +6,10 @@
     var drawer;
     var opener;
 
-    function tr(pt, en) { return (A.locale || "").startsWith("pt") ? pt : en; }
+    /* The catalogue carries the composer strings in all ten locales; pt-BR keeps
+       the hand-authored Portuguese. Falls back to English when a string has no
+       (unambiguous) catalogue entry (#3293). */
+    function tr(pt, en) { return A.settingsText ? A.settingsText(pt, en) : ((A.locale || "").startsWith("pt") ? pt : en); }
     function gt(key, en) { return window.gbT ? window.gbT(key, en) : en; }
 
     function syncFast() {
@@ -83,18 +86,18 @@
         if (attachments) { fields.appendChild(attachments); }
         fields.append(input, row);
         var motor = node("section", "gb-motor");
-        var heading = section(tr("Motor", "Engine"));
+        var heading = section(gt("assistant-engine", "Engine"));
         heading.appendChild(node("span", "gb-engine-mode"));
         var model = node("div", "gb-model-anchor");
         model.append(select, row.querySelector(".gb-model-btn"));
-        var usage = makeButton("gb-usage-trigger", tr("Ver uso e limites", "View usage and limits"), "", function () { toggleDrawer(usage); });
+        var usage = makeButton("gb-usage-trigger", gt("chat-usage-trigger", "View usage and limits"), "", function () { toggleDrawer(usage); });
         usage.setAttribute("aria-controls", "gbQuotaDrawer");
         usage.setAttribute("aria-expanded", "false");
         usage.append(node("span", "gb-usage-kind"), node("span", "gb-usage-bar"), node("span", "gb-usage-pct"));
         usage.querySelector(".gb-usage-bar").appendChild(node("span"));
         usage.insertAdjacentHTML("beforeend", '<svg class="gb-usage-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>');
         var toggles = node("div", "gb-engine-toggles");
-        var fastName = tr("Rápido", "Fast");
+        var fastName = gt("chat-usage-fast", "Fast");
         var fast = makeButton("gb-fast-toggle gb-engine-toggle", fastName, "", function () {
             A.fastEnabled = !A.fastEnabled;
             syncFast();
@@ -105,13 +108,13 @@
         composer.appendChild(motor);
         var send = row.querySelector(".gb-send-btn");
         send.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
-        var drive = makeButton("gb-btn-icon gb-composer-drive", tr("Usar arquivo do Drive", "Use a Drive file"), "folder", function () {
+        var drive = makeButton("gb-btn-icon gb-composer-drive", gt("assistant-use-drive-file", "Use a Drive file"), "folder", function () {
             if (typeof A.openDrivePicker === "function") { A.openDrivePicker(); }
             else { A.switchView("drive"); }
         });
         drive.title = drive.getAttribute("aria-label");
         if ((A.compiledFeatures || []).includes("drive") && !row.querySelector("#gbDriveAttachDock")) { row.insertBefore(drive, send); }
-        row.insertBefore(node("span", "gb-composer-keyhint", tr("Enter envia · Shift+Enter quebra linha", "Enter sends · Shift+Enter adds a line")), send);
+        row.insertBefore(node("span", "gb-composer-keyhint", gt("assistant-enter-sends", "Enter sends · Shift+Enter adds a line")), send);
     }
 
     function placeDrawer() {
@@ -156,10 +159,10 @@
         drawer = node("aside", "gb-quota-drawer");
         drawer.id = "gbQuotaDrawer";
         drawer.hidden = true;
-        var title = section(tr("Uso e limites", "Usage and limits"));
+        var title = section(gt("chat-usage-title", "Usage and limits"));
         title.id = "gbQuotaTitle";
         drawer.setAttribute("aria-labelledby", title.id);
-        title.appendChild(makeButton("gb-btn-icon", tr("Fechar", "Close"), "x", function () { setDrawer(false, true); }));
+        title.appendChild(makeButton("gb-btn-icon", gt("chat-usage-close", "Close"), "x", function () { setDrawer(false, true); }));
         var body = node("div", "gb-quota-body");
         body.setAttribute("aria-live", "polite");
         drawer.append(title, body);

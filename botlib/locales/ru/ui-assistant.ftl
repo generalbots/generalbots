@@ -289,3 +289,8 @@ assistant-shell-machine = Виртуальная машина
 assistant-shell-close = Закрыть
 assistant-drive-close = Закрыть
 assistant-drive-folders = Папки
+
+# Composer (#3293)
+assistant-engine = Движок
+assistant-enter-sends = Enter отправляет · Shift+Enter переносит строку
+assistant-use-drive-file = Использовать файл Drive

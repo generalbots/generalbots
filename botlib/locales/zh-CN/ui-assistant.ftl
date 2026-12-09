@@ -288,3 +288,8 @@ assistant-shell-machine = 虚拟机
 assistant-shell-close = 关闭
 assistant-drive-close = 关闭
 assistant-drive-folders = 文件夹
+
+# Composer (#3293)
+assistant-engine = 引擎
+assistant-enter-sends = Enter 发送 · Shift+Enter 换行
+assistant-use-drive-file = 使用 Drive 文件
