@@ -75,6 +75,7 @@ pub use self::ws::*;
 
 use axum::{
     extract::DefaultBodyLimit,
+    response::Redirect,
     routing::{any, get},
     Router,
 };
@@ -226,6 +227,10 @@ pub fn configure_router() -> Router {
         .nest("/apps", create_apps_router())
         .route("/", get(index))
         .route("/minimal", get(serve_minimal))
+        .route(
+            "/migration",
+            get(|| async { Redirect::temporary("/suite/desktop.html?app=migration") }),
+        )
         .route("/suite", get(serve_suite));
 
     // Server-generated HTMX fragments live in botserver, not as static

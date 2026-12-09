@@ -1454,3 +1454,5 @@ migration-connect-api-token = Read-only API token
 migration-connect-archive-name = Archive name
 migration-connect-read-only = This connection is used for read-only migration access.
 migration-connect-no-workspace = No active workspace is available for this connection.
+app-migration-name = Migración
+app-migration-desc = Planifica y revisa las migraciones de la organización.
