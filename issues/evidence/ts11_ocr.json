@@ -8,14 +8,17 @@
   "provenance": {
     "rule": "A value is present only when a named test asserts it or a live run produced it. Anything else is null with the reason. No value here was typed in from expectation.",
     "offline": "Values under parser.offline_* come from the #[test] / #[tokio::test] functions named in each block, in botserver/crates/botvision/src/layout/tests/. They were read from the test bodies, not re-run: cargo was not run in this pass (single build slot).",
-    "live": "parser.live_page and drive_search are null. Both need a built vision feature, a reachable BotModels and a Drive workspace; no live run happened in this pass."
+    "live": "parser.live_page and drive_search are null, and now for a measured reason: a live run did happen against the deployment at pragmatismo.generalbots.org (botserver 7.1.2, binary built 2026-12-09 05:31 UTC, i.e. after ea9125071). The scanned page reached a live BotModels /api/vision/ocr and the engine answered HTTP 503 because that container has no OCR backend loaded. See parser.live_attempt. parser.live_text_layer_control records a born-digital control document parsed live by the same route in the same window, which separates the engine gap from the layout code."
   },
   "fields": {
     "request": "code (route and body structs)",
     "parser.offline_scan": "offline_test",
     "parser.offline_blocks": "offline_test using synthetic engine answers, not a scan",
-    "parser.live_page": "live_run_required",
-    "drive_search.hit": "live_run_required"
+    "parser.live_page": "live_run_required; attempted live 2026-12-09 and left null because the deployment's BotModels loads no OCR backend (parser.live_attempt)",
+    "parser.live_attempt": "live_run (scanned page, engine HTTP 503)",
+    "parser.live_text_layer_control": "live_run (born-digital control: the layout code itself, without OCR)",
+    "drive_search.hit": "live_run_required; attempted live 2026-12-09 and left null for the same engine reason (drive_search.live_attempt)",
+    "drive_search.live_attempt": "live_run (upload, two queries, cleanup)"
   },
   "request": {
     "provenance": "code",
@@ -156,12 +159,103 @@
         "markdown and searchable_text",
         "the sanitized pages[].error when a page fails"
       ]
+    },
+    "live_attempt": {
+      "provenance": "live_run",
+      "checked": "2026-12-09T06:30:18Z",
+      "deployment": "https://pragmatismo.generalbots.org, botserver 7.1.2 (/api/health version), binary mtime 2026-12-09 05:31:22 UTC",
+      "route": "POST /api/vision/layout/parse (botserver/crates/botvision/src/routes.rs:17-21)",
+      "auth": "session bearer token, scope=user",
+      "fixture": "one-page A4 scan: 1240x1754 JPEG, /DCTDecode image XObject, MediaBox 595x842, no text layer (pdftotext yields 1 byte)",
+      "request": {
+        "file_name": "ts11_scanned.pdf",
+        "mime_type": "application/pdf",
+        "document_id": "ts11-live-scanned-page",
+        "options": {
+          "ocr": true,
+          "language": "por",
+          "max_pages": 50,
+          "tables": true,
+          "formulas": true
+        }
+      },
+      "http_status": 200,
+      "elapsed_seconds": 24.4,
+      "body": {
+        "document_id": "ts11-live-scanned-page",
+        "source": "pdf",
+        "page_count": 1,
+        "pages": [
+          {
+            "page": 1,
+            "width": 595.0,
+            "height": 842.0,
+            "rotation_deg": 0,
+            "status": "failed",
+            "blocks": [],
+            "error": "page has no readable text and the OCR engine returned nothing"
+          }
+        ],
+        "warnings": ["layout engine answered HTTP 503"],
+        "markdown": "",
+        "searchable_text": ""
+      },
+      "engine_call": {
+        "was_made": true,
+        "evidence": "botserver log: 'ocr:layout engine: answered HTTP 503' then 'layout:layout engine call for page 1 failed' (journalctl -u botserver, 06:30:18). A call happening at all means layout/pdf_images.rs lifted the page XObject and the request passed the engine's x-api-key and multipart validation.",
+        "engine_answer": "BotModels /api/vision/ocr -> 503 Service Unavailable"
+      },
+      "blocker": {
+        "what": "the deployment's BotModels has no OCR backend loaded, so no OCR page can succeed anywhere on it",
+        "engine_log_line": "{\"service\": \"main\", \"path\": \"/api/vision/ocr\", \"error\": \"ocr backend 'tesseract' is not loaded: no registered backend is available: ['tesseract', 'rapidocr', 'paddleocr-vl']\", \"kind\": \"BackendNotLoadedError\", \"event\": \"Backend unavailable\", \"level\": \"warning\"} (journalctl -u botmodels, 06:30:15)",
+        "engine_resolution": "startup log: mode=min, device=cpu, ram_gb=2.8, backends.ocr=tesseract",
+        "container_probe": "which tesseract -> missing; pip list -> no rapidocr-onnxruntime, no paddlex, no pytesseract",
+        "remedy_not_applied": "installing tesseract-ocr (apt) or rapidocr-onnxruntime (pip) in the bot container and restarting botmodels is a production change; it was not performed in this pass"
+      },
+      "conclusion": "the layout code reached the engine and the failure is reported per page with a sanitized message and a typed warning; the OCR half of TS-11 cannot be evidenced on this deployment"
+    },
+    "live_text_layer_control": {
+      "provenance": "live_run",
+      "why": "not a substitute for the scan: this document has a real text layer, so it exercises blocks, bboxes, reading order and tables without OCR. It answers 'does the layout code work' separately from 'is an OCR backend deployed'.",
+      "checked": "2026-12-09T06:34:42Z",
+      "document": {
+        "fixture": "2-page A4 born-digital PDF (reportlab), title, paragraph, 4x4 table, second page",
+        "page_count": 2,
+        "pages": [
+          {"page": 1, "status": "completed", "blocks": 21, "rotation_deg": 0, "error": null},
+          {"page": 2, "status": "completed", "blocks": 3, "rotation_deg": 0, "error": null}
+        ],
+        "warnings": [],
+        "elapsed_seconds": 2.9
+      },
+      "blocks_sample": [
+        {"id": "p1-b0", "kind": "heading", "bbox_source": "text_layer", "reading_order": 0, "confidence": 1.0, "bbox": {"x": 0.386, "y": 0.098, "width": 0.229, "height": 0.021}, "text": "Nota fiscal 2026"},
+        {"id": "p1-b1", "kind": "text", "bbox_source": "text_layer", "reading_order": 1, "confidence": 1.0, "bbox": {"x": 0.131, "y": 0.129, "width": 0.368, "height": 0.012}, "text": "Padaria Central Ltda - CNPJ 12.345.678/0001-90"},
+        {"id": "p1-b20", "kind": "text", "bbox_source": "text_layer", "reading_order": 20, "confidence": 1.0, "bbox": {"x": 0.131, "y": 0.375, "width": 0.504, "height": 0.012}, "text": "Lote conferido na recepcao em 09/12/2026. Total conferido: 4 itens."}
+      ],
+      "block_keys": ["bbox", "bbox_source", "cells", "confidence", "id", "kind", "latex", "reading_order", "text"],
+      "reading_order": "0..20 on page 1 then 0..2 on page 2, one monotonic pass per page, source order matching the rendered page",
+      "table_control": {
+        "document": "one page whose 11 data rows dominate the row count (heading plus 12x4 table)",
+        "block": {"id": "p1-b1", "kind": "table", "bbox_source": "text_layer", "confidence": 0.9, "bbox": {"x": 0.1077, "y": 0.1321, "width": 0.7134, "height": 0.2459}},
+        "cells": 30,
+        "rows_detected": 10,
+        "columns_detected": 3,
+        "cell_example": {"row": 1, "column": 1, "text": "Item de estoque numero 1", "bbox_width": 0.1765},
+        "markdown_head": "| Codigo | Descricao | Qtd Preco |\n| --- | --- | --- |\n| 2001 | Item de estoque numero 1 | 3 7,50 |",
+        "observed_limits": [
+          "the two narrowest columns (Qtd, Preco) came back as one column 'Qtd Preco': the gap between them is under the detector's MIN_SEPARATOR 0.08 page fraction (tables.rs:24)",
+          "two pairs of adjacent rows merged ('2005 2006', '2009 2010'), so 11 data rows yielded 10 detected rows",
+          "the 4x4 table on the 2-page control was not detected as a table at all (every cell stayed a text block): TABLE_ROW_SHARE 0.6 needs the table to dominate the page's rows (tables.rs:29)"
+        ],
+        "note": "these are observed on synthetic text-layer PDFs built for this run; the cause was not root-caused, and no engine-provided cells were involved (bbox_source is text_layer)"
+      }
     }
   },
   "drive_search": {
     "provenance": "live_run_required",
     "hit": null,
-    "why": "the Drive fallback is wired (botserver/crates/botdrive/src/drive_handlers/search_files.rs:326-340 -> botdrive/src/layout_ingest.rs:187-199 -> layout_structure.rs:174-215) but was not exercised in this pass; it needs a Drive workspace holding the scanned file",
+    "why": "the Drive fallback is wired (botserver/crates/botdrive/src/drive_handlers/search_files.rs:326-340 -> botdrive/src/layout_ingest.rs:187-199 -> layout_structure.rs:174-215). It was exercised live on 2026-12-09 with the scanned file in the caller's own bucket and answered no hit, because the same page could not be read: the OCR engine returned HTTP 503 (drive_search.live_attempt)",
     "expected_shape": {
       "source": "botserver/crates/botdrive/src/layout_structure.rs:74-101 (LayoutLocation, serde tag = kind)",
       "kinds": ["section", "table", "page", "document"],
@@ -211,11 +305,48 @@
         "match_location exactly as the handler answered it",
         "the same query against a control phrase absent from the scan, to show the hit is not the name match"
       ]
+    },
+    "live_attempt": {
+      "provenance": "live_run",
+      "checked": "2026-12-09T06:35:38Z",
+      "route": "GET /api/files/search (botserver/crates/botdrive/src/drive_handlers/search_files.rs:6, SearchQueryParams.query in drive_types.rs:253)",
+      "upload": {
+        "route": "POST /api/files/write (drive_handlers/transfer.rs:74)",
+        "body": {"path": "ts11-live/ts11_scanned.pdf", "scope": "user", "content": "<base64 of the 126940-byte scan>"},
+        "http_status": 200,
+        "answered": {"success": true},
+        "listed_at": "users/e482c6ff-cc6c-519b-aac8-d0847e7f9f69/ts11-live/ts11_scanned.pdf, size 126940"
+      },
+      "queries": [
+        {
+          "query": "Zirconita",
+          "scope": "user",
+          "content": true,
+          "why": "the phrase exists only inside the scanned page image, never in the file name",
+          "http_status": 200,
+          "answered": [],
+          "elapsed_seconds": 128,
+          "order": "not applicable: zero hits"
+        },
+        {
+          "query": "Hidroxiapatita",
+          "scope": "user",
+          "content": true,
+          "why": "control phrase absent from every file",
+          "http_status": 200,
+          "answered": []
+        }
+      ],
+      "hit": null,
+      "blocked_by": "the layout fallback that reads a scan (search_files.rs:326-340 -> layout_ingest::layout_hit) could not produce text: the same missing OCR backend answered HTTP 503 for the page (botserver log 06:34:42 and 06:35:38, two engine calls from the two searches). An empty answer from a parser that never saw any text is not evidence about the ranking",
+      "note": "the name-match half of the control worked as a control: 'Zirconita' did not match the file name, so both queries answered [] and neither can be read as a layout hit",
+      "cleanup": "POST /api/files/delete {path: ts11-live/ts11_scanned.pdf, scope: user} -> 200 {\"success\": true}; GET /api/files/list?path=ts11-live&scope=user -> []"
     }
   },
   "open": [
-    "parser.live_page is empty: TS-11 step 2 is not evidenced end to end",
-    "drive_search.hit is empty: criterion 3 is wired but unproven",
+    "parser.live_page is empty: the scanned page was parsed live but every page failed because the deployment's BotModels loads no OCR backend (BackendNotLoadedError, tesseract/rapidocr/paddleocr-vl all unavailable). Fix the engine, then re-run the same request",
+    "drive_search.hit is empty: criterion 3 is wired but unproven, for the same engine reason, not because of ranking",
+    "live text-layer control shows the layout pipeline itself working (2 pages, per-page status, 21+3 blocks, reading order, a table block with 30 cells) but also two limits worth an issue: the 4x4 table on a page with prose was not detected, and narrow adjacent columns/rows merged on a table-dominant page",
     "the 38 unit tests reported by the code pass were not re-run here (cargo not run in this pass)"
   ]
 }
