@@ -214,7 +214,9 @@
             '<span class="gb-mm-foot-go" aria-hidden="true">' + icon("chevron") + '</span>');
         foot.type = "button";
         foot.addEventListener("click", function (e) { e.stopPropagation(); ctx.close(); A.openModelSettings(); });
-        menu.append(head, built.node, foot);
+        var footWrap = el("div", "gb-mm-foot-wrap");
+        footWrap.appendChild(foot);
+        menu.append(head, built.node, footWrap);
 
         var reads = [
             A.refreshAccounts ? A.refreshAccounts() : null,

@@ -45,7 +45,7 @@
     flex: none; color: var(--id-muted);
     font: 600 var(--id-text-xs)/1 var(--id-font-mono, monospace); letter-spacing: .08em; text-transform: uppercase;
 }
-.gb-mm .gb-mm-row:hover, .gb-mm .gb-model-group-head:hover, .gb-mm .gb-mm-foot:hover { background: var(--id-fill); }
+.gb-mm .gb-mm-row:hover, .gb-mm .gb-model-group-head:hover { background: var(--id-fill); }
 .gb-mm .gb-mm-row.active { background: var(--id-accent-soft); color: var(--id-ink); }
 .gb-mm .gb-mm-row.active .gb-mm-tag { color: var(--id-accent-text); }
 
@@ -107,43 +107,69 @@
 }
 
 /* ---- Footer: Settings > Modelo ---- */
-/* The workshop entry is the one action in the menu, so it reads as a button:
-   accent tile, a two-line label (what it does, then where it goes) and a
-   chevron that leans in on hover. Only --id-* tokens are used. */
+/* The workshop entry is the one action in the menu, so it reads as a card:
+   a hairline in the accent family over the accent-soft fill, a soft shadow at
+   rest, and on hover a deeper shadow plus a glow ring, a bigger gear tile and
+   a chevron that leans right. Only --id-* tokens are used. */
+.gb-mm .gb-mm-foot-wrap {
+    flex: none; padding: 10px 10px 12px;
+    border-top: 1px solid var(--id-line); background: var(--id-paper);
+}
 .gb-mm .gb-mm-foot {
-    flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px;
-    padding: 10px 14px; margin: 0;
-    border: 0; border-top: 1px solid var(--id-line); border-radius: 0;
+    display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box;
+    min-height: 64px; padding: 10px 12px; margin: 0;
+    border: 1px solid var(--id-accent-glow); border-radius: var(--id-radius-panel);
     background: var(--id-accent-soft); color: var(--id-text); cursor: pointer;
     font: 600 var(--id-text-base)/1.25 var(--id-font-sans); text-align: start;
-    transition: background var(--id-dur-fast) var(--id-ease);
+    box-shadow: var(--id-shadow-btn);
+    transition:
+        background var(--id-dur-fast) var(--id-ease),
+        border-color var(--id-dur-fast) var(--id-ease),
+        box-shadow var(--id-dur-fast) var(--id-ease);
 }
-.gb-mm .gb-mm-foot:hover { background: var(--id-accent-glow); }
-.gb-mm .gb-mm-foot:active { background: var(--id-accent-soft); }
+.gb-mm .gb-mm-foot:hover {
+    background: var(--id-accent-glow); border-color: var(--id-accent);
+    box-shadow: var(--id-shadow-card-hover), 0 0 0 3px var(--id-accent-glow);
+}
+.gb-mm .gb-mm-foot:active {
+    background: var(--id-accent-soft); border-color: var(--id-accent-hover);
+    box-shadow: var(--id-shadow-btn);
+}
+.gb-mm .gb-mm-foot:focus-visible {
+    background: var(--id-accent-glow); border-color: var(--id-accent);
+    box-shadow: var(--id-focus);
+}
 .gb-mm .gb-mm-foot-ico {
     display: inline-flex; align-items: center; justify-content: center; flex: none;
-    width: 32px; height: 32px; border-radius: var(--id-radius-sm);
+    width: 36px; height: 36px; border-radius: var(--id-radius-sm);
     background: var(--id-accent); color: var(--id-on-accent);
     box-shadow: var(--id-shadow-btn-pri);
+    transition: transform var(--id-dur-fast) var(--id-ease), background var(--id-dur-fast) var(--id-ease);
 }
-.gb-mm .gb-mm-foot-ico svg { width: 17px; height: 17px; }
+.gb-mm .gb-mm-foot-ico svg { width: 18px; height: 18px; }
 .gb-mm .gb-mm-foot-txt {
     display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto;
 }
 .gb-mm .gb-mm-foot-title {
-    font: 600 var(--id-text-base)/1.25 var(--id-font-sans); color: var(--id-text);
+    font: 600 var(--id-text-base)/1.25 var(--id-font-sans); color: var(--id-ink);
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .gb-mm .gb-mm-foot-hint {
     font: 600 var(--id-text-xs)/1.2 var(--id-font-mono); letter-spacing: .08em;
     text-transform: uppercase; color: var(--id-accent-text);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .gb-mm .gb-mm-foot-go {
     flex: none; display: inline-flex; align-items: center; color: var(--id-accent-text);
     transition: transform var(--id-dur-fast) var(--id-ease);
 }
-.gb-mm .gb-mm-foot-go svg { width: 15px; height: 15px; transform: rotate(-90deg); }
-.gb-mm .gb-mm-foot:hover .gb-mm-foot-go { transform: translateX(3px); }
+.gb-mm .gb-mm-foot-go svg { width: 16px; height: 16px; transform: rotate(-90deg); }
+.gb-mm .gb-mm-foot:hover .gb-mm-foot-ico,
+.gb-mm .gb-mm-foot:focus-visible .gb-mm-foot-ico {
+    transform: scale(1.06); background: var(--id-accent-hover);
+}
+.gb-mm .gb-mm-foot:hover .gb-mm-foot-go,
+.gb-mm .gb-mm-foot:focus-visible .gb-mm-foot-go { transform: translateX(4px); }
 .gb-mm button:focus-visible { outline: 2px solid transparent; outline-offset: -2px; box-shadow: var(--id-focus); }
 
 /* ---- Marks next to engine names elsewhere ---- */
@@ -158,5 +184,12 @@
     .gb-motor .gb-model-menu.gb-mm { bottom: 100%; left: 0; width: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .gb-mm .gb-model-group-caret { transition: none; }
+    .gb-mm .gb-model-group-caret,
+    .gb-mm .gb-mm-foot,
+    .gb-mm .gb-mm-foot-ico,
+    .gb-mm .gb-mm-foot-go { transition: none; }
+    .gb-mm .gb-mm-foot:hover .gb-mm-foot-ico,
+    .gb-mm .gb-mm-foot:focus-visible .gb-mm-foot-ico,
+    .gb-mm .gb-mm-foot:hover .gb-mm-foot-go,
+    .gb-mm .gb-mm-foot:focus-visible .gb-mm-foot-go { transform: none; }
 }
