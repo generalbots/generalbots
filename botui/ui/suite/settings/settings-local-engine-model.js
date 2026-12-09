@@ -110,7 +110,9 @@
     var installing = !!st.installing || !!(job && job.state === "running");
     var button = el("oda-engine-start");
     if (!button) return;
-    var visible = !!st.installed && !installing;
+    // Integrity failures must block model start until the engine is repaired.
+    // The card already exposes the reinstall action for this state.
+    var visible = !!st.installed && !installing && !st.engine_damaged && !st.install_blocked;
     button.hidden = !visible;
     if (visible) {
       button.removeAttribute("data-i18n");
