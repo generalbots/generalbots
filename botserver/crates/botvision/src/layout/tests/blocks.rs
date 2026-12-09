@@ -100,7 +100,7 @@ fn aligned_engine_text_reveals_a_table() {
     let lines = text_tables::lines(text);
     let found = text_tables::scan(&lines);
     assert_eq!(found.len(), 1);
-    let block = text_tables::to_block(&found[0], lines.len(), found[0].first_line);
+    let block = text_tables::to_block(&found[0], lines.len());
     assert_eq!(block.kind, BlockKind::Table);
     let cells = block.cells.expect("cells");
     assert_eq!(cells.len(), 9);
@@ -108,6 +108,33 @@ fn aligned_engine_text_reveals_a_table() {
     assert_eq!(cells[4].text, "Notebook");
     assert_eq!(cells[0].row, 0);
     assert_eq!(cells[4].column, 1);
+}
+
+#[test]
+fn a_markdown_table_from_the_engine_becomes_structured_cells() {
+    // The max-tier OCR backend answers with markdown tables rather than
+    // aligned columns; the separator line is not a row of its own.
+    let text = "| Qty | Item | Price |\n| --- | --- | --- |\n| 2 | Notebook | 18.00 |\n| 1 | Pen | 4.50 |\n";
+    let lines = text_tables::lines(text);
+    let found = text_tables::scan(&lines);
+    assert_eq!(found.len(), 1, "one markdown table expected");
+    let table = &found[0];
+    assert_eq!(table.rows.len(), 3, "the separator is not a row");
+    assert_eq!(table.last_line, 3, "the table owns its separator line");
+    let block = text_tables::to_block(table, lines.len());
+    let cells = block.cells.as_ref().expect("cells");
+    assert_eq!(cells.len(), 9);
+    assert_eq!(cells[0].text, "Qty");
+    assert_eq!(cells[4].text, "Notebook");
+    assert_eq!(cells[4].column, 1);
+    assert_eq!(cells[8].text, "4.50");
+    assert_eq!(block.kind, BlockKind::Table);
+    for line in 0..=3 {
+        assert!(
+            text_tables::is_table_line(&found, line),
+            "line {line} belongs to the table"
+        );
+    }
 }
 
 #[test]

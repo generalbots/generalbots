@@ -1,8 +1,11 @@
 //! Geometry helpers for the layout parser (#3091): rotation normalisation,
 //! clustering and column detection.
 //!
-//! All inputs are in the page's visual frame (`x` right, `y` down, origin at
-//! the top-left) and all outputs stay in that frame.
+//! Inputs and outputs are in the page's visual frame (`x` right, `y` down,
+//! origin at the top-left), except for [`unrotated_box_to_visual`], whose input
+//! is the frame the OCR engine saw before `/Rotate`.
+
+use super::types::BoundingBox;
 
 /// Visual frame size of a page carrying `rotation_deg` (`/Rotate`, clockwise).
 pub fn visual_page_size(rotation_deg: u32, width: f32, height: f32) -> (f32, f32) {
@@ -52,6 +55,39 @@ pub fn visual_rect(
     }
     let (visual_width, visual_height) = visual_page_size(rotation_deg, width, height);
     ((min_x, min_y, max_x, max_y), visual_width, visual_height)
+}
+
+/// Maps a box normalised in the page's **unrotated** frame into the visual
+/// frame. The OCR engine reads the page image as it is stored (before
+/// `/Rotate`), so its boxes need the same rotation the text layer gets; a page
+/// without rotation is returned unchanged.
+pub fn unrotated_box_to_visual(
+    box_: BoundingBox,
+    rotation_deg: u32,
+    visual_width: f32,
+    visual_height: f32,
+) -> BoundingBox {
+    if rotation_deg % 360 == 0 || visual_width <= 0.0 || visual_height <= 0.0 {
+        return box_;
+    }
+    // The unrotated frame is what the engine saw; for 90/270 it is the visual
+    // frame with its sides swapped.
+    let (raw_width, raw_height) = visual_page_size(rotation_deg, visual_width, visual_height);
+    let (rect, _, _) = visual_rect(
+        box_.x * raw_width,
+        box_.y * raw_height,
+        box_.right() * raw_width,
+        box_.bottom() * raw_height,
+        rotation_deg,
+        raw_width,
+        raw_height,
+    );
+    BoundingBox::from_corners(
+        rect.0 / visual_width,
+        rect.1 / visual_height,
+        rect.2 / visual_width,
+        rect.3 / visual_height,
+    )
 }
 
 /// Groups `values` into clusters whose members stay within `tolerance` of each

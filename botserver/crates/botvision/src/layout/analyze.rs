@@ -7,14 +7,15 @@
 
 use super::blocks;
 use super::formulas;
-use super::ocr::{EngineRegion, EngineResponse};
+use super::geometry;
+use super::ocr::{EngineBox, EngineRegion, EngineResponse};
 use super::options::ParseOptions;
 use super::raw::{NormalizedPage, NormalizedWord};
 use super::reading_order;
 use super::special;
 use super::tables::{self, Detection, TableDraft};
 use super::text_tables;
-use super::types::{BboxSource, Block, BlockKind, PageLayout, PageStatus};
+use super::types::{BboxSource, Block, BlockKind, BoundingBox, PageLayout, PageStatus};
 
 /// Nominal type size for engine regions, which carry no font metrics.
 const ENGINE_FONT_RATIO: f32 = 0.03;
@@ -26,12 +27,21 @@ pub fn build_page(
     page_count: usize,
     options: &ParseOptions,
 ) -> PageLayout {
-    if let Some(reason) = page.error.as_deref() {
-        return failed_page(page, reason);
-    }
-
     let regions = regions_for_page(engine, page.page, page_count);
     let engine_text = engine.and_then(|response| text_for_page(response, page.page, page_count));
+    // A page whose text layer could not be read is still recoverable when the
+    // OCR engine answered for it — that is exactly the scanned page. When it
+    // answered nothing, the sanitized reason stands.
+    if page.error.is_some() && regions.is_empty() && engine_text.is_none() {
+        let reason = page.error.as_deref().unwrap_or("page has no readable text");
+        return failed_page(page, reason);
+    }
+    // The page had no text layer and the engine answered: that is what
+    // `OcrCompleted` reports, whether the answer carried boxes or only text.
+    let from_engine = page.words.is_empty() && (!regions.is_empty() || engine_text.is_some());
+    // What the engine saw: the unrotated frame of the stored page image.
+    let (raw_width, raw_height) =
+        geometry::visual_page_size(page.rotation_deg, page.width, page.height);
 
     let combined = NormalizedPage {
         page: page.page,
@@ -48,7 +58,6 @@ pub fn build_page(
             "page has no readable text and the OCR engine returned nothing",
         );
     }
-    let from_engine = page.words.is_empty() && !combined.words.is_empty();
 
     let detection = if options.tables {
         tables::detect(&combined)
@@ -83,12 +92,20 @@ pub fn build_page(
         blocks.push(table_block(draft));
     }
     for region in &regions {
-        if let Some(block) = tables::from_engine_region(region, page.width, page.height) {
+        if let Some(mut block) = tables::from_engine_region(region, raw_width, raw_height) {
+            rotate_box(&mut block, page);
             blocks.push(block);
         }
     }
-    if let Some(text) = engine_text {
-        blocks.extend(text_blocks(text));
+    // A page with a text layer keeps it: the engine's transcription of the
+    // same page would only duplicate it. A text-less page adds whatever the
+    // engine wrote that its regions did not already cover.
+    if page.words.is_empty() {
+        if let Some(text) = engine_text {
+            if let Some(residual) = uncovered_text(text, &blocks) {
+                blocks.extend(text_blocks(&residual));
+            }
+        }
     }
     apply_labels(&mut blocks, &regions);
     special::detect_stamps(&mut blocks);
@@ -127,16 +144,35 @@ fn failed_page(page: &NormalizedPage, reason: &str) -> PageLayout {
 }
 
 /// The page's words: its own text layer plus every engine region that carries
-/// a box.
+/// a box. A region with cells becomes a table block instead, so its text is
+/// not repeated as a paragraph; a region the text layer already contains is
+/// dropped for the same reason.
 fn combined_words(page: &NormalizedPage, regions: &[&EngineRegion]) -> Vec<NormalizedWord> {
     let mut words = page.words.clone();
+    let layer_text = page
+        .words
+        .iter()
+        .map(|word| word.text.as_str())
+        .collect::<Vec<_>>()
+        .join(" ");
+    let layer_tokens = tokens(&layer_text);
     for region in regions {
+        if !region.cells.is_empty() {
+            continue;
+        }
         let Some(engine_box) = region.bbox else {
             continue;
         };
-        let Some(bbox) = engine_box.to_bbox(page.width, page.height) else {
+        let Some(bbox) = engine_bbox(engine_box, page) else {
             continue;
         };
+        let text = region.text.trim();
+        let wanted = tokens(text);
+        // The text layer already says this, whatever spacing the engine used.
+        let covered = !wanted.is_empty() && wanted.iter().all(|token| layer_tokens.contains(token));
+        if text.is_empty() || covered {
+            continue;
+        }
         words.push(NormalizedWord {
             text: region.text.clone(),
             bbox,
@@ -145,6 +181,40 @@ fn combined_words(page: &NormalizedPage, regions: &[&EngineRegion]) -> Vec<Norma
         });
     }
     words
+}
+
+/// An engine box mapped into the visual frame. The engine read the page image
+/// as stored, so a `/Rotate`d page needs the same rotation the text layer gets.
+fn engine_bbox(engine_box: EngineBox, page: &NormalizedPage) -> Option<BoundingBox> {
+    let (raw_width, raw_height) =
+        geometry::visual_page_size(page.rotation_deg, page.width, page.height);
+    let unrotated = engine_box.to_bbox(raw_width, raw_height)?;
+    Some(geometry::unrotated_box_to_visual(
+        unrotated,
+        page.rotation_deg,
+        page.width,
+        page.height,
+    ))
+}
+
+/// Rotates an engine-built block's geometry (the block and every cell) into the
+/// page's visual frame.
+fn rotate_box(block: &mut Block, page: &NormalizedPage) {
+    if page.rotation_deg % 360 == 0 {
+        return;
+    }
+    block.bbox =
+        geometry::unrotated_box_to_visual(block.bbox, page.rotation_deg, page.width, page.height);
+    if let Some(cells) = block.cells.as_mut() {
+        for cell in cells.iter_mut() {
+            cell.bbox = geometry::unrotated_box_to_visual(
+                cell.bbox,
+                page.rotation_deg,
+                page.width,
+                page.height,
+            );
+        }
+    }
 }
 
 /// A table recovered from geometry.
@@ -189,14 +259,51 @@ fn text_blocks(text: &str) -> Vec<Block> {
         blocks.push(text_tables::to_text_block(line, index, lines.len()));
     }
     for table in &tables {
-        blocks.push(text_tables::to_block(table, lines.len(), table.first_line));
+        blocks.push(text_tables::to_block(table, lines.len()));
     }
     blocks
 }
 
-/// Engine regions that belong to `page`. A numbered region or page entry is
-/// matched exactly; an unnumbered one only counts for a single-page document,
-/// so a multi-page answer is never attributed to the wrong page.
+/// Engine lines the page's blocks do not already carry. An engine that answers
+/// with both regions and a full transcription would otherwise duplicate every
+/// paragraph; a line whose words all appear in one block is already covered.
+fn uncovered_text(text: &str, blocks: &[Block]) -> Option<String> {
+    let known = blocks
+        .iter()
+        .map(|block| tokens(&block.text))
+        .collect::<Vec<Vec<String>>>();
+    let residual = text
+        .lines()
+        .filter(|line| {
+            let wanted = tokens(line);
+            if wanted.is_empty() {
+                return false;
+            }
+            !known
+                .iter()
+                .any(|block| wanted.iter().all(|token| block.contains(token)))
+        })
+        .collect::<Vec<&str>>();
+    if residual.is_empty() {
+        None
+    } else {
+        Some(residual.join("\n"))
+    }
+}
+
+/// Lowercase alphanumeric words of a text, used to compare an engine line with
+/// the block that already carries it.
+fn tokens(text: &str) -> Vec<String> {
+    text.split(|character: char| !character.is_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .map(|token| token.to_lowercase())
+        .collect()
+}
+
+/// Engine regions that belong to `page`. A region that names its own page
+/// decides; otherwise the page it was nested under owns it. A region with no
+/// page information at all only counts for a single-page document, so a
+/// multi-page answer is never attributed to the wrong page.
 pub(super) fn regions_for_page<'a>(
     engine: Option<&'a EngineResponse>,
     page: u32,
@@ -205,17 +312,23 @@ pub(super) fn regions_for_page<'a>(
     let Some(response) = engine else {
         return Vec::new();
     };
-    let mut regions: Vec<&EngineRegion> = response
-        .pages
-        .iter()
-        .flat_map(|engine_page| engine_page.regions.iter())
-        .collect();
-    if regions.iter().any(|region| region.page.is_some()) {
-        regions.retain(|region| region.page == Some(page));
-        return regions;
-    }
-    if page_count > 1 {
-        return Vec::new();
+    let mut regions: Vec<&EngineRegion> = Vec::new();
+    for engine_page in &response.pages {
+        for region in &engine_page.regions {
+            let owner = region.page.or(engine_page.page);
+            match owner {
+                Some(owner) => {
+                    if owner == page {
+                        regions.push(region);
+                    }
+                }
+                None => {
+                    if page_count == 1 {
+                        regions.push(region);
+                    }
+                }
+            }
+        }
     }
     regions
 }

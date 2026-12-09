@@ -107,6 +107,70 @@ pub(super) fn build_pdf(objects: &[String], extra_trailer: &str) -> Vec<u8> {
     pdf.into_bytes()
 }
 
+/// The same layout, with objects that carry binary streams (an embedded JPEG).
+pub(super) fn build_pdf_bytes(objects: &[Vec<u8>]) -> Vec<u8> {
+    let mut pdf: Vec<u8> = b"%PDF-1.4\n".to_vec();
+    let mut offsets = Vec::new();
+    for (index, object) in objects.iter().enumerate() {
+        offsets.push(pdf.len());
+        pdf.extend_from_slice(format!("{} 0 obj\n", index + 1).as_bytes());
+        pdf.extend_from_slice(object);
+        pdf.extend_from_slice(b"\nendobj\n");
+    }
+    let xref_offset = pdf.len();
+    pdf.extend_from_slice(format!("xref\n0 {}\n", objects.len() + 1).as_bytes());
+    pdf.extend_from_slice(b"0000000000 65535 f \n");
+    for offset in &offsets {
+        pdf.extend_from_slice(format!("{offset:010} 00000 n \n").as_bytes());
+    }
+    pdf.extend_from_slice(
+        format!(
+            "trailer\n<< /Root 1 0 R /Size {} >>\nstartxref\n{xref_offset}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .as_bytes(),
+    );
+    pdf
+}
+
+/// The bytes a scanner writes: a JPEG photographed page. Only the delimiters
+/// matter here — the test never decodes it.
+pub(super) fn jpeg_stream() -> Vec<u8> {
+    vec![
+        0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, b'J', b'F', b'I', b'F', 0x00, 0x01, 0x01, 0x00, 0x00,
+        0x01, 0x00, 0x01, 0x00, 0x00, 0xff, 0xd9,
+    ]
+}
+
+/// A one-page scanned PDF: no text layer, one full-page `/DCTDecode` image.
+pub(super) fn scanned_pdf() -> Vec<u8> {
+    let jpeg = jpeg_stream();
+    let content = b"q 595 0 0 842 0 0 cm /Im0 Do Q";
+    build_pdf_bytes(&[
+        b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>".to_vec(),
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R \
+          /Resources << /XObject << /Im0 5 0 R >> >> >>"
+            .to_vec(),
+        format!("<< /Length {} >>\nstream\n", content.len())
+            .into_bytes()
+            .into_iter()
+            .chain(content.iter().copied())
+            .chain(b"\nendstream".iter().copied())
+            .collect(),
+        format!(
+            "<< /Type /XObject /Subtype /Image /Width 600 /Height 800 \
+             /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length {} >>\nstream\n",
+            jpeg.len()
+        )
+        .into_bytes()
+        .into_iter()
+        .chain(jpeg.iter().copied())
+        .chain(b"\nendstream".iter().copied())
+        .collect(),
+    ])
+}
+
 /// A minimal, valid one-page PDF with a text layer.
 pub(super) fn minimal_pdf(text: &str) -> Vec<u8> {
     let content = format!("BT /F1 12 Tf 20 150 Td ({text}) Tj ET");

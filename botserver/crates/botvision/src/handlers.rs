@@ -42,10 +42,11 @@ pub async fn analyze_image(
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| {
-        (
+    let mut conn = pool.get().map_err(|error| {
+        botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
+            &error,
+            "botvision::analysis::pool",
             StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Pool error: {e}"),
         )
     })?;
     let id = Uuid::new_v4();
@@ -94,10 +95,11 @@ pub async fn list_history(
     ensure_schema_sync()?;
     let branch = resolve_branch(&headers);
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| {
-        (
+    let mut conn = pool.get().map_err(|error| {
+        botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
+            &error,
+            "botvision::history::pool",
             StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Pool error: {e}"),
         )
     })?;
     #[derive(diesel::QueryableByName)]

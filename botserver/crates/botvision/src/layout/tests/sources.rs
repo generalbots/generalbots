@@ -1,14 +1,14 @@
 //! Reading tests: the PDF text layer, image headers, classification and
 //! rotation (#3091).
 
-use super::{encrypted_pdf, minimal_pdf, page, png_header, word};
+use super::{encrypted_pdf, minimal_pdf, page, png_header, scanned_pdf, word};
 use crate::layout::errors::LayoutError;
 use crate::layout::geometry;
 use crate::layout::images;
 use crate::layout::pdf;
 use crate::layout::raw::{RawPage, RawWord};
 use crate::layout::types::{BoundingBox, PageStatus, SourceKind};
-use crate::layout::{LayoutSource, MissingEngine, ParseOptions, classify, parse_document};
+use crate::layout::{classify, parse_document, LayoutSource, MissingEngine, ParseOptions};
 
 #[test]
 fn a_pdf_text_layer_is_read_with_boxes() {
@@ -82,6 +82,50 @@ fn image_headers_give_the_page_size() {
     let info = images::detect(&jpeg).expect("JPEG header");
     assert_eq!((info.width, info.height), (320, 512));
 
+    // A GIF stores each dimension as its own 16-bit word.
+    let mut gif = b"GIF89a".to_vec();
+    gif.extend_from_slice(&640u16.to_le_bytes());
+    gif.extend_from_slice(&480u16.to_le_bytes());
+    gif.extend_from_slice(&[0x00, 0x00, 0x00]);
+    let info = images::detect(&gif).expect("GIF header");
+    assert_eq!((info.width, info.height), (640, 480));
+
+    // A VP8X WebP carries two 24-bit little-endian canvas values.
+    let mut webp = b"RIFF".to_vec();
+    webp.extend_from_slice(&0u32.to_le_bytes());
+    webp.extend_from_slice(b"WEBPVP8X");
+    webp.extend_from_slice(&10u32.to_le_bytes());
+    webp.extend_from_slice(&[0x00, 0x00, 0x00, 0x00]);
+    webp.extend_from_slice(&[0x7f, 0x07, 0x00]); // 1919 = 1920 - 1
+    webp.extend_from_slice(&[0x37, 0x04, 0x00]); // 1079 = 1080 - 1
+    webp.extend_from_slice(&[0x00, 0x00, 0x00]);
+    let info = images::detect(&webp).expect("WebP header");
+    assert_eq!((info.width, info.height), (1920, 1080));
+
+    // A top-down BMP reports a negative height; the frame is the magnitude.
+    let mut bmp = b"BM".to_vec();
+    bmp.resize(18, 0);
+    bmp.extend_from_slice(&300u32.to_le_bytes());
+    bmp.extend_from_slice(&(-480i32).to_le_bytes());
+    let info = images::detect(&bmp).expect("BMP header");
+    assert_eq!((info.width, info.height), (300, 480));
+
+    // A TIFF header points at its first IFD; the entries live there, not at
+    // a fixed offset.
+    let mut tiff = b"II\x2a\x00".to_vec();
+    tiff.extend_from_slice(&8u32.to_le_bytes());
+    tiff.extend_from_slice(&2u16.to_le_bytes());
+    tiff.extend_from_slice(&0x0100u16.to_le_bytes());
+    tiff.extend_from_slice(&4u16.to_le_bytes());
+    tiff.extend_from_slice(&1u32.to_le_bytes());
+    tiff.extend_from_slice(&1240u32.to_le_bytes());
+    tiff.extend_from_slice(&0x0101u16.to_le_bytes());
+    tiff.extend_from_slice(&4u16.to_le_bytes());
+    tiff.extend_from_slice(&1u32.to_le_bytes());
+    tiff.extend_from_slice(&1754u32.to_le_bytes());
+    let info = images::detect(&tiff).expect("TIFF header");
+    assert_eq!((info.width, info.height), (1240, 1754));
+
     assert!(images::detect(b"not an image at all").is_none());
 }
 
@@ -126,6 +170,7 @@ fn a_rotated_page_reads_left_to_right() {
             starts_line: false,
         }],
         error: None,
+        image: None,
     };
     let rotated = raw.normalize();
     assert_eq!((rotated.width, rotated.height), (800.0, 600.0));
@@ -210,5 +255,91 @@ async fn an_image_without_an_engine_reports_the_page_as_failed() {
             .any(|warning| warning.contains("not configured")),
         "warnings: {:?}",
         document.warnings
+    );
+}
+
+#[test]
+fn a_scanned_page_lifts_its_embedded_jpeg() {
+    let pages = pdf::read_pages(&scanned_pdf(), 10).expect("a scanned PDF loads");
+    assert_eq!(pages.len(), 1);
+    let image = pages[0]
+        .image
+        .as_ref()
+        .expect("the page image is lifted from the page");
+    assert_eq!(image.mime_type, "image/jpeg");
+    assert!(
+        image.data.starts_with(&[0xff, 0xd8]),
+        "the stored stream is a JPEG: {:?}",
+        &image.data[..2.min(image.data.len())]
+    );
+}
+
+#[test]
+fn an_engine_box_is_rotated_into_the_visual_frame() {
+    let box_ = BoundingBox::new(0.0, 0.0, 0.1, 0.05);
+    let visual = geometry::unrotated_box_to_visual(box_, 90, 800.0, 600.0);
+    assert!(visual.x > 0.9, "rotated box: {visual:?}");
+    assert!(visual.y < 0.1, "rotated box: {visual:?}");
+    let untouched = geometry::unrotated_box_to_visual(box_, 0, 800.0, 600.0);
+    assert_eq!(untouched, box_);
+}
+
+/// An engine that records what the parser sent and answers with plain text.
+struct RecordingEngine {
+    seen: std::sync::Mutex<Vec<(Option<u32>, String, Option<String>)>>,
+    reply: String,
+}
+
+impl crate::layout::LayoutOcrEngine for RecordingEngine {
+    fn recognize<'a>(
+        &'a self,
+        request: &'a crate::layout::EngineRequest,
+    ) -> crate::layout::ocr::EngineFuture<'a> {
+        self.seen.lock().expect("recording engine").push((
+            request.page,
+            request.mime_type.clone(),
+            request.language.clone(),
+        ));
+        let reply = self.reply.clone();
+        Box::pin(async move {
+            Ok(crate::layout::EngineResponse {
+                pages: vec![crate::layout::EnginePage {
+                    page: None,
+                    text: reply,
+                    regions: Vec::new(),
+                }],
+            })
+        })
+    }
+
+    fn is_configured(&self) -> bool {
+        true
+    }
+}
+
+#[tokio::test]
+async fn a_scan_is_sent_as_its_page_image_and_the_phrase_becomes_searchable() {
+    let engine = RecordingEngine {
+        seen: std::sync::Mutex::new(Vec::new()),
+        reply: "Nota fiscal\nMercadoria 42,00".to_string(),
+    };
+    let mut options = ParseOptions::default();
+    options.language = Some("por".to_string());
+    let source = LayoutSource::new(scanned_pdf(), "scan.pdf", "application/pdf");
+    let document = parse_document(&source, &options, &engine, None)
+        .await
+        .expect("a scan parses");
+    let seen = engine.seen.lock().expect("recording engine");
+    assert_eq!(seen.len(), 1, "one call for the one scanned page");
+    assert_eq!(seen[0].0, Some(1), "the engine is told which page it got");
+    assert_eq!(seen[0].1, "image/jpeg", "the engine gets the page image");
+    assert_eq!(seen[0].2.as_deref(), Some("por"), "the language reaches it");
+    drop(seen);
+    assert_eq!(document.page_count, 1);
+    assert_eq!(document.pages[0].status, PageStatus::OcrCompleted);
+    assert!(
+        document.searchable_text.contains("Nota fiscal"),
+        "searchable: {}",
+        document.searchable_text
     );
 }

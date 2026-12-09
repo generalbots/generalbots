@@ -56,6 +56,17 @@ fn u32_le(data: &[u8], offset: usize) -> Option<u32> {
     Some(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
 }
 
+fn u16_le(data: &[u8], offset: usize) -> Option<u32> {
+    let bytes = data.get(offset..offset + 2)?;
+    Some(u32::from(u16::from_le_bytes([bytes[0], bytes[1]])))
+}
+
+/// 24-bit little-endian value; WebP stores its canvas size that way.
+fn u24_le(data: &[u8], offset: usize) -> Option<u32> {
+    let bytes = data.get(offset..offset + 3)?;
+    Some(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], 0]))
+}
+
 fn detect_png(data: &[u8]) -> Option<ImageInfo> {
     const SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
     if !data.starts_with(&SIGNATURE) {
@@ -108,8 +119,9 @@ fn detect_gif(data: &[u8]) -> Option<ImageInfo> {
     if !data.starts_with(b"GIF87a") && !data.starts_with(b"GIF89a") {
         return None;
     }
-    let width = u32_le(data, 6)?;
-    let height = u32_le(data, 8)?;
+    // A GIF header carries each dimension as a 16-bit little-endian word.
+    let width = u16_le(data, 6)?;
+    let height = u16_le(data, 8)?;
     Some(ImageInfo {
         format: ImageFormat::Gif,
         width,
@@ -124,8 +136,10 @@ fn detect_webp(data: &[u8]) -> Option<ImageInfo> {
     let chunk = data.get(12..16)?;
     match chunk {
         b"VP8X" => {
-            let width = u32_le(data, 24)?.checked_add(1)?;
-            let height = u32_le(data, 27)?.checked_add(1)?;
+            // The canvas size is two 24-bit little-endian values at 24 and 27;
+            // reading them as 32-bit words would mix in the neighbouring field.
+            let width = u24_le(data, 24)?.checked_add(1)?;
+            let height = u24_le(data, 27)?.checked_add(1)?;
             Some(ImageInfo {
                 format: ImageFormat::Webp,
                 width,
@@ -151,11 +165,13 @@ fn detect_bmp(data: &[u8]) -> Option<ImageInfo> {
         return None;
     }
     let width = u32_le(data, 18)?;
-    let height = u32_le(data, 22)?;
+    // A negative height means the rows are stored top-down; the frame is the
+    // absolute value.
+    let height = u32_le(data, 22)? as i32;
     Some(ImageInfo {
         format: ImageFormat::Bmp,
         width,
-        height,
+        height: height.unsigned_abs(),
     })
 }
 
@@ -183,11 +199,14 @@ fn detect_tiff(data: &[u8]) -> Option<ImageInfo> {
         };
         Some(value)
     };
-    let entries = read_u32(4)? as usize;
+    // Bytes 4..8 point at the first IFD; the directory itself starts with its
+    // entry count, and the entries follow at a fixed stride.
+    let directory = read_u32(4)? as usize;
+    let entries = read_u16(directory)? as usize;
     let mut width = None;
     let mut height = None;
-    for index in 0..entries {
-        let entry = 8 + index * 12;
+    for index in 0..entries.min(512) {
+        let entry = directory + 2 + index * 12;
         if data.len() < entry + 12 {
             break;
         }

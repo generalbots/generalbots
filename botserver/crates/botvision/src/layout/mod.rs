@@ -2,9 +2,11 @@
 //!
 //! The pipeline: classify the payload, read every page (PDF text layer with
 //! real glyph positions, or an image header), normalise rotation, ask the
-//! registered OCR engine for the pages that have no text layer, then build
-//! blocks, tables, formulas and the reading order. Three outputs come out of
-//! the same blocks — markdown, structured JSON and flattened text for search.
+//! registered OCR engine for the pages that have no text layer — a scanned PDF
+//! page is sent as its own embedded JPEG, because the engine decodes images —
+//! then build blocks, tables, formulas and the reading order. Three outputs come
+//! out of the same blocks — markdown, structured JSON and flattened text for
+//! search.
 //!
 //! Everything is synchronous except the single engine call, so a caller can
 //! await [`parse_document`] from a handler or from the knowledge-base
@@ -20,6 +22,7 @@ pub mod ocr;
 pub mod ocr_response;
 pub mod options;
 pub mod pdf;
+pub mod pdf_images;
 pub mod raw;
 pub mod reading_order;
 pub mod render;
@@ -33,7 +36,8 @@ mod tests;
 
 pub use errors::LayoutError;
 pub use ocr::{
-    EngineFailure, EngineRequest, EngineResponse, LayoutOcrEngine, MissingEngine, ReqwestOcrEngine,
+    EngineFailure, EnginePage, EngineRequest, EngineResponse, LayoutOcrEngine, MissingEngine,
+    ReqwestOcrEngine,
 };
 pub use options::{LayoutSource, ParseOptions, DEFAULT_MAX_PAGES};
 pub use types::{
@@ -88,6 +92,7 @@ pub async fn parse_document(
                 rotation_deg: 0,
                 words: Vec::new(),
                 error: None,
+                image: None,
             }],
             None => return Err(LayoutError::CorruptFile),
         },
@@ -99,6 +104,14 @@ pub async fn parse_document(
         ));
     }
 
+    // A scanned page hands its embedded image to the engine; the bytes stay on
+    // the raw page only, so the normalised page stays small. The vector is cut
+    // to the same page budget as the parsed pages.
+    let mut page_images = raw_pages
+        .iter()
+        .map(|page| page.image.clone())
+        .collect::<Vec<_>>();
+    page_images.truncate(options.max_pages);
     let mut pages = raw_pages
         .into_iter()
         .take(options.max_pages)
@@ -106,7 +119,7 @@ pub async fn parse_document(
         .collect::<Vec<_>>();
 
     let engine_response = if needs_engine(&pages, options) {
-        recognize(source, kind, engine, &mut warnings).await
+        recognize(source, kind, engine, options, &page_images, &mut warnings).await
     } else {
         None
     };
@@ -170,10 +183,17 @@ fn engine_pages(pages: &[raw::NormalizedPage]) -> usize {
 
 /// Asks the engine for the pages that need it. A failure is a warning, never a
 /// document failure: the pages that have a text layer still parse.
+///
+/// A scanned PDF is sent as the page's own embedded JPEG, because the OCR
+/// component decodes images rather than PDFs. When no page image could be
+/// extracted the whole document is offered instead, which the engines that do
+/// accept PDFs can still read.
 async fn recognize(
     source: &LayoutSource,
     kind: SourceKind,
     engine: &dyn LayoutOcrEngine,
+    options: &ParseOptions,
+    page_images: &[Option<raw::PageImage>],
     warnings: &mut Vec<String>,
 ) -> Option<EngineResponse> {
     if !engine.is_configured() {
@@ -182,6 +202,52 @@ async fn recognize(
         );
         return None;
     }
+    let document_id = source
+        .document_id
+        .clone()
+        .unwrap_or_else(|| Uuid::new_v4().to_string());
+
+    if kind == SourceKind::Pdf && page_images.iter().any(Option::is_some) {
+        let mut merged: Vec<EnginePage> = Vec::new();
+        for (index, image) in page_images.iter().enumerate() {
+            let Some(image) = image.as_ref() else {
+                continue;
+            };
+            let page = index as u32 + 1;
+            let request = EngineRequest {
+                document_id: document_id.clone(),
+                file_name: source.file_name.clone(),
+                mime_type: image.mime_type.to_string(),
+                data: image.data.clone(),
+                page: Some(page),
+                language: options.language.clone(),
+            };
+            match engine.recognize(&request).await {
+                Ok(response) => {
+                    for engine_page in response.pages {
+                        // The engine read one page, so an answer that does not
+                        // number itself belongs to the page just sent.
+                        merged.push(EnginePage {
+                            page: engine_page.page.or(Some(page)),
+                            ..engine_page
+                        });
+                    }
+                }
+                Err(failure) => {
+                    log::warn!(
+                        "layout engine call for page {page} failed: {}",
+                        failure.message()
+                    );
+                    warnings.push(failure.message());
+                }
+            }
+        }
+        if merged.is_empty() {
+            return None;
+        }
+        return Some(EngineResponse { pages: merged });
+    }
+
     let mime_type = match kind {
         SourceKind::Pdf => "application/pdf".to_string(),
         SourceKind::Image => {
@@ -193,15 +259,12 @@ async fn recognize(
         }
     };
     let request = EngineRequest {
-        document_id: source
-            .document_id
-            .clone()
-            .unwrap_or_else(|| Uuid::new_v4().to_string()),
+        document_id,
         file_name: source.file_name.clone(),
         mime_type,
         data: source.data.clone(),
         page: None,
-        language: None,
+        language: options.language.clone(),
     };
     match engine.recognize(&request).await {
         Ok(response) => Some(response),

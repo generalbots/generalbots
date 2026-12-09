@@ -3,7 +3,7 @@
 
 use super::{cell, page, region, word};
 use crate::layout::analyze;
-use crate::layout::ocr::{EngineBox, EnginePage, EngineResponse};
+use crate::layout::ocr::{EngineBox, EnginePage, EngineRegion, EngineResponse};
 use crate::layout::options::ParseOptions;
 use crate::layout::tables;
 use crate::layout::types::{BlockKind, PageStatus};
@@ -157,4 +157,183 @@ fn an_engine_region_with_a_box_feeds_the_same_block_pipeline() {
     assert!(total.confidence > 0.5, "the block carries a confidence");
     // The page still has its own text layer, so it is not an OCR page.
     assert_eq!(built.status, PageStatus::Completed);
+}
+
+#[test]
+fn a_multi_page_answer_keeps_regions_nested_under_their_page() {
+    // A real answer numbers the page and lists its blocks without repeating
+    // the number on every block; the parent page owns them.
+    let response = EngineResponse {
+        pages: vec![
+            EnginePage {
+                page: Some(1),
+                text: String::new(),
+                regions: vec![region(None, "first")],
+            },
+            EnginePage {
+                page: Some(2),
+                text: String::new(),
+                regions: vec![region(None, "second")],
+            },
+        ],
+    };
+    let first = analyze::regions_for_page(Some(&response), 1, 2);
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].text, "first");
+    let second = analyze::regions_for_page(Some(&response), 2, 2);
+    assert_eq!(second.len(), 1);
+    assert_eq!(second[0].text, "second");
+    assert!(analyze::regions_for_page(Some(&response), 3, 2).is_empty());
+}
+
+#[test]
+fn a_text_only_answer_reports_the_page_as_ocr_completed() {
+    let response = EngineResponse {
+        pages: vec![EnginePage {
+            page: Some(1),
+            text: "Nota fiscal\nTotal 42,00".to_string(),
+            regions: Vec::new(),
+        }],
+    };
+    let built = analyze::build_page(
+        &page(Vec::new()),
+        Some(&response),
+        1,
+        &ParseOptions::default(),
+    );
+    assert_eq!(built.status, PageStatus::OcrCompleted);
+    let texts = built
+        .blocks
+        .iter()
+        .map(|block| block.text.clone())
+        .collect::<Vec<_>>();
+    assert!(
+        texts.iter().any(|text| text.contains("Nota fiscal")),
+        "blocks: {texts:?}"
+    );
+}
+
+#[test]
+fn an_engine_table_is_not_also_a_paragraph() {
+    let response = EngineResponse {
+        pages: vec![EnginePage {
+            page: Some(1),
+            text: "Qty  2".to_string(),
+            regions: vec![EngineRegion {
+                page: None,
+                text: "Qty | 2".to_string(),
+                bbox: Some(EngineBox {
+                    x0: 0.05,
+                    y0: 0.10,
+                    x1: 0.95,
+                    y1: 0.30,
+                    normalized: true,
+                }),
+                label: Some("table".to_string()),
+                confidence: Some(0.9),
+                cells: vec![cell(0, 0, "Qty"), cell(1, 0, "2")],
+            }],
+        }],
+    };
+    let built = analyze::build_page(
+        &page(Vec::new()),
+        Some(&response),
+        1,
+        &ParseOptions::default(),
+    );
+    let tables = built
+        .blocks
+        .iter()
+        .filter(|block| block.kind == BlockKind::Table)
+        .count();
+    let qty = built
+        .blocks
+        .iter()
+        .filter(|block| block.text.contains("Qty"))
+        .count();
+    assert_eq!(tables, 1, "the region becomes one table block");
+    assert_eq!(qty, 1, "the table text is not repeated as a paragraph");
+}
+
+#[test]
+fn a_full_transcription_does_not_duplicate_the_regions_it_repeats() {
+    let response = EngineResponse {
+        pages: vec![EnginePage {
+            page: Some(1),
+            text: "Total\n42.00".to_string(),
+            regions: vec![EngineRegion {
+                page: None,
+                text: "Total".to_string(),
+                bbox: Some(EngineBox {
+                    x0: 0.10,
+                    y0: 0.40,
+                    x1: 0.30,
+                    y1: 0.46,
+                    normalized: true,
+                }),
+                label: Some("title".to_string()),
+                confidence: Some(0.9),
+                cells: Vec::new(),
+            }],
+        }],
+    };
+    let built = analyze::build_page(
+        &page(Vec::new()),
+        Some(&response),
+        1,
+        &ParseOptions::default(),
+    );
+    let totals = built
+        .blocks
+        .iter()
+        .filter(|block| block.text.trim() == "Total")
+        .count();
+    assert_eq!(totals, 1, "the transcription does not repeat the region");
+    assert!(
+        built
+            .blocks
+            .iter()
+            .any(|block| block.text.contains("42.00")),
+        "the uncovered line is still kept"
+    );
+}
+
+#[test]
+fn a_rotated_page_maps_the_engine_box_into_the_visual_frame() {
+    let mut rotated = page(Vec::new());
+    rotated.rotation_deg = 90;
+    rotated.width = 800.0;
+    rotated.height = 600.0;
+    let response = EngineResponse {
+        pages: vec![EnginePage {
+            page: Some(1),
+            text: String::new(),
+            regions: vec![EngineRegion {
+                page: None,
+                text: "corner".to_string(),
+                // Normalised in the unrotated 600x800 image the engine read.
+                bbox: Some(EngineBox {
+                    x0: 0.0,
+                    y0: 0.0,
+                    x1: 0.1,
+                    y1: 0.05,
+                    normalized: true,
+                }),
+                label: None,
+                confidence: None,
+                cells: Vec::new(),
+            }],
+        }],
+    };
+    let built = analyze::build_page(&rotated, Some(&response), 1, &ParseOptions::default());
+    let corner = built
+        .blocks
+        .iter()
+        .find(|block| block.text.contains("corner"))
+        .expect("the region is a block");
+    assert!(
+        corner.bbox.x > 0.9,
+        "the top-left of the stored image is the top-right when rotated: {:?}",
+        corner.bbox
+    );
 }

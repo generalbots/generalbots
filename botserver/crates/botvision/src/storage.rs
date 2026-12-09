@@ -4,10 +4,11 @@ use diesel::RunQueryDsl;
 
 pub fn ensure_schema_sync() -> Result<(), (StatusCode, String)> {
     let pool = db::pool()?;
-    let mut conn = pool.get().map_err(|e| {
-        (
+    let mut conn = pool.get().map_err(|error| {
+        botsecurity_core::error_sanitizer::log_and_sanitize_tuple(
+            &error,
+            "botvision::schema::pool",
             StatusCode::INTERNAL_SERVER_ERROR,
-            format!("Pool error: {e}"),
         )
     })?;
     diesel::sql_query(

@@ -20,6 +20,17 @@ pub struct RawWord {
     pub starts_line: bool,
 }
 
+/// A page image lifted from a scanned PDF, ready to be handed to the OCR
+/// engine. The bytes are the page's own embedded image stream, untouched: the
+/// engine decodes them, the parser never does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageImage {
+    /// Encoded image bytes as stored in the PDF (a complete JPEG stream).
+    pub data: Vec<u8>,
+    /// Media type of [`PageImage::data`].
+    pub mime_type: &'static str,
+}
+
 /// One page before rotation normalisation.
 #[derive(Debug, Clone)]
 pub struct RawPage {
@@ -32,6 +43,8 @@ pub struct RawPage {
     pub words: Vec<RawWord>,
     /// Sanitized reason when the page's text layer could not be read.
     pub error: Option<String>,
+    /// Embedded page image, when the page is a scan with no text layer.
+    pub image: Option<PageImage>,
 }
 
 /// One word inside the normalised visual frame.

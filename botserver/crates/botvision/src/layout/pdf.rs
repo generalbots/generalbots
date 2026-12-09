@@ -11,15 +11,23 @@ use pdf_extract::{output_doc_page, Document, MediaBox, OutputDev, OutputError, T
 
 use super::errors::LayoutError;
 use super::images::NOMINAL_PAGE_SIZE;
-use super::raw::{RawPage, RawWord};
+use super::pdf_images;
+use super::raw::{PageImage, RawPage, RawWord};
 
 /// Reads every page of `data` (up to `max_pages`) as raw words in the page's
-/// unrotated, `y`-down user space.
+/// unrotated, `y`-down user space. A scanned page also carries its embedded
+/// JPEG, which is what the OCR engine can actually read.
 pub fn read_pages(data: &[u8], max_pages: usize) -> Result<Vec<RawPage>, LayoutError> {
-    let doc = Document::load_mem(data).map_err(|error| {
-        log::warn!("layout parser: PDF could not be loaded: {error}");
-        LayoutError::CorruptFile
-    })?;
+    // The vendored parser can panic on a few malformed structures; a corrupt
+    // upload must become a sanitized error, never a dead process.
+    let doc = match catch_panic(|| Document::load_mem(data)) {
+        Ok(Ok(doc)) => doc,
+        Ok(Err(error)) => {
+            log::warn!("layout parser: PDF could not be loaded: {error}");
+            return Err(LayoutError::CorruptFile);
+        }
+        Err(()) => return Err(LayoutError::CorruptFile),
+    };
     if doc.is_encrypted() {
         return Err(LayoutError::EncryptedFile);
     }
@@ -35,13 +43,20 @@ pub fn read_pages(data: &[u8], max_pages: usize) -> Result<Vec<RawPage>, LayoutE
         let rotation_deg = page_rotation(&doc, object_id);
         let mut collector = TextLayerCollector::default();
         let outcome = catch_panic(|| output_doc_page(&doc, &mut collector, page_num));
+        let image = if collector.words.is_empty() {
+            catch_panic(|| pdf_images::page_image(&doc, object_id))
+                .ok()
+                .flatten()
+        } else {
+            None
+        };
         let page = match outcome {
-            Ok(Ok(())) => collector.into_page(page_num, rotation_deg),
+            Ok(Ok(())) => collector.into_page(page_num, rotation_deg, image),
             Ok(Err(error)) => {
                 log::warn!("layout parser: page {page_num} failed: {error}");
-                failed_page(&collector, page_num, rotation_deg)
+                failed_page(&collector, page_num, rotation_deg, image)
             }
-            Err(()) => failed_page(&collector, page_num, rotation_deg),
+            Err(()) => failed_page(&collector, page_num, rotation_deg, image),
         };
         pages.push(page);
     }
@@ -54,7 +69,12 @@ pub fn read_pages(data: &[u8], max_pages: usize) -> Result<Vec<RawPage>, LayoutE
 
 /// A page whose text layer could not be read. The words stay empty so the
 /// caller can decide whether OCR can still recover the page.
-fn failed_page(collector: &TextLayerCollector, page: u32, rotation_deg: u32) -> RawPage {
+fn failed_page(
+    collector: &TextLayerCollector,
+    page: u32,
+    rotation_deg: u32,
+    image: Option<PageImage>,
+) -> RawPage {
     RawPage {
         page,
         width: collector.page_width,
@@ -62,6 +82,7 @@ fn failed_page(collector: &TextLayerCollector, page: u32, rotation_deg: u32) -> 
         rotation_deg,
         words: Vec::new(),
         error: Some("page content could not be read".to_string()),
+        image,
     }
 }
 
@@ -133,7 +154,7 @@ impl TextLayerCollector {
         self.pending_line_break = false;
     }
 
-    fn into_page(mut self, page: u32, rotation_deg: u32) -> RawPage {
+    fn into_page(mut self, page: u32, rotation_deg: u32, image: Option<PageImage>) -> RawPage {
         if let Some(builder) = self.current.take() {
             self.push_word(builder);
         }
@@ -154,6 +175,7 @@ impl TextLayerCollector {
             rotation_deg,
             words: self.words,
             error: None,
+            image,
         }
     }
 }
