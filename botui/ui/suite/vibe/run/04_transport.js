@@ -102,14 +102,16 @@
         });
     }
 
-    var previewWindowRef = null;
+    var previewTab = null;
+    var previewRequest = 0;
 
     function runClosePreview() {
-        if (previewWindowRef && !previewWindowRef.closed) {
-            try { previewWindowRef.close(); } catch (e) {   }
+        var tab = previewTab;
+        previewTab = null;
+        if (tab && !tab.window.closed) {
+            tab.window.close();
             uiMsg("⛔ Preview closed.");
         }
-        previewWindowRef = null;
     }
 
     function previewProject() {
@@ -118,14 +120,23 @@
             uiMsg("⚠️ Select a project before opening Preview App.");
             return;
         }
-        previewWindowRef = window.open("about:blank", "_blank");
-        var previewWindow = previewWindowRef;
-        if (previewWindow) { try { previewWindow.opener = null; } catch (e) { window.gbLogError ? gbLogError(e, "previewProject") : console.error("previewProject", e); } }
-        if (!previewWindow) {
-            uiMsg("⚠️ Allow pop-ups to open the project preview.");
-            return;
+        if (!previewTab || previewTab.window.closed) {
+            var previewWindow = window.open("about:blank", "_blank");
+            if (!previewWindow) {
+                uiMsg("⚠️ Allow pop-ups to open the project preview.");
+                return;
+            }
+            previewWindow.opener = null;
+            previewWindow.document.body.innerHTML = "<p style='font-family:system-ui;padding:24px'>Resolving project preview…</p>";
+            previewTab = { window: previewWindow, hasPreview: false };
+        } else {
+            previewTab.window.focus();
         }
-        previewWindow.document.body.innerHTML = "<p style='font-family:system-ui;padding:24px'>Resolving project preview…</p>";
+        var tab = previewTab;
+        var request = ++previewRequest;
+        function isCurrent() {
+            return previewTab === tab && request === previewRequest && !tab.window.closed;
+        }
         runWorkspaceServeUrl(projectId).then(function (url) {
             if (url) return url;
             return api("/api/vibe/projects/" + encodeURIComponent(projectId)).then(function (projectData) {
@@ -148,11 +159,17 @@
                 return url;
             });
         }).then(function (url) {
-            previewWindow.location.href = url;
+            if (!isCurrent()) return;
+            tab.window.location.href = url;
+            tab.hasPreview = true;
             uiMsg("🌐 Preview opened: " + url);
             return null;
         }).catch(function (err) {
-            previewWindow.close();
+            if (!isCurrent()) return;
+            if (!tab.hasPreview) {
+                tab.window.close();
+                previewTab = null;
+            }
             uiMsg("⚠️ Preview unavailable: " + err);
         });
     }
