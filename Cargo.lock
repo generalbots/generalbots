@@ -3141,6 +3141,7 @@ name = "botsampledata"
 version = "7.1.2"
 dependencies = [
  "argon2",
+ "botanalytics",
  "botautotask",
  "botbasic_compiler",
  "botbasic_core",

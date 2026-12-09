@@ -169,5 +169,9 @@ pub(crate) use store::*;
 mod tests;
 
 #[cfg(test)]
+#[path = "data_tests.rs"]
+mod data_tests;
+
+#[cfg(test)]
 #[path = "programs_tests.rs"]
 mod programs_tests;

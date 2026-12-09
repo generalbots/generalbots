@@ -30,6 +30,10 @@ botemail = { workspace = true }
 # re-implementing either.
 botautotask = { workspace = true }
 botbasic_compiler = { workspace = true }
+# The stored template skeleton is decoded with the goals crate's own types, so
+# the test fails if a metric/scoring label or an optional field stops matching
+# what `GET /api/goals/templates` and the apply endpoint read.
+botanalytics = { workspace = true, features = ["goals"] }
 
 [lints]
 workspace = true

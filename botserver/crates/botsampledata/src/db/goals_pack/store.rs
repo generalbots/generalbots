@@ -3,6 +3,15 @@
 //! Every writer probes the natural key first, so the pack is idempotent per
 //! branch: units by slug, objectives by title, key results by (objective, title),
 //! templates by name and the season period by its key.
+//!
+//! Tables that `botschema` models (`okr_objectives`, `okr_key_results`,
+//! `okr_templates`, `okr_org_units`, `okr_org_unit_members`) are written through
+//! raw `sql_query` only where a multi-row guard needs it; every column name is
+//! the one `botschema/src/goals.rs` declares. `okr_periods` is the exception: it
+//! has no Diesel model by design — the goals crate reads and writes it with raw
+//! SQL for the same #1497 reason (`botanalytics/src/goals/period_store.rs:4-7`),
+//! so this module follows that pattern and its columns come from the owning
+//! migration (`6.9.26-okr-periods/up.sql`).
 
 use chrono::NaiveDate;
 use diesel::prelude::*;

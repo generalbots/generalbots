@@ -2,9 +2,11 @@
 //!
 //! No database is needed: the seed writes exactly what these tests inspect, the
 //! idempotency rule is the `pending_*` helpers, and the template half is decoded
-//! through the same stored shape the goals API reads.
+//! through the goals crate's own types — the same ones the template endpoints
+//! read — so an invalid metric or scoring label fails the test.
 
 use super::*;
+use botanalytics::goals_types::{KeyResultTemplate, PeriodKind};
 use chrono::NaiveDate;
 
 fn today() -> NaiveDate {
@@ -231,20 +233,29 @@ fn the_template_decodes_from_the_stored_shape_the_api_reads() {
         serde_json::from_value(objective_json).expect("objective half decodes");
     assert_eq!(stored.title, pack.template.objective_title);
     assert_eq!(stored.description, pack.template.objective_description);
-    assert_eq!(stored.period_kind, "quarter");
+    assert_eq!(stored.period_kind, Some(PeriodKind::Quarter));
     assert_eq!(stored.tags, pack.template.tags);
 
-    let key_results: Vec<StoredKeyResult> =
+    // `KeyResultTemplate` is the struct `decode_skeleton` deserializes, so this
+    // line proves the labels, optionals and numbers the seed writes are the ones
+    // the endpoint accepts — a local mirror with `String` fields would not.
+    let key_results: Vec<KeyResultTemplate> =
         serde_json::from_value(key_results_json).expect("key result half decodes");
     assert_eq!(key_results.len(), pack.template.key_results.len());
     for (stored, shipped) in key_results.iter().zip(pack.template.key_results.iter()) {
         assert_eq!(stored.title, shipped.title);
-        assert_eq!(stored.metric_type, shipped.metric_type);
-        assert_eq!(stored.scoring_type, shipped.scoring_type);
-        assert_eq!(stored.unit, shipped.unit);
-        assert_eq!(stored.suggested_target, shipped.target_value);
-        assert_eq!(stored.start_value, shipped.start_value);
-        assert_eq!(stored.weight, shipped.weight);
+        assert_eq!(
+            serde_json::to_value(&stored.metric_type).expect("metric type serializes"),
+            serde_json::json!(shipped.metric_type)
+        );
+        assert_eq!(
+            serde_json::to_value(&stored.scoring_type).expect("scoring type serializes"),
+            serde_json::json!(shipped.scoring_type)
+        );
+        assert_eq!(stored.unit.as_deref(), Some(shipped.unit.as_str()));
+        assert_eq!(stored.suggested_target, Some(shipped.target_value));
+        assert_eq!(stored.start_value, Some(shipped.start_value));
+        assert_eq!(stored.weight, Some(shipped.weight as f32));
         let description = stored.description.as_deref().expect("description travels");
         assert!(description.contains(shipped.cadence.human()));
     }
@@ -350,19 +361,6 @@ fn the_season_window_straddles_today_and_uses_a_valid_period_key() {
 struct StoredObjective {
     title: String,
     description: String,
-    period_kind: String,
+    period_kind: Option<PeriodKind>,
     tags: Vec<String>,
-}
-
-/// One key result exactly as `KeyResultTemplate` deserializes it.
-#[derive(serde::Deserialize)]
-struct StoredKeyResult {
-    title: String,
-    metric_type: String,
-    suggested_target: f64,
-    description: Option<String>,
-    start_value: f64,
-    unit: String,
-    weight: f64,
-    scoring_type: String,
 }
