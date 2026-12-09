@@ -24,7 +24,7 @@ IF COUNT(seasons) = 0 THEN
 END IF
 season = seasons[0]
 
-skus = FIND "retail_sku", "season_name=" + season_name
+skus = FIND "retail_sku", "season_name=" + season_name + " LIMIT 200"
 IF COUNT(skus) = 0 THEN
     THROW("social queue draft found no retail_sku rows for '" + season_name + "'. Run the seed-demo tool first.")
 END IF

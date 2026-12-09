@@ -9,7 +9,7 @@ DESCRIPTION "List this season's social drafts that are still waiting for a human
 season_name = "Summer 2027"
 line_break = "\n"
 
-drafts = FIND "retail_post", "season_name=" + season_name
+drafts = FIND "retail_post", "season_name=" + season_name + " LIMIT 100"
 IF COUNT(drafts) = 0 THEN
     TALK "No draft exists for " + season_name + " yet. Run **Draft this week's social queue** first."
     RETURN "empty"

@@ -23,6 +23,9 @@
 ' Failure policy (#3225/#3226) is the goal run's, not this file's: the run keeps
 ' its consecutive-failure budget (max_failures) and pauses itself when the
 ' program keeps failing, so a broken feed never retries forever.
+'
+' The UPDATE filter is `column=value` with a BARE value: the engine escapes and
+' quotes the value itself, so `id='…'` would be read literally and match no row.
 
 DESCRIPTION "Daily low-stock monitor: opens a restock task and a WhatsApp alert for every size at or below its reorder point, closes the ones already restocked, and reports the share of alerts resolved the same day."
 
@@ -39,7 +42,7 @@ season = seasons[0]
 owner_phone = STR(season.owner_phone)
 owner_email = STR(season.owner_email)
 
-skus = FIND "retail_sku", "season_name=" + season_name
+skus = FIND "retail_sku", "season_name=" + season_name + " LIMIT 200"
 IF COUNT(skus) = 0 THEN
     THROW("low-stock monitor found no retail_sku rows for '" + season_name + "'. Run the seed-demo tool first.")
 END IF
@@ -54,7 +57,7 @@ FOR EACH row IN skus
     END IF
 NEXT
 
-open_alerts = FIND "retail_alert", "status=open"
+open_alerts = FIND "retail_alert", "status=open LIMIT 200"
 open_ids = ""
 FOR EACH alert IN open_alerts
     open_ids = open_ids + "|" + alert.id + "|"
@@ -78,17 +81,17 @@ FOR EACH row IN skus
 NEXT
 
 ' A size that came back above its reorder point closes its alert for good.
-open_alerts = FIND "retail_alert", "status=open"
+open_alerts = FIND "retail_alert", "status=open LIMIT 200"
 FOR EACH alert IN open_alerts
     IF INSTR(low_ids, "|" + alert.id + "|") = 0 THEN
         hours_at_zero = DATEDIFF(alert.opened_at, now_text, "hour")
-        UPDATE "retail_alert", "id='" + alert.id + "'", #{"status": "closed", "closed_at": now_text, "hours_open": hours_at_zero}
+        UPDATE "retail_alert", "id=" + alert.id, #{"status": "closed", "closed_at": now_text, "hours_open": hours_at_zero}
         restocked = restocked + 1
     END IF
 NEXT
 
 ' Value: share of closed alerts that closed on the day they opened.
-closed_alerts = FIND "retail_alert", "status=closed"
+closed_alerts = FIND "retail_alert", "status=closed LIMIT 200"
 closed_total = 0
 closed_same_day = 0
 FOR EACH alert IN closed_alerts
@@ -103,7 +106,7 @@ IF closed_total > 0 THEN
     resolution = ROUND((CDBL(closed_same_day) * 100.0) / CDBL(closed_total))
 END IF
 
-open_now = FIND "retail_alert", "status=open"
+open_now = FIND "retail_alert", "status=open LIMIT 200"
 open_sizes = COUNT(open_now)
 
 ' WhatsApp leg. BROADCAST reports a per-recipient status in the messaging log and

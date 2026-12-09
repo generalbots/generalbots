@@ -71,9 +71,11 @@ cargo test --locked -p botsampledata --lib goals_pack
 ```
 
 That check proves the pack is structurally valid, idempotent, that the stored
-template shape can be decoded/applied, and that each bound `.bas` program is
-present, associated in `start.bas`, and accepted by the BASIC front end. It
-does **not** claim that a fresh organization has completed the full week:
+template shape can be decoded/applied, that each bound `.bas` program is
+present, associated in `start.bas`, and accepted by the BASIC front end, and
+that the pack's displayed numbers are re-derived from the rows `seed-demo.bas`
+writes. It does **not** claim that a fresh organization has completed the full
+week:
 
 | Acceptance item | Repository proof | Live UAT required |
 |---|---|---|
@@ -137,6 +139,11 @@ AUTH="Authorization: Bearer $TOKEN"
 **Seed the demo season** chip. The reply reports the buy, the units sold and the
 three sizes at or below their reorder point. This is the only data step:
 `seed-demo` is idempotent, so pressing it twice resets instead of duplicating.
+
+The numbers the audience sees are the same ones the goal pack displays, and the
+offline test re-derives them from this file: 1,202 bought, 505 sold (42.0 %),
+436 at full price, 697 on hand (58 days of cover), three sizes at or below the
+reorder point, and zero alerts and zero approved posts before the first run.
 
 **2 · Objective and key results (60 s).** Open `http://localhost:3000/goals` on
 the **Dashboard** view:
@@ -321,10 +328,10 @@ first live run, all outside this folder:
    `find_tests::find_and_save_resolve_the_same_bot_pool`.
 2. **`FIND` caps the rows it returns.** The default is ten
    (`row_limit::DEFAULT_ROW_LIMIT`); a program that needs more appends the cap
-   to the filter — `FIND "retail_sku", "season_name=… LIMIT 20"` — validated to
-   `1..=1000` (`botbasic_data/src/keywords/row_limit.rs`). The demo season is ten
-   SKUs on purpose, so the programs here use the default; a top-20 catalog is a
-   trailing `LIMIT 20`, not a different read path.
+   to the filter — `FIND "retail_sku", "season_name=… LIMIT 200"` — validated to
+   `1..=1000` (`botbasic_data/src/keywords/row_limit.rs`). Every read here names
+   its cap, because the season row count grows (`retail_alert` and `retail_post`
+   with every run) and a silent ten-row truncation would miscount the ratio.
 3. **This pack is not a `bots/` template, so the deploy endpoint cannot stage
    it.** `templates_source_dir()` resolves `work/templates` and falls back to
    `bottemplates/bots` (`bottemplates/src/storage.rs:9`), and
@@ -349,7 +356,7 @@ Every keyword below is registered in this build; these files use only these.
 |---|---|
 | `FIND "table", "key=value"` (append `LIMIT n` for more than ten rows) | `botbasic_data/src/keywords/find.rs:115` |
 | `SAVE "table", #{…}` (upsert when the map carries `id`) | `botbasic_data/src/keywords/data_operations/query_table_field.rs:91` |
-| `UPDATE "table", "id='…'", #{…}` | `botbasic_data/src/keywords/data_operations/query_table_field.rs:238` |
+| `UPDATE "table", "id=…", #{…}` (bare value; the engine quotes it) | `botbasic_data/src/keywords/data_operations/query_table_field.rs:238` |
 | `CREATE_TASK title, assignee, due, project` | `botbasic_system/src/keywords/create_task.rs:15` |
 | `BROADCAST text TO [recipient]` | `botbasic_comms/src/keywords/universal_messaging/register_universal_messaging.rs:192` |
 | `TALK`, `PRINT` | `botbasic_core/src/keywords/hearing/talk.rs:129`, `botbasic_core/src/keywords/print.rs:10` |
@@ -361,7 +368,7 @@ Every keyword below is registered in this build; these files use only these.
 | `ROUND`, `NOW_STR`, `DATEADD`, `DATEDIFF` | `math/round.rs:8`, `datetime/now.rs:117`, `datetime/dateadd.rs:10`, `:27` |
 | `FOR EACH … NEXT`, `IF … THEN` | `botbasic_compiler/src/syntax_transforms/convert_multiword_keywords.rs:95`, `convert_if_then_syntax.rs:33` |
 
-Three conventions these files follow, because the engine requires them:
+Conventions these files follow, because the engine requires them:
 
 - **`CREATE TASK` is not the 4-argument keyword.** The multiword rewriter accepts
   exactly one argument for `CREATE TASK`, so the programs call the registered
@@ -372,6 +379,10 @@ Three conventions these files follow, because the engine requires them:
 - **A map literal stays on one line.** The rewriter is line-based, so a `#{…}`
   split across lines is corrupted. Ids are natural keys, which also makes `SAVE`
   an upsert.
+- **An `UPDATE` filter passes a bare value.** `execute_update` parses
+  `column=value` and wraps the value in SQL quotes itself
+  (`execute_filter::parse_filter_clause`), so `id='…'` becomes `id = '''…'''`
+  and updates no row — the pack uses `"id=" + STR(id)`.
 - **No `BEGIN SYSTEM PROMPT` in `.bas`.** Only `BEGIN TALK`/`BEGIN MAIL` are
   converted; the assistant instructions live in `.gbot/PROMPT-*.md`.
 
