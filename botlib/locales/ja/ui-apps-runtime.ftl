@@ -704,3 +704,5 @@ sheet-recalc-warning-more = ほか { $count } 件
 sheet-recalc-warning-cap = 再計算の上限に達しました。再計算するには BOTSHEET_MAX_RECALC_CELLS を増やしてください。
 sheet-recalc-warning-cycle = そのうち { $count } 個は循環参照のため計算できません。
 sheet-recalc-warning-dismiss = 閉じる
+slides-deck-no-deck = スライドを調整する前にプレゼンテーションを開くか作成してください。
+slides-deck-prompt-refused = 調整は拒否されました。別の指示を試してください。

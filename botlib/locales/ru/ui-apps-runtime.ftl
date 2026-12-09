@@ -924,3 +924,5 @@ sheet-recalc-warning-more = и ещё { $count }
 sheet-recalc-warning-cap = Достигнут предел пересчёта; увеличьте BOTSHEET_MAX_RECALC_CELLS, чтобы пересчитать их.
 sheet-recalc-warning-cycle = { $count } из них входят в циклическую ссылку и не могут быть вычислены.
 sheet-recalc-warning-dismiss = Скрыть
+slides-deck-no-deck = Откройте или создайте презентацию, прежде чем уточнять слайд.
+slides-deck-prompt-refused = Уточнение отклонено. Попробуйте другую инструкцию.

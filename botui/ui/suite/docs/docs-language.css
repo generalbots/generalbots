@@ -137,6 +137,8 @@
   color: var(--id-ink);
   font-family: inherit;
 }
+.gb-translation-text { min-height: 6rem; resize: vertical; }
+.gb-translation-input[aria-busy="true"] { opacity: 0.7; }
 .gb-translation-btn {
   padding: var(--id-space-2) var(--id-space-3);
   background: var(--id-surface-solid);

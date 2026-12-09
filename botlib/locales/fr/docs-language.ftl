@@ -127,3 +127,6 @@ docs-translation-translated = Traduction terminée.
 docs-translation-translate-error = La traduction a été refusée.
 docs-translation-approved = Brouillon approuvé.
 docs-translation-approve-error = L'approbation a été refusée.
+docs-translation-source-text = Texte à traduire
+docs-translation-glossary-none = Aucun glossaire
+docs-translation-no-segments = Aucun segment pour l’instant.

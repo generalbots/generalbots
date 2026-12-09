@@ -77,3 +77,4 @@ settings-sandbox-auto = 에이전트 설정 따르기
 settings-sandbox-saved = 세션 백엔드 저장됨.
 settings-sandbox-save-error = 세션 백엔드를 저장할 수 없습니다.
 settings-sandbox-resolved = 이 세션은 {backend}에서 실행됩니다.
+settings-sandbox-auth = 샌드박스 백엔드를 변경하려면 다시 로그인하세요.

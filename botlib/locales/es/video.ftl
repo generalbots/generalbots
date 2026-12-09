@@ -34,6 +34,8 @@ video-rtsp-url = URL RTSP
 video-placeholder-camera-name = p. ej. Entrada principal
 video-placeholder-rtsp-url = rtsp://usuario:contraseña@ip:puerto/stream
 video-placeholder-location = p. ej. Edificio A - Planta baja
+video-add-camera-dialog = Añadir cámara
+label-location = Ubicación
 
 video-image-to-video-title = Imagen a vídeo
 video-image-to-video-hint = Elige una plantilla de movimiento, adjunta una imagen fija y describe el clip.
@@ -53,3 +55,4 @@ video-image-to-video-done = Clip listo: {name}
 video-image-to-video-failed = No se pudo generar el clip.
 video-image-to-video-error = La solicitud del clip fue rechazada.
 video-image-to-video-download = Descargar clip
+video-image-to-video-still-running = El clip aún se está renderizando. Vuelve a enviar la solicitud en un momento para comprobarlo.

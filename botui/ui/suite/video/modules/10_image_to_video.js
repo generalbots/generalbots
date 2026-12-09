@@ -116,13 +116,25 @@
       const submitted = await response.json();
       const exportId = submitted.export_id || (submitted.run && submitted.run.id) || "";
       if (!exportId) throw new Error("missing id");
+      form.setAttribute("aria-busy", "true");
       let done = false;
       for (let attempt = 0; attempt < 40 && !done; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 2500));
         done = await poll(exportId);
       }
+      // A render can outlive the polling window: say so rather than sit on "Generating…".
+      if (!done) {
+        say(
+          t(
+            "video-image-to-video-still-running",
+            "The clip is still rendering. Send the request again in a moment to check on it.",
+          ),
+        );
+      }
     } catch (err) {
       say(t("video-image-to-video-error", "The clip request was refused."));
+    } finally {
+      form.removeAttribute("aria-busy");
     }
   });
 

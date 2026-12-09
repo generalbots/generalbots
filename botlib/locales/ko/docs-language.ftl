@@ -127,3 +127,6 @@ docs-translation-translated = 번역 완료.
 docs-translation-translate-error = 번역이 거부되었습니다.
 docs-translation-approved = 초안 승인됨.
 docs-translation-approve-error = 승인이 거부되었습니다.
+docs-translation-source-text = 번역할 텍스트
+docs-translation-glossary-none = 용어집 없음
+docs-translation-no-segments = 아직 세그먼트가 없습니다.

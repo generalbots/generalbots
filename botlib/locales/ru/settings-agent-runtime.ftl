@@ -77,3 +77,4 @@ settings-sandbox-auto = Следовать настройке агента
 settings-sandbox-saved = Бэкенд сессии сохранён.
 settings-sandbox-save-error = Не удалось сохранить бэкенд сессии.
 settings-sandbox-resolved = Эта сессия выполняется на {backend}.
+settings-sandbox-auth = Войдите снова, чтобы изменить бэкенд песочницы.

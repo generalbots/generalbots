@@ -57,3 +57,4 @@ video-image-to-video-done = 클립 준비됨: {name}
 video-image-to-video-failed = 클립을 생성할 수 없습니다.
 video-image-to-video-error = 클립 요청이 거부되었습니다.
 video-image-to-video-download = 클립 다운로드
+video-image-to-video-still-running = 클립이 아직 렌더링 중입니다. 잠시 후 요청을 다시 보내 확인하세요.

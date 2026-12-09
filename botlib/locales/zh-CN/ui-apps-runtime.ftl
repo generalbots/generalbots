@@ -704,3 +704,5 @@ sheet-recalc-warning-more = 另有 { $count } 个
 sheet-recalc-warning-cap = 已达到重新计算上限；请提高 BOTSHEET_MAX_RECALC_CELLS 后重新计算。
 sheet-recalc-warning-cycle = 其中 { $count } 个处于循环引用中，无法计算。
 sheet-recalc-warning-dismiss = 关闭
+slides-deck-no-deck = 在细化幻灯片之前，请打开或创建演示文稿。
+slides-deck-prompt-refused = 细化被拒绝，请换一条指令。

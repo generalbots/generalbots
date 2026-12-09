@@ -704,3 +704,5 @@ sheet-recalc-warning-more = und { $count } weitere
 sheet-recalc-warning-cap = Die Obergrenze für die Neuberechnung wurde erreicht; erhöhen Sie BOTSHEET_MAX_RECALC_CELLS, um sie neu zu berechnen.
 sheet-recalc-warning-cycle = { $count } davon liegen in einem Zirkelbezug und können nicht berechnet werden.
 sheet-recalc-warning-dismiss = Ausblenden
+slides-deck-no-deck = Öffne oder erstelle eine Präsentation, bevor du eine Folie verfeinerst.
+slides-deck-prompt-refused = Die Verfeinerung wurde abgelehnt. Versuche eine andere Anweisung.

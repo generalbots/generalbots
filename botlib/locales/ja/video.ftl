@@ -34,6 +34,8 @@ video-rtsp-url = RTSP URL
 video-placeholder-camera-name = 例: 正面玄関
 video-placeholder-rtsp-url = rtsp://user:pass@ip:port/stream
 video-placeholder-location = 例: A棟 1階
+video-add-camera-dialog = カメラを追加
+label-location = 場所
 
 video-image-to-video-title = 画像から動画
 video-image-to-video-hint = モーションテンプレートを選び、静止画を添付してクリップを説明します。
@@ -53,3 +55,4 @@ video-image-to-video-done = クリップの準備完了: {name}
 video-image-to-video-failed = クリップを生成できませんでした。
 video-image-to-video-error = クリップのリクエストは拒否されました。
 video-image-to-video-download = クリップをダウンロード
+video-image-to-video-still-running = クリップはまだレンダリング中です。しばらくしてからもう一度リクエストして確認してください。

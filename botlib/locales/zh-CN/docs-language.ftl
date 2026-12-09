@@ -127,3 +127,6 @@ docs-translation-translated = 翻译完成。
 docs-translation-translate-error = 翻译被拒绝。
 docs-translation-approved = 草稿已批准。
 docs-translation-approve-error = 批准被拒绝。
+docs-translation-source-text = 待翻译文本
+docs-translation-glossary-none = 不使用词汇表
+docs-translation-no-segments = 暂无片段。

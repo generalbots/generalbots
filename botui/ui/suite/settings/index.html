@@ -1,3 +1,7 @@
+<!-- #3087 — the standalone route serves this file as text/html with no charset,
+     so the browser parsed it (and every script it loads) as windows-1252 and the
+     On-device AI card rendered "Â·" instead of "·". Declare UTF-8 here. -->
+<meta charset="utf-8" />
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/settings/settings-panels.css?v=1" />
 <link rel="stylesheet" href="/suite/settings/settings-panels-themes.css?v=1" />
@@ -7,6 +11,11 @@
 <script src="/suite/js/auto-update-settings.js?v=1"></script>
 
 <script src="/suite/settings/index-standalone-bootstrap.js"></script>
+<!-- #3087 — this route does not load the desktop bundle, so window.GBModal was
+     missing and every guarded confirm on the page (engine install, model
+     switch, delete) silently ran as if the user had accepted. Load the shared
+     modal; without the window manager it falls back to the native dialog. -->
+<script src="/suite/js/gb-modal.js?v=1"></script>
 
 <div id="aria-live" class="sr-only" aria-live="polite" aria-atomic="true" role="status"></div>
 <div class="gb-app settings-layout" data-gb-app="settings">

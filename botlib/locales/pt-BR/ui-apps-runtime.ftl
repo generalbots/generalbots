@@ -923,3 +923,5 @@ sheet-recalc-warning-more = e mais { $count }
 sheet-recalc-warning-cap = O limite de recálculo foi atingido; aumente BOTSHEET_MAX_RECALC_CELLS para recalculá-las.
 sheet-recalc-warning-cycle = { $count } delas estão em um ciclo de referência e não podem ser calculadas.
 sheet-recalc-warning-dismiss = Dispensar
+slides-deck-no-deck = Abra ou crie uma apresentação antes de refinar um slide.
+slides-deck-prompt-refused = O refinamento foi recusado. Tente outra instrução.

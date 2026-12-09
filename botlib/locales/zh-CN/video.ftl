@@ -34,6 +34,8 @@ video-rtsp-url = RTSP URL
 video-placeholder-camera-name = 例如：主入口
 video-placeholder-rtsp-url = rtsp://user:pass@ip:port/stream
 video-placeholder-location = 例如：A座 一层
+video-add-camera-dialog = 添加摄像头
+label-location = 位置
 
 video-image-to-video-title = 图片转视频
 video-image-to-video-hint = 选择一个动效模板，附上静止图片并描述片段。
@@ -53,3 +55,4 @@ video-image-to-video-done = 片段已就绪：{name}
 video-image-to-video-failed = 无法生成片段。
 video-image-to-video-error = 片段请求被拒绝。
 video-image-to-video-download = 下载片段
+video-image-to-video-still-running = 片段仍在渲染中，请稍后再发送一次请求查看。

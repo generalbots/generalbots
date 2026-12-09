@@ -77,3 +77,4 @@ settings-sandbox-auto = 遵循代理设置
 settings-sandbox-saved = 会话后端已保存。
 settings-sandbox-save-error = 无法保存会话后端。
 settings-sandbox-resolved = 本会话运行于 {backend}。
+settings-sandbox-auth = 请重新登录以更改沙盒后端。

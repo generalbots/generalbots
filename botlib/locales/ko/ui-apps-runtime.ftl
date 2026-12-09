@@ -899,3 +899,5 @@ sheet-recalc-warning-more = 외 { $count }개
 sheet-recalc-warning-cap = 재계산 한도에 도달했습니다. 다시 계산하려면 BOTSHEET_MAX_RECALC_CELLS 값을 높이세요.
 sheet-recalc-warning-cycle = 그중 { $count }개는 순환 참조라 계산할 수 없습니다.
 sheet-recalc-warning-dismiss = 닫기
+slides-deck-no-deck = 슬라이드를 다듬기 전에 프레젠테이션을 열거나 만드세요.
+slides-deck-prompt-refused = 다듬기가 거부되었습니다. 다른 지시를 시도하세요.

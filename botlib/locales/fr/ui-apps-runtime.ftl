@@ -704,3 +704,5 @@ sheet-recalc-warning-more = et { $count } de plus
 sheet-recalc-warning-cap = Le plafond de recalcul a été atteint ; augmentez BOTSHEET_MAX_RECALC_CELLS pour les recalculer.
 sheet-recalc-warning-cycle = { $count } d’entre elles forment un cycle de références et ne peuvent pas être calculées.
 sheet-recalc-warning-dismiss = Ignorer
+slides-deck-no-deck = Ouvrez ou créez une présentation avant d’affiner une diapositive.
+slides-deck-prompt-refused = L’affinage a été refusé. Essayez une autre instruction.

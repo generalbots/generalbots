@@ -127,3 +127,6 @@ docs-translation-translated = Traducción completada.
 docs-translation-translate-error = La traducción fue rechazada.
 docs-translation-approved = Borrador aprobado.
 docs-translation-approve-error = La aprobación fue rechazada.
+docs-translation-source-text = Texto a traducir
+docs-translation-glossary-none = Sin glosario
+docs-translation-no-segments = Todavía no hay segmentos.

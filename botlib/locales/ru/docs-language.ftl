@@ -127,3 +127,6 @@ docs-translation-translated = Перевод завершён.
 docs-translation-translate-error = Перевод отклонён.
 docs-translation-approved = Черновик утверждён.
 docs-translation-approve-error = Утверждение отклонено.
+docs-translation-source-text = Текст для перевода
+docs-translation-glossary-none = Без глоссария
+docs-translation-no-segments = Сегментов пока нет.

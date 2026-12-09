@@ -77,3 +77,4 @@ settings-sandbox-auto = Segui l'impostazione dell'agente
 settings-sandbox-saved = Backend di sessione salvato.
 settings-sandbox-save-error = Non è stato possibile salvare il backend di sessione.
 settings-sandbox-resolved = Questa sessione usa {backend}.
+settings-sandbox-auth = Accedi di nuovo per cambiare il backend della sandbox.

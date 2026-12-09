@@ -127,3 +127,6 @@ docs-translation-translated = 翻訳が完了しました。
 docs-translation-translate-error = 翻訳は拒否されました。
 docs-translation-approved = 下書きを承認しました。
 docs-translation-approve-error = 承認は拒否されました。
+docs-translation-source-text = 翻訳するテキスト
+docs-translation-glossary-none = 用語集なし
+docs-translation-no-segments = セグメントはまだありません。

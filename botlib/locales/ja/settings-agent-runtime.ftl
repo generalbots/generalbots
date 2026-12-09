@@ -77,3 +77,4 @@ settings-sandbox-auto = エージェントの設定に従う
 settings-sandbox-saved = セッションのバックエンドを保存しました。
 settings-sandbox-save-error = セッションのバックエンドを保存できませんでした。
 settings-sandbox-resolved = このセッションは {backend} で実行されます。
+settings-sandbox-auth = サンドボックスのバックエンドを変更するには、もう一度サインインしてください。
