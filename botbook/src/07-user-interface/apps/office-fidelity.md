@@ -20,14 +20,16 @@ synthetic workbook with parts the model cannot re-emit.
 | 3 | **Export reuses the save path** | The `.docx` / `.pptx` / `.xlsx` export endpoints call the same preserving path as save, so a download cannot lose something a save would have kept. A package that could be patched is written back to the object that was opened (`in_place`); a rebuilt workbook or deck goes to a `<name>.gbsheet.xlsx` / `<name>.gbslides.pptx` sibling and never replaces the source. Either way the response names the file actually written. |
 | 4 | **No silent fallback** | When the source package is missing or cannot be patched, the result is an explicit `regenerated` signal (`x-gb-docx-fidelity` on the DOCX export, the plan label on the sheet export) or an error that leaves the original untouched. The suite never quietly ships a rebuilt file. |
 
-## What the editor cannot express is rejected visibly
+## What the save patches, and what it rejects
 
-Rule 4 also covers edits, not just packages. An edit the model cannot express is
-reported with a message naming the limitation instead of being dropped:
+Rule 2 decides what can be patched; rule 4 decides what happens when it cannot.
+An edit the model can express is written into the owning part, and an edit it
+cannot express is reported with a message naming the limitation instead of being
+dropped:
 
 | Attempt | Result |
 |---|---|
-| Add or delete a slide, reorder the deck, or retype a paragraph | Patched part by part. A new slide is a fresh `slideN.xml` wired into `presentation.xml`, its relationships and `[Content_Types].xml`; a deleted slide loses its part, its relationships, its notes page and the content-type override; a reordered deck rewrites only the slide list; a retyped paragraph is spliced into the run that changed. Every other part keeps its bytes (`botserver/crates/botslides/src/pptx/surgery.rs`, `botserver/crates/botdocs/src/docx_patch/mod.rs`) |
+| Add or delete a slide, reorder the deck, or retype a paragraph | Patched part by part. A new slide is a fresh `slideN.xml` wired into `presentation.xml`, its relationships and `[Content_Types].xml`; a deleted slide loses its part, its relationships, its notes page and the content-type override; a reorder rewrites the slide list, its relationship part and the content-type map while every slide part keeps its bytes; a retyped paragraph is spliced into the run that changed. Every other part keeps its bytes (`botserver/crates/botslides/src/pptx/surgery.rs`, `botserver/crates/botdocs/src/docx_patch/mod.rs`) |
 | Change a run's bold, size, colour, font or paragraph alignment in a deck | Patched in place: only the `a:rPr`/`a:pPr` attributes that changed are spliced, so the text is not rewritten (`botserver/crates/botslides/src/ooxml/format_patch.rs`). A shape whose runs hold the value differently is refused with `FormattingUnsupported` instead of flattened (`pptx/planning.rs`) |
 | Add or remove a paragraph in a document | Refused: the package has a different paragraph count than the editor, and matching them by position would corrupt the file, so the save answers `doc_save_fidelity_refused` with `fidelity: model_only` and leaves the opened file untouched. A rebuild happens only when the caller asks for one (`allow_regenerate: true`) and is reported as `regenerated` (`botserver/crates/botdocs/src/storage_save_back.rs`) |
 | Replace an image, add a chart, or edit comments/tracked changes through the text model | Not representable in the model, so the original part is kept exactly as it was — the save never rewrites it with a guess |
