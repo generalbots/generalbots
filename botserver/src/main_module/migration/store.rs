@@ -189,7 +189,10 @@ pub fn write_conversation(
          updated_at = NOW(), last_activity = NOW()",
     )
     .bind::<DieselUuid, _>(session)
-    .bind::<Text, _>(scope.user_id.to_string())
+    // `user_sessions.user_id` is a uuid column. Binding the string made the
+    // session insert fail with "column user_id is of type uuid but expression
+    // is of type text" — the only item the acceptance bundle lost.
+    .bind::<DieselUuid, _>(scope.user_id)
     .bind::<DieselUuid, _>(scope.bot_id)
     .bind::<Text, _>(clipped(&conversation.title, MAX_LABEL))
     .bind::<diesel::sql_types::Integer, _>(message_count(conversation))
@@ -317,6 +320,22 @@ pub fn write_file_index(
             Some(scope.branch_id),
         )
         .map_err(|error| format!("file index: {error}"))?;
+    // `upsert_file` writes the index row but has no size parameter, so the
+    // verification spot-check compared the bundle's byte count with 0 and
+    // reported a perfectly written file as `matches:false`. The bytes are
+    // already in Drive at this point; record their real length and mark the
+    // row indexed.
+    let mut conn = state.conn.get().map_err(|error| format!("file index: pool: {error}"))?;
+    let size = i64::try_from(file.bytes).unwrap_or(i64::MAX);
+    diesel::sql_query(
+        "UPDATE drive_files SET file_size = $3, indexed = true, updated_at = NOW() \
+         WHERE branch_id = $1 AND path = $2",
+    )
+    .bind::<DieselUuid, _>(scope.branch_id)
+    .bind::<Text, _>(&path)
+    .bind::<diesel::sql_types::BigInt, _>(size)
+    .execute(&mut conn)
+    .map_err(|error| format!("file index size: {error}"))?;
     Ok(path)
 }
 
