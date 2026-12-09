@@ -334,6 +334,15 @@ async fn a_soak_of_stopped_attempts_leaks_no_slot() {
         snapshot.refused_total, 0,
         "stopping a turn is not an admission refusal"
     );
+    assert_eq!(
+        snapshot.released_total, snapshot.admitted_total,
+        "every permit granted during the soak was returned"
+    );
+    assert_eq!(
+        snapshot.admitted_total - snapshot.released_total,
+        (snapshot.interactive.active + snapshot.agent.active) as u64,
+        "the permit ledger equals the slots in use"
+    );
 }
 
 #[tokio::test]

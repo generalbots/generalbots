@@ -44,6 +44,18 @@ impl Inner {
         bump_max(&self.metrics.wait_max_ms[index], waited_ms);
     }
 
+    /// Count one permit returned to the gate.
+    ///
+    /// The increment happens while the caller holds the queue lock, next to the
+    /// `active` decrement, so a snapshot can never see more releases than
+    /// grants minus slots in use: `admitted_total - released_total` equals the
+    /// number of slots currently held. That identity is what `scripts/soak_gate.py`
+    /// checks after every admit/stop cycle — a permit that is granted and never
+    /// dropped shows up as a positive difference.
+    pub(super) fn record_release(&self) {
+        self.metrics.released.fetch_add(1, Ordering::Relaxed);
+    }
+
     pub(super) fn record_hold(&self, class: WorkClass, hold_ms: u64) {
         let index = class.index();
         self.metrics.finished[index].fetch_add(1, Ordering::Relaxed);
@@ -115,6 +127,9 @@ pub(super) struct StreamSample {
 #[derive(Debug)]
 pub(super) struct Metrics {
     pub(super) admitted: [AtomicU64; WorkClass::COUNT],
+    /// Permits returned, across both classes. `admitted - released` is the
+    /// number of slots in use; the two must agree forever.
+    pub(super) released: AtomicU64,
     pub(super) refused: AtomicU64,
     pub(super) refused_queue_full: AtomicU64,
     pub(super) refused_wait_timeout: AtomicU64,
@@ -134,6 +149,7 @@ impl Default for Metrics {
     fn default() -> Self {
         Self {
             admitted: std::array::from_fn(|_| AtomicU64::new(0)),
+            released: AtomicU64::new(0),
             refused: AtomicU64::new(0),
             refused_queue_full: AtomicU64::new(0),
             refused_wait_timeout: AtomicU64::new(0),

@@ -40,6 +40,11 @@ pub struct AdmissionSnapshot {
     pub interactive: ClassSnapshot,
     pub agent: ClassSnapshot,
     pub admitted_total: u64,
+    /// Permits returned so far. `admitted_total - released_total` is the number
+    /// of slots in use at the moment of the snapshot: the soak in
+    /// `scripts/soak_gate.py --llm-soak` asserts the identity holds and that a
+    /// run ends with nothing held.
+    pub released_total: u64,
     pub refused_total: u64,
     pub refused_queue_full: u64,
     pub refused_wait_timeout: u64,
@@ -180,6 +185,7 @@ impl LocalAdmission {
                 .iter()
                 .map(|count| count.load(Ordering::Relaxed))
                 .sum(),
+            released_total: self.inner.metrics.released.load(Ordering::Relaxed),
             refused_total: self.inner.metrics.refused.load(Ordering::Relaxed),
             refused_queue_full: self.inner.metrics.refused_queue_full.load(Ordering::Relaxed),
             refused_wait_timeout: self.inner.metrics.refused_wait_timeout.load(Ordering::Relaxed),
@@ -368,3 +374,7 @@ pub fn local_gate() -> &'static LocalAdmission {
 #[cfg(test)]
 #[path = "gate_tests.rs"]
 mod gate_tests;
+
+#[cfg(test)]
+#[path = "gate_soak_tests.rs"]
+mod gate_soak_tests;

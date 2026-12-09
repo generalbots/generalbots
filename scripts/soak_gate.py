@@ -435,6 +435,15 @@ def self_test() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    # #3279 — the local-LLM permit soak is a different run with its own flags
+    # (`--cycles`, `--drive-path`, `--settle`); it lives in a sibling module so
+    # this file stays inside the line limit and the two gates stay readable.
+    if "--llm-soak" in argv:
+        argv.remove("--llm-soak")
+        from soak_llm_admission import main as llm_soak_main
+
+        return llm_soak_main(argv)
     parser = argparse.ArgumentParser(description="soak/smoke gate for the capacity envelope (#3283)")
     parser.add_argument("--sample", help="sample series JSON written by --collect")
     parser.add_argument("--collect", action="store_true", help="poll a live deployment first")

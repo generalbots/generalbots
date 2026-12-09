@@ -97,6 +97,9 @@ impl Drop for LocalPermit {
         {
             let mut state = self.inner.lock_state();
             state.release(self.class, self.tenant.as_deref());
+            // Under the same lock as the `active` decrement: an outside reader
+            // never observes a release that has not yet freed its slot.
+            self.inner.record_release();
         }
         self.inner.record_hold(self.class, hold_ms);
         self.inner.record_stream(self.class, sample);
