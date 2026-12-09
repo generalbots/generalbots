@@ -24,8 +24,20 @@ window.GBDrivePicker = window.GBDrivePicker || (function () {
     return typeof window.gbT === "function" ? window.gbT(key, fallback) : fallback;
   }
 
+  /* #3294 — an opened picker keeps whatever scope it was given, but the plain
+     "Attach from Drive" button in the chat composer defaults to the bot tree,
+     while a signed-in person's own files live under the user scope (that is what
+     the assistant composer passes). Default to the caller's own files when we
+     know who they are, and only fall back to the bot tree for anonymous chat. */
+  function defaultScope() {
+    try {
+      if (window.ChatState && window.ChatState.currentUserId) { return "user"; }
+    } catch (e) { }
+    return "bot";
+  }
+
   function scope() {
-    return (options && options.scope) || "bot";
+    return (options && options.scope) || defaultScope();
   }
 
   function bucket() {
