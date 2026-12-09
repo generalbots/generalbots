@@ -215,7 +215,7 @@
       orgLink.href = '/organizations';
       orgLink.style.color = 'var(--text)';
       orgLink.style.textDecoration = 'none';
-      orgLink.title = 'Manage organizations';
+      orgLink.title = t('cloud-manage-organizations', 'Manage organizations');
       orgLink.textContent = orgName === null || orgName === undefined ? '' : String(orgName);
       if (orgs.length > 1) {
         const more = document.createElement('small');

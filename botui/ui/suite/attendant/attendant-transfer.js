@@ -155,7 +155,7 @@
 
             async function loadInsights(sessionId) {
                 document.getElementById("sentimentValue").innerHTML =
-                    "Analyzing...";
+                    attendantText("attendant-insights-analyzing", "Analyzing...");
                 document.getElementById("intentValue").textContent =
                     "Analyzing conversation...";
                 document.getElementById("summaryValue").textContent =

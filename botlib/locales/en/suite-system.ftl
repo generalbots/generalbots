@@ -381,3 +381,8 @@ plugins-upload-bad-response = Upload response invalid
 
 # --- #2921 missing keys added to every locale catalogue ---
 about-dependency-tree-missing = Dependency tree not available
+
+# -----------------------------------------------------------------------------
+# Editor toolbar
+# -----------------------------------------------------------------------------
+editor-save = Save

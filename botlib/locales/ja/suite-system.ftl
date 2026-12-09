@@ -377,3 +377,8 @@ plugins-upload-bad-response = アップロード応答が無効です
 
 # --- #2921 missing keys added to every locale catalogue ---
 about-dependency-tree-missing = 依存関係ツリーは使用できません
+
+# -----------------------------------------------------------------------------
+# Editor toolbar
+# -----------------------------------------------------------------------------
+editor-save = 保存

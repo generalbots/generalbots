@@ -377,3 +377,8 @@ plugins-upload-bad-response = Respuesta de subida no válida
 
 # --- #2921 missing keys added to every locale catalogue ---
 about-dependency-tree-missing = Árbol de dependencias no disponible
+
+# -----------------------------------------------------------------------------
+# Editor toolbar
+# -----------------------------------------------------------------------------
+editor-save = Guardar

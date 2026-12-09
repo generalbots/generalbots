@@ -377,3 +377,8 @@ plugins-upload-bad-response = 上传响应无效
 
 # --- #2921 missing keys added to every locale catalogue ---
 about-dependency-tree-missing = 依赖关系树不可用
+
+# -----------------------------------------------------------------------------
+# Editor toolbar
+# -----------------------------------------------------------------------------
+editor-save = 保存

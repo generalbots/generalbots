@@ -2,6 +2,19 @@
     "use strict";
     var M = D.__db;
     var D = window.VibeDialogs;
+
+    // Catalogue lookup with the English fallback, same contract as the rest of
+    // the suite JS (`window.gbT`).
+    function envText(key, fallback) {
+        return window.gbT ? window.gbT(key, fallback) : fallback;
+    }
+
+    function databaseEnvOption(value, key, fallback) {
+        var option = D.el("option", "", envText(key, fallback));
+        option.value = value;
+        return option;
+    }
+
     function sidebar() {
         var box = document.createElement("div");
         box.className = "vibe-dialog-sidebar";
@@ -11,9 +24,8 @@
         var envSel = D.el("select", "vibe-input");
         envSel.id = "vibeDbEnvSel";
         envSel.style.width = "100%";
-        envSel.innerHTML =
-            '<option value="production">production</option>' +
-            '<option value="dev">dev (_dev twin)</option>';
+        envSel.appendChild(databaseEnvOption("production", "vibe-db-env-production", "production"));
+        envSel.appendChild(databaseEnvOption("dev", "vibe-db-env-dev", "dev (_dev twin)"));
         try {
             var savedEnv = localStorage.getItem("gb-vibe-db-env");
             if (savedEnv === "dev" || savedEnv === "production") {

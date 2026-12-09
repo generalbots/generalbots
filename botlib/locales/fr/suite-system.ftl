@@ -377,3 +377,8 @@ plugins-upload-bad-response = Réponse de téléversement invalide
 
 # --- #2921 missing keys added to every locale catalogue ---
 about-dependency-tree-missing = Arborescence des dépendances indisponible
+
+# -----------------------------------------------------------------------------
+# Editor toolbar
+# -----------------------------------------------------------------------------
+editor-save = Enregistrer

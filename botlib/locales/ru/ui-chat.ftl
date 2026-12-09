@@ -542,3 +542,10 @@ chat-autotask-draft-failed = Не удалось отправить утверж
 chat-autotask-draft-open-runs = Открыть вкладку «Запуски»
 chat-drive-parity-share-link-title = Ссылка для общего доступа
 chat-drive-parity-copy-link = Скопировать ссылку
+
+# -----------------------------------------------------------------------------
+# OAuth return banner (#3289): provider connection outcome
+# -----------------------------------------------------------------------------
+chat-oauth-connected = Поставщик успешно подключён.
+chat-oauth-not-completed = Подключение поставщика не было завершено.
+chat-oauth-retry = Повторить попытку

@@ -191,3 +191,8 @@ handoff-placeholder-transfer-note = Optionaler Kontext für den empfangenden Age
 
 # semantic i18n key (#2542)
 attendant-placeholder-transfer-reason = z. B. Technisches Problem, Spezialist benötigt
+
+# -----------------------------------------------------------------------------
+# AI insights placeholder while the model answers
+# -----------------------------------------------------------------------------
+attendant-insights-analyzing = Analyse läuft...

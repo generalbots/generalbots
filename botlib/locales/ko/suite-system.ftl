@@ -381,3 +381,8 @@ about-dependency-tree-missing = 종속성 트리를 사용할 수 없습니다
 # ── Completed translations (issue #2970) ──
 recycle-empty-failed = 비우기 실패.
 recycle-restore-failed = 복원 실패.
+
+# -----------------------------------------------------------------------------
+# Editor toolbar
+# -----------------------------------------------------------------------------
+editor-save = 저장

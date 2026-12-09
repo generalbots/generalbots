@@ -542,3 +542,10 @@ chat-autotask-draft-failed = 승인을 보낼 수 없습니다. 다시 시도하
 chat-autotask-draft-open-runs = 실행 탭 열기
 chat-drive-parity-share-link-title = 공유 링크
 chat-drive-parity-copy-link = 링크 복사
+
+# -----------------------------------------------------------------------------
+# OAuth return banner (#3289): provider connection outcome
+# -----------------------------------------------------------------------------
+chat-oauth-connected = 공급자가 성공적으로 연결되었습니다.
+chat-oauth-not-completed = 공급자 연결이 완료되지 않았습니다.
+chat-oauth-retry = 다시 시도

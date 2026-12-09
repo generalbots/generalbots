@@ -377,3 +377,8 @@ plugins-upload-bad-response = Upload-Antwort ungültig
 
 # --- #2921 missing keys added to every locale catalogue ---
 about-dependency-tree-missing = Abhängigkeitsdiagramm nicht verfügbar
+
+# -----------------------------------------------------------------------------
+# Editor toolbar
+# -----------------------------------------------------------------------------
+editor-save = Speichern

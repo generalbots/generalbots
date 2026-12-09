@@ -132,3 +132,9 @@ vibe-transfer-ownership = 转移所有权
 
 # semantic i18n key (#2542)
 vibe-run-telemetry = 运行遥测
+
+# -----------------------------------------------------------------------------
+# Database dialog: environment selector labels
+# -----------------------------------------------------------------------------
+vibe-db-env-production = 生产
+vibe-db-env-dev = 开发（_dev 副本）

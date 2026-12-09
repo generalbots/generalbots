@@ -138,3 +138,9 @@ vibe-members-list = 프로젝트 구성원 목록
 vibe-members-transfer-title = 소유권 이전
 vibe-project-delete-title = 프로젝트 삭제
 vibe-transfer-search-placeholder = 사람 검색...
+
+# -----------------------------------------------------------------------------
+# Database dialog: environment selector labels
+# -----------------------------------------------------------------------------
+vibe-db-env-production = 프로덕션
+vibe-db-env-dev = 개발 (_dev 쌍둥이)

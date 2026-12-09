@@ -520,3 +520,10 @@ chat-autotask-draft-failed = 无法发送批准。请重试。
 chat-autotask-draft-open-runs = 打开“运行”标签页
 chat-drive-parity-share-link-title = 分享链接
 chat-drive-parity-copy-link = 复制链接
+
+# -----------------------------------------------------------------------------
+# OAuth return banner (#3289): provider connection outcome
+# -----------------------------------------------------------------------------
+chat-oauth-connected = 提供商已成功连接。
+chat-oauth-not-completed = 提供商连接未完成。
+chat-oauth-retry = 重试

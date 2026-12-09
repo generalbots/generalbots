@@ -191,3 +191,8 @@ handoff-placeholder-transfer-note = 인수 상담원을 위한 추가 정보(선
 
 # semantic i18n key (#2542)
 attendant-placeholder-transfer-reason = 예: 기술 문제, 전문가 필요
+
+# -----------------------------------------------------------------------------
+# AI insights placeholder while the model answers
+# -----------------------------------------------------------------------------
+attendant-insights-analyzing = 분석 중...

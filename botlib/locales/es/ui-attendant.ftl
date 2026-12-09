@@ -191,3 +191,8 @@ handoff-placeholder-transfer-note = Contexto opcional para el agente receptor
 
 # semantic i18n key (#2542)
 attendant-placeholder-transfer-reason = p. ej., Problema técnico, necesita especialista
+
+# -----------------------------------------------------------------------------
+# AI insights placeholder while the model answers
+# -----------------------------------------------------------------------------
+attendant-insights-analyzing = Analizando...

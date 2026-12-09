@@ -138,3 +138,9 @@ vibe-members-list = Список участников проекта
 vibe-members-transfer-title = Передача права собственности
 vibe-project-delete-title = Удалить проект
 vibe-transfer-search-placeholder = Поиск людей...
+
+# -----------------------------------------------------------------------------
+# Database dialog: environment selector labels
+# -----------------------------------------------------------------------------
+vibe-db-env-production = продакшн
+vibe-db-env-dev = разработка (двойник _dev)

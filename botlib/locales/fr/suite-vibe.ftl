@@ -132,3 +132,9 @@ vibe-transfer-ownership = Transférer la propriété
 
 # semantic i18n key (#2542)
 vibe-run-telemetry = télémétrie d'exécution
+
+# -----------------------------------------------------------------------------
+# Database dialog: environment selector labels
+# -----------------------------------------------------------------------------
+vibe-db-env-production = production
+vibe-db-env-dev = développement (jumeau _dev)

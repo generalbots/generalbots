@@ -138,3 +138,9 @@ vibe-members-list = Lista de membros do projeto
 vibe-members-transfer-title = Transferir propriedade
 vibe-project-delete-title = Excluir projeto
 vibe-transfer-search-placeholder = Buscar pessoas…
+
+# -----------------------------------------------------------------------------
+# Database dialog: environment selector labels
+# -----------------------------------------------------------------------------
+vibe-db-env-production = produção
+vibe-db-env-dev = desenvolvimento (gêmeo _dev)

@@ -191,3 +191,8 @@ handoff-placeholder-transfer-note = 给接收客服的可选说明
 
 # semantic i18n key (#2542)
 attendant-placeholder-transfer-reason = 例如：技术问题，需要专家
+
+# -----------------------------------------------------------------------------
+# AI insights placeholder while the model answers
+# -----------------------------------------------------------------------------
+attendant-insights-analyzing = 分析中...

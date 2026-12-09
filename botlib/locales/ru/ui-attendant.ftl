@@ -191,3 +191,8 @@ handoff-placeholder-transfer-note = Факультативный контекс�
 
 # semantic i18n key (#2542)
 attendant-placeholder-transfer-reason = Например, технический вопрос, специалист по потребностям
+
+# -----------------------------------------------------------------------------
+# AI insights placeholder while the model answers
+# -----------------------------------------------------------------------------
+attendant-insights-analyzing = Анализ...

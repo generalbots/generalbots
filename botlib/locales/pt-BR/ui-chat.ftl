@@ -542,3 +542,10 @@ chat-autotask-draft-failed = Não foi possível enviar a aprovação. Tente nova
 chat-autotask-draft-open-runs = Abrir a aba Execuções
 chat-drive-parity-share-link-title = Link de compartilhamento
 chat-drive-parity-copy-link = Copiar link
+
+# -----------------------------------------------------------------------------
+# OAuth return banner (#3289): provider connection outcome
+# -----------------------------------------------------------------------------
+chat-oauth-connected = Provedor conectado com sucesso.
+chat-oauth-not-completed = A conexão com o provedor não foi concluída.
+chat-oauth-retry = Tentar novamente

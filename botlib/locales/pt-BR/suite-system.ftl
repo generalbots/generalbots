@@ -381,3 +381,8 @@ plugins-upload-bad-response = Resposta de envio inválida
 
 # --- #2921 missing keys added to every locale catalogue ---
 about-dependency-tree-missing = Árvore de dependências não disponível
+
+# -----------------------------------------------------------------------------
+# Editor toolbar
+# -----------------------------------------------------------------------------
+editor-save = Salvar

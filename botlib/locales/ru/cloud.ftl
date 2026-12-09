@@ -377,3 +377,8 @@ cloud-store-purchase-request = Запрос на закупку
 cloud-store-service-name = Название этой услуги (факультативно)
 cloud-store-service-name-placeholder = Например, WhatsApp Bot Server
 cloud-store-no-auto-provision = Автоматическое приобретение и снабжение в этой среде не допускается.
+
+# -----------------------------------------------------------------------------
+# Dashboard: organization stat tooltip
+# -----------------------------------------------------------------------------
+cloud-manage-organizations = Управление организациями

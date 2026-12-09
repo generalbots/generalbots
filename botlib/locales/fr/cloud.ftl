@@ -375,3 +375,8 @@ cloud-store-purchase-initiated = Purchase initiated! Check My Services for statu
 cloud-store-redirecting = Redirecting to checkout…
 cloud-store-server-size-first = Please select a server size first.
 cloud-store-purchase = Purchase:
+
+# -----------------------------------------------------------------------------
+# Dashboard: organization stat tooltip
+# -----------------------------------------------------------------------------
+cloud-manage-organizations = Gérer les organisations

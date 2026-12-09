@@ -520,3 +520,10 @@ chat-autotask-draft-failed = 承認を送信できませんでした。もう一
 chat-autotask-draft-open-runs = 「実行」タブを開く
 chat-drive-parity-share-link-title = 共有リンク
 chat-drive-parity-copy-link = リンクをコピー
+
+# -----------------------------------------------------------------------------
+# OAuth return banner (#3289): provider connection outcome
+# -----------------------------------------------------------------------------
+chat-oauth-connected = プロバイダーへの接続に成功しました。
+chat-oauth-not-completed = プロバイダーへの接続が完了しませんでした。
+chat-oauth-retry = 再試行

@@ -381,3 +381,8 @@ plugins-upload-bad-response = Invia risposta non valida
 
 # --- #2921 missing keys added to every locale catalogue ---
 about-dependency-tree-missing = Albero delle dipendenze non disponibile
+
+# -----------------------------------------------------------------------------
+# Editor toolbar
+# -----------------------------------------------------------------------------
+editor-save = Salva

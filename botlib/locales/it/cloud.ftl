@@ -377,3 +377,8 @@ cloud-store-purchase-request = Richiesta di acquisto
 cloud-store-service-name = Nominare questo servizio (facoltativo)
 cloud-store-service-name-placeholder = Ad esempio, WhatsApp Bot Server
 cloud-store-no-auto-provision = L'acquisto automatico e il provisioning non sono disponibili in questo ambiente. Contatti le vendite per completare questa richiesta; nessun addebito o provisioning viene avviato qui.
+
+# -----------------------------------------------------------------------------
+# Dashboard: organization stat tooltip
+# -----------------------------------------------------------------------------
+cloud-manage-organizations = Gestisci le organizzazioni

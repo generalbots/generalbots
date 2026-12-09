@@ -520,3 +520,10 @@ chat-autotask-draft-failed = Die Genehmigung konnte nicht gesendet werden. Versu
 chat-autotask-draft-open-runs = Register „Ausführungen“ öffnen
 chat-drive-parity-share-link-title = Freigabelink
 chat-drive-parity-copy-link = Link kopieren
+
+# -----------------------------------------------------------------------------
+# OAuth return banner (#3289): provider connection outcome
+# -----------------------------------------------------------------------------
+chat-oauth-connected = Anbieter erfolgreich verbunden.
+chat-oauth-not-completed = Die Verbindung zum Anbieter wurde nicht abgeschlossen.
+chat-oauth-retry = Erneut versuchen

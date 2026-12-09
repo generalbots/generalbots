@@ -191,3 +191,8 @@ handoff-placeholder-transfer-note = 引き継ぎ担当者への補足情報（�
 
 # semantic i18n key (#2542)
 attendant-placeholder-transfer-reason = 例：技術的な問題、専門家が必要
+
+# -----------------------------------------------------------------------------
+# AI insights placeholder while the model answers
+# -----------------------------------------------------------------------------
+attendant-insights-analyzing = 分析中...

@@ -28,12 +28,14 @@ function clearOAuthResumeState() {
     banner.className = "surface-help gb-oauth-status";
     banner.setAttribute("role", "status");
     if (status === "connected") {
-      banner.textContent = "Provider connected successfully.";
+      banner.textContent = connectText("chat-oauth-connected", "Provider connected successfully.");
     } else {
-      banner.textContent = "Provider connection was not completed. ";
+      var notCompleted = connectText("chat-oauth-not-completed", "Provider connection was not completed.");
+      /* The retry link continues the sentence on the same line. */
+      banner.textContent = notCompleted + " ";
       var retry = document.createElement("a");
       retry.href = "/integrations";
-      retry.textContent = "Try again";
+      retry.textContent = connectText("chat-oauth-retry", "Try again");
       banner.appendChild(retry);
     }
     document.body.insertBefore(banner, document.body.firstChild);
