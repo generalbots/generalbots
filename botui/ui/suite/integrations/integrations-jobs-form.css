@@ -1,0 +1,190 @@
+/* Jobs tab (#3145) — the new-job form: provider folder picker, GB file picker,
+   column mapping and the form footer. Tokens only. */
+
+/* ---- new job form ---- */
+
+.integrations-app .integrations-jobs-new {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 8px;
+    padding: 18px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-lg);
+    background: var(--integrations-elevated);
+}
+
+.integrations-app .integrations-jobs-form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+}
+
+.integrations-app .integrations-jobs-key-field { grid-column: 1 / -1; }
+.integrations-app .integrations-jobs-key-field input { width: 100%; }
+
+.integrations-app .integrations-jobs-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--integrations-border-soft);
+}
+
+.integrations-app .integrations-jobs-form-label {
+    margin: 0;
+    color: var(--integrations-faint);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.integrations-app .integrations-jobs-picker-current {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    font-weight: 650;
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-jobs-picker-crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+
+.integrations-app .integrations-jobs-picker-crumb {
+    padding: 2px 8px;
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-surface);
+    color: var(--integrations-text);
+    font-size: var(--text-2xs);
+    cursor: pointer;
+}
+
+.integrations-app .integrations-jobs-picker-separator { color: var(--integrations-faint); }
+
+.integrations-app .integrations-jobs-picker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 220px;
+    overflow: auto;
+    padding: 6px;
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-surface);
+}
+
+.integrations-app .integrations-jobs-picker-item {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: baseline;
+    padding: 7px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--integrations-radius-sm);
+    background: transparent;
+    color: var(--integrations-text);
+    font-size: var(--id-text-xs);
+    text-align: left;
+    cursor: pointer;
+}
+
+.integrations-app .integrations-jobs-picker-item:hover { background: var(--integrations-soft); }
+
+.integrations-app .integrations-jobs-picker-item.is-folder .integrations-jobs-picker-name {
+    font-weight: 650;
+}
+
+.integrations-app .integrations-jobs-picker-meta { color: var(--integrations-muted); }
+
+.integrations-app .integrations-jobs-picker-note {
+    margin: 0;
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+}
+
+.integrations-app .integrations-jobs-picker-note.is-error {
+    color: var(--integrations-error);
+    font-weight: 650;
+}
+
+.integrations-app .integrations-jobs-map {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 280px;
+    overflow: auto;
+}
+
+.integrations-app .integrations-jobs-map-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) minmax(140px, 220px);
+    gap: 10px;
+    align-items: center;
+    padding: 6px 8px;
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-surface);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-jobs-map-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+}
+
+.integrations-app .integrations-jobs-map-required { color: var(--integrations-error); }
+
+.integrations-app .integrations-jobs-map-header {
+    min-height: 34px;
+    padding: 6px 10px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-surface);
+    color: var(--integrations-text);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-jobs-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-jobs-form-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--integrations-border-soft);
+}
+
+.integrations-app .integrations-jobs-form-actions {
+    display: flex;
+    gap: 10px;
+    margin-left: auto;
+}
+
+.integrations-app .integrations-jobs-form-footer .integrations-inline-error { flex: 1 1 240px; }
+
+@media (max-width: 900px) {
+    .integrations-app .integrations-jobs-row { grid-template-columns: 1fr; }
+    .integrations-app .integrations-jobs-row-side {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .integrations-app .integrations-jobs-map-row { grid-template-columns: auto minmax(0, 1fr); }
+    .integrations-app .integrations-jobs-map-header { grid-column: 1 / -1; }
+    .integrations-app .integrations-jobs-form-actions { margin-left: 0; }
+}

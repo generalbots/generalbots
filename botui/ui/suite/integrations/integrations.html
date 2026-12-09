@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/suite/integrations/integrations-responsive.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-sources.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-files.css">
+<link rel="stylesheet" href="/suite/integrations/integrations-jobs.css"><link rel="stylesheet" href="/suite/integrations/integrations-jobs-form.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-runner.css">
 <link rel="stylesheet" href="/suite/integrations/integrations-provenance.css">
 
@@ -42,6 +43,8 @@
                     aria-selected="false" tabindex="-1" data-i18n="integrations-automations-tab">Automations</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="files"
                     aria-selected="false" tabindex="-1" data-i18n="integrations-files-tab">Files</button>
+                <button class="integrations-tab" type="button" role="tab" data-tab="jobs"
+                    aria-selected="false" tabindex="-1" data-i18n="integrations-jobs-tab">Jobs</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="sources"
                     aria-selected="false" tabindex="-1" data-i18n="dashboards-data-sources">Data Sources</button>
                 <button class="integrations-tab" type="button" role="tab" data-tab="provider-source"
@@ -260,6 +263,96 @@
                 <div class="integrations-files-jobs" data-files-jobs hidden></div>
             </section>
 
+            <section class="integrations-panel" role="tabpanel" data-panel="jobs" hidden>
+                <div class="integrations-section-heading">
+                    <div>
+                        <p class="integrations-eyebrow" data-i18n="integrations-jobs-eyebrow">Bridge jobs</p>
+                        <h2 data-i18n="integrations-jobs-title">Transfer jobs</h2>
+                        <p data-i18n="integrations-jobs-desc">Every import and export runs as a one-way job. Watch progress, read the per-item report and resolve a version conflict without merging.</p>
+                    </div>
+                    <div class="integrations-jobs-header-actions">
+                        <button class="integrations-button" type="button" data-action="new-job" data-i18n="integrations-jobs-new">New job</button><button class="integrations-button integrations-button-subtle" type="button" data-action="refresh-jobs" data-i18n="integrations-jobs-refresh">Refresh jobs</button>
+                    </div>
+                </div>
+                <div class="integrations-jobs-toolbar">
+                    <label class="integrations-files-field"><span data-i18n="integrations-jobs-direction">Direction</span>
+                        <select data-jobs-filter-direction>
+                            <option value="all" data-i18n="integrations-jobs-all-directions">All directions</option><option value="import" data-i18n="integrations-jobs-direction-import">Imports</option><option value="export" data-i18n="integrations-jobs-direction-export">Exports</option></select></label>
+                    <label class="integrations-files-field"><span data-i18n="label-status">Status</span>
+                        <select data-jobs-filter-status>
+                            <option value="all" data-i18n="integrations-jobs-all-statuses">All statuses</option><option value="running" data-i18n="integrations-jobs-status-running">Running</option><option value="completed" data-i18n="integrations-jobs-status-completed">Completed</option><option value="partial" data-i18n="integrations-jobs-status-partial">Completed with failures</option><option value="conflict" data-i18n="integrations-jobs-status-conflict">Conflict</option><option value="failed" data-i18n="integrations-jobs-status-failed">Failed</option></select></label>
+                    <label class="integrations-files-field integrations-jobs-search-field"><span data-i18n="integrations-jobs-search">Search jobs</span>
+                        <input type="search" data-jobs-search autocomplete="off" placeholder="Source, destination or provider" data-i18n-placeholder="integrations-jobs-search-placeholder" aria-label="Search jobs" data-i18n-aria-label="integrations-jobs-search"></label>
+                </div>
+                <p class="integrations-jobs-notice" data-jobs-notice hidden role="status" aria-live="polite"></p><p class="integrations-result-status" data-jobs-status role="status" aria-live="polite" data-i18n="integrations-jobs-loading">Loading jobs…</p>
+                <div class="integrations-jobs-list" data-jobs-list aria-busy="true"></div><div class="integrations-jobs-detail" data-jobs-detail hidden></div>
+                <form class="integrations-jobs-new" data-jobs-new hidden novalidate>
+                    <div class="integrations-section-heading">
+                        <div>
+                            <p class="integrations-eyebrow" data-i18n="integrations-jobs-new-eyebrow">One-way bridge</p>
+                            <h3 data-i18n="integrations-jobs-new-title">New job</h3>
+                            <p data-i18n="integrations-jobs-new-desc">An import never writes to the provider; an export never reads back into General Bots.</p>
+                        </div>
+                    </div>
+                    <div class="integrations-jobs-form-grid">
+                        <label class="integrations-files-field"><span data-i18n="integrations-jobs-mode">Job type</span>
+                            <select data-jobs-mode>
+                                <option value="export" data-i18n="integrations-jobs-mode-export">Export a GB file</option><option value="import" data-i18n="integrations-jobs-mode-import">Import a SharePoint list</option></select></label>
+                        <label class="integrations-files-field"><span data-i18n="integrations-files-provider">Provider</span>
+                            <select data-jobs-provider data-jobs-field="provider"></select></label>
+                        <label class="integrations-files-field"><span data-i18n="integrations-files-bucket">GB bucket</span>
+                            <select data-jobs-bucket data-jobs-field="bucket"></select></label>
+                        <label class="integrations-files-field integrations-jobs-key-field"><span data-i18n="integrations-jobs-key">Path inside the bucket</span>
+                            <input type="text" data-jobs-key data-jobs-field="key" placeholder="reports/q3.csv" data-i18n-placeholder="integrations-jobs-key-placeholder" aria-label="Path inside the bucket" data-i18n-aria-label="integrations-jobs-key"></label>
+                    </div>
+                    <p class="integrations-jobs-notice is-error" data-jobs-provider-empty hidden role="alert"></p>
+                    <div class="integrations-jobs-group" data-jobs-group="export-only">
+                        <div class="integrations-jobs-form-grid">
+                            <label class="integrations-files-field"><span data-i18n="integrations-jobs-name">Name on the provider</span>
+                                <input type="text" data-jobs-name aria-label="Name on the provider" data-i18n-aria-label="integrations-jobs-name"></label>
+                            <label class="integrations-files-field"><span data-i18n="integrations-jobs-conflict-policy">When the target already exists</span>
+                                <select data-jobs-policy>
+                                    <option value="skip" data-i18n="integrations-jobs-policy-skip">Skip it</option><option value="overwrite" data-i18n="integrations-jobs-policy-overwrite">Overwrite it</option><option value="keep_both" data-i18n="integrations-jobs-policy-keep-both">Keep both</option></select></label>
+                        </div>
+                        <p class="integrations-jobs-picker-note" data-i18n="integrations-jobs-name-hint">Blank uses the last segment of the path.</p>
+                    </div>
+                    <div class="integrations-jobs-group" data-jobs-group="gb-file" hidden>
+                        <p class="integrations-jobs-form-label" data-i18n="integrations-jobs-pick-file">GB file to export</p>
+                        <p class="integrations-jobs-picker-current" data-jobs-files-current></p>
+                        <nav class="integrations-jobs-picker-crumbs" data-jobs-files-crumbs aria-label="GB bucket path" data-i18n-aria-label="integrations-jobs-file-aria" hidden></nav>
+                        <div class="integrations-jobs-picker-list" data-jobs-files-list></div>
+                    </div>
+                    <div class="integrations-jobs-group" data-jobs-group="sharepoint" hidden>
+                        <div class="integrations-jobs-form-grid">
+                            <label class="integrations-files-field"><span data-i18n="integrations-jobs-sharepoint-site">Site</span>
+                                <select data-jobs-site></select></label>
+                            <label class="integrations-files-field"><span data-i18n="integrations-jobs-sharepoint-list">List</span>
+                                <select data-jobs-list data-jobs-field="list"></select></label>
+                        </div>
+                    </div>
+                    <div class="integrations-jobs-group" data-jobs-group="provider-folder" hidden>
+                        <p class="integrations-jobs-form-label" data-i18n="integrations-jobs-destination-folder">Provider folder</p>
+                        <p class="integrations-jobs-picker-current" data-jobs-provider-current></p>
+                        <nav class="integrations-jobs-picker-crumbs" data-jobs-provider-crumbs aria-label="Provider folder path" data-i18n-aria-label="integrations-jobs-folder-aria"></nav>
+                        <div class="integrations-jobs-picker-list" data-jobs-provider-list></div>
+                        <p class="integrations-jobs-picker-note" data-i18n="integrations-jobs-folder-hint">The current folder is where the file is written.</p>
+                    </div>
+                    <div class="integrations-jobs-group" data-jobs-group="mapping" hidden>
+                        <p class="integrations-jobs-form-label" data-i18n="integrations-jobs-mapping">Column mapping (CSV header → list column)</p>
+                        <p class="integrations-jobs-picker-note" data-i18n="integrations-jobs-mapping-hint">Unticked columns are left out of the CSV.</p>
+                        <div class="integrations-jobs-map" data-jobs-mapping></div>
+                    </div>
+                    <div class="integrations-jobs-form-footer">
+                        <label class="integrations-jobs-check"><input type="checkbox" data-jobs-dry-run><span data-i18n="integrations-jobs-dry-run">Dry run — count and validate, write nothing</span></label>
+                        <p class="integrations-inline-error" data-jobs-form-error hidden role="alert"></p>
+                        <p class="integrations-jobs-notice" data-jobs-form-notice hidden role="status" aria-live="polite"></p>
+                        <div class="integrations-jobs-form-actions"><button class="integrations-button" type="submit" data-jobs-submit data-i18n="integrations-jobs-run">Start job</button>
+                            <button class="integrations-button integrations-button-subtle" type="button" data-action="cancel-job" data-i18n="action-cancel">Cancel</button>
+                        </div>
+                    </div>
+                </form>
+            </section>
+
             <section class="integrations-panel" role="tabpanel" data-panel="sources" hidden>
                 <div class="integrations-section-heading">
                     <div>
@@ -344,5 +437,14 @@
 <script src="/suite/integrations/modules/10e_files_destination.js?v=1"></script>
 <script src="/suite/integrations/modules/10f_files_transfer.js?v=1"></script>
 <script src="/suite/integrations/modules/10g_files_events.js?v=1"></script>
+<script src="/suite/integrations/modules/11_jobs_state.js?v=2"></script>
+<script src="/suite/integrations/modules/11b_jobs_list.js?v=2"></script>
+<script src="/suite/integrations/modules/11c_jobs_detail.js?v=2"></script>
+<script src="/suite/integrations/modules/11c2_jobs_report.js?v=2"></script>
+<script src="/suite/integrations/modules/11d_jobs_actions.js?v=2"></script>
+<script src="/suite/integrations/modules/11e_jobs_picker.js?v=2"></script>
+<script src="/suite/integrations/modules/11f_jobs_form_state.js?v=2"></script>
+<script src="/suite/integrations/modules/11f_jobs_form.js?v=2"></script>
+<script src="/suite/integrations/modules/11g_jobs_events.js?v=2"></script>
 <script src="/suite/integrations/modules/99_init.js"></script>
 <script src="/suite/integrations/tour.js?v=1"></script>

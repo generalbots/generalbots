@@ -1,0 +1,448 @@
+/* Jobs tab (#3145) — job list, detail, report and conflict.
+   Colours, radii, spacing and motion come from the identity tokens declared on
+   .integrations-app; nothing here introduces a new value. The form CSS lives in
+   integrations-jobs-form.css. */
+
+.integrations-app .integrations-jobs-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.integrations-app .integrations-jobs-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.integrations-app .integrations-jobs-search-field { flex: 1 1 240px; }
+.integrations-app .integrations-jobs-search-field input { width: 100%; }
+
+.integrations-app .integrations-jobs-notice {
+    margin: 0 0 12px;
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-jobs-notice.is-error {
+    color: var(--integrations-error);
+    font-weight: 650;
+}
+
+.integrations-app .integrations-result-status.is-error {
+    color: var(--integrations-error);
+    font-weight: 650;
+}
+
+.integrations-app .integrations-jobs-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.integrations-app .integrations-jobs-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 14px;
+    align-items: center;
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius);
+    background: var(--integrations-surface);
+    box-shadow: var(--integrations-shadow);
+    color: var(--integrations-text);
+    text-align: left;
+    cursor: pointer;
+}
+
+.integrations-app .integrations-jobs-row:hover { background: var(--integrations-elevated); }
+
+.integrations-app .integrations-jobs-row[aria-expanded="true"] {
+    border-color: var(--integrations-accent);
+    box-shadow: var(--integrations-focus);
+}
+
+.integrations-app .integrations-jobs-row-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.integrations-app .integrations-jobs-row-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.integrations-app .integrations-jobs-row-provider {
+    color: var(--integrations-faint);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.integrations-app .integrations-jobs-row-path {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    font-size: var(--id-text-sm);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-jobs-row-source { font-weight: 650; }
+
+.integrations-app .integrations-jobs-row-arrow,
+.integrations-app .integrations-jobs-row-destination {
+    color: var(--integrations-muted);
+}
+
+.integrations-app .integrations-jobs-row-counters,
+.integrations-app .integrations-jobs-row-time {
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-jobs-row-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+.integrations-app .integrations-jobs-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--integrations-soft);
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.integrations-app .integrations-jobs-chip.is-import {
+    background: var(--integrations-accent-soft);
+    color: var(--integrations-accent);
+}
+
+.integrations-app .integrations-jobs-chip.is-export {
+    background: var(--integrations-soft);
+    color: var(--integrations-accent);
+}
+
+.integrations-app .integrations-jobs-chip.is-running {
+    background: var(--integrations-accent-soft);
+    color: var(--integrations-accent);
+}
+
+.integrations-app .integrations-jobs-chip.is-completed {
+    background: var(--integrations-success-bg);
+    color: var(--integrations-success);
+}
+
+.integrations-app .integrations-jobs-chip.is-partial,
+.integrations-app .integrations-jobs-chip.is-conflict {
+    background: var(--integrations-warning-bg);
+    color: var(--integrations-warning);
+}
+
+.integrations-app .integrations-jobs-chip.is-failed {
+    background: var(--integrations-error-bg);
+    color: var(--integrations-error);
+}
+
+.integrations-app .integrations-jobs-bar {
+    position: relative;
+    display: block;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--integrations-soft);
+}
+
+.integrations-app .integrations-jobs-bar.is-indeterminate {
+    border: 1px dashed var(--integrations-border);
+    background: transparent;
+}
+
+.integrations-app .integrations-jobs-bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--integrations-accent);
+}
+
+.integrations-app .integrations-jobs-empty,
+.integrations-app .integrations-jobs-report-empty {
+    margin: 0;
+    padding: 18px;
+    border: 1px dashed var(--integrations-border);
+    border-radius: var(--integrations-radius);
+    color: var(--integrations-muted);
+    font-size: var(--id-text-sm);
+    text-align: center;
+}
+
+.integrations-app .integrations-jobs-empty.is-error { border-color: var(--integrations-error); color: var(--integrations-error); }
+
+/* ---- detail ---- */
+
+.integrations-app .integrations-jobs-detail { margin: 0 0 18px; }
+
+.integrations-app .integrations-jobs-detail-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-lg);
+    background: var(--integrations-surface);
+    box-shadow: var(--integrations-shadow);
+}
+
+.integrations-app .integrations-jobs-detail-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.integrations-app .integrations-jobs-detail-header h3 {
+    margin: 2px 0 0;
+    font-size: var(--id-text-lg);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-jobs-detail-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.integrations-app .integrations-jobs-close {
+    padding: 6px 12px;
+    border: 1px solid var(--integrations-border);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-surface);
+    color: var(--integrations-text);
+    font-size: var(--id-text-xs);
+    cursor: pointer;
+}
+
+.integrations-app .integrations-jobs-defs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px 18px;
+    margin: 0;
+}
+
+.integrations-app .integrations-jobs-def {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.integrations-app .integrations-jobs-def dt {
+    color: var(--integrations-faint);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.integrations-app .integrations-jobs-def dd {
+    margin: 0;
+    font-size: var(--id-text-xs);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-jobs-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 10px;
+}
+
+.integrations-app .integrations-jobs-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 10px 12px;
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-elevated);
+}
+
+.integrations-app .integrations-jobs-stat-value {
+    font-size: var(--id-text-lg);
+    font-weight: 700;
+}
+
+.integrations-app .integrations-jobs-stat-label {
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.integrations-app .integrations-jobs-progress {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.integrations-app .integrations-jobs-progress-text {
+    margin: 0;
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+}
+
+.integrations-app .integrations-jobs-alert {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--integrations-error);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-error-bg);
+}
+
+.integrations-app .integrations-jobs-alert-title {
+    margin: 0;
+    color: var(--integrations-error);
+    font-size: var(--id-text-sm);
+    font-weight: 700;
+}
+
+.integrations-app .integrations-jobs-alert-message {
+    flex: 1 1 260px;
+    margin: 0;
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-jobs-conflict {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid var(--integrations-warning);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-warning-bg);
+}
+
+.integrations-app .integrations-jobs-conflict-title {
+    margin: 0;
+    color: var(--integrations-warning);
+    font-size: var(--id-text-sm);
+    font-weight: 700;
+}
+
+.integrations-app .integrations-jobs-conflict-desc,
+.integrations-app .integrations-jobs-conflict-hint {
+    margin: 0;
+    color: var(--integrations-muted);
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-jobs-conflict-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.integrations-app .integrations-jobs-code {
+    padding: 1px 6px;
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius-sm);
+    background: var(--integrations-soft);
+    color: var(--integrations-muted);
+    font-family: var(--id-font-mono);
+    font-size: var(--text-2xs);
+}
+
+.integrations-app .integrations-jobs-report {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.integrations-app .integrations-jobs-report-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: baseline;
+}
+
+.integrations-app .integrations-jobs-report-title {
+    margin: 0;
+    font-size: var(--id-text-sm);
+    font-weight: 700;
+}
+
+.integrations-app .integrations-jobs-report-count,
+.integrations-app .integrations-jobs-report-note {
+    margin: 0;
+    color: var(--integrations-muted);
+    font-size: var(--text-2xs);
+}
+
+.integrations-app .integrations-jobs-report-scroll {
+    max-height: 320px;
+    overflow: auto;
+    border: 1px solid var(--integrations-border-soft);
+    border-radius: var(--integrations-radius-sm);
+}
+
+.integrations-app .integrations-jobs-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--id-text-xs);
+}
+
+.integrations-app .integrations-jobs-table th {
+    position: sticky;
+    top: 0;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--integrations-border);
+    background: var(--integrations-elevated);
+    color: var(--integrations-faint);
+    font-size: var(--text-2xs);
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-align: left;
+    text-transform: uppercase;
+}
+
+.integrations-app .integrations-jobs-table td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--integrations-border-soft);
+    overflow-wrap: anywhere;
+}
+
+.integrations-app .integrations-jobs-table tr:last-child td { border-bottom: 0; }
+.integrations-app .integrations-jobs-num { text-align: right; white-space: nowrap; }
+.integrations-app .integrations-jobs-report-row.is-failed td:first-child { color: var(--integrations-error); }
+
+.integrations-app .integrations-jobs-detail-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px solid var(--integrations-border-soft);
+}

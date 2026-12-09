@@ -255,6 +255,9 @@
         if (name === "files" && typeof namespace.filesActivate === "function") {
             namespace.filesActivate(root);
         }
+        if (name === "jobs" && typeof namespace.jobsActivate === "function") {
+            namespace.jobsActivate(root);
+        }
     }
 
 })(window.GBIntegrationsCatalog = window.GBIntegrationsCatalog || {});
