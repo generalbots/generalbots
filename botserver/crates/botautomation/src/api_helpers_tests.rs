@@ -173,6 +173,24 @@ fn numeric_zitadel_subject_maps_to_a_stable_real_uuid() {
     assert_eq!(subject_uuid(OWNER_A), u(OWNER_A));
 }
 
+/// A padded claim must name the same owner as the unpadded one.
+///
+/// The body used to parse `sub.trim()` but seed `UUIDv5("zitadel:{sub}")` with
+/// the **untrimmed** claim, so one Zitadel user could own two sets of rows
+/// depending on whether the token carried whitespace.
+/// `c40ef278-b009-5431-8179-8622d5de257a` is
+/// `uuid.uuid5(NAMESPACE_DNS, "zitadel:123")`, computed independently.
+#[test]
+fn a_whitespace_padded_subject_names_the_same_owner() {
+    assert_eq!(subject_uuid(" 123 "), subject_uuid("123"));
+    assert_eq!(
+        subject_uuid("123").to_string(),
+        "c40ef278-b009-5431-8179-8622d5de257a"
+    );
+    // A blank subject (already refused by the verifier) owns nothing at all.
+    assert_eq!(subject_uuid("   "), Uuid::nil());
+}
+
 #[test]
 fn schedule_row_exposes_tenant_and_owner_fields() {
     let schedule = AgentSchedule {
