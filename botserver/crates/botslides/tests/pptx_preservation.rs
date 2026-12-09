@@ -51,7 +51,34 @@ fn part(bytes: &[u8], name: &str) -> String {
 
 /// Minimal OPC-ish zip: the preserving path only needs slide parts, so a
 /// single part is enough to exercise the decision logic and the patch.
+///
+/// The one shape holds text and nothing else — no `p:spPr`/`a:xfrm`, no
+/// `p:cNvPr`. That is enough for a text patch (its `<a:t>` is addressed by
+/// range) and for a paragraph insert, but it is not a slot a new shape can be
+/// cloned from: there is no frame to copy a rectangle into and no id to renew.
 fn sample_pptx(paragraph: &str) -> Vec<u8> {
+    single_slide_pptx(format!(
+        "<p:sp><p:txBody><a:p><a:r><a:t>{paragraph}</a:t></a:r></a:p></p:txBody></p:sp>"
+    ))
+}
+
+/// The same single-part package with a schema-shaped shape: `p:nvSpPr` (so the
+/// clone can take a fresh `p:cNvPr/@id`) and `p:spPr/a:xfrm` (the frame a new
+/// shape clones and the rectangle the patch rewrites). Its frame is the one
+/// `model_of` describes, so only the added shape is planned. `sample_pptx` has
+/// neither element, which is exactly why a shape added there is refused.
+fn framed_pptx(paragraph: &str) -> Vec<u8> {
+    single_slide_pptx(format!(
+        "<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"TextBox 1\"/><p:cNvSpPr txBox=\"1\"/><p:nvPr/></p:nvSpPr>\
+         <p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5080000\" cy=\"1270000\"/></a:xfrm>\
+         <a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr>\
+         <p:txBody><a:bodyPr wrap=\"square\"/><a:lstStyle/>\
+         <a:p><a:r><a:t>{paragraph}</a:t></a:r></a:p></p:txBody></p:sp>"
+    ))
+}
+
+/// One package with a single slide part holding `body`.
+fn single_slide_pptx(body: String) -> Vec<u8> {
     let mut buf = Cursor::new(Vec::new());
     {
         let mut zip = zip::ZipWriter::new(&mut buf);
@@ -59,9 +86,7 @@ fn sample_pptx(paragraph: &str) -> Vec<u8> {
             .compression_method(zip::CompressionMethod::Stored);
         zip.start_file("ppt/slides/slide1.xml", options)
             .expect("entry");
-        let xml = format!(
-            "<p:sld><p:cSld><p:spTree><p:sp><p:txBody><a:p><a:r><a:t>{paragraph}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:sld>"
-        );
+        let xml = format!("<p:sld><p:cSld><p:spTree>{body}</p:spTree></p:cSld></p:sld>");
         zip.write_all(xml.as_bytes()).expect("write");
         zip.finish().expect("finish");
     }
@@ -145,7 +170,7 @@ fn an_added_paragraph_is_patched_not_regenerated() {
 
 #[test]
 fn a_shape_added_by_the_editor_is_patched_into_the_slide() {
-    let original = sample_pptx("One");
+    let original = framed_pptx("One");
     let source = source_of(&original);
     let mut model = model_of(&["One"]);
     model[0].shapes.push(ModelShape {
@@ -161,12 +186,62 @@ fn a_shape_added_by_the_editor_is_patched_into_the_slide() {
     match preserve_pptx(&original, &source, &model).expect("preserve") {
         PreservedPptx::Patched(bytes, report) => {
             assert!(report.warnings.is_empty(), "{:?}", report.warnings);
+            assert_eq!(report.preserved, 1, "the untouched shape text stays");
+            assert_eq!(report.re_emitted, 1, "one new shape paragraph");
             let xml = part(&bytes, "ppt/slides/slide1.xml");
             assert!(xml.contains(">New box<"), "the new shape reaches the slide: {xml}");
             assert!(xml.contains(">One<"), "the original text stays: {xml}");
-            assert_eq!(xml.matches("<p:sp").count(), 2, "{xml}");
+            // `<p:sp>` matches only a shape open; `<p:spPr>` does not match it.
+            assert_eq!(xml.matches("<p:sp>").count(), 2, "{xml}");
+            let added = xml
+                .split("<p:sp>")
+                .find(|block| block.contains("New box"))
+                .unwrap_or_else(|| panic!("the new shape is in the package: {xml}"));
+            assert!(
+                added.contains("<a:ext cx=\"5080000\" cy=\"1270000\"/>"),
+                "the clone takes the model rectangle: {added}"
+            );
+            let mut ids: Vec<&str> = xml
+                .split("<p:cNvPr id=\"")
+                .skip(1)
+                .map(|rest| rest.split('"').next().unwrap_or(""))
+                .collect();
+            ids.sort_unstable();
+            ids.dedup();
+            assert_eq!(
+                ids.len(),
+                2,
+                "every shape keeps a distinct p:cNvPr/@id: {xml}"
+            );
         }
         other => panic!("expected a patched slide, got {other:?}"),
+    }
+}
+
+/// The minimal fixture has no frame to clone, so the refusal is the answer —
+/// a new shape there would have to be invented XML. The patch path itself is
+/// covered by the test above.
+#[test]
+fn a_shape_added_to_a_slide_with_no_frame_to_clone_is_refused() {
+    let original = sample_pptx("One");
+    let source = source_of(&original);
+    let mut model = model_of(&["One"]);
+    model[0].shapes.push(ModelShape {
+        paragraphs: vec!["New box".to_string()],
+        rect: GeometryPx {
+            x: 0.0,
+            y: 200.0,
+            width: 400.0,
+            height: 100.0,
+        },
+        format: TextFormat::default(),
+    });
+    match preserve_pptx(&original, &source, &model).expect("preserve") {
+        PreservedPptx::Refused(report) => {
+            assert_eq!(report.warning_codes(), "shape_insert_unanchored");
+            assert_eq!(report.slides_patched, 0, "a refusal writes nothing");
+        }
+        other => panic!("a shape with no frame to clone must be refused, got {other:?}"),
     }
 }
 
