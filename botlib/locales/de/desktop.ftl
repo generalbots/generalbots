@@ -399,6 +399,7 @@ sidebar-conv-search = Unterhaltung suchen…
 sidebar-conv-show-more = Weitere Unterhaltungen anzeigen
 sidebar-conv-load-failed = Weitere Unterhaltungen konnten nicht geladen werden
 sidebar-conv-status-matches = {count} Unterhaltungen entsprechen Ihrer Suche
+sidebar-conv-status-match = {count} Unterhaltung entspricht Ihrer Suche
 sidebar-conv-loading = Unterhaltungen werden geladen…
 sidebar-conv-no-matches = Keine Unterhaltung passt zu „{query}“
 sidebar-conv-end = Ende der Unterhaltungsliste

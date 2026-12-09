@@ -403,6 +403,7 @@ sidebar-conv-search = Cerca una conversazione…
 sidebar-conv-show-more = Mostra altre conversazioni
 sidebar-conv-load-failed = Impossibile caricare altre conversazioni
 sidebar-conv-status-matches = {count} conversazioni corrispondono alla tua ricerca
+sidebar-conv-status-match = {count} conversazione corrisponde alla tua ricerca
 sidebar-conv-loading = Caricamento delle conversazioni…
 sidebar-conv-no-matches = Nessuna conversazione corrisponde a “{query}”
 sidebar-conv-end = Fine dell'elenco delle conversazioni

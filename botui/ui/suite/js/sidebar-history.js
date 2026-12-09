@@ -4,7 +4,6 @@
 (function () {
   if (window.GBSidebarHistory) return;
 
-  var filterValue = "";
   var mo = null;
   var groupScheduled = false;
 
@@ -65,14 +64,23 @@
     var search = document.createElement("div");
     search.className = "gb-conv-search";
     search.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
-      '<input type="search" id="gbConvSearch" placeholder="' + t("sidebar-conv-search", "Find a conversation…") + '"' +
-      ' aria-label="' + t("sidebar-conv-search", "Find a conversation…") + '" autocomplete="off">';
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="12" height="12" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+    // Built node by node so a translated string can never break the markup, and
+    // tagged with the catalog keys so the i18n runtime re-translates it when the
+    // user switches language (the field is created long after the page loaded).
+    var input = document.createElement("input");
+    input.type = "search";
+    input.id = "gbConvSearch";
+    input.autocomplete = "off";
+    input.placeholder = t("sidebar-conv-search", "Find a conversation…");
+    input.setAttribute("aria-label", t("sidebar-conv-search", "Find a conversation…"));
+    input.setAttribute("data-i18n-placeholder", "sidebar-conv-search");
+    input.setAttribute("data-i18n-aria-label", "sidebar-conv-search");
+    search.appendChild(input);
     host.parentNode.insertBefore(search, host);
-    search.querySelector("input").addEventListener("input", function (e) {
-      filterValue = e.target.value;
-      scheduleGroup();
-    });
+    // The query lives in the input, not in a module variable: the paging module
+    // reads the same field, so the two filters can never disagree about it.
+    input.addEventListener("input", scheduleGroup);
     window.dispatchEvent(new CustomEvent("gb-sidebar-search-ready"));
     mo = new MutationObserver(scheduleGroup);
     observeHost();
@@ -161,17 +169,29 @@
     return parts.join("|");
   }
 
+  // The conversation title, and nothing else: the row's time label ("5h") must
+  // not match a query, and this is the same field the paging module filters on,
+  // so a second pass over the same rows can never re-show a hidden one.
+  function rowName(item) {
+    var name = item.querySelector(".chat-sidebar-conv-name");
+    return (name ? name.textContent : item.textContent) || "";
+  }
+
   function applyFilter(host) {
-    var query = (filterValue || "").toLowerCase();
+    var input = byId("gbConvSearch");
+    var query = (input && input.value ? String(input.value) : "").trim().toLowerCase();
     host.querySelectorAll(".chat-sidebar-conv-item").forEach(function (item) {
-      var name = (item.textContent || "").toLowerCase();
-      item.style.display = !query || name.indexOf(query) !== -1 ? "" : "none";
+      item.style.display = !query || rowName(item).toLowerCase().indexOf(query) !== -1 ? "" : "none";
     });
+    // A heading lives while one of its own rows is visible; the walk stops at
+    // the next heading so a visible footer or a later group cannot keep it.
     host.querySelectorAll(".gb-conv-group-title").forEach(function (label) {
       var anyVisible = false;
       var node = label.nextSibling;
       while (node) {
-        if (node.nodeType === 1 && node.style.display !== "none") {
+        if (node.classList && node.classList.contains("gb-conv-group-title")) break;
+        if (node.classList && node.classList.contains("chat-sidebar-conv-item") &&
+            node.style.display !== "none") {
           anyVisible = true;
           break;
         }
@@ -280,6 +300,21 @@
     return row;
   }
 
+  // The 401 row: the list holds nothing but a button that starts the sign-in
+  // round trip. The paging module decides when it shows; this owns the markup.
+  function signIn(list) {
+    list.innerHTML = "";
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "chat-sidebar-signin-hint";
+    btn.textContent = t("sidebar-sign-in-conversations", "Sign in to see your conversations");
+    btn.addEventListener("click", function () {
+      window.location.href = (window.GB_LOGIN_URL || "/login") +
+        "?redirect=" + encodeURIComponent(window.location.href);
+    });
+    list.appendChild(btn);
+  }
+
   // The "locked conversations" entry that closes the regular list.
   function lockedToggle() {
     var btn = document.createElement("button");
@@ -301,5 +336,6 @@
     actionRow: actionRow,
     item: item,
     lockedToggle: lockedToggle,
+    signIn: signIn,
   };
 })();

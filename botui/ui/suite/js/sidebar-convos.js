@@ -149,12 +149,17 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     return input && input.value ? String(input.value).trim() : "";
   }
   function needle() { return query().toLowerCase(); }
-  function setStatus(text) {
+  // The one place a list state is written: the live region below the list.
+  // `key` is the catalog key behind the text, kept on the element so a test
+  // (and a translator) can tell which state is showing.
+  function setStatus(text, key) {
     var el = document.getElementById("gbConvStatus");
     if (!el) return;
     el.textContent = text || "";
     // An empty state line must not leave its padded box behind.
     el.hidden = !text;
+    if (key) el.setAttribute("data-gb-conv-state", key);
+    else el.removeAttribute("data-gb-conv-state");
   }
   // Held rows can always be revealed; a request is bounded by the cap and by
   // what the server last returned — a short window is the end of the list.
@@ -190,14 +195,24 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     if (phase === "error") {
       return { key: "sidebar-history-unavailable", fallback: "History unavailable", retry: true };
     }
-    if (needle() && !matched) {
-      return widening ? LOADING : { key: "sidebar-conv-no-matches",
-        fallback: "No conversation matches “{query}”", params: { query: query() } };
+    // A search owns the line: it reports the match count, and the end of the
+    // unfiltered list is not news while the user is looking for something.
+    if (needle()) {
+      if (widening) return LOADING;
+      if (!matched) {
+        return { key: "sidebar-conv-no-matches",
+          fallback: "No conversation matches “{query}”", params: { query: query() } };
+      }
+      return matched === 1
+        ? { key: "sidebar-conv-status-match",
+          fallback: "{count} conversation matches your search", params: { count: matched } }
+        : { key: "sidebar-conv-status-matches",
+          fallback: "{count} conversations match your search", params: { count: matched } };
     }
     if (phase === "ready" && !rows.length) {
       return { key: "sidebar-no-conversations", fallback: "No conversations yet" };
     }
-    if (rows.length && !hasMore() && !moreFailed && !widening) {
+    if (rows.length && !hasMore() && !moreFailed) {
       return { key: "sidebar-conv-end", fallback: "End of conversation list" };
     }
     return null;
@@ -255,18 +270,21 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     if (toggler) list.appendChild(toggler);
     renderFooter(list);
     applyFilter();
-    var spec = stateSpec(), text = spec ? t(spec.key, spec.fallback, spec.params) : "";
-    if (spec) {
-      // The history script may still be loading; the row is decoration only.
-      var stateRow = actionRow(list, "gbConvState", text, spec.retry ? t("action-retry", "Retry") : "");
-      if (stateRow) stateRow.setAttribute("data-gb-conv-state", spec.key);
-    }
-    setStatus(text || (needle() ? t("sidebar-conv-status-matches",
-      "{count} conversations match your search", { count: matched }) : ""));
+    var spec = stateSpec();
+    // The sentence goes in the status line below the list; an action row would
+    // print it a second time (and, inside the scroller, half of it is clipped).
+    // Only the error state needs something inside the list: its retry button.
+    if (spec && spec.retry) actionRow(list, "gbConvState", "", t("action-retry", "Retry"));
+    setStatus(spec ? t(spec.key, spec.fallback, spec.params) : "", spec ? spec.key : "");
     list.setAttribute("aria-busy", phase === "loading" || moreBusy ? "true" : "false");
     highlightActive(active);
     list.scrollTop = top;
     if (top > 0) setTimeout(function () { if (list.isConnected) list.scrollTop = top; }, 120);
+    // Repainting replaces the list's children, which drops the date headings
+    // the history module decorates the rows with; ask it to group again.
+    if (window.GBSidebarHistory && window.GBSidebarHistory.resetForBot) {
+      window.GBSidebarHistory.resetForBot();
+    }
   }
 
   // The live status region the paging module writes its one-line state into.
@@ -355,7 +373,7 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
         retryWant = want;
         retryMore = more;
         settle();
-        if (err && err.status === 401) { renderSignInHint(); return; }
+        if (err && err.status === 401) { signedOut(); return; }
         if (more) moreFailed = true;          // every row stays; footer offers retry
         else phase = "error";
         paint();
@@ -374,19 +392,23 @@ window.GBSidebarConvos = window.GBSidebarConvos || {};
     loadPage(ROUTE.offset ? PAGE : Math.min(CAP, listed + PAGE), true);
   };
 
-  function renderSignInHint() {
-    var list = listEl();
-    if (!list) return;
-    list.innerHTML = "";
-    var hint = document.createElement("button");
-    hint.type = "button";
-    hint.className = "chat-sidebar-signin-hint";
-    hint.textContent = t("sidebar-sign-in-conversations", "Sign in to see your conversations");
-    list.appendChild(hint);
-    hint.addEventListener("click", function () {
-      window.location.href = (window.GB_LOGIN_URL || "/login") +
-        "?redirect=" + encodeURIComponent(window.location.href);
-    });
+  // 401: nothing is loading any more and there is nothing to page — the list
+  // keeps one actionable sign-in row (markup lives with the other list rows)
+  // and the status region announces it instead of a stale "loading".
+  function signedOut() {
+    rows = [];
+    shown = 0;
+    listed = 0;
+    exhausted = true;
+    moreFailed = false;
+    moreBusy = false;
+    phase = "ready";
+    var list = listEl(), host = window.GBSidebarHistory;
+    if (!list || !host || !host.signIn) return;
+    host.signIn(list);
+    list.setAttribute("aria-busy", "false");
+    setStatus(t("sidebar-sign-in-conversations", "Sign in to see your conversations"),
+      "sidebar-sign-in-conversations");
   }
 
   mod.loadHistory = function () {

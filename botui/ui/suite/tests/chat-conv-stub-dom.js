@@ -172,6 +172,9 @@ function makeEnv(doc) {
     CustomEvent: function (type, options) { this.type = type; this.detail = (options || {}).detail; },
     getGBAccessToken: function () { return "harness-token"; },
     GBResolveActiveBot: function () { return "default"; },
+    // sidebar-enhance.js provides this before sidebar-history.js loads in the
+    // browser; the harness loads them out of order, so stand it up here.
+    GBSidebarBase: { byId: function (id) { return doc.getElementById(id); } },
     gbFormatDate: function (date) { return date.toISOString().slice(0, 10); },
     gbT: function (key, fallback, params) {
       return String(fallback == null ? key : fallback).replace(/\{(\w+)\}/g, function (all, name) {

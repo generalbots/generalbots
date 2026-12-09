@@ -76,9 +76,10 @@ function boot() {
       input.dispatchEvent({ type: "input", target: input });
     },
     items: function () { return list.querySelectorAll(".chat-sidebar-conv-item"); },
+    headings: function () { return list.querySelectorAll(".gb-conv-group-title"); },
     state: function () {
-      var row = doc.getElementById("gbConvState");
-      return row ? row.getAttribute("data-gb-conv-state") : null;
+      var status = doc.getElementById("gbConvStatus");
+      return status ? status.getAttribute("data-gb-conv-state") : null;
     }
   };
 }
@@ -160,6 +161,15 @@ async function pageTwo() {
   expect(app.env.requests[1].indexOf("offset=") === -1,
     "an offset parameter the server never reads must not be sent: " + app.env.requests[1]);
   expect(app.items().length === 60, "page 2 must append the second window, got " + app.items().length);
+  var last = app.items()[59];
+  ["open", "lock", "rename", "delete"].forEach(function (action) {
+    expect(!!last.querySelector(".chat-sidebar-conv-" + action),
+      "an appended row must keep its " + action + " affordance");
+  });
+  app.mod.highlightActive(last.getAttribute("data-session-id"));
+  expect(last.classList.contains("active"), "an appended row must be highlightable");
+  expect(last.querySelector(".chat-sidebar-conv-open").getAttribute("aria-current") === "true",
+    "the appended active row must expose aria-current");
 
   var cursor = boot();
   cursor.env.reply(function () { return ok(sessions(30, "c")); });
@@ -223,7 +233,40 @@ async function errorRetry() {
   expect(app.items().length === 3, "the retried page must render, got " + app.items().length);
 }
 
-/* ── 6. end of list ─────────────────────────────────────────────────────── */
+/* ── 6. search: one message, one owner of the query ─────────────────────── */
+async function searchState() {
+  var app = boot();
+  app.env.reply(function () { return ok(sessions(6, "alpha")); });
+  app.mod.loadHistory();
+  app.env.flush();
+  await stub.settle();
+  app.env.flush();            // the repaint asks for a regrouping on the next turn
+  await stub.settle();
+  expect(app.headings().length === 1,
+    "a same-day page must sit under one heading, got " + app.headings().length);
+
+  app.type("alpha conversation 1");
+  app.env.flush();
+  await stub.settle();
+  expect(app.headings().length === 1,
+    "a repaint must not drop the date headings, got " + app.headings().length);
+  var status = app.doc.getElementById("gbConvStatus");
+  expect(app.state() === "sidebar-conv-status-match",
+    "one hit must report the singular match line, got " + app.state());
+  expect((status.textContent || "").indexOf("1 ") !== -1,
+    "the count must name the matches, got: " + status.textContent);
+  expect(!app.list.contains(app.doc.getElementById("gbConvState")),
+    "the match count must not be repeated inside the list");
+
+  // The row's time label ("now") is not a title: it must not match.
+  app.type("now");
+  app.env.flush();
+  await stub.settle();
+  expect(app.state() === "sidebar-conv-no-matches",
+    "a time label must not make a conversation match, got " + app.state());
+}
+
+/* ── 7. end of list ─────────────────────────────────────────────────────── */
 async function endOfList() {
   var app = boot();
   app.env.reply(function () { return ok(sessions(5, "end")); });
@@ -233,12 +276,38 @@ async function endOfList() {
   expect(app.state() === "sidebar-conv-end",
     "a short window is the end of the list, got " + app.state());
   expect(!app.doc.getElementById("gbConvMore"), "no show-more row after the end of the list");
+  expect(!app.doc.getElementById("gbConvState"),
+    "the end state belongs in the status line, not in a second row inside the list");
   var status = app.doc.getElementById("gbConvStatus");
   expect((status && status.textContent || "").length > 0, "the end state must reach the status region");
   expect(status && status.hidden === false, "a populated status line must be visible");
 }
 
-/* ── 7. budgets ─────────────────────────────────────────────────────────── */
+/* ── 8. 401: one sign-in row, no stale loading line ─────────────────────── */
+async function signedOut() {
+  var app = boot();
+  app.env.reply(function () { return fail(401); });
+  app.mod.loadHistory();
+  app.env.flush();
+  await stub.settle();
+  var hint = app.list.querySelector(".chat-sidebar-signin-hint");
+  expect(!!hint, "a 401 must render the sign-in row");
+  expect(hint && hint.textContent.indexOf("Sign in") !== -1,
+    "the sign-in row must say what to do, got: " + (hint && hint.textContent));
+  var status = app.doc.getElementById("gbConvStatus");
+  expect((status.textContent || "").indexOf("Sign in") !== -1,
+    "a 401 must replace the loading line, got: " + status.textContent);
+  expect(app.state() === "sidebar-sign-in-conversations",
+    "the 401 state key must reach the status region, got " + app.state());
+  expect(app.list.getAttribute("aria-busy") === "false", "a 401 must clear aria-busy");
+
+  app.env.reply(function () { return ok(sessions(2, "back")); });
+  app.mod.loadMore();
+  await stub.settle();
+  expect(app.env.requests.length === 1, "a signed-out list must not try to page");
+}
+
+/* ── 9. budgets ─────────────────────────────────────────────────────────── */
 function budgets() {
   [CONVOS, HISTORY, "botui/ui/suite/tests/chat-conv-stub-dom.js"].forEach(function (rel) {
     var n = size(rel);
@@ -254,7 +323,9 @@ function budgets() {
   await pageTwo();
   await noResults();
   await errorRetry();
+  await searchState();
   await endOfList();
+  await signedOut();
   budgets();
 
   if (failures.length) {
@@ -263,5 +334,5 @@ function budgets() {
     process.exitCode = 1;
     return;
   }
-  console.log("PASS: conversation search + paging (route contract, debounce, page 2, states, budget)");
+  console.log("PASS: conversation search + paging (route contract, debounce, page 2, states, headings, 401, budget)");
 })();
