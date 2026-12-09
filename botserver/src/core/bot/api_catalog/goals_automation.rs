@@ -50,9 +50,17 @@ pub(super) fn matches(query: &str) -> Vec<Value> {
     if tokens.is_empty() {
         return Vec::new();
     }
-    let hay =
-        format!("{COMMAND} {SUMMARY} objective key result automation program draft authorize bind")
-            .to_lowercase();
+    // Portuguese and Spanish tokens matter here: this deployment's default
+    // language is pt-BR, and `api.find` scoring is token overlap, so an English
+    // hay returned zero for "rascunho"/"objetivo" and the model fell back to
+    // unrelated goals commands (proven live on #3228: the answer listed 16
+    // actions and none was this one).
+    let hay = format!(
+        "{COMMAND} {SUMMARY} objective key result automation program draft authorize bind \
+         autotask objetivo resultado-chave resultado chave programa rascunho autorizar vincular \
+         tarea clave borrador automatizar"
+    )
+    .to_lowercase();
     if score_tokens(&hay, &tokens) == 0 {
         return Vec::new();
     }
