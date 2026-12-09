@@ -46,6 +46,13 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // branch policy, viewer/developer for a project's limits).
         RoutePermission::new("/api/vibe/**", "GET", ""),
         RoutePermission::new("/api/vibe/**", "PUT", ""),
+        // #3246 — Settings → Agent Mode mounts /api/ui/agent-mode/settings
+        // behind auth, but the default-deny catalogue had no entry, so even an
+        // org admin got 403 "No matching route permission found" and the five
+        // runtime fields never rendered. The handlers still call require_admin;
+        // this row only lets the request reach them.
+        RoutePermission::new("/api/ui/agent-mode/**", "GET", ""),
+        RoutePermission::new("/api/ui/agent-mode/**", "PUT", ""),
         // Sandbox configuration for the chat client (#1674)
         RoutePermission::new("/api/sandbox/config", "GET", ""),
         // Truthful preview status of a published sandbox resource. The handler
@@ -410,6 +417,10 @@ mod sandbox_status_tests;
 #[cfg(test)]
 #[path = "app_routes_install_tests.rs"]
 mod install_catalogue_tests;
+// #3246 — Agent Mode route catalogue decisions (split for the 450-line limit).
+#[cfg(test)]
+#[path = "app_routes_agent_mode_tests.rs"]
+mod agent_mode_catalogue_tests;
 
 #[cfg(test)]
 mod automations_catalogue_tests {
