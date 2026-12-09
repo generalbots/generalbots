@@ -101,19 +101,20 @@
     return err ? T.error(err.code || "") : "";
   }
 
+  /* Form labels live in the text module (`T.form`); the status card keeps its
+   * own keys. A missing entry falls back to the caller's English string. */
   function settingsText(key, fallback) {
-    switch (key) {
-      case "vm-cpu": return t("settings-agent-runtime-version", fallback);
-      case "vm-memory": return t("settings-agent-runtime-space", fallback);
-      case "idle-timeout": return t("settings-agent-runtime-status", fallback);
-      case "snapshots": return t("settings-agent-runtime-details", fallback);
-      case "launch-wait": return t("settings-agent-runtime-progress", fallback);
-      case "title": return t("settings-agent-runtime-title", fallback);
-      case "intro": return t("settings-agent-runtime-intro", fallback);
-      case "save": return t("settings-agent-runtime-update", fallback);
-      case "save-failed": return t("settings-agent-runtime-error-generic", fallback);
-      default: return fallback;
-    }
+    var form = T.form || {};
+    var map = {
+      "vm-cpu": form.fieldCpu, "vm-memory": form.fieldMemory,
+      "idle-timeout": form.fieldIdle, "snapshots": form.fieldSnapshots,
+      "launch-wait": form.fieldLaunchWait, title: form.title,
+      intro: form.intro, save: form.save
+    };
+    var read = map[key];
+    if (typeof read === "function") return read();
+    if (key === "save-failed") return T.error ? T.error("") : fallback;
+    return fallback;
   }
 
   function settingsForm() {
@@ -154,15 +155,19 @@
       .catch(function () { /* non-admin users keep the status card only */ });
   }
 
+  function announce(panel, text) {
+    var node = panel ? panel.querySelector(".gb-agent-mode-status") : null;
+    if (!node) return;
+    node.textContent = String(text || "");
+  }
+
   function bindAgentSettings(panel) {
     panel.addEventListener("click", function (event) {
       var button = event.target && event.target.closest
         ? event.target.closest('[data-agent-settings="save"]') : null;
       if (!button || button.disabled) return;
       var body = {};
-      var numeric = {
-        idle_timeout_secs: true, max_snapshots_per_session: true, vm_launch_wait_secs: true
-      };
+      var numeric = { idle_timeout_secs: 1, max_snapshots_per_session: 1, vm_launch_wait_secs: 1 };
       panel.querySelectorAll("[data-agent-setting]").forEach(function (input) {
         var key = input.getAttribute("data-agent-setting");
         body[key] = numeric[key] ? Number(input.value) : input.value;
@@ -176,10 +181,10 @@
           if (!response.ok) throw new Error(data.error || "HTTP " + response.status);
           agentSettings = data;
           panel.querySelector("#gb-agent-mode-settings").outerHTML = settingsForm();
+          announce(panel, T.form.saved());
         });
       }).catch(function (error) {
-        var status = panel.querySelector(".gb-agent-mode-status");
-        if (status) status.textContent = settingsText("save-failed", "Could not save: ") + error.message;
+        announce(panel, settingsText("save-failed", "Could not save: ") + error.message);
       }).then(function () { button.disabled = false; });
     });
   }

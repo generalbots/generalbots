@@ -153,4 +153,20 @@
     version: function () { return t("settings-agent-runtime-version", "Version"); },
     space: function () { return t("settings-agent-runtime-space", "Space used"); }
   };
+
+  /* Labels of the Settings → Agent Mode form (#3246). Kept here so the panel
+   * module stays under the file-size limit and every key lives next to the
+   * status-card keys it was mistakenly reusing. */
+  T.form = {
+    fieldCpu: function () { return t("settings-agent-runtime-field-cpu", "VM CPU"); },
+    fieldMemory: function () { return t("settings-agent-runtime-field-memory", "VM memory"); },
+    fieldIdle: function () { return t("settings-agent-runtime-field-idle", "Idle timeout (seconds)"); },
+    fieldSnapshots: function () { return t("settings-agent-runtime-field-snapshots", "Snapshots per session"); },
+    fieldLaunchWait: function () { return t("settings-agent-runtime-field-launch-wait", "Launch wait (seconds)"); },
+    title: function () { return t("settings-agent-runtime-form-title", "Agent Mode settings"); },
+    intro: function () { return t("settings-agent-runtime-form-intro",
+      "These values apply to the next Agent Mode workspace."); },
+    save: function () { return t("settings-agent-runtime-save", "Save Agent Mode settings"); },
+    saved: function () { return t("settings-agent-runtime-saved", "Agent Mode settings saved."); }
+  };
 })();
