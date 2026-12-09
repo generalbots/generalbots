@@ -1,0 +1,198 @@
+"use strict";
+(function () {
+  var A = window.GBTranslation;
+  if (!A) return;
+  var api = A.api;
+  var render = A.render;
+
+  // A streamed frame replaces one row in place: no full re-render per frame, so
+  // a reviewer can keep typing while the rest of the document arrives.
+  function patchSegment(frame) {
+    var segments = (A.state.draft && A.state.draft.segments) || [];
+    var found = null;
+    segments.forEach(function (segment) {
+      if (segment.id !== frame.id) return;
+      segment.target = frame.target;
+      segment.status = frame.status;
+      segment.glossary_hits = frame.glossary_hits || [];
+      found = segment;
+    });
+    if (!found) {
+      render.segments(A.state.draft);
+      return;
+    }
+    var row = document.querySelector('[data-segment-id="' + frame.id + '"]');
+    if (!row) {
+      render.segments(A.state.draft);
+      return;
+    }
+    var box = row.querySelector(".gb-tr-seg-target");
+    if (box && frame.status !== "pending") box.value = frame.target;
+    var card = row.querySelector(".gb-tr-badge");
+    if (card) card.textContent = A.statusLabel(frame.status, A.SEGMENT_STATUS);
+    var terms = row.querySelector('[data-role="terms"]');
+    if (terms) terms.textContent = (frame.glossary_hits || []).join(" · ");
+  }
+
+  function readStream(response, id) {
+    var reader = response.body.getReader();
+    var decoder = new TextDecoder("utf-8");
+    var buffer = "";
+
+    function handle(block) {
+      var event = "message";
+      var data = [];
+      block.split("\n").forEach(function (line) {
+        if (line.indexOf("event:") === 0) event = line.slice(6).trim();
+        else if (line.indexOf("data:") === 0) data.push(line.slice(5).trim());
+      });
+      if (!data.length) return;
+      var payload = {};
+      try {
+        payload = JSON.parse(data.join("\n"));
+      } catch (err) {
+        return;
+      }
+      if (event === "segment") {
+        patchSegment(payload);
+      } else if (event === "budget") {
+        render.budget({
+          cap_micro: payload.cap_micro,
+          spent_micro: payload.spent_micro,
+          remaining_micro: payload.cap_micro ? payload.cap_micro - payload.spent_micro : 0,
+          cap_reached: payload.cap_micro > 0 && payload.spent_micro >= payload.cap_micro
+        });
+      } else if (event === "error") {
+        A.setStatus(A.t("translation-error-generic"), "error");
+      } else if (event === "done") {
+        A.setStatus(A.t("translation-notice-translated"), "busy");
+        A.actions.openDraft(id);
+      }
+    }
+
+    function pump() {
+      return reader.read().then(function (chunk) {
+        if (chunk.done) {
+          if (buffer.trim()) handle(buffer);
+          return;
+        }
+        buffer += decoder.decode(chunk.value, { stream: true });
+        var split = buffer.indexOf("\n\n");
+        while (split !== -1) {
+          handle(buffer.slice(0, split));
+          buffer = buffer.slice(split + 2);
+          split = buffer.indexOf("\n\n");
+        }
+        return pump();
+      });
+    }
+
+    return pump();
+  }
+
+  function translate() {
+    var draft = A.state.draft;
+    if (!draft) return;
+    A.actions.setBusy(true);
+    A.setStatus(A.t("translation-notice-translating"), "busy");
+    var controller = typeof AbortController === "function" ? new AbortController() : null;
+    A.state.controller = controller;
+    api
+      .stream(draft.id, controller ? controller.signal : undefined)
+      .then(function (response) {
+        if (response.ok && response.body) return readStream(response, draft.id);
+        // The stream refuses a job that already finished (409); the plain run
+        // answers the same way, so one fallback keeps the caller's path short.
+        return api.translate(draft.id, {}).then(function (data) {
+          A.state.draft = data.draft;
+          render.draftMeta(data.draft);
+          render.segments(data.draft);
+          A.setStatus(A.t("translation-notice-translated"), "busy");
+        });
+      })
+      .catch(function (error) {
+        if (error && error.name === "AbortError") return;
+        A.actions.fail(error);
+      })
+      .then(function () {
+        A.state.controller = null;
+        A.actions.setBusy(false);
+      });
+  }
+
+  function fileName(suffix) {
+    var title = (A.state.draft && A.state.draft.title) || "translation";
+    var slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    return (slug || "translation") + suffix;
+  }
+
+  function download(content, name, type) {
+    var blob = new Blob([content], { type: type });
+    var href = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = href;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () {
+      URL.revokeObjectURL(href);
+    }, 2000);
+  }
+
+  function csvCell(value) {
+    return '"' + String(value == null ? "" : value).replace(/"/g, '""') + '"';
+  }
+
+  function segmentsOrEmpty() {
+    var segments = (A.state.draft && A.state.draft.segments) || [];
+    if (!segments.length) {
+      A.setStatus(A.t("translation-export-empty"), "error");
+      return null;
+    }
+    return segments;
+  }
+
+  function exportCsv() {
+    var segments = segmentsOrEmpty();
+    if (!segments) return;
+    var header = [
+      A.t("translation-col-position"),
+      A.t("translation-col-source"),
+      A.t("translation-col-target"),
+      A.t("translation-col-status")
+    ];
+    var lines = [header.map(csvCell).join(",")];
+    segments.forEach(function (segment) {
+      lines.push(
+        [
+          csvCell(segment.position + 1),
+          csvCell(segment.source),
+          csvCell(segment.target),
+          csvCell(A.statusLabel(segment.status, A.SEGMENT_STATUS))
+        ].join(",")
+      );
+    });
+    download(lines.join("\n"), fileName(".csv"), "text/csv;charset=utf-8");
+  }
+
+  function exportText() {
+    var segments = segmentsOrEmpty();
+    if (!segments) return;
+    var body = segments
+      .map(function (segment) {
+        return segment.target || "";
+      })
+      .join("\n\n");
+    download(body, fileName(".txt"), "text/plain;charset=utf-8");
+  }
+
+  Object.assign(A.actions, {
+    translate: translate,
+    exportCsv: exportCsv,
+    exportText: exportText
+  });
+})();

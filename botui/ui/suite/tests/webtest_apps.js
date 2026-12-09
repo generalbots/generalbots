@@ -15,6 +15,7 @@ var harness = require("./webtest-apps/00_harness");
   "timeclock",
   "lists",
   "photos",
+  "translation",
 ].forEach(function (name) {
   require("./webtest-apps/" + name);
 });

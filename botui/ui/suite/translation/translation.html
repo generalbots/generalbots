@@ -1,0 +1,106 @@
+<link rel="stylesheet" href="/suite/css/palette-tokens.css" />
+<link rel="stylesheet" href="/suite/translation/translation.css" />
+<link rel="stylesheet" href="/suite/translation/translation-review.css" />
+<div class="gb-app gb-translation" data-gb-app="translation">
+  <header class="gb-tr-header">
+    <div class="gb-tr-heading">
+      <h1 data-i18n="translation-title"></h1>
+      <p data-i18n="translation-subtitle"></p>
+    </div>
+    <div class="gb-tr-header-actions">
+      <span id="trBudget" class="gb-tr-chip" role="status" aria-live="polite"></span>
+      <button type="button" id="trRefresh" class="gb-tr-btn" data-i18n="translation-refresh"></button>
+    </div>
+  </header>
+
+  <div id="trStatus" class="gb-tr-status" role="status" aria-live="polite" aria-atomic="true"></div>
+
+  <div class="gb-tr-layout">
+    <section class="gb-tr-panel gb-tr-compose" aria-labelledby="trComposeHeading">
+      <h2 id="trComposeHeading" data-i18n="translation-new-draft"></h2>
+
+      <label for="trTitle" data-i18n="translation-field-title"></label>
+      <input id="trTitle" type="text" autocomplete="off" data-i18n-placeholder="translation-field-title-placeholder" />
+
+      <label for="trText" data-i18n="translation-field-source"></label>
+      <textarea id="trText" rows="6" data-i18n-placeholder="translation-field-source-placeholder"></textarea>
+
+      <div class="gb-tr-row">
+        <button type="button" id="trDetect" class="gb-tr-btn" data-i18n="translation-action-detect"></button>
+        <span id="trDetected" class="gb-tr-hint"></span>
+      </div>
+
+      <div class="gb-tr-grid2">
+        <div>
+          <label for="trSourceLang" data-i18n="translation-field-source-language"></label>
+          <select id="trSourceLang"></select>
+        </div>
+        <div>
+          <label for="trTargetLang" data-i18n="translation-field-target-language"></label>
+          <select id="trTargetLang"></select>
+        </div>
+      </div>
+
+      <label for="trStrategy" data-i18n="translation-field-strategy"></label>
+      <select id="trStrategy"></select>
+      <p id="trStrategyHint" class="gb-tr-hint"></p>
+
+      <label for="trMode" data-i18n="translation-field-mode"></label>
+      <select id="trMode">
+        <option value="fast" data-i18n="translation-mode-fast"></option>
+        <option value="faithful" data-i18n="translation-mode-faithful"></option>
+      </select>
+      <p class="gb-tr-hint" data-i18n="translation-mode-hint"></p>
+
+      <h3 data-i18n="translation-field-glossaries"></h3>
+      <div id="trGlossaryList" class="gb-tr-checks" role="group" data-i18n-aria-label="translation-field-glossaries"></div>
+
+      <details class="gb-tr-details">
+        <summary data-i18n="translation-glossary-new"></summary>
+        <label for="trGlossaryName" data-i18n="translation-field-glossary-name"></label>
+        <input id="trGlossaryName" type="text" autocomplete="off" />
+        <label for="trGlossaryTerms" data-i18n="translation-field-glossary-terms"></label>
+        <textarea id="trGlossaryTerms" rows="4" data-i18n-placeholder="translation-field-glossary-terms-placeholder"></textarea>
+        <button type="button" id="trGlossaryCreate" class="gb-tr-btn" data-i18n="translation-action-create-glossary"></button>
+      </details>
+
+      <button type="button" id="trStart" class="gb-tr-btn gb-tr-btn-primary gb-tr-start" data-i18n="translation-action-start"></button>
+
+      <h3 data-i18n="translation-drafts"></h3>
+      <div id="trDrafts" class="gb-tr-drafts"></div>
+    </section>
+
+    <section class="gb-tr-panel gb-tr-review" aria-labelledby="trReviewHeading">
+      <div class="gb-tr-review-head">
+        <h2 id="trReviewHeading" data-i18n="translation-review"></h2>
+        <div class="gb-tr-actions">
+          <button type="button" id="trTranslate" class="gb-tr-btn gb-tr-btn-primary" data-i18n="translation-action-translate"></button>
+          <button type="button" id="trCancel" class="gb-tr-btn gb-tr-btn-danger" data-i18n="translation-action-cancel"></button>
+        </div>
+      </div>
+
+      <div id="trDraftMeta" class="gb-tr-meta"></div>
+      <div id="trSegments" class="gb-tr-segments" role="list" data-i18n-aria-label="translation-segments"></div>
+
+      <div class="gb-tr-footer">
+        <label for="trNote" data-i18n="translation-approve-note"></label>
+        <input id="trNote" type="text" autocomplete="off" data-i18n-placeholder="translation-approve-note-placeholder" />
+        <div class="gb-tr-row">
+          <button type="button" id="trApprove" class="gb-tr-btn" data-i18n="translation-action-approve"></button>
+          <button type="button" id="trExportCsv" class="gb-tr-btn" data-i18n="translation-action-export-csv"></button>
+          <button type="button" id="trExportText" class="gb-tr-btn" data-i18n="translation-action-export-text"></button>
+        </div>
+      </div>
+
+      <h3 data-i18n="translation-versions"></h3>
+      <div id="trVersions" class="gb-tr-versions"></div>
+    </section>
+  </div>
+</div>
+<script src="/suite/translation/modules/01_state.js"></script>
+<script src="/suite/translation/modules/02_api.js"></script>
+<script src="/suite/translation/modules/03_render.js"></script>
+<script src="/suite/translation/modules/04_events.js"></script>
+<script src="/suite/translation/modules/05_actions.js"></script>
+<script src="/suite/translation/modules/06_run.js"></script>
+<script src="/suite/translation/modules/99_init.js"></script>

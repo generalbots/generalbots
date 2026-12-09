@@ -1,0 +1,307 @@
+/* Translation workspace (#3096) — shell and compose panel.
+ * Every colour, radius, shadow and metric comes from the --id-* identity
+ * tokens (DESIGN-SYSTEM.md); no raw colour literal below. The review table
+ * lives in translation-review.css. */
+
+.gb-translation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-3);
+  padding: var(--id-space-4);
+  min-height: 100%;
+  font-family: var(--id-font);
+  font-size: var(--id-text-base);
+  color: var(--id-ink);
+  background: var(--id-paper);
+  box-sizing: border-box;
+}
+
+.gb-tr-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--id-space-4);
+  padding-bottom: var(--id-space-3);
+  border-bottom: var(--id-stroke) solid var(--id-line);
+}
+
+.gb-tr-heading h1 {
+  margin: 0;
+  font-size: var(--id-text-2xl);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.gb-tr-heading p {
+  margin: var(--id-space-1) 0 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-muted);
+}
+
+.gb-tr-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+}
+
+.gb-tr-chip {
+  padding: var(--id-space-1) var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-pill);
+  background: var(--id-fill);
+  font-size: var(--id-text-xs);
+  color: var(--id-text);
+  white-space: nowrap;
+}
+
+.gb-tr-status {
+  min-height: var(--id-space-5);
+  padding: var(--id-space-1) var(--id-space-2);
+  border-radius: var(--id-radius-sm);
+  font-size: var(--id-text-sm);
+  color: var(--id-text);
+}
+
+.gb-tr-status:empty {
+  padding: 0;
+}
+
+.gb-tr-status.is-error {
+  color: var(--id-danger-text);
+  background: var(--id-danger-soft);
+}
+
+.gb-tr-status.is-busy {
+  color: var(--id-accent-text);
+  background: var(--id-accent-soft);
+}
+
+.gb-tr-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.9fr) minmax(320px, 1.6fr);
+  gap: var(--id-space-3);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .gb-tr-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gb-tr-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-2);
+  padding: var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  background: var(--id-surface-solid);
+  box-shadow: var(--id-shadow-card);
+}
+
+.gb-tr-panel h2 {
+  margin: 0 0 var(--id-space-1);
+  font-size: var(--id-text-md);
+  font-weight: 600;
+}
+
+.gb-tr-panel h3 {
+  margin: var(--id-space-2) 0 0;
+  font-size: var(--id-text-sm);
+  font-weight: 600;
+  color: var(--id-text);
+}
+
+.gb-tr-panel label {
+  font-size: var(--id-text-sm);
+  color: var(--id-text);
+}
+
+.gb-tr-panel input[type="text"],
+.gb-tr-panel textarea,
+.gb-tr-panel select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font-family: inherit;
+  font-size: var(--id-text-sm);
+  line-height: 1.4;
+}
+
+.gb-tr-panel textarea {
+  resize: vertical;
+}
+
+.gb-tr-panel input[type="text"]:focus-visible,
+.gb-tr-panel textarea:focus-visible,
+.gb-tr-panel select:focus-visible,
+.gb-tr-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--id-focus);
+  border-color: var(--id-accent);
+}
+
+.gb-tr-grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--id-space-2);
+}
+
+.gb-tr-grid2 > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+}
+
+.gb-tr-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--id-space-2);
+}
+
+.gb-tr-hint {
+  margin: 0;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+  line-height: 1.4;
+}
+
+.gb-tr-btn {
+  padding: var(--id-space-1) var(--id-space-3);
+  border: var(--id-stroke) solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  background: var(--id-surface-solid);
+  color: var(--id-ink);
+  font-family: inherit;
+  font-size: var(--id-text-sm);
+  cursor: pointer;
+  transition: border-color var(--id-dur-fast) var(--id-ease-standard),
+    background var(--id-dur-fast) var(--id-ease-standard);
+}
+
+.gb-tr-btn:hover:not(:disabled) {
+  border-color: var(--id-accent);
+}
+
+.gb-tr-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.gb-tr-btn-primary {
+  background: var(--id-accent);
+  border-color: var(--id-accent);
+  color: var(--id-on-accent);
+  box-shadow: var(--id-shadow-btn-pri);
+}
+
+.gb-tr-btn-primary:hover:not(:disabled) {
+  background: var(--id-accent-hover);
+  border-color: var(--id-accent-hover);
+}
+
+.gb-tr-btn-danger {
+  border-color: var(--id-danger-line);
+  color: var(--id-danger-text);
+}
+
+.gb-tr-start {
+  margin-top: var(--id-space-2);
+}
+
+.gb-tr-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  max-height: 120px;
+  overflow-y: auto;
+  font-size: var(--id-text-sm);
+}
+
+.gb-tr-check {
+  display: flex;
+  align-items: center;
+  gap: var(--id-space-2);
+  padding: var(--id-space-1);
+  border-radius: var(--id-radius-sm);
+}
+
+.gb-tr-check:hover {
+  background: var(--id-fill);
+}
+
+.gb-tr-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+}
+
+.gb-tr-details summary {
+  cursor: pointer;
+  padding: var(--id-space-1) 0;
+  font-size: var(--id-text-sm);
+  color: var(--id-accent-text);
+}
+
+.gb-tr-drafts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--id-space-1);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.gb-tr-draft {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--id-space-2);
+  width: 100%;
+  padding: var(--id-space-1) var(--id-space-2);
+  border: var(--id-stroke) solid transparent;
+  border-radius: var(--id-radius-sm);
+  background: var(--id-fill);
+  color: inherit;
+  font-family: inherit;
+  font-size: var(--id-text-sm);
+  text-align: left;
+  cursor: pointer;
+}
+
+.gb-tr-draft:hover {
+  border-color: var(--id-accent);
+}
+
+.gb-tr-draft.is-active {
+  border-color: var(--id-accent);
+  background: var(--id-accent-soft);
+}
+
+.gb-tr-draft-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gb-tr-draft-meta {
+  flex: none;
+  font-size: var(--id-text-xs);
+  color: var(--id-muted);
+}
+
+.gb-tr-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

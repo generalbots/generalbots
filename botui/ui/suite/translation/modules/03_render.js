@@ -1,0 +1,243 @@
+"use strict";
+(function () {
+  var A = window.GBTranslation;
+  if (!A) return;
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function option(value, label, selected) {
+    return (
+      '<option value="' + A.esc(value) + '"' + (selected ? " selected" : "") + ">" +
+      A.esc(label) +
+      "</option>"
+    );
+  }
+
+  function fillSelect(select, entries, placeholder) {
+    if (!select) return;
+    var previous = select.value;
+    var html = placeholder ? option("", placeholder, !previous) : "";
+    entries.forEach(function (entry) {
+      html += option(entry.id, entry.label, entry.id === previous);
+    });
+    select.innerHTML = html;
+    var known = entries.some(function (entry) {
+      return entry.id === previous;
+    });
+    if (!known && !placeholder && entries.length) select.value = entries[0].id;
+  }
+
+  function renderBudget(report) {
+    var chip = el("trBudget");
+    if (!chip) return;
+    if (!report) {
+      chip.textContent = "";
+      return;
+    }
+    if (!report.cap_micro) {
+      chip.textContent = A.t("translation-budget-unlimited");
+      return;
+    }
+    chip.textContent = report.cap_reached
+      ? A.t("translation-budget-reached")
+      : A.t("translation-budget-left", { amount: A.money(report.remaining_micro) });
+  }
+
+  function renderLanguages(languages) {
+    A.state.languages = languages || [];
+    var sources = [{ id: "", label: A.t("translation-source-lang-auto") }].concat(
+      A.state.languages
+    );
+    fillSelect(el("trSourceLang"), sources, null);
+    fillSelect(el("trTargetLang"), A.state.languages, null);
+  }
+
+  function renderStrategies(strategies) {
+    A.state.strategies = strategies || [];
+    var entries = A.state.strategies.map(function (item) {
+      return { id: item.id, label: item.name };
+    });
+    fillSelect(el("trStrategy"), entries, null);
+    renderStrategyHint();
+  }
+
+  function renderStrategyHint() {
+    var hint = el("trStrategyHint");
+    var select = el("trStrategy");
+    if (!hint || !select) return;
+    var chosen = A.state.strategies.filter(function (item) {
+      return item.id === select.value;
+    })[0];
+    if (!chosen) {
+      hint.textContent = "";
+      return;
+    }
+    hint.textContent = chosen.summary + " · " + chosen.cost + " · " + chosen.speed;
+  }
+
+  function renderGlossaries(glossaries) {
+    A.state.glossaries = glossaries || [];
+    var host = el("trGlossaryList");
+    if (!host) return;
+    if (!A.state.glossaries.length) {
+      host.innerHTML = '<p class="gb-tr-hint">' + A.esc(A.t("translation-glossary-none")) + "</p>";
+      return;
+    }
+    host.innerHTML = A.state.glossaries
+      .map(function (glossary) {
+        return (
+          '<label class="gb-tr-check">' +
+          '<input type="checkbox" data-glossary-id="' + A.esc(glossary.id) + '" />' +
+          "<span>" + A.esc(glossary.name) + "</span>" +
+          '<span class="gb-tr-draft-meta">' +
+          A.esc(String((glossary.terms || []).length)) +
+          "</span></label>"
+        );
+      })
+      .join("");
+  }
+
+  function renderDrafts(drafts) {
+    A.state.drafts = drafts || [];
+    var host = el("trDrafts");
+    if (!host) return;
+    if (!A.state.drafts.length) {
+      host.innerHTML = '<p class="gb-tr-hint">' + A.esc(A.t("translation-drafts-empty")) + "</p>";
+      return;
+    }
+    var active = A.state.draft ? A.state.draft.id : "";
+    host.innerHTML = A.state.drafts
+      .map(function (draft) {
+        var current = draft.id === active ? " is-active" : "";
+        return (
+          '<button type="button" class="gb-tr-draft' + current +
+          '" data-draft-id="' + A.esc(draft.id) + '">' +
+          '<span class="gb-tr-draft-name">' + A.esc(draft.title) + "</span>" +
+          '<span class="gb-tr-draft-meta">' + A.esc(draft.source_language) +
+          " → " + A.esc(draft.target_language) +
+          " · v" + A.esc(String(draft.version)) + "</span></button>"
+        );
+      })
+      .join("");
+  }
+
+  function badge(status, table) {
+    var kind = status === "translated" || status === "done" || status === "approved"
+      ? " is-done"
+      : status === "edited"
+        ? " is-edited"
+        : status === "pending" || status === "queued"
+          ? " is-pending"
+          : "";
+    return '<span class="gb-tr-badge' + kind + '">' + A.esc(A.statusLabel(status, table)) + "</span>";
+  }
+
+  function renderDraftMeta(draft) {
+    var host = el("trDraftMeta");
+    if (!host) return;
+    if (!draft) {
+      host.innerHTML = "";
+      return;
+    }
+    var parts = [
+      '<span class="gb-tr-draft-name">' + A.esc(draft.title) + "</span>",
+      badge(draft.status, A.DRAFT_STATUS),
+      "<span>" + A.esc(A.t("translation-meta-pair", {
+        source: draft.source_language,
+        target: draft.target_language
+      })) + "</span>",
+      "<span>" + A.esc(A.t("translation-meta-version", { version: draft.version })) + "</span>",
+      "<span>" + A.esc(A.t("translation-meta-cost", {
+        cost: A.money(draft.cost_micro),
+        unit: A.t("translation-unit-usd")
+      })) + "</span>",
+      "<span>" + A.esc(A.t("translation-segments-count", {
+        count: (draft.segments || []).length
+      })) + "</span>"
+    ];
+    host.innerHTML = parts.join("");
+  }
+
+  function renderSegments(draft) {
+    var host = el("trSegments");
+    if (!host) return;
+    if (!draft) {
+      host.innerHTML = '<div class="gb-tr-empty">' + A.esc(A.t("translation-review-empty")) + "</div>";
+      return;
+    }
+    var segments = draft.segments || [];
+    if (!segments.length) {
+      host.innerHTML = '<div class="gb-tr-empty">' + A.esc(A.t("translation-segments-empty")) + "</div>";
+      return;
+    }
+    var targetLabel = A.t("translation-col-target");
+    var saveLabel = A.t("translation-action-save");
+    host.innerHTML = segments
+      .map(function (segment) {
+        var terms = segment.glossary_hits || [];
+        return (
+          '<div class="gb-tr-seg" role="listitem" data-segment-id="' + A.esc(segment.id) + '">' +
+          '<div class="gb-tr-seg-head">' +
+          '<span class="gb-tr-seg-pos">' + A.esc(String(segment.position + 1)) + "</span>" +
+          badge(segment.status, A.SEGMENT_STATUS) +
+          '<span class="gb-tr-seg-terms" data-role="terms">' +
+          A.esc(terms.join(" · ")) + "</span>" +
+          "</div>" +
+          '<p class="gb-tr-seg-source">' + A.esc(segment.source) + "</p>" +
+          '<div class="gb-tr-seg-foot">' +
+          '<textarea class="gb-tr-seg-target" rows="2" aria-label="' + A.esc(targetLabel) +
+          '">' + A.esc(segment.target) + "</textarea>" +
+          '<button type="button" class="gb-tr-btn gb-tr-seg-save" data-seg-save="' +
+          A.esc(segment.id) + '">' + A.esc(saveLabel) + "</button>" +
+          "</div></div>"
+        );
+      })
+      .join("");
+  }
+
+  function renderVersions(versions) {
+    A.state.versions = versions || [];
+    var host = el("trVersions");
+    if (!host) return;
+    if (!A.state.versions.length) {
+      host.innerHTML = '<p class="gb-tr-hint">' + A.esc(A.t("translation-versions-empty")) + "</p>";
+      return;
+    }
+    var restore = A.t("translation-action-restore");
+    host.innerHTML = A.state.versions
+      .map(function (version) {
+        return (
+          '<div class="gb-tr-version">' +
+          "<span>" + A.esc(A.t("translation-meta-version", { version: version.version })) + "</span>" +
+          '<span class="gb-tr-version-note">' + A.esc(version.note || version.created_at || "") + "</span>" +
+          '<button type="button" class="gb-tr-btn" data-version="' + A.esc(String(version.version)) +
+          '">' + A.esc(restore) + "</button></div>"
+        );
+      })
+      .join("");
+  }
+
+  function renderAll() {
+    renderDraftMeta(A.state.draft);
+    renderSegments(A.state.draft);
+    renderVersions(A.state.versions);
+    renderDrafts(A.state.drafts);
+    renderGlossaries(A.state.glossaries);
+    renderBudget(A.state.budget);
+  }
+
+  A.render = {
+    budget: renderBudget,
+    languages: renderLanguages,
+    strategies: renderStrategies,
+    strategyHint: renderStrategyHint,
+    glossaries: renderGlossaries,
+    drafts: renderDrafts,
+    draftMeta: renderDraftMeta,
+    segments: renderSegments,
+    versions: renderVersions,
+    all: renderAll
+  };
+})();
