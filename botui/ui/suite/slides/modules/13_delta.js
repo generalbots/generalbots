@@ -28,6 +28,9 @@
         return response.json();
       })
       .then(function () {
+        // #3210 — a slide inserted above an element moves its undo entry with
+        // it; the anchor registry records the shift for the slides history.
+        if (position !== null && window.SlidesAnchors) window.SlidesAnchors.shift("insertSpace", position);
         if (window.refreshSlideView) {
           window.refreshSlideView(position === null ? undefined : position);
         }

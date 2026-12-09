@@ -284,11 +284,17 @@ SlidesInsertPlace.place = function (item, options, at) {
   options = options || {};
   var self = this;
   if (item.kind === "layout") {
+    var at = this.slide() + 1;
     return this.post("/api/slides/slide/add", {
       presentation_id: this.deck(),
       layout: item.layout || "content",
-      position: this.slide() + 1,
-    }).then(function () { self.refresh(self.slide() + 1); });
+      position: at,
+    }).then(function () {
+      // #3210 — the new slide shifts every anchor after it (undo entries
+      // recorded on a later slide must follow it, not keep a stale index).
+      if (window.SlidesAnchors) window.SlidesAnchors.shift("insertSpace", at);
+      self.refresh(at);
+    });
   }
   if (item.kind === "reuse") {
     return this.post("/api/slides/element/add", this.reusePayload(item, at))

@@ -61,16 +61,20 @@
       actor: who,
       app: "slides",
       persist: function (key, value) {
-        var parts = String(key).split(":");
-        var style = {};
+        // #3210 — the buffered write carries the deck/slide the edit was made
+        // in, so a replay after a deck switch cannot land on the visible one.
+        var target = null;
+        var style = null;
+        try { target = JSON.parse(String(key)); } catch (_) { target = null; }
         try { style = JSON.parse(value); } catch (_) { return null; }
+        if (!target || !target.element) return null;
         return fetch("/api/slides/element/update", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            presentation_id: getDeckId(),
-            slide_index: parseInt(parts[0], 10) || 0,
-            element_id: parts.slice(1, -1).join(":"),
+            presentation_id: target.deck || getDeckId(),
+            slide_index: parseInt(target.slide, 10) || 0,
+            element_id: target.element,
             style: style
           })
         }).then(function (r) { return r.ok ? true : Promise.reject(new Error("slides persist " + r.status)); });
@@ -79,20 +83,87 @@
     return engine;
   }
 
-  function queueStyle(elementId, slideIndex, style) {
+  function queueStyle(action, elementId, style) {
     var engine = slidesEngine();
     if (!engine) return;
-    engine.enqueue(slideIndex + ":" + elementId + ":style", JSON.stringify(style || {}));
+    engine.enqueue(JSON.stringify({
+      deck: action.deck || getDeckId(),
+      slide: targetSlide(action),
+      element: elementId
+    }), JSON.stringify(style || {}));
     engine.setOnline(false);
   }
 
   function getDeckId() {
+    var scope = window.SlidesAnchors;
+    if (scope && typeof scope.deckId === "function") return scope.deckId();
     return (window.getSlidesPresentationId && window.getSlidesPresentationId()) || "current";
   }
   function getSlideIndex() {
+    var scope = window.SlidesAnchors;
+    if (scope && typeof scope.slideIndex === "function") return scope.slideIndex();
     var canvas = document.getElementById("slide-canvas");
     return canvas ? parseInt(canvas.dataset.slideId, 10) || 0 : 0;
   }
+
+  // #3210 (slides) — one history per deck (anchor/element ids are deck-local).
+  function bindDeck() {
+    var anchors = window.SlidesAnchors;
+    if (!anchors || typeof anchors.ensure !== "function") return false;
+    if (!anchors.ensure()) return false;
+    undoStack = [];
+    redoStack = [];
+    return true;
+  }
+
+  function t(key, fallback) {
+    return typeof gbT === "function" ? gbT(key, fallback) : fallback;
+  }
+  function toast(message, kind) {
+    if (!(window.GBToasts && window.GBToasts.show)) return;
+    window.GBToasts.show(t("slides-title", "Slides"), message, kind || "warning");
+  }
+  function anchors() {
+    var found = window.SlidesAnchors;
+    return found && typeof found.keyFor === "function" ? found : null;
+  }
+
+  /** The element's stable anchor: its id bound to the slide it belongs to. */
+  function bindAnchor(elementId, slide) {
+    return anchors() ? anchors().keyFor(elementId, slide) : null;
+  }
+
+  /** The slide the entry belongs to today (see SlidesAnchors.targetSlide). */
+  function targetSlide(action) {
+    var scope = anchors();
+    if (scope && typeof scope.targetSlide === "function") return scope.targetSlide(action);
+    return typeof action.slideIndex === "number" ? action.slideIndex : getSlideIndex();
+  }
+
+  /**
+   * Why an entry cannot be reverted here: `null` when it can, `other` when its
+   * element lives on another slide, `orphaned` when it is gone, `foreign` when
+   * it belongs to another deck.
+   */
+  function blockedReason(action) {
+    if (action.deck && action.deck !== getDeckId()) return "foreign";
+    var scope = anchors();
+    return scope && typeof scope.blockedReason === "function"
+      ? scope.blockedReason(action, findElement)
+      : null;
+  }
+
+  // Nothing was spent: the step stays on the stack for when its slide (or
+  // deck) is open again — never retarget the visible slide.
+  function refuse(action, stack, reason) {
+    stack.push(action);
+    if (reason === "orphaned") toast(t("collab-undo-element-gone", "That element is gone from the slide — nothing was undone."));
+    else if (reason === "foreign") toast(t("collab-undo-other-deck", "That change belongs to another deck — open it to undo."));
+    else toast(t("collab-undo-other-slide", "That change is on another slide — open it to undo."));
+    updateButtons();
+    return false;
+  }
+
   function findElement(id) {
     if (!id) return null;
     return document.querySelector('#slide-canvas [data-id="' + CSS.escape(String(id)) + '"]') ||
@@ -114,6 +185,9 @@
     if (applying || !action) return;
     if (!action.author) action.author = me();
     if (action.author !== me()) return;
+    // History belongs to the deck that is open now; a switch drops the old one.
+    bindDeck();
+    if (!action.deck) action.deck = getDeckId();
     undoStack.push(action);
     if (undoStack.length > MAX) undoStack.shift();
     redoStack.length = 0;
@@ -151,27 +225,24 @@
     });
     return out;
   }
-  function persistStyle(el, style) {
+  // The inverse is written to the deck and slide the entry was recorded in —
+  // `targetSlide` follows a slide that was inserted above the element — never
+  // to whatever deck/slide happens to be visible when the user presses undo.
+  function persistStyle(action, el, style) {
     if (!el) return Promise.resolve();
     return fetch("/api/slides/element/update", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        presentation_id: getDeckId(),
-        slide_index: getSlideIndex(),
+        presentation_id: action.deck || getDeckId(),
+        slide_index: targetSlide(action),
         element_id: el.dataset.id,
         style: style
       })
     }).catch(function (err) {
       console.warn("[slides-undo] failed to persist style update", err);
-      queueStyle(el.dataset.id, getSlideIndex(), style);
-      if (window.GBToasts && window.GBToasts.show) {
-        window.GBToasts.show(
-          typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
-          typeof gbT === "function" ? gbT("collab-offline-queued", "Offline — the change will sync when you reconnect") : "Offline — the change will sync when you reconnect",
-          "warning"
-        );
-      }
+      queueStyle(action, el.dataset.id, style);
+      toast(t("collab-offline-queued", "Offline — the change will sync when you reconnect"));
     });
   }
 
@@ -182,66 +253,15 @@
     function h(n){ n = Math.max(0, Math.min(255, parseInt(n,10)||0)); return ("0"+n.toString(16)).slice(-2); }
     return "#" + h(m[1]) + h(m[2]) + h(m[3]);
   }
-  function styleFromElement(el) {
-    var style = {};
-    if (el.style.fontWeight) style.font_weight = el.style.fontWeight;
-    if (el.style.fontStyle) style.font_style = el.style.fontStyle;
-    if (el.style.textAlign) style.text_align = el.style.textAlign;
-    if (el.style.color) style.color = rgbToHex(el.style.color) || el.style.color;
-    if (el.style.background || el.style.backgroundColor) style.fill = rgbToHex(el.style.backgroundColor || el.style.background) || (el.style.backgroundColor || el.style.background);
-    var fs = parseFloat(el.style.fontSize);
-    if (isFinite(fs)) style.font_size = fs;
-    var ff = el.style.fontFamily;
-    if (ff) style.font_family = ff.replace(/["']/g, "");
-    return style;
-  }
-  function contentFromElement(el) {
-    var type = el.dataset.type || "text";
-    var content = {};
-    if (type === "text" || type === "title") {
-      var t = el.querySelector("p, h1, h2, h3");
-      content.text = (t ? t.textContent : el.textContent) || "";
-      if (t) content.html = t.innerHTML;
-    } else if (type === "shape") {
-      content.shape_type = (el.dataset.shapeType || el.getAttribute("data-shape-type") || "rectangle");
-    } else if (type === "image") {
-      var img = el.querySelector("img");
-      if (img) content.src = img.getAttribute("src") || "";
-    }
-    return content;
-  }
+
+  // The element snapshot a delete-undo replays (09b_undo_payload.js).
   function buildAddPayload(el, slideIndex) {
-    var type = el.dataset.type || "shape";
-    var payload = {
-      presentation_id: getDeckId(),
-      slide_index: slideIndex,
-      element: {
-        id: el.dataset.id,
-        element_type: type,
-        x: parseFloat(el.style.left) || 0,
-        y: parseFloat(el.style.top) || 0,
-        width: parseFloat(el.style.width) || el.offsetWidth || 120,
-        height: parseFloat(el.style.height) || el.offsetHeight || 80,
-        rotation: parseFloat(el.dataset.rotation || "0") || 0,
-        content: contentFromElement(el),
-        style: styleFromElement(el),
-        animations: [],
-        z_index: parseInt(el.style.zIndex, 10) || 0,
-        locked: false
-      }
-    };
-    payload.element_id = el.dataset.id;
-    payload.element_type = type;
-    payload.x = payload.element.x; payload.y = payload.element.y;
-    payload.width = payload.element.width; payload.height = payload.element.height;
-    payload.rotation = payload.element.rotation;
-    if (payload.element.content.text) payload.text = payload.element.content.text;
-    if (payload.element.content.shape_type) payload.shape_type = payload.element.content.shape_type;
-    if (payload.element.content.src) payload.src = payload.element.content.src;
-    return payload;
+    var builder = window.SlidesUndoPayload;
+    if (!builder || typeof builder.build !== "function") return null;
+    return builder.build(el, slideIndex, getDeckId());
   }
 
-  async function applyStyleAction(action, expected) {
+  function applyStyleAction(action, style, expected) {
     var el = findElement(action.elementId);
     if (!el) return false;
     // Guard: another author already changed this element — keep their value.
@@ -249,24 +269,19 @@
       notifySkipped();
       return false;
     }
-    applyLocalStyle(el, action.style);
-    await persistStyle(el, action.style);
+    applyLocalStyle(el, style);
+    persistStyle(action, el, style);
     return true;
   }
 
   function notifySkipped() {
-    if (!(window.GBToasts && window.GBToasts.show)) return;
-    window.GBToasts.show(
-      typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
-      typeof gbT === "function"
-        ? gbT("collab-undo-skipped", "A collaborator changed this element — nothing was undone.")
-        : "A collaborator changed this element — nothing was undone.",
-      "warning"
-    );
+    toast(t("collab-undo-skipped", "A collaborator changed this element — nothing was undone."));
   }
-  async function applyDeleteAction(action) {
+
+  // Redo of a delete: the element is removed again, in the entry's own slide.
+  function applyDeleteAction(action) {
     var el = findElement(action.elementId);
-    if (!el) return;
+    if (!el) return true;                 // already gone: that is the intended state
     applying = true;
     try {
       if (window.SlideCanvas && window.SlideCanvas.selectedId === action.elementId) {
@@ -274,84 +289,83 @@
       }
       el.remove();
     } finally { applying = false; }
-    await fetch("/api/slides/element/delete", {
+    fetch("/api/slides/element/delete", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        presentation_id: getDeckId(),
-        slide_index: action.slideIndex,
+        presentation_id: action.deck || getDeckId(),
+        slide_index: targetSlide(action),
         element_id: action.elementId
       })
     }).catch(function (err) {
       console.warn("[slides-undo] failed to persist delete", err);
-      if (window.GBToasts && window.GBToasts.show) {
-        window.GBToasts.show(
-          typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
-          typeof gbT === "function" ? gbT("slides-undo-delete-failed", "Could not save deletion") : "Could not save deletion",
-          "warning"
-        );
-      }
+      toast(t("slides-undo-delete-failed", "Could not save deletion"));
     });
+    return true;
   }
-  async function applyRestoreAction(action) {
-    await fetch("/api/slides/element/add", {
+
+  // Undo of a delete: restore the recorded payload on the slide the anchor
+  // resolves to today, and never add a second copy of an element a peer
+  // already restored.
+  function applyRestoreAction(action) {
+    if (findElement(action.elementId)) return true;
+    var slide = targetSlide(action);
+    var payload = {};
+    Object.keys(action.payload || {}).forEach(function (key) { payload[key] = action.payload[key]; });
+    payload.presentation_id = action.deck || getDeckId();
+    payload.slide_index = slide;
+    fetch("/api/slides/element/add", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(action.payload)
+      body: JSON.stringify(payload)
     }).catch(function (err) {
       console.warn("[slides-undo] failed to restore element", err);
-      if (window.GBToasts && window.GBToasts.show) {
-        window.GBToasts.show(
-          typeof gbT === "function" ? gbT("slides-title", "Slides") : "Slides",
-          typeof gbT === "function" ? gbT("slides-undo-restore-failed", "Could not restore element") : "Could not restore element",
-          "warning"
-        );
-      }
+      toast(t("slides-undo-restore-failed", "Could not restore element"));
     });
-    if (window.htmx) {
-      var slide = action.slideIndex;
+    if (window.htmx && action.deck === getDeckId()) {
       htmx.ajax('GET', '/suite/slides/fragments/presentation-view?id=' + encodeURIComponent(getDeckId()) + '&slide=' + encodeURIComponent(slide),
         { target: '#slides-content', swap: 'innerHTML' });
     }
+    return true;
   }
 
-  async function doUndo() {
-    if (applying) return;
+  function doUndo() {
+    if (applying) return false;
+    bindDeck();
     var action = popMine(undoStack);
-    if (!action) return;
+    if (!action) { updateButtons(); return false; }
+    var away = blockedReason(action);
+    if (away) return refuse(action, undoStack, away);
     applying = true;
+    var applied = false;
     try {
-      if (action.type === "style") {
-        var applied = await applyStyleAction(
-          { elementId: action.elementId, style: action.before }, action.after);
-        if (applied) redoStack.push(action);
-      } else if (action.type === "delete") {
-        await applyRestoreAction(action);
-        redoStack.push(action);
-      }
+      if (action.type === "style") applied = applyStyleAction(action, action.before, action.after);
+      else if (action.type === "delete") applied = applyRestoreAction(action);
     } finally {
       applying = false;
-      updateButtons();
     }
+    if (applied) redoStack.push(action);
+    updateButtons();
+    return applied;
   }
-  async function doRedo() {
-    if (applying) return;
+  function doRedo() {
+    if (applying) return false;
+    bindDeck();
     var action = popMine(redoStack);
-    if (!action) return;
+    if (!action) { updateButtons(); return false; }
+    var away = blockedReason(action);
+    if (away) return refuse(action, redoStack, away);
     applying = true;
+    var applied = false;
     try {
-      if (action.type === "style") {
-        var applied = await applyStyleAction(
-          { elementId: action.elementId, style: action.after }, action.before);
-        if (applied) undoStack.push(action);
-      } else if (action.type === "delete") {
-        await applyDeleteAction(action);
-        undoStack.push(action);
-      }
+      if (action.type === "style") applied = applyStyleAction(action, action.after, action.before);
+      else if (action.type === "delete") applied = applyDeleteAction(action);
     } finally {
       applying = false;
-      updateButtons();
     }
+    if (applied) undoStack.push(action);
+    updateButtons();
+    return applied;
   }
 
   window.SlidesUndo = {
@@ -360,6 +374,8 @@
     redo: doRedo,
     updateButtons: updateButtons,
     isApplying: function () { return applying; },
+    // Stack depths (#3210): a refused step is kept, a dropped one is not.
+    depth: function () { return { undo: undoStack.length, redo: redoStack.length }; },
     recordStyleChange: function (elementId, before, after) {
       if (!elementId || !before || !after) return;
       var keys = Object.keys(after);
@@ -373,12 +389,29 @@
         }
       });
       if (!changed) return;
-      push({ type: "style", elementId: elementId, before: cleanBefore, after: cleanAfter });
+      // Bind the deck first: a switch rebinds the anchor registry, and the
+      // entry must be recorded against the registry of its own deck.
+      bindDeck();
+      var slide = getSlideIndex();
+      var anchor = bindAnchor(elementId, slide);
+      push({
+        type: "style", elementId: elementId,
+        deck: getDeckId(), slideIndex: slide, anchor: anchor,
+        before: cleanBefore, after: cleanAfter
+      });
     },
     recordDelete: function (elementId, element, slideIndex) {
       if (!elementId || !element) return;
-      var payload = buildAddPayload(element, slideIndex);
-      push({ type: "delete", elementId: elementId, slideIndex: slideIndex, payload: payload, outerHTML: element.outerHTML });
+      bindDeck();
+      var index = typeof slideIndex === "number" ? slideIndex : getSlideIndex();
+      var payload = buildAddPayload(element, index);
+      if (!payload) return;                     // no snapshot, no honest restore
+      var anchor = bindAnchor(elementId, index);
+      push({
+        type: "delete", elementId: elementId,
+        deck: getDeckId(), slideIndex: index, anchor: anchor,
+        payload: payload, outerHTML: element.outerHTML
+      });
     }
   };
 
@@ -390,8 +423,8 @@
     if (!window.__slidesUndoKeysBound) {
       window.__slidesUndoKeysBound = true;
       var onKeyDown = function (e) {
-        var t = e.target;
-        if (t && t.nodeType === 1 && (t.isContentEditable || (t.closest && t.closest("input,textarea,select,[contenteditable='true']")))) return;
+        var target = e.target;
+        if (target && target.nodeType === 1 && (target.isContentEditable || (target.closest && target.closest("input,textarea,select,[contenteditable='true']")))) return;
         var key = (e.key || "").toLowerCase();
         if ((e.ctrlKey || e.metaKey) && !e.altKey && key === "z") {
           e.preventDefault();
@@ -409,5 +442,9 @@
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind);
   else bind();
-  document.body.addEventListener("htmx:afterSwap", function () { setTimeout(updateButtons, 0); });
+  // A fragment swap can open another deck or another slide: rebind the history
+  // before the buttons are repainted.
+  document.body.addEventListener("htmx:afterSwap", function () {
+    setTimeout(function () { bindDeck(); updateButtons(); }, 0);
+  });
 })();
