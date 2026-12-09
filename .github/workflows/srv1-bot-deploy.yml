@@ -1,0 +1,299 @@
+name: srv1 bot deploy (fast)
+
+# Fast production path for srv1. It deliberately does not run the full ci.yml
+# fan-out: it only compiles the two binaries the `bot` container needs and then
+# deploys them.
+#
+#   botserver  -> target/debug/botserver          (DEBUG, never release)
+#   botui      -> target/release/botui            (RELEASE + embed-ui)
+#
+# The deploy mirrors the manual runbook documented in ~/.prod:
+#
+#   1. gzip | ssh -> /opt/gbo/bin/{botserver,botui}.new on the srv1 host
+#   2. stop botserver + botui inside the `bot` Incus container
+#   3. keep .old copies for rollback
+#   4. incus file push the .new binaries into /opt/gbo/bin
+#   5. chmod +x and start both services
+#   6. require 5858/5859 health and embed-ui /suite/desktop.html
+#   7. restore the .old binaries automatically if the health gate fails
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   SRV1_HOST          hostname or IP of srv1
+#   SRV1_USER          ssh user (usually root)
+#   SRV1_PASS          ssh password, consumed through `sshpass -e`
+#
+# Optional repository secrets:
+#   SRV1_PORT          ssh port (default 22)
+#   SRV1_SSH_KEY       private key; when present password auth is skipped
+#   SRV1_KNOWN_HOSTS   known_hosts line(s); otherwise ssh-keyscan is used
+#
+# Nothing here contains credentials. Manual build-only runs are available with
+# workflow_dispatch and the `deploy` input unchecked.
+#
+# WHY BRANCH `dev2`
+#   This is the fast production lane. `ci.yml` (main), `windows-testbuild.yml`
+#   (main), `desktop-os-hardening.yml` (main), `gbgov-*` and `release.yml`
+#   (tags) do not watch `dev2`, so pushing here starts ONLY this workflow.
+#   Keep `dev2` as a deploy branch: merge/cherry-pick code into it when you
+#   want srv1 updated. Scheduled workflows (ci nightly, security, etc.) still
+#   fire on their cron independently of this push.
+
+run-name: "srv1 bot deploy ${{ github.ref_name }} ${{ github.sha }}"
+
+on:
+  push:
+    branches: [dev2]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Deploy after building (uncheck for a build-only run)"
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# A deploy must never be cancelled halfway through `incus file push`. Queue the
+# next run behind the active one instead.
+concurrency:
+  group: srv1-bot-deploy
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_NET_RETRY: "10"
+
+jobs:
+  botserver:
+    name: Build botserver (debug)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+
+      - name: Rust setup
+        uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: srv1-botserver-dev
+
+      - name: Build botserver
+        run: cargo build --locked -p botserver
+
+      - name: Package botserver
+        run: |
+          set -euo pipefail
+          gzip -6 -c target/debug/botserver > "$RUNNER_TEMP/botserver.gz"
+          ls -lh target/debug/botserver "$RUNNER_TEMP/botserver.gz"
+
+      - name: Upload botserver
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: srv1-botserver
+          path: ${{ runner.temp }}/botserver.gz
+          retention-days: 1
+          # Already gzipped; do not make GitHub compress it again.
+          compression-level: 0
+          if-no-files-found: error
+
+  botui:
+    name: Build botui (release + embed-ui)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.3.0
+
+      - name: Rust setup
+        uses: ./.github/actions/rust-setup
+        with:
+          cache-scope: srv1-botui-release
+
+      # Prod runs the embedded build (~29 MB). The release profile is fat-LTO
+      # and slow, which is why this job runs in parallel with botserver.
+      - name: Build botui
+        run: cargo build --locked --release -p botui --features embed-ui
+
+      - name: Package botui
+        run: |
+          set -euo pipefail
+          gzip -6 -c target/release/botui > "$RUNNER_TEMP/botui.gz"
+          ls -lh target/release/botui "$RUNNER_TEMP/botui.gz"
+
+      - name: Upload botui
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: srv1-botui
+          path: ${{ runner.temp }}/botui.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy to srv1 bot container
+    needs: [botserver, botui]
+    if: github.event_name != 'workflow_dispatch' || inputs.deploy == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Optional protection (required reviewers / branch rules) can be configured
+    # on this environment in the repository settings.
+    environment: srv1-bot
+    env:
+      SRV1_HOST: ${{ secrets.SRV1_HOST }}
+      SRV1_USER: ${{ secrets.SRV1_USER || 'root' }}
+      SRV1_PASS: ${{ secrets.SRV1_PASS }}
+      SRV1_PORT: ${{ secrets.SRV1_PORT || '22' }}
+      SRV1_SSH_KEY: ${{ secrets.SRV1_SSH_KEY }}
+      SRV1_KNOWN_HOSTS: ${{ secrets.SRV1_KNOWN_HOSTS }}
+    steps:
+      - name: Download binaries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: srv1-*
+          path: dist
+          merge-multiple: true
+
+      - name: Install SSH tooling
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y openssh-client sshpass
+
+      - name: Configure SSH
+        run: |
+          set -euo pipefail
+          : "${SRV1_HOST:?SRV1_HOST secret is missing}"
+          : "${SRV1_USER:?SRV1_USER secret is missing}"
+
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          if [ -n "${SRV1_SSH_KEY:-}" ]; then
+            printf '%s\n' "$SRV1_SSH_KEY" > ~/.ssh/srv1_deploy
+            chmod 600 ~/.ssh/srv1_deploy
+            echo "SRV1_AUTH=key" >> "$GITHUB_ENV"
+          else
+            : "${SRV1_PASS:?SRV1_PASS is required when SRV1_SSH_KEY is not set}"
+            echo "SRV1_AUTH=password" >> "$GITHUB_ENV"
+          fi
+
+          if [ -n "${SRV1_KNOWN_HOSTS:-}" ]; then
+            printf '%s\n' "$SRV1_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            ssh-keyscan -p "${SRV1_PORT:-22}" -H "$SRV1_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          fi
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Upload binaries to srv1
+        run: |
+          set -euo pipefail
+          SSH=(ssh -p "${SRV1_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15)
+          if [ "${SRV1_AUTH:-password}" = "key" ]; then
+            SSH+=(-i ~/.ssh/srv1_deploy -o IdentitiesOnly=yes)
+          else
+            export SSHPASS="$SRV1_PASS"
+            SSH=(sshpass -e "${SSH[@]}")
+          fi
+          TARGET="$SRV1_USER@$SRV1_HOST"
+
+          gzip -t dist/botserver.gz
+          gzip -t dist/botui.gz
+
+          cat dist/botserver.gz | "${SSH[@]}" "$TARGET" 'gunzip > /opt/gbo/bin/botserver.new'
+          cat dist/botui.gz | "${SSH[@]}" "$TARGET" 'gunzip > /opt/gbo/bin/botui.new'
+
+          "${SSH[@]}" "$TARGET" 'ls -lh /opt/gbo/bin/botserver.new /opt/gbo/bin/botui.new'
+
+      - name: Install, restart and verify
+        run: |
+          set -euo pipefail
+          SSH=(ssh -p "${SRV1_PORT:-22}" -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=15)
+          if [ "${SRV1_AUTH:-password}" = "key" ]; then
+            SSH+=(-i ~/.ssh/srv1_deploy -o IdentitiesOnly=yes)
+          else
+            export SSHPASS="$SRV1_PASS"
+            SSH=(sshpass -e "${SSH[@]}")
+          fi
+          TARGET="$SRV1_USER@$SRV1_HOST"
+
+          "${SSH[@]}" "$TARGET" "bash -s -- '${{ github.sha }}'" <<'REMOTE'
+          set -euo pipefail
+
+          COMMIT="$1"
+          BOT="bot"
+          BIN="/opt/gbo/bin"
+
+          if [ "$(id -u)" -eq 0 ]; then
+            SUDO=()
+          else
+            SUDO=(sudo)
+          fi
+
+          incus_exec() { "${SUDO[@]}" incus exec "$BOT" -- "$@"; }
+          health() {
+            incus_exec curl -fsS -o /dev/null http://localhost:5858/health &&
+              incus_exec curl -fsS -o /dev/null http://localhost:5859/health &&
+              incus_exec curl -fsS -o /dev/null http://localhost:5859/suite/desktop.html
+          }
+          rollback() {
+            echo "::warning::health gate failed; restoring the previous binaries"
+            incus_exec systemctl stop botserver botui || true
+            incus_exec sh -c "if [ -f $BIN/botserver.old ]; then cp -f $BIN/botserver.old $BIN/botserver; fi"
+            incus_exec sh -c "if [ -f $BIN/botui.old ]; then cp -f $BIN/botui.old $BIN/botui; fi"
+            incus_exec systemctl start botserver botui || true
+          }
+
+          echo "Deploying commit $COMMIT to the $BOT container"
+          printf 'commit=%s\ndeployed=%s\n' "$COMMIT" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$BIN/BUILD-INFO"
+          incus_exec systemctl stop botserver botui || true
+
+          # Wait for the running binaries to release the files; `incus file push`
+          # fails with "text file busy" otherwise.
+          for _ in $(seq 1 20); do
+            if ! incus_exec pgrep -x botserver >/dev/null 2>&1 && ! incus_exec pgrep -x botui >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          incus_exec sh -c "if [ -f $BIN/botserver ]; then cp -f $BIN/botserver $BIN/botserver.old; fi"
+          incus_exec sh -c "if [ -f $BIN/botui ]; then cp -f $BIN/botui $BIN/botui.old; fi"
+
+          "${SUDO[@]}" incus file push "$BIN/botserver.new" "$BOT$BIN/botserver"
+          "${SUDO[@]}" incus file push "$BIN/botui.new" "$BOT$BIN/botui"
+          incus_exec chmod +x "$BIN/botserver" "$BIN/botui"
+          rm -f "$BIN/botserver.new" "$BIN/botui.new"
+
+          incus_exec systemctl start botserver botui
+
+          for attempt in $(seq 1 60); do
+            if health; then
+              # Record the running commit only after the gate passes, so a
+              # rolled-back deploy never claims a newer commit than it runs.
+              "${SUDO[@]}" incus file push "$BIN/BUILD-INFO" "$BOT$BIN/BUILD-INFO"
+              echo "healthy after ${attempt} check(s)"
+              exit 0
+            fi
+            sleep 5
+          done
+
+          echo "::error::srv1 post-deploy health check failed"
+          incus_exec journalctl -u botserver -n 80 --no-pager || true
+          incus_exec journalctl -u botui -n 40 --no-pager || true
+          rollback
+          exit 1
+          REMOTE
+
+      - name: Summary
+        run: |
+          {
+            echo "### srv1 bot deploy"
+            echo
+            echo "- commit: \`${{ github.sha }}\`"
+            echo "- botserver: debug"
+            echo "- botui: release + embed-ui"
+            echo "- health: 5858/health, 5859/health, 5859/suite/desktop.html"
+            echo "- rollback: \`.old\` binaries restored automatically on a failed gate"
+          } >> "$GITHUB_STEP_SUMMARY"
