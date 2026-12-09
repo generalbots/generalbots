@@ -1381,6 +1381,7 @@ migration-time = Time
 migration-operator = Actor
 migration-detail = Detail
 migration-empty-filter = No audit events match the filter.
+migration-create-draft-help = Выберите источник, чтобы создать черновик задания. Сохранение не запускает миграцию.
 migration-wizard-desc = Complete each step; save a draft to resume later.
 migration-steps = Migration steps
 migration-step-1 = Source

@@ -1,47 +1,74 @@
 "use strict";
 (function (w) {
-  var M=w.GBMigration;
-  M.connectionFields=function(source){
-    var text=function(key,fallback){return M.t(key,fallback);};
-    var field=function(name,label,type,secret,required){return '<label>'+M.escape(label)+'<input name="'+name+'" type="'+(secret?'password':(type||'text'))+'" autocomplete="'+(secret?'new-password':'off')+'" '+(required?'required':'')+'></label>';};
-    var selector='<label>'+text("migration-source","Source")+'<select name="provider_slug" required>';
-    var choices=source==="Microsoft 365"?[["outlook","Microsoft 365 mail"],["outlook_calendar","Microsoft 365 calendar"],["onedrive","OneDrive"],["sharepoint","SharePoint"]]:source==="Google Workspace"?[["google_workspace_admin","Google Workspace Admin"],["gmail","Gmail"],["calendar","Google Calendar"],["drive","Google Drive"]]:source==="General Bots"?[["general_bots","General Bots"]]:[["file_import","File archive"]];
-    selector+=choices.map(function(x){return '<option value="'+x[0]+'">'+M.escape(x[1])+'</option>';}).join("")+"</select></label>";
-    var fields=source==="Microsoft 365"?field("tenant_id",text("migration-connect-tenant-id","Tenant ID"),"text",false,true)+field("client_id",text("migration-connect-client-id","Application client ID"),"text",false,true)+field("client_secret",text("migration-connect-client-secret","Client secret"),"password",true,true):source==="Google Workspace"?field("admin_email",text("migration-connect-admin-email","Workspace admin email"),"email",false,true)+field("service_account_email",text("migration-connect-service-account-email","Service account email"),"email",false,true)+field("private_key",text("migration-connect-private-key","Service account private key"),"password",true,true):source==="General Bots"?field("base_url",text("migration-connect-source-url","Source server URL"),"url",false,true)+field("api_token",text("migration-connect-api-token","Read-only API token"),"password",true,true):field("filename",text("migration-connect-archive-name","Archive name"),"text",false,true);
-    var note=source==="Microsoft 365"?text("migration-connect-help","Read-only access only. Grant only the selected Microsoft Graph permissions."):source==="Google Workspace"?text("migration-connect-help","Read-only access only. Domain-wide delegation must include only the selected Google scopes."):source==="General Bots"?text("migration-connect-help","Use a read-only source token. Credentials are stored server-side and never returned."):text("migration-connect-help","Choose a local archive to import. No source account credentials are required.");
-    return selector+fields+'<p>'+M.escape(note)+'</p><p>'+M.escape(text("migration-connect-read-only","This connection is used for read-only migration access."))+'</p>';
+  var M = w.GBMigration;
+  var sources = [
+    ["m365", "Microsoft 365"],
+    ["google", "Google Workspace"],
+    ["gb_org", "General Bots"]
+  ];
+
+  M.beginWizard = function () {
+    M.state.page = "wizard";
+    M.render();
   };
-  function formConnectFields(root,draft){root.querySelector("[data-fields]").innerHTML=M.connectionFields(draft.values.source||"");}
-  M.createMigrationConnection=async function(form,draft){
-    var values=Object.fromEntries(new FormData(form)), source=draft.values.source, slug=values.provider_slug, secrets={}, configuration={};
-    Object.keys(values).forEach(function(key){if(key==="provider_slug")return;if(["client_secret","private_key","api_token"].includes(key))secrets[key]=values[key];else configuration[key]=values[key];});
-    if(source==="File import"){ draft.values.connection="file-import"; draft.values.provider_slug=slug; return; }
-    var context=await M.request("/api/apps/integrations/context"), url=context.connections_url;
-    if(!url)throw new Error(M.t("migration-connect-no-workspace","No active workspace is available for this connection."));
-    var auth=slug==="outlook"||slug==="outlook_calendar"||slug==="onedrive"||slug==="sharepoint"?"oauth2":slug==="google_workspace_admin"||slug==="gmail"||slug==="calendar"||slug==="drive"?"oauth2":"token";
-    var record=await M.request(url,{method:"POST",body:JSON.stringify({provider_slug:slug,display_name:source+" migration",auth_kind:auth,secrets:secrets,configuration:configuration,granted_scopes:[],visibility:"private"})});
-    draft.values.connection=record.id; draft.values.provider_slug=slug;
-    form.querySelectorAll('input[type="password"]').forEach(function(input){input.value="";});
-  };
-  M.beginWizard=async function(){M.state.page="wizard";if(!M.state.draft){M.state.draft={step:0,values:{},id:null};}M.render();};
-  M.renderWizard=function(){
-    var root=document.querySelector("[data-content]"), draft=M.state.draft||{step:0,values:{}}; draft.values=draft.values||{}; var step=Math.max(0,Math.min(9,Number(draft.step)||0)); M.state.draft=draft;
-    var labels=["Source","Connect","Scope","Inventory","Map","Dry run","Schedule","Run","Verify","Cut over"], fields=[
-      '<label>'+M.t("migration-source","Source")+'<select name="source" required><option value="">'+M.t("migration-select-source","Choose a source")+'</option><option>Microsoft 365</option><option>Google Workspace</option><option>General Bots</option><option>File import</option></select></label><p>'+M.t("migration-source-help","Choose where content will be copied from.")+'</p>',
-      '<div data-connect-fields></div>',
-      '<label>'+M.t("migration-scope-label","Items to include")+'<textarea name="scope" required></textarea></label><p>'+M.t("migration-scope-help","List the users, sites, or folders. Only listed content is selected.")+'</p>',
-      '<label>'+M.t("migration-inventory-label","Inventory confirmation")+'<input name="inventory_confirmed" type="checkbox" required></label><p>'+M.t("migration-inventory-help","Inventory estimates size and item counts before copying.")+'</p>',
-      '<label>'+M.t("migration-map-label","Mapping decisions")+'<textarea name="mapping" required></textarea></label><p>'+M.t("migration-map-help","Describe how source identities and locations map to the target.")+'</p>',
-      '<label>'+M.t("migration-dryrun-label","Dry run reviewed")+'<input name="dry_run_reviewed" type="checkbox" required></label><p>'+M.t("migration-dryrun-help","A dry run previews changes without writing target data.")+'</p>',
-      '<label>'+M.t("migration-schedule-label","Start time")+'<input name="schedule" type="datetime-local" required></label><p>'+M.t("migration-schedule-help","Choose when the copy should begin.")+'</p>',
-      '<label>'+M.t("migration-run-label","Run confirmation")+'<input name="run_confirmed" type="checkbox" required></label><p>'+M.t("migration-run-help","Starting the job copies selected content to the target.")+'</p>',
-      '<label>'+M.t("migration-verify-label","Verification plan")+'<textarea name="verification" required></textarea></label><p>'+M.t("migration-verify-help","Choose how the operator will check copied content.")+'</p>',
-      '<label>'+M.t("migration-cutover-label","Cut over confirmation")+'<input name="cutover_confirmed" type="checkbox" required></label><p>'+M.t("migration-cutover-help","Cut over directs users to the new destination.")+'</p>'
-    ];
-    root.innerHTML=M.heading(M.t("migration-new","New migration"),M.t("migration-wizard-desc","Complete each step; save a draft to resume later."))+'<ol class="migration-stepper" aria-label="'+M.t("migration-steps","Migration steps")+'">'+labels.map(function(x,i){return '<li class="'+(i===step?'is-current':i<step?'is-complete':'')+'"><span>'+(i+1)+'</span><span>'+M.t("migration-step-"+(i+1),x)+'</span></li>';}).join("")+'</ol><form class="migration-card migration-form" data-wizard novalidate><h2>'+M.t("migration-step-"+(step+1),labels[step])+'</h2><div class="migration-field" data-fields>'+fields[step]+'</div><p class="migration-field-error" data-field-error role="alert" hidden></p><div class="migration-wizard-actions">'+(step?'<button type="button" data-back>'+M.t("migration-back","Back")+'</button>':'')+'<button type="button" data-save>'+M.t("migration-save-draft","Save draft")+'</button><button class="migration-primary" type="submit">'+M.t(step===9?"migration-finish":"migration-next",step===9?"Finish":"Next")+'</button></div><p data-wizard-status role="status" aria-live="polite"></p></form>';
-    var form=root.querySelector("[data-wizard]"); if(step===1)formConnectFields(root,draft); var field=form.querySelector("[name]"); if (field && draft.values[field.name]!=null) { if(field.type==="checkbox")field.checked=!!draft.values[field.name];else field.value=draft.values[field.name]; }
-    form.addEventListener("submit",function(e){e.preventDefault();if(step===1){if(!form.reportValidity()){return;}form.querySelector("[data-field-error]").hidden=true;var button=form.querySelector('button[type="submit"]');button.disabled=true;M.createMigrationConnection(form,draft).then(function(){draft.step=step+1;M.state.draft=draft;return M.saveDraft();}).then(M.renderWizard).catch(function(err){button.disabled=false;var error=form.querySelector("[data-field-error]");error.hidden=false;error.textContent=err.message||M.t("migration-required-field","Connection could not be saved.");});return;}if(!field||!field.reportValidity()){form.querySelector("[data-field-error]").hidden=false;form.querySelector("[data-field-error]").textContent=M.t("migration-required-field","Complete this field before continuing.");field&&field.focus();return;}form.querySelector("[data-field-error]").hidden=true;draft.values[field.name]=field.type==="checkbox"?field.checked:field.value;if(step<9){draft.step=step+1;M.state.draft=draft;M.saveDraft().then(M.renderWizard).catch(function(err){M.showError(err,M.renderWizard);});}else{M.request("/api/admin/migrations",{method:"POST",body:JSON.stringify(draft)}).then(function(){M.state.draft=null;M.state.page="jobs";return M.loadJobs();}).then(M.render).catch(function(err){M.showError(err,M.renderWizard);});}});
-    var back=form.querySelector("[data-back]");if(back)back.addEventListener("click",function(){draft.step=step-1;M.renderWizard();});
-    form.querySelector("[data-save]").addEventListener("click",function(){if(field)draft.values[field.name]=field.type==="checkbox"?field.checked:field.value;draft.step=step;M.state.draft=draft;M.saveDraft().then(function(){form.querySelector("[data-wizard-status]").textContent=M.t("migration-draft-saved","Draft saved on the server.");}).catch(function(err){M.showError(err,M.renderWizard);});});
+
+  M.renderWizard = function () {
+    var root = document.querySelector("[data-content]");
+    var draft = M.state.draft || { sourceKind: "", dirty: false };
+    M.state.draft = draft;
+    var options = sources.map(function (source) {
+      return '<option value="' + source[0] + '">' + M.escape(source[1]) + '</option>';
+    }).join("");
+
+    root.innerHTML = M.heading(M.t("migration-new", "New migration"),
+      M.t("migration-create-draft-help", "Choose a source to create a draft job. Saving does not start a migration.")) +
+      '<form class="migration-card migration-form" data-wizard novalidate>' +
+      '<div class="migration-field"><label>' + M.t("migration-source", "Source") +
+      '<select name="source_kind" required><option value="">' +
+      M.t("migration-select-source", "Choose a source") + '</option>' + options +
+      '</select></label></div><p class="migration-field-error" data-field-error role="alert" hidden></p>' +
+      '<div class="migration-wizard-actions"><button class="migration-primary" type="submit">' +
+      M.t("migration-save-draft", "Save draft") + '</button></div></form>';
+
+    var form = root.querySelector("[data-wizard]");
+    var source = form.querySelector("select");
+    var button = form.querySelector('button[type="submit"]');
+    var error = form.querySelector("[data-field-error]");
+    source.value = draft.sourceKind;
+    source.addEventListener("change", function () {
+      draft.sourceKind = source.value;
+      draft.dirty = true;
+      error.hidden = true;
+    });
+    form.addEventListener("submit", async function (event) {
+      event.preventDefault();
+      if (draft.saving) return;
+      if (!sources.some(function (entry) { return entry[0] === source.value; })) {
+        error.textContent = M.t("migration-required-field", "Complete this field before continuing.");
+        error.hidden = false;
+        source.focus();
+        return;
+      }
+
+      error.hidden = true;
+      draft.saving = true;
+      button.disabled = source.disabled = true;
+      try {
+        await M.request("/api/admin/migrations", {
+          method: "POST",
+          body: JSON.stringify({ source_kind: source.value })
+        });
+      } catch (err) {
+        error.textContent = err.requestId && err.requestId !== "—" ?
+          err.message + " (" + err.requestId + ")" : err.message;
+        error.hidden = false;
+        return;
+      } finally {
+        draft.saving = false;
+        button.disabled = source.disabled = false;
+      }
+      M.state.draft = null;
+      M.go("jobs");
+    });
   };
 })(window);

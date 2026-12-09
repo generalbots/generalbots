@@ -1378,6 +1378,7 @@ migration-time = Time
 migration-operator = Actor
 migration-detail = Detail
 migration-empty-filter = No audit events match the filter.
+migration-create-draft-help = ソースを選択してジョブの下書きを作成します。保存しても移行は開始されません。
 migration-wizard-desc = Complete each step; save a draft to resume later.
 migration-steps = Migration steps
 migration-step-1 = Source

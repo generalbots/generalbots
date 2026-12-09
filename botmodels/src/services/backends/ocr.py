@@ -34,6 +34,12 @@ class TesseractBackend(Backend):
         except Exception:  # noqa: BLE001 - any failure means unavailable
             return False
 
+    def _load(self) -> None:
+        import pytesseract
+
+        # Tesseract loads its language data in the system executable.
+        pytesseract.get_tesseract_version()
+
     def extract(self, image, languages: str = "eng") -> dict:
         self.ensure_loaded()
 

@@ -12,7 +12,7 @@
         var provider = root.querySelector("[data-files-provider]"), query = root.querySelector("[data-files-search]"), drive = root.querySelector("[data-sharepoint-drive]"), list = root.querySelector("[data-files-list]"), status = root.querySelector("[data-files-status]"), selected = new Map(), folder = { id: "root", name: tr("integrations-files-root", "My files") }, canWrite = false;
         function setStatus(message) { status.textContent = message; }
         function refreshSelection() {
-            var bytes = Array.from(selected.values()).reduce(function (total, item) { return total + (Number(item.size_bytes) || 0); }, 0);
+            var bytes = Array.from(selected.values()).reduce(function (total, item) { return total + item.size_bytes; }, 0);
             root.querySelector("[data-files-selection]").textContent = tr("integrations-files-selected", "{count} selected · {size} bytes").replace("{count}", selected.size).replace("{size}", bytes);
             root.querySelector("[data-files-import]").disabled = !selected.size || !canWrite;
         }
@@ -27,7 +27,8 @@
                 var items = body.items || [];
                 list.innerHTML = items.map(function (item) {
                     var id = esc(item.id), name = esc(item.name), isFolder = item.is_folder === true || item.mime_type === "application/vnd.google-apps.folder";
-                    return '<div class="integrations-files-row" role="option" aria-selected="false" data-file-id="' + id + '"><input type="checkbox" data-file-select aria-label="' + name + '"><button type="button" data-file-open="' + id + '" data-file-name="' + name + '" data-file-folder="' + isFolder + '">' + name + '</button><span>' + esc(item.mime_type || "File") + '</span><span>' + esc(item.size_bytes || 0) + '</span><button type="button" data-file-preview="' + id + '" data-file-name="' + name + '" data-file-type="' + esc(item.mime_type || "") + '">' + esc(tr("integrations-files-preview", "Details")) + '</button></div>';
+                    var bytes = Number.isFinite(item.size_bytes) && item.size_bytes >= 0 ? item.size_bytes : 0;
+                    return '<div class="integrations-files-row" role="option" aria-selected="false" data-file-id="' + id + '" data-file-size-bytes="' + bytes + '"><input type="checkbox" data-file-select aria-label="' + name + '"><button type="button" data-file-open="' + id + '" data-file-name="' + name + '" data-file-folder="' + isFolder + '">' + name + '</button><span>' + esc(item.mime_type || "File") + '</span><span>' + bytes + '</span><button type="button" data-file-preview="' + id + '" data-file-name="' + name + '" data-file-type="' + esc(item.mime_type || "") + '">' + esc(tr("integrations-files-preview", "Details")) + '</button></div>';
                 }).join("");
                 root.querySelector("[data-files-breadcrumb]").textContent = folder.name;
                 setStatus(tr("integrations-files-count", "{count} items").replace("{count}", items.length)); refreshSelection();
@@ -37,7 +38,22 @@
         root.addEventListener("click", function (event) { var tab = event.target.closest('[data-tab="files"]'); if (tab) browse(); });
         provider.addEventListener("change", function () { folder = { id: "root", name: tr("integrations-files-root", "My files") }; drive.closest("[data-sharepoint-drive-field]").hidden = provider.value !== "sharepoint"; selected.clear(); refreshSelection(); browse(); });
         query.addEventListener("keydown", function (event) { if (event.key === "Enter") browse(); });
-        list.addEventListener("change", function (event) { var row = event.target.closest("[data-file-id]"); if (!row) return; var item = { id: row.dataset.fileId, name: row.querySelector("[data-file-open]").dataset.fileName, size_bytes: row.querySelector("span:nth-of-type(2)").textContent }; if (event.target.checked) selected.set(item.id, item); else selected.delete(item.id); row.setAttribute("aria-selected", String(event.target.checked)); refreshSelection(); });
+        list.addEventListener("change", function (event) {
+            var row = event.target.closest("[data-file-id]");
+            if (!row) return;
+            var id = row.dataset.fileId;
+            if (event.target.checked) {
+                selected.set(id, {
+                    id: id,
+                    name: row.querySelector("[data-file-open]").dataset.fileName,
+                    size_bytes: Number(row.dataset.fileSizeBytes)
+                });
+            } else {
+                selected.delete(id);
+            }
+            row.setAttribute("aria-selected", String(event.target.checked));
+            refreshSelection();
+        });
         list.addEventListener("click", function (event) {
             var open = event.target.closest("[data-file-open]"), preview = event.target.closest("[data-file-preview]");
             if (open && open.dataset.fileFolder === "true") { folder = { id: open.dataset.fileOpen, name: open.dataset.fileName }; browse(); }
