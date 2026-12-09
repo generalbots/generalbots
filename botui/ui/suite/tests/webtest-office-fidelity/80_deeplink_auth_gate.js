@@ -73,7 +73,7 @@ h.staticTest("#2944 registry exports the same predicate it uses to filter anonym
 
 h.staticTest("#2944 localized prompt reuses only existing catalogue keys", function () {
   var src = readSrc(DEEPLINK);
-  var fn = span(src, "_openLoginRequired(appId, title, opts) {", "// #2226 — a deep link");
+  var fn = span(src, "_openLoginRequired(appId, title, opts) {", "offerPreviewApp(appId, params, opts) {");
   h.assert(fn.length > 300, "non-vacuity: login-prompt body must be substantial, got " + fn.length);
   contains(fn, 't("cloud-appstores-login-first", "Please login first")', "existing login-first key");
   contains(fn, 't("auth-go-to-login", "Go to Login")', "existing go-to-login key");
