@@ -1,25 +1,10 @@
 [build]
-# Project default: 10 jobs. This file is the single source of truth for local
-# builds and CI — do not set CARGO_BUILD_JOBS or `-j` unless the host cannot
-# fit it. Low-memory exception: on a host where rustc is SIGKILLed, run
-# CARGO_BUILD_JOBS=1 (or 2).
+# Shared development default: use all configured build slots on this host.
 jobs = 10
 
 [target.x86_64-unknown-linux-gnu]
-# Debug builds use reduced debuginfo and many codegen units; the rootless
-# developer installer additionally supplies Mold and the GCC driver flags.
-# Keeping these settings here lets Cargo honor the same policy in every
-# workspace invocation.
+# Fast debug iteration: line-level debug info and parallel code generation.
 rustflags = ["-C", "debuginfo=1", "-C", "codegen-units=256"]
 
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "link-arg=/LIBPATH:C:\\pgsql\\pgsql\\lib"]
-
-# PQ_LIB_DIR is deliberately NOT set here. Cargo's `[env]` table is global — it
-# also applied on Linux (and macOS), so `pq-sys` aborted every non-Windows build
-# with `Folder "PQ_LIB_DIR" doesn't exist ... C:\pgsql\pgsql\lib` (#1985).
-#
-# Only Windows needs it: both the Windows CI job and release.yml export the
-# real path via GITHUB_ENV after installing libpq, and a Windows developer sets
-# it to their own PostgreSQL lib directory (e.g.
-# `$env:PQ_LIB_DIR = "C:\Program Files\PostgreSQL\16\lib"`) before building.
