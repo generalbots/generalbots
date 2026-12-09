@@ -70,6 +70,7 @@ const APPS_REGISTRY = [
   { id: "concierge", title: "Concierge", category: "ai", color: "#84d669", hxGet: "/suite/concierge/concierge.html", icon: '<path d="M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L4.2 7.7l5.4-.8z"/>' },
   { id: "notes", title: "Sticky Notes", category: "office", color: "#f59e0b", hxGet: "/suite/notes/notes.html", icon: '<path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 1-1z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/>' },
   { id: "translation", title: "Translation", category: "office", color: "#0ea5e9", hxGet: "/suite/translation/translation.html", icon: '<path d="M5 8l6 6"/><path d="M4 14h6"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="M22 22l-5-10-5 10"/><path d="M14 18h6"/>' },
+  { id: "migration", title: "Migration", category: "system", color: "#64748b", hxGet: "/suite/migration/migration.html", icon: '<path d="M3 7h13l-3-3M21 17H8l3 3"/><path d="M3 7v4h18v4"/>' },
   { id: "photos", title: "Photos", category: "system", color: "#ec4899", hxGet: "/suite/photos/photos.html", icon: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/>' },
   { id: "timer", title: "Timer", category: "office", color: "#06b6d4", hxGet: "/suite/timer/timer.html", icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M9 2h6"/>' },
   { id: "weather", title: "Weather", category: "system", color: "#0ea5e9", hxGet: "/suite/weather/weather.html", icon: '<path d="M17.5 19a4.5 4.5 0 1 0-.9-8.9 6 6 0 0 0-11.1 2.4A3.5 3.5 0 0 0 6 19z"/><line x1="12" y1="2" x2="12" y2="4"/><line x1="2" y1="12" x2="4" y2="12"/>' },
@@ -117,7 +118,7 @@ if (WM.previewAll) {
   try { localStorage.setItem(PREVIEW_KEY, "1"); } catch (e) {   }
 }
 var embeddedApps = APPS_REGISTRY.slice();
-var AUTH_GATED_IDS = ["drive", "terminal", "editor", "browser", "integrations", "admin"];
+var AUTH_GATED_IDS = ["drive", "terminal", "editor", "browser", "integrations", "admin", "migration"];
 var anonymousGate = true;
 var catalogApps = null;
 var catalogLoaded = false;

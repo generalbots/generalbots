@@ -33,6 +33,8 @@ pub const SUITE_DIRS: &[&str] = &[
     "mail",
     "tasks",
     "calendar",
+    "migration",
+    "translation",
     "meet",
     // Document Apps
     "paper",

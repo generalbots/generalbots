@@ -241,6 +241,8 @@ fn normalize_ws_bot_name(name: &str) -> String {
         "tasks",
         "mail",
         "calendar",
+        "migration",
+        "translation",
         "meet",
         "docs",
         "sheet",

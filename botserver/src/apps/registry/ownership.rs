@@ -89,6 +89,8 @@ pub const OWNERSHIP: &[(&str, &str, AppStatus)] = &[
     ("learn", "chat-ai", AppStatus::Preview),
     ("lists", "business", AppStatus::Preview),
     ("mail", "office", AppStatus::Supported),
+    ("translation", "office", AppStatus::Supported),
+    ("migration", "platform", AppStatus::Preview),
     ("meet", "office", AppStatus::Preview),
     ("memory", "chat-ai", AppStatus::Preview),
     ("minutes", "office", AppStatus::Preview),

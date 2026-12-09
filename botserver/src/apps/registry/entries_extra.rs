@@ -363,5 +363,25 @@ pub(super) fn entries() -> Vec<AppDefinition> {
             keywords: "recycle trash delete restore",
             icon: "<polyline points=\"3 6 5 6 21 6\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/><line x1=\"10\" y1=\"11\" x2=\"10\" y2=\"17\"/><line x1=\"14\" y1=\"11\" x2=\"14\" y2=\"17\"/>",
         }),
+        app_always(AppSpec {
+            id: "translation",
+            title: "Translation",
+            category: "office",
+            color: "#6366f1",
+            url: "/suite/translation/translation.html",
+            description: "Translate text and documents between the ten product locales: pick a strategy, review segments with the glossary enforced, approve a version. Use it when the user asks to translate, localise or review a translation.",
+            keywords: "translation translate localize localise language glossary locale",
+            icon: "<path d=\"M4 5h12M9 3v2c0 4-2.5 6.5-5 7.5M6 9c0 2.5 2 4.5 5 5.5\"/><path d=\"M13 21l4-11 4 11M14.5 17h5\"/>",
+        }),
+        app(AppSpec {
+            id: "migration",
+            title: "Migration",
+            category: "system",
+            color: "#64748b",
+            url: "/suite/migration/migration.html",
+            description: "Migration console: inventory and mapping, dry run and execution, the five data scopes and the cutover gates. Admin only; every view states plainly when no engine is installed instead of inventing progress.",
+            keywords: "migration migrate import move legacy cutover",
+            icon: "<path d=\"M3 7h13l-3-3M21 17H8l3 3\"/><path d=\"M3 7v4h18v4\"/>",
+        }),
     ]
 }
