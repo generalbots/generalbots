@@ -255,6 +255,8 @@ window.GBAssistantLocales["en"] = {
     "drive.link-copied":       "Link copied to clipboard",
     "drive.link-denied":       "You do not have permission to share this file.",
     "drive.link-failed":       "Could not create the share link.",
+        "drive.share-link-title": "Share link",
+        "drive.copy-link": "Copy link",
     "drive.copy-failed":       "Could not copy the link to the clipboard.",
     "attach.pdf-no-preview":   "PDF preview is not available in this browser.",
     "assistant.reconnecting":  "Reconnecting…",

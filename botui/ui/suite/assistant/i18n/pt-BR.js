@@ -255,6 +255,8 @@ window.GBAssistantLocales["pt-BR"] = {
     "drive.link-copied":       "Link copiado para a área de transferência",
     "drive.link-denied":       "Você não tem permissão para compartilhar este arquivo.",
     "drive.link-failed":       "Não foi possível criar o link de compartilhamento.",
+        "drive.share-link-title": "Link de compartilhamento",
+        "drive.copy-link": "Copiar link",
     "drive.copy-failed":       "Não foi possível copiar o link para a área de transferência.",
     "attach.pdf-no-preview":   "A visualização de PDF não está disponível neste navegador.",
     "assistant.reconnecting":  "Reconectando…",

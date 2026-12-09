@@ -124,3 +124,4 @@ drive-version-restored = Versión restaurada
 drive-link-copied = Enlace copiado al portapapeles
 drive-copy-failed = No se pudo copiar el enlace al portapapeles.
 drive-link-failed = No se pudo crear el enlace para compartir.
+drive-share-link-title = Enlace para compartir

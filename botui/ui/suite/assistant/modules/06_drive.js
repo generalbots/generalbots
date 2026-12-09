@@ -55,7 +55,11 @@
 
     D.req = function (path, opts) {
         var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 10000) : null;
+        // #3291 — /versions/list and the share link take 14-15 s on this
+        // deployment, so a 10 s abort made the dialog give up just before the
+        // server answered. The abort stays as a safety net, above real latency.
+        var budget = (opts && typeof opts.timeoutMs === "number") ? opts.timeoutMs : 30000;
+        var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, budget) : null;
         if (ctrl) {
             opts = Object.assign({}, opts || {});
             opts.signal = ctrl.signal;

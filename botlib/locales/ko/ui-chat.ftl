@@ -540,3 +540,5 @@ chat-autotask-draft-forbidden = 이 핵심 결과에 프로그램을 연결할 �
 chat-autotask-draft-repo-required = 이 봇에는 저장소가 없어 프로그램을 저장할 수 없습니다.
 chat-autotask-draft-failed = 승인을 보낼 수 없습니다. 다시 시도하세요.
 chat-autotask-draft-open-runs = 실행 탭 열기
+chat-drive-parity-share-link-title = 공유 링크
+chat-drive-parity-copy-link = 링크 복사

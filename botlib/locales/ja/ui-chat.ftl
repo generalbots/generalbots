@@ -518,3 +518,5 @@ chat-autotask-draft-forbidden = この主要な結果にプログラムを紐付
 chat-autotask-draft-repo-required = このボットにはリポジトリがないため、プログラムを保存できません。
 chat-autotask-draft-failed = 承認を送信できませんでした。もう一度お試しください。
 chat-autotask-draft-open-runs = 「実行」タブを開く
+chat-drive-parity-share-link-title = 共有リンク
+chat-drive-parity-copy-link = リンクをコピー

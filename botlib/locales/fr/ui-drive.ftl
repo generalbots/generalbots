@@ -124,3 +124,4 @@ drive-version-restored = Version restaurée
 drive-link-copied = Lien copié dans le presse-papiers
 drive-copy-failed = Impossible de copier le lien dans le presse-papiers.
 drive-link-failed = Impossible de créer le lien de partage.
+drive-share-link-title = Lien de partage

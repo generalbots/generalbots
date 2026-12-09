@@ -124,3 +124,4 @@ drive-version-restored = バージョンを復元しました
 drive-link-copied = リンクをクリップボードにコピーしました
 drive-copy-failed = リンクをクリップボードにコピーできませんでした。
 drive-link-failed = 共有リンクを作成できませんでした。
+drive-share-link-title = 共有リンク

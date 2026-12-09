@@ -518,3 +518,5 @@ chat-autotask-draft-forbidden = 您无权将程序绑定到此关键结果。
 chat-autotask-draft-repo-required = 此机器人没有仓库，因此无法提交程序。
 chat-autotask-draft-failed = 无法发送批准。请重试。
 chat-autotask-draft-open-runs = 打开“运行”标签页
+chat-drive-parity-share-link-title = 分享链接
+chat-drive-parity-copy-link = 复制链接

@@ -249,6 +249,8 @@ window.GBAssistantLocales["ru"] = {
     "drive.link-copied":       "Ссылка скопирована в буфер обмена",
     "drive.link-denied":       "У вас нет прав на публикацию этого файла.",
     "drive.link-failed":       "Не удалось создать ссылку для публикации.",
+        "drive.share-link-title": "Ссылка для общего доступа",
+        "drive.copy-link": "Скопировать ссылку",
     "drive.copy-failed":       "Не удалось скопировать ссылку в буфер обмена.",
     "attach.pdf-no-preview":   "В этом браузере не имеется предварительного просмотра PDF.",
     "assistant.reconnecting":  "Возвращаемся...",

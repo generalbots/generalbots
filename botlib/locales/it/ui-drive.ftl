@@ -124,3 +124,4 @@ drive-version-restored = Versione ripristinata
 drive-link-copied = Link copiato negli appunti
 drive-copy-failed = Impossibile copiare il link negli appunti.
 drive-link-failed = Impossibile creare il link di condivisione.
+drive-share-link-title = Link di condivisione

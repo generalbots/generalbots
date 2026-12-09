@@ -540,3 +540,5 @@ chat-autotask-draft-forbidden = У вас нет прав привязывать
 chat-autotask-draft-repo-required = У этого бота нет репозитория, поэтому программу нельзя сохранить.
 chat-autotask-draft-failed = Не удалось отправить утверждение. Повторите попытку.
 chat-autotask-draft-open-runs = Открыть вкладку «Запуски»
+chat-drive-parity-share-link-title = Ссылка для общего доступа
+chat-drive-parity-copy-link = Скопировать ссылку

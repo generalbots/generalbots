@@ -30,7 +30,9 @@
         "drive-version-restored": "drive.versions-restored",
         "drive-link-copied": "drive.link-copied",
         "drive-copy-failed": "drive.copy-failed",
-        "drive-link-failed": "drive.link-failed"
+        "drive-link-failed": "drive.link-failed",
+        "drive-share-link-title": "drive.share-link-title",
+        "app-copy-link": "drive.copy-link"
     };
     var DENIED = {
         "drive-versions-failed": "drive.versions-denied",

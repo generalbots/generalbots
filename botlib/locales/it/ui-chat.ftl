@@ -540,3 +540,5 @@ chat-autotask-draft-forbidden = Non puoi collegare un programma a questo risulta
 chat-autotask-draft-repo-required = Questo bot non ha un repository, quindi il programma non può essere salvato.
 chat-autotask-draft-failed = Non è stato possibile inviare l'approvazione. Riprova.
 chat-autotask-draft-open-runs = Apri la scheda Esecuzioni
+chat-drive-parity-share-link-title = Link di condivisione
+chat-drive-parity-copy-link = Copia link

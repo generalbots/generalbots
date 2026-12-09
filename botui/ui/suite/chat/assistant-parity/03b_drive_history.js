@@ -29,7 +29,9 @@
     "drive-version-restored": "chat-drive-parity-versions-restored",
     "drive-link-copied": "chat-drive-parity-link-copied",
     "drive-copy-failed": "chat-drive-parity-copy-failed",
-    "drive-link-failed": "chat-drive-parity-link-failed"
+    "drive-link-failed": "chat-drive-parity-link-failed",
+    "drive-share-link-title": "chat-drive-parity-share-link-title",
+    "app-copy-link": "chat-drive-parity-copy-link"
   };
   var DENIED = {
     "drive-versions-failed": "chat-drive-parity-versions-denied",

@@ -540,3 +540,5 @@ chat-autotask-draft-forbidden = You are not allowed to bind a program to this ke
 chat-autotask-draft-repo-required = This bot has no repository, so the program cannot be committed.
 chat-autotask-draft-failed = The approval could not be sent. Try again.
 chat-autotask-draft-open-runs = Open the Runs tab
+chat-drive-parity-share-link-title = Share link
+chat-drive-parity-copy-link = Copy link

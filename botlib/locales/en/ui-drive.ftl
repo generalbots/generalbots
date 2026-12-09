@@ -124,3 +124,4 @@ drive-version-restored = Version restored
 drive-link-copied = Link copied to clipboard
 drive-copy-failed = Could not copy the link to the clipboard.
 drive-link-failed = Could not create the share link.
+drive-share-link-title = Share link

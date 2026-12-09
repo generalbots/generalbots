@@ -124,3 +124,4 @@ drive-version-restored = 版本已恢复
 drive-link-copied = 链接已复制到剪贴板
 drive-copy-failed = 无法将链接复制到剪贴板。
 drive-link-failed = 无法创建分享链接。
+drive-share-link-title = 分享链接

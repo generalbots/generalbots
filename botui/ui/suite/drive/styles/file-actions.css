@@ -202,3 +202,16 @@
     padding: var(--id-space-4);
   }
 }
+
+/* #3291 - the minted share link, shown when the automatic copy is refused. */
+.gb-fa-link {
+    width: 100%;
+    margin: 0 0 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    font: var(--id-text-sm)/1.4 var(--id-font-mono, monospace);
+}
+.gb-fa-link:focus-visible { box-shadow: var(--id-focus); outline: none; }

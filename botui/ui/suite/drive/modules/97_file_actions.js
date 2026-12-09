@@ -98,6 +98,51 @@
         if (message && typeof toast === "function") toast(message, isError ? "error" : "success");
     }
 
+    /* The minted link, shown when the automatic copy lands outside the browser's
+       user-activation window (#3291); the Copy button here is inside a real click. */
+    function showLink(instance, url) {
+        closeDialog(false);
+        ensureStyles();
+        var overlay = document.createElement("div");
+        overlay.className = "gb-fa-overlay";
+        var box = document.createElement("div");
+        box.className = "gb-fa-dialog";
+        box.setAttribute("role", "dialog");
+        box.setAttribute("aria-modal", "true");
+        box.setAttribute("aria-labelledby", DIALOG_ID + "-link-title");
+        box.innerHTML =
+            '<div class="gb-fa-head"><h2 class="gb-fa-title" id="' + DIALOG_ID + '-link-title"></h2>' +
+            '<button type="button" class="gb-fa-close" aria-label=""></button></div>' +
+            '<input type="text" class="gb-fa-link" readonly>' +
+            '<button type="button" class="gb-fa-btn gb-fa-btn-accent"></button>' +
+            '<p class="gb-fa-status" role="status" aria-live="polite"></p>';
+        var title = box.querySelector(".gb-fa-title");
+        title.textContent = instance.t("drive-share-link-title", "Share link");
+        var close = box.querySelector(".gb-fa-close");
+        close.setAttribute("aria-label", instance.t("drive-close", "Close"));
+        close.textContent = "\u00d7";
+        var field = box.querySelector(".gb-fa-link");
+        field.value = url;
+        var copy = box.querySelector(".gb-fa-btn");
+        copy.textContent = instance.t("app-copy-link", "Copy link");
+        var status = box.querySelector(".gb-fa-status");
+        overlay.appendChild(box);
+        document.body.appendChild(overlay);
+        function dismiss() { document.removeEventListener("keydown", onKey, true); overlay.remove(); }
+        function onKey(event) { if (event.key !== "Escape") { return; } event.preventDefault(); dismiss(); }
+        document.addEventListener("keydown", onKey, true);
+        close.addEventListener("click", dismiss);
+        overlay.addEventListener("click", function (event) { if (event.target === overlay) dismiss(); });
+        copy.addEventListener("click", function () {
+            Promise.resolve(instance.copyText(url)).then(function (ok) {
+                status.textContent = ok ? instance.t("drive-link-copied", "Link copied to clipboard")
+                    : instance.t("drive-copy-failed", "Could not copy the link to the clipboard.");
+            });
+        });
+        field.focus();
+        if (typeof field.select === "function") { field.select(); }
+    }
+
     function closeDialog(restoreFocus) {
         if (!opened) return;
         var dialog = opened;
@@ -330,17 +375,22 @@
             if (!path) return;
             announce(instance.t("drive-creating-secure-link", "Creating secure link..."), false, null);
             var minted = false;
+            var mintedUrl = "";
             instance.req("/share-link", instance.body(path))
                 .then(function (link) {
                     var raw = String((link && link.url) || "");
                     if (!raw) throw new Error("share-link returned no url");
                     minted = true;
-                    var url = /^https?:\/\//i.test(raw) ? raw : window.location.origin + raw;
-                    return instance.copyText(url);
+                    mintedUrl = /^https?:\/\//i.test(raw) ? raw : window.location.origin + raw;
+                    return instance.copyText(mintedUrl);
                 })
                 .then(function (copied) {
                     if (!copied) {
-                        announce(instance.t("drive-copy-failed", "Could not copy the link to the clipboard."), true, instance.toast);
+                        // #3291 — the mint can take 4-7 s, which is past Chrome's
+                        // transient user activation, so the automatic copy is
+                        // refused. Show the link instead of losing it: the Copy
+                        // button in the dialog is inside a real activation.
+                        showLink(instance, mintedUrl);
                         return;
                     }
                     announce(instance.t("drive-link-copied", "Link copied to clipboard"), false, instance.toast);

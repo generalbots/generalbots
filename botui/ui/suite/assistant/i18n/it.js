@@ -249,6 +249,8 @@ window.GBAssistantLocales["it"] = {
     "drive.link-copied":       "Link copiato negli appunti",
     "drive.link-denied":       "Non hai il permesso di condividere questo file.",
     "drive.link-failed":       "Impossibile creare il link di condivisione.",
+        "drive.share-link-title": "Link di condivisione",
+        "drive.copy-link": "Copia link",
     "drive.copy-failed":       "Impossibile copiare il link negli appunti.",
     "attach.pdf-no-preview":   "L'anteprima PDF non è disponibile in questo browser.",
     "assistant.reconnecting":  "Riconnessione in corso…",
