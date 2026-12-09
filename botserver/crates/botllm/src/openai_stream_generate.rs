@@ -96,7 +96,7 @@ pub(crate) async fn generate(
         } else {
             None
         };
-        let max_retries = if _local.is_some() { 0 } else { 6 };
+        let max_retries = if local_permit.is_some() { 0 } else { 6 };
         let mut result = None;
         for attempt in 0..=max_retries {
             let outcome = async {

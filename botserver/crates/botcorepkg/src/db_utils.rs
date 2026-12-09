@@ -117,7 +117,7 @@ pub fn parse_database_url(url: &str) -> (String, String, String, u32, String) {
 /// SQL command is run; no literal password is allowed in the registry.
 pub const ZITADEL_PASSWORD_PLACEHOLDER: &str = "{{ZITADEL_PASSWORD}}";
 
-const DIRECTORY_SECRET_PATH: &str = "secret/gbo/directory";
+const DIRECTORY_SECRET_PATH: &str = "gbo/directory";
 const ZITADEL_PASSWORD_KEY: &str = "password";
 const ZITADEL_PASSWORD_ENV: &str = "ZITADEL_DB_PASSWORD";
 

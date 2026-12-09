@@ -706,7 +706,7 @@ Compilation is allowed while fixing issues. Never block on a build.
 - **Default:** `cargo build`, launched in the background with output to
   `/tmp/`; keep working on other issues while it runs and read the log later.
   Parallelism comes from the single source of truth, `.cargo/config.toml`
-  (`jobs = 3`); do not override it with `-j` or `CARGO_BUILD_JOBS` unless the
+  (`jobs = 10`); do not override it with `-j` or `CARGO_BUILD_JOBS` unless the
   host cannot fit it.
 - One build at a time; scoped `cargo check`/`cargo test` are permitted.
   `scripts/verify-rust-syntax.sh [base-ref]` is a quick syntax gate.

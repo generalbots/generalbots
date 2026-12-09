@@ -22,7 +22,17 @@ pub(super) async fn main() -> std::io::Result<()> {
 
     // First-run wizard (desktop-local): provision the bundled components in
     // dependency order and exit. The wizard then starts the normal sidecar.
+    // Rootless Unix installs need a stable credential directory: the old
+    // per-process temp fallback made the provisioner write Vault credentials
+    // that the subsequent botserver process could not read.
     if args.iter().any(|arg| arg == "--provision-stack") {
+        if std::env::var_os("GB_SECRET_DIR").is_none() {
+            let stack = std::env::var_os("BOTSERVER_STACK_PATH")
+                .or_else(|| std::env::var_os("GBO_STACK_PATH"))
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| std::path::PathBuf::from(botcore::shared::utils::get_stack_path()));
+            std::env::set_var("GB_SECRET_DIR", stack.join("conf/vault/credentials"));
+        }
         return crate::main_module::wizard_provision::run().await;
     }
 

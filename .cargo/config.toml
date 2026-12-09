@@ -1,18 +1,16 @@
 [build]
-# Project default: 3 jobs. This file is the single source of truth for local
+# Project default: 10 jobs. This file is the single source of truth for local
 # builds and CI — do not set CARGO_BUILD_JOBS or `-j` unless the host cannot
 # fit it. Low-memory exception: on a host where rustc is SIGKILLed, run
 # CARGO_BUILD_JOBS=1 (or 2).
-jobs = 3
+jobs = 10
 
 [target.x86_64-unknown-linux-gnu]
-# mold links the ~280 MB dev binary in a fraction of the time GNU ld needs.
-# `clang` is required because rustc on Debian passes `-fuse-ld=lld` and a bare
-# `gcc` driver then fails to find `ld`; clang resolves mold through `ld.mold`
-# on PATH (Ubuntu/Debian `mold` package, or `ln -s /usr/bin/mold ~/.local/bin/ld.mold`).
-# CI installs both from `.github/actions/rust-setup` (default packages).
-linker = "clang"
-rustflags = ["-C", "link-arg=-fuse-ld=mold"]
+# Debug builds use reduced debuginfo and many codegen units; the rootless
+# developer installer additionally supplies Mold and the GCC driver flags.
+# Keeping these settings here lets Cargo honor the same policy in every
+# workspace invocation.
+rustflags = ["-C", "debuginfo=1", "-C", "codegen-units=256"]
 
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "link-arg=/LIBPATH:C:\\pgsql\\pgsql\\lib"]

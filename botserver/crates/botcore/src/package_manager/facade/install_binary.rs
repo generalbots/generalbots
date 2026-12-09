@@ -72,30 +72,17 @@ impl PackageManager {
 
         let db_password = if !commands.iter().any(|cmd| cmd.contains("{{DB_PASSWORD}}")) {
             String::new()
-        } else if let Some(password) = crate::shared::utils::bootstrap_db_password() {
-            password
         } else if !db_password_override.is_empty() {
             db_password_override.to_string()
         } else {
-            let from_url = match get_database_url_sync() {
-                Ok(url) => parse_database_url(&url).1,
-                Err(error) => {
-                    warn!("cached database URL unavailable for {component}: {error}");
-                    String::new()
-                }
-            };
-            if from_url.is_empty() {
-                // The cached URL can lack a password during first boot; read
-                // the strict Vault field instead so installer SQL never runs
-                // with PGPASSWORD=''.
-                get_secret_value_strict_sync("secret/gbo/tables", "password")
-                    .unwrap_or_else(|error| {
-                        warn!("Vault DB password unavailable for {component}: {error}");
-                        String::new()
-                    })
-            } else {
-                from_url
-            }
+            // Installer commands must use the canonical Vault credential. A
+            // cached DATABASE_URL can belong to an earlier partial bootstrap
+            // and cause a fresh Zitadel start to fail authentication even
+            // though the current PostgreSQL role is correct.
+            get_secret_value_strict_sync("gbo/tables", "password").unwrap_or_else(|error| {
+                warn!("Vault DB password unavailable for {component}: {error}");
+                String::new()
+            })
         };
         // The directory installer's SQL also carries the Zitadel role
         // password. It must be substituted here too; leaving the placeholder
@@ -105,7 +92,7 @@ impl PackageManager {
             .iter()
             .any(|cmd| cmd.contains("{{ZITADEL_PASSWORD}}"))
         {
-            get_secret_value_strict_sync("secret/gbo/directory", "password")
+            get_secret_value_strict_sync("gbo/directory", "password")
                 .map_err(|error| anyhow::anyhow!("Cannot resolve Zitadel DB password: {error}"))?
         } else {
             String::new()
