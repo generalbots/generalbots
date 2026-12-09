@@ -1347,6 +1347,8 @@ jobs:
         run: |
           set -euo pipefail
           node botui/ui/suite/tests/webtest-docs-large.js
+          # #3210 — an offline review decision replays into the server state.
+          node botui/ui/suite/tests/webtest-docs-offline.js
           node botui/ui/suite/tests/webtest-office-large.js
 
       # #2470 — data-protection safety guards (pre-restore snapshot + path
