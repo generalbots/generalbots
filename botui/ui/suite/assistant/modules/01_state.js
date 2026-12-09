@@ -171,11 +171,37 @@ window.GBAssistant = window.GBAssistant || {};
         });
     };
 
+    /* Shared catalogue entries whose value was the English word in the six
+       locales without a bundled file (`shell-conversations` → "Conversations",
+       `drive.folders` → "Folders"). The assistant shell reads its own entries
+       instead, so the sidebar and the panels are translated there too. */
+    var SHELL_ALIAS = {
+        "shell-conversations": "assistant-shell-conversations",
+        "shell-machine": "assistant-shell-machine",
+        "shell-close": "assistant-shell-close",
+        "drive.close": "assistant-drive-close",
+        "drive.folders": "assistant-drive-folders"
+    };
+
+    /* A Fluent message id carries only lowercase letters, digits and hyphens,
+       while the shell asks for its strings with the keys it already had
+       (`assistant.new-chat`, `assistant.vm-wants-file_read`). The catalogue
+       spelling is therefore derived: `.` and `_` become `-`. A key that is not
+       a shell key is unchanged, so catalogue ids keep resolving as written.
+       The bundled dictionaries above keep the original spelling. */
+    A.catalogKey = function (key) {
+        if (Object.prototype.hasOwnProperty.call(SHELL_ALIAS, key)) {
+            return SHELL_ALIAS[key];
+        }
+        return String(key).replace(/[._]/g, "-");
+    };
+
     A.t = function (key, fallback, params) {
+        var catalogKey = A.catalogKey(key);
         var value = bundledDict(A.locale)[key];
-        if (value === undefined) { value = A.serverDict(A.locale)[key]; }
+        if (value === undefined) { value = A.serverDict(A.locale)[catalogKey]; }
         if (value === undefined) { value = bundledDict("en")[key]; }
-        if (value === undefined) { value = A.serverDict("en")[key]; }
+        if (value === undefined) { value = A.serverDict("en")[catalogKey]; }
         if (value === undefined) { value = MINIMAL[key]; }
         if (value === undefined) {
             value = (fallback === undefined || fallback === null) ? key : fallback;
