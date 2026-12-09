@@ -147,7 +147,7 @@ async fn serve_cloud_file(file_path: std::path::PathBuf) -> Response {
             } else {
                 content.data
             };
-            return ([(axum::http::header::CONTENT_TYPE, mime.as_ref())], data).into_response();
+            return ([(axum::http::header::CONTENT_TYPE, crate::ui_server::embedded_content_type(mime.as_ref()))], data).into_response();
         }
         return StatusCode::NOT_FOUND.into_response();
     }

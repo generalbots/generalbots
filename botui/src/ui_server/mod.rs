@@ -13,6 +13,21 @@ pub mod tls_policy;
 mod ws_proxy_loop;
 pub mod ws;
 
+/// Content type for a file served from the embedded asset map.
+///
+/// The embed path used to answer plain `text/html` / `text/javascript` with no
+/// charset, so the browser decoded the page and every script it loaded as
+/// windows-1252: a UTF-8 middle dot arrived as `Â·` and the whole settings page
+/// was mojibake (#3087). `text/*` is UTF-8 everywhere in this tree, so the
+/// charset is appended here instead of at each call site.
+pub(crate) fn embedded_content_type(mime: &str) -> String {
+    if mime.starts_with("text/") && !mime.contains("charset") {
+        format!("{mime}; charset=utf-8")
+    } else {
+        mime.to_string()
+    }
+}
+
 pub use self::assets::serve_favicon;
 #[cfg(feature = "embed-ui")]
 pub use self::assets::{

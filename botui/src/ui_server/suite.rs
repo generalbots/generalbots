@@ -746,8 +746,9 @@ pub async fn index(
             let asset_path = fs_path.trim_start_matches('/');
             if let Some(content) = Assets::get(asset_path) {
                 let mime = mime_guess::from_path(asset_path).first_or_octet_stream();
+                let content_type = crate::ui_server::embedded_content_type(mime.as_ref());
                 return (
-                    [(axum::http::header::CONTENT_TYPE, mime.as_ref())],
+                    [(axum::http::header::CONTENT_TYPE, content_type)],
                     content.data,
                 )
                     .into_response();

@@ -85,7 +85,7 @@ async fn serve_login_file(file_path: std::path::PathBuf) -> Response {
             } else {
                 content.data.to_vec()
             };
-            return login_response(mime.as_ref(), data);
+            return login_response(&crate::ui_server::embedded_content_type(mime.as_ref()), data);
         }
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -102,7 +102,7 @@ async fn serve_login_file(file_path: std::path::PathBuf) -> Response {
                 } else {
                     bytes
                 };
-                return login_response(mime.as_ref(), data);
+                return login_response(&crate::ui_server::embedded_content_type(mime.as_ref()), data);
             }
         }
         if let Some(fallback) = cloud_fallback {
