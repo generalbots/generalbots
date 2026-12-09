@@ -298,6 +298,14 @@ pub fn for_run(pool: &DbPool, project_id: Option<&str>) -> VibePolicy {
     }
 }
 
+/// The project-limits write. `$2` is the JSON path (`{vibe_limits}`) and must be
+/// cast to `text[]`: Postgres has no `jsonb_set(jsonb, text, jsonb, boolean)`
+/// overload, and without the cast the save fails with
+/// `function jsonb_set(jsonb, text, jsonb, boolean) does not exist` (#3246).
+const SAVE_PROJECT_LIMITS_SQL: &str = "UPDATE vibe_projects \
+     SET payload = jsonb_set(payload, $2::text[], $3, true), updated_at = NOW() \
+     WHERE id = $1";
+
 /// Write the two run-scoped limits into the project record, keeping the branch
 /// cap where it lives. Returns the project's effective policy after the write.
 pub fn save_project_limits(
@@ -318,16 +326,12 @@ pub fn save_project_limits(
         return Ok(policy.normalised());
     }
     let mut conn = pool.get().map_err(|e| format!("db pool: {e}"))?;
-    diesel::sql_query(
-        "UPDATE vibe_projects \
-         SET payload = jsonb_set(payload, $2, $3, true), updated_at = NOW() \
-         WHERE id = $1",
-    )
-    .bind::<diesel::sql_types::Uuid, _>(project_id)
-    .bind::<diesel::sql_types::Text, _>(format!("{{{PROJECT_LIMITS_KEY}}}"))
-    .bind::<diesel::sql_types::Jsonb, _>(&limits)
-    .execute(&mut conn)
-    .map_err(|e| format!("store project limits: {e}"))?;
+    diesel::sql_query(SAVE_PROJECT_LIMITS_SQL)
+        .bind::<diesel::sql_types::Uuid, _>(project_id)
+        .bind::<diesel::sql_types::Text, _>(format!("{{{PROJECT_LIMITS_KEY}}}"))
+        .bind::<diesel::sql_types::Jsonb, _>(&limits)
+        .execute(&mut conn)
+        .map_err(|e| format!("store project limits: {e}"))?;
     Ok(policy.normalised())
 }
 

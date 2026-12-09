@@ -9,7 +9,7 @@
 use super::{
     apply_project_record, VibePolicy, VibePolicyUpdate, MAX_PROJECTS_PER_KIND_LIMIT,
     MAX_RUN_TIMEOUT_SECS, MIN_PROJECTS_PER_KIND, MIN_RUN_TIMEOUT_SECS, POLICY_SCHEMA,
-    PROJECT_LIMITS_KEY,
+    PROJECT_LIMITS_KEY, SAVE_PROJECT_LIMITS_SQL,
 };
 use crate::settings::{LLM_COST_PER_1M_TOKENS, MAX_PROJECTS_PER_KIND, RUN_TIMEOUT_SECS};
 use serde_json::json;
@@ -136,6 +136,17 @@ fn a_partial_update_writes_only_its_own_keys() {
     assert_eq!(policy.run_timeout_secs, 900);
     assert_eq!(policy.max_projects_per_kind, MAX_PROJECTS_PER_KIND);
     assert_eq!(policy.llm_cost_per_1m_tokens, LLM_COST_PER_1M_TOKENS);
+}
+
+#[test]
+fn the_project_limits_write_casts_the_path_to_text_array() {
+    // Regression for #3246: without `::text[]` Postgres resolves
+    // jsonb_set(jsonb, text, jsonb, boolean), which does not exist, and every
+    // project-limits save failed with a 500.
+    assert!(
+        SAVE_PROJECT_LIMITS_SQL.contains("jsonb_set(payload, $2::text[], $3, true)"),
+        "the jsonb_set path must be a text[]: {SAVE_PROJECT_LIMITS_SQL}"
+    );
 }
 
 #[test]
