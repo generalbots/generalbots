@@ -207,8 +207,19 @@ mod tests {
     }
 
     #[test]
-    fn a_changed_file_resolves_to_a_new_object() {
+    fn the_object_key_is_the_index_key() {
         let scope = scope();
+        let relative = file_relative_path("file-abc", "deadbeef", "q1.txt");
+        assert_eq!(
+            scope.key(&relative),
+            file_index_path(&scope, "file-abc", "deadbeef", "q1.txt"),
+            "the object and the drive_files row must name the same key"
+        );
+        assert_eq!(file_path("file-abc", "deadbeef", "q1.txt"), format!("{DRIVE_PREFIX}{relative}"));
+    }
+
+    #[test]
+    fn a_changed_file_resolves_to_a_new_object() {        let scope = scope();
         let first = file_index_path(&scope, "file-abc", "aaaa", "q1.txt");
         let second = file_index_path(&scope, "file-abc", "bbbb", "q1.txt");
         assert_ne!(
