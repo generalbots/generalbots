@@ -8,6 +8,7 @@
 //! * `PUT  /api/docs/:id/model`        — `{base_version, model}`; 409 when stale
 //! * `GET  /api/docs/:id/review`       — status, reviewer, comment, allowed next
 //! * `POST /api/docs/:id/review`       — `{from, to, base_version, comment}`
+//! * `POST /api/docs/:id/review/replay` — `{to, comment}`; #3210 offline merge
 //! * `GET  /api/docs/:id/permissions`  — the per-role matrix with its version
 //! * `PUT  /api/docs/:id/permissions`  — `{base_version, matrix}`
 //!
@@ -30,6 +31,7 @@ use crate::storage::load_document_from_drive;
 use super::model::{CollabError, CollabKey, CollabRecord};
 use super::operations::{put_model, put_permissions, transition_review};
 use super::permissions::{role_key, PermissionsMatrix};
+use super::replay::replay_review;
 use super::review::ReviewStatus;
 use super::store::{read_record, DriveCollabStateStore};
 
@@ -305,6 +307,57 @@ pub async fn handle_post_review(
     .await
     .map_err(collab_error)?;
     Ok(Json(review_view(&record)))
+}
+
+/// Body of `POST /api/docs/:id/review/replay`.
+#[derive(Debug, serde::Deserialize)]
+pub struct ReviewReplayBody {
+    /// Status the queued decision wanted. The server rebases from whatever the
+    /// document is in now, so no `from` and no `base_version` are sent — those
+    /// would be stale by construction on a reconnecting client.
+    pub to: String,
+    #[serde(default)]
+    pub comment: String,
+}
+
+/// `POST /api/docs/:id/review/replay` — #3210, the offline merge path.
+///
+/// Unlike `POST /api/docs/:id/review`, this endpoint answers `200` when the
+/// decision could not be rebased (`applied: false`, a stable `code`), because
+/// "your queued decision is not reachable from the current status" is a merge
+/// outcome the client must show, not a transport failure. Authorization and
+/// storage failures stay real errors: a 403 means the role lost the capability,
+/// and the intent must not be dropped as if it were a conflict.
+pub async fn handle_post_replay(
+    State(state): State<Arc<DocState>>,
+    user: DocUser,
+    Path(doc_id): Path<String>,
+    Json(body): Json<ReviewReplayBody>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let scope = resolve_scope(&state, &user, &doc_id).await?;
+    let key = collab_key(&state, &scope.owner, &doc_id)?;
+    let store = DriveCollabStateStore::from_state(&state);
+    let outcome = replay_review(
+        &store,
+        &key,
+        &body.to,
+        &body.comment,
+        user.display_name(),
+        scope.role,
+        chrono::Utc::now(),
+    )
+    .await
+    .map_err(collab_error)?;
+    let mut view = review_view(&outcome.record);
+    if let Some(object) = view.as_object_mut() {
+        object.insert("applied".to_string(), serde_json::json!(outcome.applied()));
+        object.insert("code".to_string(), serde_json::json!(outcome.code.as_str()));
+        object.insert(
+            "comment_kept_from".to_string(),
+            serde_json::json!(outcome.comment_kept_from),
+        );
+    }
+    Ok(Json(view))
 }
 
 /// `GET /api/docs/:id/permissions`.

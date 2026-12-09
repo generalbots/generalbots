@@ -2,6 +2,11 @@
 
 docs-collab-synced = サーバーと同期済み
 docs-collab-sync-failed = サーバーと同期できませんでした
+
+docs-review-queued-offline = レビューをオフラインで保存しました — 接続が戻ると同期されます
+docs-review-replay-applied = オフラインのレビューを同期しました
+docs-review-replay-refused = オフラインのレビューを適用できませんでした: 文書は別のステータスに移動しました
+
 docs-model-title = 構造化ドキュメントモデル
 docs-model-close = 閉じる
 docs-model-open = ドキュメントモデル検査ツール

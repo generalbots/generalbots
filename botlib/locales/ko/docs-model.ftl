@@ -2,6 +2,11 @@
 
 docs-collab-synced = 서버와 동기화됨
 docs-collab-sync-failed = 서버와 동기화할 수 없습니다
+
+docs-review-queued-offline = 검토를 오프라인으로 저장했습니다 — 연결되면 동기화됩니다
+docs-review-replay-applied = 오프라인 검토가 동기화되었습니다
+docs-review-replay-refused = 오프라인 검토를 적용할 수 없습니다: 문서가 다른 상태로 이동했습니다
+
 docs-model-title = 구조화된 문서 모델
 docs-model-close = 닫기
 docs-model-open = 문서 모델 검사기

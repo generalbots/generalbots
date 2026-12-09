@@ -139,6 +139,12 @@ pub fn configure_docs_routes() -> Router<Arc<DocState>> {
             "/api/docs/:id/review",
             get(collab_state::handle_get_review).post(collab_state::handle_post_review),
         )
+        // #3210 — a review decided while offline is replayed here: the queued
+        // intent is rebased onto the persisted status instead of replacing it.
+        .route(
+            "/api/docs/:id/review/replay",
+            axum::routing::post(collab_state::handle_post_replay),
+        )
         .route(
             "/api/docs/:id/permissions",
             get(collab_state::handle_get_permissions).put(collab_state::handle_put_permissions),

@@ -83,6 +83,17 @@
       comment: comment == null ? "" : String(comment)
     });
   };
+  // #3210 — a decision queued while offline is replayed here. No `from` and no
+  // `base_version`: the server rebases the queued intent onto the status the
+  // document is in now, and answers `applied:false` with a stable `code` when
+  // that status cannot reach it. Sending a stale `from` here would be either
+  // refused as a 409 (offline work lost) or forced through as a blind write.
+  NS.replayReview = function (docId, to, comment) {
+    return request("POST", base(docId) + "review/replay", {
+      to: to,
+      comment: comment == null ? "" : String(comment)
+    });
+  };
   NS.getPermissions = function (docId) { return request("GET", base(docId) + "permissions"); };
   NS.putPermissions = function (docId, baseVersion, matrix) {
     return request("PUT", base(docId) + "permissions", {

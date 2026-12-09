@@ -2,6 +2,11 @@
 
 docs-collab-synced = 已与服务器同步
 docs-collab-sync-failed = 无法与服务器同步
+
+docs-review-queued-offline = 审阅已离线保存 — 连接恢复后将同步
+docs-review-replay-applied = 离线审阅已同步
+docs-review-replay-refused = 无法应用您的离线审阅：文档已转到其他状态
+
 docs-model-title = 结构化文档模型
 docs-model-close = 关闭
 docs-model-open = 文档模型检查器

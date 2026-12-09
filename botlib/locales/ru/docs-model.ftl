@@ -2,6 +2,11 @@
 
 docs-collab-synced = Синхронизировано с сервером
 docs-collab-sync-failed = Не удалось синхронизировать с сервером
+
+docs-review-queued-offline = Проверка сохранена офлайн — она синхронизируется при восстановлении связи
+docs-review-replay-applied = Офлайн-проверка синхронизирована
+docs-review-replay-refused = Вашу офлайн-проверку не удалось применить: документ перешёл в другой статус
+
 docs-model-title = Модель структурированного документа
 docs-model-close = Закрыть
 docs-model-open = Инспектор образца документа

@@ -172,6 +172,22 @@
         if (error && typeof error.currentVersion === "number") {
           NS.serverVersion = error.currentVersion;
         }
+        // #3210 — a transport failure (no HTTP status) or a gateway error is not
+        // a verdict on the decision: keep it queued and replay it on reconnect.
+        // A 4xx is the server's real answer and stays a refusal.
+        var retryable = !error || !error.status || error.status >= 500;
+        if (retryable && window.DocsOffline && window.DocsOffline.enqueue(targetId, to, comment)) {
+          // `50_review_model.setSignOff` writes the sign-off optimistically; while
+          // the decision is only queued, the panel must show the status the
+          // server really has instead of claiming the approval landed.
+          NS.state.signOff = signOffFromStatus(NS.serverStatus);
+          persist();
+          status(tr("docs-review-queued-offline",
+            "Review saved offline — it will sync when the connection returns"));
+          // "true" keeps `transitionTo`'s chain going, so a two-step decision
+          // (in_review, then approved) is queued in order rather than half lost.
+          return true;
+        }
         status(error && error.status === 400
           ? tr("docs-review-transition-invalid",
               "That review change is not allowed from the current status")
@@ -206,12 +222,46 @@
     return transitionTo(target, comment);
   };
 
+  // #3210 — replays decisions this editor took while offline. Returns
+  // `{applied, refused, remaining}`; `message()` in 49b turns it into text.
+  function replayOffline(id) {
+    var targetId = id || docId();
+    if (!targetId || targetId === "current" || !window.DocsOffline) {
+      return Promise.resolve({ applied: 0, refused: 0, remaining: 0, code: "" });
+    }
+    return window.DocsOffline.replay(targetId).then(function (result) {
+      var text = window.DocsOffline.message(result);
+      if (text) status(text);
+      return result;
+    });
+  }
+  NS.replayOffline = replayOffline;
+  NS.pendingOffline = function (id) {
+    var targetId = id || docId();
+    if (!targetId || targetId === "current" || !window.DocsOffline) return 0;
+    return window.DocsOffline.count(targetId);
+  };
+  // Escape hatch for an intent the server will never accept (the document was
+  // signed off while the reviewer was away). Dropping it is an explicit act,
+  // never something the replay does on its own.
+  NS.discardOffline = function (id) {
+    var targetId = id || docId();
+    if (!targetId || targetId === "current" || !window.DocsOffline) return false;
+    return window.DocsOffline.clear(targetId);
+  };
+
   function syncFromServer(id) {
     var targetId = id || docId();
     if (!targetId || targetId === "current" || !window.DocsCollab) return Promise.resolve(false);
     return window.DocsCollab.getState(targetId)
       .then(function (data) {
-        return data && data.review ? applyServerReview(data.review) : false;
+        var applied = data && data.review ? applyServerReview(data.review) : false;
+        // A reload or reconnect is exactly when a queued decision must be
+        // replayed: the panel is about to trust the server's status again.
+        if (window.DocsOffline && window.DocsOffline.count(targetId) > 0) {
+          replayOffline(targetId);
+        }
+        return applied;
       })
       .catch(function () {
         return false;

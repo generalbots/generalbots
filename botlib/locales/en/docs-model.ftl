@@ -2,6 +2,11 @@
 
 docs-collab-synced = Synced with the server
 docs-collab-sync-failed = Could not sync with the server
+
+docs-review-queued-offline = Review saved offline — it will sync when the connection returns
+docs-review-replay-applied = Offline review synced
+docs-review-replay-refused = Your offline review could not be applied: the document moved to another status
+
 docs-model-title = Structured document model
 docs-model-close = Close
 docs-model-open = Document model inspector
