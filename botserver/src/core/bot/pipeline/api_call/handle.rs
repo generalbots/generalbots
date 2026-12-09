@@ -3,67 +3,9 @@
 
 use super::super::types::{LlmTarget, SessionIdentity};
 use super::args::{extract_deep_links, inject_tax_value_from_user, merge_missing_params};
+use super::deliver::{deliver_and_save, search_citations};
 use super::humanize::{grounded_numbers, humanize_result};
 use super::parse::{extract_api_call_payload, strip_api_call_block};
-
-/// Delivers one reply and records it in the transcript. Both sides are
-/// best-effort: a transport or storage failure is logged, not surfaced to the
-/// user, so a lost notification never hides the command result.
-async fn deliver_and_save(
-    identity: &SessionIdentity<'_>,
-    resp: &botlib::models::BotResponse,
-    context: &str,
-) {
-    // #3182 — the answer may echo a turn token (`⟦email:1⟧`); the person
-    // typed that address, so show it to them. The transcript keeps the token:
-    // history is replayed to the provider, and an address must never travel
-    // there again.
-    let mut delivered = resp.clone();
-    delivered.content =
-        crate::core::bot::pipeline::turn_emails::resolve_text(identity.session_id, &resp.content);
-    if let Err(e) = identity.sink.send_bot_response(&delivered).await {
-        log::warn!("api_call: {context} reply not delivered: {e}");
-    }
-    let sm = identity.state.session_manager.clone();
-    if let Err(e) = sm.save_message(identity.session_id, identity.user_id, 2, &resp.content, 2) {
-        log::warn!("api_call: {context} reply not saved: {e}");
-    }
-}
-
-/// Turns `web.search` hits into citation chips for the answer.
-fn search_citations(result: &serde_json::Value) -> Vec<serde_json::Value> {
-    let results = match result.get("results").and_then(|v| v.as_array()) {
-        Some(results) => results,
-        None => return Vec::new(),
-    };
-    let mut citations = Vec::new();
-    for r in results {
-        let title = r
-            .get("title")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        let url = r
-            .get("url")
-            .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-        if url.is_empty() {
-            continue;
-        }
-        let host = url
-            .split("://")
-            .nth(1)
-            .unwrap_or(&url)
-            .split('/')
-            .next()
-            .unwrap_or(&url)
-            .trim_start_matches("www.")
-            .to_string();
-        citations.push(serde_json::json!({ "title": title, "url": url, "host": host }));
-    }
-    citations
-}
 
 /// Executes an `{"__api_call__": {"name", "params", "compose"}}` block found
 /// in the LLM reply. Returns true when the call was handled (even on error),
@@ -360,7 +302,7 @@ pub(crate) async fn handle_api_call(
                      number, price, date or status that is not in the data. Never mention JSON, \
                      commands or internal details.\n\
                      {deep_link_instruction}",
-                    json = serde_json::to_string_pretty(&result).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v),
+                    json = serde_json::to_string_pretty(&api_catalog::for_composer(&result)).map_or_else(|_| { log::warn!("defaulting after error at {}:{}", file!(), line!()); Default::default() }, |v| v),
                     grounding = grounding,
                     deep_link_instruction = if name == "web.search" {
                         // #1547 — answers built from search results must show
@@ -415,6 +357,11 @@ pub(crate) async fn handle_api_call(
                 };
                 match composed {
                     Some(text) => {
+                        // #3228 — a composed answer is the prose; a command's
+                        // marker (`answer_marker`) is transport for the client
+                        // and must survive composition, so it is appended to
+                        // whatever the model wrote.
+                        let text = api_catalog::answer_with_marker(text, &result);
                         let resp = botlib::models::BotResponse::new(
                             bot_uuid.to_string(),
                             session_id.to_string(),
@@ -434,10 +381,16 @@ pub(crate) async fn handle_api_call(
                             .map(str::trim)
                             .filter(|m| !m.is_empty())
                             .map(str::to_string);
-                        let fallback = match command_message {
-                            Some(message) => message,
-                            None => humanize_result(&name, &result),
-                        };
+                        // #3228 — the marker is appended after the message was
+                        // chosen: a command's own message must carry it too, and
+                        // `answer_with_marker` never repeats one already there.
+                        let fallback = api_catalog::answer_with_marker(
+                            match command_message {
+                                Some(message) => message,
+                                None => humanize_result(&name, &result),
+                            },
+                            &result,
+                        );
                         let resp = botlib::models::BotResponse::new(
                             bot_uuid.to_string(),
                             session_id.to_string(),

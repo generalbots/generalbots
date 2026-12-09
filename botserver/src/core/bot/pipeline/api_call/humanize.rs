@@ -1,9 +1,19 @@
 //! A one-line, human description of a command result.
 
+/// The answer a command's result becomes when the model did not compose one.
+///
+/// #3228 — a command may attach an opaque marker line to its result
+/// (`answer_marker`); the marker is transport for the client (the consent card
+/// renders it) and belongs in the delivered answer, so it is appended here for
+/// every path that speaks a result instead of the raw JSON.
+pub(super) fn humanize_result(name: &str, result: &serde_json::Value) -> String {
+    crate::core::bot::api_catalog::answer_with_marker(humanize_body(name, result), result)
+}
+
 /// A one-line, human description of a command result. Used when the model
 /// asked for a lookup but did not ask for a composed answer, so the chat never
 /// shows the raw JSON envelope.
-pub(super) fn humanize_result(name: &str, result: &serde_json::Value) -> String {
+fn humanize_body(name: &str, result: &serde_json::Value) -> String {
     if let Some(message) = result
         .get("message")
         .and_then(|m| m.as_str())

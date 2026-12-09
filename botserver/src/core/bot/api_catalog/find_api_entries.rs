@@ -14,6 +14,13 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
             if !super::chat_executable::is_chat_executable(cmd.name) {
                 return None;
             }
+            // #3228 — the authoring command is described by its own table:
+            // the catalogue row names two arguments, so answering with it hid
+            // how the program reaches the command.
+            #[cfg(feature = "goals")]
+            if super::goals_automation::declares(cmd.name) {
+                return None;
+            }
             if cmd.admin_only && role != crate::security::user_role::ROLE_ADMIN {
                 return None;
             }
@@ -160,6 +167,12 @@ pub(super) fn find_api_entries(state: &Arc<AppState>, user_id: Uuid, query: &str
             .into_iter()
             .take(6),
     );
+    // #3228 — conversational AutoTask authoring: `goals.authorize_automation`
+    // with the arguments that reach the authoring pipeline, and what it
+    // answers. It duplicates nothing: the catalogue row for this name is
+    // filtered out above.
+    #[cfg(feature = "goals")]
+    out.extend(super::goals_automation::matches(query).into_iter().take(3));
 
     if out.is_empty() {
         // An empty list is a dead end: the model repeats api.find or gives up.

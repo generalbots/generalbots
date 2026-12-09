@@ -151,8 +151,8 @@ pub fn api_command_instructions(role: &str) -> String {
          commands to the user. Discovery: api.find matches command NAMES and SUMMARIES by keyword, not \
          free-form intent, so search with domain words such as 'task', 'automation', 'drive', 'invoice' \
          rather than the user's own phrasing. When the command is listed above, call it directly by name \
-         instead of searching. To build a new automation from a plain-language request, call \
-         tasks.autotask.create with the request as the intent parameter."
+         instead of searching. To automate a request, call tasks.autotask.create with the intent; to \
+         bind a program to a key result, call goals.authorize_automation."
     };
     lines.push(rules.to_string());
     // #3083 — the model answered "I don't have a SEND MAIL tool" and instead
@@ -284,6 +284,20 @@ mod prompt_surface_tests {
             );
         }
         assert!(crate::core::bot::api_catalog::chat_executable::is_chat_executable("mail.send"));
+    }
+
+    /// #3228 — conversational AutoTask authoring had no door: the model was
+    /// only told to call `tasks.autotask.create`, so a request to automate a
+    /// key result never reached the authoring pipeline and the consent card
+    /// stayed inert. The prompt names the command; its arguments travel with
+    /// the `api.find` entry, so the injected surface does not grow (#2035).
+    #[cfg(not(feature = "gblite"))]
+    #[test]
+    fn the_conversational_authoring_door_reaches_the_prompt() {
+        assert!(
+            api_command_instructions("user").contains("goals.authorize_automation"),
+            "the authoring command is missing from the prompt"
+        );
     }
 
     /// #3104 — the prompt shortlist is not the catalog: the model must be told

@@ -3,6 +3,7 @@
 
 mod args;
 mod consent_class;
+mod deliver;
 mod handle;
 mod humanize;
 mod parse;

@@ -263,11 +263,21 @@ struct TicketRow {
     priority: String,
 }
 
+mod answer_marker;
 mod archive_drive_files;
 mod branch_scope;
 mod chat_executable;
 mod command_auth;
 mod commands_list;
+// #1425 — the external database connection write, split out of
+// `execute_command.rs` to keep that dispatcher under the file-size limit.
+mod database_connection;
+// #3228 — the chat door to conversational AutoTask authoring: drafting writes
+// nothing, so the command answers with the consent-card marker.
+#[cfg(feature = "goals")]
+mod goals_automation;
+#[cfg(feature = "goals")]
+mod goals_automation_draft;
 #[cfg(feature = "database")]
 mod database_verbs;
 mod docs_verbs;
@@ -296,6 +306,7 @@ mod translation_verbs;
 mod skills_list;
 
 use archive_drive_files::*;
+pub use answer_marker::{answer_with_marker, for_composer};
 pub(crate) use branch_scope::*;
 pub use commands_list::*;
 pub use execute_command::*;

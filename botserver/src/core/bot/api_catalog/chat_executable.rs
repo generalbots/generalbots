@@ -72,6 +72,9 @@ fn in_process_with_feature(name: &str) -> bool {
         | "automations.run" => {
             cfg!(feature = "automations")
         }
+        // #3228 — conversational AutoTask authoring: the draft is rendered in
+        // process and answered with the consent-card marker.
+        "goals.authorize_automation" => cfg!(feature = "goals"),
         _ => false,
     }
 }
