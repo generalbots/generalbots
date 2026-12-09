@@ -115,6 +115,8 @@
       strategy: value("trStrategy") || "direct",
       glossary_ids: selectedGlossaryIds()
     };
+    var botName = window.__INITIAL_BOT_NAME__ || (window.GBAssistant && window.GBAssistant.botName) || "";
+    if (botName) body.bot_name = botName;
     if (value("trSourceLang")) body.source_language = value("trSourceLang");
     setBusy(true);
     api

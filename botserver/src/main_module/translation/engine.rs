@@ -314,7 +314,7 @@ pub(super) fn batches(pending: &[PendingSegment]) -> Vec<Vec<&PendingSegment>> {
 /// Resolves the provider for this plan: the bot's own configuration first, the
 /// deployment default second. No key or host is ever hardcoded.
 pub(super) async fn resolve(state: &Arc<AppState>, plan: &Plan) -> Option<Session> {
-    let resolved = crate::core::bot::pipeline::enriched_llm::resolve_bot_llm_provider(
+    let from_bot = match crate::core::bot::pipeline::enriched_llm::resolve_bot_llm_provider(
         state,
         plan.bot_id,
         plan.user_id,
@@ -322,100 +322,56 @@ pub(super) async fn resolve(state: &Arc<AppState>, plan: &Plan) -> Option<Sessio
         "auto",
     )
     .await
-    .ok()
-    .flatten()
-    .or_else(|| {
+    {
+        Ok(resolved) => resolved,
+        Err(refusal) => {
+            // A refusal (subscription account missing, model switched off) is a
+            // real answer, not a reason to answer with another key: the
+            // deployment default still serves the run, but never silently.
+            log::warn!(
+                "translation: bot {} has no usable provider, using the deployment default: code={:?} reason={}",
+                plan.bot_id,
+                refusal.code,
+                refusal.message
+            );
+            None
+        }
+    };
+    // Both sources yield `(provider, key, model)` — `resolve_bot_llm_provider`
+    // (helpers.rs:308) and the deployment default below. Reading the last two
+    // the other way round put the API key in the model field and the model name
+    // in the bearer token, so the provider answered 401 while chat on the same
+    // bot worked (#1709, #3096).
+    let resolved = from_bot.or_else(|| {
         state.llm_provider.clone().map(|provider| {
             // #3243 — Settings → Model, never `LLM_MODEL`/`LLM_KEY`.
-            let model = botcore::config::llm_model();
-            let key = botcore::config::llm_key();
-            (provider, model, key)
+            (
+                provider,
+                botcore::config::llm_key(),
+                botcore::config::llm_model(),
+            )
         })
     });
-    resolved.map(|(provider, model, key)| Session {
+    resolved.map(session_from)
+}
+
+/// Builds the session from the `(provider, key, model)` triple every source
+/// yields. Kept apart from [`resolve`] so the field order — the one thing that
+/// broke translation with a 401 (#3096) — is pinned by a test.
+pub(super) fn session_from(resolved: (Arc<dyn LLMProvider>, String, String)) -> Session {
+    let (provider, key, model) = resolved;
+    log::info!("translation: model=[{model}] key_len={}", key.len());
+    Session {
         provider,
         model,
         key,
-    })
+    }
 }
 
 pub(super) fn elapsed_ms(started: &Instant) -> i64 {
     i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX)
 }
 
+#[path = "engine_tests.rs"]
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn segment(id: &str, position: i32, source: &str) -> PendingSegment {
-        PendingSegment {
-            id: id.to_string(),
-            position,
-            source: source.to_string(),
-        }
-    }
-
-    #[test]
-    fn batches_respect_both_the_segment_and_the_character_limit() {
-        let many: Vec<PendingSegment> = (0..30)
-            .map(|index| segment(&format!("s{index}"), index, "short slice"))
-            .collect();
-        let groups = batches(&many);
-        assert_eq!(groups.len(), 3);
-        for group in &groups {
-            assert!(group.len() <= MAX_BATCH_SEGMENTS);
-        }
-
-        let bulky: Vec<PendingSegment> = (0..4)
-            .map(|index| {
-                segment(
-                    &format!("b{index}"),
-                    index,
-                    &"x".repeat(MAX_BATCH_CHARS / 2 + 10),
-                )
-            })
-            .collect();
-        assert_eq!(batches(&bulky).len(), 4);
-    }
-
-    #[test]
-    fn an_oversized_segment_travels_alone() {
-        let pending = vec![
-            segment("a", 0, "first"),
-            segment("b", 1, &"y".repeat(MAX_BATCH_CHARS * 2)),
-            segment("c", 2, "third"),
-        ];
-        let groups = batches(&pending);
-        assert_eq!(groups.len(), 3);
-        assert_eq!(groups[1].len(), 1);
-    }
-
-    #[test]
-    fn an_unanswered_segment_is_a_pending_placeholder() {
-        let placeholder = unanswered(&segment("a", 4, "source"));
-        assert_eq!(placeholder.status, status::PENDING);
-        assert!(placeholder.target.is_empty());
-        assert_eq!(placeholder.position, 4);
-    }
-
-    #[test]
-    fn error_codes_are_machine_readable() {
-        assert_eq!(
-            EngineError::NoProvider.code(),
-            "translation_provider_unavailable"
-        );
-        assert_eq!(
-            EngineError::Budget {
-                cap_micro: 10,
-                spent_micro: 20
-            }
-            .code(),
-            "translation_budget_exceeded"
-        );
-    }
-
-    #[test]
-    fn no_pending_segments_means_no_batches() {
-        assert!(batches(&[]).is_empty());
-    }
-}
+mod engine_tests;

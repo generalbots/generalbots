@@ -51,6 +51,9 @@ pub struct StartBody {
     pub strategy: Option<String>,
     #[serde(default)]
     pub bot_id: Option<Uuid>,
+    /// The bot whose LLM settings answer the run; the shell sends its name.
+    #[serde(default)]
+    pub bot_name: Option<String>,
     #[serde(default)]
     pub glossary_ids: Vec<String>,
     /// Terminology for this request only; nothing is written to a glossary.
@@ -59,6 +62,76 @@ pub struct StartBody {
     /// Per-run cost cap in micro-USD, stricter than the deployment default.
     #[serde(default)]
     pub max_cost_micro: Option<i64>,
+}
+
+
+/// The bot a draft belongs to when the caller did not name one.
+///
+/// A nil UUID used to be the answer, and it is not a bot: the LLM resolver then
+/// looked up `llm-url`/`llm-key` for an id that owns nothing, fell back to the
+/// deployment value and the provider answered 401 — proven live on #3096, where
+/// `POST /jobs/:id/translate` failed as `translation_failed` while chat on the
+/// same deployment worked. The active bot owns the Vault path.
+async fn default_bot_id(state: &Arc<AppState>) -> Uuid {
+    let pool = state.conn.clone();
+    let looked_up = tokio::task::spawn_blocking(move || {
+        use diesel::prelude::*;
+        use diesel::sql_types::Uuid as SqlUuid;
+
+        #[derive(diesel::QueryableByName)]
+        struct BotRow {
+            #[diesel(sql_type = SqlUuid)]
+            id: Uuid,
+        }
+
+        let mut conn = pool.get().ok()?;
+        diesel::sql_query("SELECT id FROM bots WHERE is_active = true ORDER BY created_at LIMIT 1")
+            .get_result::<BotRow>(&mut conn)
+            .ok()
+            .map(|row| row.id)
+    })
+    .await;
+    match looked_up {
+        Ok(Some(id)) => id,
+        Ok(None) => {
+            log::warn!("translation: no active bot to own the draft");
+            Uuid::nil()
+        }
+        Err(error) => {
+            log::warn!("translation: default bot lookup failed: {error}");
+            Uuid::nil()
+        }
+    }
+}
+
+
+/// The bot id for a name or slug, so a draft carries the identity whose Vault
+/// path holds `llm-url`/`llm-key` instead of whichever bot happens to be oldest.
+async fn lookup_bot_id(state: &Arc<AppState>, name: &str) -> Uuid {
+    let pool = state.conn.clone();
+    let name = name.to_string();
+    let looked_up = tokio::task::spawn_blocking(move || {
+        use diesel::prelude::*;
+        use diesel::sql_types::{Text, Uuid as SqlUuid};
+
+        #[derive(diesel::QueryableByName)]
+        struct BotRow {
+            #[diesel(sql_type = SqlUuid)]
+            id: Uuid,
+        }
+
+        let mut conn = pool.get().ok()?;
+        diesel::sql_query("SELECT id FROM bots WHERE name = $1 OR slug = $1 ORDER BY created_at LIMIT 1")
+            .bind::<Text, _>(&name)
+            .get_result::<BotRow>(&mut conn)
+            .ok()
+            .map(|row| row.id)
+    })
+    .await;
+    match looked_up {
+        Ok(Some(id)) => id,
+        _ => default_bot_id(state).await,
+    }
 }
 
 /// `POST /api/translation/jobs` — start a job: sanitize and segment the source,
@@ -118,7 +191,14 @@ pub async fn create_draft(
             "The text splits into too many segments to review",
         )));
     }
-    let bot_id = body.bot_id.unwrap_or_else(Uuid::nil).to_string();
+    let bot_id = match body.bot_id {
+        Some(id) => id,
+        None => match body.bot_name.as_deref().map(str::trim) {
+            Some(name) if !name.is_empty() => lookup_bot_id(&state, name).await,
+            _ => default_bot_id(&state).await,
+        },
+    }
+    .to_string();
     let title = if body.title.trim().is_empty() {
         let head: String = text.chars().take(60).collect();
         head.trim().to_string()
