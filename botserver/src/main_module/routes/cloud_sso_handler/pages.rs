@@ -112,7 +112,10 @@ mod redirect_tests {
 /// an HTML parser. The line separators U+2028/U+2029 also end a JS string
 /// literal. Escaping all five as `\uXXXX` keeps the value identical while
 /// making it inert in both contexts.
-fn js_string_literal(value: &str) -> String {
+///
+/// `pub(crate)` so the suite's `GB_LOGIN_URL` injection (#3312) escapes its
+/// environment-controlled value with this same implementation.
+pub(crate) fn js_string_literal(value: &str) -> String {
     let json = serde_json::to_string(value).unwrap_or_else(|_| "\"\"".to_string());
     let mut out = String::with_capacity(json.len() + 8);
     for ch in json.chars() {

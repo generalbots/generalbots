@@ -12,6 +12,10 @@ mod jwt;
 mod pages;
 mod session;
 
+// #3312 — the suite's `GB_LOGIN_URL` injection escapes its value with the
+// same JS string literal helper the SSO hand-off pages use.
+pub(crate) use pages::js_string_literal;
+
 pub use handlers::{
     handle_cloud_sso, handle_suite_sso, handle_unified_login, SsoRequest, SsoResponse,
     SuiteSsoQuery,
