@@ -7,6 +7,11 @@ use std::net::SocketAddr;
 mod charset;
 use charset::with_utf8_charset;
 
+// #3312 — every suite HTML page carries `window.GB_LOGIN_URL`, so an expired
+// session leaves for the platform login instead of the bot host's 404.
+#[path = "run_axum_server_login_url.rs"]
+mod login_url_injection;
+
 // #2683 — the exemption list lives in a pure, unit-tested sibling module.
 #[path = "run_axum_server_csrf_config.rs"]
 mod csrf_config;
@@ -394,6 +399,11 @@ pub(super) fn build_base_router(
             .join("desktop.html")
             .to_string_lossy()
             .into_owned();
+        // #3312 — the UI tree carries `window.GB_LOGIN_URL` on every HTML page
+        // (suite apps, the desktop shell answered for unmatched app routes).
+        // The layer is innermost here, so it only rewrites what a handler or
+        // the static service actually produced; JSON, XML, CSS, JS and image
+        // responses pass through untouched.
         base_router
             .nest("/auth", utf8_router(ServeDir::new(format!("{}/auth", ui_path))))
             .nest("/suite", utf8_router(ServeDir::new(&ui_path)))
@@ -404,8 +414,17 @@ pub(super) fn build_base_router(
                     async move { fallback_response(&uri, &headers, &shell_path).await }
                 },
             )
+            .layer(axum::middleware::from_fn(
+                login_url_injection::inject_login_url_middleware,
+            ))
     } else if use_embedded_ui {
-        base_router.merge(crate::embedded_ui::embedded_ui_router())
+        // #3312 — the embedded suite tree answers the same pages, so it carries
+        // the same global.
+        base_router.merge(
+            crate::embedded_ui::embedded_ui_router().layer(axum::middleware::from_fn(
+                login_url_injection::inject_login_url_middleware,
+            )),
+        )
     } else {
         base_router
     }

@@ -1,6 +1,7 @@
 //! Split from `suite.rs` — 258 lines.
 
 use super::*;
+use crate::ui_server::html_login_url::{build_login_url_script, login_url};
 use crate::ui_server::js_escape::{html_attr, js_window_script};
 
 /// Page names served as standalone auth pages (not bot workspaces). Only
@@ -12,13 +13,6 @@ pub(crate) fn is_auth_page(bot_name: Option<&str>) -> bool {
         Some(name) => name.ends_with(".html") || name == "login" || name == "register",
         None => false,
     }
-}
-
-/// Build the config script injected into the desktop shell (#2702): the
-/// env-derived `LOGIN_URL` is escaped by the shared helper before it reaches
-/// the HTML.
-fn build_login_script(login_url: &str) -> String {
-    js_window_script(&[("GB_LOGIN_URL", login_url)])
 }
 
 pub async fn serve_suite(
@@ -97,9 +91,7 @@ pub async fn serve_suite_impl(
                 html.insert_str(head_end, &base_tag);
 
                 if !auth_page {
-                    let login_url = std::env::var("LOGIN_URL")
-                        .unwrap_or_else(|_| "http://localhost:5000".to_string());
-                    let login_script = build_login_script(&login_url);
+                    let login_script = build_login_url_script(&login_url());
                     html.insert_str(head_end + base_tag.len(), &login_script);
 
                     if let Some(name) = bot_name {
@@ -305,13 +297,13 @@ mod tests {
             "a\u{2028}b\u{2029}c",
             "&<>",
         ] {
-            let script = build_login_script(hostile);
+            let script = build_login_url_script(hostile);
             assert_eq!(script.matches("</script>").count(), 1, "{script}");
             assert!(!script.contains("<img"), "{script}");
             assert!(!script.contains('\u{2028}'), "{script}");
             assert!(!script.contains('\u{2029}'), "{script}");
         }
-        let script = build_login_script("</script>");
+        let script = build_login_url_script("</script>");
         assert!(script.contains("\\u003c/script\\u003e"), "{script}");
     }
 

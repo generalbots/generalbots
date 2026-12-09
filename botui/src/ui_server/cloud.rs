@@ -13,7 +13,9 @@ use crate::ui_server::js_escape::js_window_script;
 use crate::ui_server::safe_path::{is_safe_relative_path, resolve_static_path};
 
 fn get_login_url() -> String {
-    std::env::var("LOGIN_URL").unwrap_or_else(|_| "http://localhost:5000".to_string())
+    // #3312 — one source for the login origin: `LOGIN_URL`, defaulting to the
+    // local login server. The suite's static pages use the same helper.
+    crate::ui_server::html_login_url::login_url()
 }
 
 fn get_chat_url() -> String {

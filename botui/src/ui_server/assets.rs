@@ -4,6 +4,8 @@ use axum::{http::StatusCode, response::IntoResponse};
 use crate::ui_server::constants::get_ui_root;
 #[cfg(feature = "embed-ui")]
 use crate::ui_server::constants::{Assets, ROOT_FILES, SITE_ROOT_FILES, SUITE_DIRS};
+#[cfg(feature = "embed-ui")]
+use crate::ui_server::html_login_url::inject_into_response;
 
 pub async fn serve_favicon() -> impl IntoResponse {
     #[cfg(feature = "embed-ui")]
@@ -42,11 +44,15 @@ pub async fn handle_embedded_asset(
     match Assets::get(&asset_path) {
         Some(content) => {
             let mime = mime_guess::from_path(&asset_path).first_or_octet_stream();
-            (
+            // #3312 — an app page (e.g. `/suite/settings/index.html`) reads
+            // `window.GB_LOGIN_URL` on session expiry; JS, CSS and images are
+            // passed through untouched by the response helper.
+            let response = (
                 [(axum::http::header::CONTENT_TYPE, mime.as_ref())],
-                content.data,
+                content.data.into_owned(),
             )
-                .into_response()
+                .into_response();
+            inject_into_response(response).await
         }
         None => StatusCode::NOT_FOUND.into_response(),
     }
@@ -69,11 +75,14 @@ pub async fn handle_embedded_root_asset(
     match Assets::get(&asset_path) {
         Some(content) => {
             let mime = mime_guess::from_path(&asset_path).first_or_octet_stream();
-            (
+            // #3312 — `/suite/desktop.html` is served here and must carry the
+            // login origin for the expiry hand-off.
+            let response = (
                 [(axum::http::header::CONTENT_TYPE, mime.as_ref())],
-                content.data,
+                content.data.into_owned(),
             )
-                .into_response()
+                .into_response();
+            inject_into_response(response).await
         }
         None => StatusCode::NOT_FOUND.into_response(),
     }

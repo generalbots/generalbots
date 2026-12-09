@@ -753,9 +753,16 @@ pub async fn index(
             if let Some(content) = Assets::get(asset_path) {
                 let mime = mime_guess::from_path(asset_path).first_or_octet_stream();
                 let content_type = crate::ui_server::embedded_content_type(mime.as_ref());
+                // #3312 — a suite page served straight from the embedded tree
+                // still needs `window.GB_LOGIN_URL` for the session expiry.
+                let data =
+                    crate::ui_server::html_login_url::inject_for_content_type(
+                        mime.as_ref(),
+                        content.data.into_owned(),
+                    );
                 return (
                     [(axum::http::header::CONTENT_TYPE, content_type)],
-                    content.data,
+                    data,
                 )
                     .into_response();
             }
@@ -785,16 +792,26 @@ pub async fn index(
                 } else {
                     mime.as_ref()
                 };
-                return (StatusCode::OK, [("content-type", content_type)], bytes).into_response();
+                // #3312 — the login origin rides on every HTML page, never on
+                // a script, stylesheet or image.
+                let data = crate::ui_server::html_login_url::inject_for_content_type(
+                    mime.as_ref(),
+                    bytes,
+                );
+                return (StatusCode::OK, [("content-type", content_type)], data).into_response();
             }
             // Directory index: serve index.html for directories
             if safe_full_path.is_dir() {
                 let index_path = safe_full_path.join("index.html");
                 if let Ok(bytes) = tokio::fs::read(&index_path).await {
+                    let data = crate::ui_server::html_login_url::inject_for_content_type(
+                        "text/html; charset=utf-8",
+                        bytes,
+                    );
                     return (
                         StatusCode::OK,
                         [("content-type", "text/html; charset=utf-8")],
-                        bytes,
+                        data,
                     )
                         .into_response();
                 }

@@ -1,6 +1,7 @@
 pub mod assets;
 pub mod cloud;
 pub mod constants;
+pub mod html_login_url;
 pub mod js_escape;
 pub mod local_static;
 pub mod login;
@@ -94,6 +95,9 @@ use crate::ui_server::constants::SUITE_DIRS;
 use crate::ui_server::constants::{ROOT_FILES, SITE_ROOT_FILES};
 use botsecurity_core::headers::with_security_headers;
 
+#[cfg(not(feature = "embed-ui"))]
+use crate::ui_server::html_login_url::with_login_url;
+
 /// Applies the shared IMP-09 header layer (botserver uses the same one), then
 /// the BotUI-only rollout rules from `security_headers`.
 ///
@@ -175,9 +179,11 @@ fn add_static_routes(router: Router<AppState>, _suite_path: &Path) -> Router<App
         for dir in SUITE_DIRS {
             let path = _suite_path.join(dir);
             info!("Adding route for /suite/{} -> {:?}", dir, path);
+            // #3312 — every app page served from disk carries
+            // `window.GB_LOGIN_URL`; only its HTML responses are rewritten.
             r = r.nest_service(
                 &format!("/suite/{dir}"),
-                no_cache().layer(ServeDir::new(path.clone())),
+                with_login_url(no_cache().layer(ServeDir::new(path.clone()))),
             );
         }
 
@@ -187,9 +193,11 @@ fn add_static_routes(router: Router<AppState>, _suite_path: &Path) -> Router<App
 
         for file in ROOT_FILES {
             let path = _suite_path.join(file);
+            // #3312 — the desktop shell (`/suite/desktop.html`) is one of the
+            // pages that must hand an expired session to the platform login.
             r = r.nest_service(
                 &format!("/suite/{}", file),
-                no_cache().layer(ServeFile::new(path)),
+                with_login_url(no_cache().layer(ServeFile::new(path))),
             );
         }
 
