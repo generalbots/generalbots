@@ -242,7 +242,7 @@ pub fn glossary_applied(segments: &[Segment]) -> Vec<String> {
 /// Fingerprint of a start request.
 ///
 /// Two requests that would produce the same job — same owner, same text, same
-/// target, same mode and the same terminal set — answer with the same job id
+/// target, same mode, same strategy and the same terminal set — answer with the same job id
 /// instead of translating (and charging) twice. Ordering of glossaries and
 /// terminology does not matter: the sets are sorted first, so a client that
 /// re-sends its selection in another order is still recognised.
@@ -252,6 +252,7 @@ pub fn fingerprint(
     text: &str,
     target_language: &str,
     mode: JobMode,
+    strategy: Strategy,
     glossary_ids: &[String],
     overrides: &[GlossaryTerm],
 ) -> String {
@@ -276,8 +277,9 @@ pub fn fingerprint(
     terms.sort();
     let body = text.replace("\r\n", "\n");
     let canonical = format!(
-        "translation-run/1\n{owner_id}\n{target_language}\n{}\n{}\n{}\n{}",
+        "translation-run/2\n{owner_id}\n{target_language}\n{}\n{}\n{}\n{}\n{}",
         mode.as_str(),
+        strategy.as_str(),
         ids.join(","),
         terms.join("\u{1f}"),
         body.trim()

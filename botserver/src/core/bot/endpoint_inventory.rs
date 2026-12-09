@@ -114,6 +114,12 @@ pub(crate) const ALL_ROUTES: &[ApiEndpoint] = &[
     ApiEndpoint { method: "GET", path: "/api/autotask/tasks", summary: "registered in crates/botautotask/src/api.rs" },
     ApiEndpoint { method: "POST", path: "/api/autotask/tasks/:task_id/approve", summary: "registered in crates/botautotask/src/api.rs" },
     ApiEndpoint { method: "POST", path: "/api/autotask/tasks/:task_id/cancel", summary: "registered in crates/botautotask/src/api.rs" },
+    // #3228 — the consent-card authoring pipeline uses these mounted Goals
+    // routes after the chat draft has been reviewed. Keep them discoverable
+    // beside the AutoTask compiler surface so endpoint catalog consumers see
+    // the complete draft -> approve path.
+    ApiEndpoint { method: "POST", path: "/api/goals/automation/draft", summary: "registered in src/main_module/routes/goal_runs.rs" },
+    ApiEndpoint { method: "POST", path: "/api/goals/automation/approve", summary: "registered in src/main_module/routes/goal_runs.rs" },
     ApiEndpoint { method: "GET", path: "/api/banking/diagnosis", summary: "registered in crates/botbanking/src/routes.rs" },
     ApiEndpoint { method: "POST", path: "/api/banking/imports/cashflow", summary: "registered in crates/botbanking/src/routes.rs" },
     ApiEndpoint { method: "GET", path: "/api/banking/platforms", summary: "registered in crates/botbanking/src/routes.rs" },
