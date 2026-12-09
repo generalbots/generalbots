@@ -47,6 +47,14 @@ Checked again on 2026-11-27, for the parts that changed:
   pages, its public model list, and the upstream provider's terms.
 - The NVIDIA CUDA licence page.
 
+Checked on 2026-12-09, for the OCR engines the document-layout parser depends
+on (section 4.1): the Tesseract repository licence (GitHub licence API), the
+model card of `PaddlePaddle/PaddleOCR-VL` on Hugging Face, the licence the
+PaddleOCR and PaddlePaddle repositories declare, and the `license` field of the
+`rapidocr-onnxruntime` package metadata on PyPI. None of those four is a
+component this repository pins or ships, so their digests and internal wheel
+notices stay **NOT VERIFIED**.
+
 This record states what the licences say. It is not legal advice. Items marked
 **Unresolved question** record an open legal question; they are disclosure, not
 a release blocker. The notices we publish are in section 10.
@@ -329,7 +337,7 @@ Kept in the six-column form that `scripts/check_third_party_licenses.py` on
 | `llm_win_vulkan` | llama.cpp (Windows Vulkan) | b12483 | MIT | https://github.com/ggml-org/llama.cpp | as above |
 | `cudart_win_cuda12` | CUDA runtime (CUDA 12.4) | 12.4 | LicenseRef-NVIDIA-CUDA-EULA | https://docs.nvidia.com/cuda/eula/ | EULA; Edition: downloaded with a CUDA build; notice in section 9 |
 | `cudart_win_cuda13` | CUDA runtime (CUDA 13.5) | 13.5 | LicenseRef-NVIDIA-CUDA-EULA | https://docs.nvidia.com/cuda/eula/ | as above |
-| `botmodels` | BotModels pythonbox | release tag | MIT (own code); CPython and wheel licences NOT VERIFIED | https://github.com/generalbots/generalbots | Edition: not in the release payload; use NOT VERIFIED |
+| `botmodels` | BotModels pythonbox | release tag | MIT (own code); CPython and wheel licences NOT VERIFIED | https://github.com/generalbots/generalbots | Edition: not in the release payload; the OCR engines it drives are in 4.1; CPython and wheel licences NOT VERIFIED |
 | `llm` | llama.cpp (Linux x64 CPU) | b7345 | MIT | https://github.com/ggml-org/llama.cpp | not used on Windows |
 | `llm_linux_vulkan` | llama.cpp (Linux Vulkan) | b7345 | MIT | https://github.com/ggml-org/llama.cpp | not used on Windows |
 | `llm_linux_s390x` | llama.cpp (Linux s390x) | b7345 | MIT | https://github.com/ggml-org/llama.cpp | not used on Windows |
@@ -349,6 +357,31 @@ Kept in the six-column form that `scripts/check_third_party_licenses.py` on
 | `cache_8_1_5_cached` | Valkey 8.1.5 (bundled cache copy) | 8.1.5 | BSD-3-Clause | https://download.valkey.io/ | payload `COPYING`; Edition: bundled legacy Linux cache copy |
 | `vault_1_18_2_cached` | HashiCorp Vault 1.18.2 (bundled cache copy) | 1.18.2 | BUSL-1.1 | https://github.com/hashicorp/vault | payload `LICENSE`; Edition: bundled legacy Linux cache copy, non-production use only; the shipped secrets server is OpenBao |
 | `clamav` | ClamAV Antivirus Engine | 1.5.5 | GPL-2.0-or-later | https://github.com/Cisco-Talos/clamav | payload `copyright`; Edition: installed by the package manager, not in the Windows MSI |
+
+### 4.1 The OCR engines behind `botmodels`
+
+`botmodels` is the OCR service the document-layout parser calls: `botvision`
+posts a page image to `POST /api/vision/ocr` on the BotModels base URL
+(`botserver/crates/botvision/src/layout/ocr.rs:191-203`) and authenticates with the
+Vault key. Which engine answers that route is chosen by the deployment tier
+(`botmodels/src/services/backends/ocr.py:1-8`, `botmodels/src/core/mode.py:36-44`).
+None of the engines is compiled into `botserver`; each is a host binary this
+repository never installs, or a download the pythonbox starts.
+
+| Engine | Licence (SPDX) | Upstream licence read | How this edition obtains it | Obligations / what is NOT verified |
+|---|---|---|---|---|
+| Tesseract (system binary) | Apache-2.0 | `github.com/tesseract-ocr/tesseract` — GitHub licence API answered `apache-2.0` (2026-12-09) | min tier, through `pytesseract==0.3.10` (`botmodels/requirements.txt:61`, `backends/ocr.py:21-31`). **Not shipped and not downloaded by us**: the backend only probes the binary with `pytesseract.get_tesseract_version()`, and the Windows first-run wizard only probes `tesseract` on `PATH` (`botapp/src/desktop/wizard/media.rs:136-144`). The release workflow calls it an optional system tool (`/.github/workflows/release.yml:1431,1650`) | We distribute nothing, so no notice duty of ours attaches; keep the Apache-2.0 text wherever the binary is repackaged. The wizard points the person at `apt-get install -y tesseract-ocr` (`wizard/media.rs:16`). Version **NOT VERIFIED**: the host or the OS package decides it |
+| PaddleOCR-VL weights (model repo `PaddlePaddle/PaddleOCR-VL`) | Apache-2.0 | `huggingface.co/PaddlePaddle/PaddleOCR-VL/raw/main/README.md` — front matter `license: apache-2.0` (2026-12-09). The card names `PaddlePaddle/PaddleOCR-VL-1.6` as `new_version`; the code calls the backend PaddleOCR-VL-1.6 (`backends/ocr.py:6`) but downloads the base repo (`backends/sources.py:31`, `scripts/provision_models.py:128-134`) | max tier: `python scripts/provision_models.py --tier max --install` fetches the snapshot from Hugging Face into `botmodels/models/`. **Not in the installer.** The `paddleocr` import is only probed; no requirements file in this repository installs it | Keep the Apache-2.0 text. A download the operator starts from Hugging Face is not a payload we hand out. Digest: computed only after the download, into `models/manifest.json` (`_sha256_path`, `scripts/provision_models.py:168-198,242`); no digest is pinned in `botserver/3rdparty.toml`, so the weight set is not reproducible from this repository — **NOT VERIFIED**, **Unresolved question** for government use |
+| PaddleOCR and PaddlePaddle packages (run the weights) | Apache-2.0 (both projects) | `github.com/PaddlePaddle/PaddleOCR` and `github.com/PaddlePaddle/Paddle` — GitHub licence API answered `apache-2.0` (2026-12-09) | max tier only; the model card's own install steps are `pip install paddlepaddle-gpu==3.2.1` and `paddleocr[doc-parser]>=3.4.0`. This repository installs neither: `paddleocr` is only import-probed (`scripts/provision_models.py:138-148`) and appears in no requirements file | Version **NOT VERIFIED** and unpinned: the operator installs it by hand. The wheels bring their own transitive licences, which this record does not enumerate |
+| RapidOCR (`rapidocr-onnxruntime`) | Apache-2.0 | `pypi.org/pypi/rapidocr-onnxruntime/json` — project RapidAI/RapidOCR, metadata `license: Apache-2.0` (2026-12-09) | pip-only fallback when the Tesseract binary is absent (`botmodels/requirements.txt:63`; the wizard reports "RapidOCR will be used", `wizard/media.rs:144`). Fetched as a wheel with the rest of the pythonbox environment | Constraint is `>=1.2.3`, so the version is **NOT VERIFIED** (1.4.4 was the current release when read). The wheel depends on `onnxruntime` (MIT) and ships PP-OCR model files (Apache-2.0); those licence files must be collected with the wheel before a public release (section 7, item 10) |
+
+`botserver/3rdparty.toml` has a row only for the pythonbox itself
+(`[components.botmodels]`, `sha256 = ""`); none of the four engines has a
+`[components.*]` or `[models.*]` entry, because that file registers pinned
+download archives, and these are a host package and an unpinned download. If
+the max-tier weights must become reproducible, add a `[models.paddleocr_vl]`
+entry with the Hugging Face revision and the digest that
+`models/manifest.json` records on a real install.
 
 ## 5. Bundled in the interface and the program
 
@@ -448,6 +481,14 @@ From the earlier draft; not re-read on 2026-11-26.
    published in the app is NOTICE C in section 10. **Unresolved question:** an
    app-triggered download from the llama.cpp release (section 2.1) — whether it
    counts as our distribution.
+10. The OCR engines in 4.1 are the one media path with no pinned artefact and no
+   collected licence text: Tesseract is a host binary, and the PaddleOCR-VL
+   weights, `paddleocr`/`paddlepaddle` and `rapidocr-onnxruntime` are unpinned
+   downloads. Before a public release either pin a `[models.*]` entry with the
+   Hugging Face revision and its digest, or collect the licence files that the
+   installed wheels and the downloaded snapshot carry (every Python
+   `*.dist-info/LICENSE*`, and the snapshot's own `LICENSE`). Until then the
+   entry is disclosure only, and the digest is **NOT VERIFIED**.
 
 ## 8. Hosted free model: what leaves the machine
 

@@ -1,0 +1,221 @@
+{
+  "schema": "gb.evidence/1",
+  "test": "TS-11",
+  "issue": 3091,
+  "title": "OCR and document layout parsing",
+  "recorded_at": "2026-12-09",
+  "status": "partial",
+  "provenance": {
+    "rule": "A value is present only when a named test asserts it or a live run produced it. Anything else is null with the reason. No value here was typed in from expectation.",
+    "offline": "Values under parser.offline_* come from the #[test] / #[tokio::test] functions named in each block, in botserver/crates/botvision/src/layout/tests/. They were read from the test bodies, not re-run: cargo was not run in this pass (single build slot).",
+    "live": "parser.live_page and drive_search are null. Both need a built vision feature, a reachable BotModels and a Drive workspace; no live run happened in this pass."
+  },
+  "fields": {
+    "request": "code (route and body structs)",
+    "parser.offline_scan": "offline_test",
+    "parser.offline_blocks": "offline_test using synthetic engine answers, not a scan",
+    "parser.live_page": "live_run_required",
+    "drive_search.hit": "live_run_required"
+  },
+  "request": {
+    "provenance": "code",
+    "method": "POST",
+    "path": "/api/vision/layout/parse",
+    "source": [
+      "botserver/crates/botvision/src/routes.rs:18-22 (route)",
+      "botserver/crates/botvision/src/layout_handlers.rs:21-33 (LayoutSubmitRequest)",
+      "botserver/crates/botvision/src/layout/options.rs:39-64 (ParseOptions)"
+    ],
+    "auth": "session required: /api/vision/* is not in the anonymous allowlist (botbook/src/08-rest-api-tools/document-processing.md:52-57)",
+    "body": {
+      "file_name": "scan.pdf",
+      "mime_type": "application/pdf",
+      "data_base64": "<base64 of the page; the fixture is built in memory, not stored in this record>",
+      "document_id": "ts11-scanned-page",
+      "options": {
+        "ocr": true,
+        "language": "por",
+        "max_pages": 50,
+        "tables": true,
+        "formulas": true
+      }
+    },
+    "note": "options above are ParseOptions::default() with language set, the exact knobs the scan test uses (sources.rs:326-327)."
+  },
+  "parser": {
+    "offline_scan": {
+      "provenance": "offline_test",
+      "test": "layout::tests::sources::a_scan_is_sent_as_its_page_image_and_the_phrase_becomes_searchable (botserver/crates/botvision/src/layout/tests/sources.rs:321-345)",
+      "fixture": "scanned_pdf(): one page, MediaBox 595x842, one full-page /DCTDecode image 600x800 (botserver/crates/botvision/src/layout/tests/mod.rs:146-172)",
+      "engine_call_observed": {
+        "calls": 1,
+        "page": 1,
+        "mime_type": "image/jpeg",
+        "language": "por"
+      },
+      "document_observed": {
+        "page_count": 1,
+        "pages": [
+          {
+            "status": "ocr_completed"
+          }
+        ],
+        "searchable_text_contains": "Nota fiscal"
+      },
+      "blocks": null,
+      "blocks_reason": "the test engine replies with plain text only (sources.rs:293-311), so this fixture asserts the page status and the searchable phrase, not a block list or per-block boxes"
+    },
+    "offline_blocks": {
+      "provenance": "offline_test using synthetic engine answers, not a scan",
+      "tests": [
+        {
+          "test": "layout::tests::engine::an_engine_region_with_a_box_feeds_the_same_block_pipeline (engine.rs:122-161)",
+          "pinned": {
+            "kind": "heading",
+            "bbox_source": "engine",
+            "confidence": "> 0.5",
+            "page_status": "completed",
+            "note": "the engine's own classification ('title' label) decides the role; the page still has a text layer, so it is not an OCR page"
+          }
+        },
+        {
+          "test": "layout::tests::engine::a_rotated_page_maps_the_engine_box_into_the_visual_frame (engine.rs:302-339)",
+          "input": {
+            "rotation_deg": 90,
+            "visual_frame": "800x600",
+            "unrotated_engine_box": {
+              "x": 0.0,
+              "y": 0.0,
+              "width": 0.1,
+              "height": 0.05
+            }
+          },
+          "pinned": {
+            "block_bbox_x": "> 0.9",
+            "note": "the top-left of the stored image becomes the top-right in the visual frame"
+          }
+        },
+        {
+          "test": "layout::tests::sources::an_engine_box_is_rotated_into_the_visual_frame (sources.rs:278-288)",
+          "pinned": {
+            "rotated_90_x": "> 0.9",
+            "rotated_90_y": "< 0.1",
+            "rotated_0": "box unchanged"
+          }
+        },
+        {
+          "test": "layout::tests::blocks::the_json_export_is_stable_and_complete (blocks.rs:258-281)",
+          "pinned": {
+            "blocks[0].id": "p1-b0",
+            "blocks[0].bbox_source": "text_layer",
+            "blocks[0].kind": "title",
+            "blocks[0].bbox.width": "> 0.0"
+          }
+        },
+        {
+          "test": "layout::tests::blocks::two_columns_read_left_then_right (blocks.rs:211-240)",
+          "pinned": {
+            "order": ["left one", "left two", "left three", "right one", "right two", "right three"],
+            "first_id": "p1-b0",
+            "last_reading_order": 5
+          }
+        },
+        {
+          "test": "layout::tests::engine::engine_table_cells_win_over_geometry (engine.rs:89-120)",
+          "pinned": {
+            "cells": 4,
+            "cell[0].text": "Qty",
+            "cell[3].text": "Pen",
+            "cell[1].column": 1,
+            "every_cell_bbox_width": "> 0.0",
+            "block_text_contains": "Pen"
+          }
+        },
+        {
+          "test": "layout::tests::engine::a_text_only_answer_reports_the_page_as_ocr_completed (engine.rs:190-214)",
+          "pinned": {
+            "page_status": "ocr_completed",
+            "block_text_contains": "Nota fiscal"
+          }
+        }
+      ],
+      "not_observed": [
+        "the numeric bbox of any block produced from a real scanned page",
+        "the block list of the scanned_pdf() fixture (its engine answer carries no boxes)",
+        "confidence values from a real engine"
+      ]
+    },
+    "live_page": null,
+    "live_page_requirements": {
+      "why": "no built vision feature, no reachable BotModels in this pass",
+      "record": [
+        "the engine backend that answered (tesseract or paddleocr-vl) and the deployment tier",
+        "document.pages[].status for the scanned page",
+        "every blocks[].id, kind, bbox, bbox_source, reading_order, confidence",
+        "blocks[].cells when the page carries a table",
+        "markdown and searchable_text",
+        "the sanitized pages[].error when a page fails"
+      ]
+    }
+  },
+  "drive_search": {
+    "provenance": "live_run_required",
+    "hit": null,
+    "why": "the Drive fallback is wired (botserver/crates/botdrive/src/drive_handlers/search_files.rs:326-340 -> botdrive/src/layout_ingest.rs:187-199 -> layout_structure.rs:174-215) but was not exercised in this pass; it needs a Drive workspace holding the scanned file",
+    "expected_shape": {
+      "source": "botserver/crates/botdrive/src/layout_structure.rs:74-101 (LayoutLocation, serde tag = kind)",
+      "kinds": ["section", "table", "page", "document"],
+      "examples": {
+        "section": {
+          "kind": "section",
+          "page": 1,
+          "heading": "<heading text the block belongs to>",
+          "block_id": "p1-bN",
+          "heading_path": ["<outermost>", "<inner>"],
+          "excerpt": "<matched text around the query>"
+        },
+        "table": {
+          "kind": "table",
+          "page": 1,
+          "block_id": "p1-bN",
+          "rows": 0,
+          "columns": 0,
+          "excerpt": "<matched text around the query>"
+        },
+        "page": {
+          "kind": "page",
+          "page": 1,
+          "excerpt": "<matched text around the query>"
+        },
+        "document": {
+          "kind": "document",
+          "page_count": 1,
+          "excerpt": "<matched text around the query>"
+        }
+      },
+      "outer_record": {
+        "match_kind": "layout",
+        "match_location": "<one of the objects above>",
+        "file": {
+          "name": "<file name>",
+          "path": "<bucket key>"
+        }
+      },
+      "note": "values shown as 0 or <...> are placeholders for the live run: this record does not invent rows, columns, ids or excerpts"
+    },
+    "live_requirements": {
+      "record": [
+        "the query string and the bucket/workspace searched",
+        "the file path that matched",
+        "match_kind (layout, text or name)",
+        "match_location exactly as the handler answered it",
+        "the same query against a control phrase absent from the scan, to show the hit is not the name match"
+      ]
+    }
+  },
+  "open": [
+    "parser.live_page is empty: TS-11 step 2 is not evidenced end to end",
+    "drive_search.hit is empty: criterion 3 is wired but unproven",
+    "the 38 unit tests reported by the code pass were not re-run here (cargo not run in this pass)"
+  ]
+}

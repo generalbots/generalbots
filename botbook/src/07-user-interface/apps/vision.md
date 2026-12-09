@@ -1,6 +1,8 @@
 # Vision 🟡 PREVIEW - Image Recognition
 
-> **AI-powered image analysis — OCR, object detection, damage assessment, and license plates**
+> **The suite's image-analysis surface: upload a picture, choose one of four
+> analysis tabs, and read the answer — with the caveat that only the document
+> layout parser reads a page today.**
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/vision-screen.svg" alt="Vision Interface Screen" width="960" height="600"></div></figure>
 
@@ -8,138 +10,135 @@
 
 ## Overview
 
-Vision leverages AI models to analyze images for text extraction, object identification, damage assessment, and license plate recognition. Upload images and receive instant, structured analysis results with full history tracking.
+Vision is a suite app in the `ai` category (`botserver/src/apps/registry/entries.rs:129-139`)
+that opens four tabs — OCR, object detection, damage analysis and licence-plate
+recognition (`botui/ui/suite/vision/vision.html:11-14`). Every tab posts the
+same request with a different `kind`, then renders the answer and refreshes the
+history list (`botui/ui/suite/vision/vision.js:131-139,188-201`).
+
+Two different pieces of software answer image questions, and they are easy to
+confuse:
+
+| Path | What it is | What it reads |
+|---|---|---|
+| `POST /api/vision/analyze` on **botserver** | the Vision app's own endpoint | records the request in `vision_analysis`; it does not call a model |
+| `POST /api/vision/ocr` on **BotModels** | the OCR service | decodes the upload as an image and runs Tesseract or PaddleOCR-VL |
+
+The document layout parser (`botvision::layout`) is the server-side component
+that turns a PDF or an image into ordered blocks, tables and searchable text. It
+reaches BotModels over HTTP and is documented in
+[Document Processing API](../../08-rest-api-tools/document-processing.md).
 
 ---
 
-## Features
+## What each tab asks for, and what it gets
 
-### OCR - Text Extraction
+The four tabs all call the same handler. `image_url` is a data URL built in the
+browser from the selected file; `parameters` carries the tab name and the file
+name (`vision.js:120-139`).
 
-| Capability | Description |
-|------------|-------------|
-| Document Scan | Extract text from scanned documents |
-| Handwriting | Recognize handwritten text |
-| Multi-language | Support for multiple languages |
-| Structured Output | Formatted extraction results |
+| Tab (`kind`) | Request | What botserver does today |
+|---|---|---|
+| `ocr` | `{"image_url": "data:image/…", "kind": "ocr", "parameters": {"analysis_type": "ocr", "filename": "…"}}` | Inserts a `vision_analysis` row with `status = completed`, `labels = ["detected"]` and `confidence = 0.95` for every image, then echoes those values (`botserver/crates/botvision/src/handlers.rs:38-90`) |
+| `objects` | same body, `kind = "objects"` | same row, same fixed answer |
+| `damage` | same body, `kind = "damage"` | same row, same fixed answer |
+| `plates` | same body, `kind = "plates"` | same row, same fixed answer |
 
-### Object Detection
+Consequences a reader will notice:
 
-| Capability | Description |
-|------------|-------------|
-| Identify Objects | Detect and label objects in images |
-| Count | Count instances of each object |
-| Location | Bounding box coordinates |
-| Confidence | Detection confidence scores |
-
-### Damage Analysis
-
-| Capability | Description |
-|------------|-------------|
-| Assessment | AI-powered damage evaluation |
-| Severity | Classify damage severity levels |
-| Estimate | Cost estimation for repairs |
-| Report | Generate damage assessment reports |
-
-### License Plates
-
-| Capability | Description |
-|------------|-------------|
-| Recognition | Read license plate numbers |
-| Database | Cross-reference with vehicle databases |
-| Country | Multi-country plate format support |
-| History | Track recognized plates over time |
-
-### History
-
-| Capability | Description |
-|------------|-------------|
-| Browse | View all past analyses |
-| Search | Search by analysis type or result |
-| Export | Export analysis results |
-| Share | Share results with team |
+- The results panel renders `labels` as one item per label, so the OCR tab shows
+  a single "detected" bar at 95 %, not extracted text
+  (`vision.js:153-186`, `handlers.rs:64-65`).
+- The `vision_analysis` table is a record of what was asked, not of what was
+  recognised. It is per branch: the handler resolves the tenant from the token
+  claim and falls back to the nil UUID (`handlers.rs:15-18,66-79`).
+- Nothing in this repository implements object detection, damage assessment or
+  plate recognition. The tabs exist; the analysis behind them does not.
+- The stub is recorded as a defect in
+  [Document Processing API](../../08-rest-api-tools/document-processing.md#defects-worth-knowing),
+  so the behaviour above is a known gap, not an undocumented deviation.
 
 ---
 
-## Keyboard Shortcuts
+## Text extraction and page layout
 
-| Shortcut | Action |
-|----------|--------|
-| `Ctrl + V` | Open image analysis |
-| `Ctrl + O` | OCR text extraction |
-| `Ctrl + D` | Object detection |
-| `Ctrl + A` | Damage analysis |
-| `Ctrl + L` | License plate recognition |
-| `Ctrl + H` | View analysis history |
-| `Ctrl + U` | Upload new image |
-| `Esc` | Close current analysis |
+Real OCR is served by BotModels and consumed by `botvision::layout`. Three
+things are worth knowing before using it.
 
----
+**The engine is chosen by deployment tier.**
+`botmodels/src/services/backends/ocr.py:1-8` selects Tesseract through
+`pytesseract` for the min tier and PaddleOCR-VL for the max tier;
+`botmodels/src/core/mode.py:36-44` maps the `ocr` capability to that backend.
+The licences of both are recorded in `LICENSES-desktop.md`, section 4.1.
 
-## Vision via Chat
+**A scan is sent as its page image, not as a PDF.**
+`botvision` lifts the page's embedded `/DCTDecode` stream when the page has no
+text layer and posts that JPEG with the page number and the language
+(`botserver/crates/botvision/src/layout/mod.rs:191-230`). A PDF whose image is
+CCITT, JBIG2 or JPX has no JPEG stream to lift: the parser then sends the whole
+document, and BotModels decodes every upload with `PIL.Image.open`
+(`botmodels/src/services/ocr_service.py:16-19`), so that page comes back failed
+with a sanitized reason instead of being read.
 
-<div class="wa-chat">
+**The answer is a page tree, not a paragraph.**
+`DocumentLayout` carries `markdown` and `searchable_text` derived from the same
+ordered blocks (`layout/render.rs:11`). Each page reports one status and a list
+of blocks:
 
-**User:** Analyze this image
+| Field | Meaning | Source |
+|---|---|---|
+| `status` | `completed`, `ocr_completed` or `failed` | `layout/types.rs:57-67` |
+| `blocks[].kind` | `title`, `heading`, `text`, `list_item`, `table`, `formula`, `image`, `handwriting`, `stamp`, `header`, `footer`, `caption`, `unknown` | `layout/types.rs:36-54` |
+| `blocks[].bbox` | normalised `x, y, width, height` in the page's **visual** frame (rotation already applied) | `layout/types.rs:68-95` |
+| `blocks[].bbox_source` | `text_layer` (glyph-measured), `engine` (reported by OCR), `reconstructed` (inferred) | `layout/types.rs:24-33,173` |
+| `blocks[].id` and `reading_order` | `p{page}-b{order}` and the zero-based order it was placed in | `layout/reading_order.rs:17` |
+| `blocks[].cells` | table cells with `row`, `column`, `text`, `bbox`, spans (currently always 1) | `layout/types.rs:152-161` |
+| `pages[].error` | short, path-free reason when the page failed | `layout/errors.rs:25-40` |
 
-**Bot:** I've analyzed the uploaded image. Here are the results:
-
-**Analysis Type:** Object Detection
-**Objects Found:**
-- **Car** — Confidence: 98.5%
-- **Person** — Confidence: 96.2%
-- **Traffic Light** — Confidence: 94.8%
-- **Building** — Confidence: 92.1%
-
-**Scene:** Urban street intersection
-**Lighting:** Daytime, clear conditions
-
-Would you like me to perform a specific analysis (OCR, damage, license plate)?
-
----
-
-**User:** Extract text from image
-
-**Bot:** Performing OCR text extraction...
-
-**Extracted Text:**
-```
-ACME CORPORATION
-Invoice #INV-2024-001
-Date: January 16, 2024
-Total: $1,250.00
-Status: PAID
-```
-
-**Confidence:** 97.3%
-**Languages Detected:** English
-
-Would you like me to:
-- Create an invoice record from this data?
-- Search for this invoice in your system?
-- Export the extracted text?
-
-</div>
+Reading order is two columns when a vertical gap is never crossed by a block
+with at least two blocks on each side; otherwise top-to-bottom, left-to-right
+(`layout/reading_order.rs:17-95`).
 
 ---
 
 ## API Reference
 
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/vision/analyze` | POST | Upload and analyze image |
-| `/api/vision/ocr` | POST | OCR text extraction |
-| `/api/vision/objects` | POST | Object detection |
-| `/api/vision/damage` | POST | Damage analysis |
-| `/api/vision/license-plate` | POST | License plate recognition |
-| `/api/vision/history` | GET | List analysis history |
-| `/api/vision/history/{id}` | GET | Get analysis by ID |
-| `/api/vision/history/{id}/export` | GET | Export analysis results |
-| `/api/vision/history/{id}/share` | POST | Share analysis results |
-| `/api/vision/models` | GET | List available AI models |
-| `/api/vision/models/{id}` | GET | Get model details and capabilities |
+Routes truly mounted by botserver, read from
+`botserver/crates/botvision/src/routes.rs:7-30`:
+
+| Method | Endpoint | Description | Source |
+|---|---|---|---|
+| POST | `/api/vision/analyze` | Record an analysis request and echo the stored result | `routes.rs:11` |
+| GET | `/api/vision/history` | The caller's 500 newest analysis rows, newest first | `routes.rs:12`, `handlers.rs:92-142` |
+| POST | `/api/vision/layout/parse` | Parse one document and answer with its full layout | `routes.rs:18-22` |
+| POST | `/api/vision/layout` | Queue a multi-page scan and answer `202` with a job id | `routes.rs:13-17` |
+| GET | `/api/vision/layout/jobs` | The caller's recent layout jobs | `routes.rs:23-26` |
+| GET | `/api/vision/layout/jobs/{job_id}` | One job: status, per-page status, and the outputs once completed | `routes.rs:27-30` |
+
+The layout routes take a JSON body
+(`file_name`, `mime_type`, `data_base64`, optional `document_id` and `options`)
+and carry the knowledge-base upload budget; the parser itself refuses a
+document over 32 MiB (`layout/images.rs:8`, `layout_handlers.rs:124-145`). The
+body and answer contract, the parse options and the job lifecycle are in
+[Document Processing API](../../08-rest-api-tools/document-processing.md); the
+router-derived route list is [API / vision](../../08-rest-api-tools/generated/api-vision.md).
+
+**Routes that are not botserver's.** Earlier versions of this page listed
+`/api/vision/ocr`, `/objects`, `/damage`, `/license-plate`, `/models` and a
+per-id history export. `grep -rn "api/vision" botserver --include=*.rs` finds no
+botserver route for any of them; the only hits for `/api/vision/ocr` outside the
+mounted router are BotModels path constants
+(`botserver/crates/botcore/src/urls/botmodels_vision_qrcode.rs:5-12`). That
+route is the OCR engine the layout parser calls; `/api/vision/describe`,
+`/api/vision/barcode` and `/api/vision/qrcode` are BotModels routes used by the
+multimodal pipeline (`botmultimodal/src/multimodal/from_provider_all.rs:195`,
+`botmultimodal/src/multimodal/speech_to_text.rs:64`).
 
 ---
 
 ## Related Pages
 
+- [Document Processing API](../../08-rest-api-tools/document-processing.md) — the layout body, answer, limits and consumers
+- [API / vision](../../08-rest-api-tools/generated/api-vision.md) — the router-derived route table
+- [Indexing](../../03-knowledge-ai/indexing.md) — knowledge-base ingestion of parsed documents
+- [Suite Apps](./README.md) — the app catalog
