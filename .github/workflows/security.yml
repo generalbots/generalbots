@@ -126,7 +126,7 @@ jobs:
       # The scan steps above are the gate and run on both hosts (#2744).
       - name: Upload SARIF
         if: ${{ always() && github.server_url == 'https://github.com' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: /tmp/osv.sarif
           category: osv-scanner
@@ -162,7 +162,7 @@ jobs:
       # both hosts.
       - name: Upload npm SARIF
         if: ${{ always() && github.server_url == 'https://github.com' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: /tmp/osv-npm.sarif
           category: osv-scanner-npm
@@ -222,7 +222,7 @@ jobs:
       # The gitleaks scan above is the gate and runs on both hosts (#2744).
       - name: Upload SARIF
         if: ${{ always() && github.server_url == 'https://github.com' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
-        uses: github/codeql-action/upload-sarif@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: /tmp/gitleaks.sarif
           category: gitleaks
@@ -236,7 +236,7 @@ jobs:
       # Pin CPython to the version release.yml uses: the runner's default 3.14
       # cannot install scipy 1.14.1 wheels and falls back to a Meson source
       # build that fails on missing OpenBLAS, so pip-audit never runs.
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: Audit all runtime requirements (#2675)
@@ -285,7 +285,7 @@ jobs:
             --exclude './.wwebjs_cache/**' \
             -o "spdx-json=/tmp/sbom.spdx.json"
           python3 -c "import json; d=json.load(open('/tmp/sbom.spdx.json')); print('packages:', len(d.get('packages', [])))"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-spdx
           path: /tmp/sbom.spdx.json

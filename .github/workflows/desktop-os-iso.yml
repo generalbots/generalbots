@@ -101,7 +101,7 @@ jobs:
 
       - name: Upload offline acceptance results
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generalbots-os-laptop-acceptance
           path: /tmp/opencode/uat-laptop/results.tsv
@@ -159,7 +159,7 @@ jobs:
 
       - name: Download the caller-run installer artifact
         if: ${{ inputs.artifact != '' || github.event.inputs.artifact != '' }}
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: ${{ inputs.artifact || github.event.inputs.artifact }}
           path: /tmp/general-bots-artifact
@@ -418,7 +418,7 @@ jobs:
 
       - name: Upload Secure Boot evidence (#2478)
         if: ${{ always() }}
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generalbots-os-secure-boot
           path: |
@@ -436,7 +436,7 @@ jobs:
           ls -lh dist
 
       - name: Upload image artifacts
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generalbots-os-appliance
           path: |

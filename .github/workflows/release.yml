@@ -334,7 +334,7 @@ jobs:
       # `bundle` job built it in this run, so the installer carries the
       # artifact instead of a downloaded release file.
       - name: Download the BotModels pythonbox (internal artifact)
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: botmodels-pythonbox
           path: dist/pythonbox-linux
@@ -635,7 +635,7 @@ jobs:
 
       - name: Upload first-run logs
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: first-run-logs
           path: |
@@ -657,7 +657,7 @@ jobs:
           du -sh dist
 
       - name: Upload Linux installer
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: linux-installer
           path: dist/*
@@ -819,7 +819,7 @@ jobs:
       # release asset. `bundle-windows` builds it in this same run, so the
       # payload takes the artifact and verifies it against its own checksums.
       - name: Download the BotModels pythonbox (internal artifact)
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: botmodels-pythonbox-windows
           path: dist/pythonbox-windows
@@ -1101,7 +1101,7 @@ jobs:
           Write-Host ("windows-binaries payload: {0:N0} MB" -f $mb)
 
       - name: Upload Windows binaries
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-binaries
           path: dist/*
@@ -1524,7 +1524,7 @@ jobs:
           echo "smoke test passed"
 
       - name: Upload bundle artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: botmodels-pythonbox
           path: dist/*
@@ -1544,7 +1544,7 @@ jobs:
           ref: ${{ needs.release.outputs.sha }}
 
       - name: Set up Python for the wheelhouse planner
-        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -1739,7 +1739,7 @@ jobs:
           Write-Host 'smoke test passed'
 
       - name: Upload bundle artifact
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: botmodels-pythonbox-windows
           path: dist/*
@@ -1806,7 +1806,7 @@ jobs:
           xorriso --version
 
       - name: Download the Linux installer from this run
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: linux-installer
           path: ${{ runner.temp }}/linux-installer
@@ -1851,7 +1851,7 @@ jobs:
           (cd dist && sha256sum generalbots-payload.iso > SHA256SUMS-payload && cat SHA256SUMS-payload)
 
       - name: Upload the payload carrier
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: generalbots-payload-image
           path: |
@@ -1912,35 +1912,35 @@ jobs:
           fetch-depth: 1
 
       - name: Download Linux installer
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: linux-installer
           path: dist
           merge-multiple: true
 
       - name: Download Windows binaries
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: windows-binaries
           path: dist
           merge-multiple: true
 
       - name: Download macOS dmg
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: macos-installer
           path: dist
           merge-multiple: true
 
       - name: Download the bootable OS appliance
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: generalbots-os-appliance
           path: dist
           merge-multiple: true
 
       - name: Download the payload carrier
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: generalbots-payload-image
           path: dist
@@ -2229,7 +2229,7 @@ jobs:
           (cd dist && sha256sum -c SHA256SUMS --ignore-missing)
 
       - name: Publish the product release
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           tag_name: ${{ needs.release.outputs.version }}
           name: ${{ needs.release.outputs.version }}
