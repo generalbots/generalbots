@@ -35,7 +35,7 @@ In Sheet, select a cell and double-click it, press `F2`, or just start typing to
 
 The same write paths are available from chat for automation: `sheet.cell.set`, `sheet.range.set` and `sheet.formula.set` write values and formulas, while `sheet.format.apply`, `sheet.merge` / `sheet.unmerge` and `sheet.conditional_format.apply` change presentation. Values and styling sent together through `sheet.create` or `sheet.cells.set` are applied in one operation, which is the reliable way to produce a formatted table from a conversation.
 
-XLSX files keep their original package on save-back: only edited cells are rewritten, so features the workbook model cannot represent are not destroyed by an edit round-trip.
+XLSX files keep their original package on save-back: only the cells an edit changed are rewritten, so features the workbook model cannot represent are not destroyed by an edit round-trip. A workbook opened from Drive is written back to that object; a source that has to be regenerated goes to a `<name>.gbsheet.xlsx` sibling. The upload is awaited, and a failed one is reported with a typed code instead of as a clean save.
 
 ## Data validation
 

@@ -41,7 +41,7 @@ Tracking issue: [generalbots/generalbots#780](https://github.com/generalbots/gen
 > **Progress (2026-08-15, large-sheet + fidelity pass):** the save-back path is zip-level
 > preserve-and-passthrough (only `<c>` cells and the workbook sheet list are rewritten;
 > charts/pivots/validation/images/macros are copied byte-for-byte), so the original `.xlsx`
-> is never overwritten (E1–E5, E7 landed). Cell hyperlinks now import into the model. Two
+> is never overwritten with a rebuilt workbook (E1–E5, E7 landed; a preserved package is now patched in place — see gap 20). Cell hyperlinks now import into the model. Two
 > large-sheet fixes landed: (1) the import loop now iterates umya's actual-cell map instead
 > of the `1..=max_row × 1..=max_col` bounding box — a sheet with a cell at row 1,000,000
 > no longer scans a million empty rows — and (2) `source_bytes` serializes as base64 rather
@@ -139,7 +139,7 @@ Each row links to the issue that closes it.
 | # | Gap | Consequence |
 |---|-----|-------------|
 | 19 | ~~Import drops defined names, validation, conditional formatting, charts, images, pivot tables, tables, autofilter, hidden rows, hyperlinks, rich text runs, protection, sheet visibility, print setup and external links.~~ **Partially shipped (2026-08-15)** | Import now maps workbook defined names, per-sheet protection, hidden rows/columns, sheet visibility, hyperlinks, tables, autofilter, images, data validation, conditional formatting (with dxf font/fill fidelity), rich-text runs (recovered from the raw `sharedStrings.xml`), cell comments/notes (recovered from `xl/commentsN.xml`), print setup, print areas/titles and external links into the model; charts and rich-text runs are represented in the model and can be exported. Pivot tables import into the model, and preserve-and-passthrough save-back retains the original pivot parts. → issue 8 |
-| 20 | ~~Save writes the edited workbook back over the original `.xlsx`, from the lossy model, fire-and-forget.~~ **Shipped (2026-08-09, made non-destructive 2026-08-15)** | The save-back hook writes the edited xlsx BESIDE the original (`<name>.gbsheet.xlsx`) instead of overwriting it — the umya round-trip cannot preserve pivot tables, so the source is never touched until a zip-level preserve-and-passthrough lands. → issue 8, first commit |
+| 20 | ~~Save writes the edited workbook back over the original `.xlsx`, from the lossy model, fire-and-forget.~~ **Shipped (2026-08-09; non-destructive 2026-08-15; preserve-and-passthrough in place 2026-12)** | A workbook whose source can be patched is written back to the object that was opened, rewriting only the cells that changed; a source that has to be regenerated (an `.ods`, a `.xls`) goes to a `<name>.gbsheet.xlsx` sibling, so the original is never replaced with a rebuilt file (`botserver/crates/botsheet/src/storage/xlsx_source.rs`). The upload is awaited: a transport failure keeps the saved model, records a pending-write marker, retries with bounded backoff and answers `502` with a typed code, and `GET /api/sheet/save-status` reports the state (`storage/save_back.rs`, `handlers/save_status.rs`). → issue 8 |
 | 21 | ~~`export_to_pdf_data` returns HTML bytes labelled as PDF.~~ **Shipped (2026-08-10)** | A real dependency-free PDF 1.4 writer (Helvetica, per-worksheet pages, repeated header row) replaces the HTML blob; the export handler serves `application/pdf`. → issue 8 |
 
 ### Infrastructure
