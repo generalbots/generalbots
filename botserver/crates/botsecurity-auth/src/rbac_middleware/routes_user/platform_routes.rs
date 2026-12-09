@@ -1,11 +1,13 @@
-//! Platform-depth routes: sandbox backends and the translation workspace.
+//! Platform-depth routes: sandbox backends, the translation workspace and the
+//! migration importer.
 //!
-//! Both families were mounted by the router and absent from the default-deny
+//! These families were mounted by the router and absent from the default-deny
 //! catalogue, so every role — admin included — received 403 "No matching route
 //! permission found" before the handler ran. Proven live on #3100: the sandbox
 //! selector card rendered empty and `POST /api/translation/jobs` could not
-//! create a draft. The handlers keep their own ownership and role checks; this
-//! table only lets an authenticated caller reach them.
+//! create a draft; and on #3092: `GET /api/migration/inventory` answered 403.
+//! The handlers keep their own ownership, tenant and admin checks; this table
+//! only lets an authenticated caller reach them.
 
 use super::super::RoutePermission;
 
@@ -24,5 +26,34 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         RoutePermission::new("/api/translation/**", "PUT", ""),
         RoutePermission::new("/api/translation/**", "PATCH", ""),
         RoutePermission::new("/api/translation/**", "DELETE", ""),
+        // #3092 — the migration importer. Reads (inventory, history, report,
+        // audit) belong to the caller's tenant; the two writes are admin-only
+        // in the handlers (`require_admin`) and idempotent per bundle.
+        RoutePermission::new("/api/migration/**", "GET", ""),
+        RoutePermission::new("/api/migration/**", "POST", ""),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The importer is reachable through the default-deny table for both verbs
+    /// it mounts. Without these rows every role got 403 before the handler,
+    /// even though the handlers repeat the tenant and admin checks.
+    #[test]
+    fn the_migration_importer_routes_are_reachable() {
+        let routes = routes();
+        let has = |method: &str, path: &str| {
+            routes
+                .iter()
+                .any(|route| route.method == method && route.matches_path(path))
+        };
+        assert!(has("GET", "/api/migration/inventory"));
+        assert!(has("GET", "/api/migration/imports"));
+        assert!(has("GET", "/api/migration/import/abc/report"));
+        assert!(has("GET", "/api/migration/import/abc/audit"));
+        assert!(has("POST", "/api/migration/import"));
+        assert!(has("POST", "/api/migration/import/abc/apply"));
+    }
 }
