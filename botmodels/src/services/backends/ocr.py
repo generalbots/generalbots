@@ -6,6 +6,9 @@ it flattens tables and is out of scope for handwriting.
 max tier: PaddleOCR-VL-1.6 — 0.9B VLM, 96.3% on OmniDocBench v1.6, Apache 2.0.
 """
 
+import io
+import shutil
+import subprocess
 from typing import Optional
 
 from ...core.config import settings
@@ -24,6 +27,8 @@ class TesseractBackend(Backend):
     capability = "ocr"
 
     def is_available(self) -> bool:
+        if shutil.which("tesseract"):
+            return True
         try:
             import pytesseract  # noqa: F401
 
@@ -35,20 +40,56 @@ class TesseractBackend(Backend):
             return False
 
     def _load(self) -> None:
+        executable = shutil.which("tesseract")
+        if executable:
+            subprocess.run(
+                [executable, "--version"], check=True, capture_output=True, text=True, timeout=5
+            )
+            return
         import pytesseract
 
-        # Tesseract loads its language data in the system executable.
         pytesseract.get_tesseract_version()
 
     def extract(self, image, languages: str = "eng") -> dict:
         self.ensure_loaded()
 
+        executable = shutil.which("tesseract")
+        if executable:
+            image_buffer = io.BytesIO()
+            image.save(image_buffer, format="PNG")
+            process = subprocess.run(
+                [executable, "stdin", "stdout", "-l", languages, "tsv"],
+                input=image_buffer.getvalue(),
+                check=True,
+                capture_output=True,
+                timeout=60,
+            )
+            rows = process.stdout.decode("utf-8", errors="replace").splitlines()
+            words: list[str] = []
+            confidences: list[float] = []
+            for row in rows[1:]:
+                columns = row.split("\t")
+                if len(columns) < 12 or not columns[11].strip():
+                    continue
+                try:
+                    confidence = float(columns[10])
+                except ValueError:
+                    continue
+                if confidence < 0:
+                    continue
+                words.append(columns[11].strip())
+                confidences.append(confidence)
+            return {
+                "text": " ".join(words),
+                "confidence": round(sum(confidences) / len(confidences) / 100, 3)
+                if confidences
+                else 0.0,
+            }
+
         import pytesseract
         from pytesseract import Output
 
-        data = pytesseract.image_to_data(
-            image, lang=languages, output_type=Output.DICT
-        )
+        data = pytesseract.image_to_data(image, lang=languages, output_type=Output.DICT)
         words: list[str] = []
         confidences: list[float] = []
 
