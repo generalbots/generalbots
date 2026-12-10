@@ -250,6 +250,68 @@ h1, h2, h3, h4, h5, h6,
     }
 }
 
+/* == Shared mantis controls, restored without the data-identity hook =====
+ * The legacy selectors were keyed to [data-identity="mantis"]; the shell now
+ * uses the canonical identity, so the same controls are rebuilt from tokens. */
+
+.gb-label {
+    color: var(--id-text);
+    font: 600 var(--id-text-xs)/1.4 var(--id-font-mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.gb-label::before {
+    content: "//";
+    margin-inline-end: .55em;
+    color: var(--id-muted);
+    font-family: var(--id-font-heading);
+    font-weight: 700;
+    letter-spacing: -.05em;
+}
+
+.gb-letter {
+    display: inline-grid;
+    width: 22px;
+    height: 22px;
+    flex: 0 0 22px;
+    place-items: center;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm);
+    color: var(--id-accent-text);
+    font: 600 var(--id-text-xs)/1 var(--id-font-mono);
+}
+
+.gb-seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    background: var(--id-fill);
+    border-radius: var(--id-radius-control);
+}
+
+.gb-seg > button {
+    padding: 4px 9px;
+    border: 1px solid transparent;
+    border-radius: var(--id-radius-sm);
+    background: transparent;
+    color: var(--id-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.gb-seg > button:is([aria-pressed="true"], [aria-selected="true"]) {
+    border-color: var(--id-line);
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    box-shadow: var(--id-shadow-card);
+}
+
+.gb-seg > button:focus-visible {
+    box-shadow: var(--id-focus);
+}
+
 /* == Settings / Drive / Garage keep their layout, take canonical shape == */
 
 .gb-set-card,
