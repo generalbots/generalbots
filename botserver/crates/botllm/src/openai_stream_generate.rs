@@ -66,8 +66,25 @@ pub(crate) async fn generate(
             "stream": false
         });
 
-        // #3165 — the engine's own readiness contract first: a `llama-server`
-        // that is still loading queues the completion instead of refusing it.
+        // #3279 — a local endpoint goes through the bounded, class-aware
+        // admission gate instead of the process-wide remote gate; a refusal
+        // (queue full / wait timeout) travels out as a typed error and is
+        // never retried into a longer queue.
+        //
+        // The gate is asked before the readiness probe: the probe is a short
+        // loopback HTTP call that can time out on a busy host, and probing
+        // first refused a healthy engine without ever making the queue
+        // decision. Holding a slot first also means only one request at a time
+        // pays for the probe.
+        let local_permit = if OpenAIClient::is_loopback_endpoint(&client.base_url) {
+            Some(crate::admission::acquire().await?)
+        } else {
+            None
+        };
+
+        // #3165 — the engine's own readiness contract: a `llama-server` that
+        // is still loading queues the completion instead of refusing it. Ask
+        // while the slot is held; the permit is released on the early return.
         if OpenAIClient::is_loopback_endpoint(&client.base_url) {
             let expectation = crate::local::readiness::Expectation::for_request(
                 model,
@@ -79,16 +96,6 @@ pub(crate) async fn generate(
                     Box::new(refusal) as Box<dyn std::error::Error + Send + Sync>
                 })?;
         }
-
-        // #3279 — a local endpoint goes through the bounded, class-aware
-        // admission gate instead of the process-wide remote gate; a refusal
-        // (queue full / wait timeout) travels out as a typed error and is
-        // never retried into a longer queue.
-        let local_permit = if OpenAIClient::is_loopback_endpoint(&client.base_url) {
-            Some(crate::admission::acquire().await?)
-        } else {
-            None
-        };
         // #1393 — serialize remote calls process-wide (chat + vibe + scaffold
         // share one provider key; free tiers enforce per-client concurrency ~1).
         let _remote_gate = if local_permit.is_none() {

@@ -147,11 +147,30 @@ impl LLMProvider for OpenAIClient {
             }
         }
 
+        // #3279 — the engine on this machine has its own bounded, class-aware
+        // admission. Its refusal is typed (`local_llm_busy`) so the turn can
+        // tell the person it is waiting instead of retrying into a longer
+        // queue. Remote providers keep the process-wide gate (#1393).
+        //
+        // The gate is asked *before* the readiness probe. The probe is a
+        // 1.5 s loopback HTTP call: on a CPU-shared host it can time out while
+        // the process is merely busy, and a probe-first order then refused a
+        // healthy engine as `unreachable` without ever making the bounded
+        // queue decision this gate exists for. Waiting first means the person
+        // sees queued/admitted status and a deadline; only the request that
+        // actually holds a slot probes the engine.
+        let local_permit = if OpenAIClient::is_loopback_endpoint(&self.base_url) {
+            Some(crate::admission::acquire().await?)
+        } else {
+            None
+        };
+
         // #3165 — a `llama-server` that is still mapping its weights answers
         // `/health` with 503 and then *queues* the completion instead of
         // refusing it, so the turn would hang behind a model that cannot answer
-        // yet. Ask the engine for its contract first and refuse with a typed
-        // error the person can read.
+        // yet. Now that this request holds a slot, ask for the engine's
+        // contract and refuse with a typed error the person can read. The
+        // permit is released on the early return.
         if OpenAIClient::is_loopback_endpoint(&self.base_url) {
             let expectation = crate::local::readiness::Expectation::for_request(
                 model,
@@ -163,16 +182,6 @@ impl LLMProvider for OpenAIClient {
                     Box::new(refusal) as Box<dyn std::error::Error + Send + Sync>
                 })?;
         }
-
-        // #3279 — the engine on this machine has its own bounded, class-aware
-        // admission. Its refusal is typed (`local_llm_busy`) so the turn can
-        // tell the person it is waiting instead of retrying into a longer
-        // queue. Remote providers keep the process-wide gate (#1393).
-        let local_permit = if OpenAIClient::is_loopback_endpoint(&self.base_url) {
-            Some(crate::admission::acquire().await?)
-        } else {
-            None
-        };
         let _remote_gate = if local_permit.is_none() {
             Some(retry::call_gate().acquire().await)
         } else {
