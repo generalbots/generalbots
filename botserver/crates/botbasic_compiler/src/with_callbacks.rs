@@ -28,16 +28,9 @@ impl BasicCompiler {
             .map_err(|e| format!("Failed to read source file: {e}"))?;
 
         let should_process_tables = if source_path.contains("tables.bas") {
-            let work_path = botcore::shared::utils::get_work_path();
-            let bot_name = Self::get_bot_name_from_state(&self.state, self.bot_id)?;
-            let tables_bas_path = format!(
-                "{work_path}/{org_id}.gborg/{bot_name}.gbai/{bot_name}.gbdialog/tables.bas",
-                org_id = current_org_id()
-            );
-            let tables_ast_path = tables_bas_path.replace(".bas", ".ast");
-
+            let tables_ast_path = source_path.replace(".bas", ".ast");
             match (
-                std::fs::metadata(&tables_bas_path).ok(),
+                std::fs::metadata(source_path).ok(),
                 std::fs::metadata(&tables_ast_path).ok(),
             ) {
                 (Some(bas_meta), Some(ast_meta)) => {
@@ -50,7 +43,7 @@ impl BasicCompiler {
         };
 
         if should_process_tables {
-            if let Err(e) = self.process_tables_bas() {
+            if let Err(e) = self.process_tables_bas(source_path) {
                 log::warn!("Failed to process tables.bas: {}", e);
             }
             let tool_def = Self::parse_tool_definition(&source_content, source_path)?;

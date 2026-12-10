@@ -3,25 +3,24 @@ use super::*;
 impl BasicCompiler {
     pub fn process_tables_bas(
         &self,
+        source_path: &str,
     ) -> Result<(), Box<dyn Error + Send + Sync>> {
         let bot_name = Self::get_bot_name_from_state(&self.state, self.bot_id)?;
-        let work_path = botcore::shared::utils::get_work_path();
-        let tables_path = format!(
-            "{work_path}/{org_id}.gborg/{bot_name}.gbai/{bot_name}.gbdialog/tables.bas",
-            org_id = current_org_id()
-        );
-
-        if !Path::new(&tables_path).exists() {
-            trace!("tables.bas not found for bot {}, skipping", bot_name);
+        if !Path::new(source_path).exists() {
+            trace!(
+                "tables.bas not found for bot {} at {}, skipping",
+                bot_name,
+                source_path
+            );
             return Ok(());
         }
 
-        let tables_content = fs::read_to_string(&tables_path)?;
+        let tables_content = fs::read_to_string(source_path)?;
 
         trace!(
             "Processing tables.bas for bot {}: {}",
             bot_name,
-            tables_path
+            source_path
         );
 
         if let Some(ref cb) = self.callbacks.process_table_definitions {

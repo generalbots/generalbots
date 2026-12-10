@@ -22,11 +22,11 @@ USE TOOL "social-queue-draft"
 USE TOOL "social-queue"
 USE TOOL "approve-post"
 
-ADD SUGGESTION TOOL "seed-demo" AS "Seed the demo season"
-ADD SUGGESTION TOOL "sell-through-weekly" AS "Run the Monday check-in"
-ADD SUGGESTION TOOL "low-stock-monitor" AS "Check low stock now"
-ADD SUGGESTION TOOL "social-queue-draft" AS "Draft this week's social queue"
-ADD SUGGESTION TOOL "social-queue" AS "Show the social queue"
+ADD SUGGESTION TOOL "seed-demo" AS "bot-suggest-clothing-seed-the-demo-season"
+ADD SUGGESTION TOOL "sell-through-weekly" AS "bot-suggest-clothing-run-the-monday-check-in"
+ADD SUGGESTION TOOL "low-stock-monitor" AS "bot-suggest-clothing-check-low-stock-now"
+ADD SUGGESTION TOOL "social-queue-draft" AS "bot-suggest-clothing-draft-the-social-queue"
+ADD SUGGESTION TOOL "social-queue" AS "bot-suggest-clothing-show-the-social-queue"
 
 BEGIN TALK
 **Clothing retailer — summer collection**
