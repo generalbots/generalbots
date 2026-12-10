@@ -80,6 +80,18 @@ fn db_user_is_admin(state: &Arc<AppState>, user_id: &str, email: &str) -> Option
 
     let uuid = stable_user_uuid(user_id);
     let names: Vec<String> = ADMIN_GROUP_NAMES.iter().map(|n| (*n).to_string()).collect();
+    // #3154 — a directory group is an administrator when the group → role map
+    // (mirrored by SCIM into `rbac_group_roles`) links it to the seeded
+    // administrator role. `global_admin` is what `GbRole::Admin` writes; the
+    // other spellings cover existing deployments that linked the same role
+    // under a different name.
+    let admin_roles: Vec<String> = vec![
+        "global_admin".to_string(),
+        "admin".to_string(),
+        "administrator".to_string(),
+        "super_admin".to_string(),
+        "superadmin".to_string(),
+    ];
 
     let sql = format!(
         "SELECT (COALESCE(u.is_admin, FALSE) OR EXISTS ( \
@@ -87,7 +99,11 @@ fn db_user_is_admin(state: &Arc<AppState>, user_id: &str, email: &str) -> Option
              JOIN rbac_groups g ON g.id = ug.group_id \
              WHERE ug.user_id = u.id \
                AND g.is_active = TRUE \
-               AND lower(btrim(g.name)) = ANY($3) \
+               AND (lower(btrim(g.name)) = ANY($3) OR EXISTS ( \
+                   SELECT 1 FROM rbac_group_roles gr \
+                   JOIN rbac_roles r ON r.id = gr.role_id \
+                   WHERE gr.group_id = g.id AND lower(btrim(r.name)) = ANY($4) \
+               )) \
          )) AS is_admin \
          FROM users u \
          WHERE u.is_active = TRUE \
@@ -100,6 +116,7 @@ fn db_user_is_admin(state: &Arc<AppState>, user_id: &str, email: &str) -> Option
         .bind::<diesel::sql_types::Uuid, _>(uuid)
         .bind::<diesel::sql_types::Text, _>(email)
         .bind::<diesel::sql_types::Array<diesel::sql_types::Text>, _>(names)
+        .bind::<diesel::sql_types::Array<diesel::sql_types::Text>, _>(admin_roles)
         .get_result::<AdminRow>(&mut conn)
     {
         Ok(row) => Some(row.is_admin),

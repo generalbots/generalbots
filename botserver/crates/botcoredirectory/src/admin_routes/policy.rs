@@ -67,7 +67,11 @@ impl PasswordPolicy {
         Ok(())
     }
 
-    /// The Zitadel request body for `PUT /v2/settings/password/complexity`.
+    /// The Zitadel v1 request body for
+    /// `PUT /management/v1/policies/password/complexity`.
+    ///
+    /// The v2 settings endpoint answers 405 on the bundled Zitadel build, so
+    /// the legacy Management policy call is the one that actually takes effect.
     pub fn to_directory_json(&self) -> serde_json::Value {
         serde_json::json!({
             "minLength": self.min_length,
@@ -81,21 +85,33 @@ impl PasswordPolicy {
     /// Reads a policy back from a Zitadel settings payload. `None` when the
     /// payload is not a complexity policy (an error object, for instance), so a
     /// failed read is never displayed as a policy.
+    ///
+    /// Accepts both response shapes this deployment has produced: the v1
+    /// `{"policy": {...}}` wrapper and the v2 `{"settings": {...}}` wrapper,
+    /// plus the `requires*` spelling used by v2. `minLength` is a string in
+    /// both wire formats.
     pub fn from_directory_json(value: &serde_json::Value) -> Option<Self> {
-        let min_length = value.get("minLength").and_then(serde_json::Value::as_u64)?;
-        let read_bool = |key: &str| {
-            value
+        let policy = value
+            .get("policy")
+            .or_else(|| value.get("settings"))
+            .unwrap_or(value);
+        let min_length = policy
+            .get("minLength")
+            .and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))?;
+        let read_bool = |key: &str, alias: &str| {
+            policy
                 .get(key)
+                .or_else(|| policy.get(alias))
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false)
         };
         Some(Self {
             min_length: u8::try_from(min_length).ok()?,
             max_length: crate::auth_routes::MAX_PASSWORD_LEN as u8,
-            require_lowercase: read_bool("hasLowercase"),
-            require_uppercase: read_bool("hasUppercase"),
-            require_digit: read_bool("hasNumber"),
-            require_symbol: read_bool("hasSymbol"),
+            require_lowercase: read_bool("hasLowercase", "requiresLowercase"),
+            require_uppercase: read_bool("hasUppercase", "requiresUppercase"),
+            require_digit: read_bool("hasNumber", "requiresNumber"),
+            require_symbol: read_bool("hasSymbol", "requiresSymbol"),
         })
     }
 }
@@ -107,12 +123,17 @@ pub async fn get_policy(State(state): State<Arc<AppState>>) -> Json<serde_json::
         Ok(policy) => serde_json::json!({ "source": "directory", "policy": policy }),
         Err(error) => serde_json::json!({ "source": "unavailable", "error": error }),
     };
+    let mfa = match read_directory_mfa_policy(&state).await {
+        Ok(policy) => serde_json::json!({ "source": "directory", "policy": policy }),
+        Err(error) => serde_json::json!({ "source": "unavailable", "error": error }),
+    };
     Json(serde_json::json!({
         "success": true,
         "local": local,
         "directory": directory,
+        "mfa": mfa,
         "local_only": ["max_length"],
-        "note": "The directory has no maximum password length; max_length is enforced by GB when a password is set.",
+        "note": "The directory has no maximum password length; max_length is enforced by GB when a password is set. MFA is reported from the directory login policy.",
     }))
 }
 
@@ -135,7 +156,7 @@ pub async fn apply_policy(
         auth_service
             .http_put(
                 format!(
-                    "{}/v2/settings/password/complexity",
+                    "{}/management/v1/policies/password/complexity",
                     auth_service.api_url()
                 ),
                 policy.to_directory_json(),
@@ -184,13 +205,45 @@ async fn read_directory_policy(state: &Arc<AppState>) -> Result<PasswordPolicy, 
             .await;
         auth_service
             .http_get(format!(
-                "{}/v2/settings/password/complexity",
+                "{}/management/v1/policies/password/complexity",
                 auth_service.api_url()
             ))
             .await?
     };
     PasswordPolicy::from_directory_json(&payload)
         .ok_or_else(|| "the directory returned no password complexity policy".to_string())
+}
+
+/// Reads the directory's effective MFA settings from its login policy.
+///
+/// Zitadel keeps password complexity and MFA in separate policies; the issue
+/// asks for the effective MFA policy to be visible too. This is read-only on
+/// purpose: forcing MFA from a directory health call would lock out accounts
+/// that have not enrolled a factor yet.
+async fn read_directory_mfa_policy(state: &Arc<AppState>) -> Result<serde_json::Value, String> {
+    let payload = {
+        let auth_service = state
+            .auth_service
+            .as_ref()
+            .ok_or_else(|| "the directory client is not configured".to_string())?
+            .lock()
+            .await;
+        auth_service
+            .http_get(format!(
+                "{}/management/v1/policies/login",
+                auth_service.api_url()
+            ))
+            .await?
+    };
+    let policy = payload
+        .get("policy")
+        .ok_or_else(|| "the directory returned no login policy".to_string())?;
+    Ok(serde_json::json!({
+        "force_mfa": policy.get("forceMfa").and_then(serde_json::Value::as_bool),
+        "second_factors": policy.get("secondFactors").cloned().unwrap_or(serde_json::json!([])),
+        "multi_factors": policy.get("multiFactors").cloned().unwrap_or(serde_json::json!([])),
+        "mfa_init_skip_lifetime": policy.get("mfaInitSkipLifetime"),
+    }))
 }
 
 #[cfg(test)]
@@ -222,6 +275,38 @@ mod tests {
             PasswordPolicy::from_directory_json(&serde_json::json!({"code": 7, "message": "denied"})),
             None
         );
+    }
+
+    #[test]
+    fn the_v1_policy_wrapper_and_string_length_are_read() {
+        let payload = serde_json::json!({
+            "policy": {
+                "minLength": "12",
+                "hasLowercase": true,
+                "hasUppercase": true,
+                "hasNumber": true,
+                "hasSymbol": true
+            }
+        });
+        let policy = PasswordPolicy::from_directory_json(&payload).expect("v1 policy");
+        assert_eq!(policy.min_length, 12);
+        assert!(policy.require_uppercase);
+    }
+
+    #[test]
+    fn the_v2_settings_wrapper_and_requires_names_are_read() {
+        let payload = serde_json::json!({
+            "settings": {
+                "minLength": "10",
+                "requiresLowercase": true,
+                "requiresNumber": true,
+                "requiresSymbol": false
+            }
+        });
+        let policy = PasswordPolicy::from_directory_json(&payload).expect("v2 policy");
+        assert_eq!(policy.min_length, 10);
+        assert!(policy.require_digit);
+        assert!(!policy.require_symbol);
     }
 
     #[test]

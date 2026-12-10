@@ -18,6 +18,7 @@ pub mod offboarding;
 pub mod policy;
 pub mod service_accounts;
 pub mod status;
+pub mod sync;
 
 use axum::{
     routing::{get, post},
@@ -30,6 +31,7 @@ use std::sync::Arc;
 pub fn configure() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/directory/status", get(status::directory_status))
+        .route("/api/directory/sync", post(sync::run_sync))
         .route(
             "/api/directory/policy",
             get(policy::get_policy).put(policy::apply_policy),

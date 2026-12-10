@@ -23,7 +23,7 @@
 //! | lock | `POST /v2/users/{id}/lock` |
 //! | unlock | `POST /v2/users/{id}/unlock` |
 //! | delete | `DELETE /v2/users/{id}` |
-//! | machine user | `POST /v2/users/machine` |
+//! | machine user | `POST /management/v1/users/machine` (v2 answers 405) |
 //! | add secret | `POST /v2/users/{id}/secret` |
 //! | remove secret | `DELETE /v2/users/{id}/secret` |
 
@@ -124,6 +124,62 @@ pub async fn delete_user(auth: &dyn AuthServiceTrait, user_id: &str) -> Result<(
         .map_err(|e| format!("delete user request failed: {e}"))
 }
 
+/// Creates a human user with a working password in one directory call.
+///
+/// `POST /v2/users/human` without a password leaves the account in
+/// `USER_STATE_INITIAL`; a later password set is refused with "User is not yet
+/// initialized". The v1 `_import` endpoint accepts the password in the same
+/// payload and persists it, which is what the People form needs (criterion 1:
+/// "creating a user in GB creates a working Zitadel login").
+pub async fn create_human_user(
+    auth: &dyn AuthServiceTrait,
+    email: &str,
+    first_name: &str,
+    last_name: &str,
+    username: &str,
+    password: Option<&str>,
+) -> Result<String, String> {
+    let username = username.trim();
+    if username.is_empty() || email.trim().is_empty() {
+        return Err("username and email are required".to_string());
+    }
+    let mut body = json!({
+        "userName": username,
+        "profile": {
+            "firstName": first_name,
+            "lastName": last_name,
+            "displayName": format!("{first_name} {last_name}").trim(),
+        },
+        "email": {
+            "email": email.trim(),
+            // The form's address is an administrator assertion, not a SCIM
+            // unverified claim, so the account starts usable.
+            "isEmailVerified": true,
+        },
+    });
+    if let Some(password) = password {
+        if let Some(object) = body.as_object_mut() {
+            object.insert("password".to_string(), json!(password));
+        }
+    }
+    let payload = auth
+        .http_post(
+            format!("{}/management/v1/users/human/_import", auth.api_url()),
+            body,
+        )
+        .await
+        .map_err(|e| format!("create user request failed: {e}"))?;
+    if let Some(refusal) = refusal_text("create user", &payload) {
+        return Err(refusal);
+    }
+    payload
+        .get("userId")
+        .and_then(Value::as_str)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| "create user returned no userId".to_string())
+}
+
 /// A machine user (service account) and the secret minted with it.
 ///
 /// The secret is returned exactly once by Zitadel. Callers must never log it —
@@ -135,6 +191,11 @@ pub struct MachineCredential {
 }
 
 /// Creates a machine user with bearer-token credentials.
+///
+/// The user is created with the legacy Management endpoint: on the bundled
+/// Zitadel build `POST /v2/users/machine` answers 405 while
+/// `POST /management/v1/users/machine` succeeds. The secret is then minted by
+/// the v2 secret endpoint, so the caller still receives both halves.
 pub async fn create_machine_user(
     auth: &dyn AuthServiceTrait,
     username: &str,
@@ -146,13 +207,16 @@ pub async fn create_machine_user(
         return Err("service account username is empty".to_string());
     }
     let body = json!({
-        "username": username,
+        "userName": username,
         "name": name,
         "description": description,
         "accessTokenType": "ACCESS_TOKEN_TYPE_BEARER",
     });
     let payload = auth
-        .http_post(format!("{}/v2/users/machine", auth.api_url()), body)
+        .http_post(
+            format!("{}/management/v1/users/machine", auth.api_url()),
+            body,
+        )
         .await
         .map_err(|e| format!("create machine user request failed: {e}"))?;
     if let Some(refusal) = refusal_text("create machine user", &payload) {
@@ -162,17 +226,10 @@ pub async fn create_machine_user(
         .get("userId")
         .and_then(Value::as_str)
         .filter(|id| !id.is_empty())
-        .ok_or_else(|| "create machine user returned no userId".to_string())?;
-    let secret = payload
-        .get("secret")
-        .or_else(|| payload.get("clientSecret"))
-        .and_then(Value::as_str)
-        .filter(|secret| !secret.is_empty())
-        .ok_or_else(|| "create machine user returned no secret".to_string())?;
-    Ok(MachineCredential {
-        user_id: user_id.to_string(),
-        secret: secret.to_string(),
-    })
+        .ok_or_else(|| "create machine user returned no userId".to_string())?
+        .to_string();
+    let secret = issue_machine_secret(auth, &user_id).await?;
+    Ok(MachineCredential { user_id, secret })
 }
 
 /// Adds a **second** secret to an existing machine user.

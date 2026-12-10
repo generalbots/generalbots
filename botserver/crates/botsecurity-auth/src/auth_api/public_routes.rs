@@ -138,6 +138,22 @@ pub fn platform_public_routes() -> Vec<PublicRoute> {
     routes.capability("/api/slides/shared/:token");
 
     // ── Inbound provider webhooks (handler verifies the call) ───────────────
+    // SCIM 2.0 (#3154): the request carries a dedicated SCIM bearer token, not
+    // a GB session. ScimTokenVerifier checks it in constant time before any
+    // handler runs; the global session gate and RBAC matrix must not reject the
+    // IdP's call first. `/api/scim/v2` is the proxy-reachable mount; `/scim/v2`
+    // is kept for in-network callers.
+    for path in ["/api/scim/v2/*", "/scim/v2/*"] {
+        for method in [
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::PATCH,
+            Method::DELETE,
+        ] {
+            routes.webhook(method.clone(), path);
+        }
+    }
     // Meta verification challenge (GET) and message delivery (POST, signed
     // with X-Hub-Signature-256).
     routes.webhook(Method::GET, "/api/whatsapp/webhook");

@@ -71,6 +71,43 @@ pub fn resolve_user_role(pool: &DbPool, user_id: Uuid) -> String {
         }
     }
 
+    // #3154 — a group mapped to Admin in the directory group → role map is
+    // mirrored into `rbac_group_roles` (SCIM writes `global_admin`). The name
+    // heuristic above cannot see that mapping, so honour the explicit link
+    // before answering `user`.
+    if !group_ids.is_empty() {
+        #[derive(diesel::QueryableByName)]
+        struct MappedAdminGroup {
+            #[diesel(sql_type = diesel::sql_types::Text)]
+            name: String,
+        }
+        let admin_roles: Vec<String> = vec![
+            "global_admin".to_string(),
+            "admin".to_string(),
+            "administrator".to_string(),
+            "super_admin".to_string(),
+            "superadmin".to_string(),
+        ];
+        let mapped: Vec<MappedAdminGroup> = diesel::sql_query(
+            "SELECT g.name FROM rbac_groups g \
+             JOIN rbac_group_roles gr ON gr.group_id = g.id \
+             JOIN rbac_roles r ON r.id = gr.role_id \
+             WHERE g.id = ANY($1) AND g.is_active = TRUE \
+               AND lower(btrim(r.name)) = ANY($2)",
+        )
+        .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(&group_ids)
+        .bind::<diesel::sql_types::Array<diesel::sql_types::Text>, _>(&admin_roles)
+        .load::<MappedAdminGroup>(&mut conn)
+        .unwrap_or_default();
+        if let Some(group) = mapped.first() {
+            info!(
+                "resolve_user_role: user {user_id} is admin via mapped group '{}'",
+                group.name
+            );
+            return ROLE_ADMIN.to_string();
+        }
+    }
+
     debug!("resolve_user_role: user {user_id} groups={group_names:?}, role=user");
     ROLE_USER.to_string()
 }

@@ -68,12 +68,51 @@ pub async fn create_user(
     let role = form.get("role").cloned().unwrap_or_else(|| "user".to_string());
     let status = form.get("status").cloned().unwrap_or_else(|| "active".to_string());
 
-    if username.trim().is_empty() || email.trim().is_empty() || password.len() < 8 {
+    let username = username.trim().to_string();
+    let email = email.trim().to_string();
+    if username.is_empty() || email.is_empty() || password.len() < 8 {
         return (
             StatusCode::BAD_REQUEST,
             Html("Username, email and a password of at least 8 characters are required".to_string()),
         );
     }
+
+    // #3154 — provision the identity-provider user first. The local row used to
+    // be written on its own, which produced a "created" account that Zitadel
+    // had never heard of and a login that always answered "Invalid email or
+    // password". A failed provider call now fails the request instead of
+    // leaving the two directories out of sync.
+    let auth_service = match state.auth_service.clone() {
+        Some(service) => service,
+        None => {
+            return (
+                StatusCode::SERVICE_UNAVAILABLE,
+                Html("The directory client is not configured".to_string()),
+            );
+        }
+    };
+    let zitadel_id = {
+        let auth = auth_service.lock().await;
+        match crate::client::lifecycle::create_human_user(
+            &*auth,
+            &email,
+            &username,
+            &username,
+            &username,
+            Some(&password),
+        )
+        .await
+        {
+            Ok(id) => id,
+            Err(e) => {
+                log::error!("People create: Zitadel user creation failed: {e}");
+                return (
+                    StatusCode::BAD_GATEWAY,
+                    Html(format!("The directory refused the user: {e}")),
+                );
+            }
+        }
+    };
 
     let mut conn = match get_conn(&state) {
         Some(c) => c,
@@ -96,7 +135,10 @@ pub async fn create_user(
         }
     };
 
-    let user_id = uuid::Uuid::new_v4();
+    // The canonical id the login/role resolver derives from the Zitadel id, so
+    // group memberships (and a later deactivate) find this row.
+    let user_id = botsecurity::botsecurity_core::canonical_identity::canonical_user_id(&zitadel_id)
+        .unwrap_or_else(uuid::Uuid::new_v4);
     let is_admin = role == "admin";
     let is_active = status != "inactive";
 
@@ -114,7 +156,7 @@ pub async fn create_user(
 
     match result {
         Ok(_) => {
-            botlog::safe_info!("User {username} created via admin UI");
+            botlog::safe_info!("User {username} created in the directory and via admin UI");
             (
                 StatusCode::OK,
                 Html(load_users_rows(

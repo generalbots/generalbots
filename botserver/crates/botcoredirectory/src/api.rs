@@ -16,6 +16,10 @@ pub use botlib::db_pool::DbPool;
 pub struct DirectoryApiState {
     pub conn: DbPool,
     pub base_url: String,
+    /// #3154 — the admin directory transport. The People create form must
+    /// provision the Zitadel user too; writing only the local `users` row made
+    /// "created in GB" a login that could never work.
+    pub auth_service: Option<Arc<tokio::sync::Mutex<dyn botlib::traits::AuthServiceTrait>>>,
 }
 
 // SECURITY (#2850): these are the *wire* types for POST /api/directory/users/provision.

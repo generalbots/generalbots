@@ -252,8 +252,12 @@ impl AzureAdSyncer {
                 id: None,
                 external_id: azure_user.get("id").and_then(|i| i.as_str()).map(String::from),
                 user_name: user_principal.to_string(),
-                family_name: Some(surname.to_string()),
-                given_name: Some(given_name.to_string()),
+                name: Some(ScimName {
+                    given_name: Some(given_name.to_string()),
+                    family_name: Some(surname.to_string()),
+                }),
+                family_name: None,
+                given_name: None,
                 display_name: Some(display_name.to_string()),
                 active: is_active,
                 emails: vec![ScimEmail {
@@ -274,7 +278,7 @@ impl AzureAdSyncer {
             let body = scim_user.to_zitadel_json();
 
             match auth_service.http_post(
-                format!("{}/v2/users", auth_service.api_url()),
+                format!("{}/v2/users/human", auth_service.api_url()),
                 body,
             ).await {
                 Ok(_) => {

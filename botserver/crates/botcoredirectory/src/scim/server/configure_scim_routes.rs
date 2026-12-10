@@ -3,18 +3,16 @@ use axum::middleware::from_fn_with_state;
 
 pub fn configure_scim_routes() -> Router<Arc<AppState>> {
     let verifier = Arc::new(ScimTokenVerifier::from_env());
+    // The proxy only forwards `/api/*` to the botserver; SCIM therefore has to
+    // live under `/api/scim/v2` to be reachable from the IdP. The bare
+    // `/scim/v2` mount is kept for in-network callers that already use it.
+    let api_scim = scim_resource_routes()
+        .layer(from_fn_with_state(verifier.clone(), scim_auth_middleware));
+    let legacy_scim =
+        scim_resource_routes().layer(from_fn_with_state(verifier, scim_auth_middleware));
     let scim = Router::new()
-        .route("/scim/v2/Users", get(list_users).post(create_user))
-        .route("/scim/v2/Users/:user_id", get(get_user).put(update_user).delete(delete_user))
-        .route("/scim/v2/Users/:user_id/replace", post(replace_user))
-        .route("/scim/v2/Groups", get(list_groups).post(create_group))
-        .route("/scim/v2/Groups/:group_id", get(get_group).put(update_group).delete(delete_group))
-        .route("/scim/v2/Groups/:group_id/replace", post(replace_group))
-        .route("/scim/v2/Me", get(get_me))
-        .route("/scim/v2/ServiceProviderConfig", get(service_provider_config))
-        .route("/scim/v2/ResourceTypes", get(resource_types))
-        .route("/scim/v2/Schemas", get(schemas))
-        .layer(from_fn_with_state(verifier, scim_auth_middleware));
+        .nest("/api/scim/v2", api_scim)
+        .nest("/scim/v2", legacy_scim);
     // #3154 — the directory admin surface (lifecycle, offboarding, policy,
     // status) shares this mount point because both halves need `AppState`: SCIM
     // for its dedicated bearer tokens, admin for the directory client. It is
@@ -22,6 +20,20 @@ pub fn configure_scim_routes() -> Router<Arc<AppState>> {
     // SCIM token and keeps its own Admin/SuperAdmin gate from the RBAC
     // middleware (`routes_admin.rs`).
     scim.merge(crate::admin_routes::configure())
+}
+
+fn scim_resource_routes() -> Router<Arc<AppState>> {
+    Router::new()
+        .route("/Users", get(list_users).post(create_user))
+        .route("/Users/:user_id", get(get_user).put(update_user).delete(delete_user))
+        .route("/Users/:user_id/replace", post(replace_user))
+        .route("/Groups", get(list_groups).post(create_group))
+        .route("/Groups/:group_id", get(get_group).put(update_group).delete(delete_group))
+        .route("/Groups/:group_id/replace", post(replace_group))
+        .route("/Me", get(get_me))
+        .route("/ServiceProviderConfig", get(service_provider_config))
+        .route("/ResourceTypes", get(resource_types))
+        .route("/Schemas", get(schemas))
 }
 pub(super) async fn service_provider_config() -> Json<serde_json::Value> {
     Json(serde_json::json!({
@@ -245,7 +257,7 @@ pub(super) async fn create_user(
 
     let body = scim_user.to_zitadel_json();
     let result = auth_service.http_post(
-        format!("{}/v2/users", auth_service.api_url()),
+        format!("{}/v2/users/human", auth_service.api_url()),
         body,
     ).await.map_err(|e| {
         (StatusCode::BAD_REQUEST, Json(ScimError {
@@ -255,12 +267,22 @@ pub(super) async fn create_user(
             status: 400,
         }))
     })?;
+    if let Some(refusal) = crate::client::lifecycle::refusal_text("create user", &result) {
+        return Err(scim_error(StatusCode::BAD_REQUEST, &refusal, 400));
+    }
 
     let new_id = result.get("userId")
         .or_else(|| result.get("id"))
         .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .to_string();
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
+        .ok_or_else(|| {
+            scim_error(
+                StatusCode::BAD_GATEWAY,
+                "the directory created no user id",
+                502,
+            )
+        })?;
 
     let mut created = scim_user.clone();
     created.id = Some(new_id.clone());
@@ -296,8 +318,8 @@ pub(super) async fn update_user(
     })?.lock().await;
 
     let body = scim_user.to_zitadel_json();
-    auth_service.http_patch(
-        format!("{}/v2/users/{}", auth_service.api_url(), user_id),
+    let result = auth_service.http_put(
+        format!("{}/v2/users/human/{}", auth_service.api_url(), user_id),
         body,
     ).await.map_err(|e| {
         (StatusCode::BAD_REQUEST, Json(ScimError {
@@ -307,6 +329,9 @@ pub(super) async fn update_user(
             status: 400,
         }))
     })?;
+    if let Some(refusal) = crate::client::lifecycle::refusal_text("update user", &result) {
+        return Err(scim_error(StatusCode::BAD_REQUEST, &refusal, 400));
+    }
 
     let mut updated = scim_user;
     updated.id = Some(user_id.to_string());

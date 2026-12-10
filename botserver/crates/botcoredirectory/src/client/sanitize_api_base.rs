@@ -36,13 +36,22 @@ impl ZitadelClient {
             .build()
             .map_err(|e| anyhow!("Failed to create HTTP client: {}", e))?;
 
+        // #3154 — the shared directory client is the admin transport. The
+        // installer writes the service account PAT both into the config
+        // (`service_token`/`service_account_key`) and to
+        // `conf/directory/admin-pat.txt`; the OAuth client-credentials pair is
+        // not registered on a standard install. Prefer the PAT so the
+        // lifecycle/policy/status/SCIM calls authenticate as the administrator
+        // instead of failing with `invalid_client`.
+        let pat_token = configured_pat(&config);
+
         Ok(Self {
             config,
             api_base,
             http_client,
             access_token: Arc::new(RwLock::new(None)),
             token_expires_at: Arc::new(RwLock::new(None)),
-            pat_token: None,
+            pat_token,
             password_credentials: None,
         })
     }
@@ -219,5 +228,72 @@ impl ZitadelClient {
         username: Option<&str>,
     ) -> Result<String> {
         self.create_user_with_password(email, first_name, last_name, username, None).await
+    }
+}
+
+/// The administrator PAT for the shared directory client (#3154).
+///
+/// Precedence: the config's service credential (written by the installer),
+/// then `conf/directory/admin-pat.txt` (the file `bootstrap_directory_admin`
+/// already reads). Whitespace and empty values are ignored; a missing file is
+/// not an error, it just leaves the client on the OAuth path.
+fn configured_pat(config: &ZitadelConfig) -> Option<String> {
+    pat_from_config(config).or_else(read_admin_pat_file)
+}
+
+/// The pure part of [`configured_pat`], testable without the stack directory.
+fn pat_from_config(config: &ZitadelConfig) -> Option<String> {
+    config
+        .service_credential()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
+}
+
+fn read_admin_pat_file() -> Option<String> {
+    let path = std::path::Path::new(&botcore::shared::utils::get_stack_path())
+        .join("conf/directory/admin-pat.txt");
+    std::fs::read_to_string(&path)
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config_with(service_account_key: Option<&str>, service_token: Option<&str>) -> ZitadelConfig {
+        ZitadelConfig {
+            issuer_url: String::new(),
+            issuer: String::new(),
+            client_id: String::new(),
+            client_secret: String::new(),
+            redirect_uri: "/callback".to_string(),
+            project_id: "default".to_string(),
+            api_url: "https://login.example.test".to_string(),
+            base_url: String::new(),
+            service_account_key: service_account_key.map(str::to_string),
+            service_token: service_token.map(str::to_string),
+            allow_insecure_http: false,
+        }
+    }
+
+    #[test]
+    fn the_config_service_credential_is_the_first_pat_source() {
+        let config = config_with(Some("  pat-canonical  "), Some("pat-legacy"));
+        assert_eq!(configured_pat(&config).as_deref(), Some("pat-canonical"));
+    }
+
+    #[test]
+    fn the_legacy_service_token_is_honoured() {
+        let config = config_with(None, Some(" pat-legacy "));
+        assert_eq!(configured_pat(&config).as_deref(), Some("pat-legacy"));
+    }
+
+    #[test]
+    fn blank_credentials_do_not_select_the_oauth_path() {
+        let config = config_with(Some("   "), Some(""));
+        assert_eq!(pat_from_config(&config), None);
     }
 }

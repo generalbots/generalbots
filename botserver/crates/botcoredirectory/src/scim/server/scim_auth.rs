@@ -32,6 +32,7 @@ struct ScimTokenEntry {
 }
 
 /// Maps dedicated SCIM tokens to the org/branch each token may provision.
+#[derive(Clone)]
 pub struct ScimTokenVerifier {
     tokens: HashMap<String, ScimPrincipal>,
 }
@@ -40,20 +41,37 @@ impl ScimTokenVerifier {
     /// `SCIM_TOKENS` is a JSON object:
     /// `{"<token>": {"org_id": "<uuid>", "branch_id": "<uuid>"}}`.
     ///
-    /// Fails closed: an unset or malformed value yields an empty map, so every
-    /// SCIM route rejects requests until an operator provisions a token.
+    /// When the environment variable is absent the same document is read from
+    /// `conf/directory/scim-tokens.json` (mode 0600), so a self-hosted
+    /// deployment can provision SCIM without editing a systemd unit. Missing,
+    /// unreadable or malformed input still yields an empty map:
+    /// the verifier fails closed.
     pub fn from_env() -> Self {
-        let raw = match std::env::var("SCIM_TOKENS") {
-            Ok(value) => value,
-            Err(_) => return Self { tokens: HashMap::new() },
-        };
-        let entries: HashMap<String, ScimTokenEntry> = match serde_json::from_str(&raw) {
-            Ok(entries) => entries,
-            Err(error) => {
+        if let Ok(raw) = std::env::var("SCIM_TOKENS") {
+            return Self::from_json(&raw).unwrap_or_else(|error| {
                 log::error!("SCIM_TOKENS is not valid JSON: {error}");
-                return Self { tokens: HashMap::new() };
+                Self { tokens: HashMap::new() }
+            });
+        }
+        let path = std::path::Path::new(&botcore::shared::utils::get_stack_path())
+            .join("conf/directory/scim-tokens.json");
+        match std::fs::read_to_string(&path) {
+            Ok(raw) => Self::from_json(&raw).unwrap_or_else(|error| {
+                log::error!("SCIM token file {} is not valid JSON: {error}", path.display());
+                Self { tokens: HashMap::new() }
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Self {
+                tokens: HashMap::new(),
+            },
+            Err(error) => {
+                log::error!("SCIM token file {} is unreadable: {error}", path.display());
+                Self { tokens: HashMap::new() }
             }
-        };
+        }
+    }
+
+    fn from_json(raw: &str) -> Result<Self, serde_json::Error> {
+        let entries: HashMap<String, ScimTokenEntry> = serde_json::from_str(raw)?;
         let tokens = entries
             .into_iter()
             .map(|(token, entry)| {
@@ -63,7 +81,7 @@ impl ScimTokenVerifier {
                 )
             })
             .collect();
-        Self { tokens }
+        Ok(Self { tokens })
     }
 
     /// Verify an `Authorization: Bearer <scim-token>` header.
@@ -185,9 +203,21 @@ where
     }
 }
 
-/// Zitadel user ids are UUIDs. Reject anything else before it reaches a URL.
-pub fn parse_scim_user_id(raw: &str) -> Result<Uuid, String> {
-    Uuid::parse_str(raw).map_err(|_| "Invalid SCIM user id: expected a UUID".to_string())
+/// Zitadel ids are numeric on the bundled instance (UUIDs on some branded
+/// deployments). Accept both shapes but reject anything that could act as a
+/// path segment, because the id is formatted into a management URL.
+pub fn parse_scim_user_id(raw: &str) -> Result<String, String> {
+    let id = raw.trim();
+    if id.is_empty() || id.len() > 128 {
+        return Err("Invalid SCIM user id: expected 1..=128 characters".to_string());
+    }
+    if !id
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err("Invalid SCIM user id: expected alphanumeric, '-' or '_'".to_string());
+    }
+    Ok(id.to_string())
 }
 
 /// SCIM group ids are metadata keys: alphanumeric, `_` or `-` only.
@@ -248,10 +278,11 @@ mod tests {
     }
 
     #[test]
-    fn valid_uuid_user_id_is_accepted() {
+    fn valid_uuid_and_numeric_user_ids_are_accepted() {
+        assert_eq!(parse_scim_user_id(ORG).unwrap(), ORG);
         assert_eq!(
-            parse_scim_user_id(ORG).unwrap(),
-            Uuid::parse_str(ORG).unwrap()
+            parse_scim_user_id("403260738883289092").unwrap(),
+            "403260738883289092"
         );
     }
 
@@ -317,6 +348,22 @@ mod tests {
         assert_eq!(
             verifier.verify_header(Some(&header)).unwrap(),
             ScimPrincipal { org_id: Uuid::parse_str(ORG).unwrap(), branch_id: Uuid::parse_str(BRANCH).unwrap() }
+        );
+    }
+
+    #[test]
+    fn the_file_document_uses_the_same_shape_as_the_environment() {
+        let raw = format!(
+            r#"{{"scim-secret-token": {{"org_id": "{ORG}", "branch_id": "{BRANCH}"}}}}"#
+        );
+        let verifier = ScimTokenVerifier::from_json(&raw).expect("valid token document");
+        let header = HeaderValue::from_static("Bearer scim-secret-token");
+        assert_eq!(
+            verifier.verify_header(Some(&header)).unwrap(),
+            ScimPrincipal {
+                org_id: Uuid::parse_str(ORG).unwrap(),
+                branch_id: Uuid::parse_str(BRANCH).unwrap()
+            }
         );
     }
 

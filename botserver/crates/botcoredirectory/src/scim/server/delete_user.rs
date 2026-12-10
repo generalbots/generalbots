@@ -60,23 +60,16 @@ pub(super) async fn list_groups(
         }))
     })?.lock().await;
 
-    let data = match auth_service.http_get(
-        format!("{}/metadata/organization?limit={}&offset={}", auth_service.api_url(), count, start_index - 1),
-    ).await {
-        Ok(v) => v,
+    let rows = match crate::scim::org_metadata::list_groups(&*auth_service).await {
+        Ok(rows) => rows,
         Err(e) => {
             log::warn!("SCIM list_groups: metadata fetch failed: {:?}", e);
-            serde_json::Value::Null
+            Vec::new()
         }
     };
 
-    let metadata = data.as_array().cloned().unwrap_or_else(Vec::new);
-    let groups: Vec<serde_json::Value> = metadata.iter()
-        .filter_map(|item| {
-            let key = item.get("key")?.as_str()?;
-            if !key.starts_with("group_") { return None; }
-            let value_str = item.get("value")?.as_str()?;
-            let value: serde_json::Value = serde_json::from_str(value_str).ok()?;
+    let groups: Vec<serde_json::Value> = rows.iter()
+        .filter_map(|(key, value)| {
             let display_name = value.get("name")?.as_str()?.to_string();
             let member_ids: Vec<String> = value.get("members")
                 .and_then(|m| m.as_array())
@@ -94,7 +87,7 @@ pub(super) async fn list_groups(
 
             let scim_group = ScimGroup {
                 schemas: vec!["urn:ietf:params:scim:schemas:core:2.0:Group".to_string()],
-                id: Some(key.to_string()),
+                id: Some(key.clone()),
                 external_id: None,
                 display_name,
                 members,
@@ -140,25 +133,26 @@ pub(super) async fn get_group(
         }))
     })?.lock().await;
 
-    let metadata = auth_service.http_get(
-        format!("{}/metadata/organization/{}", auth_service.api_url(), percent_encode_path_segment(&group_key)),
-    ).await.map_err(|e| {
-        (StatusCode::NOT_FOUND, Json(ScimError {
-            schemas: vec!["urn:ietf:params:scim:api:messages:2.0:Error".to_string()],
-            scim_type: Some("invalidValue".to_string()),
-            detail: format!("Group not found: {}", e),
-            status: 404,
-        }))
-    })?;
-
-    let value_str = metadata.get("value").and_then(|v| v.as_str()).unwrap_or("{}");
-    let value: serde_json::Value = match serde_json::from_str(value_str) {
-        Ok(v) => v,
-        Err(e) => {
-            log::warn!("SCIM get_group: invalid metadata value JSON: {:?}", e);
-            serde_json::Value::Null
-        }
-    };
+    let value = crate::scim::org_metadata::get_group(&*auth_service, &group_key)
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::NOT_FOUND,
+                Json(ScimError {
+                    schemas: vec!["urn:ietf:params:scim:api:messages:2.0:Error".to_string()],
+                    scim_type: Some("invalidValue".to_string()),
+                    detail: format!("Group not found: {}", e),
+                    status: 404,
+                }),
+            )
+        })?
+        .ok_or_else(|| {
+            scim_error(
+                StatusCode::NOT_FOUND,
+                &format!("Group not found: {group_key}"),
+                404,
+            )
+        })?;
 
     let member_ids: Vec<String> = value.get("members")
         .and_then(|m| m.as_array())
@@ -203,24 +197,21 @@ pub(super) async fn create_group(
         "name": scim_group.display_name,
         "members": member_ids,
         "created_at": chrono::Utc::now().to_rfc3339()
-    }).to_string();
-
-    let body = serde_json::json!({
-        "key": metadata_key,
-        "value": metadata_value
     });
 
-    auth_service.http_post(
-        format!("{}/metadata/organization", auth_service.api_url()),
-        body,
-    ).await.map_err(|e| {
-        (StatusCode::BAD_REQUEST, Json(ScimError {
-            schemas: vec!["urn:ietf:params:scim:api:messages:2.0:Error".to_string()],
-            scim_type: None,
-            detail: format!("Failed to create group: {}", e),
-            status: 400,
-        }))
-    })?;
+    crate::scim::org_metadata::set_group(&*auth_service, &metadata_key, &metadata_value)
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ScimError {
+                    schemas: vec!["urn:ietf:params:scim:api:messages:2.0:Error".to_string()],
+                    scim_type: None,
+                    detail: format!("Failed to create group: {}", e),
+                    status: 400,
+                }),
+            )
+        })?;
 
     drop(auth_service);
     // #3154 — a group the deployment's map knows about must reach the RBAC
@@ -265,23 +256,21 @@ pub(super) async fn update_group(
         "name": scim_group.display_name,
         "members": member_ids,
         "updated_at": chrono::Utc::now().to_rfc3339()
-    }).to_string();
-
-    let body = serde_json::json!({
-        "value": metadata_value
     });
 
-    auth_service.http_put(
-        format!("{}/metadata/organization/{}", auth_service.api_url(), percent_encode_path_segment(&group_key)),
-        body,
-    ).await.map_err(|e| {
-        (StatusCode::BAD_REQUEST, Json(ScimError {
-            schemas: vec!["urn:ietf:params:scim:api:messages:2.0:Error".to_string()],
-            scim_type: None,
-            detail: format!("Failed to update group: {}", e),
-            status: 400,
-        }))
-    })?;
+    crate::scim::org_metadata::set_group(&*auth_service, &group_key, &metadata_value)
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ScimError {
+                    schemas: vec!["urn:ietf:params:scim:api:messages:2.0:Error".to_string()],
+                    scim_type: None,
+                    detail: format!("Failed to update group: {}", e),
+                    status: 400,
+                }),
+            )
+        })?;
 
     drop(auth_service);
     // #3154 — re-apply the mapping so a renamed group (or a changed member
@@ -323,28 +312,30 @@ pub(super) async fn delete_group(
     // #3154 — learn the group's display name before the metadata row is gone,
     // so its RBAC memberships can be revoked (matching by the metadata key would
     // revoke nothing: the map is keyed by name).
-    let group_name = auth_service
-        .http_get(format!(
-            "{}/metadata/organization/{}",
-            auth_service.api_url(),
-            percent_encode_path_segment(&group_key)
-        ))
+    let group_name = crate::scim::org_metadata::get_group(&*auth_service, &group_key)
         .await
         .ok()
-        .and_then(|metadata| metadata.get("value").and_then(|v| v.as_str()).map(str::to_string))
-        .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-        .and_then(|value| value.get("name").and_then(|n| n.as_str()).map(str::to_string));
+        .flatten()
+        .and_then(|value| {
+            value
+                .get("name")
+                .and_then(|n| n.as_str())
+                .map(str::to_string)
+        });
 
-    auth_service.http_delete(
-        format!("{}/metadata/organization/{}", auth_service.api_url(), percent_encode_path_segment(&group_key)),
-    ).await.map_err(|e| {
-        (StatusCode::BAD_REQUEST, Json(ScimError {
-            schemas: vec!["urn:ietf:params:scim:api:messages:2.0:Error".to_string()],
-            scim_type: None,
-            detail: format!("Failed to delete group: {}", e),
-            status: 400,
-        }))
-    })?;
+    crate::scim::org_metadata::delete_group(&*auth_service, &group_key)
+        .await
+        .map_err(|e| {
+            (
+                StatusCode::BAD_REQUEST,
+                Json(ScimError {
+                    schemas: vec!["urn:ietf:params:scim:api:messages:2.0:Error".to_string()],
+                    scim_type: None,
+                    detail: format!("Failed to delete group: {}", e),
+                    status: 400,
+                }),
+            )
+        })?;
 
     drop(auth_service);
     if let Some(name) = group_name {

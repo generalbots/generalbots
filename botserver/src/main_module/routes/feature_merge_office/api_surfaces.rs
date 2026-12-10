@@ -17,6 +17,7 @@ pub(super) async fn merge_office_api_surfaces(
         let directory_api_state = Arc::new(crate::directory::api::DirectoryApiState {
             conn: app_state.conn.clone(),
             base_url: format!("http://localhost:{}", port),
+            auth_service: app_state.auth_service.clone(),
         });
         *api_router = api_router
             .clone()
