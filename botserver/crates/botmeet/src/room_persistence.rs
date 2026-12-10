@@ -259,12 +259,13 @@ pub async fn get_dashboard_stats(
 
         // A nil org claim means "unscoped", not the zero org: treating it as a
         // real id made every count zero on the production instance.
-        let org = scope.org_id.filter(|id| !id.is_nil());
+        let org_id = scope.org_id;
+        let org = if org_id.is_nil() { None } else { Some(org_id) };
 
         let total: i64 = sql_query(
             "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE organization_id = $1",
         )
-        .bind::<DieselUuid, _>(org)
+        .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
         .map(|r| r.count)
         .unwrap_or(0);
@@ -272,7 +273,7 @@ pub async fn get_dashboard_stats(
         let live: i64 = sql_query(
             "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE status = 'live' AND organization_id = $1",
         )
-        .bind::<DieselUuid, _>(org)
+        .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
         .map(|r| r.count)
         .unwrap_or(0);
@@ -280,7 +281,7 @@ pub async fn get_dashboard_stats(
         let scheduled: i64 = sql_query(
             "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE status = 'scheduled' AND organization_id = $1",
         )
-        .bind::<DieselUuid, _>(org)
+        .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
         .map(|r| r.count)
         .unwrap_or(0);
@@ -288,7 +289,7 @@ pub async fn get_dashboard_stats(
         let completed: i64 = sql_query(
             "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE status = 'ended' AND organization_id = $1",
         )
-        .bind::<DieselUuid, _>(org)
+        .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
         .map(|r| r.count)
         .unwrap_or(0);
@@ -296,7 +297,7 @@ pub async fn get_dashboard_stats(
         let participants: i64 = sql_query(
             "SELECT COUNT(*)::bigint AS count FROM meeting_participants WHERE left_at IS NULL AND room_id IN (SELECT id FROM meeting_rooms WHERE organization_id = $1)",
         )
-        .bind::<DieselUuid, _>(org)
+        .bind::<DieselUuid, _>(org_id)
         .get_result::<CountRow>(&mut conn)
         .map(|r| r.count)
         .unwrap_or(0);
@@ -304,7 +305,7 @@ pub async fn get_dashboard_stats(
         let recording_hours: f64 = sql_query(
             "SELECT COALESCE(SUM(duration_seconds)::float8 / 3600.0, 0.0) AS count FROM meeting_recordings WHERE status IN ('ready', 'recording') AND room_id IN (SELECT id FROM meeting_rooms WHERE organization_id = $1)",
         )
-        .bind::<DieselUuid, _>(org)
+        .bind::<DieselUuid, _>(org_id)
         .get_result::<HoursRow>(&mut conn)
         .map(|r| r.count.unwrap_or(0.0))
         .unwrap_or(0.0);
