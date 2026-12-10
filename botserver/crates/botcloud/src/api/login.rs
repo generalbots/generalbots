@@ -1,6 +1,11 @@
 use super::*;
 use super::oidc_callback::{create_callback_url, valid_auth_request};
 
+#[path = "login_directory.rs"]
+mod login_directory;
+use login_directory::{
+    allows_username_fallback, resolve_login_verification, LoginVerification, SessionCheck,
+};
 
 /// Uses Zitadel sessions API when directory is configured; falls back to
 /// local argon2 hash (dev mode) when Zitadel is not available.
@@ -63,7 +68,10 @@ pub(crate) async fn handle_login(
     ) = match (&service.config.directory_api_url, &effective_directory_token) {
         (Some(dir_url), Some(dir_token)) => {
             let client = reqwest::Client::builder()
-                .timeout(std::time::Duration::from_secs(15))
+                // A slow credential check (the prod directory took >15 s for
+                // some login names) must not look like an outage. The two
+                // attempts stay bounded by this per-attempt limit.
+                .timeout(std::time::Duration::from_secs(30))
                 .build().ok();
             match client {
                 Some(c) => {
@@ -84,6 +92,9 @@ pub(crate) async fn handle_login(
                     let mut session_id: Option<String> = None;
                     let mut session_token: Option<String> = None;
 
+                    let mut email_outcome: Option<SessionCheck> = None;
+                    let mut username_outcome: Option<SessionCheck> = None;
+
                     for (name_index, login_name) in login_names.iter().enumerate() {
                         // Use the v2 `checks` wrapper so the password is actually
                         // verified. A bare `{loginName, password}` flat shape makes
@@ -102,45 +113,75 @@ pub(crate) async fn handle_login(
                         if let Some(host) = &service.config.directory_external_domain {
                             rb = rb.header("Host", host);
                         }
-                        match rb.send().await {
-                            Ok(r) if r.status().is_success() => {
-                                verified = true;
-                                full_email_verified = name_index == 0;
-                                // On a successful checks wrapper, the response carries
-                                // the verified user factor directly; use it as the
-                                // stable JWT subject (RBAC derives UUIDv5 from it).
-                                let session = r.json::<serde_json::Value>().await.ok();
-                                // OIDC finalization needs the fresh session proof.
-                                // It is consumed in-process by CreateCallback and is
-                                // never returned to the browser or placed in a URL.
-                                session_id = session.as_ref()
-                                    .and_then(|v| v.get("sessionId").and_then(|s| s.as_str()))
-                                    .map(|s| s.to_string());
-                                session_token = session.as_ref()
-                                    .and_then(|v| v.get("sessionToken").and_then(|s| s.as_str()))
-                                    .map(|s| s.to_string());
-                                // #1263 — never fall back to `sessionId` here: it
-                                // changes on every login, so the JWT sub (and
-                                // everything derived from it — RBAC UUIDv5, org
-                                // membership, project ownership) would rotate per
-                                // session. When this build omits session factors,
-                                // leave user_id None; the verified-password path
-                                // below resolves the STABLE subject from the users
-                                // table keyed by the verified email.
-                                user_id = session.as_ref()
-                                    .and_then(|v| v.get("factors").cloned())
-                                    .and_then(|f| f.get("user").cloned())
-                                    .and_then(|u| u.get("userId").or_else(|| u.get("id")).cloned())
-                                    .and_then(|uid| uid.as_str().map(|s| s.to_string()));
-                                break;
-                            }
-                            Ok(_) => {
-                                tracing::warn!("Zitadel session check rejected credentials for loginName '{}'", login_name);
+                        let outcome = match rb.send().await {
+                            Ok(r) => {
+                                let status = r.status();
+                                let outcome = SessionCheck::from_status(status.as_u16());
+                                if outcome != SessionCheck::Verified {
+                                    tracing::warn!(
+                                        "Zitadel session check rejected credentials for loginName '{}' (HTTP {})",
+                                        login_name,
+                                        status.as_u16()
+                                    );
+                                    outcome
+                                } else {
+                                    verified = true;
+                                    full_email_verified = name_index == 0;
+                                    // On a successful checks wrapper, the response carries
+                                    // the verified user factor directly; use it as the
+                                    // stable JWT subject (RBAC derives UUIDv5 from it).
+                                    let session = r.json::<serde_json::Value>().await.ok();
+                                    // OIDC finalization needs the fresh session proof.
+                                    // It is consumed in-process by CreateCallback and is
+                                    // never returned to the browser or placed in a URL.
+                                    session_id = session.as_ref()
+                                        .and_then(|v| v.get("sessionId").and_then(|s| s.as_str()))
+                                        .map(|s| s.to_string());
+                                    session_token = session.as_ref()
+                                        .and_then(|v| v.get("sessionToken").and_then(|s| s.as_str()))
+                                        .map(|s| s.to_string());
+                                    // #1263 — never fall back to `sessionId` here: it
+                                    // changes on every login, so the JWT sub (and
+                                    // everything derived from it — RBAC UUIDv5, org
+                                    // membership, project ownership) would rotate per
+                                    // session. When this build omits session factors,
+                                    // leave user_id None; the verified-password path
+                                    // below resolves the STABLE subject from the users
+                                    // table keyed by the verified email.
+                                    user_id = session.as_ref()
+                                        .and_then(|v| v.get("factors").cloned())
+                                        .and_then(|f| f.get("user").cloned())
+                                        .and_then(|u| u.get("userId").or_else(|| u.get("id")).cloned())
+                                        .and_then(|uid| uid.as_str().map(|s| s.to_string()));
+                                    outcome
+                                }
                             }
                             Err(e) => {
-                                directory_unreachable = true;
                                 tracing::warn!("Zitadel session check failed for loginName '{}': {}", login_name, e);
+                                SessionCheck::DirectoryUnreachable
                             }
+                        };
+
+                        if name_index == 0 {
+                            email_outcome = Some(outcome);
+                        } else {
+                            username_outcome = Some(outcome);
+                        }
+                        // Stop on success, on a transport failure, and on every
+                        // definitive 4xx except an email lookup miss. Only the
+                        // 404 fallback may try the bare username.
+                        match outcome {
+                            SessionCheck::Verified => break,
+                            _ if name_index == 0 && allows_username_fallback(outcome) => {}
+                            _ => break,
+                        }
+                    }
+
+                    if let Some(email_attempt) = email_outcome {
+                        if resolve_login_verification(email_attempt, username_outcome)
+                            == LoginVerification::DirectoryUnavailable
+                        {
+                            directory_unreachable = true;
                         }
                     }
 
