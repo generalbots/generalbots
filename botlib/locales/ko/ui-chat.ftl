@@ -517,6 +517,17 @@ chat-connect-done = 연결되었습니다. 연결 { $id } 이(가) 준비되었�
 chat-connect-done-plain = 연결되어 준비되었습니다.
 chat-connect-oauth = 이 공급자는 자체 동의 화면에서 연결합니다. 여기에는 키를 입력하지 않습니다.
 chat-connect-authorize = { $name } 승인
+chat-connect-cancel = 취소
+chat-connect-cancelled = 연결 설정이 취소되었습니다. 아무것도 저장되지 않았습니다.
+chat-connect-forbidden-role = 현재 역할({ $role })로는 이 작업 공간에서 연동을 연결할 수 없습니다. 관리자에게 요청하세요.
+chat-connect-verifying = 연결을 확인하는 중…
+chat-connect-verified = 연결이 생성되었습니다. 마지막 테스트 상태: { $status }.
+chat-connect-verify-failed = 확인에 실패했습니다({ $status }). 아무것도 유지되지 않았습니다. 다시 시도하세요.
+chat-connect-verify-unavailable = 연결이 생성되었지만 확인을 실행할 수 없습니다. 채팅에서 계속하세요.
+chat-connect-unverified = 확인되지 않음
+chat-connect-continue = { $name } 연결이 준비되었습니다(확인: { $status }). 원래 요청을 계속하세요: { $request }
+chat-connect-continue-plain = { $name } 연결이 준비되었습니다(확인: { $status }). 다음 단계를 계속하세요.
+chat-connected-status = 연결됨
 
 # #3228 — conversational AutoTask draft consent card (chat-goals.js).
 chat-autotask-draft-title = AutoTask 초안

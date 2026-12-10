@@ -517,6 +517,17 @@ chat-connect-done = Подключено. Подключение { $id } гот�
 chat-connect-done-plain = Подключено и готово.
 chat-connect-oauth = Этот провайдер подключается на собственном экране согласия; ключ здесь не вводится.
 chat-connect-authorize = Авторизовать { $name }
+chat-connect-cancel = Отмена
+chat-connect-cancelled = Настройка подключения отменена. Ничего не сохранено.
+chat-connect-forbidden-role = Ваша роль ({ $role }) не может подключать интеграции в этом рабочем пространстве. Обратитесь к администратору.
+chat-connect-verifying = Проверка подключения…
+chat-connect-verified = Подключение создано. Последний статус проверки: { $status }.
+chat-connect-verify-failed = Проверка не удалась ({ $status }). Ничего не сохранено; попробуйте снова.
+chat-connect-verify-unavailable = Подключение создано, но проверить его не удалось. Продолжите в чате.
+chat-connect-unverified = не проверено
+chat-connect-continue = Подключение { $name } готово (проверка: { $status }). Продолжите мой исходный запрос: { $request }
+chat-connect-continue-plain = Подключение { $name } готово (проверка: { $status }). Перейдите к следующему шагу.
+chat-connected-status = подключено
 
 # #3228 — conversational AutoTask draft consent card (chat-goals.js).
 chat-autotask-draft-title = Черновик AutoTask

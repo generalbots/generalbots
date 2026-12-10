@@ -84,6 +84,20 @@
 .surface-submit:disabled { opacity: 0.6; cursor: default; }
 .surface-submit:focus-visible { outline: 2px solid var(--id-accent); outline-offset: 2px; }
 
+.surface-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.surface-cancel {
+    align-self: flex-start;
+    border: 1px solid var(--gb-border, var(--border));
+    background: transparent;
+    color: inherit;
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font: inherit;
+}
+.surface-cancel:disabled { opacity: 0.6; cursor: default; }
+.surface-cancel:focus-visible { outline: 2px solid var(--id-accent); outline-offset: 2px; }
+
 .surface-plan-steps { padding-left: 20px; }
 .surface-plan-steps li { margin-bottom: 6px; }
 .surface-plan-steps li[data-status="done"] .surface-plan-title { text-decoration: line-through; }

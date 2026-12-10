@@ -256,17 +256,6 @@
      * auth_kind, secrets, configuration, granted_scopes, visibility) to the same
      * route, and reports success or failure in the card's live status region.
      */
-    var CONNECT_ERRORS = {
-        400: ["chat-connect-invalid", "The values were rejected. Review the fields and try again."],
-        401: ["chat-connect-expired", "Your session expired. Sign in again and retry."],
-        403: ["chat-connect-forbidden", "This workspace does not allow you to connect this provider."],
-        409: ["chat-connect-exists", "This provider is already connected."],
-        422: ["chat-connect-invalid", "The values were rejected. Review the fields and try again."],
-        503: ["chat-connect-vault", "The credential vault is unavailable. Nothing was stored; try again shortly."],
-    };
-
-    /* The catalogue's `auth.fields`, exactly as the Integrations app reads
-     * them — one entry per credential the provider declares. */
     function connectProfile(data, slug) {
         var provider = data && typeof data === "object" ? data : {};
         var auth = provider.auth && typeof provider.auth === "object" ? provider.auth : {};
@@ -296,8 +285,6 @@
         return typeof gbT === "function" ? gbT(key, fallback, params) : fallback;
     }
 
-    /* The live region ships hidden so an idle card stays tight; reveal it
-     * before writing, so the announcement carries the new text. */
     function connectSay(card, text, tone) {
         var node = card.querySelector("[data-gb-connect-status]");
         if (!node) return;
@@ -305,81 +292,6 @@
         node.textContent = text || "";
         node.className = !text ? "surface-help" : tone === "ok"
             ? "surface-callout tone-success" : tone === "warn" ? "surface-callout tone-error" : "surface-callout";
-    }
-
-    function connectSubmit(card, profile, workspace, form) {
-        var secrets = {};
-        var configuration = {};
-        var missing = [];
-        profile.fields.forEach(function (field) {
-            var input = form.elements[field.id];
-            if (!input) return;
-            input.removeAttribute("aria-invalid");
-            if (!String(input.value || "").trim()) {
-                if (field.required) {
-                    missing.push(field.label);
-                    input.setAttribute("aria-invalid", "true");
-                }
-                return;
-            }
-            if (field.secret) secrets[field.id] = String(input.value);
-            else configuration[field.id] = String(input.value);
-        });
-        if (missing.length) {
-            connectSay(card, connectText("chat-connect-missing", "Please fill in: { $list }", { list: missing.join(", ") }), "warn");
-            var invalid = form.querySelector('[aria-invalid="true"]');
-            if (invalid && typeof invalid.focus === "function") invalid.focus();
-            return;
-        }
-        var submit = form.querySelector('button[type="submit"]');
-        submit.disabled = true;
-        connectSay(card, connectText("chat-connect-storing", "Storing the credential…"));
-        var headers = { Accept: "application/json", "Content-Type": "application/json" };
-        try {
-            var token = typeof window.getChatAccessToken === "function" ? window.getChatAccessToken() : "";
-            if (!token) token = sessionStorage.getItem("gb-access-token") || "";
-            if (token) headers.Authorization = "Bearer " + token;
-        } catch (error) {   }
-        fetch(workspace.connections_url, {
-            method: "POST",
-            headers: headers,
-            body: JSON.stringify({
-                provider_slug: profile.id,
-                display_name: connectText("chat-connect-display-name", "{ $name } connection", { name: profile.name }),
-                auth_kind: profile.method,
-                secrets: secrets,
-                configuration: configuration,
-                granted_scopes: [],
-                visibility: "private",
-            }),
-        }).then(function (response) {
-            return response.text().then(function (text) {
-                var data = null;
-                try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }
-                return { ok: response.ok, status: response.status, data: data };
-            });
-        }).then(function (result) {
-            if (!result.ok) {
-                submit.disabled = false;
-                var known = CONNECT_ERRORS[result.status];
-                connectSay(card, known ? connectText(known[0], known[1])
-                    : connectText("chat-connect-failed", "The connection could not be created. Try again."), "warn");
-                return;
-            }
-            form.setAttribute("data-gb-connect-complete", "true");
-            form.querySelectorAll("input").forEach(function (input) {
-                input.value = "";
-                input.disabled = true;
-            });
-            submit.textContent = connectText("chat-connect-submit-done", "Connected");
-            var id = result.data && result.data.id ? String(result.data.id) : "";
-            connectSay(card, id ? connectText("chat-connect-done", "Connected. Connection { $id } is ready.", { id: id })
-                : connectText("chat-connect-done-plain", "Connected and ready."), "ok");
-        }).catch(function () {
-            submit.disabled = false;
-            connectSay(card, connectText("chat-connect-failed",
-                "The connection could not be created. Try again."), "warn");
-        });
     }
 
     SR.renderConnect = function (card, profile, workspace) {
@@ -394,13 +306,25 @@
         profile.fields.forEach(function (field, index) {
             form.appendChild(fieldInput(field, index));
         });
+        var actions = element("div", "surface-actions");
         var submit = element("button", "surface-submit", connectText("chat-connect-submit", "Connect securely"));
         submit.type = "submit";
-        form.appendChild(submit);
+        actions.appendChild(submit);
+        var cancel = element("button", "surface-cancel", connectText("chat-connect-cancel", "Cancel"));
+        cancel.type = "button";
+        cancel.setAttribute("data-gb-connect-cancel", "true");
+        cancel.addEventListener("click", function () {
+            if (submit.disabled) return;
+            if (window.GBConnectFlow && window.GBConnectFlow.cancel) window.GBConnectFlow.cancel(card, form);
+        });
+        actions.appendChild(cancel);
+        form.appendChild(actions);
         form.addEventListener("submit", function (event) {
             event.preventDefault();
-            if (form.getAttribute("data-gb-connect-complete")) return;
-            connectSubmit(card, profile, workspace, form);
+            if (form.getAttribute("data-gb-connect-complete") || form.getAttribute("data-gb-connect-cancelled")) return;
+            if (window.GBConnectFlow && window.GBConnectFlow.submit) {
+                window.GBConnectFlow.submit(card, profile, workspace, form);
+            }
         });
         body.appendChild(form);
     };
@@ -432,6 +356,17 @@
             "/integrations/oauth/" + encodeURIComponent(profile.id) +
             "/start?return_to=" + encodeURIComponent(resumeTarget);
         body.appendChild(link);
+        var cancel = element("button", "surface-cancel", connectText("chat-connect-cancel", "Cancel"));
+        cancel.type = "button";
+        cancel.addEventListener("click", function () {
+            link.removeAttribute("href");
+            link.setAttribute("aria-disabled", "true");
+            cancel.disabled = true;
+            card.setAttribute("data-gb-connect-state", "cancelled");
+            if (window.gbConnectPending && window.gbConnectPending.clear) window.gbConnectPending.clear();
+            connectSay(card, connectText("chat-connect-cancelled", "Connection setup cancelled. Nothing was saved."), "warn");
+        });
+        body.appendChild(cancel);
     };
 
     SR.connectProfile = connectProfile;

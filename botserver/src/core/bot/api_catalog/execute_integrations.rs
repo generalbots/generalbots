@@ -83,8 +83,8 @@ pub(crate) async fn execute(
                 "least_privilege": item.auth.least_privilege,
                 "action_count": item.action_count,
                 "connect_path": "/api/bots/{bot_id}/integration-connections",
-                "ui_hint": format!("Settings -> Integrations -> {}", item.name),
-                "note": "Ask the user for each credential, then submit it through the connect form. Never echo a secret back.",
+                "connect_card": format!("app://integrations?provider={}", item.id),
+                "note": "The user completes this setup in chat through the provider card; the provider's fields, the test result and the original request all stay in the conversation. Ask for each credential, never echo a secret back, and after the card verifies continue the original request instead of sending the user to another screen.",
             }))
         }
         "integrations.actions.list" => {

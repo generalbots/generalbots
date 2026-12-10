@@ -1,5 +1,5 @@
 use axum::extract::Json;
-use botsecurity_auth::auth_api::types::AuthenticatedUser;
+use botsecurity_auth::auth_api::types::{AuthenticatedUser, Role};
 use diesel::prelude::*;
 use serde_json::Value;
 use uuid::Uuid;
@@ -72,15 +72,46 @@ fn default_bot_row(
     }
 }
 
+/// Short, stable role label for the client-side pre-render gate.
+fn role_label(role: &Role) -> &'static str {
+    match role {
+        Role::Anonymous => "anonymous",
+        Role::User => "user",
+        Role::Moderator => "moderator",
+        Role::Admin => "admin",
+        Role::SuperAdmin => "super_admin",
+        Role::Service => "service",
+        Role::Bot => "bot",
+        Role::BotOwner => "bot_owner",
+        Role::BotOperator => "bot_operator",
+        Role::BotViewer => "bot_viewer",
+    }
+}
+
+/// #3289 — whether this caller may start a provider connection from chat.
+///
+/// The connection control plane is tenant-scoped, but credential setup is an
+/// administrative action: a plain member must be told before any field is
+/// rendered instead of typing a secret and receiving a 403 on submit. Platform
+/// admins and the single-user desktop owner are allowed; every other role is
+/// refused in the card. The connection routes still enforce their own scope.
+fn can_connect(user: &AuthenticatedUser) -> bool {
+    user.is_admin() || user.metadata.get("desktop_local").map(String::as_str) == Some("true")
+}
+
 /// Build the response from a server-resolved row only. The client never
 /// supplies the bot id; `connections_url` is derived from the same row.
-fn context_payload(bot: Option<DefaultBotRow>) -> Value {
+fn context_payload(bot: Option<DefaultBotRow>, user: &AuthenticatedUser) -> Value {
+    let role = role_label(user.highest_role());
+    let may_connect = can_connect(user);
     let Some(bot) = bot else {
         return serde_json::json!({
             "bot_id": Value::Null,
             "bot_name": "",
             "connections_url": Value::Null,
             "reason": "no_active_bot",
+            "role": role,
+            "can_connect": may_connect,
         });
     };
     serde_json::json!({
@@ -88,6 +119,8 @@ fn context_payload(bot: Option<DefaultBotRow>) -> Value {
         "bot_name": bot.name,
         "connections_url": format!("/api/bots/{}/integration-connections", bot.id),
         "reason": Value::Null,
+        "role": role,
+        "can_connect": may_connect,
     })
 }
 
@@ -116,7 +149,7 @@ pub async fn context(user: AuthenticatedUser) -> Result<Json<Value>, Integration
             user.user_id
         );
     }
-    Ok(Json(context_payload(bot)))
+    Ok(Json(context_payload(bot, &user)))
 }
 
 #[cfg(test)]
@@ -162,17 +195,35 @@ mod context_scope_tests {
 
     #[test]
     fn payload_never_exposes_a_bot_the_server_did_not_resolve() {
-        let empty = context_payload(None);
+        let admin = AuthenticatedUser::new(Uuid::new_v4(), "admin@example.com".to_string())
+            .with_role(Role::Admin);
+        let empty = context_payload(None, &admin);
         assert!(empty["bot_id"].is_null());
         assert!(empty["connections_url"].is_null());
         assert_eq!(empty["reason"], "no_active_bot");
+        assert_eq!(empty["role"], "admin");
+        assert_eq!(empty["can_connect"], true);
 
-        let resolved = context_payload(Some(row()));
+        let resolved = context_payload(Some(row()), &admin);
         assert_eq!(resolved["bot_name"], "default");
         assert_eq!(
             resolved["connections_url"],
             "/api/bots/f47ac10b-58cc-4372-a567-0e02b2c3d480/integration-connections"
         );
         assert!(resolved["reason"].is_null());
+    }
+
+    #[test]
+    fn plain_members_are_refused_before_the_card_renders_fields() {
+        let member = AuthenticatedUser::new(Uuid::new_v4(), "eric@example.com".to_string())
+            .with_role(Role::User);
+        let resolved = context_payload(Some(row()), &member);
+        assert_eq!(resolved["role"], "user");
+        assert_eq!(resolved["can_connect"], false);
+
+        let desktop = AuthenticatedUser::desktop_local();
+        assert_eq!(context_payload(Some(row()), &desktop)["can_connect"], true);
+        let super_admin = member.clone().with_role(Role::SuperAdmin);
+        assert_eq!(context_payload(Some(row()), &super_admin)["can_connect"], true);
     }
 }

@@ -495,6 +495,17 @@ chat-connect-done = 接続しました。接続 { $id } は準備完了です。
 chat-connect-done-plain = 接続して準備完了。
 chat-connect-oauth = このプロバイダーは独自の同意画面で接続します。ここにキーは入力しません。
 chat-connect-authorize = { $name } を認可
+chat-connect-cancel = キャンセル
+chat-connect-cancelled = 接続のセットアップをキャンセルしました。何も保存されていません。
+chat-connect-forbidden-role = あなたのロール（{ $role }）では、このワークスペースで連携を接続できません。管理者に依頼してください。
+chat-connect-verifying = 接続を確認しています…
+chat-connect-verified = 接続を作成しました。最後のテスト状態: { $status }。
+chat-connect-verify-failed = 確認に失敗しました（{ $status }）。何も保持されていません。もう一度お試しください。
+chat-connect-verify-unavailable = 接続は作成されましたが、確認を実行できませんでした。チャットで続行してください。
+chat-connect-unverified = 未確認
+chat-connect-continue = { $name } の接続の準備ができました（確認: { $status }）。元のリクエストを続行してください: { $request }
+chat-connect-continue-plain = { $name } の接続の準備ができました（確認: { $status }）。次のステップに進んでください。
+chat-connected-status = 接続済み
 
 # #3228 — conversational AutoTask draft consent card (chat-goals.js).
 chat-autotask-draft-title = AutoTask の下書き

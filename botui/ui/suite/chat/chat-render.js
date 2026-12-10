@@ -1,5 +1,7 @@
 "use strict";
 
+var connectOAuthResumeProvider = "";
+
 /* OAuth callbacks return here with a provider marker. Consume it once so a
  * completed flow cannot be resumed accidentally by a later chat visit. */
 function clearOAuthResumeState() {
@@ -39,6 +41,14 @@ function clearOAuthResumeState() {
       banner.appendChild(retry);
     }
     document.body.insertBefore(banner, document.body.firstChild);
+  }
+  if (status === "connected") {
+    connectOAuthResumeProvider = providerId;
+    if (typeof scheduleOAuthResume === "function") {
+      setTimeout(function () { scheduleOAuthResume(providerId); }, 300);
+    }
+  } else if (status === "error" && typeof connectPendingClear === "function") {
+    connectPendingClear();
   }
 }
 
@@ -238,153 +248,6 @@ function deepLinkTargetIsReal(appId, params) {
 }
 
 
-/* #3289 — connect a provider in the conversation instead of handing off.
- *
- * `integrations.connect.start` explains a provider and offers
- * `app://integrations?provider=<id>`; that link used to become only an "Open in
- * app" button, so answering "connect Zendesk" meant leaving chat. The card
- * below carries the provider id into the message, reads that provider from the
- * same catalogue the Integrations app reads (`auth.fields`) and asks
- * `chat/modules/72_surface_forms.js` to lay the fields out with the module that
- * already renders in-chat forms — no second provider form. Submitting posts the
- * app's own body to the app's own route, resolved server-side by
- * `GET /api/apps/integrations/context`; secrets go from a `type=password` input
- * straight to the connection control plane, never through the WebSocket.
- */
-var CONNECT_SLUG = /^[A-Za-z0-9._-]{1,64}$/;
-var CONNECT_KINDS = { api_key: 1, basic: 1, token: 1, access_key: 1, oauth2: 1, protocol: 1 };
-var CONNECT_LOAD_FAILED = {
-  workspace: ["chat-connect-no-workspace",
-    "There is no workspace with an active bot yet, so the credential has nowhere to go."],
-  catalogue: ["chat-connect-unavailable",
-    "The integration catalogue did not respond. Open the Integrations app to continue."],
-};
-var connectWorkspace = null;
-var connectWaits = 0;
-
-function connectText(key, fallback, params) {
-  return typeof gbT === "function" ? gbT(key, fallback, params) : fallback;
-}
-
-function connectApi(path, init) {
-  var options = init || {};
-  var headers = { Accept: "application/json" };
-  try {
-    var token = typeof window.getChatAccessToken === "function" ? window.getChatAccessToken() : "";
-    if (!token) token = sessionStorage.getItem("gb-access-token") || "";
-    if (token) headers.Authorization = "Bearer " + token;
-  } catch (error) {   }
-  if (options.body !== undefined) {
-    headers["Content-Type"] = "application/json";
-    options.body = JSON.stringify(options.body);
-  }
-  options.headers = headers;
-  return fetch(path, options).then(function (response) {
-    return response.text().then(function (text) {
-      var data = null;
-      try { data = text ? JSON.parse(text) : null; } catch (error) { data = null; }
-      return { ok: response.ok, status: response.status, data: data };
-    });
-  });
-}
-
-function connectNotify(card, text) {
-  var body = card.querySelector("[data-gb-connect-body]");
-  if (!body) return;
-  body.textContent = "";
-  var line = document.createElement("p");
-  line.className = "surface-help";
-  line.textContent = text || "";
-  body.appendChild(line);
-}
-
-function connectCardHtml(params) {
-  var slug = params && typeof params.provider === "string" ? params.provider.trim() : "";
-  if (!CONNECT_SLUG.test(slug)) return "";
-  var title = connectText("chat-connect-title", "Connect an integration");
-  setTimeout(function () { hydrateConnects(); }, 0);
-  return '<section class="surface-card" data-gb-connect="' + escapeHtml(slug) +
-    '" aria-label="' + escapeHtml(title) + '"><header class="surface-head"><h3>' + escapeHtml(title) +
-    "</h3></header>" +
-    '<div class="surface-body" data-gb-connect-body><p class="surface-help">' +
-    escapeHtml(connectText("chat-connect-loading", "Loading the provider's fields…")) + "</p></div>" +
-    '<p class="surface-help" data-gb-connect-status role="status" aria-live="polite" aria-atomic="true" hidden></p>' +
-    "</section>";
-}
-
-function hydrateConnectCard(card) {
-  if (!card || card.getAttribute("data-gb-connect-state")) return;
-  var slug = card.getAttribute("data-gb-connect") || "";
-  if (!CONNECT_SLUG.test(slug) || card.getAttribute("data-gb-connect-busy")) return;
-  card.setAttribute("data-gb-connect-busy", "1");
-  var workspace = connectWorkspace
-    ? Promise.resolve(connectWorkspace)
-    : connectApi("/api/apps/integrations/context").then(function (result) {
-      if (!result.ok || !result.data || !result.data.connections_url) throw new Error("workspace");
-      connectWorkspace = result.data;
-      return connectWorkspace;
-    });
-  Promise.all([connectApi("/api/apps/integrations/catalog/" + encodeURIComponent(slug)), workspace])
-    .then(function (results) {
-      card.removeAttribute("data-gb-connect-busy");
-      if (!card.isConnected) return;
-      var renderer = window.SurfaceRenderer;
-      if (!renderer || typeof renderer.connectProfile !== "function" ||
-          typeof renderer.renderConnect !== "function" || typeof renderer.renderConnectOAuth !== "function") {
-        /* The deferred forms module has not run yet: retry a few times, and
-         * keep the card shell so the "Open in app" button still works. */
-        if (connectWaits < 20) {
-          connectWaits += 1;
-          setTimeout(function () { hydrateConnects(); }, 250);
-        }
-        return;
-      }
-      var profile = renderer.connectProfile(results[0].ok ? results[0].data : null, slug);
-      var heading = card.querySelector(".surface-head h3");
-      if (heading) heading.textContent = connectText("chat-connect-title-name", "Connect { $name }", { name: profile.name });
-      if (!CONNECT_KINDS[profile.method] || (!profile.fields.length && profile.method !== "oauth2")) {
-        card.setAttribute("data-gb-connect-state", "unsupported");
-        connectNotify(card, connectText("chat-connect-unsupported",
-          "This provider cannot be connected from chat yet. Open the Integrations app for its setup."));
-      } else if (profile.method === "oauth2" && !profile.fields.length) {
-        card.setAttribute("data-gb-connect-state", "ready");
-        renderer.renderConnectOAuth(card, profile, results[1]);
-      } else {
-        card.setAttribute("data-gb-connect-state", "ready");
-        renderer.renderConnect(card, profile, results[1]);
-      }
-    }).catch(function (error) {
-      card.removeAttribute("data-gb-connect-busy");
-      if (!card.isConnected) return;
-      card.setAttribute("data-gb-connect-state", "failed");
-      var known = CONNECT_LOAD_FAILED[error && error.message === "workspace" ? "workspace" : "catalogue"];
-      connectNotify(card, connectText(known[0], known[1]));
-    });
-}
-
-/* Called by chat-render and by the observer below. Safe to call twice. */
-function hydrateConnects(root) {
-  var scope = root && typeof root.querySelectorAll === "function" ? root
-    : document.getElementById("messages") || document;
-  if (!scope || typeof scope.querySelectorAll !== "function") return;
-  scope.querySelectorAll("[data-gb-connect]:not([data-gb-connect-state]):not([data-gb-connect-busy])")
-    .forEach(hydrateConnectCard);
-}
-
-(function observeConnectCards() {
-  if (typeof document === "undefined" || !document.body) return;
-  if (typeof document.querySelectorAll !== "function") return;
-  if (typeof window.MutationObserver !== "function") return;
-  var pending = null;
-  new window.MutationObserver(function () {
-    if (pending) return;
-    pending = setTimeout(function () {
-      pending = null;
-      hydrateConnects();
-    }, 150);
-  }).observe(document.body, { childList: true, subtree: true });
-  hydrateConnects();
-})();
 
 function renderDeepLinks(html) {
   if (!html || !window.WindowManager || !window.openDeepLink) return html;

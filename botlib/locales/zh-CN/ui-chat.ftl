@@ -495,6 +495,17 @@ chat-connect-done = 已连接。连接 { $id } 已就绪。
 chat-connect-done-plain = 已连接并就绪。
 chat-connect-oauth = 该提供方通过其自己的授权页面连接；此处不输入密钥。
 chat-connect-authorize = 授权 { $name }
+chat-connect-cancel = 取消
+chat-connect-cancelled = 连接设置已取消。未保存任何内容。
+chat-connect-forbidden-role = 你的角色（{ $role }）无法在此工作区连接集成。请联系管理员。
+chat-connect-verifying = 正在验证连接…
+chat-connect-verified = 已创建连接。上次测试状态：{ $status }。
+chat-connect-verify-failed = 验证失败（{ $status }）。未保留任何内容；请重试。
+chat-connect-verify-unavailable = 已创建连接，但无法运行验证。请在聊天中继续。
+chat-connect-unverified = 未验证
+chat-connect-continue = { $name } 连接已就绪（验证：{ $status }）。继续我的原始请求：{ $request }
+chat-connect-continue-plain = { $name } 连接已就绪（验证：{ $status }）。继续下一步。
+chat-connected-status = 已连接
 
 # #3228 — conversational AutoTask draft consent card (chat-goals.js).
 chat-autotask-draft-title = AutoTask 草稿

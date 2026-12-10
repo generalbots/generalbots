@@ -517,6 +517,17 @@ chat-connect-done = Connesso. La connessione { $id } è pronta.
 chat-connect-done-plain = Connesso e pronto.
 chat-connect-oauth = Questo provider si connette tramite la propria schermata di consenso; qui non si digita alcuna chiave.
 chat-connect-authorize = Autorizza { $name }
+chat-connect-cancel = Annulla
+chat-connect-cancelled = Configurazione della connessione annullata. Non è stato salvato nulla.
+chat-connect-forbidden-role = Il tuo ruolo ({ $role }) non può connettere integrazioni in questo spazio di lavoro. Chiedi a un amministratore.
+chat-connect-verifying = Verifica della connessione…
+chat-connect-verified = Connessione creata. Ultimo stato del test: { $status }.
+chat-connect-verify-failed = Verifica non riuscita ({ $status }). Non è stato conservato nulla; riprova.
+chat-connect-verify-unavailable = Connessione creata, ma non è stato possibile eseguire la verifica. Continua nella chat.
+chat-connect-unverified = non verificato
+chat-connect-continue = La connessione { $name } è pronta (verifica: { $status }). Continua la mia richiesta originale: { $request }
+chat-connect-continue-plain = La connessione { $name } è pronta (verifica: { $status }). Continua con il passaggio successivo.
+chat-connected-status = connesso
 
 # #3228 — conversational AutoTask draft consent card (chat-goals.js).
 chat-autotask-draft-title = Bozza AutoTask
