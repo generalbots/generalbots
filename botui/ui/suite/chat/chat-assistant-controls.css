@@ -3,6 +3,86 @@
    print). Companion to chat-assistant-look.css; same --id-* token set.
    ========================================================================== */
 
+/* Composer geometry matches the assistant card: 760x80, r20, 56px writing
+   row, 32px tool controls and the 36px send target. */
+#chat-app .input-container,
+#chat-app form.input-container {
+    min-height: 80px;
+    align-items: center;
+    padding: var(--id-space-2) var(--id-space-3);
+}
+
+#chat-app #messageInput,
+#chat-app textarea#messageInput {
+    min-height: 56px;
+    padding: var(--id-space-3) var(--id-space-1);
+    color: var(--id-ink);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-base);
+    line-height: 1.6;
+}
+
+#chat-app .input-container :is(.file-btn, .camera-toggle, .voice-toggle,
+    .voice-duplex-toggle, .chat-tool-toggle) {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 0;
+    border-radius: var(--id-radius-sm);
+}
+
+#chat-app #sendBtn {
+    margin-bottom: 0;
+}
+
+/* Chrome follows the assistant's control type (14px base), not the legacy
+   12px labels. */
+#chat-app :is(.gb-chat-conversation-header, .gb-chat-conversation-title,
+    .connection-status, .chat-status, .gb-model-picker, .suggestion-chip) {
+    font-size: var(--id-text-base);
+}
+
+.window-element-glass:has(#chat-app) .window-title,
+.window-element:has(#chat-app) .window-title {
+    font-size: var(--id-text-base);
+}
+
+#chat-app #messageInput::placeholder {
+    color: var(--id-gray-400);
+}
+
+#chat-app #sendBtn {
+    background: var(--id-accent);
+    border: 1px solid var(--id-accent);
+    border-radius: var(--id-radius-control);
+    color: var(--id-on-accent);
+    box-shadow: none;
+}
+
+#chat-app #sendBtn:hover {
+    background: var(--id-accent-hover);
+    border-color: var(--id-accent-hover);
+}
+
+#chat-app .file-btn,
+#chat-app .chat-tool-toggle {
+    border-radius: var(--id-radius-control);
+    color: var(--id-muted);
+}
+
+#chat-app .file-btn:hover,
+#chat-app .chat-tool-toggle:hover {
+    background: var(--id-fill);
+    color: var(--id-ink);
+}
+
+#chat-app .gb-model-picker {
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font-size: var(--id-text-base);
+}
+
 /* == Conversation actions in the window header ============================ */
 
 #chat-app #chatHeaderActions {

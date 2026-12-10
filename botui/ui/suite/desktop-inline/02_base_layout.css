@@ -1,7 +1,7 @@
             * { margin: 0; padding: 0; box-sizing: border-box; }
 
             body {
-                font-family: "Fira Code", "Fira Sans", Arial, sans-serif;
+                font-family: var(--id-font-sans);
                 background: var(--bg, var(--id-paper));
                 color: var(--text, var(--id-ink));
                 overflow: hidden;
