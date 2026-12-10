@@ -137,7 +137,19 @@ function testCardEscapesProgramAndSendsNothing() {
     assert.strictEqual(stats.innerHTMLWrites, 0, "the card is built with text nodes only — no innerHTML");
     assert.strictEqual(requests.length, 0, "rendering the card makes no request");
     assert.strictEqual(card.getAttribute("data-draft-hash"), DRAFT.hash);
-    assert.strictEqual(card.querySelector(".gb-consent-app").textContent, "Grow repeat sales \u203a Restock low SKUs");
+    const app = card.querySelector(".gb-consent-app");
+    assert.strictEqual(app.textContent, "Binds to: Grow repeat sales \u203a Restock low SKUs",
+        "the card shows the label and the bound objective/key result");
+    const appLabel = app.querySelector(".gb-consent-app-label");
+    assert.strictEqual(appLabel.textContent, STRINGS["chat-autotask-draft-goal"],
+        "the static label is rendered from its locale key");
+    assert.strictEqual(appLabel.getAttribute("data-i18n"), "chat-autotask-draft-goal",
+        "the static label keeps the existing i18n key");
+    const appValue = app.querySelector(".gb-consent-app-value");
+    assert.strictEqual(appValue.textContent, "Grow repeat sales \u203a Restock low SKUs",
+        "the objective/key-result titles are dynamic text");
+    assert.strictEqual(appValue.getAttribute("data-i18n"), null,
+        "the dynamic binding carries no i18n key, so the i18n pass cannot overwrite it");
     const state = findState(card);
     assert.strictEqual(state.el.getAttribute("role"), "status", "the state region is a status region");
     assert.strictEqual(state.el.getAttribute("aria-live"), "polite");

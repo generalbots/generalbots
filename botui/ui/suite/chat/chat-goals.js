@@ -195,8 +195,20 @@
         glyph.setAttribute("aria-hidden", "true");
         var title = el("div", "gb-consent-title", t("chat-autotask-draft-title", "AutoTask draft"));
         title.setAttribute("data-i18n", "chat-autotask-draft-title");
-        var goal = el("div", "gb-consent-app", goalText(draft));
-        goal.setAttribute("data-i18n", "chat-autotask-draft-goal");
+        /* The label is static and translatable; the objective/key-result titles
+           are server data. They live in separate nodes because the i18n pass
+           overwrites the text of any node carrying `data-i18n`, which used to
+           replace the binding with the bare "Binds to" label. */
+        var goal = el("div", "gb-consent-app");
+        var goalLabel = el("span", "gb-consent-app-label",
+            t("chat-autotask-draft-goal", "Binds to"));
+        goalLabel.setAttribute("data-i18n", "chat-autotask-draft-goal");
+        append(goal, goalLabel);
+        var boundTo = goalText(draft);
+        if (boundTo) {
+            append(goal, el("span", "gb-consent-app-sep", ": "),
+                el("span", "gb-consent-app-value", boundTo));
+        }
         var head = append(el("div", "gb-consent-head"), glyph,
             append(el("div", "gb-consent-headings"), title, goal));
 

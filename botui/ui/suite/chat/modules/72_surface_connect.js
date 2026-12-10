@@ -117,6 +117,30 @@
         }, 600);
     }
 
+    /* #3289 — Cancel only has meaning until the connection exists. Once the
+     * card reaches the connected state there is nothing left to cancel (and a
+     * DELETE would remove a connection that just started working), so the
+     * control is hidden and disabled instead of staying visible with a handler
+     * that returns early because the submit button is disabled. */
+    function connectCancelControl(form, visible) {
+        var cancel = form.querySelector("[data-gb-connect-cancel]");
+        if (!cancel) return;
+        cancel.disabled = !visible;
+        cancel.hidden = !visible;
+    }
+
+    function connectComplete(card, form) {
+        form.setAttribute("data-gb-connect-complete", "true");
+        form.querySelectorAll("input").forEach(function (input) { input.disabled = true; });
+        var submit = form.querySelector('button[type="submit"]');
+        if (submit) {
+            submit.disabled = true;
+            submit.textContent = connectText("chat-connect-submit-done", "Connected");
+        }
+        connectCancelControl(form, false);
+        card.setAttribute("data-gb-connect-state", "connected");
+    }
+
     function connectCancel(card, form) {
         if (form.getAttribute("data-gb-connect-complete")) return;
         form.setAttribute("data-gb-connect-cancelled", "true");
@@ -157,6 +181,7 @@
         var submit = form.querySelector('button[type="submit"]');
         var pending = connectPendingState({ step: "submitting" }) || connectPendingState(null);
         submit.disabled = true;
+        connectCancelControl(form, false);
         connectSay(card, connectText("chat-connect-storing", "Storing the credential…"));
         connectRequest(workspace.connections_url, {
             method: "POST",
@@ -172,6 +197,7 @@
         }).then(function (result) {
             if (!result.ok) {
                 submit.disabled = false;
+                connectCancelControl(form, true);
                 connectPendingState(null);
                 var known = CONNECT_ERRORS[result.status];
                 connectSay(card, known ? connectText(known[0], known[1])
@@ -182,6 +208,7 @@
             if (!id) {
                 connectPendingState(null);
                 submit.disabled = false;
+                connectCancelControl(form, true);
                 connectSay(card, connectText("chat-connect-failed", "The connection could not be created. Try again."), "warn");
                 return;
             }
@@ -197,6 +224,7 @@
                         });
                         submit.disabled = false;
                         submit.textContent = connectText("chat-connect-submit", "Connect securely");
+                        connectCancelControl(form, true);
                         connectSay(card, connectText("chat-connect-verify-failed",
                             "Verification failed ({ $status }). Nothing was kept; try again.",
                             { status: verify.status }), "warn");
@@ -204,23 +232,19 @@
                     connectRequest(verify.url, { method: "DELETE" }).then(retry, retry);
                     return;
                 }
-                form.setAttribute("data-gb-connect-complete", "true");
-                form.querySelectorAll("input").forEach(function (input) { input.disabled = true; });
-                submit.disabled = true;
-                submit.textContent = connectText("chat-connect-submit-done", "Connected");
+                connectComplete(card, form);
                 connectSay(card, connectText("chat-connect-verified",
                     "Connection created. Last test status: { $status }.", { status: verify.status }), "ok");
                 connectContinueTurn(pending, profile, verify.status);
             }).catch(function () {
-                form.setAttribute("data-gb-connect-complete", "true");
-                submit.disabled = true;
-                submit.textContent = connectText("chat-connect-submit-done", "Connected");
+                connectComplete(card, form);
                 connectSay(card, connectText("chat-connect-verify-unavailable",
                     "Connection created, but verification could not run. Continue in chat."), "warn");
                 connectContinueTurn(pending, profile, connectText("chat-connect-unverified", "unverified"));
             });
         }).catch(function () {
             submit.disabled = false;
+            connectCancelControl(form, true);
             connectPendingState(null);
             connectSay(card, connectText("chat-connect-failed",
                 "The connection could not be created. Try again."), "warn");

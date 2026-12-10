@@ -41,6 +41,13 @@ assert.match(flow, /last_test_status/);
 assert.match(flow, /method: "DELETE"/);
 assert.match(flow, /chat-connect-continue/);
 assert.match(flow, /connectPendingState\(null\)/);
+// #3289 — once the connection is created the Cancel control is hidden instead
+// of staying visible with a handler that returns early.
+assert.match(flow, /function connectComplete\(/);
+assert.match(flow, /data-gb-connect-complete", "true"/);
+assert.match(flow, /data-gb-connect-state", "connected"/);
+assert.match(flow, /connectCancelControl\(form, false\)/);
+assert.match(flow, /connectComplete\(card, form\)/);
 
 assert.match(context, /fn can_connect/);
 assert.match(context, /"can_connect": may_connect/);
