@@ -95,10 +95,11 @@ FOR EACH csv_file IN csv_files
     
     ' Process each row
     FOR EACH row IN data
-        INSERT INTO "imports" WITH
-            source_file = csv_file.name,
-            data = row,
-            imported_at = NOW()
+        INSERT "imports", #{
+            source_file: csv_file.name,
+            data: row,
+            imported_at: NOW()
+        }
     NEXT
     
     TALK "Processed: " + csv_file.name
@@ -172,11 +173,12 @@ FOR EACH image IN images
     MOVE "temp/images/" + image.name TO "media/images/" + image.name
     
     ' Record in database
-    INSERT INTO "media" WITH
-        filename = image.name,
-        path = "media/images/" + image.name,
-        size = image.size,
-        uploaded_at = NOW()
+    INSERT "media", #{
+        filename: image.name,
+        path: "media/images/" + image.name,
+        size: image.size,
+        uploaded_at: NOW()
+    }
 NEXT
 
 TALK "Cataloged " + LEN(images) + " images"
@@ -281,18 +283,6 @@ END IF
 
 ---
 
-## Configuration
-
-No specific configuration required. Uses bot's standard drive settings from `config.csv`:
-
-```csv
-name,value
-drive-provider,otterio
-drive-url,http://localhost:8333
-drive-bucket,my-bot
-```
-
----
 
 ## Implementation Notes
 

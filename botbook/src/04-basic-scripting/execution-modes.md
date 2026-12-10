@@ -1,122 +1,49 @@
-# BASIC Execution Modes: RUNTIME vs WORKFLOW 🟡 BETA
+# Execution Model 🟡 BETA
 
-General Bots BASIC scripts run in one of two execution modes. The mode is selected by a pragma at the top of the `.bas` file.
+Every General Bots BASIC script runs the same way: the compiler turns the
+`.bas` source into an AST and the Rhai engine evaluates it on a blocking script
+thread. There is no second compiler and no pragma that selects a different
+engine.
 
-## Quick Comparison
+## What actually happens
 
-| Feature | RUNTIME mode (default) | WORKFLOW mode ⚗️ |
-|---------|----------------------|-----------------|
-| **Pragma** | _(none)_ | `#workflow` |
-| **Engine** | Rhai AST | Step engine + PostgreSQL |
-| **HEAR behavior** | Blocks a thread | Suspends to DB, zero threads |
-| **Server restart** | Loses position | Resumes exact step |
-| **Side-effect re-run** | ❌ possible on crash | ✅ never |
-| **Multi-day flows** | ❌ (1h timeout) | ✅ unlimited |
-| **FOR EACH loops** | ✅ | ❌ |
-| **FUNCTION / SUB** | ✅ | ❌ |
-| **USE WEBSITE** | ✅ | ❌ |
-| **Startup time** | ~1ms | ~2ms |
-| **RAM per session** | 1 thread (~64KB) | 0 threads |
-| **Observability** | Logs only | DB rows (queryable) |
-| **Best for** | Tools, short dialogs | Multi-step dialogs, tickets, approvals |
+1. The Drive monitor notices the script and the compiler produces the AST.
+2. A script turn runs on a blocking thread; registered keywords bridge to async
+   Rust work through channels.
+3. `HEAR` suspends that thread until the user replies or the bot's
+   `hear-timeout-secs` setting expires. Code above `HEAR` is not re-run when the
+   answer arrives.
 
----
+A line beginning with `#` is treated as a comment by the syntax transforms
+(`botbasic_compiler/src/syntax_transforms/`). There is no `#workflow` pragma,
+no step compiler, and no `botserver/WORKFLOW_PLAN.md` in this repository.
 
-## RUNTIME Mode (default)
+## Durable progress is separate from execution
 
-Every `.bas` file without `#workflow` runs in RUNTIME mode. The script compiles to a Rhai AST and executes in a `spawn_blocking` thread. `HEAR` blocks the thread until the user replies (up to `hear-timeout-secs`, default 3600).
+`botbasic_ai/src/keywords/orchestration.rs` registers keywords that journal a
+multi-step run in the `workflow_executions` table:
 
-```basic
-' ticket.bas — RUNTIME mode (no pragma)
-TALK "Describe the issue"
-HEAR description          ' blocks thread, waits
-SET ticket = CREATE(description)
-TALK "Ticket #{ticket} created"
-```
+| Keyword | Effect |
+|---|---|
+| `ORCHESTRATE WORKFLOW "<name>"` | inserts a run with `status = running`, `current_step = 1`, and a `state_json` blob |
+| `STEP <n>: BOT "<bot>" "<action>"` | records that step `n` was reached and stores `last_bot` / `last_action` |
+| `STEP <n>: BOT "<bot>" "<action>" PARALLEL` | the same, and appends to `parallel_branches` |
+| `STEP <n>: BOT "<bot>" "<action>" ON ERROR "retry\|skip\|abort"` | stores the failure strategy; other values are rejected |
 
-**When to use:** Tool scripts called by LLM, short dialogs (< 10 minutes), scripts using `FOR EACH`, `FUNCTION`, or `USE WEBSITE`.
+Two limits matter when reading that feature:
 
----
+- A `STEP` records progress; it does not dispatch the named bot or run the named
+  action, so the row is a journal, not a job queue.
+- The startup pass `resume_workflows_on_startup` logs
+  `Resuming workflow … at step N` and then calls `execute_resumed_workflow`,
+  which only logs. A restart preserves the record, not the work.
 
-## WORKFLOW Mode ⚗️
+A second module, `botbasic_ai/src/keywords/workflow_dag.rs`, declares DAG
+markers (`IF … THEN "<label>"`, `PARALLEL … WITH … AND …`, `MERGE "<name>"`,
+`ON ERROR CALL "<handler>"`) by writing nodes into the same `state_json`. The
+executor for that graph is not in this repository.
 
-> **Status: Planned feature** — see `botserver/WORKFLOW_PLAN.md`
+## Where the owner page is
 
-Add `#workflow` as the first line. The compiler produces a `Vec<Step>` instead of a Rhai AST. Each step is persisted to `workflow_executions` in PostgreSQL before execution. On `HEAR`, the engine saves state and returns — no thread held. On the next user message, execution resumes from the exact step.
-
-```basic
-#workflow
-' ticket.bas — WORKFLOW mode
-TALK "Describe the issue"
-HEAR description          ' saves state, returns, zero threads
-SET ticket = CREATE(description)
-TALK "Ticket #{ticket} created"
-```
-
-**When to use:** Multi-step dialogs, ticket creation, approval flows, anything that may span minutes or days.
-
-### Keyword compatibility in WORKFLOW mode
-
-| Category | Keywords | WORKFLOW support |
-|----------|----------|-----------------|
-| **Dialog** | `TALK`, `HEAR`, `WAIT` | ✅ |
-| **Data** | `SET`, `GET`, `FIND`, `SAVE`, `INSERT`, `UPDATE`, `DELETE` | ✅ |
-| **Communication** | `SEND MAIL`, `SEND TEMPLATE`, `SMS` | ✅ |
-| **AI** | `USE KB`, `USE TOOL`, `REMEMBER`, `THINK KB` | ✅ |
-| **HTTP** | `GET` (http), `POST`, `PUT`, `PATCH`, `DELETE` (http) | ✅ |
-| **Scheduling** | `SCHEDULE`, `BOOK`, `CREATE TASK` | ✅ |
-| **Expressions** | `FORMAT`, math, datetime, string functions | ✅ (via Rhai eval) |
-| **Control flow** | `IF/ELSE/END IF` | ✅ |
-| **Loops** | `FOR EACH / NEXT` | ❌ use RUNTIME |
-| **Procedures** | `FUNCTION`, `SUB`, `CALL` | ❌ use RUNTIME |
-| **Browser** | `USE WEBSITE` | ❌ use RUNTIME |
-| **Events** | `ON EMAIL`, `ON CHANGE`, `WEBHOOK` | ❌ use RUNTIME |
-
-### How WORKFLOW compiles
-
-The compiler does **not** use Rhai for workflow mode. It is a line-by-line parser:
-
-```
-TALK "Hello ${name}"   →  Step::Talk { template: "Hello ${name}" }
-HEAR description        →  Step::Hear { var: "description", type: "any" }
-SET x = score + 1       →  Step::Set  { var: "x", expr: "score + 1" }
-IF score > 10 THEN      →  Step::If   { cond: "score > 10", then_steps, else_steps }
-SEND MAIL to, s, body   →  Step::SendMail { to, subject, body }
-```
-
-Expressions (`score + 1`, `score > 10`) are stored as strings and evaluated at runtime using Rhai as a pure expression calculator — no custom syntax, no side effects.
-
-### Observability
-
-In WORKFLOW mode, every step is a DB row. You can query execution state directly:
-
-```sql
-SELECT script_path, current_step, state_json, status, updated_at
-FROM workflow_executions
-WHERE session_id = '<session-uuid>'
-ORDER BY updated_at DESC;
-```
-
----
-
-## Choosing a Mode
-
-```
-Does the script use FOR EACH, FUNCTION, or USE WEBSITE?
-  YES → RUNTIME (no pragma)
-
-Does the script have HEAR and may run for > 1 hour?
-  YES → WORKFLOW (#workflow)
-
-Is it a tool script called by LLM (short, no HEAR)?
-  YES → RUNTIME (no pragma)
-
-Is it a multi-step dialog (ticket, approval, enrollment)?
-  YES → WORKFLOW (#workflow)  ⚗️ when available
-```
-
-## Related
-
-- [BASIC basics](./basics.md) — the language itself
-- [Security](../09-security/) — what a tool is allowed to touch
-- [.gbdialog dialogs](../02-architecture-packages/gbdialog.md) — how scripts are stored and loaded
+The maintenance copy of this material lives in the Dev edition:
+[Basic runtime](/dev/en/04-assistant-ai/basic-runtime.html).

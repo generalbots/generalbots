@@ -414,7 +414,7 @@ image to BotModels (`describe_image`), so it needs `botmodels-enabled` in
 The keys an earlier revision of this page listed — `face-api-provider`,
 `azure-face-endpoint`, `azure-face-key`, `opencv-model-path` — are not read by the
 server. The AWS credentials the SMS path uses are the **AWS** Integrations
-connection, described in [SEND SMS](./keyword-sms.md#configuration); they are not
+connection, described in [SEND SMS](./keyword-sms.md); they are not
 reused here.
 
 ## Error Handling

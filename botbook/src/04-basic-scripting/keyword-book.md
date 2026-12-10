@@ -253,17 +253,6 @@ When an event is created, it contains:
 }
 ```
 
-## Configuration
-
-To enable calendar functionality, configure the following in `config.csv`:
-
-| Key | Description |
-|-----|-------------|
-| `calendar-provider` | Calendar service (google, outlook, caldav) |
-| `calendar-client-id` | OAuth client ID |
-| `calendar-client-secret` | OAuth client secret |
-| `calendar-default-reminder` | Default reminder time in minutes |
-
 ## Error Handling
 
 ```basic

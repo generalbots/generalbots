@@ -2,16 +2,18 @@
 
 The `HEAR` keyword pauses script execution and waits for user input. With optional type validation, it automatically verifies and normalizes input, retrying with helpful error messages when validation fails.
 
-## Execution behavior by mode
+## Execution behavior
 
-| Mode | HEAR behavior | Thread held | Crash-safe |
-|------|--------------|-------------|------------|
-| **RUNTIME** (default) | Blocks `spawn_blocking` thread | Yes (up to `hear-timeout-secs`) | No |
-| **WORKFLOW** ⚗️ | Saves state to DB, returns immediately | No | Yes |
+`HEAR` blocks the current script thread inside `spawn_blocking` until the user
+replies or the bot's `hear-timeout-secs` Vault setting expires (default 3600
+seconds). The script is suspended, not re-run from the top: when the reply
+arrives, execution continues after the `HEAR` line and the code above it does
+not execute again.
 
-In RUNTIME mode, the script thread is suspended — not re-run from the top. All code above `HEAR` does **not** execute again when the user replies. The timeout is configurable via `hear-timeout-secs` in `config.csv` (default: 3600 seconds).
-
-In WORKFLOW mode (`#workflow` pragma), `HEAR` persists the current step and all variables to PostgreSQL and returns. The thread is released. When the user replies, execution resumes from the exact `HEAR` line. See [Execution Modes](./execution-modes.md).
+There is no second execution mode. A `#workflow` line is a comment to the syntax
+transforms; it does not persist variables or release the thread. To journal a
+multi-step run, use the orchestration keywords described in
+[Execution Model](./execution-modes.md).
 
 <img src="../assets/gb-decorative-header.svg" alt="General Bots" style="max-height: 100px; width: 100%; object-fit: contain;">
 
@@ -303,7 +305,15 @@ HEAR birthdate AS DATE
 TALK "Select your gender:"
 HEAR gender AS "Male", "Female", "Other", "Prefer not to say"
 
-SAVE "users.csv", name, email, cpf, phone, birthdate, gender, NOW()
+user = #{
+    name: name,
+    email: email,
+    cpf: cpf,
+    phone: phone,
+    birthdate: birthdate,
+    gender: gender
+}
+SAVE "users", user
 TALK "Account created for " + name + "!"
 ```
 

@@ -382,23 +382,6 @@ query = '
 
 ---
 
-## Configuration
-
-Configure HTTP settings in `config.csv`:
-
-```csv
-name,value
-http-timeout,30
-http-retry-count,3
-```
-
-API keys are stored in Vault:
-
-```bash
-vault kv put gbo/graphql/example api_key="your-api-key"
-```
-
----
 
 ## Implementation Notes
 

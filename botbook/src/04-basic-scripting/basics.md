@@ -1,45 +1,42 @@
 # Dialog Basics 🟡 BETA
 
-BASIC dialogs in General Bots are designed for the LLM era - you write tools and context setters, not complex conversation flows.
+BASIC dialogs in General Bots are written for the LLM era: you describe tools
+and context, and the model holds the conversation. The keywords below are
+registered in the business crates; the generated BASIC reference is the
+authoritative inventory.
 
-## Core Concepts
+## The four building blocks
 
-| Concept | Description |
-|---------|-------------|
-| **LLM Tools** | BASIC scripts that become callable tools for the LLM |
-| **Context** | SET CONTEXT provides knowledge to the LLM |
-| **Suggestions** | ADD SUGGESTION guides conversations |
-| **Memory** | GET/SET BOT/USER MEMORY for persistent data |
+| Idea | Keyword | What it does |
+|---|---|---|
+| Persistent facts | `GET BOT MEMORY "key"` / `SET BOT MEMORY "key", value` | key/value storage that survives sessions |
+| Per-turn context | `SET CONTEXT "name" AS value` | gives the model a named piece of background text |
+| Suggested replies | `ADD SUGGESTION "name" AS "label"`, `CLEAR SUGGESTIONS` | clickable prompts in the chat surface |
+| Tools | `PARAM` / `DESCRIPTION` headers plus `USE TOOL "name"` | a `.bas` file the model may call |
 
-## LLM-First Example
+## LLM-first example
 
 ```basic
-' Load context from memory
+' start.bas — load context once, then let the model answer
 resume = GET BOT MEMORY "announcements"
-context = GET BOT MEMORY "company_info"
+company = GET BOT MEMORY "company_info"
 
-' Give LLM the context it needs
 SET CONTEXT "announcements" AS resume
-SET CONTEXT "company" AS context
+SET CONTEXT "company" AS company
 
-' Guide the conversation
 CLEAR SUGGESTIONS
 ADD SUGGESTION "announcements" AS "Show me this week's updates"
 ADD SUGGESTION "company" AS "Tell me about the company"
 
-' Start conversation
 TALK "What would you like to know?"
 ```
 
-## Creating LLM Tools
-
-Instead of parsing user input, create tools the LLM can call:
+## A tool the model can call
 
 ```basic
-' update-summary.bas - A tool the LLM can invoke
+' update-summary.bas
 PARAM topic AS STRING LIKE "Q4 Results" DESCRIPTION "Topic to summarize"
 PARAM length AS STRING LIKE "brief" DESCRIPTION "brief or detailed"
-
 DESCRIPTION "Creates a summary of the requested topic"
 
 data = GET BOT MEMORY topic
@@ -47,52 +44,29 @@ summary = LLM "Summarize this " + length + ": " + data
 TALK summary
 ```
 
-## Traditional vs LLM Approach
+## Traditional versus LLM-first
 
 | Traditional | LLM + BASIC |
-|-------------|-------------|
-| Parse user input manually | LLM understands naturally |
-| Complex IF/ELSE trees | Tools with PARAMs |
-| Validate every field | LLM handles validation |
-| Design conversation flows | LLM manages conversation |
+|---|---|
+| Parse every user reply | The model understands the reply |
+| Long IF/ELSE trees | Tools with typed `PARAM`s |
+| Validate each field by hand | The model retries the tool call |
+| Design rigid conversation paths | The model manages the conversation |
 
-## Tool Pattern Example
+## Forms that do not exist
 
-```basic
-' schedule-appointment.bas
-PARAM service AS STRING LIKE "consultation" DESCRIPTION "Type of appointment"
-PARAM date AS DATE LIKE "tomorrow at 3pm" DESCRIPTION "Preferred date/time"
+Older drafts of this page used shapes that the parser does not implement. They
+are worth naming so a reader does not copy them:
 
-DESCRIPTION "Schedules an appointment and sends confirmation"
+| Draft form | What the code actually offers |
+|---|---|
+| `SET BOT MEMORY "key" AS value` | `SET BOT MEMORY "key", value` |
+| `GET "url" WITH a, b` | `GET "url"`; put query parameters in the URL string |
+| `SEND EMAIL TO x WITH body` | `SEND MAIL to, subject, body`, or the `SEND_TEMPLATE` form |
+| `ADD TOOL "name"` | `USE TOOL "name"`; `ADD TOOL` has no registration |
 
-appointment = GET "api/appointments/available" WITH service, date
-IF appointment.available THEN
-  SET BOT MEMORY "last_appointment" AS appointment.id
-  SEND EMAIL TO user.email WITH appointment.details
-  TALK "Scheduled your " + service + " for " + date
-ELSE
-  alternatives = GET "api/appointments/suggest" WITH service, date
-  TALK "That time isn't available. Alternatives: " + alternatives
-END IF
-```
+## Where the owner page is
 
-## Best Practices
-
-| Do | Don't |
-|----|-------|
-| Write focused tools | Create complex conversation flows |
-| Use context wisely | Micromanage the LLM |
-| Trust the LLM | Parse user input manually |
-| Use suggestions | Force rigid paths |
-
-## See Also
-
-- [Keywords Reference](./keywords.md) - Complete keyword list
-- [Chapter Overview](./) - Philosophy and introduction
-- [Templates](./templates.md) - Real-world examples
-
-## Related
-
-- [Multi-agent orchestration](../05-multi-agent/) — generating scripts from a request
-- [Configuration and deployment](../10-configuration-deployment/) — where scripts run
-- [Generated BASIC reference](./generated/index.md) — every registered keyword
+The maintained version of this material is the Dev edition page
+[Basic runtime](/dev/en/04-assistant-ai/basic-runtime.html); the generated
+reference lists every registered signature.

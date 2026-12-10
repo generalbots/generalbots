@@ -364,18 +364,6 @@ ON ERROR GOTO 0
 
 ---
 
-## Configuration
-
-No specific configuration required. Uses bot's standard drive settings from `config.csv`:
-
-```csv
-name,value
-drive-provider,otterio
-drive-url,http://localhost:8333
-drive-bucket,my-bot
-```
-
----
 
 ## Implementation Notes
 

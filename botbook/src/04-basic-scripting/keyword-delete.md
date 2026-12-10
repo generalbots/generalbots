@@ -322,14 +322,6 @@ TALK "Record archived (can be restored)"
 
 ---
 
-## Configuration
-
-No specific configuration required. Uses:
-- HTTP: Standard HTTP client
-- Database: Connection from `config.csv`
-- Files: Bot's `.gbdrive` storage
-
----
 
 ## Implementation Notes
 
