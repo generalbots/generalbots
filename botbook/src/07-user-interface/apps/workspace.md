@@ -83,14 +83,12 @@ Real-time collaboration features for teams.
 ## Keyboard Shortcuts
 
 | Shortcut | Action |
-|----------|--------|
-| `N` | Create new page |
-| `E` | Edit page |
-| `F` | Favorite/unfavorite page |
-| `S` | Focus search |
-| `Ctrl+Shift+F` | Full-screen edit mode |
-| `/` | Open block menu |
-| `?` | Show shortcuts |
+|---|---|
+| `/` | Open the block menu while editing a page |
+| `Esc` | Close the block menu |
+
+These two are the only global key handlers in `workspace-inline.js`. Page
+creation, editing and search are pointer actions.
 
 ---
 

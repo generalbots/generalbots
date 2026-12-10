@@ -151,11 +151,11 @@ Hover over a mention to see case details. Click to navigate to the record.
 ## Keyboard Shortcuts
 
 | Shortcut | Action |
-|----------|--------|
-| `N` | New case (when in Tickets) |
-| `Escape` | Close modal |
-| `/` | Focus search |
-| `R` | Reply to selected case |
+|---|---|
+| `Esc` | Close the open modal |
+
+There is no global new-case, search or reply key binding; those are pointer
+actions.
 
 ---
 
