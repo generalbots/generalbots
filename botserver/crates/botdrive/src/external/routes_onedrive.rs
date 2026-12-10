@@ -24,7 +24,7 @@ use super::routes::{
 };
 use super::surface::{SurfaceCode, SurfaceError};
 use super::transfer_store;
-use super::{onedrive_export, onedrive_import};
+use super::{onedrive_export, onedrive_import, transfer_control};
 use axum::{
     extract::{Query, State},
     http::{HeaderMap, StatusCode},
@@ -32,7 +32,8 @@ use axum::{
 };
 use botcore::shared::state::AppState;
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
-use serde::Deserialize;
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::Arc;
 
@@ -87,8 +88,13 @@ pub async fn browse(
 ) -> ApiResult<Json<Value>> {
     require_configured()?;
     let branch_id = caller_branch(&state, &user)?;
-    let folder_id = optional_item_id(params.folder_id.as_deref(), "folder_id")?
-        .unwrap_or_else(|| "root".to_string());
+    let search = params.q.filter(|term| !term.trim().is_empty());
+    let folder = optional_item_id(params.folder_id.as_deref(), "folder_id")?;
+    let folder_id = if search.is_some() {
+        folder
+    } else {
+        Some(folder.unwrap_or_else(|| "root".to_string()))
+    };
     let page_token = params
         .page_token
         .as_deref()
@@ -99,8 +105,8 @@ pub async fn browse(
     }
     let access = access::onedrive(&state, branch_id).await.map_err(typed)?;
     let query = BrowseQuery {
-        folder_id: Some(folder_id),
-        search: params.q.filter(|term| !term.trim().is_empty()),
+        folder_id,
+        search,
         page_token: page_token.map(String::from),
         page_size: params.page_size.unwrap_or(0),
         folders_only: params.folders_only.unwrap_or(false),
@@ -183,7 +189,7 @@ fn item_json(item: &BrowseItem) -> Value {
     })
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct ImportBody {
     /// OneDrive file or folder id.
     pub remote_id: String,
@@ -192,6 +198,9 @@ pub struct ImportBody {
     /// Destination prefix inside the bucket; empty is the bucket root.
     #[serde(default)]
     pub destination_prefix: Option<String>,
+    /// `cron:…`, `every:…` or `once:…`.
+    #[serde(default)]
+    pub schedule: Option<String>,
 }
 
 /// `POST /api/external-drives/onedrive/import` — start an import job.
@@ -222,31 +231,69 @@ pub async fn create_import(
     } else {
         format!("{bucket}/{prefix}")
     };
-    let job_id = create_job(&state, branch_id, "import", remote_id, &destination)?;
-    let request = onedrive_import::ImportRequest {
-        branch_id,
-        remote_id: remote_id.to_string(),
-        destination_bucket: bucket.to_string(),
-        destination_prefix: prefix,
-        job_id,
+    let schedule = body
+        .schedule
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let next = match schedule {
+        Some(value) => transfer_control::next_run(value, Utc::now())
+            .map_err(|error| invalid(&error))?,
+        None => None,
     };
-    let task_state = state.clone();
-    tokio::spawn(async move {
-        onedrive_import::run(task_state, request).await;
-    });
+    if schedule.is_some() && next.is_none() {
+        return Err(invalid("schedule has no future firing"));
+    }
+    let params = serde_json::to_value(&body)
+        .map_err(|error| typed(SurfaceError::with_detail(SurfaceCode::InvalidRequest, error.to_string())))?;
+    let job_id = {
+        let mut conn = super::db::conn(&state.conn)
+            .map_err(|e| typed(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        let job_id = transfer_store::create_job_ext(
+            &mut conn,
+            branch_id,
+            PROVIDER,
+            "import",
+            remote_id,
+            &destination,
+            schedule,
+            &params,
+            Some(user.user_id),
+        )
+        .map_err(|e| typed(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        if let Some(next) = next {
+            transfer_store::set_next_run(&mut conn, job_id, Some(next))
+                .map_err(|e| typed(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        }
+        job_id
+    };
+    if schedule.is_none() {
+        let request = onedrive_import::ImportRequest {
+            branch_id,
+            remote_id: remote_id.to_string(),
+            destination_bucket: bucket.to_string(),
+            destination_prefix: prefix,
+            job_id,
+        };
+        transfer_control::spawn(job_id, async move {
+            onedrive_import::run(state, request).await;
+        });
+    }
     Ok((
         StatusCode::ACCEPTED,
         Json(json!({
             "job_id": job_id,
-            "status": "running",
+            "status": if schedule.is_some() { "scheduled" } else { "running" },
             "provider": PROVIDER,
             "direction": "import",
+            "schedule": schedule,
+            "next_run_at": next,
             "poll": format!("/api/external-drives/transfers/{job_id}"),
         })),
     ))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct ExportBody {
     /// Source GB bucket.
     pub bucket: String,
@@ -270,6 +317,9 @@ pub struct ExportBody {
     /// `skip` (default), `overwrite` or `keep_both`.
     #[serde(default)]
     pub conflict: Option<String>,
+    /// `cron:…`, `every:…` or `once:…`.
+    #[serde(default)]
+    pub schedule: Option<String>,
 }
 
 /// `POST /api/external-drives/onedrive/export` — start an export job.
@@ -306,37 +356,69 @@ pub async fn create_export(
         return Err(typed(SurfaceError::new(SurfaceCode::MissingWriteScope)));
     }
     let destination = folder_id.as_deref().unwrap_or("root");
-    let job_id = create_job(
-        &state,
-        branch_id,
-        "export",
-        &format!("{bucket}/{key}"),
-        destination,
-    )?;
-    let request = onedrive_export::ExportRequest {
-        branch_id,
-        bucket: bucket.to_string(),
-        key,
-        folder_id,
-        name: body.name,
-        mime_type: body.mime_type,
-        replace_remote_id,
-        expected_version: body.expected_version,
-        policy,
-        job_id,
+    let schedule = body
+        .schedule
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let next = match schedule {
+        Some(value) => transfer_control::next_run(value, Utc::now())
+            .map_err(|error| invalid(&error))?,
+        None => None,
     };
-    let task_state = state.clone();
-    tokio::spawn(async move {
-        onedrive_export::run(task_state, request).await;
-    });
+    if schedule.is_some() && next.is_none() {
+        return Err(invalid("schedule has no future firing"));
+    }
+    let params = serde_json::to_value(&body)
+        .map_err(|error| typed(SurfaceError::with_detail(SurfaceCode::InvalidRequest, error.to_string())))?;
+    let job_id = {
+        let mut conn = super::db::conn(&state.conn)
+            .map_err(|e| typed(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        let job_id = transfer_store::create_job_ext(
+            &mut conn,
+            branch_id,
+            PROVIDER,
+            "export",
+            &format!("{bucket}/{key}"),
+            destination,
+            schedule,
+            &params,
+            Some(user.user_id),
+        )
+        .map_err(|e| typed(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        if let Some(next) = next {
+            transfer_store::set_next_run(&mut conn, job_id, Some(next))
+                .map_err(|e| typed(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        }
+        job_id
+    };
+    if schedule.is_none() {
+        let request = onedrive_export::ExportRequest {
+            branch_id,
+            bucket: bucket.to_string(),
+            key,
+            folder_id,
+            name: body.name,
+            mime_type: body.mime_type,
+            replace_remote_id,
+            expected_version: body.expected_version,
+            policy,
+            job_id,
+        };
+        transfer_control::spawn(job_id, async move {
+            onedrive_export::run(state, request).await;
+        });
+    }
     Ok((
         StatusCode::ACCEPTED,
         Json(json!({
             "job_id": job_id,
-            "status": "running",
+            "status": if schedule.is_some() { "scheduled" } else { "running" },
             "provider": PROVIDER,
             "direction": "export",
             "conflict_policy": policy.as_str(),
+            "schedule": schedule,
+            "next_run_at": next,
             "poll": format!("/api/external-drives/transfers/{job_id}"),
         })),
     ))
@@ -351,26 +433,6 @@ fn optional_item_id(value: Option<&str>, field: &str) -> Result<Option<String>, 
     onedrive::safe_item_id(raw)
         .map(|id| Some(id.to_string()))
         .ok_or_else(|| invalid(&format!("{field} is not a valid OneDrive item id")))
-}
-
-fn create_job(
-    state: &AppState,
-    branch_id: uuid::Uuid,
-    direction: &str,
-    source: &str,
-    destination: &str,
-) -> Result<uuid::Uuid, ApiError> {
-    let mut conn = super::db::conn(&state.conn)
-        .map_err(|e| typed(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
-    transfer_store::create_job(
-        &mut conn,
-        branch_id,
-        PROVIDER,
-        direction,
-        source,
-        destination,
-    )
-    .map_err(|e| typed(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))
 }
 
 /// `POST /api/external-drives/onedrive/reconnect` — hand the client a fresh

@@ -271,7 +271,7 @@
                         <p data-i18n="integrations-jobs-desc">Every import and export runs as a one-way job. Watch progress, read the per-item report and resolve a version conflict without merging.</p>
                     </div>
                     <div class="integrations-jobs-header-actions">
-                        <button class="integrations-button" type="button" data-action="new-job" data-i18n="integrations-jobs-new">New job</button><button class="integrations-button integrations-button-subtle" type="button" data-action="refresh-jobs" data-i18n="integrations-jobs-refresh">Refresh jobs</button>
+                        <button class="integrations-button" type="button" data-action="new-job" data-i18n="integrations-jobs-new">New job</button><button class="integrations-button integrations-button-subtle" type="button" data-action="jobs-toggle-dead-letter" data-i18n="integrations-jobs-dead-letter">Dead letter</button><button class="integrations-button integrations-button-subtle" type="button" data-action="refresh-jobs" data-i18n="integrations-jobs-refresh">Refresh jobs</button>
                     </div>
                 </div>
                 <div class="integrations-jobs-toolbar">
@@ -280,7 +280,7 @@
                             <option value="all" data-i18n="integrations-jobs-all-directions">All directions</option><option value="import" data-i18n="integrations-jobs-direction-import">Imports</option><option value="export" data-i18n="integrations-jobs-direction-export">Exports</option></select></label>
                     <label class="integrations-files-field"><span data-i18n="label-status">Status</span>
                         <select data-jobs-filter-status>
-                            <option value="all" data-i18n="integrations-jobs-all-statuses">All statuses</option><option value="running" data-i18n="integrations-jobs-status-running">Running</option><option value="completed" data-i18n="integrations-jobs-status-completed">Completed</option><option value="partial" data-i18n="integrations-jobs-status-partial">Completed with failures</option><option value="conflict" data-i18n="integrations-jobs-status-conflict">Conflict</option><option value="failed" data-i18n="integrations-jobs-status-failed">Failed</option></select></label>
+                            <option value="all" data-i18n="integrations-jobs-all-statuses">All statuses</option><option value="running" data-i18n="integrations-jobs-status-running">Running</option><option value="scheduled" data-i18n="integrations-jobs-status-scheduled">Scheduled</option><option value="paused" data-i18n="integrations-jobs-status-paused">Paused</option><option value="cancelled" data-i18n="integrations-jobs-status-cancelled">Cancelled</option><option value="completed" data-i18n="integrations-jobs-status-completed">Completed</option><option value="partial" data-i18n="integrations-jobs-status-partial">Completed with failures</option><option value="conflict" data-i18n="integrations-jobs-status-conflict">Conflict</option><option value="failed" data-i18n="integrations-jobs-status-failed">Failed</option></select></label>
                     <label class="integrations-files-field integrations-jobs-search-field"><span data-i18n="integrations-jobs-search">Search jobs</span>
                         <input type="search" data-jobs-search autocomplete="off" placeholder="Source, destination or provider" data-i18n-placeholder="integrations-jobs-search-placeholder" aria-label="Search jobs" data-i18n-aria-label="integrations-jobs-search"></label>
                 </div>
@@ -343,6 +343,10 @@
                         <div class="integrations-jobs-map" data-jobs-mapping></div>
                     </div>
                     <div class="integrations-jobs-form-footer">
+                        <label class="integrations-jobs-field integrations-jobs-schedule-field"><span data-i18n="integrations-jobs-schedule">Schedule</span>
+                            <input type="text" data-jobs-schedule placeholder="cron: 0 6 * * 1-5" aria-label="Schedule" data-i18n-aria-label="integrations-jobs-schedule">
+                        </label>
+                        <p class="integrations-jobs-picker-note" data-i18n="integrations-jobs-schedule-hint">Optional. <code>cron: minute hour day month weekday</code>, <code>every:minutes</code> or <code>once:RFC3339</code>. Drive and OneDrive only.</p>
                         <label class="integrations-jobs-check"><input type="checkbox" data-jobs-dry-run><span data-i18n="integrations-jobs-dry-run">Dry run — count and validate, write nothing</span></label>
                         <p class="integrations-inline-error" data-jobs-form-error hidden role="alert"></p>
                         <p class="integrations-jobs-notice" data-jobs-form-notice hidden role="status" aria-live="polite"></p>

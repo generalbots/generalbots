@@ -435,3 +435,27 @@ integrations-jobs-dry-run = 모의 실행 — 개수와 검증만, 쓰지 않음
 integrations-jobs-run = 작업 시작
 integrations-jobs-run-running = 시작 중…
 integrations-jobs-field-required = 필수 항목을 입력하세요.
+
+integrations-jobs-status-scheduled = 예약됨
+integrations-jobs-status-paused = 일시 중지됨
+integrations-jobs-status-cancelled = 취소됨
+integrations-jobs-control-running = 작업을 업데이트하는 중…
+integrations-jobs-control-ok = 작업 상태가 업데이트되었습니다.
+integrations-jobs-pause = 일시 중지
+integrations-jobs-resume = 재개
+integrations-jobs-cancel = 취소
+integrations-jobs-retry = 다시 시도
+integrations-jobs-audit = 감사 추적
+integrations-jobs-audit-loading = 감사 추적을 불러오는 중…
+integrations-jobs-audit-action = 작업
+integrations-jobs-audit-outcome = 결과
+integrations-jobs-audit-counts = 집계
+integrations-jobs-audit-at = 시각
+integrations-jobs-paused-revoked = 연결이 취소되었습니다. 다시 연결한 후 작업을 재개하세요.
+integrations-jobs-dead-letter-hint = 이 작업은 재시도를 모두 사용했습니다. 다시 시도하면 새 제한 시도가 시작됩니다.
+integrations-jobs-dead-letter = 실패 큐
+integrations-jobs-schedule = 일정
+integrations-jobs-schedule-hint = 선택 사항. cron: 분 시 일 월 요일, every:분 또는 once:RFC3339. Drive 및 OneDrive 전용.
+
+integrations-jobs-schedule-prompt = cron: 분 시 일 월 요일, every:분 또는 once:RFC3339
+integrations-jobs-scheduled-ok = 작업이 예약되었습니다.

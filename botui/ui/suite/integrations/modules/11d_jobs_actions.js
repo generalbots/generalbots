@@ -2,15 +2,10 @@
 
 /* Jobs tab — activation and the actions the job detail offers (#3145).
 
-   Only routes that exist are called:
-   * `POST /api/external-drives/{gdrive,onedrive}/import` for a repeated import
-     (`routes_transfers.rs:68`, `routes_onedrive.rs:202`);
-   * `POST /api/external-drives/{gdrive,onedrive}/export` for a conflict
-     replacement (`routes_transfers.rs:162`, `routes_onedrive.rs:279`).
-
-   There is no rerun, pause, cancel or schedule endpoint, so no button claims
-   one. A conflict is resolved by a new export pinned to the version the job
-   saw, never by a merge. */
+   The provider job creators remain
+   `POST /api/external-drives/{gdrive,onedrive}/import|export`, and #3145 added
+   the controls: `POST .../transfers/:id/{pause,resume,cancel,retry,audit}` and
+   `GET .../transfers/dead-letter` (`routes_transfer_jobs.rs`). */
 
 (function (namespace) {
     function t(key, fallback, params) {
@@ -183,6 +178,125 @@
             "The provider copy was kept. Nothing was written."
         ), false);
         namespace.jobsAudit("conflict_keep", { job: jobs.detail.id, provider: jobs.detail.provider });
+    };
+
+    /* Pause/resume/cancel/retry are real #3145 routes
+       (`routes_transfer_jobs.rs`). The button is rendered only for a status
+       the route accepts. */
+    namespace.jobsControl = async function (root, action) {
+        var jobs = namespace.jobsState(root);
+        var job = jobs && jobs.detail ? jobs.detail : null;
+        if (!jobs || !job || jobs.actionBusy) {
+            return;
+        }
+        setBusy(root, true);
+        setNotice(root, t("integrations-jobs-control-running", "Updating the job…"), false);
+        try {
+            var payload = await namespace.jobsFetch(
+                namespace.jobsControlUrl(job.id, action),
+                { method: "POST" }
+            );
+            var updated = namespace.jobsEntry(payload);
+            jobs.detail = updated;
+            namespace.jobsAudit("control_" + action, {
+                job: job.id,
+                provider: job.provider,
+                status: updated.status
+            });
+            setNotice(root, t("integrations-jobs-control-ok", "The job is now {status}.", {
+                status: namespace.jobsStatusLabel(updated.status)
+            }), false);
+            setBusy(root, false);
+            await namespace.jobsLoadList(root);
+            namespace.jobsLoadDetail(root, job.id, { quiet: true });
+        } catch (error) {
+            namespace.jobsAudit("control_error", {
+                job: job.id,
+                action: action,
+                code: namespace.text(error && error.code, ""),
+                status: Number(error && error.status) || 0
+            });
+            setBusy(root, false);
+            setNotice(root, namespace.jobsErrorMessage(error), true);
+        }
+    };
+
+    namespace.jobsSchedule = async function (root) {
+        var jobs = namespace.jobsState(root);
+        var job = jobs && jobs.detail ? jobs.detail : null;
+        if (!jobs || !job || jobs.actionBusy) {
+            return;
+        }
+        var value = "";
+        try {
+            value = window.prompt(
+                t("integrations-jobs-schedule-prompt", "cron: minute hour day month weekday, every:minutes or once:RFC3339"),
+                job.schedule || "every:1440"
+            ) || "";
+        } catch (ignore) {
+            value = "";
+        }
+        value = value.trim();
+        if (!value) {
+            return;
+        }
+        setBusy(root, true);
+        try {
+            var payload = await namespace.jobsFetch(
+                namespace.jobsControlUrl(job.id, "schedule"),
+                { method: "POST", body: { schedule: value } }
+            );
+            var updated = namespace.jobsEntry(payload);
+            jobs.detail = updated;
+            namespace.jobsAudit("scheduled", { job: job.id, schedule: value, next_run_at: updated.nextRunAt });
+            setNotice(root, t("integrations-jobs-scheduled-ok", "The job is scheduled."), false);
+            setBusy(root, false);
+            await namespace.jobsLoadList(root);
+            namespace.jobsLoadDetail(root, job.id, { quiet: true });
+        } catch (error) {
+            namespace.jobsAudit("schedule_error", {
+                job: job.id,
+                code: namespace.text(error && error.code, ""),
+                status: Number(error && error.status) || 0
+            });
+            setBusy(root, false);
+            setNotice(root, namespace.jobsErrorMessage(error), true);
+        }
+    };
+
+    namespace.jobsToggleDeadLetter = function (root) {
+        var jobs = namespace.jobsState(root);
+        if (!jobs) {
+            return;
+        }
+        jobs.deadLetterOnly = !jobs.deadLetterOnly;
+        jobs.selectedId = "";
+        jobs.detail = null;
+        namespace.jobsRenderDetail(root);
+        namespace.jobsLoadList(root);
+    };
+
+    namespace.jobsLoadAudit = async function (root) {
+        var jobs = namespace.jobsState(root);
+        var job = jobs && jobs.detail ? jobs.detail : null;
+        if (!jobs || !job) {
+            return;
+        }
+        jobs.auditStatus = "loading";
+        jobs.auditError = "";
+        namespace.jobsRenderDetail(root);
+        try {
+            var payload = await namespace.jobsFetch(
+                namespace.jobsControlUrl(job.id, "audit")
+            );
+            jobs.audit = Array.isArray(payload.events) ? payload.events : [];
+            jobs.auditStatus = "ready";
+        } catch (error) {
+            jobs.audit = [];
+            jobs.auditStatus = "error";
+            jobs.auditError = namespace.jobsErrorMessage(error);
+        }
+        namespace.jobsRenderDetail(root);
     };
 
     namespace.jobsOpenFiles = function (root) {

@@ -58,6 +58,9 @@ pub fn configure() -> axum::Router<Arc<AppState>> {
         .merge(routes_onedrive::configure())
         // #3144 — SharePoint sites, libraries and lists, plus row transfers.
         .merge(crate::external::routes_sharepoint::configure())
+        // #3145 — schedule, pause/resume/cancel, dead-letter and audit.
+        .merge(crate::external::routes_transfer_jobs::configure())
+        .merge(crate::external::routes_transfer_jobs::configure_alias())
 }
 
 pub(super) fn err(status: StatusCode, message: &str) -> ApiError {
@@ -193,7 +196,14 @@ pub(super) fn caller_branch(state: &AppState, user: &AuthenticatedUser) -> Resul
             &format!("tenant lookup failed: {e}"),
         )
     })?;
-    branch_from_binding(user, row.map(|r| r.branch_id))
+    // #3145 — an authenticated workspace admin may have no CRM contact row;
+    // the same users → user_organizations → branches binding the rest of the
+    // server uses is the fallback. Without it every external-drive call
+    // answered 403 "no workspace binding" for a perfectly bound account.
+    let binding = row.map(|r| r.branch_id).or_else(|| {
+        botsecurity_core::tenant::branch_from_user_binding(&mut conn, email)
+    });
+    branch_from_binding(user, binding)
 }
 
 pub(super) fn parse_provider(value: &str) -> Result<Provider, ApiError> {
@@ -349,6 +359,24 @@ pub async fn disconnect(
     })?;
     db::disconnect(&mut conn, branch_id, provider)
         .map_err(|e| err(StatusCode::INTERNAL_SERVER_ERROR, &e))?;
+    match crate::external::transfer_store::pause_provider_jobs(
+        &mut conn,
+        branch_id,
+        provider.as_str(),
+        "connection_revoked",
+    ) {
+        Ok(count) if count > 0 => log::info!(
+            "external drive {}: paused {} transfer job(s) for branch {}",
+            provider.as_str(),
+            count,
+            branch_id
+        ),
+        Ok(_) => {}
+        Err(error) => log::warn!(
+            "external drive {}: transfer jobs could not be paused: {error}",
+            provider.as_str()
+        ),
+    }
     log::info!(
         "external drive {} disconnected for branch {}",
         provider.as_str(),

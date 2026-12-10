@@ -435,3 +435,27 @@ integrations-jobs-dry-run = Dry run — count and validate, write nothing
 integrations-jobs-run = Start job
 integrations-jobs-run-running = Starting…
 integrations-jobs-field-required = Fill the required fields.
+
+integrations-jobs-status-scheduled = Scheduled
+integrations-jobs-status-paused = Paused
+integrations-jobs-status-cancelled = Cancelled
+integrations-jobs-control-running = Updating the job…
+integrations-jobs-control-ok = The job status was updated.
+integrations-jobs-pause = Pause
+integrations-jobs-resume = Resume
+integrations-jobs-cancel = Cancel
+integrations-jobs-retry = Retry
+integrations-jobs-audit = Audit trail
+integrations-jobs-audit-loading = Loading the audit trail…
+integrations-jobs-audit-action = Action
+integrations-jobs-audit-outcome = Outcome
+integrations-jobs-audit-counts = Counts
+integrations-jobs-audit-at = When
+integrations-jobs-paused-revoked = The connection was revoked. Reconnect it, then resume the job.
+integrations-jobs-dead-letter-hint = This job exhausted its retries. Retry starts a fresh bounded attempt.
+integrations-jobs-dead-letter = Dead letter
+integrations-jobs-schedule = Schedule
+integrations-jobs-schedule-hint = Optional. cron: minute hour day month weekday, every:minutes or once:RFC3339. Drive and OneDrive only.
+
+integrations-jobs-schedule-prompt = cron: minute hour day month weekday, every:minutes or once:RFC3339
+integrations-jobs-scheduled-ok = The job is scheduled.

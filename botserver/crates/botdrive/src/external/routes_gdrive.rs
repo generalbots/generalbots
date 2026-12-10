@@ -109,15 +109,19 @@ pub async fn browse_folder(
     require_configured()?;
     let branch_id = caller_branch(&state, &user)?;
     let access = access::gdrive(&state, branch_id).await.map_err(surface)?;
+    let search = params.q.filter(|term| !term.trim().is_empty());
+    let folder = params
+        .folder_id
+        .filter(|folder| !folder.trim().is_empty());
+    let parent_id = if search.is_some() {
+        folder
+    } else {
+        Some(folder.unwrap_or_else(|| "root".to_string()))
+    };
     let query = BrowseQuery {
-        parent_id: Some(
-            params
-                .folder_id
-                .filter(|folder| !folder.trim().is_empty())
-                .unwrap_or_else(|| "root".to_string()),
-        ),
+        parent_id,
         drive_id: params.drive_id.filter(|drive| !drive.trim().is_empty()),
-        search: params.q.filter(|term| !term.trim().is_empty()),
+        search,
         page_token: params.page_token.filter(|token| !token.is_empty()),
         page_size: params.page_size.unwrap_or(0),
         full_text: params.full_text.unwrap_or(false),

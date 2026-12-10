@@ -40,8 +40,11 @@
             setStatus(root, t("integrations-jobs-loading", "Loading jobs…"), false);
         }
         try {
+            var listUrl = jobs.deadLetterOnly
+                ? namespace.jobsUrls.deadLetter
+                : namespace.jobsUrls.transfers;
             var payload = await namespace.jobsFetch(
-                namespace.filesQuery(namespace.jobsUrls.transfers, { limit: namespace.jobsPageLimit })
+                namespace.filesQuery(listUrl, { limit: namespace.jobsPageLimit })
             );
             if (requestId !== jobs.listRequest) {
                 return;

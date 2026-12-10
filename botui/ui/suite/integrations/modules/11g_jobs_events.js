@@ -30,6 +30,20 @@
             namespace.jobsKeepConflict(root);
         } else if (action === "jobs-reconnect") {
             namespace.jobsReconnect(root);
+        } else if (action === "jobs-pause") {
+            namespace.jobsControl(root, "pause");
+        } else if (action === "jobs-resume") {
+            namespace.jobsControl(root, "resume");
+        } else if (action === "jobs-cancel") {
+            namespace.jobsControl(root, "cancel");
+        } else if (action === "jobs-retry") {
+            namespace.jobsControl(root, "retry");
+        } else if (action === "jobs-schedule") {
+            namespace.jobsSchedule(root);
+        } else if (action === "jobs-toggle-dead-letter") {
+            namespace.jobsToggleDeadLetter(root);
+        } else if (action === "jobs-audit") {
+            namespace.jobsLoadAudit(root);
         } else if (action === "jobs-open-files") {
             namespace.jobsOpenFiles(root);
         }
@@ -157,6 +171,10 @@
         }
         if (target.matches("[data-jobs-name]")) {
             current.name = target.value;
+            return;
+        }
+        if (target.matches("[data-jobs-schedule]")) {
+            current.schedule = target.value;
             return;
         }
         if (target.matches("[data-jobs-map-header]")) {

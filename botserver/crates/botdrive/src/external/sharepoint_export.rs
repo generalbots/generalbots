@@ -152,6 +152,15 @@ impl ExportRun<'_> {
             .map_err(mapping_failure)?;
         self.store_total(table.len() as i64)?;
         for (index, row) in table.rows.iter().enumerate() {
+            if !super::transfer_control::proceed(
+                self.state,
+                self.request.branch_id,
+                self.request.job_id,
+            )
+            .await
+            {
+                return Ok(());
+            }
             self.export_one(
                 &access,
                 RowInput {

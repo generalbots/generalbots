@@ -60,6 +60,9 @@
         jobs.selectedId = id;
         jobs.detail = null;
         jobs.detailError = "";
+        jobs.audit = [];
+        jobs.auditStatus = "idle";
+        jobs.auditError = "";
         namespace.jobsRenderList(root);
         namespace.jobsLoadDetail(root, id, {});
     };
@@ -116,6 +119,9 @@
         }
         namespace.jobsRenderDetail(root);
         namespace.jobsRenderList(root);
+        if (!quiet && jobs.detailStatus === "ready") {
+            namespace.jobsLoadAudit(root);
+        }
     };
 
     /* ---- header, meta, counters ---- */
@@ -307,6 +313,10 @@
             panel.appendChild(conflict);
         }
         panel.appendChild(namespace.jobsRenderReport(job));
+        var audit = namespace.jobsRenderAudit(root, job);
+        if (audit) {
+            panel.appendChild(audit);
+        }
         panel.appendChild(namespace.jobsRenderFooter(job));
         region.appendChild(panel);
     };

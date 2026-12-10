@@ -122,6 +122,13 @@
             dryRun.checked = form.dryRun === true;
             dryRun.disabled = !isSharePoint;
         }
+        var schedule = root.querySelector("[data-jobs-schedule]");
+        if (schedule) {
+            if (document.activeElement !== schedule) {
+                schedule.value = form.schedule;
+            }
+            schedule.disabled = isSharePoint;
+        }
         namespace.jobsRenderMapping(root);
         var errorRegion = root.querySelector("[data-jobs-form-error]");
         if (errorRegion) {
@@ -315,6 +322,9 @@
             if (!body.mapping.length) {
                 delete body.mapping;
             }
+        }
+        if (form.schedule.trim() && !isSharePoint) {
+            body.schedule = form.schedule.trim();
         }
         form.status = "submitting";
         namespace.jobsRenderForm(root);

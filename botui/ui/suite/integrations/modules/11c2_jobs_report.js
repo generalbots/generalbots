@@ -202,6 +202,44 @@
             kept.textContent = t("integrations-jobs-conflict-kept", "The provider copy was kept. Nothing was written.");
             footer.appendChild(kept);
         }
+        var controls = document.createElement("div");
+        controls.className = "integrations-jobs-controls";
+        if (["running", "queued", "scheduled"].indexOf(job.status) !== -1) {
+            controls.appendChild(controlButton("jobs-pause", t("integrations-jobs-pause", "Pause")));
+        }
+        if (job.status === "paused") {
+            controls.appendChild(controlButton("jobs-resume", t("integrations-jobs-resume", "Resume")));
+        }
+        if (["running", "queued", "scheduled", "paused", "failed"].indexOf(job.status) !== -1) {
+            controls.appendChild(controlButton("jobs-cancel", t("integrations-jobs-cancel", "Cancel")));
+        }
+        if (job.deadLetter || ["failed", "partial", "conflict"].indexOf(job.status) !== -1) {
+            controls.appendChild(controlButton("jobs-retry", t("integrations-jobs-retry", "Retry")));
+        }
+        if (["completed", "partial", "failed", "cancelled"].indexOf(job.status) !== -1) {
+            controls.appendChild(controlButton("jobs-schedule", t("integrations-jobs-schedule", "Schedule")));
+        }
+        controls.appendChild(controlButton("jobs-audit", t("integrations-jobs-audit", "Audit trail")));
+        footer.appendChild(controls);
+        if (job.pausedReason === "connection_revoked") {
+            var paused = document.createElement("p");
+            paused.className = "integrations-jobs-alert-message";
+            paused.setAttribute("role", "alert");
+            paused.textContent = t(
+                "integrations-jobs-paused-revoked",
+                "The connection was revoked. Reconnect it, then resume the job."
+            );
+            footer.appendChild(paused);
+        }
+        if (job.deadLetter) {
+            var dead = document.createElement("p");
+            dead.className = "integrations-jobs-report-note";
+            dead.textContent = t(
+                "integrations-jobs-dead-letter-hint",
+                "This job exhausted its retries. Retry starts a fresh bounded attempt."
+            );
+            footer.appendChild(dead);
+        }
         if (namespace.jobsRerunBody(job)) {
             var rerun = document.createElement("button");
             rerun.type = "button";
@@ -231,6 +269,90 @@
         openFiles.textContent = t("integrations-jobs-open-files", "Open Files");
         footer.appendChild(openFiles);
         return footer;
+    };
+
+    function controlButton(action, label) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "integrations-button integrations-button-subtle";
+        button.setAttribute("data-action", action);
+        button.textContent = label;
+        return button;
+    }
+
+    /* The audit API returns ids, actions, counts and timestamps only — never a
+       file name, row value or provider payload. */
+    namespace.jobsRenderAudit = function (root, job) {
+        var jobs = namespace.jobsState(root);
+        if (!jobs || (!jobs.audit.length && jobs.auditStatus !== "loading" && jobs.auditStatus !== "error")) {
+            return null;
+        }
+        var wrap = document.createElement("div");
+        wrap.className = "integrations-jobs-report";
+        var title = document.createElement("p");
+        title.className = "integrations-jobs-report-title";
+        title.textContent = t("integrations-jobs-audit", "Audit trail");
+        wrap.appendChild(title);
+        if (jobs.auditStatus === "loading") {
+            var loading = document.createElement("p");
+            loading.className = "integrations-jobs-report-empty";
+            loading.textContent = t("integrations-jobs-audit-loading", "Loading the audit trail…");
+            wrap.appendChild(loading);
+            return wrap;
+        }
+        if (jobs.auditStatus === "error") {
+            var failure = document.createElement("p");
+            failure.className = "integrations-jobs-report-empty is-error";
+            failure.textContent = jobs.auditError;
+            wrap.appendChild(failure);
+            return wrap;
+        }
+        var scroller = document.createElement("div");
+        scroller.className = "integrations-jobs-report-scroll";
+        var table = document.createElement("table");
+        table.className = "integrations-jobs-table";
+        var head = document.createElement("thead");
+        var headRow = document.createElement("tr");
+        [
+            ["integrations-jobs-audit-action", "Action"],
+            ["integrations-jobs-audit-outcome", "Outcome"],
+            ["integrations-jobs-audit-counts", "Counts"],
+            ["integrations-jobs-audit-at", "When"]
+        ].forEach(function (column) {
+            var th = document.createElement("th");
+            th.scope = "col";
+            th.textContent = t(column[0], column[1]);
+            headRow.appendChild(th);
+        });
+        head.appendChild(headRow);
+        table.appendChild(head);
+        var body = document.createElement("tbody");
+        jobs.audit.forEach(function (entry) {
+            var tr = document.createElement("tr");
+            tr.className = "integrations-jobs-report-row";
+            var action = document.createElement("td");
+            action.textContent = namespace.text(entry.action, "");
+            tr.appendChild(action);
+            var outcome = document.createElement("td");
+            outcome.textContent = namespace.text(entry.outcome, "");
+            tr.appendChild(outcome);
+            var counts = document.createElement("td");
+            var value = entry && entry.counts && typeof entry.counts === "object" ? entry.counts : {};
+            counts.textContent = [
+                namespace.text(value.processed, "0") + " processed",
+                namespace.text(value.imported, "0") + " imported",
+                namespace.text(value.failed, "0") + " failed"
+            ].join(" · ");
+            tr.appendChild(counts);
+            var at = document.createElement("td");
+            at.textContent = namespace.filesFormatDate(namespace.text(entry.created_at, ""));
+            tr.appendChild(at);
+            body.appendChild(tr);
+        });
+        table.appendChild(body);
+        scroller.appendChild(table);
+        wrap.appendChild(scroller);
+        return wrap;
     };
 
 })(window.GBIntegrationsCatalog = window.GBIntegrationsCatalog || {});

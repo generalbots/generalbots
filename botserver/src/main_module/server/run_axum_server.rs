@@ -75,6 +75,8 @@ pub async fn run_axum_server(
         Err(e) => error!("External drive schema check skipped, pool unavailable: {e}"),
     }
     botdrive::external::engine::spawn_scheduler(app_state.conn.clone());
+    // #3145 — one-way bridge jobs: fire schedules and bounded retries.
+    botdrive::external::transfer_control::spawn_scheduler(app_state.clone());
 
     // Operational view (#2116): fold request counters into
     // `ops_request_metrics` every 30 s and record this boot as a deploy

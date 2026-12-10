@@ -15,6 +15,7 @@ use super::routes::{
     authorize_bucket, caller_branch, invalid, surface, validate_prefix, ApiResult,
 };
 use super::surface::{SurfaceCode, SurfaceError};
+use super::transfer_control;
 use super::transfer_store::{self, TransferJob};
 use super::{config, gdrive_export, gdrive_import};
 use axum::{
@@ -24,7 +25,8 @@ use axum::{
 };
 use botcore::shared::state::AppState;
 use botsecurity_auth::auth_api::types::AuthenticatedUser;
-use serde::Deserialize;
+use chrono::Utc;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -45,7 +47,7 @@ fn require_configured() -> Result<(), super::routes::ApiError> {
     }
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct ImportBody {
     /// Drive file or folder id.
     pub remote_id: String,
@@ -57,6 +59,12 @@ pub struct ImportBody {
     /// Export format for Google-native items.
     #[serde(default)]
     pub format: Option<String>,
+    /// `draft` (default) runs now; `scheduled` leaves a template.
+    #[serde(default)]
+    pub schedule: Option<String>,
+    /// Count and report without writing.
+    #[serde(default)]
+    pub dry_run: bool,
 }
 
 /// `POST /api/external-drives/gdrive/import` — start an import job.
@@ -89,6 +97,19 @@ pub async fn create_import(
         },
         None => None,
     };
+    let schedule = body
+        .schedule
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let next = match schedule {
+        Some(value) => transfer_control::next_run(value, Utc::now())
+            .map_err(|error| invalid(&error))?,
+        None => None,
+    };
+    if schedule.is_some() && next.is_none() {
+        return Err(invalid("schedule has no future firing"));
+    }
     // Fail fast on a missing/expired grant instead of creating a job that can
     // only fail on its first request.
     access::gdrive(&state, branch_id).await.map_err(surface)?;
@@ -97,43 +118,57 @@ pub async fn create_import(
     } else {
         format!("{bucket}/{prefix}")
     };
+    let params = serde_json::to_value(&body)
+        .map_err(|error| surface(SurfaceError::with_detail(SurfaceCode::InvalidRequest, error.to_string())))?;
     let job_id = {
         let mut conn = super::db::conn(&state.conn)
             .map_err(|e| surface(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
-        transfer_store::create_job(
+        let job_id = transfer_store::create_job_ext(
             &mut conn,
             branch_id,
             "gdrive",
             "import",
             remote_id,
             &destination,
+            schedule,
+            &params,
+            Some(user.user_id),
         )
-        .map_err(|e| surface(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?
+        .map_err(|e| surface(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        if let Some(next) = next {
+            transfer_store::set_next_run(&mut conn, job_id, Some(next))
+                .map_err(|e| surface(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        }
+        job_id
     };
-    let request = gdrive_import::ImportRequest {
-        branch_id,
-        remote_id: remote_id.to_string(),
-        destination_bucket: bucket.to_string(),
-        destination_prefix: prefix,
-        format,
-        job_id,
-    };
-    let task_state = state.clone();
-    tokio::spawn(async move {
-        gdrive_import::run(task_state, request).await;
-    });
+    if schedule.is_none() {
+        let request = gdrive_import::ImportRequest {
+            branch_id,
+            remote_id: remote_id.to_string(),
+            destination_bucket: bucket.to_string(),
+            destination_prefix: prefix,
+            format,
+            dry_run: body.dry_run,
+            job_id,
+        };
+        transfer_control::spawn(job_id, async move {
+            gdrive_import::run(state, request).await;
+        });
+    }
     Ok((
         StatusCode::ACCEPTED,
         Json(json!({
             "job_id": job_id,
-            "status": "running",
+            "status": if schedule.is_some() { "scheduled" } else { "running" },
             "direction": "import",
+            "schedule": schedule,
+            "next_run_at": next,
             "poll": format!("/api/external-drives/transfers/{job_id}"),
         })),
     ))
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 pub struct ExportBody {
     /// Source GB bucket.
     pub bucket: String,
@@ -157,6 +192,9 @@ pub struct ExportBody {
     /// `skip` (default), `overwrite` or `keep_both`.
     #[serde(default)]
     pub conflict: Option<String>,
+    /// `cron:…`, `every:…` or `once:…`.
+    #[serde(default)]
+    pub schedule: Option<String>,
 }
 
 /// `POST /api/external-drives/gdrive/export` — start an export job.
@@ -195,42 +233,68 @@ pub async fn create_export(
         .map(str::trim)
         .filter(|folder| !folder.is_empty())
         .unwrap_or("root");
+    let schedule = body
+        .schedule
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let next = match schedule {
+        Some(value) => transfer_control::next_run(value, Utc::now())
+            .map_err(|error| invalid(&error))?,
+        None => None,
+    };
+    if schedule.is_some() && next.is_none() {
+        return Err(invalid("schedule has no future firing"));
+    }
+    let params = serde_json::to_value(&body)
+        .map_err(|error| surface(SurfaceError::with_detail(SurfaceCode::InvalidRequest, error.to_string())))?;
     let job_id = {
         let mut conn = super::db::conn(&state.conn)
             .map_err(|e| surface(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
-        transfer_store::create_job(
+        let job_id = transfer_store::create_job_ext(
             &mut conn,
             branch_id,
             "gdrive",
             "export",
             &format!("{bucket}/{key}"),
             destination,
+            schedule,
+            &params,
+            Some(user.user_id),
         )
-        .map_err(|e| surface(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?
+        .map_err(|e| surface(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        if let Some(next) = next {
+            transfer_store::set_next_run(&mut conn, job_id, Some(next))
+                .map_err(|e| surface(SurfaceError::with_detail(SurfaceCode::ProviderError, e)))?;
+        }
+        job_id
     };
-    let request = gdrive_export::ExportRequest {
-        branch_id,
-        bucket: bucket.to_string(),
-        key,
-        folder_id: body.folder_id.filter(|folder| !folder.trim().is_empty()),
-        name: body.name,
-        mime_type: body.mime_type,
-        replace_remote_id: body.replace_remote_id,
-        expected_version: body.expected_version,
-        policy,
-        job_id,
-    };
-    let task_state = state.clone();
-    tokio::spawn(async move {
-        gdrive_export::run(task_state, request).await;
-    });
+    if schedule.is_none() {
+        let request = gdrive_export::ExportRequest {
+            branch_id,
+            bucket: bucket.to_string(),
+            key,
+            folder_id: body.folder_id.filter(|folder| !folder.trim().is_empty()),
+            name: body.name,
+            mime_type: body.mime_type,
+            replace_remote_id: body.replace_remote_id,
+            expected_version: body.expected_version,
+            policy,
+            job_id,
+        };
+        transfer_control::spawn(job_id, async move {
+            gdrive_export::run(state, request).await;
+        });
+    }
     Ok((
         StatusCode::ACCEPTED,
         Json(json!({
             "job_id": job_id,
-            "status": "running",
+            "status": if schedule.is_some() { "scheduled" } else { "running" },
             "direction": "export",
             "conflict_policy": policy.as_str(),
+            "schedule": schedule,
+            "next_run_at": next,
             "poll": format!("/api/external-drives/transfers/{job_id}"),
         })),
     ))
@@ -271,7 +335,7 @@ pub async fn transfer_status(
     Ok(Json(job_json(&job)))
 }
 
-fn job_json(job: &TransferJob) -> Value {
+pub(super) fn job_json(job: &TransferJob) -> Value {
     let reconnect = job
         .error_code
         .as_deref()
@@ -307,6 +371,13 @@ fn job_json(job: &TransferJob) -> Value {
         })),
         "conflict": job.conflict,
         "report": job.report,
+        "schedule": job.schedule,
+        "next_run_at": job.next_run_at,
+        "paused_reason": job.paused_reason,
+        "attempts": job.attempts,
+        "max_attempts": job.max_attempts,
+        "dead_letter": job.dead_letter,
+        "last_run_at": job.last_run_at,
         "created_at": job.created_at,
         "updated_at": job.updated_at,
         "poll": format!("/api/external-drives/transfers/{}", job.id),

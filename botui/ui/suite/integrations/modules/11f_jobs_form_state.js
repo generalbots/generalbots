@@ -30,6 +30,7 @@
             name: "",
             policy: "skip",
             dryRun: false,
+            schedule: "",
             sites: [],
             siteId: "",
             lists: [],

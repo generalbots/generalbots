@@ -435,3 +435,27 @@ integrations-jobs-dry-run = 试运行——只统计和校验，不写入
 integrations-jobs-run = 启动作业
 integrations-jobs-run-running = 正在启动…
 integrations-jobs-field-required = 请填写必填字段。
+
+integrations-jobs-status-scheduled = 已计划
+integrations-jobs-status-paused = 已暂停
+integrations-jobs-status-cancelled = 已取消
+integrations-jobs-control-running = 正在更新任务…
+integrations-jobs-control-ok = 任务状态已更新。
+integrations-jobs-pause = 暂停
+integrations-jobs-resume = 继续
+integrations-jobs-cancel = 取消
+integrations-jobs-retry = 重试
+integrations-jobs-audit = 审计记录
+integrations-jobs-audit-loading = 正在加载审计记录…
+integrations-jobs-audit-action = 操作
+integrations-jobs-audit-outcome = 结果
+integrations-jobs-audit-counts = 计数
+integrations-jobs-audit-at = 时间
+integrations-jobs-paused-revoked = 连接已被撤销。请重新连接，然后继续任务。
+integrations-jobs-dead-letter-hint = 此任务已用完重试次数。重试将开始新的有限尝试。
+integrations-jobs-dead-letter = 死信队列
+integrations-jobs-schedule = 计划
+integrations-jobs-schedule-hint = 可选。cron: 分 时 日 月 星期，every:分钟 或 once:RFC3339。仅限 Drive 和 OneDrive。
+
+integrations-jobs-schedule-prompt = cron: 分 时 日 月 星期，every:分钟 或 once:RFC3339
+integrations-jobs-scheduled-ok = 任务已计划。

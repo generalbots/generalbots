@@ -435,3 +435,27 @@ integrations-jobs-dry-run = Пробный запуск — подсчёт и п
 integrations-jobs-run = Запустить задание
 integrations-jobs-run-running = Запуск…
 integrations-jobs-field-required = Заполните обязательные поля.
+
+integrations-jobs-status-scheduled = По расписанию
+integrations-jobs-status-paused = Приостановлено
+integrations-jobs-status-cancelled = Отменено
+integrations-jobs-control-running = Обновление задания…
+integrations-jobs-control-ok = Состояние задания обновлено.
+integrations-jobs-pause = Пауза
+integrations-jobs-resume = Продолжить
+integrations-jobs-cancel = Отменить
+integrations-jobs-retry = Повторить
+integrations-jobs-audit = Журнал аудита
+integrations-jobs-audit-loading = Загрузка журнала аудита…
+integrations-jobs-audit-action = Действие
+integrations-jobs-audit-outcome = Результат
+integrations-jobs-audit-counts = Счётчики
+integrations-jobs-audit-at = Когда
+integrations-jobs-paused-revoked = Подключение отозвано. Подключитесь снова и продолжите задание.
+integrations-jobs-dead-letter-hint = Задание исчерпало попытки. Повтор запустит новую ограниченную попытку.
+integrations-jobs-dead-letter = Очередь ошибок
+integrations-jobs-schedule = Расписание
+integrations-jobs-schedule-hint = Необязательно. cron: минута час день месяц день-недели, every:минуты или once:RFC3339. Только Drive и OneDrive.
+
+integrations-jobs-schedule-prompt = cron: минута час день месяц день-недели, every:минуты или once:RFC3339
+integrations-jobs-scheduled-ok = Задание запланировано.

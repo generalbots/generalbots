@@ -43,6 +43,8 @@ pub struct ImportRequest {
     pub destination_prefix: String,
     /// Export format for Google-native items (docx/xlsx/pptx/pdf/…).
     pub format: Option<String>,
+    /// Count and report without writing.
+    pub dry_run: bool,
     /// Job row created by the route.
     pub job_id: Uuid,
 }
@@ -133,7 +135,25 @@ impl ImportRun<'_> {
         if items.is_empty() {
             return Ok(());
         }
+        if self.request.dry_run {
+            for item in &items {
+                self.processed += 1;
+                self.bytes += item.item.size_bytes.max(0);
+                self.push_report(&item.item.id, "planned", "dry-run");
+            }
+            self.write_progress();
+            return Ok(());
+        }
         for item in &items {
+            if !super::transfer_control::proceed(
+                self.state,
+                self.request.branch_id,
+                self.request.job_id,
+            )
+            .await
+            {
+                break;
+            }
             self.import_one(&access, drive.as_ref(), item).await;
         }
         Ok(())

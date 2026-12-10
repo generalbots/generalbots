@@ -435,3 +435,27 @@ integrations-jobs-dry-run = Testlauf — zählen und prüfen, nichts schreiben
 integrations-jobs-run = Auftrag starten
 integrations-jobs-run-running = Wird gestartet…
 integrations-jobs-field-required = Füllen Sie die Pflichtfelder aus.
+
+integrations-jobs-status-scheduled = Geplant
+integrations-jobs-status-paused = Pausiert
+integrations-jobs-status-cancelled = Abgebrochen
+integrations-jobs-control-running = Job wird aktualisiert…
+integrations-jobs-control-ok = Der Jobstatus wurde aktualisiert.
+integrations-jobs-pause = Pausieren
+integrations-jobs-resume = Fortsetzen
+integrations-jobs-cancel = Abbrechen
+integrations-jobs-retry = Wiederholen
+integrations-jobs-audit = Audit-Protokoll
+integrations-jobs-audit-loading = Audit-Protokoll wird geladen…
+integrations-jobs-audit-action = Aktion
+integrations-jobs-audit-outcome = Ergebnis
+integrations-jobs-audit-counts = Zähler
+integrations-jobs-audit-at = Wann
+integrations-jobs-paused-revoked = Die Verbindung wurde widerrufen. Verbinden Sie sie erneut und setzen Sie den Job fort.
+integrations-jobs-dead-letter-hint = Dieser Job hat seine Wiederholungen ausgeschöpft. Wiederholen startet einen neuen begrenzten Versuch.
+integrations-jobs-dead-letter = Fehlerqueue
+integrations-jobs-schedule = Zeitplan
+integrations-jobs-schedule-hint = Optional. cron: Minute Stunde Tag Monat Wochentag, every:Minuten oder once:RFC3339. Nur Drive und OneDrive.
+
+integrations-jobs-schedule-prompt = cron: Minute Stunde Tag Monat Wochentag, every:Minuten oder once:RFC3339
+integrations-jobs-scheduled-ok = Der Job ist geplant.

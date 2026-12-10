@@ -137,6 +137,15 @@ impl ImportRun<'_> {
             return Ok(());
         }
         for item in &items {
+            if !super::transfer_control::proceed(
+                self.state,
+                self.request.branch_id,
+                self.request.job_id,
+            )
+            .await
+            {
+                break;
+            }
             self.import_one(&access, drive.as_ref(), item).await;
         }
         Ok(())

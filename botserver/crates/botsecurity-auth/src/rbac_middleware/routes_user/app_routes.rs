@@ -133,6 +133,17 @@ pub(super) fn routes() -> Vec<RoutePermission> {
         // Connected external drives (compiled only with external_sync)
         RoutePermission::new("/api/external-drives/**", "GET", ""),
         RoutePermission::new("/api/external-drives/**", "POST", ""),
+        // #3145 — one-way bridge jobs are listed and controlled at the
+        // canonical `/api/transfers` and `/api/integrations/transfers`
+        // prefixes. They were absent from the default-deny catalogue, so every
+        // schedule/pause/resume/cancel/dead-letter/audit call answered 403
+        // "No matching route permission found" before the handler ran. Each
+        // handler resolves the caller's branch and treats another tenant's job
+        // as 404; none of them is anonymous.
+        RoutePermission::new("/api/transfers/**", "GET", ""),
+        RoutePermission::new("/api/transfers/**", "POST", ""),
+        RoutePermission::new("/api/integrations/transfers/**", "GET", ""),
+        RoutePermission::new("/api/integrations/transfers/**", "POST", ""),
 
         // Editor
         RoutePermission::new("/api/editor/**", "GET", ""),

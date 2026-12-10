@@ -246,6 +246,15 @@ impl ImportRun<'_> {
             )
             .await?;
             for row in page.items {
+                if !super::transfer_control::proceed(
+                    self.state,
+                    self.request.branch_id,
+                    self.request.job_id,
+                )
+                .await
+                {
+                    return Ok(rows);
+                }
                 self.processed += 1;
                 if rows.len() >= sharepoint::csv_io::MAX_CSV_ROWS {
                     return Err(SurfaceError::new(SurfaceCode::TooLarge));

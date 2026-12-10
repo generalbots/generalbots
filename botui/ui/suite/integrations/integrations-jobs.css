@@ -446,3 +446,14 @@
     padding-top: 6px;
     border-top: 1px solid var(--integrations-border-soft);
 }
+
+.integrations-app .integrations-jobs-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: 4px;
+}
+
+.integrations-app .integrations-jobs-schedule-field {
+    flex: 1 1 100%;
+}

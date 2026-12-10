@@ -2,17 +2,17 @@
 
 /* Jobs tab — one-way bridge jobs (#3145).
    State, endpoint builders and normalisers for the transfer surface.
-   Every endpoint here is proven against the working tree: the job row lives in
-   `botdrive/external/transfer_store.rs:26-75`, the list and poll routes in
-   `botdrive/external/routes_transfers.rs:34-41` and the provider job creators in
-   `routes_transfers.rs`, `routes_onedrive.rs` and `routes_sharepoint_transfers.rs`.
-   There is no schedule, pause, cancel or audit route — the view never pretends
-   otherwise. */
+   The job row lives in `botdrive/external/transfer_store.rs`; list and poll are
+   in `botdrive/external/routes_transfers.rs`, and #3145 added schedule,
+   pause/resume/cancel, dead-letter and audit in
+   `botdrive/external/routes_transfer_jobs.rs`. A control is only rendered when
+   its route exists. */
 
 (function (namespace) {
     namespace.jobsUrls = {
         transfers: "/api/external-drives/transfers",
         transfer: "/api/external-drives/transfers/",
+        deadLetter: "/api/external-drives/transfers/dead-letter",
         gdriveImport: "/api/external-drives/gdrive/import",
         gdriveExport: "/api/external-drives/gdrive/export",
         onedriveImport: "/api/external-drives/onedrive/import",
@@ -61,6 +61,10 @@
             actionBusy: false,
             notice: "",
             noticeError: false,
+            deadLetterOnly: false,
+            audit: [],
+            auditStatus: "idle",
+            auditError: "",
             form: null
         };
         return state.jobs;
@@ -107,6 +111,13 @@
             } : null,
             conflict: conflict ? namespace.jobsConflict(conflict) : null,
             report: Array.isArray(job.report) ? job.report.map(namespace.jobsReportEntry) : [],
+            schedule: namespace.text(job.schedule, ""),
+            nextRunAt: namespace.text(job.next_run_at, ""),
+            pausedReason: namespace.text(job.paused_reason, ""),
+            attempts: Number(job.attempts) || 0,
+            maxAttempts: Number(job.max_attempts) || 3,
+            deadLetter: job.dead_letter === true,
+            lastRunAt: namespace.text(job.last_run_at, ""),
             createdAt: namespace.text(job.created_at, ""),
             updatedAt: namespace.text(job.updated_at, ""),
             acknowledged: false
@@ -154,6 +165,9 @@
         var map = {
             running: ["integrations-jobs-status-running", "Running"],
             queued: ["integrations-jobs-status-running", "Running"],
+            scheduled: ["integrations-jobs-status-scheduled", "Scheduled"],
+            paused: ["integrations-jobs-status-paused", "Paused"],
+            cancelled: ["integrations-jobs-status-cancelled", "Cancelled"],
             completed: ["integrations-jobs-status-completed", "Completed"],
             partial: ["integrations-jobs-status-partial", "Completed with failures"],
             conflict: ["integrations-jobs-status-conflict", "Conflict"],
@@ -161,6 +175,10 @@
         };
         var entry = map[status];
         return entry ? namespace.jobsT(entry[0], entry[1]) : namespace.titleCase(status, "");
+    };
+
+    namespace.jobsControlUrl = function (id, action) {
+        return namespace.jobsUrls.transfer + encodeURIComponent(id) + "/" + action;
     };
 
     namespace.jobsEntryStatusLabel = function (status) {

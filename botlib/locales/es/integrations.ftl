@@ -435,3 +435,27 @@ integrations-jobs-dry-run = Simulación — contar y validar, sin escribir
 integrations-jobs-run = Iniciar trabajo
 integrations-jobs-run-running = Iniciando…
 integrations-jobs-field-required = Completa los campos obligatorios.
+
+integrations-jobs-status-scheduled = Programado
+integrations-jobs-status-paused = Pausado
+integrations-jobs-status-cancelled = Cancelado
+integrations-jobs-control-running = Actualizando el trabajo…
+integrations-jobs-control-ok = El estado del trabajo se actualizó.
+integrations-jobs-pause = Pausar
+integrations-jobs-resume = Reanudar
+integrations-jobs-cancel = Cancelar
+integrations-jobs-retry = Reintentar
+integrations-jobs-audit = Registro de auditoría
+integrations-jobs-audit-loading = Cargando el registro de auditoría…
+integrations-jobs-audit-action = Acción
+integrations-jobs-audit-outcome = Resultado
+integrations-jobs-audit-counts = Recuentos
+integrations-jobs-audit-at = Cuándo
+integrations-jobs-paused-revoked = La conexión fue revocada. Reconéctela y reanude el trabajo.
+integrations-jobs-dead-letter-hint = Este trabajo agotó sus reintentos. Reintentar inicia un nuevo intento limitado.
+integrations-jobs-dead-letter = Cola de fallos
+integrations-jobs-schedule = Programación
+integrations-jobs-schedule-hint = Opcional. cron: minuto hora día mes día-semana, every:minutos o once:RFC3339. Solo Drive y OneDrive.
+
+integrations-jobs-schedule-prompt = cron: minuto hora día mes día-semana, every:minutos o once:RFC3339
+integrations-jobs-scheduled-ok = El trabajo está programado.

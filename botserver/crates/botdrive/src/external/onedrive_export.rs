@@ -126,6 +126,15 @@ impl ExportRun<'_> {
     /// `Ok(None)` is a completed write, `Ok(Some(conflict))` is a version
     /// conflict that must be closed with the `conflict` status.
     async fn execute(&mut self) -> Result<Option<Value>, SurfaceError> {
+        if !super::transfer_control::proceed(
+            self.state,
+            self.request.branch_id,
+            self.request.job_id,
+        )
+        .await
+        {
+            return Ok(None);
+        }
         let access = access::onedrive(self.state, self.request.branch_id).await?;
         if !access.connection.can_write() {
             return Err(SurfaceError::new(SurfaceCode::MissingWriteScope));

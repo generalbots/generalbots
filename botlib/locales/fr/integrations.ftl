@@ -435,3 +435,27 @@ integrations-jobs-dry-run = Simulation — compter et valider, sans écrire
 integrations-jobs-run = Démarrer la tâche
 integrations-jobs-run-running = Démarrage…
 integrations-jobs-field-required = Remplissez les champs obligatoires.
+
+integrations-jobs-status-scheduled = Planifié
+integrations-jobs-status-paused = En pause
+integrations-jobs-status-cancelled = Annulé
+integrations-jobs-control-running = Mise à jour de la tâche…
+integrations-jobs-control-ok = L’état de la tâche a été mis à jour.
+integrations-jobs-pause = Mettre en pause
+integrations-jobs-resume = Reprendre
+integrations-jobs-cancel = Annuler
+integrations-jobs-retry = Réessayer
+integrations-jobs-audit = Piste d’audit
+integrations-jobs-audit-loading = Chargement de la piste d’audit…
+integrations-jobs-audit-action = Action
+integrations-jobs-audit-outcome = Résultat
+integrations-jobs-audit-counts = Compteurs
+integrations-jobs-audit-at = Quand
+integrations-jobs-paused-revoked = La connexion a été révoquée. Reconnectez-la puis reprenez la tâche.
+integrations-jobs-dead-letter-hint = Cette tâche a épuisé ses tentatives. Réessayer lance une nouvelle tentative limitée.
+integrations-jobs-dead-letter = Lettres mortes
+integrations-jobs-schedule = Planification
+integrations-jobs-schedule-hint = Facultatif. cron : minute heure jour mois jour-semaine, every:minutes ou once:RFC3339. Drive et OneDrive uniquement.
+
+integrations-jobs-schedule-prompt = cron : minute heure jour mois jour-semaine, every:minutes ou once:RFC3339
+integrations-jobs-scheduled-ok = La tâche est planifiée.

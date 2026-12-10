@@ -435,3 +435,27 @@ integrations-jobs-dry-run = ドライラン — 件数と検証のみ、書き�
 integrations-jobs-run = ジョブを開始
 integrations-jobs-run-running = 開始中…
 integrations-jobs-field-required = 必須項目を入力してください。
+
+integrations-jobs-status-scheduled = スケジュール済み
+integrations-jobs-status-paused = 一時停止
+integrations-jobs-status-cancelled = キャンセル済み
+integrations-jobs-control-running = ジョブを更新しています…
+integrations-jobs-control-ok = ジョブの状態を更新しました。
+integrations-jobs-pause = 一時停止
+integrations-jobs-resume = 再開
+integrations-jobs-cancel = キャンセル
+integrations-jobs-retry = 再試行
+integrations-jobs-audit = 監査トレイル
+integrations-jobs-audit-loading = 監査トレイルを読み込み中…
+integrations-jobs-audit-action = 操作
+integrations-jobs-audit-outcome = 結果
+integrations-jobs-audit-counts = 件数
+integrations-jobs-audit-at = 日時
+integrations-jobs-paused-revoked = 接続が取り消されました。再接続してからジョブを再開してください。
+integrations-jobs-dead-letter-hint = このジョブは再試行を使い切りました。再試行すると新しい回数制限付きの試行を開始します。
+integrations-jobs-dead-letter = デッドレター
+integrations-jobs-schedule = スケジュール
+integrations-jobs-schedule-hint = 任意。cron: 分 時 日 月 曜日、every:分、once:RFC3339。Drive と OneDrive のみ。
+
+integrations-jobs-schedule-prompt = cron: 分 時 日 月 曜日、every:分 または once:RFC3339
+integrations-jobs-scheduled-ok = ジョブをスケジュールしました。

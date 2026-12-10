@@ -38,7 +38,7 @@
         }
         if (node.provider === "gdrive") {
             return namespace.filesQuery(namespace.filesUrls.gdriveBrowse, {
-                folder_id: node.folderId || "root",
+                folder_id: search ? "" : (node.folderId || "root"),
                 drive_id: node.driveId || "",
                 q: search,
                 page_token: files.nextPageToken
@@ -51,7 +51,7 @@
                 });
             }
             return namespace.filesQuery(namespace.filesUrls.onedriveBrowse, {
-                folder_id: node.folderId || "root",
+                folder_id: search ? "" : (node.folderId || "root"),
                 q: search,
                 page_token: files.nextPageToken
             });

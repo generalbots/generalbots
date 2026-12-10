@@ -62,6 +62,10 @@ pub struct ImportBody {
     /// Validate and count; write nothing.
     #[serde(default)]
     pub dry_run: bool,
+    /// Rejected: SharePoint scheduling needs a mapping lookup and is not
+    /// replayable from a stored body.
+    #[serde(default)]
+    pub schedule: Option<String>,
 }
 
 /// `POST /api/external-drives/sharepoint/import` — list rows → GB CSV.
@@ -71,6 +75,12 @@ pub async fn create_import(
     Json(body): Json<ImportBody>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     require_configured()?;
+    if body.schedule.as_deref().map(str::trim).is_some_and(|s| !s.is_empty()) {
+        return Err(invalid(
+            "scheduling is available for Google Drive and OneDrive file jobs; \
+             start a SharePoint job on demand",
+        ));
+    }
     let site_id = item_id(&body.site_id, "site_id")?;
     let list_id = item_id(&body.list_id, "list_id")?;
     let bucket = body.destination_bucket.trim();
@@ -152,6 +162,10 @@ pub struct ExportBody {
     /// Validate every row; write nothing.
     #[serde(default)]
     pub dry_run: bool,
+    /// Rejected: SharePoint scheduling needs a mapping lookup and is not
+    /// replayable from a stored body.
+    #[serde(default)]
+    pub schedule: Option<String>,
 }
 
 /// `POST /api/external-drives/sharepoint/export` — GB CSV → list rows.
@@ -161,6 +175,12 @@ pub async fn create_export(
     Json(body): Json<ExportBody>,
 ) -> ApiResult<(StatusCode, Json<Value>)> {
     require_configured()?;
+    if body.schedule.as_deref().map(str::trim).is_some_and(|s| !s.is_empty()) {
+        return Err(invalid(
+            "scheduling is available for Google Drive and OneDrive file jobs; \
+             start a SharePoint job on demand",
+        ));
+    }
     let bucket = body.bucket.trim();
     if bucket.is_empty() {
         return Err(invalid("bucket is required"));
