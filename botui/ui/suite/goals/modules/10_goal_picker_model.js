@@ -43,11 +43,15 @@
 
     function token() {
         try {
-            return (window.localStorage && localStorage.getItem("gb-access-token")) ||
-                (window.sessionStorage && sessionStorage.getItem("gb-access-token")) || "";
-        } catch (_) {
-            return "";
-        }
+            var direct = (window.localStorage && localStorage.getItem("gb-access-token")) ||
+                (window.sessionStorage && sessionStorage.getItem("gb-access-token"));
+            if (direct) return direct;
+        } catch (_) {   }
+        try {
+            var match = String(document.cookie || "").match(/(?:^|;\s*)management_token=([^;]+)/);
+            if (match && match[1]) return decodeURIComponent(match[1]);
+        } catch (_) {   }
+        return "";
     }
 
     function headers(json) {

@@ -53,6 +53,10 @@
         if (v) return v;
       } catch (e2) { window.gbLogError ? gbLogError(e2, "getAuthToken") : console.error("getAuthToken", e2); }
     }
+    try {
+      var match = String(document.cookie || "").match(/(?:^|;\s*)management_token=([^;]+)/);
+      if (match && match[1]) return decodeURIComponent(match[1]);
+    } catch (e3) { window.gbLogError ? gbLogError(e3, "getAuthToken") : console.error("getAuthToken", e3); }
     return null;
   }
 
