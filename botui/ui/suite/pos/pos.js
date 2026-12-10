@@ -10,6 +10,14 @@ const PosApp = {
     },
 
     authToken() {
+        // The POS API needs the tenant JWT. The suite session token
+        // (`gb_…`) is accepted by suite endpoints but rejected here with
+        // "missing tenant claims", so read the readable management cookie
+        // first and fall back to the shell's token helpers.
+        try {
+            const match = String(document.cookie || '').match(/(?:^|;\s*)management_token=([^;]+)/);
+            if (match && match[1]) return decodeURIComponent(match[1]);
+        } catch (e) { /* ignore */ }
         if (typeof window.getGBAccessToken === 'function') {
             return window.getGBAccessToken() || null;
         }
