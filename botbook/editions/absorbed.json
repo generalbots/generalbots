@@ -854,7 +854,7 @@
     "glossary.md": "one glossary per edition; the legacy copy is the shared source",
     "introduction.md": "front matter of the legacy book; each edition has its own introduction"
   },
-  "retired_purpose": "Chapters whose body was retired to a pointer at the generated API reference. The URL stays published and the narrative owner remains in 'owners'; this map records the generated destination.",
+  "retired_purpose": "Chapters whose body was retired to a pointer. The URL stays published and the narrative owner remains in 'owners'; this map records the pointer destination (a generated reference or the owner edition page).",
   "retired": {
     "08-rest-api-tools/ai-api.md": "08-rest-api-tools/generated/README.md",
     "08-rest-api-tools/analytics-api.md": "08-rest-api-tools/generated/api-analytics.md",
@@ -864,6 +864,20 @@
     "08-rest-api-tools/examples.md": "08-rest-api-tools/generated/README.md",
     "08-rest-api-tools/ml-api.md": "08-rest-api-tools/generated/README.md",
     "08-rest-api-tools/reports-api.md": "08-rest-api-tools/generated/api-reports.md",
-    "08-rest-api-tools/whiteboard-api.md": "08-rest-api-tools/generated/api-canvas.md"
+    "08-rest-api-tools/whiteboard-api.md": "08-rest-api-tools/generated/api-canvas.md",
+    "12-ecosystem-reference/botpress.md": "standard/09-automate/connectors-webhooks",
+    "12-ecosystem-reference/dialogflow.md": "standard/09-automate/connectors-webhooks",
+    "12-ecosystem-reference/intercom.md": "standard/09-automate/connectors-webhooks",
+    "12-ecosystem-reference/n8n.md": "standard/09-automate/connectors-webhooks",
+    "12-ecosystem-reference/notion.md": "standard/09-automate/connectors-webhooks",
+    "12-ecosystem-reference/openclaw.md": "standard/09-automate/connectors-webhooks",
+    "12-ecosystem-reference/perplexity.md": "standard/09-automate/connectors-webhooks",
+    "12-ecosystem-reference/zapier-make.md": "standard/09-automate/connectors-webhooks",
+    "12-ecosystem-reference/google-workspace.md": "standard/07-mail/o365",
+    "12-ecosystem-reference/microsoft-365.md": "standard/07-mail/o365",
+    "12-ecosystem-reference/automation.md": "standard/09-automate/automations",
+    "12-ecosystem-reference/billing.md": "standard/06-business/billing-products",
+    "12-ecosystem-reference/openai-frontier.md": "dev/04-assistant-ai/tools-mcp-models",
+    "12-ecosystem-reference/kb-migration.md": "ops/08-data/migrations"
   }
 }

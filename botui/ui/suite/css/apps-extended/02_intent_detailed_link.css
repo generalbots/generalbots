@@ -21,7 +21,7 @@
 .detail-panel {
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     overflow: hidden;
 }
 
@@ -59,7 +59,7 @@
     height: 32px;
     background: transparent;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.2s ease;
@@ -92,7 +92,7 @@
     padding: 4px 10px;
     background: color-mix(in srgb, var(--id-warn) 15%, transparent);
     color: var(--warning);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     font-size: var(--text-2xs);
     font-weight: 500;
 }
@@ -114,14 +114,14 @@
     width: 100px;
     height: 6px;
     background: var(--border);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
 .detail-progress-bar-fill {
     height: 100%;
     background: var(--id-accent);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
 }
 
 /* Action Button in header */
@@ -133,7 +133,7 @@
     height: 36px;
     background: transparent;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.2s ease;
@@ -154,7 +154,7 @@
     padding: 20px;
     background: var(--surface-hover);
     border: 1px solid var(--id-accent);
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     box-shadow: 0 0 30px color-mix(in srgb, var(--id-accent) 10%, transparent);
 }
 
@@ -203,7 +203,7 @@
 
 .decision-btn {
     padding: 12px 20px;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-sm);
     font-weight: 600;
     cursor: pointer;
@@ -234,7 +234,7 @@
 
 .decision-context {
     background: var(--surface);
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     padding: 16px;
 }
 
@@ -371,7 +371,7 @@
     gap: 12px;
     padding: 16px;
     background: var(--surface-hover);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
 }
 
 .progress-log-item-icon {

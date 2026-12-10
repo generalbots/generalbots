@@ -1,7 +1,7 @@
 .db-filter-input {
   width: 130px;
   padding: 6px 10px;
-  border-radius: 7px;
+  border-radius: var(--id-radius-sm);
   border: 1px solid var(--border);
   background: var(--bg-secondary, var(--surface));
   color: var(--text);
@@ -112,7 +112,7 @@
   bottom: 8px;
   right: 2px;
   width: 2px;
-  border-radius: 2px;
+  border-radius: var(--id-radius-sm);
   background: transparent;
   transition: background 0.12s;
 }
@@ -193,7 +193,7 @@
   min-width: 46px;
   text-align: center;
   color: var(--text-muted, var(--text-secondary));
-  font-family: "Fira Code", "JetBrains Mono", monospace;
+  font-family: var(--id-font-mono);
   font-size: var(--text-2xs);
   background: var(--surface);
   border-right: 1px solid var(--border) !important;
@@ -252,7 +252,7 @@
   height: 28px;
   padding: 4px 8px;
   border: 2px solid var(--id-accent);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: var(--bg-secondary, var(--surface));
   color: var(--text);
   font-size: var(--text-2xs);
@@ -275,13 +275,13 @@
 }
 
 .db-num {
-  font-family: "Fira Code", "JetBrains Mono", monospace;
+  font-family: var(--id-font-mono);
   color: var(--id-accent-text);
   font-variant-numeric: tabular-nums;
 }
 
 .db-dt {
-  font-family: "Fira Code", "JetBrains Mono", monospace;
+  font-family: var(--id-font-mono);
   font-size: var(--text-2xs);
   color: var(--text-secondary);
 }
@@ -292,7 +292,7 @@
   justify-content: center;
   width: 20px;
   height: 20px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
   font-weight: 700;
 }
@@ -317,7 +317,7 @@
 }
 
 .db-json {
-  font-family: "Fira Code", "JetBrains Mono", monospace;
+  font-family: var(--id-font-mono);
   color: var(--id-accent-text);
   font-size: var(--text-2xs);
 }
@@ -331,7 +331,7 @@
   display: inline-block;
   margin-left: 6px;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
   font-weight: 700;
   text-transform: uppercase;
@@ -357,7 +357,7 @@
 .db-pk-badge {
   display: inline-block;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
   font-weight: 800;
   letter-spacing: 0.05em;
@@ -369,7 +369,7 @@
 .db-fk-badge {
   display: inline-block;
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--text-2xs);
   font-weight: 800;
   letter-spacing: 0.05em;

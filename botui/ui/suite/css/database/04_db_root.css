@@ -1,6 +1,6 @@
 .db-root ::-webkit-scrollbar-thumb {
   background: var(--border-light);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   border: 2px solid transparent;
   background-clip: content-box;
 }
@@ -41,7 +41,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 18px;
+  border-radius: var(--id-radius-panel);
   background: linear-gradient(135deg, color-mix(in srgb, var(--id-accent) 22%, transparent), color-mix(in srgb, var(--id-accent) 8%, transparent));
   border: 1px solid color-mix(in srgb, var(--id-accent) 35%, transparent);
   color: var(--id-accent-text);
@@ -86,7 +86,7 @@
   gap: 2px;
   min-width: 120px;
   padding: 14px 22px;
-  border-radius: 12px;
+  border-radius: var(--id-radius-control);
   border: 1px solid var(--border);
   background: var(--surface);
 }
@@ -134,7 +134,7 @@
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: var(--id-radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   cursor: pointer;
@@ -194,7 +194,7 @@
 .db-empty-icon-sm {
   width: 52px;
   height: 52px;
-  border-radius: 14px;
+  border-radius: var(--id-radius-control);
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

@@ -162,14 +162,14 @@
     height: 36px;
     background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 5%, transparent));
     border: 1px solid var(--border);
-    border-radius: 18px;
+    border-radius: var(--id-radius-panel);
     transition: all 0.2s ease;
 }
 
 .omnibox.active .omnibox-input-area {
     border-color: var(--id-accent);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--id-accent) 10%, transparent);
-    border-radius: 12px 12px 0 0;
+    border-radius: var(--id-radius-control) var(--id-radius-control) 0 0;
 }
 
 .omnibox-icon {
@@ -211,7 +211,7 @@
     padding: 2px 6px;
     background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 10%, transparent));
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     color: var(--text-secondary);
     font-family: inherit;
@@ -226,7 +226,7 @@
     padding: 0;
     background: transparent;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.2s;
@@ -252,7 +252,7 @@
     background: var(--surface);
     border: 1px solid var(--border);
     border-top: none;
-    border-radius: 0 0 12px 12px;
+    border-radius: 0 0 var(--id-radius-control) var(--id-radius-control);
     box-shadow: 0 10px 40px color-mix(in srgb, var(--id-overlay) 30%, transparent);
     max-height: 400px;
     overflow: hidden;
@@ -316,7 +316,7 @@
     padding: 8px 12px;
     background: transparent;
     border: none;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     color: var(--text);
     cursor: pointer;
     transition: all 0.15s;
@@ -349,7 +349,7 @@
     padding: 2px 6px;
     background: var(--surface-hover);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     color: var(--text-secondary);
 }

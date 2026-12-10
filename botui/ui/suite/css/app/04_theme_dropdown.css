@@ -20,7 +20,7 @@
     backdrop-filter: blur(20px) saturate(180%);
     -webkit-backdrop-filter: blur(20px) saturate(180%);
     border: 1px solid var(--border, var(--border-color, var(--border)));
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     box-shadow: var(--shadow-xl);
     padding: 6px;
     opacity: 0;
@@ -67,7 +67,7 @@
     align-items: center;
     gap: 4px;
     padding: 8px 6px;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     text-decoration: none;
     color: var(--text, var(--text-primary, var(--text)));
     transition: background 0.1s;
@@ -368,7 +368,7 @@
 
 .button-primary {
     background: var(--accent-color);
-    color: hsl(var(--primary-foreground));
+    color: var(--id-on-accent);
     border: none;
     padding: 10px 20px;
     border-radius: var(--radius-md);

@@ -61,7 +61,7 @@
   height: 30px;
   padding: 0 11px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--id-radius-sm);
   background: var(--surface);
   color: var(--text-secondary);
   font: inherit;
@@ -104,7 +104,7 @@
   height: 30px;
   padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 7px;
+  border-radius: var(--id-radius-sm);
   background: var(--surface);
   color: var(--text-secondary);
   font: inherit;

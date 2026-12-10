@@ -4,7 +4,7 @@
     gap: 12px;
     padding: 16px;
     background: var(--primary-light, color-mix(in srgb, var(--id-accent) 10%, transparent));
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     margin-bottom: 12px;
 }
 
@@ -54,7 +54,7 @@
 .omnibox-message .message-content {
     max-width: 80%;
     padding: 8px 12px;
-    border-radius: 12px;
+    border-radius: var(--id-radius-control);
     font-size: var(--text-xs);
     line-height: 1.4;
 }
@@ -120,7 +120,7 @@
     padding: 8px 12px;
     background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     color: var(--text);
     font-size: var(--text-xs);
     outline: none;
@@ -168,7 +168,7 @@
     padding: 6px 10px;
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: var(--id-radius-sm);
     color: var(--text-secondary);
     font-size: var(--text-2xs);
     cursor: pointer;
@@ -226,7 +226,7 @@
     padding: 2px 5px;
     background: var(--bg-hover);
     border: 1px solid var(--border-color);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     color: var(--text-secondary);
     font-family: inherit;
@@ -251,12 +251,12 @@
         max-height: calc(100vh - 80px);
         /* #2411 — the panel must not extend under the phone's URL bar. */
         max-height: calc(100dvh - 80px);
-        border-radius: 12px;
+        border-radius: var(--id-radius-control);
         border: 1px solid var(--border);
     }
 
     .omnibox.active .omnibox-input-area {
-        border-radius: 18px;
+        border-radius: var(--id-radius-panel);
     }
 }
 
@@ -278,7 +278,7 @@
     color: white;
     font-size: var(--text-2xs);
     font-weight: 600;
-    border-radius: 8px;
+    border-radius: var(--id-radius-sm);
     display: flex;
     align-items: center;
     justify-content: center;

@@ -1,58 +1,16 @@
-# Automation Scripts 🟡 BETA
+# Automation Migration (historical) 🟡 BETA
 
-High-level approaches to automate migration from cloud services to self-hosted infrastructure.
+> **Historical chapter.** Retired on 2026-12-10. Competitor capabilities change;
+> this page is not a support statement, and the absence of a capability here is
+> not a product limitation.
 
-## Overview
+This chapter used to compare migration paths from automation platforms. The
+current product is the **Automations** app plus the BASIC automation keywords;
+there is no native importer for n8n, Zapier, Make or similar workflows.
 
-Migration automation focuses on using existing tools and scripts to move data from cloud providers to your self-hosted stack.
+Current owner page (ledger): **Standard edition → Automations**
+(`standard/09-automate/automations`). The live triggers, schedules and tool
+surfaces are documented there.
 
-## Common Tools
-
-### File Transfer
-- **rclone**: Universal cloud storage migration tool
-- **rsync**: Traditional file synchronization
-- **wget/curl**: API-based downloads
-
-### Email Migration
-- **imapsync**: IMAP to IMAP migration
-- **offlineimap**: Email backup and sync
-- **getmail**: POP3/IMAP retrieval
-
-### Directory Services
-- **ldapsearch/ldapadd**: LDAP export/import
-- **csvde**: Active Directory CSV export
-- **PowerShell**: AD automation scripts
-
-## Migration Approach
-
-### 1. Assessment
-- List what needs migration
-- Estimate data volumes
-- Identify dependencies
-
-### 2. Tool Selection
-- Match tools to data types
-- Consider API availability
-- Evaluate bandwidth needs
-
-### 3. Execution
-- Start with test data
-- Run in batches
-- Monitor progress
-
-### 4. Validation
-- Compare source and destination
-- Check data integrity
-- Test functionality
-
-## General Principles
-
-- Start small, scale up
-- Keep source data intact
-- Document the process
-- Have a rollback plan
-
-## Next Steps
-
-- [Common Concepts](./common-concepts.md) - Shared migration patterns
-- [Validation](./validation.md) - Testing migrated systems
+The recipes below are historical. Rebuild a workflow against the current
+Automations app and the connector catalog rather than expecting a file import.

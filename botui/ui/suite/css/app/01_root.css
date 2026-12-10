@@ -1,214 +1,115 @@
-/* General Bots Desktop - Unified Theme System with HSL Bridge */
-/* This file bridges shadcn-style HSL theme variables with working CSS properties */
+/* =============================================================================
+   General Bots Desktop — app bridge layer.
 
-/* Inter font loaded via local theme files */
+   Every variable here is an alias of an identity token (--id-*). The palette
+   lives in identity-tokens.css; the active theme may change only the accent
+   (see public/themes/default.css). No app may pin its own palette, so this
+   file carries the classic suite variable names into the identity look and
+   nothing else.
 
-/* ============================================ */
-/* DEFAULT THEME (Light Mode Base)             */
-/* Uses shadcn/ui HSL format for theme files   */
-/* ============================================ */
+   The legacy HSL triplets (--background, --primary, …) are supplied by the
+   theme layer for the handful of `hsl(var(--…))` consumers; they are never
+   redefined here.
+   ============================================================================= */
+
 :root {
-    /* Shadcn-style HSL theme variables (can be overridden by theme files) */
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 98%;
-    --card-foreground: 222 47% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 214 32% 91%;
-    --muted-foreground: 215 16% 47%;
-    --accent: 214 32% 91%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 217 91% 60%;
-    --radius: 0.5rem;
-    --chart-1: 217 91% 60%;
-    --chart-2: 142 76% 36%;
-    --chart-3: 47 96% 53%;
-    --chart-4: 280 83% 57%;
-    --chart-5: 27 87% 67%;
-
-    /* Bridge: Convert HSL to working CSS variables */
-    --primary-bg: hsl(var(--background));
-    --primary-fg: hsl(var(--foreground));
-    --secondary-bg: hsl(var(--card));
-    --secondary-fg: hsl(var(--muted-foreground));
-
-    /* ============================================ */
-    /* SENTIENT BRIDGE VARIABLES                   */
-    /* Used by Sheet, Docs, Slides for theming     */
-    /* These map theme variables to app-specific   */
-    /* naming used across office suite apps        */
-    /* ============================================ */
+    /* == Classic suite contract → identity tokens ======================= */
+    --primary-bg: var(--id-paper);
+    --primary-fg: var(--id-ink);
+    --secondary-bg: var(--id-surface-solid);
+    --secondary-fg: var(--id-muted);
 
     /* Backgrounds */
-    --sentient-bg-primary: hsl(var(--background));
-    --sentient-bg-secondary: hsl(var(--card));
-    --sentient-bg-tertiary: hsl(var(--muted));
-    --sentient-bg-hover: hsla(var(--primary) / 0.08);
-    --sentient-bg-active: hsla(var(--primary) / 0.15);
+    --bg-hover: var(--id-fill);
+    --bg-active: var(--id-accent-soft);
+    --bg-disabled: var(--id-fill);
 
     /* Text */
-    --sentient-text-primary: hsl(var(--foreground));
-    --sentient-text-secondary: hsl(var(--muted-foreground));
-    --sentient-text-tertiary: hsla(var(--muted-foreground) / 0.7);
-    --sentient-text-muted: hsla(var(--muted-foreground) / 0.5);
+    --text-primary: var(--id-ink);
+    --text-secondary: var(--id-muted);
+    --text-tertiary: var(--id-muted);
+    --text-muted: var(--id-muted);
 
-    /* Accent Colors */
-    --sentient-accent: hsl(var(--primary));
-    --sentient-accent-hover: hsl(var(--primary) / 0.85);
-    --sentient-accent-light: hsla(var(--primary) / 0.1);
-    --sentient-accent-dark: hsl(var(--primary) / 0.7);
-
-    /* Borders */
-    --sentient-border: hsl(var(--border));
-    --sentient-border-light: hsla(var(--border) / 0.5);
-    --sentient-border-accent: hsla(var(--primary) / 0.3);
-
-    /* Surfaces */
-    --sentient-surface: hsl(var(--card));
-    --sentient-surface-hover: hsla(var(--primary) / 0.08);
-    --sentient-surface-active: hsla(var(--primary) / 0.15);
-    --sentient-surface-elevated: hsl(var(--popover));
-
-    /* Inputs */
-    --sentient-input-bg: hsl(var(--input));
-    --sentient-input-border: hsl(var(--border));
-    --sentient-input-focus: hsl(var(--ring));
-
-    /* Status Colors */
-    --sentient-success: var(--id-success);
-    --sentient-success-bg: color-mix(in srgb, var(--id-success) 15%, transparent);
-    --sentient-warning: var(--id-warn);
-    --sentient-warning-bg: color-mix(in srgb, var(--id-warn) 15%, transparent);
-    --sentient-error: hsl(var(--destructive));
-    --sentient-error-bg: hsla(var(--destructive) / 0.15);
-
-    /* Typography */
-    --sentient-font-family:
-        "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-        sans-serif;
-
-    /* Shadows */
-    --sentient-shadow-sm: 0 1px 2px 0 hsla(var(--foreground) / 0.05);
-    --sentient-shadow-md:
-        0 4px 6px -1px hsla(var(--foreground) / 0.1),
-        0 2px 4px -1px hsla(var(--foreground) / 0.06);
-    --sentient-shadow-lg:
-        0 10px 15px -3px hsla(var(--foreground) / 0.1),
-        0 4px 6px -2px hsla(var(--foreground) / 0.05);
-
-    /* Border Radius */
-    --sentient-radius: var(--radius);
-    --sentient-radius-sm: calc(var(--radius) * 0.5);
-    --sentient-radius-md: var(--radius);
-    --sentient-radius-lg: calc(var(--radius) * 1.5);
-    --sentient-radius-xl: calc(var(--radius) * 2);
-
-    /* Glass Morphism */
-    --glass-bg: hsla(var(--background) / 0.7);
-    --glass-border: hsla(var(--border) / 0.8);
-    --glass-shadow: hsla(var(--foreground) / 0.05);
-
-    /* Text Colors */
-    --text-primary: hsl(var(--foreground));
-    --text-secondary: hsl(var(--muted-foreground));
-    --text-tertiary: hsla(var(--muted-foreground) / 0.7);
-    --text-muted: hsla(var(--muted-foreground) / 0.5);
-
-    /* Accent Colors */
-    --accent-color: hsl(var(--primary));
-    --accent-hover: hsl(var(--primary) / 0.9);
-    --accent-light: hsla(var(--primary) / 0.1);
+    /* Accent — runtime accent, never a fixed hue */
+    --accent-color: var(--id-accent);
+    --accent-hover: var(--id-accent-hover);
+    --accent-light: var(--id-accent-soft);
     --accent-gradient: linear-gradient(
         135deg,
-        hsl(var(--primary)) 0%,
-        hsl(var(--accent)) 100%
+        var(--id-accent) 0%,
+        color-mix(in srgb, var(--id-accent) 70%, var(--id-paper)) 100%
     );
 
-    /* Border Colors */
-    --border-color: hsl(var(--border));
-    --border-light: hsla(var(--border) / 0.5);
-    --border-dark: hsl(var(--muted-foreground));
+    /* Borders */
+    --border-color: var(--id-line);
+    --border-light: var(--id-line-soft);
+    --border-dark: var(--id-gray-300);
 
-    /* Background States */
-    --bg-hover: hsla(var(--primary) / 0.08);
-    --bg-active: hsla(var(--primary) / 0.15);
-    --bg-disabled: hsl(var(--muted));
-
-    /* Message Bubbles */
-    --user-message-bg: hsl(var(--primary));
-    --user-message-fg: hsl(var(--primary-foreground));
-    --bot-message-bg: hsl(var(--card));
-    --bot-message-fg: hsl(var(--card-foreground));
+    /* Message bubbles */
+    --user-message-bg: var(--id-accent);
+    --user-message-fg: var(--id-on-accent);
+    --bot-message-bg: var(--id-surface-solid);
+    --bot-message-fg: var(--id-ink);
 
     /* Sidebar */
-    --sidebar-bg: hsla(var(--card) / 0.95);
-    --sidebar-border: hsl(var(--border));
-    --sidebar-item-hover: hsla(var(--primary) / 0.1);
-    --sidebar-item-active: hsl(var(--primary));
+    --sidebar-bg: var(--id-surface);
+    --sidebar-border: var(--id-line);
+    --sidebar-item-hover: var(--id-fill);
+    --sidebar-item-active: var(--id-accent);
 
-    /* Status Colors */
+    /* Status */
     --success-color: var(--id-success);
     --warning-color: var(--id-warn);
-    --error-color: hsl(var(--destructive));
-    --info-color: hsl(var(--primary));
+    --error-color: var(--id-danger);
+    --info-color: var(--id-accent);
 
-    /* Shadows */
-    --shadow-sm: 0 1px 2px 0 hsla(var(--foreground) / 0.05);
-    --shadow-md:
-        0 4px 6px -1px hsla(var(--foreground) / 0.1),
-        0 2px 4px -1px hsla(var(--foreground) / 0.06);
-    --shadow-lg:
-        0 10px 15px -3px hsla(var(--foreground) / 0.1),
-        0 4px 6px -2px hsla(var(--foreground) / 0.05);
-    --shadow-xl:
-        0 20px 25px -5px hsla(var(--foreground) / 0.1),
-        0 10px 10px -5px hsla(var(--foreground) / 0.04);
+    /* Shadows — the three identity shadows, no local scale */
+    --shadow-sm: var(--id-shadow-card);
+    --shadow-md: var(--id-shadow-card-hover);
+    --shadow-lg: var(--id-shadow-float);
+    --shadow-xl: var(--id-shadow-float);
 
-    /* Spacing */
-    --space-xs: 4px;
-    --space-sm: 8px;
-    --space-md: 16px;
-    --space-lg: 24px;
-    --space-xl: 32px;
-    --space-2xl: 48px;
+    /* Spacing — 4px identity scale */
+    --space-xs: var(--id-space-1);
+    --space-sm: var(--id-space-2);
+    --space-md: var(--id-space-4);
+    --space-lg: var(--id-space-6);
+    --space-xl: var(--id-space-8);
+    --space-2xl: calc(var(--id-space-8) + var(--id-space-4));
 
-    /* Border Radius (use theme radius or fallback) */
-    --radius-sm: calc(var(--radius) * 0.5);
-    --radius-md: var(--radius);
-    --radius-lg: calc(var(--radius) * 1.5);
-    --radius-xl: calc(var(--radius) * 2);
-    --radius-2xl: calc(var(--radius) * 3);
-    --radius-full: 9999px;
+    /* Radii — derived from --radius by the token layer */
+    --radius-sm: var(--id-radius-sm);
+    --radius-md: var(--id-radius-control);
+    --radius-lg: var(--id-radius-panel);
+    --radius-xl: var(--id-radius-hero);
+    --radius-2xl: calc(var(--id-radius-hero) * 1.5);
+    --radius-full: var(--id-radius-pill);
 
-    /* Transitions */
-    --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
-    --transition-smooth: 300ms cubic-bezier(0.4, 0, 0.2, 1);
-    --transition-slow: 500ms cubic-bezier(0.4, 0, 0.2, 1);
+    /* Motion */
+    --transition-fast: var(--id-dur-fast) var(--id-ease-standard);
+    --transition-smooth: var(--id-dur-normal) var(--id-ease);
+    --transition-slow: var(--id-dur-slow) var(--id-ease);
 
     /* Header */
-    --header-bg: hsla(var(--background) / 0.8);
-    --header-border: hsla(var(--border) / 0.8);
+    --header-bg: var(--id-surface);
+    --header-border: var(--id-line);
     --header-height: 40px;
 
-    /* Input Fields */
-    --input-bg: hsl(var(--input));
-    --input-border: hsl(var(--border));
-    --input-focus-border: hsl(var(--ring));
-    --input-placeholder: hsl(var(--muted-foreground));
+    /* Input fields */
+    --input-bg: var(--id-surface-solid);
+    --input-border: var(--id-line);
+    --input-focus-border: var(--id-accent);
+    --input-placeholder: var(--id-gray-400);
 
     /* Scrollbar */
-    --scrollbar-track: hsl(var(--muted));
-    --scrollbar-thumb: hsla(var(--muted-foreground) / 0.3);
-    --scrollbar-thumb-hover: hsla(var(--muted-foreground) / 0.5);
+    --scrollbar-track: transparent;
+    --scrollbar-thumb: var(--id-gray-300);
+    --scrollbar-thumb-hover: var(--id-gray-400);
+
+    /* Glass overlay surfaces */
+    --glass-bg: var(--id-surface);
+    --glass-border: var(--id-line);
+    --glass-shadow: var(--id-shadow-float);
 
     /* Z-Index Scale (#2321) — keep in sync with css/base/01_root.css */
     --z-below: -1;
@@ -235,62 +136,30 @@
        tour backdrop, the command palette above a splash. */
     --z-top: 4000;
 
-    /* Type Scale (#2322) — keep in sync with css/base/01_root.css.
-       rem-based so browser/OS text scaling moves the whole scale. */
-    --text-2xs: 0.75rem;
-    --text-xs: 0.8125rem;
-    --text-sm: 0.875rem;
-    --text-md: 1rem;
-    --text-lg: 1.125rem;
-    --text-xl: 1.25rem;
-    --text-2xl: 1.5rem;
-    --text-3xl: 2rem;
+    /* Type Scale (#2322) — identity sizes, rem first, textsize.js rewrites
+       the token values to px before first paint. Keep in sync with
+       css/base/01_root.css. Display sizes (4xl–6xl) stay local because the
+       identity scale stops at 5xl. */
+    /* Names map to the token with the same rendered size: the app scale is
+       built on a 16px root while the identity steps are rem, so --text-md is
+       the identity lg step (1rem). */
+    --text-2xs: var(--id-text-xs);
+    --text-xs: var(--id-text-base);
+    --text-sm: var(--id-text-base);
+    --text-md: var(--id-text-lg);
+    --text-lg: var(--id-text-xl);
+    --text-xl: var(--id-text-2xl);
+    --text-2xl: var(--id-text-3xl);
+    --text-3xl: var(--id-text-4xl);
     --text-4xl: 2.5rem;
     --text-5xl: 3rem;
     --text-6xl: 4.5rem;
 }
 
-/* ============================================ */
-/* DARK MODE DETECTION                          */
-/* Auto-apply dark theme if system prefers dark */
-/* (Can be overridden by theme files)          */
-/* ============================================ */
-@media (prefers-color-scheme: dark) {
-    :root:not([data-theme]) {
-        --background: 222 47% 11%;
-        --foreground: 213 31% 91%;
-        --card: 217 33% 17%;
-        --card-foreground: 213 31% 91%;
-        --popover: 222 47% 11%;
-        --popover-foreground: 213 31% 91%;
-        --primary: 217 91% 60%;
-        --primary-foreground: 222 47% 11%;
-        --secondary: 217 33% 17%;
-        --secondary-foreground: 213 31% 91%;
-        --muted: 223 47% 11%;
-        --muted-foreground: 215 20% 65%;
-        --accent: 217 33% 17%;
-        --accent-foreground: 213 31% 91%;
-        --destructive: 0 63% 31%;
-        --destructive-foreground: 213 31% 91%;
-        --border: 217 33% 17%;
-        --input: 217 33% 17%;
-        --ring: 224 76% 48%;
-    }
-}
-
-/* ============================================ */
-/* SENTIENT THEME VARIABLES                     */
-/* Dark background with neon lime/green accents */
-/* ============================================ */
+/* Sentient vocabulary — Sheet, Docs, Slides and Tasks read these names.
+   They alias the identity tokens unconditionally so every theme (not only
+   the Sentient theme) resolves them to the same design-system look. */
 :root {
-    /* Sentient Core Colors - used by tasks, attendant, and other apps */
-    --sentient-accent: var(--id-accent);
-    --sentient-accent-hover: var(--id-accent-hover);
-    --sentient-accent-light: color-mix(in srgb, var(--id-accent) 15%, transparent);
-    --sentient-accent-glow: color-mix(in srgb, var(--id-accent) 30%, transparent);
-
-    /* Sentient Background Hierarchy */
     --sentient-bg-primary: var(--id-paper);
     --sentient-bg-secondary: var(--id-surface-solid);
     --sentient-bg-tertiary: var(--id-fill);
@@ -298,70 +167,44 @@
     --sentient-bg-hover: var(--id-fill);
     --sentient-bg-active: var(--id-accent-soft);
 
-    /* Sentient Borders */
     --sentient-border: var(--id-line);
     --sentient-border-light: var(--id-line-soft);
     --sentient-border-accent: color-mix(in srgb, var(--id-accent) 30%, transparent);
 
-    /* Sentient Text Colors */
     --sentient-text-primary: var(--id-ink);
     --sentient-text-secondary: var(--id-muted);
     --sentient-text-tertiary: var(--id-muted);
     --sentient-text-muted: var(--id-muted);
-    --sentient-text-accent: var(--id-accent);
+    --sentient-text-accent: var(--id-accent-text);
 
-    /* Sentient Status Colors */
     --sentient-success: var(--id-success);
-    --sentient-success-bg: color-mix(in srgb, var(--id-success) 15%, transparent);
+    --sentient-success-bg: var(--id-success-soft);
     --sentient-warning: var(--id-warn);
-    --sentient-warning-bg: color-mix(in srgb, var(--id-warn) 15%, transparent);
+    --sentient-warning-bg: var(--id-warn-soft);
     --sentient-error: var(--id-danger);
-    --sentient-error-bg: color-mix(in srgb, var(--id-danger) 15%, transparent);
+    --sentient-error-bg: var(--id-danger-soft);
     --sentient-info: var(--id-accent);
-    --sentient-info-bg: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    --sentient-info-bg: var(--id-accent-soft);
 
-    /* Sentient Shadows */
-    --sentient-shadow-sm: 0 1px 2px color-mix(in srgb, var(--id-overlay) 40%, transparent);
-    --sentient-shadow-md: 0 4px 12px color-mix(in srgb, var(--id-overlay) 50%, transparent);
-    --sentient-shadow-lg: 0 8px 24px color-mix(in srgb, var(--id-overlay) 60%, transparent);
-    --sentient-shadow-accent: 0 0 20px color-mix(in srgb, var(--id-accent) 20%, transparent);
-    --sentient-shadow-glow: 0 0 30px color-mix(in srgb, var(--id-accent) 15%, transparent);
+    --sentient-shadow-sm: var(--id-shadow-card);
+    --sentient-shadow-md: var(--id-shadow-card-hover);
+    --sentient-shadow-lg: var(--id-shadow-float);
+    --sentient-shadow-accent: var(--id-accent-glow);
+    --sentient-shadow-glow: var(--id-accent-glow);
 
-    /* Sentient Typography */
-    --sentient-font-family:
-        "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-        sans-serif;
+    --sentient-font-family: var(--id-font-sans);
 
-    /* Sentient Border Radius */
-    --sentient-radius-sm: 6px;
-    --sentient-radius-md: 8px;
-    --sentient-radius-lg: 12px;
-    --sentient-radius-xl: 16px;
-    --sentient-radius-full: 9999px;
+    --sentient-radius-sm: var(--id-radius-sm);
+    --sentient-radius-md: var(--id-radius-control);
+    --sentient-radius-lg: var(--id-radius-card);
+    --sentient-radius-xl: var(--id-radius-hero);
+    --sentient-radius-full: var(--id-radius-pill);
 }
 
-/* Apply sentient variables when theme is active */
-[data-theme="sentient"] {
-    --primary-bg: var(--sentient-bg-primary);
-    --primary-fg: var(--sentient-text-primary);
-    --secondary-bg: var(--sentient-bg-secondary);
-    --secondary-fg: var(--sentient-text-secondary);
-    --accent-color: var(--sentient-accent);
-    --accent-hover: var(--sentient-accent-hover);
-    --accent-light: var(--sentient-accent-light);
-    --border-color: var(--sentient-border);
-    --text-primary: var(--sentient-text-primary);
-    --text-secondary: var(--sentient-text-secondary);
-    --text-tertiary: var(--sentient-text-tertiary);
-    --success-color: var(--sentient-success);
-    --warning-color: var(--sentient-warning);
-    --error-color: var(--sentient-error);
-    --info-color: var(--sentient-info);
-}
+/* =============================================================================
+   Global resets
+   ========================================================================== */
 
-/* ============================================ */
-/* GLOBAL RESETS                                */
-/* ============================================ */
 * {
     margin: 0;
     padding: 0;
@@ -369,23 +212,17 @@
 }
 
 html {
-    font-size: var(--text-md);
+    /* 100% keeps rem tied to the browser/OS text size; the identity scale
+       above is what textsize.js rescales for the in-app control. */
+    font-size: 100%;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-    font-family:
-        "Inter",
-        -apple-system,
-        BlinkMacSystemFont,
-        "Segoe UI",
-        Roboto,
-        Oxygen,
-        Ubuntu,
-        sans-serif;
-    background: var(--primary-bg);
-    color: var(--primary-fg);
+    font-family: var(--id-font-sans);
+    background: var(--id-paper);
+    color: var(--id-text);
     height: 100vh;
     height: 100dvh;
     overflow: hidden;
@@ -394,9 +231,10 @@ body {
         color var(--transition-smooth);
 }
 
-/* ============================================ */
-/* LAYOUT STRUCTURE                             */
-/* ============================================ */
+/* =============================================================================
+   Layout structure
+   ========================================================================== */
+
 #main-content {
     height: calc(100vh - var(--header-height));
     height: calc(100dvh - var(--header-height));
