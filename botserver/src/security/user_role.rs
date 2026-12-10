@@ -95,8 +95,8 @@ pub fn resolve_user_role(pool: &DbPool, user_id: Uuid) -> String {
              WHERE g.id = ANY($1) AND g.is_active = TRUE \
                AND lower(btrim(r.name)) = ANY($2)",
         )
-        .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(&group_ids)
-        .bind::<diesel::sql_types::Array<diesel::sql_types::Text>, _>(&admin_roles)
+        .bind::<diesel::sql_types::Array<diesel::sql_types::Uuid>, _>(group_ids)
+        .bind::<diesel::sql_types::Array<diesel::sql_types::Text>, _>(admin_roles)
         .load::<MappedAdminGroup>(&mut conn)
         .unwrap_or_default();
         if let Some(group) = mapped.first() {
