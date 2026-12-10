@@ -1,5 +1,7 @@
 # Social 🟡 PREVIEW - Community
 
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/social-screen.svg" alt="Social Interface Screen" width="960" height="600"></div></figure>
+
 ## Overview
 
 Social is the internal community surface: a feed of posts, reactions and
