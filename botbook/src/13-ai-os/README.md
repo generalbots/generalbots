@@ -17,6 +17,8 @@ when disabled. Backend entry points are additive namespaces (`/api/agent/*`,
 - [Model Routing and Fallback](./model-routing.md)
 - [Workspace Tabs](./workspace-tabs.md)
 - [Adaptive Automations](./automations.md)
+- [Goal Runs](./goal-runs.md)
+- [Clothing Retailer Launch Pack](./clothing-retailer-launch-pack.md)
 - [Skills Marketplace](./marketplace.md)
 - [Memory OS internals](./memory-os-internals.md)
 - [Consent system](./consent-system.md)

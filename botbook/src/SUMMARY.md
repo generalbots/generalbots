@@ -831,6 +831,7 @@
    - [Workspace Tabs](./13-ai-os/workspace-tabs.md)
    - [Adaptive Automations](./13-ai-os/automations.md)
    - [Goal Runs](./13-ai-os/goal-runs.md)
+   - [Clothing Retailer Launch Pack](./13-ai-os/clothing-retailer-launch-pack.md)
    - [Skills Marketplace](./13-ai-os/marketplace.md)
 <!-- BEGIN GENERATED SKILLS CATALOG -->
    - [Skills Catalog](./13-ai-os/skills-catalog.md)

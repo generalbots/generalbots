@@ -1,6 +1,7 @@
-# Goals 🟡 PREVIEW - OKR Management
+# Goals 🟢 AVAILABLE - OKR Management
 
-> **Objectives & Key Results tracking, with a recurring run surface**
+> **Objectives & Key Results that run themselves: import, live metrics, alerts
+> and AutoTasks on the org's own stack**
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/goals-screen.svg" alt="Goals Interface Screen" width="960" height="600"></div></figure>
 
@@ -8,11 +9,17 @@
 
 ## Overview
 
-Goals is the OKR (Objectives & Key Results) module in General Bots Suite. It
-stores objectives, key results and check-ins in PostgreSQL, exposes a REST API
-and renders three views (dashboard, tree, list) plus a Runs view for checkpoint
-runs. The app is **Preview**: several capabilities below are explicitly marked
-Partial or Not implemented instead of being implied.
+Goals is the OKR module in General Bots Suite. It stores objectives, key
+results and check-ins in PostgreSQL, exposes a REST API, and renders the
+dashboard, tree, list, templates, activity and Runs views. The module also
+executes work: an AutoTask is a BASIC program in the bot's git-owned
+`.gbdialog`, and a goal run executes it on a cron and writes a check-in with
+`source=auto`.
+
+The app is no longer a tracker-only preview. Import, metric sources, alerts,
+grading, archive/restore, periods, hierarchy, templates, AI suggestions,
+cross-app links and the run engine are implemented; the status column below
+names the remaining UI limits honestly.
 
 ---
 
@@ -22,61 +29,61 @@ Partial or Not implemented instead of being implied.
 
 | Capability | Status | Notes |
 |---|---|---|
-| Create objective | Available | Title, description, owner, period, start/end dates and visibility from the form or `POST /api/goals/objectives`. |
-| Edit and delete objective | Available | `PUT`/`DELETE /api/goals/objectives/:id`; delete is permanent, there is no recycle bin. |
-| Period presets | Available | The form offers `q1-<year>` … `q4-<year>`, `h1`/`h2` and `annual`; the stored `period` is free text. |
-| Assign owner | Available | Owner is selected from the deployment's `users` rows; an empty selection defaults to the caller. |
-| Custom and rolling periods | Not implemented | The database accepts any period string, but no custom editor or rolling-period semantics exist. |
-| Archive objective | Not implemented | There is no archive status or action; the only removal is delete. |
+| Create objective | Available | Title, description, owner, period, dates, visibility, level, weight and tags from the form or `POST /api/goals/objectives`. |
+| Edit and delete objective | Available | `PUT`/`DELETE /api/goals/objectives/:id`. |
+| Archive and restore | Available | `POST …/archive` and `POST …/restore`; archived objectives are hidden from the active views and read-only. |
+| Period presets | Available | `q1-<year>` … `q4-<year>`, `h1`/`h2`, `annual` and registered custom periods. |
+| Custom and rolling periods | Available | `POST/PUT /api/goals/periods` defines a range or rolling rule; `/roll` carries an objective into the next period with a dry-run report. |
+| Hierarchy | Available | Company → department → team → individual objectives, with `okr_org_units` and membership; `/api/goals/alignment/by-level` reads the forest per level. |
+| Assign owner | Available | Owner is selected from the deployment's `users`; an empty selection defaults to the caller. |
 
 ### Key Results
 
 | Capability | Status | Notes |
 |---|---|---|
-| Add key result | Available | Prompt for title and target, then `POST /api/goals/objectives/:id/key-results`; start value defaults to zero. |
-| Metric type and unit | Partial | `metric_type`, `unit`, `weight` and `due_date` exist in the schema and API; the UI prompt asks only for title and target. |
-| Check in | Partial | `POST /api/goals/key-results/:id/check-in` writes a check-in and updates `current_value`; the UI check-in modal calls a `GET` on that POST-only route, so the modal does not open. |
+| Add key result | Available | Title, metric type, start/target, unit, weight and due date; `POST /api/goals/objectives/:id/key-results`. |
+| Check in | Available | The modal reads `GET /api/goals/key-results/:id/check-in` and posts the value; human check-ins keep `source=manual`. |
 | Check-in history | Available | `GET /api/goals/key-results/:id/history` plus the recent-check-ins panel. |
-| Grade results (0–1) | Not implemented | `scoring_type` is stored as `linear` but never computed, displayed or used to score an objective. |
-| Link key result to objective | Available | Key results carry `objective_id` and are created under the objective route. |
+| Live metric source | Available | A read-only SQL source (`PUT …/source`, `POST …/refresh`) updates `current_value`; the source and an AutoTask are mutually exclusive per key result. |
+| Grade results (0–1) | Available | `GET/PUT /api/goals/objectives/:id/grade`, `GET /api/goals/key-results/:id/grade`; pace-derived suggestion with a validated manual override. |
+| Scoring lifecycle | Available | Objective and key-result statuses are derived from pace and values, not only stored strings. |
+| Link key result to objective | Available | Key results are created under the objective route and stay branch-scoped. |
 
 ### Alignment
 
 | Capability | Status | Notes |
 |---|---|---|
-| Parent objective | Partial | `okr_objectives.parent_id` is stored, but the create form has no parent field and no UI sets it. |
-| Alignment tree | Partial | `GET /api/goals/alignment` loads root objectives only and returns every node with empty `children`; the Tree view therefore renders a flat list. |
-| Weighted rollup | Not implemented | `weight` columns exist (`okr_objectives`, `okr_key_results`, `okr_alignments`), but nothing computes a weighted cascade. |
-| Company objectives | Not implemented | There is no organisation-unit model; only owner, visibility and an unused parent pointer. |
-| Department objectives | Not implemented | No department entity, membership or permission scope exists. |
-| Team objectives | Not implemented | No team entity; objectives cannot be owned or filtered by team. |
-| Individual goals | Not implemented | Any user can own an objective, but there is no individual-goal type, privacy model or manager review. |
-| Alignment link table | Not implemented | `okr_alignments` is declared and migrated but has no readers or writers. |
+| Parent objective | Available | Set on create/update; cycles are refused. |
+| Alignment tree | Available | `GET /api/goals/alignment` returns the full forest with children and weighted rollup. |
+| Weighted rollup | Available | Child progress rolls into the parent by `weight`; the tree view renders it. |
+| Company / department / team / individual levels | Available | Backed by `okr_org_units` and unit membership; unit-scoped RBAC uses the subtree rule. |
 
 ### Dashboard and Runs
 
 | Capability | Status | Notes |
 |---|---|---|
-| Objective counters | Available | Total, active, at-risk and completed counts are read from the `status` column. |
-| Average progress | Partial | The percentage is the arithmetic mean of stored objective progress; check-ins do not recompute objective progress. |
-| On track / at risk | Partial | These are manual `status` strings counted by the dashboard; there is no pace calculation and no status editor in the UI. |
-| Goal runs | Partial | `POST /api/goals/runs` starts a timer that advances a value by a step (fixed or LLM-chosen); pause, resume, stop and tick exist. The run does not execute a bot program, so the progress is simulated. |
-| AI suggestions | Partial | `POST /api/goals/ai/suggest` returns one hard-coded objective template; it does not call an LLM. |
-| Templates | Partial | `GET /api/goals/templates` lists rows from `okr_templates`; there is no create, edit, apply or delete surface. |
-| Comments and activity feed | Not implemented | `okr_comments` and `okr_activity_log` are declared and migrated but have no consumers. |
-| Import and export | Not implemented | No CSV, JSON or Sheet import/export for objectives, key results or check-ins. |
-| Alerts and reminders | Not implemented | No threshold alert, check-in reminder or digest is produced. |
-| Cross-app goal links | Not implemented | Mail, Chat, CRM, Tickets, Tasks, Docs and Calendar cannot reference an objective; there is no entity-level hyperlink. |
-| Keyboard shortcuts | Not implemented | No keyboard handler is registered in the Goals UI. |
+| Objective counters | Available | Total, active, at-risk and completed counts. |
+| Average progress and pace | Available | Dashboard reports pace-derived status, not only manual labels. |
+| Goal runs | Available | A real run executes a repository program or a metric source, writes `source=auto` check-ins, supports `interval` or `cron`, pause/resume/stop/tick and a database-backed checkpoint ledger. |
+| Autopilot badges | Available | ✋ manual, ⚡ running, ⏸ paused, ⚠ failing, ✓ completed across Goals surfaces. |
+| Conversational AutoTask authoring | Available | `goals.authorize_automation` drafts a BASIC program; the consent card shows the code and Approve binds the run. The Runs tab offers the same pipeline as a wizard. |
+| AI suggestions | Available | `POST /api/goals/ai/suggest` asks the configured model and returns a draft with provenance; a typed refusal is returned when no model is available. |
+| Templates | Available | `GET/POST /api/goals/templates`, edit/delete on the row, `POST …/apply` copies the skeleton into a period. |
+| Comments and activity feed | Available | `okr_comments` and `okr_activity_log` back `GET/POST /api/goals/comments` and `GET /api/goals/activity`. |
+| Import and export | Available | `POST /api/goals/import` (dry-run default, idempotent, `undo_token`), `POST /api/goals/import/undo`, `GET /api/goals/export` (JSON round-trip or flat CSV). |
+| Alerts and reminders | Available | `GET/PUT /api/goals/alert-rules`, `POST /api/goals/alerts/evaluate`, `GET /api/goals/alerts`, ack and a weekly digest. |
+| Cross-app goal links | Available | The goal picker stores `entity_links` rows from CRM contacts, deals, tickets, tasks, mail, calendar, docs, sheets, projects and Retail/POS products; the Related panel reads the same rows. |
+| Keyboard shortcuts and accessibility | Available | Arrow/Home/End tab navigation, roving focus, list navigation, live regions and focus traps in modals. |
 
 ---
 
 ## Goals via chat
 
-The command catalog exposes the app to the same agent used by Chat and
-WhatsApp, for example `goals.okrs.list`, `goals.objective.create` and
-`goals.key_result.check_in`. Chat can create and read objectives; rich editing
-still happens in the app.
+The command catalog exposes the module to the same agent used by Chat and
+WhatsApp: `goals.okrs.list`, `goals.objective.create`,
+`goals.key_result.check_in` and `goals.authorize_automation`. The last one is
+the conversational AutoTask door: the model drafts the program, the answer
+carries the consent card, and approval is the only write.
 
 ---
 
@@ -86,21 +93,36 @@ still happens in the app.
 |---|---|---|
 | `/api/goals/objectives` | GET / POST | List and create objectives |
 | `/api/goals/objectives/:id` | GET / PUT / DELETE | Read, update and delete one objective |
+| `/api/goals/objectives/:id/archive` · `/restore` | POST | Reversible lifecycle |
 | `/api/goals/objectives/:id/key-results` | GET / POST | List and create key results |
-| `/api/goals/key-results/:id` | PUT / DELETE | Update and delete a key result |
-| `/api/goals/key-results/:id/check-in` | POST | Write a check-in and set the current value |
+| `/api/goals/key-results/:id` | GET / PUT / DELETE | Read, update and delete a key result |
+| `/api/goals/key-results/:id/check-in` | GET / POST | Check-in form and write |
 | `/api/goals/key-results/:id/history` | GET | Check-in history |
+| `/api/goals/key-results/:id/source` · `/refresh` | PUT / DELETE / POST | Metric source lifecycle |
+| `/api/goals/objectives/:id/grade` · `/api/goals/key-results/:id/grade` | GET / PUT | Grading |
 | `/api/goals/dashboard` | GET | Dashboard payload |
-| `/api/goals/alignment` | GET | Alignment roots (children are currently empty) |
-| `/api/goals/templates` | GET | Template list |
-| `/api/goals/ai/suggest` | POST | Static objective suggestions |
-| `/api/goals/runs` | POST | Start a checkpoint run |
-| `/api/goals/runs/:id/{tick,pause,resume,stop}` | POST | Control a checkpoint run |
+| `/api/goals/alignment` · `/alignment/by-level` | GET | Alignment forest |
+| `/api/goals/org-units` · `/:id` · `/:id/members` | GET / POST / PUT / DELETE | Unit registry and membership |
+| `/api/goals/templates` · `/:id` · `/:id/apply` | GET / POST / PUT / DELETE | Template library |
+| `/api/goals/periods` · `/:key` · `/:key/roll` | GET / POST / PUT | Period registry and rollover |
+| `/api/goals/import` · `/import/undo` · `/export` | POST / GET | Import, undo, export |
+| `/api/goals/comments` · `/api/goals/activity` | GET / POST | Collaboration and audit trail |
+| `/api/goals/links` | GET / POST / DELETE | Goal picker links on suite activities |
+| `/api/goals/alert-rules` · `/alerts` · `/alerts/evaluate` · `/digest` | GET / PUT / POST | Alerts and digest |
+| `/api/goals/ai/suggest` | POST | Model-backed objective suggestion |
+| `/api/goals/runs` | GET / POST | List and start a run |
+| `/api/goals/runs/:id` | GET | Run status |
+| `/api/goals/runs/:id/checkpoints` | GET | Run ledger |
+| `/api/goals/runs/:id/{tick,pause,resume,stop}` | POST | Run control |
+| `/api/goals/runs/:id/schedule` | PATCH | Change the cadence while paused |
+| `/api/goals/automation/draft` · `/approve` | POST | Conversational authoring |
 
 ---
 
 ## Related Pages
 
-- [Tasks App](./tasks.md) — Execute tasks related to objectives
-- [Calendar App](./calendar.md) — Schedule OKR review meetings
+- [Tasks App](./tasks.md) — restock and human tasks opened by an AutoTask
+- [Calendar App](./calendar.md) — schedule OKR review meetings
+- [Goal Runs](../../13-ai-os/goal-runs.md) — execution model and checkpoint ledger
+- [Clothing retailer launch pack](../../13-ai-os/clothing-retailer-launch-pack.md) — the vertical demo
 - [Suite Manual](../suite-manual.md) — Full Suite overview
