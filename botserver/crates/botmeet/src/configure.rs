@@ -108,6 +108,66 @@ fn conversation_routes() -> Router<Arc<AppState>> {
                 &format!("{base}/create"),
                 post(conversations::create_conversation),
             )
+            // #3147 — discovery, room detail, roles, invites, settings, audit.
+            .route(
+                &format!("{base}/discover"),
+                get(room_handlers::discover_rooms),
+            )
+            .route(
+                &format!("{base}/invites/:token/accept"),
+                post(room_handlers::accept_invite),
+            )
+            .route(
+                &format!("{base}/:id"),
+                get(room_handlers::get_room).delete(room_handlers::delete_room),
+            )
+            .route(
+                &format!("{base}/:id/settings"),
+                get(room_handlers::get_room)
+                    .patch(room_handlers::update_settings)
+                    .post(room_handlers::update_settings),
+            )
+            .route(
+                &format!("{base}/:id/join-request"),
+                post(room_handlers::request_join),
+            )
+            .route(
+                &format!("{base}/:id/join-requests"),
+                get(room_handlers::list_join_requests)
+                    .post(room_handlers::request_join),
+            )
+            .route(
+                &format!("{base}/:id/join-requests/:request_id/:decision"),
+                post(room_handlers::decide_join_request),
+            )
+            .route(
+                &format!("{base}/:id/members/:user_id/role"),
+                post(room_handlers::set_member_role),
+            )
+            .route(
+                &format!("{base}/:id/members/:user_id"),
+                axum::routing::delete(room_handlers::remove_member),
+            )
+            .route(
+                &format!("{base}/:id/ownership"),
+                post(room_handlers::transfer_ownership),
+            )
+            .route(
+                &format!("{base}/:id/archive"),
+                post(room_handlers::archive_room),
+            )
+            .route(
+                &format!("{base}/:id/invites"),
+                get(room_handlers::list_invites).post(room_handlers::create_invite),
+            )
+            .route(
+                &format!("{base}/:id/invites/:invite_id"),
+                axum::routing::delete(room_handlers::revoke_invite),
+            )
+            .route(
+                &format!("{base}/:id/audit"),
+                get(room_handlers::list_audit),
+            )
             .route(
                 &format!("{base}/:id/join"),
                 post(conversations::join_conversation),
@@ -118,7 +178,8 @@ fn conversation_routes() -> Router<Arc<AppState>> {
             )
             .route(
                 &format!("{base}/:id/members"),
-                get(conversations::get_conversation_members),
+                get(conversations::get_conversation_members)
+                    .post(room_handlers::add_member),
             )
             .route(
                 &format!("{base}/:id/messages"),

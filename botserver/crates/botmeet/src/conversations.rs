@@ -57,7 +57,7 @@ pub async fn create_conversation(
     .await
     {
         Ok(c) => Ok(Json(c)),
-        Err(e) => Err(db_err(e)),
+        Err(error) => Err(crate::conversation_errors::error_response(&error)),
     }
 }
 
@@ -69,27 +69,56 @@ pub async fn join_conversation(
 ) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
     let pool = state.conn.clone();
     let scope = scope_for(&pool, &user).await;
-    // #3149 — a private room is invite-only: joining by guessing an id must
-    // fail exactly like reading it, and the answer is "not found".
-    match require_member(&pool, conversation_id, scope).await {
-        Ok(_) => {}
-        Err(crate::conversation_errors::ConversationError::NotMember) => {
-            let private = conversation_store::room_privacy(&pool, conversation_id)
-                .await
-                .map_err(db_err)?;
-            if private.unwrap_or(true) {
-                return Err(crate::conversation_errors::error_response(
-                    &crate::conversation_errors::ConversationError::NotMember,
-                ));
-            }
+    let info = match conversation_store::room_join_info(&pool, conversation_id, scope).await {
+        Ok(Some(info)) if !info.archived => info,
+        Ok(_) => {
+            return Err(crate::conversation_errors::error_response(
+                &crate::conversation_errors::ConversationError::UnknownRoom,
+            ))
         }
         Err(error) => return Err(crate::conversation_errors::error_response(&error)),
-    }
+    };
+
     let mut req = req;
     req.user_id = user.user_id;
-    match conversation_store::join_conversation(&pool, conversation_id, &req).await {
-        Ok(r) => Ok(Json(r)),
-        Err(e) => Err(db_err(e)),
+
+    // An existing active member may re-open the room regardless of policy.
+    match require_member(&pool, conversation_id, scope).await {
+        Ok(_) => {
+            return match conversation_store::join_conversation(&pool, conversation_id, &req).await {
+                Ok(r) => Ok(Json(r)),
+                Err(e) => Err(db_err(e)),
+            }
+        }
+        Err(crate::conversation_errors::ConversationError::NotMember) => {}
+        Err(error) => return Err(crate::conversation_errors::error_response(&error)),
+    }
+
+    match info.join_policy.as_str() {
+        "open" => match conversation_store::join_conversation(&pool, conversation_id, &req).await {
+            Ok(r) => Ok(Json(r)),
+            Err(e) => Err(db_err(e)),
+        },
+        "request" => {
+            match crate::room_store::create_join_request(
+                &pool,
+                conversation_id,
+                user.user_id,
+                None,
+            )
+            .await
+            {
+                Ok(_) => Ok(Json(SuccessResponse {
+                    success: true,
+                    message: Some("Join request sent for approval".to_string()),
+                })),
+                Err(error) => Err(crate::conversation_errors::error_response(&error)),
+            }
+        }
+        // Invite-only. Never reveal whether the room exists.
+        _ => Err(crate::conversation_errors::error_response(
+            &crate::conversation_errors::ConversationError::NotAllowed,
+        )),
     }
 }
 
@@ -104,7 +133,7 @@ pub async fn leave_conversation(
     req.user_id = user.user_id;
     match conversation_store::leave_conversation(&pool, conversation_id, &req).await {
         Ok(r) => Ok(Json(r)),
-        Err(e) => Err(db_err(e)),
+        Err(error) => Err(crate::conversation_errors::error_response(&error)),
     }
 }
 

@@ -135,10 +135,19 @@
             '<option value="channel" data-i18n="meet-msg-kind-channel">Channel</option>' +
             '<option value="group" data-i18n="meet-msg-kind-group">Group</option>' +
             "</select></label>" +
-            '<label class="mm-create-check"><input type="checkbox" id="mm-create-private" />' +
-            '<span data-i18n="meet-msg-private">Private</span></label>' +
+            '<label class="mm-create-row"><span data-i18n="meet-msg-settings-visibility">Visibility</span>' +
+            '<select id="mm-create-visibility">' +
+            '<option value="public" data-i18n="meet-msg-settings-visibility-public">Public</option>' +
+            '<option value="private" data-i18n="meet-msg-private">Private</option>' +
+            "</select></label>" +
+            '<label class="mm-create-row"><span data-i18n="meet-msg-join-policy">Join policy</span>' +
+            '<select id="mm-create-join">' +
+            '<option value="open" data-i18n="meet-msg-join-open">Open</option>' +
+            '<option value="request" data-i18n="meet-msg-join-request">Request to join</option>' +
+            '<option value="invite" data-i18n="meet-msg-join-invite">Invite only</option>' +
+            "</select></label>" +
             '<p class="mm-create-hint" data-i18n="meet-msg-private-hint">' +
-            "Only invited members can see it</p>" +
+            "Only invited members can see a private room</p>" +
             '<div class="mm-create-actions">' +
             '<button type="button" class="mm-btn-link" id="mm-create-cancel" ' +
             'data-i18n="meet-msg-cancel">Cancel</button>' +
@@ -166,11 +175,13 @@
         var name = document.getElementById("mm-create-name");
         var topic = document.getElementById("mm-create-topic");
         var kind = document.getElementById("mm-create-kind");
-        var priv = document.getElementById("mm-create-private");
+        var visibility = document.getElementById("mm-create-visibility");
+        var join = document.getElementById("mm-create-join");
         if (name) name.value = "";
         if (topic) topic.value = "";
         if (kind) kind.value = "channel";
-        if (priv) priv.checked = false;
+        if (visibility) visibility.value = "public";
+        if (join) join.value = "open";
         setCreateError("");
         dialog.hidden = false;
         if (name) name.focus();
@@ -187,7 +198,8 @@
         var nameInput = document.getElementById("mm-create-name");
         var topicInput = document.getElementById("mm-create-topic");
         var kindInput = document.getElementById("mm-create-kind");
-        var privateInput = document.getElementById("mm-create-private");
+        var visibilityInput = document.getElementById("mm-create-visibility");
+        var joinInput = document.getElementById("mm-create-join");
         var name = nameInput ? nameInput.value.trim() : "";
         if (!name) {
             setCreateError(t("meet-error-empty-name", "Give the room a name"));
@@ -195,11 +207,15 @@
             return;
         }
         var topic = topicInput ? topicInput.value.trim() : "";
+        var visibility = visibilityInput && visibilityInput.value ? visibilityInput.value : "public";
+        var joinPolicy = joinInput && joinInput.value ? joinInput.value : "open";
         var payload = {
             name: name,
             description: topic ? topic : null,
             conversation_type: kindInput && kindInput.value ? kindInput.value : "channel",
-            is_private: !!(privateInput && privateInput.checked),
+            visibility: visibility,
+            join_policy: joinPolicy,
+            is_private: visibility === "private",
             participants: []
         };
         setCreateError("");

@@ -11,6 +11,7 @@ use diesel::sql_query;
 use diesel::sql_types::{Bool, Nullable, Text, Timestamptz, Uuid as DieselUuid};
 use uuid::Uuid;
 
+use crate::conversation_errors::ConversationError;
 use crate::conversations::{
     ConversationResponse, CreateConversationRequest, JoinConversationRequest,
     LeaveConversationRequest, ParticipantResponse, SuccessResponse,
@@ -59,43 +60,96 @@ pub async fn create_conversation(
     req: &CreateConversationRequest,
     creator_id: Uuid,
     caller_org: Option<Uuid>,
-) -> Result<ConversationResponse> {
+) -> std::result::Result<ConversationResponse, ConversationError> {
     if !participants_within_limit(req.participants.len()) {
-        return Err(anyhow::anyhow!(
-            "too many participants: {} (max {MAX_PARTICIPANTS_PER_CONVERSATION})",
-            req.participants.len()
-        ));
+        return Err(ConversationError::InvalidRoomSetting);
     }
+    let name = req.name.trim();
+    if name.is_empty() {
+        return Err(ConversationError::InvalidRoomSetting);
+    }
+    let visibility = match req.visibility.as_deref() {
+        Some(value) if crate::room_store::valid_visibility(value) => value,
+        Some(_) => return Err(ConversationError::InvalidRoomSetting),
+        None if req.is_private.unwrap_or(false) => "private",
+        None => "public",
+    };
+    let join_policy = match req.join_policy.as_deref() {
+        Some(value) if crate::room_store::valid_join_policy(value) => {
+            crate::room_store::normalized_join_policy(visibility, value)
+        }
+        Some(_) => return Err(ConversationError::InvalidRoomSetting),
+        None => crate::room_store::normalized_join_policy(visibility, "open"),
+    };
     let bot_id = resolve_effective_bot_id(pool, bot_id);
-    let now = Utc::now();
+    let org_id = caller_org.or_else(|| bot_org(pool, bot_id));
+    let slug = room_slug(pool, org_id, req.slug.as_deref(), name);
     let conversation_id = Uuid::new_v4();
-
+    let now = Utc::now();
     let conversation_type = req
         .conversation_type
         .clone()
         .unwrap_or_else(|| "group".to_string());
-    let is_private = req.is_private.unwrap_or(false);
+    let is_private = visibility == "private";
+    let default_channel = req
+        .default_channel
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .unwrap_or("general");
 
-    let mut conn = pool.get()?;
+    let mut conn = pool.get().map_err(db_conv_error)?;
+
+    // Name uniqueness per org. Archived rooms do not reserve their name.
+    #[derive(diesel::QueryableByName)]
+    struct DuplicateRow {
+        #[diesel(sql_type = DieselUuid)]
+        id: Uuid,
+    }
+    let duplicate = sql_query(
+        "SELECT id FROM meet_conversations
+         WHERE archived_at IS NULL AND lower(name) = lower($1)
+           AND COALESCE(org_id, '00000000-0000-0000-0000-000000000000'::uuid)
+               = COALESCE($2, '00000000-0000-0000-0000-000000000000'::uuid)
+         LIMIT 1",
+    )
+    .bind::<Text, _>(name)
+    .bind::<Nullable<DieselUuid>, _>(org_id)
+    .get_result::<DuplicateRow>(&mut conn)
+    .optional()
+    .map_err(db_conv_error)?;
+    if duplicate.is_some() {
+        return Err(ConversationError::RoomNameTaken);
+    }
+
     // `org_id`/`branch_id` come from the bot that owns the room, so every
     // later read can filter on the tenant (#3149).
     sql_query(
         "INSERT INTO meet_conversations
-            (id, bot_id, name, description, conversation_type, is_private, created_by,
-             org_id, branch_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7,
-            COALESCE($8, (SELECT org_id FROM bots WHERE id = $2)),
-            CASE WHEN $8 IS NULL THEN (SELECT branch_id FROM bots WHERE id = $2) ELSE NULL END)",
+            (id, bot_id, name, slug, description, icon, color, conversation_type,
+             is_private, visibility, join_policy, default_channel, owner_id,
+             created_by, org_id, branch_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
+            COALESCE($15, (SELECT org_id FROM bots WHERE id = $2)),
+            CASE WHEN $15 IS NULL THEN (SELECT branch_id FROM bots WHERE id = $2) ELSE NULL END)",
     )
     .bind::<DieselUuid, _>(conversation_id)
     .bind::<DieselUuid, _>(bot_id)
-    .bind::<Text, _>(&req.name)
+    .bind::<Text, _>(name)
+    .bind::<Nullable<Text>, _>(slug.as_deref())
     .bind::<Nullable<Text>, _>(req.description.as_deref())
+    .bind::<Nullable<Text>, _>(req.icon.as_deref())
+    .bind::<Nullable<Text>, _>(req.color.as_deref())
     .bind::<Text, _>(&conversation_type)
     .bind::<Bool, _>(is_private)
+    .bind::<Text, _>(visibility)
+    .bind::<Text, _>(join_policy)
+    .bind::<Text, _>(default_channel)
     .bind::<Nullable<DieselUuid>, _>(Some(creator_id))
-    .bind::<Nullable<DieselUuid>, _>(caller_org)
-    .execute(&mut conn)?;
+    .bind::<Nullable<DieselUuid>, _>(Some(creator_id))
+    .bind::<Nullable<DieselUuid>, _>(org_id)
+    .execute(&mut conn)
+    .map_err(db_conv_error)?;
 
     // The creator is always a member, including the nil principal used by a
     // single-user desktop install.
@@ -105,65 +159,237 @@ pub async fn create_conversation(
     )
     .bind::<DieselUuid, _>(conversation_id)
     .bind::<DieselUuid, _>(creator_id)
-    .execute(&mut conn)?;
+    .execute(&mut conn)
+    .map_err(db_conv_error)?;
 
+    let mut member_ids: Vec<Uuid> = Vec::new();
     for participant in &req.participants {
+        if *participant == creator_id || member_ids.contains(participant) {
+            continue;
+        }
         sql_query(
             "INSERT INTO meet_conversation_members (conversation_id, user_id, role)
              VALUES ($1, $2, 'member') ON CONFLICT (conversation_id, user_id) DO NOTHING",
         )
         .bind::<DieselUuid, _>(conversation_id)
         .bind::<DieselUuid, _>(*participant)
-        .execute(&mut conn)?;
+        .execute(&mut conn)
+        .map_err(db_conv_error)?;
+        member_ids.push(*participant);
+    }
+    // #3147 — initial directory groups expand to their current members. The
+    // group remains the source of truth for later sync, not a snapshot rule.
+    for group_id in &req.group_ids {
+        sql_query(
+            "INSERT INTO meet_conversation_members (conversation_id, user_id, role)
+             SELECT $1, ug.user_id, 'member' FROM rbac_user_groups ug
+             WHERE ug.group_id = $2
+             ON CONFLICT (conversation_id, user_id) DO NOTHING",
+        )
+        .bind::<DieselUuid, _>(conversation_id)
+        .bind::<DieselUuid, _>(*group_id)
+        .execute(&mut conn)
+        .map_err(db_conv_error)?;
     }
 
-    let mut member_ids: Vec<Uuid> = req.participants.clone();
-    if !member_ids.contains(&creator_id) {
-        member_ids.push(creator_id);
-    }
+    drop(conn);
+    crate::room_store::record_room_created(
+        pool,
+        conversation_id,
+        creator_id,
+        serde_json::json!({
+            "name": name,
+            "visibility": visibility,
+            "join_policy": join_policy,
+            "default_channel": default_channel,
+            "group_ids": req.group_ids,
+        }),
+    )
+    .await?;
+
+    let participant_count = sql_query(
+        "SELECT COUNT(*)::bigint AS count FROM meet_conversation_members
+         WHERE conversation_id = $1 AND status = 'active'",
+    )
+    .bind::<DieselUuid, _>(conversation_id)
+    .get_result::<CountRow>(&mut pool.get().map_err(db_conv_error)?)
+    .map(|row| row.count.max(0) as u32)
+    .unwrap_or(0);
 
     Ok(ConversationResponse {
         id: conversation_id,
-        name: req.name.clone(),
+        name: name.to_string(),
         description: req.description.clone(),
         conversation_type,
         is_private,
-        participant_count: member_ids.len() as u32,
+        participant_count,
         unread_count: 0,
         mention_count: 0,
         created_by: creator_id,
         created_at: now,
         updated_at: now,
         last_message: None,
+        slug,
+        icon: req.icon.clone(),
+        color: req.color.clone(),
+        visibility: visibility.to_string(),
+        join_policy: join_policy.to_string(),
+        default_channel: default_channel.to_string(),
+        owner_id: Some(creator_id),
+        archived_at: None,
+        post_policy: "everyone".to_string(),
+        invite_policy: "moderator".to_string(),
+        channel_policy: "moderator".to_string(),
+        retention_days: None,
+        notification_default: "mentions".to_string(),
     })
 }
 
 #[derive(diesel::QueryableByName)]
-struct ConversationListRow {
+struct CountRow {
+    #[diesel(sql_type = diesel::sql_types::Int8)]
+    count: i64,
+}
+
+fn db_conv_error(error: impl std::fmt::Display) -> ConversationError {
+    log::error!("meet conversation store error: {error}");
+    ConversationError::Internal
+}
+
+fn bot_org(pool: &DbPool, bot_id: Uuid) -> Option<Uuid> {
+    let mut conn = pool.get().ok()?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = Nullable<DieselUuid>)]
+        org_id: Option<Uuid>,
+    }
+    sql_query("SELECT org_id FROM bots WHERE id = $1")
+        .bind::<DieselUuid, _>(bot_id)
+        .get_result::<Row>(&mut conn)
+        .optional()
+        .ok()
+        .flatten()
+        .and_then(|row| row.org_id)
+}
+
+/// Unique slug per org. A collision adds a short id suffix instead of failing
+/// creation; the caller-supplied slug is honoured when it is free.
+fn room_slug(pool: &DbPool, org_id: Option<Uuid>, requested: Option<&str>, name: &str) -> Option<String> {
+    let base = requested
+        .map(crate::room_store::slugify)
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| crate::room_store::slugify(name));
+    let mut conn = pool.get().ok()?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = diesel::sql_types::Int8)]
+        count: i64,
+    }
+    let exists = |conn: &mut PgConnection, candidate: &str| -> bool {
+        sql_query(
+            "SELECT COUNT(*)::bigint AS count FROM meet_conversations
+             WHERE lower(slug) = lower($1)
+               AND COALESCE(org_id, '00000000-0000-0000-0000-000000000000'::uuid)
+                   = COALESCE($2, '00000000-0000-0000-0000-000000000000'::uuid)",
+        )
+        .bind::<Text, _>(candidate)
+        .bind::<Nullable<DieselUuid>, _>(org_id)
+        .get_result::<Row>(conn)
+        .map(|row| row.count > 0)
+        .unwrap_or(true)
+    };
+    if !exists(&mut conn, &base) {
+        return Some(base);
+    }
+    Some(format!("{base}-{}", &Uuid::new_v4().simple().to_string()[..8]))
+}
+
+#[derive(diesel::QueryableByName)]
+pub struct ConversationListRow {
     #[diesel(sql_type = DieselUuid)]
-    id: Uuid,
+    pub id: Uuid,
     #[diesel(sql_type = Text)]
-    name: String,
+    pub name: String,
     #[diesel(sql_type = Nullable<Text>)]
-    description: Option<String>,
+    pub description: Option<String>,
     #[diesel(sql_type = Text)]
-    conversation_type: String,
+    pub conversation_type: String,
     #[diesel(sql_type = Bool)]
-    is_private: bool,
+    pub is_private: bool,
     #[diesel(sql_type = DieselUuid)]
-    created_by: Uuid,
+    pub created_by: Uuid,
     #[diesel(sql_type = Timestamptz)]
-    created_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
     #[diesel(sql_type = Timestamptz)]
-    updated_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
     #[diesel(sql_type = diesel::sql_types::Int8)]
-    participant_count: i64,
+    pub participant_count: i64,
     #[diesel(sql_type = diesel::sql_types::Int8)]
-    unread_count: i64,
+    pub unread_count: i64,
     #[diesel(sql_type = diesel::sql_types::Int8)]
-    mention_count: i64,
+    pub mention_count: i64,
     #[diesel(sql_type = Nullable<diesel::sql_types::Jsonb>)]
-    last_message: Option<serde_json::Value>,
+    pub last_message: Option<serde_json::Value>,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub slug: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub icon: Option<String>,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub color: Option<String>,
+    #[diesel(sql_type = Text)]
+    pub visibility: String,
+    #[diesel(sql_type = Text)]
+    pub join_policy: String,
+    #[diesel(sql_type = Text)]
+    pub default_channel: String,
+    #[diesel(sql_type = Nullable<DieselUuid>)]
+    pub owner_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    pub archived_at: Option<DateTime<Utc>>,
+    #[diesel(sql_type = Text)]
+    pub post_policy: String,
+    #[diesel(sql_type = Text)]
+    pub invite_policy: String,
+    #[diesel(sql_type = Text)]
+    pub channel_policy: String,
+    #[diesel(sql_type = Nullable<diesel::sql_types::Int4>)]
+    pub retention_days: Option<i32>,
+    #[diesel(sql_type = Text)]
+    pub notification_default: String,
+}
+
+/// Row-to-response is shared by the room list and the single-room read so a
+/// new field cannot drift between the two surfaces.
+pub fn room_response(row: ConversationListRow) -> ConversationResponse {
+    ConversationResponse {
+        id: row.id,
+        name: row.name,
+        description: row.description,
+        conversation_type: row.conversation_type,
+        is_private: row.is_private,
+        participant_count: row.participant_count.max(0) as u32,
+        unread_count: row.unread_count.max(0) as u32,
+        mention_count: row.mention_count.max(0) as u32,
+        created_by: row.created_by,
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+        last_message: row
+            .last_message
+            .and_then(|value| serde_json::from_value(value).ok()),
+        slug: row.slug,
+        icon: row.icon,
+        color: row.color,
+        visibility: row.visibility,
+        join_policy: row.join_policy,
+        default_channel: row.default_channel,
+        owner_id: row.owner_id,
+        archived_at: row.archived_at,
+        post_policy: row.post_policy,
+        invite_policy: row.invite_policy,
+        channel_policy: row.channel_policy,
+        retention_days: row.retention_days,
+        notification_default: row.notification_default,
+    }
 }
 
 /// Whether a room is private; `None` when the id is unknown.
@@ -195,6 +421,9 @@ pub async fn list_conversations_for_user(
     let rows: Vec<ConversationListRow> = sql_query(
         "SELECT c.id, c.name, c.description, c.conversation_type, c.is_private,
                 COALESCE(c.created_by, $1) AS created_by, c.created_at, c.updated_at,
+            c.slug, c.icon, c.color, c.visibility, c.join_policy, c.default_channel,
+            c.owner_id, c.archived_at, c.post_policy, c.invite_policy, c.channel_policy,
+            c.retention_days, c.notification_default,
             (SELECT COUNT(*)::bigint FROM meet_conversation_members cm
                 WHERE cm.conversation_id = c.id AND cm.status = 'active') AS participant_count,
             (SELECT COUNT(*)::bigint FROM meet_conversation_messages msg
@@ -219,7 +448,8 @@ pub async fn list_conversations_for_user(
          FROM meet_conversations c
          JOIN meet_conversation_members m
            ON m.conversation_id = c.id AND m.user_id = $1 AND m.status = 'active'
-         WHERE ($2::uuid IS NULL OR c.org_id IS NULL OR c.org_id = $2)
+         WHERE c.archived_at IS NULL AND c.deleted_at IS NULL
+           AND ($2::uuid IS NULL OR c.org_id IS NULL OR c.org_id = $2)
            AND ($3::uuid IS NULL OR c.branch_id IS NULL OR c.branch_id = $3)
          ORDER BY c.updated_at DESC LIMIT 100",
     )
@@ -228,25 +458,7 @@ pub async fn list_conversations_for_user(
     .bind::<Nullable<DieselUuid>, _>(branch_id)
     .get_results(&mut conn)?;
 
-    Ok(rows
-        .into_iter()
-        .map(|row| ConversationResponse {
-            id: row.id,
-            name: row.name,
-            description: row.description,
-            conversation_type: row.conversation_type,
-            is_private: row.is_private,
-            participant_count: row.participant_count.max(0) as u32,
-            unread_count: row.unread_count.max(0) as u32,
-            mention_count: row.mention_count.max(0) as u32,
-            created_by: row.created_by,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
-            last_message: row
-                .last_message
-                .and_then(|value| serde_json::from_value(value).ok()),
-        })
-        .collect())
+    Ok(rows.into_iter().map(room_response).collect())
 }
 
 pub async fn join_conversation(
@@ -255,7 +467,7 @@ pub async fn join_conversation(
     req: &JoinConversationRequest,
 ) -> Result<SuccessResponse> {
     let mut conn = pool.get()?;
-    sql_query(
+    let changed = sql_query(
         "INSERT INTO meet_conversation_members (conversation_id, user_id, display_name, role, status)
          VALUES ($1, $2, $3, 'member', 'active')
          ON CONFLICT (conversation_id, user_id)
@@ -265,6 +477,20 @@ pub async fn join_conversation(
     .bind::<DieselUuid, _>(req.user_id)
     .bind::<Nullable<Text>, _>(req.display_name.as_deref())
     .execute(&mut conn)?;
+    drop(conn);
+
+    // #3147 — a join is a membership change and belongs in the audit even when
+    // it comes from the open-join path rather than an owner's action.
+    if changed > 0 {
+        crate::room_store::record_member_join(
+            pool,
+            conversation_id,
+            req.user_id,
+            serde_json::json!({ "via": "open" }),
+        )
+        .await
+        .map_err(|error| anyhow::anyhow!("{error}"))?;
+    }
 
     Ok(SuccessResponse {
         success: true,
@@ -279,16 +505,10 @@ pub async fn leave_conversation(
     pool: &DbPool,
     conversation_id: Uuid,
     req: &LeaveConversationRequest,
-) -> Result<SuccessResponse> {
-    let mut conn = pool.get()?;
-    sql_query(
-        "UPDATE meet_conversation_members SET status = 'left', left_at = NOW()
-         WHERE conversation_id = $1 AND user_id = $2",
-    )
-    .bind::<DieselUuid, _>(conversation_id)
-    .bind::<DieselUuid, _>(req.user_id)
-    .execute(&mut conn)?;
-
+) -> std::result::Result<SuccessResponse, ConversationError> {
+    // #3147 — the last owner cannot leave; room_store enforces that and writes
+    // the membership audit row.
+    crate::room_store::leave_room(pool, conversation_id, req.user_id).await?;
     Ok(SuccessResponse {
         success: true,
         message: Some(format!(

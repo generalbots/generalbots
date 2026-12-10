@@ -17,9 +17,9 @@ use uuid::Uuid;
 use botcore::shared::state::AppState;
 use botsecurity::auth::AuthenticatedUser;
 
-use crate::conversation_access::{require_member, scope_for, MemberRole, RoomMembership};
+use crate::conversation_access::{require_member, scope_for, MemberRole, RoomAction, RoomMembership};
 use crate::conversation_attachments::retained_attachments;
-use crate::conversation_errors::error_response;
+use crate::conversation_errors::{error_response, ConversationError};
 use crate::conversation_message_files;
 use crate::conversation_message_reactions;
 use crate::conversation_message_reads;
@@ -114,6 +114,9 @@ pub async fn send_message(
     Json(req): Json<SendMessageRequest>,
 ) -> Result<Json<MessageResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
+    if !member.allows(RoomAction::Post) {
+        return Err(error_response(&ConversationError::NotAllowed));
+    }
     let name = sender_name(&user, &member);
     conversation_messages::send_message(
         &state.conn,
@@ -190,7 +193,10 @@ pub async fn pin_message(
     Extension(user): Extension<AuthenticatedUser>,
     Path((conversation_id, message_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<SuccessResponse>, ApiError> {
-    let _member = membership(&state, &user, conversation_id).await?;
+    let member = membership(&state, &user, conversation_id).await?;
+    if !member.allows(RoomAction::Moderate) {
+        return Err(error_response(&ConversationError::NotAllowed));
+    }
     conversation_message_files::pin_message(&state.conn, conversation_id, message_id)
         .await
         .map(|_| {
@@ -317,6 +323,7 @@ pub fn role_label(role: MemberRole) -> &'static str {
         MemberRole::Owner => "owner",
         MemberRole::Moderator => "moderator",
         MemberRole::Member => "member",
+        MemberRole::Guest => "guest",
     }
 }
 

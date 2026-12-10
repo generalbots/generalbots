@@ -71,6 +71,22 @@ pub enum ConversationError {
     RecordingNotFound,
     /// The recording exists but is still being captured.
     RecordingNotReady,
+    /// A room name/slug is already used in the caller's org (#3147).
+    RoomNameTaken,
+    /// The last owner cannot leave the room (#3147).
+    LastOwner,
+    /// The caller's role does not permit this room action (#3147).
+    NotAllowed,
+    /// A room setting or role value is not one the server understands.
+    InvalidRoomSetting,
+    /// An invite token is unknown, revoked or not addressed to the caller.
+    InviteInvalid,
+    /// An invite token passed its expiry.
+    InviteExpired,
+    /// An invite token reached its maximum number of uses.
+    InviteExhausted,
+    /// A join request id is unknown or already decided.
+    UnknownJoinRequest,
     /// A storage/runtime failure. Never carries the driver message.
     Internal,
 }
@@ -109,6 +125,14 @@ impl ConversationError {
             Self::RecordingAlreadyActive => "recording_already_active",
             Self::RecordingNotFound => "unknown_recording",
             Self::RecordingNotReady => "recording_not_ready",
+            Self::RoomNameTaken => "room_name_taken",
+            Self::LastOwner => "last_owner",
+            Self::NotAllowed => "not_allowed",
+            Self::InvalidRoomSetting => "invalid_room_setting",
+            Self::InviteInvalid => "invite_invalid",
+            Self::InviteExpired => "invite_expired",
+            Self::InviteExhausted => "invite_exhausted",
+            Self::UnknownJoinRequest => "unknown_join_request",
             Self::Internal => "internal_error",
         }
     }
@@ -122,19 +146,27 @@ impl ConversationError {
             | Self::InvalidPresenceState
             | Self::InvalidNotificationMode
             | Self::InvalidJoinPolicy => StatusCode::BAD_REQUEST,
+            Self::InvalidRoomSetting => StatusCode::BAD_REQUEST,
             Self::UnknownRoom | Self::NotMember | Self::UnknownParentMessage => {
                 StatusCode::NOT_FOUND
             }
             Self::UnknownMessage => StatusCode::NOT_FOUND,
             Self::WaitingRequestUnknown => StatusCode::NOT_FOUND,
+            Self::UnknownJoinRequest => StatusCode::NOT_FOUND,
+            Self::InviteInvalid => StatusCode::NOT_FOUND,
             Self::InvalidAttachment(_) | Self::ConsentRequired => StatusCode::UNPROCESSABLE_ENTITY,
             Self::EditWindowExpired
             | Self::NotAuthor
             | Self::MentionForbidden
             | Self::NotModerator
+            | Self::NotAllowed
+            | Self::InviteExpired
+            | Self::InviteExhausted
             | Self::InvalidCallLink
             | Self::CallLinkExpired => StatusCode::FORBIDDEN,
             Self::IdempotencyConflict
+            | Self::RoomNameTaken
+            | Self::LastOwner
             | Self::CallAlreadyActive
             | Self::NoActiveCall
             | Self::CallFull
@@ -181,6 +213,14 @@ impl ConversationError {
             Self::RecordingAlreadyActive => "meet-error-recording-active",
             Self::RecordingNotFound => "meet-error-recording-unknown",
             Self::RecordingNotReady => "meet-error-recording-not-ready",
+            Self::RoomNameTaken => "meet-error-room-name-taken",
+            Self::LastOwner => "meet-error-last-owner",
+            Self::NotAllowed => "meet-error-not-allowed",
+            Self::InvalidRoomSetting => "meet-error-invalid-setting",
+            Self::InviteInvalid => "meet-error-invite-invalid",
+            Self::InviteExpired => "meet-error-invite-expired",
+            Self::InviteExhausted => "meet-error-invite-exhausted",
+            Self::UnknownJoinRequest => "meet-error-join-request-unknown",
             Self::Internal => "meet-error-internal",
         }
     }
@@ -275,6 +315,14 @@ mod tests {
             ConversationError::RecordingAlreadyActive,
             ConversationError::RecordingNotFound,
             ConversationError::RecordingNotReady,
+            ConversationError::RoomNameTaken,
+            ConversationError::LastOwner,
+            ConversationError::NotAllowed,
+            ConversationError::InvalidRoomSetting,
+            ConversationError::InviteInvalid,
+            ConversationError::InviteExpired,
+            ConversationError::InviteExhausted,
+            ConversationError::UnknownJoinRequest,
             ConversationError::Internal,
         ];
         let mut codes = std::collections::HashSet::new();

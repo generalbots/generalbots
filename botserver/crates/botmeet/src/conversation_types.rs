@@ -10,8 +10,20 @@ pub struct CreateConversationRequest {
     pub name: String,
     pub description: Option<String>,
     pub conversation_type: Option<String>,
+    #[serde(default)]
     pub participants: Vec<Uuid>,
     pub is_private: Option<bool>,
+    // #3147 — room model. Every field is optional so the old create payload
+    // keeps working; the store derives sensible defaults when absent.
+    pub slug: Option<String>,
+    pub icon: Option<String>,
+    pub color: Option<String>,
+    pub visibility: Option<String>,
+    pub join_policy: Option<String>,
+    pub default_channel: Option<String>,
+    /// Directory groups expanded into members at creation time.
+    #[serde(default)]
+    pub group_ids: Vec<Uuid>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -139,6 +151,21 @@ pub struct ConversationResponse {
     pub created_at: chrono::DateTime<Utc>,
     pub updated_at: chrono::DateTime<Utc>,
     pub last_message: Option<MessageSummary>,
+    // #3147 — persistent room fields. `slug` travels with every room so the
+    // UI can link to a room without exposing the tenant-scoped id.
+    pub slug: Option<String>,
+    pub icon: Option<String>,
+    pub color: Option<String>,
+    pub visibility: String,
+    pub join_policy: String,
+    pub default_channel: String,
+    pub owner_id: Option<Uuid>,
+    pub archived_at: Option<chrono::DateTime<Utc>>,
+    pub post_policy: String,
+    pub invite_policy: String,
+    pub channel_policy: String,
+    pub retention_days: Option<i32>,
+    pub notification_default: String,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

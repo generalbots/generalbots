@@ -91,6 +91,12 @@
         return document.getElementById("mm-members-panel");
     }
 
+    function canManage() {
+        var room = MM.roomById(MM.state.roomId);
+        var role = MM.myRole ? MM.myRole(room) : "";
+        return role === "owner" || role === "moderator";
+    }
+
     function memberRow(member) {
         var item = document.createElement("li");
         item.className = "mm-member-row";
@@ -121,6 +127,51 @@
         role.className = "mm-role-badge is-" + roleKey(member.role);
         role.textContent = MM.roleLabel(member.role);
         item.appendChild(role);
+
+        if (canManage() && !isMe(member) && roleKey(member.role) !== "owner") {
+            var select = document.createElement("select");
+            select.className = "mm-member-role";
+            ["moderator", "member", "guest"].forEach(function (value) {
+                var option = document.createElement("option");
+                option.value = value;
+                option.textContent = MM.roleLabel(value);
+                if (value === roleKey(member.role)) option.selected = true;
+                select.appendChild(option);
+            });
+            select.addEventListener("change", function () {
+                MM.api("/" + MM.state.roomId + "/members/" + member.user_id + "/role", {
+                    method: "POST",
+                    body: JSON.stringify({ role: select.value })
+                })
+                    .then(function () {
+                        MM.setStatus(t("meet-msg-role-saved", "Role updated"));
+                        return MM.loadMembers();
+                    })
+                    .catch(function (error) {
+                        MM.setStatus(MM.errorText(error));
+                    });
+            });
+            item.appendChild(select);
+
+            var remove = document.createElement("button");
+            remove.type = "button";
+            remove.className = "mm-btn-link";
+            remove.textContent = t("meet-msg-remove", "Remove");
+            remove.addEventListener("click", function () {
+                MM.api("/" + MM.state.roomId + "/members/" + member.user_id, {
+                    method: "DELETE",
+                    body: "{}"
+                })
+                    .then(function () {
+                        MM.setStatus(t("meet-msg-member-removed", "Member removed"));
+                        return MM.loadMembers();
+                    })
+                    .catch(function (error) {
+                        MM.setStatus(MM.errorText(error));
+                    });
+            });
+            item.appendChild(remove);
+        }
         return item;
     }
 
@@ -179,15 +230,58 @@
         }
         if (!members.length) {
             panel.appendChild(emptyNote(t("meet-msg-members-empty", "No members yet")));
-            return;
+        } else {
+            var list = document.createElement("ul");
+            list.className = "mm-member-list";
+            members.forEach(function (member) {
+                list.appendChild(memberRow(member));
+            });
+            panel.appendChild(list);
         }
-        var list = document.createElement("ul");
-        list.className = "mm-member-list";
-        members.forEach(function (member) {
-            list.appendChild(memberRow(member));
-        });
-        panel.appendChild(list);
+        if (canManage()) panel.appendChild(memberAddForm());
     };
+
+    function memberAddForm() {
+        var form = document.createElement("form");
+        form.className = "mm-settings-form";
+        form.innerHTML =
+            '<label class="mm-settings-label">' + t("meet-msg-add-member", "Add member") +
+            '<input type="text" id="mm-add-member" autocomplete="off" ' +
+            'placeholder="' + t("meet-msg-user-id-or-email", "User id or email") + '" /></label>' +
+            '<label class="mm-settings-label">' + t("meet-msg-role", "Role") +
+            '<select id="mm-add-role">' +
+            '<option value="member">' + MM.roleLabel("member") + "</option>" +
+            '<option value="moderator">' + MM.roleLabel("moderator") + "</option>" +
+            '<option value="guest">' + MM.roleLabel("guest") + "</option>" +
+            "</select></label>" +
+            '<button type="submit" class="mm-btn">' + t("meet-msg-add", "Add") + "</button>";
+        form.addEventListener("submit", function (event) {
+            event.preventDefault();
+            var input = document.getElementById("mm-add-member");
+            var role = document.getElementById("mm-add-role");
+            var raw = input ? input.value.trim() : "";
+            if (!raw) return;
+            var body = { role: role ? role.value : "member" };
+            if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)) {
+                body.user_id = raw;
+            } else {
+                body.email = raw;
+            }
+            MM.api("/" + MM.state.roomId + "/members", {
+                method: "POST",
+                body: JSON.stringify(body)
+            })
+                .then(function () {
+                    if (input) input.value = "";
+                    MM.setStatus(t("meet-msg-member-added", "Member added"));
+                    return MM.loadMembers();
+                })
+                .catch(function (error) {
+                    MM.setStatus(MM.errorText(error));
+                });
+        });
+        return form;
+    }
 
     function updateCount() {
         var badge = document.getElementById("mm-members-count");

@@ -8,7 +8,7 @@
 
 use diesel::prelude::*;
 use diesel::sql_query;
-use diesel::sql_types::{Bool, Nullable, Text, Uuid as DieselUuid};
+use diesel::sql_types::{Bool, Nullable, Text, Timestamptz, Uuid as DieselUuid};
 use uuid::Uuid;
 
 use botsecurity::auth::AuthenticatedUser;
@@ -21,6 +21,25 @@ pub enum MemberRole {
     Owner,
     Moderator,
     Member,
+    Guest,
+}
+
+/// An action a room member may attempt. The matrix below is the only place a
+/// role is turned into permission; handlers never trust a client role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RoomAction {
+    Post,
+    Invite,
+    Moderate,
+    Settings,
+    Delete,
+    Export,
+    AddMember,
+    RemoveMember,
+    ChangeRole,
+    Archive,
+    TransferOwnership,
+    CreateChannel,
 }
 
 impl MemberRole {
@@ -28,7 +47,17 @@ impl MemberRole {
         match raw {
             "owner" => Self::Owner,
             "moderator" | "admin" => Self::Moderator,
+            "guest" => Self::Guest,
             _ => Self::Member,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Owner => "owner",
+            Self::Moderator => "moderator",
+            Self::Member => "member",
+            Self::Guest => "guest",
         }
     }
 
@@ -39,6 +68,36 @@ impl MemberRole {
 
     pub fn can_mention_channel(self) -> bool {
         self.can_moderate()
+    }
+
+    /// The server-side role matrix for room settings and membership. `post`,
+    /// `invite` and `create_channel` are additionally narrowed by the room's
+    /// configured policy; the rest are fixed by role.
+    pub fn allows(self, action: RoomAction, post_policy: &str, invite_policy: &str, channel_policy: &str) -> bool {
+        match action {
+            RoomAction::Post => match self {
+                Self::Owner | Self::Moderator => true,
+                Self::Member => post_policy != "moderator",
+                Self::Guest => false,
+            },
+            RoomAction::Invite => match self {
+                Self::Owner | Self::Moderator => true,
+                Self::Member => invite_policy == "everyone",
+                Self::Guest => false,
+            },
+            RoomAction::CreateChannel => match self {
+                Self::Owner | Self::Moderator => true,
+                Self::Member => channel_policy == "everyone",
+                Self::Guest => false,
+            },
+            RoomAction::Moderate | RoomAction::Export => self.can_moderate(),
+            RoomAction::Settings => self.can_moderate(),
+            RoomAction::AddMember | RoomAction::RemoveMember | RoomAction::ChangeRole => {
+                self.can_moderate()
+            }
+            RoomAction::Archive => self.can_moderate(),
+            RoomAction::Delete | RoomAction::TransferOwnership => self == Self::Owner,
+        }
     }
 }
 
@@ -76,6 +135,21 @@ pub struct RoomMembership {
     pub role: MemberRole,
     pub display_name: Option<String>,
     pub is_private: bool,
+    pub post_policy: String,
+    pub invite_policy: String,
+    pub channel_policy: String,
+    pub archived: bool,
+}
+
+impl RoomMembership {
+    pub fn allows(&self, action: RoomAction) -> bool {
+        self.role.allows(
+            action,
+            &self.post_policy,
+            &self.invite_policy,
+            &self.channel_policy,
+        )
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -149,6 +223,14 @@ struct RoomScopeRow {
     branch_id: Option<Uuid>,
     #[diesel(sql_type = Bool)]
     is_private: bool,
+    #[diesel(sql_type = Text)]
+    post_policy: String,
+    #[diesel(sql_type = Text)]
+    invite_policy: String,
+    #[diesel(sql_type = Text)]
+    channel_policy: String,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    archived_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 #[derive(diesel::QueryableByName)]
@@ -171,7 +253,9 @@ pub async fn require_member(
     let mut conn = pool.get().map_err(|e| log_pool_error(&e))?;
 
     let room =
-        sql_query("SELECT org_id, branch_id, is_private FROM meet_conversations WHERE id = $1")
+        sql_query("SELECT org_id, branch_id, is_private, post_policy, invite_policy,
+                          channel_policy, archived_at
+                   FROM meet_conversations WHERE id = $1")
             .bind::<DieselUuid, _>(conversation_id)
             .get_result::<RoomScopeRow>(&mut conn)
             .optional()
@@ -203,6 +287,10 @@ pub async fn require_member(
         role: MemberRole::from_raw(&member.role),
         display_name: member.display_name,
         is_private: room.is_private,
+        post_policy: room.post_policy,
+        invite_policy: room.invite_policy,
+        channel_policy: room.channel_policy,
+        archived: room.archived_at.is_some(),
     })
 }
 
@@ -265,7 +353,7 @@ fn log_query_error(error: &impl std::fmt::Display) -> ConversationError {
 
 #[cfg(test)]
 mod tests {
-    use super::{membership_denial, AccessScope, MemberRole};
+    use super::{membership_denial, AccessScope, MemberRole, RoomAction};
     use crate::conversation_errors::ConversationError;
     use uuid::Uuid;
 
@@ -310,5 +398,44 @@ mod tests {
         assert!(MemberRole::from_raw("admin").can_mention_channel());
         assert!(!MemberRole::from_raw("member").can_mention_channel());
         assert!(!MemberRole::Member.can_moderate());
+    }
+
+    #[test]
+    fn guest_is_a_real_role_and_is_read_only() {
+        assert_eq!(MemberRole::from_raw("guest"), MemberRole::Guest);
+        assert_eq!(MemberRole::Guest.as_str(), "guest");
+        assert!(!MemberRole::Guest.can_moderate());
+        assert!(!MemberRole::Guest.allows(RoomAction::Post, "everyone", "everyone", "everyone"));
+        assert!(!MemberRole::Guest.allows(RoomAction::Invite, "everyone", "everyone", "everyone"));
+    }
+
+    #[test]
+    fn role_matrix_matches_the_documented_policies() {
+        let owner = MemberRole::Owner;
+        let moderator = MemberRole::Moderator;
+        let member = MemberRole::Member;
+
+        // Settings, moderation and membership management belong to owner and
+        // moderator; a plain member is refused.
+        for role in [owner, moderator] {
+            assert!(role.allows(RoomAction::Settings, "everyone", "moderator", "moderator"));
+            assert!(role.allows(RoomAction::Moderate, "everyone", "moderator", "moderator"));
+            assert!(role.allows(RoomAction::AddMember, "everyone", "moderator", "moderator"));
+            assert!(role.allows(RoomAction::Archive, "everyone", "moderator", "moderator"));
+        }
+        assert!(!member.allows(RoomAction::Settings, "everyone", "moderator", "moderator"));
+        assert!(!member.allows(RoomAction::Archive, "everyone", "moderator", "moderator"));
+
+        // Posting follows `post_policy`; inviting follows `invite_policy`.
+        assert!(member.allows(RoomAction::Post, "everyone", "moderator", "moderator"));
+        assert!(!member.allows(RoomAction::Post, "moderator", "moderator", "moderator"));
+        assert!(!member.allows(RoomAction::Invite, "everyone", "moderator", "moderator"));
+        assert!(member.allows(RoomAction::Invite, "everyone", "everyone", "moderator"));
+
+        // Ownership transfer and delete are owner-only.
+        assert!(owner.allows(RoomAction::TransferOwnership, "everyone", "moderator", "moderator"));
+        assert!(!moderator.allows(RoomAction::TransferOwnership, "everyone", "moderator", "moderator"));
+        assert!(owner.allows(RoomAction::Delete, "everyone", "moderator", "moderator"));
+        assert!(!moderator.allows(RoomAction::Delete, "everyone", "moderator", "moderator"));
     }
 }
