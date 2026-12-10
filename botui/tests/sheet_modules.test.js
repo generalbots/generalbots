@@ -182,12 +182,14 @@ function runWidths() {
   env.window.SheetVirtualGrid = widthGrid;
   env.window.SheetCore.setGrid(widthGrid);
   env.window.SheetCore.refreshWidths();
-  assertEqual(env.window.SheetCore.colWidth(0), 120, "colWidth(0) = 120 (custom)");
-  assertEqual(env.window.SheetCore.colWidth(1), 80, "colWidth(1) = 80 (custom)");
+  assertEqual(env.window.SheetCore.colWidth(0), 845, "colWidth(0): 120 OOXML chars -> 845px");
+  assertEqual(env.window.SheetCore.colWidth(1), 565, "colWidth(1): 80 OOXML chars -> 565px");
   assertEqual(env.window.SheetCore.colWidth(2), 96, "colWidth(2) = 96 (default)");
-  assertEqual(env.window.SheetCore.rowHeight(0), 30, "rowHeight(0) = 30 (custom)");
+  assertEqual(env.window.SheetCore.rowHeight(0), 40, "rowHeight(0): 30 OOXML points -> 40px");
   assertEqual(env.window.SheetCore.rowHeight(1), 24, "rowHeight(1) = 24 (default)");
-  assertEqual(env.window.SheetCore.colX(2), 48 + 120 + 80, "colX(2) sums widths (248)");
+  assertEqual(env.window.SheetCore.colX(2), 48 + 845 + 565, "colX(2) sums converted widths (1458)");
+  assertEqual(env.window.SheetWidths.colPxToChars(845), 120, "colPxToChars(845) persists 120 chars");
+  assertEqual(env.window.SheetWidths.rowPxToPoints(40), 30, "rowPxToPoints(40) persists 30 points");
   runFreeze();
 }
 
