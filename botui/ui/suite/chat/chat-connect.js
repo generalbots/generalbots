@@ -23,6 +23,7 @@ var CONNECT_LOAD_FAILED = {
 };
 var connectWorkspace = null;
 var connectWaits = 0;
+var connectResumeInsertedFor = "";
 
 /* #3289 — the pending provider survives a reload and the OAuth return.
  * Session storage is the only store that a same-tab redirect keeps and a
@@ -63,6 +64,7 @@ function connectPendingPatch(patch) {
 }
 
 function connectPendingClear() {
+  connectResumeInsertedFor = "";
   try {
     window.sessionStorage.removeItem(CONNECT_PENDING_KEY);
   } catch (error) {
@@ -90,7 +92,13 @@ window.gbConnectPending = {
 };
 
 function connectText(key, fallback, params) {
-  return typeof gbT === "function" ? gbT(key, fallback, params) : fallback;
+  var text = typeof gbT === "function" ? gbT(key, fallback, params) : fallback;
+  if (params && typeof params === "object") {
+    Object.keys(params).forEach(function (name) {
+      text = String(text).replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), String(params[name]));
+    });
+  }
+  return text;
 }
 
 function connectApi(path, init) {
@@ -233,11 +241,24 @@ function connectCardSelector(providerId) {
   return '[data-gb-connect="' + String(providerId || "") + '"]';
 }
 
-/* Appends one card for a pending setup. History may already carry the same
- * card; callers check first, and the reconcile below drops our extra copy. */
+/* Appends one card for a pending setup. A plain reload uses the chat message
+ * pipeline so the virtual history owns the node; the OAuth status card is a
+ * one-shot wrapper because it does not carry a form. */
 function connectResumeCard(pending, connectedText) {
   var host = document.getElementById("messages");
   if (!host) return null;
+  if (!connectedText && typeof window.addMessage === "function") {
+    var cs = window.ChatState;
+    var previous = cs && cs.suppressPersist;
+    if (cs) cs.suppressPersist = true;
+    try {
+      window.addMessage("bot", "Connect integration: app://integrations?provider=" +
+        String(pending.provider_id || ""));
+    } finally {
+      if (cs) cs.suppressPersist = previous;
+    }
+    return null;
+  }
   var wrapper = document.createElement("div");
   wrapper.className = "gb-connect-resume";
   wrapper.innerHTML = connectCardHtml({ provider: pending.provider_id });
@@ -297,16 +318,12 @@ function resumePendingConnect(attempt) {
   }
   var selector = connectCardSelector(pending.provider_id);
   var cards = document.querySelectorAll(selector);
-  /* Give history a moment to restore its own copy first. */
-  if (!cards.length && attempt >= 4) connectResumeCard(pending, "");
-  hydrateConnects(host);
-  cards = document.querySelectorAll(selector);
-  if (cards.length > 1) {
-    var extras = document.querySelectorAll(".gb-connect-resume");
-    for (var i = 0; i < extras.length; i++) {
-      if (extras[i].parentNode) extras[i].parentNode.removeChild(extras[i]);
-    }
+  /* Give history a moment to restore its own copy first, then insert once. */
+  if (!cards.length && attempt >= 4 && connectResumeInsertedFor !== pending.provider_id) {
+    connectResumeInsertedFor = pending.provider_id;
+    connectResumeCard(pending, "");
   }
+  hydrateConnects(host);
   setTimeout(function () { resumePendingConnect(attempt + 1); }, 500);
 }
 

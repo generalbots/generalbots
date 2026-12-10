@@ -43,7 +43,13 @@
     }
 
     function connectText(key, fallback, params) {
-        return typeof gbT === "function" ? gbT(key, fallback, params) : fallback;
+        var text = typeof gbT === "function" ? gbT(key, fallback, params) : fallback;
+        if (params && typeof params === "object") {
+            Object.keys(params).forEach(function (name) {
+                text = String(text).replace(new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"), String(params[name]));
+            });
+        }
+        return text;
     }
 
     /* The live region ships hidden so an idle card stays tight; reveal it
