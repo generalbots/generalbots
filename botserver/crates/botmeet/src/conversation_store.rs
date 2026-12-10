@@ -16,7 +16,6 @@ use crate::conversations::{
     ConversationResponse, CreateConversationRequest, JoinConversationRequest,
     LeaveConversationRequest, ParticipantResponse, SuccessResponse,
 };
-use crate::conversation_errors::ConversationError;
 use crate::conversation_types::PostingPolicyResponse;
 
 pub use botlib::db_pool::DbPool;
