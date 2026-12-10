@@ -298,6 +298,24 @@ pub fn record_run_slot(
         )
         .bind::<Nullable<diesel::sql_types::Timestamptz>, _>(next_due)
         .execute(conn)?;
+        // #3222 — the failure-limit pause also escalates: one alert for the
+        // key-result owner plus one human task, in a savepoint so a broken
+        // escalation can never discard the recorded pause itself.
+        if super::run_failure::failure_notice(run, outcome, slot).is_some() {
+            let escalated = conn
+                .transaction::<Option<Uuid>, diesel::result::Error, _>(|conn| {
+                    super::run_failure::record_failure_notice(conn, run, slot, outcome)
+                });
+            match escalated {
+                Ok(Some(task_id)) => log::info!(
+                    "goal run {run_id} paused at the failure limit; escalation task {task_id}"
+                ),
+                Ok(None) => {}
+                Err(error) => log::error!(
+                    "goal run {run_id} failure escalation failed: {error}"
+                ),
+            }
+        }
         Ok(())
     })
     .map_err(|error| format!("goal run record failed: {error}"))

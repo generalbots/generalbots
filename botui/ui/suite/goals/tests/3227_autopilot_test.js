@@ -205,10 +205,31 @@ function testWindowCloseStopsPolling() {
     assert.deepStrictEqual(timers.cleared, [timers.intervals[0].id]);
 }
 
+function testDerivedFailureLimitState() {
+    const { app, window } = scenario();
+    const state = window.__gbGoalsAutopilot.state;
+    // #3222 — the API keeps `status: paused` (engine semantics) and exposes a
+    // derived `autopilot_state: failed` for the failure-limit pause.
+    const failed = state({
+        id: "run-fl",
+        status: "paused",
+        autopilot_state: "failed",
+        reason: "failure_limit"
+    });
+    assert.strictEqual(failed.state, "failed", "a failure-limit pause renders failing");
+    assert.strictEqual(failed.rawStatus, "paused", "the engine status is kept for the tooltip");
+    assert.strictEqual(failed.warning, "", "the derived state is known, not a warning");
+
+    // The derived field never overrides a known status with garbage.
+    const unknownDerived = state({ status: "paused", autopilot_state: "warming_up" });
+    assert.strictEqual(unknownDerived.state, "paused", "an unknown derived value is ignored");
+}
+
 (function main() {
     try {
         testEveryApiStatusMaps();
         testMissingAndUnknownDegradeToManual();
+        testDerivedFailureLimitState();
         testBindingIsProvable();
         testKeyResultWithoutRunIsManualAndLabelled();
         testRunBadgeAndObjectiveSummary();

@@ -246,6 +246,7 @@ mod period_store;
 // #3252 — the goals router is its own module so the AI suggestion handler does
 // not also own the whole route table.
 mod routes;
+mod run_failure;
 mod run_ledger;
 mod run_ledger_store;
 mod run_policy;
@@ -320,6 +321,10 @@ pub(crate) use grade_status::*;
 pub(crate) use grade_store::*;
 pub(crate) use grade_write::*;
 pub(crate) use scoring::*;
+
+#[cfg(test)]
+#[path = "run_failure_tests.rs"]
+mod run_failure_tests;
 
 #[cfg(test)]
 #[path = "goal_schedule_tests.rs"]

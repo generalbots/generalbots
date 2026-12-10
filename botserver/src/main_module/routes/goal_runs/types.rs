@@ -1,3 +1,4 @@
+use axum::http::header::{AUTHORIZATION, COOKIE};
 use axum::http::{HeaderMap, StatusCode};
 use axum::Json;
 use chrono::{DateTime, Utc};
@@ -6,6 +7,12 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use botanalytics::goals::progress_percent;
+
+/// Cookie the suite/cloud SSO hop sets `HttpOnly` (#3222). The auth middleware
+/// already accepts it; these handlers previously re-read only the header, so a
+/// cookie-only browser session saw 401 on every Runs call while Goals itself
+/// answered 200.
+const ACCESS_TOKEN_COOKIE: &str = "gb-access-token";
 
 pub(super) type ApiError = (StatusCode, Json<Value>);
 
@@ -32,19 +39,41 @@ pub(super) fn api_error_db<E: std::fmt::Display>(
     )
 }
 
-pub(super) fn user_from_headers(headers: &HeaderMap) -> Result<Uuid, ApiError> {
-    let locale = botcore::i18n::locale_from_headers(headers);
-    let token = headers
-        .get(axum::http::header::AUTHORIZATION)
+/// Bearer first (canonical), then the `gb-access-token` cookie set by the SSO
+/// hop. Never accepts a credential from anywhere else.
+fn auth_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get(AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.strip_prefix("Bearer "))
-        .ok_or_else(|| {
-            api_error(
-                &locale,
-                StatusCode::UNAUTHORIZED,
-                "error-auth-token-missing",
-            )
-        })?;
+        .filter(|token| !token.is_empty())
+        .or_else(|| cookie_token(headers))
+}
+
+fn cookie_token(headers: &HeaderMap) -> Option<&str> {
+    headers
+        .get_all(COOKIE)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|raw| raw.split(';'))
+        .filter_map(|part| {
+            part.trim()
+                .strip_prefix(ACCESS_TOKEN_COOKIE)
+                .and_then(|rest| rest.strip_prefix('='))
+        })
+        .map(|value| value.trim().trim_matches('"'))
+        .find(|value| !value.is_empty())
+}
+
+pub(super) fn user_from_headers(headers: &HeaderMap) -> Result<Uuid, ApiError> {
+    let locale = botcore::i18n::locale_from_headers(headers);
+    let token = auth_token(headers).ok_or_else(|| {
+        api_error(
+            &locale,
+            StatusCode::UNAUTHORIZED,
+            "error-auth-token-missing",
+        )
+    })?;
     let (claims_user, _roles) =
         crate::main_module::routes::anonymous_auth::resolve_token_user(token).ok_or_else(|| {
             api_error(
@@ -200,9 +229,22 @@ pub(super) fn run_json(run: &RunRow) -> Value {
         u32::try_from(run.failure_count.max(0)).unwrap_or(0),
         u32::try_from(run.max_failures.max(0)).unwrap_or(0),
     );
+    // #3222 — the engine pauses at the failure limit (no retry), but the
+    // product must show the ⚠ failing state. `status` keeps the pause
+    // semantics (resume/actions); `autopilot_state` is the derived badge state.
+    let failure_limit =
+        run.status == "paused" && run.reason.as_deref() == Some("failure_limit");
+    let autopilot_state = if failure_limit {
+        "failed"
+    } else {
+        run.status.as_str()
+    };
     json!({
         "id": run.id,
         "status": run.status,
+        "engine_status": run.status,
+        "autopilot_state": autopilot_state,
+        "failure_limit": failure_limit,
         "mode": run.mode,
         "key_result_id": run.key_result_id,
         "program_ref": run.program_ref,
@@ -230,3 +272,7 @@ pub(super) fn run_json(run: &RunRow) -> Value {
         "demo_enabled": botanalytics::goals::demo_enabled(),
     })
 }
+
+#[cfg(test)]
+#[path = "types_tests.rs"]
+mod types_tests;

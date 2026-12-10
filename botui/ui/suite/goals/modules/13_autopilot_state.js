@@ -101,16 +101,22 @@
     }[stateName] || "";
   }
 
-  // One run -> one state. Unknown or missing status never becomes `running`.
+  // One run -> one state. The API may expose a derived `autopilot_state`
+  // (#3222: a failure-limit pause stays `status: paused` but is a ⚠ failure);
+  // it is used only when it maps to a known state, never guessed.
   function autopilotState(run) {
     if (!run || typeof run !== "object") {
       return { state: "manual", rawStatus: "", warning: "no_run" };
     }
     const raw = String(run.status == null ? "" : run.status).trim().toLowerCase();
-    if (!raw) {
+    const derived = String(run.autopilot_state == null ? "" : run.autopilot_state)
+      .trim()
+      .toLowerCase();
+    if (!raw && !derived) {
       return { state: "manual", rawStatus: "", warning: "missing_status" };
     }
-    const mapped = API_STATUS_STATE[raw];
+    const source = API_STATUS_STATE[derived] ? derived : raw;
+    const mapped = API_STATUS_STATE[source];
     if (!mapped) {
       return {
         state: "manual",
