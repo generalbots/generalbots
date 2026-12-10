@@ -25,7 +25,7 @@
         document: "docs",
         sheet: "sheet",
         project: "project",
-        product: "retail",
+        product: "pos",
         branch: "retail",
         supplier: "retail"
     };

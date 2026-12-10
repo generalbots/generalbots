@@ -62,7 +62,11 @@ pub fn subject_sql(kind: LinkKind) -> Option<&'static str> {
             "SELECT name AS title, NULL::uuid AS org_id, NULL::uuid AS owner_id, 'organization' AS visibility \
              FROM projects WHERE id = $1 LIMIT 1"
         }
-        LinkKind::Document | LinkKind::Sheet => return None,
+        LinkKind::Document
+        | LinkKind::Sheet
+        | LinkKind::Product
+        | LinkKind::Branch
+        | LinkKind::Supplier => return None,
     };
     Some(sql)
 }

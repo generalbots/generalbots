@@ -18,6 +18,9 @@ const KINDS: &[LinkKind] = &[
     LinkKind::Event,
     LinkKind::Sheet,
     LinkKind::Project,
+    LinkKind::Product,
+    LinkKind::Branch,
+    LinkKind::Supplier,
 ];
 
 #[test]

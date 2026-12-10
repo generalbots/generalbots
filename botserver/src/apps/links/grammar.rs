@@ -48,6 +48,9 @@ pub enum LinkKind {
     Event,
     Sheet,
     Project,
+    Product,
+    Branch,
+    Supplier,
 }
 
 impl LinkKind {
@@ -68,6 +71,9 @@ impl LinkKind {
             Self::Event => "event",
             Self::Sheet => "sheet",
             Self::Project => "project",
+            Self::Product => "product",
+            Self::Branch => "branch",
+            Self::Supplier => "supplier",
         }
     }
 
@@ -85,6 +91,8 @@ impl LinkKind {
             Self::Event => "calendar",
             Self::Sheet => "sheet",
             Self::Project => "project",
+            Self::Product => "pos",
+            Self::Branch | Self::Supplier => "retail",
         }
     }
 
@@ -104,6 +112,9 @@ impl LinkKind {
             Self::Event => "event_id",
             Self::Sheet => "file_id",
             Self::Project => "project_id",
+            Self::Product => "product_id",
+            Self::Branch => "branch_id",
+            Self::Supplier => "supplier_id",
         }
     }
 
@@ -119,6 +130,8 @@ impl LinkKind {
             "mail" => "nav-mail",
             "calendar" => "nav-calendar",
             "project" => "nav-project",
+            "retail" => "app-retail-name",
+            "pos" => "app-pos-name",
             _ => "app-sheet-name",
         }
     }
@@ -140,6 +153,9 @@ impl LinkKind {
             "event" | "calendar" => Some(Self::Event),
             "sheet" | "spreadsheet" => Some(Self::Sheet),
             "project" | "projects" => Some(Self::Project),
+            "product" | "products" => Some(Self::Product),
+            "branch" | "branches" => Some(Self::Branch),
+            "supplier" | "suppliers" => Some(Self::Supplier),
             _ => None,
         }
     }

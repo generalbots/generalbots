@@ -30,7 +30,7 @@
         event: { app: "calendar", param: "event_id" },
         sheet: { app: "sheet", param: "file_id" },
         project: { app: "project", param: "project_id" },
-        product: { app: "retail", param: "product_id" },
+        product: { app: "pos", param: "product_id" },
         branch: { app: "retail", param: "branch_id" },
         supplier: { app: "retail", param: "supplier_id" }
     };
