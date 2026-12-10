@@ -57,9 +57,9 @@
 }
 
 .start-menu-search:focus-within {
-  border-color: var(--id-accent, var(--id-accent));
+  border-color: var(--id-accent);
   background: var(--id-surface-solid);
-  box-shadow: none;
+  box-shadow: 0 0 0 3px var(--id-accent-soft);
 }
 
 .start-menu-search svg {

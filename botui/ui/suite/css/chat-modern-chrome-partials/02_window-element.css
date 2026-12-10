@@ -4,15 +4,15 @@
     border-bottom: 1px solid var(--win-titlebar-sep, var(--gb-border-soft, var(--border)));
 }
 
-/* #1970 — this pin painted every app-window status bar var(--surface) regardless of
+/* #1970 — this pin painted every app-window status bar var(--id-surface-solid) regardless of
    theme. Derive it from the themed title-bar tokens so light and dark (or any
    custom) themes keep one chrome colour. */
 .window-element .window-statusbar,
 .window-element-glass .window-statusbar {
     border-top: 1px solid var(--win-titlebar-sep, var(--gb-border-soft, var(--border)));
     box-shadow: none;
-    background: var(--win-statusbar-bg, var(--win-titlebar-bg, var(--surface)));
-    color: var(--win-titlebar-text, var(--text));
+    background: var(--win-statusbar-bg, var(--win-titlebar-bg, var(--id-surface-solid)));
+    color: var(--win-titlebar-text, var(--id-text));
 }
 
 
@@ -23,7 +23,7 @@
     border: 1px solid var(--gb-border, color-mix(in srgb, var(--id-line) 12%, transparent));
     border-radius: 14px;
     overflow: hidden;
-    background: var(--gb-surface, var(--surface));
+    background: var(--gb-surface, var(--id-surface-solid));
     box-shadow: 0 8px 28px color-mix(in srgb, var(--id-overlay) 8%, transparent);
 }
 
@@ -34,13 +34,13 @@
     gap: 10px;
     padding: 8px 12px;
     border-bottom: 1px solid var(--gb-border, color-mix(in srgb, var(--id-line) 10%, transparent));
-    background: var(--gb-surface, var(--surface));
+    background: var(--gb-surface, var(--id-surface-solid));
 }
 
 #chat-app .gb-inline-artifact-title {
-    font-size: var(--text-2xs);
+    font-size: var(--id-text-xs);
     font-weight: 600;
-    color: var(--gb-text, var(--text));
+    color: var(--gb-text, var(--id-text));
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -53,8 +53,8 @@
     border: 1px solid var(--gb-border, color-mix(in srgb, var(--id-line) 14%, transparent));
     border-radius: 7px;
     background: transparent;
-    color: var(--gb-muted, var(--text-secondary));
-    font-size: var(--text-2xs);
+    color: var(--gb-muted, var(--id-muted));
+    font-size: var(--id-text-xs);
     font-weight: 600;
     cursor: pointer;
 }
@@ -111,11 +111,11 @@
 #chat-app .gb-console > summary.gb-console-head::after {
     content: "Show log";
     margin-left: auto;
-    font-size: var(--text-2xs);
+    font-size: var(--id-text-xs);
     font-weight: 500;
     letter-spacing: 0.02em;
     text-transform: none;
-    color: var(--text-secondary);
+    color: var(--id-muted);
 }
 #chat-app .gb-console[open] > summary.gb-console-head::after { content: "Hide log"; }
 #chat-app .gb-console:not([open]) > pre { display: none; }
@@ -171,13 +171,13 @@
     gap: 8px;
     padding: 7px 10px;
     border-bottom: 1px solid color-mix(in srgb, var(--id-line) 6%, transparent);
-    background: var(--surface);
+    background: var(--id-surface-solid);
 }
 .gb-live-artifact-title {
     flex: 1;
-    font-size: var(--text-2xs);
+    font-size: var(--id-text-xs);
     font-weight: 600;
-    color: var(--text-secondary);
+    color: var(--id-muted);
 }
 .gb-live-artifact-body iframe {
     display: block;
@@ -190,8 +190,8 @@
 /* #2005 — the SVG surface grows in place; it is not an iframe, so it needs its
    own box. Shapes animate in as the model emits them. */
 .gb-live-artifact-badge {
-    font-size: var(--text-2xs);
-    color: var(--text-secondary);
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
@@ -253,16 +253,16 @@
 }
 .gb-drive-picker-title {
     flex: 1;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 600;
-    color: var(--text);
+    color: var(--id-text);
 }
 .gb-drive-picker-close {
     border: 0;
     background: transparent;
-    font-size: var(--text-xl);
+    font-size: var(--id-text-xl);
     line-height: 1;
-    color: var(--text-secondary);
+    color: var(--id-muted);
     cursor: pointer;
     padding: 2px 6px;
 }
@@ -272,8 +272,8 @@
     flex-wrap: wrap;
     gap: 2px;
     padding: 8px 14px;
-    font-size: var(--text-2xs);
-    color: var(--text-secondary);
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
     border-bottom: 1px solid color-mix(in srgb, var(--id-line) 5%, transparent);
 }
 .gb-drive-picker-crumb-btn {
@@ -286,11 +286,11 @@
     cursor: pointer;
 }
 .gb-drive-picker-crumb-btn:hover { background: var(--primary-light); }
-.gb-drive-picker-sep { color: var(--text-secondary); }
+.gb-drive-picker-sep { color: var(--id-muted); }
 .gb-drive-picker-status {
     padding: 10px 14px;
-    font-size: var(--text-2xs);
-    color: var(--text-secondary);
+    font-size: var(--id-text-xs);
+    color: var(--id-muted);
 }
 .gb-drive-picker-list {
     overflow: auto;
@@ -310,26 +310,26 @@
     background: transparent;
     text-align: left;
     font: inherit;
-    color: var(--text);
+    color: var(--id-text);
     cursor: pointer;
 }
-.gb-drive-picker-row:hover { background: var(--surface); }
-.gb-drive-picker-icon { flex: none; font-size: var(--text-md); }
+.gb-drive-picker-row:hover { background: var(--id-surface-solid); }
+.gb-drive-picker-icon { flex: none; font-size: var(--id-text-md); }
 .gb-drive-picker-name {
     flex: 1;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: var(--text-xs);
+    font-size: var(--id-text-sm);
 }
-.gb-drive-picker-meta { flex: none; font-size: var(--text-2xs); color: var(--text-secondary); }
+.gb-drive-picker-meta { flex: none; font-size: var(--id-text-xs); color: var(--id-muted); }
 .gb-drive-picker-attach {
     flex: none;
     padding: 2px 9px;
     border-radius: 999px;
     background: var(--primary-light);
     color: var(--id-accent-text);
-    font-size: var(--text-2xs);
+    font-size: var(--id-text-xs);
     font-weight: 600;
 }
 

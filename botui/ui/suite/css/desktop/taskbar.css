@@ -41,8 +41,10 @@
   justify-content: stretch;
   padding: 0 6px calc(0px + env(safe-area-inset-bottom, 0px));
   margin: 0;
-  background: var(--shell-bg);
-  border-top: 1px solid var(--shell-border);
+  background: var(--id-surface-solid);
+  border-top: 1px solid var(--id-line);
+  color: var(--id-ink);
+  font-family: var(--id-font-sans);
   pointer-events: auto;
   z-index: var(--z-system);
   box-sizing: border-box;
@@ -169,7 +171,7 @@
 .toolbar-v15 .taskbar-search:focus-within {
   background: var(--id-surface-solid);
   border-color: var(--id-accent);
-  box-shadow: none;
+  box-shadow: 0 0 0 3px var(--id-accent-soft);
 }
 
 .toolbar-v15 .taskbar-search svg {

@@ -12,7 +12,7 @@
    typography inside app surfaces. No app's layout, display or positioning is
    touched, so a rule here can restyle an app but never reflow it. App-specific
    rules that load later still win on a tie; selectors are prefixed with
-   .window-body (or a data-gb-app scope) so the skin outranks legacy defaults
+   :is(.window-body, .window-body-glass) (or a data-gb-app scope) so the skin outranks legacy defaults
    while specific app styling is left alone.
    ========================================================================== */
 
@@ -23,8 +23,7 @@
     --gb-field: color-mix(in srgb, var(--id-surface-solid) 97%, var(--id-ink));
 }
 
-.window-body,
-.window-body-glass {
+:is(.window-body, .window-body-glass) {
     background: var(--id-paper);
     color: var(--id-text);
     font-family: var(--id-font-sans);
@@ -33,35 +32,35 @@
     -webkit-font-smoothing: antialiased;
 }
 
-.window-body h1,
-.window-body h2,
-.window-body h3,
-.window-body h4 {
+:is(.window-body, .window-body-glass) h1,
+:is(.window-body, .window-body-glass) h2,
+:is(.window-body, .window-body-glass) h3,
+:is(.window-body, .window-body-glass) h4 {
     font-family: var(--id-font-heading);
     color: var(--id-ink);
     letter-spacing: -0.005em;
 }
 
-.window-body p,
-.window-body label,
-.window-body li,
-.window-body td,
-.window-body th,
-.window-body span.setting-desc,
-.window-body .subtitle {
+:is(.window-body, .window-body-glass) p,
+:is(.window-body, .window-body-glass) label,
+:is(.window-body, .window-body-glass) li,
+:is(.window-body, .window-body-glass) td,
+:is(.window-body, .window-body-glass) th,
+:is(.window-body, .window-body-glass) span.setting-desc,
+:is(.window-body, .window-body-glass) .subtitle {
     color: var(--id-text);
 }
 
-.window-body .subtitle,
-.window-body .setting-desc,
-.window-body .muted,
-.window-body .text-muted,
-.window-body small {
+:is(.window-body, .window-body-glass) .subtitle,
+:is(.window-body, .window-body-glass) .setting-desc,
+:is(.window-body, .window-body-glass) .muted,
+:is(.window-body, .window-body-glass) .text-muted,
+:is(.window-body, .window-body-glass) small {
     color: var(--id-muted);
 }
 
 /* Section header — the assistant's page title block. */
-.window-body .section-header h1 {
+:is(.window-body, .window-body-glass) .section-header h1 {
     font-family: var(--id-font-heading);
     font-size: var(--id-text-3xl);
     font-weight: 600;
@@ -69,7 +68,7 @@
     margin: 0 0 var(--id-space-2);
 }
 
-.window-body .section-header .subtitle {
+:is(.window-body, .window-body-glass) .section-header .subtitle {
     font-size: var(--id-text-md);
     color: var(--id-muted);
     margin: 0;
@@ -77,12 +76,12 @@
 
 /* == 2. Cards ============================================================= */
 
-.window-body .setting-card,
-.window-body .settings-card,
-.window-body .gb-card,
-.window-body .app-card,
-.window-body .stat-card,
-.window-body .panel-card {
+:is(.window-body, .window-body-glass) .setting-card,
+:is(.window-body, .window-body-glass) .settings-card,
+:is(.window-body, .window-body-glass) .gb-card,
+:is(.window-body, .window-body-glass) .app-card,
+:is(.window-body, .window-body-glass) .stat-card,
+:is(.window-body, .window-body-glass) .panel-card {
     background: var(--id-surface-solid);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-card);
@@ -90,14 +89,14 @@
     padding: var(--id-space-5);
 }
 
-.window-body .setting-card:hover,
-.window-body .gb-card:hover,
-.window-body .app-card:hover {
+:is(.window-body, .window-body-glass) .setting-card:hover,
+:is(.window-body, .window-body-glass) .gb-card:hover,
+:is(.window-body, .window-body-glass) .app-card:hover {
     box-shadow: var(--id-shadow-card-hover);
 }
 
-.window-body .card-header h2,
-.window-body .setting-card .card-header h2 {
+:is(.window-body, .window-body-glass) .card-header h2,
+:is(.window-body, .window-body-glass) .setting-card .card-header h2 {
     font-family: var(--id-font-heading);
     font-size: var(--id-text-lg);
     font-weight: 600;
@@ -105,33 +104,33 @@
     margin: 0 0 var(--id-space-1);
 }
 
-.window-body .card-header p {
+:is(.window-body, .window-body-glass) .card-header p {
     font-size: var(--id-text-sm);
     color: var(--id-muted);
     margin: 0;
 }
 
 /* A card's own separator lines stay hairline, never a heavy divider. */
-.window-body .setting-card hr,
-.window-body .card hr {
+:is(.window-body, .window-body-glass) .setting-card hr,
+:is(.window-body, .window-body-glass) .card hr {
     border: none;
     border-top: 1px solid var(--id-line-soft);
     margin: var(--id-space-4) 0;
 }
 
 /* Rows inside cards keep the assistant's calm rhythm. */
-.window-body .setting-row,
-.window-body .card-row {
+:is(.window-body, .window-body-glass) .setting-row,
+:is(.window-body, .window-body-glass) .card-row {
     border-bottom: 1px solid var(--id-line-soft);
     padding: var(--id-space-3) 0;
 }
 
-.window-body .setting-row:last-child,
-.window-body .card-row:last-child {
+:is(.window-body, .window-body-glass) .setting-row:last-child,
+:is(.window-body, .window-body-glass) .card-row:last-child {
     border-bottom: none;
 }
 
-.window-body .setting-title {
+:is(.window-body, .window-body-glass) .setting-title {
     font-size: var(--id-text-md);
     font-weight: 500;
     color: var(--id-ink);
@@ -139,9 +138,9 @@
 
 /* == 3. Buttons =========================================================== */
 
-.window-body .btn-primary,
-.window-body .btn.preview,
-.window-body button[type="submit"].primary {
+:is(.window-body, .window-body-glass) .btn-primary,
+:is(.window-body, .window-body-glass) .btn.preview,
+:is(.window-body, .window-body-glass) button[type="submit"].primary {
     background: var(--id-accent);
     border: 1px solid var(--id-accent);
     border-radius: var(--id-radius-control);
@@ -153,16 +152,16 @@
     transition: background var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease);
 }
 
-.window-body .btn-primary:hover,
-.window-body .btn.preview:hover {
+:is(.window-body, .window-body-glass) .btn-primary:hover,
+:is(.window-body, .window-body-glass) .btn.preview:hover {
     background: var(--id-accent-hover);
     border-color: var(--id-accent-hover);
 }
 
-.window-body .btn-secondary,
-.window-body .btn,
-.window-body .btn-ghost,
-.window-body button.secondary {
+:is(.window-body, .window-body-glass) .btn-secondary,
+:is(.window-body, .window-body-glass) .btn,
+:is(.window-body, .window-body-glass) .btn-ghost,
+:is(.window-body, .window-body-glass) button.secondary {
     background: var(--id-surface-solid);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-control);
@@ -173,47 +172,47 @@
     transition: background var(--id-dur-fast) var(--id-ease), border-color var(--id-dur-fast) var(--id-ease);
 }
 
-.window-body .btn-secondary:hover,
-.window-body .btn:hover,
-.window-body .btn-ghost:hover {
+:is(.window-body, .window-body-glass) .btn-secondary:hover,
+:is(.window-body, .window-body-glass) .btn:hover,
+:is(.window-body, .window-body-glass) .btn-ghost:hover {
     background: var(--id-fill);
     border-color: var(--id-line);
     color: var(--id-ink);
 }
 
-.window-body .btn:disabled,
-.window-body .btn-primary:disabled,
-.window-body .btn-secondary:disabled {
+:is(.window-body, .window-body-glass) .btn:disabled,
+:is(.window-body, .window-body-glass) .btn-primary:disabled,
+:is(.window-body, .window-body-glass) .btn-secondary:disabled {
     opacity: .45;
     cursor: not-allowed;
 }
 
-.window-body .btn-danger,
-.window-body .btn.danger {
+:is(.window-body, .window-body-glass) .btn-danger,
+:is(.window-body, .window-body-glass) .btn.danger {
     background: var(--id-danger-soft);
     border: 1px solid var(--id-danger-line);
     border-radius: var(--id-radius-control);
     color: var(--id-danger-text);
 }
 
-.window-body :focus-visible {
+:is(.window-body, .window-body-glass) :focus-visible {
     outline: none;
     box-shadow: var(--id-focus);
 }
 
 /* == 4. Inputs ============================================================ */
 
-.window-body .form-input,
-.window-body .input,
-.window-body input[type="text"],
-.window-body input[type="email"],
-.window-body input[type="password"],
-.window-body input[type="number"],
-.window-body input[type="search"],
-.window-body input[type="date"],
-.window-body input[type="datetime-local"],
-.window-body select,
-.window-body textarea {
+:is(.window-body, .window-body-glass) .form-input,
+:is(.window-body, .window-body-glass) .input,
+:is(.window-body, .window-body-glass) input[type="text"],
+:is(.window-body, .window-body-glass) input[type="email"],
+:is(.window-body, .window-body-glass) input[type="password"],
+:is(.window-body, .window-body-glass) input[type="number"],
+:is(.window-body, .window-body-glass) input[type="search"],
+:is(.window-body, .window-body-glass) input[type="date"],
+:is(.window-body, .window-body-glass) input[type="datetime-local"],
+:is(.window-body, .window-body-glass) select,
+:is(.window-body, .window-body-glass) textarea {
     background: var(--gb-field);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
@@ -223,29 +222,29 @@
     padding: var(--id-space-2) var(--id-space-3);
 }
 
-.window-body .form-input:focus,
-.window-body input:focus,
-.window-body select:focus,
-.window-body textarea:focus {
+:is(.window-body, .window-body-glass) .form-input:focus,
+:is(.window-body, .window-body-glass) input:focus,
+:is(.window-body, .window-body-glass) select:focus,
+:is(.window-body, .window-body-glass) textarea:focus {
     border-color: var(--id-accent);
     box-shadow: none;
     outline: none;
 }
 
-.window-body input::placeholder,
-.window-body textarea::placeholder {
+:is(.window-body, .window-body-glass) input::placeholder,
+:is(.window-body, .window-body-glass) textarea::placeholder {
     color: var(--id-gray-400);
 }
 
 /* == 5. Tables ============================================================ */
 
-.window-body table {
+:is(.window-body, .window-body-glass) table {
     border-collapse: collapse;
     font-size: var(--id-text-sm);
     color: var(--id-text);
 }
 
-.window-body table th {
+:is(.window-body, .window-body-glass) table th {
     background: var(--id-fill);
     color: var(--id-muted);
     font-family: var(--id-font-sans);
@@ -257,22 +256,22 @@
     padding: var(--id-space-2) var(--id-space-3);
 }
 
-.window-body table td {
+:is(.window-body, .window-body-glass) table td {
     border-bottom: 1px solid var(--id-line-soft);
     padding: var(--id-space-2) var(--id-space-3);
     color: var(--id-text);
 }
 
-.window-body table tr:hover td {
+:is(.window-body, .window-body-glass) table tr:hover td {
     background: var(--id-fill);
 }
 
 /* == 6. Chips, badges, pills ============================================= */
 
-.window-body .chip,
-.window-body .badge,
-.window-body .pill,
-.window-body .tag {
+:is(.window-body, .window-body-glass) .chip,
+:is(.window-body, .window-body-glass) .badge,
+:is(.window-body, .window-body-glass) .pill,
+:is(.window-body, .window-body-glass) .tag {
     border-radius: var(--id-radius-pill);
     border: 1px solid var(--id-line);
     background: var(--id-fill);
@@ -283,9 +282,9 @@
     padding: 2px var(--id-space-2);
 }
 
-.window-body .badge-accent,
-.window-body .chip-accent,
-.window-body .tag-accent {
+:is(.window-body, .window-body-glass) .badge-accent,
+:is(.window-body, .window-body-glass) .chip-accent,
+:is(.window-body, .window-body-glass) .tag-accent {
     background: var(--id-accent-soft);
     border-color: color-mix(in srgb, var(--id-accent) 35%, transparent);
     color: var(--id-accent-text);
@@ -293,7 +292,7 @@
 
 /* == 7. Tabs ============================================================== */
 
-.window-body .tab {
+:is(.window-body, .window-body-glass) .tab {
     border: 1px solid transparent;
     border-radius: var(--id-radius-pill);
     color: var(--id-muted);
@@ -303,13 +302,13 @@
     transition: background var(--id-dur-fast) var(--id-ease), color var(--id-dur-fast) var(--id-ease);
 }
 
-.window-body .tab:hover {
+:is(.window-body, .window-body-glass) .tab:hover {
     background: var(--id-fill);
     color: var(--id-ink);
 }
 
-.window-body .tab.active,
-.window-body .tab[aria-selected="true"] {
+:is(.window-body, .window-body-glass) .tab.active,
+:is(.window-body, .window-body-glass) .tab[aria-selected="true"] {
     background: var(--id-accent-soft);
     border-color: color-mix(in srgb, var(--id-accent) 30%, transparent);
     color: var(--id-accent-text);
@@ -317,7 +316,7 @@
 
 /* == 8. Toolbars ========================================================== */
 
-.window-body .toolbar {
+:is(.window-body, .window-body-glass) .toolbar {
     background: transparent;
     border-bottom: 1px solid var(--id-line-soft);
     color: var(--id-text);
@@ -325,34 +324,34 @@
 
 /* == 9. Empty and loading states ========================================= */
 
-.window-body .empty-state,
-.window-body .gb-state {
+:is(.window-body, .window-body-glass) .empty-state,
+:is(.window-body, .window-body-glass) .gb-state {
     color: var(--id-muted);
     text-align: center;
 }
 
-.window-body .empty-state h2,
-.window-body .empty-state h3,
-.window-body .gb-state-msg {
+:is(.window-body, .window-body-glass) .empty-state h2,
+:is(.window-body, .window-body-glass) .empty-state h3,
+:is(.window-body, .window-body-glass) .gb-state-msg {
     font-family: var(--id-font-heading);
     color: var(--id-ink);
     font-size: var(--id-text-lg);
     font-weight: 600;
 }
 
-.window-body .spinner {
+:is(.window-body, .window-body-glass) .spinner {
     border-color: var(--id-line);
     border-top-color: var(--id-accent);
 }
 
 /* == 10. Menus, popovers, modals ========================================= */
 
-.window-body .dropdown-menu,
-.window-body .menu,
-.window-body .popover,
-.window-body .context-menu,
-.window-body .modal-content,
-.window-body .modal-box {
+:is(.window-body, .window-body-glass) .dropdown-menu,
+:is(.window-body, .window-body-glass) .menu,
+:is(.window-body, .window-body-glass) .popover,
+:is(.window-body, .window-body-glass) .context-menu,
+:is(.window-body, .window-body-glass) .modal-content,
+:is(.window-body, .window-body-glass) .modal-box {
     background: var(--id-surface-solid);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-panel);
@@ -360,29 +359,29 @@
     color: var(--id-text);
 }
 
-.window-body .dropdown-item:hover,
-.window-body .menu-item:hover {
+:is(.window-body, .window-body-glass) .dropdown-item:hover,
+:is(.window-body, .window-body-glass) .menu-item:hover {
     background: var(--id-fill);
     color: var(--id-ink);
 }
 
 /* == 11. Scrollbars ======================================================= */
 
-.window-body ::-webkit-scrollbar {
+:is(.window-body, .window-body-glass) ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
 }
 
-.window-body ::-webkit-scrollbar-track {
+:is(.window-body, .window-body-glass) ::-webkit-scrollbar-track {
     background: transparent;
 }
 
-.window-body ::-webkit-scrollbar-thumb {
+:is(.window-body, .window-body-glass) ::-webkit-scrollbar-thumb {
     background: var(--id-gray-300);
     border-radius: var(--id-radius-pill);
 }
 
-.window-body ::-webkit-scrollbar-thumb:hover {
+:is(.window-body, .window-body-glass) ::-webkit-scrollbar-thumb:hover {
     background: var(--id-gray-400);
 }
 
@@ -400,9 +399,9 @@
 /* #2326 — honour the OS reduced-motion setting: the transitions in
    this file carry no information, so they simply stop. */
 @media (prefers-reduced-motion: reduce) {
-  .window-body .btn-primary, .window-body .btn.preview, .window-body button[type="submit"].primary,
-  .window-body .btn-secondary, .window-body .btn, .window-body .btn-ghost, .window-body button.secondary,
-  .window-body .tab {
+  :is(.window-body, .window-body-glass) .btn-primary, :is(.window-body, .window-body-glass) .btn.preview, :is(.window-body, .window-body-glass) button[type="submit"].primary,
+  :is(.window-body, .window-body-glass) .btn-secondary, :is(.window-body, .window-body-glass) .btn, :is(.window-body, .window-body-glass) .btn-ghost, :is(.window-body, .window-body-glass) button.secondary,
+  :is(.window-body, .window-body-glass) .tab {
     animation: none !important;
     transition: none !important;
   }

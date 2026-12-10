@@ -140,7 +140,7 @@
 .form-input {
     width: 100%;
     padding: var(--id-space-2) var(--id-space-3);
-    background: var(--id-surface-solid);
+    background: var(--gb-field, var(--id-surface-solid));
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
     color: var(--id-ink);

@@ -64,6 +64,7 @@
     --info-color: var(--id-accent);
 
     /* Shadows — the three identity shadows, no local scale */
+    --shadow: var(--id-shadow-card);
     --shadow-sm: var(--id-shadow-card);
     --shadow-md: var(--id-shadow-card-hover);
     --shadow-lg: var(--id-shadow-float);
