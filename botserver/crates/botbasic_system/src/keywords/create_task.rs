@@ -210,22 +210,28 @@ fn execute_create_task(
     let assignee_id = resolve_user_id(&mut conn, &actual_assignee);
     let project_uuid = project_id.and_then(|value| Uuid::parse_str(value).ok());
     let branch_id = user.branch_id;
+    // `UserSession.user_id` is the canonical string form; `tasks.reporter_id`
+    // is a nullable UUID.
+    let reporter_id = Uuid::parse_str(&user.user_id).ok();
 
     let query = diesel::sql_query(
         "INSERT INTO tasks (id, title, assignee_id, reporter_id, due_date, project_id, priority, status, branch_id, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'todo', $8, $9, $9)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'todo', $8, $9, $10)",
     )
     .bind::<diesel::sql_types::Uuid, _>(task_uuid)
     .bind::<diesel::sql_types::Text, _>(title)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(assignee_id)
-    .bind::<diesel::sql_types::Uuid, _>(user.user_id)
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(reporter_id)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Timestamptz>, _>(&due_datetime)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Uuid>, _>(project_uuid)
     .bind::<diesel::sql_types::Text, _>(&priority)
     .bind::<diesel::sql_types::Uuid, _>(branch_id);
 
     let now = Utc::now();
-    query.bind::<diesel::sql_types::Timestamptz, _>(now).execute(&mut *conn).map_err(|e| {
+    query
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
+        .bind::<diesel::sql_types::Timestamptz, _>(now)
+        .execute(&mut *conn).map_err(|e| {
         log::error!("Failed to create task: {}", e);
         format!("Failed to create task: {}", e)
     })?;
@@ -250,7 +256,8 @@ use uuid::Uuid;
 mod create_task_helpers;
 
 use create_task_helpers::{
-    auto_assign_task, parse_due_date, determine_priority, resolve_user_id, send_task_notification,
+    auto_assign_task, determine_priority, parse_due_date, resolve_user_id, send_task_notification,
+    smart_assign_task,
 };
 
 #[cfg(test)]

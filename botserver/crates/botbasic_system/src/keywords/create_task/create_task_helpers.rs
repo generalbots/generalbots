@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use botbasic_types::BasicRuntime;
-use chrono::{DateTime, Utc};
+use botbasic_types::{BasicRuntime, UserSession};
+use chrono::{DateTime, Duration, NaiveDate, Utc};
 use diesel::prelude::*;
 use log::trace;
 use uuid::Uuid;
@@ -49,43 +49,45 @@ pub(super) fn smart_assign_task(
     }
 
     let mut conn = state.db_pool().get().map_err(|e| format!("DB error: {}", e))?;
-
     let mut best_assignee = team[0].clone();
+    let mut best_id: Option<Uuid> = None;
     let mut min_workload = i64::MAX;
 
     for member in &team {
-        let query = diesel::sql_query(
-            "SELECT COUNT(*) as task_count FROM tasks
-             WHERE assignee = $1 AND status IN ('open', 'in_progress')",
-        )
-        .bind::<diesel::sql_types::Text, _>(member);
-
+        let Some(member_id) = resolve_user_id(&mut conn, member) else {
+            continue;
+        };
         #[derive(QueryableByName)]
         struct TaskCount {
             #[diesel(sql_type = diesel::sql_types::BigInt)]
             task_count: i64,
         }
-
-        let result: Result<Vec<TaskCount>, _> = query.load(&mut *conn);
-
-        if let Ok(counts) = result {
-            if let Some(count) = counts.first() {
-                if count.task_count < min_workload {
-                    min_workload = count.task_count;
-                    best_assignee.clone_from(member);
-                }
+        let counts: Vec<TaskCount> = diesel::sql_query(
+            "SELECT COUNT(*) as task_count FROM tasks \
+             WHERE assignee_id = $1 AND status IN ('todo', 'in_progress')",
+        )
+        .bind::<diesel::sql_types::Uuid, _>(member_id)
+        .load(&mut *conn)
+        .unwrap_or_default();
+        if let Some(count) = counts.first() {
+            if count.task_count < min_workload {
+                min_workload = count.task_count;
+                best_assignee.clone_from(member);
+                best_id = Some(member_id);
             }
         }
     }
 
-    let update_query = diesel::sql_query("UPDATE tasks SET assignee = $1 WHERE id = $2")
-        .bind::<diesel::sql_types::Text, _>(&best_assignee)
-        .bind::<diesel::sql_types::Text, _>(task_id);
-
-    update_query.execute(&mut *conn).map_err(|e| {
-        log::error!("Failed to update task assignment: {}", e);
-        format!("Failed to update task assignment: {}", e)
-    })?;
+    if let (Some(assignee_id), Ok(task_uuid)) = (best_id, Uuid::parse_str(task_id)) {
+        diesel::sql_query("UPDATE tasks SET assignee_id = $1 WHERE id = $2")
+            .bind::<diesel::sql_types::Uuid, _>(assignee_id)
+            .bind::<diesel::sql_types::Uuid, _>(task_uuid)
+            .execute(&mut *conn)
+            .map_err(|e| {
+                log::error!("Failed to update task assignment: {}", e);
+                format!("Failed to update task assignment: {}", e)
+            })?;
+    }
 
     trace!(
         "Smart-assigned task {} to {} (workload: {})",
@@ -100,29 +102,28 @@ pub(super) fn smart_assign_task(
 pub(super) fn auto_assign_task(state: &Arc<dyn BasicRuntime>, project_id: Option<&str>) -> Result<String, String> {
     let mut conn = state.db_pool().get().map_err(|e| format!("DB error: {}", e))?;
 
-    let team_query_str = if let Some(proj_id) = project_id {
-        format!(
-            "SELECT DISTINCT assignee FROM tasks
-             WHERE project_id = '{}' AND assignee IS NOT NULL
-             ORDER BY COUNT(*) ASC LIMIT 5",
-            proj_id
-        )
-    } else {
-        "SELECT DISTINCT assignee FROM tasks
-         WHERE assignee IS NOT NULL
-         ORDER BY COUNT(*) ASC LIMIT 5"
-            .to_string()
-    };
-
-    let team_query = diesel::sql_query(&team_query_str);
-
     #[derive(QueryableByName)]
     struct TeamMember {
         #[diesel(sql_type = diesel::sql_types::Text)]
         assignee: String,
     }
 
-    let team: Vec<TeamMember> = team_query.load(&mut *conn).unwrap_or_else(|e| {
+    let team: Vec<TeamMember> = match project_id {
+        Some(proj_id) => diesel::sql_query(
+            "SELECT DISTINCT assignee FROM tasks
+             WHERE project_id = $1::uuid AND assignee IS NOT NULL
+             ORDER BY COUNT(*) ASC LIMIT 5",
+        )
+        .bind::<diesel::sql_types::Text, _>(proj_id)
+        .load(&mut *conn),
+        None => diesel::sql_query(
+            "SELECT DISTINCT assignee FROM tasks
+             WHERE assignee IS NOT NULL
+             ORDER BY COUNT(*) ASC LIMIT 5",
+        )
+        .load(&mut *conn),
+    }
+    .unwrap_or_else(|e| {
         log::warn!("Failed to load team members: {e}");
         Vec::new()
     });
