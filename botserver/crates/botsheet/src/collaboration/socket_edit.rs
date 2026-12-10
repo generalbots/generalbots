@@ -180,11 +180,17 @@ pub(super) async fn patch_workbook(session: &Arc<SheetSession>, writes: &[Commit
         let Some(cells) = per_sheet.get(&index) else {
             continue;
         };
+        // #3210 — this runs inside the async socket/reply task, so the
+        // workbook lock must be awaited. `blocking_write()` panicked with
+        // "Cannot block the current thread from within a runtime", which
+        // killed the task before the undo/offline ack was sent. Take the
+        // std dep-graph mutex after the await so no non-Send guard is
+        // alive across a suspension point.
+        let mut sheet = session.sheet.write().await;
         let mut graphs = match session.dep_graphs.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
-        let mut sheet = session.sheet.blocking_write();
         let outcome = super::super::handlers::cascade::recalc_after_edit(
             &mut sheet.worksheets,
             &mut graphs,
