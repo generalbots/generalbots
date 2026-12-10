@@ -25,7 +25,7 @@ fn compact_and_link_subjects_parse_to_the_same_activity() {
 fn every_first_wave_surface_is_a_supported_subject() {
     for kind in [
         "contact", "person", "deal", "lead", "account", "task", "ticket", "message", "event",
-        "document", "sheet", "project",
+        "document", "sheet", "project", "product", "branch", "supplier",
     ] {
         let subject = parse_subject(&format!("{kind}:abc")).expect("supported kind");
         assert_eq!(subject.kind, kind);

@@ -70,3 +70,11 @@
     scroll-behavior: auto !important;
   }
 }
+
+.retail-goal-panel {
+    margin: 12px 16px 16px;
+    padding: 12px;
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-md, 10px);
+    background: var(--id-surface, #fff);
+}

@@ -1,5 +1,9 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/pos/pos.css?v=2">
+<link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
+<script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
+<script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
+<script src="/suite/goals/modules/12_goal_picker_surfaces.js?v=1"></script>
 <div class="pos-container gb-app" data-gb-app="pos">
     <div class="pos-products">
         <div class="pos-header">
@@ -51,6 +55,7 @@
         </div>
     </div>
 </div>
+<div id="pos-goal-panel" class="pos-goal-panel" hidden></div>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="status-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/pos/pos.js"></script>

@@ -1,5 +1,9 @@
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/retail/retail.css?v=2">
+<link rel="stylesheet" href="/suite/goals/goal-picker.css?v=1" />
+<script src="/suite/goals/modules/10_goal_picker_model.js?v=1"></script>
+<script src="/suite/goals/modules/11_goal_picker_dom.js?v=1"></script>
+<script src="/suite/goals/modules/12_goal_picker_surfaces.js?v=1"></script>
 <div class="gb-state gb-state-loading"><span class="gb-state-msg" data-i18n="crm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
 <script src="/suite/js/gb-app-kit.js?v=1"></script>
@@ -78,10 +82,11 @@
             </div>
             <div class="retail-table-wrapper">
                 <table class="retail-table">
-                    <thead><tr><th>SKU</th><th>Product</th><th>Branch</th><th>On Hand</th><th>Reserved</th><th>Available</th><th>Min</th><th>Status</th></tr></thead>
-                    <tbody id="stock-tbody"><tr><td colspan="8" class="retail-empty">Loading...</td></tr></tbody>
+                    <thead><tr><th>SKU</th><th>Product</th><th>Branch</th><th>On Hand</th><th>Reserved</th><th>Available</th><th>Min</th><th>Status</th><th data-i18n="app-goals-name">Goals</th></tr></thead>
+                    <tbody id="stock-tbody"><tr><td colspan="9" class="retail-empty">Loading...</td></tr></tbody>
                 </table>
             </div>
+            <div id="retail-goal-panel" class="retail-goal-panel" hidden></div>
         </div>
 
         <div class="retail-panel" id="panel-pricing" role="tabpanel" aria-labelledby="retail-tab-pricing" hidden>

@@ -94,6 +94,7 @@ const PosApp = {
         grid.setAttribute('role', 'status');
         grid.setAttribute('aria-live', 'polite');
         if (!products.length) { grid.innerHTML = '<div class="loading-row">No products found</div>'; return; }
+        const goalLabel = (window.gbT ? window.gbT('goals-link-add', 'Link to objective') : 'Link to objective');
         grid.innerHTML = products.map(p => {
             const stock = p.stock || 0;
             const stockClass = stock <= 0 ? 'out' : stock <= 5 ? 'low' : 'in';
@@ -106,9 +107,19 @@ const PosApp = {
                     <span class="pos-product-name">${this.esc(p.name)}</span>
                     <span class="pos-product-price">${this.fmt(p.price)}</span>
                     <span class="pos-product-stock ${stockClass}">${stockText}</span>
+                    <button class="pos-goal-btn" type="button" title="${this.esc(goalLabel)}" aria-label="${this.esc(goalLabel)}" onclick="event.stopPropagation();PosApp.linkGoal('${p.id}')">&#9678;</button>
                 </div>
             `;
         }).join('');
+    },
+
+    linkGoal(id) {
+        const panel = document.getElementById('pos-goal-panel');
+        if (!panel || !id) return;
+        if (!window.GBGoalPicker || typeof window.GBGoalPicker.mount !== 'function') return;
+        panel.hidden = false;
+        window.GBGoalPicker.mount(panel, 'product:' + id);
+        if (typeof panel.scrollIntoView === 'function') panel.scrollIntoView({ block: 'nearest' });
     },
 
     filterProducts(q) {

@@ -102,10 +102,11 @@ function renderStock(){
     if(!tbody)return;
     var filtered=state.stock;
     if(state.currentBranch!=='all')filtered=filtered.filter(function(s){return String(s.branch_id)==String(state.currentBranch)});
-    if(filtered.length===0){tbody.innerHTML='<tr><td colspan="8" class="retail-empty">No stock entries</td></tr>';return}
+    if(filtered.length===0){tbody.innerHTML='<tr><td colspan="9" class="retail-empty">No stock entries</td></tr>';return}
     tbody.innerHTML=filtered.map(function(s){
         var avail = Number(s.available||0), min = Number(s.min||0);
         var status=avail<=0?'out':avail<=min?'low':'in';
+        var subject = s.product_id || s.sku || s.id || '';
         return '<tr>'
             +'<td>'+escapeHtml(s.sku||'')+'</td>'
             +'<td>'+escapeHtml(s.product||'')+'</td>'
@@ -115,8 +116,22 @@ function renderStock(){
             +'<td>'+escapeHtml(String(s.available==null?'':s.available))+'</td>'
             +'<td>'+escapeHtml(String(s.min==null?'':s.min))+'</td>'
             +'<td><span class="retail-badge '+escapeHtml(status)+'">'+escapeHtml(status)+'</span></td>'
+            +'<td><button class="retail-btn" type="button" data-retail-goal="'+escapeHtml(String(subject))+'">'+escapeHtml(goalLabel())+'</button></td>'
             +'</tr>';
     }).join('');
+}
+
+function goalLabel(){
+    return (window.gbT ? window.gbT('goals-link-add','Link to objective') : 'Link to objective');
+}
+
+function openGoalPicker(id){
+    var panel=document.getElementById('retail-goal-panel');
+    if(!panel || !id) return;
+    if(!window.GBGoalPicker || typeof window.GBGoalPicker.mount!=='function') return;
+    panel.hidden=false;
+    window.GBGoalPicker.mount(panel, 'product:'+id);
+    if(typeof panel.scrollIntoView==='function') panel.scrollIntoView({block:'nearest'});
 }
 
 function renderPromos(){
@@ -267,6 +282,8 @@ function bindDelegated(){
             else if (action === 'show-create-supplier') showCreateSupplier();
             return;
         }
+        var goalBtn = e.target.closest('[data-retail-goal]');
+        if (goalBtn) { openGoalPicker(goalBtn.getAttribute('data-retail-goal')); return; }
         var closeBtn = e.target.closest('[data-retail-close]');
         if (closeBtn) {
             var id = closeBtn.getAttribute('data-retail-close');

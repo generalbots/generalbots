@@ -34,7 +34,7 @@ const GOAL_KIND: &str = "goal";
 /// linking an objective to itself belongs to alignment, not to this picker.
 const SUBJECT_KINDS: &[&str] = &[
     "contact", "person", "deal", "lead", "account", "task", "ticket", "message", "event",
-    "document", "sheet", "project",
+    "document", "sheet", "project", "product", "branch", "supplier",
 ];
 
 /// Read: goals on either side of an activity's explicit links.

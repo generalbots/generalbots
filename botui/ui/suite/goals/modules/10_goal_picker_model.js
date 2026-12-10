@@ -24,7 +24,10 @@
         event: "calendar",
         document: "docs",
         sheet: "sheet",
-        project: "project"
+        project: "project",
+        product: "retail",
+        branch: "retail",
+        supplier: "retail"
     };
     var ALIASES = { mail: "message", doc: "document", docs: "document", calendar: "event", objective: "goal" };
     var ID_RE = /^[A-Za-z0-9._@-]{1,128}$/;

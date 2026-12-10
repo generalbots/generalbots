@@ -65,3 +65,27 @@
     scroll-behavior: auto !important;
   }
 }
+
+.pos-goal-btn {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color, var(--id-line));
+    background: var(--id-surface, #fff);
+    color: var(--id-accent);
+    cursor: pointer;
+    line-height: 1;
+}
+
+.pos-product-card { position: relative; }
+
+.pos-goal-panel {
+    margin: 12px 16px 16px;
+    padding: 12px;
+    border: 1px solid var(--border-color, var(--id-line));
+    border-radius: var(--id-radius-md, 10px);
+    background: var(--id-surface, #fff);
+}
