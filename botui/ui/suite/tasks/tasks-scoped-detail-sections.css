@@ -132,7 +132,7 @@
 .progress-runtime {
     font-size: 0.8rem;
     color: var(--text-secondary, var(--id-muted));
-    font-family: monospace;
+    font-family: var(--id-font-mono);
 }
 
 /* Progress Log Section */

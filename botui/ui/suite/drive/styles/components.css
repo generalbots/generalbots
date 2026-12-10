@@ -35,7 +35,7 @@
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-control);
-    box-shadow: 0 8px 32px var(--id-overlay);
+    box-shadow: var(--id-shadow-float);
     z-index: var(--z-sticky);
 }
 

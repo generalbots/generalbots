@@ -165,7 +165,7 @@
     border-radius: var(--id-radius-sm);
     color: var(--text, var(--id-surface-solid));
     font-size: var(--id-text-sm);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 60%, transparent);
+    box-shadow: var(--id-shadow-float);
     animation: slideIn 0.3s ease;
 }
 

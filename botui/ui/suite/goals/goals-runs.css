@@ -146,7 +146,7 @@
 }
 
 .run-id {
-    font-family: ui-monospace, monospace;
+    font-family: var(--id-font-mono);
     color: var(--text-muted);
 }
 

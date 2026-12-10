@@ -1,5 +1,5 @@
 /* GB Snapshot (#1154) */
-.gb-snap { height: 100%; min-height: 240px; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--surface, var(--id-surface-solid)); color: var(--text, var(--id-ink)); font-family: "Fira Sans", sans-serif; }
+.gb-snap { height: 100%; min-height: 240px; display: flex; flex-direction: column; gap: 12px; padding: 14px; background: var(--surface, var(--id-surface-solid)); color: var(--text, var(--id-ink)); font-family: var(--id-font-sans); }
 .gb-snap-hint { margin: 0; font-size: var(--id-text-xs); color: var(--text-secondary, #99a); }
 .gb-snap-controls { display: flex; gap: 8px; }
 .gb-snap-btn { border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent)); background: var(--surface-hover, color-mix(in srgb, var(--id-surface-solid) 5%, transparent)); color: var(--text,var(--id-gray-200)); font-size: var(--id-text-xs); padding: 8px 16px; border-radius: var(--id-radius-sm); cursor: pointer; }

@@ -29,7 +29,7 @@
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, var(--id-ink));
     border-radius: var(--id-radius-control);
-    box-shadow: 0 24px 80px color-mix(in srgb, var(--id-ink) 60%, transparent);
+    box-shadow: var(--id-shadow-float);
     overflow: hidden;
     font-family: var(--id-font-mono);
 }

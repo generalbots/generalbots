@@ -53,7 +53,7 @@
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     background: color-mix(in srgb, var(--id-muted) 8%, transparent);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
 }
 

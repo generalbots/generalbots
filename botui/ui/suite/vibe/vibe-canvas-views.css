@@ -89,7 +89,7 @@
     background: var(--id-surface-solid);
     border: 1px solid var(--id-line);
     box-shadow: 0 5px 20px color-mix(in srgb, var(--id-ink) 10%, transparent);
-    font-family: Inter, system-ui, sans-serif;
+    font-family: var(--id-font-sans);
 }
 
 .vibe-a4-sheet header,

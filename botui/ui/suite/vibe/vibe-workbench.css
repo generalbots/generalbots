@@ -38,7 +38,7 @@ user-select: none;
 .vibe-design-element.rectangle {
 background: var(--id-surface-solid);
 border: 2px solid var(--id-accent);
-box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 8%, transparent);
+box-shadow: var(--id-shadow-float);
 }
 
 .vibe-design-element.text {
@@ -92,7 +92,7 @@ right: 24px;
 width: 380px;
 background: var(--surface);
 border-radius: var(--id-radius-control);
-box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 20%, transparent);
+box-shadow: var(--id-shadow-float);
 display: flex;
 flex-direction: column;
 overflow: hidden;
@@ -208,7 +208,7 @@ background: var(--surface);
 border: 1px solid var(--border);
 border-radius: var(--id-radius-sm);
 overflow: hidden;
-box-shadow: 0 16px 48px color-mix(in srgb, var(--id-ink) 50%, transparent);
+box-shadow: var(--id-shadow-float);
 }
 
 .vibe-panel-close {
@@ -240,7 +240,7 @@ z-index: var(--z-sticky);
     border-radius: var(--id-radius-sm);
     overflow: hidden;
     background: var(--id-surface-solid);
-    box-shadow: 0 12px 40px color-mix(in srgb, var(--id-ink) 18%, transparent);
+    box-shadow: var(--id-shadow-float);
     flex-direction: column;
 }
 
@@ -256,7 +256,7 @@ z-index: var(--z-sticky);
     border-radius: var(--id-radius-sm);
     overflow: hidden;
     background: var(--surface, var(--id-surface-solid));
-    box-shadow: 0 12px 40px color-mix(in srgb, var(--id-ink) 45%, transparent);
+    box-shadow: var(--id-shadow-float);
     flex-direction: column;
 }
 

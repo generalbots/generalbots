@@ -100,7 +100,7 @@
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    font-family: monospace;
+    font-family: var(--id-font-mono);
 }
 
 .task-url-bar .url-icon {

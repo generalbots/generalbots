@@ -13,7 +13,7 @@
   color: var(--gb-text, var(--id-ink));
   border: 1px solid var(--gb-border, var(--id-line));
   border-radius: var(--id-radius-sm);
-  box-shadow: 0 18px 60px color-mix(in srgb, var(--id-ink) 28%, transparent);
+  box-shadow: var(--id-shadow-float);
   z-index: var(--z-top);
 }
 .ss-fn-dialog:focus { outline: none; }

@@ -8,8 +8,8 @@
 .window-dot-fullscreen:hover { background: var(--id-accent); }
 .window-dot-fullscreen::after {
   content: "⤢";
-  color: var(--text);
-  font-size: var(--text-2xs);
+  color: var(--id-ink);
+  font-size: var(--id-text-xs);
   font-weight: 700;
   line-height: 1;
 }

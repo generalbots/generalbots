@@ -23,7 +23,7 @@
   color: var(--id-ink);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--id-overlay) 45%, transparent);
+  box-shadow: var(--id-shadow-float);
   font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
@@ -194,5 +194,5 @@
 .gb-layout-section-row { padding: 8px 0; border-bottom: 1px dashed var(--id-line); }
 .gb-layout-section-name { display: block; font-weight: 600; margin-bottom: 4px; }
 .gb-layout-page-stat { padding: 3px 0; color: var(--id-muted); }
-.gb-layout-firing { padding: 2px 6px; color: var(--id-danger-text); font-family: ui-monospace, monospace; font-size: var(--text-2xs); }
+.gb-layout-firing { padding: 2px 6px; color: var(--id-danger-text); font-family: var(--id-font-mono); font-size: var(--text-2xs); }
 .gb-layout-deferred { margin-top: 10px; color: var(--id-muted); font-size: var(--text-2xs); font-style: italic; }

@@ -125,11 +125,11 @@
 }
 
 .ops-hint code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--id-font-mono);
 }
 
 .ops-mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--id-font-mono);
     font-size: 0.8125rem;
 }
 

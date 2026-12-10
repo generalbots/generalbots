@@ -34,7 +34,7 @@
   color: var(--id-ink);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-sm);
-  box-shadow: 0 24px 64px color-mix(in srgb, var(--id-ink) 55%, transparent);
+  box-shadow: var(--id-shadow-float);
   overflow: hidden;
   font-size: var(--id-text-sm)
 }

@@ -13,7 +13,7 @@
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--warning, darkorange);
+  background: var(--id-warn);
   border: 1px solid color-mix(in srgb, var(--id-line) 80%, transparent);
 }
 .os-tray-dot[hidden] { display: none; }
@@ -27,14 +27,12 @@
   bottom: calc(var(--gb-chrome-bottom, 30px) + 6px);
   min-width: 220px;
   max-width: 280px;
-  background: var(--shell-bg, color-mix(in srgb, var(--id-paper) 94%, transparent));
-  color: var(--text, lightgray);
-  border: 1px solid var(--shell-border, color-mix(in srgb, var(--id-line) 12%, transparent));
-  border-radius: 10px;
-  box-shadow: var(--shell-shadow, 0 4px 24px color-mix(in srgb, var(--id-overlay) 30%, transparent));
-  backdrop-filter: var(--shell-blur, blur(24px));
-  -webkit-backdrop-filter: var(--shell-blur, blur(24px));
-  padding: 10px;
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-panel);
+  box-shadow: var(--id-shadow-float);
+  padding: var(--id-space-3);
   z-index: calc(var(--z-system, 1000) + 2);
 }
 .os-tray-popover[hidden],
@@ -51,14 +49,14 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  font-size: var(--text-md);
+  font-size: var(--id-text-md);
   line-height: 1;
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--id-radius-sm);
 }
 .os-tray-popover-close:hover,
-.os-tray-popover-close:focus-visible { background: color-mix(in srgb, var(--id-fill) 18%, transparent); outline: none; }
-.os-tray-popover-status { margin: 0 0 10px; font-size: var(--text-xs); color: var(--text-secondary, darkgray); }
+.os-tray-popover-close:focus-visible { background: var(--id-fill); outline: none; }
+.os-tray-popover-status { margin: 0 0 10px; font-size: var(--id-text-xs); color: var(--id-muted); }
 .os-tray-popover-actions { display: flex; justify-content: flex-end; }
 .os-tray-overflow-menu { min-width: 180px; padding: 6px; }
 .os-tray-overflow-item {
@@ -68,12 +66,12 @@
   background: transparent;
   color: inherit;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
 }
 .os-tray-overflow-item:hover,
-.os-tray-overflow-item:focus-visible { background: color-mix(in srgb, var(--id-fill) 18%, transparent); outline: none; }
+.os-tray-overflow-item:focus-visible { background: var(--id-fill); outline: none; }
 
 @media (max-width: 1280px) {
   .toolbar-v15 .taskbar-tray.is-tray-compact .os-tray-btn[data-priority="low"] { display: none; }
@@ -83,10 +81,10 @@
 }
 
 /* #2445 battery/power states */
-.os-tray-btn[data-power-level="low"] { color: var(--warning, darkorange); }
-.os-tray-btn[data-power-level="critical"] { color: var(--error, tomato); }
-.os-tray-btn[data-power-level="charging"] { color: var(--success, mediumseagreen); }
-.os-tray-btn[data-power-level="full"] { color: var(--success, mediumseagreen); }
+.os-tray-btn[data-power-level="low"] { color: var(--id-warn-text); }
+.os-tray-btn[data-power-level="critical"] { color: var(--id-danger-text); }
+.os-tray-btn[data-power-level="charging"] { color: var(--id-success-text); }
+.os-tray-btn[data-power-level="full"] { color: var(--id-success-text); }
 .os-tray-live-status {
   position: absolute;
   width: 1px;

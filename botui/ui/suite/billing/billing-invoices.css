@@ -283,7 +283,7 @@
 /* Amount styling */
 .amount {
     font-weight: 600;
-    font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+    font-family: var(--id-font-mono);
 }
 
 .amount.large {

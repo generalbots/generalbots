@@ -16,7 +16,7 @@
   color: var(--sheet-fg, var(--id-ink));
   border: 1px solid var(--sheet-border, var(--id-line));
   border-radius: var(--id-radius-sm);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--id-ink) 45%, transparent);
+  box-shadow: var(--id-shadow-float);
   font-size: var(--id-text-xs);
 }
 

@@ -33,7 +33,7 @@
 }
 
 body {
-    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    font-family: var(--id-font-sans);
     background: var(--bg-primary);
     color: var(--text-primary);
     height: 100vh;
@@ -315,7 +315,7 @@ body {
     padding: 6px 8px;
     color: var(--text-primary);
     font-size: var(--text-2xs);
-    font-family: 'Consolas', 'Monaco', monospace;
+    font-family: var(--id-font-mono);
 }
 
 .node-field-input:focus {

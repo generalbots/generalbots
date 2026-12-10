@@ -330,7 +330,7 @@
 
 .terminal-output-rich {
     padding: 16px 20px;
-    font-family: "JetBrains Mono", "Fira Code", "Monaco", monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--id-text-xs);
     line-height: 1.7;
     flex: 1;

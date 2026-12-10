@@ -29,7 +29,7 @@
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     padding: 8px;
-    font-family: monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
 }
 
@@ -65,7 +65,7 @@
     border-radius: var(--id-radius-sm);
     padding: 8px;
     margin-top: 8px;
-    font-family: monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
     color: var(--text-secondary, var(--id-muted));
 }
@@ -127,7 +127,7 @@
 .metric-value {
     color: var(--text, var(--id-surface-solid));
     font-weight: 600;
-    font-family: monospace;
+    font-family: var(--id-font-mono);
 }
 
 .metric-value.phase-analyzing {
@@ -191,7 +191,7 @@
     font-weight: 700;
     letter-spacing: 1px;
     color: var(--id-muted);
-    font-family: monospace;
+    font-family: var(--id-font-mono);
 }
 
 .terminal-status {
@@ -214,7 +214,7 @@
     max-height: 200px;
     overflow-y: auto;
     padding: 12px;
-    font-family: "JetBrains Mono", "Fira Code", "SF Mono", Consolas, monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
     line-height: 1.6;
 }

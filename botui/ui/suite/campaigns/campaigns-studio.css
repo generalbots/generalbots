@@ -61,10 +61,10 @@
     background: var(--id-surface-solid);
     color: var(--id-ink);
     border-radius: var(--id-radius-sm);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 35%, transparent);
+    box-shadow: var(--id-shadow-float);
     overflow: hidden;
     flex-shrink: 0;
-    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--id-font-sans);
     font-size: var(--id-text-xs);
 }
 

@@ -129,7 +129,7 @@
 
 .shared-url-row code,
 .shared-config code {
-    font-family: "Fira Code", monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
     color: var(--text, var(--id-ink));
     overflow-wrap: anywhere;

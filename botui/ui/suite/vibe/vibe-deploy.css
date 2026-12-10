@@ -11,7 +11,7 @@ background: var(--surface);
 border: 1px solid var(--border);
 border-radius: var(--id-radius-sm);
 overflow: hidden;
-box-shadow: 0 16px 48px color-mix(in srgb, var(--id-ink) 50%, transparent);
+box-shadow: var(--id-shadow-float);
 }
 
 .vibe-terminal-close {
@@ -33,7 +33,7 @@ left: 50%;
 transform: translate(-50%, -50%);
 background: var(--surface);
 border-radius: var(--id-radius-panel);
-box-shadow: 0 16px 48px color-mix(in srgb, var(--id-ink) 30%, transparent);
+box-shadow: var(--id-shadow-float);
 width: 600px;
 max-width: 90%;
 max-height: 80vh;
@@ -191,7 +191,7 @@ cursor: pointer;
     border: 1px solid var(--border, color-mix(in srgb, var(--id-muted) 30%, transparent));
     border-radius: var(--id-radius-control);
     overflow: hidden;
-    box-shadow: 0 18px 60px color-mix(in srgb, var(--id-ink) 55%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 .vibe-np-head {
     display: flex; align-items: center; justify-content: space-between;

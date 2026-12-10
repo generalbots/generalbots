@@ -131,7 +131,7 @@
         border-radius: var(--id-radius-sm);
         transition: all 0.2s;
         margin-bottom: 4px;
-        font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, sans-serif;
+        font-family: var(--id-font-sans);
         font-size: var(--id-text-sm);
         font-weight: 400;
     }
@@ -376,7 +376,7 @@
 
     .profile-url-preview code {
         flex: 1;
-        font-family: "Fira Code", monospace;
+        font-family: var(--id-font-mono);
         font-size: var(--text-2xs);
         color: var(--text, var(--id-ink));
         overflow-wrap: anywhere;

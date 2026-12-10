@@ -38,7 +38,7 @@
   color: var(--text, var(--id-ink));
   border: 1px solid color-mix(in srgb, var(--id-surface-solid) 12%, transparent);
   border-radius: var(--id-radius-control);
-  box-shadow: 0 24px 70px color-mix(in srgb, var(--id-overlay) 55%, transparent);
+  box-shadow: var(--id-shadow-float);
   overflow: hidden;
 }
 .drive-sync-dialog > header {

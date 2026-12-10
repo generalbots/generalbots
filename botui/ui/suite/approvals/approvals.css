@@ -87,7 +87,7 @@
   margin-bottom: 6px;
   font-size: var(--text-2xs);
 }
-.gb-appr-mono { font-family: ui-monospace, monospace; font-size: var(--text-2xs); opacity: 0.8; }
+.gb-appr-mono { font-family: var(--id-font-mono); font-size: var(--text-2xs); opacity: 0.8; }
 .gb-appr-actions-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .gb-appr-delegate {
   margin-top: 12px;

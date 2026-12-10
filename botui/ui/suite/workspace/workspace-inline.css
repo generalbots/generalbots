@@ -147,7 +147,7 @@
         background: var(--bg-secondary);
         padding: 0.125rem 0.375rem;
         border-radius: var(--id-radius-sm);
-        font-family: monospace;
+        font-family: var(--id-font-mono);
         border: 1px solid var(--border-color);
     }
 

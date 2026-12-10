@@ -304,7 +304,7 @@
     color: var(--text-secondary);
     cursor: pointer;
     transition: all 0.2s ease;
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--id-overlay) 15%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 .scroll-btn:hover {

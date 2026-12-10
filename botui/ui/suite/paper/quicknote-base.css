@@ -118,7 +118,7 @@
 .paper-note {
     background: var(--paper-note-bg);
     border-radius: var(--id-radius-control);
-    box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 6%, transparent);
+    box-shadow: var(--id-shadow-float);
     min-height: calc(100vh - 280px);
     position: relative;
 }

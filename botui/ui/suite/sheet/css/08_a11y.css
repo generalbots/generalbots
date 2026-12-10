@@ -110,7 +110,7 @@
     color: var(--sheet-fg, var(--id-ink));
     border: 1px solid var(--sheet-border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    box-shadow: 0 12px 32px color-mix(in srgb, var(--id-ink) 40%, transparent);
+    box-shadow: var(--id-shadow-float);
     padding: 12px 14px;
     font-size: var(--id-text-xs);
 }

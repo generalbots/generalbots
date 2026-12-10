@@ -12,6 +12,25 @@
    chat-assistant-controls.css.
    ========================================================================== */
 
+/* == Theme-neutral conversation tokens =================================
+   The transcript never reads a theme's own palette: every value below is an
+   identity token, so only the accent moves between themes. */
+
+#chat-app,
+.chat-sidebar {
+    --gb-bg: var(--id-paper);
+    --gb-surface: var(--id-surface-solid);
+    --gb-surface-muted: var(--id-fill);
+    --gb-text: var(--id-ink);
+    --gb-muted: var(--id-muted);
+    --gb-border: var(--id-line);
+    --gb-border-soft: var(--id-line-soft);
+    --gb-border-strong: var(--id-muted);
+    --gb-accent: var(--id-accent);
+    --gb-accent-soft: var(--id-accent-soft);
+    --gb-focus-ring: var(--id-focus);
+}
+
 /* == Surface ============================================================== */
 
 #chat-app.chat-layout {

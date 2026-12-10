@@ -15,7 +15,7 @@
     max-height: calc(100%);
     background: var(--bg, var(--id-paper));
     color: var(--text, var(--id-ink));
-    font-family: var(--font-family, system-ui, -apple-system, sans-serif);
+    font-family: var(--font-family, var(--id-font-sans));
     overflow: hidden;
 }
 

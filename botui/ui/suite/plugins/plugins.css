@@ -28,7 +28,7 @@ body { font-family: var(--id-font-sans); background: var(--pm-bg); color: var(--
 .btn-danger:hover { background: var(--pm-danger-hover); }
 .btn-sm { padding: 6px 12px; font-size: var(--text-2xs); }
 #plugin-list { display: grid; gap: 16px; }
-.plugin-card { background: var(--pm-surface); border: 1px solid var(--pm-border); border-radius: var(--id-radius-control); padding: 20px; box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 20%, transparent); }
+.plugin-card { background: var(--pm-surface); border: 1px solid var(--pm-border); border-radius: var(--id-radius-control); padding: 20px; box-shadow: var(--id-shadow-float); }
 .plugin-card.active { border-left: 4px solid var(--pm-success); }
 .plugin-card.inactive { border-left: 4px solid var(--pm-danger); }
 .plugin-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 8px; }
@@ -45,7 +45,7 @@ body { font-family: var(--id-font-sans); background: var(--pm-bg); color: var(--
 .plugin-functions h4 { font-size: var(--id-text-xs); color: var(--pm-text); margin-bottom: 8px; }
 .func-item { padding: 8px; border-bottom: 1px solid var(--pm-border); font-size: var(--id-text-xs); }
 .func-item:last-child { border-bottom: none; }
-.func-name { font-family: monospace; color: var(--pm-primary); font-weight: 500; }
+.func-name { font-family: var(--id-font-mono); color: var(--pm-primary); font-weight: 500; }
 .func-desc { color: var(--pm-text-secondary); margin-left: 8px; }
 .func-params { color: var(--pm-text-secondary); font-size: var(--text-2xs); margin-left: 8px; opacity: 0.85; }
 .plugin-actions { display: flex; gap: 8px; padding-top: 12px; border-top: 1px solid var(--pm-border); flex-wrap: wrap; }

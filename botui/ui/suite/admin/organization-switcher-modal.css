@@ -22,7 +22,7 @@
             padding: 24px;
             width: 90%;
             max-width: 480px;
-            box-shadow: 0 16px 64px color-mix(in srgb, var(--id-overlay) 50%, transparent);
+            box-shadow: var(--id-shadow-float);
         }
 
         .modal-header {

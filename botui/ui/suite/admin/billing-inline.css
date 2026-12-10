@@ -258,7 +258,7 @@
 }
 
 .invoice-number {
-    font-family: monospace;
+    font-family: var(--id-font-mono);
     font-weight: 500;
 }
 

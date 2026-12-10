@@ -104,8 +104,8 @@
   border-radius: var(--id-radius-sm);
   background: var(--id-surface-solid);
   color: var(--id-ink);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 35%, transparent);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-shadow: var(--id-shadow-float);
+  font-family: var(--id-font-sans);
 }
 #gb-docs-tbl-toolbar.gb-dtbl-open { display: flex; }
 #gb-docs-tbl-toolbar .gb-dtbl-group {
@@ -169,7 +169,7 @@
   border-radius: var(--id-radius-control);
   background: var(--id-surface-solid);
   color: var(--id-ink);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--id-font-sans);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -190,7 +190,7 @@
   font: inherit;
   font-size: var(--id-text-xs)
 }
-.gb-dtbl-dialog textarea { min-height: 130px; resize: vertical; font-family: monospace; }
+.gb-dtbl-dialog textarea { min-height: 130px; resize: vertical; font-family: var(--id-font-mono); }
 .gb-dtbl-dialog .gb-dtbl-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .gb-dtbl-dialog button {
   padding: 8px 14px;

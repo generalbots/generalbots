@@ -9,7 +9,7 @@
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border-color, var(--id-line));
     border-radius: var(--id-radius-sm);
-    box-shadow: 0 8px 20px color-mix(in srgb, var(--id-overlay) 14%, transparent);
+    box-shadow: var(--id-shadow-float);
     display: flex;
     flex-direction: column;
     z-index: var(--z-modal);

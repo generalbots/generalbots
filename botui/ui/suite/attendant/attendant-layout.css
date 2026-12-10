@@ -153,7 +153,7 @@
                 background: var(--surface-hover, var(--id-fill));
                 padding: 16px 24px;
                 border-radius: var(--id-radius-sm);
-                font-family: "Monaco", "Menlo", monospace;
+                font-family: var(--id-font-mono);
                 font-size: var(--id-text-sm);
                 margin-top: 16px;
             }

@@ -147,7 +147,7 @@
 #chat-app .bot-message :not(pre) > code {
     background: var(--gb-surface-muted);
     border: 1px solid var(--gb-border-soft);
-    border-radius: 4px;
+    border-radius: var(--id-radius-sm);
     padding: 1px 5px;
     color: var(--gb-text);
 }
@@ -222,7 +222,7 @@
 
 #chat-app .suggestion-chip {
     border: 1px solid var(--gb-border);
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--gb-surface);
     color: var(--gb-muted);
     font-size: var(--id-text-xs);

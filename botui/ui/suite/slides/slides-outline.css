@@ -31,7 +31,7 @@
   width: min(560px, 92vw); max-height: 86vh; overflow: auto;
   background: var(--id-paper); color: var(--id-ink);
   border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
-  box-shadow: 0 18px 60px color-mix(in srgb, var(--id-ink) 55%, transparent);
+  box-shadow: var(--id-shadow-float);
 }
 .slides-tools-dialog-head {
   display: flex; align-items: center; gap: 8px;
@@ -82,7 +82,7 @@
   position: absolute; right: 12px; top: 4px; z-index: var(--z-dropdown);
   width: min(640px, 60vw); max-height: 72vh; overflow: auto;
   background: var(--id-surface-solid); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
-  box-shadow: 0 12px 40px color-mix(in srgb, var(--id-ink) 50%, transparent); padding: 10px 12px;
+  box-shadow: var(--id-shadow-float); padding: 10px 12px;
 }
 .slides-tools-panel-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
 .slides-tools-panel-head h2 { margin: 0; font-size: var(--id-text-sm); color: var(--id-ink); flex: 1; }

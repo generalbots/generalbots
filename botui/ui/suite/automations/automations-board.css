@@ -131,7 +131,7 @@
   font-size: var(--text-2xs);
   color: var(--id-muted);
 }
-.auto-lane-cron { font-family: ui-monospace, monospace; }
+.auto-lane-cron { font-family: var(--id-font-mono); }
 .auto-lane-actions { display: flex; gap: .4rem; margin-top: .35rem; flex-wrap: wrap; }
 
 .auto-lane-body {

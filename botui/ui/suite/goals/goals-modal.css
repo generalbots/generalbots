@@ -22,7 +22,7 @@
     border: 1px solid var(--border-color);
     background: var(--bg-secondary);
     color: var(--text-primary);
-    box-shadow: 0 24px 64px color-mix(in srgb, var(--id-overlay) 35%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 #goals-modal .modal-header {

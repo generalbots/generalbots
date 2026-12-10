@@ -107,7 +107,7 @@
   color: var(--id-text);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control);
-  box-shadow: 0 24px 64px color-mix(in srgb, var(--id-ink) 45%, transparent);
+  box-shadow: var(--id-shadow-float);
 }
 .sl-om-dialog-head {
   display: flex;

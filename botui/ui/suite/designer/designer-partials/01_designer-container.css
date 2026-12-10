@@ -83,7 +83,7 @@
   background: var(--surface, var(--id-surface-solid));
   border: 1px solid var(--border, var(--id-line));
   border-radius: var(--id-radius-control);
-  box-shadow: 0 8px 32px color-mix(in srgb, var(--id-overlay) 40%, transparent);
+  box-shadow: var(--id-shadow-float);
   z-index: var(--z-dropdown);
   display: none;
   flex-direction: column;
@@ -433,7 +433,7 @@
   padding: 6px 8px;
   color: var(--text, var(--id-ink));
   font-size: var(--text-2xs);
-  font-family: 'Consolas', 'Monaco', monospace;
+  font-family: var(--id-font-mono);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -95,7 +95,7 @@
     padding: 16px;
     max-height: 150px;
     overflow-y: auto;
-    font-family: monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
     line-height: 1.6;
 }
@@ -209,7 +209,7 @@
     background: var(--surface, var(--id-ink));
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-panel);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 60%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 .modal-content.modal-lg {

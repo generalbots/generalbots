@@ -28,7 +28,7 @@
     border-radius: var(--id-radius-control);
     background: var(--surface, var(--card-bg, var(--id-surface-solid)));
     border: 1px solid var(--border-color, var(--border, color-mix(in srgb, var(--id-line) 28%, transparent)));
-    box-shadow: 0 24px 60px color-mix(in srgb, var(--id-overlay) 35%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 .gb-quickopen-input {

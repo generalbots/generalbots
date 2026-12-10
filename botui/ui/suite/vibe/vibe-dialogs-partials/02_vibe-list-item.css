@@ -154,7 +154,7 @@
 .vibe-browser-frame img {
     max-width: 100%;
     border-radius: var(--id-radius-sm);
-    box-shadow: 0 8px 32px color-mix(in srgb, var(--id-ink) 50%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 .vibe-browser-frame .vibe-empty {

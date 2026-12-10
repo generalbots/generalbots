@@ -12,7 +12,7 @@
   min-height: 380px;
   background: var(--surface, var(--id-surface-solid));
   color: var(--text, var(--id-ink));
-  font-family: "Fira Code", "Fira Sans", monospace;
+  font-family: var(--id-font-mono);
 }
 
 .gb-calc-main {

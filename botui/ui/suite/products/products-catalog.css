@@ -280,7 +280,7 @@
 .product-card:hover {
     border-color: var(--id-accent);
     transform: translateY(-2px);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 30%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 .product-card-image {
@@ -328,7 +328,7 @@
 .product-card-sku {
     font-size: var(--text-2xs);
     color: var(--text-secondary, var(--id-muted));
-    font-family: 'SF Mono', 'Monaco', monospace;
+    font-family: var(--id-font-mono);
 }
 
 .product-card-description {
@@ -414,7 +414,7 @@
 .product-card .product-sku {
     font-size: var(--text-2xs);
     color: var(--text-secondary, var(--id-muted));
-    font-family: 'SF Mono', 'Monaco', monospace;
+    font-family: var(--id-font-mono);
 }
 .product-card .product-body {
     padding: 0 16px;

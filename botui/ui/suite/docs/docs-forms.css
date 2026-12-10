@@ -33,7 +33,7 @@ textarea.gb-forms-input { min-height: 90px; resize: vertical; }
 .gb-forms-dialog {
   background: var(--id-paper); color: var(--id-ink); border: 1px solid var(--id-line);
   border-radius: var(--id-radius-sm); width: min(820px, 96vw); max-height: 90vh;
-  display: flex; flex-direction: column; box-shadow: 0 16px 48px color-mix(in srgb, var(--id-overlay) 50%, transparent);
+  display: flex; flex-direction: column; box-shadow: var(--id-shadow-float);
 }
 .gb-forms-dialog-title { margin: 0; padding: 14px 18px 6px; font-size: var(--id-text-md); }
 .gb-forms-dialog-body { padding: 6px 18px; overflow-y: auto; flex: 1; }

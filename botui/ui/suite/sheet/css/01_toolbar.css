@@ -322,7 +322,7 @@
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
     background: var(--id-paper);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 18%, transparent);
+    box-shadow: var(--id-shadow-float);
     display: flex;
     flex-direction: column;
     gap: 4px;

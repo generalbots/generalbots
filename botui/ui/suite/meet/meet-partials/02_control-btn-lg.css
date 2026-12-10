@@ -302,7 +302,7 @@
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, color-mix(in srgb, var(--id-surface-solid) 12%, transparent));
     border-radius: var(--id-radius-control);
-    box-shadow: 0 12px 32px color-mix(in srgb, var(--id-overlay) 35%, transparent);
+    box-shadow: var(--id-shadow-float);
     z-index: 50;
     overflow: hidden;
 }

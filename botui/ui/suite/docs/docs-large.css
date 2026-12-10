@@ -23,7 +23,7 @@
   color: var(--id-ink);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--id-overlay) 45%, transparent);
+  box-shadow: var(--id-shadow-float);
   font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 

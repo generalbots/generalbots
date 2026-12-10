@@ -201,7 +201,7 @@
     background: var(--id-paper);
     border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 40%, transparent);
+    box-shadow: var(--id-shadow-float);
     z-index: var(--z-sticky);
     min-width: 160px;
 }

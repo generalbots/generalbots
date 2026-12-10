@@ -27,7 +27,7 @@
         bottom: 0;
         width: 450px;
         z-index: var(--z-sticky);
-        box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 60%, transparent);
+        box-shadow: var(--id-shadow-float);
     }
 
     .topbar-center {
@@ -125,7 +125,7 @@
     background: var(--surface, var(--id-ink));
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-panel);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 60%, transparent);
+    box-shadow: var(--id-shadow-float);
     z-index: var(--z-dropdown);
     overflow: hidden;
     animation: slideInRight 0.3s ease;

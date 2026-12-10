@@ -65,7 +65,7 @@
 .start-menu-search svg {
   width: 18px;
   height: 18px;
-  stroke: var(--text-secondary);
+  stroke: var(--id-muted);
   flex-shrink: 0;
 }
 
@@ -92,7 +92,7 @@
      blends with the launcher surface; the thumb follows the active theme and
      only gains contrast on hover/drag. Firefox gets the standard properties. */
   scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--text-secondary) 45%, transparent) transparent;
+  scrollbar-color: color-mix(in srgb, var(--id-muted) 45%, transparent) transparent;
 }
 
 .start-menu-body::-webkit-scrollbar {
@@ -106,15 +106,15 @@
 }
 
 .start-menu-body::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--text-secondary) 30%, transparent);
+  background: color-mix(in srgb, var(--id-muted) 30%, transparent);
   border: 2px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   background-clip: padding-box;
   min-height: 36px;
 }
 
 .start-menu-body::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--text-secondary) 55%, transparent);
+  background: color-mix(in srgb, var(--id-muted) 55%, transparent);
   background-clip: padding-box;
 }
 
@@ -186,7 +186,7 @@
 .start-menu-app-label {
   font-size: var(--id-text-xs);
   font-weight: 500;
-  color: var(--text);
+  color: var(--id-text);
   text-align: center;
   white-space: nowrap;
   overflow: hidden;
@@ -224,7 +224,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
   font-weight: 600;
   color: var(--id-accent-text);
 }
@@ -233,7 +233,7 @@
   font-family: var(--id-font-sans);
   font-size: var(--id-text-sm);
   font-weight: 500;
-  color: var(--text);
+  color: var(--id-text);
 }
 
 .start-menu-power {
@@ -258,7 +258,7 @@
   text-align: center;
   padding: 32px 16px;
   color: var(--id-muted);
-  font-size: var(--text-sm);
+  font-size: var(--id-text-sm);
 }
 
 /* ── Responsive ── */
@@ -294,11 +294,11 @@
 .gb-power-box {
   min-width: 240px;
   padding: 12px;
-  border-radius: 14px;
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--id-overlay) 30%, transparent);
+  border-radius: var(--id-radius-panel);
+  background: var(--id-surface-solid);
+  color: var(--id-text);
+  border: 1px solid var(--id-line);
+  box-shadow: var(--id-shadow-float);
 }
 .gb-power-title {
   font-size: var(--id-text-xs);
@@ -316,7 +316,7 @@
   min-height: 44px;
   padding: 8px 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--id-radius-sm);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -325,11 +325,11 @@
 }
 .gb-power-item:hover,
 .gb-power-item:focus-visible {
-  background: color-mix(in srgb, var(--id-fill) 14%, transparent);
+  background: var(--id-fill);
   outline: none;
 }
 .gb-power-item:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--id-accent);
+  box-shadow: var(--id-focus);
 }
 .gb-power-cancel {
   margin-top: 4px;

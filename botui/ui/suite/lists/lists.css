@@ -225,7 +225,7 @@
     background: var(--surface, var(--id-surface-solid));
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
-    box-shadow: 0 24px 64px color-mix(in srgb, var(--id-overlay) 50%, transparent);
+    box-shadow: var(--id-shadow-float);
     color: var(--text, var(--id-ink));
 }
 

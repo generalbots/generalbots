@@ -10,8 +10,8 @@
     display: flex; flex-direction: column;
     background: var(--id-surface-solid); color: var(--id-ink);
     border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
-    box-shadow: 0 24px 64px color-mix(in srgb, var(--id-ink) 55%, transparent);
-    font-family: system-ui, -apple-system, sans-serif; font-size: var(--id-text-sm);
+    box-shadow: var(--id-shadow-float);
+    font-family: var(--id-font-sans); font-size: var(--id-text-sm);
 }
 .sm-dialog-head {
     display: flex; align-items: center; justify-content: space-between;
@@ -79,7 +79,7 @@
     padding: 4px 6px; border-radius: var(--id-radius-sm); background: var(--id-surface-solid); font-size: var(--id-text-xs);
 }
 .sm-inherit-prop { color: var(--id-muted); }
-.sm-inherit-value { color: var(--id-accent-text); font-family: monospace; overflow: hidden; text-overflow: ellipsis; }
+.sm-inherit-value { color: var(--id-accent-text); font-family: var(--id-font-mono); overflow: hidden; text-overflow: ellipsis; }
 .sm-inherit-from { color: var(--id-muted); }
 .sm-inherit-source { color: var(--id-warn-text); }
 .sm-inherit-input { padding: 4px 6px; }
@@ -88,7 +88,7 @@
     border-radius: var(--id-radius-sm); padding: 8px; background: var(--id-paper);
 }
 .sm-diff-row { padding: 3px 0; color: var(--id-ink); font-size: var(--id-text-xs); }
-.sm-diff-detail { display: block; color: var(--id-muted); font-family: monospace; white-space: nowrap; }
+.sm-diff-detail { display: block; color: var(--id-muted); font-family: var(--id-font-mono); white-space: nowrap; }
 .sm-geo-grid { display: flex; flex-direction: column; gap: 4px; }
 .sm-geo-row { display: flex; align-items: center; gap: 6px; font-size: var(--id-text-xs); }
 .sm-geo-role { width: 130px; color: var(--id-muted); }

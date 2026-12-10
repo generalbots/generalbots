@@ -1,4 +1,4 @@
-.min-container{display:flex;flex-direction:column;height:100%;background:var(--bg-primary,var(--id-paper));color:var(--text-primary,var(--id-ink));font-family:var(--font,'Segoe UI',system-ui,-apple-system,sans-serif)}
+.min-container{display:flex;flex-direction:column;height:100%;background:var(--bg-primary,var(--id-paper));color:var(--text-primary,var(--id-ink));font-family:var(--font, var(--id-font-sans))}
 .min-header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--border-color,var(--id-line));flex-shrink:0}
 .min-header h1{font-size:var(--id-text-xl);font-weight:600;margin:0}
 .min-header-actions{display:flex;gap:8px}
@@ -83,7 +83,7 @@
 .min-keyboard-help{position:fixed;bottom:16px;left:16px;background:var(--bg-secondary,var(--id-surface-solid));border:1px solid var(--border-color,var(--id-line));border-radius: var(--id-radius-sm);font-size:var(--text-2xs);z-index:var(--z-dropdown);max-width:240px}
 .min-keyboard-help summary{padding:8px 12px;cursor:pointer;color:var(--text-secondary,var(--id-muted));font-weight:600}
 .min-keyboard-help dl{margin:0;padding:8px 12px;display:grid;grid-template-columns:auto 1fr;gap:4px 12px;border-top:1px solid var(--border-color,var(--id-line))}
-.min-keyboard-help dt{font-family:monospace;font-size:var(--text-2xs);color:var(--text-primary,var(--id-ink));background:var(--bg-tertiary,var(--id-fill));padding:1px 4px;border-radius: var(--id-radius-sm);text-align:center}
+.min-keyboard-help dt{font-family: var(--id-font-mono);font-size:var(--text-2xs);color:var(--text-primary,var(--id-ink));background:var(--bg-tertiary,var(--id-fill));padding:1px 4px;border-radius: var(--id-radius-sm);text-align:center}
 .min-keyboard-help dd{margin:0;color:var(--text-secondary,var(--id-muted))}
 
 .min-status-bar{position:fixed;bottom:16px;right:16px;display:flex;gap:12px;padding:8px 14px;background:var(--bg-secondary,var(--id-surface-solid));border:1px solid var(--border-color,var(--id-line));border-radius: var(--id-radius-sm);font-size:var(--text-2xs);z-index:var(--z-dropdown);flex-wrap:wrap;max-width:480px}

@@ -18,7 +18,7 @@ html, body { height: 100%; }
     padding: 10px 20px;
     background: var(--id-paper);
     border-bottom: 1px solid var(--id-line);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--id-font-sans);
     position: sticky;
     top: 0;
     z-index: 10;
@@ -55,7 +55,7 @@ html, body { height: 100%; }
     align-self: center;
     margin: 0;
     color: var(--id-muted);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--id-font-sans);
     font-size: var(--id-text-sm);
 }
 
@@ -74,7 +74,7 @@ html, body { height: 100%; }
     padding: 72px 80px;
     background: var(--id-surface-solid);
     color: var(--id-ink);
-    box-shadow: 0 12px 40px color-mix(in srgb, var(--id-overlay) 45%, transparent);
+    box-shadow: var(--id-shadow-float);
     outline: none;
     cursor: default;
     overflow-wrap: break-word;
@@ -88,7 +88,7 @@ html, body { height: 100%; }
     padding: 10px 12px;
     border-radius: var(--id-radius-sm);
     overflow-x: auto;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--id-text-xs);
 }
 .docs-shared-doc a { color: var(--id-accent-text); }
@@ -97,7 +97,7 @@ html, body { height: 100%; }
     border-top: 1px solid var(--id-line);
     background: var(--id-paper);
     color: var(--id-muted);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--id-font-sans);
     font-size: var(--text-2xs);
     text-align: center;
 }

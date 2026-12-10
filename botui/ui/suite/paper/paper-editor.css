@@ -20,7 +20,7 @@
         padding: 8px 16px;
         border-bottom: 2px solid var(--border);
         background: var(--id-surface-solid);
-        box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 15%, transparent);
+        box-shadow: var(--id-shadow-float);
         gap: 16px;
     }
 
@@ -125,7 +125,7 @@
         padding: 60px 80px;
         background: var(--id-surface-solid);
         border-radius: var(--id-radius-sm);
-        box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 8%, transparent);
+        box-shadow: var(--id-shadow-float);
     }
 
     .paper-title {
@@ -190,7 +190,7 @@
         background: var(--id-fill);
         padding: 2px 6px;
         border-radius: var(--id-radius-sm);
-        font-family: monospace;
+        font-family: var(--id-font-mono);
         font-size: var(--id-text-sm);
     }
     .editor-content pre {
@@ -238,7 +238,7 @@
         background: var(--id-surface-solid);
         border: 1px solid var(--border);
         border-radius: var(--id-radius-sm);
-        box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 12%, transparent);
+        box-shadow: var(--id-shadow-float);
         z-index: var(--z-sticky);
     }
 

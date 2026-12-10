@@ -1,4 +1,4 @@
-.tc-container{display:flex;flex-direction:column;height:100%;background:var(--bg-primary,var(--id-paper));color:var(--text-primary,var(--id-ink));font-family:var(--font,'Segoe UI',system-ui,-apple-system,sans-serif)}
+.tc-container{display:flex;flex-direction:column;height:100%;background:var(--bg-primary,var(--id-paper));color:var(--text-primary,var(--id-ink));font-family:var(--font, var(--id-font-sans))}
 .tc-header{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--border-color,var(--id-line));flex-shrink:0}
 .tc-header h1{font-size:var(--id-text-xl);font-weight:600;margin:0}
 .tc-header-actions{display:flex;gap:8px}
@@ -70,7 +70,7 @@
 
 .tc-btn-warning{background:var(--id-warn);border-color:var(--id-warn);color:var(--id-ink)}
 .tc-btn-warning:hover{background:var(--id-warn)}
-.tc-coord{font-family:monospace;font-size:var(--text-2xs);opacity:.6;margin-left:6px}
+.tc-coord{font-family: var(--id-font-mono);font-size:var(--text-2xs);opacity:.6;margin-left:6px}
 .tc-clock-method{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px;padding:8px 16px;background:var(--bg-secondary,var(--id-surface-solid));border-radius: var(--id-radius-sm)}
 .tc-radio{display:inline-flex;align-items:center;gap:6px;font-size:var(--text-2xs);color:var(--text-secondary,var(--id-muted));cursor:pointer}
 .tc-radio input{margin:0;accent-color:var(--primary-color,var(--id-accent-text))}

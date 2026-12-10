@@ -127,7 +127,7 @@
 .bot-card:hover {
     border-color: var(--id-accent);
     transform: translateY(-2px);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 15%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 .bot-card-icon {

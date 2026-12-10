@@ -26,7 +26,7 @@
   padding: 0;
   background: var(--surface-raised-2, var(--id-fill));
   border-bottom: 2px solid var(--id-line);
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 25%, transparent);
+  box-shadow: var(--id-shadow-float);
 }
 
 /* #2184 — classic two-row toolbar: deck/slide commands on the first row,
@@ -357,7 +357,7 @@
   border-radius: var(--id-radius-sm);
   background: var(--id-surface-solid);
   color: var(--id-ink);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 35%, transparent);
+  box-shadow: var(--id-shadow-float);
   display: flex;
   flex-direction: column;
   gap: 4px;

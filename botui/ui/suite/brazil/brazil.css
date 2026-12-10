@@ -20,7 +20,7 @@
 .gb-action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.75rem; }
 .gb-action { padding: 0.75rem; border-radius: var(--id-radius-sm); border: 1px solid var(--gb-border, var(--id-line)); background: transparent; color: inherit; cursor: pointer; }
 .gb-action:hover { background: color-mix(in srgb, var(--id-surface-solid) 4%, transparent); border-color: var(--gb-primary, var(--id-accent)); }
-.gb-output { display: block; margin-top: 1rem; padding: 0.75rem; background: var(--gb-input, var(--id-paper)); border-radius: var(--id-radius-sm); font-family: monospace; white-space: pre-wrap; }
+.gb-output { display: block; margin-top: 1rem; padding: 0.75rem; background: var(--gb-input, var(--id-paper)); border-radius: var(--id-radius-sm); font-family: var(--id-font-mono); white-space: pre-wrap; }
 .gb-card { background: var(--gb-surface, var(--id-surface-solid)); border: 1px solid var(--gb-border, var(--id-line)); border-radius: var(--id-radius-sm); padding: 1rem; margin-bottom: 1rem; }
 .gb-card h2 { margin: 0 0 0.75rem 0; font-size: 1rem; font-weight: 600; opacity: 0.9; }
 .gb-card p { margin: 0 0 0.75rem 0; opacity: 0.75; font-size: 0.85rem; }
@@ -54,7 +54,7 @@
 .gb-event-list { list-style: none; margin: 0; padding: 0; }
 .gb-event { display: flex; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid var(--gb-border, var(--id-line)); font-size: 0.85rem; }
 .gb-event:first-child { border-top: none; }
-.gb-event-time { opacity: 0.7; font-family: monospace; min-width: 60px; }
+.gb-event-time { opacity: 0.7; font-family: var(--id-font-mono); min-width: 60px; }
 .gb-event-text { flex: 1; }
 
 /* Alerts */

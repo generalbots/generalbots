@@ -55,7 +55,7 @@
 }
 
 .version-number {
-    font-family: monospace;
+    font-family: var(--id-font-mono);
 }
 
 /* Cards */
@@ -152,7 +152,7 @@
     border-radius: var(--id-radius-sm);
     font-size: 0.85rem;
     font-weight: 500;
-    font-family: monospace;
+    font-family: var(--id-font-mono);
 }
 
 .feature-badge.enabled {
@@ -308,7 +308,7 @@ button.resource-link {
 }
 
 .gb-licenses-path code {
-    font-family: monospace;
+    font-family: var(--id-font-mono);
     overflow-wrap: anywhere;
 }
 

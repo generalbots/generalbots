@@ -32,7 +32,7 @@
     color: var(--error, var(--error, var(--id-danger-text)));
     line-height: 1.5;
     margin: 0;
-    font-family: monospace;
+    font-family: var(--id-font-mono);
 }
 
 /* Task Card Buttons */

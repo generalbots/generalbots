@@ -135,7 +135,7 @@
 }
 
 .window-tool .window-title {
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
 }
 
 .window-tool .window-dot-minimize {
@@ -282,7 +282,7 @@
   flex: 1;
   text-align: left;
   font-family: Inter, system-ui, -apple-system, sans-serif;
-  font-size: var(--text-xs);
+  font-size: var(--id-text-xs);
   font-weight: 600;
   color: var(--win-titlebar-text);
   pointer-events: none;

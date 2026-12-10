@@ -256,7 +256,7 @@
     border: 1px solid var(--border, var(--id-line));
     border-radius: var(--id-radius-sm);
     background: var(--bg, var(--id-paper));
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-family: var(--font-mono, var(--id-font-mono));
     font-size: var(--text-2xs);
     line-height: 1.55;
 }
@@ -293,7 +293,7 @@
     border-radius: var(--id-radius-sm);
     background: var(--bg, var(--id-paper));
     color: var(--text, var(--id-ink));
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-family: var(--font-mono, var(--id-font-mono));
     font-size: var(--text-2xs);
     white-space: pre-wrap;
     word-break: break-word;

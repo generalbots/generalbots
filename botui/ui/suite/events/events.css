@@ -19,7 +19,7 @@
 .events-title-group { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .events-title { margin: 0; font-size: var(--id-text-lg); font-weight: 600; }
 .events-subtitle { color: var(--id-muted); font-size: var(--id-text-xs); }
-.events-schema { color: var(--id-accent-text); font-family: monospace; font-size: var(--id-text-xs); }
+.events-schema { color: var(--id-accent-text); font-family: var(--id-font-mono); font-size: var(--id-text-xs); }
 .events-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
 .events-panel {
   background: var(--surface, color-mix(in srgb, var(--id-surface-solid) 3%, transparent));
@@ -36,7 +36,7 @@
   text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border, var(--id-line));
 }
 .events-table th { color: var(--id-muted); font-weight: 600; }
-.events-table td { font-family: monospace; word-break: break-all; }
+.events-table td { font-family: var(--id-font-mono); word-break: break-all; }
 .events-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
 .events-btn {
   border: 1px solid var(--border, var(--id-line)); border-radius: var(--id-radius-sm);

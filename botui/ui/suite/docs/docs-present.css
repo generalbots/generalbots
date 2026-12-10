@@ -22,7 +22,7 @@ body.docs-presenting article {
     padding: 8px 12px; border-radius: var(--id-radius-pill);
     background: color-mix(in srgb, var(--id-ink) 92%, transparent); color: var(--id-paper);
     font: 12px/1 ui-sans-serif, system-ui, sans-serif;
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 35%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 .docs-present-legend { font-weight: 600; letter-spacing: .04em; text-transform: uppercase; opacity: .7; }
 .docs-present-exitbar button {

@@ -71,7 +71,7 @@
 
 .course-card:hover {
     transform: translateY(-4px);
-    box-shadow: 0 8px 24px color-mix(in srgb, var(--id-overlay) 12%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 .course-thumbnail {

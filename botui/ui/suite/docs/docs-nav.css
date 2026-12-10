@@ -85,7 +85,7 @@
 .gb-qp-list { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .gb-qp-row { padding: 6px 8px; background: var(--id-paper); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); }
 .gb-qp-name { font-weight: 600; color: var(--id-ink); }
-.gb-qp-shortcut { color: var(--id-accent-text); font-family: monospace; margin-right: 8px; }
+.gb-qp-shortcut { color: var(--id-accent-text); font-family: var(--id-font-mono); margin-right: 8px; }
 .gb-quickpart { border-left: 3px solid var(--id-line); padding-left: 8px; margin: 6px 0; }
 .gb-quickpart-linked { border-left-color: var(--id-accent); }
 .gb-bookmark-marker { border-bottom: 1px dotted var(--id-warn); }

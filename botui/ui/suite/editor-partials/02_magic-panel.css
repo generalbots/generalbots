@@ -12,7 +12,7 @@
     background: var(--bg-secondary);
     border: 1px solid var(--border-color);
     border-radius: var(--id-radius-sm);
-    box-shadow: 0 18px 48px color-mix(in srgb, var(--id-overlay) 45%, transparent);
+    box-shadow: var(--id-shadow-float);
     overflow: hidden;
 }
 

@@ -1,5 +1,5 @@
 /* GB Notepad (#1154) */
-.gb-notepad { height: 100%; min-height: 300px; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--surface, var(--id-surface-solid)); color: var(--text, var(--id-ink)); font-family: "Fira Code", monospace; }
+.gb-notepad { height: 100%; min-height: 300px; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: var(--surface, var(--id-surface-solid)); color: var(--text, var(--id-ink)); font-family: var(--id-font-mono); }
 .gb-notepad [hidden] { display: none !important; }
 .gb-notepad-bar { display: flex; align-items: center; gap: 6px; }
 .gb-notepad-title { font-size: var(--text-2xs); font-weight: 700; color: var(--text-secondary, var(--id-muted)); margin-right: 4px; }

@@ -23,7 +23,7 @@
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
   border-radius: var(--id-radius-control);
-  box-shadow: 0 18px 48px color-mix(in srgb, var(--id-overlay) 55%, transparent);
+  box-shadow: var(--id-shadow-float);
 }
 
 .gb-deq-title {

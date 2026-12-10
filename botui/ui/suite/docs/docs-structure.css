@@ -67,7 +67,7 @@ article.docs-doc-view .gb-structure-list-entry {
     align-items: center;
     justify-content: center;
     background: var(--id-overlay);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-family: var(--id-font-sans);
 }
 
 .gb-ds-dialog {
@@ -81,7 +81,7 @@ article.docs-doc-view .gb-structure-list-entry {
     border-radius: var(--id-radius-control);
     color: var(--id-ink);
     background: var(--id-surface-solid);
-    box-shadow: 0 24px 60px color-mix(in srgb, var(--id-overlay) 50%, transparent);
+    box-shadow: var(--id-shadow-float);
 }
 
 .gb-ds-title {
