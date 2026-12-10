@@ -1,18 +1,16 @@
 /*
- * Saturday Cartoons — accent-only variant of the identity theme.
+ * saturdaycartoons — accent-only variant of the identity theme.
  *
- * The only visual difference from default.css is the accent family below.
- * Every other token aliases the fixed identity tokens in
- * /suite/css/identity-tokens.css (paper, ink, greys, radii, shadows, type),
- * so themes can never drift the design system. Accent shades are derived with
- * the same OKLCH/WCAG rules as identity/accent.js. Dark accents are keyed by
- * data-color-scheme (written by theme-scheme.js), never by a theme id — see
- * the #2591 note in default.css.
+ * This file changes nothing but the seven accent tokens. Paper, ink, greys,
+ * surfaces, radii, shadows, spacing and type are imported from the canonical
+ * default theme, which aliases every value to the identity tokens in
+ * /suite/css/identity-tokens.css. Dark accents are scoped to this theme id
+ * and the dark scheme so one theme can never repaint another.
  *
  * Theme id: "saturdaycartoons"  •  source accent: #FF8C1A
  */
 :root[data-theme="saturdaycartoons"] {
-    /* == Accent (light) — OKLCH derivation ============================== */
+    /* == Accent (light) =============================================== */
     --id-accent: #FF8C1A;
     --id-accent-hover: #E0750E;
     --id-accent-light: #FFBB66;
@@ -21,40 +19,35 @@
     --id-accent-glow: rgb(255 140 26 / .26);
     --id-on-accent: #2C2C2C; /* 6.00:1 on accent */
 
-    /* == Legacy HSL palette — compatibility triplets ===================
-     * Many suite consumers call hsl(var(--background)), hsl(var(--primary)),
-     * hsl(var(--border)) ... and theme-scheme.js reads the same channels, so
-     * these names MUST stay as raw 'H S% L%' values, never resolved colours.
-     * Neutral triplets are the design-system defaults (identical in every
-     * theme); --primary/--ring/--accent/--chart-1 carry this theme's accent.
-     * See the token-to-HSL bridge note in base/01_root-themes.css. */
-    --background: 28 100% 97%;
-    --foreground: 0 0% 17%;
-    --card: 30 100% 99%;
-    --card-foreground: 0 0% 17%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 17%;
-    --primary: 30 100% 55%;
-    --primary-foreground: 0 0% 17%;
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 0 0% 17%;
-    --muted: 220 14% 96%;
-    --muted-foreground: 219 10% 41%;
-    --accent: 33 100% 94%;
-    --accent-foreground: 23 81% 40%;
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 220 13% 91%;
-    --input: 0 0% 100%;
-    --ring: 30 100% 55%;
+    /* == Legacy vocabulary -> identity tokens ========================= */
+    /* == Legacy suite vocabulary — aliases of the identity tokens ====== */
+    --background: var(--id-paper);
+    --foreground: var(--id-ink);
+    --card: var(--id-surface-solid);
+    --card-foreground: var(--id-ink);
+    --popover: var(--id-surface-solid);
+    --popover-foreground: var(--id-ink);
+    --primary: var(--id-accent);
+    --primary-foreground: var(--id-on-accent);
+    --secondary: var(--id-fill);
+    --secondary-foreground: var(--id-ink);
+    --muted: var(--id-fill);
+    --muted-foreground: var(--id-muted);
+    --accent: var(--id-accent-soft);
+    --accent-foreground: var(--id-accent-text);
+    --destructive: var(--id-danger);
+    --destructive-foreground: var(--id-surface-solid);
+    --border: var(--id-border);
+    --input: var(--id-surface-solid);
+    --ring: var(--id-accent-text);
     --radius: 0.75rem;
-    --chart-1: 30 100% 55%;
-    --chart-2: 142 71% 45%;
-    --chart-3: 38 92% 50%;
-    --chart-4: 262 83% 58%;
-    --chart-5: 199 89% 48%;
 
-    /* Full-colour legacy vocabulary — aliases of the fixed identity look. */
+    --chart-1: var(--id-accent);
+    --chart-2: var(--id-success);
+    --chart-3: var(--id-warn);
+    --chart-4: var(--id-hl-attr);
+    --chart-5: var(--id-hl-function);
+
     --accent-color: var(--id-accent);
     --primary-hover: var(--id-accent-hover);
     --primary-light: var(--id-accent-soft);
@@ -67,6 +60,7 @@
     --surface-active: var(--id-accent-soft);
     --surface-elevated: var(--id-surface-solid);
     --text: var(--id-ink);
+    --text-primary: var(--id-ink);
     --text-secondary: var(--id-text);
     --text-tertiary: var(--id-muted);
     --text-muted: var(--id-muted);
@@ -89,34 +83,41 @@
     --shadow-accent: var(--id-accent-glow);
     --shadow-glow: var(--id-accent-glow);
 
-    /* Window chrome and shell — identity surfaces, accent on active only. */
+    /* == Desktop wallpaper ============================================= */
+    --wall:
+        radial-gradient(ellipse at 12% 0%, var(--id-accent-soft) 0%, transparent 55%),
+        radial-gradient(ellipse at 88% 8%, var(--id-accent-glow) 0%, transparent 50%),
+        linear-gradient(165deg,
+            var(--id-paper) 0%,
+            color-mix(in srgb, var(--id-paper) 92%, var(--id-accent)) 55%,
+            color-mix(in srgb, var(--id-paper) 85%, var(--id-ink)) 100%);
+    --wall-vignette:
+        radial-gradient(ellipse at 50% 110%, var(--id-accent-soft) 0%, transparent 60%);
+
+    /* == Window chrome ================================================= */
     --win-radius: var(--id-radius-card);
     --win-border-width: 1px;
     --win-border-color: var(--id-line);
     --win-border-active: var(--id-accent);
     --win-bg: var(--id-surface);
-    --win-titlebar-bg: var(--id-surface);
+    --win-titlebar-bg: color-mix(in srgb, var(--id-surface) 95%, transparent);
     --win-titlebar-text: var(--id-text);
     --win-titlebar-sep: var(--id-line);
     --win-caption-hover: var(--id-accent-soft);
-    --win-shadow: var(--id-shadow-float);
+    --win-shadow: var(--id-shadow-card), var(--id-shadow-float);
     --win-shadow-active: var(--id-shadow-card-hover);
-    --shell-bg: var(--id-surface);
+
+    /* == Taskbar / sidebar shell ======================================= */
+    --shell-bg: color-mix(in srgb, var(--id-surface) 92%, transparent);
     --shell-border: var(--id-line);
     --shell-blur: blur(24px) saturate(160%);
-    --glass-bg: var(--id-surface);
+    --glass-bg: color-mix(in srgb, var(--id-surface) 92%, transparent);
     --glass-border-color: var(--id-line);
-    --wall:
-        radial-gradient(ellipse at 12% 0%, var(--id-accent-soft) 0%, transparent 55%),
-        radial-gradient(ellipse at 88% 8%, var(--id-accent-glow) 0%, transparent 50%),
-        linear-gradient(165deg, var(--id-paper) 0%, var(--id-surface-solid) 100%);
-    --wall-vignette:
-        radial-gradient(ellipse at 50% 110%, var(--id-accent-soft) 0%, transparent 60%);
 
-    /* Sentient bridge (Sheet, Docs, Slides) — identity-only, accent varies. */
+    /* == Sentient bridge (Sheet, Docs, Slides) ========================= */
     --sentient-bg-primary: var(--id-paper);
     --sentient-bg-secondary: var(--id-surface-solid);
-    --sentient-bg-tertiary: var(--id-gray-100);
+    --sentient-bg-tertiary: var(--id-fill);
     --sentient-bg-hover: var(--id-accent-soft);
     --sentient-bg-active: var(--id-accent-glow);
     --sentient-text-primary: var(--id-ink);
@@ -129,11 +130,11 @@
     --sentient-accent-dark: var(--id-accent-text);
     --sentient-border: var(--id-line);
     --sentient-border-light: var(--id-line-soft);
-    --sentient-border-accent: var(--id-accent-glow);
+    --sentient-border-accent: color-mix(in srgb, var(--id-accent) 30%, transparent);
     --sentient-surface: var(--id-surface-solid);
-    --sentient-surface-hover: var(--id-fill);
-    --sentient-surface-active: var(--id-accent-soft);
-    --sentient-surface-elevated: var(--id-surface);
+    --sentient-surface-hover: var(--id-surface-hover);
+    --sentient-surface-active: var(--id-fill);
+    --sentient-surface-elevated: var(--id-surface-solid);
     --sentient-input-bg: var(--id-surface-solid);
     --sentient-input-border: var(--id-line);
     --sentient-input-focus: var(--id-accent);
@@ -150,22 +151,23 @@
     --sentient-radius: var(--id-radius-control);
     --sentient-radius-sm: var(--id-radius-sm);
     --sentient-radius-md: var(--id-radius-control);
-    --sentient-radius-lg: var(--id-radius-panel);
-    --sentient-radius-xl: var(--id-radius-card);
+    --sentient-radius-lg: var(--id-radius-card);
+    --sentient-radius-xl: var(--id-radius-hero);
+
+    /* == Typography =================================================== */
     --gb-font-heading: var(--id-font-heading);
     --gb-font-body: var(--id-font-sans);
 
-    /* App identity: surfaces carry no per-app hue; only launcher tiles do. */
+    /* == App identity: surfaces carry no per-app hue =================== */
     --gb-identity-line: transparent;
     --gb-identity-wash: transparent;
     --gb-identity-accent: var(--id-accent-text);
     --gb-identity-tint: var(--id-line);
+
 }
 
-
-/* == Dark accent — scheme keyed, never theme id (#2591) ================= */
-/* Same identity surfaces; only the accent family brightens on dark paper. */
-:root[data-color-scheme="dark"] {
+/* == Dark accent — this theme id + dark scheme only ================= */
+:root[data-theme="saturdaycartoons"][data-color-scheme="dark"] {
     --id-accent: #FF9A24;
     --id-accent-hover: #FFAE52;
     --id-accent-light: #A87948;

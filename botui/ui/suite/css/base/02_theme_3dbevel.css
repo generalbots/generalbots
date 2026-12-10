@@ -14,16 +14,6 @@
     --id-accent-soft: rgb(0 0 170 / .1);
     --id-accent-glow: rgb(0 0 170 / .26);
     --id-on-accent: #FFFFFF;
-
-    /* Square, raised edges are the whole point of this theme. Kept here
-     * (not in public/themes/) so the accent-only theme guard still applies
-     * to the shipped theme files. No new colours — only shape tokens. */
-    --id-radius-hero: 0px;
-    --id-radius-card: 0px;
-    --id-radius-panel: 0px;
-    --id-radius-bar: 0px;
-    --id-radius-control: 0px;
-    --id-radius-sm: 0px;
 }
 
 :root[data-theme="xeroxui"] {

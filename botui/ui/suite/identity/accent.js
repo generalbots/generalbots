@@ -235,6 +235,31 @@
     return d;
   }
 
+  /* A selected theme owns its accent. Inline values written by apply() win
+   * over any stylesheet, so switching from a custom accent to a theme used to
+   * leave the old accent on screen and the theme silently did nothing
+   * (#2930). Clear them when a non-default theme takes over. */
+  function clear() {
+    applied = null;
+    var s = document.documentElement.style;
+    [
+      "--id-accent", "--id-accent-hover", "--id-accent-light",
+      "--id-accent-text", "--id-accent-soft", "--id-accent-glow",
+      "--id-on-accent", "--id-paper", "--id-paper-band", "--id-accent-rgb"
+    ].forEach(function (name) { s.removeProperty(name); });
+  }
+
+  function restoreStored() {
+    var stored = null;
+    try { stored = localStorage.getItem("gb-accent"); } catch (e) {   }
+    if (stored) { apply(stored); } else { clear(); }
+  }
+
+  window.addEventListener("gb:themechange", function (event) {
+    var id = event && event.detail ? event.detail.themeId : null;
+    if (id === "default") { restoreStored(); } else { clear(); }
+  });
+
 
   var presets = [
     { hex: "#F28C28", en: "Orange", pt: "Laranja" },
@@ -327,6 +352,7 @@
     deriveDark: mantis ? function (hex) { return deriveMantis(normalize(hex), true); } : deriveDark,
     isDark: isDark,
     apply: apply,
+    clear: clear,
     reapply: function () { return applied ? apply(applied) : null; },
     presets: mantis ? mantisPresets : presets,
     hueOf: hueOf,
