@@ -47,16 +47,23 @@ pub enum SourceKind {
     Manual,
     /// A single read-only SQL `SELECT` against the bot database.
     Sql,
-    /// A Sheet range. Accepted by the API, resolution is not wired yet.
+    /// A cell/range of a sheet (Sheet app id or Drive path), resolved through
+    /// the host live-source provider.
     Sheet,
-    /// An entry of the api command catalog. Accepted, not wired yet.
+    /// An entry of the api command catalog, executed through the host
+    /// live-source provider.
     ApiCommand,
 }
 
 impl SourceKind {
-    /// Source kinds this build can resolve.
+    /// Source kinds this build can resolve. SQL runs in-process against the bot
+    /// database; a sheet and a catalogued API command are resolved through the
+    /// live-source provider the host installs (`metric_source_live.rs`).
     pub(crate) fn is_resolvable(self) -> bool {
-        matches!(self, Self::Manual | Self::Sql)
+        matches!(
+            self,
+            Self::Manual | Self::Sql | Self::Sheet | Self::ApiCommand
+        )
     }
 }
 
@@ -93,7 +100,7 @@ pub enum SourceStatus {
 /// Machine codes for a source that could not produce a value. The UI localizes
 /// them; no database text and no expression is echoed to a client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SourceError {
+pub enum SourceError {
     ExpressionEmpty,
     ExpressionTooLong,
     NotSelect,
@@ -108,6 +115,17 @@ pub(crate) enum SourceError {
     NotNumeric,
     TooManyColumns,
     OutOfRange,
+    /// A sheet/API source was configured but this process has no provider for
+    /// it (for example a build without the sheet feature).
+    ProviderUnavailable,
+    /// The selector or command expression is not in the documented shape.
+    InvalidSelector,
+    /// The provider did not answer inside the bounded timeout.
+    Timeout,
+    /// A sheet workbook could not be read (missing, foreign key, parse error).
+    SheetUnreadable,
+    /// The command ran but answered with an error instead of a value.
+    CommandFailed,
 }
 
 impl SourceError {
@@ -127,6 +145,11 @@ impl SourceError {
             Self::NotNumeric => "source_value_not_numeric",
             Self::TooManyColumns => "source_too_many_columns",
             Self::OutOfRange => "source_value_out_of_range",
+            Self::ProviderUnavailable => "source_provider_unavailable",
+            Self::InvalidSelector => "source_selector_invalid",
+            Self::Timeout => "source_timeout",
+            Self::SheetUnreadable => "source_sheet_unreadable",
+            Self::CommandFailed => "source_command_failed",
         }
     }
 }
@@ -191,7 +214,7 @@ const FORBIDDEN_TABLES: &[&str] = &[
 ];
 
 /// `key=value` shapes that would put a credential into `source_config`.
-const INLINE_SECRET_MARKERS: &[&str] = &[
+pub(crate) const INLINE_SECRET_MARKERS: &[&str] = &[
     "password=",
     "password =",
     "api_key=",
@@ -258,7 +281,19 @@ pub(crate) fn normalize_source(
             let raw = expression.ok_or(SourceError::ExpressionEmpty)?;
             Some(validate_sql_expression(&raw)?)
         }
-        _ => None,
+        SourceKind::Sheet => {
+            let raw = expression.ok_or(SourceError::ExpressionEmpty)?;
+            Some(super::metric_source_selector::validate_sheet_selector(
+                &raw,
+            )?)
+        }
+        SourceKind::ApiCommand => {
+            let raw = expression.ok_or(SourceError::ExpressionEmpty)?;
+            Some(
+                super::metric_source_selector::validate_api_command_expression(&raw)?,
+            )
+        }
+        SourceKind::Manual => None,
     };
     Ok(MetricSource {
         kind,

@@ -51,8 +51,9 @@ pub struct MetricSourceRequest {
     pub refresh_seconds: Option<i64>,
 }
 
-/// `PUT /api/goals/key-results/:id/source` — admin only for `sql`, because the
-/// expression is executed by the server against the bot database.
+/// `PUT /api/goals/key-results/:id/source` — admin only for `sql` and
+/// `api_command`, because the expression is executed by the server against the
+/// bot database / the catalogued backend surface.
 pub async fn configure_key_result_source(
     State(state): State<(Arc<DbPool>, GetBotContextFn)>,
     user: AuthenticatedUser,
@@ -66,7 +67,7 @@ pub async fn configure_key_result_source(
     let source =
         metric_source::normalize_source(request.kind, request.expression, request.refresh_seconds)
             .map_err(|error| GoalsError::Validation(error.as_str().to_string()))?;
-    if source.kind == SourceKind::Sql && !is_admin {
+    if matches!(source.kind, SourceKind::Sql | SourceKind::ApiCommand) && !is_admin {
         return Err(GoalsError::Forbidden(
             "source_kind_requires_admin".to_string(),
         ));
@@ -173,25 +174,114 @@ pub async fn refresh_key_result_source(
 }
 
 /// Load the key result, refresh it when the policy allows, and return the
-/// detail view. Runs inside `spawn_blocking`; every statement is bounded.
+/// detail view. Runs the source outside the connection: SQL inside a bounded
+/// read-only transaction, a sheet/API command through the host provider.
 pub(crate) async fn run_detail(
     pool: Arc<DbPool>,
     request: DetailRequest,
 ) -> Result<KeyResultDetail, GoalsError> {
+    let prepared = {
+        let pool = pool.clone();
+        tokio::task::spawn_blocking(move || {
+            let mut conn = pool
+                .get()
+                .map_err(|error| GoalsError::Database(error.to_string()))?;
+            prepare_detail(&mut conn, &request)
+        })
+        .await
+        .map_err(|error| GoalsError::Database(error.to_string()))??
+    };
+
+    if let Some(kind) = prepared.refresh {
+        let actor_id = prepared.request.actor_id;
+        let result = match kind {
+            SourceKind::Sql => {
+                let pool = pool.clone();
+                let source = prepared
+                    .source
+                    .clone()
+                    .ok_or(GoalsError::NotFound("Key result not found".to_string()))?;
+                let record = prepared.record.clone();
+                tokio::task::spawn_blocking(move || {
+                    let mut conn = pool
+                        .get()
+                        .map_err(|error| GoalsError::Database(error.to_string()))?;
+                    let result = resolve_source(&mut conn, &source);
+                    let context = ActivityContext::new(
+                        record.org_id,
+                        record.bot_id,
+                        record.branch_id,
+                        actor_id,
+                    );
+                    conn.transaction::<(), GoalsError, _>(|conn| {
+                        store_attempt(conn, context, &record, &result)
+                    })?;
+                    Ok::<(), GoalsError>(())
+                })
+                .await
+                .map_err(|error| GoalsError::Database(error.to_string()))??;
+                None
+            }
+            SourceKind::Sheet | SourceKind::ApiCommand => {
+                let source = prepared
+                    .source
+                    .clone()
+                    .ok_or(GoalsError::NotFound("Key result not found".to_string()))?;
+                Some(
+                    super::metric_source_live::resolve_live_source(
+                        source.kind,
+                        source.expression.as_deref(),
+                        prepared.request.org_id,
+                        prepared.request.branch_id,
+                        prepared.request.actor_id,
+                    )
+                    .await,
+                )
+            }
+            SourceKind::Manual => None,
+        };
+        if let Some(result) = result {
+            let pool = pool.clone();
+            let record = prepared.record.clone();
+            let actor_id = prepared.request.actor_id;
+            tokio::task::spawn_blocking(move || {
+                let mut conn = pool
+                    .get()
+                    .map_err(|error| GoalsError::Database(error.to_string()))?;
+                let context =
+                    ActivityContext::new(record.org_id, record.bot_id, record.branch_id, actor_id);
+                conn.transaction::<(), GoalsError, _>(|conn| {
+                    store_attempt(conn, context, &record, &result)
+                })
+            })
+            .await
+            .map_err(|error| GoalsError::Database(error.to_string()))??;
+        }
+    }
+
     tokio::task::spawn_blocking(move || {
         let mut conn = pool
             .get()
             .map_err(|error| GoalsError::Database(error.to_string()))?;
-        load_detail(&mut conn, &request)
+        finish_detail(&mut conn, &prepared.request)
     })
     .await
     .map_err(|error| GoalsError::Database(error.to_string()))?
 }
 
-pub(crate) fn load_detail(
+/// Everything a detail read decides before running the source.
+struct PreparedDetail {
+    request: DetailRequest,
+    record: KeyResultRecord,
+    source: Option<MetricSource>,
+    /// `Some(kind)` when this read must run the source first.
+    refresh: Option<SourceKind>,
+}
+
+fn prepare_detail(
     conn: &mut PgConnection,
     request: &DetailRequest,
-) -> Result<KeyResultDetail, GoalsError> {
+) -> Result<PreparedDetail, GoalsError> {
     let key_result_id = request.key_result_id;
     if !super::target_visible(
         conn,
@@ -203,14 +293,14 @@ pub(crate) fn load_detail(
     )? {
         return Err(GoalsError::NotFound("Key result not found".to_string()));
     }
-    let mut record =
-        load_scoped_key_result(conn, request.org_id, request.branch_id, key_result_id)?;
+    let record = load_scoped_key_result(conn, request.org_id, request.branch_id, key_result_id)?;
     let source = load_metric_source(conn, request.org_id, request.branch_id, key_result_id)?;
-    let mut attempts = load_sync_attempts(conn, request.org_id, request.branch_id, key_result_id)?;
-
+    let attempts = load_sync_attempts(conn, request.org_id, request.branch_id, key_result_id)?;
+    let mut refresh = None;
     if let Some(source) = &source {
-        let is_sql = source.kind == SourceKind::Sql;
-        if is_sql && request.refresh == RefreshPolicy::Always && !request.is_admin {
+        let requires_admin =
+            matches!(source.kind, SourceKind::Sql | SourceKind::ApiCommand);
+        if requires_admin && request.refresh == RefreshPolicy::Always && !request.is_admin {
             return Err(GoalsError::Forbidden(
                 "source_kind_requires_admin".to_string(),
             ));
@@ -219,28 +309,44 @@ pub(crate) fn load_detail(
         // only gates passive detail reads. Without this the button answered
         // with the previous attempt (and its stale failure) until the window
         // elapsed.
-        let refresh_now =
-            request.refresh == RefreshPolicy::Always || refresh_due(&attempts, source, Utc::now());
-        if is_sql && request.is_admin && refresh_now {
-            let result = resolve_source(conn, source);
-            let context = ActivityContext::new(
-                request.org_id,
-                record.bot_id,
-                request.branch_id,
-                request.actor_id,
-            );
-            conn.transaction::<(), GoalsError, _>(|conn| {
-                store_attempt(conn, context, &record, &result)
-            })?;
-            if let Ok(value) = result {
-                if let Ok(decimal) = BigDecimal::try_from(value) {
-                    record.current_value = decimal;
-                }
-            }
-            attempts = load_sync_attempts(conn, request.org_id, request.branch_id, key_result_id)?;
+        let due = request.refresh == RefreshPolicy::Always
+            || refresh_due(&attempts, source, Utc::now());
+        // SQL and a catalogued command are admin-only. A sheet follows the
+        // normal goal visibility rules.
+        if due
+            && source.kind != SourceKind::Manual
+            && (!requires_admin || request.is_admin)
+        {
+            refresh = Some(source.kind);
         }
     }
+    Ok(PreparedDetail {
+        request: *request,
+        record,
+        source,
+        refresh,
+    })
+}
 
+/// Read the (possibly just updated) key result and assemble the detail view.
+fn finish_detail(
+    conn: &mut PgConnection,
+    request: &DetailRequest,
+) -> Result<KeyResultDetail, GoalsError> {
+    let record =
+        load_scoped_key_result(conn, request.org_id, request.branch_id, request.key_result_id)?;
+    let source = load_metric_source(
+        conn,
+        request.org_id,
+        request.branch_id,
+        request.key_result_id,
+    )?;
+    let attempts = load_sync_attempts(
+        conn,
+        request.org_id,
+        request.branch_id,
+        request.key_result_id,
+    )?;
     let summary = metric_source::summarize_sync(&attempts);
     let current_value = record.current_value.to_f64().unwrap_or(0.0);
     let state = build_state(source, &summary, current_value, Utc::now());
@@ -259,9 +365,8 @@ pub(crate) fn load_detail(
         request.org_id,
         request.branch_id,
         None,
-        Some(key_result_id),
+        Some(request.key_result_id),
     )?;
-
     Ok(KeyResultDetail {
         entity: record_to_key_result(record),
         source: state,

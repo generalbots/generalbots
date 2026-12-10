@@ -96,14 +96,38 @@ fn a_missing_expression_is_refused() {
 }
 
 #[test]
-fn unsupported_kinds_are_refused_until_they_are_wired() {
-    for kind in [SourceKind::Sheet, SourceKind::ApiCommand] {
-        assert_eq!(
-            normalize_source(kind, Some("SELECT 1".to_string()), None),
-            Err(SourceError::UnsupportedKind)
-        );
-    }
+fn unsupported_kinds_are_now_resolvable_and_keep_their_expression() {
+    let sheet = normalize_source(
+        SourceKind::Sheet,
+        Some("sheet-id!B2".to_string()),
+        None,
+    );
+    assert_eq!(
+        sheet.map(|source| (source.kind, source.expression)),
+        Ok((SourceKind::Sheet, Some("sheet-id!B2".to_string())))
+    );
+    let command = normalize_source(
+        SourceKind::ApiCommand,
+        Some("service.tax {\"value\":\"1000\"}".to_string()),
+        None,
+    );
+    assert_eq!(
+        command.map(|source| (source.kind, source.expression)),
+        Ok((
+            SourceKind::ApiCommand,
+            Some("service.tax {\"value\":\"1000\"}".to_string())
+        ))
+    );
     assert!(normalize_source(SourceKind::Manual, None, None).is_ok());
+    assert_eq!(
+        normalize_source(SourceKind::Sheet, Some("A1:B2".to_string()), None),
+        Err(SourceError::InvalidSelector),
+        "a sheet selector must name its workbook"
+    );
+    assert_eq!(
+        normalize_source(SourceKind::ApiCommand, Some(" ".to_string()), None),
+        Err(SourceError::ExpressionEmpty)
+    );
 }
 
 #[test]

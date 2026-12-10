@@ -145,6 +145,8 @@ pub(crate) fn resolve_source(
             resolve_sql(conn, expression)
         }
         SourceKind::Manual | SourceKind::Sheet | SourceKind::ApiCommand => {
+            // Live kinds need Drive / the command catalog and run through
+            // `metric_source_live::resolve_live_source`, never this SQL path.
             Err(SourceError::UnsupportedKind)
         }
     }

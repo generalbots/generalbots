@@ -19,6 +19,10 @@ use super::*;
 pub(crate) enum ImportFormat {
     Csv,
     Json,
+    /// A spreadsheet export (`.xlsx`, `.xls`, `.ods`) or a CSV exported from a
+    /// sheet. The workbook is read with the product's `calamine` engine and
+    /// rendered as CSV, so its columns map exactly like a CSV paste.
+    Sheet,
 }
 
 impl ImportFormat {
@@ -26,6 +30,7 @@ impl ImportFormat {
         match raw.trim().to_ascii_lowercase().as_str() {
             "csv" => Some(Self::Csv),
             "json" => Some(Self::Json),
+            "sheet" | "xlsx" | "xls" | "xlsm" | "ods" | "spreadsheet" => Some(Self::Sheet),
             _ => None,
         }
     }
@@ -34,17 +39,35 @@ impl ImportFormat {
         match self {
             Self::Csv => "csv",
             Self::Json => "json",
+            Self::Sheet => "sheet",
         }
     }
 
-    /// `text/csv`, `application/json`, and the `+json`/`+csv` suffixes a file
-    /// picker may send.
+    /// The format a binary body is recognised as, from its file signature.
+    /// `None` means the body is text and the caller must fall back to the
+    /// content type / first character.
+    pub(crate) fn from_magic(bytes: &[u8]) -> Option<Self> {
+        if bytes.starts_with(b"PK\x03\x04") || bytes.starts_with(b"\xd0\xcf\x11\xe0") {
+            Some(Self::Sheet)
+        } else {
+            None
+        }
+    }
+
+    /// `text/csv`, `application/json`, the `+json`/`+csv` suffixes a file
+    /// picker may send, and the spreadsheet media types.
     pub(crate) fn from_content_type(value: Option<&str>) -> Option<Self> {
         let value = value?.to_ascii_lowercase();
         if value.contains("json") {
             Some(Self::Json)
         } else if value.contains("csv") {
             Some(Self::Csv)
+        } else if value.contains("spreadsheet")
+            || value.contains("ms-excel")
+            || value.contains("xlsx")
+            || value.contains("ods")
+        {
+            Some(Self::Sheet)
         } else {
             None
         }
@@ -57,6 +80,10 @@ impl ImportFormat {
 pub struct GoalsImportQuery {
     pub dry_run: Option<bool>,
     pub format: Option<String>,
+    /// Worksheet name when the document is a multi-sheet workbook; absent
+    /// means the first visible worksheet.
+    #[serde(default)]
+    pub worksheet: Option<String>,
 }
 
 /// One objective row of the input document. A CSV row is one objective plus at

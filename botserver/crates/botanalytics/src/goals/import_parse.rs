@@ -10,11 +10,15 @@
 //! a re-import can never create a duplicate because of whitespace.
 
 use super::import_parse_csv::parse_csv;
+use super::import_parse_sheet::parse_sheet;
 use super::import_types::{ImportFormat, ImportObjectiveInput, ParseIssue, ParsedDocument};
 use super::*;
 
-/// Parse the whole document. A structural failure (bad CSV header, invalid
-/// JSON) is a request error; everything row-shaped is reported per row.
+/// Parse a text document. A structural failure (bad CSV header, invalid JSON)
+/// is a request error; everything row-shaped is reported per row.
+///
+/// A `Sheet` format received as text is a CSV exported from a sheet, so it
+/// takes the same path as `Csv`.
 pub(crate) fn parse_document(
     format: ImportFormat,
     content: &str,
@@ -25,8 +29,31 @@ pub(crate) fn parse_document(
         ));
     }
     match format {
-        ImportFormat::Csv => parse_csv(content),
+        ImportFormat::Csv | ImportFormat::Sheet => parse_csv(content),
         ImportFormat::Json => parse_json(content),
+    }
+}
+
+/// Parse the raw request body. Binary workbook signatures are decoded as a
+/// sheet; anything else is UTF-8 text.
+pub(crate) fn parse_document_bytes(
+    format: ImportFormat,
+    content: &[u8],
+    worksheet: Option<&str>,
+) -> Result<ParsedDocument, GoalsError> {
+    let format = if format == ImportFormat::Sheet {
+        format
+    } else {
+        ImportFormat::from_magic(content).unwrap_or(format)
+    };
+    match format {
+        ImportFormat::Sheet => parse_sheet(content, worksheet),
+        ImportFormat::Csv | ImportFormat::Json => {
+            let text = std::str::from_utf8(content).map_err(|_| {
+                GoalsError::Validation("the import document must be UTF-8 text".to_string())
+            })?;
+            parse_document(format, text)
+        }
     }
 }
 

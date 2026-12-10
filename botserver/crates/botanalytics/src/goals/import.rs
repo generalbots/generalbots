@@ -1,8 +1,10 @@
 //! Goals import handlers (#3214).
 //!
-//! `POST /api/goals/import` accepts a CSV or JSON document either as the raw
-//! body (`Content-Type: text/csv` / `application/json`) or wrapped in a JSON
-//! envelope (`{"format":"csv","dry_run":false,"content":"..."}`). It is a dry
+//! `POST /api/goals/import` accepts a CSV, JSON or spreadsheet document either
+//! as the raw body (`Content-Type: text/csv` / `application/json` /
+//! `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`) or
+//! wrapped in a JSON envelope
+//! (`{"format":"sheet","dry_run":false,"content_base64":"..."}`). It is a dry
 //! run by default: the response is a row-level report and nothing is written
 //! until the caller sends `dry_run=false`. A committed import returns a batch
 //! id that `POST /api/goals/import/undo` accepts as its token.
@@ -12,7 +14,7 @@
 //! a commit never leaves half a file behind. A dry run writes nothing at all.
 
 use super::import_apply::apply_plan;
-use super::import_parse::{normalise_period, parse_document};
+use super::import_parse::{normalise_period, parse_document_bytes};
 use super::import_plan::plan_import;
 use super::import_state::{load_existing, resolve_owners};
 use super::import_types::{
@@ -22,11 +24,13 @@ use super::import_undo::undo_batch;
 use super::*;
 use axum::body::Bytes;
 use axum::http::{header, HeaderMap};
+use base64::Engine as _;
 use std::collections::BTreeSet;
 
 struct DecodedImport {
     format: ImportFormat,
-    payload: String,
+    payload: Vec<u8>,
+    worksheet: Option<String>,
     dry_run: bool,
 }
 
@@ -39,47 +43,96 @@ fn sniff_format(text: &str) -> ImportFormat {
     }
 }
 
-/// Decide the format, the payload text and the dry-run flag. Query parameters
-/// win, then fields inside a JSON envelope, then the content type and finally
-/// the first character of the document.
+fn envelope_format(query_format: Option<ImportFormat>, value: &serde_json::Value) -> Option<ImportFormat> {
+    query_format.or_else(|| {
+        value
+            .get("format")
+            .and_then(|format| format.as_str())
+            .and_then(ImportFormat::parse)
+    })
+}
+
+fn envelope_worksheet(query: &GoalsImportQuery, value: &serde_json::Value) -> Option<String> {
+    query
+        .worksheet
+        .clone()
+        .or_else(|| {
+            value
+                .get("worksheet")
+                .or_else(|| value.get("sheet"))
+                .and_then(|name| name.as_str())
+                .map(str::to_string)
+        })
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+}
+
+/// Decide the format, the payload and the dry-run flag. Query parameters win,
+/// then fields inside a JSON envelope, then the content type, then the file
+/// signature and finally the first character of the document.
 fn decode_body(
     headers: &HeaderMap,
     body: &[u8],
     query: &GoalsImportQuery,
 ) -> Result<DecodedImport, GoalsError> {
+    if body.is_empty() {
+        return Err(GoalsError::Validation(
+            "the import body is empty".to_string(),
+        ));
+    }
     let content_type = headers
         .get(header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok());
-    let text = std::str::from_utf8(body)
-        .map_err(|_| GoalsError::Validation("the import body must be UTF-8 text".to_string()))?
-        .to_string();
+    let query_format = query.format.as_deref().and_then(ImportFormat::parse);
+    let dry_run = query.dry_run.unwrap_or(true);
+
+    // A binary workbook signature is authoritative: never try to read the
+    // body as text first.
+    if let Some(format) = ImportFormat::from_magic(body) {
+        return Ok(DecodedImport {
+            format,
+            payload: body.to_vec(),
+            worksheet: envelope_worksheet(query, &serde_json::Value::Null),
+            dry_run,
+        });
+    }
+
+    // Non-UTF-8 bytes can only be a binary document.
+    let Ok(text) = std::str::from_utf8(body) else {
+        return Err(GoalsError::Validation(
+            "the import body must be UTF-8 text or a spreadsheet file".to_string(),
+        ));
+    };
     if text.trim().is_empty() {
         return Err(GoalsError::Validation(
             "the import body is empty".to_string(),
         ));
     }
-    let query_format = query.format.as_deref().and_then(ImportFormat::parse);
+
+    if query_format == Some(ImportFormat::Sheet) {
+        return Ok(DecodedImport {
+            format: ImportFormat::Sheet,
+            payload: body.to_vec(),
+            worksheet: envelope_worksheet(query, &serde_json::Value::Null),
+            dry_run,
+        });
+    }
     if query_format == Some(ImportFormat::Csv) {
         // An explicit `format=csv` always means "this body is CSV", even when a
         // file picker labelled it JSON.
         return Ok(DecodedImport {
             format: ImportFormat::Csv,
-            payload: text,
-            dry_run: query.dry_run.unwrap_or(true),
+            payload: body.to_vec(),
+            worksheet: None,
+            dry_run,
         });
     }
 
     if ImportFormat::from_content_type(content_type) == Some(ImportFormat::Json) {
-        let value: serde_json::Value = serde_json::from_str(&text)
+        let value: serde_json::Value = serde_json::from_str(text)
             .map_err(|error| GoalsError::Validation(format!("invalid JSON body: {error}")))?;
         if let Some(content) = value.get("content").and_then(|content| content.as_str()) {
-            let format = query_format
-                .or_else(|| {
-                    value
-                        .get("format")
-                        .and_then(|format| format.as_str())
-                        .and_then(ImportFormat::parse)
-                })
+            let format = envelope_format(query_format, &value)
                 .unwrap_or_else(|| sniff_format(content));
             let dry_run = query
                 .dry_run
@@ -87,7 +140,38 @@ fn decode_body(
                 .unwrap_or(true);
             return Ok(DecodedImport {
                 format,
-                payload: content.to_string(),
+                payload: content.as_bytes().to_vec(),
+                worksheet: envelope_worksheet(query, &value),
+                dry_run,
+            });
+        }
+        if let Some(encoded) = value
+            .get("content_base64")
+            .and_then(|content| content.as_str())
+        {
+            let payload = base64::engine::general_purpose::STANDARD
+                .decode(encoded.trim())
+                .map_err(|_| {
+                    GoalsError::Validation(
+                        "the envelope's content_base64 is not valid base64".to_string(),
+                    )
+                })?;
+            let format = envelope_format(query_format, &value)
+                .or_else(|| ImportFormat::from_magic(&payload))
+                .ok_or_else(|| {
+                    GoalsError::Validation(
+                        "the envelope must name format=csv, json or sheet for a base64 body"
+                            .to_string(),
+                    )
+                })?;
+            let dry_run = query
+                .dry_run
+                .or_else(|| value.get("dry_run").and_then(|flag| flag.as_bool()))
+                .unwrap_or(true);
+            return Ok(DecodedImport {
+                format,
+                payload,
+                worksheet: envelope_worksheet(query, &value),
                 dry_run,
             });
         }
@@ -97,18 +181,20 @@ fn decode_body(
             .unwrap_or(true);
         return Ok(DecodedImport {
             format: ImportFormat::Json,
-            payload: text,
+            payload: body.to_vec(),
+            worksheet: None,
             dry_run,
         });
     }
 
     let format = query_format
         .or_else(|| ImportFormat::from_content_type(content_type))
-        .unwrap_or_else(|| sniff_format(&text));
+        .unwrap_or_else(|| sniff_format(text));
     Ok(DecodedImport {
         format,
-        payload: text,
-        dry_run: query.dry_run.unwrap_or(true),
+        payload: body.to_vec(),
+        worksheet: envelope_worksheet(query, &serde_json::Value::Null),
+        dry_run,
     })
 }
 
@@ -123,7 +209,7 @@ pub async fn import_goals(
     let decoded = decode_body(&headers, &body, &query)?;
     let format = decoded.format;
     let dry_run = decoded.dry_run;
-    let document = parse_document(format, &decoded.payload)?;
+    let document = parse_document_bytes(format, &decoded.payload, decoded.worksheet.as_deref())?;
     if document.objectives.is_empty() {
         return Err(GoalsError::Validation(
             "the document contains no objectives".to_string(),

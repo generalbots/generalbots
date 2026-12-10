@@ -213,6 +213,7 @@ mod import_apply;
 mod import_model;
 mod import_parse;
 mod import_parse_csv;
+mod import_parse_sheet;
 mod import_plan;
 mod import_plan_links;
 mod import_plan_rows;
@@ -224,7 +225,9 @@ mod list_objectives;
 mod metric_pace;
 mod metric_source;
 mod metric_source_handlers;
+mod metric_source_live;
 mod metric_source_run;
+mod metric_source_selector;
 mod metric_source_store;
 mod objective_write;
 mod objective_write_update;
@@ -286,9 +289,14 @@ pub use grade_status::GradeSuggestion;
 pub use hierarchy::HierarchyQuery;
 pub use import::*;
 pub use import_types::*;
+pub use import_parse_sheet::{install_sheet_csv_parser, SheetCsvParser};
 pub use links::*;
 pub use list_objectives::*;
 pub use metric_source_handlers::*;
+pub use metric_source_live::{
+    install_live_source_provider, ApiCommandRequest, LiveSourceProvider, SheetSourceRequest,
+};
+pub use metric_source::SourceError;
 pub use objective_write::*;
 pub use objective_write_update::*;
 pub use org_unit_handlers::*;
@@ -333,6 +341,14 @@ mod goal_schedule_tests;
 #[cfg(test)]
 #[path = "import_tests.rs"]
 mod import_tests;
+
+#[cfg(test)]
+#[path = "import_sheet_tests.rs"]
+mod import_sheet_tests;
+
+#[cfg(test)]
+#[path = "metric_source_live_tests.rs"]
+mod metric_source_live_tests;
 
 #[cfg(test)]
 #[path = "export_tests.rs"]
