@@ -34,7 +34,7 @@ The OAuth API enables users to authenticate using external identity providers. T
 
 **`GET /auth/oauth/providers`**
 
-List all configured and enabled OAuth providers. Returns only providers that have valid credentials configured in the active bot's `config.csv`.
+List all configured and enabled OAuth providers. The handler reads the active bot's Vault secret (`read_bot_config_from_vault`, `secret/gbo/{org}/{branch}/{bot}`); if Vault is unavailable it logs a warning and returns an empty list, so every provider stays disabled.
 
 **Response:**
 ```json

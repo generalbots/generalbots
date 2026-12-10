@@ -27,10 +27,11 @@ this chapter covers the endpoint families and their response shapes.
 http://localhost:8080/api
 ```
 
-Every local route starts with `/api`. The single exception is the legacy
-sandbox endpoint `POST /api/v1/sandbox/exec`
-(`botserver/crates/botagent/src/lib.rs`) — it is the only local `/api/v1` route
-in the tree; do not treat `/api/v1` as a versioned base URL.
+Every local REST route lives under `/api`; WebSocket (`/ws`), health
+(`/health`), auth (`/auth`), rendering and form surfaces are mounted outside it.
+The only route under `/api/v1` is the legacy sandbox endpoint `POST
+/api/v1/sandbox/exec` (`botserver/crates/botagent/src/lib.rs`); do not treat
+`/api/v1` as a versioned base URL.
 
 ## Authentication
 
@@ -38,23 +39,24 @@ in the tree; do not treat `/api/v1` as a versioned base URL.
 Authorization: Bearer <token>
 ```
 
-The auth layer, the anonymous allow-list (`/ws`, health, public catalog) and
-the rate-limit classes are applied in
+The auth layer and the rate-limit classes are applied in
 `botserver/src/main_module/server/run_axum_server.rs` and
-`botserver/src/main_module/routes/security_setup.rs`. Endpoints that need no
-token are listed in the generated reference with `public`.
+`botserver/src/main_module/routes/security_setup.rs`. The anonymous allow-list
+is `platform_public_routes()` in
+`botserver/crates/botsecurity-auth/src/auth_api/public_routes.rs`: exact
+`(method, path)` pairs or declared wildcards, never a bare prefix.
 
 ## Endpoint families
 
 | Family | Prefix | Example routes |
 |---|---|---|
-| Users / profile | `/api/user/*`, `/api/users/*` | `GET /api/users` |
+| Users / profile | `/api/user/*`, `/api/users/*` | `GET /api/user/profile` |
 | Admin | `/api/admin/*` | `GET /api/admin/dashboard/stats` |
 | Drive files | `/api/files/*` | `GET /api/files/list`, `POST /api/files/write` |
 | Apps / catalog | `/api/apps/*` | `GET /api/apps/catalog` |
 | CRM / people | `/api/crm/*`, `/api/contacts/*` | see generated reference |
 | Products / billing | `/api/products/*`, `/api/billing/*` | see generated reference |
-| Analytics | `/api/analytics/*` | `GET /api/analytics/usage` |
+| Analytics | `/api/analytics/*` | `GET /api/analytics/messages/count` |
 | Office events | `/api/events/*`, `/ws/events*` | `POST /api/events/publish`, `GET /ws/events/stream` |
 | Approvals (issue #2501) | `/api/approvals/*` | `POST /api/approvals`, `POST /api/approvals/:id/decide` — see section below |
 
@@ -101,7 +103,7 @@ Error body:
 | 401 | missing/invalid bearer token |
 | 403 | RBAC role too low (`resolve_user_role`) |
 | 404 | unknown route, or a feature not compiled into this build |
-| 429 | rate limit (`governor`; general 100 req/s, auth 10 req/s, API 50 req/s) |
+| 429 | rate limit (`governor`; general 100 req/s burst 200, auth 10 req/s burst 10, API profile 100 req/s burst 150, relaxed 500 req/s burst 1000) |
 | 500 | sanitized internal error |
 
 ## Office event stream (#2503)

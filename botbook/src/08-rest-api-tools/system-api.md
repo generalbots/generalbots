@@ -1,240 +1,103 @@
 # System API 🟡 BETA
 
-> **System information, version management, and environment setup**
+> **Version, update check, host usage and first-boot setup.**
 
----
+Every route is mounted by `configure_system_routes()` in
+`botserver/crates/botapi/src/system.rs`. `/api/system/*` is registered in the
+route table with empty roles, so each handler repeats an admin gate
+(`require_admin`): a non-admin gets `403`
+`{"error":"access_denied","message":"Administrator access required","code":"RBAC_DENIED"}`.
 
-## Base URL
+## `GET /api/system/versions` — admin only
 
-```
-/api/system
-```
+The answer is a flat object; there is no `success`/`versions` envelope:
 
-## Authentication
+| Key | Value |
+|---|---|
+| `botserver`, `botui` | the package versions compiled into the binaries |
+| `rust` | the Rust version string compiled into the response |
+| `postgresql`, `valkey`, `otterio`, `qdrant`, `vault`, `zitadel` | string fields returned by the handler |
 
-All endpoints require a valid session token via `Authorization: Bearer <token>` header.
+All nine keys are strings. The endpoint returns the literals compiled into the
+binary; the dependency pins this book treats as authoritative are in
+`botserver/3rdparty.toml`, not in this response.
 
----
+## `POST /api/system/check-updates` — admin only
 
-## Endpoints
+Body: `{"component": "<name>"}` (required).
 
-### Get Versions
-
-**`GET /api/system/versions`**
-
-Returns version information for all system components.
-
-**Response:**
 ```json
 {
-  "success": true,
-  "versions": {
-    "botserver": {
-      "version": "0.9.0",
-      "commit": "a1b2c3d4",
-      "build_date": "2026-01-15T10:00:00Z",
-      "rust_version": "1.75.0"
-    },
-    "botui": {
-      "version": "0.9.0",
-      "commit": "a1b2c3d4",
-      "build_date": "2026-01-15T10:00:00Z"
-    },
-    "database": {
-      "engine": "PostgreSQL",
-      "version": "16.1"
-    },
-    "cache": {
-      "engine": "Valkey",
-      "version": "7.1.2"
-    },
-    "storage": {
-      "engine": "OtterIO",
-      "version": "2024-01-18T22:51:28Z"
-    },
-    "vectordb": {
-      "engine": "Qdrant",
-      "version": "1.7.4"
-    }
+  "component": "botserver",
+  "current": "7.1.2",
+  "latest": "7.1.2",
+  "update_available": false
+}
+```
+
+The handler does not contact ALM/Forgejo: `current` and `latest` are the running
+package version, and `update_available` is `false`. Treat it as a shape probe,
+not as an update service.
+
+## `GET /api/system/usage` — admin only
+
+Best-effort host usage for the desktop Resources widget:
+
+| Field | Meaning |
+|---|---|
+| `cpu` | CPU percentage, 0–100 |
+| `memory_percent` | used physical memory, 0–100 |
+| `cores` | logical CPU count |
+| `uptime_secs` | host uptime |
+
+Unreadable `/proc` entries degrade to `0`; the route stays usable in containers,
+Windows and sandboxes.
+
+## `GET /api/setup/status` — deliberately ungated
+
+The first-boot wizard polls this before an admin exists, so the route has no
+admin gate. It answers exactly:
+
+```json
+{ "setup_complete": true }
+```
+
+For an unauthenticated or unknown caller it always answers `true`, so probing
+cannot fingerprint a fresh install (#2767). Only an authenticated wizard can
+observe `false`.
+
+## `POST /api/setup/configure` — admin only
+
+Body:
+
+```json
+{
+  "step": 1,
+  "data": {
+    "llm_provider": "openai",
+    "user_profile": "administrator",
+    "bot_name": "assistant",
+    "bot_purpose": "support",
+    "bot_template": "core/default",
+    "training_files": []
   }
 }
 ```
 
----
+`step` and `data` are required; every field inside `data` is optional. The
+answer is `{"success": bool, "setup_complete": bool, "error": string|null}`.
 
-### Check for Updates
+## Errors
 
-**`POST /api/system/check-updates`**
-
-Checks for available updates to system components by querying the configured ALM/Forgejo instance.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `components` | array | No | Specific components to check (default: all) |
-
-**Request Body:**
-```json
-{
-  "components": ["botserver", "botui"]
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "updates_available": true,
-  "current": {
-    "botserver": "a1b2c3d4",
-    "botui": "a1b2c3d4"
-  },
-  "latest": {
-    "botserver": "d4e5f6a7",
-    "botui": "d4e5f6a7"
-  },
-  "details": [
-    {
-      "component": "botserver",
-      "current_commit": "a1b2c3d4",
-      "latest_commit": "d4e5f6a7",
-      "ahead": 3,
-      "message": "feat: add new endpoints"
-    }
-  ]
-}
-```
-
----
-
-### Get Setup Status
-
-**`GET /api/setup/status`**
-
-Returns the current bootstrap/setup status of the system. Useful for checking if the initial configuration has been completed.
-
-**Response:**
-```json
-{
-  "success": true,
-  "setup": {
-    "completed": true,
-    "initialized_at": "2026-01-15T10:00:00Z",
-    "services": {
-      "database": "ready",
-      "cache": "ready",
-      "storage": "ready",
-      "vectordb": "ready",
-      "directory": "ready",
-      "llm": "ready"
-    },
-    "admin_user": {
-      "created": true,
-      "email": "admin@example.com"
-    }
-  }
-}
-```
-
----
-
-### Configure System
-
-**`POST /api/setup/configure`**
-
-Applies system configuration. Used during initial setup or to update environment settings.
-
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `llm_url` | string | No | LLM API endpoint URL |
-| `llm_key` | string | No | LLM API key |
-| `llm_model` | string | No | Default LLM model name |
-| `llm_provider` | string | No | LLM provider type (openai, anthropic, nvidia) |
-| `drive_host` | string | No | OtterIO/Drive host address |
-| `drive_access_key` | string | No | OtterIO access key |
-| `drive_secret` | string | No | OtterIO secret key |
-| `encryption_key` | string | No | System encryption key |
-
-**Request Body:**
-```json
-{
-  "llm_url": "https://integrate.api.nvidia.com/v1/chat/completions",
-  "llm_model": "openai/gpt-oss-120b",
-  "llm_provider": "nvidia"
-}
-```
-
-**Response:**
-```json
-{
-  "success": true,
-  "message": "Configuration updated successfully",
-  "restart_required": false
-}
-```
-
----
-
-## Error Responses
-
-| Status | Description |
-|--------|-------------|
-| `400` | Invalid request (malformed parameters) |
-| `401` | Unauthorized (missing or invalid token) |
-| `403` | Forbidden (admin privileges required) |
-| `404` | Setup endpoint not found |
-| `409` | Conflict (system already configured) |
-| `500` | Internal server error |
-
----
-
-## Usage Example
-
-```javascript
-// Check system versions
-const versions = await fetch('/api/system/versions', {
-  headers: { 'Authorization': 'Bearer mytoken' }
-});
-const { versions: sysVersions } = await versions.json();
-console.log(`BotServer: ${sysVersions.botserver.version}`);
-
-// Check for updates
-const updates = await fetch('/api/system/check-updates', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer mytoken',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({ components: ['botserver'] })
-});
-const { updates_available } = await updates.json();
-
-// Get setup status
-const status = await fetch('/api/setup/status', {
-  headers: { 'Authorization': 'Bearer mytoken' }
-});
-const { setup } = await status.json();
-if (!setup.completed) {
-  console.log('System not yet configured');
-}
-
-// Apply configuration
-await fetch('/api/setup/configure', {
-  method: 'POST',
-  headers: {
-    'Authorization': 'Bearer mytoken',
-    'Content-Type': 'application/json'
-  },
-  body: JSON.stringify({
-    llm_model: 'openai/gpt-oss-120b',
-    llm_provider: 'nvidia'
-  })
-});
-```
-
----
+| Status | Meaning |
+|---|---|
+| `400` | malformed JSON or a missing required field |
+| `401` | missing or invalid bearer token |
+| `403` | authenticated but not Admin/SuperAdmin (`RBAC_DENIED`) |
+| `500` | internal error |
 
 ## See Also
 
-- [Git API](git-api.md) — Version control and deployment
-- [Monitoring API](monitoring-api.md) — System health and metrics
+- [Git API](git-api.md) — version control and deployment
+- [Monitoring API](monitoring-api.md) — system health and metrics
 - [User Security API](user-security.md) — sign-in, sessions, roles and tokens

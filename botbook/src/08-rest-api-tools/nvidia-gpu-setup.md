@@ -53,51 +53,17 @@ incus profile add gb-system gpu
 
 ### Inside the Container
 
-Configure NVIDIA driver version pinning and install drivers:
-
-1. **Pin NVIDIA driver versions** to ensure stability:
-
-```bash
-cat > /etc/apt/preferences.d/nvidia-drivers << 'EOF'
-Package: *nvidia*
-Pin: version 560.35.05-1
-Pin-Priority: 1001
-
-Package: cuda-drivers*
-Pin: version 560.35.05-1
-Pin-Priority: 1001
-
-Package: libcuda*
-Pin: version 560.35.05-1
-Pin-Priority: 1001
-
-Package: libxnvctrl* 
-Pin: version 560.35.05-1
-Pin-Priority: 1001
-
-Package: libnv*
-Pin: version 560.35.05-1
-Pin-Priority: 1001
-EOF
-```
-
-2. **Install NVIDIA drivers and CUDA toolkit:**
+Install the NVIDIA driver and CUDA toolkit that match your distribution and
+GPU. Do not pin an arbitrary driver version: the host driver must match the
+container driver, and the supported version is the one your distribution and
+GPU vendor publish. Install the driver, then the CUDA toolkit that driver
+supports:
 
 ```bash
-# Update package lists
 apt update
-
-# Install NVIDIA driver and nvidia-smi
 apt install -y nvidia-driver nvidia-smi
-
-# Add CUDA repository
-wget https://developer.download.nvidia.com/compute/cuda/repos/debian12/x86_64/cuda-keyring_1.1-1_all.deb
-dpkg -i cuda-keyring_1.1-1_all.deb
-
-# Install CUDA toolkit
-apt-get update
-apt-get -y install cuda-toolkit-12-8
-apt-get install -y cuda-drivers
+# Install the CUDA toolkit version supported by that driver;
+# the NVIDIA CUDA repository setup is distribution-specific.
 ```
 
 ## Verify GPU Access
@@ -108,17 +74,14 @@ After installation, verify GPU is accessible:
 # Check GPU is visible
 nvidia-smi
 
-# Should show your GPU with driver version 560.35.05
+# Should show your GPU and its driver version
 ```
 
 ## Configure botserver for GPU
 
-Update your bot's `config.csv` to use GPU acceleration:
-
-```csv
-name,value
-llm-server-gpu-layers,35
-```
+Set the GPU layer count in the bot's model settings (the Settings → Model
+value, stored in `bot_configuration`/Vault). `config.csv` is retired and is not
+read for this; the key is `llm-server-gpu-layers`.
 
 The number of layers depends on your GPU memory:
 - **RTX 3060 (12GB):** 20-35 layers
@@ -159,7 +122,7 @@ If you encounter driver version conflicts:
    ```bash
    rm /etc/apt/preferences.d/nvidia-drivers
    apt update
-   apt install nvidia-driver-560
+   apt install nvidia-driver-<version>
    ```
 
 ### CUDA Library Issues

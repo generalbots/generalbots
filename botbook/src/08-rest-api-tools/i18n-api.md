@@ -12,7 +12,9 @@
 
 ## Authentication
 
-This API does not require authentication. Endpoints are public.
+The catalogue routes (`GET /locales`, `GET /:locale`) are anonymous. The
+preference routes are not: `GET`/`POST /api/i18n/preference` read and write the
+caller's own `user_preferences` row, so they require a session.
 
 ---
 
