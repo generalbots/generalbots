@@ -103,6 +103,16 @@
     // ── #3228 — draft marker + consent card ────────────────────────────────
     function authHeaders(extra) {
         var headers = extra || {};
+        // The Goals API needs the tenant JWT. The shell's suite token
+        // (`gb_…`) is rejected with "missing tenant claims", so prefer the
+        // readable management cookie and only then fall back to the helpers.
+        try {
+            var match = String(document.cookie || "").match(/(?:^|;\s*)management_token=([^;]+)/);
+            if (match && match[1]) {
+                headers.Authorization = "Bearer " + decodeURIComponent(match[1]);
+                return headers;
+            }
+        } catch (error) {   }
         try {
             var token = (typeof window.getChatAccessToken === "function" && window.getChatAccessToken()) ||
                 (window.GBSecurity && window.GBSecurity.getToken && window.GBSecurity.getToken()) ||
