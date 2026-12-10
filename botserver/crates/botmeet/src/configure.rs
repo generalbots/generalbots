@@ -168,6 +168,44 @@ fn conversation_routes() -> Router<Arc<AppState>> {
                 &format!("{base}/:id/audit"),
                 get(room_handlers::list_audit),
             )
+            // #3148 — channels inside a room.
+            .route(
+                &format!("{base}/:id/channels"),
+                get(channel_handlers::list_channels).post(channel_handlers::create_channel),
+            )
+            .route(
+                &format!("{base}/:id/channels/reorder"),
+                post(channel_handlers::reorder_channels),
+            )
+            .route(
+                &format!("{base}/:id/channels/:channel_id"),
+                post(channel_handlers::update_channel),
+            )
+            .route(
+                &format!("{base}/:id/channels/:channel_id/archive"),
+                post(channel_handlers::archive_channel),
+            )
+            .route(
+                &format!("{base}/:id/channels/:channel_id/members"),
+                get(channel_handlers::list_channel_members)
+                    .post(channel_handlers::add_channel_member),
+            )
+            .route(
+                &format!("{base}/:id/channels/:channel_id/members/:user_id"),
+                axum::routing::delete(channel_handlers::remove_channel_member),
+            )
+            .route(
+                &format!("{base}/:id/channels/:channel_id/read"),
+                get(channel_handlers::read_state).post(channel_handlers::mark_read),
+            )
+            .route(
+                &format!("{base}/:id/channels/:channel_id/pins"),
+                get(channel_handlers::list_channel_pins),
+            )
+            .route(
+                &format!("{base}/:id/pins"),
+                get(channel_handlers::list_pins),
+            )
             .route(
                 &format!("{base}/:id/join"),
                 post(conversations::join_conversation),

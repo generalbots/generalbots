@@ -37,6 +37,8 @@ use crate::conversation_types::{
 pub struct MessageListQuery {
     /// Present for the thread panel; absent for the channel view.
     pub thread_root_id: Option<Uuid>,
+    /// Channel inside the room; absent means the default `general` channel.
+    pub channel_id: Option<Uuid>,
 }
 
 type ApiError = (StatusCode, Json<serde_json::Value>);
@@ -50,6 +52,43 @@ async fn membership(
     require_member(&state.conn, conversation_id, scope)
         .await
         .map_err(|error| error_response(&error))
+}
+
+/// Resolve a channel and prove the caller may read it. `manage` is only set by
+/// the channel administration routes, never by message reads.
+async fn channel_access(
+    state: &Arc<AppState>,
+    user: &AuthenticatedUser,
+    membership: &RoomMembership,
+    requested: Option<Uuid>,
+    manage: bool,
+) -> Result<crate::channel_store::ChannelAccess, ApiError> {
+    crate::channel_store::resolve(
+        &state.conn,
+        membership.conversation_id,
+        requested,
+        membership.user_id,
+        membership.role,
+        manage,
+    )
+    .await
+    .map_err(|error| error_response(&error))
+}
+
+async fn message_channel_access(
+    state: &Arc<AppState>,
+    user: &AuthenticatedUser,
+    membership: &RoomMembership,
+    message_id: Uuid,
+) -> Result<crate::channel_store::ChannelAccess, ApiError> {
+    let channel = crate::channel_store::channel_of_message(
+        &state.conn,
+        membership.conversation_id,
+        message_id,
+    )
+    .await
+    .map_err(|error| error_response(&error))?;
+    channel_access(state, user, membership, channel, false).await
 }
 
 fn sender_name(user: &AuthenticatedUser, membership: &RoomMembership) -> String {
@@ -94,14 +133,20 @@ pub async fn get_messages(
     Path(conversation_id): Path<Uuid>,
     Query(query): Query<MessageListQuery>,
 ) -> Result<Json<Vec<MessageResponse>>, ApiError> {
-    let _member = membership(&state, &user, conversation_id).await?;
+    let member = membership(&state, &user, conversation_id).await?;
+    let channel = channel_access(&state, &user, &member, query.channel_id, false).await?;
     let result = match query.thread_root_id {
         Some(root_id) => {
             conversation_message_reads::list_thread_messages(&state.conn, conversation_id, root_id)
                 .await
         }
         None => {
-            conversation_message_reads::list_channel_messages(&state.conn, conversation_id).await
+            conversation_message_reads::list_channel_messages(
+                &state.conn,
+                conversation_id,
+                Some(channel.id),
+            )
+            .await
         }
     };
     result.map(Json).map_err(|error| error_response(&error))
@@ -117,10 +162,15 @@ pub async fn send_message(
     if !member.allows(RoomAction::Post) {
         return Err(error_response(&ConversationError::NotAllowed));
     }
+    let channel = channel_access(&state, &user, &member, req.channel_id, false).await?;
+    if !channel.can_post(member.role) {
+        return Err(error_response(&ConversationError::NotAllowed));
+    }
     let name = sender_name(&user, &member);
     conversation_messages::send_message(
         &state.conn,
         conversation_id,
+        channel.id,
         &req,
         member.user_id,
         &name,
@@ -138,6 +188,7 @@ pub async fn edit_message(
     Json(req): Json<EditMessageRequest>,
 ) -> Result<Json<MessageResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
+    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
     conversation_messages::edit_message(
         &state.conn,
         conversation_id,
@@ -157,6 +208,7 @@ pub async fn delete_message(
     Path((conversation_id, message_id)): Path<(Uuid, Uuid)>,
 ) -> Result<Json<DeleteMessageResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
+    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
     conversation_messages::delete_message(
         &state.conn,
         conversation_id,
@@ -176,6 +228,7 @@ pub async fn react_to_message(
     Json(req): Json<ReactToMessageRequest>,
 ) -> Result<Json<Vec<ReactionSummary>>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
+    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
     conversation_message_reactions::toggle_reaction(
         &state.conn,
         conversation_id,
@@ -197,6 +250,7 @@ pub async fn pin_message(
     if !member.allows(RoomAction::Moderate) {
         return Err(error_response(&ConversationError::NotAllowed));
     }
+    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
     conversation_message_files::pin_message(&state.conn, conversation_id, message_id)
         .await
         .map(|_| {
@@ -215,6 +269,7 @@ pub async fn attach_files(
     Json(req): Json<AttachFilesRequest>,
 ) -> Result<Json<MessageResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
+    let _channel = message_channel_access(&state, &user, &member, message_id).await?;
     conversation_message_files::append_attachments(
         &state.conn,
         conversation_id,
@@ -233,7 +288,8 @@ pub async fn search_messages(
     Path(conversation_id): Path<Uuid>,
     Query(params): Query<SearchMessagesQuery>,
 ) -> Result<Json<Vec<MessageResponse>>, ApiError> {
-    let _member = membership(&state, &user, conversation_id).await?;
+    let member = membership(&state, &user, conversation_id).await?;
+    let channel = channel_access(&state, &user, &member, params.channel_id, false).await?;
     let from = conversation_reads::parse_optional_at(params.from_date.as_deref())
         .map_err(|error| error_response(&error))?;
     let to = conversation_reads::parse_optional_at(params.to_date.as_deref())
@@ -248,7 +304,7 @@ pub async fn search_messages(
         params.offset,
     )
     .map_err(|error| error_response(&error))?;
-    conversation_message_reads::search_messages(&state.conn, conversation_id, &filters)
+    conversation_message_reads::search_messages(&state.conn, conversation_id, &filters, Some(channel.id))
         .await
         .map(Json)
         .map_err(|error| error_response(&error))
@@ -380,6 +436,7 @@ mod tests {
     #[test]
     fn tombstone_report_lists_the_files_that_remain() {
         let message = MessageResponse {
+            channel_id: None,
             id: Uuid::new_v4(),
             conversation_id: Uuid::new_v4(),
             sender_id: Uuid::new_v4(),

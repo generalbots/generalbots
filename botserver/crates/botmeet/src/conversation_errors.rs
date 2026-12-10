@@ -87,6 +87,12 @@ pub enum ConversationError {
     InviteExhausted,
     /// A join request id is unknown or already decided.
     UnknownJoinRequest,
+    /// No channel with that id inside the room (#3148).
+    UnknownChannel,
+    /// The channel is private and the caller is not a channel member.
+    NotChannelMember,
+    /// The channel name/slug is already used inside the room.
+    ChannelSlugTaken,
     /// A storage/runtime failure. Never carries the driver message.
     Internal,
 }
@@ -133,6 +139,9 @@ impl ConversationError {
             Self::InviteExpired => "invite_expired",
             Self::InviteExhausted => "invite_exhausted",
             Self::UnknownJoinRequest => "unknown_join_request",
+            Self::UnknownChannel => "unknown_channel",
+            Self::NotChannelMember => "not_channel_member",
+            Self::ChannelSlugTaken => "channel_slug_taken",
             Self::Internal => "internal_error",
         }
     }
@@ -153,6 +162,9 @@ impl ConversationError {
             Self::UnknownMessage => StatusCode::NOT_FOUND,
             Self::WaitingRequestUnknown => StatusCode::NOT_FOUND,
             Self::UnknownJoinRequest => StatusCode::NOT_FOUND,
+            Self::UnknownChannel => StatusCode::NOT_FOUND,
+            Self::NotChannelMember => StatusCode::NOT_FOUND,
+            Self::ChannelSlugTaken => StatusCode::CONFLICT,
             Self::InviteInvalid => StatusCode::NOT_FOUND,
             Self::InvalidAttachment(_) | Self::ConsentRequired => StatusCode::UNPROCESSABLE_ENTITY,
             Self::EditWindowExpired
@@ -221,6 +233,9 @@ impl ConversationError {
             Self::InviteExpired => "meet-error-invite-expired",
             Self::InviteExhausted => "meet-error-invite-exhausted",
             Self::UnknownJoinRequest => "meet-error-join-request-unknown",
+            Self::UnknownChannel => "meet-error-unknown-channel",
+            Self::NotChannelMember => "meet-error-not-channel-member",
+            Self::ChannelSlugTaken => "meet-error-channel-slug-taken",
             Self::Internal => "meet-error-internal",
         }
     }
@@ -323,6 +338,9 @@ mod tests {
             ConversationError::InviteExpired,
             ConversationError::InviteExhausted,
             ConversationError::UnknownJoinRequest,
+            ConversationError::UnknownChannel,
+            ConversationError::NotChannelMember,
+            ConversationError::ChannelSlugTaken,
             ConversationError::Internal,
         ];
         let mut codes = std::collections::HashSet::new();

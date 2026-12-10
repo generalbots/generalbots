@@ -35,6 +35,8 @@ struct CallRow {
     id: Uuid,
     #[diesel(sql_type = DieselUuid)]
     conversation_id: Uuid,
+    #[diesel(sql_type = Nullable<DieselUuid>)]
+    channel_id: Option<Uuid>,
     #[diesel(sql_type = Text)]
     call_type: String,
     #[diesel(sql_type = Text)]
@@ -162,7 +164,7 @@ pub async fn access(
     }))
 }
 
-pub(crate) const CALL_SELECT: &str = "SELECT c.id, c.conversation_id, c.call_type, c.status,
+pub(crate) const CALL_SELECT: &str = "SELECT c.id, c.conversation_id, c.channel_id, c.call_type, c.status,
        COALESCE(s.host_id, c.started_by) AS host_id,
        COALESCE(s.join_policy, 'open') AS join_policy,
        COALESCE(s.max_participants, 50) AS max_participants,
@@ -220,6 +222,7 @@ pub async fn load(
     Ok(Some(CallDetail {
         id: row.id,
         conversation_id: row.conversation_id,
+        channel_id: row.channel_id,
         call_type: row.call_type,
         status: row.status,
         host_id: row.host_id.unwrap_or(Uuid::nil()),

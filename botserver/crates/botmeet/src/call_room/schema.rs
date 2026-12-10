@@ -16,6 +16,7 @@ const CALL_TABLES: &str = r#"
 CREATE TABLE IF NOT EXISTS meet_call_spaces (
     call_id UUID PRIMARY KEY,
     conversation_id UUID NOT NULL REFERENCES meet_conversations(id) ON DELETE CASCADE,
+    channel_id UUID,
     host_id UUID NOT NULL,
     join_policy TEXT NOT NULL DEFAULT 'open',
     max_participants INTEGER NOT NULL DEFAULT 50,
@@ -72,6 +73,9 @@ CREATE TABLE IF NOT EXISTS meet_call_recordings (
 
 CREATE INDEX IF NOT EXISTS idx_meet_call_recordings_call
     ON meet_call_recordings (call_id, started_at DESC);
+
+-- Databases created before #3148 need the channel pointer added in place.
+ALTER TABLE meet_call_spaces ADD COLUMN IF NOT EXISTS channel_id UUID;
 "#;
 
 const ONE_ACTIVE_CALL: &str = r#"

@@ -122,9 +122,24 @@ pub async fn start(
     let policy =
         JoinPolicy::parse(body.as_ref().and_then(|b| b.join_policy.as_deref())).map_err(fail)?;
     let call_type = normalize_call_type(body.as_ref().and_then(|b| b.call_type.as_deref()));
+    let requested_channel = body.as_ref().and_then(|b| b.channel_id);
+    let channel = crate::channel_store::resolve(
+        &pool,
+        room,
+        requested_channel,
+        membership.user_id,
+        membership.role,
+        false,
+    )
+    .await
+    .map_err(fail)?;
+    if channel.archived {
+        return Err(fail(ConversationError::NotAllowed));
+    }
     let call = store::start(
         &pool,
         room,
+        Some(channel.id),
         membership.user_id,
         &call_type,
         policy,

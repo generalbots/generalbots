@@ -183,3 +183,19 @@
     font-size: var(--id-text-sm);
     color: var(--id-muted);
 }
+
+/* #3148 — channels nested under their room in the sidebar. */
+.mm-channel-list {
+    list-style: none;
+    margin: 0 0 var(--id-space-2) var(--id-space-4);
+    padding: 0;
+}
+
+.mm-channel .mm-room-name {
+    font-size: var(--id-text-sm);
+}
+
+.mm-channel-add {
+    padding: 4px 8px;
+    font-size: var(--id-text-sm);
+}

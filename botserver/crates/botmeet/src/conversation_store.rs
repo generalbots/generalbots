@@ -193,6 +193,7 @@ pub async fn create_conversation(
     }
 
     drop(conn);
+    crate::channel_store::ensure_general(pool, conversation_id, Some(creator_id)).await?;
     crate::room_store::record_room_created(
         pool,
         conversation_id,

@@ -21,9 +21,9 @@ use crate::conversation_errors::{error_response, ConversationError};
 use crate::conversation_types::ConversationResponse;
 use crate::room_store;
 
-type ApiError = (StatusCode, Json<serde_json::Value>);
+pub(crate) type ApiError = (StatusCode, Json<serde_json::Value>);
 
-async fn member_for(
+pub(crate) async fn member_for(
     state: &Arc<AppState>,
     user: &AuthenticatedUser,
     conversation_id: Uuid,
@@ -34,7 +34,7 @@ async fn member_for(
         .map_err(|error| error_response(&error))
 }
 
-fn require_action(member: &RoomMembership, action: RoomAction) -> Result<(), ApiError> {
+pub(crate) fn require_action(member: &RoomMembership, action: RoomAction) -> Result<(), ApiError> {
     if member.allows(action) {
         Ok(())
     } else {

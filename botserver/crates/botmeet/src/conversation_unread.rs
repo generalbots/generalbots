@@ -84,6 +84,7 @@ mod tests {
 
     fn message(root: Option<Uuid>, sender: Uuid, minutes_ago: i64) -> MessageResponse {
         MessageResponse {
+            channel_id: None,
             id: Uuid::new_v4(),
             conversation_id: Uuid::new_v4(),
             sender_id: sender,

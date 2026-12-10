@@ -8,7 +8,7 @@
 use chrono::Utc;
 use diesel::prelude::*;
 use diesel::sql_query;
-use diesel::sql_types::{Int4, Text, Timestamptz, Uuid as DieselUuid};
+use diesel::sql_types::{Int4, Nullable, Text, Timestamptz, Uuid as DieselUuid};
 use uuid::Uuid;
 
 use crate::conversation_errors::ConversationError;
@@ -29,6 +29,7 @@ impl From<diesel::result::Error> for ConversationError {
 pub async fn start(
     pool: &DbPool,
     conversation_id: Uuid,
+    channel_id: Option<Uuid>,
     host_id: Uuid,
     call_type: &str,
     policy: JoinPolicy,
@@ -50,23 +51,25 @@ pub async fn start(
         start_outcome(active)?;
         sql_query(
             "INSERT INTO meet_conversation_calls
-                (id, conversation_id, call_type, status, started_by, participants, started_at)
-             VALUES ($1, $2, $3, 'active', $4, '[]'::jsonb, $5)",
+                (id, conversation_id, channel_id, call_type, status, started_by, participants, started_at)
+             VALUES ($1, $2, $3, $4, 'active', $5, '[]'::jsonb, $6)",
         )
         .bind::<DieselUuid, _>(call_id)
         .bind::<DieselUuid, _>(conversation_id)
+        .bind::<Nullable<DieselUuid>, _>(channel_id)
         .bind::<Text, _>(&call_type)
         .bind::<DieselUuid, _>(host_id)
         .bind::<Timestamptz, _>(now)
         .execute(conn)?;
         sql_query(
             "INSERT INTO meet_call_spaces
-                (call_id, conversation_id, host_id, join_policy, max_participants, created_at)
-             VALUES ($1, $2, $3, $4, $5, $6)
+                (call_id, conversation_id, channel_id, host_id, join_policy, max_participants, created_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              ON CONFLICT (call_id) DO NOTHING",
         )
         .bind::<DieselUuid, _>(call_id)
         .bind::<DieselUuid, _>(conversation_id)
+        .bind::<Nullable<DieselUuid>, _>(channel_id)
         .bind::<DieselUuid, _>(host_id)
         .bind::<Text, _>(&policy)
         .bind::<Int4, _>(max_participants)

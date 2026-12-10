@@ -34,6 +34,8 @@ pub(crate) struct MessageRow {
     #[diesel(sql_type = DieselUuid)]
     pub(crate) id: Uuid,
     #[diesel(sql_type = Nullable<DieselUuid>)]
+    pub(crate) channel_id: Option<Uuid>,
+    #[diesel(sql_type = Nullable<DieselUuid>)]
     pub(crate) sender_id: Option<Uuid>,
     #[diesel(sql_type = Text)]
     pub(crate) sender_name: String,
@@ -74,6 +76,7 @@ impl From<MessageRow> for MessageResponse {
         MessageResponse {
             id: row.id,
             conversation_id: Uuid::nil(),
+            channel_id: row.channel_id,
             sender_id: row.sender_id.unwrap_or(Uuid::nil()),
             sender_name: row.sender_name,
             content: row.content,
@@ -94,7 +97,7 @@ impl From<MessageRow> for MessageResponse {
     }
 }
 
-const MESSAGE_COLUMNS: &str = "m.id, m.sender_id, m.sender_name, m.message_type, m.content, \
+const MESSAGE_COLUMNS: &str = "m.id, m.channel_id, m.sender_id, m.sender_name, m.message_type, m.content, \
     m.reply_to, m.thread_root_id, m.attachments, m.mentions, m.is_pinned, m.is_edited, \
     m.is_deleted, m.created_at, m.updated_at, \
     COALESCE((SELECT jsonb_agg(jsonb_build_object('user_id', r.user_id, 'reaction', r.reaction, \
@@ -121,6 +124,7 @@ pub(crate) fn internal(error: &impl std::fmt::Display) -> ConversationError {
 pub async fn send_message(
     pool: &DbPool,
     conversation_id: Uuid,
+    channel_id: Uuid,
     req: &SendMessageRequest,
     sender_id: Uuid,
     sender_name: &str,
@@ -169,12 +173,13 @@ pub async fn send_message(
     };
     let insert = sql_query(
         "INSERT INTO meet_conversation_messages
-            (id, conversation_id, sender_id, sender_name, message_type, content, reply_to,
+            (id, conversation_id, channel_id, sender_id, sender_name, message_type, content, reply_to,
              thread_root_id, attachments, mentions, metadata, client_message_id, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
     )
     .bind::<DieselUuid, _>(message_id)
     .bind::<DieselUuid, _>(conversation_id)
+    .bind::<DieselUuid, _>(channel_id)
     .bind::<DieselUuid, _>(sender_id)
     .bind::<Text, _>(sender_name)
     .bind::<Text, _>(&message_type)

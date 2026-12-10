@@ -1686,6 +1686,19 @@ pub async fn record_member_join(
     )
 }
 
+/// Append an audit row while already holding a connection. Channel store
+/// operations use this so a create/update/archive is atomic with its record.
+pub fn record_event(
+    conn: &mut PgConnection,
+    conversation_id: Uuid,
+    actor_id: Option<Uuid>,
+    action: &str,
+    target_user_id: Option<Uuid>,
+    details: serde_json::Value,
+) -> Result<(), ConversationError> {
+    audit(conn, conversation_id, actor_id, action, target_user_id, details)
+}
+
 fn audit(
     conn: &mut PgConnection,
     conversation_id: Uuid,

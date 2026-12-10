@@ -16,6 +16,8 @@ use botcore::shared::state::AppState;
 use botcore::urls::ApiUrls;
 
 pub mod call_room;
+pub mod channel_handlers;
+pub mod channel_store;
 pub mod conversation_access;
 pub mod conversation_attachments;
 pub mod conversation_attention_handlers;

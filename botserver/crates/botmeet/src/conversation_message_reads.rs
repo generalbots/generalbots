@@ -15,19 +15,45 @@ use crate::conversation_search::{SearchFilters, SEARCH_SCOPE_SQL};
 use crate::conversation_store::DbPool;
 use crate::conversation_types::MessageResponse;
 
+/// Pinned messages in one channel. Pins are message flags scoped by
+/// `channel_id`, so a pin in `general` never appears in `project-x`.
+pub async fn list_pinned_messages(
+    pool: &DbPool,
+    conversation_id: Uuid,
+    channel_id: Uuid,
+) -> Result<Vec<MessageResponse>, ConversationError> {
+    let mut conn = pool.get().map_err(|e| internal(&e))?;
+    let rows: Vec<MessageRow> = sql_query(format!(
+        "{} WHERE m.conversation_id = $1 AND m.channel_id = $2 \
+         AND m.is_pinned = TRUE AND m.is_deleted = FALSE ORDER BY m.created_at DESC",
+        message_select()
+    ))
+    .bind::<DieselUuid, _>(conversation_id)
+    .bind::<DieselUuid, _>(channel_id)
+    .get_results(&mut conn)
+    .map_err(|e| internal(&e))?;
+    Ok(rows
+        .into_iter()
+        .map(|row| row_to_response(row, conversation_id))
+        .collect())
+}
+
 /// Channel view: roots only, newest page first, then chronological.
 pub async fn list_channel_messages(
     pool: &DbPool,
     conversation_id: Uuid,
+    channel_id: Option<Uuid>,
 ) -> Result<Vec<MessageResponse>, ConversationError> {
     let mut conn = pool.get().map_err(|e| internal(&e))?;
     let mut rows: Vec<MessageRow> = sql_query(format!(
         "{} WHERE m.conversation_id = $1 AND m.thread_root_id IS NULL \
+         AND ($3::uuid IS NULL OR m.channel_id = $3) \
          ORDER BY m.created_at DESC LIMIT $2",
         message_select()
     ))
     .bind::<DieselUuid, _>(conversation_id)
     .bind::<Int8, _>(CHANNEL_PAGE_LIMIT)
+    .bind::<Nullable<DieselUuid>, _>(channel_id)
     .get_results(&mut conn)
     .map_err(|e| internal(&e))?;
     rows.reverse();
@@ -85,10 +111,12 @@ pub async fn search_messages(
     pool: &DbPool,
     conversation_id: Uuid,
     filters: &SearchFilters,
+    channel_id: Option<Uuid>,
 ) -> Result<Vec<MessageResponse>, ConversationError> {
     let mut conn = pool.get().map_err(|e| internal(&e))?;
     let rows: Vec<MessageRow> = sql_query(format!(
-        "{} WHERE {SEARCH_SCOPE_SQL} ORDER BY m.created_at DESC LIMIT $7 OFFSET $8",
+        "{} WHERE {SEARCH_SCOPE_SQL} AND ($9::uuid IS NULL OR m.channel_id = $9) \
+         ORDER BY m.created_at DESC LIMIT $7 OFFSET $8",
         message_select()
     ))
     .bind::<DieselUuid, _>(conversation_id)
@@ -99,6 +127,7 @@ pub async fn search_messages(
     .bind::<Nullable<Bool>, _>(filters.has_attachment)
     .bind::<Int8, _>(filters.limit)
     .bind::<Int8, _>(filters.offset)
+    .bind::<Nullable<DieselUuid>, _>(channel_id)
     .get_results(&mut conn)
     .map_err(|e| internal(&e))?;
     Ok(rows

@@ -165,6 +165,8 @@ pub fn normalize_call_type(raw: Option<&str>) -> String {
 #[derive(Debug, Deserialize)]
 pub struct StartCallBody {
     pub call_type: Option<String>,
+    /// Channel the call is started from (#3148); absent means the default.
+    pub channel_id: Option<Uuid>,
     pub join_policy: Option<String>,
     pub max_participants: Option<i32>,
 }
@@ -220,6 +222,8 @@ pub struct CallRecordingView {
 pub struct CallDetail {
     pub id: Uuid,
     pub conversation_id: Uuid,
+    /// Channel this call belongs to (#3148).
+    pub channel_id: Option<Uuid>,
     pub call_type: String,
     pub status: String,
     pub host_id: Uuid,

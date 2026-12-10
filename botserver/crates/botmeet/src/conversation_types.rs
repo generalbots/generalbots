@@ -40,6 +40,8 @@ pub struct LeaveConversationRequest {
 #[derive(Debug, Deserialize)]
 pub struct SendMessageRequest {
     pub content: String,
+    /// Channel inside the room (#3148). Absent means the room's `general`.
+    pub channel_id: Option<Uuid>,
     pub message_type: Option<String>,
     /// The message this one answers (threads, #3149).
     pub reply_to: Option<Uuid>,
@@ -128,6 +130,8 @@ pub struct SearchMessagesQuery {
     pub has_attachment: Option<bool>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
+    /// Channel scope; absent keeps the legacy whole-room search.
+    pub channel_id: Option<Uuid>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -180,6 +184,8 @@ pub struct MessageSummary {
 pub struct MessageResponse {
     pub id: Uuid,
     pub conversation_id: Uuid,
+    /// Channel inside the room (#3148).
+    pub channel_id: Option<Uuid>,
     pub sender_id: Uuid,
     pub sender_name: String,
     pub content: String,
