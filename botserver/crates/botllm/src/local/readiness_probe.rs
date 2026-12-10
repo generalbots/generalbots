@@ -13,14 +13,50 @@ use super::readiness::{
 };
 use super::readiness_refusal::EngineRefusal;
 
-/// Budget for one probe. The engine is on loopback: an answer that takes longer
-/// than this is a hung engine, not a slow one.
-pub const PROBE_TIMEOUT: Duration = Duration::from_millis(1_500);
+/// Default budget for one probe. The engine is on loopback, but the host may be
+/// CPU-shared: the probing task can be descheduled between sending the request
+/// and reading the answer, so a 1.5 s total budget refused engines that answer
+/// in under a millisecond. Ten seconds still bounds a hung engine without
+/// turning a busy host into `unreachable`.
+pub const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Environment variable with the probe budget in milliseconds. Operators on a
+/// slower host can raise it; [`parse_probe_timeout`] validates the value so a
+/// typo falls back to [`PROBE_TIMEOUT`] instead of disabling the guard.
+pub const PROBE_TIMEOUT_ENV: &str = "GB_LLM_PROBE_TIMEOUT_MS";
 
 /// A healthy verdict is reused for this long, so a turn does not pay two HTTP
 /// round trips in front of every generation. Only facts are cached; the verdict
 /// is recomputed per call because the expectation can differ.
 pub const CACHE_TTL: Duration = Duration::from_secs(3);
+
+/// The probe budget this deployment uses: [`PROBE_TIMEOUT`] unless the operator
+/// overrides it through [`PROBE_TIMEOUT_ENV`].
+pub fn probe_timeout() -> Duration {
+    parse_probe_timeout(std::env::var(PROBE_TIMEOUT_ENV).ok().as_deref())
+}
+
+pub(crate) fn parse_probe_timeout(raw: Option<&str>) -> Duration {
+    let Some(raw) = raw else {
+        return PROBE_TIMEOUT;
+    };
+    match raw.trim().parse::<u64>() {
+        Ok(ms) if ms > 0 => Duration::from_millis(ms),
+        Ok(_) => {
+            log::warn!(
+                "[llm_engine] {PROBE_TIMEOUT_ENV}=0 is not usable; keeping {PROBE_TIMEOUT:?}"
+            );
+            PROBE_TIMEOUT
+        }
+        Err(error) => {
+            log::warn!(
+                "[llm_engine] {PROBE_TIMEOUT_ENV}={raw} is not a number ({error}); keeping \
+                 {PROBE_TIMEOUT:?}"
+            );
+            PROBE_TIMEOUT
+        }
+    }
+}
 
 /// `http://host:port/…` → `http://host:port`, so `/health` and `/props` reach
 /// the engine's origin rather than the chat-completions path.
@@ -39,8 +75,23 @@ pub fn origin(url: &str) -> String {
 }
 
 /// Probe the engine once: `/health` first, then `/props` only when a model is
-/// loaded (a loading engine has no props to read).
+/// loaded (a loading engine has no props to read). `timeout` is the total
+/// budget for the whole probe, so a health answer that barely fits cannot leave
+/// the evaluation without props.
 pub async fn probe(base_url: &str, timeout: Duration) -> EngineFacts {
+    match tokio::time::timeout(timeout, probe_within(base_url, timeout)).await {
+        Ok(facts) => facts,
+        Err(_) => {
+            log::debug!(
+                "[llm_engine] probe of {} did not finish within {timeout:?}",
+                origin(base_url)
+            );
+            EngineFacts::default()
+        }
+    }
+}
+
+async fn probe_within(base_url: &str, timeout: Duration) -> EngineFacts {
     let base = origin(base_url);
     if base.is_empty() {
         return EngineFacts::default();
@@ -63,9 +114,10 @@ pub async fn probe(base_url: &str, timeout: Duration) -> EngineFacts {
             health_answer(status, &body)
         }
         Err(error) => {
-            // No answer at all: the completion request will fail with the
-            // connection error the pipeline already classifies, so the guard
-            // stays out of the way.
+            // No answer at all (refused, reset or timed out): keep the facts
+            // `Unknown` so `evaluate` fails closed and the turn carries the
+            // typed `local_engine_not_ready` refusal instead of surfacing a
+            // generic provider error mid-stream.
             log::debug!("[llm_engine] /health did not answer at {base}: {error}");
             HealthAnswer::Unknown
         }
@@ -147,7 +199,7 @@ pub async fn readiness(base_url: &str, expect: &Expectation) -> EngineReadiness 
     let facts = match cached_facts() {
         Some(facts) => facts,
         None => {
-            let facts = probe(base_url, PROBE_TIMEOUT).await;
+            let facts = probe(base_url, probe_timeout()).await;
             store_facts(&facts);
             facts
         }

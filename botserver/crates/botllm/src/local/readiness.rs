@@ -423,9 +423,11 @@ pub fn props_facts(body: &str) -> Option<(Option<String>, Option<u32>, Option<u3
 // they are re-exported here so callers keep one path:
 // `botllm::local::readiness::ensure_ready`.
 #[cfg(test)]
+pub(crate) use super::readiness_probe::parse_probe_timeout;
+#[cfg(test)]
 pub(crate) use super::readiness_probe::store_facts;
 pub use super::readiness_probe::{ensure_ready, invalidate, last, origin, probe, readiness};
-pub use super::readiness_probe::{CACHE_TTL, PROBE_TIMEOUT};
+pub use super::readiness_probe::{probe_timeout, CACHE_TTL, PROBE_TIMEOUT, PROBE_TIMEOUT_ENV};
 pub use super::readiness_refusal::{EngineRefusal, ENGINE_NOT_READY};
 
 #[cfg(test)]

@@ -153,12 +153,13 @@ impl LLMProvider for OpenAIClient {
         // queue. Remote providers keep the process-wide gate (#1393).
         //
         // The gate is asked *before* the readiness probe. The probe is a
-        // 1.5 s loopback HTTP call: on a CPU-shared host it can time out while
-        // the process is merely busy, and a probe-first order then refused a
-        // healthy engine as `unreachable` without ever making the bounded
-        // queue decision this gate exists for. Waiting first means the person
-        // sees queued/admitted status and a deadline; only the request that
-        // actually holds a slot probes the engine.
+        // bounded loopback HTTP call (10 s by default, `GB_LLM_PROBE_TIMEOUT_MS`);
+        // on a CPU-shared host it can still time out while the process is
+        // merely busy, and a probe-first order then refused a healthy engine as
+        // `unreachable` without ever making the bounded queue decision this gate
+        // exists for. Waiting first means the person sees queued/admitted status
+        // and a deadline; only the request that actually holds a slot probes the
+        // engine.
         let local_permit = if OpenAIClient::is_loopback_endpoint(&self.base_url) {
             Some(crate::admission::acquire().await?)
         } else {

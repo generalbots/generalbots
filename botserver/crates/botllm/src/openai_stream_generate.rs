@@ -71,11 +71,11 @@ pub(crate) async fn generate(
         // (queue full / wait timeout) travels out as a typed error and is
         // never retried into a longer queue.
         //
-        // The gate is asked before the readiness probe: the probe is a short
-        // loopback HTTP call that can time out on a busy host, and probing
-        // first refused a healthy engine without ever making the queue
-        // decision. Holding a slot first also means only one request at a time
-        // pays for the probe.
+        // The gate is asked before the readiness probe: the probe is a bounded
+        // loopback HTTP call (10 s by default) that can still time out on a busy
+        // host, and probing first refused a healthy engine without ever making
+        // the queue decision. Holding a slot first also means only one request
+        // at a time pays for the probe.
         let local_permit = if OpenAIClient::is_loopback_endpoint(&client.base_url) {
             Some(crate::admission::acquire().await?)
         } else {

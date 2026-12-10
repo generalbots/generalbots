@@ -276,6 +276,68 @@ fn a_request_naming_a_placeholder_does_not_expect_a_model_file() {
 }
 
 #[test]
+fn the_probe_budget_defaults_to_ten_seconds_and_accepts_an_override() {
+    use std::time::Duration;
+
+    assert_eq!(PROBE_TIMEOUT, Duration::from_secs(10));
+    assert_eq!(parse_probe_timeout(None), Duration::from_secs(10));
+    assert_eq!(parse_probe_timeout(Some("10000")), Duration::from_secs(10));
+    assert_eq!(
+        parse_probe_timeout(Some(" 2500 ")),
+        Duration::from_millis(2_500)
+    );
+    // A zero or malformed override must not disable the guard.
+    assert_eq!(parse_probe_timeout(Some("0")), PROBE_TIMEOUT);
+    assert_eq!(parse_probe_timeout(Some("ten")), PROBE_TIMEOUT);
+    assert_eq!(parse_probe_timeout(Some("")), PROBE_TIMEOUT);
+}
+
+#[test]
+fn a_probe_that_times_out_is_a_typed_refusal_not_a_generic_error() {
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    // A listener that accepts the connection and never answers, so `probe`
+    // hits its budget instead of the engine refusing the connection.
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind a local listener");
+    let port = listener.local_addr().expect("listener address").port();
+    let server = std::thread::spawn(move || {
+        if let Ok((_socket, _)) = listener.accept() {
+            std::thread::sleep(Duration::from_millis(600));
+        }
+    });
+
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("build a runtime for the probe");
+    let facts = runtime.block_on(probe(
+        &format!("http://127.0.0.1:{port}/v1/chat/completions"),
+        Duration::from_millis(150),
+    ));
+    assert_eq!(
+        facts.health,
+        HealthAnswer::Unknown,
+        "a timed-out probe reports no health answer"
+    );
+
+    let verdict = evaluate(&facts, &Expectation::any_model());
+    assert_eq!(verdict.state, EngineState::Unreachable);
+    let refusal = verdict
+        .refusal()
+        .expect("a timed-out probe refuses the turn instead of sending it");
+    assert_eq!(refusal.state, EngineState::Unreachable);
+    assert_eq!(refusal.retry_after_ms, 3_000);
+    assert!(
+        refusal.to_wire().starts_with(ENGINE_NOT_READY),
+        "the timeout keeps the typed local_engine_not_ready code"
+    );
+    assert_eq!(refusal.client_params()["state"], "unreachable");
+
+    let _ = server.join();
+}
+
+#[test]
 fn the_cached_verdict_is_forgettable() {
     invalidate();
     assert!(last().is_none());
