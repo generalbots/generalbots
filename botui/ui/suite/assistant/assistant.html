@@ -1,19 +1,57 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-identity="mantis">
+<html lang="pt-BR">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Assistant</title>
 
-<!-- Identity tokens and fonts -->
+<!-- Identity tokens and fonts. The canonical token file is the single source
+     of truth (DESIGN-SYSTEM.md); palette-tokens only keeps legacy literals. -->
 <link rel="stylesheet" href="/suite/css/palette-tokens.css" />
 <link rel="stylesheet" href="/suite/identity/fonts.css" />
-<link rel="stylesheet" href="/suite/identity/tokens.css" />
+<link rel="stylesheet" href="/suite/css/identity-tokens.css" />
 <link rel="stylesheet" href="/suite/identity/lockup.css" />
+
+<!-- Theme id: the standalone shell obeys the suite theme selector. Only the
+     theme stylesheet (the seven accent tokens) is attached here; structure,
+     type and spacing stay in identity-tokens.css. -->
+<script>
+(function () {
+    "use strict";
+    var id = null;
+    try { id = localStorage.getItem("gb-theme"); } catch (e) { }
+    if (!id) { return; }
+    window.__GB_THEME_EXPLICIT__ = id;
+    if (id === "system" && window.matchMedia) {
+        id = window.matchMedia("(prefers-color-scheme: dark)").matches ? "carbon" : "light";
+    }
+    if (id === "dark") { id = "carbon"; }
+    if (!/^[a-z0-9-]+$/.test(id) || id === "default") { return; }
+    document.documentElement.setAttribute("data-theme", id);
+    var link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.id = "theme-css";
+    link.href = "/suite/public/themes/" + id + ".css?v=3";
+    link.setAttribute("data-gb-theme-id", id);
+    document.head.appendChild(link);
+})();
+</script>
 
 <!-- Theme + text-size: apply before first paint to avoid flash -->
 <script src="/suite/js/tauri-api.js?v=1"></script>
 <script src="/suite/identity/theme.js"></script>
+<script>
+/* An explicitly selected theme is an accent-only paper theme: the OS dark
+   setting must not repaint its surfaces. "system"/"dark" keep following the
+   user's scheme preference. */
+(function () {
+    "use strict";
+    var raw = window.__GB_THEME_EXPLICIT__;
+    if (raw && raw !== "system" && raw !== "dark") {
+        document.documentElement.setAttribute("data-color-scheme", "light");
+    }
+})();
+</script>
 <script src="/suite/identity/textsize.js"></script>
 <script src="/suite/identity/zoom.js"></script>
 
@@ -49,6 +87,9 @@
 <link rel="stylesheet" href="/suite/assistant/assistant-drive-picker.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-turn-cards.css" />
 <link rel="stylesheet" href="/suite/assistant/assistant-engine-menu.css" />
+<!-- Canonical pass: restores the design-system surfaces, type, radii and
+     geometry over the legacy mantis layer, loaded last on purpose. -->
+<link rel="stylesheet" href="/suite/assistant/assistant-canonical.css?v=1" />
 
 <!-- Central helpers used by the parity modules: formatters, storage reader and the gbLog the security bootstrap logs through. -->
 <script src="/suite/js/gb-shared_a.js"></script>

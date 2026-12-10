@@ -1,0 +1,278 @@
+/* Canonical assistant pass.
+ *
+ * Loaded after the legacy mantis layers so the assistant shell consumes the
+ * same identity tokens as the suite (DESIGN-SYSTEM.md): warm paper, Inter body,
+ * Fira Sans headings, 760px reading column and one rounded composer card.
+ * The mantis layout stays; only colour, type, radii and the composer geometry
+ * are restored. Everything derives from --id-* tokens, so a theme changes the
+ * accent and nothing else.
+ */
+
+/* == Missing layout aliases used by the legacy mantis rules ==============
+ * The canonical token layer stops at surfaces/radii/type; these names only
+ * forward to identity values so the existing layout keeps working. */
+:root {
+    --id-font: var(--id-font-sans);
+    --id-font-mark: var(--id-font-heading);
+    --id-radius-seg: var(--id-radius-control);
+    --id-shadow-btn: var(--id-shadow-card);
+    --id-shadow-btn-pri: var(--id-shadow-card);
+    --id-stroke: 1px;
+    --id-gutter: var(--id-space-3);
+    --id-text-muted: var(--id-muted);
+    --id-frame: var(--id-paper);
+    /* The mantis dot fields are layout decoration; the canonical pattern is
+       painted by .gb-main::before from assistant-sidebar.css. */
+    --id-pattern: none;
+    --id-pattern-size: auto;
+    --id-pattern-pos: 0 0;
+    --id-pattern-unit: 0;
+    --id-pattern-line: transparent;
+    --id-pattern-ink: transparent;
+    --id-pattern-grid: transparent;
+    --id-pattern-major: transparent;
+}
+
+/* == Surface and type ================================================== */
+
+html,
+body {
+    background: var(--id-paper);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-base);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+.gb-app {
+    background-color: var(--id-paper);
+    background-image: none;
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+}
+
+.gb-app .gb-main {
+    background-color: var(--id-paper);
+    border-color: var(--id-line);
+    border-radius: var(--id-radius-panel);
+}
+
+.gb-app .gb-sidebar {
+    background: var(--id-surface);
+    border-color: var(--id-line);
+    border-radius: var(--id-radius-panel);
+}
+
+h1, h2, h3, h4, h5, h6,
+.gb-greeting,
+.gb-wordmark,
+.gb-titlebar-wordmark {
+    font-family: var(--id-font-heading);
+    color: var(--id-ink);
+}
+
+.gb-greeting {
+    font-family: var(--id-font-heading);
+    font-size: var(--id-text-4xl);
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.gb-greeting-sub {
+    font-size: var(--id-text-md);
+    color: var(--id-muted);
+}
+
+.gb-strip,
+.gb-settings-label,
+.gb-conv-group-label,
+.gb-breadcrumb {
+    font-family: var(--id-font-sans);
+    color: var(--id-muted);
+}
+
+/* == Conversation column / message rhythm ============================== */
+
+.gb-chat-view .gb-conversation {
+    padding: 28px 24px 40px;
+}
+
+.gb-chat-view .gb-messages {
+    max-width: 760px;
+    gap: var(--id-space-6);
+}
+
+.gb-msg-user-bubble {
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-panel) var(--id-radius-panel) var(--id-radius-sm) var(--id-radius-panel);
+    box-shadow: var(--id-shadow-card);
+    color: var(--id-ink);
+    font-size: var(--id-text-md);
+    line-height: 1.6;
+}
+
+.gb-msg-assistant {
+    color: var(--id-ink);
+    font-size: var(--id-text-md);
+    line-height: 1.7;
+}
+
+.gb-suggestion-chip,
+.gb-scroll-pill {
+    min-height: 30px;
+    padding: 0 var(--id-space-4);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
+    background: var(--id-surface-solid);
+    color: var(--id-text);
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
+    font-weight: 500;
+}
+
+.gb-suggestion-chip:hover,
+.gb-scroll-pill:hover {
+    background: var(--id-accent-soft);
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
+
+/* == Composer: one 760px rounded card ================================== */
+
+.gb-composer-dock {
+    padding: var(--id-space-2) var(--id-space-4) var(--id-space-4);
+}
+
+.gb-chat-view .gb-composer-inner {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 0;
+    overflow: hidden;
+    min-height: 80px;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-card);
+}
+
+/* Empty-state markup puts the row straight inside the card; the parity
+   module later wraps it in .gb-composer-fields. Both keep the same rhythm. */
+.gb-chat-view .gb-composer-inner > .gb-composer-row {
+    flex: 1 1 auto;
+    min-height: 78px;
+    padding: 6px var(--id-space-2);
+    border-top: 0;
+}
+
+.gb-chat-view .gb-composer-inner > .gb-composer-row .gb-input-dock {
+    min-height: 56px;
+    padding: 14px var(--id-space-2);
+}
+
+.gb-chat-view .gb-composer-inner > .gb-file-chips {
+    padding: var(--id-space-2) var(--id-space-2) 0;
+}
+
+.gb-chat-view .gb-composer-inner:focus-within {
+    border-color: var(--id-accent);
+    box-shadow: var(--id-shadow-card-hover);
+}
+
+.gb-composer-fields {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.gb-composer-fields textarea {
+    min-height: 56px;
+    padding: 14px 16px 6px;
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-md);
+    line-height: 1.6;
+    color: var(--id-ink);
+    background: transparent;
+}
+
+.gb-composer-fields .gb-composer-row {
+    min-height: 36px;
+    padding: 0 var(--id-space-2) 6px;
+    border-top: 0;
+}
+
+.gb-composer-fields :is(.gb-attach-btn, .gb-composer-drive) {
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: var(--id-radius-sm);
+}
+
+.gb-composer-fields :is(.gb-send-btn, .gb-stop-btn) {
+    width: 36px;
+    height: 36px;
+    margin: 0 2px 2px 0;
+    align-self: center;
+    border-radius: var(--id-radius-control);
+}
+
+.gb-motor {
+    flex: 0 0 190px;
+    border-left: 1px solid var(--id-line);
+}
+
+.gb-engine-label {
+    background: var(--id-paper);
+    border-bottom: 1px solid var(--id-line);
+    color: var(--id-ink);
+}
+
+.gb-motor .gb-model-btn,
+.gb-usage-trigger {
+    border-bottom: 1px solid var(--id-line);
+}
+
+@media (max-width: 760px) {
+    .gb-chat-view .gb-composer-inner {
+        flex-direction: column;
+    }
+
+    .gb-motor {
+        flex: 1 1 auto;
+        border-left: 0;
+        border-top: 1px solid var(--id-line);
+    }
+}
+
+/* == Settings / Drive / Garage keep their layout, take canonical shape == */
+
+.gb-set-card,
+.gb-gar-head,
+.gb-prov-row,
+.gb-drv-card,
+.gb-of-panel {
+    border-color: var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+}
+
+.gb-set-btn-sm,
+.gb-prov-btn,
+.gb-of-x,
+.gb-drv-btn {
+    border-radius: var(--id-radius-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gb-composer-inner,
+    .gb-suggestion-chip,
+    .gb-scroll-pill {
+        transition: none !important;
+    }
+}
