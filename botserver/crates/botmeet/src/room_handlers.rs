@@ -178,6 +178,11 @@ pub async fn request_join(
     if info.archived || info.join_policy == "invite" {
         return Err(error_response(&ConversationError::NotAllowed));
     }
+    match room_store::is_guest_account(&state.conn, user.user_id).await {
+        Ok(true) => return Err(error_response(&ConversationError::NotAllowed)),
+        Ok(false) => {}
+        Err(error) => return Err(error_response(&error)),
+    }
     room_store::create_join_request(
         &state.conn,
         conversation_id,

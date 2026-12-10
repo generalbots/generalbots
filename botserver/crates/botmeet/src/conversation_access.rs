@@ -281,10 +281,37 @@ pub async fn require_member(
     let Some(member) = member else {
         return Err(ConversationError::NotMember);
     };
+    let role = MemberRole::from_raw(&member.role);
+
+    // Guest accounts are limited to the room they were invited to. Once a
+    // user holds a guest membership, every non-guest room is invisible even
+    // when an older membership row exists: the limitation must not depend on
+    // which list the client happened to load.
+    if role != MemberRole::Guest {
+        #[derive(diesel::QueryableByName)]
+        struct GuestAccountRow {
+            #[diesel(sql_type = Bool)]
+            guest: bool,
+        }
+        let guest_account = sql_query(
+            "SELECT EXISTS (
+                 SELECT 1 FROM meet_conversation_members
+                 WHERE user_id = $1 AND status = 'active' AND role = 'guest'
+             ) AS guest",
+        )
+        .bind::<DieselUuid, _>(scope.user_id)
+        .get_result::<GuestAccountRow>(&mut conn)
+        .map_err(|e| log_query_error(&e))?
+        .guest;
+        if guest_account {
+            return Err(ConversationError::NotMember);
+        }
+    }
+
     Ok(RoomMembership {
         conversation_id,
         user_id: scope.user_id,
-        role: MemberRole::from_raw(&member.role),
+        role,
         display_name: member.display_name,
         is_private: room.is_private,
         post_policy: room.post_policy,
