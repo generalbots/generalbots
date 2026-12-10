@@ -187,7 +187,7 @@ function hydrateConnectCard(card) {
           !window.GBConnectFlow) {
         /* The deferred forms module has not run yet: retry a few times, and
          * keep the card shell so the "Open in app" button still works. */
-        if (connectWaits < 20) {
+        if (connectWaits < 60) {
           connectWaits += 1;
           setTimeout(function () { hydrateConnects(); }, 250);
         }
@@ -247,7 +247,8 @@ function connectCardSelector(providerId) {
 function connectResumeCard(pending, connectedText) {
   var host = document.getElementById("messages");
   if (!host) return null;
-  if (!connectedText && typeof window.addMessage === "function") {
+  if (!connectedText && typeof window.addMessage === "function" &&
+      window.WindowManager && typeof window.openDeepLink === "function") {
     var cs = window.ChatState;
     var previous = cs && cs.suppressPersist;
     if (cs) cs.suppressPersist = true;
@@ -319,7 +320,7 @@ function resumePendingConnect(attempt) {
   var selector = connectCardSelector(pending.provider_id);
   var cards = document.querySelectorAll(selector);
   /* Give history a moment to restore its own copy first, then insert once. */
-  if (!cards.length && attempt >= 4 && connectResumeInsertedFor !== pending.provider_id) {
+  if (!cards.length && attempt >= 10 && connectResumeInsertedFor !== pending.provider_id) {
     connectResumeInsertedFor = pending.provider_id;
     connectResumeCard(pending, "");
   }
