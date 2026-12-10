@@ -68,6 +68,10 @@ pub fn configure() -> Router<Arc<AppState>> {
         .route(ApiUrls::MEET_TURN_CREDENTIALS, get(turn_credentials))
         .route(ApiUrls::MEET_SCHEDULE, post(schedule_meeting_handler))
         .route(ApiUrls::MEET_DASHBOARD_STATS, get(dashboard_stats))
+        .route(
+            "/api/meet/dashboard/analytics",
+            get(governance_handlers::analytics),
+        )
         .route(ApiUrls::MEET_LEAVE, post(leave_room))
         .route(ApiUrls::MEET_ROOMS_HTMX, get(list_rooms))
         .route(ApiUrls::MEET_PARTICIPANTS_HTMX, get(all_participants))
@@ -205,6 +209,41 @@ fn conversation_routes() -> Router<Arc<AppState>> {
             .route(
                 &format!("{base}/:id/pins"),
                 get(channel_handlers::list_pins),
+            )
+            // #3152 — moderation, guest/retention policy, purge, export and bots.
+            .route(
+                &format!("{base}/:id/moderate/:user_id"),
+                post(governance_handlers::moderate_member),
+            )
+            .route(
+                &format!("{base}/:id/reports"),
+                get(governance_handlers::list_reports)
+                    .post(governance_handlers::create_report),
+            )
+            .route(
+                &format!("{base}/:id/policy"),
+                post(governance_handlers::update_policy),
+            )
+            .route(
+                &format!("{base}/:id/purge"),
+                post(governance_handlers::purge),
+            )
+            .route(
+                &format!("{base}/:id/export"),
+                get(governance_handlers::export_room),
+            )
+            .route(
+                &format!("{base}/:id/bots"),
+                post(governance_handlers::create_bot),
+            )
+            .route(
+                &format!("{base}/:id/bot/channels"),
+                get(governance_handlers::bot_channels),
+            )
+            .route(
+                &format!("{base}/:id/bot/channels/:channel_id/messages"),
+                get(governance_handlers::bot_messages)
+                    .post(governance_handlers::bot_post),
             )
             .route(
                 &format!("{base}/:id/join"),

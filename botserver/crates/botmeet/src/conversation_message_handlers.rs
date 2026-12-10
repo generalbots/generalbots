@@ -91,6 +91,11 @@ async fn message_channel_access(
     channel_access(state, user, membership, channel, false).await
 }
 
+fn contains_link(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    lower.contains("http://") || lower.contains("https://") || lower.contains("www.")
+}
+
 fn sender_name(user: &AuthenticatedUser, membership: &RoomMembership) -> String {
     if let Some(name) = membership.display_name.as_deref() {
         if !name.trim().is_empty() {
@@ -166,6 +171,43 @@ pub async fn send_message(
     if !channel.can_post(member.role) {
         return Err(error_response(&ConversationError::NotAllowed));
     }
+    // #3152 — moderation and abuse controls before touching storage.
+    if member.suspended_until.map(|at| at > chrono::Utc::now()).unwrap_or(false)
+        || member.muted_until.map(|at| at > chrono::Utc::now()).unwrap_or(false)
+    {
+        return Err(error_response(&ConversationError::NotAllowed));
+    }
+    if !crate::governance_store::post_allowed(conversation_id, member.user_id) {
+        return Err(error_response(&ConversationError::SlowMode));
+    }
+    let attachments = req.attachments.as_deref().unwrap_or(&[]);
+    if !attachments.is_empty() {
+        if !member.can_attach || member.block_attachments {
+            return Err(error_response(&ConversationError::InvalidAttachment(
+                "blocked",
+            )));
+        }
+        if !crate::governance_store::upload_allowed(conversation_id, member.user_id) {
+            return Err(error_response(&ConversationError::SlowMode));
+        }
+    }
+    if (member.block_links || !member.can_link) && contains_link(&req.content) {
+        return Err(error_response(&ConversationError::InvalidAttachment(
+            "links_blocked",
+        )));
+    }
+    if member.slow_mode_seconds > 0 {
+        let since = crate::governance_store::seconds_since_last_post(
+            &state.conn,
+            conversation_id,
+            member.user_id,
+        )
+        .await
+        .map_err(|error| error_response(&error))?;
+        if since < i64::from(member.slow_mode_seconds) {
+            return Err(error_response(&ConversationError::SlowMode));
+        }
+    }
     let name = sender_name(&user, &member);
     conversation_messages::send_message(
         &state.conn,
@@ -174,6 +216,8 @@ pub async fn send_message(
         &req,
         member.user_id,
         &name,
+        &member.member_kind,
+        member.badge.as_deref(),
         member.role,
     )
     .await
@@ -202,10 +246,16 @@ pub async fn edit_message(
     .map_err(|error| error_response(&error))
 }
 
+#[derive(Debug, Deserialize, Default)]
+pub struct DeleteMessageRequest {
+    pub reason: Option<String>,
+}
+
 pub async fn delete_message(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path((conversation_id, message_id)): Path<(Uuid, Uuid)>,
+    body: Option<Json<DeleteMessageRequest>>,
 ) -> Result<Json<DeleteMessageResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
     let _channel = message_channel_access(&state, &user, &member, message_id).await?;
@@ -215,6 +265,7 @@ pub async fn delete_message(
         message_id,
         member.user_id,
         member.role,
+        body.as_ref().and_then(|Json(req)| req.reason.as_deref()),
     )
     .await
     .map(Json)
@@ -270,6 +321,9 @@ pub async fn attach_files(
 ) -> Result<Json<MessageResponse>, ApiError> {
     let member = membership(&state, &user, conversation_id).await?;
     let _channel = message_channel_access(&state, &user, &member, message_id).await?;
+    if !crate::governance_store::upload_allowed(conversation_id, member.user_id) {
+        return Err(error_response(&ConversationError::SlowMode));
+    }
     conversation_message_files::append_attachments(
         &state.conn,
         conversation_id,
@@ -437,6 +491,8 @@ mod tests {
     fn tombstone_report_lists_the_files_that_remain() {
         let message = MessageResponse {
             channel_id: None,
+            sender_kind: "user".to_string(),
+            sender_badge: None,
             id: Uuid::new_v4(),
             conversation_id: Uuid::new_v4(),
             sender_id: Uuid::new_v4(),

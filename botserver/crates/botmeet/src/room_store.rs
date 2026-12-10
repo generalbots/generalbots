@@ -627,19 +627,37 @@ pub async fn add_member(
         return Err(ConversationError::InvalidRoomSetting);
     }
 
+    // #3152 — a guest is admitted only when the room allows guests, the e-mail
+    // domain is on the allow-list and the policy has not expired.
+    let mut guest_expiries: std::collections::HashMap<Uuid, Option<chrono::DateTime<chrono::Utc>>> =
+        std::collections::HashMap::new();
+    if role == MemberRole::Guest {
+        drop(conn);
+        for target in &targets {
+            let expiry =
+                crate::governance_store::check_guest_admission(pool, conversation_id, *target)
+                    .await?;
+            guest_expiries.insert(*target, expiry);
+        }
+        conn = pool.get().map_err(db_error)?;
+    }
+
     let mut added = 0u32;
     let mut updated = 0u32;
     for target in targets {
         let changed = sql_query(
-            "INSERT INTO meet_conversation_members (conversation_id, user_id, role, status)
-             VALUES ($1, $2, $3, 'active')
+            "INSERT INTO meet_conversation_members
+                (conversation_id, user_id, role, status, guest_expires_at)
+             VALUES ($1, $2, $3, 'active', $4)
              ON CONFLICT (conversation_id, user_id)
              DO UPDATE SET role = EXCLUDED.role, status = 'active',
-                           left_at = NULL, joined_at = NOW()",
+                           left_at = NULL, joined_at = NOW(),
+                           guest_expires_at = EXCLUDED.guest_expires_at",
         )
         .bind::<DieselUuid, _>(conversation_id)
         .bind::<DieselUuid, _>(target)
         .bind::<Text, _>(role.as_str())
+        .bind::<Nullable<Timestamptz>, _>(guest_expiries.get(&target).copied().flatten())
         .execute(&mut conn)
         .map_err(db_error)?;
         if changed > 0 {

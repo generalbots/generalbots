@@ -95,6 +95,13 @@
             if (dot) author.insertBefore(dot, author.firstChild);
         }
         head.appendChild(author);
+        if (message.sender_kind && message.sender_kind !== "user") {
+            var badge = document.createElement("span");
+            badge.className = "mm-bot-badge is-" + message.sender_kind;
+            badge.textContent = message.sender_badge ||
+                (message.sender_kind === "app" ? "APP" : "BOT");
+            head.appendChild(badge);
+        }
         var time = document.createElement("time");
         time.className = "mm-time";
         time.dateTime = message.created_at;

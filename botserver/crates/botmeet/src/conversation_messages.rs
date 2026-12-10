@@ -40,6 +40,10 @@ pub(crate) struct MessageRow {
     #[diesel(sql_type = Text)]
     pub(crate) sender_name: String,
     #[diesel(sql_type = Text)]
+    pub(crate) sender_kind: String,
+    #[diesel(sql_type = Nullable<Text>)]
+    pub(crate) sender_badge: Option<String>,
+    #[diesel(sql_type = Text)]
     pub(crate) message_type: String,
     #[diesel(sql_type = Text)]
     pub(crate) content: String,
@@ -79,6 +83,8 @@ impl From<MessageRow> for MessageResponse {
             channel_id: row.channel_id,
             sender_id: row.sender_id.unwrap_or(Uuid::nil()),
             sender_name: row.sender_name,
+            sender_kind: row.sender_kind,
+            sender_badge: row.sender_badge,
             content: row.content,
             message_type: row.message_type,
             reply_to: row.reply_to,
@@ -97,7 +103,7 @@ impl From<MessageRow> for MessageResponse {
     }
 }
 
-const MESSAGE_COLUMNS: &str = "m.id, m.channel_id, m.sender_id, m.sender_name, m.message_type, m.content, \
+const MESSAGE_COLUMNS: &str = "m.id, m.channel_id, m.sender_id, m.sender_name, m.sender_kind, m.sender_badge, m.message_type, m.content, \
     m.reply_to, m.thread_root_id, m.attachments, m.mentions, m.is_pinned, m.is_edited, \
     m.is_deleted, m.created_at, m.updated_at, \
     COALESCE((SELECT jsonb_agg(jsonb_build_object('user_id', r.user_id, 'reaction', r.reaction, \
@@ -128,6 +134,8 @@ pub async fn send_message(
     req: &SendMessageRequest,
     sender_id: Uuid,
     sender_name: &str,
+    sender_kind: &str,
+    sender_badge: Option<&str>,
     author_role: MemberRole,
 ) -> Result<MessageResponse, ConversationError> {
     let content = req.content.trim().to_string();
@@ -173,15 +181,18 @@ pub async fn send_message(
     };
     let insert = sql_query(
         "INSERT INTO meet_conversation_messages
-            (id, conversation_id, channel_id, sender_id, sender_name, message_type, content, reply_to,
-             thread_root_id, attachments, mentions, metadata, client_message_id, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
+            (id, conversation_id, channel_id, sender_id, sender_name, sender_kind, sender_badge,
+             message_type, content, reply_to, thread_root_id, attachments, mentions, metadata,
+             client_message_id, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
     )
     .bind::<DieselUuid, _>(message_id)
     .bind::<DieselUuid, _>(conversation_id)
     .bind::<DieselUuid, _>(channel_id)
     .bind::<DieselUuid, _>(sender_id)
     .bind::<Text, _>(sender_name)
+    .bind::<Text, _>(sender_kind)
+    .bind::<Nullable<Text>, _>(sender_badge)
     .bind::<Text, _>(&message_type)
     .bind::<Text, _>(&content)
     .bind::<Nullable<DieselUuid>, _>(req.reply_to)
@@ -353,6 +364,7 @@ pub async fn delete_message(
     message_id: Uuid,
     author_id: Uuid,
     author_role: MemberRole,
+    reason: Option<&str>,
 ) -> Result<DeleteMessageResponse, ConversationError> {
     let mut conn = pool.get().map_err(|e| internal(&e))?;
     let row = load_row(&mut conn, conversation_id, message_id)?;
@@ -363,14 +375,23 @@ pub async fn delete_message(
     sql_query(
         "UPDATE meet_conversation_messages
          SET content = '', is_deleted = TRUE, deleted_at = NOW(), deleted_by = $1,
-             is_pinned = FALSE, updated_at = NOW()
-         WHERE id = $2 AND conversation_id = $3",
+             deleted_reason = $2, is_pinned = FALSE, updated_at = NOW()
+         WHERE id = $3 AND conversation_id = $4",
     )
     .bind::<DieselUuid, _>(author_id)
+    .bind::<Nullable<Text>, _>(reason)
     .bind::<DieselUuid, _>(message_id)
     .bind::<DieselUuid, _>(conversation_id)
     .execute(&mut conn)
     .map_err(|e| internal(&e))?;
+    crate::room_store::record_event(
+        &mut conn,
+        conversation_id,
+        Some(author_id),
+        "message.delete",
+        row.sender_id,
+        serde_json::json!({ "message_id": message_id, "reason": reason }),
+    )?;
     Ok(DeleteMessageResponse {
         success: true,
         message_key: "meet-message-deleted".to_string(),

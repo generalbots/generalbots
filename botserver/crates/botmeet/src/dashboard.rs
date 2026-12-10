@@ -53,6 +53,10 @@ pub async fn dashboard_stats_htmx(
                 "week_count": stats.total_meetings,
                 "total_hours": stats.total_recording_hours,
                 "total_participants": stats.total_participants,
+                "room_count": stats.room_count,
+                "channel_count": stats.channel_count,
+                "room_member_count": stats.room_member_count,
+                "room_message_count": stats.room_message_count,
             })),
         ),
         Err(e) => {

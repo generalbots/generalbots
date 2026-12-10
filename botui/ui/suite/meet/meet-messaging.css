@@ -492,3 +492,17 @@
     border: var(--id-stroke) solid var(--id-accent);
 }
 
+
+/* #3152 — bot/app identity badge on messages. */
+.mm-bot-badge {
+    display: inline-flex;
+    align-items: center;
+    margin-left: var(--id-space-1);
+    padding: 0 6px;
+    border-radius: var(--id-radius-pill, 999px);
+    border: var(--id-stroke) solid var(--id-accent);
+    color: var(--id-accent);
+    font-size: var(--id-text-xs, 10px);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}

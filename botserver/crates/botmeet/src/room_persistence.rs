@@ -119,6 +119,11 @@ pub struct DashboardStats {
     pub completed_meetings: i64,
     pub total_participants: i64,
     pub total_recording_hours: f64,
+    /// #3152 — counts from the persistent Meet room model.
+    pub room_count: i64,
+    pub channel_count: i64,
+    pub room_member_count: i64,
+    pub room_message_count: i64,
 }
 
 #[derive(Debug, Serialize)]
@@ -302,6 +307,46 @@ pub async fn get_dashboard_stats(
         .map(|r| r.count.unwrap_or(0.0))
         .unwrap_or(0.0);
 
+        // #3152 — the dashboard previously counted only `meeting_rooms`, so a
+        // product full of persistent rooms and messages read as zero. Count the
+        // room model the Meet UI actually uses.
+        let room_count: i64 = sql_query(
+            "SELECT COUNT(*)::bigint AS count FROM meet_conversations
+             WHERE archived_at IS NULL AND ($1::uuid IS NULL OR org_id = $1)",
+        )
+        .bind::<Nullable<DieselUuid>, _>(scope.org_id)
+        .get_result::<CountRow>(&mut conn)
+        .map(|r| r.count)
+        .unwrap_or(0);
+        let channel_count: i64 = sql_query(
+            "SELECT COUNT(*)::bigint AS count FROM meet_channels ch
+             JOIN meet_conversations c ON c.id = ch.room_id
+             WHERE ch.archived_at IS NULL AND ($1::uuid IS NULL OR c.org_id = $1)",
+        )
+        .bind::<Nullable<DieselUuid>, _>(scope.org_id)
+        .get_result::<CountRow>(&mut conn)
+        .map(|r| r.count)
+        .unwrap_or(0);
+        let room_member_count: i64 = sql_query(
+            "SELECT COUNT(DISTINCT m.user_id)::bigint AS count
+             FROM meet_conversation_members m
+             JOIN meet_conversations c ON c.id = m.conversation_id
+             WHERE m.status = 'active' AND ($1::uuid IS NULL OR c.org_id = $1)",
+        )
+        .bind::<Nullable<DieselUuid>, _>(scope.org_id)
+        .get_result::<CountRow>(&mut conn)
+        .map(|r| r.count)
+        .unwrap_or(0);
+        let room_message_count: i64 = sql_query(
+            "SELECT COUNT(*)::bigint AS count FROM meet_conversation_messages msg
+             JOIN meet_conversations c ON c.id = msg.conversation_id
+             WHERE msg.is_deleted = FALSE AND ($1::uuid IS NULL OR c.org_id = $1)",
+        )
+        .bind::<Nullable<DieselUuid>, _>(scope.org_id)
+        .get_result::<CountRow>(&mut conn)
+        .map(|r| r.count)
+        .unwrap_or(0);
+
         Ok(DashboardStats {
             total_meetings: total,
             live_meetings: live,
@@ -309,6 +354,10 @@ pub async fn get_dashboard_stats(
             completed_meetings: completed,
             total_participants: participants,
             total_recording_hours: recording_hours,
+            room_count,
+            channel_count,
+            room_member_count,
+            room_message_count,
         })
     })
     .await

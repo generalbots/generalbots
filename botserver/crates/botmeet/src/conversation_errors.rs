@@ -93,6 +93,10 @@ pub enum ConversationError {
     NotChannelMember,
     /// The channel name/slug is already used inside the room.
     ChannelSlugTaken,
+    /// The room's slow mode is still counting down for this author (#3152).
+    SlowMode,
+    /// Retention purge refused because the room/channel is under legal hold.
+    LegalHold,
     /// A storage/runtime failure. Never carries the driver message.
     Internal,
 }
@@ -142,6 +146,8 @@ impl ConversationError {
             Self::UnknownChannel => "unknown_channel",
             Self::NotChannelMember => "not_channel_member",
             Self::ChannelSlugTaken => "channel_slug_taken",
+            Self::SlowMode => "slow_mode",
+            Self::LegalHold => "legal_hold",
             Self::Internal => "internal_error",
         }
     }
@@ -165,6 +171,8 @@ impl ConversationError {
             Self::UnknownChannel => StatusCode::NOT_FOUND,
             Self::NotChannelMember => StatusCode::NOT_FOUND,
             Self::ChannelSlugTaken => StatusCode::CONFLICT,
+            Self::LegalHold => StatusCode::CONFLICT,
+            Self::SlowMode => StatusCode::TOO_MANY_REQUESTS,
             Self::InviteInvalid => StatusCode::NOT_FOUND,
             Self::InvalidAttachment(_) | Self::ConsentRequired => StatusCode::UNPROCESSABLE_ENTITY,
             Self::EditWindowExpired
@@ -236,6 +244,8 @@ impl ConversationError {
             Self::UnknownChannel => "meet-error-unknown-channel",
             Self::NotChannelMember => "meet-error-not-channel-member",
             Self::ChannelSlugTaken => "meet-error-channel-slug-taken",
+            Self::SlowMode => "meet-error-slow-mode",
+            Self::LegalHold => "meet-error-legal-hold",
             Self::Internal => "meet-error-internal",
         }
     }
@@ -341,6 +351,8 @@ mod tests {
             ConversationError::UnknownChannel,
             ConversationError::NotChannelMember,
             ConversationError::ChannelSlugTaken,
+            ConversationError::SlowMode,
+            ConversationError::LegalHold,
             ConversationError::Internal,
         ];
         let mut codes = std::collections::HashSet::new();

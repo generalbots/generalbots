@@ -40,6 +40,8 @@ pub mod conversation_types;
 pub mod conversation_unread;
 pub mod conversations;
 pub mod dashboard;
+pub mod governance_handlers;
+pub mod governance_store;
 pub mod join_membership;
 pub mod minutes;
 pub mod recording;

@@ -139,6 +139,16 @@ pub struct RoomMembership {
     pub invite_policy: String,
     pub channel_policy: String,
     pub archived: bool,
+    /// #3152 governance state for the author.
+    pub member_kind: String,
+    pub badge: Option<String>,
+    pub muted_until: Option<chrono::DateTime<chrono::Utc>>,
+    pub suspended_until: Option<chrono::DateTime<chrono::Utc>>,
+    pub can_attach: bool,
+    pub can_link: bool,
+    pub slow_mode_seconds: i32,
+    pub block_attachments: bool,
+    pub block_links: bool,
 }
 
 impl RoomMembership {
@@ -231,6 +241,12 @@ struct RoomScopeRow {
     channel_policy: String,
     #[diesel(sql_type = Nullable<Timestamptz>)]
     archived_at: Option<chrono::DateTime<chrono::Utc>>,
+    #[diesel(sql_type = diesel::sql_types::Int4)]
+    slow_mode_seconds: i32,
+    #[diesel(sql_type = Bool)]
+    block_attachments: bool,
+    #[diesel(sql_type = Bool)]
+    block_links: bool,
 }
 
 #[derive(diesel::QueryableByName)]
@@ -239,6 +255,20 @@ struct MemberRoleRow {
     role: String,
     #[diesel(sql_type = Nullable<Text>)]
     display_name: Option<String>,
+    #[diesel(sql_type = Text)]
+    member_kind: String,
+    #[diesel(sql_type = Nullable<Text>)]
+    badge: Option<String>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    muted_until: Option<chrono::DateTime<chrono::Utc>>,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    suspended_until: Option<chrono::DateTime<chrono::Utc>>,
+    #[diesel(sql_type = Bool)]
+    can_attach: bool,
+    #[diesel(sql_type = Bool)]
+    can_link: bool,
+    #[diesel(sql_type = Nullable<Timestamptz>)]
+    guest_expires_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 /// Proves the caller may read and write in `conversation_id`.
@@ -254,7 +284,8 @@ pub async fn require_member(
 
     let room =
         sql_query("SELECT org_id, branch_id, is_private, post_policy, invite_policy,
-                          channel_policy, archived_at
+                          channel_policy, archived_at, slow_mode_seconds,
+                          block_attachments, block_links
                    FROM meet_conversations WHERE id = $1")
             .bind::<DieselUuid, _>(conversation_id)
             .get_result::<RoomScopeRow>(&mut conn)
@@ -268,8 +299,31 @@ pub async fn require_member(
         return Err(ConversationError::UnknownRoom);
     }
 
+    #[derive(diesel::QueryableByName)]
+    struct BanRow {
+        #[diesel(sql_type = Bool)]
+        banned: bool,
+    }
+    let banned = sql_query(
+        "SELECT EXISTS (
+             SELECT 1 FROM meet_room_bans
+             WHERE conversation_id = $1 AND user_id = $2
+               AND (expires_at IS NULL OR expires_at > NOW())
+         ) AS banned",
+    )
+    .bind::<DieselUuid, _>(conversation_id)
+    .bind::<DieselUuid, _>(scope.user_id)
+    .get_result::<BanRow>(&mut conn)
+    .map_err(|e| log_query_error(&e))?
+    .banned;
+    if banned {
+        return Err(ConversationError::NotMember);
+    }
+
     let member = sql_query(
-        "SELECT role, display_name FROM meet_conversation_members
+        "SELECT role, display_name, member_kind, badge, muted_until, suspended_until,
+                can_attach, can_link, guest_expires_at
+         FROM meet_conversation_members
          WHERE conversation_id = $1 AND user_id = $2 AND status = 'active'",
     )
     .bind::<DieselUuid, _>(conversation_id)
@@ -281,6 +335,11 @@ pub async fn require_member(
     let Some(member) = member else {
         return Err(ConversationError::NotMember);
     };
+    if let Some(expires) = member.guest_expires_at {
+        if expires <= chrono::Utc::now() {
+            return Err(ConversationError::NotMember);
+        }
+    }
     let role = MemberRole::from_raw(&member.role);
 
     // Guest accounts are limited to the room they were invited to. Once a
@@ -318,6 +377,15 @@ pub async fn require_member(
         invite_policy: room.invite_policy,
         channel_policy: room.channel_policy,
         archived: room.archived_at.is_some(),
+        member_kind: member.member_kind,
+        badge: member.badge,
+        muted_until: member.muted_until,
+        suspended_until: member.suspended_until,
+        can_attach: member.can_attach,
+        can_link: member.can_link,
+        slow_mode_seconds: room.slow_mode_seconds,
+        block_attachments: room.block_attachments,
+        block_links: room.block_links,
     })
 }
 

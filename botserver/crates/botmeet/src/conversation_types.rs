@@ -188,6 +188,9 @@ pub struct MessageResponse {
     pub channel_id: Option<Uuid>,
     pub sender_id: Uuid,
     pub sender_name: String,
+    /// `user`, `bot` or `app`; bots get a visible badge (#3152).
+    pub sender_kind: String,
+    pub sender_badge: Option<String>,
     pub content: String,
     pub message_type: String,
     pub reply_to: Option<Uuid>,

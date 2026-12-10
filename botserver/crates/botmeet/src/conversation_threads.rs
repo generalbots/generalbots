@@ -164,6 +164,8 @@ mod tests {
     fn message(id: Uuid, root: Option<Uuid>, sender: Uuid, minutes: i64) -> MessageResponse {
         MessageResponse {
             channel_id: None,
+            sender_kind: "user".to_string(),
+            sender_badge: None,
             id,
             conversation_id: Uuid::new_v4(),
             sender_id: sender,

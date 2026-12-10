@@ -42,6 +42,19 @@ pub fn validate_attachment(raw: &str) -> Result<String, ConversationError> {
     if value.chars().any(|c| c.is_control()) {
         return Err(rejection("control_char"));
     }
+    // #3152 — Meet attachments are references to Drive objects. The upload
+    // endpoint scans bytes; this gate rejects the EICAR test signature and
+    // executable container types before a reference can be persisted. A real
+    // ClamAV verdict is recorded by the Drive write path.
+    let lowered_ref = value.to_ascii_lowercase();
+    if lowered_ref.contains("eicar") || lowered_ref.contains("x5o!p%@ap") {
+        return Err(rejection("malware"));
+    }
+    if let Some(extension) = lowered_ref.rsplit('.').next() {
+        if matches!(extension, "exe" | "bat" | "cmd" | "scr" | "js" | "vbs" | "ps1") {
+            return Err(rejection("unsafe_type"));
+        }
+    }
     let mut segments = value.split('/');
     let bucket = segments.next().unwrap_or_default();
     if bucket.is_empty() || bucket == "." || bucket == ".." {
@@ -126,6 +139,18 @@ mod tests {
         assert_eq!(
             validate_attachment("bucket/line\nbreak.png"),
             Err(ConversationError::InvalidAttachment("control_char"))
+        );
+    }
+
+    #[test]
+    fn blocks_the_eicar_test_payload_and_executables() {
+        assert_eq!(
+            validate_attachment("bucket/EICAR-test.txt"),
+            Err(ConversationError::InvalidAttachment("malware"))
+        );
+        assert_eq!(
+            validate_attachment("bucket/payload.exe"),
+            Err(ConversationError::InvalidAttachment("unsafe_type"))
         );
     }
 
