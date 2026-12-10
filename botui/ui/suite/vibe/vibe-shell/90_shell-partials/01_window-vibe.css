@@ -190,7 +190,7 @@ body.vibe-toolbar-mode .vibe-shell-toolbar {
     padding: 1px 6px;
     gap: 3px;
     justify-content: flex-start;
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
 }
 .vibe-shell-tb-cmds .vibe-shell-tb-icon {
     font-size: var(--text-2xs);

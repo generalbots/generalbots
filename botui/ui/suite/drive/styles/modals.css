@@ -84,7 +84,7 @@
     border: none;
     background: var(--bg, var(--id-paper));
     color: var(--text, var(--id-ink));
-    font-family: "JetBrains Mono", "Fira Code", "Monaco", "Consolas", monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--id-text-sm);
     line-height: 1.6;
     resize: none;

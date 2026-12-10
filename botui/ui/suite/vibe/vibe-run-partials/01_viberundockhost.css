@@ -101,7 +101,7 @@
 }
 
 .vibe-rc-runid {
-    font-family: "Fira Code", monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
     color: var(--text-muted);
 }
@@ -142,7 +142,7 @@
 
 .vibe-progress-track {
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface-active, var(--id-accent-soft));
     overflow: hidden;
 }
@@ -151,13 +151,13 @@
     height: 100%;
     width: 0%;
     background: var(--id-accent);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.5s;
 }
 
 .vibe-budget-bar {
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     background: var(--surface-active, var(--id-accent-soft));
     overflow: hidden;
 }
@@ -166,7 +166,7 @@
     height: 100%;
     width: 0%;
     background: var(--id-accent);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.5s;
 }
 

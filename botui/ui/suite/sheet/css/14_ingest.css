@@ -174,7 +174,7 @@
 .ss-ingest-cell-resolved { border-color: var(--id-success-line); }
 .ss-ingest-cell-selected { outline: 2px solid var(--id-accent); }
 .ss-ingest-cell-structured { box-shadow: inset 0 -2px 0 var(--id-accent-glow); }
-.ss-ingest-row-subtotal td { background: rgba(167, 139, 250, 0.10); }
+.ss-ingest-row-subtotal td { background: var(--id-fill); }
 .ss-ingest-row-repeated-header td { background: color-mix(in srgb, var(--id-accent) 10%, transparent); }
 
 .ss-ingest-tag,
@@ -205,7 +205,7 @@
 .ss-ingest-summary { margin-top: 10px; font-size: var(--text-2xs); color: var(--sheet-muted, var(--id-muted)); }
 .ss-ingest-correction,
 .ss-ingest-log { margin: 8px 0 12px; }
-.ss-ingest-formula-cell { font-family: monospace; }
+.ss-ingest-formula-cell { font-family: var(--id-font-mono); }
 
 @media (max-width: 720px) {
   .ss-ingest-with-panel { grid-template-columns: 1fr; }

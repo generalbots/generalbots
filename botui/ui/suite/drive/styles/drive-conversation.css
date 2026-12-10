@@ -8,7 +8,7 @@
     min-width: 22px;
     height: 16px;
     padding: 0 3px;
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     background: var(--id-surface-alt);
     color: var(--id-muted);
     font-size: var(--text-2xs);

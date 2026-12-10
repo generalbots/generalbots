@@ -92,7 +92,7 @@
     font-size: 2rem;
     font-weight: 700;
     color: var(--text);
-    font-family: "SF Mono", "Monaco", "Inconsolata", "Fira Code", monospace;
+    font-family: var(--id-font-mono);
 }
 
 .metric-change {
@@ -190,7 +190,7 @@
 .legend-dot {
     width: 12px;
     height: 12px;
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
 }
 
 .legend-dot.p50 {
@@ -272,7 +272,7 @@
 }
 
 .metrics-table .metric-name {
-    font-family: "SF Mono", "Monaco", "Inconsolata", monospace;
+    font-family: var(--id-font-mono);
     font-weight: 500;
 }
 

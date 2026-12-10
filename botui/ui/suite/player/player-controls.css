@@ -15,7 +15,7 @@
     .progress-track {
         height: 6px;
         background: var(--border-color);
-        border-radius: 3px;
+        border-radius: var(--id-radius-sm);
         position: relative;
         cursor: pointer;
     }
@@ -23,7 +23,7 @@
     .progress-fill {
         height: 100%;
         background: var(--accent-color);
-        border-radius: 3px;
+        border-radius: var(--id-radius-sm);
         width: 0%;
     }
 

@@ -28,17 +28,28 @@
 /* ── Legacy window header (kept for non-glass fallback) ── */
 
 .window-header {
-  height: 40px;
+  height: 34px;
   background: var(--win-titlebar-bg);
   border-bottom: 1px solid var(--win-titlebar-sep);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px;
+  padding: 0 var(--id-space-1) 0 var(--id-space-3);
+  color: var(--win-titlebar-text);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-xs);
   user-select: none;
   cursor: move;
   position: relative;
   z-index: 10;
+}
+
+.window-header .window-title,
+.window-header-glass .window-title {
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-xs);
+  font-weight: 500;
+  color: var(--win-titlebar-text);
 }
 
 /* ── Window body ── */
@@ -46,7 +57,7 @@
 .window-body-glass {
   flex: 1;
   overflow-y: auto;
-  background: var(--app-bg, var(--gb-bg, var(--surface)));
+  background: var(--id-paper);
   padding: 0;
   position: relative;
 }
@@ -55,8 +66,8 @@
   position: relative;
   flex: 1 1 0%;
   overflow-y: auto;
-  background: var(--bg);
-  padding: 16px;
+  background: var(--id-paper);
+  padding: var(--id-space-4);
 }
 
 /* ── App loading gate: spinner shown until the fragment's stylesheets
@@ -75,7 +86,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--app-bg, var(--gb-bg, var(--surface)));
+  background: var(--id-paper);
   transition: opacity 200ms var(--win-open-timing);
 }
 

@@ -1,20 +1,23 @@
+/* Scrollable variable-height panel — assistant scrollbar treatment. */
+
 .panel-variable-content::-webkit-scrollbar {
-    width: 12px;
+    width: 10px;
 }
 
 .panel-variable-content::-webkit-scrollbar-track {
-    background: var(--surface);
-    border-radius: 6px;
+    background: transparent;
 }
 
 .panel-variable-content::-webkit-scrollbar-thumb {
-    background: var(--border-light);
-    border-radius: 6px;
-    border: 3px solid var(--surface);
+    background: var(--id-scrollbar-thumb);
+    border: 2px solid transparent;
+    border-radius: var(--id-radius-pill);
+    background-clip: padding-box;
 }
 
 .panel-variable-content::-webkit-scrollbar-thumb:hover {
-    background: var(--id-accent);
+    background: var(--id-gray-400);
+    background-clip: padding-box;
 }
 
 /* ===========================================

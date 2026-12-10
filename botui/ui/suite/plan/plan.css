@@ -153,10 +153,10 @@
   color: var(--text-secondary);
   font-size: var(--text-2xs);
   padding: 2px 6px;
-  border-radius: 3px;
+  border-radius: var(--id-radius-sm);
 }
 .plan-card-progress { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
-.plan-card-progress-bar { flex: 1; height: 4px; background: var(--border-color); border-radius: 2px; overflow: hidden; }
+.plan-card-progress-bar { flex: 1; height: 4px; background: var(--border-color); border-radius: var(--id-radius-sm); overflow: hidden; }
 .plan-card-progress-fill { height: 100%; background: var(--success); transition: width 0.3s; }
 .plan-card-progress-text { font-size: var(--text-2xs); color: var(--text-secondary); min-width: 28px; text-align: right; }
 
@@ -230,7 +230,7 @@
   font-weight: 500;
   color: var(--id-muted);
 }
-.plan-list-progress { width: 80px; height: 6px; background: var(--border-color); border-radius: 3px; overflow: hidden; }
+.plan-list-progress { width: 80px; height: 6px; background: var(--border-color); border-radius: var(--id-radius-sm); overflow: hidden; }
 .plan-list-progress-fill { height: 100%; background: var(--success); }
 .plan-row-del {
   background: transparent;

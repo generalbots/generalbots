@@ -233,7 +233,7 @@
   gap: 6px;
   vertical-align: baseline;
   padding: 1px 3px;
-  border-radius: 3px;
+  border-radius: var(--id-radius-sm);
 }
 
 .docs-eq:hover,

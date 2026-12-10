@@ -33,7 +33,7 @@
 .stat-item .stat-number {
     font-size: 1.5rem;
     font-weight: 700;
-    font-family: 'SF Mono', 'Monaco', 'Inconsolata', monospace;
+    font-family: var(--id-font-mono);
 }
 
 .stat-item .stat-label {

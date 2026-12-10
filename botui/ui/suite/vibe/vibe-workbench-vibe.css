@@ -36,7 +36,7 @@ font-size: var(--text-2xs);
 cursor: pointer;
 color: var(--text-muted);
 transition: all 0.15s;
-font-family: "Fira Code", monospace;
+font-family: var(--id-font-mono);
 }
 
 .as-logo-section {
@@ -198,7 +198,7 @@ background: var(--id-surface-solid);
 color: var(--id-text);
 border-radius: var(--id-radius-sm);
 padding: 5px 9px;
-font: 600 11px "Fira Code", monospace;
+font: 600 11px var(--id-font-mono);
 cursor: pointer;
 }
 
@@ -218,7 +218,7 @@ margin: 0 2px;
 
 .vibe-canvas-save-state {
 margin-left: auto;
-font: 10px "Fira Code", monospace;
+font: 10px var(--id-font-mono);
 color: var(--id-muted);
 }
 

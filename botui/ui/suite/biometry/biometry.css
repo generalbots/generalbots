@@ -35,7 +35,7 @@
 .bio-badge.pending{background:color-mix(in srgb, var(--id-warn) 15%, transparent);color:var(--id-warn-text)}
 .bio-badge.failed,.bio-badge.rejected{background:color-mix(in srgb, var(--id-danger-icon) 15%, transparent);color:var(--id-danger-text)}
 .bio-badge.expiring{background:color-mix(in srgb, var(--id-warn) 15%, transparent);color:var(--id-warn-text)}
-.bio-score-bar{height:6px;background:var(--bg-tertiary,var(--id-fill));border-radius:3px;overflow:hidden;margin-top:4px}
+.bio-score-bar{height:6px;background:var(--bg-tertiary,var(--id-fill));border-radius: var(--id-radius-sm);overflow:hidden;margin-top:4px}
 .bio-score-fill{height:100%;transition:width .3s ease}
 .bio-score-fill.high{background:var(--id-success)}
 .bio-score-fill.medium{background:var(--id-warn)}

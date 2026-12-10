@@ -292,7 +292,7 @@
 .stat-value {
     color: var(--text);
     font-weight: 600;
-    font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Code', monospace;
+    font-family: var(--id-font-mono);
 }
 
 .stat-value.warning {

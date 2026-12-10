@@ -110,7 +110,7 @@
     font-size: 0.875rem;
     font-weight: 500;
     color: var(--text);
-    font-family: "SF Mono", "Monaco", "Inconsolata", monospace;
+    font-family: var(--id-font-mono);
 }
 
 .partition-type {

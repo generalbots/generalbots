@@ -219,7 +219,7 @@
 
 .studio-var {
     background: color-mix(in srgb, var(--id-accent) 15%, transparent);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     padding: 0 3px;
     color: var(--id-accent-text);
 }

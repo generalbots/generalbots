@@ -45,7 +45,7 @@
   position: relative;
 }
 .slides-toolbar-row::-webkit-scrollbar { height: 4px; }
-.slides-toolbar-row::-webkit-scrollbar-thumb { background: var(--id-fill); border-radius: 2px; }
+.slides-toolbar-row::-webkit-scrollbar-thumb { background: var(--id-fill); border-radius: var(--id-radius-sm); }
 .slides-toolbar-row::-webkit-scrollbar-track { background: transparent; }
 .slides-toolbar-row-main { border-bottom: 1px solid var(--id-line); }
 .slides-toolbar-row-format { background: var(--surface-raised-1, var(--id-surface-solid)); }
@@ -80,12 +80,12 @@
 .slides-toolbar .toolbar-center::-webkit-scrollbar-thumb,
 .slides-toolbar .toolbar-right::-webkit-scrollbar-thumb {
   background: var(--id-fill);
-  border-radius: 2px;
+  border-radius: var(--id-radius-sm);
 }
 .slides-toolbar .btn-icon {
   color: var(--id-muted);
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
 }
 .slides-toolbar .btn-icon:hover {
   background: color-mix(in srgb, var(--id-gray-400) 16%, transparent);
@@ -110,7 +110,7 @@
   background: var(--id-paper);
   color: var(--id-ink);
   border: 1px solid var(--id-line);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   font-size: var(--id-text-xs);
 }
 .sl-color {
@@ -121,7 +121,7 @@
   height: 26px;
   padding: 0 5px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   color: var(--id-muted);
   font-size: var(--id-text-sm);
   gap: 3px;
@@ -156,7 +156,7 @@
   max-width: 34ch;
   padding: 5px 9px;
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--id-radius-sm);
   background: transparent;
   color: var(--id-text);
   font: inherit;
@@ -237,7 +237,7 @@
     transform: translateY(102%);
     transition: transform 0.2s ease;
     border-right: 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--id-radius-bar) var(--id-radius-bar) 0 0;
     box-shadow: 0 -10px 30px color-mix(in srgb, var(--id-ink) 45%, transparent);
   }
   .slides-main.sidebar-open > .slides-sidebar { transform: translateY(0); }
@@ -336,7 +336,7 @@
   min-width: 28px;
   height: 28px;
   border: 1px solid var(--id-line);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: var(--id-fill);
   color: var(--id-ink);
   cursor: pointer;
@@ -354,7 +354,7 @@
   overflow: auto;
   padding: 6px;
   border: 1px solid var(--id-line);
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   background: var(--id-surface-solid);
   color: var(--id-ink);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--id-ink) 35%, transparent);
@@ -370,7 +370,7 @@
   width: 100%;
   padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   background: transparent;
   color: inherit;
   text-align: left;

@@ -77,7 +77,7 @@
     font-size: 1.75rem;
     font-weight: 700;
     color: var(--text);
-    font-family: "SF Mono", "Monaco", "Inconsolata", monospace;
+    font-family: var(--id-font-mono);
     margin-bottom: 0.5rem;
 }
 
@@ -91,14 +91,14 @@
 .progress-bar {
     height: 6px;
     background: var(--bg);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     margin-bottom: 0.5rem;
 }
 
 .progress-fill {
     height: 100%;
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.5s ease;
 }
 
@@ -182,7 +182,7 @@
 .legend-color {
     width: 10px;
     height: 10px;
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
 }
 
 .legend-color.cpu {

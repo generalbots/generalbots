@@ -251,7 +251,7 @@
     flex: 1;
     min-width: 4px;
     background: linear-gradient(180deg, var(--id-accent), color-mix(in srgb, var(--id-accent) 30%, transparent));
-    border-radius: 3px 3px 0 0;
+    border-radius: var(--id-radius-sm) var(--id-radius-sm) 0 0;
     transition: height 0.2s ease;
 }
 

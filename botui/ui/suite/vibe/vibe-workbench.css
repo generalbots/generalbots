@@ -66,7 +66,7 @@ margin: 0;
 font-size: var(--id-text-2xl);
 font-weight: 800;
 color: var(--text);
-font-family: "Fira Code", monospace;
+font-family: var(--id-font-mono);
 }
 
 .vibe-empty-desc {
@@ -139,7 +139,7 @@ line-height: 1.5;
 min-height: 220px;
 max-height: 350px;
 overflow-y: auto;
-font-family: "Segoe UI", system-ui, sans-serif;
+font-family: var(--id-font-sans);
 }
 
 .vibe-chat-tip {
@@ -181,7 +181,7 @@ border: none;
 color: var(--text);
 font-size: var(--id-text-xs);
 outline: none;
-font-family: "Segoe UI", system-ui, sans-serif;
+font-family: var(--id-font-sans);
 }
 
 .vibe-chat-send {

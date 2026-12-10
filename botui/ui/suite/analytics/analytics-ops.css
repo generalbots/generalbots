@@ -251,7 +251,7 @@
 .ops-share {
     width: 90px;
     height: 6px;
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     background: var(--bg-tertiary);
     overflow: hidden;
 }

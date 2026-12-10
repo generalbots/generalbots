@@ -94,7 +94,7 @@ textarea.gb-forms-input { min-height: 90px; resize: vertical; }
 .gb-forms-control-value { color: var(--id-ink); }
 .gb-forms-signature { border-left: 3px solid var(--id-success); padding: 6px 8px; }
 .gb-forms-signature-label { display: block; }
-.gb-forms-redaction { background: var(--id-gray-500); color: var(--id-gray-500); border-radius: 2px; padding: 0 2px; }
+.gb-forms-redaction { background: var(--id-gray-500); color: var(--id-gray-500); border-radius: var(--id-radius-sm); padding: 0 2px; }
 
 /* Merge */
 .gb-forms-merge-map { margin: 10px 0; }

@@ -327,7 +327,7 @@
 
 .suite-app ::-webkit-scrollbar-thumb {
     background: var(--id-gray-100);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
 }
 
 .suite-app ::-webkit-scrollbar-thumb:hover {

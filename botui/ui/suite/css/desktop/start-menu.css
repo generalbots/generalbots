@@ -24,14 +24,10 @@
   width: 660px;
   max-width: 94vw;
   max-height: 560px;
-  background: var(--glass-bg, color-mix(in srgb, var(--id-paper) 82%, transparent));
-  backdrop-filter: var(--glass-backdrop, var(--shell-blur, blur(24px) saturate(180%)));
-  -webkit-backdrop-filter: var(--glass-backdrop, var(--shell-blur, blur(24px) saturate(180%)));
-  border: 1px solid var(--shell-border, var(--glass-border-color, color-mix(in srgb, var(--id-line) 12%, transparent)));
-  border-radius: 20px;
-  box-shadow:
-    0 4px 20px color-mix(in srgb, var(--id-overlay) 35%, transparent),
-    0 24px 80px color-mix(in srgb, var(--id-overlay) 45%, transparent);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-card);
+  box-shadow: var(--id-shadow-float);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -46,24 +42,24 @@
 /* Search */
 .start-menu-search-wrap {
   padding: 16px 20px;
-  border-bottom: 1px solid var(--shell-border, var(--glass-border-color, color-mix(in srgb, var(--id-line) 10%, transparent)));
+  border-bottom: 1px solid var(--id-line-soft);
 }
 
 .start-menu-search {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 16px;
-  background: color-mix(in srgb, var(--id-surface-solid) 6%, transparent);
-  border: 1px solid color-mix(in srgb, var(--id-line) 10%, transparent);
-  border-radius: 12px;
+  gap: var(--id-space-2);
+  padding: var(--id-space-2) var(--id-space-3);
+  background: var(--id-surface-solid);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
   transition: all 180ms var(--ease-spring, cubic-bezier(0.2,0,0,1));
 }
 
 .start-menu-search:focus-within {
   border-color: var(--id-accent, var(--id-accent));
-  background: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
-  box-shadow: 0 0 0 3px hsla(var(--primary-hue, 210), var(--primary-sat, 80%), var(--primary-lit, 60%), 0.15);
+  background: var(--id-surface-solid);
+  box-shadow: none;
 }
 
 .start-menu-search svg {
@@ -78,13 +74,13 @@
   background: none;
   border: none;
   outline: none;
-  color: var(--text);
-  font-size: var(--text-sm);
+  color: var(--id-ink);
+  font-size: var(--id-text-sm);
   font-family: inherit;
 }
 
 .start-menu-search input::placeholder {
-  color: var(--text-secondary);
+  color: var(--id-muted);
 }
 
 /* Body */
@@ -128,12 +124,12 @@
 }
 
 .start-menu-section-title {
-  font-family: Inter, system-ui, -apple-system, sans-serif;
-  font-size: var(--text-2xs);
-  font-weight: 700;
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-xs);
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 1px;
-  color: var(--text-secondary);
+  color: var(--id-muted);
   padding: 8px 8px 6px;
 }
 
@@ -150,27 +146,27 @@
   align-items: center;
   gap: 6px;
   padding: 10px 6px;
-  border-radius: 12px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
   transition: all 150ms var(--ease-spring, cubic-bezier(0.2,0,0,1));
   border: 1px solid transparent;
 }
 
 .start-menu-app:hover {
-  background: color-mix(in srgb, var(--id-surface-solid) 8%, transparent);
-  border-color: color-mix(in srgb, var(--id-line) 12%, transparent);
+  background: var(--id-fill);
+  border-color: var(--id-line);
   transform: scale(1.04);
 }
 
 .start-menu-app:active {
   transform: scale(0.95);
-  background: color-mix(in srgb, var(--id-surface-solid) 12%, transparent);
+  background: var(--id-fill);
 }
 
 .start-menu-app-icon {
   width: 44px;
   height: 44px;
-  border-radius: 12px;
+  border-radius: var(--id-radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -188,7 +184,7 @@
 }
 
 .start-menu-app-label {
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   font-weight: 500;
   color: var(--text);
   text-align: center;
@@ -200,7 +196,7 @@
 
 /* Recent */
 .start-menu-recent {
-  border-top: 1px solid var(--shell-border, var(--glass-border-color, color-mix(in srgb, var(--id-line) 6%, transparent)));
+  border-top: 1px solid var(--id-line-soft);
   padding: 4px 8px 8px;
 }
 
@@ -210,7 +206,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 10px 16px;
-  border-top: 1px solid var(--shell-border, var(--glass-border-color, color-mix(in srgb, var(--id-line) 8%, transparent)));
+  border-top: 1px solid var(--id-line-soft);
 }
 
 .start-menu-user {
@@ -223,44 +219,45 @@
   width: 32px;
   height: 32px;
   border-radius: 50%;
-  background: var(--id-accent, var(--id-accent));
+  background: var(--id-accent-soft);
+  color: var(--id-accent-text);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: var(--text-sm);
   font-weight: 600;
-  color: var(--id-ink);
+  color: var(--id-accent-text);
 }
 
 .start-menu-user-name {
-  font-family: Inter, system-ui, -apple-system, sans-serif;
-  font-size: var(--text-xs);
+  font-family: var(--id-font-sans);
+  font-size: var(--id-text-sm);
   font-weight: 500;
   color: var(--text);
 }
 
 .start-menu-power {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--id-radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: all 180ms;
-  color: var(--text-secondary);
+  color: var(--id-muted);
 }
 
 .start-menu-power:hover {
-  background: color-mix(in srgb, var(--id-danger-icon) 20%, transparent);
-  color: var(--error);
+  background: var(--id-danger-soft);
+  color: var(--id-danger-text);
 }
 
 /* Empty */
 .start-menu-filter-empty {
   text-align: center;
   padding: 32px 16px;
-  color: var(--text-secondary);
+  color: var(--id-muted);
   font-size: var(--text-sm);
 }
 
@@ -304,11 +301,11 @@
   box-shadow: 0 18px 48px color-mix(in srgb, var(--id-overlay) 30%, transparent);
 }
 .gb-power-title {
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--text-secondary);
+  color: var(--id-muted);
   padding: 4px 8px 8px;
 }
 .gb-power-item {
@@ -336,5 +333,5 @@
 }
 .gb-power-cancel {
   margin-top: 4px;
-  color: var(--text-secondary);
+  color: var(--id-muted);
 }

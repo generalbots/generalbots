@@ -193,7 +193,7 @@
 .progress-bar {
     height: 4px;
     background: var(--surface, var(--id-surface-solid));
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
     margin-bottom: 6px;
     border: none;
@@ -202,7 +202,7 @@
 .progress-fill {
     height: 100%;
     background: var(--id-accent);
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
     box-shadow: none;
 }

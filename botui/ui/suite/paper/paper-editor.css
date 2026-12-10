@@ -124,7 +124,7 @@
         min-height: calc(100vh - 200px);
         padding: 60px 80px;
         background: var(--id-surface-solid);
-        border-radius: 2px;
+        border-radius: var(--id-radius-sm);
         box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 8%, transparent);
     }
 
@@ -202,7 +202,7 @@
     .editor-content mark {
         background: rgba(255, 255, 0, 0.3);
         padding: 2px 4px;
-        border-radius: 2px;
+        border-radius: var(--id-radius-sm);
     }
     .editor-content a {
         color: var(--id-accent-text);

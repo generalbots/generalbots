@@ -182,13 +182,13 @@
   gap: 8px;
   flex-wrap: wrap;
 }
-.ss-connect-host-name { font-family: monospace; font-size: 0.85rem; }
+.ss-connect-host-name { font-family: var(--id-font-mono); font-size: 0.85rem; }
 .ss-connect-connector-info { display: flex; flex-direction: column; flex: 1; }
 .ss-connect-connector-sub { font-size: 0.78rem; color: var(--gb-muted, var(--id-muted)); }
 .ss-connect-badge {
   font-size: var(--text-2xs);
   text-transform: uppercase;
-  border-radius: 3px;
+  border-radius: var(--id-radius-sm);
   padding: 2px 5px;
   background: var(--gb-accent-soft, var(--id-accent-soft));
 }

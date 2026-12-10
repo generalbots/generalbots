@@ -143,7 +143,7 @@
 }
 
 .agent-log {
-    font-family: monospace;
+    font-family: var(--id-font-mono);
     font-size: 0.75rem;
     max-height: 400px;
     overflow-y: auto;

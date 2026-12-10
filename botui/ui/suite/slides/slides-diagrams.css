@@ -13,7 +13,7 @@
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: var(--id-radius-pill);
   font-size: var(--id-text-xs);
   font-weight: 600;
   color: var(--id-text-secondary);
@@ -55,7 +55,7 @@
   color: var(--id-text);
   background: var(--sd-node-color);
   border: 1px solid var(--id-line);
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
   box-shadow: 0 2px 8px color-mix(in srgb, var(--id-ink) 25%, transparent);
   cursor: grab;
   pointer-events: auto;
@@ -97,7 +97,7 @@
   color: var(--id-text);
   background: var(--id-surface-solid);
   border: 1px solid var(--id-line);
-  border-radius: 12px;
+  border-radius: var(--id-radius-control);
   box-shadow: 0 18px 48px color-mix(in srgb, var(--id-ink) 45%, transparent);
 }
 
@@ -140,7 +140,7 @@
   margin: 0;
   padding: 10px;
   border: 1px solid var(--id-line);
-  border-radius: 8px;
+  border-radius: var(--id-radius-sm);
 }
 
 .sl-diag-legend { padding: 0 6px; font-size: var(--id-text-sm); font-weight: 600; }
@@ -155,7 +155,7 @@
   color: var(--id-text);
   background: var(--surface-raised-1, var(--id-surface-solid));
   border: 1px solid var(--id-line);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
 }
 
@@ -186,7 +186,7 @@
   color: var(--id-text);
   background: var(--surface-raised-1, var(--id-surface-solid));
   border: 1px solid var(--id-line);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
 }
 
 .sl-diag-org-input { width: 100%; resize: vertical; font-family: inherit; }
@@ -207,7 +207,7 @@
   color: var(--id-text);
   background: var(--surface-raised-1, var(--id-surface-solid));
   border: 1px solid var(--id-line);
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   cursor: pointer;
 }
 

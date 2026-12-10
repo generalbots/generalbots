@@ -18,11 +18,19 @@
 
 /* == 1. App surface ======================================================= */
 
+:root {
+    /* Local field fill, copied from the assistant settings surface. */
+    --gb-field: color-mix(in srgb, var(--id-surface-solid) 97%, var(--id-ink));
+}
+
 .window-body,
 .window-body-glass {
     background: var(--id-paper);
     color: var(--id-text);
     font-family: var(--id-font-sans);
+    font-size: var(--id-text-base);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
 }
 
 .window-body h1,
@@ -206,12 +214,12 @@
 .window-body input[type="datetime-local"],
 .window-body select,
 .window-body textarea {
-    background: var(--id-surface-solid);
+    background: var(--gb-field);
     border: 1px solid var(--id-line);
-    border-radius: var(--id-radius-control);
+    border-radius: var(--id-radius-sm);
     color: var(--id-ink);
     font-family: var(--id-font-sans);
-    font-size: var(--id-text-md);
+    font-size: var(--id-text-sm);
     padding: var(--id-space-2) var(--id-space-3);
 }
 
@@ -220,7 +228,7 @@
 .window-body select:focus,
 .window-body textarea:focus {
     border-color: var(--id-accent);
-    box-shadow: 0 0 0 3px var(--id-accent-soft);
+    box-shadow: none;
     outline: none;
 }
 

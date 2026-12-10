@@ -29,8 +29,8 @@
 .compliance-framework { background: var(--surface-hover, var(--id-fill)); border: 1px solid var(--border, var(--id-line)); border-radius: var(--id-radius-sm); padding: 12px; }
 .compliance-framework-name { font-size: var(--id-text-xs); font-weight: 600; margin-bottom: 6px; color: var(--text, var(--id-ink)); }
 .compliance-framework-score { font-size: var(--text-2xs); color: var(--text-secondary, var(--id-muted)); }
-.compliance-framework-bar { height: 4px; background: var(--border, var(--id-line)); border-radius: 2px; margin-top: 8px; overflow: hidden; }
-.compliance-framework-bar-fill { height: 100%; border-radius: 2px; transition: width 0.3s ease; }
+.compliance-framework-bar { height: 4px; background: var(--border, var(--id-line)); border-radius: var(--id-radius-sm); margin-top: 8px; overflow: hidden; }
+.compliance-framework-bar-fill { height: 100%; border-radius: var(--id-radius-sm); transition: width 0.3s ease; }
 .compliance-framework-bar-fill.green { background: var(--id-success); }
 .compliance-framework-bar-fill.yellow { background: var(--id-warn); }
 .compliance-framework-bar-fill.red { background: var(--id-danger-icon); }

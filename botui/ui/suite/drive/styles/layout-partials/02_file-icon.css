@@ -131,7 +131,7 @@
 
 .upload-zone:hover,
 .upload-zone.dragover {
-    border-color: hsl(var(--primary, 217 91% 60%));
+    border-color: var(--id-accent);
     background: var(--primary-light);
 }
 

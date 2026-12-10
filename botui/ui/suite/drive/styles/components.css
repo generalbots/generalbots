@@ -361,8 +361,8 @@
 }
 
 .division-item {
-    padding: 6px 28px !important;
-    font-size: var(--id-text-xs); !important;
+    padding: var(--id-space-2) var(--id-space-6);
+    font-size: var(--id-text-sm);
 }
 
 .division-item.active {

@@ -49,7 +49,7 @@
 
 .courses-carousel::-webkit-scrollbar-thumb {
     background: var(--border-color);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
 }
 
 /* Courses Grid */
@@ -155,14 +155,14 @@
 .progress-bar {
     height: 6px;
     background: var(--bg-tertiary);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
 .progress-fill {
     height: 100%;
     background: linear-gradient(90deg, var(--primary-color), var(--id-accent));
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
 }
 

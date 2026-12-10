@@ -17,7 +17,7 @@
     top: 4px;
     right: 6px;
     padding: 1px 5px;
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     border: 1px solid var(--id-warn);
     background: color-mix(in srgb, var(--id-ink) 88%, transparent);
     color: var(--id-warn-text);
@@ -32,7 +32,7 @@
     max-width: calc(100% - 20px);
     padding: 1px 4px;
     border: 1px solid var(--sheet-border, var(--id-line));
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     background: color-mix(in srgb, var(--id-ink) 92%, transparent);
     color: var(--sheet-fg, var(--id-ink));
     font: 9px system-ui, sans-serif;

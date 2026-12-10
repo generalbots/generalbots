@@ -14,30 +14,22 @@
      being permanently dark on light themes. */
   --win-bg: var(--glass-bg, var(--surface, var(--card-bg, var(--surface))));
   --win-blur: var(--glass-backdrop, blur(16px) saturate(150%));
-  --win-radius: 14px;
-  --win-border-width: 1.5px;
-  --win-border-color: var(--glass-border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
-  --win-border-active: var(--accent-color, var(--gb-accent, var(--id-accent)));
-  --win-shadow:
-    0 1px 2px color-mix(in srgb, var(--id-overlay) 18%, transparent),
-    0 6px 16px color-mix(in srgb, var(--id-overlay) 16%, transparent),
-    0 16px 40px color-mix(in srgb, var(--id-paper) 18%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--id-surface-solid) 4%, transparent);
-  --win-shadow-active:
-    0 2px 4px color-mix(in srgb, var(--id-overlay) 26%, transparent),
-    0 10px 28px color-mix(in srgb, var(--id-overlay) 24%, transparent),
-    0 28px 72px color-mix(in srgb, var(--id-paper) 34%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--id-surface-solid) 6%, transparent);
-  --win-titlebar-bg: var(--glass-bg, var(--win-bg));
-  --win-titlebar-text: var(--text-secondary, var(--text));
-  --win-caption-hover: var(--win-chrome-highlight, color-mix(in srgb, var(--id-surface-solid) 8%, transparent));
-  --win-titlebar-sep: var(--glass-border-color, var(--border-color, var(--border, color-mix(in srgb, var(--id-fill) 28%, transparent))));
+  --win-radius: var(--id-radius-card);
+  --win-border-width: 1px;
+  --win-border-color: var(--id-line);
+  --win-border-active: var(--id-accent);
+  --win-shadow: var(--id-shadow-card), var(--id-shadow-float);
+  --win-shadow-active: var(--id-shadow-card-hover), var(--id-shadow-float);
+  --win-titlebar-bg: var(--id-surface-solid);
+  --win-titlebar-text: var(--id-muted);
+  --win-caption-hover: var(--id-fill);
+  --win-titlebar-sep: var(--id-line);
   /* Neutral bevel colours: a fixed white inset looked like a light-theme line
      painted over dark chrome, and vice versa (#1970). */
-  --win-chrome-highlight: color-mix(in srgb, var(--id-surface-solid) 10%, transparent);
-  --win-chrome-shadow: color-mix(in srgb, var(--id-overlay) 28%, transparent);
-  --win-scroll-thumb: color-mix(in srgb, var(--id-fill) 45%, transparent);
-  --win-scroll-thumb-hover: color-mix(in srgb, var(--id-fill) 70%, transparent);
+  --win-chrome-highlight: transparent;
+  --win-chrome-shadow: transparent;
+  --win-scroll-thumb: var(--id-scrollbar-thumb);
+  --win-scroll-thumb-hover: var(--id-gray-400);
 
   --win-open-timing: cubic-bezier(0.2,0,0,1);
   --win-open-dur: 220ms;
@@ -47,7 +39,7 @@
 
 .window-element-glass {
   position: absolute;
-  background: var(--win-bg);
+  background: var(--id-surface-solid);
   backdrop-filter: var(--win-blur);
   -webkit-backdrop-filter: var(--win-blur);
   border-radius: var(--win-radius);
@@ -94,7 +86,7 @@
 
 .window-element {
   position: absolute;
-  background: var(--surface);
+  background: var(--id-surface-solid);
   border-radius: var(--win-radius);
   box-shadow: var(--win-shadow);
   display: flex;

@@ -278,7 +278,7 @@
   padding: 8px 10px;
   border: 1px solid var(--sheet-border, var(--id-line));
   border-radius: var(--id-radius-sm);
-  font-family: monospace;
+  font-family: var(--id-font-mono);
   font-size: var(--text-2xs);
 }
 

@@ -53,8 +53,8 @@
 .kyc-empty-icon{font-size:var(--text-5xl);margin-bottom:16px}
 .kyc-empty h3{font-size:var(--id-text-md);font-weight:600;margin:0 0 8px 0;color:var(--text-primary,var(--id-ink))}
 .kyc-empty p{font-size:var(--id-text-xs);margin:0}
-.kyc-score-bar{height:6px;background:var(--border-color,var(--id-line));border-radius:3px;overflow:hidden;margin-top:4px}
-.kyc-score-fill{height:100%;border-radius:3px;transition:width .3s ease}
+.kyc-score-bar{height:6px;background:var(--border-color,var(--id-line));border-radius: var(--id-radius-sm);overflow:hidden;margin-top:4px}
+.kyc-score-fill{height:100%;border-radius: var(--id-radius-sm);transition:width .3s ease}
 .kyc-score-fill.high{background:var(--id-success)}
 .kyc-score-fill.medium{background:var(--id-warn)}
 .kyc-score-fill.low{background:var(--id-danger-icon)}

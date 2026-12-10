@@ -113,7 +113,7 @@
 
 .month-event {
     padding: 2px 6px;
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     font-size: var(--text-2xs);
     white-space: nowrap;
     overflow: hidden;

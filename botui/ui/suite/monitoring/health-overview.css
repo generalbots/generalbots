@@ -141,7 +141,7 @@
     font-size: 1.25rem;
     font-weight: 700;
     color: var(--text);
-    font-family: "SF Mono", "Monaco", "Inconsolata", "Fira Code", monospace;
+    font-family: var(--id-font-mono);
 }
 
 /* Health Section */
@@ -287,7 +287,7 @@
 .check-value {
     font-size: 0.8125rem;
     color: var(--text);
-    font-family: "SF Mono", "Monaco", "Inconsolata", monospace;
+    font-family: var(--id-font-mono);
 }
 
 /* Health Grid */
@@ -387,7 +387,7 @@
 .dependency-url {
     font-size: 0.75rem;
     color: var(--text-secondary);
-    font-family: "SF Mono", "Monaco", "Inconsolata", monospace;
+    font-family: var(--id-font-mono);
 }
 
 .dependency-stats {
@@ -402,7 +402,7 @@
     gap: 0.25rem;
     font-size: 0.8125rem;
     color: var(--text-secondary);
-    font-family: "SF Mono", "Monaco", "Inconsolata", monospace;
+    font-family: var(--id-font-mono);
 }
 
 .dependency-stats .stat svg {
@@ -443,5 +443,5 @@
 .legend-dot {
     width: 12px;
     height: 12px;
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
 }

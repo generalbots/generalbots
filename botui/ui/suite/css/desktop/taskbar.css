@@ -12,10 +12,10 @@
   /* Single source of truth for every layout rule that must clear the bar. */
   --taskbar-h: 30px;
   --gb-chrome-bottom: var(--taskbar-h);
-  --shell-bg: var(--glass-bg, color-mix(in srgb, var(--id-paper) 68%, transparent));
-  --shell-border: var(--glass-border-color, color-mix(in srgb, var(--id-line) 12%, transparent));
-  --shell-shadow: 0 4px 24px color-mix(in srgb, var(--id-overlay) 30%, transparent);
-  --shell-radius: 18px;
+  --shell-bg: var(--id-surface-solid);
+  --shell-border: var(--id-line);
+  --shell-shadow: var(--id-shadow-float);
+  --shell-radius: var(--id-radius-card);
   --shell-margin: 10px;
   --shell-blur: blur(24px) saturate(170%);
 }
@@ -42,8 +42,6 @@
   padding: 0 6px calc(0px + env(safe-area-inset-bottom, 0px));
   margin: 0;
   background: var(--shell-bg);
-  backdrop-filter: var(--shell-blur);
-  -webkit-backdrop-filter: var(--shell-blur);
   border-top: 1px solid var(--shell-border);
   pointer-events: auto;
   z-index: var(--z-system);
@@ -101,24 +99,24 @@
 }
 
 .toolbar-v15 .tray-btn {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   position: relative;
   cursor: pointer;
-  color: var(--text-secondary);
+  color: var(--id-text);
   background: transparent;
   transition: background 140ms ease, color 140ms ease;
 }
 
 .toolbar-v15 .tray-btn:hover {
-  background: color-mix(in srgb, var(--id-fill) 14%, transparent);
-  color: var(--text);
+  background: var(--id-fill);
+  color: var(--id-ink);
 }
 
 .toolbar-v15 .tray-btn svg {
@@ -153,25 +151,25 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  height: 24px;
-  padding: 0 8px;
+  height: 28px;
+  padding: 0 var(--id-space-2);
   margin: 0;
-  background: color-mix(in srgb, var(--id-fill) 10%, transparent);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  color: var(--id-muted, var(--text-secondary));
+  background: var(--id-fill);
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-control);
+  color: var(--id-muted);
   width: 190px;
   transition: background 140ms ease, border-color 140ms ease;
 }
 
 .toolbar-v15 .taskbar-search:hover {
-  background: color-mix(in srgb, var(--id-fill) 14%, transparent);
+  background: var(--id-fill);
 }
 
 .toolbar-v15 .taskbar-search:focus-within {
-  background: var(--surface);
+  background: var(--id-surface-solid);
   border-color: var(--id-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--id-accent) 18%, transparent);
+  box-shadow: none;
 }
 
 .toolbar-v15 .taskbar-search svg {
@@ -186,13 +184,13 @@
   background: transparent;
   border: none;
   outline: none;
-  color: var(--text);
+  color: var(--id-ink);
   font-family: inherit;
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
 }
 
 .toolbar-v15 .taskbar-search input::placeholder {
-  color: var(--id-muted, var(--text-secondary));
+  color: var(--id-muted);
 }
 
 /* ---------------------------------------- */
@@ -200,9 +198,9 @@
 /* ---------------------------------------- */
 
 .toolbar-v15 .taskbar-dock-item {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--id-radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -213,7 +211,7 @@
 }
 
 .toolbar-v15 .taskbar-dock-item:hover {
-  background: color-mix(in srgb, var(--id-fill) 16%, transparent);
+  background: var(--id-fill);
 }
 
 .toolbar-v15 .taskbar-dock-item.active::after {
@@ -225,19 +223,19 @@
   width: 5px;
   height: 2px;
   border-radius: 2px;
-  background: var(--id-accent, var(--id-accent));
+  background: var(--id-accent);
 }
 
 .toolbar-v15 .taskbar-dock-item svg {
   width: 15px;
   height: 15px;
-  stroke: var(--text-secondary);
+  stroke: var(--id-text);
   transition: stroke 140ms ease;
 }
 
 .toolbar-v15 .taskbar-dock-item:hover svg,
 .toolbar-v15 .taskbar-dock-item.active svg {
-  stroke: var(--text);
+  stroke: var(--id-ink);
 }
 
 /* ---------------------------------------- */
@@ -245,11 +243,11 @@
 /* ---------------------------------------- */
 
 .toolbar-v15 .taskbar-clock {
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: var(--id-font-sans);
   font-variant-numeric: tabular-nums;
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   font-weight: 500;
-  color: var(--text);
+  color: var(--id-ink);
   text-align: right;
   line-height: 1.05;
   padding: 0 6px;
@@ -262,16 +260,16 @@
   /* #3007 — now a <button> so it is keyboard reachable; keep the plain text look. */
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--id-radius-sm);
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
 }
 
 .toolbar-v15 .taskbar-clock #clock-date {
-  font-size: var(--text-2xs);
+  font-size: var(--id-text-xs);
   font-weight: 400;
-  color: var(--text-secondary);
+  color: var(--id-text);
   letter-spacing: 0.01em;
 }
 
@@ -280,9 +278,9 @@
 /* ---------------------------------------- */
 
 #startBtn {
-  width: 26px;
-  height: 26px;
-  border-radius: 7px;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--id-radius-sm);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -294,23 +292,23 @@
 }
 
 #startBtn:hover {
-  background: color-mix(in srgb, var(--id-fill) 16%, transparent);
+  background: var(--id-fill);
 }
 
 #startBtn svg {
   width: 15px;
   height: 15px;
-  stroke: var(--text);
+  stroke: var(--id-ink);
   transition: stroke 140ms ease;
 }
 
 #startBtn:hover svg,
 .start-menu-open #startBtn svg {
-  stroke: var(--id-accent, var(--id-accent));
+  stroke: var(--id-accent);
 }
 
 .start-menu-open #startBtn {
-  background: color-mix(in srgb, var(--id-fill) 18%, transparent);
+  background: var(--id-fill);
 }
 
 /* ---------------------------------------- */

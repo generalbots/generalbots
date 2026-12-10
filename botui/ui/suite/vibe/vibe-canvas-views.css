@@ -23,7 +23,7 @@
     background: transparent;
     color: var(--id-text);
     cursor: pointer;
-    font: 600 10px "Fira Code", monospace;
+    font: 600 10px var(--id-font-mono);
 }
 
 .vibe-project-tab:hover,
@@ -109,14 +109,14 @@
 
 .vibe-sheet-kicker {
     color: var(--id-accent-text);
-    font: 700 10px "Fira Code", monospace;
+    font: 700 10px var(--id-font-mono);
     letter-spacing: .12em;
 }
 
 .vibe-sheet-page,
 .vibe-view-note {
     color: var(--id-muted);
-    font: 600 10px "Fira Code", monospace;
+    font: 600 10px var(--id-font-mono);
 }
 
 .vibe-a4-rule {

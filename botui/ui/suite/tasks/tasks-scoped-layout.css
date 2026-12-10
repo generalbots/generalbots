@@ -52,14 +52,14 @@
 .intent-result .result-progress {
     height: 6px;
     background: var(--surface, var(--id-surface-solid));
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     overflow: hidden;
 }
 
 .intent-result .result-progress-bar {
     height: 100%;
     background: var(--id-accent);
-    border-radius: 3px;
+    border-radius: var(--id-radius-sm);
     transition: width 0.3s ease;
 }
 
@@ -105,7 +105,7 @@
     width: 2px;
     height: 40px;
     background: var(--text-tertiary, var(--id-text));
-    border-radius: 1px;
+    border-radius: var(--id-radius-sm);
 }
 
 .tasks-splitter:hover::after {

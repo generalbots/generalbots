@@ -185,7 +185,7 @@
 .sheet-audit-map-ref,
 .sheet-audit-error-location {
   font-weight: 600;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--id-font-mono);
 }
 .sheet-audit-trace-detail,
 .sheet-audit-watch-formula,
@@ -198,7 +198,7 @@
   overflow-wrap: anywhere;
 }
 .sheet-audit-error-type {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--id-font-mono);
   color: var(--id-danger-text);
 }
 .sheet-audit-error-head {
@@ -213,20 +213,20 @@
   border-bottom: 1px solid var(--sheet-border, color-mix(in srgb, var(--id-muted) 20%, transparent));
 }
 .sheet-audit-cycle-item { flex-direction: column; align-items: flex-start; }
-.sheet-audit-cycle-path { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.sheet-audit-cycle-path { margin: 0; font-family: var(--id-font-mono); }
 
 .sheet-audit-expression {
   margin: 8px 0;
   padding: 8px;
   border-radius: var(--id-radius-sm);
   background: color-mix(in srgb, var(--id-muted) 10%, transparent);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--id-font-mono);
   overflow-wrap: anywhere;
 }
 .sheet-audit-code-active {
   background: var(--sheet-accent, var(--id-accent-hover));
   color: var(--id-muted);
-  border-radius: 3px;
+  border-radius: var(--id-radius-sm);
   padding: 1px 2px;
 }
 .sheet-audit-steps {
@@ -241,7 +241,7 @@
   gap: 10px;
   padding: 3px 5px;
   cursor: pointer;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--id-font-mono);
 }
 .sheet-audit-step.is-active {
   background: color-mix(in srgb, var(--id-accent) 14%, transparent);
@@ -258,14 +258,14 @@
   border-radius: var(--id-radius-sm);
   background: color-mix(in srgb, var(--id-muted) 8%, transparent);
   white-space: pre-wrap;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--id-font-mono);
   font-size: var(--text-2xs)
 }
 
 /* View-only formula swap. The workbook cell data is untouched. */
 .sheet-audit-formula-view {
   color: var(--sheet-accent, var(--id-accent-hover));
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: var(--id-font-mono);
   font-size: var(--text-2xs)
 }
 

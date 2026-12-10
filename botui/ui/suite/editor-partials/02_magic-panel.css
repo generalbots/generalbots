@@ -65,7 +65,7 @@
     background: var(--id-paper);
     border-radius: var(--id-radius-sm);
     overflow-x: auto;
-    font-family: Consolas, monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
     color: var(--text-primary);
 }
@@ -106,7 +106,7 @@
     overflow: hidden;
     text-align: right;
     user-select: none;
-    font-family: "Consolas", monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--id-text-xs);
     line-height: 1.6;
     color: var(--text-secondary);
@@ -118,7 +118,7 @@
     color: var(--text-primary);
     border: none;
     padding: 16px;
-    font-family: "Consolas", monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--id-text-xs);
     line-height: 1.6;
     resize: none;

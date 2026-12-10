@@ -119,7 +119,7 @@
     display: inline-block;
     margin-bottom: 4px;
     color: var(--integrations-accent);
-    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-family: var(--id-font-mono);
     font-size: var(--text-2xs);
     font-weight: 800;
     letter-spacing: .05em;

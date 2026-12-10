@@ -1,5 +1,5 @@
 /*
- * Chat — Default identity surface.
+ * Chat — assistant identity surface, in every theme.
  *
  * The suite chat adopts the assistant module's conversation look: warm paper
  * canvas, the person's turn as a white hairline card, the assistant's turn as
@@ -8,14 +8,15 @@
  * feature (suggestions, tool buttons / message type 6, streaming, composer
  * controls, i18n) keeps working because the DOM and JS are untouched.
  *
- * Scoped to the Default theme so picking any other theme keeps its own look.
- * Loaded after chat-modern*.css in desktop.html.
+ * Deliberately independent of the theme id: structure, type and spacing are
+ * identical everywhere and only the accent (via the identity tokens) changes.
+ * Loaded after chat-modern*.css; chat-assistant-look.css refines it last.
  */
 
 /* == Conversation tokens ============================================ */
 
-:root[data-theme="default"] #chat-app,
-:root[data-theme="default"] .chat-sidebar {
+#chat-app,
+.chat-sidebar {
     --gb-bg: var(--id-paper);
     --gb-surface: var(--id-surface-solid);
     --gb-surface-muted: var(--id-fill);
@@ -32,8 +33,8 @@
     --gb-focus-ring: 0 0 0 2px var(--id-accent-text);
 }
 
-:root[data-theme="default"][data-color-scheme="dark"] #chat-app,
-:root[data-theme="default"][data-color-scheme="dark"] .chat-sidebar {
+[data-color-scheme="dark"] #chat-app,
+[data-color-scheme="dark"] .chat-sidebar {
     --gb-bg: var(--id-paper);
     --gb-surface: var(--id-surface-solid);
     --gb-surface-muted: var(--id-fill);
@@ -55,30 +56,30 @@
    classic chat stretched its turns to the full window width. Padding (instead
    of a wrapper element) keeps the scroll container and every child untouched. */
 
-:root[data-theme="default"] #chat-app #messages {
+#chat-app #messages {
     padding-left: max(24px, calc((100% - 760px) / 2));
     padding-right: max(24px, calc((100% - 760px) / 2));
 }
 
 /* == Type =========================================================== */
 
-:root[data-theme="default"] #chat-app {
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-size: var(--text-sm);
+#chat-app {
+    font-family: var(--id-font-sans);
+    font-size: var(--id-text-sm);
 }
 
-:root[data-theme="default"] #chat-app .bot-message h1,
-:root[data-theme="default"] #chat-app .bot-message h2,
-:root[data-theme="default"] #chat-app .bot-message h3,
-:root[data-theme="default"] #chat-app .bot-message h4,
-:root[data-theme="default"] #chat-app .gb-chat-empty-title {
-    font-family: "Fira Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+#chat-app .bot-message h1,
+#chat-app .bot-message h2,
+#chat-app .bot-message h3,
+#chat-app .bot-message h4,
+#chat-app .gb-chat-empty-title {
+    font-family: var(--id-font-heading);
     letter-spacing: -0.01em;
 }
 
 /* == Conversation canvas ============================================ */
 
-:root[data-theme="default"] #chat-app #messages {
+#chat-app #messages {
     background: var(--gb-bg);
     /* Vertical only: the horizontal padding comes from the centred column rule
        above, which a shorthand would overwrite. */
@@ -88,62 +89,62 @@
 }
 
 /* Assistant turns are prose on the paper — not another card. */
-:root[data-theme="default"] #chat-app .bot-message {
+#chat-app .bot-message {
     background: transparent;
     border: 0;
     box-shadow: none;
     padding: 0;
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     line-height: 1.7;
 }
 
-:root[data-theme="default"] #chat-app .bot-message,
-:root[data-theme="default"] #chat-app .bot-message p,
-:root[data-theme="default"] #chat-app .bot-message span,
-:root[data-theme="default"] #chat-app .bot-message li,
-:root[data-theme="default"] #chat-app .bot-message strong,
-:root[data-theme="default"] #chat-app .bot-message em,
-:root[data-theme="default"] #chat-app .bot-message h1,
-:root[data-theme="default"] #chat-app .bot-message h2,
-:root[data-theme="default"] #chat-app .bot-message h3,
-:root[data-theme="default"] #chat-app .bot-message h4 {
+#chat-app .bot-message,
+#chat-app .bot-message p,
+#chat-app .bot-message span,
+#chat-app .bot-message li,
+#chat-app .bot-message strong,
+#chat-app .bot-message em,
+#chat-app .bot-message h1,
+#chat-app .bot-message h2,
+#chat-app .bot-message h3,
+#chat-app .bot-message h4 {
     color: var(--gb-text) !important;
 }
 
-:root[data-theme="default"] #chat-app .bot-message a {
+#chat-app .bot-message a {
     color: var(--id-accent-text) !important;
     text-decoration: underline;
     text-underline-offset: 2px;
     text-decoration-color: color-mix(in srgb, var(--id-accent-text) 40%, transparent);
 }
 
-:root[data-theme="default"][data-color-scheme="dark"] #chat-app .bot-message a {
+[data-color-scheme="dark"] #chat-app .bot-message a {
     color: var(--id-accent-text) !important;
     text-decoration-color: color-mix(in srgb, var(--id-accent-text) 40%, transparent);
 }
 
 /* The person's turn is the white card with the hairline stroke. */
-:root[data-theme="default"] #chat-app .user-message {
+#chat-app .user-message {
     background: var(--gb-surface);
     border: 1px solid var(--gb-border);
-    border-radius: 18px 18px 8px 18px;
+    border-radius: var(--id-radius-panel) var(--id-radius-panel) var(--id-radius-sm) var(--id-radius-panel);
     box-shadow: var(--gb-shadow-bubble);
     color: var(--gb-text);
-    font-size: var(--text-md);
+    font-size: var(--id-text-md);
     line-height: 1.6;
 }
 
 /* == Code & tables ================================================== */
 
-:root[data-theme="default"] #chat-app .bot-message pre {
+#chat-app .bot-message pre {
     background: var(--gb-surface);
     border: 1px solid var(--gb-border);
-    border-radius: 10px;
-    padding: 12px 14px;
+    border-radius: var(--id-radius-sm);
+    padding: var(--id-space-3) var(--id-space-4);
     color: var(--gb-text);
 }
 
-:root[data-theme="default"] #chat-app .bot-message :not(pre) > code {
+#chat-app .bot-message :not(pre) > code {
     background: var(--gb-surface-muted);
     border: 1px solid var(--gb-border-soft);
     border-radius: 4px;
@@ -151,12 +152,12 @@
     color: var(--gb-text);
 }
 
-:root[data-theme="default"] #chat-app .bot-message table th {
+#chat-app .bot-message table th {
     background: var(--gb-surface-muted);
     border-color: var(--gb-border);
 }
 
-:root[data-theme="default"] #chat-app .bot-message table td {
+#chat-app .bot-message table td {
     border-color: var(--gb-border);
 }
 
@@ -165,7 +166,7 @@
    or focused; otherwise the copy row adds 32px of dead height to every bubble
    (the person's "Hello" card measured 84px for one line of text). */
 
-:root[data-theme="default"] #chat-app .message-actions {
+#chat-app .message-actions {
     height: 0;
     margin: 0;
     opacity: 0;
@@ -174,8 +175,8 @@
     transition: opacity 120ms ease, height 120ms ease;
 }
 
-:root[data-theme="default"] #chat-app .message:hover .message-actions,
-:root[data-theme="default"] #chat-app .message:focus-within .message-actions {
+#chat-app .message:hover .message-actions,
+#chat-app .message:focus-within .message-actions {
     height: auto;
     margin-top: 6px;
     opacity: 1;
@@ -187,122 +188,122 @@
 /* The chip ships with the `hidden` attribute, but `display:flex` beat it and
    painted an empty green strip across the top of the conversation. */
 
-:root[data-theme="default"] #chat-app .gb-autotask-status[hidden] {
+#chat-app .gb-autotask-status[hidden] {
     display: none !important;
 }
 
-:root[data-theme="default"] #chat-app .gb-autotask-status {
+#chat-app .gb-autotask-status {
     border-color: var(--gb-border);
     background: var(--gb-surface);
-    border-radius: 10px;
+    border-radius: var(--id-radius-sm);
 }
 
-:root[data-theme="default"] #chat-app .gb-autotask-dot,
-:root[data-theme="default"] #chat-app .gb-autotask-status .gb-spinner {
+#chat-app .gb-autotask-dot,
+#chat-app .gb-autotask-status .gb-spinner {
     background: var(--gb-accent);
 }
 
 
-:root[data-theme="default"] #chat-app .tts-speak-btn,
-:root[data-theme="default"] #chat-app .copy-msg-btn {
+#chat-app .tts-speak-btn,
+#chat-app .copy-msg-btn {
     border-color: var(--gb-border);
     background: var(--gb-surface);
     color: var(--gb-muted);
 }
 
-:root[data-theme="default"] #chat-app .tts-speak-btn:hover,
-:root[data-theme="default"] #chat-app .copy-msg-btn:hover,
-:root[data-theme="default"] #chat-app .copy-msg-btn.copied {
+#chat-app .tts-speak-btn:hover,
+#chat-app .copy-msg-btn:hover,
+#chat-app .copy-msg-btn.copied {
     color: var(--id-accent-text);
     border-color: color-mix(in srgb, var(--id-accent) 45%, transparent);
 }
 
 /* == Suggestions ==================================================== */
 
-:root[data-theme="default"] #chat-app .suggestion-chip {
+#chat-app .suggestion-chip {
     border: 1px solid var(--gb-border);
     border-radius: 999px;
     background: var(--gb-surface);
     color: var(--gb-muted);
-    font-size: var(--text-2xs);
-    padding: 8px 16px;
+    font-size: var(--id-text-xs);
+    padding: var(--id-space-2) var(--id-space-4);
     transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-:root[data-theme="default"] #chat-app .suggestion-chip:hover {
+#chat-app .suggestion-chip:hover {
     background: var(--gb-accent-soft);
     border-color: var(--gb-accent);
     color: var(--id-accent-text);
 }
 
-:root[data-theme="default"][data-color-scheme="dark"] #chat-app .suggestion-chip:hover {
+[data-color-scheme="dark"] #chat-app .suggestion-chip:hover {
     color: var(--id-accent-text);
 }
 
 /* == Composer ======================================================= */
 
-:root[data-theme="default"] #chat-app footer {
+#chat-app footer {
     background: var(--gb-bg);
-    padding: 0 32px 20px;
+    padding: 0 var(--id-space-8) var(--id-space-5);
 }
 
-:root[data-theme="default"] #chat-app .input-container {
+#chat-app .input-container {
     max-width: 760px;
     margin: 0 auto;
     width: 100%;
     background: var(--gb-surface);
     border: 1px solid var(--gb-border);
-    border-radius: 20px;
+    border-radius: var(--id-radius-card);
     box-shadow: 0 1px 2px color-mix(in srgb, var(--id-overlay) 5%, transparent);
-    padding: 8px 10px 8px 8px;
+    padding: var(--id-space-2) 10px var(--id-space-2) var(--id-space-2);
     transition: border-color 150ms ease, box-shadow 200ms ease;
 }
 
-:root[data-theme="default"] #chat-app .input-container:focus-within {
+#chat-app .input-container:focus-within {
     border-color: var(--gb-accent);
     box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--id-overlay) 12%, transparent), 0 1px 2px color-mix(in srgb, var(--id-overlay) 5%, transparent);
 }
 
-:root[data-theme="default"] #chat-app #messageInput {
+#chat-app #messageInput {
     color: var(--gb-text) !important;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     line-height: 1.6;
 }
 
-:root[data-theme="default"] #chat-app #messageInput::placeholder {
+#chat-app #messageInput::placeholder {
     color: var(--id-muted);
 }
 
-:root[data-theme="default"] #chat-app #sendBtn {
+#chat-app #sendBtn {
     background: var(--gb-accent);
     color: var(--id-muted);
     box-shadow: 0 1px 2px color-mix(in srgb, var(--id-overlay) 8%, transparent);
 }
 
-:root[data-theme="default"] #chat-app #sendBtn:hover {
+#chat-app #sendBtn:hover {
     filter: brightness(1.05);
 }
 
-:root[data-theme="default"] #chat-app .gb-model-picker {
+#chat-app .gb-model-picker {
     color: var(--gb-muted);
 }
 
 /* == Empty state & placeholder ====================================== */
 
-:root[data-theme="default"] #chat-app .gb-chat-empty-title {
+#chat-app .gb-chat-empty-title {
     color: var(--gb-text);
     font-weight: 600;
 }
 
-:root[data-theme="default"] #chat-app .gb-chat-empty-hint {
+#chat-app .gb-chat-empty-hint {
     color: var(--gb-muted);
 }
 
 /* == Reduced motion ================================================= */
 
 @media (prefers-reduced-motion: reduce) {
-    :root[data-theme="default"] #chat-app .suggestion-chip,
-    :root[data-theme="default"] #chat-app .input-container {
+    #chat-app .suggestion-chip,
+    #chat-app .input-container {
         transition: none;
     }
 }
@@ -310,11 +311,11 @@
 /* == Narrow viewports =============================================== */
 
 @media (max-width: 600px) {
-    :root[data-theme="default"] #chat-app #messages {
-        padding: 18px 16px 12px;
+    #chat-app #messages {
+        padding: var(--id-space-4) var(--id-space-4) var(--id-space-3);
     }
 
-    :root[data-theme="default"] #chat-app footer {
+    #chat-app footer {
         padding: 0 16px 14px;
     }
 }

@@ -274,7 +274,7 @@ cursor: pointer;
     border: 1px solid var(--border, color-mix(in srgb, var(--id-muted) 35%, transparent));
     color: var(--text, var(--id-ink));
     border-radius: var(--id-radius-sm); padding: 7px 10px;
-    font-family: "JetBrains Mono", ui-monospace, Menlo, monospace; font-size: var(--text-2xs);
+    font-family: var(--id-font-mono); font-size: var(--text-2xs);
 }
 .vibe-np-err { color: var(--id-danger-text); font-size: var(--text-2xs); margin-top: 8px; min-height: 0; }
 .vibe-np-foot {

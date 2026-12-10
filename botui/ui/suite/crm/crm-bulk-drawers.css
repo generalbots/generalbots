@@ -7,7 +7,7 @@
 .detail-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border-muted, var(--id-line)); }
 .detail-label { color: var(--text-secondary, var(--id-muted)); }
 .folder-view-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
-.folder-view-path { font-family: "Fira Code", monospace; font-size: var(--text-2xs); color: var(--text-secondary, var(--id-muted)); word-break: break-all; }
+.folder-view-path { font-family: var(--id-font-mono); font-size: var(--text-2xs); color: var(--text-secondary, var(--id-muted)); word-break: break-all; }
 .folder-view-list ul.folder-view-items { list-style: none; margin: 0; padding: 0; }
 .folder-view-item { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-radius: var(--id-radius-sm); }
 .folder-view-item:hover { background: var(--surface-hover, var(--id-fill)); }

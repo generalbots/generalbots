@@ -93,7 +93,7 @@
 .gb-lim-bar-foot { color: var(--id-muted); }
 .gb-lim-track {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--id-radius-sm);
   background: var(--id-line);
   overflow: hidden;
   margin: 4px 0;

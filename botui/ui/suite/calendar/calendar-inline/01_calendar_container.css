@@ -229,7 +229,7 @@
 
     .upcoming-color {
         width: 4px;
-        border-radius: 2px;
+        border-radius: var(--id-radius-sm);
         flex-shrink: 0;
     }
 

@@ -67,7 +67,7 @@
 
 #on-device-ai-section .oda-progress {
     height: 4px;
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
     background: color-mix(in srgb, var(--id-muted) 25%, transparent);
     margin-top: 4px;
     overflow: hidden;

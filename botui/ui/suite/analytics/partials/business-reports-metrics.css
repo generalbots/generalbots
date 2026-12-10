@@ -116,7 +116,7 @@
     .legend-color {
         width: 12px;
         height: 12px;
-        border-radius: 3px;
+        border-radius: var(--id-radius-sm);
     }
 
     .legend-value {

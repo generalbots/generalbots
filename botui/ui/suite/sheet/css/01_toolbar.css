@@ -56,7 +56,7 @@
 .sheet-toolbar-row::-webkit-scrollbar { height: 4px; }
 .sheet-toolbar-row::-webkit-scrollbar-thumb {
     background: var(--id-line);
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
 }
 .sheet-toolbar-row::-webkit-scrollbar-track { background: transparent; }
 .sheet-toolbar-row-main { border-bottom: 1px solid var(--id-line); }
@@ -127,7 +127,7 @@
 
 .toolbar-center::-webkit-scrollbar-thumb {
     background: var(--id-line);
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
 }
 
 .toolbar-right {
@@ -283,7 +283,7 @@
 .sheet-toolbar-row .toolbar-center::-webkit-scrollbar { height: 4px; }
 .sheet-toolbar-row .toolbar-center::-webkit-scrollbar-thumb {
     background: var(--id-line);
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
 }
 
 /* #2290 — overflow affordance: chevron reveals hidden toolbar commands. */

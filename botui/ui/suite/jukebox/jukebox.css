@@ -17,7 +17,7 @@
     background: var(--player-shell);
     border: 1px solid var(--id-line);
     box-shadow: inset 1px 1px 0 var(--id-overlay), inset -1px -1px 0 var(--id-overlay);
-    font-family: "Segoe UI", Tahoma, sans-serif;
+    font-family: var(--id-font-sans);
     overflow: hidden;
 }
 
@@ -58,7 +58,7 @@
     background: radial-gradient(circle at 50% 20%, var(--id-surface-solid), var(--lcd-glass) 70%);
     border: 2px solid var(--id-line);
     box-shadow: inset 0 0 18px var(--id-overlay), 0 1px 0 var(--id-overlay);
-    color: var(--lcd-amber); font-family: Consolas, "Courier New", monospace;
+    color: var(--lcd-amber); font-family: var(--id-font-mono);
 }
 .jukebox-display-top { display: flex; justify-content: space-between; color: var(--lcd-muted); font-size: var(--text-2xs); letter-spacing: .12em; }
 .jukebox-display > strong { display: block; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--id-text-md); font-weight: 500; letter-spacing: .04em; text-shadow: 0 0 7px color-mix(in srgb, var(--id-warn) 45%, transparent); }

@@ -9,7 +9,7 @@
     width: min(940px, 96vw); max-height: 90vh;
     display: flex; flex-direction: column;
     background: var(--id-surface-solid); color: var(--id-ink);
-    border: 1px solid var(--id-line); border-radius: 10px;
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
     box-shadow: 0 24px 64px color-mix(in srgb, var(--id-ink) 55%, transparent);
     font-family: system-ui, -apple-system, sans-serif; font-size: var(--id-text-sm);
 }
@@ -29,14 +29,14 @@
     color: var(--id-accent-text); font-size: var(--id-text-xs); background: var(--id-paper);
 }
 .sm-section {
-    border: 1px solid var(--id-line); border-radius: 8px;
+    border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
     padding: 12px 14px; margin: 0 0 14px; background: var(--id-paper);
 }
 .sm-section-title { margin: 0 0 10px; font-size: var(--id-text-sm); font-weight: 620; color: var(--id-ink); }
 .sm-subtitle { margin: 14px 0 8px; font-size: var(--id-text-xs); font-weight: 600; color: var(--id-muted); }
 .sm-hint { margin: 0 0 10px; color: var(--id-muted); font-size: var(--id-text-xs); }
 .sm-local-note {
-    margin: 0 0 14px; padding: 7px 10px; border-radius: 6px;
+    margin: 0 0 14px; padding: 7px 10px; border-radius: var(--id-radius-sm);
     background: var(--id-surface-solid); color: var(--id-warn-text); font-size: var(--id-text-xs);
     border: 1px dashed var(--id-warn);
 }
@@ -45,7 +45,7 @@
 .sm-inline-field { flex: 0 1 200px; }
 .sm-field input, .sm-field select, .sm-token-input, .sm-inherit-input,
 .sm-select, .sm-geo-input {
-    background: var(--id-surface-solid); border: 1px solid var(--id-line); border-radius: 5px;
+    background: var(--id-surface-solid); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
     color: var(--id-ink); padding: 6px 8px; font-size: var(--id-text-xs); min-width: 0;
 }
 .sm-field input:focus, .sm-field select:focus, .sm-token-input:focus,
@@ -53,7 +53,7 @@
     outline: 2px solid var(--id-accent); outline-offset: -1px;
 }
 .sm-btn {
-    background: var(--id-surface-solid); border: 1px solid var(--id-line); border-radius: 5px;
+    background: var(--id-surface-solid); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm);
     color: var(--id-ink); padding: 7px 11px; font-size: var(--id-text-xs); cursor: pointer;
 }
 .sm-btn:hover { background: var(--id-fill); }
@@ -70,13 +70,13 @@
 .sm-token-input { padding-right: 26px; width: 100%; }
 .sm-swatch {
     position: absolute; right: 7px; top: 22px; width: 13px; height: 13px;
-    border-radius: 3px; border: 1px solid var(--id-line); pointer-events: none;
+    border-radius: var(--id-radius-sm); border: 1px solid var(--id-line); pointer-events: none;
 }
 .sm-inherit-grid { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .sm-inherit-row {
     display: grid; grid-template-columns: 130px 1fr 150px 160px auto auto;
     gap: 6px; align-items: center;
-    padding: 4px 6px; border-radius: 4px; background: var(--id-surface-solid); font-size: var(--id-text-xs);
+    padding: 4px 6px; border-radius: var(--id-radius-sm); background: var(--id-surface-solid); font-size: var(--id-text-xs);
 }
 .sm-inherit-prop { color: var(--id-muted); }
 .sm-inherit-value { color: var(--id-accent-text); font-family: monospace; overflow: hidden; text-overflow: ellipsis; }
@@ -85,7 +85,7 @@
 .sm-inherit-input { padding: 4px 6px; }
 .sm-diff {
     max-height: 190px; overflow-y: auto; border: 1px solid var(--id-line);
-    border-radius: 6px; padding: 8px; background: var(--id-paper);
+    border-radius: var(--id-radius-sm); padding: 8px; background: var(--id-paper);
 }
 .sm-diff-row { padding: 3px 0; color: var(--id-ink); font-size: var(--id-text-xs); }
 .sm-diff-detail { display: block; color: var(--id-muted); font-family: monospace; white-space: nowrap; }
@@ -96,7 +96,7 @@
 .sm-template-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
 .sm-template-row {
     display: flex; align-items: center; gap: 8px; padding: 5px 8px;
-    border-radius: 4px; background: var(--id-surface-solid); font-size: var(--id-text-xs); color: var(--id-muted);
+    border-radius: var(--id-radius-sm); background: var(--id-surface-solid); font-size: var(--id-text-xs); color: var(--id-muted);
 }
 .sm-template-row span { flex: 1; }
 @media (max-width: 720px) {

@@ -1,52 +1,49 @@
+/* Shared scrollbars, split panels, status cards, tree rows and fixed panels.
+ * The structure belongs to the apps; colour, radii, strokes and shadows come
+ * from the identity tokens. */
+
 .scrollable::-webkit-scrollbar {
     width: 10px;
 }
 
 .scrollable::-webkit-scrollbar-track {
-    background: var(--surface);
-    border-radius: 5px;
+    background: transparent;
 }
 
 .scrollable::-webkit-scrollbar-thumb {
-    background: var(--border-light);
-    border-radius: 5px;
-    border: 2px solid var(--surface);
+    background: var(--id-scrollbar-thumb);
+    border-radius: var(--id-radius-pill);
+    border: 2px solid transparent;
+    background-clip: padding-box;
 }
 
 .scrollable::-webkit-scrollbar-thumb:hover {
-    background: var(--id-accent);
+    background: var(--id-gray-400);
+    background-clip: padding-box;
 }
 
-/* Thin scrollbar variant */
 .scrollable-thin {
     overflow-y: auto;
     overflow-x: hidden;
     scrollbar-width: thin;
-    scrollbar-color: var(--border) transparent;
+    scrollbar-color: var(--id-scrollbar-thumb) transparent;
 }
 
-.scrollable-thin::-webkit-scrollbar {
-    width: 6px;
-}
+.scrollable-thin::-webkit-scrollbar { width: 6px; }
 
-.scrollable-thin::-webkit-scrollbar-track {
-    background: transparent;
-}
+.scrollable-thin::-webkit-scrollbar-track { background: transparent; }
 
 .scrollable-thin::-webkit-scrollbar-thumb {
-    background: var(--border);
-    border-radius: 3px;
+    background: var(--id-scrollbar-thumb);
+    border-radius: var(--id-radius-pill);
 }
 
-.scrollable-thin::-webkit-scrollbar-thumb:hover {
-    background: var(--border-light);
-}
+.scrollable-thin::-webkit-scrollbar-thumb:hover { background: var(--id-gray-400); }
 
 /* ===========================================
    LAYOUT STANDARDS
    =========================================== */
 
-/* Full-height container - no global scroll */
 .app-container {
     display: flex;
     flex-direction: column;
@@ -57,7 +54,6 @@
     overflow: hidden;
 }
 
-/* Two-column layout */
 .layout-split {
     display: grid;
     grid-template-columns: 320px 1fr;
@@ -66,12 +62,11 @@
     height: 100%;
 }
 
-/* Scrollable list panel (LEFT side) */
 .panel-list {
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border-right: 1px solid var(--border);
+    border-right: 1px solid var(--id-line);
     height: 100%;
 }
 
@@ -79,34 +74,29 @@
     flex: 1;
     overflow-y: scroll;
     overflow-x: hidden;
-    padding: 16px;
+    padding: var(--id-space-4);
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--id-space-3);
     scrollbar-width: auto;
-    scrollbar-color: var(--border-light) var(--surface);
+    scrollbar-color: var(--id-scrollbar-thumb) transparent;
 }
 
-.panel-list-scroll::-webkit-scrollbar {
-    width: 10px;
-}
-
-.panel-list-scroll::-webkit-scrollbar-track {
-    background: var(--surface);
-    border-radius: 5px;
-}
+.panel-list-scroll::-webkit-scrollbar { width: 10px; }
+.panel-list-scroll::-webkit-scrollbar-track { background: transparent; }
 
 .panel-list-scroll::-webkit-scrollbar-thumb {
-    background: var(--border-light);
-    border-radius: 5px;
-    border: 2px solid var(--surface);
+    background: var(--id-scrollbar-thumb);
+    border-radius: var(--id-radius-pill);
+    border: 2px solid transparent;
+    background-clip: padding-box;
 }
 
 .panel-list-scroll::-webkit-scrollbar-thumb:hover {
-    background: var(--id-accent);
+    background: var(--id-gray-400);
+    background-clip: padding-box;
 }
 
-/* Fixed detail panel (RIGHT side) */
 .panel-detail {
     display: flex;
     flex-direction: column;
@@ -119,59 +109,47 @@
    =========================================== */
 
 .card-status {
-    background: var(--surface-hover);
-    border: 2px solid var(--border);
-    border-radius: 16px;
-    padding: 16px 20px;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-card);
+    padding: var(--id-space-4) var(--id-space-5);
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: border-color var(--id-dur-fast) var(--id-ease), box-shadow var(--id-dur-fast) var(--id-ease);
     position: relative;
     overflow: hidden;
 }
 
-/* Status indicator bar on left */
 .card-status::before {
     content: "";
     position: absolute;
     top: 0;
     left: 0;
-    width: 5px;
+    width: 3px;
     height: 100%;
-    background: var(--text-secondary);
-    transition: background 0.2s ease;
+    background: var(--id-muted);
+    transition: background var(--id-dur-fast) var(--id-ease);
 }
 
 .card-status:hover {
-    border-color: var(--border-hover);
-    background: var(--surface);
+    border-color: var(--id-accent);
+    background: var(--id-surface-solid);
+    box-shadow: var(--id-shadow-card-hover);
 }
 
 .card-status.selected {
     border-color: var(--id-accent);
-    box-shadow: 0 0 0 2px var(--id-accent);
+    box-shadow: var(--id-focus);
 }
 
-/* Status colors */
-.card-status.status-running::before {
-    background: var(--id-accent);
-}
+.card-status.status-running::before { background: var(--id-accent); }
 .card-status.status-complete::before,
-.card-status.status-completed::before {
-    background: var(--success);
-}
+.card-status.status-completed::before { background: var(--id-success); }
 .card-status.status-error::before,
-.card-status.status-failed::before {
-    background: var(--error);
-}
-.card-status.status-pending::before {
-    background: var(--text-secondary);
-}
-.card-status.status-paused::before {
-    background: var(--info);
-}
-.card-status.status-awaiting::before {
-    background: var(--warning);
-}
+.card-status.status-failed::before { background: var(--id-danger); }
+.card-status.status-pending::before { background: var(--id-muted); }
+.card-status.status-paused::before { background: var(--id-hl-function); }
+.card-status.status-awaiting::before { background: var(--id-warn); }
 
 /* ===========================================
    STATUS DOT INDICATOR
@@ -182,41 +160,24 @@
     height: 8px;
     border-radius: 50%;
     flex-shrink: 0;
-    background: var(--text-secondary);
-    transition: all 0.3s ease;
+    background: var(--id-muted);
+    transition: background var(--id-dur-fast) var(--id-ease);
 }
 
 .dot-status.running {
     background: var(--id-accent);
-    box-shadow: 0 0 8px var(--primary-light, color-mix(in srgb, var(--id-accent) 50%, transparent));
+    box-shadow: 0 0 0 3px var(--id-accent-soft);
     animation: dot-pulse 1.5s ease-in-out infinite;
 }
 
-.dot-status.completed {
-    background: var(--id-accent);
-}
-
-.dot-status.pending {
-    background: var(--text-tertiary);
-}
-
+.dot-status.completed { background: var(--id-accent); }
+.dot-status.pending { background: var(--id-gray-400); }
 .dot-status.error,
-.dot-status.failed {
-    background: var(--error);
-}
+.dot-status.failed { background: var(--id-danger); }
 
 @keyframes dot-pulse {
-    0%,
-    100% {
-        opacity: 1;
-        box-shadow: 0 0 10px var(--primary-light, color-mix(in srgb, var(--id-accent) 80%, transparent));
-        transform: scale(1);
-    }
-    50% {
-        opacity: 0.7;
-        box-shadow: 0 0 4px var(--primary-light, color-mix(in srgb, var(--id-accent) 40%, transparent));
-        transform: scale(0.9);
-    }
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 3px var(--id-accent-soft); transform: scale(1); }
+    50% { opacity: .7; box-shadow: 0 0 0 2px var(--id-accent-soft); transform: scale(.9); }
 }
 
 /* ===========================================
@@ -224,23 +185,23 @@
    =========================================== */
 
 .badge-step {
-    padding: 4px 12px;
+    padding: 2px var(--id-space-3);
     background: var(--id-accent);
-    color: var(--bg);
-    border-radius: 4px;
-    font-size: var(--text-2xs);
+    color: var(--id-on-accent);
+    border-radius: var(--id-radius-sm);
+    font-size: var(--id-text-xs);
     font-weight: 600;
     white-space: nowrap;
 }
 
 .badge-step.pending {
-    background: var(--surface);
-    color: var(--text-secondary);
+    background: var(--id-fill);
+    color: var(--id-muted);
 }
 
 .badge-step.completed {
-    background: var(--success);
-    color: var(--id-muted);
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
 }
 
 /* ===========================================
@@ -248,44 +209,51 @@
    =========================================== */
 
 .badge-status {
-    font-size: var(--text-2xs);
-    font-weight: 700;
-    padding: 6px 12px;
-    border-radius: 6px;
+    font-size: var(--id-text-xs);
+    font-weight: 600;
+    padding: 2px var(--id-space-2);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-pill);
     text-transform: uppercase;
-    letter-spacing: 0.02em;
+    letter-spacing: .02em;
+    background: var(--id-fill);
+    color: var(--id-text);
 }
 
 .badge-status.running {
-    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
+    background: var(--id-accent-soft);
+    border-color: color-mix(in srgb, var(--id-accent) 30%, transparent);
     color: var(--id-accent-text);
 }
 
 .badge-status.completed,
 .badge-status.complete {
-    background: color-mix(in srgb, var(--id-success) 15%, transparent);
-    color: var(--success);
+    background: var(--id-success-soft);
+    border-color: var(--id-success-line);
+    color: var(--id-success-text);
 }
 
 .badge-status.error,
 .badge-status.failed {
-    background: color-mix(in srgb, var(--id-danger-icon) 15%, transparent);
-    color: var(--error);
+    background: var(--id-danger-soft);
+    border-color: var(--id-danger-line);
+    color: var(--id-danger-text);
 }
 
 .badge-status.pending {
-    background: var(--surface);
-    color: var(--text-secondary);
+    background: var(--id-fill);
+    color: var(--id-muted);
 }
 
 .badge-status.paused {
-    background: color-mix(in srgb, var(--id-accent) 15%, transparent);
-    color: var(--info);
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
 }
 
 .badge-status.awaiting {
-    background: color-mix(in srgb, var(--id-warn) 15%, transparent);
-    color: var(--warning);
+    background: var(--id-warn-soft);
+    border-color: color-mix(in srgb, var(--id-warn) 30%, transparent);
+    color: var(--id-warn-text);
 }
 
 /* ===========================================
@@ -293,76 +261,47 @@
    =========================================== */
 
 .tree-section {
-    border: 1px solid var(--border);
-    background: var(--surface);
-    border-radius: 8px;
-    margin: 8px 16px;
+    border: 1px solid var(--id-line);
+    background: var(--id-surface-solid);
+    border-radius: var(--id-radius-card);
+    margin: var(--id-space-2) var(--id-space-4);
     overflow: hidden;
 }
 
-.tree-section:last-child {
-    margin-bottom: 16px;
-}
+.tree-section:last-child { margin-bottom: var(--id-space-4); }
 
 .tree-row {
     display: flex;
     align-items: center;
-    padding: 16px 20px;
+    padding: var(--id-space-4) var(--id-space-5);
     cursor: pointer;
-    transition: background 0.15s;
+    transition: background var(--id-dur-fast) var(--id-ease);
 }
 
-.tree-row:hover {
-    background: var(--surface-hover);
-}
+.tree-row:hover { background: var(--id-fill); }
 
 .tree-name {
     flex: 1;
-    font-size: var(--text-sm);
+    font-size: var(--id-text-sm);
     font-weight: 500;
-    color: var(--text);
+    color: var(--id-ink);
 }
 
-.tree-children {
-    display: none;
-    background: var(--bg);
-}
-
-.tree-section.expanded .tree-children {
-    display: block;
-}
-
-.tree-child {
-    border-bottom: 1px solid var(--border);
-    padding-left: 24px;
-}
-
-.tree-child:last-child {
-    border-bottom: none;
-}
+.tree-children { display: none; background: var(--id-fill); }
+.tree-section.expanded .tree-children { display: block; }
+.tree-child { border-bottom: 1px solid var(--id-line-soft); padding-left: var(--id-space-6); }
+.tree-child:last-child { border-bottom: none; }
 
 .tree-item {
     display: flex;
     align-items: center;
-    padding: 8px 20px 8px 40px;
+    padding: var(--id-space-2) var(--id-space-5) var(--id-space-2) var(--id-space-10);
     min-height: 32px;
 }
 
-.tree-item-name {
-    flex: 1;
-    font-size: var(--text-xs);
-    color: var(--text-secondary);
-}
-
-.tree-item-check {
-    font-size: var(--text-sm);
-    width: 20px;
-    text-align: center;
-}
-
-.tree-item-check.completed {
-    color: var(--success);
-}
+.tree-item-name { flex: 1; font-size: var(--id-text-xs); color: var(--id-text); }
+.tree-item-check { font-size: var(--id-text-sm); width: 20px; text-align: center; }
+.tree-item-check.completed { color: var(--id-success-text); }
 
 /* ===========================================
    FIXED PANELS (Terminal, Status)
@@ -376,10 +315,9 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--id-line);
 }
 
-/* Variable-height panel with internal scroll */
 .panel-variable {
     flex: 1 1 auto;
     min-height: 150px;
@@ -393,14 +331,12 @@
     min-height: 0;
     overflow-y: scroll;
     scrollbar-width: auto;
-    scrollbar-color: var(--border-light) var(--surface);
+    scrollbar-color: var(--id-scrollbar-thumb) transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+    .card-status, .card-status::before, .dot-status, .tree-row {
+        animation: none !important;
+        transition: none !important;
+    }
 }

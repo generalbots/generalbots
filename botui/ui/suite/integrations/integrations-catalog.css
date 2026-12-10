@@ -57,12 +57,12 @@
 
 .integrations-app .integrations-provider-mark.is-tone-2,
 .integrations-app .integrations-provider-mark.is-tone-5 {
-    border-radius: 50% 50% 14px 50%;
+    border-radius: 50% 50% var(--id-radius-control) 50%;
 }
 
 .integrations-app .integrations-provider-mark.is-tone-3,
 .integrations-app .integrations-provider-mark.is-tone-6 {
-    border-radius: 10px 50% 10px 50%;
+    border-radius: var(--id-radius-sm) 50% var(--id-radius-sm) 50%;
 }
 
 .integrations-app .integrations-card-badges,

@@ -141,7 +141,7 @@
 
 .integrations-app .integrations-source-field textarea {
     resize: vertical;
-    font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+    font-family: var(--id-font-mono);
 }
 
 @media (max-width: 720px) {
