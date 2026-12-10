@@ -2,7 +2,7 @@
 
 # API / directory
 
-30 routes in the `directory` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+40 routes in the `directory` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -21,16 +21,26 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/directory/groups/list/pagination` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
 | GET | `/api/directory/groups/search` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
 | GET | `/api/directory/organizations/list` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_api.rs` |
+| GET | `/api/directory/policy` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
+| PUT | `/api/directory/policy` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
+| POST | `/api/directory/service-accounts` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
+| POST | `/api/directory/service-accounts/:param/retire-secret` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
+| POST | `/api/directory/service-accounts/:param/rotate` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
 | GET | `/api/directory/services/status` | schema not modeled | no | `botserver/crates/botcoredirectory/src/api.rs` |
+| GET | `/api/directory/status` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
+| POST | `/api/directory/sync` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
 | GET | `/api/directory/users` | schema not modeled | no | `botserver/crates/botcoredirectory/src/api.rs` |
 | GET | `/api/directory/users/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/api.rs` |
 | PUT | `/api/directory/users/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/api.rs` |
 | GET | `/api/directory/users/:param/activity` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
+| POST | `/api/directory/users/:param/deactivate` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
 | DELETE | `/api/directory/users/:param/delete` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
 | DELETE | `/api/directory/users/:param/deprovision` | schema not modeled | no | `botserver/crates/botcoredirectory/src/api.rs` |
 | GET | `/api/directory/users/:param/edit` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
+| POST | `/api/directory/users/:param/offboard` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
 | GET | `/api/directory/users/:param/permissions` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
 | GET | `/api/directory/users/:param/profile` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
+| POST | `/api/directory/users/:param/reactivate` | schema not modeled | no | `botserver/crates/botcoredirectory/src/admin_routes/mod.rs` |
 | GET | `/api/directory/users/:param/roles` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_api.rs` |
 | GET | `/api/directory/users/:param/security` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_fragments/configure_directory_ui_routes.rs` |
 | PUT | `/api/directory/users/:param/update` | schema not modeled | no | `botserver/crates/botcoredirectory/src/ui_api.rs` |

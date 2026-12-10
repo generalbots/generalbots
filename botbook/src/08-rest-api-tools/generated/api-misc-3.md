@@ -30,10 +30,13 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 - [`render`](#render)
 - [`repositories`](#repositories)
 - [`resources`](#resources)
+- [`resourcetypes`](#resourcetypes)
 - [`root`](#root)
 - [`runs`](#runs)
 - [`sandbox`](#sandbox)
 - [`scan`](#scan)
+- [`schemas`](#schemas)
+- [`serviceproviderconfig`](#serviceproviderconfig)
 - [`services`](#services)
 - [`sessions`](#sessions)
 - [`setup`](#setup)
@@ -61,6 +64,7 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| POST | `/api/msteams/messages` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
 | GET | `/api/msteams/send` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
 | POST | `/api/msteams/send` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
 
@@ -226,6 +230,12 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | DELETE | `/api/resources/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 | DELETE | `/resources/:param` | schema not modeled | no | `botserver/crates/botproject/src/lib.rs` |
 
+## `resourcetypes`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/ResourceTypes` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+
 ## `root`
 
 | Method | Path | Summary | Inventory | Registered in |
@@ -256,6 +266,18 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | POST | `/scan` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
+
+## `schemas`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/Schemas` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+
+## `serviceproviderconfig`
+
+| Method | Path | Summary | Inventory | Registered in |
+|---|---|---|---|---|
+| GET | `/ServiceProviderConfig` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
 
 ## `services`
 

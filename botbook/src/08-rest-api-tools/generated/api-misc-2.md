@@ -236,6 +236,7 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/Me` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
 | GET | `/me` | schema not modeled | no | `botserver/crates/botcoredirectory/src/auth_routes/configure.rs` |
 
 ## `memory`
@@ -271,11 +272,5 @@ Families with fewer than 8 routes, grouped so the book stays navigable. `Invento
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
 | GET | `/models` | schema not modeled | no | `botserver/crates/botsources/src/routes.rs` |
-
-## `msteams`
-
-| Method | Path | Summary | Inventory | Registered in |
-|---|---|---|---|---|
-| POST | `/api/msteams/messages` | schema not modeled | no | `botserver/crates/botmsteams/src/webhook.rs` |
 
 [All families](./README.md)

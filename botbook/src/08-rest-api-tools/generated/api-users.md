@@ -2,13 +2,19 @@
 
 # API / users
 
-24 routes in the `users` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+30 routes in the `users` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/Users` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| POST | `/Users` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| DELETE | `/Users/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| GET | `/Users/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| PUT | `/Users/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| POST | `/Users/:param/replace` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
 | GET | `/api/users/create` | schema not modeled | no | `botserver/crates/botsettings/src/settings_api/saas_jwt_secret.rs` |
 | POST | `/api/users/create` | registered in crates/botsettings/src/settings_api.rs | yes | `botserver/crates/botsettings/src/settings_api/saas_jwt_secret.rs` |
 | GET | `/users/:param/activity` | schema not modeled | no | `botserver/crates/botcoredirectory/src/router.rs` |

@@ -2,13 +2,14 @@
 
 # API / meet
 
-30 routes in the `meet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+31 routes in the `meet` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/api/meet/dashboard/analytics` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
 | POST | `/api/meet/join` | registered in crates/botmeet/src/lib.rs | yes | `botserver/crates/botmeet/src/configure.rs` |
 | GET | `/api/meet/mentions` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |
 | POST | `/api/meet/mentions/:param/read` | schema not modeled | no | `botserver/crates/botmeet/src/configure.rs` |

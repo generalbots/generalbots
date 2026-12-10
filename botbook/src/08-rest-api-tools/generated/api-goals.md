@@ -2,7 +2,7 @@
 
 # API / goals
 
-74 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+75 routes in the `goals` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -17,6 +17,7 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/goals/alerts` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/alerts/:param/ack` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/alerts/evaluate` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
+| POST | `/api/goals/alerts/in-app-delivered` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/alignment` | registered in crates/botanalytics/src/goals.rs | yes | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | GET | `/api/goals/alignment/by-level` | schema not modeled | no | `botserver/crates/botanalytics/src/goals/routes.rs` |
 | POST | `/api/goals/automation/approve` | schema not modeled | no | `botserver/src/main_module/routes/goal_runs.rs` |

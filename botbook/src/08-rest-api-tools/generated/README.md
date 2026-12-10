@@ -33,13 +33,13 @@ request/response fields are invented here.
 
 ## Counts
 
-- method/path pairs parsed from route literals: **2790**
+- method/path pairs parsed from route literals: **2814**
 - catalog entries: **837**
-- merged routes: **2845**
+- merged routes: **2869**
 - catalog-only (no route literal found): **55**
-- route-only (no catalog summary): **2008**
-- families: **200**
-- `.nest(` calls (mount prefixes, unresolved): **9**
+- route-only (no catalog summary): **2032**
+- families: **202**
+- `.nest(` calls (mount prefixes, unresolved): **14**
 
 A catalog-only entry is usually a route mounted inside a nested router;
 `prefix: unresolved` is reported instead of guessing the prefix.
@@ -74,18 +74,18 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `crm` | 102 | [api-crm](./api-crm.md) |
 | `dashboards` | 18 | [api-dashboards](./api-dashboards.md) |
 | `database` | 15 | [api-database](./api-database.md) |
-| `directory` | 30 | [api-directory](./api-directory.md) |
-| `docs` | 72 | [api-docs](./api-docs.md) |
+| `directory` | 40 | [api-directory](./api-directory.md) |
+| `docs` | 73 | [api-docs](./api-docs.md) |
 | `editor` | 9 | [api-editor](./api-editor.md) |
 | `email` | 42 | [api-email](./api-email.md) |
 | `erp` | 20 | [api-erp](./api-erp.md) |
 | `events` | 11 | [api-events](./api-events.md) |
-| `external-drives` | 30 | [api-external-drives](./api-external-drives.md) |
+| `external-drives` | 37 | [api-external-drives](./api-external-drives.md) |
 | `files` | 65 | [api-files](./api-files.md) |
 | `fraud` | 11 | [api-fraud](./api-fraud.md) |
 | `git` | 9 | [api-git](./api-git.md) |
-| `goals` | 74 | [api-goals](./api-goals.md) |
-| `groups` | 25 | [api-groups](./api-groups.md) |
+| `goals` | 75 | [api-goals](./api-goals.md) |
+| `groups` | 31 | [api-groups](./api-groups.md) |
 | `handoff` | 10 | [api-handoff](./api-handoff.md) |
 | `hr` | 14 | [api-hr](./api-hr.md) |
 | `insights` | 9 | [api-insights](./api-insights.md) |
@@ -94,7 +94,7 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `legal` | 15 | [api-legal](./api-legal.md) |
 | `llm` | 23 | [api-llm](./api-llm.md) |
 | `m365` | 16 | [api-m365](./api-m365.md) |
-| `meet` | 30 | [api-meet](./api-meet.md) |
+| `meet` | 31 | [api-meet](./api-meet.md) |
 | `minutes` | 17 | [api-minutes](./api-minutes.md) |
 | `monitoring` | 45 | [api-monitoring](./api-monitoring.md) |
 | `o365` | 10 | [api-o365](./api-o365.md) |
@@ -112,7 +112,6 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `reports` | 12 | [api-reports](./api-reports.md) |
 | `retail` | 9 | [api-retail](./api-retail.md) |
 | `sales` | 14 | [api-sales](./api-sales.md) |
-| `scim` | 16 | [api-scim](./api-scim.md) |
 | `search` | 8 | [api-search](./api-search.md) |
 | `security` | 25 | [api-security](./api-security.md) |
 | `settings` | 35 | [api-settings](./api-settings.md) |
@@ -129,9 +128,9 @@ A catalog-only entry is usually a route mounted inside a nested router;
 | `translation` | 19 | [api-translation](./api-translation.md) |
 | `ui` | 220 | [api-ui](./api-ui.md) |
 | `user` | 32 | [api-user](./api-user.md) |
-| `users` | 24 | [api-users](./api-users.md) |
-| `vibe` | 129 | [api-vibe](./api-vibe.md) |
+| `users` | 30 | [api-users](./api-users.md) |
+| `vibe` | 133 | [api-vibe](./api-vibe.md) |
 | `video` | 48 | [api-video](./api-video.md) |
 | `workspaces` | 11 | [api-workspaces](./api-workspaces.md) |
 | `ws` | 11 | [api-ws](./api-ws.md) |
-| `misc (7 routes or fewer, grouped)` | 295 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |
+| `misc (7 routes or fewer, grouped)` | 299 | [api-misc](./api-misc.md), [api-misc-2](./api-misc-2.md), [api-misc-3](./api-misc-3.md) |

@@ -2,7 +2,7 @@
 
 # API / external-drives
 
-30 routes in the `external-drives` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+37 routes in the `external-drives` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -38,6 +38,13 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/external-drives/sync` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 | GET | `/api/external-drives/transfers` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |
 | GET | `/api/external-drives/transfers/:param` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfers.rs` |
+| GET | `/api/external-drives/transfers/:param/audit` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfer_jobs.rs` |
+| POST | `/api/external-drives/transfers/:param/cancel` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfer_jobs.rs` |
+| POST | `/api/external-drives/transfers/:param/pause` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfer_jobs.rs` |
+| POST | `/api/external-drives/transfers/:param/resume` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfer_jobs.rs` |
+| POST | `/api/external-drives/transfers/:param/retry` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfer_jobs.rs` |
+| POST | `/api/external-drives/transfers/:param/schedule` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfer_jobs.rs` |
+| GET | `/api/external-drives/transfers/dead-letter` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes_transfer_jobs.rs` |
 | POST | `/api/external-drives/upload` | schema not modeled | no | `botserver/crates/botdrive/src/external/routes/mod.rs` |
 
 [All families](./README.md)

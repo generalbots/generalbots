@@ -2,13 +2,19 @@
 
 # API / groups
 
-25 routes in the `groups` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+31 routes in the `groups` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
 
 | Method | Path | Summary | Inventory | Registered in |
 |---|---|---|---|---|
+| GET | `/Groups` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| POST | `/Groups` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| DELETE | `/Groups/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| GET | `/Groups/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| PUT | `/Groups/:param` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
+| POST | `/Groups/:param/replace` | schema not modeled | no | `botserver/crates/botcoredirectory/src/scim/server/configure_scim_routes.rs` |
 | GET | `/api/groups/:param/budget` | schema not modeled | no | `botserver/src/main_module/routes/group_budgets.rs` |
 | PUT | `/api/groups/:param/budget` | schema not modeled | no | `botserver/src/main_module/routes/group_budgets.rs` |
 | GET | `/api/groups/:param/caps` | schema not modeled | no | `botserver/src/main_module/routes/group_budgets.rs` |

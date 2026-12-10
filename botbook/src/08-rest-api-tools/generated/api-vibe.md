@@ -2,7 +2,7 @@
 
 # API / vibe
 
-129 routes in the `vibe` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
+133 routes in the `vibe` family. `Inventory` says whether the route is also listed in the API command catalog; `Registered in` is the file that mounts it.
 
 Base URL: `http://localhost:8080` — see
 [Network Contract](../../02-architecture-packages/network-contract.md).
@@ -58,6 +58,8 @@ Base URL: `http://localhost:8080` — see
 | POST | `/api/vibe/planner/execute` | schema not modeled | no | `botserver/crates/botvibe/src/planner_api.rs` |
 | GET | `/api/vibe/planner/runs` | schema not modeled | no | `botserver/crates/botvibe/src/planner_api.rs` |
 | GET | `/api/vibe/planner/runs/:param` | schema not modeled | no | `botserver/crates/botvibe/src/planner_api.rs` |
+| GET | `/api/vibe/policy` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
+| PUT | `/api/vibe/policy` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
 | DELETE | `/api/vibe/proactivity/cards` | schema not modeled | no | `botserver/crates/botvibe/src/proactivity_api.rs` |
 | GET | `/api/vibe/proactivity/cards` | schema not modeled | no | `botserver/crates/botvibe/src/proactivity_api.rs` |
 | POST | `/api/vibe/proactivity/cards/:param/seen` | schema not modeled | no | `botserver/crates/botvibe/src/proactivity_api.rs` |
@@ -90,6 +92,8 @@ Base URL: `http://localhost:8080` — see
 | GET | `/api/vibe/projects/:param/files/content` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
 | POST | `/api/vibe/projects/:param/git/pr` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
 | GET | `/api/vibe/projects/:param/history` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
+| GET | `/api/vibe/projects/:param/limits` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
+| PUT | `/api/vibe/projects/:param/limits` | schema not modeled | no | `botserver/crates/botvibe/src/projects_api/workspace.rs` |
 | GET | `/api/vibe/projects/:param/members` | schema not modeled | no | `botserver/crates/botvibe/src/members_api.rs` |
 | DELETE | `/api/vibe/projects/:param/members/:param` | schema not modeled | no | `botserver/crates/botvibe/src/members_api.rs` |
 | PUT | `/api/vibe/projects/:param/members/:param` | schema not modeled | no | `botserver/crates/botvibe/src/members_api.rs` |

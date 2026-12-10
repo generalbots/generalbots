@@ -94,7 +94,9 @@
       "04-basic-scripting/tools-data-sync.md",
       "08-rest-api-tools/llm-rest-server.md",
       "12-ecosystem-reference/openai-frontier.md",
-      "13-ai-os/skills-catalog.md"
+      "13-ai-os/skills-catalog.md",
+      "08-rest-api-tools/external-apis.md",
+      "08-rest-api-tools/get-integration.md"
     ],
     "dev/05-data/cache-search-schema": [
       "06-channels/timeseries.md"
@@ -172,8 +174,6 @@
       "08-rest-api-tools/README.md",
       "08-rest-api-tools/document-processing.md",
       "08-rest-api-tools/examples.md",
-      "08-rest-api-tools/external-apis.md",
-      "08-rest-api-tools/get-integration.md",
       "08-rest-api-tools/ml-api.md",
       "08-rest-api-tools/notifications-api.md"
     ],
@@ -843,5 +843,17 @@
     "features.md": "feature inventory; each edition states it in Part 0",
     "glossary.md": "one glossary per edition; the legacy copy is the shared source",
     "introduction.md": "front matter of the legacy book; each edition has its own introduction"
+  },
+  "retired_purpose": "Chapters whose body was retired to a pointer at the generated API reference. The URL stays published and the narrative owner remains in 'owners'; this map records the generated destination.",
+  "retired": {
+    "08-rest-api-tools/ai-api.md": "08-rest-api-tools/generated/README.md",
+    "08-rest-api-tools/analytics-api.md": "08-rest-api-tools/generated/api-analytics.md",
+    "08-rest-api-tools/calendar-api.md": "08-rest-api-tools/generated/api-calendar.md",
+    "08-rest-api-tools/calls-api.md": "08-rest-api-tools/generated/api-meet.md",
+    "08-rest-api-tools/conversations-api.md": "08-rest-api-tools/generated/api-conversations.md",
+    "08-rest-api-tools/examples.md": "08-rest-api-tools/generated/README.md",
+    "08-rest-api-tools/ml-api.md": "08-rest-api-tools/generated/README.md",
+    "08-rest-api-tools/reports-api.md": "08-rest-api-tools/generated/api-reports.md",
+    "08-rest-api-tools/whiteboard-api.md": "08-rest-api-tools/generated/api-canvas.md"
   }
 }
