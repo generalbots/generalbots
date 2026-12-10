@@ -1,4 +1,4 @@
-# Products 🟡 PREVIEW - Product & Service Catalog
+# Products 🟢 GA - Product & Service Catalog
 
 > **Manage your complete product and service offerings**
 

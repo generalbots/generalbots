@@ -1,6 +1,4 @@
-# Photos 🟡 PREVIEW
-
-> **Preview application.** Usable today, not yet part of the supported surface.
+# Photos 🟢 GA
 
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/photos-screen.svg" alt="Photos Interface Screen" width="960" height="600"></div></figure>
@@ -21,7 +19,7 @@ Photos is deliberately not a file manager — it reads the Drive rather than rep
 
 ## Opening it
 
-Photos is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Photos** from the app menu.
+Photos is a **supported** application. Open **Photos** from the app menu.
 
 ## Limits
 

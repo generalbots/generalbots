@@ -1,6 +1,4 @@
-# Sticky Notes 🟡 PREVIEW
-
-> **Preview application.** Usable today, not yet part of the supported surface.
+# Sticky Notes 🟢 GA
 
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/notes-screen.svg" alt="Notes Interface Screen" width="960" height="600"></div></figure>
@@ -26,7 +24,7 @@ For anything you will need next week, use a real document: sticky notes are a wo
 
 ## Opening it
 
-Sticky Notes is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Sticky Notes** from the app menu.
+Sticky Notes is a **supported** application. Open **Sticky Notes** from the app menu.
 
 ## See Also
 

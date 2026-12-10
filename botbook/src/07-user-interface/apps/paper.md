@@ -1,4 +1,4 @@
-# Paper 🟡 PREVIEW - AI Writing
+# Paper 🟢 GA - AI Writing
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/paper-flow.svg" alt="Document flow" width="960" height="524"></div></figure>
 

@@ -1,6 +1,4 @@
-# Timer 🟡 PREVIEW
-
-> **Preview application.** Usable today, not yet part of the supported surface.
+# Timer 🟢 GA
 
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/timer-screen.svg" alt="Timer Interface Screen" width="960" height="600"></div></figure>
@@ -29,7 +27,7 @@ Use Timer for attention, Time Clock for the record, and the Clock widget for ori
 
 ## Opening it
 
-Timer is a **preview** application. Turn on the **Preview** switch in the left sidebar, then open **Timer** from the app menu.
+Timer is a **supported** application. Open **Timer** from the app menu.
 
 ## See Also
 

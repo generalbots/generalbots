@@ -1,10 +1,10 @@
-# Mail 🟡 PREVIEW (advanced) - Email Client
+# Mail 🟢 GA - Email Client
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/mail-flow.svg" alt="Mail delivery flow" width="960" height="524"></div></figure>
 
 > **Your intelligent inbox**
 
-> **Preview — advanced.** Mail is functional and close to stable, but is not yet part of the supported surface. It is the most advanced of the larger preview apps, alongside [Sheets](./sheet.md).
+> **Supported.** Mail is in the supported catalogue and covered by the product matrix. Advanced behaviour still changes between releases, so rehearse a new rule or signature before relying on it in production.
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/mail-screen.svg" alt="Mail Interface Screen" width="960" height="600"></div></figure>
 

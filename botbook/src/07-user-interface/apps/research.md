@@ -1,8 +1,12 @@
-# Research 🟡 PREVIEW - AI Search
+# Research 🟡 HIDDEN - AI Search
+
+> **Not advertised.** Research is compiled and routed but its matrix status is
+> `Hidden` (#1626): no `.product` `apps=` list advertises it, so it is reachable
+> only by direct URL in a build that compiles it.
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/research-flow.svg" alt="Research pipeline flow" width="960" height="416"></div></figure>
 
-> **Your intelligent research assistant**
+
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/research-screen.svg" alt="Research Interface Screen" width="960" height="600"></div></figure>
 

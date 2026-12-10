@@ -1,4 +1,4 @@
-# Player 🟡 PREVIEW - Media Viewer
+# Player 🟢 GA - Media Viewer
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/player-flow.svg" alt="Media viewer flow" width="960" height="416"></div></figure>
 

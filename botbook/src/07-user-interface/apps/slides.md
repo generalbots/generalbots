@@ -1,8 +1,8 @@
-# Slides 🟡 PREVIEW — IN TEST
+# Slides 🟢 GA
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/slides-screen.svg" alt="Slides editor screen" width="960" height="600"></div></figure>
 
-> **In test.** Slides is a preview application and is **not part of the supported surface**. It is functional and actively being tested, but behaviour and interface may change, and edge cases are not guaranteed. Do not commit a live presentation to it without a rehearsal.
+> **Supported.** Slides is in the supported catalogue and covered by the product matrix. Native PPTX authoring round-trip and the local-only workspaces below are still explicitly labelled not implemented.
 
 Slides is the suite's presentation editor: a canvas of slides with shape and media tools, a presenter mode with audience engagement, and version history.
 

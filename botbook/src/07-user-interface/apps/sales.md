@@ -8,6 +8,10 @@
 > CRM's *Quotes & Orders* view, where the quotes and orders lists now live. The
 > artwork above is generated from that redirect, not from a separate Sales app.
 
+> **Not a launcher app.** There is no `sales` registry entry; the page is kept
+> as lookup for the redirect and the quote/order workflow.
+<!-- botbook:not-an-app reason="redirect stub into CRM, no catalogue entry" -->
+
 ---
 
 ## Overview

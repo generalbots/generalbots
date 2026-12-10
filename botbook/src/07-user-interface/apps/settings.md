@@ -1,4 +1,4 @@
-# Settings 🟡 PREVIEW - User Preferences
+# Settings 🟢 GA - User Preferences
 
 > **Your profile, security, and preferences**
 

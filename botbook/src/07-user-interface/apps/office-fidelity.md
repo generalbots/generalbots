@@ -1,5 +1,9 @@
 # Office Fidelity Contract — DOCX, PPTX, XLSX
 
+> **Not a launcher app.** This is the shared contract for Docs, Sheets and
+> Slides, not an app surface in the registry.
+<!-- botbook:not-an-app reason="cross-app contract, no catalogue entry" -->
+
 Docs, Sheets and Slides all edit real Office files. This page states the single
 contract those three formats share, so "open it, change one word, save it" never
 costs the parts the editor does not model — themes, master slides and layouts,

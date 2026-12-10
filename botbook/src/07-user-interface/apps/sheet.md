@@ -1,8 +1,8 @@
-# Sheet 🟡 PREVIEW (advanced) - Spreadsheets
+# Sheets 🟢 GA - Spreadsheets
 
 > **AI spreadsheet with desktop-grade features**
 
-> **Preview — advanced.** Sheets is functional and close to stable, but is not yet part of the supported surface. It is the most advanced preview app, alongside [Mail](./mail.md).
+> **Supported.** Sheets is in the supported catalogue and covered by the product matrix. The local-only workspaces listed below are explicitly not server-persisted; treat those as previews within a supported app.
 
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/sheet-screen.svg" alt="Sheet Interface Screen" width="960" height="600"></div></figure>
 
