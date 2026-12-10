@@ -314,8 +314,9 @@ fn create_owner_session(
     state
         .session_manager
         .get_or_create_user_session(owner_id, bot_id, "Goals alerts")
+        .map_err(|error| format!("chat session creation failed: {error}"))?
         .map(|session| session.id)
-        .map_err(|error| format!("chat session creation failed: {error}"))
+        .ok_or_else(|| "chat session creation returned no session".to_string())
 }
 
 fn mark_delivered(conn: &mut PgConnection, alert_id: Uuid, session_id: Uuid) -> Result<(), String> {
