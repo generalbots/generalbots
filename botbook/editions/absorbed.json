@@ -671,7 +671,6 @@
       "12-ecosystem-reference/billing.md"
     ],
     "standard/06-business/compliance-hr-kyc": [
-      "06-channels/attendance-queue.md",
       "07-user-interface/apps/banking.md",
       "07-user-interface/apps/compliance.md",
       "07-user-interface/apps/fraud.md",
@@ -784,7 +783,8 @@
       "13-ai-os/marketplace.md"
     ],
     "standard/10-channels/handoff-human": [
-      "03-knowledge-ai/transfer-to-human.md"
+      "03-knowledge-ai/transfer-to-human.md",
+      "06-channels/attendance-queue.md"
     ],
     "standard/10-channels/microsoft-teams": [
       "06-channels/teams-channel.md"
