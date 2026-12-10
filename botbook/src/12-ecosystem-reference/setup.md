@@ -1,395 +1,72 @@
 # Development Setup 🟡 BETA
 
-This guide covers setting up a development environment for contributing to General Bots.
+A working environment is a Rust toolchain, a recursive clone, a debug build,
+the bootstrap stack and a browser. This is the short version; the Dev edition's
+**Development setup** page owns the full sequence.
 
-## Prerequisites
-
-### Required Software
-
-- **Rust**: 1.70 or later
-  ```bash
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-  ```
-
-- **PostgreSQL**: Installed automatically during bootstrap
-
-- **Git**: For version control
-  ```bash
-  git --version  # Should be 2.0 or later
-  ```
-
-### Optional Components
-
-- **Drive**: For S3-compatible storage (auto-installed by bootstrap)
-- **Cache (Valkey)**: For caching (auto-installed by bootstrap)
-- **Incus**: For containerized development
-
-## Getting Started
-
-### 1. Clone the Repository
+## Toolchain and build
 
 ```bash
-git clone https://github.com/generalbots/generalbots.git
-cd botserver
-```
-
-### 2. Environment Setup
-
-The `.env` file is created automatically during bootstrap with secure random credentials. No manual configuration needed.
-
-```bash
-# Bootstrap creates everything automatically
-./botserver
-DRIVE_SECRET=otterio-admin
-SERVER_HOST=127.0.0.1
-SERVER_PORT=8080
-```
-
-### 3. Install Rust Dependencies
-
-```bash
-cargo fetch
-```
-
-### 4. Run Bootstrap
-
-The bootstrap process installs and configures all required services:
-
-```bash
-cargo run
-```
-
-On first run, bootstrap will:
-- Install PostgreSQL (if needed)
-- Install drive (S3-compatible storage)
-- Install cache (Valkey)
-- Create database schema
-- Upload bot templates
-- Generate secure credentials
-
-## Development Workflow
-
-### Building the Project
-
-```bash
-# Debug build (faster compilation)
-cargo build
-
-# Release build (optimized)
-cargo build --release
-```
-
-### Running Tests
-
-```bash
-# Run all tests
-cargo test
-
-# Run specific test
-cargo test test_name
-
-# Run with output
-cargo test -- --nocapture
-```
-
-### Code Formatting
-
-```bash
-# Format all code
-cargo fmt
-
-# Check formatting without changes
-cargo fmt -- --check
-```
-
-### Linting
-
-```bash
-# Run clippy for lint checks
-cargo clippy -- -D warnings
-```
-
-## Project Structure
-
-```
-botserver/
-├── src/
-│   ├── main.rs              # Application entry point
-│   ├── lib.rs               # Library root
-│   ├── api_router.rs        # API routes
-│   ├── core/                # Core functionality
-│   │   ├── bootstrap/       # System initialization
-│   │   ├── bot/            # Bot management
-│   │   ├── config/         # Configuration
-│   │   ├── session/        # Session management
-│   │   └── shared/         # Shared utilities
-│   ├── basic/              # BASIC interpreter
-│   │   ├── compiler/       # Script compilation
-│   │   └── keywords/       # Keyword implementations
-│   ├── drive/              # Storage integration
-│   └── llm/                # LLM providers
-├── templates/              # Bot templates
-├── migrations/             # Database migrations
-├── web/                    # Web interface
-└── Cargo.toml             # Dependencies
-```
-
-## Database Setup
-
-### Manual Database Creation
-
-If bootstrap doesn't create the database:
-
-```bash
-# Connect to PostgreSQL
-psql -U postgres
-
-# Create user and database
-CREATE USER gbuser WITH PASSWORD 'SecurePassword123!';
-CREATE DATABASE generalbots OWNER gbuser;
-\q
-```
-
-### Running Migrations
-
-Migrations run automatically, but can be run manually:
-
-```bash
-# Install diesel CLI
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+sudo apt install -y clang lld mold build-essential pkg-config libssl-dev libpq-dev cmake git
 cargo install diesel_cli --no-default-features --features postgres
 
-# Run migrations
-diesel migration run
+git clone --recursive https://github.com/GeneralBots/generalbots.git
+cd gb
+cargo build -p botserver          # debug build — the documented dev default
 ```
 
-## Common Development Tasks
+The workspace sets `jobs = 3` and the clang+mold linker; only override it when
+the host cannot fit it.
 
-### Adding a New Keyword
-
-1. Create new file in `src/basic/keywords/`
-2. Implement the keyword function
-3. Register in `src/basic/keywords/mod.rs`
-4. Add tests
-
-### Adding an API Endpoint
-
-1. Define handler in appropriate module
-2. Add route in `src/api_router.rs`
-3. Update OpenAPI documentation
-4. Write integration tests
-
-### Modifying Database Schema
-
-1. Create migration:
-   ```bash
-   diesel migration generate migration_name
-   ```
-2. Edit `up.sql` and `down.sql`
-3. Run migration:
-   ```bash
-   diesel migration run
-   ```
-4. Update models in `src/core/shared/models.rs`
-
-## Remote Development Setup
-
-### SSH Configuration for Stable Connections
-
-When developing on remote Linux servers, configure SSH for stable monitoring connections:
-
-Edit `~/.ssh/config`:
-
-```
-Host *
-    ServerAliveInterval 60
-    ServerAliveCountMax 5
-```
-
-This configuration:
-- **ServerAliveInterval 60**: Sends keepalive packets every 60 seconds
-- **ServerAliveCountMax 5**: Allows up to 5 missed keepalives before disconnecting
-- Prevents SSH timeouts during long compilations or debugging sessions
-- Maintains stable connections for monitoring logs and services
-
-### Remote Monitoring Tips
+## First boot
 
 ```bash
-# Monitor botserver logs in real-time
-ssh user@server 'tail -f botserver.log'
-
-# Watch compilation progress
-ssh user@server 'cd /path/to/botserver && cargo build --release'
-
-# Keep terminal session alive
-ssh user@server 'tmux new -s botserver'
+cd botserver
+./target/debug/botserver --noconsole > botserver.log 2>&1 &
+tail -f botserver.log             # wait for "Bootstrap process completed!"
+curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/health
 ```
 
-## Debugging
+First boot provisions PostgreSQL, Valkey, Vault, Drive, the directory and
+optionally a local LLM into `botserver-stack/`. `.env` holds **only** `VAULT_*`
+values; every other credential is read from Vault at boot. Never restart the
+server for a `config.csv` change — the Drive monitor reloads on ETag change.
 
-### Debug Mode
-
-Run with verbose output to troubleshoot issues:
+Reset (destroys local data):
 
 ```bash
-RUST_LOG=trace cargo run
+killall -9 botserver vault postgres valkey otterio qdrant zitadel 2>/dev/null
+rm -rf botserver-stack/ work/ .env botserver.log
 ```
 
-Check logs in the console output for debugging information.
+## The surfaces
 
-### Using VS Code
+| Surface | URL |
+|---|---|
+| Suite | http://localhost:3000 |
+| Cloud | http://localhost:4000 |
+| Login | http://localhost:5000/login |
+| API | http://localhost:8080/api |
 
-`.vscode/launch.json`:
-```json
-{
-  "version": "0.2.0",
-  "configurations": [
-    {
-      "type": "lldb",
-      "request": "launch",
-      "name": "Debug botserver",
-      "cargo": {
-        "args": ["build"],
-        "filter": {
-          "name": "botserver",
-          "kind": "bin"
-        }
-      },
-      "args": [],
-      "cwd": "${workspaceFolder}"
-    }
-  ]
-}
-```
+Frontend files in `botui/ui/` need no rebuild; Rust changes in `botui/src/`
+need `cargo build -p botui`.
 
-## Performance Profiling
-
-### Using Flamegraph
+## Tests and gates
 
 ```bash
-# Install flamegraph
-cargo install flamegraph
-
-# Profile the application
-cargo flamegraph --bin botserver
+cargo test -p <crate>
+cargo test -p botserver --bin botserver
+cargo clippy --workspace            # 0 warnings
+rustfmt --emit stdout <changed-file> > /dev/null
+python3 scripts/botbook_guards.py --check
 ```
 
-### Memory Profiling
+Browser verification over Chrome CDP is mandatory for user-facing changes; the
+test layers and the UAT evidence rules are in [Testing](./testing.md).
 
-```bash
-# Install valgrind (Linux)
-sudo apt-get install valgrind
+## See also
 
-# Run with memory profiling
-valgrind --tool=memcheck cargo run
-```
-
-## Testing with Different Features
-
-### Feature Flags
-
-```bash
-# Build with specific features
-cargo build --features "llm,drive"
-
-# Build without default features
-cargo build --no-default-features
-
-# Test with all features
-cargo test --all-features
-```
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Database Connection Failed**
-   - Check PostgreSQL is running
-   - Verify DATABASE_URL is correct
-   - Check user permissions
-
-2. **Drive Connection Failed**
-   - Ensure drive is running on port 9000
-   - Check DRIVE_ACCESSKEY and DRIVE_SECRET
-
-3. **Port Already in Use**
-   - Change SERVER_PORT in .env
-   - Kill existing process: `lsof -i :9000`
-
-4. **Compilation Errors**
-   - Update Rust: `rustup update`
-   - Clean build: `cargo clean`
-   - Check dependencies: `cargo tree`
-
-## Incus Development
-
-### Using Incus Containers
-
-```bash
-# Create development containers
-incus launch images:alpine/3.18 botserver-dev-db
-incus launch images:alpine/3.18 botserver-dev-drive
-incus launch images:alpine/3.18 botserver-dev-cache
-
-# Configure PostgreSQL container
-incus start botserver-dev-db
-incus exec botserver-dev-db -- sh -c "
-  apk add postgresql14 postgresql14-client
-  rc-service postgresql setup
-  rc-service postgresql start
-  psql -U postgres -c \"CREATE USER gbuser WITH PASSWORD 'password';\"
-  psql -U postgres -c \"CREATE DATABASE botserver OWNER gbuser;\"
-"
-
-# Configure OtterIO (Drive) container
-incus start botserver-dev-drive
-incus exec botserver-dev-drive -- sh -c "
-  wget https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z/otterio-linux-amd64 -O otterio
-  chmod +x otterio
-  OTTERIO_ROOT_USER=driveadmin OTTERIO_ROOT_PASSWORD=driveadmin ./otterio server /data --console-address ':9001' &
-"
-
-# Configure Redis (Cache) container
-incus start botserver-dev-cache
-incus exec botserver-dev-cache -- sh -c "
-  apk add redis
-  rc-service redis start
-"
-
-# Get container IPs
-DB_IP=$(incus list botserver-dev-db -c 4 --format csv | cut -d' ' -f1)
-DRIVE_IP=$(incus list botserver-dev-drive -c 4 --format csv | cut -d' ' -f1)
-CACHE_IP=$(incus list botserver-dev-cache -c 4 --format csv | cut -d' ' -f1)
-
-echo "Database: $DB_IP:5432"
-echo "Drive: $DRIVE_IP:9000"
-echo "Cache: $CACHE_IP:6379"
-```
-
-Start all services:
-```bash
-incus start botserver-dev-db
-incus start botserver-dev-drive
-incus start botserver-dev-cache
-```
-
-## Contributing Guidelines
-
-See [Contributing Guidelines](./contributing-guidelines.md) for:
-- Code style requirements
-- Commit message format
-- Pull request process
-- Code review expectations
-
-## Getting Help
-
-- Check existing issues on GitHub
-- Join the community discussions
-- Review the documentation
-- Ask questions in pull requests
-
-## Next Steps
-
-- Read the Architecture Overview
-- Explore the [BASIC Language Reference](../07-user-interface/)
-- Review [Code Standards](./standards.md)
-- Start with a [good first issue](https://github.com/generalbots/generalbots/labels/good%20first%20issue)
+- [Code standards](./standards.md)
+- [Testing](./testing.md)
+- [CI/CD integration](./ci-cd.md)
