@@ -151,12 +151,13 @@ pub async fn discover_rooms(
         #[diesel(sql_type = Bool)]
         guest_only: bool,
     }
+    // A guest account is explicit and limited: the moment a user is a guest
+    // anywhere, discovery is closed and only the invited room is listed. A
+    // guest cannot bootstrap itself into public rooms.
     let guest_only = sql_query(
-        "SELECT (
-             EXISTS (SELECT 1 FROM meet_conversation_members g
-                     WHERE g.user_id = $1 AND g.status = 'active' AND g.role = 'guest')
-             AND NOT EXISTS (SELECT 1 FROM meet_conversation_members m
-                     WHERE m.user_id = $1 AND m.status = 'active' AND m.role <> 'guest')
+        "SELECT EXISTS (
+             SELECT 1 FROM meet_conversation_members g
+             WHERE g.user_id = $1 AND g.status = 'active' AND g.role = 'guest'
          ) AS guest_only",
     )
     .bind::<DieselUuid, _>(scope.user_id)
@@ -243,6 +244,30 @@ pub async fn room_for_member(
     .map_err(db_error)?
     .ok_or(ConversationError::UnknownRoom)?;
     Ok(room_response(row))
+}
+
+/// True when the user has an active `guest` membership. Guest accounts are
+/// limited to the room they were invited to.
+pub async fn is_guest_account(
+    pool: &DbPool,
+    user_id: Uuid,
+) -> Result<bool, ConversationError> {
+    let mut conn = pool.get().map_err(db_error)?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = Bool)]
+        guest: bool,
+    }
+    Ok(sql_query(
+        "SELECT EXISTS (
+             SELECT 1 FROM meet_conversation_members
+             WHERE user_id = $1 AND status = 'active' AND role = 'guest'
+         ) AS guest",
+    )
+    .bind::<DieselUuid, _>(user_id)
+    .get_result::<Row>(&mut conn)
+    .map_err(db_error)?
+    .guest)
 }
 
 /// Tenant-checked policy for the join route. `None` means the room is unknown

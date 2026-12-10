@@ -69,7 +69,7 @@ pub async fn join_conversation(
 ) -> Result<Json<SuccessResponse>, (StatusCode, Json<serde_json::Value>)> {
     let pool = state.conn.clone();
     let scope = scope_for(&pool, &user).await;
-    let info = match conversation_store::room_join_info(&pool, conversation_id, scope).await {
+    let info = match crate::room_store::room_join_info(&pool, conversation_id, scope).await {
         Ok(Some(info)) if !info.archived => info,
         Ok(_) => {
             return Err(crate::conversation_errors::error_response(
@@ -94,13 +94,23 @@ pub async fn join_conversation(
         Err(error) => return Err(crate::conversation_errors::error_response(&error)),
     }
 
+    // A guest account cannot join a room it was not invited to.
+    match crate::room_store::is_guest_account(&pool, user.user_id).await {
+        Ok(true) => {
+            return Err(crate::conversation_errors::error_response(
+                &crate::conversation_errors::ConversationError::NotAllowed,
+            ))
+        }
+        Ok(false) => {}
+        Err(error) => return Err(crate::conversation_errors::error_response(&error)),
+    }
+
     match info.join_policy.as_str() {
         "open" => match conversation_store::join_conversation(&pool, conversation_id, &req).await {
             Ok(r) => Ok(Json(r)),
             Err(e) => Err(db_err(e)),
         },
-        "request" => {
-            match crate::room_store::create_join_request(
+        "request" => {            match crate::room_store::create_join_request(
                 &pool,
                 conversation_id,
                 user.user_id,

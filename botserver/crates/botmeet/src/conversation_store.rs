@@ -449,6 +449,11 @@ pub async fn list_conversations_for_user(
          JOIN meet_conversation_members m
            ON m.conversation_id = c.id AND m.user_id = $1 AND m.status = 'active'
          WHERE c.archived_at IS NULL AND c.deleted_at IS NULL
+           AND (
+             NOT EXISTS (SELECT 1 FROM meet_conversation_members g
+                         WHERE g.user_id = $1 AND g.status = 'active' AND g.role = 'guest')
+             OR m.role = 'guest'
+           )
            AND ($2::uuid IS NULL OR c.org_id IS NULL OR c.org_id = $2)
            AND ($3::uuid IS NULL OR c.branch_id IS NULL OR c.branch_id = $3)
          ORDER BY c.updated_at DESC LIMIT 100",
