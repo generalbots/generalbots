@@ -56,31 +56,10 @@
         pane.dataset.pane = index;
         termBody.appendChild(pane);
 
+        const themeKit = window.GBTerminalTheme;
         const terminal = new Terminal({
-            theme: {
-                background: '#0f172a',
-                foreground: '#f8fafc',
-                cursor: '#3b82f6',
-                cursorAccent: '#0f172a',
-                selectionBackground: 'rgba(59,130,246,0.3)',
-                black: '#1e293b',
-                red: '#ef4444',
-                green: '#22c55e',
-                yellow: '#eab308',
-                blue: '#3b82f6',
-                magenta: '#a855f7',
-                cyan: '#06b6d4',
-                white: '#f8fafc',
-                brightBlack: '#64748b',
-                brightRed: '#f87171',
-                brightGreen: '#4ade80',
-                brightYellow: '#facc15',
-                brightBlue: '#60a5fa',
-                brightMagenta: '#c084fc',
-                brightCyan: '#22d3ee',
-                brightWhite: '#ffffff'
-            },
-            fontFamily: '"Fira Code", "Cascadia Code", "JetBrains Mono", monospace',
+            theme: themeKit ? themeKit.theme() : undefined,
+            fontFamily: themeKit ? themeKit.fontFamily() : 'ui-monospace, Consolas, monospace',
             fontSize: 14,
             lineHeight: 1.2,
             cursorBlink: true,
@@ -377,6 +356,15 @@
     var firstTab = createTerminal(0);
     tabs.push(firstTab);
     updateTabs();
+
+    /* Recolour every open terminal when the theme or accent changes. */
+    if (window.GBTerminalTheme) {
+        window.GBTerminalTheme.observe(function (nextTheme) {
+            tabs.forEach(function (tab) {
+                if (tab && tab.terminal) tab.terminal.options.theme = nextTheme;
+            });
+        });
+    }
 
     if (window.GBStatus && typeof window.GBStatus.registerHelp === 'function') {
         window.GBStatus.registerHelp('#termVmSelect', t('terminal-help-vm', 'Choose the workspace or project VM for this shell'));
