@@ -298,7 +298,7 @@ pub async fn user_password(
 fn user_email(state: &Arc<AppState>, user_id: uuid::Uuid) -> Option<String> {
     let mut conn = get_conn(state)?;
     #[derive(diesel::QueryableByName)]
-    #[diesel(check_for_backend(diesel::Pg::Pg))]
+    #[diesel(check_for_backend(diesel::pg::Pg))]
     struct EmailRow {
         #[diesel(sql_type = diesel::sql_types::Text)]
         email: String,
