@@ -6,15 +6,21 @@ import LegacySidebar from "../components/LegacySidebar.astro";
 export async function getStaticPaths() {
   const entries = await getCollection("docs", ({ data }) => data.book === "legacy");
   const paths = [];
+  const slugs = new Set(entries.map((entry) => entry.data.pageSlug));
   for (const entry of entries) {
     const slug = entry.data.pageSlug;
     paths.push({ params: { legacy: slug }, props: { entry } });
     // Astro 7 resolves a `foo/index` slug through the directory URL (`foo/`),
     // which has no static path unless we emit it as well. The canonical page
     // stays at `foo/index.html`; this only keeps the directory route buildable.
+    // Skip the alias when a chapter already owns `foo` (for example
+    // `12-ecosystem-reference/schema.md` next to `schema/index.md`): emitting
+    // it would replace that chapter's page with the generated directory index.
     if (slug.endsWith("/index")) {
+      const alias = slug.slice(0, -"/index".length);
+      if (slugs.has(alias)) continue;
       paths.push({
-        params: { legacy: slug.slice(0, -"/index".length) },
+        params: { legacy: alias },
         props: { entry },
       });
     }

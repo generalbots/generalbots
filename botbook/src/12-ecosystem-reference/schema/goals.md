@@ -21,7 +21,7 @@ Part of the [generated database reference](./index.md).
 
 ### goal_runs
 
-- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.19-goal-run-schedule-policy`
+- Domain: `goals` · Feature gate: `#[cfg(feature = "goals")]` · Migration: `6.9.31-goal-run-program-fingerprint`
 - Rust source: `botschema/src/goals.rs`
 
 | Column | SQL type | Null | Default | Key | References |
@@ -55,7 +55,7 @@ Part of the [generated database reference](./index.md).
 
 Indexes: `goal_runs_one_active_per_key_result(key_result_id)`, `idx_goal_runs_status(status, next_checkpoint_at)`
 
-Drift: not found in migrations: `checkpoints`
+Drift: not found in migrations: `checkpoints`; in migrations only: `program_content_hash`
 
 ### okr_activity_log
 

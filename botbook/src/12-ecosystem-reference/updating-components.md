@@ -1,553 +1,120 @@
 # Updating Components 🟡 BETA
 
-botserver's stack components are regularly updated by their respective maintainers. This guide explains how to check for updates, apply them safely, and verify everything works correctly.
+Stack components move when `botserver/3rdparty.toml` moves. The manifest is
+the single provenance record: each component entry names a versioned URL, the
+local filename and the SHA-256 digest for every platform the installer
+supports (`url`/`sha256`, `url_win`/`sha256_win`, `url_arm64`/`sha256_arm64`).
+The installer reads that entry; nothing else carries a version constant except
+the llama.cpp fallback in `botserver/crates/botcorepkg/src/installer/llama.rs`.
 
-## Update Philosophy
+## The update model
 
-botserver uses a **conservative update strategy**:
+1. **Pins, not latest.** A component upgrades only when its entry in
+   `3rdparty.toml` changes. `latest` is not a pin and an empty digest is a
+   declared gap.
+2. **One download, cached.** Files land in `botserver-installers/`
+   (`cache_settings.cache_dir`). A reinstall reuses the cached archive; deleting
+   the file forces a fresh download.
+3. **Digest before execution.** `scripts/check_component_checksums.py` checks
+   every entry and fails on a missing or malformed digest. The same gate runs in
+   the security workflow, so a pin cannot land unverified.
+4. **Platform selection is explicit.** Windows wins over arm64, arm64 wins over
+   x86_64, and a missing variant falls back to the x86_64 asset
+   (`select_url`). A variant with no published checksum — Linux arm64
+   llama.cpp, the BotModels pythonbox — skips verification and says so in the
+   manifest comment.
 
-1. **Pinned Versions** - Each component has a tested version in `3rdparty.toml`
-2. **Checksum Verification** - Downloads are verified with SHA256 hashes
-3. **Cached Downloads** - Updates are cached in `botserver-installers/` for offline use
-4. **Rollback Ready** - Previous binaries can be restored from cache
-
-## Checking for Updates
-
-### View Current Versions
-
-Check installed versions:
-
-```bash
-./botserver version --all
-```
-
-Example output:
-```
-botserver Stack Versions:
-  vault:     2.2.1
-  tables:    18.6.1 (PostgreSQL)
-  directory: 4.20.1 (Zitadel)
-  drive:     latest (OtterIO)
-  cache:     9.1.3 (Valkey)
-  llm:       b7345 (llama.cpp)
-  email:     1.0.3 (Stalwart)
-  proxy:     2.11.9 (Caddy)
-  dns:       1.15.0 (CoreDNS)
-  alm:       17.0.1 (Forgejo)
-  meeting:   1.13.11 (LiveKit)
-```
-
-### Check Upstream Releases
-
-| Component | Release Page |
-|-----------|--------------|
-| llama.cpp | [github.com/ggml-org/llama.cpp/releases](https://github.com/ggml-org/llama.cpp/releases) |
-| PostgreSQL | [postgresql.org/download](https://www.postgresql.org/download/) |
-| OtterIO | [github.com/soulteary/otterio/releases](https://github.com/soulteary/otterio/releases) |
-| Valkey | [github.com/valkey-io/valkey/releases](https://github.com/valkey-io/valkey/releases) |
-| Zitadel | [github.com/zitadel/zitadel/releases](https://github.com/zitadel/zitadel/releases) |
-| Vault (OpenBao) | [github.com/openbao/openbao/releases](https://github.com/openbao/openbao/releases) |
-| Stalwart | [github.com/stalwartlabs/mail-server/releases](https://github.com/stalwartlabs/mail-server/releases) |
-| Caddy | [github.com/caddyserver/caddy/releases](https://github.com/caddyserver/caddy/releases) |
-| CoreDNS | [github.com/coredns/coredns/releases](https://github.com/coredns/coredns/releases) |
-| Forgejo | [codeberg.org/forgejo/forgejo/releases](https://codeberg.org/forgejo/forgejo/releases) |
-| LiveKit | [github.com/livekit/livekit/releases](https://github.com/livekit/livekit/releases) |
-
----
-
-## Updating the Configuration
-
-Component URLs and checksums are defined in `3rdparty.toml`. To update a component:
-
-### 1. Edit `3rdparty.toml`
-
-```toml
-[components.llm]
-name = "Llama.cpp Server"
-url = "https://github.com/ggml-org/llama.cpp/releases/download/b7345/llama-b7345-bin-ubuntu-x64.zip"
-filename = "llama-b7345-bin-ubuntu-x64.zip"
-sha256 = "91b066ecc53c20693a2d39703c12bc7a69c804b0768fee064d47df702f616e52"
-```
-
-### 2. Get the New Checksum
-
-Most releases publish SHA256 checksums. If not, calculate it:
+## Changing a pin
 
 ```bash
-# Download and calculate checksum
-curl -L -o new-release.zip "https://github.com/.../new-release.zip"
-sha256sum new-release.zip
+# 1. Pick the release and its published checksum.
+#    The manifest keeps one entry per component; update every platform
+#    variant the component ships, not just the current host.
+
+# 2. Edit botserver/3rdparty.toml: url, filename and sha256 (plus
+#    url_win/url_arm64 and their digests when the asset exists).
+
+# 3. Prove the record before installing it.
+python3 scripts/check_component_checksums.py
+
+# 4. Install the component on a disposable host and read its health probe.
+botserver install <component-id>
 ```
 
-### 3. Update Both Files
-
-Update both configuration files to stay in sync:
-
-- `3rdparty.toml` - Main component registry
-- `config/llm_releases.json` - LLM-specific builds and checksums
-
----
-
-## Component Update Procedures
-
-### Updating llama.cpp (LLM Server)
-
-The LLM server powers local AI inference. Updates often include performance improvements and new model support.
-
-**Step 1: Check the latest release**
-
-Visit [github.com/ggml-org/llama.cpp/releases](https://github.com/ggml-org/llama.cpp/releases)
-
-**Step 2: Update `3rdparty.toml`**
-
-```toml
-[components.llm]
-name = "Llama.cpp Server"
-url = "https://github.com/ggml-org/llama.cpp/releases/download/b7345/llama-b7345-bin-ubuntu-x64.zip"
-filename = "llama-b7345-bin-ubuntu-x64.zip"
-sha256 = "91b066ecc53c20693a2d39703c12bc7a69c804b0768fee064d47df702f616e52"
-```
-
-**Step 3: Update `config/llm_releases.json`**
-
-This file contains platform-specific builds:
-
-```json
-{
-  "llama_cpp": {
-    "version": "b7345",
-    "base_url": "https://github.com/ggml-org/llama.cpp/releases/download",
-    "checksums": {
-      "llama-b7345-bin-ubuntu-x64.zip": "sha256:91b066ecc53c20693a2d39703c12bc7a69c804b0768fee064d47df702f616e52",
-      "llama-b7345-bin-macos-arm64.zip": "sha256:72ae9b4a4605aa1223d7aabaa5326c66c268b12d13a449fcc06f61099cd02a52"
-    }
-  }
-}
-```
-
-**Step 4: Update installer.rs version constant**
-
-```rust
-const LLAMA_CPP_VERSION: &str = "b7345";
-```
-
-**Step 5: Apply the update**
-
-```bash
-# Stop LLM service
-pkill llama-server
-
-# Remove old binary
-rm -rf botserver-stack/bin/llm/*
-
-# Re-run bootstrap (downloads new version)
-./botserver bootstrap
-
-# Or manually trigger download
-./botserver update llm
-```
-
-**Available llama.cpp Builds (b7345)**
-
-| Platform | Architecture | Variant | Filename |
-|----------|-------------|---------|----------|
-| Linux | x64 | CPU | `llama-b7345-bin-ubuntu-x64.zip` |
-| Linux | x64 | Vulkan | `llama-b7345-bin-ubuntu-vulkan-x64.zip` |
-| Linux | s390x | CPU | `llama-b7345-bin-ubuntu-s390x.zip` |
-| macOS | ARM64 | Metal | `llama-b7345-bin-macos-arm64.zip` |
-| macOS | x64 | CPU | `llama-b7345-bin-macos-x64.zip` |
-| Windows | x64 | CPU | `llama-b7345-bin-win-cpu-x64.zip` |
-| Windows | x64 | CUDA 12.4 | `llama-b7345-bin-win-cuda-12.4-x64.zip` |
-| Windows | x64 | CUDA 13.1 | `llama-b7345-bin-win-cuda-13.1-x64.zip` |
-| Windows | x64 | Vulkan | `llama-b7345-bin-win-vulkan-x64.zip` |
-| Windows | ARM64 | CPU | `llama-b7345-bin-win-cpu-arm64.zip` |
-
-> **Note:** Linux releases are transitioning from `.zip` to `.tar.gz` format.
-
----
-
-### Updating PostgreSQL (Tables)
-
-**Warning:** Database updates require careful planning. Always backup first!
-
-```bash
-# Backup database
-pg_dump $DATABASE_URL > backup-$(date +%Y%m%d).sql
-
-# Update 3rdparty.toml
-[components.tables]
-url = "https://github.com/theseus-rs/postgresql-binaries/releases/download/18.6.1/postgresql-18.6.1-x86_64-unknown-linux-gnu.tar.gz"
-filename = "postgresql-18.6.1-x86_64-unknown-linux-gnu.tar.gz"
-
-# Stop services
-./botserver stop
-
-# Apply update
-./botserver update tables
-
-# Start services
-./botserver start
-
-# Verify
-psql $DATABASE_URL -c "SELECT version();"
-```
-
----
-
-### Updating OtterIO (Drive)
-
-OtterIO is Apache-2.0, forked from the last Apache-2.0 baseline (2021) with
-selective backports; review each release before changing the pin.
-
-```bash
-# Update 3rdparty.toml with the new release URL and its published SHA-256
-[components.drive]
-url = "https://github.com/soulteary/otterio/releases/download/RELEASE.2026-11-25T20-30-00Z/otterio-linux-amd64"
-filename = "otterio"
-
-# Apply update
-./botserver update drive
-
-# Verify
-curl http://localhost:9000/otterio/health/live
-```
-
----
-
-### Updating Valkey (Cache)
-
-Valkey requires compilation from source.
-
-```bash
-# Update 3rdparty.toml
-[components.cache]
-url = "https://download.valkey.io/releases/valkey-9.1.3-jammy-x86_64.tar.gz"
-filename = "valkey-9.1.3-jammy-x86_64.tar.gz"
-
-# Stop cache
-./botserver stop cache
-
-# Remove old build
-rm -rf botserver-stack/bin/cache/*
-
-# Rebuild
-./botserver update cache
-
-# Verify
-./botserver-stack/bin/cache/valkey-cli ping
-```
-
----
-
-### Updating Zitadel (Directory)
-
-**Warning:** Directory service updates may require database migrations.
-
-```bash
-# Backup Zitadel database
-pg_dump -d zitadel > zitadel-backup-$(date +%Y%m%d).sql
-
-# Update 3rdparty.toml
-[components.directory]
-url = "https://github.com/zitadel/zitadel/releases/download/v4.20.1/zitadel-linux-amd64.tar.gz"
-filename = "zitadel-linux-amd64.tar.gz"
-
-# Stop directory
-./botserver stop directory
-
-# Apply update
-./botserver update directory
-
-# Run migrations (if needed)
-./botserver-stack/bin/directory/zitadel setup
-
-# Start
-./botserver start directory
-```
-
----
-
-### Updating Vault (Secrets)
-
-**Critical:** Vault updates require unsealing after restart.
-
-```bash
-# Update 3rdparty.toml
-[components.openbao]
-url = "https://github.com/openbao/openbao/releases/download/v2.7.3/openbao_2.7.3_linux_amd64.tar.gz"
-filename = "openbao_2.7.3_linux_amd64.tar.gz"
-
-# Stop Vault
-./botserver stop vault
-
-# Apply update
-./botserver update vault
-
-# Start and unseal
-./botserver start vault
-./botserver unseal
-```
-
----
-
-## Platform-Specific Builds
-
-### Automatic Detection
-
-botserver automatically detects your platform and downloads the appropriate build:
-
-1. **Operating System** - Linux, macOS, Windows
-2. **Architecture** - x64, ARM64, s390x
-3. **GPU Support** - CUDA, Vulkan, Metal, ROCm
-
-### Manual Override
-
-Force a specific build variant:
-
-```toml
-# In 3rdparty.toml - use Vulkan build instead of CPU
-[components.llm]
-url = "https://github.com/ggml-org/llama.cpp/releases/download/b7345/llama-b7345-bin-ubuntu-vulkan-x64.zip"
-```
-
-### GPU Detection
-
-The installer checks for GPU support:
-
-```rust
-// Linux CUDA detection
-if Path::new("/usr/local/cuda").exists() || env::var("CUDA_HOME").is_ok() {
-    // Use CUDA build
-}
-
-// Vulkan detection  
-if Path::new("/usr/share/vulkan").exists() || env::var("VULKAN_SDK").is_ok() {
-    // Use Vulkan build
-}
-```
-
----
-
-## Offline Updates
-
-### Pre-download for Air-Gapped Systems
-
-1. Download releases on a connected machine:
-
-```bash
-# Download all components
-mkdir offline-updates
-cd offline-updates
-
-# LLM
-curl -LO https://github.com/ggml-org/llama.cpp/releases/download/b7345/llama-b7345-bin-ubuntu-x64.zip
-
-# Database
-curl -LO https://github.com/theseus-rs/postgresql-binaries/releases/download/18.6.1/postgresql-18.6.1-x86_64-unknown-linux-gnu.tar.gz
-
-# ... other components
-```
-
-2. Transfer to air-gapped system
-3. Copy to cache directory:
-
-```bash
-cp offline-updates/* /path/to/botserver-installers/
-```
-
-4. Run bootstrap (uses cached files):
-
-```bash
-./botserver bootstrap
-```
-
----
-
-## Verifying Updates
-
-### Run Tests
-
-```bash
-# Run test suite
-cargo test
-
-# Integration tests
-./botserver test
-```
-
-### Health Checks
-
-```bash
-# Check all services
-./botserver status
-
-# Individual service checks
-curl -k https://localhost:8081/health  # LLM
-curl -k https://localhost:8082/health  # Embedding
-curl http://localhost:9000/otterio/health/live  # Drive
-```
-
-### Security Audit
-
-After updating dependencies:
-
-```bash
-# Rust dependencies
-cargo audit
-
-# Check for known vulnerabilities
-cargo audit --deny warnings
-```
-
----
-
-## Rollback Procedure
-
-If an update causes issues:
-
-### Quick Rollback
-
-```bash
-# Stop services
-./botserver stop
-
-# Restore from cache (previous version must exist)
-cp botserver-installers/llama-b4547-bin-ubuntu-x64.zip /tmp/
-unzip /tmp/llama-b4547-bin-ubuntu-x64.zip -d botserver-stack/bin/llm/
-
-# Restart
-./botserver start
-```
-
-### Full Rollback
-
-```bash
-# Restore database from backup
-psql $DATABASE_URL < backup-20241210.sql
-
-# Restore old binaries
-rm -rf botserver-stack/bin/
-tar -xzf botserver-stack-backup.tar.gz
-
-# Restart
-./botserver start
-```
-
----
-
-## Update Schedule Recommendations
-
-| Component | Update Frequency | Risk Level |
-|-----------|-----------------|------------|
-| llama.cpp | Weekly/Monthly | Low |
-| OtterIO | Monthly | Low |
-| Valkey | Quarterly | Low |
-| Caddy | Monthly | Low |
-| CoreDNS | Quarterly | Low |
-| PostgreSQL | Quarterly | Medium |
-| Zitadel | Quarterly | Medium |
-| Vault | Quarterly | High |
-| Stalwart | Monthly | Medium |
-
-### Security Updates
-
-Apply security patches immediately for:
-- Vault (secrets management)
-- PostgreSQL (database)
-- Zitadel (authentication)
-
----
-
-## Automating Updates
-
-### Update Script
-
-Create `update-components.sh`:
-
-```bash
-#!/bin/bash
-set -e
-
-echo "Backing up current state..."
-./botserver backup
-
-echo "Stopping services..."
-./botserver stop
-
-echo "Updating components..."
-for component in llm drive cache; do
-    echo "Updating $component..."
-    ./botserver update $component
-done
-
-echo "Starting services..."
-./botserver start
-
-echo "Running health checks..."
-./botserver status
-
-echo "Update complete!"
-```
-
-### Scheduled Updates
-
-Use cron for automated updates (use with caution):
-
-```bash
-# Weekly LLM updates (low risk)
-0 3 * * 0 /path/to/botserver update llm
-
-# Monthly full updates
-0 3 1 * * /path/to/update-components.sh
-```
-
----
-
-## Troubleshooting Updates
-
-### Download Failures
-
-```bash
-# Clear cache and retry
-rm botserver-installers/component-name*
-./botserver update component-name
-```
-
-### Checksum Mismatch
-
-```bash
-# Verify checksum manually
-sha256sum botserver-installers/llama-b7345-bin-ubuntu-x64.zip
-# Compare with 3rdparty.toml
-```
-
-### Service Won't Start
-
-```bash
-# Check logs
-tail -100 botserver-stack/logs/llm.log
-
-# Check permissions
-ls -la botserver-stack/bin/llm/
-
-# Make executable
-chmod +x botserver-stack/bin/llm/llama-server
-```
-
-### Database Migration Errors
-
-```bash
-# Run migrations manually
-./botserver migrate
-
-# Or reset (WARNING: data loss)
-./botserver reset tables
-```
-
----
-
-## See Also
-
-- [Component Reference](./component-reference.md) - Detailed component documentation
-- [Security Auditing](./security-auditing.md) - Vulnerability scanning
-- [Backup and Recovery](./backup-recovery.md) - Data protection
+There is no `botserver update <component>` subcommand and no per-component
+version flag. If a release note tells you to run one, the note is wrong.
+
+For llama.cpp, also keep the fallback in step: `LLAMA_CPP_VERSION` in
+`installer/llama.rs` names the CPU pin used when `get_llama_cpp_url()` cannot
+match a platform variant. The `3rdparty/llm_releases.json` catalog is a
+provider/model catalogue for the cloud UI, not a second binary manifest; do not
+treat it as the place to change a llama.cpp download.
+
+## llama.cpp variants
+
+The LLM component is the one place where the pin differs by platform:
+
+| Platform | Pin | Variant |
+|---|---|---|
+| Linux x86_64 | b7345 | CPU (`llm`) and Vulkan (`llm_linux_vulkan`) |
+| Linux arm64 | b12189 | CPU tarball; no upstream checksum, verification skipped |
+| Linux s390x | b7345 | CPU |
+| macOS arm64 / x64 | b7345 | CPU archives |
+| Windows x64 | b12483 | CPU, CUDA 12.4, CUDA 13.5, Vulkan |
+
+Windows releases also fetch the matching `cudart_win_cuda12` or
+`cudart_win_cuda13` runtime, so a CUDA toolkit is not a host prerequisite.
+b12483 is deliberate: b7345 cannot open newer model architectures on Windows.
+
+## What an update does not change
+
+- **Data layout.** `data/<component>/`, `conf/`, `logs/<component>/` and
+  `bin/<component>/` keep their names. A component that renamed its directory
+  is a migration, not an update.
+- **Generated configuration.** Vault's `config.hcl`, the Corefile and zone, the
+  Caddyfile, the mail config and the LiveKit config are rendered from the
+  installer; replacing a binary does not rewrite them.
+- **PostgreSQL schema.** Migrations are applied by botserver at boot. Swapping
+  the PostgreSQL binary does not apply them, and swapping botserver back does
+  not roll them back.
+
+## Updating OtterIO (Drive)
+
+OtterIO is the `drive` component. The pin is the `RELEASE.2026-11-25T20-30-00Z`
+entry in `3rdparty.toml` (Linux amd64/arm64 and the Windows executable), with
+a published SHA-256 for each asset. Change the URL, filename and digest, run
+`python3 scripts/check_component_checksums.py`, and reinstall the component on
+a test host.
+
+OtterIO keeps its data under `data/drive/` and its configuration under
+`conf/drive/`. The health probe is
+`curl --cacert conf/drive/certs/CAs/ca.crt https://127.0.0.1:9100/otterio/health/live`;
+the admin console is on 9101. A drive update is not a bot migration: the
+`{org}.gborg` buckets and their `.gbai` trees are data, not binaries.
+
+## Verifying and rolling back
+
+Health is a probe, not a process count: each registration carries a
+`check_cmd` (Vault on 8200, PostgreSQL on 5432, the LLM on 8081/8082, OtterIO on
+9100, Vector on 8686) and the install fails when the probe does not answer.
+
+Keep the previous binary and UI tree next to the live ones before an update.
+Rollback swaps them back and restarts; a release that included a migration
+becomes a restore instead. The Ops edition's release process, staged rollout
+and rollback runbooks own the exact commands; the legacy copies are
+[Backup and recovery](./backup-recovery.md) and
+[Troubleshooting](./troubleshooting.md).
+
+## Offline and air-gapped installs
+
+Pre-place the exact filenames from `3rdparty.toml` in
+`botserver-installers/` on the target host. The installer trusts a cached file
+whose digest matches the manifest and never contacts the network. A filename
+that differs by one character is a cache miss, and the install tries to
+download.
+
+## See also
+
+- [Component reference](./component-reference.md) — ids, pins, ports and paths
+- [Backup and recovery](./backup-recovery.md) — what to snapshot before a change
+- [Security auditing](./security-auditing.md) — supply-chain and vulnerability checks
