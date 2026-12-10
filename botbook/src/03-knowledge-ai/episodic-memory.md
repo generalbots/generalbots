@@ -22,14 +22,14 @@ excluded from the active prompt.
 
 ## What the other keys do
 
-The config importer also recognises `episodic-memory-enabled`,
-`episodic-memory-history`, `episodic-memory-model`,
-`episodic-memory-max-episodes`, `episodic-memory-retention-days` and
-`episodic-memory-auto-summarize`. They are read by the `botbasic_ai`
-`EpisodicMemoryManager` helper (`episodic_memory/from_config.rs`), which is not
-called by the live scheduler; `conversation_episodes` and its SQL in the same
-module are not wired into a route or a turn. Only the threshold and
-`history-limit` change what the scheduler does today.
+The config importer maps `episodic-memory-enabled`, `episodic-memory-history`,
+`episodic-memory-model` and `episodic-memory-threshold` to Settings →
+Knowledge. Of those, the live scheduler reads only the threshold (plus
+`history-limit`). The `botbasic_ai` `EpisodicMemoryManager`
+(`episodic_memory/from_config.rs`) also accepts `episodic-memory-max-episodes`,
+`episodic-memory-retention-days` and `episodic-memory-auto-summarize` when it is
+handed a config map, but nothing calls it; `conversation_episodes` and its SQL
+are not wired into a route or a turn.
 
 ## Behavior and limits
 

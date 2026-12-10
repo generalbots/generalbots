@@ -12,7 +12,7 @@ script-side mechanism.
 execution. The BASIC preprocessor extracts the expression and creates or
 updates a `system_automations` row (`kind = Scheduled`, `param` = script name,
 branch-scoped). Removing the line deletes the row on the next compile, and
-deleting the bot cascades. A six-field cron is normalised to five fields.
+the row is branch-scoped, so deleting the branch removes it. A six-field cron is normalised to five fields.
 
 The classic scheduler in `botcore/src/automation/mod.rs` ticks every 60
 seconds, reads active scheduled rows, and runs a due script in an `Automation`
