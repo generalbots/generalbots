@@ -396,6 +396,10 @@
                 ? event.detail.pathInfo.requestPath
                 : '';
             if (!/^\/api\/(user|admin)\//.test(path)) return;
+            // The password form reports its own 400 text and must keep its
+            // inputs; the generic handler would replace the form with a bare
+            // "Request failed (HTTP 400)" panel.
+            if (path === "/api/user/password") return;
             var target = event.detail && event.detail.target;
             if (target) window.gbSettingsRequestError(target, event);
         });
