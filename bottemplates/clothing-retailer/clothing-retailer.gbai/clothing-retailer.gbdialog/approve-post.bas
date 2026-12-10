@@ -33,7 +33,7 @@ END IF
 UPDATE "retail_post", "id=" + STR(id), #{"status": "approved", "approved_by": STR(role), "approved_at": NOW_STR()}
 
 seasons = FIND "retail_season", "name=" + season_name
-IF COUNT(seasons) = 0 THEN
+IF LEN(seasons) = 0 THEN
     TALK "Draft approved, but the season row is not readable, so the counter was not updated."
     RETURN "approved without counter"
 END IF

@@ -20,13 +20,13 @@ season_name = "Summer 2027"
 line_break = "\n"
 
 seasons = FIND "retail_season", "name=" + season_name
-IF COUNT(seasons) = 0 THEN
+IF LEN(seasons) = 0 THEN
     THROW("sell-through check-in cannot read retail_season for '" + season_name + "'. Run the seed-demo tool first; if the table stays empty, FIND is not seeing the bot database.")
 END IF
 season = seasons[0]
 
 skus = FIND "retail_sku", "season_name=" + season_name + " LIMIT 200"
-IF COUNT(skus) = 0 THEN
+IF LEN(skus) = 0 THEN
     THROW("sell-through check-in found no retail_sku rows for '" + season_name + "'. Run the seed-demo tool first.")
 END IF
 

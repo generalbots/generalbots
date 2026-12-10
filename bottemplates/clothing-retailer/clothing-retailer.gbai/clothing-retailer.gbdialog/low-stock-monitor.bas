@@ -35,7 +35,7 @@ line_break = "\n"
 no_project = ()
 
 seasons = FIND "retail_season", "name=" + season_name
-IF COUNT(seasons) = 0 THEN
+IF LEN(seasons) = 0 THEN
     THROW("low-stock monitor cannot read retail_season for '" + season_name + "'. Run the seed-demo tool first.")
 END IF
 season = seasons[0]
@@ -43,7 +43,7 @@ owner_phone = STR(season.owner_phone)
 owner_email = STR(season.owner_email)
 
 skus = FIND "retail_sku", "season_name=" + season_name + " LIMIT 200"
-IF COUNT(skus) = 0 THEN
+IF LEN(skus) = 0 THEN
     THROW("low-stock monitor found no retail_sku rows for '" + season_name + "'. Run the seed-demo tool first.")
 END IF
 
@@ -107,7 +107,7 @@ IF closed_total > 0 THEN
 END IF
 
 open_now = FIND "retail_alert", "status=open LIMIT 200"
-open_sizes = COUNT(open_now)
+open_sizes = LEN(open_now)
 
 ' WhatsApp leg. BROADCAST reports a per-recipient status in the messaging log and
 ' never aborts the checkpoint when the WhatsApp transport is not configured on

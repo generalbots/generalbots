@@ -4,7 +4,10 @@ use crate::find_ascii_ci;
 pub fn convert_if_then_syntax(script: &str) -> String {
     let mut result = String::new();
     let mut if_stack: Vec<bool> = Vec::new();
-    let mut while_depth: usize = 0;
+    // Open `while`/`for` blocks awaiting their closing `}`. Assignments inside
+    // a loop must update the pre-declared outer variable instead of shadowing
+    // it with `let` (accumulators read 0 outside the loop otherwise).
+    let mut loop_stack: Vec<char> = Vec::new();
     let mut in_with_block = false;
     let mut in_line_continuation = false;
 
@@ -19,13 +22,19 @@ pub fn convert_if_then_syntax(script: &str) -> String {
         }
 
         if trimmed.starts_with("while ") && trimmed.ends_with('{') {
-            while_depth += 1;
+            loop_stack.push('w');
             result.push_str(trimmed);
             result.push('\n');
             continue;
         }
-        if trimmed == "}" && while_depth > 0 && if_stack.is_empty() {
-            while_depth -= 1;
+        if (trimmed.starts_with("for ") || trimmed.starts_with("FOR ")) && trimmed.ends_with('{') {
+            loop_stack.push('f');
+            result.push_str(trimmed);
+            result.push('\n');
+            continue;
+        }
+        if trimmed == "}" && !loop_stack.is_empty() && if_stack.is_empty() {
+            loop_stack.pop();
             result.push_str("}\n");
             continue;
         }
@@ -297,7 +306,7 @@ pub fn convert_if_then_syntax(script: &str) -> String {
 
             if is_var_assignment {
                 let trimmed_lower = trimmed.to_lowercase();
-                let in_block = !if_stack.is_empty() || while_depth > 0;
+                let in_block = !if_stack.is_empty() || !loop_stack.is_empty();
                 if !in_block && !trimmed_lower.starts_with("let ") {
                     let first_word = trimmed_lower.split_whitespace().next().unwrap_or("");
                     let is_statement_keyword = matches!(first_word,

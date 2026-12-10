@@ -19,13 +19,13 @@ line_break = "\n"
 today = LEFT(NOW_STR(), 10)
 
 seasons = FIND "retail_season", "name=" + season_name
-IF COUNT(seasons) = 0 THEN
+IF LEN(seasons) = 0 THEN
     THROW("social queue draft cannot read retail_season for '" + season_name + "'. Run the seed-demo tool first.")
 END IF
 season = seasons[0]
 
 skus = FIND "retail_sku", "season_name=" + season_name + " LIMIT 200"
-IF COUNT(skus) = 0 THEN
+IF LEN(skus) = 0 THEN
     THROW("social queue draft found no retail_sku rows for '" + season_name + "'. Run the seed-demo tool first.")
 END IF
 

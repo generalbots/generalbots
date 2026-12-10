@@ -121,6 +121,18 @@ fn assignment_inside_a_block_does_not_gain_let() {
 }
 
 #[test]
+fn assignment_inside_a_loop_updates_the_outer_variable() {
+    assert_eq!(
+        convert("for row in (rows) {\nbought = bought + 1\n}\n"),
+        "for row in (rows) {\nbought = bought + 1;\n}\n"
+    );
+    assert_eq!(
+        convert("while more {\ntotal = total + 1\n}\n"),
+        "while more {\ntotal = total + 1;\n}\n"
+    );
+}
+
+#[test]
 fn existing_let_is_not_duplicated() {
     assert_eq!(convert("let x = 1\n"), "let x = 1;\n");
     assert_eq!(convert("LET x = 1\n"), "LET x = 1;\n");

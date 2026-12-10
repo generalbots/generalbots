@@ -145,6 +145,50 @@ fn load_explicit(
         .collect()
 }
 
+/// Goal links written by the Goals picker (`POST /api/goals/links`) carry the
+/// goals bot's org, which may differ from the caller's current organization on
+/// a single-tenant deployment (the Goals API resolves its tenant from the
+/// default bot, not from the caller). Read those rows by subject and keep only
+/// the goals the caller may read, so the picker and this panel show the same
+/// record instead of two different tenants' views of it.
+fn load_explicit_goals(
+    conn: &mut PgConnection,
+    caller: &Caller,
+    reference: &EntityRef,
+) -> Vec<(LinkKind, String, String)> {
+    if reference.kind() == LinkKind::Goal {
+        return Vec::new();
+    }
+    #[derive(QueryableByName)]
+    struct GoalLinkRow {
+        #[diesel(sql_type = Text)]
+        target_id: String,
+        #[diesel(sql_type = Text)]
+        target_title: String,
+        #[diesel(sql_type = SqlUuid)]
+        owner_id: uuid::Uuid,
+        #[diesel(sql_type = Text)]
+        visibility: String,
+    }
+    let rows = diesel::sql_query(
+        "SELECT l.target_id, l.target_title, o.owner_id, o.visibility \
+           FROM entity_links l JOIN okr_objectives o ON o.id::text = l.target_id \
+          WHERE l.source_kind = $1 AND l.source_id = $2 AND l.target_kind = 'goal' \
+          ORDER BY l.created_at DESC LIMIT 12",
+    )
+    .bind::<Text, _>(reference.kind().as_str())
+    .bind::<Text, _>(reference.id())
+    .load::<GoalLinkRow>(conn)
+    .unwrap_or_else(|error| {
+        log::warn!("links: explicit goal link query skipped: {error}");
+        Vec::new()
+    });
+    rows.into_iter()
+        .filter(|row| can_read_goal(caller, row.owner_id, &row.visibility))
+        .map(|row| (LinkKind::Goal, row.target_id, row.target_title))
+        .collect()
+}
+
 /// Resolves one subject into a permission-filtered panel. Never errors: an
 /// unknown id, a foreign record and a broken query all answer "nothing here".
 pub fn resolve(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef) -> RelatedPanel {
@@ -154,6 +198,9 @@ pub fn resolve(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef) 
         // unknown.
         let mut panel = RelatedPanel::unavailable(reference);
         for (kind, id, title) in load_explicit(conn, caller, reference) {
+            panel.push(LinkRow::new(kind, id, title, "explicit"));
+        }
+        for (kind, id, title) in load_explicit_goals(conn, caller, reference) {
             panel.push(LinkRow::new(kind, id, title, "explicit"));
         }
         if panel.rows.is_empty() {
@@ -264,6 +311,9 @@ pub fn resolve(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef) 
         add_pairs(&mut panel, LinkKind::Project, "project", project);
     }
     for (kind, id, title) in load_explicit(conn, caller, reference) {
+        panel.push(LinkRow::new(kind, id, title, "explicit"));
+    }
+    for (kind, id, title) in load_explicit_goals(conn, caller, reference) {
         panel.push(LinkRow::new(kind, id, title, "explicit"));
     }
     panel.finish()
