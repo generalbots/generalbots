@@ -320,6 +320,7 @@
         var payload = {
             content: content,
             attachments: attachments,
+            channel_id: MM.state.channelId || null,
             client_message_id: makeClientId(),
             reply_to: replyTo || null,
             thread_root_id: threadRoot || null

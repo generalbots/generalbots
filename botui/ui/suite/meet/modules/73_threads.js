@@ -133,7 +133,8 @@
                 MM.state.roomId +
                 "/search?query=" +
                 encodeURIComponent(term) +
-                "&limit=50"
+                "&limit=50" +
+                (MM.state.channelId ? "&channel_id=" + encodeURIComponent(MM.state.channelId) : "")
         )
             .then(function (messages) {
                 results.hidden = false;
