@@ -530,6 +530,9 @@ pub async fn discover_public_rooms(
         "SELECT c.id, c.name, c.description, c.conversation_type, c.is_private,
                 COALESCE(c.created_by, '00000000-0000-0000-0000-000000000000'::uuid) AS created_by,
                 c.created_at, c.updated_at,
+                c.slug, c.icon, c.color, c.visibility, c.join_policy, c.default_channel,
+                c.owner_id, c.archived_at, c.post_policy, c.invite_policy, c.channel_policy,
+                c.retention_days, c.notification_default,
                 (SELECT COUNT(*)::bigint FROM meet_conversation_members cm
                     WHERE cm.conversation_id = c.id AND cm.status = 'active') AS participant_count,
                 0::bigint AS unread_count, 0::bigint AS mention_count,
@@ -545,23 +548,7 @@ pub async fn discover_public_rooms(
     .bind::<Nullable<DieselUuid>, _>(branch_id)
     .bind::<Text, _>(search.trim())
     .get_results(&mut conn)?;
-    Ok(rows
-        .into_iter()
-        .map(|row| ConversationResponse {
-            id: row.id,
-            name: row.name,
-            description: row.description,
-            conversation_type: row.conversation_type,
-            is_private: row.is_private,
-            participant_count: row.participant_count.max(0) as u32,
-            unread_count: 0,
-            mention_count: 0,
-            created_by: row.created_by,
-            created_at: row.created_at,
-            updated_at: row.updated_at,
-            last_message: None,
-        })
-        .collect())
+    Ok(rows.into_iter().map(room_response).collect())
 }
 
 pub async fn join_conversation(
