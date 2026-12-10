@@ -117,12 +117,14 @@
      action that opens the objective. The strings are escaped because the
      notification renderer inserts them as HTML. */
   function surfaceNotifications() {
+    // The desktop shell has no notification list in every edition; pushing to
+    // `GBAlerts` without its panel would mark the alert delivered with nothing
+    // on screen. The Goals list/badge below is the guaranteed in-app surface.
+    if (!document.getElementById("notificationsList")) return;
     if (!window.GBAlerts || typeof window.GBAlerts.add !== "function") return;
-    let surfaced = 0;
     alerts.filter(isNew).forEach(function (alert) {
       if (notified.has(alert.id)) return;
       notified.add(alert.id);
-      surfaced += 1;
       const objectiveId = alert.objective_id || "";
       window.GBAlerts.add({
         type: alert.severity === "critical" ? "error" : "warning",
@@ -135,9 +137,6 @@
         actionText: escapeHtml(t("goals-alerts-open", "Open goal")),
       });
     });
-    // The notification centre is the in-app delivery surface: once the alert is
-    // in that list the in-app channel has delivered it.
-    if (surfaced > 0) markDelivered();
   }
 
   async function load() {
