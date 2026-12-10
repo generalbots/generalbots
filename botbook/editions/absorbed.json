@@ -105,6 +105,9 @@
       "02-architecture-packages/templates.md",
       "03-knowledge-ai/drive-monitor.md"
     ],
+    "dev/05-data/models-and-database": [
+      "05-multi-agent/data-model.md"
+    ],
     "dev/06-apps-ui/app-catalog-deep-links": [
       "02-architecture-packages/dynamic-plugin-manifest.md",
       "07-user-interface/agentic-ui-orchestration.md",
@@ -648,7 +651,6 @@
     "standard/05-plan/goals-projects": [
       "03-knowledge-ai/project-app.md",
       "03-knowledge-ai/projects.md",
-      "05-multi-agent/data-model.md",
       "07-user-interface/apps/goals.md",
       "07-user-interface/apps/project.md",
       "13-ai-os/goal-runs.md"
