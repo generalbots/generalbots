@@ -344,7 +344,20 @@
     };
 
     namespace.filesT = function (key, fallback, params) {
-        return typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        var text = typeof window.gbT === "function" ? window.gbT(key, fallback, params) : fallback;
+        /* Some pages load the translation dictionary after the view paints, and
+           an early tOr call can return the fallback with its `{count}` token
+           still in place. Substitute once more so a counter never renders as a
+           literal placeholder. */
+        if (params && typeof params === "object" && typeof text === "string") {
+            Object.keys(params).forEach(function (name) {
+                text = text.replace(
+                    new RegExp("\\{\\s*\\$?" + name + "\\s*\\}", "g"),
+                    String(params[name])
+                );
+            });
+        }
+        return text;
     };
 
 })(window.GBIntegrationsCatalog = window.GBIntegrationsCatalog || {});
