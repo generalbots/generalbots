@@ -104,6 +104,12 @@
         const autopilot = typeof app.renderRunAutopilot === "function"
           ? app.renderRunAutopilot(run)
           : `<span class="run-status run-status-${escapeHtml(run.status)}">${escapeHtml(run.status)}</span>`;
+        const cadence = run.schedule_mode === "cron" && run.cron
+          ? `cron <strong>${escapeHtml(run.cron)}</strong>${run.cron_tz ? ` <span class="run-tz">${escapeHtml(run.cron_tz)}</span>` : ""}`
+          : `every <strong>${escapeHtml(String(run.interval_seconds))}s</strong>`;
+        const program = run.program_ref
+          ? `<span class="run-program">${escapeHtml(run.program_ref)}</span>`
+          : "";
         return `
         <article class="run-card" role="listitem" data-run-id="${run.id}" data-run-status="${escapeHtml(run.status)}">
           <header class="run-head">
@@ -119,7 +125,8 @@
           <div class="run-meta">
             <span>checkpoints <strong>${run.checkpoints}</strong></span>
             <span>value <strong>${escapeHtml(last)}</strong> / ${escapeHtml(target)}</span>
-            <span>every <strong>${run.interval_seconds}s</strong></span>
+            <span>${cadence}</span>
+            ${program}
             <span class="run-id" title="${run.id}">${String(run.id).slice(0, 8)}</span>
           </div>
           <div class="run-actions">
