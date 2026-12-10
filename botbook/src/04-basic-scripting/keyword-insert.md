@@ -1,5 +1,7 @@
 # INSERT 🟡 BETA
 
+> **Reference lookup.** The authoritative signature, status and source file for this keyword are in the [generated BASIC reference](/04-basic-scripting/generated/index.html). The notes below are hand-written usage; where they disagree with the generated reference or the code, the generated reference and the code win.
+
 `INSERT` adds one record to a table and returns the stored row, including any
 generated `id`. It is the insert-only sibling of `SAVE`, which decides between
 insert and update from an `id` field.

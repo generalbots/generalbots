@@ -1,5 +1,7 @@
 # GENERATE PDF 🟡 BETA
 
+> **Reference lookup.** The authoritative signature, status and source file for this keyword are in the [generated BASIC reference](/04-basic-scripting/generated/index.html). The notes below are hand-written usage; where they disagree with the generated reference or the code, the generated reference and the code win.
+
 The `GENERATE PDF` keyword creates PDF documents from HTML templates or Markdown content, enabling bots to produce professional reports, invoices, certificates, and other documents.
 
 > **Note:** This keyword uses spaces, not underscores. Write `GENERATE PDF` not `GENERATE_PDF`.

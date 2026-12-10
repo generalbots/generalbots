@@ -1,5 +1,7 @@
 # GET Keyword 🟡 BETA
 
+> **Reference lookup.** The authoritative signature, status and source file for this keyword are in the [generated BASIC reference](/04-basic-scripting/generated/index.html). The notes below are hand-written usage; where they disagree with the generated reference or the code, the generated reference and the code win.
+
 The **GET** keyword retrieves content from a specified source — either a remote URL or a local file stored in the bot’s configured storage system.  
 It is used to fetch data dynamically during script execution.
 

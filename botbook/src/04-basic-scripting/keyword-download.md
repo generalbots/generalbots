@@ -1,5 +1,7 @@
 # DOWNLOAD 🟡 BETA
 
+> **Reference lookup.** The authoritative signature, status and source file for this keyword are in the [generated BASIC reference](/04-basic-scripting/generated/index.html). The notes below are hand-written usage; where they disagree with the generated reference or the code, the generated reference and the code win.
+
 `DOWNLOAD` fetches a URL from the internet and writes the bytes to a path in the
 bot's storage. It is a file-transfer keyword, not a link generator.
 
