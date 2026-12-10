@@ -41,8 +41,11 @@ python3 scripts/check_component_checksums.py
 botserver install <component-id>
 ```
 
-There is no `botserver update <component>` subcommand and no per-component
-version flag. If a release note tells you to run one, the note is wrong.
+There is no `botserver update <component>` subcommand. `botserver version --all`
+prints the botserver version, build target, the installed component **ids** and
+Vault connectivity — not each component's version; the pin in `3rdparty.toml`
+is the version. If a release note tells you to run an update command, the note
+is wrong.
 
 For llama.cpp, also keep the fallback in step: `LLAMA_CPP_VERSION` in
 `installer/llama.rs` names the CPU pin used when `get_llama_cpp_url()` cannot
