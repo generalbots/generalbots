@@ -338,7 +338,7 @@
                 if (retention === "") body.clear_retention = true;
                 else body.retention_days = parseInt(retention, 10);
                 MM.api("/" + room.id + "/settings", {
-                    method: "PATCH",
+                    method: "POST",
                     body: JSON.stringify(body)
                 })
                     .then(function (saved) {
