@@ -146,19 +146,37 @@ There are two password routes with different contracts:
 
 | Route | Encoding | Body | Validation | Answer |
 |---|---|---|---|---|
-| `/api/auth/password` | JSON | `{current_password, new_password}` | 8–128 chars, lower + upper + digit + symbol, must differ from current | `{success, code?, error?, sessions_revoked?, …}` |
-| `/api/user/password` | form | `current_password`, `new_password`, `confirm_password` | at least 8 chars, both entries equal, argon2 hash must verify | HTML text: “Password updated successfully” |
+| `/api/auth/password` | JSON | `{current_password, new_password}` | 8–128 chars, lower + upper + digit + symbol, must differ from current | `{success, code?, error?, sessions_revoked?, mailboxes_updated?, …}` |
+| `/api/user/password` | form | `current_password`, `new_password`, `confirm_password` | at least 8 chars, an uppercase letter, both entries equal | HTML text: “Password updated for login and N mailbox(es).” |
 
-`/api/auth/password` resolves the caller from the bearer token, checks the
-password policy in `botcoredirectory/src/auth_routes/password_policy.rs:51-75`
-(stable codes such as `password_needs_digit`, `password_unchanged`), writes the
-new password into the local admin record or the directory, and revokes the
-caller's other sessions (`change_password.rs:44-107`).
+Both routes call the same service
+(`botcoredirectory/src/auth_routes/credentials.rs`), so one request changes
+**both** credentials a person owns:
 
-`/api/user/password` (`botsettings/src/settings_profile.rs:204-316`) verifies the
-current password against `users.password_hash` with argon2 and answers
-`400 "This account has no local password — use the identity provider to change it"`
-for directory-only accounts. Its form shape is what the Settings page posts.
+1. the current password is checked against the directory
+   (`POST /v2/sessions` with the configured `Host`) — a wrong password changes
+   nothing;
+2. every local mailbox (`auth_mode = 'password'`, no OAuth provider, not a
+   Gmail/Outlook host) gets the new secret from Stalwart
+   (`PATCH /api/principal/<url-encoded-email>` after the fallback administrator
+   exchanges its credentials for a webadmin token), once per mailbox address;
+3. the directory receives the new password
+   (`POST /v2/users/{id}/password`);
+4. `users.password_hash` is rewritten with argon2 when the deployment keeps one.
+
+Every duplicate `user_email_accounts` row for the same mailbox is re-sealed with
+`botemail::secret_box`; no row is created. External/OAuth mailboxes are counted
+as skipped, never touched. If the directory refuses the new password after the
+mailboxes were updated, the mailboxes are restored to the current password — a
+failed change leaves the two halves agreeing.
+
+`/api/auth/password` still revokes the caller's other sessions. The Settings
+form reads `X-Mailboxes-Updated` from `/api/user/password` to report how many
+mailboxes changed, and shows the server's error text when the change fails.
+
+The stricter desktop policy lives in
+`botcoredirectory/src/auth_routes/password_policy.rs:51-75`; the shared service
+enforces the directory minimum (8 characters) plus an uppercase letter.
 
 There is **no password-reset endpoint** on the HTTP API. The only recovery path
 is the desktop edition's second listener, bound to `127.0.0.1` on an OS-assigned

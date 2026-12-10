@@ -1343,6 +1343,7 @@ settings-password-confirm = 새 비밀번호 확인
 settings-password-hint = 8자 이상, 대문자·소문자·숫자·기호를 포함해야 합니다. 다른 세션은 로그아웃됩니다.
 settings-password-show = 비밀번호 표시
 settings-password-changed = 비밀번호가 변경되었습니다. 다음 로그인 때 새 비밀번호를 사용하세요.
+settings-password-changed-mailboxes = 로그인 및 메일함 { $count }개의 비밀번호를 업데이트했습니다.
 settings-password-error-too-short = 새 비밀번호는 8자 이상이어야 합니다.
 settings-password-error-too-long = 새 비밀번호는 최대 128자입니다.
 settings-password-error-needs-lowercase = 새 비밀번호에는 소문자가 필요합니다.

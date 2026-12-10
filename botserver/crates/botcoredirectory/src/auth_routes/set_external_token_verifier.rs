@@ -5,13 +5,55 @@ pub fn set_external_token_verifier(f: fn(&str) -> Option<SessionUserData>) {
         log::warn!("External token verifier already initialized: {e:?}");
     }
 }
+/// Resolve the caller from the credentials a settings form carries: the
+/// canonical `Authorization: Bearer` header, then the `gb-access-token` cookie
+/// the suite SSO hop sets (page JavaScript cannot read an HttpOnly cookie, so
+/// form posts must be resolved here).
+pub fn resolve_headers_user(headers: &axum::http::HeaderMap) -> Option<SessionUserData> {
+    if let Some(token) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+    {
+        if let Some(user) = resolve_token_user(token) {
+            return Some(user);
+        }
+    }
+    for name in ["gb-access-token", "session_id"] {
+        if let Some(token) = cookie_token(headers, name) {
+            if let Some(user) = resolve_token_user(&token) {
+                return Some(user);
+            }
+        }
+    }
+    None
+}
+
+fn cookie_token(headers: &axum::http::HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get(header::COOKIE)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|cookies| {
+            cookies.split(';').find_map(|cookie| {
+                let (key, value) = cookie.trim().split_once('=')?;
+                (key == name && !value.is_empty()).then(|| value.trim().to_string())
+            })
+        })
+}
+
 /// Resolve an arbitrary bearer token to a session user: suite session cache,
 /// then persisted sessions, then the wired external verifier (cloud JWT).
 pub fn resolve_token_user(token: &str) -> Option<SessionUserData> {
     if token.is_empty() {
         return None;
     }
-    if let Some(user) = SESSION_CACHE.try_read().ok().and_then(|c| c.get(token).cloned()) {
+    if let Some(user) = SESSION_CACHE
+        .try_read()
+        .ok()
+        .and_then(|c| c.get(token).cloned())
+    {
         if !session_expired(&user) {
             return Some(user);
         }
@@ -21,9 +63,7 @@ pub fn resolve_token_user(token: &str) -> Option<SessionUserData> {
             return Some(user);
         }
     }
-    EXTERNAL_TOKEN_VERIFIER
-        .get()
-        .and_then(|f| f(token))
+    EXTERNAL_TOKEN_VERIFIER.get().and_then(|f| f(token))
 }
 pub fn persist_session(token: &str, user: &SessionUserData) {
     let Some(pool) = SESSION_POOL.get() else {
@@ -84,12 +124,11 @@ pub fn session_from_persisted(token: &str) -> Option<SessionUserData> {
     // version byte, and the `Text` decoder keeps it, so the payload must be
     // cast to `text` for `serde_json` to parse it (see the same cast in the
     // session-cache rehydrate closure in `main.rs`).
-    let row: Row = diesel::sql_query(
-        "SELECT user_data::text FROM login_sessions WHERE token = $1 LIMIT 1",
-    )
-    .bind::<diesel::sql_types::Text, _>(token)
-    .get_result(&mut conn)
-    .ok()?;
+    let row: Row =
+        diesel::sql_query("SELECT user_data::text FROM login_sessions WHERE token = $1 LIMIT 1")
+            .bind::<diesel::sql_types::Text, _>(token)
+            .get_result(&mut conn)
+            .ok()?;
     match serde_json::from_str(&row.user_data) {
         Ok(user) => Some(user),
         Err(e) => {

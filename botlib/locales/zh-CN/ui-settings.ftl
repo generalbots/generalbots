@@ -1343,6 +1343,7 @@ settings-password-confirm = 确认新密码
 settings-password-hint = 至少 8 个字符，包含大写字母、小写字母、数字和符号。其他会话将被退出登录。
 settings-password-show = 显示密码
 settings-password-changed = 密码已更改。下次登录时请使用新密码。
+settings-password-changed-mailboxes = 已更新登录密码和 { $count } 个邮箱的密码。
 settings-password-error-too-short = 新密码至少需要 8 个字符。
 settings-password-error-too-long = 新密码最多 128 个字符。
 settings-password-error-needs-lowercase = 新密码需要包含小写字母。

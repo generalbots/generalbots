@@ -3,6 +3,7 @@ pub mod api;
 // by `/api/directory/**` in the RBAC middleware).
 pub mod admin_routes;
 pub mod audit;
+pub mod mail_admin;
 pub mod group_authz;
 pub mod provisioning;
 pub mod auth_routes;

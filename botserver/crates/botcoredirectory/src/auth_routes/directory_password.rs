@@ -10,7 +10,10 @@ pub(super) const DIRECTORY_SYNC_MARKER: &str = "directory_synced_hash";
 /// Whether the directory administrator still has to receive the password the
 /// record holds: the digest changed since the last successful update.
 pub(super) fn needs_directory_sync(record: &serde_json::Value) -> bool {
-    let hash = record.get("password_hash").and_then(|v| v.as_str()).unwrap_or("");
+    let hash = record
+        .get("password_hash")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     let synced = record
         .get(DIRECTORY_SYNC_MARKER)
         .and_then(|v| v.as_str())
@@ -20,7 +23,8 @@ pub(super) fn needs_directory_sync(record: &serde_json::Value) -> bool {
 
 /// The directory account the server created on its first start.
 fn bootstrap_admin_id() -> Option<String> {
-    let path = std::path::PathBuf::from(get_stack_path()).join("conf/directory/bootstrap-state.json");
+    let path =
+        std::path::PathBuf::from(get_stack_path()).join("conf/directory/bootstrap-state.json");
     let raw = std::fs::read_to_string(path).ok()?;
     let json: serde_json::Value = serde_json::from_str(&raw).ok()?;
     let id = json.get("user_id")?.as_str()?.trim();
@@ -35,7 +39,10 @@ fn http_client() -> Option<reqwest::Client> {
 }
 
 /// The directory API base and an administrator token, when both are available.
-async fn directory_admin(state: &Arc<AppState>, http: &reqwest::Client) -> Option<(String, String)> {
+pub(super) async fn directory_admin(
+    state: &Arc<AppState>,
+    http: &reqwest::Client,
+) -> Option<(String, String)> {
     let auth = state.auth_service.as_ref()?;
     let service = auth.lock().await;
     let token = resolve_admin_token(http, &*service).await?;
@@ -45,7 +52,7 @@ async fn directory_admin(state: &Arc<AppState>, http: &reqwest::Client) -> Optio
 /// Sets the password of the directory account `user_id` with an administrator
 /// token. Returns the HTTP status the directory answered, or `None` when it
 /// could not be asked.
-async fn set_directory_password(
+pub(super) async fn set_directory_password(
     state: &Arc<AppState>,
     user_id: &str,
     password: &str,
@@ -55,19 +62,44 @@ async fn set_directory_password(
     let body = serde_json::json!({
         "newPassword": { "password": password, "changeRequired": false }
     });
-    match http
+    let mut request = http
         .post(format!("{}/v2/users/{}/password", api_url, user_id))
         .bearer_auth(token)
-        .json(&body)
-        .send()
-        .await
-    {
+        .json(&body);
+    if let Some(host) = directory_external_domain().await {
+        request = request.header("Host", host);
+    }
+    match request.send().await {
         Ok(response) => Some(response.status()),
         Err(e) => {
             warn!("Directory password update could not be sent: {e}");
             None
         }
     }
+}
+
+/// The virtual host Zitadel expects on the API port.
+///
+/// Zitadel resolves the instance from the request origin. A call to the
+/// container address without the public host is answered with
+/// `unable to set instance using origin`, so every admin call carries the
+/// configured external domain when one is available. The value is not a secret
+/// and is read from the environment, then Vault `secret/gbo/directory`.
+pub(super) async fn directory_external_domain() -> Option<String> {
+    for name in ["GB_DIRECTORY_EXTERNAL_DOMAIN", "ZITADEL_EXTERNAL_DOMAIN"] {
+        if let Ok(value) = std::env::var(name) {
+            let value = value.trim().to_string();
+            if !value.is_empty() {
+                return Some(value);
+            }
+        }
+    }
+    let manager = botcoresecrets::manager::SecretsManager::get().ok()?;
+    let values = manager.get_secret("gbo/directory").await.ok()?;
+    values
+        .get("external_domain")
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
 }
 
 /// Gives the directory administrator the password the local record at `path`
@@ -86,8 +118,15 @@ pub(super) async fn sync_directory_admin_password(
     let expected_hash = std::fs::read_to_string(&path)
         .ok()
         .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
-        .and_then(|json| json.get("password_hash").and_then(|v| v.as_str()).map(String::from))
-        .unwrap_or_else(|| { log::debug!("no stored directory password hash"); Default::default() });
+        .and_then(|json| {
+            json.get("password_hash")
+                .and_then(|v| v.as_str())
+                .map(String::from)
+        })
+        .unwrap_or_else(|| {
+            log::debug!("no stored directory password hash");
+            Default::default()
+        });
     match set_directory_password(&state, &user_id, &password).await {
         Some(status) if status.is_success() => {
             mark_synced(&path, &expected_hash);
@@ -110,7 +149,10 @@ fn mark_synced(path: &std::path::Path, expected_hash: &str) {
     else {
         return;
     };
-    let current = record.get("password_hash").and_then(|v| v.as_str()).unwrap_or("");
+    let current = record
+        .get("password_hash")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
     if expected_hash.is_empty() || current != expected_hash {
         return;
     }
@@ -122,50 +164,6 @@ fn mark_synced(path: &std::path::Path, expected_hash: &str) {
     }
     if let Err(e) = write_admin_record(path, &record) {
         warn!("Local admin: could not record the directory update: {e}");
-    }
-}
-
-/// Why a directory account's password could not be changed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum DirectoryChangeError {
-    CurrentPasswordWrong,
-    Unavailable,
-    Refused,
-}
-
-/// Changes the password of a directory account after the directory itself
-/// confirmed the current one (a password session check).
-pub(super) async fn change_directory_user_password(
-    state: &Arc<AppState>,
-    login_name: &str,
-    user_id: &str,
-    current: &str,
-    new_password: &str,
-) -> Result<(), DirectoryChangeError> {
-    let http = http_client().ok_or(DirectoryChangeError::Unavailable)?;
-    let (api_url, token) = directory_admin(state, &http)
-        .await
-        .ok_or(DirectoryChangeError::Unavailable)?;
-    let check = serde_json::json!({
-        "checks": {
-            "user": { "loginName": login_name },
-            "password": { "password": current }
-        }
-    });
-    let verified = http
-        .post(format!("{}/v2/sessions", api_url))
-        .bearer_auth(&token)
-        .json(&check)
-        .send()
-        .await
-        .map_err(|_| DirectoryChangeError::Unavailable)?;
-    if !verified.status().is_success() {
-        return Err(DirectoryChangeError::CurrentPasswordWrong);
-    }
-    match set_directory_password(state, user_id, new_password).await {
-        Some(status) if status.is_success() => Ok(()),
-        Some(_) => Err(DirectoryChangeError::Refused),
-        None => Err(DirectoryChangeError::Unavailable),
     }
 }
 

@@ -1343,6 +1343,7 @@ settings-password-confirm = Подтвердите новый пароль
 settings-password-hint = Не менее 8 символов, с заглавной и строчной буквой, цифрой и символом. Другие сеансы будут завершены.
 settings-password-show = Показать пароли
 settings-password-changed = Пароль изменён. Используйте новый пароль при следующем входе.
+settings-password-changed-mailboxes = Пароль обновлён для входа и { $count } почтовых ящиков.
 settings-password-error-too-short = Новый пароль должен содержать не менее 8 символов.
 settings-password-error-too-long = Новый пароль может содержать не более 128 символов.
 settings-password-error-needs-lowercase = Новый пароль должен содержать строчную букву.

@@ -35,10 +35,8 @@
             .then(function (r) { return r.ok ? r.json() : null; })
             .then(function (cfg) {
                 if (cfg && cfg.issuer_url) {
-            window.__gbDirectoryIssuer = String(cfg.issuer_url).replace(/\/$/, '');
-            var passwordCard = document.getElementById('security-password-card');
-            if (passwordCard) passwordCard.style.display = 'none';
-        }
+                    window.__gbDirectoryIssuer = String(cfg.issuer_url).replace(/\/$/, '');
+                }
             })
             .catch(function () {   });
     })();
@@ -103,6 +101,38 @@
             return;
         }
         clear();
+    };
+
+    function tr(key, fallback, params) {
+        return typeof window.gbT === 'function' ? window.gbT(key, fallback, params) : fallback;
+    }
+
+    window.gbSettingsPasswordResult = function (event) {
+        var detail = event && event.detail ? event.detail : {};
+        var xhr = detail.xhr;
+        var form = detail.elt;
+        if (!xhr) return;
+        var ok = xhr.status >= 200 && xhr.status < 300;
+        if (ok) {
+            if (form && typeof form.reset === 'function') form.reset();
+            var count = parseInt(xhr.getResponseHeader('X-Mailboxes-Updated') || '0', 10);
+            if (!isFinite(count) || count < 0) count = 0;
+            var message = count > 0
+                ? tr('settings-password-changed-mailboxes',
+                    'Password updated for login and ' + count + ' mailbox(es).',
+                    { count: count })
+                : tr('settings-password-changed',
+                    'Password changed. Use the new password next time you sign in.');
+            showToast(message);
+            return;
+        }
+        var text = (xhr.responseText || '').trim();
+        if (text) {
+            showToast(text, 'error');
+        } else {
+            showToast(tr('settings-password-error-generic',
+                'Could not change the password. Try again.'), 'error');
+        }
     };
 
     function showToast(message, type = 'success') {

@@ -27,16 +27,17 @@ token is still valid (`botsecurity-auth/src/auth_api/public_routes.rs:95`).
 |---|---|---|
 | `GET /api/user/profile` | — | HTML fragment with the caller's username and email |
 | `PUT /api/user/profile` | form fields (`email`, …) | HTML fragment |
-| `POST /api/user/password` | form (`current_password`, `new_password`) | HTML fragment |
+| `POST /api/user/password` | form (`current_password`, `new_password`, `confirm_password`) | HTML text + `X-Mailboxes-Updated` header |
 
 The profile routes are form-encoded and return HTML, because the Settings app
 consumes them with HTMX. A duplicate email address is skipped with a log line
 instead of raising `users_email_key` (#1943)
-(`botsettings/src/settings_profile.rs:24-200`). `POST /api/user/password`
-verifies the current password first (`settings_profile.rs:202-260`).
+(`botsettings/src/settings_profile.rs:24-200`). `POST /api/user/password` now
+changes the directory password and every local mailbox through the shared
+service (`botcoredirectory/src/auth_routes/credentials.rs`).
 
 Password change for a signed-in person is also served by
-`POST /api/auth/password`, which updates the Directory credential
+`POST /api/auth/password`, which uses the same service and returns JSON
 (`botcoredirectory/src/auth_routes/change_password.rs`).
 
 ## Two-factor authentication

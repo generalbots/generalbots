@@ -150,6 +150,8 @@ mod directory_password;
 mod password_policy;
 mod revoke_sessions;
 mod change_password;
+mod credentials;
+mod credentials_mail;
 
 pub use session_expired::*;
 pub use set_session_pool::*;
@@ -165,3 +167,4 @@ use directory_password::*;
 pub use password_policy::*;
 pub use revoke_sessions::*;
 pub use change_password::*;
+pub use credentials::*;

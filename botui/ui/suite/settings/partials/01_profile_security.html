@@ -140,15 +140,15 @@
                 <p class="subtitle" data-i18n="settings-security-desc">Protect your account with enhanced security</p>
             </div>
 
-            <!-- Password Change — rendered only when this deployment keeps
-                 passwords in the platform database (#1887). -->
+            <!-- Password Change — updates the login credential and every local
+                 mailbox in one request (see auth_routes/credentials.rs). -->
             <div class="setting-card" id="security-password-card">
                 <div class="card-header">
                     <h2 data-i18n="settings-change-password">Change Password</h2>
                     <p data-i18n="settings-change-password-desc">Update your password regularly for better security</p>
                 </div>
                 <form hx-post="/api/user/password" hx-swap="none"
-                    hx-on::after-request="this.reset(); window.showToast && window.showToast('Password changed successfully')">
+                    hx-on::after-request="window.gbSettingsPasswordResult && window.gbSettingsPasswordResult(event)">
                     <div class="form-grid">
                         <div class="form-group full-width">
                             <label for="current-password" data-i18n="settings-current-password">Current Password</label>

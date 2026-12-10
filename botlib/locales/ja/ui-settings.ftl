@@ -1343,6 +1343,7 @@ settings-password-confirm = 新しいパスワードを確認
 settings-password-hint = 8文字以上で、大文字・小文字・数字・記号を含めてください。他のセッションはサインアウトされます。
 settings-password-show = パスワードを表示
 settings-password-changed = パスワードを変更しました。次回のサインインには新しいパスワードを使用してください。
+settings-password-changed-mailboxes = ログインと { $count } 件のメールボックスのパスワードを更新しました。
 settings-password-error-too-short = 新しいパスワードは8文字以上必要です。
 settings-password-error-too-long = 新しいパスワードは最大128文字です。
 settings-password-error-needs-lowercase = 新しいパスワードには小文字が必要です。

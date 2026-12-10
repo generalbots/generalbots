@@ -42,7 +42,11 @@ pub async fn change_password(
     let token = bearer(&headers).ok_or_else(unauthenticated)?;
     let user = resolve_token_user(token).ok_or_else(unauthenticated)?;
     if let Err(problem) = check_new_password(&req.new_password, Some(&req.current_password)) {
-        return Err(refusal(StatusCode::BAD_REQUEST, problem.code(), problem.message()));
+        return Err(refusal(
+            StatusCode::BAD_REQUEST,
+            problem.code(),
+            problem.message(),
+        ));
     }
     let wrong_current = || {
         refusal(
@@ -54,14 +58,16 @@ pub async fn change_password(
 
     if let Some((path, record)) = find_admin_record(Some(&user.email)) {
         local_admin_user_id(&user.email, &req.current_password).ok_or_else(wrong_current)?;
-        write_admin_record(&path, &record_with_password(&record, &req.new_password)).map_err(|e| {
-            log::error!("Local admin: could not write the new password: {e}");
-            refusal(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "password_not_saved",
-                "The new password could not be saved.",
-            )
-        })?;
+        write_admin_record(&path, &record_with_password(&record, &req.new_password)).map_err(
+            |e| {
+                log::error!("Local admin: could not write the new password: {e}");
+                refusal(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "password_not_saved",
+                    "The new password could not be saved.",
+                )
+            },
+        )?;
         let directory_updated =
             sync_directory_admin_password(Arc::clone(&state), req.new_password.clone(), path).await;
         let revoked = revoke_user_sessions(&user.user_id, &user.email, Some(token)).await;
@@ -74,37 +80,55 @@ pub async fn change_password(
         })));
     }
 
-    change_directory_user_password(
+    let change = change_credentials(
         &state,
         &user.email,
-        &user.user_id,
+        Some(&user.user_id),
         &req.current_password,
         &req.new_password,
     )
     .await
-    .map_err(|e| match e {
-        DirectoryChangeError::CurrentPasswordWrong => wrong_current(),
-        DirectoryChangeError::Refused => refusal(
-            StatusCode::BAD_REQUEST,
-            "password_refused",
-            "The directory refused this password. Choose a different one.",
-        ),
-        DirectoryChangeError::Unavailable => refusal(
+    .map_err(|error| match &error {
+        CredentialError::CurrentPasswordWrong => wrong_current(),
+        CredentialError::PasswordTooShort
+        | CredentialError::PasswordNeedsUppercase
+        | CredentialError::PasswordUnchanged
+        | CredentialError::DirectoryRefused => {
+            refusal(StatusCode::BAD_REQUEST, error.code(), error.message())
+        }
+        CredentialError::DirectoryUnavailable => refusal(
             StatusCode::SERVICE_UNAVAILABLE,
-            "directory_unavailable",
-            "The password service is not available right now. Try again in a moment.",
+            error.code(),
+            error.message(),
+        ),
+        CredentialError::MailUnavailable(detail) => {
+            botlog::safe_warn!("Mailbox password change failed: {}", detail);
+            refusal(
+                StatusCode::SERVICE_UNAVAILABLE,
+                error.code(),
+                error.message(),
+            )
+        }
+        CredentialError::Storage => refusal(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            error.code(),
+            error.message(),
         ),
     })?;
     let revoked = revoke_user_sessions(&user.user_id, &user.email, Some(token)).await;
     botlog::safe_info!(
-        "Directory account {} changed the password; {} other session(s) signed out",
+        "Directory account {} changed the password; {} mailbox(es), {} other session(s) signed out",
         user.email,
+        change.mailboxes_updated,
         revoked
     );
     Ok(Json(serde_json::json!({
         "success": true,
-        "directory_updated": true,
+        "directory_updated": change.directory_updated,
         "sessions_revoked": revoked,
+        "mailboxes_updated": change.mailboxes_updated,
+        "mailbox_rows_updated": change.mailbox_rows_updated,
+        "external_mailboxes_skipped": change.external_mailboxes_skipped,
     })))
 }
 
@@ -149,7 +173,8 @@ pub async fn reset_local_admin_password(
         .filter(|v| !v.is_empty())
         .map(String::from)
         .unwrap_or_else(|| format!("local-{email}"));
-    write_admin_record(&path, &record_with_password(&record, new_password)).map_err(LocalResetError::Io)?;
+    write_admin_record(&path, &record_with_password(&record, new_password))
+        .map_err(LocalResetError::Io)?;
     let sessions_revoked = revoke_user_sessions(&user_id, &email, None).await;
     persist_local_admin(state, &user_id, &email);
     let access_token = mint_local_session(&user_id, &email, "admin").await;

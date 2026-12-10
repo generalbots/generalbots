@@ -1343,6 +1343,7 @@ settings-password-confirm = Confirmer le nouveau mot de passe
 settings-password-hint = Au moins 8 caractères, avec une majuscule, une minuscule, un chiffre et un symbole. Les autres sessions seront fermées.
 settings-password-show = Afficher les mots de passe
 settings-password-changed = Mot de passe modifié. Utilisez le nouveau à votre prochaine connexion.
+settings-password-changed-mailboxes = Mot de passe mis à jour pour la connexion et { $count } boîte(s) mail.
 settings-password-error-too-short = Le nouveau mot de passe doit contenir au moins 8 caractères.
 settings-password-error-too-long = Le nouveau mot de passe peut contenir au plus 128 caractères.
 settings-password-error-needs-lowercase = Le nouveau mot de passe doit contenir une minuscule.

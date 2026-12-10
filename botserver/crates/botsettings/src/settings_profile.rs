@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use botcore::shared::state::AppState;
 
-use crate::settings_api::{get_conn, hash_password, read_pref, resolve_user_id, write_pref};
+use crate::settings_api::{get_conn, read_pref, resolve_user_id, write_pref};
 
 fn html_escape(input: &str) -> String {
     input
@@ -49,13 +49,16 @@ pub async fn user_profile_get(
         email: String,
     }
 
-    let user: Option<UserRow> = match
-        diesel::sql_query("SELECT username, email FROM users WHERE id = $1")
+    let user: Option<UserRow> =
+        match diesel::sql_query("SELECT username, email FROM users WHERE id = $1")
             .bind::<diesel::sql_types::Uuid, _>(user_id)
             .get_result::<UserRow>(&mut conn)
         {
             Ok(u) => Some(u),
-            Err(e) => { log::debug!("user lookup failed: {e}"); None }
+            Err(e) => {
+                log::debug!("user lookup failed: {e}");
+                None
+            }
         };
 
     let display_name = read_pref(&mut conn, user_id, "display_name")
@@ -199,34 +202,21 @@ pub struct PasswordForm {
     pub confirm_password: Option<String>,
 }
 
-/// POST /api/user/password — verifies the current password (fix #830) before
-/// replacing it with a freshly hashed one.
+/// POST /api/user/password — the Settings form. One change updates the login
+/// password (directory) and every local mailbox (Stalwart + the sealed row), so
+/// the two credentials a person owns cannot drift apart.
 pub async fn user_password(
     State(state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
     axum::extract::Form(form): axum::extract::Form<PasswordForm>,
-) -> impl IntoResponse {
-    let mut conn = match get_conn(&state) {
-        Some(c) => c,
-        None => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Html("Database unavailable".to_string()),
-            )
-        }
-    };
-
-    let user_id = match resolve_user_id(&state, &headers) {
-        Ok(id) => id,
-        Err(e) => return e,
-    };
-
+) -> axum::response::Response {
     let current = form.current_password.unwrap_or_else(String::new);
     if current.is_empty() {
         return (
             StatusCode::BAD_REQUEST,
             Html("Current password is required".to_string()),
-        );
+        )
+            .into_response();
     }
 
     let new_pass = form.new_password.unwrap_or_else(String::new);
@@ -235,85 +225,89 @@ pub async fn user_password(
         return (
             StatusCode::BAD_REQUEST,
             Html("Password must be at least 8 characters".to_string()),
-        );
+        )
+            .into_response();
     }
     if new_pass != confirm {
         return (
             StatusCode::BAD_REQUEST,
             Html("Passwords do not match".to_string()),
-        );
+        )
+            .into_response();
     }
 
-    #[derive(Debug, diesel::QueryableByName)]
-    #[diesel(check_for_backend(diesel::pg::Pg))]
-    struct HashRow {
-        #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
-        password_hash: Option<String>,
-    }
-
-    let stored: Option<HashRow> = match
-        diesel::sql_query("SELECT password_hash FROM users WHERE id = $1")
-            .bind::<diesel::sql_types::Uuid, _>(user_id)
-            .get_result(&mut conn)
-        {
-            Ok(s) => Some(s),
-            Err(e) => { log::debug!("password hash lookup failed: {e}"); None }
-        };
-
-    let stored_hash = stored.and_then(|r| r.password_hash);
-    let Some(stored_hash) = stored_hash else {
-        return (
-            StatusCode::BAD_REQUEST,
-            Html(
-                "This account has no local password — use the identity provider to change it"
-                    .to_string(),
-            ),
-        );
+    // The Settings app sends the bearer token; a direct form post can carry
+    // only the HttpOnly suite cookie. Resolve both through the session store.
+    let session = botcoredirectory::auth_routes::resolve_headers_user(&headers);
+    let (email, directory_id) = match session {
+        Some(user) if !user.email.trim().is_empty() => (user.email.clone(), Some(user.user_id)),
+        _ => match resolve_user_id(&state, &headers) {
+            Ok(user_id) => match user_email(&state, user_id) {
+                Some(email) => (email, None),
+                None => {
+                    return (
+                        StatusCode::UNAUTHORIZED,
+                        Html("Sign in again to change your password".to_string()),
+                    )
+                        .into_response()
+                }
+            },
+            Err(error) => return error.into_response(),
+        },
     };
 
-    use argon2::password_hash::PasswordVerifier;
-    let parsed = match argon2::PasswordHash::new(&stored_hash) {
-        Ok(p) => p,
-        Err(_) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Html("Stored hash is malformed".to_string()),
-            )
-        }
-    };
-    if argon2::Argon2::default()
-        .verify_password(current.as_bytes(), &parsed)
-        .is_err()
-    {
-        return (
-            StatusCode::BAD_REQUEST,
-            Html("Current password is incorrect".to_string()),
-        );
-    }
-
-    let hash = match hash_password(&new_pass) {
-        Ok(h) => h,
-        Err(_) => {
-            return (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                Html("Failed to hash password".to_string()),
-            )
-        }
-    };
-
-    if let Err(e) =
-        diesel::sql_query("UPDATE users SET password_hash = $1, updated_at = NOW() WHERE id = $2")
-            .bind::<diesel::sql_types::Text, _>(&hash)
-            .bind::<diesel::sql_types::Uuid, _>(user_id)
-            .execute(&mut conn)
-    {
-        log::warn!("Failed to persist updated user password: {e}");
-    }
-
-    (
-        StatusCode::OK,
-        Html("Password updated successfully".to_string()),
+    match botcoredirectory::auth_routes::change_credentials(
+        &state,
+        &email,
+        directory_id.as_deref().filter(|id| !id.is_empty()),
+        &current,
+        &new_pass,
     )
+    .await
+    {
+        Ok(change) => {
+            let mailboxes = change.mailboxes_updated;
+            let body = if mailboxes == 0 {
+                "Password updated for login.".to_string()
+            } else {
+                format!("Password updated for login and {mailboxes} mailbox(es).")
+            };
+            let mut response = (StatusCode::OK, Html(body)).into_response();
+            if let Ok(value) = axum::http::HeaderValue::from_str(&mailboxes.to_string()) {
+                response.headers_mut().insert("X-Mailboxes-Updated", value);
+            }
+            response
+        }
+        Err(error) => {
+            let status = match &error {
+                botcoredirectory::auth_routes::CredentialError::DirectoryUnavailable
+                | botcoredirectory::auth_routes::CredentialError::MailUnavailable(_) => {
+                    StatusCode::SERVICE_UNAVAILABLE
+                }
+                botcoredirectory::auth_routes::CredentialError::Storage => {
+                    StatusCode::INTERNAL_SERVER_ERROR
+                }
+                _ => StatusCode::BAD_REQUEST,
+            };
+            (status, Html(error.message().to_string())).into_response()
+        }
+    }
+}
+
+/// The account's address, used when the token has no session payload.
+fn user_email(state: &Arc<AppState>, user_id: uuid::Uuid) -> Option<String> {
+    let mut conn = get_conn(state)?;
+    #[derive(diesel::QueryableByName)]
+    #[diesel(check_for_backend(diesel::Pg::Pg))]
+    struct EmailRow {
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        email: String,
+    }
+    diesel::sql_query("SELECT email FROM users WHERE id = $1")
+        .bind::<diesel::sql_types::Uuid, _>(user_id)
+        .get_result::<EmailRow>(&mut conn)
+        .ok()
+        .map(|row| row.email)
 }
 
 #[derive(Deserialize)]

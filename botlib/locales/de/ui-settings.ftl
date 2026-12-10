@@ -1343,6 +1343,7 @@ settings-password-confirm = Neues Passwort bestätigen
 settings-password-hint = Mindestens 8 Zeichen, mit Großbuchstaben, Kleinbuchstaben, einer Zahl und einem Symbol. Andere Sitzungen werden abgemeldet.
 settings-password-show = Passwörter anzeigen
 settings-password-changed = Passwort geändert. Verwenden Sie beim nächsten Anmelden das neue Passwort.
+settings-password-changed-mailboxes = Passwort für die Anmeldung und { $count } Postfach/Postfächer aktualisiert.
 settings-password-error-too-short = Das neue Passwort braucht mindestens 8 Zeichen.
 settings-password-error-too-long = Das neue Passwort darf höchstens 128 Zeichen haben.
 settings-password-error-needs-lowercase = Das neue Passwort braucht einen Kleinbuchstaben.

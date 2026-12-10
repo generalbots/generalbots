@@ -1343,6 +1343,7 @@ settings-password-confirm = Conferma la nuova password
 settings-password-hint = Almeno 8 caratteri, con una lettera maiuscola, una minuscola, un numero e un simbolo. Le altre sessioni verranno chiuse.
 settings-password-show = Mostra password
 settings-password-changed = Password cambiata. Usa la nuova al prossimo accesso.
+settings-password-changed-mailboxes = Password aggiornata per l'accesso e { $count } casella/e di posta.
 settings-password-error-too-short = La nuova password deve avere almeno 8 caratteri.
 settings-password-error-too-long = La nuova password può avere al massimo 128 caratteri.
 settings-password-error-needs-lowercase = La nuova password deve contenere una lettera minuscola.

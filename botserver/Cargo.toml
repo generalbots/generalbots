@@ -78,7 +78,7 @@ people = ["automation", "drive", "cache", "dep:botpeople"]
 # weak `botsources?/mail` reference keeps a mail-only build from pulling the
 # Sources crate in. `botbasic_comms/mail` gives the chat `SEND MAIL` keyword its
 # SMTP client and per-bot Vault mailbox resolution (#3083).
-mail = ["automation", "drive", "cache", "digest", "dep:lettre", "dep:mailparse", "dep:imap", "dep:botemail", "botemail/mail", "botbasic_data/mail", "botbasic_comms/mail", "botsources?/mail"]
+mail = ["automation", "drive", "cache", "digest", "dep:lettre", "dep:mailparse", "dep:imap", "dep:botemail", "botemail/mail", "botcoredirectory/mail", "botbasic_data/mail", "botbasic_comms/mail", "botsources?/mail"]
 # #1813 — weekly notification digest. Kept separate from `mail` so the
 # desktop-local/settings bundles can send through the platform notification
 # sender without pulling in IMAP, mail parsing or the full mail app.
