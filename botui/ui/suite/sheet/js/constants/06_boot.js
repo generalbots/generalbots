@@ -259,6 +259,10 @@
         { count: result.applied }
       ));
     }
+
+    // #3210 — reconnect replays one merged `offline_replay` batch (06a).
+    var offlineReplay = window.SheetOfflineReplay && typeof window.SheetOfflineReplay.wireSheet === "function"
+      ? window.SheetOfflineReplay.wireSheet(docId, SV, gridFn, D) : null;
     if (SV) {
       // #3208 — every full load (boot or opening another workbook) shows the
       // workbook at its current server version, so the cursor is re-seeded.
@@ -275,21 +279,22 @@
       opSeqOf: function (op) { return op.seq; },
       onConnect: function () {
         var shared = window.GBUndoEngine;
-        if (shared && typeof shared.flush === "function") {
-          shared.setOnline(true);
-          shared.flush().then(function (result) {
-            if (!result || !result.synced) return;
-            var toast = window.SheetUndo && window.SheetUndo.showToast;
-            if (toast) {
-              toast((window.SheetI18n && window.SheetI18n.t
-                ? window.SheetI18n.t("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: result.synced })
-                : "Back online — offline edits merged"));
-            }
-          }).catch(function () {});
+        if (!shared || typeof shared.flush !== "function") return;
+        function offlineToast(count) {
+          var toast = window.SheetUndo && window.SheetUndo.showToast;
+          if (!toast) return;
+          toast(window.SheetI18n && window.SheetI18n.t
+            ? window.SheetI18n.t("collab-offline-synced", "Back online — { $count } offline edit(s) merged", { count: count })
+            : "Back online — offline edits merged");
         }
-        if (!SV) return;
-        if (SV.isStale(docId)) SV.reconcile(docId, gridFn).then(noteReconciled);
-        else if (!SV.hasCursor(docId)) SV.refresh(docId);
+        if (offlineReplay) {
+          offlineReplay.reconnect(shared, noteReconciled, offlineToast);
+          return;
+        }
+        shared.setOnline(true);
+        shared.flush().then(function (result) {
+          if (result && result.synced) offlineToast(result.synced);
+        }).catch(function () {});
       },
       onDisconnect: function () {
         if (SV) SV.markStale(docId);
@@ -300,6 +305,9 @@
       },
       onMessage: function (msg) {
         if (!msg) return;
+        // #3210 — the merge reply for the reconnect batch is addressed to this
+        // connection; 06a resolves the flush and repaints the cells kept.
+        if (offlineReplay && offlineReplay.consume(msg)) return;
         // #3208 — a write rejected as stale by the socket path answers with the
         // authoritative cell; the resolution affordance itself is driven by the
         // REST write, which knows the rejected local text.

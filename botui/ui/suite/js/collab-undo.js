@@ -265,10 +265,15 @@
 
   Engine.prototype.isOnline = function () { return this.online; };
 
-  Engine.prototype.setOnline = function (flag) {
+  Engine.prototype.setOnline = function (flag, opts) {
     var was = this.online;
     this.online = flag !== false;
-    if (!was && this.online && this.opts.autoFlush !== false) this.flush();
+    // A reconnect first folds the ops it missed (so local clocks are above
+    // them) and only then replays the queue; `deferFlush` lets the caller own
+    // that order instead of flushing from this setter.
+    if (!was && this.online && this.opts.autoFlush !== false && !(opts && opts.deferFlush)) {
+      this.flush();
+    }
     return this.online;
   };
 
@@ -332,6 +337,37 @@
     this.queue = [];
     var dropped = this.superseded;
     this.superseded = 0;
+    pending.forEach(function (item) {
+      self.apply(item.key, item.value);
+    });
+
+    // A server that can merge a whole reconnecting batch (the sheet's
+    // `offline_replay` frame) gets one request instead of one REST write per
+    // cell; the merge decides the winner by the client's claim, not arrival.
+    if (this.opts.flushBatch) {
+      return Promise.resolve()
+        .then(function () { return self.opts.flushBatch(pending); })
+        .then(function (reply) {
+          if (!reply || reply.ok === false) {
+            pending.forEach(function (item) { self.enqueue(item.key, item.value); });
+            self.setOnline(false);
+            return { synced: 0, failed: pending.length, dropped: dropped };
+          }
+          return {
+            synced: pending.length - (Number(reply.lost) || 0),
+            failed: 0,
+            dropped: dropped,
+            lost: Number(reply.lost) || 0,
+            applied: reply.applied,
+          };
+        })
+        .catch(function () {
+          pending.forEach(function (item) { self.enqueue(item.key, item.value); });
+          self.setOnline(false);
+          return { synced: 0, failed: pending.length, dropped: dropped };
+        });
+    }
+
     var failed = 0;
     var chain = Promise.resolve();
     pending.forEach(function (item) {
@@ -346,7 +382,6 @@
           value: item.value
         };
       }
-      self.apply(item.key, item.value);
       if (!self.opts.persist) return;
       chain = chain.then(function () {
         var result = self.opts.persist(item.key, item.value);
