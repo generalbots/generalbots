@@ -1,135 +1,47 @@
 # POS 🟡 PREVIEW - Point of Sale
 
-> **Retail checkout system with cart management, payment processing, and receipt generation**
-
 <figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/pos-screen.svg" alt="POS Interface Screen" width="960" height="600"></div></figure>
 
----
+> **Retail checkout inside the suite.**
 
-## Overview
+POS is the point-of-sale surface: a product grid, a cart, and a confirm step
+that posts an order. It is not a payment gateway — cash, card and Pix are
+method labels carried on the order, not an integration that moves money.
 
-POS provides a complete retail checkout experience with product browsing, cart management, multi-payment support, and automatic receipt generation. Designed for speed and simplicity, it handles daily retail operations efficiently.
+## Products
 
----
+The product list is read from `/api/pos/products`. The toolbar has a search
+input and category chips derived from each product's `category`; a product with
+zero stock is marked out of stock and cannot be added. Clicking a product adds
+it to the cart. The goal button on a product opens the shared goal picker and
+links the product to a goal.
 
-## Features
+## Cart and checkout
 
-### Products
+| Control | Behaviour |
+|---|---|
+| Quantity +/− | increments or decrements while stock allows |
+| Remove | drops the line |
+| Totals | subtotal, a fixed **10% tax** and the total, all computed in the browser |
+| Payment method | **Cash**, **Card** or **Pix** |
+| Confirm Order | `POST /api/pos/orders` with `items[]`, `subtotal`, `tax`, `total`, `payment_method` |
+| Clear Cart | empties the cart without posting |
 
-| Capability | Description |
-|------------|-------------|
-| Browse | View all products with images and prices |
-| Search | Quick search by name, SKU, or barcode |
-| Details | Product information, stock levels, and variants |
-| Favorites | Pin frequently sold products |
+After a successful post the cart is cleared, the product list is reloaded and a
+toast confirms the order. A failed post leaves the cart intact and shows the
+error.
 
-### Cart
+## What it does not do
 
-| Capability | Description |
-|------------|-------------|
-| Add Items | Add products with quantity selection |
-| Remove Items | Remove or adjust quantities |
-| Clear Cart | Reset cart for new transaction |
-| Discounts | Apply item or cart-level discounts |
+- **No receipt generation** — no print, email or receipt history.
+- **No split or partial payment** — one method per order.
+- **No barcode scanner** and no keyboard-shortcut layer.
+- **No card/Pix gateway call** — choosing Pix or Card only records the method.
 
-### Payment
+## API
 
-| Capability | Description |
-|------------|-------------|
-| Cash | Cash payment with change calculation |
-| Card | Credit and debit card processing |
-| Pix | Brazilian instant payment (QR code) |
-| Split | Split payment across multiple methods |
-| Partial | Partial payment with remaining balance |
-
-### Categories
-
-| Capability | Description |
-|------------|-------------|
-| Filter | Filter products by category |
-| Tags | Custom tags for product organization |
-| Quick Access | Category shortcuts for fast navigation |
-| Search | Search within categories |
-
-### Receipts
-
-| Capability | Description |
-|------------|-------------|
-| Generate | Automatic receipt creation |
-| Print | Thermal printer support |
-| Email | Send receipt via email |
-| History | Browse past receipts and transactions |
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `F1` | Open product search |
-| `F2` | Focus cart |
-| `F3` | Process payment |
-| `F4` | Print receipt |
-| `F5` | Clear cart |
-| `F9` | Apply discount |
-| `F12` | Complete transaction |
-| `Del` | Remove selected item from cart |
-| `Esc` | Cancel current operation |
-
----
-
-## POS via Chat
-
-<div class="wa-chat">
-
-**User:** Add product to cart
-
-**Bot:** What product would you like to add? You can:
-
-- Search by **name** — e.g., "Add Coffee"
-- Scan **barcode** — enter the barcode number
-- Browse by **category** — e.g., "Show beverages"
-
-Please provide the product name or barcode.
-
----
-
-**User:** Process payment
-
-**Bot:** Cart Summary:
-- 2x Coffee — $10.00
-- 1x Sandwich — $8.50
-- **Total: $28.50**
-
-How would you like to pay?
-- **Cash** — Enter amount tendered
-- **Card** — Swipe or tap card
-- **Pix** — Generate QR code
-
-</div>
-
----
-
-## API Reference
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/pos/products` | GET | List all products |
-| `/api/pos/products/{id}` | GET | Get product by ID |
-| `/api/pos/products/search` | GET | Search products |
-| `/api/pos/cart` | GET | Get current cart |
-| `/api/pos/cart/items` | POST | Add item to cart |
-| `/api/pos/cart/items/{id}` | PUT | Update cart item quantity |
-| `/api/pos/cart/items/{id}` | DELETE | Remove item from cart |
-| `/api/pos/cart/discount` | POST | Apply discount to cart |
-| `/api/pos/payments` | POST | Process payment |
-| `/api/pos/receipts` | GET | List past receipts |
-| `/api/pos/receipts/{id}` | GET | Get receipt by ID |
-| `/api/pos/receipts/{id}/print` | POST | Print receipt |
-| `/api/pos/receipts/{id}/email` | POST | Email receipt |
-
----
-
-## Related Pages
-
-- [Products](products.md) — Product catalog management
+| Method | Path | Purpose |
+|---|---|---|
+| GET, POST | `/api/pos/products` | list / create products |
+| GET, POST | `/api/pos/orders` | list / create orders |
+| GET | `/api/pos/orders/:id` | one order |

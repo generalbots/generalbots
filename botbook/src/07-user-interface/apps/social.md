@@ -1,167 +1,62 @@
 # Social 🟡 PREVIEW - Community
 
-> **Internal social feed & communities**
-
-<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/social-screen.svg" alt="Social Interface Screen" width="960" height="600"></div></figure>
-
----
-
 ## Overview
 
-Social is the internal social network and community module in General Bots Suite. Create posts, join communities, share updates, and collaborate with colleagues in a familiar social feed format. Social helps organizations build culture and facilitate informal communication.
+Social is the internal community surface: a feed of posts, reactions and
+comments, a composer with visibility and scheduling, communities, a read-only
+announcement list, people suggestions and a small analytics view.
 
----
+## What it does
 
-## Features
+| Surface | Capability |
+|---|---|
+| **Feed** | posts from the organisation and the communities the caller belongs to |
+| **Composer** | new post with visibility **org**, **community** or **public**, and an optional schedule |
+| **Reactions** | like/react a post and share it |
+| **Comments** | read and add comments on a post (`GET`/`POST /api/social/posts/:id/comments`) |
+| **Communities** | list, create, join and leave; member counts |
+| **Announcements** | a read-only list of announcement posts (`GET /api/social/announcements`) |
+| **Analytics** | posts, engagement, reach and followers, with bar charts |
+| **People** | suggestions and a follow action |
 
-### Feed
+## What it does not do
 
-Activity feed with posts, reactions, and comments.
+- **No direct messages.** There is no `/api/social/messages` family.
+- **No community privacy levels or moderation console.** Join/leave are the
+  only membership controls.
+- **No announcement authoring inside the app.** The list route exists; creating
+  or pinning an announcement, targeting an audience, tracking readers or
+  requiring acknowledgement are not implemented.
+- **No keyboard-shortcut layer.**
 
-| Action | Description |
-|--------|-------------|
-| **Create Post** | Share updates, questions, or content |
-| **React** | Like, celebrate, or react to posts |
-| **Comment** | Add comments and replies |
-| **Share** | Repost to your own feed |
-| **Save** | Bookmark posts for later reading |
+## API
 
-### Communities
-
-Create and manage interest-based groups.
-
-| Action | Description |
-|--------|-------------|
-| **Create Community** | Define community with name and description |
-| **Join Community** | Request membership or auto-join |
-| **Manage Members** | Add/remove members, set roles |
-| **Set Privacy** | Public, private, or secret communities |
-| **Moderate Content** | Review and manage posts |
-
-### Announcements
-
-Broadcast important information organization-wide.
-
-| Feature | Description |
-|---------|-------------|
-| **Create Announcement** | Post important updates with priority |
-| **Pin Announcement** | Keep important posts at top |
-| **Target Audience** | Send to specific groups or everyone |
-| **Track Readers** | See who has viewed the announcement |
-| **Require Acknowledgment** | Mark as read confirmation |
-
-### Direct Messages
-
-Private messaging between colleagues.
-
-| Action | Description |
-|--------|-------------|
-| **Send Message** | Private message to individuals |
-| **Group Chat** | Create group conversations |
-| **Share Files** | Attach documents and media |
-| **Read Receipts** | See when messages are read |
-| **Message Search** | Search through message history |
-
-### Content Types
-
-Rich media support for diverse communication.
-
-| Type | Description |
-|------|-------------|
-| **Text** | Plain text and markdown formatting |
-| **Images** | Photo uploads with galleries |
-| **Files** | Document and file attachments |
-| **Polls** | Create polls for group decisions |
-| **Events** | Share calendar events |
-| **Links** | Auto-preview for shared links |
-
----
-
-## Keyboard Shortcuts
-
-| Shortcut | Action |
-|----------|--------|
-| `N` | Create new post |
-| `C` | Comment on selected post |
-| `L` | Like/React to post |
-| `M` | Open direct messages |
-| `F` | Focus search |
-| `/` | Focus search |
-| `?` | Show shortcuts |
-
----
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/social/feed` | activity feed |
+| GET, POST | `/api/social/posts` | read the feed / create a post |
+| GET, PUT, DELETE | `/api/social/posts/:id` | one post |
+| POST | `/api/social/posts/:id/react` | add a reaction |
+| DELETE | `/api/social/posts/:id/react/:type` | remove a reaction |
+| GET, POST | `/api/social/posts/:id/comments` | list / add comments |
+| GET, POST | `/api/social/communities` | list / create communities |
+| GET | `/api/social/communities/:id` | one community |
+| POST | `/api/social/communities/:id/join`, `/leave` | membership |
+| GET | `/api/social/announcements` | announcement list |
+| GET | `/api/social/analytics` | counts and charts |
+| GET | `/api/social/trending`, `/activity`, `/people`, `/my-communities` | side rails |
 
 ## Social via Chat
 
-### Posting an Update
+The bot can create a post and list the caller's communities through the social
+commands; the same routes above are what the web app uses.
 
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Post an update: Just shipped the new dashboard feature!</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>✅ Post published:</p>
-      <p>📝 "Just shipped the new dashboard feature!"</p>
-      <p>👥 Visible to: All followers</p>
-      <p>💬 Comments: 0</p>
-      <p>❤️ Reactions: 0</p>
-      <div class="wa-time">09:00</div>
-    </div>
-  </div>
-</div>
-
-### Showing My Communities
-
-<div class="wa-chat">
-  <div class="wa-message user">
-    <div class="wa-bubble">
-      <p>Show my communities</p>
-      <div class="wa-time">14:30</div>
-    </div>
-  </div>
-  <div class="wa-message bot">
-    <div class="wa-bubble">
-      <p>👥 Your Communities (4 joined):</p>
-      <p>🏢 Engineering - 45 members, 12 posts today</p>
-      <p>🎨 Design - 18 members, 5 posts today</p>
-      <p>📈 Marketing - 22 members, 8 posts today</p>
-      <p>☕ Random - 67 members, 23 posts today</p>
-      <div class="wa-time">14:30</div>
-    </div>
-  </div>
-</div>
-
----
-
-## API Reference
-
-Social operations are available via REST API:
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/social/feed` | GET | Get activity feed |
-| `/api/social/posts` | POST | Create new post |
-| `/api/social/posts/:id` | GET | Get post details |
-| `/api/social/posts/:id` | DELETE | Delete post |
-| `/api/social/posts/:id/reactions` | POST | Add reaction |
-| `/api/social/posts/:id/comments` | GET | Get comments |
-| `/api/social/posts/:id/comments` | POST | Add comment |
-| `/api/social/communities` | GET | List communities |
-| `/api/social/communities` | POST | Create community |
-| `/api/social/communities/:id/join` | POST | Join community |
-| `/api/social/messages` | GET | Get direct messages |
-| `/api/social/messages` | POST | Send message |
-
----
+```basic
+POST "https://…/api/social/posts", #{ content: "Just shipped the dashboard", visibility: "org" }
+```
 
 ## Related Pages
 
-- [Chat App](./chat.md) — Real-time AI conversations
-- [Drive App](./drive.md) — Share files in posts
-- [Calendar App](./calendar.md) — Schedule community events
-- [Meet App](./meet.md) — Start video calls from posts
-- [Suite Manual](../suite-manual.md) — Full Suite overview
+- [Chat App](./chat.md) — real-time AI conversations
+- [Drive App](./drive.md) — share files in posts
+- [Meet App](./meet.md) — start video calls from posts

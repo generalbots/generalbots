@@ -144,17 +144,22 @@ People operations are available via REST API:
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/contacts` | GET | List all contacts |
-| `/api/contacts` | POST | Create new contact |
-| `/api/contacts/:id` | GET | Get contact details |
-| `/api/contacts/:id` | PUT | Update contact |
-| `/api/contacts/:id` | DELETE | Delete contact |
-| `/api/contacts/search` GET | Search contacts |
-| `/api/contacts/import` | POST | Bulk import contacts |
-| `/api/contacts/export` | GET | Export contacts |
-| `/api/groups` | GET | List all groups |
-| `/api/groups` | POST | Create new group |
-| `/api/groups/:id/contacts` | GET | List group contacts |
+| `/api/people` | GET, POST | list / create people (HR records) |
+| `/api/people/:id` | GET, PUT, DELETE | one person |
+| `/api/people/stats`, `/api/people/directory` | GET | counts and directory view |
+| `/api/people/export`, `/export.csv`, `/export.zip` | GET | export |
+| `/api/people/:id/reports`, `/:id/skills` | GET, POST | direct reports and skills |
+| `/api/people/teams`, `/teams/:id`, `/teams/:id/members` | GET, POST, DELETE | teams and membership |
+| `/api/people/departments`, `/skills` | GET, POST | departments and skill catalogue |
+| `/api/people/time-off`, `/time-off/:id/approve` | GET, POST, PUT | time off |
+| `/api/crm/contacts` | — | CRM contact records (see the generated REST reference) |
+| `/api/directory/groups/list`, `/create` | GET, POST | directory groups |
+| `/api/directory/groups/:id/members`, `/members/add`, `/members/remove` | GET, POST | group membership |
+| `/api/directory/groups/:id/invites/send` | POST | record an invitation (no mail is sent) |
+
+There is no generic `/api/contacts` CRUD router under that prefix; contact
+search is `GET /api/contacts/search`, and contact task routes live under
+`/api/contacts/:contact_id/tasks`.
 
 ---
 
