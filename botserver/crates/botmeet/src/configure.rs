@@ -108,12 +108,15 @@ fn conversation_routes() -> Router<Arc<AppState>> {
     for base in ["/conversations", "/api/meet/conversations"] {
         router = router
             .route(base, get(messages::list_conversations))
-            .route(&format!("{base}/discover"), get(messages::discover_rooms))
             .route(
                 &format!("{base}/create"),
                 post(conversations::create_conversation),
             )
             // #3147 — discovery, room detail, roles, invites, settings, audit.
+            // The legacy `messages::discover_rooms` handler was registered on
+            // the same path in the merge that introduced the room handlers;
+            // axum panics at boot on a duplicate method route, so only the
+            // room handler is registered.
             .route(
                 &format!("{base}/discover"),
                 get(room_handlers::discover_rooms),
@@ -138,8 +141,7 @@ fn conversation_routes() -> Router<Arc<AppState>> {
             )
             .route(
                 &format!("{base}/:id/join-requests"),
-                get(room_handlers::list_join_requests)
-                    .post(room_handlers::request_join),
+                get(room_handlers::list_join_requests).post(room_handlers::request_join),
             )
             .route(
                 &format!("{base}/:id/join-requests/:request_id/:decision"),
@@ -169,10 +171,7 @@ fn conversation_routes() -> Router<Arc<AppState>> {
                 &format!("{base}/:id/invites/:invite_id"),
                 axum::routing::delete(room_handlers::revoke_invite),
             )
-            .route(
-                &format!("{base}/:id/audit"),
-                get(room_handlers::list_audit),
-            )
+            .route(&format!("{base}/:id/audit"), get(room_handlers::list_audit))
             // #3148 — channels inside a room.
             .route(
                 &format!("{base}/:id/channels"),
@@ -218,13 +217,11 @@ fn conversation_routes() -> Router<Arc<AppState>> {
             )
             .route(
                 &format!("{base}/:id/reports"),
-                get(governance_handlers::list_reports)
-                    .post(governance_handlers::create_report),
+                get(governance_handlers::list_reports).post(governance_handlers::create_report),
             )
             .route(
                 &format!("{base}/:id/policy"),
-                get(governance_handlers::get_policy)
-                    .post(governance_handlers::update_policy),
+                get(governance_handlers::get_policy).post(governance_handlers::update_policy),
             )
             .route(
                 &format!("{base}/:id/purge"),
@@ -244,8 +241,7 @@ fn conversation_routes() -> Router<Arc<AppState>> {
             )
             .route(
                 &format!("{base}/:id/bot/channels/:channel_id/messages"),
-                get(governance_handlers::bot_messages)
-                    .post(governance_handlers::bot_post),
+                get(governance_handlers::bot_messages).post(governance_handlers::bot_post),
             )
             .route(
                 &format!("{base}/:id/join"),
@@ -257,8 +253,7 @@ fn conversation_routes() -> Router<Arc<AppState>> {
             )
             .route(
                 &format!("{base}/:id/members"),
-                get(conversations::get_conversation_members)
-                    .post(room_handlers::add_member),
+                get(conversations::get_conversation_members).post(room_handlers::add_member),
             )
             .route(
                 &format!("{base}/:id/posting-policy"),
