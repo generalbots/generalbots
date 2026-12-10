@@ -98,7 +98,7 @@ impl botanalytics::goals::LiveSourceProvider for GoalsLiveSources {
         let bot_uuid = bot_for_branch(&self.pool, request.branch_id)
             .ok_or(botanalytics::goals::SourceError::CommandFailed)?;
         match crate::core::bot::api_catalog::execute_command(
-            self.state.as_ref(),
+            &self.state,
             bot_uuid,
             request.user_id,
             &request.command,
