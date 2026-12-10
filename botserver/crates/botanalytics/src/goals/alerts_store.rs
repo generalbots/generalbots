@@ -95,6 +95,10 @@ pub(crate) fn list_rules(
 pub(crate) fn bot_for_branch_ids(conn: &mut PgConnection, branch_id: Uuid) -> Uuid {
     botschema::bots::table
         .filter(botschema::bots::branch_id.eq(branch_id))
+        .order((
+            botschema::bots::is_default.desc(),
+            botschema::bots::created_at.asc(),
+        ))
         .select(botschema::bots::id)
         .first::<Uuid>(conn)
         .unwrap_or(Uuid::nil())

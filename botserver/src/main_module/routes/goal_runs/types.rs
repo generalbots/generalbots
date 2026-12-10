@@ -104,6 +104,8 @@ pub(super) struct RunRow {
     pub(super) status: String,
     #[diesel(sql_type = diesel::sql_types::Text)]
     pub(super) mode: String,
+    #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Uuid>)]
+    pub(super) key_result_id: Option<Uuid>,
     #[diesel(sql_type = diesel::sql_types::Nullable<diesel::sql_types::Text>)]
     pub(super) program_ref: Option<String>,
     #[diesel(sql_type = diesel::sql_types::Bool)]
@@ -142,7 +144,7 @@ pub(super) struct RunRow {
 
 // Columns and FROM are kept apart so callers can add joins/where clauses.
 pub(super) const RUN_COLUMNS: &str =
-    "SELECT r.id::text AS id, r.status, r.mode, r.program_ref, r.auto_check_in, r.checkpoints, \
+    "SELECT r.id::text AS id, r.status, r.mode, r.key_result_id, r.program_ref, r.auto_check_in, r.checkpoints, \
      r.interval_seconds, r.timeout_seconds, \
      r.step_value::double precision AS step_value, r.last_value::double precision AS last_value, \
      r.reason, r.last_output, r.last_slot, r.last_run_at, \
@@ -202,6 +204,7 @@ pub(super) fn run_json(run: &RunRow) -> Value {
         "id": run.id,
         "status": run.status,
         "mode": run.mode,
+        "key_result_id": run.key_result_id,
         "program_ref": run.program_ref,
         "auto_check_in": run.auto_check_in,
         "checkpoints": run.checkpoints,

@@ -22,6 +22,10 @@ pub(crate) fn bot_for_branch(pool: &DbPool, branch_id: Uuid) -> Uuid {
     };
     botschema::bots::table
         .filter(botschema::bots::branch_id.eq(branch_id))
+        .order((
+            botschema::bots::is_default.desc(),
+            botschema::bots::created_at.asc(),
+        ))
         .select(botschema::bots::id)
         .first(&mut conn)
         .unwrap_or(Uuid::nil())
