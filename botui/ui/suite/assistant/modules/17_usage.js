@@ -105,7 +105,10 @@
         fast.append(node("span", "", fastName), node("span", "gb-toggle-track"));
         toggles.appendChild(fast);
         motor.append(heading, model, usage, toggles);
-        composer.appendChild(motor);
+        /* The engine panel is additive structure: keep it outside the 760px
+           composer card so the shared writing card stays 760x80 in both the
+           panel and no-panel states, matching the chat. */
+        (composer.parentElement || composer).appendChild(motor);
         var send = row.querySelector(".gb-send-btn");
         send.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
         var drive = makeButton("gb-btn-icon gb-composer-drive", gt("assistant-use-drive-file", "Use a Drive file"), "folder", function () {

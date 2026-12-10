@@ -143,15 +143,21 @@ h1, h2, h3, h4, h5, h6,
 
 .gb-composer-dock {
     padding: var(--id-space-2) var(--id-space-4) var(--id-space-4);
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+    gap: var(--id-space-3);
 }
 
 .gb-chat-view .gb-composer-inner {
     display: flex;
     flex-direction: row;
     align-items: stretch;
-    width: 100%;
+    flex: 0 1 760px;
+    width: 760px;
     max-width: 760px;
-    margin: 0 auto;
+    margin: 0;
     padding: 0;
     overflow: hidden;
     min-height: 80px;
@@ -193,9 +199,9 @@ h1, h2, h3, h4, h5, h6,
 
 .gb-composer-fields textarea {
     min-height: 56px;
-    padding: 14px 16px 6px;
+    padding: var(--id-space-3) var(--id-space-1);
     font-family: var(--id-font-sans);
-    font-size: var(--id-text-md);
+    font-size: var(--id-text-base);
     line-height: 1.6;
     color: var(--id-ink);
     background: transparent;
@@ -224,7 +230,13 @@ h1, h2, h3, h4, h5, h6,
 
 .gb-motor {
     flex: 0 0 190px;
-    border-left: 1px solid var(--id-line);
+    width: 190px;
+    align-self: flex-end;
+    overflow: hidden;
+    background: var(--id-surface-solid);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    box-shadow: var(--id-shadow-card);
 }
 
 .gb-engine-label {
@@ -238,14 +250,23 @@ h1, h2, h3, h4, h5, h6,
     border-bottom: 1px solid var(--id-line);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1024px) {
+    .gb-composer-dock {
+        flex-direction: column;
+        align-items: center;
+    }
+
     .gb-chat-view .gb-composer-inner {
         flex-direction: column;
+        flex: 0 1 auto;
+        width: 100%;
     }
 
     .gb-motor {
-        flex: 1 1 auto;
-        border-left: 0;
+        width: 100%;
+        max-width: 760px;
+        flex: 0 0 auto;
+        align-self: center;
         border-top: 1px solid var(--id-line);
     }
 }
