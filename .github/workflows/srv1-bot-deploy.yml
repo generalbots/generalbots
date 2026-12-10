@@ -43,6 +43,13 @@ run-name: "srv1 bot deploy ${{ github.ref_name }} ${{ github.sha }}"
 on:
   push:
     branches: [dev2]
+    # BotBook is published by the docs pipeline from `main`; a botbook-only
+    # commit must not rebuild/redeploy the product binaries. This also stops
+    # the docs tail from replacing the pending deploy run (GitHub keeps only
+    # the newest pending run per concurrency group).
+    paths-ignore:
+      - "botbook/**"
+      - "docs/**"
   workflow_dispatch:
     inputs:
       deploy:
