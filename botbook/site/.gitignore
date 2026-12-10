@@ -4,3 +4,4 @@ dist/
 src/content/
 src/data/
 public/assets/
+.astro.lock
