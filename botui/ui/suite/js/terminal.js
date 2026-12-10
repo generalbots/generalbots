@@ -14,36 +14,21 @@ const botCoderTerminal = {
             return;
         }
 
-        this.term = new Terminal({
-            theme: {
-                background: '#0f172a',
-                foreground: '#f8fafc',
-                cursor: '#3b82f6',
-                selectionBackground: 'rgba(59, 130, 246, 0.4)',
-                black: '#1e1e1e',
-                red: '#ef4444',
-                green: '#22c55e',
-                yellow: '#eab308',
-                blue: '#3b82f6',
-                magenta: '#a855f7',
-                cyan: '#06b6d4',
-                white: '#f8fafc',
-                brightBlack: '#64748b',
-                brightRed: '#f87171',
-                brightGreen: '#4ade80',
-                brightYellow: '#facc15',
-                brightBlue: '#60a5fa',
-                brightMagenta: '#c084fc',
-                brightCyan: '#22d3ee',
-                brightWhite: '#ffffff'
-            },
-            fontFamily: '"Fira Code", Consolas, "Courier New", monospace',
+        this.term = new Terminal(Object.assign({
             fontSize: 13,
             cursorBlink: true,
             cursorStyle: 'block',
             allowProposedApi: true,
             scrollback: 10000
-        });
+        }, window.GBTerminalTheme
+            ? { theme: window.GBTerminalTheme.theme(), fontFamily: window.GBTerminalTheme.fontFamily() }
+            : { fontFamily: 'ui-monospace, Consolas, monospace' }));
+
+        if (window.GBTerminalTheme) {
+            window.GBTerminalTheme.observe(function (nextTheme) {
+                if (botCoderTerminal.term) botCoderTerminal.term.options.theme = nextTheme;
+            });
+        }
 
         this.term.open(container);
 
