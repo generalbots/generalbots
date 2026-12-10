@@ -6,6 +6,7 @@ it flattens tables and is out of scope for handwriting.
 max tier: PaddleOCR-VL-1.6 — 0.9B VLM, 96.3% on OmniDocBench v1.6, Apache 2.0.
 """
 
+import re
 from typing import Optional
 
 from ...core.config import settings
@@ -52,7 +53,7 @@ class TesseractBackend(Backend):
         from pytesseract import Output
 
         data = pytesseract.image_to_data(
-            image, lang=languages, output_type=Output.DICT
+            image, lang=_tesseract_languages(languages), output_type=Output.DICT
         )
         lines = _lines_of(data)
         confidences = [
@@ -67,6 +68,57 @@ class TesseractBackend(Backend):
             if confidences
             else 0.0,
         }
+
+
+_TESSERACT_LANGUAGES = {
+    "en": "eng",
+    "pt": "por",
+    "pt-br": "por",
+    "es": "spa",
+    "fr": "fra",
+    "de": "deu",
+    "it": "ita",
+    "ru": "rus",
+    "ja": "jpn",
+    "zh": "chi_sim",
+    "zh-cn": "chi_sim",
+    "ko": "kor",
+}
+
+
+def _tesseract_languages(languages: str) -> str:
+    """Map ISO codes (``en``/``pt-BR``) to Tesseract's names (``eng``/``por``).
+
+    The botvision client sends the layout document's language, which is an ISO
+    639-1 code. Tesseract looks for ``en.traineddata`` when asked for ``en`` and
+    raises a 500 because the installed packs are ``eng``/``por``. Normalize,
+    then intersect with the packs this host actually has so an unsupported
+    language degrades to English instead of failing the page.
+    """
+    raw = (languages or "").strip().lower()
+    mapped: list[str] = []
+    if raw in _TESSERACT_LANGUAGES:
+        mapped.append(_TESSERACT_LANGUAGES[raw])
+    else:
+        for part in re.split(r"[+,;\s]+", raw):
+            if not part:
+                continue
+            code = _TESSERACT_LANGUAGES.get(part) or _TESSERACT_LANGUAGES.get(
+                part.split("-")[0], part
+            )
+            if code not in mapped:
+                mapped.append(code)
+    if not mapped:
+        return "eng"
+    try:
+        import pytesseract
+
+        installed = set(pytesseract.get_languages(config=""))
+    except Exception:  # noqa: BLE001 - probing must never break extraction
+        installed = set()
+    if installed:
+        mapped = [code for code in mapped if code in installed]
+    return "+".join(mapped) or "eng"
 
 
 def _lines_of(data: dict) -> list[dict]:
