@@ -4,10 +4,10 @@
 :root {
   --drive-sidebar-width: 240px;
   --drive-tab-height: 48px;
-  --drive-card-radius: 10px;
-  --drive-shadow-sm: 0 1px 3px color-mix(in srgb, var(--id-overlay) 20%, transparent);
-  --drive-shadow-md: 0 4px 12px var(--id-overlay);
-  --drive-transition: 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+  --drive-card-radius: var(--id-radius-sm);
+  --drive-shadow-sm: var(--id-shadow-card);
+  --drive-shadow-md: var(--id-shadow-float);
+  --drive-transition: var(--id-dur-normal) var(--id-ease-standard);
 }
 
 /* Drive Module Styles v1.0 */
@@ -63,21 +63,21 @@
 }
 
 .drive-nav-item.active {
-    background: hsl(var(--primary, 217 91% 60%));
+    background: var(--id-accent);
     color: var(--id-on-accent);
 }
 
 .storage-bar {
     height: 4px;
     background: var(--border);
-    border-radius: 2px;
+    border-radius: var(--id-radius-sm);
     margin-bottom: 8px;
 }
 
 .storage-fill {
     height: 100%;
-    background: hsl(var(--primary, 217 91% 60%));
-    border-radius: 2px;
+    background: var(--id-accent);
+    border-radius: var(--id-radius-sm);
 }
 
 .storage-row {
@@ -244,12 +244,12 @@
 }
 
 .file-card:hover {
-    border-color: hsl(var(--primary, 217 91% 60%));
+    border-color: var(--id-accent);
     box-shadow: 0 4px 12px color-mix(in srgb, var(--id-overlay) 10%, transparent);
 }
 
 .file-card.selected {
-    border-color: hsl(var(--primary, 217 91% 60%));
+    border-color: var(--id-accent);
     background: var(--primary-light);
 }
 @media (prefers-reduced-motion: reduce) {

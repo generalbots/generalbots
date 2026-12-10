@@ -1,4 +1,3 @@
-<style>
 :root {
     --paper-bg: var(--id-paper);
     --paper-surface: var(--id-surface-solid);
@@ -19,7 +18,7 @@
     flex-direction: column;
     height: 100vh;
     background: var(--paper-bg);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: var(--id-font-sans);
 }
 
 /* Header */
@@ -250,7 +249,7 @@
     background: linear-gradient(135deg, var(--paper-primary), var(--paper-primary-dark));
     color: white;
     border: none;
-    border-radius: 50px;
+    border-radius: var(--id-radius-pill);
     font-size: var(--id-text-md);
     font-weight: 600;
     cursor: pointer;

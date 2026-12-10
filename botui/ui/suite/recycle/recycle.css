@@ -11,7 +11,7 @@
     align-items: center;
     gap: 12px;
     padding: 12px 16px;
-    border-bottom: 1px solid color-mix(in srgb, var(--id-ink) 8%, transparent);
+    border-bottom: 1px solid var(--id-line);
 }
 .gb-recycle .recycle-toolbar h2 { margin: 0; font-size: var(--id-text-md); }
 .gb-recycle .recycle-empty-btn {
@@ -26,7 +26,7 @@
 }
 .gb-recycle .recycle-refresh {
     background: transparent;
-    border: 1px solid color-mix(in srgb, var(--id-ink) 20%, transparent);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
     padding: 7px 14px;
     font-size: var(--text-2xs);
@@ -39,7 +39,7 @@
     align-items: center;
     gap: 12px;
     background: var(--card-bg, var(--id-surface-solid));
-    border: 1px solid color-mix(in srgb, var(--id-ink) 8%, transparent);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
     padding: 10px 14px;
     margin-bottom: 8px;
@@ -61,11 +61,4 @@
     color: var(--id-muted);
     padding: 60px 0;
     font-size: var(--id-text-xs);
-}
-
-@media (prefers-color-scheme: dark) {
-    .gb-recycle { background: var(--id-paper); color: var(--id-muted); }
-    .gb-recycle .recycle-toolbar { border-bottom-color: color-mix(in srgb, var(--id-surface-solid) 8%, transparent); }
-    .gb-recycle .recycle-refresh { border-color: color-mix(in srgb, var(--id-surface-solid) 20%, transparent); color: var(--id-muted); }
-    .gb-recycle .recycle-item { background: var(--id-surface-solid); border-color: color-mix(in srgb, var(--id-surface-solid) 8%, transparent); }
 }

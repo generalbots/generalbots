@@ -14,18 +14,9 @@
  * (Carbon, Nord, XTree, …) without naming any of them.
  * ============================================================================= */
 
-:root,
-:root[data-color-scheme="dark"] {
-    --sheet-bg: var(--id-paper);
-    --sheet-bg-elevated: var(--id-surface-solid);
-    --sheet-fg: var(--id-ink);
-    --sheet-muted: var(--id-muted);
-    --sheet-border: var(--id-line);
-    --sheet-selection: var(--id-accent);
-    --sheet-selection-wash: color-mix(in srgb, var(--id-accent) 8%, transparent);
-}
-
-:root[data-color-scheme="light"] {
+/* One block for both schemes: the identity tokens already resolve light and
+   dark through data-color-scheme, so the sheet needs no scheme branch. */
+:root {
     --sheet-bg: var(--id-paper);
     --sheet-bg-elevated: var(--id-surface-solid);
     --sheet-fg: var(--id-ink);

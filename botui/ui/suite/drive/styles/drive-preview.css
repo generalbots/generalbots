@@ -39,7 +39,7 @@
     box-shadow: 0 25px 50px -12px color-mix(in srgb, var(--id-overlay) 50%, transparent);
 }
 
-[data-theme="light"] .gb-preview-shell {
+.gb-preview-shell {
     --gb-tok-key: var(--id-accent);
     --gb-tok-str: var(--id-success);
     --gb-tok-num: var(--id-accent-text);

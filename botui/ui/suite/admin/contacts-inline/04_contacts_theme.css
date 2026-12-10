@@ -12,40 +12,6 @@
             --accent-bg: color-mix(in srgb, var(--id-accent) 10%, transparent);
         }
 
-        @media (prefers-color-scheme: dark) {
-            :root {
-                --bg-primary: var(--id-paper);
-                --bg-secondary: var(--id-surface-solid);
-                --bg-tertiary: var(--id-fill);
-                --bg-hover: var(--id-fill);
-                --text-primary: var(--id-ink);
-                --text-secondary: var(--id-muted);
-                --border-color: var(--id-line);
-                --accent-color: var(--id-accent);
-                --accent-hover: var(--id-accent-hover);
-                --accent-bg: color-mix(in srgb, var(--id-accent) 10%, transparent);
-            }
-
-            .contact-status.active {
-                background: color-mix(in srgb, var(--id-success) 20%, transparent);
-                color: var(--id-success-text);
-            }
-
-            .contact-status.lead {
-                background: color-mix(in srgb, var(--id-warn) 20%, transparent);
-                color: var(--id-warn-text);
-            }
-
-            .contact-status.customer {
-                background: color-mix(in srgb, var(--id-accent) 20%, transparent);
-                color: var(--id-accent-text);
-            }
-
-            .contact-status.prospect {
-                background: color-mix(in srgb, var(--id-accent) 20%, transparent);
-                color: var(--id-accent-text);
-            }
-        }
 
         /* Responsive */
         @media (max-width: 1200px) {

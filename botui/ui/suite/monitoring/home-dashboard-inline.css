@@ -122,12 +122,6 @@
         }
 
         /* Dark mode default, light mode adjustments */
-        @media (prefers-color-scheme: light) {
-            .monitoring-home {
-                --bg-dark: var(--id-paper);
-                --bg-surface: var(--id-paper);
-            }
-        }
     
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

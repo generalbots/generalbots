@@ -31,8 +31,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    background: color-mix(in srgb, var(--id-ink) 5%, transparent);
-    border: 1px solid color-mix(in srgb, var(--id-ink) 10%, transparent);
+    background: var(--id-fill);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-sm);
     padding: 8px 12px;
 }
@@ -53,7 +53,7 @@
 }
 .gb-store .store-cat {
     background: transparent;
-    border: 1px solid color-mix(in srgb, var(--id-ink) 15%, transparent);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-pill);
     padding: 6px 14px;
     font-size: var(--text-2xs);
@@ -75,13 +75,13 @@
 }
 .gb-store .store-card {
     background: var(--card-bg, var(--id-surface-solid));
-    border: 1px solid color-mix(in srgb, var(--id-ink) 10%, transparent);
+    border: 1px solid var(--id-line);
     border-radius: var(--id-radius-control);
     padding: 14px;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    box-shadow: 0 1px 3px color-mix(in srgb, var(--id-ink) 6%, transparent);
+    box-shadow: 0 1px 3px var(--id-fill);
 }
 .gb-store .store-card-top {
     display: flex;
@@ -146,13 +146,4 @@
     text-align: center;
     color: var(--id-muted);
     padding: 40px 0;
-}
-
-@media (prefers-color-scheme: dark) {
-    .gb-store { background: var(--id-paper); color: var(--id-muted); }
-    .gb-store .store-card { background: var(--id-surface-solid); border-color: color-mix(in srgb, var(--id-surface-solid) 8%, transparent); }
-    .gb-store .store-search { background: color-mix(in srgb, var(--id-surface-solid) 6%, transparent); border-color: color-mix(in srgb, var(--id-surface-solid) 12%, transparent); }
-    .gb-store .store-cat { border-color: color-mix(in srgb, var(--id-surface-solid) 18%, transparent); color: var(--id-muted); }
-    .gb-store .store-app-desc { color: var(--id-muted); }
-    .gb-store .store-app-cat { color: var(--id-muted); }
 }

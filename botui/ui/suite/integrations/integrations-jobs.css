@@ -122,7 +122,7 @@
     display: inline-flex;
     align-items: center;
     padding: 2px 10px;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--integrations-soft);
     color: var(--integrations-muted);
     font-size: var(--text-2xs);
@@ -168,7 +168,7 @@
     display: block;
     height: 6px;
     overflow: hidden;
-    border-radius: 999px;
+    border-radius: var(--id-radius-pill);
     background: var(--integrations-soft);
 }
 

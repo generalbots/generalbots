@@ -12,7 +12,7 @@
     --vdi-text: var(--id-ink);
     --vdi-text-muted: var(--id-muted);
     --vdi-border: var(--id-line);
-    --vdi-radius: 8px;
+    --vdi-radius: var(--id-radius-sm);
 }
 
 .vdi-container {
@@ -22,7 +22,7 @@
     height: 100dvh;
     background: var(--vdi-bg);
     color: var(--vdi-text);
-    font-family: "Fira Sans", system-ui, sans-serif;
+    font-family: var(--id-font-sans);
 }
 
 .vdi-header {
@@ -163,7 +163,7 @@
 .connection-card-host {
     font-size: var(--text-2xs);
     color: var(--vdi-text-muted);
-    font-family: monospace;
+    font-family: var(--id-font-mono);
     margin-bottom: 12px;
 }
 
