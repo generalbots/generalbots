@@ -60,8 +60,18 @@
     }
 
     function isMe(member) {
-        var id = meId();
-        return !!id && String(member.user_id) === String(id);
+        var me = MM.state.me;
+        if (!me || !member) return false;
+        var id = me.user_id || me.id || me.sub || "";
+        if (id && String(member.user_id) === String(id)) return true;
+        // `/api/auth/me` exposes the directory account id, while room members
+        // carry the internal UUID. The joined display name is the account
+        // handle, so compare it too instead of losing the caller's role.
+        var handle = String(me.username || "").toLowerCase();
+        var email = String(me.email || "").toLowerCase();
+        var local = email.indexOf("@") >= 0 ? email.split("@")[0] : "";
+        var name = String(member.display_name || member.username || "").toLowerCase();
+        return !!name && (name === handle || (local && name === local));
     }
 
     /** The caller's role in the selected room, from the member list. */

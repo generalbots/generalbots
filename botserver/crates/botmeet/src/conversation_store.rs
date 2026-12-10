@@ -544,8 +544,15 @@ pub async fn get_conversation_members(
 ) -> Result<Vec<ParticipantResponse>> {
     let mut conn = pool.get()?;
     let rows: Vec<MemberRow> = sql_query(
-        "SELECT user_id, display_name, role, status, joined_at FROM meet_conversation_members
-         WHERE conversation_id = $1 AND status = 'active' ORDER BY joined_at",
+        "SELECT cm.user_id,
+                COALESCE(NULLIF(cm.display_name, ''),
+                         NULLIF(split_part(u.email, '@', 1), ''),
+                         NULLIF(u.username, '')) AS display_name,
+                cm.role, cm.status, cm.joined_at
+         FROM meet_conversation_members cm
+         LEFT JOIN users u ON u.id = cm.user_id
+         WHERE cm.conversation_id = $1 AND cm.status = 'active'
+         ORDER BY cm.joined_at",
     )
     .bind::<DieselUuid, _>(conversation_id)
     .get_results(&mut conn)?;
