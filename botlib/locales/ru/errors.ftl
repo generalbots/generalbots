@@ -224,6 +224,7 @@ error-goal-run-not-running = Эта цель не работает.
 error-goal-run-not-paused = Этот запуск не задерживается.
 error-goal-run-program-required = Запуск цели требует программы (tool:<name>) или ключевого результата с источником метрик.
 error-goal-run-program-invalid = Ссылка на программу должна указывать на инструмент из .gbdialog этого бота (tool:<name>).
+error-goal-run-program-missing = Программа tool:<name> не зафиксирована в .gbdialog этого бота. Закоммитьте её перед привязкой запуска.
 error-goal-run-demo-disabled = Имитация запусков целей отключена. Настройте программу или источник метрик.
 error-goal-run-key-result-required = Выберите ключевой результат, который обновляет этот запуск.
 error-goal-run-not-found = Запуск цели не найден.

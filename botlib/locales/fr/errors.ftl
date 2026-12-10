@@ -280,6 +280,7 @@ error-goal-run-advance-refused = The run cannot advance in its current state.
 error-goal-run-not-paused = This goal run is not paused.
 error-goal-run-program-required = Une exécution d'objectif exige un programme (tool:<nom>) ou un résultat clé avec une source de métrique.
 error-goal-run-program-invalid = La référence du programme doit désigner un outil du .gbdialog de ce bot (tool:<nom>).
+error-goal-run-program-missing = Le programme tool:<nom> n'est pas versionné dans le .gbdialog de ce bot. Validez-le avant de lier une exécution.
 error-goal-run-demo-disabled = Les exécutions simulées d'objectifs sont désactivées. Configurez un programme ou une source de métrique.
 error-goal-run-key-result-required = Choisissez le résultat clé mis à jour par cette exécution.
 error-goal-run-not-found = Exécution d'objectif introuvable.

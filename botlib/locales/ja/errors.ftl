@@ -280,6 +280,7 @@ error-goal-run-advance-refused = The run cannot advance in its current state.
 error-goal-run-not-paused = This goal run is not paused.
 error-goal-run-program-required = 目標の実行にはプログラム (tool:<name>) またはメトリクスソースを持つ主要結果が必要です。
 error-goal-run-program-invalid = プログラム参照はこのボットの .gbdialog のツールを指定してください (tool:<name>)。
+error-goal-run-program-missing = プログラム tool:<name> がこのボットの .gbdialog にコミットされていません。実行を紐付ける前にコミットしてください。
 error-goal-run-demo-disabled = シミュレーションによる目標の実行は無効です。プログラムまたはメトリクスソースを設定してください。
 error-goal-run-key-result-required = この実行が更新する主要結果を選択してください。
 error-goal-run-not-found = 目標の実行が見つかりません。

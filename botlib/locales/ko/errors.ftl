@@ -278,6 +278,7 @@ error-goal-run-advance-refused = The run cannot advance in its current state.
 error-goal-run-not-paused = This goal run is not paused.
 error-goal-run-program-required = 목표 실행에는 프로그램(tool:<name>) 또는 지표 소스가 있는 핵심 결과가 필요합니다.
 error-goal-run-program-invalid = 프로그램 참조는 이 봇의 .gbdialog 도구를 지정해야 합니다(tool:<name>).
+error-goal-run-program-missing = 프로그램 tool:<name>이 이 봇의 .gbdialog에 커밋되지 않았습니다. 실행을 연결하기 전에 커밋하세요.
 error-goal-run-demo-disabled = 시뮬레이션된 목표 실행이 비활성화되어 있습니다. 프로그램 또는 지표 소스를 설정하세요.
 error-goal-run-key-result-required = 이 실행이 갱신하는 핵심 결과를 선택하세요.
 error-goal-run-not-found = 목표 실행을 찾을 수 없습니다.

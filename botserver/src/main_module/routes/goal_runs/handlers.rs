@@ -12,7 +12,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::advance::{load_run, run_slot};
-use super::create_rules::{demo_instruction, demo_step, ensure_no_active_run, key_result_has_source};
+use super::create_rules::{
+    bind_program_hash, demo_instruction, demo_step, ensure_no_active_run, goal_bot_id,
+    key_result_has_source,
+};
 use super::runner::spawn_goal_runner;
 use super::schedule;
 use super::types::{
@@ -113,6 +116,19 @@ pub(super) async fn create(
         ));
     }
 
+    // #3229 — a run over a repository program stores the fingerprint of the
+    // committed source at creation time. The executor compares it with the
+    // materialized `.bas`; a run without it fails closed as `program_stale`.
+    let program_content_hash = match program_ref.as_ref() {
+        Some(program) => {
+            let bot_id = goal_bot_id(&mut conn, body.objective_id, body.key_result_id, &locale)?;
+            Some(bind_program_hash(&state, bot_id, &program.name).await.map_err(
+                |key| api_error(&locale, StatusCode::BAD_REQUEST, key),
+            )?)
+        }
+        None => None,
+    };
+
     // Demo mode keeps the retired fixed step; a real run's step is unused.
     let step = demo_step(&mut conn, &body);
     let stored_cron = schedule.cron.clone();
@@ -120,10 +136,11 @@ pub(super) async fn create(
     let run = diesel::sql_query(
         "INSERT INTO goal_runs \
             (objective_id, key_result_id, user_id, step_value, interval_seconds, \
-             timeout_seconds, mode, program_ref, auto_check_in, instruction, next_checkpoint_at, \
+             timeout_seconds, mode, program_ref, program_content_hash, auto_check_in, \
+             instruction, next_checkpoint_at, \
              schedule_mode, cron, cron_tz, max_failures) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, \
-                 NOW() + ($5 * INTERVAL '1 second'), $11, $12, $13, $14) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, \
+                 NOW() + ($5 * INTERVAL '1 second'), $12, $13, $14, $15) \
          RETURNING id::text AS id, status, mode, program_ref, auto_check_in, checkpoints, \
                    interval_seconds, timeout_seconds, \
                    step_value::double precision AS step_value, \
@@ -142,6 +159,7 @@ pub(super) async fn create(
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
         program_ref.as_ref().map(|program| format!("tool:{}", program.name)),
     )
+    .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(program_content_hash)
     .bind::<diesel::sql_types::Bool, _>(auto_check_in)
     .bind::<diesel::sql_types::Nullable<diesel::sql_types::Text>, _>(
         demo_instruction(&body, demo),

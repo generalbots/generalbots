@@ -280,6 +280,7 @@ error-goal-run-advance-refused = The run cannot advance in its current state.
 error-goal-run-not-paused = This goal run is not paused.
 error-goal-run-program-required = 目标运行需要程序 (tool:<name>) 或带指标来源的关键结果。
 error-goal-run-program-invalid = 程序引用必须指定此机器人 .gbdialog 中的工具 (tool:<name>)。
+error-goal-run-program-missing = 程序 tool:<name> 尚未提交到此机器人的 .gbdialog。请先提交再绑定运行。
 error-goal-run-demo-disabled = 模拟目标运行已禁用。请配置程序或指标来源。
 error-goal-run-key-result-required = 请选择此次运行更新的关键结果。
 error-goal-run-not-found = 未找到目标运行。

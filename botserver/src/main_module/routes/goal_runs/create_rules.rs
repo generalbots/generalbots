@@ -1,10 +1,17 @@
 //! POST-time rules for a goal run (#3223/#3225), kept out of the handler so
 //! `handlers.rs` stays inside the file-size limit.
 
+use std::sync::Arc;
+
 use axum::http::StatusCode;
+use botautotask::program::lookup::{resolve_name, ProgramLookup, SourceOpsReader};
+use botautotask::program::ProgramName;
 use botcore::i18n::Locale;
+use botcore::shared::state::AppState;
 use diesel::prelude::*;
 use uuid::Uuid;
+
+use crate::main_module::git_bot_monitor::GitBotSourceOps;
 
 use super::types::{api_error, api_error_db, ApiError, CreateBody, KrValues};
 
@@ -86,4 +93,57 @@ pub(super) fn demo_instruction(body: &CreateBody, demo: bool) -> Option<String> 
     body.instruction
         .clone()
         .filter(|value| !value.trim().is_empty())
+}
+
+/// Bot that owns the goals rows a run writes. Both `okr_objectives` and
+/// `okr_key_results` carry `bot_id`; the key result wins when the run names
+/// one, because its program must come from that bot's repository.
+pub(super) fn goal_bot_id(
+    conn: &mut diesel::PgConnection,
+    objective_id: Uuid,
+    key_result_id: Option<Uuid>,
+    locale: &Locale,
+) -> Result<Uuid, ApiError> {
+    #[derive(diesel::QueryableByName)]
+    struct BotRow {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        bot_id: Uuid,
+    }
+    let (query, id) = match key_result_id {
+        Some(id) => ("SELECT bot_id FROM okr_key_results WHERE id = $1", id),
+        None => ("SELECT bot_id FROM okr_objectives WHERE id = $1", objective_id),
+    };
+    diesel::sql_query(query)
+        .bind::<diesel::sql_types::Uuid, _>(id)
+        .get_result::<BotRow>(conn)
+        .optional()
+        .map_err(|error| api_error_db(locale, StatusCode::INTERNAL_SERVER_ERROR, error))?
+        .map(|row| row.bot_id)
+        .ok_or_else(|| api_error(locale, StatusCode::BAD_REQUEST, "error-goal-run-not-found"))
+}
+
+/// Fingerprint a real run is bound to (#3229). It is the committed source of
+/// `tool:<name>` in the bot's git-owned `.gbdialog`; storing it at creation
+/// time is what keeps the executor from failing closed with `program_stale`
+/// on every checkpoint. A program that is not in the repository is refused
+/// here, before a run row exists.
+pub(super) async fn bind_program_hash(
+    state: &Arc<AppState>,
+    bot_id: Uuid,
+    program_name: &str,
+) -> Result<String, &'static str> {
+    let sources = GitBotSourceOps::new(state.conn.clone());
+    let raw = format!("tool:{program_name}");
+    let lookup = tokio::task::spawn_blocking(move || match ProgramName::parse(&raw) {
+        Ok(name) => resolve_name(&SourceOpsReader::new(&sources, bot_id), &name),
+        Err(_) => ProgramLookup::InvalidRef { detail: raw },
+    })
+    .await;
+    match lookup {
+        Ok(ProgramLookup::InRepo(program)) => Ok(program.content_hash),
+        Ok(ProgramLookup::NotInRepo { .. } | ProgramLookup::InvalidRef { .. }) => {
+            Err("error-goal-run-program-invalid")
+        }
+        Ok(ProgramLookup::Missing { .. }) | Err(_) => Err("error-goal-run-program-missing"),
+    }
 }

@@ -226,6 +226,7 @@ error-goal-run-not-running = Esta execução de meta não está em andamento.
 error-goal-run-not-paused = Esta execução de meta não está pausada.
 error-goal-run-program-required = Uma execução de meta precisa de um programa (tool:<nome>) ou de um resultado-chave com fonte de métrica.
 error-goal-run-program-invalid = A referência do programa deve indicar um tool do .gbdialog deste bot (tool:<nome>).
+error-goal-run-program-missing = O programa tool:<nome> não está versionado no .gbdialog deste bot. Faça o commit antes de vincular uma execução.
 error-goal-run-demo-disabled = Execuções simuladas de metas estão desativadas. Configure um programa ou uma fonte de métrica.
 error-goal-run-key-result-required = Escolha o resultado-chave que esta execução atualiza.
 error-goal-run-not-found = Execução de meta não encontrada.

@@ -224,6 +224,7 @@ error-goal-run-not-running = This goal run is not running.
 error-goal-run-not-paused = This goal run is not paused.
 error-goal-run-program-required = A goal run needs a program (tool:<name>) or a key result with a metric source.
 error-goal-run-program-invalid = The program reference must name a tool from this bot's .gbdialog (tool:<name>).
+error-goal-run-program-missing = The program tool:<name> is not committed in this bot's .gbdialog. Commit it before binding a run.
 error-goal-run-demo-disabled = Simulated goal runs are disabled. Configure a program or a metric source instead.
 error-goal-run-key-result-required = Choose the key result this run updates.
 error-goal-run-not-found = Goal run not found.
