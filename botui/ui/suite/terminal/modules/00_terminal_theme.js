@@ -123,10 +123,10 @@
         function run() {
             if (scheduled) return;
             scheduled = true;
-            requestAnimationFrame(function () {
+            setTimeout(function () {
                 scheduled = false;
                 apply(theme());
-            });
+            }, 16);
         }
         new MutationObserver(run).observe(document.documentElement, {
             attributes: true,
