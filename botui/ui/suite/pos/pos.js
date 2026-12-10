@@ -258,5 +258,10 @@ const PosApp = {
     esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 };
 
+// The product grid and the cart are rendered as HTML strings with inline
+// `onclick="PosApp.…"` handlers, so the object has to be reachable from the
+// global scope; a `const` inside this IIFE left every card inert.
+window.PosApp = PosApp;
+
 (function(){ var __cb = () => PosApp.init(); if (document.readyState === "loading") { document.addEventListener("DOMContentLoaded", __cb); } else { __cb(); } })();
 })();
