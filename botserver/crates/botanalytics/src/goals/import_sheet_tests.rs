@@ -7,7 +7,6 @@
 use super::import_parse::{parse_document, parse_document_bytes};
 use super::import_parse_sheet::{install_sheet_csv_parser, parse_sheet, parse_sheet_with};
 use super::import_types::{ImportFormat, ParsedDocument};
-use super::*;
 
 const WORKBOOK: &[u8] = b"PK\x03\x04uat3213-sheet";
 

@@ -15,6 +15,7 @@ use super::metric_source_selector::{
     CellRange,
 };
 use async_trait::async_trait;
+use uuid::Uuid;
 
 fn workbook() -> serde_json::Value {
     serde_json::json!({
