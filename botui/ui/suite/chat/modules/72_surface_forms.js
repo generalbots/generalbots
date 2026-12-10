@@ -356,12 +356,15 @@
         } catch (error) {
             /* Private browsing and restricted frames may deny session storage. */
         }
-        var resumePath = "/chat";
+        /* The suite chat partial always preserves the query string; the
+         * desktop entry redirects to a hash route and drops it. Keep the
+         * current path only when the card is already on a chat page. */
+        var resumePath = "/suite/partials/chat.html";
         try {
             var currentPath = window.location && window.location.pathname;
-            if (currentPath && currentPath.charAt(0) === "/") resumePath = currentPath;
+            if (currentPath && /\/chat(\.html)?$/.test(currentPath)) resumePath = currentPath;
         } catch (error) {
-            /* Keep the documented /chat fallback when the location is unavailable. */
+            /* Keep the suite chat partial when the location is unavailable. */
         }
         var resumeTarget = resumePath + "?gb_oauth_resume=" + encodeURIComponent(String(profile.id || "")) +
             "&gb_oauth_status=connected";

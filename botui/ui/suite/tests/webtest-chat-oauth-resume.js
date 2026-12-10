@@ -13,6 +13,7 @@ const source = fs.readFileSync(
 assert.match(source, /window\.sessionStorage\.setItem\(resumeKey, JSON\.stringify\(resumeState\)\)/);
 assert.match(source, /provider_id: String\(profile\.id \|\| ""\)/);
 assert.ok(source.includes('var resumeTarget = resumePath + "?gb_oauth_resume="'));
+assert.ok(source.includes('var resumePath = "/suite/partials/chat.html"'));
 assert.match(source, /window\.location\.pathname/);
 assert.match(source, /encodeURIComponent\(resumeTarget\)/);
 assert.match(source, /session storage/);
