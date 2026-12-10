@@ -1,223 +1,52 @@
-# TABLE Keyword 🟡 BETA
+# TABLE 🟡 BETA
 
-The `TABLE` keyword defines database tables directly in your `.bas` files. Tables are automatically created on the specified database connection when the script is compiled.
+`TABLE ... END TABLE` is a compile-time declaration in `tables.bas`. It defines
+the bot's tables; it is not a runtime keyword you call from a tool.
 
 ## Syntax
 
 ```basic
-TABLE TableName
-    FieldName dataType[(length[,precision])] [key] [references OtherTable]
-    ...
-END TABLE
-```
-
-## Parameters
-
-| Parameter | Description |
-|-----------|-------------|
-| `TableName` | Name of the table to create |
-| `connection` | Connection name defined in config.csv (e.g., `maria`, `sales_db`) |
-| `FieldName` | Name of the field/column |
-| `dataType` | Data type (see supported types below) |
-| `length` | Optional length for string/number types |
-| `precision` | Optional decimal precision for number types |
-| `key` | Marks field as primary key |
-| `references` | Creates a foreign key reference to another table |
-
-## Supported Data Types
-
-| Type | Description | SQL Mapping |
-|------|-------------|-------------|
-| `string(n)` | Variable-length string | VARCHAR(n) |
-| `number` | Integer | INTEGER |
-| `number(n)` | Big integer | BIGINT |
-| `number(n,p)` | Decimal with precision | DECIMAL(n,p) |
-| `integer` | Integer | INTEGER |
-| `double` | Double precision float | DOUBLE PRECISION |
-| `double(n,p)` | Decimal | DECIMAL(n,p) |
-| `date` | Date only | DATE |
-| `datetime` | Date and time | TIMESTAMP/DATETIME |
-| `boolean` | True/false | BOOLEAN |
-| `text` | Long text | TEXT |
-| `guid` | UUID | UUID/CHAR(36) |
-
-## Connection Configuration
-
-External database connections are configured in `config.csv` with the following format:
-
-| Key | Description |
-|-----|-------------|
-| `conn-{name}-Server` | Database server hostname or IP |
-| `conn-{name}-Name` | Database name |
-| `conn-{name}-Username` | Username for authentication |
-| `conn-{name}-Password` | Password for authentication |
-| `conn-{name}-Port` | Port number (optional, uses default) |
-| `conn-{name}-Driver` | Database driver: `mysql`, `mariadb`, `postgres`, `mssql` |
-
-### Example config.csv
-
-```csv
-conn-maria-Server,192.168.1.100
-conn-maria-Name,sales_database
-conn-maria-Username,app_user
-conn-maria-Password,secure_password
-conn-maria-Port,3306
-conn-maria-Driver,mariadb
-```
-
-## Examples
-
-### Basic Table Definition
-
-```basic
 TABLE Contacts
     Id number key
-    Nome string(150)
+    Name string(150)
     Email string(255)
-    Telefone string(20)
-    DataCadastro date
+    Created datetime
 END TABLE
 ```
 
-### Table with Multiple Field Types
+The compiler parses the block and creates or updates the table in the bot's
+database. `tables.bas` is special: it is processed at compile time and must
+never be invoked with `CALL`.
 
-```basic
-TABLE Produtos
-    Id number key
-    Nome string(150)
-    Sku string(20)
-    Preco double(10,2)
-    Estoque integer
-    Ativo boolean
-    DescricaoCurta string(4000)
-    DataValidade date
-    Categoria_id integer
-END TABLE
-```
+## Field syntax
 
-### Table with Foreign Key References
+| Form | Meaning |
+|---|---|
+| `name string(n)` | `VARCHAR(n)` |
+| `name number` | integer |
+| `name number(n)` | big integer |
+| `name number(n,p)` | decimal |
+| `name double` | double precision |
+| `name date` / `datetime` | date / timestamp |
+| `name boolean` | boolean |
+| `name text` | text |
+| `name guid` | UUID |
+| `... key` | primary key |
+| `... references Other` | foreign key |
 
-```basic
-TABLE Pedidos
-    Id number key
-    Numero integer
-    Data date
-    Total double(15,2)
-    Contato_id number
-    Situacao_id integer
-    Vendedor_id number
-END TABLE
+## Limits
 
-TABLE PedidosItem
-    Id number key
-    Pedido_id number
-    Produto_id number
-    Quantidade integer
-    Valor double(10,2)
-    Desconto double(5,2)
-END TABLE
-```
+- This is PostgreSQL DDL generated for the bot database. The old page's
+  `conn-{name}-Driver` matrix (MySQL, MariaDB, MSSQL) is not part of the current
+  `tables.bas` compiler.
+- Column and table names are identifiers, not user input. Do not build them from
+  conversation data.
+- Changing a table definition is a schema change; review the generated SQL and
+  the migration path before shipping it.
+- `TABLE` is not a query keyword. Use `FIND`, `GET`, `INSERT`, `UPDATE` or
+  `SAVE` at runtime.
 
-### Complete CRM Tables Example
+Implementation: `botserver/crates/botbasic_compiler/src/save_conversion/process_tables_bas.rs`.
 
-```basic
-' Contact management tables
-TABLE Contatos
-    Id number key
-    Nome string(150)
-    Codigo string(50)
-    Situacao string(5)
-    NumeroDocumento string(25)
-    Telefone string(20)
-    Celular string(20)
-    Email string(50)
-    Endereco_geral_endereco string(100)
-    Endereco_geral_cep string(10)
-    Endereco_geral_bairro string(50)
-    Endereco_geral_municipio string(50)
-    Endereco_geral_uf string(5)
-    Vendedor_id number
-    DadosAdicionais_dataNascimento date
-    Financeiro_limiteCredito double
-END TABLE
-
-' Payment methods
-TABLE FormaDePagamento
-    Id number key
-    Descricao string(255)
-    TipoPagamento integer
-    Situacao integer
-    Padrao integer
-    Taxas_aliquota double
-    Taxas_valor double
-END TABLE
-
-' Accounts receivable
-TABLE ContasAReceber
-    Id number key
-    Situacao integer
-    Vencimento date
-    Valor double
-    Contato_id number
-    FormaPagamento_id number
-    Saldo double
-    DataEmissao date
-    NumeroDocumento string(50)
-END TABLE
-```
-
-## Using Tables After Creation
-
-Once tables are defined, you can use standard BASIC keywords to work with the data:
-
-### Inserting Data
-
-```basic
-data = NEW OBJECT
-data.Nome = "João Silva"
-data.Email = "joao@example.com"
-data.Telefone = "11999999999"
-INSERT "Contatos", data
-```
-
-### Finding Data
-
-```basic
-contacts = FIND "Contatos", "Situacao='A'"
-FOR EACH contact IN contacts
-    TALK "Name: " + contact.Nome
-NEXT
-```
-
-### Updating Data
-
-```basic
-UPDATE "Contatos", "Id=123", "Telefone='11988888888'"
-```
-
-### Deleting Data
-
-```basic
-DELETE "Contatos", "Id=123"
-```
-
-## Notes
-
-1. **Automatic Table Creation**: Tables are created automatically when the `.bas` file is compiled. If the table already exists, no changes are made.
-
-2. **Connection Required**: The connection name must be configured in `config.csv` before using it in TABLE definitions.
-
-3. **Primary Keys**: Fields marked with `key` become the primary key. Multiple fields can be marked as key for composite primary keys.
-
-4. **Default Connection**: If `ON connection` is omitted, the table is created on the default (internal) PostgreSQL database.
-
-5. **SQL Injection Protection**: All identifiers are sanitized to prevent SQL injection attacks.
-
-## See Also
-
-- [FIND](./keyword-find.md) - Query data from tables
-- [SAVE](./keyword-save.md) - Insert or update data
-- [INSERT](./keyword-insert.md) - Insert new records
-- [UPDATE](./keyword-update.md) - Update existing records
-- [DELETE](./keyword-delete.md) - Delete records
-- [config.csv](../10-configuration-deployment/config-csv.md) - Connection configuration
+See also [the generated data reference](./generated/data.md) and the
+[models and database](/dev/en/05-data/models-and-database.html) page.

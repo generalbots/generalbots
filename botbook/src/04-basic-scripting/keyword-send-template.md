@@ -1,107 +1,40 @@
-# SEND TEMPLATE Keywords 🟡 BETA
+# SEND TEMPLATE 🟡 BETA
 
-Send templated messages across multiple channels (email, WhatsApp, SMS, Telegram, push notifications).
+`SEND_TEMPLATE` sends a stored message template to one or more recipients,
+filling its variables.
 
-## Keywords
-
-| Keyword | Purpose |
-|---------|---------|
-| `SEND_TEMPLATE` | Send template to single recipient |
-| `SEND_TEMPLATE_TO` | Send template to multiple recipients |
-| `CREATE_TEMPLATE` | Create a new message template |
-| `GET_TEMPLATE` | Retrieve template by name |
-
-## SEND_TEMPLATE
+## Syntax
 
 ```basic
-result = SEND_TEMPLATE "welcome", "user@example.com", "email"
+SEND_TEMPLATE recipient, "template_name", variables
 ```
 
-With variables:
+`recipient` is an address or an array of addresses. `variables` is a map of
+template placeholders. The template and its channel come from the messaging
+templates configured for the bot.
+
+## Example
 
 ```basic
-vars = {"name": "John", "order_id": "12345"}
-result = SEND_TEMPLATE "order_confirmation", "+1234567890", "whatsapp", vars
-```
-
-## SEND_TEMPLATE_TO
-
-Send to multiple recipients:
-
-```basic
-recipients = ["user1@example.com", "user2@example.com", "user3@example.com"]
-result = SEND_TEMPLATE_TO "newsletter", recipients, "email"
-
-TALK "Sent: " + result.sent + ", Failed: " + result.failed
-```
-
-## Supported Channels
-
-| Channel | Recipient Format |
-|---------|------------------|
-| `email` | Email address |
-| `whatsapp` | Phone number with country code |
-| `sms` | Phone number with country code |
-| `telegram` | Telegram user ID or username |
-| `push` | Device token or user ID |
-
-## CREATE_TEMPLATE
-
-```basic
-template_body = "Hello {{name}}, your order {{order_id}} has shipped!"
-result = CREATE_TEMPLATE "shipping_notification", template_body, "transactional"
-```
-
-## Template Variables
-
-Use `{{variable_name}}` syntax in templates:
-
-```basic
-vars = {
-    "customer_name": "Alice",
-    "amount": "$99.00",
-    "date": "March 15, 2024"
-}
-result = SEND_TEMPLATE "receipt", "alice@example.com", "email", vars
-```
-
-## Example: Order Notification
-
-```basic
-' Send order confirmation across multiple channels
-order_vars = {
-    "order_id": order.id,
-    "total": order.total,
-    "items": order.item_count
-}
-
-SEND_TEMPLATE "order_placed", customer.email, "email", order_vars
-SEND_TEMPLATE "order_placed", customer.phone, "whatsapp", order_vars
-```
-
-## Response Object
-
-```json
-{
-    "success": true,
-    "message_id": "msg_123abc",
-    "channel": "email",
-    "recipient": "user@example.com"
+SEND_TEMPLATE ["ana@example.com", "bo@example.com"], "welcome", #{
+    name: "customer",
+    order: order_id
 }
 ```
 
-For batch sends:
+## Limits
 
-```json
-{
-    "total": 100,
-    "sent": 98,
-    "failed": 2,
-    "errors": [...]
-}
-```
+- The template must exist and be enabled for the channel (`email`, `whatsapp`,
+  `sms`, `telegram` or `push`).
+- The third argument is a map; a non-map value is sent as an empty variable set.
+- `SEND_TEMPLATE` is a function-style registration; the spaced form is what
+  scripts write.
+- It does not take an attachments argument. Use `SEND MAIL` for attachments.
+- Delivery failures are reported through the messaging layer; inspect the
+  returned value or the conversation notice.
 
-## See Also
+Implementation: `botserver/crates/botbasic_comms/src/keywords/send_mail/send_mail_keyword.rs`
+and `keywords/messaging/send_template/`.
 
-- [SEND MAIL](./keyword-send-mail.md)
-- [SEND SMS](./keyword-sms.md)
+See also [SEND MAIL](./keyword-send-mail.md) and
+[the generated social reference](./generated/social.md).

@@ -1,145 +1,37 @@
 # SET USER MEMORY 🟡 BETA
 
-Persists data at the user level, accessible across sessions and bots. Unlike `SET BOT MEMORY` which stores data per-bot, user memory follows the user wherever they go.
+`SET USER MEMORY "key", value` stores a per-user preference.
+`GET USER MEMORY "key"` reads it.
 
 ## Syntax
 
 ```basic
-SET USER MEMORY "key", value
-```
-
-## Parameters
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `key` | String | Unique identifier for the stored value |
-| `value` | Any | The value to store (string, number, object) |
-
-## Description
-
-`SET USER MEMORY` stores persistent data associated with a specific user. This data:
-
-- **Persists across sessions** - Available when user returns days/weeks later
-- **Persists across bots** - Accessible from any bot the user interacts with
-- **Survives restarts** - Stored in the database, not just memory
-- **Supports TTL** - Optional time-to-live for automatic expiration
-
-This is ideal for user preferences, profile data, and cross-bot personalization.
-
-## Examples
-
-### Basic Usage
-
-```basic
-' Store user preferences
-SET USER MEMORY "language", "pt-BR"
 SET USER MEMORY "timezone", "America/Sao_Paulo"
-SET USER MEMORY "theme", "dark"
-
-TALK "Preferences saved!"
+zone = GET USER MEMORY "timezone"
 ```
 
-### Store Complex Objects
+Values are stored as strings and scoped to the session's user id. The write is
+asynchronous and returns unit; the read is a zero-argument-prefixed function
+that takes the key.
+
+## Example
 
 ```basic
-' Store user profile
-profile = #{ 
-    name: username,
-    email: useremail,
-    plan: "premium",
-    signupDate: NOW()
-}
-SET USER MEMORY "profile", profile
-
-TALK "Profile updated successfully!"
+SET USER MEMORY "language", "pt-BR"
+language = GET USER MEMORY "language"
+TALK "I will answer in " + language
 ```
 
-### Cross-Bot Data Sharing
+## Limits
 
-```basic
-' In sales-bot: Store purchase history
-purchase = #{
-    orderId: orderid,
-    amount: total,
-    date: NOW()
-}
-SET USER MEMORY "lastPurchase", purchase
+- The write returns before the row is guaranteed to be visible. Do not rely on
+  an immediate read in the same script.
+- A missing key returns an empty string, not an error.
+- This is not bot-wide memory. Use `SET BOT MEMORY` for shared facts.
+- `GET USER FACTS` returns the stored fact array; it is a separate function.
 
-' In support-bot: Access the same data
-lastPurchase = GET USER MEMORY("lastPurchase")
-TALK "I see your last order was #" + lastPurchase.orderId
-```
+Implementation: `botserver/crates/botbasic_data/src/keywords/user_memory.rs`.
 
-### User Preferences for Personalization
-
-```basic
-' Check if returning user
-name = GET USER MEMORY("name")
-
-IF name = "" THEN
-    TALK "Welcome! What's your name?"
-    HEAR name
-    SET USER MEMORY "name", name
-    TALK "Nice to meet you, " + name + "!"
-ELSE
-    TALK "Welcome back, " + name + "!"
-END IF
-```
-
-### Store User Facts
-
-```basic
-' Store facts about the user for AI context
-SET USER MEMORY "fact_occupation", "software engineer"
-SET USER MEMORY "fact_interests", "AI, automation, productivity"
-SET USER MEMORY "fact_company", "Acme Corp"
-
-' These can be used to personalize AI responses
-```
-
-## Related Keywords
-
-| Keyword | Description |
-|---------|-------------|
-| [`GET USER MEMORY`](./keyword-get-user-memory.md) | Retrieve user-level persisted data |
-| [`SET BOT MEMORY`](./keyword-set-bot-memory.md) | Store data at bot level |
-| [`GET BOT MEMORY`](./keyword-get-bot-memory.md) | Retrieve bot-level data |
-| `USER FACTS` | Get all stored user facts |
-
-## Database Storage
-
-User memory is stored in the `user_memory` table with the following structure:
-
-| Column | Description |
-|--------|-------------|
-| `user_id` | The user's unique identifier |
-| `key` | The memory key |
-| `value` | JSON-encoded value |
-| `memory_type` | Type classification (preference, fact, context) |
-| `ttl` | Optional expiration timestamp |
-| `created_at` | When the memory was created |
-| `updated_at` | Last modification time |
-
-## Config.csv Options
-
-**No `user-memory-*` configuration keys exist.** `SET USER MEMORY` and
-`GET USER MEMORY` are implemented (`botbasic_data/src/keywords/user_memory.rs`);
-memory is not enabled or sized by a setting, and entries have no configurable
-expiry. The block previously shown here was not read by the server.
-
-| Option | Default | Description |
-|--------|---------|-------------|
-
-## Best Practices
-
-1. **Use descriptive keys** - `user_language` not `lang`
-2. **Prefix related keys** - `pref_theme`, `pref_language`, `fact_name`
-3. **Don't store sensitive data** - No passwords or tokens
-4. **Consider TTL for temporary data** - Session-specific data should expire
-5. **Keep values reasonable size** - Don't store large files or blobs
-
-## See Also
-
-- [Memory Management](../03-knowledge-ai/memory-management.md) - Complete memory architecture
-- [Multi-Agent Orchestration](../03-knowledge-ai/multi-agent-orchestration.md) - Cross-bot data sharing
-- [User Context](../09-security/user-system-context.md) - User vs system context
+See also [GET USER MEMORY](./keyword-get-user-memory.md),
+[SET BOT MEMORY](./keyword-set-bot-memory.md) and
+[the generated data reference](./generated/data.md).

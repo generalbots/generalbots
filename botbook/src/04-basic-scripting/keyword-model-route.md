@@ -1,83 +1,67 @@
-# MODEL ROUTE Keywords 🟡 BETA
+# MODEL ROUTE 🟡 BETA
 
-Route LLM requests to different models based on task type, cost, or capability requirements.
+These keywords select or configure the model used for a session. The page name
+is descriptive; the runtime does not register a `MODEL ROUTE` keyword.
 
 ## Keywords
 
-| Keyword | Purpose |
-|---------|---------|
-| `USE MODEL` | Select a specific model for next request |
-| `SET MODEL ROUTING` | Configure routing strategy |
-| `GET CURRENT MODEL` | Get active model name |
-| `LIST MODELS` | List available models |
+| Keyword | Effect |
+|---|---|
+| `USE MODEL "name"` | set the session's model |
+| `SET MODEL ROUTING "strategy"` | set the session's routing strategy |
+| `GET CURRENT MODEL` | return the session's model name |
+| `LIST MODELS` | return the available models for the bot |
 
-## USE MODEL
-
-```basic
-USE MODEL "fast"
-response = ASK "Quick question about the weather"
-
-USE MODEL "quality"
-response = ASK "Analyze this complex legal document"
-```
-
-## SET MODEL ROUTING
+## Strategies
 
 ```basic
-SET MODEL ROUTING "auto"
-SET MODEL ROUTING "cost"
 SET MODEL ROUTING "manual"
+SET MODEL ROUTING "auto"
+SET MODEL ROUTING "load-balanced"
+SET MODEL ROUTING "fallback"
 ```
 
-## Routing Strategies
+`manual` is the default. Any unrecognised string falls back to `manual`.
+`load-balanced` currently selects the default model, and `fallback` also uses
+the default. `auto` inspects the query text:
 
-| Strategy | Description |
-|----------|-------------|
-| `manual` | Explicitly specify model per request |
-| `auto` | Auto-select based on task complexity |
-| `cost` | Prefer cheaper models when possible |
-| `quality` | Always use highest quality model |
+| Query hint | Model bucket |
+|---|---|
+| code, program, function, debug, error, syntax | `code` |
+| analyze, explain, compare, evaluate, or more than 500 characters | `quality` |
+| fewer than 100 characters, or hello/define/what is | `fast` |
+| otherwise | `default` |
 
-## GET CURRENT MODEL
-
-```basic
-model = GET CURRENT MODEL
-TALK "Currently using: " + model
-```
-
-## LIST MODELS
-
-```basic
-models = LIST MODELS
-FOR EACH m IN models
-    TALK m.name + " - " + m.description
-NEXT
-```
+A bucket is used only when it exists in the bot's configured models.
 
 ## Configuration
 
-Add to `config.csv`:
+Models are read from the bot configuration in Vault, one set per bucket:
+`llm-model`, `llm-url`, `llm-key` for the default and
+`llm-model-{name}`, `llm-url-{name}`, `llm-key-{name}` for a named bucket.
+The list is the semicolon-separated model names passed to the router; the first
+name becomes the default.
 
-```csv
-llm-models,default;fast;quality;code
-model-routing-strategy,auto
-model-default,claude-sonnet-4.5
-model-fast,gemini-flash
-model-quality,claude-opus-4.5
-model-code,claude-sonnet-4.5
-```
-
-## Example: Task-Based Routing
+## Example
 
 ```basic
 USE MODEL "code"
-code_review = ASK "Review this function for bugs: " + code
+review = LLM "Review this function: " + source
 
 USE MODEL "fast"
-TALK "Here's what I found:"
-TALK code_review
+TALK "Review complete"
 ```
 
-## See Also
+## Limits
 
-- [USE MODEL](./keyword-use-model.md)
+- `USE MODEL` changes the session model; it is not a single-request override
+  that resets afterwards.
+- There is no `cost` or `quality` routing string. The router's strategies are
+  the four above, and `quality` is a model bucket name, not a strategy.
+- `GET CURRENT MODEL` and `LIST MODELS` are zero-argument functions; write them
+  without parentheses.
+
+Implementation: `botserver/crates/botbasic_ai/src/keywords/model_routing/`.
+
+See also [USE MODEL](./keyword-use-model.md) and
+[the generated agent reference](./generated/agent.md).

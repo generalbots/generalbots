@@ -1,36 +1,38 @@
-# WEATHER / FORECAST Keywords 🟡 BETA
+# WEATHER 🟡 BETA
 
-Get weather information for any location using OpenWeatherMap API.
+`WEATHER "location"` returns current conditions for a place. `FORECAST` returns
+a multi-day forecast.
 
-## WEATHER
-
-```basic
-result = WEATHER "London"
-TALK result
-```
-
-Returns current conditions: temperature, humidity, wind, visibility.
-
-## FORECAST
+## Syntax
 
 ```basic
-result = FORECAST "Paris", 5
-TALK result
+current = WEATHER "Sao Paulo"
+forecast = FORECAST "Sao Paulo", 3
 ```
 
-Returns multi-day forecast with high/low temps and rain chance.
+`WEATHER` takes one location string. `FORECAST` takes a location and a number of
+days. Both call the weather provider configured for the bot and return maps.
 
-## Configuration
+Current conditions include `location`, `temperature`, `description`, `humidity`,
+`wind_speed`, `wind_direction`, `feels_like`, `pressure` and `visibility`.
+Forecast entries include the date/time, temperature, description and rain
+chance.
 
-The key is the **API Key** field of the bot's **Weather** connection in the
-Integrations app; saving the form writes it to that connection's Vault entry.
-`WEATHER` and `FORECAST` resolve it per call
-(`botintegrations/src/runtime_credentials.rs:122`), so a saved key is used without
-a restart. A missing key answers
-`Weather API key is not configured. Connect the Weather provider in Integrations.`
+## Example
 
-Open **Integrations → Weather**, paste the key into **API Key** and save with
-**Connect securely**. Get a free API key at
-[openweathermap.org](https://openweathermap.org/api).
+```basic
+now = WEATHER "Lisbon"
+TALK now.location + ": " + now.temperature + " C, " + now.description
+```
 
-## See Also
+## Limits
+
+- A provider key must be configured; without it the call fails.
+- `WEATHER` takes one argument. There is no units or language argument.
+- The result is a map, not a formatted sentence.
+- Forecast day counts are passed to the provider; the provider may return fewer
+  entries.
+
+Implementation: `botserver/crates/botbasic_comms/src/keywords/weather.rs`.
+
+See also [the generated messaging reference](./generated/messaging.md).

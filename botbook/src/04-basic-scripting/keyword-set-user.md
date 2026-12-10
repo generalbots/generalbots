@@ -1,62 +1,33 @@
-# SET USER Keyword 🟡 BETA
+# SET USER 🟡 BETA
 
-Switch the current user context within a script execution.
+`SET USER "<uuid>"` changes which user the current session acts as. It is an
+administrative helper for tests and impersonation, not a normal dialog keyword.
 
 ## Syntax
 
 ```basic
-SET USER user_id
+SET USER "00000000-0000-0000-0000-000000000000"
 ```
 
-## Parameters
-
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `user_id` | String (UUID) | The UUID of the user to switch to |
-
-## Description
-
-The `SET USER` keyword changes the active user context for subsequent operations in the script. This is useful for administrative scripts that need to perform actions on behalf of different users.
+The argument must be a UUID. A malformed value is logged and ignored; it does
+not raise. The update is performed through the runtime's session store.
 
 ## Example
 
 ```basic
-' Admin script to update user preferences
-SET USER "550e8400-e29b-41d4-a716-446655440000"
-SET USER MEMORY "theme", "dark"
-SET USER MEMORY "language", "pt-BR"
-
-TALK "User preferences updated."
+SET USER user_id
+TALK "Session now acts as " + user_id
 ```
 
-## Example: Batch User Operations
+## Limits
 
-```basic
-' Process multiple users
-users = GET "SELECT id FROM users WHERE needs_update = true"
+- The value must be a UUID string. Names and emails are not resolved.
+- The call updates the session row asynchronously; it does not change the
+  conversation history or the bot.
+- Invalid input fails silently, so validate before calling.
+- Do not expose this keyword to untrusted users; it changes authorization
+  context for later turns.
 
-FOR EACH user IN users
-    SET USER user.id
-    SET USER MEMORY "migrated", "true"
-    SEND MAIL user.email, "Account Updated", "Your account has been migrated."
-NEXT
-```
+Implementation: `botserver/crates/botbasic_core/src/keywords/set_user.rs`.
 
-## Use Cases
-
-- Administrative batch operations
-- Multi-tenant management scripts
-- User impersonation for support
-- Scheduled maintenance tasks
-
-## Security
-
-- Requires admin privileges to execute
-- All actions are logged with original admin identity
-- Cannot escalate privileges beyond script permissions
-
-## See Also
-
-- [SET USER MEMORY](./keyword-set-user-memory.md)
-- [GET USER MEMORY](./keyword-get-user-memory.md)
-- [SET CONTEXT](./keyword-set-context.md)
+See also [the generated dialog reference](./generated/dialog.md).
