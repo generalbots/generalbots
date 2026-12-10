@@ -78,17 +78,48 @@ pub fn origin(url: &str) -> String {
 /// loaded (a loading engine has no props to read). `timeout` is the total
 /// budget for the whole probe, so a health answer that barely fits cannot leave
 /// the evaluation without props.
+///
+/// The probe runs on a blocking thread with its own current-thread runtime. The
+/// turn pipeline shares the main tokio runtime with every streaming response:
+/// on a CPU-shared host those workers can stay busy longer than the probe
+/// budget, and a probe future on that runtime then misses its own deadline
+/// without ever touching the engine. A blocking thread sits outside that worker
+/// pool, so the budget measures the engine's answer instead of our scheduler.
 pub async fn probe(base_url: &str, timeout: Duration) -> EngineFacts {
-    match tokio::time::timeout(timeout, probe_within(base_url, timeout)).await {
+    let target = origin(base_url);
+    let base = base_url.to_string();
+    match tokio::task::spawn_blocking(move || probe_blocking(&base, timeout)).await {
         Ok(facts) => facts,
-        Err(_) => {
-            log::debug!(
-                "[llm_engine] probe of {} did not finish within {timeout:?}",
-                origin(base_url)
-            );
+        Err(error) => {
+            log::warn!("[llm_engine] probe task for {target} failed: {error}");
             EngineFacts::default()
         }
     }
+}
+
+fn probe_blocking(base_url: &str, timeout: Duration) -> EngineFacts {
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            log::warn!("[llm_engine] cannot build the probe runtime: {error}");
+            return EngineFacts::default();
+        }
+    };
+    runtime.block_on(async {
+        match tokio::time::timeout(timeout, probe_within(base_url, timeout)).await {
+            Ok(facts) => facts,
+            Err(_) => {
+                log::debug!(
+                    "[llm_engine] probe of {} did not finish within {timeout:?}",
+                    origin(base_url)
+                );
+                EngineFacts::default()
+            }
+        }
+    })
 }
 
 async fn probe_within(base_url: &str, timeout: Duration) -> EngineFacts {
