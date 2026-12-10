@@ -103,6 +103,23 @@
         var guests = document.getElementById("mm-gov-guests");
         if (hold) hold.checked = false;
         if (guests) guests.checked = true;
+        api("/policy")
+            .then(function (policy) {
+                if (!policy) return;
+                if (hold) hold.checked = !!policy.legal_hold;
+                if (guests) guests.checked = policy.guests_allowed !== false;
+                var slow = document.getElementById("mm-gov-slow");
+                if (slow) slow.value = policy.slow_mode_seconds || 0;
+                var ret = document.getElementById("mm-gov-retention");
+                if (ret) ret.value = policy.retention_days == null ? "" : policy.retention_days;
+                var domains = document.getElementById("mm-gov-domains");
+                if (domains) domains.value = (policy.guest_domains || []).join(", ");
+                var blockA = document.getElementById("mm-gov-block-attach");
+                if (blockA) blockA.checked = !!policy.block_attachments;
+                var blockL = document.getElementById("mm-gov-block-links");
+                if (blockL) blockL.checked = !!policy.block_links;
+            })
+            .catch(function (error) { status(MM.errorText(error)); });
     }
 
     function bind() {

@@ -480,6 +480,53 @@ pub async fn update_room_policy(
     Ok(serde_json::json!({ "success": true }))
 }
 
+/// Current room policy, used by the admin panel and by UAT to verify writes.
+pub async fn get_room_policy(
+    pool: &DbPool,
+    room: Uuid,
+) -> Result<serde_json::Value, ConversationError> {
+    let mut conn = pool.get().map_err(internal)?;
+    #[derive(diesel::QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = Bool)]
+        guests_allowed: bool,
+        #[diesel(sql_type = Jsonb)]
+        guest_domains: serde_json::Value,
+        #[diesel(sql_type = Nullable<Timestamptz>)]
+        guest_access_expires_at: Option<DateTime<Utc>>,
+        #[diesel(sql_type = Int4)]
+        slow_mode_seconds: i32,
+        #[diesel(sql_type = Bool)]
+        block_attachments: bool,
+        #[diesel(sql_type = Bool)]
+        block_links: bool,
+        #[diesel(sql_type = Nullable<Int4>)]
+        retention_days: Option<i32>,
+        #[diesel(sql_type = Bool)]
+        legal_hold: bool,
+    }
+    let row = sql_query(
+        "SELECT guests_allowed, guest_domains, guest_access_expires_at, slow_mode_seconds,
+                block_attachments, block_links, retention_days, legal_hold
+         FROM meet_conversations WHERE id = $1",
+    )
+    .bind::<DieselUuid, _>(room)
+    .get_result::<Row>(&mut conn)
+    .optional()
+    .map_err(internal)?
+    .ok_or(ConversationError::UnknownRoom)?;
+    Ok(serde_json::json!({
+        "guests_allowed": row.guests_allowed,
+        "guest_domains": row.guest_domains,
+        "guest_access_expires_at": row.guest_access_expires_at,
+        "slow_mode_seconds": row.slow_mode_seconds,
+        "block_attachments": row.block_attachments,
+        "block_links": row.block_links,
+        "retention_days": row.retention_days,
+        "legal_hold": row.legal_hold,
+    }))
+}
+
 /// Enforces the guest policy when a guest is added. Returns the expiry to
 /// persist on the membership.
 pub async fn check_guest_admission(

@@ -257,7 +257,9 @@ pub async fn get_dashboard_stats(
             .get()
             .map_err(|e| format!("Failed to get DB connection: {e}"))?;
 
-        let org = scope.org_id;
+        // A nil org claim means "unscoped", not the zero org: treating it as a
+        // real id made every count zero on the production instance.
+        let org = scope.org_id.filter(|id| !id.is_nil());
 
         let total: i64 = sql_query(
             "SELECT COUNT(*)::bigint AS count FROM meeting_rooms WHERE organization_id = $1",
@@ -314,7 +316,7 @@ pub async fn get_dashboard_stats(
             "SELECT COUNT(*)::bigint AS count FROM meet_conversations
              WHERE archived_at IS NULL AND ($1::uuid IS NULL OR org_id = $1)",
         )
-        .bind::<Nullable<DieselUuid>, _>(scope.org_id)
+        .bind::<Nullable<DieselUuid>, _>(org)
         .get_result::<CountRow>(&mut conn)
         .map(|r| r.count)
         .unwrap_or(0);
@@ -323,7 +325,7 @@ pub async fn get_dashboard_stats(
              JOIN meet_conversations c ON c.id = ch.room_id
              WHERE ch.archived_at IS NULL AND ($1::uuid IS NULL OR c.org_id = $1)",
         )
-        .bind::<Nullable<DieselUuid>, _>(scope.org_id)
+        .bind::<Nullable<DieselUuid>, _>(org)
         .get_result::<CountRow>(&mut conn)
         .map(|r| r.count)
         .unwrap_or(0);
@@ -333,7 +335,7 @@ pub async fn get_dashboard_stats(
              JOIN meet_conversations c ON c.id = m.conversation_id
              WHERE m.status = 'active' AND ($1::uuid IS NULL OR c.org_id = $1)",
         )
-        .bind::<Nullable<DieselUuid>, _>(scope.org_id)
+        .bind::<Nullable<DieselUuid>, _>(org)
         .get_result::<CountRow>(&mut conn)
         .map(|r| r.count)
         .unwrap_or(0);
@@ -342,7 +344,7 @@ pub async fn get_dashboard_stats(
              JOIN meet_conversations c ON c.id = msg.conversation_id
              WHERE msg.is_deleted = FALSE AND ($1::uuid IS NULL OR c.org_id = $1)",
         )
-        .bind::<Nullable<DieselUuid>, _>(scope.org_id)
+        .bind::<Nullable<DieselUuid>, _>(org)
         .get_result::<CountRow>(&mut conn)
         .map(|r| r.count)
         .unwrap_or(0);

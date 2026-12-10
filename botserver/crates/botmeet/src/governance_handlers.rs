@@ -76,6 +76,18 @@ pub async fn update_policy(
         .map_err(|error| error_response(&error))
 }
 
+pub async fn get_policy(
+    State(state): State<Arc<AppState>>,
+    Extension(user): Extension<AuthenticatedUser>,
+    Path(room): Path<Uuid>,
+) -> Result<Json<serde_json::Value>, ApiError> {
+    let _member = member_for(&state, &user, room).await?;
+    governance_store::get_room_policy(&state.conn, room)
+        .await
+        .map(Json)
+        .map_err(|error| error_response(&error))
+}
+
 pub async fn purge(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,

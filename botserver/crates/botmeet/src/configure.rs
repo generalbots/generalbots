@@ -222,7 +222,8 @@ fn conversation_routes() -> Router<Arc<AppState>> {
             )
             .route(
                 &format!("{base}/:id/policy"),
-                post(governance_handlers::update_policy),
+                get(governance_handlers::get_policy)
+                    .post(governance_handlers::update_policy),
             )
             .route(
                 &format!("{base}/:id/purge"),
