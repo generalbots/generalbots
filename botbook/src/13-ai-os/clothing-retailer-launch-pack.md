@@ -100,7 +100,7 @@ Repository contract: `cargo test --locked -p botsampledata --lib goals_pack`
 validates the pack, the template skeleton, every bound `.bas` and the demo
 numbers re-derived from `seed-demo.bas`.
 
-Live UAT (prod `pragmatismo.generalbots.org`, `dev2`): the four programs were
+Live UAT (prod demo tenant, `dev2`): the four programs were
 run through `POST /api/goals/runs` against the bot database. The sell-through
 checkpoint wrote 42.0 % with `source=auto`; the low-stock monitor opened the
 restock tasks; the social draft wrote three `pending_approval` rows; the manual
