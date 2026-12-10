@@ -9,6 +9,7 @@ use super::alerts::{
 };
 use super::alerts_types::*;
 use super::*;
+use diesel::sql_types::{Text, Uuid as SqlUuid};
 
 /// Branch-wide default key-result rules plus the objective equivalents.
 fn default_rule_set() -> Vec<(AlertRuleKind, AlertScope)> {
@@ -272,11 +273,89 @@ pub(crate) fn list_alerts(
         .limit(limit)
         .load::<AlertRecord>(conn)
         .map_err(|error| GoalsError::Database(error.to_string()))?;
-    Ok(rows
+    let rows: Vec<AlertRecord> = rows
         .into_iter()
         .filter(|row| scope_ok(row.org_id, row.branch_id, org_id, branch_id))
-        .map(GoalAlert::from)
+        .collect();
+    let titles = load_alert_titles(conn, &rows)?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let objective_title = row
+                .objective_id
+                .and_then(|id| titles.objectives.get(&id).cloned());
+            let key_result_title = row
+                .key_result_id
+                .and_then(|id| titles.key_results.get(&id).cloned());
+            let mut alert = GoalAlert::from(row);
+            alert.objective_title = objective_title;
+            alert.key_result_title = key_result_title;
+            alert
+        })
         .collect())
+}
+
+/// Titles the in-app list renders next to each alert. The alert row stores
+/// ids only; one extra query per kind keeps the read cheap and never joins a
+/// table the caller may not read (both tables are branch-scoped by the alert).
+struct AlertTitles {
+    objectives: std::collections::HashMap<Uuid, String>,
+    key_results: std::collections::HashMap<Uuid, String>,
+}
+
+fn load_alert_titles(
+    conn: &mut PgConnection,
+    rows: &[AlertRecord],
+) -> Result<AlertTitles, GoalsError> {
+    let objective_ids: Vec<Uuid> = rows.iter().filter_map(|row| row.objective_id).collect();
+    let key_result_ids: Vec<Uuid> = rows.iter().filter_map(|row| row.key_result_id).collect();
+    let objectives = if objective_ids.is_empty() {
+        Vec::new()
+    } else {
+        okr_objectives::table
+            .filter(okr_objectives::id.eq_any(&objective_ids))
+            .select((okr_objectives::id, okr_objectives::title))
+            .load::<(Uuid, String)>(conn)
+            .map_err(|error| GoalsError::Database(error.to_string()))?
+    };
+    let key_results = if key_result_ids.is_empty() {
+        Vec::new()
+    } else {
+        okr_key_results::table
+            .filter(okr_key_results::id.eq_any(&key_result_ids))
+            .select((okr_key_results::id, okr_key_results::title))
+            .load::<(Uuid, String)>(conn)
+            .map_err(|error| GoalsError::Database(error.to_string()))?
+    };
+    Ok(AlertTitles {
+        objectives: objectives.into_iter().collect(),
+        key_results: key_results.into_iter().collect(),
+    })
+}
+
+/// Marks every live alert of the branch as delivered to the in-app channel.
+/// Delivery is additive: the alert stays open (its state is untouched) and the
+/// badge only counts rows that have not been shown yet.
+pub(crate) fn mark_in_app_delivered(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    now: DateTime<Utc>,
+) -> Result<usize, GoalsError> {
+    let marked = diesel::sql_query(
+        "UPDATE okr_alerts \
+            SET payload = jsonb_set(COALESCE(payload, '{}'::jsonb), \
+                                    '{in_app_delivered_at}', to_jsonb($3::text), true) \
+          WHERE org_id = $1 AND branch_id = $2 \
+            AND state IN ('open', 'acked') \
+            AND payload->>'in_app_delivered_at' IS NULL",
+    )
+    .bind::<SqlUuid, _>(org_id)
+    .bind::<SqlUuid, _>(branch_id)
+    .bind::<Text, _>(now.to_rfc3339())
+    .execute(conn)
+    .map_err(|error| GoalsError::Database(error.to_string()))?;
+    Ok(marked)
 }
 
 /// Acknowledges an open alert. Acknowledged alerts stay live — they keep

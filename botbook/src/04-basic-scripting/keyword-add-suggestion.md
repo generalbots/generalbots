@@ -19,12 +19,15 @@ ADD SUGGESTION "No"
 ADD SUGGESTION "Maybe later"
 ```
 
-With action data:
+With a context name (the two-argument form is `AS`, not a comma):
 
 ```basic
-ADD SUGGESTION "View Order", "action:view_order"
-ADD SUGGESTION "Track Package", "action:track"
+ADD SUGGESTION "order" AS "View Order"
+ADD SUGGESTION "track" AS "Track Package"
 ```
+
+`ADD_SUGGESTION_TOOL "tool" AS "button text"` binds a tool, and
+`ADD_SUGGESTION_TEXT "text" AS "button text"` binds literal text.
 
 ## CLEAR SUGGESTIONS
 
@@ -70,12 +73,9 @@ CLEAR SUGGESTIONS
 
 ## Channel Support
 
-| Channel | Supported | Max Buttons |
-|---------|-----------|-------------|
-| WhatsApp | ✅ | 3 |
-| Telegram | ✅ | 8 |
-| Web Chat | ✅ | 10 |
-| SMS | ❌ | N/A |
+Suggestions are stored in the session so the chat surface can render them as
+buttons. How many buttons a channel shows, and whether it shows them at all, is
+a client/protocol detail; the keyword itself does not enforce a count.
 
 ## See Also
 

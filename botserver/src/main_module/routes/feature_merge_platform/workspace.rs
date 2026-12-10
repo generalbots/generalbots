@@ -82,6 +82,11 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
         let goals_bot_context: crate::analytics::GetBotContextFn = Arc::new(move || goals_context);
         let goals_default_bot: crate::analytics::GetDefaultBotFn =
             Arc::new(|_c: &mut diesel::PgConnection| uuid::Uuid::nil());
+        // #3216 — sheet and api_command metric sources read Drive and run a
+        // catalogued command. The goals crate owns the selector/numeric/timeout
+        // contract; this process is the only place that can supply the
+        // resources, so the provider is installed once here.
+        crate::analytics::goals::install_live_sources(app_state, goals_pool.clone());
         // The global auth middleware classifies an invalid bearer token as
         // anonymous and still inserts an extension, so the shared extractor
         // alone let anonymous callers read and mutate goals (a forged JWT was
@@ -94,6 +99,10 @@ pub(super) async fn merge_workspace(app_state: &Arc<AppState>, sub_router: &mut 
                 .with_state((goals_pool.clone(), goals_bot_context))
                 .layer(require_auth.clone()),
         );
+        // #3213 — the alert rows (#3217) had no chat consumer: deliver each
+        // crossing to the owner's conversation through the same run bus every
+        // chat turn uses, keeping the in_app row as the record.
+        crate::analytics::goals_alert_chat::spawn(Arc::clone(app_state));
         *sub_router = sub_router.clone().merge(
             crate::analytics::goals_ui::configure_goals_ui_routes()
                 .with_state((goals_pool, goals_default_bot))

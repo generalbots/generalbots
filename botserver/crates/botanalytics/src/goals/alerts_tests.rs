@@ -289,6 +289,35 @@ fn digest_counts_severities_and_window_and_branch_scope_reject_foreign_rows() {
 }
 
 #[test]
+fn in_app_alert_carries_the_titles_the_list_renders() {
+    let alert = GoalAlert {
+        id: Uuid::new_v4(),
+        rule_id: None,
+        rule_kind: "off_track".to_string(),
+        scope: "key_result".to_string(),
+        objective_id: Some(Uuid::new_v4()),
+        key_result_id: Some(Uuid::new_v4()),
+        owner_id: Some(Uuid::new_v4()),
+        severity: "critical".to_string(),
+        code: "goal_key_result_off_track".to_string(),
+        state: "open".to_string(),
+        payload: serde_json::json!({ "status": "off_track" }),
+        objective_title: Some("Grow ARR".to_string()),
+        key_result_title: Some("Reach 2M ARR".to_string()),
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+        acked_at: None,
+        acked_by: None,
+        resolved_at: None,
+    };
+    let json = serde_json::to_value(&alert).unwrap_or_default();
+    assert_eq!(json["objective_title"], "Grow ARR");
+    assert_eq!(json["key_result_title"], "Reach 2M ARR");
+    // The alert itself stays open: the in-app list only records delivery.
+    assert_eq!(json["state"], "open");
+}
+
+#[test]
 fn machine_labels_round_trip() {
     for kind in ALERT_RULE_KINDS {
         assert_eq!(AlertRuleKind::parse(kind.as_str()), Some(kind));

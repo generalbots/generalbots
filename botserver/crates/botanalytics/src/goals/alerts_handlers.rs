@@ -12,7 +12,8 @@
 use super::alerts_digest::load_digest;
 use super::alerts_eval::evaluate_branch;
 use super::alerts_store::{
-    ack_alert, bot_for_branch_ids, delete_rule, list_alerts, list_rules, upsert_rule,
+    ack_alert, bot_for_branch_ids, delete_rule, list_alerts, list_rules, mark_in_app_delivered,
+    upsert_rule,
 };
 use super::alerts_types::*;
 use super::*;
@@ -103,6 +104,26 @@ pub async fn list_goal_alerts(
     .await
     .map_err(|error| GoalsError::Database(error.to_string()))??;
     Ok(Json(alerts))
+}
+
+/// Marks every live alert as shown in the Goals in-app list/badge. The alert
+/// stays open; only the "new" badge clears. Any authenticated caller may mark
+/// their branch's list because delivery is a per-view fact, not a rule change.
+pub async fn mark_alerts_in_app_delivered(
+    State(state): State<(Arc<DbPool>, GetBotContextFn)>,
+) -> Result<Json<serde_json::Value>, GoalsError> {
+    let (pool, get_bot_context) = state;
+    let (org_id, branch_id) = get_bot_context();
+    let now = Utc::now();
+    let marked = tokio::task::spawn_blocking(move || {
+        let mut conn = pool
+            .get()
+            .map_err(|error| GoalsError::Database(error.to_string()))?;
+        mark_in_app_delivered(&mut conn, org_id, branch_id, now)
+    })
+    .await
+    .map_err(|error| GoalsError::Database(error.to_string()))??;
+    Ok(Json(serde_json::json!({ "marked": marked })))
 }
 
 pub async fn ack_goal_alert(

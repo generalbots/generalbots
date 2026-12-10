@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="/suite/goals/goals-a11y.css?v=1" />
 <link rel="stylesheet" href="/suite/goals/goals-autopilot.css?v=2" />
 <link rel="stylesheet" href="/suite/goals/goals-hierarchy.css?v=1" />
+<link rel="stylesheet" href="/suite/goals/goals-alerts.css?v=1" />
 <!-- =============================================================================
      GOALS APP - OKR (Objectives & Key Results) Management
      Respects Theme Manager - No hardcoded theme
@@ -118,6 +119,23 @@
                     />
                     <kbd aria-hidden="true">/</kbd>
                 </div>
+                <!-- #3213 — open alerts: the badge counts alerts the in-app
+                     channel has not shown yet; the panel is the list. -->
+                <button
+                    class="goals-alerts-btn"
+                    type="button"
+                    id="goals-alerts-btn"
+                    aria-expanded="false"
+                    aria-controls="goals-alerts-panel"
+                    aria-label="Alerts"
+                    data-i18n-aria-label="goals-alerts-title"
+                    data-i18n-title="goals-alerts-title"
+                    title="Alerts"
+                >
+                    <span data-icon="bell" aria-hidden="true"></span>
+                    <span data-i18n="goals-alerts-title">Alerts</span>
+                    <span class="goals-alerts-badge" id="goals-alerts-badge" hidden></span>
+                </button>
                 <div class="view-toggle" role="tablist" aria-label="Views" data-i18n-aria-label="goals-views-label">
                     <button class="view-btn active" type="button" role="tab" id="goals-tab-dashboard" data-view="dashboard" aria-selected="true" aria-controls="dashboard-view" onclick="switchGoalsView('dashboard')">
                         <span data-icon="chart" aria-hidden="true"></span>
@@ -206,6 +224,37 @@
                 </button>
             </div>
         </header>
+
+        <!-- #3213 — the in-app consumer for `okr_alerts`: a list of live
+             alerts with the objective/key-result title. Opening it marks the
+             rows delivered to the in-app channel; the alert stays open. -->
+        <section
+            class="goals-alerts-panel"
+            id="goals-alerts-panel"
+            aria-labelledby="goals-alerts-heading"
+            hidden
+        >
+            <div class="goals-alerts-panel-head">
+                <h3 id="goals-alerts-heading" data-i18n="goals-alerts-title">Alerts</h3>
+                <button
+                    class="btn-icon"
+                    type="button"
+                    id="goals-alerts-close"
+                    aria-label="Close alerts"
+                    data-i18n-aria-label="goals-alerts-close"
+                >
+                    <span aria-hidden="true">×</span>
+                </button>
+            </div>
+            <div
+                class="goals-alerts-list"
+                id="goals-alerts-list"
+                role="status"
+                aria-live="polite"
+            >
+                <p class="empty-message" data-i18n="goals-alerts-empty">No open alerts.</p>
+            </div>
+        </section>
 
         <!-- Stats Cards -->
         <div class="stats-grid">
@@ -402,5 +451,6 @@
 <script src="/suite/goals/modules/14b_hierarchy_view.js?v=1"></script>
 <script src="/suite/goals/modules/14c_hierarchy_boot.js?v=1"></script>
 <script src="/suite/goals/modules/14d_objective_form.js?v=1"></script>
+<script src="/suite/goals/modules/15_alerts.js?v=1"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
 <script src="/suite/links/links.js?v=1"></script>

@@ -88,6 +88,10 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         )
         .route("/api/goals/alert-rules/:id", delete(delete_alert_rule))
         .route("/api/goals/alerts", get(list_goal_alerts))
+        .route(
+            "/api/goals/alerts/in-app-delivered",
+            post(mark_alerts_in_app_delivered),
+        )
         .route("/api/goals/alerts/:id/ack", post(ack_goal_alert))
         .route("/api/goals/alerts/evaluate", post(evaluate_goal_alerts))
         .route("/api/goals/digest", get(goals_digest))

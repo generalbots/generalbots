@@ -155,6 +155,29 @@ pub fn relation_queries(kind: LinkKind) -> &'static [(LinkKind, &'static str, &'
     }
 }
 
+/// Goal links written by the Goals picker (`POST /api/goals/links`).
+///
+/// The picker writes `source = activity`, `target = goal`, but a link created
+/// through the generic `POST /api/links` may name the goal on either side. The
+/// resolver reads both directions so the picker, the generic write, and the
+/// Related panel render the same chip for one pair.
+///
+/// There is deliberately no `org_id` filter: the Goals API resolves its tenant
+/// from the default bot, which can differ from the caller's organization on a
+/// single-tenant deployment. The source activity id is globally unique and
+/// every row is still filtered through [`can_read_goal`] before it is exposed.
+///
+/// `$1` = subject kind, `$2` = subject id.
+pub const EXPLICIT_GOAL_LINKS_SQL: &str =
+    "SELECT l.target_id AS goal_id, l.target_title AS goal_title, o.owner_id, o.visibility \
+       FROM entity_links l JOIN okr_objectives o ON o.id::text = l.target_id \
+      WHERE l.source_kind = $1 AND l.source_id = $2 AND l.target_kind = 'goal' \
+     UNION ALL \
+     SELECT l.source_id AS goal_id, l.source_title AS goal_title, o.owner_id, o.visibility \
+       FROM entity_links l JOIN okr_objectives o ON o.id::text = l.source_id \
+      WHERE l.target_kind = $1 AND l.target_id = $2 AND l.source_kind = 'goal' \
+     LIMIT 12";
+
 /// Both directions of the explicit link store, always tenant-scoped.
 pub const EXPLICIT_LINKS_SQL: &str =
     "SELECT target_kind AS kind, target_id AS id, target_title AS title FROM entity_links \

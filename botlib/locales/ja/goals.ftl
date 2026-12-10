@@ -262,3 +262,13 @@ goals-objective-title-field = タイトル
 goals-objective-description-field = 説明
 goals-objective-save = 目標を保存
 goals-objective-cancel = キャンセル
+
+# #3213 — chat delivery of a Goals alert. Placeholders: title, status, link.
+goals-alert-chat = ⚠ 目標アラート: { $title } は { $status } です。目標で開く: { $link }
+
+# #3213 — in-app Goals alerts (badge, list, open, close).
+goals-alerts-title = アラート
+goals-alerts-count = アラート ({ $count })
+goals-alerts-empty = 開いているアラートはありません。
+goals-alerts-open = 目標を開く
+goals-alerts-close = アラートを閉じる

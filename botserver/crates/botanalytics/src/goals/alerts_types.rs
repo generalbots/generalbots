@@ -95,6 +95,11 @@ pub struct GoalAlert {
     pub code: String,
     pub state: String,
     pub payload: serde_json::Value,
+    /// Joined for the in-app list; absent on the digest read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub objective_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key_result_title: Option<String>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub acked_at: Option<DateTime<Utc>>,
@@ -116,6 +121,8 @@ impl From<AlertRecord> for GoalAlert {
             code: record.code,
             state: record.state,
             payload: record.payload,
+            objective_title: None,
+            key_result_title: None,
             created_at: record.created_at,
             updated_at: record.updated_at,
             acked_at: record.acked_at,

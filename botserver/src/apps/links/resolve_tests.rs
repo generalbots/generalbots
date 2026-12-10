@@ -97,3 +97,23 @@ fn goal_subject_sql_reads_visibility_and_owner() {
     assert!(sql.contains("visibility"));
     assert!(sql.contains("owner_id"));
 }
+
+/// Regression for the #3213 audit: a picker attach writes
+/// `source = activity, target = goal` under the Goals tenant; the Related
+/// panel must still find that row by subject, in either direction, and never
+/// expose a goal the caller may not read.
+#[test]
+fn picker_goal_links_are_read_by_subject_in_both_directions() {
+    assert!(EXPLICIT_GOAL_LINKS_SQL.contains("l.source_kind = $1 AND l.source_id = $2"));
+    assert!(EXPLICIT_GOAL_LINKS_SQL.contains("l.target_kind = 'goal'"));
+    assert!(EXPLICIT_GOAL_LINKS_SQL.contains("l.target_kind = $1 AND l.target_id = $2"));
+    assert!(EXPLICIT_GOAL_LINKS_SQL.contains("l.source_kind = 'goal'"));
+    assert!(EXPLICIT_GOAL_LINKS_SQL.contains("UNION ALL"));
+    assert!(EXPLICIT_GOAL_LINKS_SQL.contains("JOIN okr_objectives"));
+    assert!(EXPLICIT_GOAL_LINKS_SQL.contains("owner_id"));
+    assert!(EXPLICIT_GOAL_LINKS_SQL.contains("visibility"));
+    assert!(
+        !EXPLICIT_GOAL_LINKS_SQL.contains('{'),
+        "the statement is constant and fully bound"
+    );
+}

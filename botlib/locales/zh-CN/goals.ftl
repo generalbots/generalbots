@@ -262,3 +262,13 @@ goals-objective-title-field = 标题
 goals-objective-description-field = 描述
 goals-objective-save = 保存目标
 goals-objective-cancel = 取消
+
+# #3213 — chat delivery of a Goals alert. Placeholders: title, status, link.
+goals-alert-chat = ⚠ 目标提醒：{ $title } 状态为 { $status }。在目标中打开：{ $link }
+
+# #3213 — in-app Goals alerts (badge, list, open, close).
+goals-alerts-title = 提醒
+goals-alerts-count = 提醒（{ $count }）
+goals-alerts-empty = 没有未处理的提醒。
+goals-alerts-open = 打开目标
+goals-alerts-close = 关闭提醒

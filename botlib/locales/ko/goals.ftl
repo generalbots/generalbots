@@ -262,3 +262,13 @@ goals-objective-title-field = 제목
 goals-objective-description-field = 설명
 goals-objective-save = 목표 저장
 goals-objective-cancel = 취소
+
+# #3213 — chat delivery of a Goals alert. Placeholders: title, status, link.
+goals-alert-chat = ⚠ 목표 알림: { $title } 상태는 { $status }입니다. 목표에서 열기: { $link }
+
+# #3213 — in-app Goals alerts (badge, list, open, close).
+goals-alerts-title = 알림
+goals-alerts-count = 알림 ({ $count })
+goals-alerts-empty = 열린 알림이 없습니다.
+goals-alerts-open = 목표 열기
+goals-alerts-close = 알림 닫기

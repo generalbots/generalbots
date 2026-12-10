@@ -17,7 +17,9 @@ use super::model::{can_read_goal, can_read_org, Caller, LinkRow, RelatedPanel};
 use diesel::sql_types::{Nullable, Text, Uuid as SqlUuid};
 use diesel::{PgConnection, QueryableByName, RunQueryDsl};
 
-pub use super::resolve_sql::{EXPLICIT_LINKS_SQL, relation_queries, subject_sql};
+pub use super::resolve_sql::{
+    relation_queries, subject_sql, EXPLICIT_GOAL_LINKS_SQL, EXPLICIT_LINKS_SQL,
+};
 
 /// A record may relate to many others; the panel keeps the most recent ones.
 const LIMIT: i32 = 12;
@@ -54,7 +56,11 @@ struct ExplicitRow {
 
 /// Loads the subject and checks it is readable. `None` = "answer with an
 /// empty panel", never an error that distinguishes missing from forbidden.
-fn load_subject(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef) -> Option<SubjectRow> {
+fn load_subject(
+    conn: &mut PgConnection,
+    caller: &Caller,
+    reference: &EntityRef,
+) -> Option<SubjectRow> {
     let sql = subject_sql(reference.kind())?;
     let Ok(id) = reference.id().parse::<uuid::Uuid>() else {
         return None;
@@ -78,10 +84,7 @@ fn load_subject(conn: &mut PgConnection, caller: &Caller, reference: &EntityRef)
         return None;
     }
     // A message is private to its account owner (admin oversight included).
-    if reference.kind() == LinkKind::Message
-        && !caller.is_admin
-        && row.owner_id != caller.user_id
-    {
+    if reference.kind() == LinkKind::Message && !caller.is_admin && row.owner_id != caller.user_id {
         return None;
     }
     Some(row)
@@ -128,14 +131,14 @@ fn load_explicit(
     // every other tenant-scoped reader in the server.
     let org = caller.org_id.unwrap_or_else(uuid::Uuid::nil);
     let rows = diesel::sql_query(EXPLICIT_LINKS_SQL)
-    .bind::<SqlUuid, _>(org)
-    .bind::<Text, _>(reference.kind().as_str())
-    .bind::<Text, _>(reference.id())
-    .load::<ExplicitRow>(conn)
-    .unwrap_or_else(|error| {
-        log::warn!("links: explicit link query skipped: {error}");
-        Vec::new()
-    });
+        .bind::<SqlUuid, _>(org)
+        .bind::<Text, _>(reference.kind().as_str())
+        .bind::<Text, _>(reference.id())
+        .load::<ExplicitRow>(conn)
+        .unwrap_or_else(|error| {
+            log::warn!("links: explicit link query skipped: {error}");
+            Vec::new()
+        });
     rows.into_iter()
         .filter_map(|row| {
             let kind = LinkKind::from_name(&row.kind)?;
@@ -162,30 +165,25 @@ fn load_explicit_goals(
     #[derive(QueryableByName)]
     struct GoalLinkRow {
         #[diesel(sql_type = Text)]
-        target_id: String,
+        goal_id: String,
         #[diesel(sql_type = Text)]
-        target_title: String,
+        goal_title: String,
         #[diesel(sql_type = SqlUuid)]
         owner_id: uuid::Uuid,
         #[diesel(sql_type = Text)]
         visibility: String,
     }
-    let rows = diesel::sql_query(
-        "SELECT l.target_id, l.target_title, o.owner_id, o.visibility \
-           FROM entity_links l JOIN okr_objectives o ON o.id::text = l.target_id \
-          WHERE l.source_kind = $1 AND l.source_id = $2 AND l.target_kind = 'goal' \
-          ORDER BY l.created_at DESC LIMIT 12",
-    )
-    .bind::<Text, _>(reference.kind().as_str())
-    .bind::<Text, _>(reference.id())
-    .load::<GoalLinkRow>(conn)
-    .unwrap_or_else(|error| {
-        log::warn!("links: explicit goal link query skipped: {error}");
-        Vec::new()
-    });
+    let rows = diesel::sql_query(EXPLICIT_GOAL_LINKS_SQL)
+        .bind::<Text, _>(reference.kind().as_str())
+        .bind::<Text, _>(reference.id())
+        .load::<GoalLinkRow>(conn)
+        .unwrap_or_else(|error| {
+            log::warn!("links: explicit goal link query skipped: {error}");
+            Vec::new()
+        });
     rows.into_iter()
         .filter(|row| can_read_goal(caller, row.owner_id, &row.visibility))
-        .map(|row| (LinkKind::Goal, row.target_id, row.target_title))
+        .map(|row| (LinkKind::Goal, row.goal_id, row.goal_title))
         .collect()
 }
 

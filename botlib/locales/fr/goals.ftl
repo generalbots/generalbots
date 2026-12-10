@@ -262,3 +262,13 @@ goals-objective-title-field = Titre
 goals-objective-description-field = Description
 goals-objective-save = Enregistrer l'objectif
 goals-objective-cancel = Annuler
+
+# #3213 — chat delivery of a Goals alert. Placeholders: title, status, link.
+goals-alert-chat = ⚠ Alerte d'objectif : { $title } est { $status }. Ouvrir dans Objectifs : { $link }
+
+# #3213 — in-app Goals alerts (badge, list, open, close).
+goals-alerts-title = Alertes
+goals-alerts-count = Alertes ({ $count })
+goals-alerts-empty = Aucune alerte ouverte.
+goals-alerts-open = Ouvrir l'objectif
+goals-alerts-close = Fermer les alertes

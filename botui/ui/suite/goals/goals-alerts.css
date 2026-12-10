@@ -1,0 +1,127 @@
+/* #3213 — Goals alerts: header badge and in-app list.
+   Identity tokens only; the accent is the only theme-variable colour. */
+
+.goals-alerts-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
+    border-radius: var(--id-radius-pill);
+    background: var(--bg-surface, transparent);
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+    cursor: pointer;
+}
+
+.goals-alerts-btn:hover {
+    background: var(--bg-hover, color-mix(in srgb, var(--id-fill) 20%, transparent));
+    color: var(--text-primary);
+}
+
+.goals-alerts-btn[aria-expanded="true"] {
+    border-color: var(--id-accent);
+    color: var(--id-accent-text);
+}
+
+.goals-alerts-badge {
+    min-width: 1.1rem;
+    height: 1.1rem;
+    padding: 0 0.3rem;
+    border-radius: var(--id-radius-pill);
+    background: var(--id-danger);
+    color: var(--id-on-accent);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.1rem;
+    text-align: center;
+}
+
+.goals-alerts-panel {
+    margin: 0 0 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
+    border-radius: var(--id-radius-panel);
+    background: var(--bg-surface, transparent);
+}
+
+.goals-alerts-panel[hidden] {
+    display: none;
+}
+
+.goals-alerts-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+
+.goals-alerts-panel-head h3 {
+    margin: 0;
+    font-size: 0.95rem;
+}
+
+.goals-alerts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.goals-alert-row {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 0.6rem;
+    align-items: center;
+    padding: 0.45rem 0.55rem;
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-hover, color-mix(in srgb, var(--id-fill) 12%, transparent));
+}
+
+.goals-alert-dot {
+    width: 0.55rem;
+    height: 0.55rem;
+    border-radius: 50%;
+    background: var(--id-warn);
+}
+
+.goals-alert-row[data-severity="critical"] .goals-alert-dot {
+    background: var(--id-danger);
+}
+
+.goals-alert-row[data-severity="info"] .goals-alert-dot {
+    background: var(--id-accent);
+}
+
+.goals-alert-title {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+    min-width: 0;
+}
+
+.goals-alert-title strong {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--text-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.goals-alert-title span {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
+
+.goals-alert-open {
+    border: none;
+    background: transparent;
+    color: var(--id-accent-text);
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.goals-alert-open:hover {
+    text-decoration: underline;
+}
