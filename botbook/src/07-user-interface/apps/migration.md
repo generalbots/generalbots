@@ -1,0 +1,60 @@
+# Migration 🟡 PREVIEW
+
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/migration-screen.svg" alt="Migration Interface Screen" width="960" height="600"></div></figure>
+
+> **Preview application.** Usable today, not yet part of the supported surface.
+
+Migration is the admin console for moving data into an installation. It has two
+surfaces that are easy to confuse: the inventory/mapping/dry-run console, whose
+engine is not installed in the current build, and the bundle importer that is.
+
+## The console
+
+| Tab | What it shows |
+|---|---|
+| **Inventory** | A source snapshot, filterable by item status and surface, with a folder tree and item list |
+| **Mapping** | Unmatched source users, an identity map, CSV import, and the save/export actions |
+| **Dry run** | An estimate, blocking conflicts and warnings, with a downloadable report |
+
+Every live call goes to `/api/migrations/**`. That family is **not mounted** in
+the current tree (the migration engine is still an open item), so the console
+currently reports *engine unavailable* instead of inventing counts. The
+`00_preview.js` fixture is selected only when `GB_MIGRATION_PREVIEW` is set by a
+review rig; the shipped shell never sets it.
+
+## The importer that is live
+
+`/api/migration/**` (singular) is a different, working surface: it uploads an
+external assistant export bundle, returns a dry-run plan, then applies the plan.
+
+| Step | Route |
+|---|---|
+| Inventory | `GET /api/migration/inventory` |
+| Upload and dry run | `POST /api/migration/import` |
+| Apply | `POST /api/migration/import/:id/apply` |
+| Report | `GET /api/migration/import/:id/report` |
+| Audit | `GET /api/migration/import/:id/audit` |
+| History | `GET /api/migration/imports` |
+
+Uploads pass the shared upload policy (size, filename, magic bytes, archive
+structure and malware scan) before the bundle is parsed. Apply is idempotent, so
+a repeated apply creates no duplicates, and the verification report records what
+was actually written.
+
+## Opening it
+
+Migration is a **preview** application and admin-only. Turn on the **Preview**
+switch in the left sidebar, then open **Migration** from the app menu.
+
+## Limits
+
+- The console's engine is not in this build; only the bundle importer is live.
+- Admin and SuperAdmin roles are never assigned automatically by an import.
+- The UI does not write to the source workspace.
+
+## See Also
+
+- [API / migration](../../08-rest-api-tools/generated/api-migration.md) - The live importer routes
+- [Incus migration](../../12-ecosystem-reference/incus-migration.md) - Moving BotServer itself
+- [Knowledge Base Migration](../../12-ecosystem-reference/kb-migration.md) - Moving a knowledge base
+- [Apps overview](./) - Stability classification for the whole suite

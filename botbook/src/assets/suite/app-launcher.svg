@@ -257,4 +257,10 @@
   <rect x="44" y="674" width="12" height="8" rx="2" class="accent"/>
   <text x="74" y="684" class="text-main" font-size="13">Preview</text>
   <text x="36" y="716" class="text-xs" font-size="10">Office &amp; Productivity</text>
+  <rect x="255.5" y="650" width="217.5" height="82" rx="6" class="bg"/>
+  <rect x="255.5" y="650" width="217.5" height="82" rx="6" class="line"/>
+  <rect x="267.5" y="664" width="28" height="28" rx="6" class="accent-soft"/>
+  <rect x="275.5" y="674" width="12" height="8" rx="2" class="accent"/>
+  <text x="305.5" y="684" class="text-main" font-size="13">Translation</text>
+  <text x="267.5" y="716" class="text-xs" font-size="10">Office &amp; Productivity</text>
 </svg>

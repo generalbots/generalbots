@@ -120,55 +120,57 @@
   <text x="20" y="77" class="accent" text-anchor="start" font-size="12">Explore</text>
   <text x="20" y="109" class="text" text-anchor="start" font-size="12">Connected</text>
   <text x="20" y="141" class="text" text-anchor="start" font-size="12">Automations</text>
-  <text x="20" y="173" class="text" text-anchor="start" font-size="12">Data Sources</text>
-  <text x="20" y="205" class="text" text-anchor="start" font-size="12">Catalog source</text>
+  <text x="20" y="173" class="text" text-anchor="start" font-size="12">Files</text>
+  <text x="20" y="205" class="text" text-anchor="start" font-size="12">Jobs</text>
+  <text x="20" y="237" class="text" text-anchor="start" font-size="12">Data Sources</text>
   <rect x="198" y="56" width="240" height="30" rx="6" class="bg" stroke-width="1" style="stroke:var(--id-line)"/>
   <text x="210" y="76" class="muted" text-anchor="start" font-size="9">Search integration providers and actio…</text>
   <rect x="805.76" y="56" width="140.24" height="30" rx="6" class="accent"/>
   <text x="875.88" y="76" class="on-accent" text-anchor="middle" font-size="12">Create automation</text>
   <rect x="677.68" y="56" width="120.08" height="30" rx="6" class="bg" stroke-width="1" style="stroke:var(--id-line)"/>
   <text x="737.72" y="76" class="text" text-anchor="middle" font-size="12">New automation</text>
-  <text x="198" y="104" class="text-sm" text-anchor="start" font-size="12">Integrations</text>
-  <text x="408" y="104" class="text-sm" text-anchor="start" font-size="12">Availability</text>
-  <text x="618" y="104" class="text-sm" text-anchor="start" font-size="12">Connected services</text>
-  <rect x="198" y="114" width="748" height="44" rx="6" class="frame"/>
-  <rect x="198" y="114" width="748" height="44" rx="6" class="line"/>
-  <rect x="212" y="126" width="254.32" height="8" rx="4" class="skeleton"/>
-  <rect x="212" y="140" width="164.56" height="7" rx="4" class="skeleton-soft"/>
-  <rect x="854" y="128" width="62" height="16" rx="8" class="accent-soft"/>
-  <rect x="198" y="166" width="748" height="44" rx="6" class="frame"/>
-  <rect x="198" y="166" width="748" height="44" rx="6" class="line"/>
-  <rect x="212" y="178" width="254.32" height="8" rx="4" class="skeleton"/>
-  <rect x="212" y="192" width="164.56" height="7" rx="4" class="skeleton-soft"/>
-  <rect x="854" y="180" width="62" height="16" rx="8" class="accent-soft"/>
-  <rect x="198" y="218" width="748" height="44" rx="6" class="frame"/>
-  <rect x="198" y="218" width="748" height="44" rx="6" class="line"/>
-  <rect x="212" y="230" width="254.32" height="8" rx="4" class="skeleton"/>
-  <rect x="212" y="244" width="164.56" height="7" rx="4" class="skeleton-soft"/>
-  <rect x="854" y="232" width="62" height="16" rx="8" class="accent-soft"/>
-  <rect x="198" y="270" width="748" height="44" rx="6" class="frame"/>
-  <rect x="198" y="270" width="748" height="44" rx="6" class="line"/>
-  <rect x="212" y="282" width="254.32" height="8" rx="4" class="skeleton"/>
-  <rect x="212" y="296" width="164.56" height="7" rx="4" class="skeleton-soft"/>
-  <rect x="854" y="284" width="62" height="16" rx="8" class="accent-soft"/>
-  <rect x="198" y="322" width="748" height="44" rx="6" class="frame"/>
-  <rect x="198" y="322" width="748" height="44" rx="6" class="line"/>
-  <rect x="212" y="334" width="254.32" height="8" rx="4" class="skeleton"/>
-  <rect x="212" y="348" width="164.56" height="7" rx="4" class="skeleton-soft"/>
-  <rect x="854" y="336" width="62" height="16" rx="8" class="accent-soft"/>
-  <rect x="198" y="374" width="748" height="44" rx="6" class="frame"/>
-  <rect x="198" y="374" width="748" height="44" rx="6" class="line"/>
-  <rect x="212" y="386" width="254.32" height="8" rx="4" class="skeleton"/>
-  <rect x="212" y="400" width="164.56" height="7" rx="4" class="skeleton-soft"/>
-  <rect x="854" y="388" width="62" height="16" rx="8" class="accent-soft"/>
-  <rect x="198" y="426" width="748" height="44" rx="6" class="frame"/>
-  <rect x="198" y="426" width="748" height="44" rx="6" class="line"/>
-  <rect x="212" y="438" width="254.32" height="8" rx="4" class="skeleton"/>
-  <rect x="212" y="452" width="164.56" height="7" rx="4" class="skeleton-soft"/>
-  <rect x="854" y="440" width="62" height="16" rx="8" class="accent-soft"/>
-  <rect x="198" y="478" width="748" height="44" rx="6" class="frame"/>
-  <rect x="198" y="478" width="748" height="44" rx="6" class="line"/>
-  <rect x="212" y="490" width="254.32" height="8" rx="4" class="skeleton"/>
-  <rect x="212" y="504" width="164.56" height="7" rx="4" class="skeleton-soft"/>
-  <rect x="854" y="492" width="62" height="16" rx="8" class="accent-soft"/>
+  <text x="202" y="114" class="text-xs" text-anchor="start" font-size="9">Select all files in this…</text>
+  <text x="351.6" y="114" class="text-xs" text-anchor="start" font-size="10">Name</text>
+  <text x="501.2" y="114" class="text-xs" text-anchor="start" font-size="10">Type</text>
+  <text x="650.8" y="114" class="text-xs" text-anchor="start" font-size="10">Size</text>
+  <text x="800.4" y="114" class="text-xs" text-anchor="start" font-size="10">Modified</text>
+  <path d="M198 124 H946" class="line"/>
+  <rect x="202" y="141" width="77.872" height="8" rx="4" class="skeleton"/>
+  <rect x="351.6" y="141" width="97.968" height="8" rx="4" class="skeleton"/>
+  <rect x="501.2" y="141" width="56.52" height="8" rx="4" class="skeleton"/>
+  <rect x="650.8" y="141" width="108.016" height="8" rx="4" class="skeleton"/>
+  <rect x="800.4" y="141" width="67.824" height="8" rx="4" class="skeleton"/>
+  <rect x="194" y="166" width="756" height="42" rx="0" class="frame" stroke="none"/>
+  <rect x="202" y="183" width="87.92" height="8" rx="4" class="skeleton"/>
+  <rect x="351.6" y="183" width="47.728" height="8" rx="4" class="skeleton"/>
+  <rect x="501.2" y="183" width="113.04" height="8" rx="4" class="skeleton"/>
+  <rect x="650.8" y="183" width="72.848" height="8" rx="4" class="skeleton"/>
+  <rect x="800.4" y="183" width="92.944" height="8" rx="4" class="skeleton"/>
+  <rect x="202" y="225" width="77.872" height="8" rx="4" class="skeleton"/>
+  <rect x="351.6" y="225" width="97.968" height="8" rx="4" class="skeleton"/>
+  <rect x="501.2" y="225" width="56.52" height="8" rx="4" class="skeleton"/>
+  <rect x="650.8" y="225" width="108.016" height="8" rx="4" class="skeleton"/>
+  <rect x="800.4" y="225" width="67.824" height="8" rx="4" class="skeleton"/>
+  <rect x="194" y="250" width="756" height="42" rx="0" class="frame" stroke="none"/>
+  <rect x="202" y="267" width="87.92" height="8" rx="4" class="skeleton"/>
+  <rect x="351.6" y="267" width="47.728" height="8" rx="4" class="skeleton"/>
+  <rect x="501.2" y="267" width="113.04" height="8" rx="4" class="skeleton"/>
+  <rect x="650.8" y="267" width="72.848" height="8" rx="4" class="skeleton"/>
+  <rect x="800.4" y="267" width="92.944" height="8" rx="4" class="skeleton"/>
+  <rect x="202" y="309" width="77.872" height="8" rx="4" class="skeleton"/>
+  <rect x="351.6" y="309" width="97.968" height="8" rx="4" class="skeleton"/>
+  <rect x="501.2" y="309" width="56.52" height="8" rx="4" class="skeleton"/>
+  <rect x="650.8" y="309" width="108.016" height="8" rx="4" class="skeleton"/>
+  <rect x="800.4" y="309" width="67.824" height="8" rx="4" class="skeleton"/>
+  <rect x="194" y="334" width="756" height="42" rx="0" class="frame" stroke="none"/>
+  <rect x="202" y="351" width="87.92" height="8" rx="4" class="skeleton"/>
+  <rect x="351.6" y="351" width="47.728" height="8" rx="4" class="skeleton"/>
+  <rect x="501.2" y="351" width="113.04" height="8" rx="4" class="skeleton"/>
+  <rect x="650.8" y="351" width="72.848" height="8" rx="4" class="skeleton"/>
+  <rect x="800.4" y="351" width="92.944" height="8" rx="4" class="skeleton"/>
+  <rect x="202" y="393" width="77.872" height="8" rx="4" class="skeleton"/>
+  <rect x="351.6" y="393" width="97.968" height="8" rx="4" class="skeleton"/>
+  <rect x="501.2" y="393" width="56.52" height="8" rx="4" class="skeleton"/>
+  <rect x="650.8" y="393" width="108.016" height="8" rx="4" class="skeleton"/>
+  <rect x="800.4" y="393" width="67.824" height="8" rx="4" class="skeleton"/>
 </svg>

@@ -1,0 +1,63 @@
+# Approvals 🟡 PREVIEW
+
+<figure class="gb-screen"><div class="gb-screen-scroll"><img src="../../assets/suite/approvals-screen.svg" alt="Approvals Interface Screen" width="960" height="600"></div></figure>
+
+> **Preview application.** Usable today, not yet part of the supported surface.
+
+Approvals routes a document through reviewers, records every decision against
+the exact version it was made on, and keeps a signed trail from draft to
+publication.
+
+## The document lifecycle
+
+| State | Meaning |
+|---|---|
+| **Draft** | Created, content hash bound, not yet sent |
+| **In review** | Parallel reviewers and/or a sequential approver are working |
+| **Approved** | Review passed; the content hash is still the approved one |
+| **Awaiting signature** | Ready for the signer |
+| **Signed** | Signature recorded |
+| **Published** | Copied into the records entry |
+| **Invalidated** | Content changed after approval or signature, so the trail no longer matches |
+
+## What the screen does
+
+| Panel | Behaviour |
+|---|---|
+| **New approval** | Document id, title, class, owner, content, parallel reviewers, sequential approver, signer and step SLA |
+| **Pending approvals** | Every approval visible to the caller with its state and current step |
+| **Selected approval** | Detail, the signed decision trail and the actions valid for that state |
+| **Delegate** | Reassigns the current step with a required reason |
+| **SLA sweep** | Emits the reminder/escalation events for overdue steps |
+
+Decisions are typed: approve, reject, request changes, sign and publish. A
+rejection or a change request requires a reason. Approving or signing a version
+whose content hash no longer matches is refused, which is why editing content
+invalidates the approval instead of silently keeping a stale signature.
+
+## Routes
+
+The app uses `POST/GET /api/approvals`, then the per-approval `route`,
+`delegate`, `decide`, `sign`, `update-content`, `check-sla`, `publish` and
+`verify` routes. The generated list is
+[API / approvals](../../08-rest-api-tools/generated/api-approvals.md) and the
+state machine lives in `botserver/crates/botconsent/src/approvals/`.
+
+## Opening it
+
+Approvals is a **preview** application. Turn on the **Preview** switch in the
+left sidebar, then open **Approvals** from the app menu.
+
+## Limits
+
+- This is the document approval workflow; it is not the chat-level
+  `HUMAN APPROVAL` keyword or the marketing campaign approval path.
+- A signature covers the canonical content; it is not a certificate authority.
+- Published records are an audit copy, not a second editable document.
+
+## See Also
+
+- [Compliance](./compliance.md) - Controls and evidence
+- [Docs](./docs.md) - The documents under review
+- [Consent system](../../13-ai-os/consent-system.md) - Consent and audit storage
+- [Apps overview](./) - Stability classification for the whole suite

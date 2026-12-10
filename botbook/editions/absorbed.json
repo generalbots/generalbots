@@ -113,10 +113,14 @@
     "dev/06-apps-ui/app-catalog-deep-links": [
       "02-architecture-packages/dynamic-plugin-manifest.md",
       "07-user-interface/agentic-ui-orchestration.md",
-      "07-user-interface/apps/desktop.md"
+      "07-user-interface/apps/calculator.md",
+      "07-user-interface/apps/desktop.md",
+      "07-user-interface/apps/notepad.md",
+      "07-user-interface/apps/preview.md"
     ],
     "dev/06-apps-ui/app-commands-installs": [
       "07-user-interface/app-action-model.md",
+      "07-user-interface/apps/plugins.md",
       "07-user-interface/apps/vibe-db.md",
       "07-user-interface/apps/vibe-deploy.md",
       "07-user-interface/apps/vibe-graph.md",
@@ -126,7 +130,9 @@
       "07-user-interface/apps/vibe.md"
     ],
     "dev/06-apps-ui/integration-catalog-office": [
-      "07-user-interface/apps/designer.md"
+      "07-user-interface/apps/approvals.md",
+      "07-user-interface/apps/designer.md",
+      "07-user-interface/apps/events.md"
     ],
     "dev/06-apps-ui/ui-server-suite-shell": [
       "02-architecture-packages/gbtheme.md",
@@ -139,6 +145,7 @@
       "07-user-interface/single-gbui.md",
       "07-user-interface/structure.md",
       "07-user-interface/ui-structure.md",
+      "07-user-interface/apps/translation.md",
       "13-ai-os/settings-architecture.md"
     ],
     "dev/07-channels/channel-model": [
@@ -397,6 +404,9 @@
       "12-ecosystem-reference/documentation.md",
       "12-ecosystem-reference/pull-requests.md",
       "12-ecosystem-reference/resources.md"
+    ],
+    "dev/appendices/migration-guides": [
+      "07-user-interface/apps/migration.md"
     ],
     "dev/appendices/troubleshooting-ai-os": [
       "13-ai-os/README.md"
