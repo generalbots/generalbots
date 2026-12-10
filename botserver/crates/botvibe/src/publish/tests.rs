@@ -19,6 +19,7 @@ use super::*;
             status: "active".to_string(),
             environment: "development".to_string(),
             payload: Value::Null,
+            limits: serde_json::json!({}),
             created_at: now,
             updated_at: now,
         }

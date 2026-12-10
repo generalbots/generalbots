@@ -1159,6 +1159,7 @@ lim-none-acp = Der Agent hat das Abonnement-Kontingent nicht gemeldet. Prüfen S
 lim-none-key = Der Anbieter meldet die Ausgaben des Schlüssels nicht. Prüfen Sie das Anbieter-Dashboard.
 lim-none-free = Der kostenlose Dienst legt sein Kontingent fest, meldet es aber nicht.
 lim-none-local = Das lokale Modell hat kein Nutzungskontingent. Das Limit ist die Kapazität dieses Computers.
+lim-local-capacity-live = Generierungsslots: { $slots }; aktiv: { $active }; wartend: { $interactive } interaktiv und { $agent } im Hintergrund; durchschnittliche Wartezeit: { $wait } ms.
 lim-w-5h = 5-Stunden-Fenster
 lim-w-weekly = Wöchentliches Limit
 lim-w-daily = Tägliches Limit

@@ -2,7 +2,7 @@
 
 use super::*;
 
-pub const VIBE_PROJECTS_SCHEMA: &str = r"
+pub const VIBE_PROJECTS_SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS vibe_projects (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     org_id UUID NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS vibe_projects (
     status VARCHAR(50) NOT NULL DEFAULT 'pending',
     environment VARCHAR(50) NOT NULL DEFAULT 'development',
     payload JSONB NOT NULL DEFAULT '{}',
+    limits JSONB NOT NULL DEFAULT '{"run_timeout_secs":600,"llm_cost_per_1m_tokens":0}',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -24,8 +25,26 @@ CREATE INDEX IF NOT EXISTS idx_vibe_projects_branch ON vibe_projects(branch_id);
 CREATE INDEX IF NOT EXISTS idx_vibe_projects_status ON vibe_projects(status);
 CREATE INDEX IF NOT EXISTS idx_vibe_projects_type ON vibe_projects(project_type);
 ALTER TABLE vibe_projects ADD COLUMN IF NOT EXISTS source_control VARCHAR(50) NOT NULL DEFAULT 'native';
+ALTER TABLE vibe_projects ADD COLUMN IF NOT EXISTS limits JSONB NOT NULL DEFAULT '{"run_timeout_secs":600,"llm_cost_per_1m_tokens":0}';
 CREATE INDEX IF NOT EXISTS idx_vibe_projects_source_control ON vibe_projects(source_control);
-";
+"#;
+
+pub(crate) fn validate_project_limits(limits: &serde_json::Value) -> Result<(), String> {
+    let limits = limits.as_object().ok_or_else(|| "project limits must be an object".to_string())?;
+    if limits.keys().any(|key| !matches!(key.as_str(), "run_timeout_secs" | "llm_cost_per_1m_tokens")) {
+        return Err("project limits contain an unsupported field".into());
+    }
+    if let Some(value) = limits.get("run_timeout_secs") {
+        if !value.as_u64().is_some_and(|seconds| (1..=3600).contains(&seconds)) {
+            return Err("run_timeout_secs must be an integer between 1 and 3600".into());
+        }
+    }
+    if let Some(value) = limits.get("llm_cost_per_1m_tokens") {
+        let n = value.as_f64().ok_or_else(|| "llm_cost_per_1m_tokens must be a non-negative number".to_string())?;
+        if !n.is_finite() || n < 0.0 { return Err("llm_cost_per_1m_tokens must be a non-negative number".into()); }
+    }
+    Ok(())
+}
 
 /// Kinds of Vibe projects (REST API enum surface).
 /// #1291 — the former `custom` kind is now `apps`; `custom` remains an
@@ -92,6 +111,8 @@ pub struct Project {
     pub status: String,
     pub environment: String,
     pub payload: serde_json::Value,
+    /// Per-project Vibe runtime policy, persisted independently of user data.
+    pub limits: serde_json::Value,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -131,6 +152,7 @@ pub struct UpdateProjectRequest {
     pub source_control: Option<String>,
     pub status: Option<String>,
     pub payload: Option<serde_json::Value>,
+    pub limits: Option<serde_json::Value>,
 }
 
 #[derive(diesel::QueryableByName)]
@@ -160,6 +182,8 @@ pub(crate) struct ProjectRow {
     pub(crate) environment: String,
     #[diesel(sql_type = diesel::sql_types::Jsonb)]
     pub(crate) payload: serde_json::Value,
+    #[diesel(sql_type = diesel::sql_types::Jsonb)]
+    pub(crate) limits: serde_json::Value,
     #[diesel(sql_type = diesel::sql_types::Timestamptz)]
     pub(crate) created_at: DateTime<Utc>,
     #[diesel(sql_type = diesel::sql_types::Timestamptz)]
@@ -181,6 +205,7 @@ impl ProjectRow {
             status: self.status,
             environment: self.environment,
             payload: self.payload,
+            limits: self.limits,
             created_at: self.created_at,
             updated_at: self.updated_at,
         }

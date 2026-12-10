@@ -88,7 +88,10 @@ impl RunMode {
     /// data to a real run. Callers loading stored rows should use this strict
     /// form and fail closed when the value is corrupt or from a newer schema.
     pub fn parse_label(label: &str) -> Option<Self> {
-        match label.trim().to_ascii_lowercase().as_str() {
+        // Persisted values are written by the schema as canonical lowercase
+        // labels. Do not normalize corrupt values here: a value such as
+        // ` DEMO ` or `REAL` must fail closed instead of being executed.
+        match label {
             "real" => Some(Self::Real),
             "demo" => Some(Self::Demo),
             _ => None,

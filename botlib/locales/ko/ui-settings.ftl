@@ -1159,6 +1159,7 @@ lim-none-acp = 에이전트가 요금제 할당량을 보고하지 않았습니�
 lim-none-key = 공급자가 키 사용량을 보고하지 않습니다. 공급자 대시보드를 확인하세요.
 lim-none-free = 무료 서비스는 허용량을 정하지만 보고하지 않습니다.
 lim-none-local = 로컬 모델에는 사용 할당량이 없습니다. 제한은 이 컴퓨터의 성능입니다.
+lim-local-capacity-live = 생성 슬롯: { $slots }; 활성: { $active }; 대기 중: 대화형 { $interactive }개, 백그라운드 { $agent }개; 평균 대기 시간: { $wait }ms.
 lim-w-5h = 5시간 창
 lim-w-weekly = 주간 제한
 lim-w-daily = 일일 제한

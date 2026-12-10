@@ -32,6 +32,8 @@
 
 use std::time::Duration;
 
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use diesel::prelude::*;
 use uuid::Uuid;
 
@@ -51,9 +53,28 @@ pub const TICK_SECONDS: u64 = 60;
 /// competing with mail delivery — the same choice the digest job makes.
 const FIRST_DELAY_SECONDS: u64 = 60;
 
-/// Start the drain task. Returns the handle so a caller (or a test) can abort it.
-pub fn spawn(pool: DbPool, spool: MailSpool) -> tokio::task::JoinHandle<()> {
-    tokio::spawn(async move {
+static SCHEDULED: AtomicBool = AtomicBool::new(false);
+
+struct ScheduledDrain;
+
+impl Drop for ScheduledDrain {
+    fn drop(&mut self) {
+        SCHEDULED.store(false, Ordering::Release);
+    }
+}
+
+pub(crate) fn is_scheduled() -> bool {
+    SCHEDULED.load(Ordering::Acquire)
+}
+
+/// Start one drain task for the stack's local spool.
+pub fn spawn(pool: DbPool, spool: MailSpool) -> Option<tokio::task::JoinHandle<()>> {
+    SCHEDULED
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .ok()?;
+    let scheduled = ScheduledDrain;
+    Some(tokio::spawn(async move {
+        let _scheduled = scheduled;
         log::info!(
             "Mail spool drain started (every {TICK_SECONDS}s, spool {})",
             spool.root().display()
@@ -84,7 +105,7 @@ pub fn spawn(pool: DbPool, spool: MailSpool) -> tokio::task::JoinHandle<()> {
             }
             tokio::time::sleep(Duration::from_secs(TICK_SECONDS)).await;
         }
-    })
+    }))
 }
 
 /// One pass: submit everything that is due, then report what is still waiting.

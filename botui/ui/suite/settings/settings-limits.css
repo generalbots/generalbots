@@ -83,6 +83,15 @@
   font-size: var(--id-text-xs);
 }
 .gb-lim-inf { color: var(--id-success); }
+.gb-lim-capacity {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--id-line);
+  border-radius: var(--id-radius-sm);
+  color: var(--id-text);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+}
 .gb-lim-bar-top,
 .gb-lim-bar-foot {
   display: flex;

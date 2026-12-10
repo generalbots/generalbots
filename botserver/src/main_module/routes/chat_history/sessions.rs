@@ -26,7 +26,8 @@ struct HistorySession {
 
 /// Lists the authenticated user's chat conversations, newest first. An
 /// optional `bot_name` narrows the listing to a single bot; `title` is the
-/// decrypted first user message of the conversation.
+/// stored title or decrypted first user message. The optional `search` filter
+/// and `offset` apply to the visible results before the page limit.
 pub async fn handle_chat_history_sessions(
     State(state): State<Arc<AppState>>,
     Query(params): Query<HashMap<String, String>>,
@@ -38,6 +39,10 @@ pub async fn handle_chat_history_sessions(
         .and_then(|v| v.parse::<i64>().ok())
         .map(|v| v.clamp(1, 200))
         .unwrap_or(DEFAULT_SESSION_LIMIT);
+    let mut offset = params
+        .get("offset")
+        .and_then(|value| value.parse::<usize>().ok())
+        .unwrap_or_default();
     let bot_filter = params
         .get("bot_name")
         .cloned()
@@ -46,6 +51,14 @@ pub async fn handle_chat_history_sessions(
     // dedicated `locked=1` listing returns ids only (no titles) so the user
     // can pick one to unlock without leaking content.
     let locked_only = params.get("locked").is_some_and(|value| value == "1");
+
+    let search = if locked_only {
+        String::new()
+    } else {
+        params
+            .get("search")
+            .map_or_else(String::new, |value| value.trim().to_lowercase())
+    };
 
     let sessions = {
         let sm = state.session_manager.clone();
@@ -76,7 +89,7 @@ pub async fn handle_chat_history_sessions(
         .into_iter()
         .filter(|s| match bot_id_filter {
             Some(bid) => s.bot_id == bid,
-            None => true,
+            None => bot_filter.is_empty(),
         })
         .collect();
 
@@ -97,7 +110,7 @@ pub async fn handle_chat_history_sessions(
     }
 
     filtered.retain(|session| session.locked == locked_only);
-    filtered.sort_by_key(|a| std::cmp::Reverse(a.updated_at));
+    filtered.sort_by_key(|session| std::cmp::Reverse((session.updated_at, session.id)));
 
     // Build the page AFTER readability is known: a conversation whose first
     // user turn cannot be decrypted (encrypted under a previous master key)
@@ -144,6 +157,13 @@ pub async fn handle_chat_history_sessions(
         } else {
             trimmed
         };
+        if !search.is_empty() && !title.to_lowercase().contains(&search) {
+            continue;
+        }
+        if offset > 0 {
+            offset -= 1;
+            continue;
+        }
         out.push(HistorySession {
             session_id: sess.id,
             bot_id: sess.bot_id,

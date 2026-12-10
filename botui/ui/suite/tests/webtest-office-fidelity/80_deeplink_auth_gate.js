@@ -56,7 +56,7 @@ h.staticTest("#2944 openDeepLink gates a known-but-withheld app before any fetch
 
 h.staticTest("#2944 registry exports the same predicate it uses to filter anonymous apps", function () {
   var src = readSrc(REGISTRY);
-  contains(src, 'var AUTH_GATED_IDS = ["drive", "terminal", "editor", "browser", "integrations", "admin"];',
+  contains(src, 'var AUTH_GATED_IDS = ["drive", "terminal", "editor", "browser", "integrations", "migration", "admin"];',
     "one authoritative privileged-id list");
   contains(src, "anonymousGate = !authenticated && !noSecurityBuild;",
     "the gate state is refreshed on every catalog rebuild");
@@ -64,7 +64,7 @@ h.staticTest("#2944 registry exports the same predicate it uses to filter anonym
     "the shipped anonymous filter uses the shared list");
   contains(src, "WM.isAuthWithheldApp = function (id) { return anonymousGate && AUTH_GATED_IDS.indexOf(id) !== -1; };",
     "the predicate is exported to deep links");
-  ["drive", "terminal", "editor", "browser", "integrations", "admin"].forEach(function (id) {
+  ["drive", "terminal", "editor", "browser", "integrations", "migration", "admin"].forEach(function (id) {
     contains(src, '"' + id + '"', "privileged id missing from the shared list: " + id);
   });
   contains(src, "window.APPS_REGISTRY = merged;", "filtered registry assignment preserved");
@@ -73,7 +73,7 @@ h.staticTest("#2944 registry exports the same predicate it uses to filter anonym
 
 h.staticTest("#2944 localized prompt reuses only existing catalogue keys", function () {
   var src = readSrc(DEEPLINK);
-  var fn = span(src, "_openLoginRequired(appId, title, opts) {", "// #2226 — a deep link");
+  var fn = span(src, "_openLoginRequired(appId, title, opts) {", "offerPreviewApp(appId, params, opts) {");
   h.assert(fn.length > 300, "non-vacuity: login-prompt body must be substantial, got " + fn.length);
   contains(fn, 't("cloud-appstores-login-first", "Please login first")', "existing login-first key");
   contains(fn, 't("auth-go-to-login", "Go to Login")', "existing go-to-login key");

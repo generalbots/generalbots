@@ -152,6 +152,7 @@ async fn stream_llm_response_inner(
             if engine_type == Some(botsettings::usage_engine::ENGINE_LOCAL) {
                 super::local_recovery::preflight(identity, state, &session_id_s).await;
             }
+            let tenant = super::admission_tenant(state, bot_uuid).await;
             for attempt in 0..=LLM_RETRY_MAX {
                 let outcome = stream_attempt(Attempt {
                     sink,
@@ -161,6 +162,7 @@ async fn stream_llm_response_inner(
                     session_id,
                     session_id_s: &session_id_s,
                     user_id,
+                    tenant: &tenant,
                     llm,
                     prompt: &prompt_clone,
                     messages: &messages_clone,

@@ -272,3 +272,17 @@ goals-alerts-count = Warnungen ({ $count })
 goals-alerts-empty = Keine offenen Warnungen.
 goals-alerts-open = Ziel öffnen
 goals-alerts-close = Warnungen schließen
+# #3228 — Runs-tab AutoTask authoring wizard.
+goals-autotask-title = AutoTask erstellen
+goals-autotask-hint = Wähle ein Schlüsselergebnis und beschreibe die Aufgabe in natürlicher Sprache. Prüfe das erzeugte BASIC-Programm vor der Genehmigung; bis dahin wird nichts gespeichert.
+goals-autotask-objective = Ziel
+goals-autotask-key-result = Schlüsselergebnis
+goals-autotask-description = Beschreibe, was die Aufgabe erledigen soll
+goals-autotask-program = BASIC-Programm
+goals-autotask-program-hint = Der erzeugte BASIC-Quelltext wird auf der Zustimmungskarte angezeigt.
+goals-autotask-draft = Entwurf erstellen
+goals-autotask-no-objectives = Erstelle zuerst ein Ziel und ein Schlüsselergebnis, bevor du ein AutoTask erstellst.
+goals-autotask-pick-objective = Ziel auswählen
+goals-autotask-pick-key-result = Schlüsselergebnis auswählen
+goals-autotask-error = Der Entwurf konnte nicht erstellt werden. Prüfe deine Berechtigung und versuche es erneut.
+goals-autotask-working = Prüfbarer Entwurf wird erstellt…

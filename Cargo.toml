@@ -69,6 +69,7 @@ members = [
   "botserver/crates/botconnectors",
   "botserver/crates/botconsent",
   "botserver/crates/botdocs",
+  "botserver/crates/botzip",
   "botserver/crates/botdomains",
   "botserver/crates/botdrive",
   "botserver/crates/botemail",
@@ -199,6 +200,7 @@ botchannelbindings = { path = "botserver/crates/botchannelbindings" }
 botconnectors = { path = "botserver/crates/botconnectors" }
 botconsent = { path = "botserver/crates/botconsent" }
 botdocs = { path = "botserver/crates/botdocs" }
+botzip = { path = "botserver/crates/botzip" }
 botemail = { path = "botserver/crates/botemail" }
 botlearn = { path = "botserver/crates/botlearn" }
 botlegal = { path = "botserver/crates/botlegal" }

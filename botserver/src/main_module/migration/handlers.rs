@@ -58,6 +58,34 @@ pub struct ImportApplyRequest {
 /// The routes of the importer, to be merged into the API router.
 pub fn router() -> Router<Arc<AppState>> {
     Router::new()
+        .route(
+            "/api/admin/migrations",
+            get(super::engine_routes::list).post(super::engine_routes::create_draft),
+        )
+        .route(
+            "/api/admin/migrations/:job_id",
+            get(super::engine_routes::detail),
+        )
+        .route(
+            "/api/admin/migrations/:job_id/report",
+            get(super::engine_routes::report),
+        )
+        // The migration Suite uses the app-facing plural namespace. Keep the
+        // same tenant/admin-scoped handlers behind both namespaces so the UI
+        // cannot bypass the authorization and scope checks above.
+        .route(
+            "/api/migrations",
+            get(super::engine_routes::list).post(super::engine_routes::create_draft),
+        )
+        .route("/api/migrations/:job_id", get(super::engine_routes::detail))
+        .route(
+            "/api/migrations/:job_id/start",
+            post(super::engine_routes::start),
+        )
+        .route(
+            "/api/migrations/:job_id/report",
+            get(super::engine_routes::report),
+        )
         .route("/api/migration/inventory", get(inventory))
         .route("/api/migration/import", post(upload))
         .route("/api/migration/imports", get(history))

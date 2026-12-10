@@ -35,6 +35,7 @@ rust_xlsxwriter = { workspace = true, optional = true }
 cfb = "0.14"
 calamine = { workspace = true, optional = true }
 zip = { workspace = true, optional = true }
+botzip = { workspace = true }
 quick-xml = { workspace = true }
 
 botcore = { workspace = true }

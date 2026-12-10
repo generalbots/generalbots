@@ -84,7 +84,9 @@ pub(crate) async fn execute(
                 "action_count": item.action_count,
                 "connect_path": "/api/bots/{bot_id}/integration-connections",
                 "connect_card": format!("app://integrations?provider={}", item.id),
-                "note": "The user completes this setup in chat through the provider card; the provider's fields, the test result and the original request all stay in the conversation. Ask for each credential, never echo a secret back, and after the card verifies continue the original request instead of sending the user to another screen.",
+                "presentation": "inline_chat",
+                "oauth_start_path": format!("/api/bots/{{bot_id}}/integrations/oauth/{}/start", item.id),
+                "note": "The user completes this setup in chat through the provider card (inline connection form); the provider's fields, the test result and the original request all stay in the conversation. Ask for each credential, never echo a secret back and never let a password enter chat — values go directly to the connection endpoint — and after the card verifies continue the original request instead of sending the user to another screen.",
             }))
         }
         "integrations.actions.list" => {

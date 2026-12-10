@@ -6,7 +6,10 @@ it flattens tables and is out of scope for handwriting.
 max tier: PaddleOCR-VL-1.6 — 0.9B VLM, 96.3% on OmniDocBench v1.6, Apache 2.0.
 """
 
+import io
 import re
+import shutil
+import subprocess
 from typing import Optional
 
 from ...core.config import settings
@@ -25,6 +28,8 @@ class TesseractBackend(Backend):
     capability = "ocr"
 
     def is_available(self) -> bool:
+        if shutil.which("tesseract"):
+            return True
         try:
             import pytesseract  # noqa: F401
 
@@ -42,12 +47,61 @@ class TesseractBackend(Backend):
         override a host that has Tesseract installed still answered "not
         loaded" on every call.
         """
+        executable = shutil.which("tesseract")
+        if executable:
+            subprocess.run(
+                [executable, "--version"], check=True, capture_output=True, text=True, timeout=5
+            )
+            return
         import pytesseract
 
         pytesseract.get_tesseract_version()
 
     def extract(self, image, languages: str = "eng") -> dict:
         self.ensure_loaded()
+
+        executable = shutil.which("tesseract")
+        if executable:
+            image_buffer = io.BytesIO()
+            image.save(image_buffer, format="PNG")
+            process = subprocess.run(
+                [executable, "stdin", "stdout", "-l", _tesseract_languages(languages), "tsv"],
+                input=image_buffer.getvalue(),
+                check=True,
+                capture_output=True,
+                timeout=60,
+            )
+            rows = process.stdout.decode("utf-8", errors="replace").splitlines()
+            # Reuse the pytesseract layout pass: feed the TSV columns into the
+            # same word dictionaries so both routes keep the printed rows.
+            data: dict = {
+                "text": [],
+                "conf": [],
+                "left": [],
+                "top": [],
+                "width": [],
+                "height": [],
+            }
+            for row in rows[1:]:
+                columns = row.split("\t")
+                if len(columns) < 12:
+                    continue
+                data["left"].append(columns[6])
+                data["top"].append(columns[7])
+                data["width"].append(columns[8])
+                data["height"].append(columns[9])
+                data["conf"].append(columns[10])
+                data["text"].append(columns[11])
+            lines = _lines_of(data)
+            confidences = [
+                word["confidence"] for line in lines for word in line["words"]
+            ]
+            return {
+                "text": "\n".join(_line_text(line) for line in lines),
+                "confidence": round(sum(confidences) / len(confidences) / 100, 3)
+                if confidences
+                else 0.0,
+            }
 
         import pytesseract
         from pytesseract import Output

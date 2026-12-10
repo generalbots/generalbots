@@ -51,13 +51,18 @@
 //! * `handlers` — the HTTP surface.
 
 mod apply;
+mod adapters;
 mod audit;
 mod bundle;
 mod bundle_keys;
 mod contract;
 mod drive_write;
+mod engine;
+mod engine_store;
+mod engine_routes;
 mod handlers;
 mod identity;
+mod mailbox_adapters;
 mod parse;
 mod parse_skills;
 mod path;
@@ -77,7 +82,16 @@ pub use bundle::{
 };
 pub use contract::inventory;
 pub use handlers::{router, ImportUploadRequest};
+pub use engine::{
+    Checkpoint, Conflict, IdentityMapping, Job, JobCounters, JobState, MigrationItem,
+    MigrationItemStatus, MigrationReport, ProviderRateLimiter, SourceKind, Surface,
+};
 pub use identity::{file_index_path, file_name, file_path, memory_key, tool_name};
+pub use mailbox_adapters::{
+    DeltaPage, FolderDescriptor, GraphMailboxAdapter, MailboxDescriptor, MailboxKind, MailMessage,
+};
+#[cfg(feature = "mail")]
+pub use mailbox_adapters::ImapMailboxAdapter;
 pub use parse::{is_safe_path, parse_bundle, read_file_bytes, ParsedBundle};
 pub use path::{clipped, is_safe_segment};
 pub use plan::{plan_bundle, DryRunPlan, ItemReport, KindCounts, Totals};

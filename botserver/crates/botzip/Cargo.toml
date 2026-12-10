@@ -1,0 +1,13 @@
+[package]
+name = "botzip"
+version.workspace = true
+edition = "2021"
+license = "MIT"
+authors = ["General Bots"]
+repository = "https://github.com/generalbots/generalbots"
+
+[dependencies]
+zip = { workspace = true }
+
+[lints]
+workspace = true

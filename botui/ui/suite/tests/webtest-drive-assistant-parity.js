@@ -12,6 +12,7 @@ var convPath = "botui/ui/suite/drive/modules/05_files_conversation.js";
 var htmlPath = "botui/ui/suite/drive/drive.html";
 var loaderPath = "botui/ui/suite/drive/drive-module-loader.js";
 var initPath = "botui/ui/suite/drive/modules/99_init.js";
+var composerPath = "botui/ui/suite/assistant/modules/05_composer.js";
 
 function read(rel) { return fs.readFileSync(path.join(root, rel), "utf8"); }
 
@@ -95,5 +96,35 @@ var conv = read(convPath);
 assert(conv.indexOf('/list?" + driveListParams(root)') >= 0, "conversation folders use /api/files/list");
 assert(conv.indexOf("/api/chat/history/sessions?") >= 0, "attachments use chat history");
 assert(conv.indexOf("/api/chat/attachments/preview?download=1") >= 0, "inbox download uses chat preview");
+
+// #3256: the assistant's static Drive action must fail closed when the
+// compiled feature is absent, while remaining keyboard reachable when it is
+// present. Exercise the shipped function body in a tiny DOM-compatible stub
+// so this regression stays runnable in Node and browser harnesses alike.
+var composer = read(composerPath);
+var syncMatch = composer.match(/function syncDriveButton\(button\) \{[\s\S]*?\n    \}/);
+assert(syncMatch, "assistant composer: Drive feature gate exists");
+function makeSyncDriveButton(features) {
+    return new Function("A", "return (function () {\n" + syncMatch[0] +
+        "\nreturn syncDriveButton;\n})();")({ compiledFeatures: features });
+}
+function fakeDriveButton() {
+    return {
+        hidden: false,
+        tabIndex: 0,
+        attrs: {},
+        setAttribute: function (key, value) { this.attrs[key] = value; }
+    };
+}
+var unavailableDrive = fakeDriveButton();
+makeSyncDriveButton([])(unavailableDrive);
+assert.strictEqual(unavailableDrive.hidden, true, "Drive action hidden without compiled Drive feature");
+assert.strictEqual(unavailableDrive.tabIndex, -1, "unavailable Drive action removed from tab order");
+assert.strictEqual(unavailableDrive.attrs["aria-hidden"], "true", "unavailable Drive action is aria-hidden");
+var availableDrive = fakeDriveButton();
+makeSyncDriveButton(["drive"])(availableDrive);
+assert.strictEqual(availableDrive.hidden, false, "Drive action visible with compiled Drive feature");
+assert.strictEqual(availableDrive.tabIndex, 0, "available Drive action is keyboard reachable");
+assert.strictEqual(availableDrive.attrs["aria-hidden"], "false", "available Drive action is exposed to assistive tech");
 
 console.log("webtest-drive-assistant-parity: all assertions passed");

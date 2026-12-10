@@ -2,6 +2,10 @@
 
 use super::*;
 
+fn default_llm_cost_per_1m_tokens() -> f64 {
+    crate::settings::LLM_COST_PER_1M_TOKENS
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VibeProgressEvent {
     pub event_type: String,
@@ -69,6 +73,8 @@ pub struct VibeRunConfig {
     pub auto_approve: bool,
     pub max_tool_calls: u32,
     pub timeout_seconds: u64,
+    #[serde(default = "default_llm_cost_per_1m_tokens")]
+    pub llm_cost_per_1m_tokens: f64,
     pub model: Option<String>,
     /// Per-bot LLM API key override (over env `LLM_KEY`).
     pub llm_key: Option<String>,
@@ -99,6 +105,7 @@ impl Default for VibeRunConfig {
             // 600s (the run-loop cap) so the LLM retry budget (~5.5min worst
             // case with a flaky provider) fits inside one run.
             timeout_seconds: 600,
+            llm_cost_per_1m_tokens: crate::settings::LLM_COST_PER_1M_TOKENS,
             model: None,
             llm_key: None,
             llm_url: None,

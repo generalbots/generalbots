@@ -171,7 +171,8 @@ pub(crate) async fn update_project(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateProjectRequest>,
 ) -> ApiResult {
-    match rbac.require_role(user.user_id, id, ProjectRole::Developer) {
+    let required_role = if req.limits.is_some() { ProjectRole::Owner } else { ProjectRole::Developer };
+    match rbac.require_role(user.user_id, id, required_role) {
         Ok(_) => {}
         Err(e) => return forbidden(e),
     }

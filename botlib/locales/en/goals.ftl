@@ -272,3 +272,17 @@ goals-alerts-count = Alerts ({ $count })
 goals-alerts-empty = No open alerts.
 goals-alerts-open = Open goal
 goals-alerts-close = Close alerts
+# #3228 — Runs-tab AutoTask authoring wizard.
+goals-autotask-title = Author an AutoTask
+goals-autotask-hint = Choose a key result and describe the task in plain language. Review the generated BASIC program before approval; nothing is saved until then.
+goals-autotask-objective = Objective
+goals-autotask-key-result = Key result
+goals-autotask-description = Describe what the task should do
+goals-autotask-program = BASIC program
+goals-autotask-program-hint = The generated BASIC source will appear on the consent card for review.
+goals-autotask-draft = Generate draft
+goals-autotask-no-objectives = Create an objective and key result before authoring an AutoTask.
+goals-autotask-pick-objective = Choose an objective
+goals-autotask-pick-key-result = Choose a key result
+goals-autotask-error = The draft could not be created. Check your permission and try again.
+goals-autotask-working = Creating a reviewable draft…

@@ -272,3 +272,17 @@ goals-alerts-count = Avvisi ({ $count })
 goals-alerts-empty = Nessun avviso aperto.
 goals-alerts-open = Apri obiettivo
 goals-alerts-close = Chiudi avvisi
+# #3228 — Runs-tab AutoTask authoring wizard.
+goals-autotask-title = Crea un AutoTask
+goals-autotask-hint = Scegli un risultato chiave e descrivi l’attività in linguaggio naturale. Controlla il programma BASIC generato prima di approvarlo; non verrà salvato nulla fino ad allora.
+goals-autotask-objective = Obiettivo
+goals-autotask-key-result = Risultato chiave
+goals-autotask-description = Descrivi cosa deve fare l’attività
+goals-autotask-program = Programma BASIC
+goals-autotask-program-hint = Il codice BASIC generato apparirà nella scheda di consenso per la revisione.
+goals-autotask-draft = Genera bozza
+goals-autotask-no-objectives = Crea un obiettivo e un risultato chiave prima di creare un AutoTask.
+goals-autotask-pick-objective = Scegli un obiettivo
+goals-autotask-pick-key-result = Scegli un risultato chiave
+goals-autotask-error = Impossibile creare la bozza. Controlla le autorizzazioni e riprova.
+goals-autotask-working = Creazione di una bozza da verificare…

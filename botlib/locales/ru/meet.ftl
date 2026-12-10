@@ -12,6 +12,7 @@ meet-copy-meeting-link = Копировать ссылку на встречу
 # Meet — messaging: rooms, threads, reactions, mentions, search (#3149)
 meet-msg-title = Сообщения
 meet-msg-new-room = Новая комната
+meet-msg-discover-rooms = Найти открытые комнаты
 meet-msg-room-name = Название комнаты
 meet-msg-create = Создать
 meet-msg-send = Отправить

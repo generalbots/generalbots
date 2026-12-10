@@ -12,6 +12,9 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("integrations");
             roots = roots.concat(Array.from(scope.querySelectorAll(".integrations-app[data-integrations-app]")));
         }
         roots.forEach(function (root) {
+            if (typeof namespace.installFiles === "function") {
+                namespace.installFiles(root);
+            }
             if (typeof namespace.installProviderSourceEvents === "function") {
                 namespace.installProviderSourceEvents(root);
             }

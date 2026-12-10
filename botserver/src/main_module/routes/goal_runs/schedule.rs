@@ -165,7 +165,11 @@ pub(super) fn is_unique_violation(error: &diesel::result::Error) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::ScheduleMode;
+    use super::{resolve_schedule, ScheduleMode};
+
+    fn locale() -> botcore::i18n::Locale {
+        botcore::i18n::Locale::default()
+    }
 
     #[test]
     fn persisted_schedule_modes_are_strictly_parsed() {
@@ -173,6 +177,47 @@ mod tests {
         assert_eq!(ScheduleMode::parse_label(" cron "), Some(ScheduleMode::Cron));
         assert_eq!(ScheduleMode::parse_label("future-mode"), None);
         assert_eq!(ScheduleMode::parse_label(""), None);
+    }
+
+    #[test]
+    fn an_expression_without_a_mode_is_inferred_as_cron() {
+        let schedule = resolve_schedule(
+            &locale(),
+            None,
+            Some("*/15 * * * *"),
+            Some("UTC"),
+            false,
+        )
+        .expect("a valid expression should infer cron mode");
+
+        assert_eq!(schedule.mode, ScheduleMode::Cron);
+        assert_eq!(schedule.cron.as_deref(), Some("*/15 * * * *"));
+        assert_eq!(schedule.cron_tz, "UTC");
+    }
+
+    #[test]
+    fn explicit_interval_mode_rejects_a_nonempty_cron_expression() {
+        assert!(resolve_schedule(
+            &locale(),
+            Some(" interval "),
+            Some("0 * * * *"),
+            Some("UTC"),
+            false,
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn explicit_cron_mode_requires_an_expression_and_is_not_allowed_for_demo() {
+        assert!(resolve_schedule(&locale(), Some("cron"), None, Some("UTC"), false).is_err());
+        assert!(resolve_schedule(
+            &locale(),
+            Some("cron"),
+            Some("* * * * *"),
+            Some("UTC"),
+            true,
+        )
+        .is_err());
     }
 }
 

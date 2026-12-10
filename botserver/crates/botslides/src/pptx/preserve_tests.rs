@@ -70,6 +70,7 @@ fn an_edited_multi_run_paragraph_is_refused_to_protect_run_formatting() {
             "<a:p><a:r><a:rPr b=\"1\"/><a:t>Bold</a:t></a:r><a:r><a:t> plain</a:t></a:r></a:p>",
         );
     let original = full_deck(&[&body], &[None]);
+    let original_before = original.clone();
     let result = preserve_pptx(
         &original,
         &source_of(&original),
@@ -82,10 +83,16 @@ fn an_edited_multi_run_paragraph_is_refused_to_protect_run_formatting() {
     match result {
         PreservedPptx::Refused(report) => {
             assert_eq!(report.warning_codes(), "run_formatting_unsupported");
+            assert_eq!(report.preserved, 0, "a refused edit preserves no model fields");
             assert_eq!(report.re_emitted, 0);
+            assert_eq!(report.slides_patched, 0, "a refused edit writes no slide parts");
         }
         other => panic!("a multi-run edit must not flatten formatting: {other:?}"),
     }
+    // The preserve API borrows the source and must fail closed: callers can
+    // safely leave the original package in place when the model cannot retain
+    // run-level formatting.
+    assert_eq!(original, original_before, "the source package remains untouched");
 }
 
 #[test]

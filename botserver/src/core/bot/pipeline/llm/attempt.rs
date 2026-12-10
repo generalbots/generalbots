@@ -38,6 +38,7 @@ pub(super) struct Attempt<'a> {
     pub session_id: uuid::Uuid,
     pub session_id_s: &'a str,
     pub user_id: uuid::Uuid,
+    pub tenant: &'a str,
     pub llm: &'a Arc<dyn botlib::traits::LLMProvider>,
     pub prompt: &'a str,
     pub messages: &'a serde_json::Value,
@@ -71,6 +72,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
         session_id,
         session_id_s,
         user_id,
+        tenant,
         llm,
         prompt,
         messages,
@@ -100,7 +102,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
     // is only waiting for a slot is shown as waiting, not as generating.
     let (queue_tx, mut queue_rx) =
         tokio::sync::mpsc::channel::<botllm::admission::QueueNotice>(8);
-    let call = botllm::admission::CallContext::interactive(user_id.to_string())
+    let call = botllm::admission::CallContext::interactive(tenant)
         .with_notices(queue_tx);
 
     let spawn_llm = llm.clone();
@@ -141,7 +143,9 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
             "content": "",
             "message_type": 2,
             "is_complete": false,
-            "thinking": true,
+            // Provider admission may still be waiting; keep the client's
+            // existing Sending state until the queue reports admission.
+            "thinking": false,
             "suggestions": [],
             "switchers": [],
             "context_length": 0,
@@ -167,6 +171,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
     // #3279 — the notice channel closes when the provider task ends; the
     // branch is disabled then instead of spinning on `None`.
     let mut queue_open = true;
+    let mut generating = false;
     let mut keepalive = tokio::time::interval(Duration::from_millis(800));
     keepalive.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
@@ -202,6 +207,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
             notice = queue_rx.recv(), if queue_open => {
                 match notice {
                     Some(notice) => {
+                        generating = matches!(notice, botllm::admission::QueueNotice::Admitted { .. });
                         super::stream_errors::send_queue_status(
                             sink, bot_uuid_s, session_id_s, user_id, &notice,
                         )
@@ -227,6 +233,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                                 detail: err_msg.to_string(),
                             };
                         }
+                        generating = true;
                         if chunk.contains("\"__reasoning__\"") {
                             if let Ok(val) = serde_json::from_str::<serde_json::Value>(&chunk) {
                                 if let Some(r) = val.get("__reasoning__").and_then(|v| v.as_str()) {
@@ -409,7 +416,7 @@ pub(super) async fn stream_attempt(request: Attempt<'_>) -> AttemptOutcome {
                     "content": "",
                     "message_type": 2,
                     "is_complete": false,
-                    "thinking": true,
+                    "thinking": generating,
                     "suggestions": [],
                     "switchers": [],
                     "context_length": 0,

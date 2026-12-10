@@ -102,7 +102,14 @@ fn qdrant_health_urls(base: &str) -> Vec<String> {
     let Ok(parsed) = url::Url::parse(base) else {
         return Vec::new();
     };
-    if !matches!(parsed.scheme(), "http" | "https") || parsed.host_str().is_none() {
+    if !matches!(parsed.scheme(), "http" | "https")
+        || parsed.host_str().is_none()
+        || parsed.username() != ""
+        || parsed.password().is_some()
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+        || !matches!(parsed.path(), "" | "/")
+    {
         return Vec::new();
     }
 
@@ -253,6 +260,10 @@ mod tests {
         assert!(qdrant_health_urls("").is_empty());
         assert!(qdrant_health_urls("qdrant:6333").is_empty());
         assert!(qdrant_health_urls("file:///tmp/qdrant").is_empty());
+        assert!(qdrant_health_urls("https://user:secret@qdrant.example:6333").is_empty());
+        assert!(qdrant_health_urls("https://qdrant.example:6333/?tenant=prod").is_empty());
+        assert!(qdrant_health_urls("https://qdrant.example:6333/collections").is_empty());
+        assert!(qdrant_health_urls("https://qdrant.example:6333/#health").is_empty());
     }
 
     #[test]

@@ -165,6 +165,7 @@ fn the_same_request_fingerprints_to_the_same_key() {
         "O contrato vence amanhã.",
         "en",
         JobMode::Faithful,
+        Strategy::Reflective,
         &["g1".to_string(), "g2".to_string()],
         &[term("Contrato", "Contract")],
     );
@@ -174,6 +175,7 @@ fn the_same_request_fingerprints_to_the_same_key() {
         "O contrato vence amanhã.\r\n",
         "en",
         JobMode::Faithful,
+        Strategy::Reflective,
         &[" G2 ".to_string(), "g1".to_string()],
         &[term("Contrato", "Contract")],
     );
@@ -183,22 +185,32 @@ fn the_same_request_fingerprints_to_the_same_key() {
 
 #[test]
 fn a_different_request_fingerprints_to_a_different_key() {
-    let base = fingerprint("owner-1", "texto", "en", JobMode::Fast, &[], &[]);
-    assert_ne!(
-        base,
-        fingerprint("owner-1", "texto", "pt-BR", JobMode::Fast, &[], &[])
+    let base = fingerprint(
+        "owner-1", "texto", "en", JobMode::Fast, Strategy::Direct, &[], &[],
     );
     assert_ne!(
         base,
-        fingerprint("owner-1", "texto", "en", JobMode::Faithful, &[], &[])
+        fingerprint(
+            "owner-1", "texto", "pt-BR", JobMode::Fast, Strategy::Direct, &[], &[],
+        )
     );
     assert_ne!(
         base,
-        fingerprint("owner-1", "outro texto", "en", JobMode::Fast, &[], &[])
+        fingerprint(
+            "owner-1", "texto", "en", JobMode::Faithful, Strategy::Reflective, &[], &[],
+        )
     );
     assert_ne!(
         base,
-        fingerprint("owner-2", "texto", "en", JobMode::Fast, &[], &[])
+        fingerprint(
+            "owner-1", "outro texto", "en", JobMode::Fast, Strategy::Direct, &[], &[],
+        )
+    );
+    assert_ne!(
+        base,
+        fingerprint(
+            "owner-2", "texto", "en", JobMode::Fast, Strategy::Direct, &[], &[],
+        )
     );
     assert_ne!(
         base,
@@ -207,17 +219,21 @@ fn a_different_request_fingerprints_to_a_different_key() {
             "texto",
             "en",
             JobMode::Fast,
+            Strategy::Direct,
             &[],
             &[term("texto", "text")]
         )
     );
     assert_ne!(
-        fingerprint("owner-1", "texto", "en", JobMode::Fast, &[], &[]),
+        fingerprint(
+            "owner-1", "texto", "en", JobMode::Fast, Strategy::Direct, &[], &[],
+        ),
         fingerprint(
             "owner-1",
             "texto",
             "en",
             JobMode::Fast,
+            Strategy::Direct,
             &["g1".to_string()],
             &[]
         )
@@ -228,7 +244,22 @@ fn a_different_request_fingerprints_to_a_different_key() {
 fn the_fingerprint_is_taken_over_the_resolved_target() {
     let resolved = validate_target("pt").unwrap_or_default();
     assert_eq!(
-        fingerprint("owner-1", "texto", &resolved, JobMode::Fast, &[], &[]),
-        fingerprint("owner-1", "texto", "pt-BR", JobMode::Fast, &[], &[])
+        fingerprint(
+            "owner-1", "texto", &resolved, JobMode::Fast, Strategy::Direct, &[], &[],
+        ),
+        fingerprint(
+            "owner-1", "texto", "pt-BR", JobMode::Fast, Strategy::Direct, &[], &[],
+        )
     );
+}
+
+#[test]
+fn different_strategies_never_share_an_idempotency_key() {
+    let direct = fingerprint(
+        "owner-1", "texto", "en", JobMode::Fast, Strategy::Direct, &[], &[],
+    );
+    let reflective = fingerprint(
+        "owner-1", "texto", "en", JobMode::Fast, Strategy::Reflective, &[], &[],
+    );
+    assert_ne!(direct, reflective);
 }

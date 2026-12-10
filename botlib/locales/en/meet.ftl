@@ -12,6 +12,7 @@ meet-copy-meeting-link = Copy meeting link
 # Meet — messaging: rooms, threads, reactions, mentions, search (#3149)
 meet-msg-title = Messages
 meet-msg-new-room = New room
+meet-msg-discover-rooms = Discover public rooms
 meet-msg-room-name = Room name
 meet-msg-create = Create
 meet-msg-send = Send

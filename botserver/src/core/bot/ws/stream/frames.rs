@@ -47,7 +47,7 @@ pub(super) fn init(turn: &LlmTurn<'_>, style_css: &str) -> Value {
         "content": "",
         "message_type": 2,
         "is_complete": false,
-        "thinking": true,
+        "thinking": false,
         "suggestions": [],
         "switchers": [],
         "context_length": 0,
@@ -60,7 +60,7 @@ pub(super) fn init(turn: &LlmTurn<'_>, style_css: &str) -> Value {
 }
 
 /// Keeps the socket warm while the provider has produced nothing yet.
-pub(super) fn keepalive(turn: &LlmTurn<'_>) -> Value {
+pub(super) fn keepalive(turn: &LlmTurn<'_>, generating: bool) -> Value {
     json!({
         "bot_id": turn.bot_uuid.to_string(),
         "user_id": turn.user_id.to_string(),
@@ -69,7 +69,7 @@ pub(super) fn keepalive(turn: &LlmTurn<'_>) -> Value {
         "content": "",
         "message_type": 2,
         "is_complete": false,
-        "thinking": true,
+        "thinking": generating,
         "suggestions": [],
         "switchers": [],
         "context_length": 0,
@@ -172,7 +172,7 @@ pub(super) fn queue_status(
         "content": "",
         "message_type": 2,
         "is_complete": false,
-        "thinking": true,
+        "thinking": !queued,
         "queued": queued,
         "queue_depth": depth,
         "queue_wait_ms": waited_ms,

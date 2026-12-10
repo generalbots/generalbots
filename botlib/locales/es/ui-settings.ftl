@@ -1159,6 +1159,7 @@ lim-none-acp = El agente no ha informado la cuota del plan. Consulte la cuenta d
 lim-none-key = El proveedor no informa el gasto de la clave. Consulte el panel del proveedor.
 lim-none-free = El servicio gratuito define el consumo permitido y no lo informa.
 lim-none-local = El modelo local no tiene cuota de uso. El límite es la capacidad de este equipo.
+lim-local-capacity-live = Espacios de generación: { $slots }; activos: { $active }; en espera: { $interactive } interactivos y { $agent } en segundo plano; espera media en cola: { $wait } ms.
 lim-w-5h = Ventana de 5 horas
 lim-w-weekly = Límite semanal
 lim-w-daily = Límite diario

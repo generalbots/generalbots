@@ -272,3 +272,17 @@ goals-alerts-count = Alertes ({ $count })
 goals-alerts-empty = Aucune alerte ouverte.
 goals-alerts-open = Ouvrir l'objectif
 goals-alerts-close = Fermer les alertes
+# #3228 — Runs-tab AutoTask authoring wizard.
+goals-autotask-title = Créer un AutoTask
+goals-autotask-hint = Choisissez un résultat clé et décrivez la tâche en langage naturel. Vérifiez le programme BASIC généré avant de l’approuver ; rien ne sera enregistré avant cela.
+goals-autotask-objective = Objectif
+goals-autotask-key-result = Résultat clé
+goals-autotask-description = Décrivez ce que la tâche doit faire
+goals-autotask-program = Programme BASIC
+goals-autotask-program-hint = Le code BASIC généré apparaîtra sur la carte de consentement pour vérification.
+goals-autotask-draft = Générer un brouillon
+goals-autotask-no-objectives = Créez un objectif et un résultat clé avant de créer un AutoTask.
+goals-autotask-pick-objective = Choisir un objectif
+goals-autotask-pick-key-result = Choisir un résultat clé
+goals-autotask-error = Impossible de créer le brouillon. Vérifiez vos autorisations et réessayez.
+goals-autotask-working = Création d’un brouillon à vérifier…

@@ -135,6 +135,8 @@
       })
       .then(function (data) {
         var sessions = (data && data.sessions) || [];
+        mod.cancelHistory();
+        list.setAttribute("aria-busy", "false");
         list.innerHTML = "";
         var back = document.createElement("button");
         back.type = "button";

@@ -18,9 +18,9 @@
      03b_drive_history when the person asks for versions or a share link.
      13_usage mounts itself on load (drawer + composer gauge). */
   var LATE = [
-    "01_workshop.js?v=4",
+    "01_workshop.js?v=5",
     "03_drive_actions.js?v=2",
-    "03b_drive_history.js?v=2",
+    "03b_drive_history.js?v=3",
     "05_attach_panel.js?v=1",
     "13_usage.js?v=1"
   ];

@@ -19,6 +19,13 @@ use super::core::{
 
 const DEFAULT_MONITOR_SECS: u64 = 15;
 
+/// The monitor cadence is an application policy, not deployment configuration.
+/// Keep it in code so a production process cannot be silently retuned by an
+/// unvalidated `GB_VIBE_*` environment variable (#3246).
+fn monitor_interval_secs() -> u64 {
+    DEFAULT_MONITOR_SECS
+}
+
 pub(crate) fn list_monitored_bots(pool: &DbPool) -> Vec<MonitoredBot> {
     #[derive(diesel::QueryableByName)]
     struct Row {
@@ -368,11 +375,7 @@ fn dispatch_bot_op(pool: &DbPool, op: &str, project_id: Uuid) -> Result<(), Stri
 
 /// Background loop: every tick syncs every monitored project.
 pub async fn start(app_state: Arc<AppState>, pool: DbPool) {
-    let secs: u64 = std::env::var("GB_VIBE_GIT_MONITOR_SECS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .filter(|v| *v >= 5)
-        .unwrap_or(DEFAULT_MONITOR_SECS);
+    let secs = monitor_interval_secs();
 
     // The monitor is only useful when the ALM (Forgejo) it pulls from is
     // actually reachable. In local dev the ALM container is usually absent,
@@ -432,6 +435,18 @@ pub async fn start(app_state: Arc<AppState>, pool: DbPool) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{monitor_interval_secs, DEFAULT_MONITOR_SECS};
+
+    #[test]
+    fn monitor_interval_uses_the_code_default() {
+        std::env::set_var("GB_VIBE_GIT_MONITOR_SECS", "5");
+        assert_eq!(monitor_interval_secs(), DEFAULT_MONITOR_SECS);
+        std::env::remove_var("GB_VIBE_GIT_MONITOR_SECS");
+    }
 }
 
 /// Register the #1504/#1500 hooks on the main binary.

@@ -272,3 +272,17 @@ goals-alerts-count = アラート ({ $count })
 goals-alerts-empty = 開いているアラートはありません。
 goals-alerts-open = 目標を開く
 goals-alerts-close = アラートを閉じる
+# #3228 — Runs-tab AutoTask authoring wizard.
+goals-autotask-title = AutoTask を作成
+goals-autotask-hint = 主要な結果を選び、タスクを自然な言葉で説明してください。承認前に生成された BASIC プログラムを確認できます。それまでは保存されません。
+goals-autotask-objective = 目標
+goals-autotask-key-result = 主要な結果
+goals-autotask-description = タスクの動作を説明
+goals-autotask-program = BASIC プログラム
+goals-autotask-program-hint = 生成された BASIC ソースは確認用に同意カードに表示されます。
+goals-autotask-draft = 下書きを生成
+goals-autotask-no-objectives = AutoTask を作成する前に目標と主要な結果を作成してください。
+goals-autotask-pick-objective = 目標を選択
+goals-autotask-pick-key-result = 主要な結果を選択
+goals-autotask-error = 下書きを作成できませんでした。権限を確認して再試行してください。
+goals-autotask-working = 確認用の下書きを作成中…

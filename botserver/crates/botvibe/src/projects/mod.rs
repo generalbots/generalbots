@@ -22,4 +22,5 @@ use uuid::Uuid;
 
 pub use registry::{branch_id_for_name, ListProjectsQuery, ProjectRegistry, ProjectRegistryRef};
 pub use schema::{CreateProjectRequest, Project, ProjectKind, UpdateProjectRequest, VIBE_PROJECTS_SCHEMA};
+pub(crate) use schema::validate_project_limits;
 pub(crate) use schema::{ProjectRow};

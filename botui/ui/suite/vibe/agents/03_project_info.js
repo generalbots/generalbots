@@ -23,6 +23,7 @@ function projectInfoHtml(p) {
         ["Created", p.created_at ? gbFormatDateTime(new Date(p.created_at)) : "—"],
         ["Updated", p.updated_at ? gbFormatDateTime(new Date(p.updated_at)) : "—"],
     ];
+    var limits = p.limits || {};
     return (
         '<div style="padding:14px 16px;font-size: var(--id-text-xs);color:var(--text,var(--id-gray-100));min-width:360px;max-width:520px">' +
         '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:10px;border-bottom:1px solid var(--border,var(--id-ink));padding-bottom:8px"><span style="display:inline-flex;vertical-align:-2px;margin-right:5px" aria-hidden="true"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>' +
@@ -48,6 +49,12 @@ function projectInfoHtml(p) {
                 );
             })
             .join("") +
+        '<div class="vibe-project-limits">' +
+        '<b>' + gbT("vibe-runtime-limits", "Runtime limits") + '</b>' +
+        '<label>' + gbT("vibe-limit-timeout", "Run timeout (seconds)") + ' <input type="number" min="1" max="3600" id="vibe-limit-timeout" value="' + esc(limits.run_timeout_secs == null ? 600 : limits.run_timeout_secs) + '"></label>' +
+        '<label>' + gbT("vibe-limit-cost", "Fallback cost per 1M tokens (USD)") + ' <input type="number" min="0" step="0.01" id="vibe-limit-cost" value="' + esc(limits.llm_cost_per_1m_tokens == null ? 0 : limits.llm_cost_per_1m_tokens) + '"></label>' +
+        '<button type="button" class="vibe-btn" data-pi-save-limits="' + esc(id) + '">' + gbT("vibe-limits-save", "Save limits") + '</button>' +
+        '<span id="vibe-limit-status" role="status" aria-live="polite"></span></div>' +
         '<div id="vibe-pi-history" style="margin-top:10px">' +
         '<div style="font-weight:800;font-size: var(--id-text-xs);margin-bottom:6px">🗂 Run history</div>' +
         '<div id="vibe-pi-runs" style="max-height:180px;overflow-y:auto;border:1px solid var(--border,var(--id-ink));border-radius:6px">' +
@@ -132,6 +139,23 @@ function renderProjectInfoHost(host, p, closeFn) {
     if (del) del.addEventListener("click", function () {
         deleteProject(p);
         (closeFn || noop)();
+    });
+    var saveLimits = host.querySelector("[data-pi-save-limits]");
+    if (saveLimits) saveLimits.addEventListener("click", function () {
+        var values = {
+            run_timeout_secs: Number(host.querySelector("#vibe-limit-timeout").value),
+            llm_cost_per_1m_tokens: Number(host.querySelector("#vibe-limit-cost").value)
+        };
+        var status = host.querySelector("#vibe-limit-status");
+        saveLimits.disabled = true;
+        vibeAuthFetch("/api/vibe/projects/" + encodeURIComponent(p.id || p.project_id) , {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ limits: values })
+        }).then(function (r) { return r.json(); }).then(function (data) {
+            if (!data || !data.success) throw new Error((data && data.error) || "Could not save limits");
+            p.limits = values;
+            if (status) status.textContent = gbT("vibe-limits-saved", "Saved");
+        }).catch(function (e) { if (status) status.textContent = e.message || gbT("vibe-limits-save-failed", "Save failed"); })
+          .finally(function () { saveLimits.disabled = false; });
     });
     return true;
 }

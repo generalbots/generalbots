@@ -75,6 +75,7 @@ pub use self::ws::*;
 
 use axum::{
     extract::DefaultBodyLimit,
+    response::Redirect,
     routing::{any, get},
     Router,
 };
@@ -129,7 +130,11 @@ fn create_api_router() -> Router<AppState> {
         .route("/browser/session/:id/agent/ws", get(api_ws_proxy))
         // #1843 — the shared VM tab surface streams frames over this socket.
         .route("/browser/session/:id/stream", get(api_ws_proxy))
-        .fallback(any(proxy_api))
+        // A nested router cannot carry its own fallback: Axum rejects merging
+        // two fallback MethodRouters when the parent installs the UI fallback.
+        // An explicit catch-all preserves the proxy behavior without creating
+        // a second fallback.
+        .route("/*path", any(proxy_api))
 }
 
 fn create_ws_router() -> Router<AppState> {
@@ -137,15 +142,15 @@ fn create_ws_router() -> Router<AppState> {
         .route("/task-progress", get(ws_task_progress_proxy))
         .route("/task-progress/:task_id", get(ws_task_progress_proxy))
         .route("/autotask", get(ws_task_progress_proxy))
-        .fallback(any(ws_proxy))
+        .route("/*path", any(ws_proxy))
 }
 
 fn create_apps_router() -> Router<AppState> {
-    Router::new().fallback(any(proxy_api))
+    Router::new().route("/*path", any(proxy_api))
 }
 
 fn create_ui_router() -> Router<AppState> {
-    Router::new().fallback(any(proxy_api))
+    Router::new().route("/*path", any(proxy_api))
 }
 
 fn add_static_routes(router: Router<AppState>, _suite_path: &Path) -> Router<AppState> {
@@ -226,6 +231,10 @@ pub fn configure_router() -> Router {
         .nest("/apps", create_apps_router())
         .route("/", get(index))
         .route("/minimal", get(serve_minimal))
+        .route(
+            "/migration",
+            get(|| async { Redirect::temporary("/suite/desktop.html?app=migration") }),
+        )
         .route("/suite", get(serve_suite));
 
     // Server-generated HTMX fragments live in botserver, not as static
@@ -241,20 +250,9 @@ pub fn configure_router() -> Router {
             .route(&format!("/suite/{dir}/forms/*path"), any(proxy_api))
             .route(&format!("/suite/{dir}/partials/*path"), any(proxy_api));
     }
-    // A build may omit an app's feature (the dir is not in SUITE_DIRS) while
-    // botserver still serves its HTMX fragments: the static layer then answered
-    // 405 for the POSTs and every dialog in that app silently never opened
-    // (UAT #2249/#2246 — sheet chart + format modals). Route every suite dir's
-    // dynamic suffixes to the backend; matchit still prefers the static
-    // segments registered above.
-    #[cfg(not(feature = "embed-ui"))]
-    {
-        router = router
-            .route("/suite/:dir/fragments/*path", any(proxy_api))
-            .route("/suite/:dir/modals/*path", any(proxy_api))
-            .route("/suite/:dir/forms/*path", any(proxy_api))
-            .route("/suite/:dir/partials/*path", any(proxy_api));
-    }
+    // The explicit routes above cover every disk-served suite directory. Do
+    // not add an overlapping `:dir` catch-all here: `any(...)` is an Axum
+    // fallback MethodRouter, and merging it with the explicit route panics.
     #[cfg(feature = "embed-ui")]
     {
         router = router
@@ -303,7 +301,12 @@ pub fn configure_router() -> Router {
             .fallback(get(index))
             .with_state(state)
             .layer(DefaultBodyLimit::max(proxy_body_limit_bytes()))
-            .layer(axum::middleware::map_response(with_utf8_charset)),
+            .layer(axum::middleware::map_response(with_utf8_charset))
+            // #3312 — fallback-served suite pages must receive the login
+            // origin just like pages returned by the static-file wrappers.
+            .layer(axum::middleware::from_fn(
+                html_login_url::inject_login_url_middleware,
+            )),
     )
 }
 

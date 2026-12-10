@@ -64,6 +64,17 @@ pub struct FollowThreadRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub struct PostingPolicyRequest {
+    pub posting_policy: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PostingPolicyResponse {
+    pub conversation_id: Uuid,
+    pub posting_policy: String,
+}
+
+#[derive(Debug, Deserialize)]
 pub struct MarkReadRequest {
     /// Defaults to now when omitted.
     pub last_read_at: Option<String>,

@@ -12,6 +12,7 @@ meet-copy-meeting-link = 会議リンクをコピー
 # Meet — messaging: rooms, threads, reactions, mentions, search (#3149)
 meet-msg-title = メッセージ
 meet-msg-new-room = 新しいルーム
+meet-msg-discover-rooms = 公開ルームを探す
 meet-msg-room-name = ルーム名
 meet-msg-create = 作成
 meet-msg-send = 送信

@@ -260,12 +260,23 @@ pub(super) async fn resume(
             "error-goal-run-not-paused",
         )
     })?;
+    // Keep resume consistent with the background loader: persisted mode is
+    // schema data, not an arbitrary request label.  Refuse corrupt/newer
+    // values before deciding whether real work or demo work is allowed.
+    let mode = RunMode::parse_label(&paused.mode).ok_or_else(|| {
+        log::warn!("goal run {id} has unsupported persisted mode {:?}", paused.mode);
+        api_error(
+            &locale,
+            StatusCode::BAD_REQUEST,
+            "error-goal-run-advance-refused",
+        )
+    })?;
     drop(conn);
-    let real_work = paused.mode == RunMode::Real.as_str()
+    let real_work = mode == RunMode::Real
         && (paused.program_ref.is_some() || run_has_source(&state, &id).await);
-    let demo_ok = paused.mode == RunMode::Demo.as_str() && run_policy::demo_enabled();
+    let demo_ok = mode == RunMode::Demo && run_policy::demo_enabled();
     if !real_work && !demo_ok {
-        let message = if paused.mode == RunMode::Demo.as_str() {
+        let message = if mode == RunMode::Demo {
             "error-goal-run-demo-disabled"
         } else {
             "error-goal-run-program-required"

@@ -4,8 +4,8 @@
 //! The sync client mirrors a whole account through the change feed; it never
 //! answers "what is inside this folder?". This module is the explicit,
 //! human-driven read: `drives.list` for the shared drives the account can see,
-//! and `files.list` scoped by a `q` expression to one parent, with the page
-//! token passed straight through so the UI can page a large folder.
+//! and `files.list` for folder browsing or search within the selected corpus.
+//! The page token is passed straight through for both operations.
 //!
 //! Two rules from the issue:
 //!
@@ -198,6 +198,9 @@ pub fn build_list_url(query: &BrowseQuery) -> String {
         params.push(("driveId".to_string(), drive.to_string()));
         params.push(("includeItemsFromAllDrives".to_string(), "true".to_string()));
         params.push(("supportsAllDrives".to_string(), "true".to_string()));
+    } else if query.parent_id.is_none() && query.search.is_some() {
+        params.push(("corpora".to_string(), "user".to_string()));
+        params.push(("includeItemsFromAllDrives".to_string(), "false".to_string()));
     }
     let encoded: Vec<String> = params
         .iter()

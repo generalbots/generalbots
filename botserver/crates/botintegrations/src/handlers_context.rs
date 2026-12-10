@@ -1,4 +1,4 @@
-use axum::extract::Json;
+use axum::extract::{Json, Query};
 use botsecurity_auth::auth_api::types::{AuthenticatedUser, Role};
 use diesel::prelude::*;
 use serde_json::Value;
@@ -101,6 +101,8 @@ fn can_connect(user: &AuthenticatedUser) -> bool {
 
 /// Build the response from a server-resolved row only. The client never
 /// supplies the bot id; `connections_url` is derived from the same row.
+/// The caller's role and connect permission travel with it (#3289) so the
+/// card can refuse a plain member before rendering any credential field.
 fn context_payload(bot: Option<DefaultBotRow>, user: &AuthenticatedUser) -> Value {
     let role = role_label(user.highest_role());
     let may_connect = can_connect(user);
@@ -124,6 +126,26 @@ fn context_payload(bot: Option<DefaultBotRow>, user: &AuthenticatedUser) -> Valu
     })
 }
 
+#[derive(serde::Deserialize)]
+pub struct ContextQuery {
+    bot_id: Option<Uuid>,
+}
+
+fn requested_bot_row(
+    pool: &botcore::shared::utils::DbPool,
+    user: &AuthenticatedUser,
+    bot_id: Uuid,
+) -> Result<Option<DefaultBotRow>, IntegrationError> {
+    let scope = crate::scope::resolve_scope(pool, user, bot_id)?;
+    let mut conn = pool.get()?;
+    Ok(diesel::sql_query("SELECT id, name FROM bots WHERE id = $1 AND org_id = $2 AND branch_id = $3 AND is_active = TRUE")
+        .bind::<diesel::sql_types::Uuid, _>(bot_id)
+        .bind::<diesel::sql_types::Uuid, _>(scope.org_id)
+        .bind::<diesel::sql_types::Uuid, _>(scope.branch_id)
+        .get_result::<DefaultBotRow>(&mut conn)
+        .optional()?)
+}
+
 /// GET /api/apps/integrations/context
 ///
 /// Resolves the default active bot for the caller's organization so suite
@@ -138,9 +160,15 @@ fn context_payload(bot: Option<DefaultBotRow>, user: &AuthenticatedUser) -> Valu
 /// `{ "bot_id": null, "reason": "no_active_bot" }`. It used to answer `404`,
 /// which the Integrations app reported as "Status unavailable" instead of the
 /// honest "no bot/workspace yet".
-pub async fn context(user: AuthenticatedUser) -> Result<Json<Value>, IntegrationError> {
+pub async fn context(
+    user: AuthenticatedUser,
+    Query(query): Query<ContextQuery>,
+) -> Result<Json<Value>, IntegrationError> {
     let pool = shared_pool()?;
-    let bot = default_bot_row(pool, &user)?;
+    let bot = match query.bot_id {
+        Some(id) => requested_bot_row(pool, &user, id)?,
+        None => default_bot_row(pool, &user)?,
+    };
     if bot.is_some() {
         log::debug!("integration context resolved for caller {}", user.user_id);
     } else {

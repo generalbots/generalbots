@@ -316,3 +316,43 @@ fn provider_errors_map_to_typed_statuses_without_echoing_the_detail() {
         assert_eq!(surface.detail().is_some(), code != "rate_limited");
     }
 }
+
+#[test]
+fn drive_wide_search_preserves_the_selected_corpus_and_pagination() {
+    use crate::external::routes_gdrive::BrowseParams;
+
+    let params = |drive_id: Option<&str>, q: &str, drive_wide, folders_only| BrowseParams {
+        folder_id: Some("nested-folder".to_string()),
+        drive_id: drive_id.map(String::from),
+        q: Some(q.to_string()),
+        drive_wide,
+        page_token: Some("next/page".to_string()),
+        page_size: None,
+        full_text: None,
+        folders_only,
+    };
+
+    let shared = params(Some("drive-9"), "report", Some(true), None).into_query();
+    let url = build_list_url(&shared);
+    assert!(!url.contains("in%20parents"), "{url}");
+    assert!(url.contains("q=trashed%20%3D%20false%20and%20name%20contains%20%27report%27"));
+    assert!(url.contains("corpora=drive&driveId=drive-9&includeItemsFromAllDrives=true"));
+    assert!(url.contains("pageToken=next%2Fpage"));
+
+    let personal = params(None, "report", Some(true), None).into_query();
+    let url = build_list_url(&personal);
+    assert!(!url.contains("in%20parents"), "{url}");
+    assert!(url.contains("corpora=user&includeItemsFromAllDrives=false"));
+    assert!(!url.contains("driveId="), "{url}");
+
+    for scoped in [
+        params(Some("drive-9"), "report", None, None),
+        params(Some("drive-9"), "  ", Some(true), None),
+        params(Some("drive-9"), "report", Some(true), Some(true)),
+    ] {
+        assert_eq!(
+            scoped.into_query().parent_id.as_deref(),
+            Some("nested-folder")
+        );
+    }
+}

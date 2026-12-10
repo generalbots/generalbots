@@ -133,7 +133,7 @@ pub async fn send_email(
     );
     if !missing.is_empty() {
         log::warn!(
-            "Mail send refused for account {account_uuid}: missing {}",
+            "Mail send failed for account {account_uuid}: missing {}",
             missing.join(", ")
         );
         return Err(super::smtp_settings::not_configured(&locale, &missing));
@@ -335,7 +335,7 @@ pub async fn send_email(
     let mut queued_for_delivery = false;
     match deliver_with_retry(&mailer, &email).await {
         Ok(()) => {}
-        Err(failure) if failure.is_permanent() => {
+        Err(failure) if failure.is_permanent() || !crate::spool_drain::is_scheduled() => {
             let reason = failure.reason().to_string();
             log::warn!(
                 "Mail send refused for account {account_uuid} via {smtp_server}:{smtp_port}: {reason}"

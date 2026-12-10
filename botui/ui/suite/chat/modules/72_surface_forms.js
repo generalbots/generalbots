@@ -47,7 +47,8 @@
         input.name = field.id || "field_" + index;
         if (field.placeholder && type !== "select") input.placeholder = field.placeholder;
         if (field.required) input.required = true;
-        if (field.value !== undefined && field.value !== null) input.value = field.value;
+        if (input.type === "password") input.autocomplete = "off";
+        else if (field.value !== undefined && field.value !== null) input.value = field.value;
         wrapper.appendChild(label);
         wrapper.appendChild(input);
         if (field.help) {
@@ -88,7 +89,7 @@
                 var key = field.id || "field_" + index;
                 // Credential fields are handled by the integration endpoint;
                 // never put their value on the surface event consumed by chat.
-                if (field.type !== "secret") values[key] = input.value;
+                if (input.type !== "password") values[key] = input.value;
                 if (field.required && !String(input.value || "").trim()) {
                     missing.push(field.label || key);
                     input.setAttribute("aria-invalid", "true");
@@ -103,6 +104,7 @@
                 if (firstInvalid) firstInvalid.focus();
                 return;
             }
+            clearSecrets(form);
             error.hidden = true;
             submit.disabled = true;
             submit.textContent = gbT("chat-sending", "Sending…");
@@ -266,7 +268,7 @@
             return {
                 id: String(raw.key),
                 label: String(raw.label || raw.key),
-                type: secret ? "password" : kind === "number" ? "number" : "text",
+                type: secret ? "secret" : kind === "number" ? "number" : "text",
                 required: raw.required !== false,
                 placeholder: String(raw.placeholder || ""),
                 secret: secret,
@@ -277,6 +279,10 @@
             name: String(provider.name || provider.id || slug),
             method: String(auth.method || "").toLowerCase(),
             leastPrivilege: typeof auth.least_privilege === "string" ? auth.least_privilege : "",
+            setupSteps: (Array.isArray(auth.setup_steps) ? auth.setup_steps : []).map(function (step) {
+                return typeof step === "string" ? step : step && typeof step === "object"
+                    ? String(step.description || step.title || step.label || "") : "";
+            }).filter(Boolean),
             fields: fields,
         };
     }
@@ -303,8 +309,6 @@
     SR.renderConnect = function (card, profile, workspace) {
         var body = card.querySelector("[data-gb-connect-body]");
         if (!body) return;
-        body.textContent = "";
-        if (profile.leastPrivilege) body.appendChild(element("p", "surface-help", profile.leastPrivilege));
         var form = document.createElement("form");
         form.className = "surface-form";
         form.noValidate = true;
@@ -332,7 +336,7 @@
                 window.GBConnectFlow.submit(card, profile, workspace, form);
             }
         });
-        body.appendChild(form);
+        SR.renderConnectSteps(body, profile, form, connectText);
     };
 
     /* An OAuth provider has no field to type: the consent screen is the form. */

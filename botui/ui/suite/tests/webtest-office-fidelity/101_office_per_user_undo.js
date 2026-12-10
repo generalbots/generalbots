@@ -44,7 +44,7 @@ function bootEngine() {
 }
 
 /** A tiny LWW cell grid standing in for the sheet/slides model. */
-function harness(engine) {
+function harness(engine, persist) {
   var cells = {};
   var writes = [];
   var actor = "alice";
@@ -52,7 +52,10 @@ function harness(engine) {
     actor: actor,
     read: function (key) { return Object.prototype.hasOwnProperty.call(cells, key) ? cells[key] : ""; },
     apply: function (key, value) { cells[key] = value === null ? "" : String(value); },
-    persist: function (key, value) { writes.push({ key: key, value: value }); return Promise.resolve(); },
+    persist: persist || function (key, value) {
+      writes.push({ key: key, value: value });
+      return Promise.resolve();
+    },
   });
   return {
     cells: cells,
@@ -193,6 +196,30 @@ h.test("#3210 flushing replays each queued edit exactly once", function () {
   var flushed = engine.flush();
   h.assert(flushed && typeof flushed.then === "function", "flush is asynchronous");
   h.assertEqual(engine.queueSize(), 0, "queue is drained before the transport answers");
+});
+
+h.test("#3210 a transport throw during an online undo keeps the inverse queued", function () {
+  var engine = bootEngine();
+  var attempts = 0;
+  var grid = harness(engine, function () {
+    attempts += 1;
+    throw new Error("offline");
+  });
+
+  grid.edit("6,6", "must survive transport failure");
+  h.assert(engine.undo().ok, "the local inverse still applies");
+
+  h.assertEqual(attempts, 1, "reconnect attempted the queued write once");
+  h.assertEqual(engine.queueSize(), 1, "failed transport retained the inverse");
+  h.assertEqual(grid.cells["6,6"], "", "local inverse stayed visible");
+});
+
+h.staticTest("#3210 flush requeues synchronous transport failures", function () {
+  var engine = h.readRepo(ENGINE);
+  h.assert(engine.indexOf("try {\n          result = self.opts.persist") !== -1,
+    "flush protects synchronous transport calls");
+  h.assert(engine.indexOf("self.enqueue(item.key, item.value);") !== -1,
+    "failed synchronous replays are requeued");
 });
 
 h.test("#3210 worksheet add/delete shifts anchors like a structural edit", function () {

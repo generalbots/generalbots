@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="/suite/chat/chat-conversation-header.css?v=1" />
 <link rel="stylesheet" href="/suite/chat/chat-model-accounts.css?v=1" />
 <!-- Assistant parity: additive surface, chat's own CSS is untouched. -->
-<link rel="stylesheet" href="/suite/chat/assistant-parity/assistant-parity.css?v=5" />
+<link rel="stylesheet" href="/suite/chat/assistant-parity/assistant-parity.css?v=6" />
 <link rel="stylesheet" href="/suite/css/free-model-disclosure.css?v=1" />
 <div class="chat-layout gb-app" id="chat-app" data-gb-app="chat" style="opacity: 1; visibility: visible;">
     <div class="chat-content-wrapper" id="chatContentWrapper">
@@ -219,7 +219,7 @@
 <script src="/suite/chat/chat-sanitize.js?v=2"></script>
 <!-- #2516 — first-paint split: the composer + send path below is synchronous;
      the two optional helpers here are deferred and keep their relative order. -->
-<script defer src="/suite/chat/chat-drive-picker.js?v=3"></script>
+<script defer src="/suite/chat/chat-drive-picker.js?v=4"></script>
 <!-- #3294/#3296 — Drive upload from the picker plus the shared Related and
      goal-picker modules are registered in boot-budget.js and injected after
      first paint with their two stylesheets: they only matter once the person
@@ -228,7 +228,7 @@
 <script src="/suite/chat/chat-connect.js?v=1"></script>
 <script src="/suite/chat/chat-render.js?v=9"></script>
 <script src="/suite/chat/chat-turn-indicator.js?v=1"></script>
-<script src="/suite/chat/chat-turn-state.js?v=2"></script>
+<script src="/suite/chat/chat-turn-state.js?v=3"></script>
 <script src="/suite/chat/messages/10_scroll.js?v=37"></script>
 <script src="/suite/chat/messages/15_virtualize.js?v=1"></script>
 <script src="/suite/chat/messages/20_persist.js?v=36"></script>
@@ -301,7 +301,7 @@
 <script defer src="/suite/chat/assistant-parity/10_status.js?v=2"></script>
 <script defer src="/suite/chat/assistant-parity/11_send_guard.js?v=2"></script>
 <script defer src="/suite/chat/assistant-parity/12_author_heading.js?v=2"></script>
-<script defer src="/suite/chat/assistant-parity/99_init.js?v=3"></script>
+<script defer src="/suite/chat/assistant-parity/99_init.js?v=4"></script>
 <script src="/suite/chat/tour.js?v=1"></script>
 <!-- Optional surfaces are registered in boot-budget.js and injected after first
      paint on desktop only; compact mode skips them and gates their buttons. -->

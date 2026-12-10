@@ -31,6 +31,56 @@
 }
 
 /* Goal runs view (#1706) */
+.goals-autotask-wizard {
+    margin: 0 0 1rem;
+    padding: 1rem;
+    border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
+    border-radius: var(--id-radius-sm);
+    background: var(--bg-secondary, transparent);
+}
+.goals-autotask-wizard h3 { margin: 0 0 0.35rem; color: var(--text-primary); }
+.goals-autotask-wizard p { margin: 0 0 0.75rem; color: var(--text-muted); }
+.goals-autotask-form { display: grid; gap: 0.65rem; }
+.goals-autotask-form label { display: grid; gap: 0.3rem; color: var(--text-primary); font-size: 0.875rem; }
+.goals-autotask-form select, .goals-autotask-form textarea {
+    width: 100%; box-sizing: border-box; padding: 0.55rem;
+    border: 1px solid var(--border-color, color-mix(in srgb, var(--id-line) 35%, transparent));
+    border-radius: var(--id-radius-sm); background: var(--bg-primary, transparent); color: var(--text-primary);
+}
+.goals-autotask-form textarea { min-height: 5rem; font: inherit; }
+.goals-autotask-form .goals-autotask-code { min-height: 10rem; font-family: var(--id-font-mono); }
+.goals-autotask-result { margin-top: 0.75rem; }
+.goals-autotask-result:empty { display: none; }
+.goals-autotask-result .gb-consent-card {
+    margin: var(--id-space-2) 0; padding: var(--id-space-4);
+    border: 1px solid var(--id-warn); border-radius: var(--id-radius-sm);
+    background: var(--id-surface-solid); color: var(--id-ink);
+}
+.goals-autotask-result .gb-consent-head { display: flex; align-items: flex-start; gap: var(--id-space-2); margin-bottom: var(--id-space-2); }
+.goals-autotask-result .gb-consent-title { font-size: var(--id-text-md); font-weight: 600; }
+.goals-autotask-result .gb-consent-app, .goals-autotask-result .gb-consent-detail { color: var(--id-muted); }
+.goals-autotask-result .gb-consent-actions { display: flex; flex-wrap: wrap; gap: var(--id-space-2); margin-top: var(--id-space-2); }
+.goals-autotask-result .gb-consent-btn {
+    padding: var(--id-space-2) var(--id-space-4); border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-sm); background: var(--id-surface-solid); color: var(--id-text);
+    font: inherit; cursor: pointer;
+}
+.goals-autotask-result .gb-consent-btn.primary { border-color: var(--id-accent); background: var(--id-accent); color: var(--id-on-accent); }
+.goals-autotask-result .gb-consent-btn.danger { border-color: var(--id-danger); color: var(--id-danger-text); }
+.goals-autotask-result .gb-consent-btn:focus-visible,
+.goals-autotask-result .gb-autotask-editor-input:focus-visible,
+.goals-autotask-result .gb-autotask-runs-link:focus-visible { outline: none; box-shadow: var(--id-focus); }
+.goals-autotask-result .gb-autotask-program { margin: var(--id-space-2) 0; border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-surface-solid); overflow: auto; max-height: 20rem; }
+.goals-autotask-result .gb-autotask-code { display: block; padding: var(--id-space-2) var(--id-space-3); font: var(--id-text-xs)/1.5 var(--id-font-mono); color: var(--id-text); white-space: pre; }
+.goals-autotask-result .gb-autotask-editor-input { width: 100%; min-height: 9rem; box-sizing: border-box; padding: var(--id-space-2); border: 1px solid var(--id-line); border-radius: var(--id-radius-sm); background: var(--id-surface-solid); color: var(--id-text); font: var(--id-text-xs)/1.5 var(--id-font-mono); }
+.goals-autotask-result .gb-autotask-state { margin-top: var(--id-space-2); color: var(--id-muted); }
+.goals-autotask-result .gb-autotask-state:empty { display: none; }
+.goals-autotask-result .gb-autotask-draft[data-state="approved"] .gb-autotask-state { color: var(--id-success-text); }
+.goals-autotask-result .gb-autotask-draft[data-state="forbidden"] .gb-autotask-state,
+.goals-autotask-result .gb-autotask-draft[data-state="refused"] .gb-autotask-state { color: var(--id-danger-text); }
+.goals-autotask-status { margin-top: 0.5rem; color: var(--text-secondary, var(--id-muted)); }
+.goals-autotask-status[data-kind="error"] { color: var(--id-danger-text); }
+.goals-autotask-status:empty { display: none; }
 .runs-toolbar {
     display: flex;
     align-items: flex-start;

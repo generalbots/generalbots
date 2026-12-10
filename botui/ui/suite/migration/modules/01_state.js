@@ -15,6 +15,11 @@
   var CONFLICT_CLASSES = ["blocking", "warning", "info"];
 
   var state = {
+    page: "overview",
+    jobs: [],
+    draft: null,
+    admin: false,
+    filters: { source: "", state: "", query: "" },
     jobId: null,
     /* "live" talks to /api/migrations/**; "preview" renders the local fixture
      * from 00_preview.js and is only reachable when a rig sets
@@ -146,6 +151,31 @@
   M.el = el;
   M.pick = pick;
   M.status = status;
+
+  M.escape = function (value) { return String(value == null ? "" : value).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); };
+  M.request = async function (path, options) {
+    options = options || {}; var headers = Object.assign({ "Accept": "application/json" }, options.headers || {});
+    var security = window.GBSecurity;
+    var token = security && (security.getToken ? security.getToken() : security.token);
+    if (token) headers.Authorization = "Bearer " + token;
+    if (options.body) headers["Content-Type"] = "application/json";
+    var tries = options.method && options.method !== "GET" ? 1 : 2;
+    for (var i = 0; i < tries; i++) {
+      try {
+        var response = await fetch(path, Object.assign({}, options, { headers: headers, credentials: "same-origin" }));
+        var body = await response.json().catch(function () { return {}; });
+        if (!response.ok) { var err = new Error(body.message || body.error || response.statusText); err.status = response.status; err.requestId = response.headers.get("x-request-id") || body.request_id || "—"; throw err; }
+        return body;
+      } catch (error) { if (error.status || i + 1 === tries) throw error; }
+    }
+  };
+  M.showError = function (error, retry) {
+    var content = document.querySelector("[data-content]"); if (!content) return;
+    var request = error.requestId || "—";
+    content.innerHTML = '<section class="migration-card"><h2>' + M.t("migration-load-error", "Could not load migration data") + '</h2><p>' + M.escape(error.message) + '</p><p>' + M.t("migration-request-id", "Request id") + ': ' + M.escape(request) + '</p><button data-retry>' + M.t("migration-retry", "Retry") + '</button></section>';
+    content.querySelector("[data-retry]").addEventListener("click", retry);
+  };
+  M.loadJobs = async function () { var data = await M.request("/api/admin/migrations"); M.state.jobs = data.jobs || data.items || []; };
 
   window.GBMigration = M;
 })(window.GBMigration || {});

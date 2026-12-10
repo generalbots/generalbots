@@ -210,6 +210,7 @@ pub async fn create_draft(
         &text,
         &target_language,
         mode,
+        chosen,
         &body.glossary_ids,
         &body.overrides,
     );

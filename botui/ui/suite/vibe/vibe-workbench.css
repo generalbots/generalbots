@@ -1,5 +1,10 @@
 @import url("/suite/vibe/vibe-workbench-vibe.css");
 
+.vibe-project-limits { margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--border, var(--id-ink)); }
+.vibe-project-limits label { display: block; margin-top: 7px; }
+.vibe-project-limits button { margin-top: 8px; }
+.vibe-project-limits [role="status"] { margin-left: 8px; }
+
 
 .vibe-design-surface {
 display: none;

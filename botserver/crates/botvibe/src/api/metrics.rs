@@ -97,7 +97,17 @@ pub(crate) async fn create_run(
         // otherwise every run (Run and Deploy) proceeds automatically.
         auto_approve: req.auto_approve.unwrap_or(true),
         max_tool_calls: req.max_tool_calls.unwrap_or(50).min(MAX_TOOL_CALLS),
-        timeout_seconds: req.timeout_seconds.unwrap_or(600).min(MAX_TIMEOUT_SECONDS),
+        timeout_seconds: {
+            let configured = project_id.as_deref().and_then(|id| Uuid::parse_str(id).ok())
+                .and_then(|id| api.project_registry.get(id).ok().flatten())
+                .and_then(|p| p.limits.get("run_timeout_secs").and_then(serde_json::Value::as_u64))
+                .unwrap_or(crate::settings::RUN_TIMEOUT_SECS);
+            req.timeout_seconds.unwrap_or(configured).min(configured).min(MAX_TIMEOUT_SECONDS)
+        },
+        llm_cost_per_1m_tokens: project_id.as_deref().and_then(|id| Uuid::parse_str(id).ok())
+            .and_then(|id| api.project_registry.get(id).ok().flatten())
+            .and_then(|p| p.limits.get("llm_cost_per_1m_tokens").and_then(serde_json::Value::as_f64))
+            .unwrap_or(crate::settings::LLM_COST_PER_1M_TOKENS),
         model: req.model,
         llm_key: None,
         llm_url: None,
@@ -347,6 +357,7 @@ pub(crate) async fn create_run(
                         source_control: None,
                         status: Some(status.to_string()),
                         payload: None,
+                        limits: None,
                     };
                     if let Err(e) = api_clone.project_registry.update(pid, &update) {
                         error!("Vibe: sync project {pid} status failed: {e}");

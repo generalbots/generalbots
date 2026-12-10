@@ -37,8 +37,8 @@
         A.initMantisShell();
 
         /* The suite catalogue arrives after the first paint (it is large);
-           when it does, the page is translated again so shared keys and the
-           locales with no bundled file (de, es, fr, ja, ko, zh-CN) light up. */
+           when it does, the page is translated again so keys missing from a
+           partial bundled locale can use the server translation. */
         Promise.all([A.loadCatalog(A.locale), A.loadCatalog("en")]).then(function () {
             translatePage();
             if (A.currentView === "settings" && typeof A.renderSettings === "function") {

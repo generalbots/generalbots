@@ -108,6 +108,7 @@ fn conversation_routes() -> Router<Arc<AppState>> {
     for base in ["/conversations", "/api/meet/conversations"] {
         router = router
             .route(base, get(messages::list_conversations))
+            .route(&format!("{base}/discover"), get(messages::discover_rooms))
             .route(
                 &format!("{base}/create"),
                 post(conversations::create_conversation),
@@ -260,6 +261,10 @@ fn conversation_routes() -> Router<Arc<AppState>> {
                     .post(room_handlers::add_member),
             )
             .route(
+                &format!("{base}/:id/posting-policy"),
+                get(messages::get_posting_policy).put(messages::set_posting_policy),
+            )
+            .route(
                 &format!("{base}/:id/messages"),
                 get(messages::get_messages).post(messages::send_message),
             )
@@ -274,6 +279,10 @@ fn conversation_routes() -> Router<Arc<AppState>> {
             .route(
                 &format!("{base}/:id/messages/:message_id/delete"),
                 post(messages::delete_message),
+            )
+            .route(
+                &format!("{base}/:id/messages/:message_id/moderate-delete"),
+                post(messages::moderate_delete_message),
             )
             .route(
                 &format!("{base}/:id/messages/:message_id/react"),

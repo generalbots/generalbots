@@ -17,6 +17,7 @@
     acp: "lim-none-acp", own_key: "lim-none-key", free: "lim-none-free", local: "lim-none-local"
   };
   var reported = [];
+  var localAdmission = null;
   var selected = "acp";
   var lastAt = 0;
   var refreshUi = null;
@@ -172,6 +173,25 @@
     });
     if (selected === "local") {
       blocks.unshift('<p class="gb-lim-none">' + esc(t(NONE.local, "The local model has no usage quota. The limit is this computer's capacity.")) + "</p>");
+      if (localAdmission) {
+        var interactive = localAdmission.interactive || {};
+        var agent = localAdmission.agent || {};
+        var interactiveCount = interactive.admitted_total || 0;
+        var agentCount = agent.admitted_total || 0;
+        var queueWait = (interactive.queue_wait_avg_ms || 0) * interactiveCount +
+          (agent.queue_wait_avg_ms || 0) * agentCount;
+        blocks.unshift('<p class="gb-lim-capacity" role="status" aria-live="polite">' + esc(t(
+          "lim-local-capacity-live",
+          "Generation slots: { $slots }; active: { $active }; waiting: { $interactive } interactive and { $agent } background; average queue wait: { $wait } ms.",
+          {
+            slots: localAdmission.slots || 0,
+            active: (interactive.active || 0) + (agent.active || 0),
+            interactive: interactive.queued || 0,
+            agent: agent.queued || 0,
+            wait: Math.round(queueWait / Math.max(1, interactiveCount + agentCount))
+          }
+        )) + "</p>");
+      }
     }
     if (!blocks.length) {
       blocks.push('<p class="gb-lim-none">' + esc(t(NONE[selected], "This engine has not reported limits yet.")) + "</p>");
@@ -218,9 +238,11 @@
     if (status) { status.textContent = t("lim-loading", "Loading limits…"); }
     return Promise.all([
       json(fresh ? "/api/llm/limits?refresh=1" : "/api/llm/limits"),
-      json("/api/llm/config").catch(function () { return null; })
+      json("/api/llm/config").catch(function () { return null; }),
+      json("/api/ready").catch(function () { return null; })
     ]).then(function (results) {
       reported = (results[0] && results[0].engines) || [];
+      localAdmission = results[2] && results[2].llm_admission || null;
       lastAt = Date.now();
       if (status) { status.textContent = ""; }
       if (refreshUi) { refreshUi.sync(); }
@@ -228,6 +250,7 @@
       return { engines: reported, at: lastAt };
     }).catch(function (error) {
       reported = [];
+      localAdmission = null;
       if (status) {
         status.textContent = error && error.status === 404
           ? t("lim-unavailable", "This server does not expose usage limits.")

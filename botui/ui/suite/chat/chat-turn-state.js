@@ -294,6 +294,15 @@ var GBTurn = (function () {
 
   function observe(frame, opts) {
     if (!frame || typeof frame !== "object") return false;
+    if (frame.queued) {
+      var waiting = active(opts);
+      if (waiting) {
+        note(waiting);
+        waiting.state = "queued";
+        paint(waiting, label("chat-local-admission-waiting", "Waiting for a local model slot…"));
+      }
+      return true;
+    }
     if (frame.thinking) return thinking(opts);
     var turn = active(opts);
     if (!turn) return false;

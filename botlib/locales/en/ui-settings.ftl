@@ -1159,6 +1159,7 @@ lim-none-acp = The agent has not reported the plan quota. Check the agent's acco
 lim-none-key = The provider does not report the key's spending. Check the provider's dashboard.
 lim-none-free = The free service sets its allowance and does not report it.
 lim-none-local = The local model has no usage quota. The limit is this computer's capacity.
+lim-local-capacity-live = Generation slots: { $slots }; active: { $active }; waiting: { $interactive } interactive and { $agent } background; average queue wait: { $wait } ms.
 lim-w-5h = 5-hour window
 lim-w-weekly = Weekly limit
 lim-w-daily = Daily limit

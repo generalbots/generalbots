@@ -354,6 +354,42 @@ fn the_demo_bot_associates_every_bound_program() {
 }
 
 #[test]
+fn every_demo_suggestion_names_an_associated_pack_tool() {
+    // A suggestion chip bypasses the model and invokes the named tool
+    // directly. Keep the visible demo flow behind the same association gate
+    // as ordinary tool calls, so a renamed or removed tool cannot produce a
+    // dead button in a fresh organization.
+    let start = read(&dialog_dir().join("start.bas"));
+    let associated: std::collections::BTreeSet<String> = PACK_PROGRAMS
+        .iter()
+        .filter_map(|program| program.tool_name())
+        .map(str::to_ascii_lowercase)
+        .collect();
+    let mut suggestions = std::collections::BTreeSet::new();
+
+    for line in start.lines() {
+        let Some(rest) = line.trim().strip_prefix("ADD SUGGESTION TOOL ") else {
+            continue;
+        };
+        let Some(name) = rest.strip_prefix('"').and_then(|value| value.split('"').next())
+        else {
+            panic!("malformed suggestion tool declaration: {line}");
+        };
+        let name = name.to_ascii_lowercase();
+        assert!(
+            suggestions.insert(name.clone()),
+            "duplicate suggestion for tool {name}"
+        );
+        assert!(
+            associated.contains(&name),
+            "suggestion references unassociated or missing tool {name}"
+        );
+    }
+
+    assert!(!suggestions.is_empty(), "the demo must ship a usable suggestion");
+}
+
+#[test]
 fn the_demo_bot_ships_the_prompts_that_make_its_tools_run() {
     // A missing PROMPT-{CHANNEL}.md silently falls back to the generic prompt:
     // no error is logged and the tools stop being called.

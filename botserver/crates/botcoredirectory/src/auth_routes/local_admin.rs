@@ -102,7 +102,7 @@ pub(super) fn write_admin_record(
 }
 
 /// Mints a suite session for `user_id` and stores it like a directory login.
-pub(super) async fn mint_local_session(user_id: &str, email: &str) -> String {
+pub(super) async fn mint_local_session(user_id: &str, email: &str, role: &str) -> String {
     let api_token = format!(
         "gb_{}_{}",
         uuid::Uuid::new_v4(),
@@ -117,7 +117,7 @@ pub(super) async fn mint_local_session(user_id: &str, email: &str) -> String {
         last_name: None,
         display_name: Some(name.to_string()),
         organization_id: None,
-        roles: vec!["admin".to_string()],
+        roles: vec![role.to_string()],
         bucket: None,
         created_at: chrono::Utc::now().timestamp(),
     };
@@ -151,10 +151,15 @@ pub(super) async fn local_admin_login(
     email: &str,
     password: &str,
 ) -> Option<LoginResponse> {
-    let user_id = local_admin_user_id(email, password)?;
-    persist_local_admin(state, &user_id, email);
-    let api_token = mint_local_session(&user_id, email).await;
-    if is_desktop_edition() {
+    let (user_id, is_bootstrap_admin) = if let Some(user_id) = local_admin_user_id(email, password) {
+        persist_local_admin(state, &user_id, email);
+        (user_id, true)
+    } else {
+        (local_user_id(state, email, password)?, false)
+    };
+    let role = if is_bootstrap_admin { "admin" } else { "user" };
+    let api_token = mint_local_session(&user_id, email, role).await;
+    if is_bootstrap_admin && is_desktop_edition() {
         if let Some((path, record)) = find_admin_record(Some(email)) {
             if needs_directory_sync(&record) {
                 let state = Arc::clone(state);
@@ -166,7 +171,7 @@ pub(super) async fn local_admin_login(
         }
     }
     botlog::safe_info!(
-        "Local administrator login for: {} (user_id: {})",
+        "Local login for: {} (user_id: {})",
         email,
         user_id
     );
@@ -182,6 +187,28 @@ pub(super) async fn local_admin_login(
         redirect: Some("/".to_string()),
         message: Some("Login successful".to_string()),
     })
+}
+
+fn local_user_id(state: &Arc<AppState>, email: &str, password: &str) -> Option<String> {
+    use diesel::RunQueryDsl;
+
+    #[derive(diesel::QueryableByName)]
+    struct LocalUser {
+        #[diesel(sql_type = diesel::sql_types::Uuid)]
+        id: uuid::Uuid,
+        #[diesel(sql_type = diesel::sql_types::Text)]
+        password_hash: String,
+    }
+
+    let mut conn = state.conn.get().ok()?;
+    let user = diesel::sql_query(
+        "SELECT id, password_hash FROM users WHERE lower(email) = lower($1) AND is_active = TRUE",
+    )
+    .bind::<diesel::sql_types::Text, _>(email)
+    .get_result::<LocalUser>(&mut conn)
+    .ok()?;
+
+    password_hash_matches("", &user.password_hash, password).then(|| user.id.to_string())
 }
 /// Desktop/single-user installs have no reachable identity provider API for
 /// password checks (Zitadel v2 sessions is not exposed by the bundled build).

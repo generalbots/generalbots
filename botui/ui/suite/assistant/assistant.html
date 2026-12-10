@@ -101,16 +101,19 @@
      The assistant shell manages auth headers in 02_api.js instead. -->
 <script src="/suite/js/security-bootstrap/01_tokens.js"></script>
 
-<!-- Assistant i18n dictionaries: the four hand-authored catalogs ship with the
-     shell so it opens offline. The other six locales (de, es, fr, ja, ko,
-     zh-CN) read botlib/locales through GET /api/i18n/{locale} — see
-     A.loadCatalog in modules/01_state.js. Do not add an English stub here:
-     a stub answers for every key, so the suite catalogue is never consulted
-     (#3293). -->
+<!-- Assistant i18n dictionaries ship with the shell for first paint and
+     offline use. The server catalogue remains available for assistant and
+     suite strings beyond these shell keys via A.loadCatalog (#3293). -->
 <script src="/suite/assistant/i18n/pt-BR.js"></script>
 <script src="/suite/assistant/i18n/en.js"></script>
 <script src="/suite/assistant/i18n/it.js"></script>
 <script src="/suite/assistant/i18n/ru.js"></script>
+<script src="/suite/assistant/i18n/de.js"></script>
+<script src="/suite/assistant/i18n/es.js"></script>
+<script src="/suite/assistant/i18n/fr.js"></script>
+<script src="/suite/assistant/i18n/ja.js"></script>
+<script src="/suite/assistant/i18n/ko.js"></script>
+<script src="/suite/assistant/i18n/zh-CN.js"></script>
 
 <!-- Identity accent engine -->
 <script src="/suite/identity/accent.js"></script>
@@ -332,7 +335,7 @@
 <script src="/suite/assistant/modules/05e_send_guard.js"></script>
 <script src="/suite/assistant/modules/08d_consent_vm_wait.js"></script>
 <script src="/suite/assistant/modules/08e_confirm_dock.js"></script>
-<script src="/suite/chat/chat-drive-picker.js"></script>
+<script src="/suite/chat/chat-drive-picker.js?v=4"></script>
 <script src="/suite/assistant/modules/05_composer.js"></script>
 <script src="/suite/assistant/modules/05i_drive_attach.js?v=1"></script>
 <script src="/suite/assistant/modules/08f_send_busy.js"></script>
@@ -343,7 +346,7 @@
 <script src="/suite/assistant/modules/18a_file_store.js"></script>
 <script src="/suite/assistant/modules/18b_pdf_view.js"></script>
 <script src="/suite/assistant/modules/06d_drive_conversations.js"></script>
-<script src="/suite/assistant/modules/06e_drive_history.js"></script>
+<script src="/suite/assistant/modules/06e_drive_history.js?v=2"></script>
 <script src="/suite/assistant/modules/09b_patterns.js"></script>
 <script src="/suite/assistant/modules/09c_settings_instructions.js"></script>
 <script src="/suite/assistant/modules/09d_settings_profile.js"></script>

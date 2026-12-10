@@ -3,8 +3,8 @@
 #
 # Superset of DEPENDENCIES.sh: it installs the runtime libraries first (by
 # calling that script) and then adds what is only needed to COMPILE:
-# compiler/linker (clang, lld, mold), -dev headers, protobuf, GTK/WebKitGTK
-# development packages for the desktop shell, Rust, and the cargo audit tools.
+# compiler/linker (clang, lld, mold), -dev headers, protobuf, Rust, and the
+# cargo audit tools. User mode is web-only and never requires GTK/WebKitGTK.
 #
 # Running bots from a published binary? DEPENDENCIES.sh alone is enough.
 # Usage: sudo ./DEV-DEPENDENCIES.sh            # system-wide setup
@@ -32,8 +32,13 @@ if [ "$USER_MODE" -eq 1 ]; then
 fi
 
 install_user_libpq() {
-  local runtime package_dir deb
+  local runtime package_dir deb bundled bundled_root
   runtime="$(cc -print-file-name=libpq.so.5)"
+  bundled_root="${BOTSERVER_STACK_PATH:-$LOCAL_PREFIX/web-stack}/bin/tables"
+  bundled="$bundled_root/lib/libpq.so.5.18"
+  if [ ! -f "$runtime" ] && [ -f "$bundled" ]; then
+    runtime="$bundled"
+  fi
   if [ ! -f "$runtime" ]; then
     runtime="$LOCAL_PREFIX/sysroot/usr/lib/$(cc -print-multiarch)/libpq.so.5"
     if [ ! -f "$runtime" ]; then
@@ -58,6 +63,12 @@ install_user_libpq() {
     runtime="$LOCAL_PREFIX/lib/libpq.so.5"
   fi
   ln -sfn "$(realpath "$runtime")" "$LOCAL_PREFIX/lib/libpq.so"
+  # pq-sys links `-lpq` when building tests and binaries. Keep the bundled
+  # static archive visible to the rootless Cargo config as well; the runtime
+  # .so alone is insufficient for rust-lld's library search.
+  if [ -f "$bundled_root/lib/libpq.a" ]; then
+    ln -sfn "$(realpath "$bundled_root/lib/libpq.a")" "$LOCAL_PREFIX/lib/libpq.a"
+  fi
   echo "PostgreSQL client: $runtime"
 }
 
@@ -134,6 +145,20 @@ install_rust() {
 install_mold() {
   if command -v mold &> /dev/null; then
     echo "mold already installed: $(mold --version)"
+  elif [ "$USER_MODE" -eq 1 ]; then
+    local mold_root="$LOCAL_PREFIX/mold-2.4.0-x86_64-linux"
+    local mold_bin="$LOCAL_PREFIX/bin/mold"
+    if [ ! -x "$mold_bin" ]; then
+      echo "Installing rootless mold under $LOCAL_PREFIX/bin..."
+      mkdir -p "$LOCAL_PREFIX/bin" "$LOCAL_PREFIX/tmp"
+      curl -fsSL --proto '=https' --proto-redir '=https' \
+        "https://github.com/rui314/mold/releases/download/v2.4.0/mold-2.4.0-x86_64-linux.tar.gz" \
+        -o "$LOCAL_PREFIX/tmp/mold.tar.gz"
+      tar -xzf "$LOCAL_PREFIX/tmp/mold.tar.gz" -C "$LOCAL_PREFIX/tmp"
+      install -m 755 "$LOCAL_PREFIX/tmp/mold-2.4.0-x86_64-linux/bin/mold" "$mold_bin"
+      rm -rf "$LOCAL_PREFIX/tmp/mold-2.4.0-x86_64-linux" "$LOCAL_PREFIX/tmp/mold.tar.gz"
+    fi
+    echo "mold installed: $($mold_bin --version)"
   else
     echo "Installing mold..."
     curl -L "https://github.com/rui314/mold/releases/download/v2.4.0/mold-2.4.0-x86_64-linux.tar.gz" -o /tmp/mold.tar.gz
@@ -152,16 +177,53 @@ install_cargo_tools() {
 }
 
 setup_cargo_config() {
-  CARGO_DIR="$SCRIPT_DIR/.cargo"
+  if [ "$USER_MODE" -eq 1 ]; then
+    CARGO_DIR="${CARGO_HOME:-$HOME/.cargo}"
+  else
+    CARGO_DIR="$SCRIPT_DIR/.cargo"
+  fi
   mkdir -p "$CARGO_DIR"
-  if [ ! -f "$CARGO_DIR/config.toml" ]; then
+  # Keep the checked-in project defaults aligned with AGENTS.md. Machine-local
+  # linker paths belong only in the user Cargo config below.
+  mkdir -p "$SCRIPT_DIR/.cargo"
+  cat > "$SCRIPT_DIR/.cargo/config.toml" <<'PROJECTCARGO'
+[build]
+# Shared development default: use all configured build slots on this host.
+jobs = 10
+
+[target.x86_64-unknown-linux-gnu]
+# Fast debug iteration: line-level debug info and parallel code generation.
+rustflags = ["-C", "debuginfo=1", "-C", "codegen-units=256"]
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "link-arg=/LIBPATH:C:\\pgsql\\pgsql\\lib"]
+PROJECTCARGO
+  if [ "$USER_MODE" -eq 1 ]; then
+    local rust_lld host_linker
+    rust_lld="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/ {print $2}')/bin/rust-lld"
+    [ -x "$rust_lld" ] || { echo "Rust's bundled rust-lld was not found: $rust_lld" >&2; return 1; }
+    ln -sfn "$rust_lld" "$LOCAL_PREFIX/bin/ld"
+    ln -sfn "$rust_lld" "$LOCAL_PREFIX/bin/ld.lld"
+    ln -sfn "$LOCAL_PREFIX/bin/mold" "$LOCAL_PREFIX/bin/ld.mold"
+    host_linker="$(command -v gcc || command -v cc)"
+    [ -n "$host_linker" ] || { echo "A host C compiler (gcc or cc) is required." >&2; return 1; }
     cat > "$CARGO_DIR/config.toml" <<CARGOCONF
 [build]
-jobs = -1
+jobs = 10
+
+[target.x86_64-unknown-linux-gnu]
+linker = "$host_linker"
+rustflags = ["-C", "link-arg=-B$LOCAL_PREFIX/bin/", "-C", "link-arg=-fuse-ld=mold", "-C", "debuginfo=1", "-C", "codegen-units=256", "-C", "link-arg=-L$LOCAL_PREFIX/lib"]
+CARGOCONF
+    echo "Created .cargo/config.toml with rootless gcc + mold, 10 jobs, line tables, and 256 codegen units"
+  elif [ ! -f "$CARGO_DIR/config.toml" ]; then
+    cat > "$CARGO_DIR/config.toml" <<CARGOCONF
+[build]
+jobs = 10
 
 [target.x86_64-unknown-linux-gnu]
 linker = "clang"
-rustflags = ["-C", "link-arg=-fuse-ld=/usr/bin/mold"]
+rustflags = ["-C", "link-arg=-fuse-ld=/usr/bin/mold", "-C", "debuginfo=1", "-C", "codegen-units=256"]
 CARGOCONF
     echo "Created .cargo/config.toml with mold"
   else
@@ -180,6 +242,8 @@ if [ "$USER_MODE" -eq 1 ]; then
   if [ "$(uname -s)" = Linux ]; then
     cache_user_runtime
   fi
+  install_mold
+  setup_cargo_config
   echo "Build and run the web services with: ./restart.sh --user"
   exit 0
 fi

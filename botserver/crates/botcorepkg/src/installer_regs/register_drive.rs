@@ -33,9 +33,12 @@ pub fn register_drive(components: &mut HashMap<String, ComponentConfig>) {
                 ("OTTERIO_ROOT_PASSWORD".to_string(), "$DRIVE_SECRET".to_string()),
             ]),
             data_download_list: get_component_url("mc").map(|url| vec![url]).unwrap_or_else(Vec::new),
-            exec_cmd: "nohup {{BIN_PATH}}/otterio server {{DATA_PATH}} --address 127.0.0.1:9100 --console-address 127.0.0.1:9101 --certs-dir {{CONF_PATH}}/drive/certs > {{LOGS_PATH}}/otterio.log 2>&1 &".to_string(),
+            // Keep OtterIO's config and certificates inside the rootless stack.
+            // Without --config-dir it derives /home/agent/.otterio, which is
+            // unavailable in managed and other non-root installations.
+            exec_cmd: "nohup {{BIN_PATH}}/otterio server {{DATA_PATH}} --address 127.0.0.1:9100 --console-address 127.0.0.1:9101 --config-dir {{CONF_PATH}}/drive/config --certs-dir {{CONF_PATH}}/drive/certs > {{LOGS_PATH}}/otterio.log 2>&1 &".to_string(),
             check_cmd: "curl -sf --cacert {{CONF_PATH}}/drive/certs/CAs/ca.crt https://127.0.0.1:9100/otterio/health/live >/dev/null 2>&1".to_string(),
-            exec_cmd_windows: Some("start /B {{BIN_PATH}}\\otterio.exe server {{DATA_PATH}} --address 127.0.0.1:9100 --console-address 127.0.0.1:9101 > {{LOGS_PATH}}\\otterio.log 2>&1".to_string()),
+            exec_cmd_windows: Some("start /B {{BIN_PATH}}\\otterio.exe server {{DATA_PATH}} --address 127.0.0.1:9100 --console-address 127.0.0.1:9101 --config-dir {{CONF_PATH}}\\drive\\config --certs-dir {{CONF_PATH}}\\drive\\certs > {{LOGS_PATH}}\\otterio.log 2>&1".to_string()),
             check_cmd_windows: Some("curl -sf --connect-timeout 2 -m 5 http://127.0.0.1:9100/otterio/health/live >NUL 2>&1".to_string()),
             container: None,
         },
@@ -324,6 +327,7 @@ mod tests {
                 && drive.env_vars.contains_key("OTTERIO_ROOT_PASSWORD")
                 && drive.check_cmd.contains("/otterio/health/live")
                 && drive.exec_cmd.contains("{{BIN_PATH}}/otterio server")
+                && drive.exec_cmd.contains("--config-dir {{CONF_PATH}}/drive/config")
                 && drive.post_install_cmds_linux.iter().any(|c| {
                     c.contains("tar -xzf") && c.contains("name oc")
                 })

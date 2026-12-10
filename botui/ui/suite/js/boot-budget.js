@@ -54,6 +54,7 @@
       "/suite/chat/modules/71_run_timeline_rows.js?v=11",
       "/suite/chat/modules/71_run_timeline_frames.js?v=12",
       "/suite/chat/modules/72_surface_renderer.js?v=4",
+      "/suite/chat/modules/72_surface_connect_steps.js?v=1",
       "/suite/chat/modules/72_surface_forms.js?v=7",
       "/suite/chat/modules/72_surface_connect.js?v=1",
       "/suite/chat/modules/72_surface_cards.js?v=6",

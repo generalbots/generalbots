@@ -272,3 +272,17 @@ goals-alerts-count = 알림 ({ $count })
 goals-alerts-empty = 열린 알림이 없습니다.
 goals-alerts-open = 목표 열기
 goals-alerts-close = 알림 닫기
+# #3228 — Runs-tab AutoTask authoring wizard.
+goals-autotask-title = AutoTask 작성
+goals-autotask-hint = 핵심 결과를 선택하고 작업을 자연어로 설명하세요. 승인하기 전에 생성된 BASIC 프로그램을 검토할 수 있으며, 그전에는 저장되지 않습니다.
+goals-autotask-objective = 목표
+goals-autotask-key-result = 핵심 결과
+goals-autotask-description = 작업이 수행할 내용을 설명하세요
+goals-autotask-program = BASIC 프로그램
+goals-autotask-program-hint = 생성된 BASIC 소스가 검토를 위해 동의 카드에 표시됩니다.
+goals-autotask-draft = 초안 생성
+goals-autotask-no-objectives = AutoTask를 작성하기 전에 목표와 핵심 결과를 만드세요.
+goals-autotask-pick-objective = 목표 선택
+goals-autotask-pick-key-result = 핵심 결과 선택
+goals-autotask-error = 초안을 만들 수 없습니다. 권한을 확인하고 다시 시도하세요.
+goals-autotask-working = 검토할 초안을 만드는 중…
