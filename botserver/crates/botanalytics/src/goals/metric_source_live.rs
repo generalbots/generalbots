@@ -18,8 +18,11 @@ use super::*;
 use async_trait::async_trait;
 use std::sync::{Arc, OnceLock};
 
-/// Wall-clock ceiling for one sheet read or command execution.
-pub(crate) const LIVE_SOURCE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+/// Wall-clock ceiling for one sheet read or command execution. The first read
+/// of a freshly created sheet can include a cold object-store connection, so
+/// the bound is generous but still finite (a stuck call is a failed
+/// computation, never a hung request).
+pub(crate) const LIVE_SOURCE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// One sheet read request handed to the host provider.
 #[derive(Debug, Clone)]
