@@ -86,9 +86,9 @@ week:
 | Correct Goals icons/links and i18n | Not covered by this crate | Browser UAT with Retail/POS entities |
 
 Until the live columns are exercised, #3229 should remain open even when the
-offline command is green. The first two live columns are also blocked in code
-today, not just in the browser: see
-[Known live blockers](#known-live-blockers-verified-in-code).
+offline command is green. The code gates that used to stop the first two live
+columns (the run fingerprint, the loop accumulator and `LEN`) are fixed; see
+[What changed for the live demo](#what-changed-for-the-live-demo).
 
 These three rows are also declared in the seed crate
 (`botserver/crates/botsampledata/src/db/goals_pack/programs.rs`) so the pack can
@@ -118,12 +118,8 @@ below is what you click or type — nothing is implied.
 data seeded (`botsampledata`) and this template staged into the bot's work tree.
 Chat opens at `http://localhost:3000/clothing-retailer`.
 
-> **Read [Known live blockers](#known-live-blockers-verified-in-code) first.**
-> Steps 4, 6 and 8 create a run through `POST /api/goals/runs`, and that
-> endpoint stores `program_ref` *without* the program fingerprint the execute
-> gate demands. On a build without that fix the run is refused with
-> `program_stale` on every tick, so steps 5–8 show a paused run instead of a
-> check-in. The script is the target state; the blockers section is the gap.
+> Steps 4, 6 and 8 create a run through `POST /api/goals/runs`; the endpoint
+> now stores the committed program's fingerprint, so the checkpoint executes.
 
 Set the two shell variables the API steps use (browser console, then the shell):
 
@@ -191,11 +187,8 @@ from the bot's git-owned `.gbdialog`, writes its own check-in (`source=auto`) an
 keeps a failure budget of 3. `*/2 * * * *` is the on-camera cadence; the
 production cadence is `0 8 * * 1` (step 6). Keep the returned run id.
 
-> **Blocked today** — see [known live blockers](#known-live-blockers-verified-in-code).
-> The Runs API does not record the program fingerprint, so this run is refused
-> with `program_stale` at every tick. On a build without the fix, show that
-> refusal as the failure path and skip to step 7: the point of the demo (nothing
-> runs unapproved) still lands.
+> The run is bound to the committed `sell-through-weekly.bas`; the first
+> checkpoint executes it and writes a `source=auto` check-in.
 
 **5 · The Monday run (60 s).** Goals → **Runs**: the new card appears with a
 **Running** badge and *checkpoints 0*. Within two minutes the runner ticks on its
@@ -272,47 +265,34 @@ phone. Restock a size — raise its `on_hand` above the reorder point in `seed-d
 and run that tool again — then tick once more: the monitor closes the alert and
 the same-day ratio moves. The paused card from step 7 stays in the list as the audit trail.
 
-> **Blocked today** — this recovery run hits the same fingerprint gate as step 4.
-> Until the Runs API binds the program, the recovery that can be shown is the
-> **tool chip**: press **Check low stock now** in chat, which runs
-> `low-stock-monitor` through the ordinary tool path (no goal run, no
-> fingerprint) and produces the restock tasks, the WhatsApp status and the
-> same-day ratio. The check-in then needs the Goals **Check in** button.
+> The recovery run is an ordinary bound AutoTask; it ticks, writes the
+> same-day ratio and leaves the paused run from step 7 in the list as the audit
+> trail.
 
 That is the whole story: objective → key results → one approved AutoTask →
 scheduled work → a failure that pauses instead of spinning → recovery, with the
 human check-ins visibly separate from the automatic ones.
 
-## Known live blockers (verified in code)
+## What changed for the live demo
 
-Two gaps sit outside this folder and both stop the demo stage rather than the
-programs. They are stated here so nobody reads a green offline test as a green
-demo.
+The two gaps this README used to name are closed in the current tree:
 
-1. **A run created through the Runs API cannot execute any program.** An
-   execution is gated on the approved revision's fingerprint:
-   `program_content_hash` must match the authored `.bas`
-   (`botserver/src/main_module/routes/goal_runs/work.rs:99` and `:104`), and
-   `NULL` is fail-closed by design (migration
-   `6.9.31-goal-run-program-fingerprint`: *"legacy runs must be rebound before
-   they can execute a repository program"*). `POST /api/goals/runs` stores
-   `program_ref` and nothing else
-   (`goal_runs/handlers.rs:121`), while only the conversational approval writes
-   the hash (`goal_runs/automation.rs:194`, `.bind(…binding.content_hash)` at
-   `:207`). So a run pointing at `tool:sell-through-weekly` fails every
-   checkpoint with `program_stale` until the two paths agree — either the Runs
-   API binds the repo program's hash at creation, or an approval exists for a
-   program that already ships.
-2. **The approval path renames the program.** The approver derives the tool name
-   from the key result title (`botautotask/src/program/authoring/mod.rs`,
-   `ProgramDraft::name`), so approving this pack's body would commit
-   `summer-collection-sell-through.bas`, not bind `sell-through-weekly.bas`.
-   The pack's own programs therefore stay the shipped reference until blocker 1
-   is resolved; nothing here can be bound through the authoring door as it
-   stands.
+1. **The Runs API binds the program fingerprint.** `POST /api/goals/runs`
+   resolves `tool:<name>` in the bot's git-owned `.gbdialog` and stores the
+   authored `.bas` fingerprint in `program_content_hash` before the run row is
+   created (`botserver/src/main_module/routes/goal_runs/create_rules.rs`,
+   `bind_program_hash`). It refuses a program that is not committed with a
+   localized error instead of creating a run that would fail every checkpoint.
+   The conversational approval keeps its own bind, so both doors agree.
+2. **The compiler no longer shadows loop accumulators.** An assignment inside
+   `FOR EACH`/`WHILE` is an update of the pre-declared variable, not a new
+   `let`; without that fix `bought = bought + …` read 0 after the loop
+   (`botbasic_compiler/src/syntax_transforms/convert_if_then_syntax.rs`).
+   `COUNT(list)` in the first drafts is now `LEN(list)`: `COUNT` is the
+   `COUNT PEOPLE` custom syntax, so a source-only compile rejected it.
 
-Neither gap changes the material in this folder: every program is a plain
-`.gbdialog` tool and the offline contract below is unaffected.
+The pack programs still run through the same execute gate: editing one marks
+its run `program_stale` until it is approved again.
 
 ## What needs a running server
 
@@ -388,20 +368,17 @@ Conventions these files follow, because the engine requires them:
 
 ## Labels and i18n
 
-The five chips in `start.bas` carry authored English labels, not `bot-suggest-*`
-catalogue keys. `resolve_label` keeps a string the catalogue does not define
-exactly as authored (`botbasic_comms/src/keywords/add_suggestion/labels.rs:45`),
-so the chips work today but do not follow the session locale. Making them
-translatable is a `botlib/locales/<locale>/bot-templates.ftl` change outside this
-folder — one `bot-suggest-*` key per chip, then swap the literal in `start.bas`:
+The five chips in `start.bas` carry `bot-suggest-clothing-*` catalogue keys, so
+they follow the session locale. The keys live in
+`botlib/locales/<locale>/bot-templates.ftl` for all ten locales:
 
-| Tool chip | Label today | Catalogue key to add |
-|---|---|---|
-| `seed-demo` | Seed the demo season | `bot-suggest-clothing-seed-the-demo-season` |
-| `sell-through-weekly` | Run the Monday check-in | `bot-suggest-clothing-run-the-monday-check-in` |
-| `low-stock-monitor` | Check low stock now | `bot-suggest-clothing-check-low-stock-now` |
-| `social-queue-draft` | Draft this week's social queue | `bot-suggest-clothing-draft-the-social-queue` |
-| `social-queue` | Show the social queue | `bot-suggest-clothing-show-the-social-queue` |
+| Tool chip | Label key |
+|---|---|
+| `seed-demo` | `bot-suggest-clothing-seed-the-demo-season` |
+| `sell-through-weekly` | `bot-suggest-clothing-run-the-monday-check-in` |
+| `low-stock-monitor` | `bot-suggest-clothing-check-low-stock-now` |
+| `social-queue-draft` | `bot-suggest-clothing-draft-the-social-queue` |
+| `social-queue` | `bot-suggest-clothing-show-the-social-queue` |
 
 `TALK` bodies and the two prompts stay in English on purpose: business content is
 authored per template. The runtime appends the response-language contract to
