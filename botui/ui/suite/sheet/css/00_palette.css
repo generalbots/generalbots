@@ -28,7 +28,7 @@
 
 /* The status bar and formula bar sit on the elevated surface, and the active
    cell/selection keeps a visible outline in both schemes. */
-:root[data-color-scheme="light"] .formula-bar,
-:root[data-color-scheme="light"] .sheet-status-bar {
+:root .formula-bar,
+:root .sheet-status-bar {
     color: var(--sheet-fg);
 }
