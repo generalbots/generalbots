@@ -179,8 +179,13 @@
                 var authDenied = false;
                 if (noSecurity || window.__GB_IS_SPLASH__) { } else try {
                     var cookieSession = await resolveSsoCookieSession(botName);
-                    if (cookieSession && window.GBSidebar && window.GBSidebar.refreshUser) {
-                        window.GBSidebar.refreshUser();
+                    if (cookieSession) {
+                        if (window.GBSidebar && window.GBSidebar.refreshUser) {
+                            window.GBSidebar.refreshUser();
+                        }
+                        if (typeof window.updateLoginButton === "function") {
+                            window.updateLoginButton();
+                        }
                     }
 
                     if (botName && botName !== 'default') {

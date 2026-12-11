@@ -1,4 +1,4 @@
-var CACHE = "gb-desktop-shell-v48";
+var CACHE = "gb-desktop-shell-v49";
 var CORE = [
   "/suite/desktop.html",
   "/suite/desktop-inline/01_boot_flags.js",
@@ -28,7 +28,7 @@ var CORE = [
   "/suite/js/window-manager/99_init.js?v=131",
   "/suite/js/widget-registry.js?v=2",
   "/suite/js/widget-renderer.js?v=2",
-  "/suite/js/sidebar_a_core.js?v=19",
+  "/suite/js/sidebar_a_core.js?v=20",
   "/suite/js/sidebar_b_events.js?v=19",
   "/suite/js/vibe-bridge.js?v=4",
   "/suite/identity/fonts.css",

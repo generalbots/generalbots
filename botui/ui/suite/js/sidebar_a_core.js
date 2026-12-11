@@ -392,6 +392,14 @@
   }
   window.updateLoginButton = refreshUser;
 
+  /* The boot probe resolves after the first paint, so the first refreshUser()
+   * may still see no cookie flag and render "Sign in". Re-render once the
+   * authoritative `/api/auth` answer arrives (or after a logout clears it). */
+  window.addEventListener("gb:session:ready", function () {
+    clearIdentityCache();
+    refreshUser();
+  });
+
   window.__GBSidebarFns = {
     renderApps: renderApps,
     loadHistory: loadHistory,
