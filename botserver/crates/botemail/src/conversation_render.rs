@@ -53,8 +53,22 @@ fn escape(raw: &str) -> String {
     botsecurity_core::validation::sanitize_html(raw)
 }
 
-fn join_senders(conversation: &Conversation) -> String {
-    let visible: Vec<String> = conversation.senders.iter().take(3).map(|s| escape(s)).collect();
+fn join_senders(conversation: &Conversation, self_email: &str) -> String {
+    // In Sent (and in a thread where the reader replied) the caller's own
+    // address repeats on every row. "Me" is shorter and matches what people
+    // expect from a mail client.
+    let visible: Vec<String> = conversation
+        .senders
+        .iter()
+        .take(3)
+        .map(|sender| {
+            if !self_email.is_empty() && sender.eq_ignore_ascii_case(self_email) {
+                "Me".to_string()
+            } else {
+                escape(sender)
+            }
+        })
+        .collect();
     let mut html = visible.join(", ");
     if conversation.senders.len() > 3 {
         let extra = conversation.senders.len() - 3;
@@ -103,6 +117,7 @@ pub(crate) fn list_rows(
         let style = styles.get(&conversation.account_id);
         let color = style.map(|value| value.color.as_str()).unwrap_or("#6b7280");
         let account_label = escape(style.map(|value| value.label.as_str()).unwrap_or_default());
+        let self_email = style.map(|value| value.email.as_str()).unwrap_or_default();
         let unread_class = if conversation.is_unread() { " unread" } else { "" };
         let attachment = if conversation.has_attachments {
             r#"<span class="mail-item-attachment" data-i18n-title="mail-has-attachment" title="Has attachments" aria-hidden="true">&#128206;</span>"#
@@ -143,7 +158,7 @@ pub(crate) fn list_rows(
             html,
             r##"<div class="mail-item mail-item-thread{unread_class}" data-account-id="{account}" data-thread-id="{thread_id}" hx-get="{href}" hx-target="#mail-content" hx-swap="innerHTML"><input type="checkbox" class="mail-item-checkbox" data-id="{thread_id}" data-kind="thread" onclick="event.stopPropagation()" aria-label="{subject}" /><div class="mail-header"><span class="account-dot" style="background:{color};" title="{account_label}"></span><span class="mail-from">{senders}</span><span class="mail-thread-count">{count}</span>{unread_count}<span class="mail-time">{date}</span></div><div class="mail-subject">{subject}{flagged}{attachment}</div><div class="mail-preview">{preview}</div>{actions}</div>"##,
             account = conversation.account_id,
-            senders = join_senders(conversation),
+            senders = join_senders(conversation, self_email),
             count = count,
             date = escape(&date),
             subject = escape(&conversation.subject),
@@ -262,23 +277,42 @@ pub(crate) fn detail_html(
         id = conversation.id,
         folder = botsecurity_core::validation::sanitize_html(folder),
     );
+    let message_label = if conversation.message_count == 1 {
+        "1 message".to_string()
+    } else {
+        format!("{} messages", conversation.message_count)
+    };
+    // "0 unread" is noise: the separating middot is part of the unread span.
+    let unread = if conversation.unread_count == 0 {
+        String::new()
+    } else {
+        let label = if conversation.unread_count == 1 {
+            "1 unread".to_string()
+        } else {
+            format!("{} unread", conversation.unread_count)
+        };
+        format!(
+            " &middot; {}",
+            count_span(
+                "mail-thread-unread-label",
+                "mail-thread-unread-count",
+                &label,
+                conversation.unread_count,
+            )
+        )
+    };
     let mut html = format!(
-        r##"<div class="thread-view" data-thread-id="{id}" data-account-id="{account}"><div class="thread-header"><div class="thread-heading"><h2>{subject}</h2><p class="thread-meta">{count} &middot; {unread}</p></div><div class="thread-header-actions">{refresh}{actions}</div></div>"##,
+        r##"<div class="thread-view" data-thread-id="{id}" data-account-id="{account}"><div class="thread-header"><div class="thread-heading"><h2>{subject}</h2><p class="thread-meta">{count}{unread}</p></div><div class="thread-header-actions">{refresh}{actions}</div></div>"##,
         id = conversation.id,
         account = conversation.account_id,
         subject = escape(&conversation.subject),
         count = count_span(
             "mail-thread-count-label",
             "mail-thread-message-count",
-            &format!("{} messages", conversation.message_count),
+            &message_label,
             conversation.message_count,
         ),
-        unread = count_span(
-            "mail-thread-unread-label",
-            "mail-thread-unread-count",
-            &format!("{} unread", conversation.unread_count),
-            conversation.unread_count,
-        ),
+        unread = unread,
         actions = action_buttons(conversation, folder),
     );
 
