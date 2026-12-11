@@ -487,6 +487,40 @@ BOTMODELS_HOST="http://localhost:8085" BOTMODELS_API_KEY="starter" RUST_LOG=info
 
 ## Security Directives — MANDATORY
 
+### 0. Session credentials — HttpOnly cookie only (MANDATORY)
+
+The browser session credential is the **HttpOnly `gb-access-token` cookie** on the platform
+SSO domain (`Domain=.generalbots.org; Path=/; Secure; SameSite=Lax; HttpOnly`). Treat it as
+the only browser token.
+
+- ❌ **NEVER** write a JWT/session token to `localStorage`, `sessionStorage`, a URL query,
+  a URL hash, an HTML page, a log line or an error message. No `gb_token`/`token` in URLs.
+  The old suite-sso token-in-hash hop is a fallback **only** for hosts outside the cookie
+  domain; same-domain logins must navigate clean.
+- ✅ Apps authenticate by **cookie**: `fetch` with `credentials:'same-origin'`; add
+  `Authorization: Bearer` only when a legitimately readable token exists (embedded/legacy
+  host). Use the shared `window.GBSession` helper (`ready`, `isAuthenticated`, `token`,
+  `fetch` with one `/api/auth` re-probe on 401). Never gate an app on
+  `localStorage.getItem('gb-access-token')`; a cookie-only session is authenticated.
+- ✅ Server extraction order is `Authorization: Bearer` → `?token=` → `gb-access-token`
+  cookie. A later source is used only when the earlier one does not verify. Do not add a
+  route that echoes the cookie token back to JavaScript.
+- ✅ State-changing requests need CSRF: `csrf_token` cookie + `X-CSRF-Token` header plus the
+  same-origin check. Logout is the only narrowly scoped credential-entry exemption.
+- ✅ Logout MUST revoke the token (session cache, persisted session, JWT `jti` blacklist) and
+  return `Set-Cookie` clearing `gb-access-token` for **both** the host-only and
+  `Domain=.generalbots.org` scopes. Every UI logout path awaits `/api/auth/logout` before
+  redirecting; `__GB_SESSION__`/`__GB_COOKIE_SESSION__` are cleared.
+- ✅ Keep the cookie lifetime short (24 h max; refresh through `/api/auth`) and keep the
+  `*.generalbots.org` subdomain inventory small — a compromised subdomain receives the
+  cookie. Logout and token revocation must work across all hosts.
+- ✅ **No anonymous workspace**: an unauthenticated browser must get the sign-in gate, never
+  a desktop/Chat/Drive rendered with a guest identity. Guest chat must not expose bot Drive
+  files; `/api/files/*` must stay 401 without a verified session.
+- ✅ SSO UX: sign-in at `login.generalbots.org` lands directly in the caller's workspace
+  (`https://{workspace}.generalbots.org`), not the cloud dashboard, and the final URL
+  contains no token.
+
 ### 1. Error Handling — NO PANICS IN PRODUCTION
 `botserver` serves thousands of simultaneous sessions 24/7; any `panic!` crashes the process and interrupts all users. Every error path must propagate via `Result` or be handled locally. `unwrap`, `expect`, `panic!`, `todo!`, `unimplemented!` are strictly forbidden outside tests.
 
