@@ -86,11 +86,7 @@ fn action_buttons(conversation: &Conversation, folder: &str) -> String {
     let flag_value = if conversation.is_flagged { "false" } else { "true" };
 
     format!(
-        r##"<span class="mail-thread-actions" role="group" data-i18n-aria-label="mail-thread-actions" aria-label="Conversation actions">\
-<button type="button" class="mail-thread-action" onclick="event.stopPropagation()" hx-post="/api/ui/email/thread/{id}/read?read={read_value}&folder={folder}" hx-target="#mail-list" hx-swap="innerHTML" data-i18n-title="{read_key}" data-i18n-aria-label="{read_key}" title="{read_fallback}" aria-label="{read_fallback}">&#9993;</button>\
-<button type="button" class="mail-thread-action" onclick="event.stopPropagation()" hx-post="/api/ui/email/thread/{id}/flag?flagged={flag_value}&folder={folder}" hx-target="#mail-list" hx-swap="innerHTML" data-i18n-title="{flag_key}" data-i18n-aria-label="{flag_key}" title="{flag_fallback}" aria-label="{flag_fallback}">&#9733;</button>\
-<button type="button" class="mail-thread-action" onclick="event.stopPropagation()" hx-post="/api/ui/email/thread/{id}/archive?folder={folder}" hx-target="#mail-list" hx-swap="innerHTML" data-i18n-title="mail-thread-archive" data-i18n-aria-label="mail-thread-archive" title="Archive" aria-label="Archive">&#128451;</button>\
-</span>"##
+        r##"<span class="mail-thread-actions" role="group" data-i18n-aria-label="mail-thread-actions" aria-label="Conversation actions"><button type="button" class="mail-thread-action" onclick="event.stopPropagation()" hx-post="/api/ui/email/thread/{id}/read?read={read_value}&folder={folder}" hx-target="#mail-list" hx-swap="innerHTML" data-i18n-title="{read_key}" data-i18n-aria-label="{read_key}" title="{read_fallback}" aria-label="{read_fallback}">&#9993;</button><button type="button" class="mail-thread-action" onclick="event.stopPropagation()" hx-post="/api/ui/email/thread/{id}/flag?flagged={flag_value}&folder={folder}" hx-target="#mail-list" hx-swap="innerHTML" data-i18n-title="{flag_key}" data-i18n-aria-label="{flag_key}" title="{flag_fallback}" aria-label="{flag_fallback}">&#9733;</button><button type="button" class="mail-thread-action" onclick="event.stopPropagation()" hx-post="/api/ui/email/thread/{id}/archive?folder={folder}" hx-target="#mail-list" hx-swap="innerHTML" data-i18n-title="mail-thread-archive" data-i18n-aria-label="mail-thread-archive" title="Archive" aria-label="Archive">&#128451;</button></span>"##
     )
 }
 
@@ -140,15 +136,7 @@ pub(crate) fn list_rows(
 
         if let Err(e) = write!(
             html,
-            r##"<div class="mail-item mail-item-thread{unread_class}" data-account-id="{account}" data-thread-id="{thread_id}" hx-get="{href}" hx-target="#mail-content" hx-swap="innerHTML">\
-<input type="checkbox" class="mail-item-checkbox" data-id="{thread_id}" data-kind="thread" onclick="event.stopPropagation()" aria-label="{subject}" />\
-<div class="mail-header"><span class="account-dot" style="background:{color};" title="{account_label}"></span>\
-<span class="mail-from">{senders}</span>\
-<span class="mail-thread-count">{count}</span>{unread_count}\
-<span class="mail-time">{date}</span></div>\
-<div class="mail-subject">{subject}{flagged}{attachment}</div>\
-<div class="mail-preview">{preview}</div>\
-{actions}</div>"##,
+            r##"<div class="mail-item mail-item-thread{unread_class}" data-account-id="{account}" data-thread-id="{thread_id}" hx-get="{href}" hx-target="#mail-content" hx-swap="innerHTML"><input type="checkbox" class="mail-item-checkbox" data-id="{thread_id}" data-kind="thread" onclick="event.stopPropagation()" aria-label="{subject}" /><div class="mail-header"><span class="account-dot" style="background:{color};" title="{account_label}"></span><span class="mail-from">{senders}</span><span class="mail-thread-count">{count}</span>{unread_count}<span class="mail-time">{date}</span></div><div class="mail-subject">{subject}{flagged}{attachment}</div><div class="mail-preview">{preview}</div>{actions}</div>"##,
             account = conversation.account_id,
             senders = join_senders(conversation),
             count = count_span(
@@ -275,10 +263,7 @@ pub(crate) fn detail_html(
         folder = botsecurity_core::validation::sanitize_html(folder),
     );
     let mut html = format!(
-        r##"<div class="thread-view" data-thread-id="{id}" data-account-id="{account}">\
-<div class="thread-header"><div class="thread-heading"><h2>{subject}</h2>\
-<p class="text-sm text-gray">{count} &middot; {unread}</p></div>\
-<div class="thread-header-actions">{refresh}{actions}</div></div>"##,
+        r##"<div class="thread-view" data-thread-id="{id}" data-account-id="{account}"><div class="thread-header"><div class="thread-heading"><h2>{subject}</h2><p class="thread-meta">{count} &middot; {unread}</p></div><div class="thread-header-actions">{refresh}{actions}</div></div>"##,
         id = conversation.id,
         account = conversation.account_id,
         subject = escape(&conversation.subject),
@@ -304,12 +289,7 @@ pub(crate) fn detail_html(
         let unread = if message.is_read { "" } else { " unread" };
         if let Err(e) = write!(
             html,
-            r##"<details class="thread-message{unread}"{open} data-id="{id}">\
-<summary class="thread-msg-header"><span class="account-dot" style="background:{color};"></span>\
-<span class="thread-sender">{sender}</span>\
-<span class="thread-from text-sm text-gray">&lt;{from}&gt;</span>\
-<span class="thread-date text-sm text-gray">{date}</span></summary>\
-{body}</details>"##,
+            r##"<details class="thread-message{unread}"{open} data-id="{id}"><summary class="thread-msg-header"><span class="account-dot" style="background:{color};"></span><span class="thread-sender">{sender}</span><span class="thread-from text-sm text-gray">&lt;{from}&gt;</span><span class="thread-date text-sm text-gray">{date}</span></summary>{body}</details>"##,
             id = message.id,
             color = color,
             sender = escape(&sender_label(&message.from_address)),
@@ -331,8 +311,7 @@ pub(crate) fn detail_html(
         let subject = escape(&conversation.subject);
         if let Err(e) = write!(
             html,
-            r##"<div class="thread-reply"><button type="button" data-reply-from="{from}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply">Reply</button>\
-<button type="button" data-reply-from="{from}" data-reply-to="{to}" data-reply-cc="{cc}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply-all">Reply all</button></div>"##,
+            r##"<div class="thread-reply"><button type="button" class="btn-primary thread-reply-primary" data-reply-from="{from}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply">Reply</button><button type="button" class="btn-secondary" data-reply-from="{from}" data-reply-to="{to}" data-reply-cc="{cc}" data-reply-subject="{subject}" data-in-reply-to="{in_reply_to}" data-i18n="email-reply-all">Reply all</button></div>"##,
             from = escape(&to),
             to = escape(&to),
             cc = escape(&cc),

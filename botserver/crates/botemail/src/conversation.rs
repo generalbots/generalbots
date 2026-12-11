@@ -246,8 +246,73 @@ pub fn sender_label(raw: &str) -> String {
 
 fn first_line_preview(body: Option<&str>) -> String {
     let text = body.unwrap_or_default();
+    // HTML-only messages store their markup in `body_text`; showing it raw
+    // filled the list with `<html><head><style>…` instead of the message. The
+    // preview is the visible text of the body.
+    let text = if text.contains('<') {
+        strip_markup(text)
+    } else {
+        text.to_string()
+    };
     let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
     collapsed.chars().take(160).collect()
+}
+
+/// Reduces an HTML body to its visible text: tags never reach the preview and
+/// `head`/`style`/`script`/`title` blocks (the usual reason an HTML email
+/// preview starts with CSS) are dropped whole. Entities are decoded for the
+/// common cases so `&amp;` does not appear literally.
+fn strip_markup(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut cursor = 0usize;
+    while cursor < input.len() {
+        let Some(open_offset) = input[cursor..].find('<') else {
+            out.push_str(&input[cursor..]);
+            break;
+        };
+        let open = cursor + open_offset;
+        out.push_str(&input[cursor..open]);
+        let Some(close_offset) = input[open..].find('>') else {
+            break;
+        };
+        let close = open + close_offset;
+        let raw_tag = &input[open + 1..close];
+        let is_closing = raw_tag.starts_with('/');
+        let name = raw_tag
+            .trim_start_matches('/')
+            .split(|c: char| c.is_whitespace() || c == '/')
+            .next()
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        if !is_closing && matches!(name.as_str(), "head" | "style" | "script" | "title") {
+            let closing = format!("</{name}");
+            let lower_tail = input[close..].to_ascii_lowercase();
+            if let Some(offset) = lower_tail.find(&closing) {
+                let after = close + offset;
+                if let Some(gt) = input[after..].find('>') {
+                    cursor = after + gt + 1;
+                } else {
+                    cursor = input.len();
+                }
+                out.push(' ');
+                continue;
+            }
+        }
+        if matches!(
+            name.as_str(),
+            "p" | "div" | "br" | "li" | "tr" | "td" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+        ) {
+            out.push(' ');
+        }
+        cursor = close + 1;
+    }
+    out.replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&amp;", "&")
 }
 
 /// Groups messages into conversations, oldest message first inside each one and

@@ -1,8 +1,9 @@
 /* mail.css — manifest only. Rules live in mail/, imported in cascade order. */
-@import url("mail/01_mail_layout.css");
-@import url("mail/02_modal.css");
-@import url("mail/03_attachment_chip.css");
-@import url("mail/04_panes_contract.css");
-@import url("mail/05_compose_status.css");
-@import url("mail/06_template_controls.css");
-@import url("mail/07_thread.css");
+@import url("mail/01_mail_layout.css?v=2");
+@import url("mail/02_modal.css?v=2");
+@import url("mail/03_attachment_chip.css?v=2");
+@import url("mail/04_panes_contract.css?v=2");
+@import url("mail/05_compose_status.css?v=2");
+@import url("mail/06_template_controls.css?v=2");
+@import url("mail/07_thread.css?v=2");
+@import url("mail/08_mail_list_viewer.css?v=1");

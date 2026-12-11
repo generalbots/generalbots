@@ -4,8 +4,8 @@ use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
 use super::{
-    build_conversations, conversation_id, is_conversation_id, normalize_subject,
-    split_quoted_html, split_quoted_text, sender_label, MessageFacts,
+    build_conversations, conversation_id, first_line_preview, is_conversation_id,
+    normalize_subject, split_quoted_html, split_quoted_text, sender_label, MessageFacts,
 };
 
 const ACCOUNT_A: u128 = 0xaaaa_aaaa_aaaa_aaaa_aaaa_aaaa_aaaa_aaaa;
@@ -338,4 +338,23 @@ fn conversation_ids_are_uuid_v5_and_deterministic() {
     assert!(is_conversation_id(first));
     assert!(!is_conversation_id(Uuid::new_v4()));
     assert_ne!(conversation_id(account, "h:a@x.com"), conversation_id(Uuid::from_u128(ACCOUNT_B), "h:a@x.com"));
+}
+
+#[test]
+fn preview_never_shows_markup_or_head_blocks() {
+    let html = "<html><head><style>body{font-family:serif}</style><title>Mail</title></head>\
+<body><p>Hello&nbsp;Eric &amp; team</p><p>Second line</p></body></html>";
+    let preview = first_line_preview(Some(html));
+    assert!(!preview.contains('<'), "markup leaked: {preview}");
+    assert!(!preview.contains("font-family"), "css leaked: {preview}");
+    assert!(preview.contains("Hello Eric & team"), "text lost: {preview}");
+    assert!(preview.contains("Second line"), "body lost: {preview}");
+}
+
+#[test]
+fn preview_keeps_plain_text_and_bounds_the_length() {
+    assert_eq!(first_line_preview(Some("  plain\n\ntext  ")), "plain text");
+    let long = "x".repeat(400);
+    assert_eq!(first_line_preview(Some(&long)).len(), 160);
+    assert_eq!(first_line_preview(None), "");
 }
