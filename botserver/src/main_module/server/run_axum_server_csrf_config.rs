@@ -35,6 +35,12 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
             "/api/auth/login".into(),
             "/api/auth/refresh".into(),
             "/api/auth/bootstrap".into(),
+            // Logout is a credential-entry route too: it presents the
+            // credential to destroy and changes no other state, so it cannot
+            // carry a double-submit token in the cookie-only SSO session. A
+            // cross-origin call is still refused by `origin_check_paths`
+            // below, which keeps the forced-sign-out CSRF surface closed.
+            "/api/auth/logout".into(),
             "/api/auth/cloud-sso".into(),
             "/api/auth/suite-sso".into(),
             "/api/auth/unified-login".into(),
@@ -98,6 +104,10 @@ pub(super) fn build_csrf_config(no_security: bool) -> CsrfConfig {
         origin_check_paths: vec![
             "/api/cloud/auth/login".into(),
             "/api/cloud/auth/signup".into(),
+            // #2815 — the logout exemption is only honoured for a request
+            // whose Origin/Referer is the same host, so another site cannot
+            // force a sign-out or probe the cookie's scope.
+            "/api/auth/logout".into(),
         ],
         ..Default::default()
     }

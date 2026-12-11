@@ -229,4 +229,25 @@ mod csrf_exemption_tests {
             "desktop mode must enable loopback checks"
         );
     }
+
+    /// A cookie-only suite session has no token to put in the double-submit
+    /// header, so logout must be path-exempt — otherwise every real Sign out
+    /// answers 403 and the HttpOnly cookie is never cleared. The exemption is
+    /// fenced by a same-origin check, like the login POSTs (#2815).
+    #[test]
+    fn logout_is_same_origin_exempt() {
+        let manager = production_manager();
+        assert!(
+            manager.is_exempt_path("/api/auth/logout"),
+            "logout must be reachable without a CSRF header"
+        );
+        assert!(
+            manager
+                .config()
+                .origin_check_paths
+                .iter()
+                .any(|path| path == "/api/auth/logout"),
+            "logout must still reject a cross-origin caller"
+        );
+    }
 }

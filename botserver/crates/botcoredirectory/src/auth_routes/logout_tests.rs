@@ -1,8 +1,8 @@
+use super::super::{SessionUserData, SESSION_CACHE};
 use super::{
     logout_response, presented_tokens, redact_session_token, revoke_presented_tokens,
-    session_lookup_log_message, SESSION_CACHE,
+    session_lookup_log_message,
 };
-use super::super::SessionUserData;
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use log::{LevelFilter, Log, Metadata, Record};
 use std::sync::{Mutex, OnceLock};
