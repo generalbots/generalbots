@@ -37,6 +37,24 @@ pub fn first_user(conn: &mut diesel::PgConnection) -> Option<uuid::Uuid> {
         .ok()
         .map(|r| r.id)
 }
+/// The HttpOnly SSO cookie (`gb-access-token`) carries the same signed JWT as
+/// a Bearer header for browser sessions. Read it only when no header is
+/// present, so the canonical transport always wins.
+fn sso_cookie_token(headers: &axum::http::HeaderMap) -> Option<String> {
+    for value in headers.get_all("cookie") {
+        let Ok(raw) = value.to_str() else { continue };
+        for part in raw.split(';') {
+            let Some((name, value)) = part.trim().split_once('=') else {
+                continue;
+            };
+            if name.trim() == "gb-access-token" && !value.is_empty() {
+                return Some(value.to_string());
+            }
+        }
+    }
+    None
+}
+
 pub fn resolve_user_id(
     state: &Arc<AppState>,
     headers: &axum::http::HeaderMap,
@@ -45,11 +63,12 @@ pub fn resolve_user_id(
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|a| a.strip_prefix("Bearer "))
-        .map(|s| s.to_string());
+        .map(|s| s.to_string())
+        .or_else(|| sso_cookie_token(headers));
     let Some(token) = token else {
         return Err((
             StatusCode::UNAUTHORIZED,
-            Html("Missing bearer token".to_string()),
+            Html("Missing bearer token or session cookie".to_string()),
         ));
     };
 
