@@ -10,7 +10,7 @@ function isAuthTarget(u) {
   return /\/(login|signup)\/?$/.test(u.pathname);
 }
 
-function isAllowedOrigin(u, origin, baseUrlOverride) {
+function isAllowedOrigin(u, origin, baseUrlOverride, cookieDomainOverride) {
   if (!u || (u.protocol !== 'http:' && u.protocol !== 'https:')) return false;
   if (u.username || u.password) return false;
   var allowed = [origin];
@@ -19,16 +19,34 @@ function isAllowedOrigin(u, origin, baseUrlOverride) {
     if (!configured && window.CLOUD_CONFIG) configured = window.CLOUD_CONFIG.baseUrl;
     if (configured) allowed.push(new URL(configured, origin).origin);
   } catch (_) {   }
-  return allowed.indexOf(u.origin) !== -1;
+  if (allowed.indexOf(u.origin) !== -1) return true;
+  /* A destination on the same platform cookie domain is already authenticated
+   * by the HttpOnly `gb-access-token` cookie, so it is a safe redirect target
+   * even though it is a different origin (login.* -> suite host). */
+  var domain = ssoCookieDomain(cookieDomainOverride);
+  if (!domain || !SSO || !SSO.underDomain) return false;
+  var here = '';
+  try { here = new URL(origin).hostname; } catch (_) { return false; }
+  return SSO.underDomain(here, domain) && SSO.underDomain(u.hostname, domain);
 }
 
-function validateRedirect(raw, originOverride, baseUrlOverride) {
+function ssoCookieDomain(override) {
+  if (override) return String(override);
+  try {
+    if (typeof window !== 'undefined' && window.GB_SSO_COOKIE_DOMAIN) {
+      return String(window.GB_SSO_COOKIE_DOMAIN);
+    }
+  } catch (_) {   }
+  return '';
+}
+
+function validateRedirect(raw, originOverride, baseUrlOverride, cookieDomainOverride) {
   if (!raw || typeof raw !== 'string') return null;
   if (/^\s*\/\//.test(raw)) return null;
   var origin = originOverride || window.location.origin;
   var u;
   try { u = new URL(raw, origin); } catch (_) { return null; }
-  if (!isAllowedOrigin(u, origin, baseUrlOverride)) return null;
+  if (!isAllowedOrigin(u, origin, baseUrlOverride, cookieDomainOverride)) return null;
   if (isAuthTarget(u)) return null;
   return u;
 }
@@ -52,9 +70,16 @@ function resolveRedirect(fallbackPath) {
   return validateRedirect(raw) || defaultDestination(fallbackPath);
 }
 
-function buildAuthDestination(dest, identity, handoff, originOverride) {
+function buildAuthDestination(dest, identity, handoff, originOverride, preferCookie, cookieDomainOverride) {
   var origin = originOverride || window.location.origin;
-  var target = isAllowedOrigin(dest, origin) ? dest : defaultDestination('/dashboard', origin);
+  var target = isAllowedOrigin(dest, origin, null, cookieDomainOverride)
+    ? dest : defaultDestination('/dashboard', origin);
+  var domain = ssoCookieDomain(cookieDomainOverride);
+  if (preferCookie && domain && SSO && SSO.underDomain && SSO.underDomain(target.hostname, domain)) {
+    /* The cookie set by the login response already authenticates this host:
+     * navigate to the clean destination and never put the JWT in the URL. */
+    return SSO.directDestination(target, origin);
+  }
   var state = handoff || SSO.create({ _host: window.location.hostname,
     _secure: window.location.protocol === 'https:' });
   return SSO.destination(target, identity, state, origin);
@@ -184,7 +209,9 @@ async function handleLogin(e) {
       var dest = buildAuthDestination(
         resolveRedirect('/dashboard'),
         { token: token, email: data.email || email, name: data.name || '' },
-        handoff
+        handoff,
+        undefined,
+        true
       );
       announce(liveEl, progress);
       window.location.href = dest;
@@ -356,6 +383,37 @@ function runRedirectSelfTest() {
     actual: JSON.stringify({ search: built.search, hash: built.hash }),
     pass: built.search === '' && built.hash.indexOf('gb_token=REAL') !== -1 &&
       built.hash.indexOf('gb_state=s') !== -1 && built.hash.indexOf('INJECTED') === -1
+  });
+  /* Platform cookie domain: the login host and the suite host are different
+   * origins, so the redirect allowlist must admit the sibling and the built
+   * destination must carry no token at all. */
+  var domainOrigin = 'https://login.generalbots.org';
+  var suite = validateRedirect('https://pragmatismo.generalbots.org/suite/desktop.html',
+    domainOrigin, null, '.generalbots.org');
+  results.push({
+    input: 'same cookie-domain redirect allowed',
+    expected: 'https://pragmatismo.generalbots.org/suite/desktop.html',
+    actual: suite ? suite.href : null,
+    pass: !!suite && suite.href === 'https://pragmatismo.generalbots.org/suite/desktop.html'
+  });
+  var foreign = validateRedirect('https://evil.example/dashboard',
+    domainOrigin, null, '.generalbots.org');
+  results.push({
+    input: 'foreign host rejected despite cookie domain',
+    expected: null,
+    actual: foreign ? foreign.href : null,
+    pass: foreign === null
+  });
+  var directBuilt = new URL(buildAuthDestination(
+    new URL('https://pragmatismo.generalbots.org/suite/desktop.html?gb_token=STOLEN#gb_token=STOLEN'),
+    { token: 'REAL', email: 'e@x', name: 'n' },
+    { state: 's', ts: 1700000000000 }, domainOrigin, true, '.generalbots.org'));
+  results.push({
+    input: 'cookie-domain destination carries no token',
+    expected: 'empty query and hash',
+    actual: JSON.stringify({ href: directBuilt.href, search: directBuilt.search, hash: directBuilt.hash }),
+    pass: directBuilt.search === '' && directBuilt.hash === '' &&
+      directBuilt.href.indexOf('REAL') === -1 && directBuilt.href.indexOf('STOLEN') === -1
   });
   var handoff = SSO.selfTest();
   handoff.results.forEach(function (r) {

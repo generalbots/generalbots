@@ -170,12 +170,10 @@ fn repair_poisoned_identity(
 ) {
     use botcore::shared::models::schema::users::dsl as u;
     use diesel::prelude::*;
-    let token = request
-        .headers()
-        .get(axum::http::header::AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|s| s.strip_prefix("Bearer "));
-    let Some(token) = token else { return };
+    let Some(token) = request_credential(request) else {
+        return;
+    };
+    let token = token.as_str();
     // Cloud tokens are JWTs; suite tokens are opaque `gb_<uuid>_<ts>` values
     // resolved from the session cache/DB. Both carry the verified email, and
     // both must repair a guest row — otherwise an admin chat keeps the
@@ -217,19 +215,40 @@ fn repair_poisoned_identity(
     }
 }
 
-pub(crate) fn resolve_session_user(
-    request: &axum::extract::Request,
-) -> (String, Vec<String>, bool) {
-    let token = request
+/// The caller's credential: `Authorization: Bearer` first, then the
+/// `gb-access-token` cookie the login domain sets `HttpOnly`.
+///
+/// The cookie transport exists because page JavaScript can neither read it nor
+/// copy it into a header. `/api/auth` must therefore read it server-side, or a
+/// cookie-only browser session looks signed in on public routes and anonymous
+/// here — exactly the half-accepted state #3313 removed from the suite gate.
+fn request_credential(request: &axum::extract::Request) -> Option<String> {
+    let header_token = request
         .headers()
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|s| s.strip_prefix("Bearer "))
-        .map(|s| s.to_string());
+        .map(str::to_string);
+    if header_token.is_some() {
+        return header_token;
+    }
+    request
+        .headers()
+        .get(axum::http::header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|cookies| {
+            cookies.split(';').find_map(|pair| {
+                let (name, value) = pair.trim().split_once('=')?;
+                (name == "gb-access-token" && !value.is_empty()).then(|| value.to_string())
+            })
+        })
+}
 
-    let token = match token {
-        Some(t) => t,
-        None => return (String::new(), Vec::new(), false),
+pub(crate) fn resolve_session_user(
+    request: &axum::extract::Request,
+) -> (String, Vec<String>, bool) {
+    let Some(token) = request_credential(request) else {
+        return (String::new(), Vec::new(), false);
     };
 
     match resolve_token_user(&token) {

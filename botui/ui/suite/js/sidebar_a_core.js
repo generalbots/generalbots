@@ -56,7 +56,7 @@
   function authHeaders() {
     var h = {};
     var token = authToken();
-    if (token) h["Authorization"] = "Bearer " + token;
+    if (token && token !== COOKIE_SESSION_TOKEN) h["Authorization"] = "Bearer " + token;
     return h;
   }
 
@@ -342,12 +342,19 @@
 
   var identityCache = Object.create(null);
 
+  /* #SSO — a cookie-only session (login domain, no localStorage token) has no
+   * bearer string to key the cache by. The boot probe sets this sentinel so
+   * `/api/auth/me` is fetched once with the HttpOnly cookie and the sidebar
+   * shows the real identity instead of a stale "Sign in". */
+  var COOKIE_SESSION_TOKEN = "__cookie-session__";
+
   function clearIdentityCache() {
     identityCache = Object.create(null);
   }
 
   function refreshUser() {
     var token = authToken();
+    if (!token && window.__GB_COOKIE_SESSION__) token = COOKIE_SESSION_TOKEN;
     if (!token) { clearIdentityCache(); renderUserSignedOut(); return; }
     var pending = identityCache[token];
     if (!pending) {

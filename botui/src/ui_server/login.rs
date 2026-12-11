@@ -13,10 +13,28 @@ fn get_cloud_url() -> String {
     std::env::var("CLOUD_URL").unwrap_or_else(|_| "http://localhost:4000".to_string())
 }
 
+/// Parent domain the platform's `gb-access-token` cookie is scoped to.
+///
+/// The login frontend navigates straight to a destination on this domain (the
+/// HttpOnly cookie already authenticates it) and keeps the token hand-off only
+/// for hosts outside it. `GB_SSO_COOKIE_DOMAIN` is the single source of truth,
+/// shared with the login handler that emits the `Set-Cookie`.
+fn get_sso_cookie_domain() -> String {
+    std::env::var("GB_SSO_COOKIE_DOMAIN")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| ".generalbots.org".to_string())
+}
+
 /// Build the config script served on auth pages (#2702): the env-derived
-/// `CLOUD_URL` is escaped by the shared helper before it reaches the HTML.
-fn build_cloud_script(cloud_url: &str) -> String {
-    js_window_script(&[("GB_CLOUD_URL", cloud_url)])
+/// `CLOUD_URL` and SSO cookie domain are escaped by the shared helper before
+/// they reach the HTML.
+fn build_cloud_script(cloud_url: &str, sso_cookie_domain: &str) -> String {
+    js_window_script(&[
+        ("GB_CLOUD_URL", cloud_url),
+        ("GB_SSO_COOKIE_DOMAIN", sso_cookie_domain),
+    ])
 }
 
 /// Pure header-shaping rule for every response served by the auth origin
@@ -40,7 +58,7 @@ fn login_response(mime: &str, data: Vec<u8>) -> Response {
 }
 
 async fn serve_login_file(file_path: std::path::PathBuf) -> Response {
-    let injection = build_cloud_script(&get_cloud_url());
+    let injection = build_cloud_script(&get_cloud_url(), &get_sso_cookie_domain());
 
     let ui_root = get_ui_root();
     // #2700: every wildcard capture is attacker-controlled. Reject `..`,
@@ -217,14 +235,23 @@ mod tests {
             "a\u{2028}b\u{2029}c",
             "&<>",
         ] {
-            let script = build_cloud_script(hostile);
+            let script = build_cloud_script(hostile, hostile);
             assert_eq!(script.matches("</script>").count(), 1, "{script}");
             assert!(!script.contains("<img"), "{script}");
             assert!(!script.contains('\u{2028}'), "{script}");
             assert!(!script.contains('\u{2029}'), "{script}");
         }
-        let script = build_cloud_script("</script>");
+        let script = build_cloud_script("</script>", "</script>");
         assert!(script.contains("\\u003c/script\\u003e"), "{script}");
+    }
+
+    #[test]
+    fn auth_pages_carry_the_sso_cookie_domain() {
+        let script = build_cloud_script("https://pragmatismo.generalbots.org", ".generalbots.org");
+        assert!(
+            script.contains("window.GB_SSO_COOKIE_DOMAIN = \".generalbots.org\";"),
+            "{script}"
+        );
     }
 
     // #2700: exercise the real handlers, not only the string gate. Axum

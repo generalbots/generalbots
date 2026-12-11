@@ -22,6 +22,49 @@
                 }
             })();
 
+            /* #SSO — the login domain sets `gb-access-token` as an HttpOnly
+             * cookie scoped to the platform domain, so the suite must accept a
+             * cookie-only session: no token in localStorage and none in the
+             * URL. `/api/auth` reads that cookie server-side (same credential
+             * the chat WebSocket handshake resolves), so one probe tells the
+             * boot gate whether the caller is signed in. */
+            var ssoCookieSessionProbe = null;
+            function resolveSsoCookieSession(botName) {
+                if (ssoCookieSessionProbe) return ssoCookieSessionProbe;
+                var localToken = null;
+                try {
+                    localToken = window.getGBAccessToken && window.getGBAccessToken();
+                } catch (e) { localToken = null; }
+                if (localToken) {
+                    window.__GB_COOKIE_SESSION__ = false;
+                    ssoCookieSessionProbe = Promise.resolve(null);
+                    return ssoCookieSessionProbe;
+                }
+                var url = "/api/auth?bot_name=" + encodeURIComponent(botName || "default");
+                ssoCookieSessionProbe = fetch(url, { credentials: "same-origin" })
+                    .then(function (resp) { return resp.ok ? resp.json() : null; })
+                    .then(function (auth) {
+                        if (!auth || auth.is_authenticated !== true) {
+                            window.__GB_COOKIE_SESSION__ = false;
+                            return null;
+                        }
+                        window.__GB_COOKIE_SESSION__ = true;
+                        window.__GB_SESSION__ = {
+                            user_id: auth.user_id || "",
+                            session_id: auth.session_id || "",
+                            bot_id: auth.bot_id || "",
+                            role: auth.role || ""
+                        };
+                        return window.__GB_SESSION__;
+                    })
+                    .catch(function () {
+                        window.__GB_COOKIE_SESSION__ = false;
+                        return null;
+                    });
+                return ssoCookieSessionProbe;
+            }
+            window.gbResolveCookieSession = resolveSsoCookieSession;
+
 
             document.addEventListener("DOMContentLoaded", async () => {
                 if (typeof window.WindowManager !== "undefined") {
@@ -125,6 +168,10 @@
 
                 var authDenied = false;
                 if (noSecurity || window.__GB_IS_SPLASH__) { } else try {
+                    var cookieSession = await resolveSsoCookieSession(botName);
+                    if (cookieSession && window.GBSidebar && window.GBSidebar.refreshUser) {
+                        window.GBSidebar.refreshUser();
+                    }
 
                     if (botName && botName !== 'default') {
                         const resp = await fetch('/api/bot/public?bot_name=' + encodeURIComponent(botName) + '&_=' + Date.now());
@@ -149,6 +196,7 @@
                                         isAuth = new URLSearchParams(window.location.search).has("token");
                                     } catch (e) { window.gbLogError ? gbLogError(e, "launch") : console.error("launch", e); }
                                 }
+                                isAuth = isAuth || !!cookieSession;
                                 const sidebar = document.getElementById('chatSidebar');
                                 if (sidebar && !isAuth) {
                                     sidebar.classList.add('anon-limited');
@@ -164,6 +212,7 @@
                                             new URLSearchParams(window.location.search).has("token");
                                     } catch (e) { window.gbLogError ? gbLogError(e, "launch") : console.error("launch", e); }
                                 }
+                                isAuthPriv = isAuthPriv || !!cookieSession;
                                 if (!isAuthPriv) {
                                     authDenied = true;
                                     window.location.href = (window.GB_LOGIN_URL || '/login') + '?redirect=' + encodeURIComponent(window.location.href);

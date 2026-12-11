@@ -72,16 +72,36 @@ pub async fn logout(
         message: "Logged out successfully".to_string(),
     }))
 }
+
+/// The `gb-access-token` cookie the login/SSO hop sets `HttpOnly`.
+///
+/// Page JavaScript cannot read it, so `/api/auth/me` has to resolve it here
+/// or a cookie-only browser session is reported as anonymous even though the
+/// auth middleware accepted the same cookie for the request.
+fn access_token_cookie(headers: &axum::http::HeaderMap) -> Option<String> {
+    headers
+        .get(header::COOKIE)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|cookies| {
+            cookies.split(';').find_map(|pair| {
+                let (name, value) = pair.trim().split_once('=')?;
+                (name == "gb-access-token" && !value.is_empty()).then(|| value.to_string())
+            })
+        })
+}
+
 pub async fn get_current_user(
     State(_state): State<Arc<AppState>>,
     headers: axum::http::HeaderMap,
 ) -> Json<CurrentUserResponse> {
-    let session_token = headers
+    let header_token = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
-        .and_then(|auth| auth.strip_prefix("Bearer "));
+        .and_then(|auth| auth.strip_prefix("Bearer "))
+        .map(str::to_string);
+    let session_token = header_token.or_else(|| access_token_cookie(&headers));
 
-    match session_token {
+    match session_token.as_deref() {
         None => {
             info!("get_current_user: no authorization header - returning anonymous user");
             Json(CurrentUserResponse {

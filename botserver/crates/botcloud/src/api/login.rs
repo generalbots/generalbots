@@ -1,18 +1,21 @@
 use super::*;
 use super::oidc_callback::{create_callback_url, valid_auth_request};
 
+#[path = "login_cookie.rs"]
+mod login_cookie;
+use login_cookie::{login_success_response, scoping_host, LOGIN_TOKEN_TTL_SECS};
+
 #[path = "login_directory.rs"]
 mod login_directory;
 use login_directory::{
     allows_username_fallback, resolve_login_verification, LoginVerification, SessionCheck,
 };
-
-/// Uses Zitadel sessions API when directory is configured; falls back to
-/// local argon2 hash (dev mode) when Zitadel is not available.
+/// Verifies the password with Zitadel sessions, or a local argon2 hash in dev.
 pub(crate) async fn handle_login(
     State(service): State<Arc<SaasService>>,
+    headers: HeaderMap,
     Json(body): Json<LoginBody>,
-) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+) -> Result<Response, (StatusCode, String)> {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     // A login body is untrusted text: the address goes into directory lookups
@@ -239,9 +242,10 @@ pub(crate) async fn handle_login(
     let exp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_else(|_| std::time::Duration::default())
-        .as_secs() + 86400 * 7; // 7 days
+        .as_secs()
+        + LOGIN_TOKEN_TTL_SECS;
 
-    let header  = base64_url_encode(b"{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
+    let header = base64_url_encode(b"{\"alg\":\"HS256\",\"typ\":\"JWT\"}");
     // Auth gate: a token is only issued after password verification.
     // 1) Zitadel v2 session check succeeded (sessionId), or
     // 2) dev-only bootstrap admin (admin-credentials.json, present only in dev).
@@ -316,7 +320,8 @@ pub(crate) async fn handle_login(
         return Ok(Json(serde_json::json!({
             "status": "oidc_redirect",
             "redirect": redirect,
-        })));
+        }))
+        .into_response());
     }
 
     // Mint verified tenant scope claims (issue #736): the branch comes from
@@ -435,11 +440,11 @@ pub(crate) async fn handle_login(
         persist_session(&token, &session_user);
     }
 
-    Ok(Json(serde_json::json!({
-        "status": "ok",
-        "token": token,
-        "email": claim_email,
-        "name": user_name,
-        "is_new": !found,
-    })))
+    Ok(login_success_response(
+        &token,
+        scoping_host(&headers).as_deref(),
+        &claim_email,
+        &user_name,
+        !found,
+    ))
 }

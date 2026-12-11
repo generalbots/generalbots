@@ -25,6 +25,25 @@ const cloudDest = validateRedirect(cloud + "/dashboard", origin, cloud);
 check(!!cloudDest && cloudDest.origin === cloud, "allowlisted cloud origin allowed");
 check(validateRedirect(origin + "/login", origin, cloud) === null, "auth target /login rejected");
 
+const domainOrigin = "https://login.generalbots.org";
+const suite = validateRedirect("https://pragmatismo.generalbots.org/suite/desktop.html",
+  domainOrigin, null, ".generalbots.org");
+check(!!suite && suite.hostname === "pragmatismo.generalbots.org", "same cookie-domain sibling allowed");
+check(validateRedirect("https://evil.example/dashboard", domainOrigin, null, ".generalbots.org") === null,
+  "foreign host rejected even with a cookie domain");
+check(validateRedirect("https://evilgeneralbots.org/dashboard", domainOrigin, null, ".generalbots.org") === null,
+  "lookalike cookie domain rejected");
+
+const { buildAuthDestination } = require("../ui/login/js/cloud-auth.js");
+const direct = new URL(buildAuthDestination(
+  new URL("https://pragmatismo.generalbots.org/suite/desktop.html?gb_token=SECRET#gb_token=SECRET"),
+  { token: "REAL", email: "e@x", name: "n" },
+  { state: "s", ts: 1700000000000 },
+  domainOrigin, true, ".generalbots.org"));
+check(direct.search === "" && direct.hash === "", "cookie-domain destination has no token in URL");
+check(direct.href.indexOf("SECRET") === -1 && direct.href.indexOf("REAL") === -1,
+  "no token value survives anywhere in the destination");
+
 const self = runRedirectSelfTest();
 check(self.failed === 0, "browser self-test cases (" + self.passed + " passed, " + self.failed + " failed)");
 for (const r of self.results) {

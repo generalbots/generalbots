@@ -91,6 +91,44 @@ function gbSsoDestination(dest, identity, handoff, origin) {
   return target.href;
 }
 
+/// True when `host` is `domain` itself or a true subdomain of it.
+///
+/// The leading dot in the configured value is ignored, matching cookie
+/// semantics. `evilgeneralbots.org` and `generalbots.org.evil.example` do not
+/// qualify.
+function gbSsoUnderDomain(host, domain) {
+  if (!host || !domain || typeof host !== "string" || typeof domain !== "string") return false;
+  var d = domain.toLowerCase().replace(/^\.+/, "").replace(/\.+$/, "");
+  var h = host.toLowerCase().replace(/\.+$/, "");
+  if (!d || !h) return false;
+  return h === d || h.slice(-(d.length + 1)) === "." + d;
+}
+
+var GB_TOKEN_URL_KEYS = ["gb_token", "token", "email", "name", "gb_state", "gb_ts"];
+
+/// Destination for a host that shares the SSO cookie: the same URL with every
+/// token-bearing key removed from the query and, when present, the fragment.
+///
+/// No credential is ever placed in the URL; the HttpOnly cookie already
+/// authenticates the destination host. Other query parameters and a deeplink
+/// hash that carries no token are preserved.
+function gbSsoDirectDestination(dest, origin) {
+  var target = new URL(dest.href || dest, origin);
+  var query = new URLSearchParams(target.search);
+  GB_TOKEN_URL_KEYS.forEach(function (key) { query.delete(key); });
+  target.search = query.toString();
+
+  var hash = target.hash.replace(/^#/, "");
+  if (hash && GB_TOKEN_URL_KEYS.some(function (key) {
+    return new RegExp("(^|&)" + key + "=").test(hash);
+  })) {
+    var frag = new URLSearchParams(hash);
+    GB_TOKEN_URL_KEYS.forEach(function (key) { frag.delete(key); });
+    target.hash = frag.toString();
+  }
+  return target.href;
+}
+
 function gbSsoReadFragment(hash) {
   var out = {};
   try {
@@ -155,6 +193,21 @@ function gbSsoSelfTest() {
   check("fragment carries state", parsed.hash.indexOf("gb_state=s") !== -1);
   check("old fragment replaced", parsed.hash.indexOf("old") === -1);
 
+  check("subdomain under cookie domain", gbSsoUnderDomain("pragmatismo.generalbots.org", ".generalbots.org"));
+  check("apex under cookie domain", gbSsoUnderDomain("generalbots.org", "generalbots.org"));
+  check("lookalike domain rejected", !gbSsoUnderDomain("evilgeneralbots.org", ".generalbots.org"));
+  check("suffix inside foreign host rejected",
+    !gbSsoUnderDomain("generalbots.org.evil.example", ".generalbots.org"));
+  var direct = gbSsoDirectDestination(
+    "https://pragmatismo.generalbots.org/suite/desktop.html?gb_token=SECRET&token=OLD&app=chat#gb_token=SECRET&view=home",
+    "https://login.example"
+  );
+  check("direct destination has no query token", new URL(direct).search.indexOf("gb_token") === -1 &&
+    new URL(direct).search.indexOf("token=") === -1);
+  check("direct destination keeps other params", new URL(direct).searchParams.get("app") === "chat");
+  check("direct destination drops token hash", new URL(direct).hash.indexOf("gb_token") === -1);
+  check("direct destination keeps deeplink hash", new URL(direct).hash === "#view=home");
+
   check("javascript: origin rejected", gbSsoTrustedOrigin("javascript:alert(1)", "https://login.example") === null);
   check("credentialed origin rejected", gbSsoTrustedOrigin("https://u:p@cloud.example", "https://login.example") === null);
   check("trusted cloud origin accepted", gbSsoTrustedOrigin("https://cloud.example", "https://login.example") === "https://cloud.example");
@@ -170,6 +223,8 @@ var api = {
   valid: gbSsoValid,
   consume: gbSsoConsume,
   destination: gbSsoDestination,
+  underDomain: gbSsoUnderDomain,
+  directDestination: gbSsoDirectDestination,
   readFragment: gbSsoReadFragment,
   trustedOrigin: gbSsoTrustedOrigin,
   cookieDomain: gbSsoDomain,
