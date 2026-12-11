@@ -307,19 +307,27 @@
 
   function handleLogout() {
     var token = getAuthToken();
-    if (token) {
-      fetch(API_ENDPOINTS.LOGOUT, {
-        method: "POST",
-        headers: { Authorization: "Bearer " + token },
-      }).catch(function (err) {
-        console.debug("[gb-settings] Server logout request failed:", err);
-      });
+    var options = { method: "POST", credentials: "same-origin" };
+    if (token) options.headers = { Authorization: "Bearer " + token };
+    var leave = function () {
+      localStorage.removeItem("gb-access-token");
+      localStorage.removeItem("gb-refresh-token");
+      localStorage.removeItem("gb-token-expires");
+      localStorage.removeItem("gb-user-data");
+      window.location.href = window.GB_LOGIN_URL || "/login";
+    };
+    // Always call the endpoint (a cookie-only session has no token) and only
+    // navigate once the clearing Set-Cookie has been received.
+    try {
+      fetch(API_ENDPOINTS.LOGOUT, options)
+        .catch(function (err) {
+          console.debug("[gb-settings] Server logout request failed:", err);
+        })
+        .then(leave);
+    } catch (err) {
+      console.debug("[gb-settings] Server logout request failed:", err);
+      leave();
     }
-    localStorage.removeItem("gb-access-token");
-    localStorage.removeItem("gb-refresh-token");
-    localStorage.removeItem("gb-token-expires");
-    localStorage.removeItem("gb-user-data");
-    window.location.href = window.GB_LOGIN_URL || "/login";
   }
 
   S.initUserManagement = initUserManagement;

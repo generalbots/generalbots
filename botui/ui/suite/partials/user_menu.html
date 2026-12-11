@@ -40,7 +40,7 @@
 
     <a href="#"
        class="user-menu-item logout"
-       onclick="event.preventDefault(); sessionStorage.setItem('gb-signed-out','true'); fetch('/api/auth/logout',{method:'POST'}).finally(function(){localStorage.removeItem('gb-access-token');sessionStorage.removeItem('gb-access-token');if(window.GBSecurity&&window.GBSecurity.broadcastLogout)window.GBSecurity.broadcastLogout();window.location.href=(window.GB_LOGIN_URL||'/login')});">
+       onclick="event.preventDefault();(function(){try{sessionStorage.setItem('gb-signed-out','true');}catch(e){}var t='';try{t=localStorage.getItem('gb-access-token')||sessionStorage.getItem('gb-access-token')||'';}catch(e){}var o={method:'POST',credentials:'same-origin'};if(t){o.headers={Authorization:'Bearer '+t};}var done=function(){localStorage.removeItem('gb-access-token');sessionStorage.removeItem('gb-access-token');try{window.__GB_SESSION__=null;window.__GB_COOKIE_SESSION__=false;}catch(e){}if(window.GBSecurity&&window.GBSecurity.broadcastLogout){window.GBSecurity.broadcastLogout();}window.location.href=(window.GB_LOGIN_URL||'/login');};try{fetch('/api/auth/logout',o).catch(function(){}).then(done);}catch(e){done();}})();">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
             <polyline points="16 17 21 12 16 7"></polyline>

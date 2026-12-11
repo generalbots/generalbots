@@ -301,29 +301,41 @@ window.GBAssistant = window.GBAssistant || {};
 
     A.signOut = function () {
         try { sessionStorage.setItem("gb-signed-out", "true"); } catch (e) {   }
+        var token = A.getToken && A.getToken();
+        var options = { method: "POST", credentials: "same-origin" };
+        if (token) options.headers = { "Authorization": "Bearer " + token };
+        var leave = function () {
+            var keys = [
+                "gb-access-token", "management_token", "management_email",
+                "management_name", "management_is_admin", "gb_selected_bot",
+                "gb-user-data"
+            ];
+            for (var i = 0; i < keys.length; i++) {
+                try { localStorage.removeItem(keys[i]); } catch (e) {   }
+            }
+            try {
+                Object.keys(localStorage).forEach(function (k) {
+                    if (k.indexOf("gb_chat_") === 0) {
+                        localStorage.removeItem(k);
+                    }
+                });
+            } catch (e) {   }
+            try { sessionStorage.removeItem("gb-access-token"); } catch (e) {   }
+            try {
+                window.__GB_SESSION__ = null;
+                window.__GB_COOKIE_SESSION__ = false;
+            } catch (e) {   }
+            A.goToLogin();
+        };
+        // The HttpOnly cookie is only expired by the logout response, so
+        // redirect after it (or after a network failure), never before.
         try {
-            fetch(A.origin + "/api/auth/logout", {
-                method: "POST",
-                headers: { "Authorization": "Bearer " + (A.getToken() || "") }
-            }).catch(function () {   });
-        } catch (e) {   }
-        var keys = [
-            "gb-access-token", "management_token", "management_email",
-            "management_name", "management_is_admin", "gb_selected_bot",
-            "gb-user-data"
-        ];
-        for (var i = 0; i < keys.length; i++) {
-            try { localStorage.removeItem(keys[i]); } catch (e) {   }
+            fetch(A.origin + "/api/auth/logout", options)
+                .catch(function () {   })
+                .then(leave);
+        } catch (e) {
+            leave();
         }
-        try {
-            Object.keys(localStorage).forEach(function (k) {
-                if (k.indexOf("gb_chat_") === 0) {
-                    localStorage.removeItem(k);
-                }
-            });
-        } catch (e) {   }
-        try { sessionStorage.removeItem("gb-access-token"); } catch (e) {   }
-        A.goToLogin();
     };
 
     A.handle401 = function (url) {

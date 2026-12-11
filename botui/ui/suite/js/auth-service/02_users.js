@@ -9,21 +9,28 @@
 
   Object.assign(AuthService.prototype, {
     async logout() {
+      const token = this.getAccessToken();
+      const headers = {};
+      if (token) headers.Authorization = "Bearer " + token;
       try {
-        const token = this.getAccessToken();
-        if (token) {
-          await fetch(AUTH_ENDPOINTS.LOGOUT, {
-            method: "POST",
-            headers: {
-              Authorization: "Bearer " + token,
-              "Content-Type": "application/json",
-            },
-          });
-        }
+        // Always call the endpoint: an HttpOnly cookie-only session has no
+        // token here, and only the logout response can expire that cookie.
+        await fetch(AUTH_ENDPOINTS.LOGOUT, {
+          method: "POST",
+          credentials: "same-origin",
+          headers: headers,
+        });
       } catch (error) {
         console.warn("Logout API call failed:", error);
       } finally {
         this.clearAuth();
+        try {
+          if (window.GBSecurity && window.GBSecurity.broadcastLogout) {
+            window.GBSecurity.broadcastLogout();
+          }
+        } catch (error) {
+          console.warn("Logout broadcast failed:", error);
+        }
         this.emit("logout");
         window.location.href = window.GB_LOGIN_URL || "/login";
       }
@@ -148,6 +155,15 @@
       });
 
       this.currentUser = null;
+      // A cookie-only session has no token in storage; the in-memory boot
+      // probe is the only local marker, and leaving it set kept Drive
+      // hydrating after the credential was gone.
+      try {
+        window.__GB_SESSION__ = null;
+        window.__GB_COOKIE_SESSION__ = false;
+      } catch (error) {
+        console.warn("Could not clear the session probe:", error);
+      }
     },
 
     handleTokenExpired() {

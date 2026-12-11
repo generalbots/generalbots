@@ -58,11 +58,44 @@
   }
 
   function logout(returnTo) {
+    // Capture the bearer before clearing storage: it lets logout revoke the
+    // token even if the request does not carry the HttpOnly cookie.
+    const token = getToken();
+    const target = loginUrl(returnTo);
     try {
       Object.values(KEYS).forEach(function (k) { localStorage.removeItem(k); });
+      sessionStorage.removeItem(KEYS.TOKEN);
     } catch (_) { window.gbLogError ? gbLogError(_, "logout") : console.error("logout", _); }
-    sessionStorage.setItem('gb-signed-out', 'true');
-    window.location.href = loginUrl(returnTo);
+    try { sessionStorage.setItem("gb-signed-out", "true"); } catch (_) { /* private mode */ }
+    // The cookie-only session flags live in memory; leaving them set is what
+    // made Drive keep hydrating after a "signed-out" page.
+    try {
+      window.__GB_SESSION__ = null;
+      window.__GB_COOKIE_SESSION__ = false;
+    } catch (_) { /* nothing to clear */ }
+
+    const options = { method: "POST", credentials: "same-origin" };
+    if (token) options.headers = { Authorization: "Bearer " + token };
+
+    function leave() {
+      if (window.GBSecurity && window.GBSecurity.broadcastLogout) {
+        window.GBSecurity.broadcastLogout();
+      }
+      window.location.href = target;
+    }
+
+    try {
+      // Never navigate before the response: only this `Set-Cookie` can expire
+      // the HttpOnly credential the server reads on /api/files/*.
+      fetch("/api/auth/logout", options)
+        .catch(function (error) {
+          window.gbLogError ? gbLogError(error, "logout") : console.error("logout", error);
+        })
+        .then(leave);
+    } catch (error) {
+      window.gbLogError ? gbLogError(error, "logout") : console.error("logout", error);
+      leave();
+    }
   }
 
   function injectLoginButton(targetEl, opts) {

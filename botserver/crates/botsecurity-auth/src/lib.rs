@@ -13,6 +13,7 @@ mod rate_limiter_static;
 pub mod rbac_middleware;
 pub mod saas_jwt_auth;
 pub mod request_limits;
+pub mod sso_cookie;
 pub mod session;
 #[cfg(feature = "cache")]
 pub mod redis_blacklist_store;

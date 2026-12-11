@@ -289,8 +289,13 @@
   async function signOut() {
     audit("signout:from-lock");
     window.removeEventListener("beforeunload", onBeforeUnload);
+    var token = "";
+    try { token = sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || ""; } catch (error) { token = ""; }
     del(TOKEN_KEY, "session"); del(TOKEN_KEY); setState("unlocked");
-    try { await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }); }
+    try { window.__GB_SESSION__ = null; window.__GB_COOKIE_SESSION__ = false; } catch (error) { /* nothing to clear */ }
+    var options = { method: "POST", credentials: "same-origin" };
+    if (token) options.headers = { Authorization: "Bearer " + token };
+    try { await fetch("/api/auth/logout", options); }
     catch (error) { logErr(error, "lock:logout"); }
     window.location.href = window.GB_LOGIN_URL || "/login";
   }

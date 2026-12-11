@@ -29,89 +29,20 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
+use botsecurity_auth::sso_cookie::{request_host, sso_cookie_domain_for_host};
 
 /// Name of the credential cookie shared by every host under the platform domain.
-const SSO_COOKIE_NAME: &str = "gb-access-token";
-/// Env var naming the parent domain the SSO cookie is scoped to.
-const SSO_COOKIE_DOMAIN_ENV: &str = "GB_SSO_COOKIE_DOMAIN";
-/// Parent domain used when the env var is absent or empty.
-const DEFAULT_SSO_COOKIE_DOMAIN: &str = "generalbots.org";
+const SSO_COOKIE_NAME: &str = botsecurity_auth::sso_cookie::ACCESS_TOKEN_COOKIE;
 /// The login JWT lives for seven days; the cookie must not outlive it.
 pub(super) const LOGIN_TOKEN_TTL_SECS: u64 = 86400 * 7;
-
-/// Normalizes a cookie domain: no leading/trailing dot, lower case.
-fn normalize_cookie_domain(raw: &str) -> String {
-    raw.trim()
-        .trim_start_matches('.')
-        .trim_end_matches('.')
-        .to_ascii_lowercase()
-}
-
-fn configured_sso_cookie_domain() -> String {
-    std::env::var(SSO_COOKIE_DOMAIN_ENV)
-        .ok()
-        .map(|value| normalize_cookie_domain(&value))
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| DEFAULT_SSO_COOKIE_DOMAIN.to_string())
-}
-
-/// The request's host without port, scheme or userinfo.
-///
-/// The value is only used for the strict suffix check below, never copied into
-/// a header verbatim.
-fn request_host(headers: &HeaderMap) -> Option<String> {
-    let raw = headers
-        .get("x-forwarded-host")
-        .or_else(|| headers.get(header::HOST))
-        .and_then(|value| value.to_str().ok())?;
-    // Proxies may append additional entries; the first is the browser-facing one.
-    let first = raw.split(',').next()?.trim();
-    if first.is_empty() {
-        return None;
-    }
-    let after_scheme = first.rsplit_once("://").map_or(first, |(_, host)| host);
-    let after_userinfo = after_scheme
-        .rsplit_once('@')
-        .map_or(after_scheme, |(_, host)| host);
-    let without_port = if after_userinfo.starts_with('[') {
-        // IPv6 literal: keep the address between the brackets.
-        after_userinfo
-            .split_once(']')
-            .map(|(host, _)| host.trim_start_matches('['))
-            .unwrap_or(after_userinfo)
-    } else {
-        after_userinfo.split(':').next().unwrap_or(after_userinfo)
-    };
-    let host = without_port.trim_end_matches('.').to_ascii_lowercase();
-    (!host.is_empty()).then_some(host)
-}
-
-/// Cookie `Domain` value for a request host, or `None` for host-only scoping.
-///
-/// Only an exact match with the configured parent or a true subdomain of it
-/// qualifies (`evilgeneralbots.org` and `generalbots.org.evil.example` do not).
-fn cookie_domain_for_host(host: Option<&str>, parent: &str) -> Option<String> {
-    let parent = normalize_cookie_domain(parent);
-    if parent.is_empty() {
-        return None;
-    }
-    let host = normalize_cookie_domain(host?);
-    if host == parent || host.ends_with(&format!(".{parent}")) {
-        Some(format!(".{parent}"))
-    } else {
-        None
-    }
-}
-
-fn sso_cookie_domain_for_host(host: Option<&str>) -> Option<String> {
-    cookie_domain_for_host(host, &configured_sso_cookie_domain())
-}
 
 /// Build the `Set-Cookie` value for a successful login.
 ///
 /// The cookie is always `HttpOnly`/`Secure`/`SameSite=Lax`; `Domain` is added
 /// only for a verified host under the configured parent, so a foreign host
-/// keeps a host-only cookie instead of broadcasting it domain-wide.
+/// keeps a host-only cookie instead of broadcasting it domain-wide. The scope
+/// rule lives in `botsecurity_auth::sso_cookie` so login and logout cannot
+/// disagree about which cookie they mean.
 fn login_session_cookie(token: &str, host: Option<&str>) -> Option<HeaderValue> {
     let mut value = format!(
         "{SSO_COOKIE_NAME}={token}; Path=/; Max-Age={LOGIN_TOKEN_TTL_SECS}; HttpOnly; Secure; SameSite=Lax"
@@ -156,71 +87,6 @@ mod sso_cookie_tests {
     use super::*;
 
     #[test]
-    fn parent_and_subdomains_are_scoped() {
-        for host in [
-            "generalbots.org",
-            "login.generalbots.org",
-            "pragmatismo.generalbots.org",
-            "PRAGMATISMO.GENERALBOTS.ORG.",
-        ] {
-            assert_eq!(
-                cookie_domain_for_host(Some(host), ".generalbots.org").as_deref(),
-                Some(".generalbots.org"),
-                "host: {host}"
-            );
-        }
-    }
-
-    #[test]
-    fn lookalike_and_foreign_hosts_stay_host_only() {
-        for host in [
-            "evilgeneralbots.org",
-            "generalbots.org.evil.example",
-            "notgeneralbots.org",
-            "localhost",
-            "127.0.0.1",
-        ] {
-            assert_eq!(
-                cookie_domain_for_host(Some(host), "generalbots.org"),
-                None,
-                "host: {host}"
-            );
-        }
-        assert_eq!(cookie_domain_for_host(None, "generalbots.org"), None);
-    }
-
-    #[test]
-    fn configured_parent_is_honoured() {
-        assert_eq!(
-            cookie_domain_for_host(Some("app.example.test"), ".Example.Test.").as_deref(),
-            Some(".example.test")
-        );
-        assert_eq!(cookie_domain_for_host(Some("app.example.test"), ""), None);
-    }
-
-    #[test]
-    fn host_header_is_reduced_to_its_name() {
-        let mut headers = HeaderMap::new();
-        headers.insert(
-            header::HOST,
-            HeaderValue::from_static("Login.GeneralBots.org:5000"),
-        );
-        assert_eq!(
-            request_host(&headers).as_deref(),
-            Some("login.generalbots.org")
-        );
-
-        headers.insert(
-            "x-forwarded-host",
-            HeaderValue::from_static("pragmatismo.generalbots.org, proxy.internal"),
-        );
-        assert_eq!(
-            request_host(&headers).as_deref(),
-            Some("pragmatismo.generalbots.org")
-        );
-    }
-
-    #[test]
     fn cookie_is_httponly_secure_and_domain_scoped() {
         let cookie = login_session_cookie("TOKEN", Some("login.generalbots.org"))
             .expect("cookie value")
@@ -240,5 +106,18 @@ mod sso_cookie_tests {
             .expect("ascii")
             .to_string();
         assert!(!host_only.contains("Domain="), "{host_only}");
+    }
+
+    #[test]
+    fn scoping_host_reads_the_browser_facing_name() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-forwarded-host",
+            HeaderValue::from_static("pragmatismo.generalbots.org, proxy.internal"),
+        );
+        assert_eq!(
+            scoping_host(&headers).as_deref(),
+            Some("pragmatismo.generalbots.org")
+        );
     }
 }

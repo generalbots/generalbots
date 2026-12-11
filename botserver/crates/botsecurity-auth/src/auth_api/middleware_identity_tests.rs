@@ -39,11 +39,18 @@ async fn registry() -> AuthProviderRegistry {
 }
 
 fn signed_token(subject: &str, email: &str) -> String {
-    let claims = json!({
+    signed_token_with_jti(subject, email, None)
+}
+
+fn signed_token_with_jti(subject: &str, email: &str, jti: Option<&str>) -> String {
+    let mut claims = json!({
         "sub": subject,
         "email": email,
         "exp": chrono::Utc::now().timestamp() + 3600,
     });
+    if let Some(jti) = jti {
+        claims["jti"] = json!(jti);
+    }
     jsonwebtoken::encode(
         &jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256),
         &claims,
@@ -53,16 +60,27 @@ fn signed_token(subject: &str, email: &str) -> String {
 }
 
 fn request_with_header(token: &str) -> axum::http::Request<axum::body::Body> {
+    request_with_header_uri("/api/user/profile", token)
+}
+
+fn request_with_header_uri(
+    uri: &str,
+    token: &str,
+) -> axum::http::Request<axum::body::Body> {
     axum::http::Request::builder()
-        .uri("/api/user/profile")
+        .uri(uri)
         .header(axum::http::header::AUTHORIZATION, format!("Bearer {token}"))
         .body(axum::body::Body::empty())
         .expect("request builds")
 }
 
 fn request_with_cookie(token: &str) -> axum::http::Request<axum::body::Body> {
+    request_with_cookie_uri("/api/user/profile", token)
+}
+
+fn request_with_cookie_uri(uri: &str, token: &str) -> axum::http::Request<axum::body::Body> {
     axum::http::Request::builder()
-        .uri("/api/user/profile")
+        .uri(uri)
         .header(
             axum::http::header::COOKIE,
             format!("theme=dark; {ACCESS_TOKEN_COOKIE}={token}; lang=en"),
@@ -208,5 +226,67 @@ async fn an_absent_identity_is_a_401_with_the_documented_body() {
     assert_eq!(
         body,
         json!({"error": "missing_token", "message": "Authentication token is required"})
+    );
+}
+
+/// Mirrors what `POST /api/auth/logout` writes for a cloud JWT: the shared
+/// blacklist entry (what every verifier consults) and the synchronous mirror.
+async fn revoke_like_logout(jti: &str) {
+    let exp = chrono::Utc::now().timestamp() + 3600;
+    let entry = crate::jwt::revocation::revocation_entry(jti, exp, chrono::Utc::now());
+    crate::jwt::revocation::global_blacklist()
+        .insert(entry)
+        .await
+        .expect("the in-memory blacklist accepts the entry");
+    crate::jwt::revocation::record_local_revocation(jti);
+}
+
+/// After `POST /api/auth/logout` puts the cookie JWT's `jti` on the shared
+/// blacklist, the very same cookie must not authenticate a Drive call. This is
+/// the regression the anonymous-but-files split brain exposed: the page showed
+/// "Sign in" while `/api/files/list` still answered 200.
+#[tokio::test]
+async fn a_logged_out_cookie_jwt_is_rejected_on_the_files_route() {
+    let config = config();
+    let registry = registry().await;
+    let jti = crate::jwt::revocation::generate_jti();
+    let token = signed_token_with_jti(CALLER_ID, "cookie@example.com", Some(&jti));
+    revoke_like_logout(&jti).await;
+    let request = request_with_cookie_uri("/api/files/list", &token);
+
+    let outcome = authenticate_with_extracted_data(
+        ExtractedAuthData::from_request(&request, &config),
+        &config,
+        &registry,
+    )
+    .await;
+
+    assert!(
+        outcome.is_err(),
+        "a revoked gb-access-token cookie must not pass the auth middleware"
+    );
+}
+
+/// Bearer-only logout keeps working: the header transport is revoked the same
+/// way, so a replayed Authorization header is rejected too.
+#[tokio::test]
+async fn a_logged_out_header_jwt_is_rejected_on_the_files_route() {
+    let config = config();
+    let registry = registry().await;
+    let jti = crate::jwt::revocation::generate_jti();
+    let token = signed_token_with_jti(CALLER_ID, "header@example.com", Some(&jti));
+    revoke_like_logout(&jti).await;
+    let request = request_with_header_uri("/api/files/list", &token);
+
+    let outcome = authenticate_with_extracted_data(
+        ExtractedAuthData::from_request(&request, &config),
+        &config,
+        &registry,
+    )
+    .await;
+
+    assert!(
+        outcome.is_err(),
+        "a replayed bearer that logout revoked must not pass the auth middleware"
     );
 }

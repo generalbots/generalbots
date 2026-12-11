@@ -249,8 +249,16 @@
     logoutBtn.style.cssText = "padding:8px 14px;cursor:pointer;font-size:13px;color:#ef4444;display:flex;align-items:center;gap:8px";
     logoutBtn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Logout';
     logoutBtn.addEventListener("click", function () {
-      sessionStorage.setItem("gb-signed-out", "true");
-      fetch("/api/auth/logout", { method: "POST" }).finally(function () {
+      var token = "";
+      try {
+        token = localStorage.getItem("gb-access-token") ||
+          sessionStorage.getItem("gb-access-token") || "";
+      } catch (e) { token = ""; }
+      try { sessionStorage.setItem("gb-signed-out", "true"); } catch (e) { /* private mode */ }
+      var options = { method: "POST", credentials: "same-origin" };
+      if (token) options.headers = { Authorization: "Bearer " + token };
+
+      function finish() {
         localStorage.removeItem("gb-access-token");
         sessionStorage.removeItem("gb-access-token");
         localStorage.removeItem("management_token");
@@ -258,6 +266,8 @@
         localStorage.removeItem("management_name");
         localStorage.removeItem("management_is_admin");
         localStorage.removeItem("gb_selected_bot");
+        window.__GB_SESSION__ = null;
+        window.__GB_COOKIE_SESSION__ = false;
         var keys = [];
         for (var i = 0; i < localStorage.length; i++) {
           var k = localStorage.key(i);
@@ -270,11 +280,22 @@
         var m3 = document.getElementById("user-menu");
         if (m3) m3.remove();
         window.location.href = window.GB_LOGIN_URL || "/login";
-      })
-        .catch(function (fetchError) {
-          window.gbLogError ? gbLogError(fetchError, "openSidebarUserMenu")
+      }
+
+      try {
+        // The logout `Set-Cookie` is the only way to expire the HttpOnly
+        // credential, so redirect only after the response (or a network error).
+        fetch("/api/auth/logout", options)
+          .catch(function (fetchError) {
+            window.gbLogError ? gbLogError(fetchError, "openSidebarUserMenu")
                               : console.error("if", fetchError);
-        });
+          })
+          .then(finish);
+      } catch (fetchError) {
+        window.gbLogError ? gbLogError(fetchError, "openSidebarUserMenu")
+                          : console.error("if", fetchError);
+        finish();
+      }
     });
     menu.appendChild(logoutBtn);
 
