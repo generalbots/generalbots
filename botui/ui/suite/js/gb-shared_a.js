@@ -150,8 +150,9 @@
    * core session (when present) is authoritative. */
   function isAuthenticated() {
     try {
-      if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
-        return !!window.GBSession.isAuthenticated();
+      if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+          window.GBSession.isAuthenticated()) {
+        return true;
       }
     } catch (error) {
       /* fall through to the cookie-session flag */

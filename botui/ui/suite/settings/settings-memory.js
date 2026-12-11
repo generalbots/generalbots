@@ -34,8 +34,9 @@
     }
     function isAuthenticated() {
         try {
-            if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
-                return !!window.GBSession.isAuthenticated();
+            if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+                window.GBSession.isAuthenticated()) {
+                return true;
             }
         } catch (e) { /* fall through */ }
         return !!(token() || window.__GB_COOKIE_SESSION__);

@@ -285,7 +285,7 @@ window.GBAssistant = window.GBAssistant || {};
     /* #SSO — the HttpOnly cookie is a session even when no token is readable. */
     A.isAuthenticated = function () {
         if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
-            try { return !!window.GBSession.isAuthenticated(); } catch (e) { /* fall through */ }
+            try { if (window.GBSession.isAuthenticated()) return true; } catch (e) { /* fall through */ }
         }
         return !!(A.getToken() || window.__GB_COOKIE_SESSION__);
     };

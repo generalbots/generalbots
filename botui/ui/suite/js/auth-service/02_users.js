@@ -199,8 +199,9 @@
 
     isAuthenticated() {
       try {
-        if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
-          return !!window.GBSession.isAuthenticated();
+        if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+            window.GBSession.isAuthenticated()) {
+          return true;
         }
       } catch (e) { /* fall through to the cookie-session flag */ }
       const token = this.getAccessToken();

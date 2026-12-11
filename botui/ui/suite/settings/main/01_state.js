@@ -62,8 +62,9 @@ function getAuthToken() {
  * probe sets `__GB_COOKIE_SESSION__`, and the core session wins when present. */
 function isAuthenticated() {
   try {
-    if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
-      return !!window.GBSession.isAuthenticated();
+    if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+        window.GBSession.isAuthenticated()) {
+      return true;
     }
   } catch (e) { /* fall through */ }
   return !!(getAuthToken() || window.__GB_COOKIE_SESSION__);
