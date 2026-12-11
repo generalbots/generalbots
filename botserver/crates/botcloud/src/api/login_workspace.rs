@@ -56,53 +56,90 @@ fn workspace_host(bucket: &str, platform: &str) -> Option<String> {
     label_ok.then(|| format!("{}.{platform}", prefix.to_ascii_lowercase()))
 }
 
-/// Shortest `*.generalbots.org` mapping owned by the branch, if any.
-fn mapped_workspace_domain(
+/// Reserved platform subdomains that host platform services (login, cloud,
+/// chat API, …) rather than a tenant workspace.
+const RESERVED_LABELS: &[&str] = &[
+    "api", "app", "admin", "bot", "chat", "cloud", "docs", "login", "mail", "smtp", "imap",
+    "ns1", "ns2", "store", "www",
+];
+
+/// `*.generalbots.org` mappings owned by the branch, shortest first.
+fn mapped_workspace_domains(
     conn: &mut diesel::PgConnection,
     branch: Uuid,
     platform: &str,
-) -> Option<String> {
+) -> Vec<String> {
     #[derive(QueryableByName)]
     struct DomainRow {
         #[diesel(sql_type = diesel::sql_types::Text)]
         domain: String,
     }
     let pattern = format!("%.{platform}");
-    diesel::sql_query(
+    let rows = match diesel::sql_query(
         "SELECT domain FROM bot_domains WHERE branch_id = $1 AND domain LIKE $2 \
-         ORDER BY length(domain) LIMIT 1",
+         ORDER BY length(domain) LIMIT 8",
     )
     .bind::<diesel::sql_types::Uuid, _>(branch)
     .bind::<diesel::sql_types::Text, _>(pattern)
-    .get_result::<DomainRow>(conn)
-    .optional()
-    .ok()
-    .flatten()
-    .and_then(|row| workspace_domain(&row.domain, platform))
+    .load::<DomainRow>(conn)
+    {
+        Ok(rows) => rows,
+        Err(error) => {
+            tracing::warn!("workspace domains lookup failed for branch {branch}: {error}");
+            return Vec::new();
+        }
+    };
+    rows.into_iter()
+        .filter_map(|row| workspace_domain(&row.domain, platform))
+        .collect()
 }
 
 /// Picks the workspace URL from the branch's mapped domains and bucket claim.
 ///
-/// A platform-domain mapping wins; the shortest is chosen so a
-/// `{branch}.generalbots.org` entry beats any longer alias. Without one, the
-/// bucket claim supplies the platform subdomain. `.com.br` custom domains never
-/// become the landing host — the cookie that authenticates them is scoped to
-/// the platform domain only.
+/// The branch's own workspace subdomain (`{bucket}.{platform}`) wins over a
+/// reserved platform host such as `chat.generalbots.org`, which also maps to
+/// the branch but hosts the chat API. Without a matching mapping, the shortest
+/// non-reserved platform domain is used; the bucket claim is the last resort.
+/// `.com.br` custom domains never become the landing host — the cookie that
+/// authenticates them is scoped to the platform domain only.
 fn workspace_url_from<'a>(
     domains: impl IntoIterator<Item = &'a str>,
     bucket: Option<&str>,
     platform: &str,
 ) -> Option<String> {
-    let mapped = domains
+    let bucket_host = bucket.and_then(|value| workspace_host(value, platform));
+    let mut candidates: Vec<String> = domains
         .into_iter()
         .filter_map(|raw| workspace_domain(raw, platform))
-        .min_by_key(|domain| domain.len());
-    if let Some(domain) = mapped {
-        return Some(format!("https://{domain}"));
+        .collect();
+    candidates.sort_by_key(|domain| domain.len());
+    if let Some(own) = &bucket_host {
+        if let Some(mapped) = candidates.iter().find(|domain| *domain == own) {
+            return Some(format!("https://{mapped}"));
+        }
     }
-    bucket
-        .and_then(|value| workspace_host(value, platform))
-        .map(|host| format!("https://{host}"))
+    if let Some(first) = candidates
+        .first()
+        .filter(|domain| !is_reserved_platform_host(domain))
+    {
+        return Some(format!("https://{first}"));
+    }
+    if let Some(host) = bucket_host {
+        return Some(format!("https://{host}"));
+    }
+    candidates
+        .iter()
+        .find(|domain| !is_reserved_platform_host(domain))
+        .or_else(|| candidates.first())
+        .map(|domain| format!("https://{domain}"))
+}
+
+/// True when the host's first label is a reserved platform service.
+fn is_reserved_platform_host(domain: &str) -> bool {
+    domain
+        .split('.')
+        .next()
+        .is_some_and(|label| RESERVED_LABELS.contains(&label))
 }
 
 /// Absolute workspace URL (`https://host`, no trailing slash) for a branch.
@@ -114,7 +151,7 @@ pub(crate) fn workspace_url_for_branch(
     branch: Uuid,
 ) -> Option<String> {
     let platform = crate::domains::platform_domain();
-    let mapped = mapped_workspace_domain(conn, branch, &platform);
+    let mapped = mapped_workspace_domains(conn, branch, &platform);
     let bucket = branch_bucket_claim(conn, branch);
     workspace_url_from(
         mapped.iter().map(String::as_str),
@@ -154,6 +191,39 @@ mod tests {
             )
             .as_deref(),
             Some("https://pragmatismo.generalbots.org")
+        );
+    }
+
+    #[test]
+    fn shorter_reserved_platform_host_does_not_beat_the_workspace() {
+        // Prod maps both chat.generalbots.org (shorter) and
+        // pragmatismo.generalbots.org to the branch; the chat host is the API
+        // entry, so the branch's own workspace subdomain must win.
+        assert_eq!(
+            workspace_url_from(
+                ["chat.generalbots.org", "pragmatismo.generalbots.org"],
+                Some("pragmatismo.gborg"),
+                PLATFORM,
+            )
+            .as_deref(),
+            Some("https://pragmatismo.generalbots.org")
+        );
+    }
+
+    #[test]
+    fn reserved_platform_host_is_skipped_without_a_bucket() {
+        assert_eq!(
+            workspace_url_from(
+                ["chat.generalbots.org", "pragmatismo.generalbots.org"],
+                None,
+                PLATFORM,
+            )
+            .as_deref(),
+            Some("https://pragmatismo.generalbots.org")
+        );
+        assert_eq!(
+            workspace_url_from(["chat.generalbots.org"], None, PLATFORM).as_deref(),
+            Some("https://chat.generalbots.org")
         );
     }
 
