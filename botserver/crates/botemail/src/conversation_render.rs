@@ -114,15 +114,20 @@ pub(crate) fn list_rows(
         } else {
             ""
         };
-        let unread_count = if conversation.is_unread() {
+        // The row is a scan line: only meaningful counts appear, as compact
+        // chips. A single-message thread needs no count at all.
+        let unread_count = if conversation.unread_count > 0 {
             format!(
-                r#"<span class="mail-thread-unread">{}</span>"#,
-                count_span(
-                    "mail-thread-unread-label",
-                    "mail-thread-unread-count",
-                    &format!("{} unread", conversation.unread_count),
-                    conversation.unread_count,
-                )
+                r#"<span class="mail-thread-unread-count" title="{} unread">{}</span>"#,
+                conversation.unread_count, conversation.unread_count
+            )
+        } else {
+            String::new()
+        };
+        let count = if conversation.message_count > 1 {
+            format!(
+                r#"<span class="mail-thread-count" title="{} messages">{}</span>"#,
+                conversation.message_count, conversation.message_count
             )
         } else {
             String::new()
@@ -139,12 +144,7 @@ pub(crate) fn list_rows(
             r##"<div class="mail-item mail-item-thread{unread_class}" data-account-id="{account}" data-thread-id="{thread_id}" hx-get="{href}" hx-target="#mail-content" hx-swap="innerHTML"><input type="checkbox" class="mail-item-checkbox" data-id="{thread_id}" data-kind="thread" onclick="event.stopPropagation()" aria-label="{subject}" /><div class="mail-header"><span class="account-dot" style="background:{color};" title="{account_label}"></span><span class="mail-from">{senders}</span><span class="mail-thread-count">{count}</span>{unread_count}<span class="mail-time">{date}</span></div><div class="mail-subject">{subject}{flagged}{attachment}</div><div class="mail-preview">{preview}</div>{actions}</div>"##,
             account = conversation.account_id,
             senders = join_senders(conversation),
-            count = count_span(
-                "mail-thread-count-label",
-                "mail-thread-message-count",
-                &format!("{} messages", conversation.message_count),
-                conversation.message_count,
-            ),
+            count = count,
             date = escape(&date),
             subject = escape(&conversation.subject),
             preview = escape(&conversation.preview),

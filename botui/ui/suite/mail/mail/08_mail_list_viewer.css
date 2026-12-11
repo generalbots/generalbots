@@ -477,10 +477,20 @@
     font-size: var(--id-text-xs);
 }
 
-.thread-meta .mail-thread-count,
-.thread-meta .mail-thread-unread-count {
-    min-width: 20px;
-    height: 20px;
+/* The reader keeps the words (“2 messages · 1 unread”); only the list row
+ * compresses them into chips. */
+.thread-meta .mail-thread-count-label,
+.thread-meta .mail-thread-unread-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+    display: inline;
+    font: inherit;
+    color: inherit;
 }
 
 .thread-header-actions {
