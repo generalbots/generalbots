@@ -172,16 +172,47 @@
       var token = this.getToken();
       var sessionId = this.getSessionId();
 
-      if (token && !headers["Authorization"]) {
-        headers["Authorization"] = "Bearer " + token;
+      // Header names are case-insensitive. A `Headers` instance flattened by
+      // the fetch interceptor yields lowercase keys (`x-csrf-token`), so a
+      // canonical-case lookup would miss it and add a second header; the
+      // server then sees `token, token` and rejects the pair as invalid.
+      function headerKey(name) {
+        var lower = String(name).toLowerCase();
+        if (typeof headers.has === "function" && headers.has(name)) return name;
+        if (typeof headers.get === "function") {
+          return headers.get(name) != null ? name : null;
+        }
+        var keys = Object.keys(headers);
+        for (var i = 0; i < keys.length; i++) {
+          if (keys[i].toLowerCase() === lower) return keys[i];
+        }
+        return null;
       }
-      if (sessionId && !headers["X-Session-ID"]) {
-        headers["X-Session-ID"] = sessionId;
+      function setHeader(name, value) {
+        if (typeof headers.set === "function") {
+          headers.set(name, value);
+          return;
+        }
+        var existing = headerKey(name);
+        if (existing && existing !== name) delete headers[existing];
+        Object.keys(headers).forEach(function (key) {
+          if (key.toLowerCase() === name.toLowerCase() && key !== name) {
+            delete headers[key];
+          }
+        });
+        headers[name] = value;
+      }
+
+      if (token && !headerKey("Authorization")) {
+        setHeader("Authorization", "Bearer " + token);
+      }
+      if (sessionId && !headerKey("X-Session-ID")) {
+        setHeader("X-Session-ID", sessionId);
       }
 
       var csrfToken = this.getCsrfToken();
-      if (csrfToken && !headers["X-CSRF-Token"]) {
-        headers["X-CSRF-Token"] = csrfToken;
+      if (csrfToken && !headerKey("X-CSRF-Token")) {
+        setHeader("X-CSRF-Token", csrfToken);
       }
 
       return headers;

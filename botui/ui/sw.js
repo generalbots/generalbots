@@ -12,7 +12,7 @@ var CORE = [
   "/suite/desktop-inline/04_auth_fullscreen_b.js",
   "/suite/desktop-inline/05_offline_shell.js",
   "/suite/js/vendor/htmx.min.js",
-  "/suite/js/security-bootstrap/01_tokens.js?v=8",
+  "/suite/js/security-bootstrap/01_tokens.js?v=9",
   "/suite/js/security-bootstrap/02_interceptors.js?v=8",
   "/suite/js/security-bootstrap/99_init.js?v=8",
   "/suite/js/window-manager/01_registry.js?v=131",
