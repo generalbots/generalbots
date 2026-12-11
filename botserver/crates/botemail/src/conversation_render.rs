@@ -277,41 +277,39 @@ pub(crate) fn detail_html(
         id = conversation.id,
         folder = botsecurity_core::validation::sanitize_html(folder),
     );
-    let message_label = if conversation.message_count == 1 {
-        "1 message".to_string()
+    // Singular strings are rendered literally: the i18n catalogue carries a
+    // single plural form ("{count} messages"), which would turn "1 message"
+    // back into "1 messages" at runtime.
+    let count = if conversation.message_count == 1 {
+        r#"<span class="mail-thread-count-label">1 message</span>"#.to_string()
     } else {
-        format!("{} messages", conversation.message_count)
+        count_span(
+            "mail-thread-count-label",
+            "mail-thread-message-count",
+            &format!("{} messages", conversation.message_count),
+            conversation.message_count,
+        )
     };
     // "0 unread" is noise: the separating middot is part of the unread span.
-    let unread = if conversation.unread_count == 0 {
-        String::new()
-    } else {
-        let label = if conversation.unread_count == 1 {
-            "1 unread".to_string()
-        } else {
-            format!("{} unread", conversation.unread_count)
-        };
-        format!(
+    let unread = match conversation.unread_count {
+        0 => String::new(),
+        1 => r#" &middot; <span class="mail-thread-unread-label">1 unread</span>"#.to_string(),
+        n => format!(
             " &middot; {}",
             count_span(
                 "mail-thread-unread-label",
                 "mail-thread-unread-count",
-                &label,
-                conversation.unread_count,
+                &format!("{n} unread"),
+                n,
             )
-        )
+        ),
     };
     let mut html = format!(
         r##"<div class="thread-view" data-thread-id="{id}" data-account-id="{account}"><div class="thread-header"><div class="thread-heading"><h2>{subject}</h2><p class="thread-meta">{count}{unread}</p></div><div class="thread-header-actions">{refresh}{actions}</div></div>"##,
         id = conversation.id,
         account = conversation.account_id,
         subject = escape(&conversation.subject),
-        count = count_span(
-            "mail-thread-count-label",
-            "mail-thread-message-count",
-            &message_label,
-            conversation.message_count,
-        ),
+        count = count,
         unread = unread,
         actions = action_buttons(conversation, folder),
     );
