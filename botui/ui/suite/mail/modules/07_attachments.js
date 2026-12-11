@@ -20,6 +20,27 @@
     }
   }
 
+  function hasSession() {
+    if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+        window.GBSession.isAuthenticated()) {
+      return true;
+    }
+    return window.__GB_COOKIE_SESSION__ === true || !!accessToken();
+  }
+
+  function attachmentFetch(url, options) {
+    var opts = Object.assign({}, options || {});
+    var headers = Object.assign({}, opts.headers || {});
+    var token = accessToken();
+    if (token && !headers.Authorization) headers.Authorization = "Bearer " + token;
+    opts.headers = headers;
+    if (window.GBSession && typeof window.GBSession.fetch === "function") {
+      return window.GBSession.fetch(url, opts);
+    }
+    opts.credentials = "same-origin";
+    return fetch(url, opts);
+  }
+
   function reportFailure() {
     var translate = window.gbT || function (key, fallback) { return fallback; };
     var message = translate(
@@ -49,8 +70,7 @@
     var emailId = button.dataset.emailId || "";
     var index = button.dataset.attachmentIndex || "";
     if (!emailId || index === "") return;
-    var token = accessToken();
-    if (!token) {
+    if (!hasSession()) {
       reportFailure();
       return;
     }
@@ -58,7 +78,7 @@
     var url =
       "/api/ui/email/" + encodeURIComponent(emailId) +
       "/attachment/" + encodeURIComponent(index);
-    fetch(url, { headers: { Authorization: "Bearer " + token } })
+    attachmentFetch(url)
       .then(function (response) {
         if (!response.ok) throw new Error("attachment request failed");
         return response.blob();

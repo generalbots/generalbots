@@ -63,14 +63,21 @@ pub(super) fn login_success_response(
     is_new: bool,
     workspace_url: Option<&str>,
 ) -> Response {
-    let body = serde_json::json!({
+    let cookie_scoped = sso_cookie_domain_for_host(host).is_some();
+    let mut body = serde_json::json!({
         "status": "ok",
-        "token": token,
         "email": claim_email,
         "name": user_name,
         "is_new": is_new,
         "workspace_url": workspace_url,
     });
+    // The body is JavaScript-readable. On a cookie-domain host the HttpOnly
+    // `Set-Cookie` is the credential; echoing the same JWT here would hand a
+    // copy back to the page and defeat the cookie-only contract. Hosts outside
+    // the domain keep the token for the legacy fragment hand-off.
+    if !cookie_scoped {
+        body["token"] = serde_json::Value::String(token.to_string());
+    }
     match login_session_cookie(token, host) {
         Some(cookie) => ([(header::SET_COOKIE, cookie)], Json(body)).into_response(),
         None => Json(body).into_response(),
@@ -119,5 +126,40 @@ mod sso_cookie_tests {
             scoping_host(&headers).as_deref(),
             Some("pragmatismo.generalbots.org")
         );
+    }
+
+    #[tokio::test]
+    async fn cookie_scoped_login_does_not_echo_the_token_to_javascript() {
+        let response = login_success_response(
+            "TOKEN",
+            Some("login.generalbots.org"),
+            "person@example.test",
+            "Person",
+            false,
+            Some("https://pragmatismo.generalbots.org"),
+        );
+        let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
+            .await
+            .expect("response body");
+        let text = String::from_utf8(body.to_vec()).expect("utf8");
+        assert!(!text.contains("TOKEN"), "{text}");
+        assert!(text.contains("workspace_url"), "{text}");
+    }
+
+    #[tokio::test]
+    async fn host_outside_the_cookie_domain_keeps_the_token_fallback() {
+        let response = login_success_response(
+            "TOKEN",
+            Some("localhost"),
+            "person@example.test",
+            "Person",
+            false,
+            None,
+        );
+        let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
+            .await
+            .expect("response body");
+        let text = String::from_utf8(body.to_vec()).expect("utf8");
+        assert!(text.contains("\"token\":\"TOKEN\""), "{text}");
     }
 }

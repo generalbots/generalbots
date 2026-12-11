@@ -118,6 +118,13 @@ function probeBotAccess(done) {
   }
   ChatState.botAccess = "probing";
   var bot = ChatState.currentBotName || window.__INITIAL_BOT_NAME__ || "default";
+  function aware() {
+    return !!(
+      (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+        window.GBSession.isAuthenticated()) ||
+      window.__GB_COOKIE_SESSION__ === true
+    );
+  }
   fetch("/api/bot/public?bot_name=" + encodeURIComponent(bot), { credentials: "same-origin" })
     .then(function (r) {
       if (!r || !r.ok) {
@@ -132,9 +139,19 @@ function probeBotAccess(done) {
       var isPublic = info.is_public === true || String(info.is_public) === "true";
       var token = (window.GBSecurity && typeof GBSecurity.getToken === "function")
         ? GBSecurity.getToken() : null;
-      ChatState.botAccess = (isPublic || token) ? "allowed" : "auth_required";
-      chatAccessTerminal = ChatState.botAccess === "allowed" ? "" : "auth";
-      done(ChatState.botAccess);
+      /* A cookie-only session has no readable token; the boot probe already
+       * told us whether the HttpOnly credential authenticates it. Wait for
+       * that one answer instead of demanding localStorage. */
+      var decide = function () {
+        ChatState.botAccess = (isPublic || token || aware()) ? "allowed" : "auth_required";
+        chatAccessTerminal = ChatState.botAccess === "allowed" ? "" : "auth";
+        done(ChatState.botAccess);
+      };
+      if (window.GBSession && window.GBSession.ready && typeof window.GBSession.ready.then === "function") {
+        window.GBSession.ready.then(decide, decide);
+      } else {
+        decide();
+      }
     })
     .catch(function (err) {
       ChatState.botAccess = "probe_error";

@@ -404,13 +404,14 @@
     deadLine.hidden = dead.length === 0;
     strip.hidden = queued.length === 0 && dead.length === 0;
   }
-  // `GET /api/email/queue` -> { data: { now, queued: [entry], dead: [entry] } }.
-  // The route is optional: without it the strip stays away instead of claiming
-  // a queue state this page cannot see.
   function mailQueueRefresh() {
     var token = mailSuiteToken();
-    if (!token) return Promise.resolve(null);
-    return fetch(MAIL_QUEUE_ROUTE, { headers: mailAuthHeaders(token) })
+    if (!token && !mailHasSession()) return Promise.resolve(null);
+    var options = { headers: mailAuthHeaders(token), credentials: "same-origin" };
+    var request = (window.GBSession && typeof window.GBSession.fetch === "function")
+      ? window.GBSession.fetch(MAIL_QUEUE_ROUTE, options)
+      : fetch(MAIL_QUEUE_ROUTE, options);
+    return request
       .then(function (response) { return response.ok ? response.json() : null; })
       .then(function (result) {
         var data = result && result.data !== undefined ? result.data : result;

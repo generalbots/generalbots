@@ -69,6 +69,10 @@
 
   function token() {
     try {
+      if (typeof window.getGBAccessToken === "function") {
+        var canonical = window.getGBAccessToken();
+        if (canonical) return canonical;
+      }
       return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
     } catch (_) { return ""; }
   }
@@ -76,7 +80,15 @@
   var pollHintShown = false;
 
   function hasSession() {
-    return !!(typeof window.getGBAccessToken === "function" && window.getGBAccessToken());
+    if (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) {
+      return true;
+    }
+    if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+        window.GBSession.isAuthenticated()) {
+      return true;
+    }
+    if (window.__GB_COOKIE_SESSION__ === true) return true;
+    return !!token();
   }
 
   function showPollHintOnce() {
@@ -103,7 +115,11 @@
     var headers = { "Content-Type": "application/json" };
     var t = token();
     if (t) headers["Authorization"] = "Bearer " + t;
-    return fetch("/api/collab" + endpoint, Object.assign({ headers: headers }, options || {}))
+    var opts = Object.assign({ headers: headers, credentials: "same-origin" }, options || {});
+    var request = (window.GBSession && typeof window.GBSession.fetch === "function")
+      ? window.GBSession.fetch("/api/collab" + endpoint, opts)
+      : fetch("/api/collab" + endpoint, opts);
+    return request
       .then(function (res) {
         return res.json().catch(function () { return { error: res.statusText }; })
           .then(function (body) {

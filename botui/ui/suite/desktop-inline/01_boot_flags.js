@@ -50,21 +50,6 @@
                 }
             } catch (e) { window.gbLogError ? gbLogError(e, "js") : console.error("js", e); }
             try {
-                var __frag = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-                var __tokParams = new URLSearchParams(window.location.search);
-                var __tok = __frag.get("gb_token") || __frag.get("token") || __tokParams.get("token");
-                var __st = window.GB_SSO_STATE.fromUrl();
-                if (__tok && __tok.split(".").length !== 3 &&
-                    (!__st.state || window.GB_SSO_STATE.consume(__st.state, __st.ts))) {
-                    /* #SSO — never persist a JS-readable token; the login
-                     * domain already set the HttpOnly cookie. Strip the URL. */
-                    var __u = new URL(window.location.href);
-                    ["token", "email", "name", "gb_token", "gb_state", "gb_ts"].forEach(function (k) { __u.searchParams.delete(k); });
-                    __u.hash = "";
-                    window.history.replaceState({}, "", __u.pathname + __u.search);
-                }
-            } catch (e) { window.gbLogError ? gbLogError(e, "js") : console.error("js", e); }
-            try {
                 var __cmParams = new URLSearchParams(window.location.search);
                 if (
                     __cmParams.get("gb_debug_context_menu") === "1" ||

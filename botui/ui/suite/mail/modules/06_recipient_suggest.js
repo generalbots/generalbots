@@ -80,7 +80,11 @@
         var currentRequest = ++requestId;
         var accessToken = token();
         var headers = accessToken ? { Authorization: "Bearer " + accessToken } : {};
-        fetch("/api/crm/contacts/suggestions?q=" + encodeURIComponent(query), { headers: headers })
+        var options = { headers: headers, credentials: "same-origin" };
+        var request = (window.GBSession && typeof window.GBSession.fetch === "function")
+            ? window.GBSession.fetch("/api/crm/contacts/suggestions?q=" + encodeURIComponent(query), options)
+            : fetch("/api/crm/contacts/suggestions?q=" + encodeURIComponent(query), options);
+        request
             .then(function (r) { return r.ok ? r.json() : []; })
             .then(function (data) {
                 if (currentRequest !== requestId) return;

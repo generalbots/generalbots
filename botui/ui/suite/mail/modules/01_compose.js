@@ -172,42 +172,6 @@
       : fallback;
   }
 
-  function mailStoredToken(key) {
-    try {
-      return (
-        window.localStorage.getItem(key) ||
-        window.sessionStorage.getItem(key) ||
-        ""
-      );
-    } catch (e) {
-      return "";
-    }
-  }
-
-  function mailSuiteToken() {
-    if (typeof window.getGBAccessToken === "function") {
-      var canonical = window.getGBAccessToken() || "";
-      if (canonical) return canonical;
-    }
-    return mailStoredToken("gb-access-token");
-  }
-
-  function mailAccessToken() {
-    var jwt = mailStoredToken("gb-ws-token");
-    if (jwt.indexOf("eyJ") === 0) return jwt;
-    return mailSuiteToken();
-  }
-
-  function mailAuthHeaders(token) {
-    var headers = { "Content-Type": "application/json" };
-    if (token) headers["Authorization"] = "Bearer " + token;
-    var locale = window.gbI18n && typeof window.gbI18n.getLocale === "function"
-      ? window.gbI18n.getLocale()
-      : "";
-    if (locale) headers["X-Locale"] = locale;
-    return headers;
-  }
-
   function isOAuth2Account(account) {
     if (!account) return false;
     var mode = String(account.auth_mode || "").toLowerCase();
@@ -239,38 +203,39 @@
 
   function loadMailAccounts(force) {
     if (!force && mailAccountsPromise) return mailAccountsPromise;
-    var token = mailSuiteToken();
-    if (!token) {
-      window.MailAccounts = [];
-      window.MailOAuthAccountIds = [];
-      renderComposeAccounts();
-      return Promise.resolve([]);
-    }
-    mailAccountsPromise = fetch("/api/email/accounts", {
-      headers: mailAuthHeaders(token),
-    })
-      .then(function (response) {
-        if (!response.ok) throw new Error("accounts request failed");
-        return response.json();
-      })
-      .then(function (result) {
-        var list = result && Array.isArray(result.data)
-          ? result.data
-          : Array.isArray(result) ? result : [];
-        window.MailAccounts = list;
-        window.MailOAuthAccountIds = list
-          .filter(isOAuth2Account)
-          .map(function (a) { return String(a.id || ""); });
-        renderComposeAccounts();
-        return list;
-      })
-      .catch(function () {
-        mailAccountsPromise = null;
+    mailAccountsPromise = mailSessionReady().then(function () {
+      if (!mailHasSession()) {
         window.MailAccounts = [];
         window.MailOAuthAccountIds = [];
         renderComposeAccounts();
         return [];
-      });
+      }
+      return mailFetch("/api/email/accounts", {
+        headers: mailAuthHeaders(mailSuiteToken()),
+      })
+        .then(function (response) {
+          if (!response.ok) throw new Error("accounts request failed");
+          return response.json();
+        })
+        .then(function (result) {
+          var list = result && Array.isArray(result.data)
+            ? result.data
+            : Array.isArray(result) ? result : [];
+          window.MailAccounts = list;
+          window.MailOAuthAccountIds = list
+            .filter(isOAuth2Account)
+            .map(function (a) { return String(a.id || ""); });
+          renderComposeAccounts();
+          return list;
+        })
+        .catch(function () {
+          mailAccountsPromise = null;
+          window.MailAccounts = [];
+          window.MailOAuthAccountIds = [];
+          renderComposeAccounts();
+          return [];
+        });
+    });
     return mailAccountsPromise;
   }
 
@@ -294,11 +259,11 @@
       return String(a.id || "") === String(accountId);
     })[0];
     if (!isOAuth2Account(account)) return Promise.resolve(true);
-    if (!token) return Promise.resolve(false);
-    return fetch("/api/email/accounts/" + encodeURIComponent(accountId) + "/oauth", {
+    if (!token && !mailHasSession()) return Promise.resolve(false);
+    return mailFetch("/api/email/accounts/" + encodeURIComponent(accountId) + "/oauth", {
       method: "POST",
       headers: mailAuthHeaders(token),
-      body: JSON.stringify({ access_token: token }),
+      body: JSON.stringify(token ? { access_token: token } : {}),
     })
       .then(function (response) { return response.ok; })
       .catch(function () { return false; });
@@ -396,7 +361,7 @@
             ),
           };
         }
-        return fetch("/api/email/send", {
+        return mailFetch("/api/email/send", {
           method: "POST",
           headers: mailAuthHeaders(suiteToken),
           body: JSON.stringify(payload),

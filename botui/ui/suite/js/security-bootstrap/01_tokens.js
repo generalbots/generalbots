@@ -54,9 +54,14 @@
     },
 
     isAuthenticated: function () {
-      if (!S._accessToken) return false;
-      if (S._tokenExpires && Date.now() > S._tokenExpires) return false;
-      return true;
+      if (S._accessToken && !(S._tokenExpires && Date.now() > S._tokenExpires)) {
+        return true;
+      }
+      return !!(
+        N.GBSession &&
+        typeof N.GBSession.isAuthenticated === "function" &&
+        N.GBSession.isAuthenticated()
+      );
     },
 
     getCsrfToken: function () {
@@ -139,6 +144,13 @@
       S._tokenExpires = null;
       S._sessionId = null;
       S._userData = null;
+      if (N.GBSession) {
+        N.GBSession.auth = null;
+      }
+      try {
+        window.__GB_COOKIE_SESSION__ = false;
+        window.__GB_SESSION__ = null;
+      } catch (e) { /* no window in a non-browser harness */ }
       Object.keys(AUTH_KEYS).forEach(function (key) {
         sessionStorage.removeItem(AUTH_KEYS[key]);
       });
@@ -203,7 +215,12 @@
         !S._accessToken &&
         !localStorage.getItem("gb-access-token") &&
         !localStorage.getItem("management_token") &&
-        !sessionStorage.getItem("gb-access-token")
+        !sessionStorage.getItem("gb-access-token") &&
+        !(
+          N.GBSession &&
+          typeof N.GBSession.isAuthenticated === "function" &&
+          N.GBSession.isAuthenticated()
+        )
       ) {
         gbLog.debug("[GBSecurity] No token anywhere — skipping 401 (fresh visit)");
         return;
@@ -232,4 +249,145 @@
       );
     }
   });
+
+  // #SSO — the one cookie-capable session facade every app may call.
+  //
+  // The login domain authenticates the suite with the HttpOnly
+  // `gb-access-token` cookie, so a page that only looks at localStorage would
+  // see a signed-in person as anonymous. This object asks `/api/auth` once at
+  // boot (the server is the only authority on an HttpOnly credential), exposes
+  // that answer synchronously afterwards, and keeps the legacy readable-token
+  // path for hosts outside the cookie domain.
+  var GBSession = (N.GBSession = {
+    auth: null,
+    ready: null,
+    _probe: null,
+    _probeBot: "",
+
+    botName: function () {
+      try {
+        return (
+          window.__INITIAL_BOT_NAME__ ||
+          window.__SELECTED_BOT_NAME__ ||
+          new URLSearchParams(window.location.search).get("bot") ||
+          "default"
+        );
+      } catch (e) {
+        return "default";
+      }
+    },
+
+    probe: function (botName, force) {
+      var bot = String(botName || this.botName() || "default");
+      if (!force && this.auth && this._probeBot === bot) {
+        return Promise.resolve(this.auth);
+      }
+      if (!force && this._probe && this._probeBot === bot) {
+        return this._probe;
+      }
+      var self = this;
+      this._probeBot = bot;
+      this._probe = fetch(
+        "/api/auth?bot_name=" + encodeURIComponent(bot),
+        { credentials: "same-origin" },
+      )
+        .then(function (response) {
+          return response.ok ? response.json() : null;
+        })
+        .then(function (auth) {
+          self.auth = auth || null;
+          var authenticated = !!(
+            auth &&
+            (auth.is_authenticated === true || auth.status === "authenticated")
+          );
+          var readable = null;
+          try {
+            readable = GBSecurity.getToken();
+          } catch (e) {
+            readable = null;
+          }
+          window.__GB_COOKIE_SESSION__ = authenticated && !readable;
+          if (authenticated) {
+            window.__GB_SESSION__ = {
+              user_id: auth.user_id || "",
+              session_id: auth.session_id || "",
+              bot_id: auth.bot_id || "",
+              bot_name: auth.bot_name || bot,
+              role: auth.role || "",
+              is_authenticated: true,
+              cookie: !readable,
+            };
+          } else {
+            window.__GB_SESSION__ = null;
+          }
+          try {
+            window.dispatchEvent(
+              new CustomEvent("gb:session:ready", {
+                detail: {
+                  authenticated: authenticated,
+                  cookie: window.__GB_COOKIE_SESSION__ === true,
+                  user: window.__GB_SESSION__,
+                },
+              }),
+            );
+          } catch (e) { /* no CustomEvent in a non-browser harness */ }
+          return self.auth;
+        })
+        .catch(function () {
+          self.auth = null;
+          window.__GB_COOKIE_SESSION__ = false;
+          return null;
+        })
+        .then(function (auth) {
+          self._probe = null;
+          return auth;
+        });
+      return this._probe;
+    },
+
+    isAuthenticated: function () {
+      return !!(
+        this.auth &&
+        (this.auth.is_authenticated === true ||
+          this.auth.status === "authenticated")
+      );
+    },
+
+    // Only a token that really exists in a readable store; a cookie session
+    // has none and must never be given a fabricated one.
+    token: function () {
+      try {
+        return GBSecurity.getToken() || null;
+      } catch (e) {
+        return null;
+      }
+    },
+
+    fetch: function (input, init) {
+      var self = this;
+      var options = Object.assign({}, init || {});
+      options.credentials = "same-origin";
+      var headers = new Headers(options.headers || {});
+      var token = this.token();
+      if (token && !headers.has("Authorization")) {
+        headers.set("Authorization", "Bearer " + token);
+      }
+      options.headers = headers;
+      return window.fetch(input, options).then(function (response) {
+        if (response.status !== 401) return response;
+        return self.probe(null, true).then(function () {
+          var retry = Object.assign({}, options);
+          var retryHeaders = new Headers(headers);
+          var fresh = self.token();
+          if (fresh) retryHeaders.set("Authorization", "Bearer " + fresh);
+          else retryHeaders.delete("Authorization");
+          retry.headers = retryHeaders;
+          retry.credentials = "same-origin";
+          return window.fetch(input, retry);
+        });
+      });
+    },
+  });
+
+  GBSession.ready = GBSession.probe();
 })(window, document);

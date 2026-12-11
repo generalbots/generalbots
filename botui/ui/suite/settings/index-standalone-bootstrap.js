@@ -75,9 +75,9 @@
     if (!window.htmx) { files.push("/suite/js/vendor/htmx.min.js"); }
     if (!window.GBSecurity) {
       files.push(
-        "/suite/js/security-bootstrap/01_tokens.js?v=7",
-        "/suite/js/security-bootstrap/02_interceptors.js?v=7",
-        "/suite/js/security-bootstrap/99_init.js?v=7"
+        "/suite/js/security-bootstrap/01_tokens.js?v=8",
+        "/suite/js/security-bootstrap/02_interceptors.js?v=8",
+        "/suite/js/security-bootstrap/99_init.js?v=8"
       );
     }
     if (!window.GBToasts) { files.push("/suite/js/gb-toasts.js?v=3"); }

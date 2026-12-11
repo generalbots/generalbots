@@ -210,10 +210,9 @@
   }
   // The attendee row is the evidence of the answer; hide actions once answered.
   function refreshInviteState(host, eventId, email) {
-    var token = accessToken();
-    if (!token || !email || !eventId) return;
+    if (!mailHasSession() || !email || !eventId) return;
     var url = "/api/calendar/events/" + encodeURIComponent(eventId) + "/attendees";
-    fetch(url, { headers: { Authorization: "Bearer " + token } }).then(function (r) {
+    mailFetch(url).then(function (r) {
       return r.ok ? r.json() : null;
     }).then(function (rows) {
       var mine = (Array.isArray(rows) ? rows : []).filter(function (row) {
@@ -231,11 +230,11 @@
       }
     }
     var token = accessToken();
-    if (!attachment || !token) return;
+    if (!attachment || !mailHasSession()) return;
     var host = inviteButtons(actions, "imip");
     var url = "/api/ui/email/" + encodeURIComponent(attachment.dataset.emailId || "") +
       "/attachment/" + encodeURIComponent(attachment.dataset.attachmentIndex || "");
-    fetch(url, { headers: { Authorization: "Bearer " + token } })
+    mailFetch(url)
       .then(function (r) { return r.ok ? r.text() : ""; })
       .then(function (raw) {
         var invite = parseInviteIcs(raw);
@@ -290,9 +289,11 @@
   }
   // One JSON POST helper; it rejects on any non-2xx so a failure is visible.
   function postJson(url, token, payload) {
-    return fetch(url, {
+    var headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    return mailFetch(url, {
       method: "POST",
-      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      headers: headers,
       body: JSON.stringify(payload),
     }).then(function (response) {
       if (!response.ok) throw new Error("HTTP " + response.status);
@@ -302,7 +303,7 @@
   function answerInvite(host, status) {
     if (!host || host.dataset.busy === "1") return;
     var token = accessToken();
-    if (!token) return;
+    if (!mailHasSession()) return;
     var legacy = host.dataset.kind === "meeting";
     var email = host.dataset.inviteEmail || signedInAddress(token);
     var eventId = host.dataset.eventId || "";
@@ -314,10 +315,9 @@
     setInviteBusy(host, true);
     // Accepting a legacy invite also saves it locally; iMIP events already are.
     var save = legacy && status === "accepted"
-      ? fetch("/api/calendar/event/save", {
+      ? mailFetch("/api/calendar/event/save", {
         method: "POST",
         headers: {
-          Authorization: "Bearer " + token,
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: form,

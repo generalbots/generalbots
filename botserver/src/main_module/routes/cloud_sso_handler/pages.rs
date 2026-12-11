@@ -10,9 +10,19 @@ use axum::{
 use botcoreoauth::RedirectPolicy;
 
 /// Token handoff page shared by the JWT and opaque-session paths.
-pub(super) fn sso_html(token: &str, redirect: &str) -> String {
+///
+/// `store_token` is true only for a destination outside the platform cookie
+/// domain (local/embedded legacy hosts). On a cookie-domain destination the
+/// `Set-Cookie` on this same response is the credential; copying it into
+/// `localStorage` would defeat the HttpOnly guarantee for no benefit.
+pub(super) fn sso_html(token: &str, redirect: &str, store_token: bool) -> String {
     let redirect_js = js_string_literal(redirect);
-    let token_js = js_string_literal(token);
+    let store = if store_token {
+        let token_js = js_string_literal(token);
+        format!("  localStorage.setItem('gb-access-token',{token_js});\n")
+    } else {
+        String::new()
+    };
     format!(
         r##"<!DOCTYPE html>
 <html>
@@ -20,8 +30,7 @@ pub(super) fn sso_html(token: &str, redirect: &str) -> String {
 <meta name="referrer" content="no-referrer">
 <script>
 try {{
-  localStorage.setItem('gb-access-token',{token_js});
-  window.history.replaceState({{}},'',{redirect_js});
+{store}  window.history.replaceState({{}},'',{redirect_js});
   window.location.replace({redirect_js});
 }} catch(e) {{
   console.error('suite-sso:',e);
@@ -68,6 +77,20 @@ pub(super) fn session_cookie(token: String, html: Html<String>) -> Response {
     }
 }
 
+/// Whether the hand-off page must copy the token into JavaScript storage.
+///
+/// A destination under the configured SSO cookie domain is authenticated by the
+/// `Set-Cookie` on the same response, so the token stays HttpOnly-only. A
+/// relative redirect inherits the request host; an absolute one names its own
+/// host (already vetted by `sanitize_redirect`).
+pub(super) fn redirect_needs_js_token(redirect: &str, request_host: Option<&str>) -> bool {
+    let host = url::Url::parse(redirect)
+        .ok()
+        .and_then(|parsed| parsed.host_str().map(str::to_string))
+        .or_else(|| request_host.map(str::to_string));
+    botsecurity_auth::sso_cookie::sso_cookie_domain_for_host(host.as_deref()).is_none()
+}
+
 pub(super) fn sanitize_redirect(url: &str) -> String {
     // #2813 — the old code accepted any parseable absolute http(s) URL, so a
     // foreign host passed despite the "same-origin" comment. Delegate to the
@@ -85,7 +108,7 @@ pub(super) fn sanitize_redirect(url: &str) -> String {
 
 #[cfg(test)]
 mod redirect_tests {
-    use super::sanitize_redirect;
+    use super::{redirect_needs_js_token, sanitize_redirect, sso_html};
 
     #[test]
     fn foreign_absolute_and_protocol_relative_redirects_are_rejected() {
@@ -101,6 +124,43 @@ mod redirect_tests {
             assert_eq!(sanitize_redirect(hostile), "/", "hostile: {hostile}");
         }
         assert_eq!(sanitize_redirect("/drive"), "/drive");
+    }
+
+    #[test]
+    fn cookie_domain_destination_never_copies_the_token_into_javascript_storage() {
+        let html = sso_html("TOKEN-VALUE", "/default", false);
+        assert!(!html.contains("localStorage.setItem"), "{html}");
+        assert!(!html.contains("TOKEN-VALUE"), "{html}");
+        assert!(
+            html.contains("window.location.replace(\"/default\")"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn legacy_host_destination_keeps_the_token_handoff() {
+        let html = sso_html("TOKEN-VALUE", "http://localhost:3000/default", true);
+        assert!(
+            html.contains("localStorage.setItem('gb-access-token',\"TOKEN-VALUE\")"),
+            "{html}"
+        );
+    }
+
+    #[test]
+    fn only_hosts_outside_the_cookie_domain_need_the_js_handoff() {
+        assert!(!redirect_needs_js_token(
+            "https://pragmatismo.generalbots.org/default",
+            Some("pragmatismo.generalbots.org")
+        ));
+        assert!(!redirect_needs_js_token(
+            "/default",
+            Some("login.generalbots.org")
+        ));
+        assert!(redirect_needs_js_token(
+            "http://localhost:3000/default",
+            Some("localhost")
+        ));
+        assert!(redirect_needs_js_token("/default", Some("localhost")));
     }
 }
 

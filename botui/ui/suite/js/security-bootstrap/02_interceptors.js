@@ -31,8 +31,16 @@
     }
   }
 
+  function hasCookieSession() {
+    return !!(
+      window.GBSession &&
+      typeof window.GBSession.isAuthenticated === "function" &&
+      window.GBSession.isAuthenticated()
+    );
+  }
+
   function hasSession() {
-    return !!sessionToken();
+    return !!sessionToken() || hasCookieSession();
   }
 
   // #3313 — a missing token is a STATE, never an HTTP response.
@@ -44,6 +52,9 @@
   // debugging session. Pages now get a typed state they can render, and the
   // request is always issued so the server's real answer is observable.
   function signInState() {
+    if (hasCookieSession()) {
+      return { signedIn: true, reason: null, source: "cookie" };
+    }
     return hasSession()
       ? { signedIn: true, reason: null, source: "store" }
       : { signedIn: false, reason: "no-token", source: "store" };

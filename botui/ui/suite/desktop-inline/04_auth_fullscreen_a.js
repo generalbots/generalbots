@@ -9,15 +9,15 @@
                     var u = new URL(window.location.href);
                     ['token', 'email', 'name', 'gb_token', 'gb_state', 'gb_ts'].forEach(function (k) { u.searchParams.delete(k); });
                     u.hash = '';
-                    if (cloudToken.split('.').length === 3) {
-                        var st = window.GB_SSO_STATE ? window.GB_SSO_STATE.create() : null;
-                        if (st) { u.searchParams.set('state', st.state); u.searchParams.set('ts', String(st.ts)); }
-                        window.location.replace('/api/auth/suite-sso?token=' + encodeURIComponent(cloudToken) + '&redirect=' + encodeURIComponent(u.pathname + u.search));
-                        return;
-                    }
-                    /* #SSO — the login domain sets the HttpOnly cookie. Never
-                     * persist a JS-readable token from the URL. */
-                    window.history.replaceState({}, '', u.pathname + u.search);
+                    /* #SSO — never copy the credential into JavaScript storage.
+                     * The server-side hop validates it, sets the HttpOnly
+                     * cookie and redirects to the clean URL; a host outside the
+                     * cookie domain still receives the legacy localStorage
+                     * hand-off from that hop. */
+                    var st = window.GB_SSO_STATE ? window.GB_SSO_STATE.create() : null;
+                    if (st) { u.searchParams.set('state', st.state); u.searchParams.set('ts', String(st.ts)); }
+                    window.location.replace('/api/auth/suite-sso?token=' + encodeURIComponent(cloudToken) + '&redirect=' + encodeURIComponent(u.pathname + u.search));
+                    return;
                 }
             })();
 
@@ -29,6 +29,17 @@
              * boot gate whether the caller is signed in. */
             var ssoCookieSessionProbe = null;
             function resolveSsoCookieSession(botName) {
+                if (window.GBSession && typeof window.GBSession.probe === "function") {
+                    /* GBSession is the single owner of the `/api/auth` probe.
+                     * Its `ready` promise already ran once; this call reuses the
+                     * same answer or probes for the route's bot and hydrates
+                     * `__GB_COOKIE_SESSION__` / `__GB_SESSION__` in one place. */
+                    ssoCookieSessionProbe = window.GBSession.probe(botName);
+                    return ssoCookieSessionProbe.then(function (auth) {
+                        if (!auth || auth.is_authenticated !== true) return null;
+                        return window.__GB_SESSION__;
+                    });
+                }
                 if (ssoCookieSessionProbe) return ssoCookieSessionProbe;
                 var localToken = null;
                 try {

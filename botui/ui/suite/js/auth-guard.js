@@ -43,16 +43,24 @@
     return read(KEYS.TOKEN);
   }
 
+  function cookieSession() {
+    return !!(
+      (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+        window.GBSession.isAuthenticated()) ||
+      window.__GB_COOKIE_SESSION__ === true
+    );
+  }
+
   function isAuthenticated() {
     try {
-      if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
-        return !!window.GBSession.isAuthenticated();
+      if (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+          window.GBSession.isAuthenticated()) {
+        return true;
       }
-    } catch (_) { /* fall through to the cookie-session flag */ }
+    } catch (_) { /* fall through to the readable-token path */ }
     const t = getToken();
-    if (t) return !isExpired();
-    /* #SSO — the HttpOnly cookie is a valid session the page cannot read. */
-    return !!window.__GB_COOKIE_SESSION__;
+    if (t && !isExpired()) return true;
+    return cookieSession();
   }
 
   function loginUrl(returnTo) {
@@ -62,7 +70,7 @@
 
   function require() {
     if (isAuthenticated()) {
-      return Promise.resolve(Object.assign({ token: getToken() }, getUser()));
+      return Promise.resolve(Object.assign({ token: getToken() }, getUser(), window.__GB_SESSION__ || {}));
     }
     if (window.GBSuite && window.GBSuite.toast) {
       window.GBSuite.toast("Sessão expirada — faça login para continuar.", "warn");

@@ -40,6 +40,19 @@ function ssoCookieDomain(override) {
   return '';
 }
 
+/* True when this host is inside the platform cookie domain: the login response
+ * already set the HttpOnly `gb-access-token` cookie for every sibling host, so
+ * the JWT must not also be copied into JavaScript storage. */
+function hostUnderCookieDomain(host) {
+  var domain = ssoCookieDomain();
+  if (!domain || !SSO || typeof SSO.underDomain !== 'function') return false;
+  return SSO.underDomain(String(host || ''), domain);
+}
+
+function canUseCookieSession(host) {
+  return hostUnderCookieDomain(host || window.location.hostname);
+}
+
 function validateRedirect(raw, originOverride, baseUrlOverride, cookieDomainOverride) {
   if (!raw || typeof raw !== 'string') return null;
   if (/^\s*\/\//.test(raw)) return null;
@@ -81,7 +94,10 @@ function buildAuthDestination(dest, identity, handoff, originOverride, preferCoo
   var target = isAllowedOrigin(dest, origin, null, cookieDomainOverride)
     ? dest : defaultDestination('/dashboard', origin);
   var domain = ssoCookieDomain(cookieDomainOverride);
-  if (preferCookie && domain && SSO && SSO.underDomain && SSO.underDomain(target.hostname, domain)) {
+  var originHost = '';
+  try { originHost = new URL(origin).hostname; } catch (_) { originHost = ''; }
+  if (preferCookie && domain && SSO && SSO.underDomain &&
+      SSO.underDomain(originHost, domain) && SSO.underDomain(target.hostname, domain)) {
     /* The cookie set by the login response already authenticates this host:
      * navigate to the clean destination and never put the JWT in the URL. */
     return SSO.directDestination(target, origin);
@@ -199,18 +215,28 @@ async function handleLogin(e) {
       return;
     }
     const token = data.token || data.access_token;
-    if (!token) {
+    var cookieHost = canUseCookieSession();
+    if (!token && !cookieHost) {
       showFormError(errEl, liveEl, _t('login-error-no-token', 'Login succeeded but no session token was returned.'));
       return;
     }
     var handoff = SSO.create({ _host: window.location.hostname,
       _secure: window.location.protocol === 'https:' });
-    localStorage.setItem('management_token', token);
-    localStorage.setItem('gb-access-token', token);
+    /* Same cookie domain: the HttpOnly session cookie is the only credential.
+     * Keep profile/state for the UI, never the JWT. */
+    if (cookieHost) {
+      try {
+        localStorage.removeItem('management_token');
+        localStorage.removeItem('gb-access-token');
+      } catch (_) {   }
+    } else {
+      localStorage.setItem('management_token', token);
+      localStorage.setItem('gb-access-token', token);
+    }
     localStorage.setItem('management_email', data.email || email);
     localStorage.setItem('management_name',  data.name  || '');
     var embedded = window.self !== window.top;
-    notifyParentSuccess(token, data.email || email, data.name || '', handoff);
+    notifyParentSuccess(token || '', data.email || email, data.name || '', handoff);
     if (!embedded) {
       /* A successful login lands in the caller's own workspace: the backend
        * resolves `workspace_url` from the verified branch, never cloud. An
@@ -220,10 +246,10 @@ async function handleLogin(e) {
         ? data.workspace_url : '';
       var dest = buildAuthDestination(
         resolveRedirect(workspace || '/dashboard', workspace || undefined),
-        { token: token, email: data.email || email, name: data.name || '' },
+        { token: token || '', email: data.email || email, name: data.name || '' },
         handoff,
         undefined,
-        true
+        cookieHost
       );
       announce(liveEl, progress);
       window.location.href = dest;
@@ -290,9 +316,20 @@ async function handleSignup(e) {
     }
     const token = data.token;
     const emailOut = data.account?.email || email;
+    var cookieHost = canUseCookieSession();
     var handoff = SSO.create({ _host: window.location.hostname,
       _secure: window.location.protocol === 'https:' });
-    localStorage.setItem('management_token', token);
+    /* Signup does not set the domain cookie; the `suite-sso` hop below does
+     * set the host cookie. Either way the JWT stays out of JavaScript storage
+     * on a cookie-domain host. */
+    if (cookieHost) {
+      try {
+        localStorage.removeItem('management_token');
+        localStorage.removeItem('gb-access-token');
+      } catch (_) {   }
+    } else if (token) {
+      localStorage.setItem('management_token', token);
+    }
     localStorage.setItem('management_email', emailOut);
     localStorage.setItem('management_name',  data.account?.name || name);
     localStorage.setItem('management_org_id', data.org_id || '');
@@ -300,11 +337,11 @@ async function handleSignup(e) {
     localStorage.setItem('management_bot_name', botName);
     localStorage.setItem('management_plan', data.plan || 'free');
     var embedded = window.self !== window.top;
-    notifyParentSuccess(token, emailOut, data.account?.name || name, handoff);
+    notifyParentSuccess(token || '', emailOut, data.account?.name || name, handoff);
     if (!embedded) {
       var dest = buildAuthDestination(
         resolveRedirect(plan === 'private-cloud' ? '/store' : '/dashboard'),
-        { token: token, email: emailOut, name: data.account?.name || name },
+        { token: token || '', email: emailOut, name: data.account?.name || name },
         handoff
       );
       announce(liveEl, progress);

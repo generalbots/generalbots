@@ -200,24 +200,6 @@
     return sessionStorage.getItem("gb-access-token") || sessionStorage.getItem("token") || null;
   };
 
-  (function normalizeLegacyToken() {
-    if (localStorage.getItem("gb-access-token")) return;
-    var t =
-      (window.GBSecurity && window.GBSecurity.getToken()) ||
-      localStorage.getItem("token") ||
-      localStorage.getItem("id_token") ||
-      localStorage.getItem("gb_token") ||
-      localStorage.getItem("management_token") ||
-      sessionStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("token");
-    if (t) {
-      try {
-        localStorage.setItem("gb-access-token", t);
-      } catch (e) {
-      }
-    }
-  })();
-
   window.getGBRefreshToken = function () {
     var t = window.GBSecurity && window.GBSecurity.getRefreshToken();
     if (t) return t;

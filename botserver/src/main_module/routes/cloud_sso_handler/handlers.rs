@@ -2,18 +2,21 @@
 
 use axum::{
     extract::{Query, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{Html, Response},
     Json,
 };
 use botcore::shared::state::AppState;
 use botcoredirectory::auth_routes::{session_from_persisted, SESSION_CACHE};
+use botsecurity_auth::sso_cookie::request_host;
 use botsecurity_core::verified_jwt::{verify_hs256_jwt, JwtVerifyError, VerifiedJwt};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
 use super::jwt::{base64_url_decode, base64_url_encode, jwt_sign_inner};
-use super::pages::{redirect_to_login, sanitize_redirect, session_cookie, sso_html};
+use super::pages::{
+    redirect_needs_js_token, redirect_to_login, sanitize_redirect, session_cookie, sso_html,
+};
 use super::session::{create_suite_session, resolve_session_roles};
 
 #[derive(Debug, Deserialize)]
@@ -157,6 +160,7 @@ pub struct SuiteSsoQuery {
 pub async fn handle_suite_sso(
     State(state): State<Arc<AppState>>,
     Query(query): Query<SuiteSsoQuery>,
+    headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     let jwt_secret = match botsecurity_core::verified_jwt::resolve_saas_jwt_secret() {
         Ok(secret) => secret,
@@ -189,9 +193,11 @@ pub async fn handle_suite_sso(
         if !valid {
             return Ok(redirect_to_login("session_expired"));
         }
+        let redirect = sanitize_redirect(&query.redirect);
+        let store_token = redirect_needs_js_token(&redirect, request_host(&headers).as_deref());
         return Ok(session_cookie(
             query.token.clone(),
-            Html(sso_html(&query.token, &sanitize_redirect(&query.redirect))),
+            Html(sso_html(&query.token, &redirect, store_token)),
         ));
     }
 
@@ -217,7 +223,8 @@ pub async fn handle_suite_sso(
     let suite_token =
         create_suite_session(&email, &user_id, bucket, roles, verified_org_id(&verified)).await;
     let redirect = sanitize_redirect(&query.redirect);
-    let html = Html(sso_html(&suite_token, &redirect));
+    let store_token = redirect_needs_js_token(&redirect, request_host(&headers).as_deref());
+    let html = Html(sso_html(&suite_token, &redirect, store_token));
     Ok(session_cookie(suite_token, html))
 }
 
