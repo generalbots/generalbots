@@ -372,6 +372,12 @@
       if (token && !headers.has("Authorization")) {
         headers.set("Authorization", "Bearer " + token);
       }
+      // Cookie-only sessions carry no Bearer token, so CSRF is enforced
+      // through the double-submit pair: echo the readable nonce cookie.
+      var csrf = GBSecurity.getCsrfToken();
+      if (csrf && !headers.has("X-CSRF-Token")) {
+        headers.set("X-CSRF-Token", csrf);
+      }
       options.headers = headers;
       return window.fetch(input, options).then(function (response) {
         if (response.status !== 401) return response;
