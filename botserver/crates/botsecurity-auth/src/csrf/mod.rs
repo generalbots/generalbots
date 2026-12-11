@@ -198,7 +198,10 @@ mod tests {
 
         assert!(cookie.contains("csrf_token=test-token"));
         assert!(cookie.contains("Path=/"));
-        assert!(cookie.contains("HttpOnly"));
+        assert!(
+            !cookie.contains("HttpOnly"),
+            "double-submit token must be readable by the page"
+        );
         assert!(cookie.contains("SameSite=Strict"));
     }
 

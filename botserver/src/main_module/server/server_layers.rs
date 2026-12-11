@@ -32,6 +32,18 @@ pub(super) fn apply_middleware(
         request: axum::http::Request<axum::body::Body>,
         next: axum::middleware::Next,
     ) -> axum::response::Response {
+        // Keep one stable double-submit token per browser: rotate only when the
+        // request has none. Replacing it on every response raced concurrent
+        // POSTs (the page echoed the previous value) and made cookie-only
+        // sessions fail CSRF intermittently.
+        let cookie_name = manager.config().cookie_name.clone();
+        let existing = request
+            .headers()
+            .get(axum::http::header::COOKIE)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|raw| {
+                botsecurity_auth::csrf::extract_csrf_from_cookie(raw, &cookie_name)
+            });
         let mut response = next.run(request).await;
         let has_csrf = response
             .headers()
@@ -39,7 +51,7 @@ pub(super) fn apply_middleware(
             .iter()
             .any(|v| v.to_str().ok().is_some_and(|s| s.contains("csrf_token")));
         if !has_csrf {
-            let token = manager.generate_signed_token();
+            let token = existing.unwrap_or_else(|| manager.generate_signed_token());
             let cookie = manager.build_cookie(&token);
             if let Ok(cv) = cookie.parse::<axum::http::HeaderValue>() {
                 response

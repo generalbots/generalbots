@@ -182,8 +182,12 @@ impl CsrfManager {
         };
         let same_site = format!("; SameSite={}", self.config.cookie_same_site.as_str());
 
+        // The double-submit token is intentionally JS-readable: the page must
+        // echo it in `X-CSRF-Token` for a cookie-only session. It is not the
+        // session credential (that stays HttpOnly) and carries no user data;
+        // any script able to read it already runs in this origin.
         format!(
-            "{}={}; Path=/; Max-Age={max_age}; HttpOnly{secure}{same_site}",
+            "{}={}; Path=/; Max-Age={max_age}{secure}{same_site}",
             self.config.cookie_name, token
         )
     }
