@@ -37,13 +37,17 @@ pub(super) fn apply_middleware(
         // POSTs (the page echoed the previous value) and made cookie-only
         // sessions fail CSRF intermittently.
         let cookie_name = manager.config().cookie_name.clone();
+        // Reuse only a nonce this process can still verify: the signing secret
+        // is per-process, so a cookie minted before a restart is stale and
+        // would fail `validate_double_submit` with "token invalid" forever.
         let existing = request
             .headers()
             .get(axum::http::header::COOKIE)
             .and_then(|v| v.to_str().ok())
             .and_then(|raw| {
                 botsecurity_auth::csrf::extract_csrf_from_cookie(raw, &cookie_name)
-            });
+            })
+            .filter(|token| manager.verify_signed_token(token));
         let mut response = next.run(request).await;
         let has_csrf = response
             .headers()
