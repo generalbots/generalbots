@@ -319,16 +319,37 @@ pub fn extract_user_from_session(headers: &HeaderMap) -> Result<Uuid, String> {
     extract_user_with_secret(headers, &secret)
 }
 
+/// The browser session cookie set by the SSO login. It carries the same signed
+/// JWT as a Bearer header, so the mail API works from a cookie-only session
+/// without the token ever reaching page JavaScript.
+const SSO_COOKIE: &str = "gb-access-token";
+
+fn token_from_cookie(headers: &HeaderMap) -> Option<String> {
+    for value in headers.get_all("cookie") {
+        let Ok(raw) = value.to_str() else { continue };
+        for part in raw.split(';') {
+            let Some((name, value)) = part.trim().split_once('=') else {
+                continue;
+            };
+            if name.trim() == SSO_COOKIE && !value.is_empty() {
+                return Some(value.to_string());
+            }
+        }
+    }
+    None
+}
+
 /// Identity resolution with an explicit signing secret, so tests can verify
 /// tokens deterministically without touching the process environment.
 pub(crate) fn extract_user_with_secret(headers: &HeaderMap, secret: &str) -> Result<Uuid, String> {
-    let auth = headers
+    let header_token = headers
         .get("authorization")
         .and_then(|v| v.to_str().ok())
-        .ok_or_else(|| "Missing Authorization header".to_string())?;
-    let token = auth
-        .strip_prefix("Bearer ")
-        .ok_or_else(|| "Authorization header is not a Bearer token".to_string())?;
+        .and_then(|auth| auth.strip_prefix("Bearer ").map(str::to_string));
+    let token = header_token
+        .or_else(|| token_from_cookie(headers))
+        .ok_or_else(|| "Missing Authorization header or session cookie".to_string())?;
+    let token = token.as_str();
 
     if !token.contains('.') {
         let entry = botsecurity_core::lookup_session_cache(token)

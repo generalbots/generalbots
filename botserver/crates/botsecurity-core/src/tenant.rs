@@ -62,25 +62,50 @@ pub fn token_from_authorization(auth: &str) -> Option<String> {
     Some(token.to_string())
 }
 
+/// The browser session cookie set by the SSO login (`HttpOnly`, platform
+/// domain). Cookie sessions carry the same signed JWT as a Bearer header; it is
+/// the only credential a cookie-only suite session presents.
+const SSO_COOKIE: &str = "gb-access-token";
+
+/// Reads the SSO session token from the request cookie jar.
+fn token_from_cookie(headers: &HeaderMap) -> Option<String> {
+    for value in headers.get_all("cookie") {
+        let Ok(raw) = value.to_str() else { continue };
+        for part in raw.split(';') {
+            let Some((name, value)) = part.trim().split_once('=') else {
+                continue;
+            };
+            if name.trim() == SSO_COOKIE && !value.is_empty() {
+                return Some(value.to_string());
+            }
+        }
+    }
+    None
+}
+
 /// Verifies the request token and returns its claims.
 ///
 /// This is the only path that may produce tenant claims: an unsigned,
 /// tampered, wrong-key, non-HS256 or expired token yields `None`, and the
 /// caller falls back to its crate default instead of trusting the payload.
+///
+/// Transport order mirrors credential extraction: `Authorization: Bearer`
+/// first, then the `gb-access-token` cookie. The cookie is only consulted when
+/// the header is absent or does not verify, so a valid header always wins.
 fn verified_claims(headers: &HeaderMap) -> Option<VerifiedJwt> {
-    let auth = headers
+    let header_token = headers
         .get("authorization")
-        .or_else(|| headers.get("Authorization"))?
-        .to_str()
-        .ok()?;
-    let token = token_from_authorization(auth)?;
-    match verify_saas_jwt(&token) {
-        Ok(claims) => Some(claims),
-        Err(reason) => {
-            log::debug!("tenant claims refused: {reason}");
-            None
+        .or_else(|| headers.get("Authorization"))
+        .and_then(|value| value.to_str().ok())
+        .and_then(token_from_authorization);
+    let candidates = [header_token, token_from_cookie(headers)];
+    for token in candidates.into_iter().flatten() {
+        match verify_saas_jwt(&token) {
+            Ok(claims) => return Some(claims),
+            Err(reason) => log::debug!("tenant claims refused: {reason}"),
         }
     }
+    None
 }
 
 /// Returns the verified `branch_id` claim, the authoritative tenant
