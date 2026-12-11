@@ -389,5 +389,6 @@
     },
   });
 
+  window.GBSession = GBSession;
   GBSession.ready = GBSession.probe();
 })(window, document);
