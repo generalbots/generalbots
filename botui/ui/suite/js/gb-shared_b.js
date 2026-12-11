@@ -7,13 +7,14 @@
   var printHtml = _I.printHtml;
   var format = _I.format;
   var token = _I.token;
+  var isAuthenticated = _I.isAuthenticated;
   var headers = _I.headers;
   var isDesktop = _I.isDesktop;
   var download = _I.download;
   var saveBlob = _I.saveBlob;
 
   _I = window.__GBSharedInternal = window.__GBSharedInternal || {};
-  ["escapeHtml","storeGet","copyText","printHtml","format","read","runtimeToken","token","headers","isDesktop","tauriInvoke","absoluteUrl","notify","anchorDownload","reportSaved","download","saveBlob"].forEach(function (k) {
+  ["escapeHtml","storeGet","copyText","printHtml","format","read","runtimeToken","token","isAuthenticated","headers","isDesktop","tauriInvoke","absoluteUrl","notify","anchorDownload","reportSaved","download","saveBlob"].forEach(function (k) {
     if (_I[k] == null) {
       try { if (typeof eval(k) !== "undefined") _I[k] = eval(k); } catch (_e) { window.gbLogError ? gbLogError(_e, "js") : console.error("js", _e); }
     }
@@ -24,6 +25,7 @@
   printHtml = printHtml || _I.printHtml;
   format = format || _I.format;
   token = token || _I.token;
+  isAuthenticated = isAuthenticated || _I.isAuthenticated;
   headers = headers || _I.headers;
   isDesktop = isDesktop || _I.isDesktop;
   download = download || _I.download;
@@ -182,7 +184,7 @@
   }
 
   var html = { escape: escapeHtml };
-  var auth = { token: token, headers: headers };
+  var auth = { token: token, isAuthenticated: isAuthenticated, headers: headers };
   var downloadKit = { download: download, saveBlob: saveBlob, isDesktop: isDesktop };
 
   window.GBHtml = window.GBHtml || html;

@@ -261,6 +261,12 @@ window.GBAssistant = window.GBAssistant || {};
 
 
     A.getToken = function () {
+        if (window.GBSession && typeof window.GBSession.token === "function") {
+            try {
+                var sessionToken = window.GBSession.token();
+                if (sessionToken) return sessionToken;
+            } catch (e) { /* core session unavailable */ }
+        }
         if (window.GBSecurity && window.GBSecurity.getToken) {
             return window.GBSecurity.getToken();
         }
@@ -274,6 +280,14 @@ window.GBAssistant = window.GBAssistant || {};
         } catch (e) {
             return null;
         }
+    };
+
+    /* #SSO — the HttpOnly cookie is a session even when no token is readable. */
+    A.isAuthenticated = function () {
+        if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
+            try { return !!window.GBSession.isAuthenticated(); } catch (e) { /* fall through */ }
+        }
+        return !!(A.getToken() || window.__GB_COOKIE_SESSION__);
     };
 
     A.origin = window.__GB_SERVER_ORIGIN__ || "";
@@ -354,8 +368,8 @@ window.GBAssistant = window.GBAssistant || {};
             A.goToLogin(window.location.href);
             return;
         }
-        if (A.getToken()) {
-            console.warn("[assistant] 401 from " + (url || "unknown") + " (token present, not redirecting)");
+        if (A.isAuthenticated()) {
+            console.warn("[assistant] 401 from " + (url || "unknown") + " (session present, not redirecting)");
             return;
         }
         A.goToLogin(window.location.href);

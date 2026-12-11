@@ -134,10 +134,29 @@
 
   function runtimeToken() {
     try {
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        var sessionToken = window.GBSession.token();
+        if (sessionToken) return sessionToken;
+      }
       return (typeof window.getGBAccessToken === "function" && window.getGBAccessToken()) || "";
     } catch (error) {
       return "";
     }
+  }
+
+  /* #SSO — the HttpOnly `gb-access-token` cookie is the credential; the page
+   * cannot read it, so "no localStorage token" does not mean signed out. The
+   * boot probe records the server's answer in `__GB_COOKIE_SESSION__`, and the
+   * core session (when present) is authoritative. */
+  function isAuthenticated() {
+    try {
+      if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
+        return !!window.GBSession.isAuthenticated();
+      }
+    } catch (error) {
+      /* fall through to the cookie-session flag */
+    }
+    return !!(token() || window.__GB_COOKIE_SESSION__);
   }
 
   function token(options) {
@@ -172,6 +191,42 @@
     if (found) out.Authorization = "Bearer " + found;
     return out;
   }
+
+  /* #SSO — one place for suite apps to ask "is there a session?" without
+   * requiring a JS-readable JWT. `window.GBSession` (when the core bootstrap
+   * provides it) is authoritative; otherwise a stored token or the boot-time
+   * cookie probe decides. `headers()` only emits Authorization for a real
+   * non-empty token, and same-origin fetches carry the HttpOnly cookie. */
+  var sessionCompat = {
+    token: function () {
+      return runtimeToken() || token();
+    },
+    isAuthenticated: function () {
+      return isAuthenticated();
+    },
+    headers: function (extra, options) {
+      return headers(extra, options);
+    },
+    fetch: function (input, init) {
+      try {
+        if (window.GBSession && typeof window.GBSession.fetch === "function") {
+          return window.GBSession.fetch(input, init);
+        }
+      } catch (error) {
+        /* fall through to plain fetch with same-origin credentials */
+      }
+      var options = {};
+      var key;
+      var source = init || {};
+      for (key in source) {
+        if (Object.prototype.hasOwnProperty.call(source, key)) options[key] = source[key];
+      }
+      options.credentials = options.credentials || "same-origin";
+      options.headers = headers(options.headers);
+      return window.fetch(input, options);
+    }
+  };
+  window.GBSessionCompat = window.GBSessionCompat || sessionCompat;
 
   function tauriBridge() {
     var tauri = window.GBTAURI;
@@ -293,7 +348,7 @@
   var _I = window.__GBSharedInternal = window.__GBSharedInternal || {};
   [
     "escapeHtml", "storeGet", "copyText", "legacyCopy", "printHtml", "format", "read",
-    "runtimeToken", "token", "headers", "isDesktop", "tauriInvoke", "absoluteUrl",
+    "runtimeToken", "token", "isAuthenticated", "headers", "isDesktop", "tauriInvoke", "absoluteUrl",
     "notify", "anchorDownload", "reportSaved", "download", "saveBlob"
   ].forEach(function (k) {
     try {

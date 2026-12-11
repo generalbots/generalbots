@@ -37,6 +37,10 @@ var organizationsData = [];
 
 function getAuthToken() {
   try {
+    if (window.GBSession && typeof window.GBSession.token === "function") {
+      var live = window.GBSession.token();
+      if (live) return live;
+    }
     if (typeof window.getGBAccessToken === "function") {
       var fromShell = window.getGBAccessToken();
       if (fromShell) return fromShell;
@@ -52,6 +56,17 @@ function getAuthToken() {
     window.gbLogError ? gbLogError(e, "settings.getAuthToken") : console.error("settings.getAuthToken", e);
     return "";
   }
+}
+
+/* #SSO — a cookie-only session has no readable token; the standalone boot
+ * probe sets `__GB_COOKIE_SESSION__`, and the core session wins when present. */
+function isAuthenticated() {
+  try {
+    if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
+      return !!window.GBSession.isAuthenticated();
+    }
+  } catch (e) { /* fall through */ }
+  return !!(getAuthToken() || window.__GB_COOKIE_SESSION__);
 }
 
 function apiUrl(endpoint) {
@@ -107,6 +122,7 @@ function showToast(message, type) {
   S.STORAGE_KEYS = STORAGE_KEYS;
   S.API_ENDPOINTS = API_ENDPOINTS;
   S.getAuthToken = getAuthToken;
+  S.isAuthenticated = isAuthenticated;
   S.apiUrl = apiUrl;
   S.escapeHtml = escapeHtml;
   S.debounce = debounce;

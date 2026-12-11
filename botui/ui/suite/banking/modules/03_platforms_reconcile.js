@@ -102,10 +102,9 @@ Object.assign(app, {
         const { selectedBank, selectedPlat } = this.state;
         if (!selectedBank || !selectedPlat) { this.toast('Select one item from each side'); return; }
         try {
-            const token = this.authToken();
             await fetch('/api/banking/reconcile/match', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                headers: this.authHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ bank_id: selectedBank, platform_id: selectedPlat })
             });
             this.state.selectedBank = null; this.state.selectedPlat = null;

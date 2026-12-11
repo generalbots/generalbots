@@ -10,14 +10,17 @@ function initOAuthLinking() {
       e.preventDefault();
       var provider = btn.getAttribute("data-oauth-connect");
       var token = getAuthToken();
-      if (!token) {
+      if (!S.isAuthenticated()) {
         showToast("Please sign in to link an account", "error");
         return;
       }
       btn.disabled = true;
+      var oauthHeaders = {};
+      if (token) oauthHeaders.Authorization = "Bearer " + token;
       fetch("/api/oauth/" + provider + "/connect", {
         method: "POST",
-        headers: { Authorization: "Bearer " + token },
+        credentials: "same-origin",
+        headers: oauthHeaders,
       })
         .then(function (r) {
           return r.json().catch(function () {
@@ -48,9 +51,12 @@ function initOAuthLinking() {
 
 function loadOAuthAccounts(container) {
   var token = getAuthToken();
-  if (!token) return;
+  if (!S.isAuthenticated()) return;
+  var headers = {};
+  if (token) headers.Authorization = "Bearer " + token;
   fetch("/api/oauth/accounts", {
-    headers: { Authorization: "Bearer " + token },
+    credentials: "same-origin",
+    headers: headers,
   })
     .then(function (r) {
       return r.text();

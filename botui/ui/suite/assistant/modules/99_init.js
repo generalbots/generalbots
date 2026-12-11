@@ -61,7 +61,7 @@
         var noSecurity = A.productConfig && A.productConfig.no_security === true;
         if (!noSecurity) {
             var token = A.getToken();
-            if (!token) { A.goToLogin(window.location.href); return; }
+            if (!token && !A.isAuthenticated()) { A.goToLogin(window.location.href); return; }
         }
 
         var authData = await A.authenticate();

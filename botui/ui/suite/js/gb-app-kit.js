@@ -37,6 +37,10 @@
 
   function getAuthToken() {
     try {
+      if (global.GBSession && typeof global.GBSession.token === "function") {
+        var sessionToken = global.GBSession.token();
+        if (sessionToken) return sessionToken;
+      }
       if (global.GBSecurity && typeof global.GBSecurity.getToken === "function") {
         var securityToken = global.GBSecurity.getToken();
         if (securityToken) return securityToken;

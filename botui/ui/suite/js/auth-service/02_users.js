@@ -39,14 +39,15 @@
     async fetchCurrentUser() {
       try {
         const token = this.getAccessToken();
-        if (!token) {
+        if (!this.isAuthenticated()) {
           return null;
         }
 
+        const headers = {};
+        if (token) headers.Authorization = "Bearer " + token;
         const response = await fetch(AUTH_ENDPOINTS.CURRENT_USER, {
-          headers: {
-            Authorization: "Bearer " + token,
-          },
+          credentials: "same-origin",
+          headers: headers,
         });
 
         if (!response.ok) {
@@ -184,6 +185,12 @@
     },
 
     getAccessToken() {
+      try {
+        if (window.GBSession && typeof window.GBSession.token === "function") {
+          const live = window.GBSession.token();
+          if (live) return live;
+        }
+      } catch (e) { /* core session unavailable */ }
       return (
         localStorage.getItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN) ||
         sessionStorage.getItem(AUTH_STORAGE_KEYS.ACCESS_TOKEN)
@@ -191,11 +198,17 @@
     },
 
     isAuthenticated() {
+      try {
+        if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
+          return !!window.GBSession.isAuthenticated();
+        }
+      } catch (e) { /* fall through to the cookie-session flag */ }
       const token = this.getAccessToken();
       const expiresAt = localStorage.getItem(AUTH_STORAGE_KEYS.TOKEN_EXPIRES);
 
       if (!token) {
-        return false;
+        /* #SSO — the HttpOnly cookie is a session the page cannot read. */
+        return !!window.__GB_COOKIE_SESSION__;
       }
 
       if (expiresAt && Date.now() > parseInt(expiresAt, 10)) {

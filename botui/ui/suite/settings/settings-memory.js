@@ -24,7 +24,21 @@
         try { localStorage.setItem(SWITCH_CACHE_KEY, enabled ? "1" : "0"); } catch (e) { /* private mode */ }
     }
     function token() {
+        try {
+            if (window.GBSession && typeof window.GBSession.token === "function") {
+                var live = window.GBSession.token();
+                if (live) return live;
+            }
+        } catch (e) { /* core session unavailable */ }
         return localStorage.getItem("gb-access-token") || sessionStorage.getItem("gb-access-token") || "";
+    }
+    function isAuthenticated() {
+        try {
+            if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
+                return !!window.GBSession.isAuthenticated();
+            }
+        } catch (e) { /* fall through */ }
+        return !!(token() || window.__GB_COOKIE_SESSION__);
     }
     function headers(extra) {
         var h = extra || {};
@@ -33,7 +47,7 @@
         return h;
     }
     async function serverList() {
-        if (!token()) return null;
+        if (!isAuthenticated()) return null;
         try {
             var response = await fetch("/api/user/memory", { headers: headers() });
             if (!response.ok) return null;
@@ -48,7 +62,7 @@
         }
     }
     async function serverSwitch(enabled) {
-        if (!token()) throw new Error("no session");
+        if (!isAuthenticated()) throw new Error("no session");
         var response = await fetch("/api/user/memory-settings", {
             method: "PUT",
             headers: headers({ "Content-Type": "application/json" }),
@@ -58,7 +72,7 @@
         return response.json().catch(function () { return {}; });
     }
     async function serverPut(key, value, botId) {
-        if (!token()) return;
+        if (!isAuthenticated()) return;
         try {
             var response = await fetch("/api/user/memory", {
                 method: "PUT",
@@ -69,7 +83,7 @@
         } catch (e) {   throw e; }
     }
     async function serverDelete(key) {
-        if (!token()) return;
+        if (!isAuthenticated()) return;
         try {
             await fetch("/api/user/memory/" + encodeURIComponent(key), {
                 method: "DELETE",

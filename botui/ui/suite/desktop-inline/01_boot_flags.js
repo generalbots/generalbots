@@ -56,7 +56,8 @@
                 var __st = window.GB_SSO_STATE.fromUrl();
                 if (__tok && __tok.split(".").length !== 3 &&
                     (!__st.state || window.GB_SSO_STATE.consume(__st.state, __st.ts))) {
-                    localStorage.setItem("gb-access-token", __tok);
+                    /* #SSO — never persist a JS-readable token; the login
+                     * domain already set the HttpOnly cookie. Strip the URL. */
                     var __u = new URL(window.location.href);
                     ["token", "email", "name", "gb_token", "gb_state", "gb_ts"].forEach(function (k) { __u.searchParams.delete(k); });
                     __u.hash = "";

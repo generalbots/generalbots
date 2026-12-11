@@ -87,16 +87,20 @@
 
   function persistCityToProfile(city) {
     try {
-      if (!window.GBSecurity || typeof window.GBSecurity.getToken !== "function") return;
-      var token = window.GBSecurity.getToken();
-      if (!token) return;
+      var token = "";
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        token = window.GBSession.token() || "";
+      }
+      if (!token && window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        token = window.GBSecurity.getToken() || "";
+      }
+      if (!token && !window.__GB_COOKIE_SESSION__) return;
+      var headers = { "Content-Type": "application/x-www-form-urlencoded" };
+      if (token) headers.Authorization = "Bearer " + token;
       fetch("/api/user/profile", {
         method: "PUT",
         credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-          Authorization: "Bearer " + token,
-        },
+        headers: headers,
         body: "location=" + encodeURIComponent(safeStr(city)),
       }).catch(function (error) {
         debugLog("profile city mirror failed", error);
@@ -108,18 +112,22 @@
 
   function restoreCityFromProfile(done) {
     try {
-      if (!window.GBSecurity || typeof window.GBSecurity.getToken !== "function") {
+      var token = "";
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        token = window.GBSession.token() || "";
+      }
+      if (!token && window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        token = window.GBSecurity.getToken() || "";
+      }
+      if (!token && !window.__GB_COOKIE_SESSION__) {
         done("");
         return;
       }
-      var token = window.GBSecurity.getToken();
-      if (!token) {
-        done("");
-        return;
-      }
+      var headers = {};
+      if (token) headers.Authorization = "Bearer " + token;
       fetch("/api/user/profile", {
         credentials: "same-origin",
-        headers: { Authorization: "Bearer " + token },
+        headers: headers,
       })
         .then(function (r) { return r.ok ? r.text() : ""; })
         .then(function (html) {

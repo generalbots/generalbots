@@ -13,6 +13,40 @@
   var state = (window.__GBSettingsStandaloneBootstrap = { started: false, processed: false });
   if (window.top !== window.self) { return; }
 
+  /* #SSO — this route can be opened without the desktop boot, so nothing has
+   * probed the HttpOnly suite cookie yet. Ask /api/auth once (only when no
+   * readable token exists) so cookie-only sessions are recognised before the
+   * settings modules decide there is no session. */
+  var cookieProbe = null;
+  function probeCookieSession() {
+    if (cookieProbe) return cookieProbe;
+    var hasToken = false;
+    try {
+      hasToken = !!(localStorage.getItem("gb-access-token") ||
+        sessionStorage.getItem("gb-access-token") ||
+        localStorage.getItem("management_token"));
+    } catch (e) { hasToken = false; }
+    if (hasToken || window.__GB_COOKIE_SESSION__ === true) {
+      cookieProbe = Promise.resolve();
+      return cookieProbe;
+    }
+    cookieProbe = fetch("/api/auth?bot_name=" + encodeURIComponent(window.__INITIAL_BOT_NAME__ || "default"), { credentials: "same-origin" })
+      .then(function (resp) { return resp.ok ? resp.json() : null; })
+      .then(function (auth) {
+        window.__GB_COOKIE_SESSION__ = !!(auth && auth.is_authenticated === true);
+        if (window.__GB_COOKIE_SESSION__) {
+          window.__GB_SESSION__ = {
+            user_id: auth.user_id || "",
+            session_id: auth.session_id || "",
+            bot_id: auth.bot_id || "",
+            role: auth.role || ""
+          };
+        }
+      })
+      .catch(function () { window.__GB_COOKIE_SESSION__ = false; });
+    return cookieProbe;
+  }
+
   function processPlaceholders() {
     if (!window.htmx || typeof window.htmx.process !== "function") {
       console.error("settings: htmx is unavailable; hx-get placeholders stay empty");
@@ -51,7 +85,7 @@
 
     (function loadNext(index) {
       if (index >= files.length) {
-        processPlaceholders();
+        probeCookieSession().then(processPlaceholders);
         // The document may still be parsing when the scripts settle (the
         // loader can sit in <head>); run again once the DOM is complete.
         if (document.readyState === "loading") {
@@ -75,6 +109,6 @@
   // pass for a document that parsed while the loader was still fetching.
   start();
   if (document.readyState !== "complete") {
-    window.addEventListener("load", processPlaceholders, { once: true });
+    window.addEventListener("load", function () { probeCookieSession().then(processPlaceholders); }, { once: true });
   }
 })(window, document);

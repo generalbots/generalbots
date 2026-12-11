@@ -50,10 +50,9 @@ Object.assign(app, {
         if (!amount || parseFloat(amount) <= 0) { this.toast('Amount must be positive'); return; }
         const payload = { key_type: keyType, key_value: key, amount: amount, description: description };
         const url = this.state.transferDirection === 'in' ? '/api/banking/pix/receive' : '/api/banking/pix/transfer';
-        const token = this.authToken();
         fetch(url, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            headers: this.authHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify(payload)
         })
         .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -65,8 +64,7 @@ Object.assign(app, {
 
     async exportPixHistory() {
         try {
-            const token = this.authToken();
-            const res = await fetch('/api/banking/pix/export', { headers: { 'Authorization': 'Bearer ' + token } });
+            const res = await fetch('/api/banking/pix/export', { headers: this.authHeaders() });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
@@ -105,8 +103,7 @@ Object.assign(app, {
 
     async downloadStatement(id) {
         try {
-            const token = this.authToken();
-            const res = await fetch('/api/banking/statements/' + id + '/download', { headers: { 'Authorization': 'Bearer ' + token } });
+            const res = await fetch('/api/banking/statements/' + id + '/download', { headers: this.authHeaders() });
             if (!res.ok) throw new Error('HTTP ' + res.status);
             const blob = await res.blob();
             const url = URL.createObjectURL(blob);
@@ -122,10 +119,9 @@ Object.assign(app, {
         if (!period) return;
         const accountId = (this.state.accounts[0] || {}).id;
         if (!accountId) { this.toast('Add an account first'); return; }
-        const token = this.authToken();
         fetch('/api/banking/statements', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+            headers: this.authHeaders({ 'Content-Type': 'application/json' }),
             body: JSON.stringify({ account_id: accountId, period: period, format: 'pdf' })
         })
         .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })

@@ -132,10 +132,11 @@
             connecting = true;
             fetch('/api/terminal/create', {
                 method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': 'Bearer ' + (token || ''),
-                },
+                headers: (function () {
+                    var headers = { 'Content-Type': 'application/json' };
+                    if (token) headers.Authorization = 'Bearer ' + token;
+                    return headers;
+                })(),
                 body: JSON.stringify(body),
             })
                 .then(function (r) {
@@ -171,10 +172,11 @@
             if (currentSessionId && currentSessionId !== sessionId) {
                 fetch('/api/terminal/kill', {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': 'Bearer ' + (token || '')
-                    },
+                    headers: (function () {
+                        var headers = { 'Content-Type': 'application/json' };
+                        if (token) headers.Authorization = 'Bearer ' + token;
+                        return headers;
+                    })(),
                     body: JSON.stringify({ id: currentSessionId }),
                 }).catch(function () {   });
             }

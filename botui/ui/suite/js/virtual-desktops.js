@@ -43,20 +43,34 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
     window.dispatchEvent(new CustomEvent("gb-desktops-changed", { detail: { desktops: state.desktops.slice(), current: state.current } }));
   }
 
+  function profileAuth() {
+    var token = null;
+    try {
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        token = window.GBSession.token() || null;
+      }
+      if (!token && window.GBSecurity && typeof window.GBSecurity.getToken === "function") {
+        token = window.GBSecurity.getToken() || null;
+      }
+    } catch (e) { token = null; }
+    /* Cookie-only sessions have no readable token; the HttpOnly cookie rides
+     * along with same-origin requests, so proceed and let a 401 decide. */
+    var authed = !!(token || window.__GB_COOKIE_SESSION__);
+    return { token: token, authed: authed };
+  }
+
   function mirrorToProfile() {
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(function () {
       try {
-        if (!window.GBSecurity || typeof window.GBSecurity.getToken !== "function") return;
-        var token = window.GBSecurity.getToken();
-        if (!token) return;
+        var auth = profileAuth();
+        if (!auth.authed) return;
+        var headers = { "Content-Type": "application/json" };
+        if (auth.token) headers.Authorization = "Bearer " + auth.token;
         fetch("/api/user/desktops", {
           method: "PUT",
           credentials: "same-origin",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + token,
-          },
+          headers: headers,
           body: JSON.stringify({
             desktops: state.desktops,
             current: state.current,
@@ -70,18 +84,16 @@ window.GBVirtualDesktops = window.GBVirtualDesktops || {};
 
   function restoreFromProfile(done) {
     try {
-      if (!window.GBSecurity || typeof window.GBSecurity.getToken !== "function") {
+      var auth = profileAuth();
+      if (!auth.authed) {
         done(false);
         return;
       }
-      var token = window.GBSecurity.getToken();
-      if (!token) {
-        done(false);
-        return;
-      }
+      var headers = {};
+      if (auth.token) headers.Authorization = "Bearer " + auth.token;
       fetch("/api/user/desktops", {
         credentials: "same-origin",
-        headers: { Authorization: "Bearer " + token },
+        headers: headers,
       })
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (data) {

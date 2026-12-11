@@ -23,7 +23,9 @@
   }
 
   function headers(extra) {
-    var base = { Authorization: "Bearer " + token() };
+    var base = {};
+    var live = token();
+    if (live) base.Authorization = "Bearer " + live;
     if (extra) { Object.keys(extra).forEach(function (key) { base[key] = extra[key]; }); }
     return base;
   }

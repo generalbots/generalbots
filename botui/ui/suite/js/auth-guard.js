@@ -33,12 +33,26 @@
     } catch (_) { return null; }
   }
 
-  function getToken() { return read(KEYS.TOKEN); }
+  function getToken() {
+    try {
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        const live = window.GBSession.token();
+        if (live) return live;
+      }
+    } catch (_) { /* core session not available */ }
+    return read(KEYS.TOKEN);
+  }
 
   function isAuthenticated() {
+    try {
+      if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
+        return !!window.GBSession.isAuthenticated();
+      }
+    } catch (_) { /* fall through to the cookie-session flag */ }
     const t = getToken();
-    if (!t) return false;
-    return !isExpired();
+    if (t) return !isExpired();
+    /* #SSO — the HttpOnly cookie is a valid session the page cannot read. */
+    return !!window.__GB_COOKIE_SESSION__;
   }
 
   function loginUrl(returnTo) {

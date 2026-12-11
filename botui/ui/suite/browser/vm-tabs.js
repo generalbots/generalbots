@@ -25,9 +25,24 @@
     var stateEl = null;
     var timer = null;
 
+    function sessionToken() {
+        try {
+            if (window.GBSession && typeof window.GBSession.token === "function") {
+                var live = window.GBSession.token();
+                if (live) return live;
+            }
+            return typeof window.getGBAccessToken === "function" ? (window.getGBAccessToken() || "") : "";
+        } catch (e) {
+            return "";
+        }
+    }
+
     function hasSession() {
         try {
-            return typeof window.getGBAccessToken === "function" && !!window.getGBAccessToken();
+            if (window.GBSession && typeof window.GBSession.isAuthenticated === "function") {
+                return !!window.GBSession.isAuthenticated();
+            }
+            return !!(sessionToken() || window.__GB_COOKIE_SESSION__);
         } catch (e) {
             return false;
         }
@@ -35,7 +50,8 @@
 
     function authHeaders() {
         if (!hasSession()) return {};
-        return { "Authorization": "Bearer " + window.getGBAccessToken() };
+        var token = sessionToken();
+        return token ? { "Authorization": "Bearer " + token } : {};
     }
 
     function appParams() {

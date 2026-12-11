@@ -281,13 +281,19 @@
     function answerRsvp(eventId, answerStatus, button) {
         var status = document.getElementById("popup-rsvp-status");
         var token = typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
-        if (!token || !window.CalendarRsvp) return;
+        if (!token && window.GBSession && typeof window.GBSession.token === "function") {
+            token = window.GBSession.token() || "";
+        }
+        if (!token && !window.__GB_COOKIE_SESSION__) return;
+        if (!window.CalendarRsvp) return;
         if (button) button.disabled = true;
         window.CalendarRsvp.currentEmail().then(function (email) {
             if (!email) throw new Error("no signed-in address");
             return fetch("/api/calendar/events/" + encodeURIComponent(eventId) + "/rsvp", {
                 method: "POST",
-                headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+                headers: token
+                    ? { Authorization: "Bearer " + token, "Content-Type": "application/json" }
+                    : { "Content-Type": "application/json" },
                 body: JSON.stringify({ email: email, status: answerStatus, comment: "" }),
             });
         }).then(function (response) {

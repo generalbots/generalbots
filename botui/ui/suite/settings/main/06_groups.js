@@ -23,6 +23,15 @@
   var debounce = S.debounce;
   var groupsData = [];
 
+  /* #SSO — only emit Authorization for a real token; the HttpOnly cookie
+   * authenticates same-origin requests when the page has none. */
+  function authHeaders(extra) {
+    var headers = extra ? Object.assign({}, extra) : {};
+    var token = getAuthToken();
+    if (token) headers.Authorization = "Bearer " + token;
+    return headers;
+  }
+
   function initGroupManagement() {
     bindConfirmDialog();
     var addGroupBtn = byId("add-group-btn");
@@ -48,7 +57,7 @@
     params.append("per_page", "50");
     if (search) params.append("search", search);
     fetch(apiUrl(API_ENDPOINTS.GROUPS_LIST) + "?" + params.toString(), {
-      headers: { Authorization: "Bearer " + getAuthToken() },
+      headers: authHeaders(),
     })
       .then(function (r) { return parseResponse(r); })
       .then(function (data) {
@@ -128,10 +137,7 @@
     };
     fetch(apiUrl(API_ENDPOINTS.GROUPS_CREATE), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + getAuthToken(),
-      },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
     })
       .then(function (r) { return parseResponse(r); })
@@ -161,7 +167,7 @@
     askConfirm(t("admin-confirm-delete-group", "Delete this group?"), function () {
       fetch(apiUrl(API_ENDPOINTS.GROUPS_DELETE.replace(":group_id", groupId)), {
         method: "DELETE",
-        headers: { Authorization: "Bearer " + getAuthToken() },
+        headers: authHeaders(),
       })
         .then(function (r) { return parseResponse(r); })
         .then(function () {
@@ -183,10 +189,7 @@
         apiUrl(API_ENDPOINTS.GROUPS_REMOVE_MEMBER.replace(":group_id", groupId)),
         {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: "Bearer " + getAuthToken(),
-          },
+          headers: authHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({ user_id: userId }),
         },
       )

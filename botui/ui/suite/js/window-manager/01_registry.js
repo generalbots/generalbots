@@ -203,9 +203,12 @@ function rebuildAppsRegistry() {
   var authenticated = false;
   try {
     authenticated = !!(
+      (window.GBSession && typeof window.GBSession.isAuthenticated === "function" &&
+        window.GBSession.isAuthenticated()) ||
       (window.GBSecurity && GBSecurity.isAuthenticated && GBSecurity.isAuthenticated()) ||
       localStorage.getItem("gb-access-token") ||
-      sessionStorage.getItem("gb-access-token")
+      sessionStorage.getItem("gb-access-token") ||
+      window.__GB_COOKIE_SESSION__
     );
   } catch (e) { window.gbLogError ? gbLogError(e, "rebuildAppsRegistry") : console.error("rebuildAppsRegistry", e); }
   if (!authenticated && !noSecurityBuild) {

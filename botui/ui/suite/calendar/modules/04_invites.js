@@ -37,12 +37,11 @@
   }
 
   function postJson(path, payload, bearer) {
+    var headers = { "Content-Type": "application/json" };
+    if (bearer) headers.Authorization = "Bearer " + bearer;
     return fetch(path, {
       method: "POST",
-      headers: {
-        Authorization: "Bearer " + bearer,
-        "Content-Type": "application/json",
-      },
+      headers: headers,
       body: JSON.stringify(payload),
     });
   }

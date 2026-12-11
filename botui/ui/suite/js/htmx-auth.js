@@ -6,6 +6,9 @@
   function suiteToken() {
     var candidates = [];
     try {
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        candidates.push(window.GBSession.token());
+      }
       if (typeof window.getGBAccessToken === "function") candidates.push(window.getGBAccessToken());
     } catch (_) {   }
     try {

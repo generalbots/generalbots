@@ -15,9 +15,8 @@
                         window.location.replace('/api/auth/suite-sso?token=' + encodeURIComponent(cloudToken) + '&redirect=' + encodeURIComponent(u.pathname + u.search));
                         return;
                     }
-                    try {
-                        localStorage.setItem('gb-access-token', cloudToken);
-                    } catch (e) { window.gbLogError ? gbLogError(e, "js") : console.error("js", e); }
+                    /* #SSO — the login domain sets the HttpOnly cookie. Never
+                     * persist a JS-readable token from the URL. */
                     window.history.replaceState({}, '', u.pathname + u.search);
                 }
             })();

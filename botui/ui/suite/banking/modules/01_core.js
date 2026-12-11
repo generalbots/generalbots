@@ -50,15 +50,26 @@ Object.assign(app, {
     },
 
     authToken() {
+        if (window.GBSession && typeof window.GBSession.token === 'function') {
+            try {
+                const live = window.GBSession.token();
+                if (live) return live;
+            } catch (e) { /* core session unavailable */ }
+        }
         if (typeof window.getGBAccessToken === 'function') return window.getGBAccessToken() || null;
         if (window.GBAppKit && window.GBAppKit.getAuthToken) return window.GBAppKit.getAuthToken();
         try { return localStorage.getItem('gb-access-token') || null; } catch (e) { return null; }
     },
 
-    async api(path, opts) {
+    authHeaders(extra) {
+        const headers = Object.assign({}, extra || {});
         const token = this.authToken();
-        const headers = { 'Authorization': 'Bearer ' + token };
-        if (opts && opts.body) headers['Content-Type'] = 'application/json';
+        if (token) headers.Authorization = 'Bearer ' + token;
+        return headers;
+    },
+
+    async api(path, opts) {
+        const headers = this.authHeaders(opts && opts.body ? { 'Content-Type': 'application/json' } : null);
         const res = await fetch(path, { headers, ...opts });
         if (!res.ok) throw new Error('API error: ' + res.status);
         const ct = res.headers.get('content-type') || '';

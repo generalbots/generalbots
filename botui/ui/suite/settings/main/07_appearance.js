@@ -5,6 +5,15 @@
   var getAuthToken = S.getAuthToken;
   var showToast = S.showToast;
 
+  /* #SSO — only emit Authorization for a real token; the HttpOnly cookie
+   * authenticates same-origin requests when the page has none. */
+  function authHeaders(extra) {
+    var headers = extra ? Object.assign({}, extra) : {};
+    var token = getAuthToken();
+    if (token) headers.Authorization = "Bearer " + token;
+    return headers;
+  }
+
 function languageChangedLabel() {
   if (window.i18n && typeof window.i18n.tOr === "function") {
     return window.i18n.tOr("settings-language-changed", "Language changed");
@@ -189,10 +198,7 @@ window.togglePushNotifications = function (checkbox) {
     var params = new URLSearchParams(new FormData(form));
     fetch("/api/user/notifications/preferences", {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + getAuthToken(),
-      },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(Object.fromEntries(params.entries())),
     }).catch(function (err) {
       console.debug("[gb-settings] Push preference save failed:", err);
@@ -314,10 +320,7 @@ function requestPushPermissionAndSubscribe() {
           .then(function (sub) {
             return fetch("/api/notifications/push/register", {
               method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                Authorization: "Bearer " + getAuthToken(),
-              },
+              headers: authHeaders({ "Content-Type": "application/json" }),
               body: JSON.stringify(sub),
             });
           });
@@ -335,10 +338,7 @@ function unregisterPushSubscription() {
       if (!sub) return Promise.resolve();
       return fetch("/api/notifications/push/unregister", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + getAuthToken(),
-        },
+        headers: authHeaders({ "Content-Type": "application/json" }),
         body: JSON.stringify(sub),
       })
         .then(function () {

@@ -11,6 +11,15 @@
   var usersData = [];
   var pendingConfirm = null;
 
+  /* #SSO — only emit Authorization for a real token; the HttpOnly cookie
+   * authenticates same-origin requests when the page has none. */
+  function authHeaders(extra) {
+    var headers = extra ? Object.assign({}, extra) : {};
+    var token = getAuthToken();
+    if (token) headers.Authorization = "Bearer " + token;
+    return headers;
+  }
+
   function t(key, fallback, params) {
     return typeof window.gbT === "function"
       ? window.gbT(key, fallback, params)
@@ -162,7 +171,7 @@
     if (search) params.append("search", search);
     if (S.currentOrgId) params.append("organization_id", S.currentOrgId);
     fetch(apiUrl(API_ENDPOINTS.USERS_LIST) + "?" + params.toString(), {
-      headers: { Authorization: "Bearer " + getAuthToken() },
+      headers: authHeaders(),
     })
       .then(function (r) { return parseResponse(r); })
       .then(function (data) {
@@ -261,10 +270,7 @@
     };
     fetch(apiUrl(API_ENDPOINTS.USERS_CREATE), {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + getAuthToken(),
-      },
+      headers: authHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
     })
       .then(function (r) { return parseResponse(r); })
@@ -294,7 +300,7 @@
     askConfirm(t("admin-confirm-delete-user", "Delete this user?"), function () {
       fetch(apiUrl(API_ENDPOINTS.USERS_DELETE.replace(":user_id", userId)), {
         method: "DELETE",
-        headers: { Authorization: "Bearer " + getAuthToken() },
+        headers: authHeaders(),
       })
         .then(function (r) { return parseResponse(r); })
         .then(function () {

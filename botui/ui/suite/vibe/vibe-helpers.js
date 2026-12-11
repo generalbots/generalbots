@@ -18,13 +18,9 @@ function vibeAccessToken() {
         localStorage.getItem("management_token") ||
         "";
     if (stored) return stored;
-    var fromUrl = vibeUrlToken();
-    if (fromUrl) {
-        try {
-            localStorage.setItem("gb-access-token", fromUrl);
-        } catch (e) { window.gbLogError ? gbLogError(e, "vibeAccessToken") : console.error("vibeAccessToken", e); }
-    }
-    return fromUrl;
+    /* #SSO — the HttpOnly cookie is the credential. A token in the URL is
+     * consumed in memory for the current request only; never persist it. */
+    return vibeUrlToken();
 }
 
 function vibeAuthFetch(path, options) {

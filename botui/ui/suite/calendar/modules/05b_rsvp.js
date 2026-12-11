@@ -29,7 +29,13 @@
   }
 
   function token() {
-    return typeof window.getGBAccessToken === "function" ? window.getGBAccessToken() : "";
+    try {
+      if (window.GBSession && typeof window.GBSession.token === "function") {
+        var live = window.GBSession.token();
+        if (live) return live;
+      }
+    } catch (e) { /* core session unavailable */ }
+    return typeof window.getGBAccessToken === "function" ? (window.getGBAccessToken() || "") : "";
   }
 
   function normalizeStatus(raw) {
@@ -80,7 +86,8 @@
   }
 
   function authHeaders() {
-    return { Authorization: "Bearer " + token() };
+    var token = token();
+    return token ? { Authorization: "Bearer " + token } : {};
   }
 
   /** Calendar display name; "" while unknown so the popup never shows a UUID. */

@@ -53,14 +53,23 @@ if (window.GBAppLifecycle) GBAppLifecycle.begin("terminal");
     let vmOptionsLoaded = false;
 
     function apiGet(path) {
-        const token =
-            (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
-            localStorage.getItem('token') ||
-            localStorage.getItem('id_token') ||
-            localStorage.getItem('gb-access-token') ||
-            sessionStorage.getItem('gb-access-token') ||
-            '';
-        return fetch(path, { headers: { 'Authorization': 'Bearer ' + token } })
+        let token = '';
+        try {
+            if (window.GBSession && typeof window.GBSession.token === 'function') {
+                token = window.GBSession.token() || '';
+            }
+        } catch (e) { token = ''; }
+        if (!token) {
+            token =
+                (typeof window.getGBAccessToken === 'function' && window.getGBAccessToken()) ||
+                localStorage.getItem('token') ||
+                localStorage.getItem('id_token') ||
+                localStorage.getItem('gb-access-token') ||
+                sessionStorage.getItem('gb-access-token') ||
+                '';
+        }
+        const headers = token ? { Authorization: 'Bearer ' + token } : {};
+        return fetch(path, { headers: headers })
             .then(function (r) { return r.json().catch(function () { return { success: false }; }); });
     }
 

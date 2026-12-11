@@ -82,12 +82,13 @@
     C.loadCollaborators = function loadCollaborators() {
         var list = document.getElementById("collaborators-list");
         if (!list) return;
-        if (typeof getGBAccessToken !== "function") {
+        var token = typeof getGBAccessToken === "function" ? (getGBAccessToken() || "") : "";
+        if (!token && !window.__GB_COOKIE_SESSION__) {
             list.innerHTML = '<div class="collaborator-empty">No collaborators</div>';
             return;
         }
         fetch("/api/canvas/collaborators", {
-            headers: { Authorization: "Bearer " + (getGBAccessToken() || "") },
+            headers: token ? { Authorization: "Bearer " + token } : {},
         })
             .then(function (r) {
                 if (!r.ok) throw new Error("fetch failed");

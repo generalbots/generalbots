@@ -7,10 +7,13 @@
 
 function loadCurrentUser() {
   var token = getAuthToken();
-  if (!token) return;
+  if (!S.isAuthenticated()) return;
 
+  var headers = {};
+  if (token) headers.Authorization = "Bearer " + token;
   fetch(API_ENDPOINTS.CURRENT_USER, {
-    headers: { Authorization: "Bearer " + token },
+    credentials: "same-origin",
+    headers: headers,
   })
     .then(function (r) {
       return r.ok ? r.json() : null;
