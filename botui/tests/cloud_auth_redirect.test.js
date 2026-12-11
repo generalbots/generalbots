@@ -50,5 +50,25 @@ for (const r of self.results) {
   if (!r.pass) console.error("  " + r.input + " -> " + r.actual + " (expected " + r.expected + ")");
 }
 
+/* A workspace-relative ?redirect= resolves against the workspace host, never
+ * the login host; the fallback is the workspace itself. */
+const { resolveRedirect } = require("../ui/login/js/cloud-auth.js");
+global.window = {
+  location: {
+    origin: "https://login.generalbots.org",
+    hostname: "login.generalbots.org",
+    protocol: "https:",
+    search: "?redirect=/suite/desktop.html",
+  },
+  GB_SSO_COOKIE_DOMAIN: ".generalbots.org",
+};
+const explicit = resolveRedirect("https://pragmatismo.generalbots.org", "https://pragmatismo.generalbots.org");
+check(!!explicit && explicit.href === "https://pragmatismo.generalbots.org/suite/desktop.html",
+  "explicit workspace-relative redirect wins and stays on the workspace");
+global.window.location.search = "";
+const fallback = resolveRedirect("https://pragmatismo.generalbots.org", "https://pragmatismo.generalbots.org");
+check(!!fallback && fallback.href === "https://pragmatismo.generalbots.org/",
+  "default destination is the workspace, not cloud");
+
 console.log("cloud_auth_redirect: " + (failed === 0 ? "ALL PASS" : failed + " FAILED"));
 process.exit(failed === 0 ? 0 : 1);

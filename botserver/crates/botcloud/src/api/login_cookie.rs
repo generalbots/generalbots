@@ -122,13 +122,15 @@ fn login_session_cookie(token: &str, host: Option<&str>) -> Option<HeaderValue> 
     HeaderValue::from_str(&value).ok()
 }
 
-/// Successful login response: unchanged JSON body, plus the session cookie.
+/// Successful login response: the session token, the profile and the caller's
+/// workspace landing URL, plus the domain-scoped session cookie.
 pub(super) fn login_success_response(
     token: &str,
     host: Option<&str>,
     claim_email: &str,
     user_name: &str,
     is_new: bool,
+    workspace_url: Option<&str>,
 ) -> Response {
     let body = serde_json::json!({
         "status": "ok",
@@ -136,6 +138,7 @@ pub(super) fn login_success_response(
         "email": claim_email,
         "name": user_name,
         "is_new": is_new,
+        "workspace_url": workspace_url,
     });
     match login_session_cookie(token, host) {
         Some(cookie) => ([(header::SET_COOKIE, cookie)], Json(body)).into_response(),

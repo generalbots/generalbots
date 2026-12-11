@@ -64,9 +64,15 @@ function defaultDestination(path, originOverride) {
   return isAllowedOrigin(u, origin) ? u : new URL('/', origin);
 }
 
-function resolveRedirect(fallbackPath) {
+function resolveRedirect(fallbackPath, workspaceBase) {
   var params = new URLSearchParams(window.location.search);
   var raw = params.get('redirect') || params.get('return_to');
+  /* A workspace-relative `?redirect=/suite/desktop.html` means "this page on
+   * the caller's workspace", not on the login host: resolve it against the
+   * verified workspace URL before the allowlist check. */
+  if (raw && workspaceBase && /^\/(?!\/)/.test(raw)) {
+    try { raw = new URL(raw, workspaceBase).href; } catch (_) {   }
+  }
   return validateRedirect(raw) || defaultDestination(fallbackPath);
 }
 
@@ -206,8 +212,14 @@ async function handleLogin(e) {
     var embedded = window.self !== window.top;
     notifyParentSuccess(token, data.email || email, data.name || '', handoff);
     if (!embedded) {
+      /* A successful login lands in the caller's own workspace: the backend
+       * resolves `workspace_url` from the verified branch, never cloud. An
+       * explicit ?redirect= still wins because resolveRedirect validates it
+       * first and only falls back to this destination. */
+      var workspace = data.workspace_url && validateRedirect(data.workspace_url)
+        ? data.workspace_url : '';
       var dest = buildAuthDestination(
-        resolveRedirect('/dashboard'),
+        resolveRedirect(workspace || '/dashboard', workspace || undefined),
         { token: token, email: data.email || email, name: data.name || '' },
         handoff,
         undefined,
@@ -430,6 +442,7 @@ if (typeof window !== 'undefined') {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     validateRedirect: validateRedirect,
+    resolveRedirect: resolveRedirect,
     runRedirectSelfTest: runRedirectSelfTest,
     buildAuthDestination: buildAuthDestination,
     cloudTargetOrigin: cloudTargetOrigin

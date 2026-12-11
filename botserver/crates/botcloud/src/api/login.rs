@@ -402,7 +402,6 @@ pub(crate) async fn handle_login(
         claim_email,
         &service.config.jwt_secret[..8.min(service.config.jwt_secret.len())]
     );
-
     let (user_name, found) = if let Some((_, fn_, ln_, _, _)) = &contact_opt {
         let n = [fn_.as_deref().unwrap_or(""), ln_.as_deref().unwrap_or("")]
             .iter().filter(|s| !s.is_empty()).cloned().collect::<Vec<_>>().join(" ");
@@ -439,12 +438,13 @@ pub(crate) async fn handle_login(
         cache.insert(token.clone(), session_user.clone());
         persist_session(&token, &session_user);
     }
-
+    // A successful login lands the caller in their own workspace, never cloud.
     Ok(login_success_response(
         &token,
         scoping_host(&headers).as_deref(),
         &claim_email,
         &user_name,
         !found,
+        branch_scope.and_then(|b| workspace_url_for_branch(&mut conn, b)).as_deref(),
     ))
 }
