@@ -200,6 +200,10 @@ function proceedWithChatInit() {
         .then(function (cfg) {
           var isPub = cfg.is_public === "true" || cfg.is_public === true;
           var isAuth = window.GBSecurity && window.GBSecurity.isAuthenticated && window.GBSecurity.isAuthenticated();
+          /* A cookie-only session (login domain, no localStorage token) was
+           * verified by /api/auth at boot; the HttpOnly cookie authenticates
+           * this request and the WebSocket handshake too. */
+          if (!isAuth && window.__GB_COOKIE_SESSION__ === true) isAuth = true;
           if (!isPub && !isAuth) {
             if (isLocalDesktopShell() || botName === "default") {
               console.warn("[chat] bot access could not be verified; staying in the local desktop shell");
