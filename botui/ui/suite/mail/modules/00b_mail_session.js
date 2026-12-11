@@ -34,12 +34,38 @@
     return !!mailSuiteToken();
   }
 
+  var mailSessionProbe = null;
+
+  /* The standalone Mail page has no suite security-bootstrap, so nothing has
+   * told it that an HttpOnly cookie session exists. Probe `/api/auth` once:
+   * a cookie-only session is authenticated even though no readable token
+   * exists, and every caller must wait for this before deciding to sign out. */
+  function mailProbeSession() {
+    if (window.__GB_COOKIE_SESSION__ === true) return Promise.resolve(true);
+    if (mailSuiteToken()) return Promise.resolve(true);
+    if (!mailSessionProbe) {
+      mailSessionProbe = fetch("/api/auth", { credentials: "same-origin" })
+        .then(function (response) { return response.ok ? response.json() : null; })
+        .then(function (auth) {
+          window.__GB_COOKIE_SESSION__ = !!(auth && auth.is_authenticated === true);
+          return window.__GB_COOKIE_SESSION__;
+        })
+        .catch(function () { return false; });
+    }
+    return mailSessionProbe;
+  }
+
   function mailSessionReady() {
     var session = window.GBSession;
     if (session && session.ready && typeof session.ready.then === "function") {
-      return session.ready;
+      return session.ready.then(function (state) {
+        if (state && state.is_authenticated === true) {
+          window.__GB_COOKIE_SESSION__ = true;
+        }
+        return mailProbeSession();
+      });
     }
-    return Promise.resolve(null);
+    return mailProbeSession();
   }
 
   function mailFetch(url, options) {
