@@ -2,11 +2,15 @@
 //!
 //! Split from `store.rs` to keep both files under the house limit.
 
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Utc};
 use diesel::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use uuid::Uuid;
+
+use super::store::RunRecord;
 
 /// The cutover document row. Defaults describe an untouched job.
 #[derive(Debug, Clone, Serialize, Deserialize)]

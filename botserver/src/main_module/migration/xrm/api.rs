@@ -288,7 +288,13 @@ pub async fn get_map(
         .get()
         .map_err(|error| api_error_internal("xrm pool", error))?;
     let tables = latest_inventory(&mut conn, ctx.job_id)?
-        .map(|(_, report)| report.tables.into_iter().map(|table| table.table).collect())
+        .map(|(_, report)| {
+            report
+                .tables
+                .into_iter()
+                .map(|table| table.table)
+                .collect::<Vec<String>>()
+        })
         .unwrap_or_default();
     let map = load_or_default_map(&mut conn, ctx.job_id, &tables)?;
     let unmatched = map.unmatched();

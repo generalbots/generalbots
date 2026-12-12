@@ -61,6 +61,5 @@ pub async fn get_manifest(
         )
             .into_response());
     }
-    let _ = not_found;
     Ok(Json(doc).into_response())
 }
