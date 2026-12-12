@@ -21,7 +21,7 @@ use super::inventory::{self, InventoryReport};
 use super::map::{MapEntry, MigrationMap};
 use super::source::{self, XrmConnector, XrmError};
 use super::store::{self, RunRecord};
-use super::{ApiError, api_error_internal};
+use super::{api_error_internal, ApiError};
 
 pub(super) type Body = Json<Value>;
 
@@ -62,7 +62,10 @@ pub(super) fn xrm_error(error: XrmError) -> ApiError {
         XrmError::SourceFrozen | XrmError::SourceNotFrozen => StatusCode::CONFLICT,
         XrmError::InvalidIdentifier => StatusCode::BAD_REQUEST,
     };
-    (status, Json(json!({ "code": error.code(), "error": error.code() })))
+    (
+        status,
+        Json(json!({ "code": error.code(), "error": error.code() })),
+    )
 }
 
 /// The tenant of a job, authorized for an administrator of that organization.
@@ -120,9 +123,8 @@ pub(super) fn latest_inventory(
     else {
         return Ok(None);
     };
-    let report = serde_json::from_value::<InventoryReport>(run.report.clone()).map_err(|error| {
-        api_error_internal("decode inventory report", error)
-    })?;
+    let report = serde_json::from_value::<InventoryReport>(run.report.clone())
+        .map_err(|error| api_error_internal("decode inventory report", error))?;
     Ok(Some((run, report)))
 }
 
@@ -171,7 +173,13 @@ fn persist_run(
     .map_err(|error| api_error_internal("persist migration run", error))
 }
 
-pub(super) fn audit(state: &Arc<AppState>, user: &AuthenticatedUser, job_id: Uuid, action: &str, details: &Value) {
+pub(super) fn audit(
+    state: &Arc<AppState>,
+    user: &AuthenticatedUser,
+    job_id: Uuid,
+    action: &str,
+    details: &Value,
+) {
     botsettings::audit_log::record_audit_event(botsettings::audit_log::AuditEvent {
         state,
         event_type: "migration.xrm",
@@ -190,7 +198,10 @@ pub async fn get_inventory(
     Path(job_id): Path<Uuid>,
 ) -> Result<Json<Value>, ApiError> {
     let ctx = authorize(&state, &user, job_id)?;
-    let mut conn = state.conn.get().map_err(|error| api_error_internal("xrm pool", error))?;
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|error| api_error_internal("xrm pool", error))?;
     match latest_inventory(&mut conn, ctx.job_id)? {
         Some((run, report)) => {
             let mut doc = run_doc(&run);
@@ -234,7 +245,10 @@ pub async fn post_inventory(
         &checksums,
         &report_json,
     )?;
-    let mut conn = state.conn.get().map_err(|error| api_error_internal("xrm pool", error))?;
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|error| api_error_internal("xrm pool", error))?;
     store::save_inventory_items(&mut conn, ctx.job_id, &report.tables)
         .map_err(|error| api_error_internal("save inventory items", error))?;
     audit(
@@ -269,7 +283,10 @@ pub async fn get_map(
     Path(job_id): Path<Uuid>,
 ) -> Result<Json<Value>, ApiError> {
     let ctx = authorize(&state, &user, job_id)?;
-    let mut conn = state.conn.get().map_err(|error| api_error_internal("xrm pool", error))?;
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|error| api_error_internal("xrm pool", error))?;
     let tables = latest_inventory(&mut conn, ctx.job_id)?
         .map(|(_, report)| report.tables.into_iter().map(|table| table.table).collect())
         .unwrap_or_default();
@@ -290,7 +307,10 @@ pub async fn put_map(
     body: Body,
 ) -> Result<Json<Value>, ApiError> {
     let ctx = authorize(&state, &user, job_id)?;
-    let mut conn = state.conn.get().map_err(|error| api_error_internal("xrm pool", error))?;
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|error| api_error_internal("xrm pool", error))?;
     let tables: Vec<String> = latest_inventory(&mut conn, ctx.job_id)?
         .map(|(_, report)| report.tables.into_iter().map(|table| table.table).collect())
         .unwrap_or_default();
@@ -343,9 +363,7 @@ fn validate_target(target: &str) -> Result<(), ApiError> {
     }
     if target.len() > 128
         || target.contains("--")
-        || target
-            .chars()
-            .any(|c| matches!(c, ';' | '\'' | '"' | '\\'))
+        || target.chars().any(|c| matches!(c, ';' | '\'' | '"' | '\\'))
     {
         return Err(bad_request("xrm_target_invalid"));
     }
@@ -362,11 +380,18 @@ pub async fn post_dry_run(
     let connector = XrmConnector::for_job(&state, ctx.job_id)
         .await
         .map_err(xrm_error)?;
-    let mut conn = state.conn.get().map_err(|error| api_error_internal("xrm pool", error))?;
+    let mut conn = state
+        .conn
+        .get()
+        .map_err(|error| api_error_internal("xrm pool", error))?;
     let Some((inv_run, inventory)) = latest_inventory(&mut conn, ctx.job_id)? else {
         return Err(conflict("xrm_inventory_missing"));
     };
-    let tables: Vec<String> = inventory.tables.iter().map(|table| table.table.clone()).collect();
+    let tables: Vec<String> = inventory
+        .tables
+        .iter()
+        .map(|table| table.table.clone())
+        .collect();
     let map = load_or_default_map(&mut conn, ctx.job_id, &tables)?;
     let _requested_snapshot = body.0.get("snapshot_id").and_then(Value::as_str);
     let report = dryrun::build(&connector, &inventory, &map)
@@ -423,7 +448,7 @@ pub async fn get_report(
     // Compatibility: the pre-#3325 console asked for the job's single stored
     // report without a kind. Serve it instead of a 404 when it exists.
     if let Ok(Some(report)) =
-        super::engine_store::MigrationStore::get_report(
+        crate::main_module::migration::engine_store::MigrationStore::get_report(
             &mut conn,
             ctx.org_id,
             ctx.branch_id,
@@ -434,4 +459,3 @@ pub async fn get_report(
     }
     Err(not_found())
 }
-

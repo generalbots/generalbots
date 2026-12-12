@@ -88,7 +88,11 @@ pub fn evaluate(
     gates.push(match inventory {
         Some(report) if !report.tables.is_empty() => Gate::ready(
             "inventory",
-            format!("snapshot {} covers {} tables", report.snapshot_id, report.tables.len()),
+            format!(
+                "snapshot {} covers {} tables",
+                report.snapshot_id,
+                report.tables.len()
+            ),
         ),
         _ => Gate::blocked("inventory", "no inventory snapshot exists for this job"),
     });
@@ -98,7 +102,10 @@ pub fn evaluate(
             let missing = missing_tables(inventory, map);
             let unmatched = map.unmatched();
             if missing.is_empty() && unmatched.is_empty() {
-                Gate::ready("map", format!("map version {} covers every table", map.version))
+                Gate::ready(
+                    "map",
+                    format!("map version {} covers every table", map.version),
+                )
             } else {
                 Gate::blocked(
                     "map",
@@ -116,11 +123,12 @@ pub fn evaluate(
 
     gates.push(match (dryrun, inventory, map) {
         (Some(run), Some(inv), Some(map))
-            if run.snapshot_id == inv.snapshot_id
-                && run.map_version == map.version
-                && run.go =>
+            if run.snapshot_id == inv.snapshot_id && run.map_version == map.version && run.go =>
         {
-            Gate::ready("dryrun", "the last dry run reported Go against this snapshot and map")
+            Gate::ready(
+                "dryrun",
+                "the last dry run reported Go against this snapshot and map",
+            )
         }
         (Some(_), _, _) => Gate::blocked(
             "dryrun",
@@ -132,7 +140,10 @@ pub fn evaluate(
     gates.push(if row.source_writable {
         Gate::blocked("freeze", "the legacy source is still writable")
     } else {
-        Gate::ready("freeze", "the legacy source is frozen (source_writable = false)")
+        Gate::ready(
+            "freeze",
+            "the legacy source is frozen (source_writable = false)",
+        )
     });
 
     gates.push(verification_gate(row));
@@ -198,16 +209,26 @@ fn verification_gate(row: &CutoverRow) -> Gate {
 }
 
 fn rollback_gate(row: &CutoverRow) -> Gate {
-    let recorded = row.rollback.get("recorded_at").and_then(Value::as_str).is_some();
+    let recorded = row
+        .rollback
+        .get("recorded_at")
+        .and_then(Value::as_str)
+        .is_some();
     let waived = row
         .rollback
         .get("waived")
         .and_then(Value::as_bool)
         .unwrap_or(false);
     if recorded || waived {
-        Gate::ready("rollback", "a rollback drill is recorded or explicitly waived")
+        Gate::ready(
+            "rollback",
+            "a rollback drill is recorded or explicitly waived",
+        )
     } else {
-        Gate::blocked("rollback", "no rollback drill is recorded and none is waived")
+        Gate::blocked(
+            "rollback",
+            "no rollback drill is recorded and none is waived",
+        )
     }
 }
 

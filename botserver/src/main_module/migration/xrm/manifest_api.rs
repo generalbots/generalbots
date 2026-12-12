@@ -13,9 +13,7 @@ use uuid::Uuid;
 
 use crate::security::auth_api::types::AuthenticatedUser;
 
-use super::api::{
-    authorize, conflict, latest_dryrun, latest_inventory, load_or_default_map,
-};
+use super::api::{authorize, conflict, latest_dryrun, latest_inventory, load_or_default_map};
 use super::manifest;
 use super::map::MigrationMap;
 use super::store;

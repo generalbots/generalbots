@@ -15,7 +15,7 @@
 //! | `GET /api/migration/imports` | this tenant's import history |
 
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -27,13 +27,13 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use super::ApiError;
 use super::apply;
 use super::audit;
 use super::drive_write;
 use super::parse::parse_bundle;
 use super::plan::plan_bundle;
 use super::scope::TenantScope;
+use super::ApiError;
 
 /// Body of the upload endpoint.
 #[derive(Debug, Deserialize)]
@@ -376,7 +376,7 @@ fn disposition(import_id: &Uuid) -> String {
     )
 }
 
-fn api_error_internal<E: std::fmt::Display>(context: &str, error: E) -> ApiError {
+pub(crate) fn api_error_internal<E: std::fmt::Display>(context: &str, error: E) -> ApiError {
     let sanitized = botsecurity_core::error_sanitizer::log_and_sanitize_json(&error, context, None);
     (
         StatusCode::INTERNAL_SERVER_ERROR,

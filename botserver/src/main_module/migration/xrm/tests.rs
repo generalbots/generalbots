@@ -35,10 +35,7 @@ fn map_without_natural_keys(report: &inventory::InventoryReport) -> MigrationMap
     map
 }
 
-fn dry_run(
-    report: &inventory::InventoryReport,
-    map: &MigrationMap,
-) -> dryrun::DryRunReport {
+fn dry_run(report: &inventory::InventoryReport, map: &MigrationMap) -> dryrun::DryRunReport {
     let requests: Vec<ScanRequest> = report
         .tables
         .iter()
@@ -79,7 +76,11 @@ fn approval(id: Uuid) -> Approval {
 #[test]
 fn archive_only_classification_is_explicit() {
     let report = fixture_inventory();
-    let contacts = report.tables.iter().find(|t| t.table == "contacts").unwrap();
+    let contacts = report
+        .tables
+        .iter()
+        .find(|t| t.table == "contacts")
+        .unwrap();
     assert!(!contacts.archive_only);
     let mailing = report
         .tables
@@ -154,7 +155,12 @@ fn ready_needs_two_distinct_approvals_only() {
 
     let none = cutover::evaluate(Some(&report), Some(&map), Some(&run), &row, &[]);
     assert!(!none.ready);
-    assert!(!none.gates.iter().find(|g| g.id == "approvers").unwrap().is_ready());
+    assert!(!none
+        .gates
+        .iter()
+        .find(|g| g.id == "approvers")
+        .unwrap()
+        .is_ready());
 
     let duplicate = cutover::evaluate(
         Some(&report),
@@ -163,7 +169,10 @@ fn ready_needs_two_distinct_approvals_only() {
         &row,
         &[approval(a), approval(a)],
     );
-    assert!(!duplicate.ready, "one admin approving twice is not two approvals");
+    assert!(
+        !duplicate.ready,
+        "one admin approving twice is not two approvals"
+    );
 
     let two = cutover::evaluate(
         Some(&report),
@@ -214,7 +223,12 @@ fn stale_dry_run_blocks_the_gate() {
         &[approval(a), approval(b)],
     );
     assert!(!doc.ready);
-    assert!(!doc.gates.iter().find(|g| g.id == "dryrun").unwrap().is_ready());
+    assert!(!doc
+        .gates
+        .iter()
+        .find(|g| g.id == "dryrun")
+        .unwrap()
+        .is_ready());
 }
 
 #[test]
@@ -252,9 +266,8 @@ async fn manifest_has_counts_checksums_and_no_pii() {
     let mut report = fixture_inventory();
     for table in report.tables.iter_mut() {
         if table.table == "mailing_members" {
-            table.reason = Some(
-                "legacy owner person@example.com phone 555-123-4567 retained".to_string(),
-            );
+            table.reason =
+                Some("legacy owner person@example.com phone 555-123-4567 retained".to_string());
         }
     }
     let map = map_without_natural_keys(&report);
@@ -262,7 +275,10 @@ async fn manifest_has_counts_checksums_and_no_pii() {
     let row = CutoverRow::default();
     let doc = manifest::build(Uuid::new_v4(), &report, &map, Some(&run), &row).await;
     let text = serde_json::to_string(&doc).unwrap();
-    assert!(!text.contains("person@example.com"), "e-mail leaked: {text}");
+    assert!(
+        !text.contains("person@example.com"),
+        "e-mail leaked: {text}"
+    );
     assert!(!text.contains("555-123-4567"), "phone leaked: {text}");
     assert_eq!(doc["totals"]["tables"], 3);
     assert!(doc["manifest_sha256"].as_str().unwrap().len() == 64);

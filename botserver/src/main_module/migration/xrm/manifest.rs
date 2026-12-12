@@ -36,7 +36,9 @@ pub async fn build(
 
     for table in &inventory.tables {
         let entry = map.entry(&table.table);
-        let decision = entry.map(|entry| entry.decision).unwrap_or(Decision::Unmatched);
+        let decision = entry
+            .map(|entry| entry.decision)
+            .unwrap_or(Decision::Unmatched);
         let target_rows = if decision == Decision::Map && !table.archive_only {
             table.source_rows
         } else {
@@ -104,9 +106,8 @@ pub async fn build(
 /// CSV rendering of the same manifest. Cells are quoted; free text is already
 /// redacted by [`build`].
 pub fn to_csv(manifest: &Value) -> String {
-    let mut out = String::from(
-        "table,area,source_rows,target_rows,checksum,archive_only,decision,reason\n",
-    );
+    let mut out =
+        String::from("table,area,source_rows,target_rows,checksum,archive_only,decision,reason\n");
     let empty = Vec::new();
     let rows = manifest
         .get("tables")
@@ -153,8 +154,7 @@ fn csv_cell(value: String) -> String {
 /// DLP is advisory here (a scanner that cannot start returns the input), so the
 /// manifest additionally never serializes a source row value.
 async fn redact(value: &str) -> String {
-    let redacted =
-        botsecurity_core::dlp::redact_text(value, ScanDirection::Outbound, None).await;
+    let redacted = botsecurity_core::dlp::redact_text(value, ScanDirection::Outbound, None).await;
     mask_contacts(&redacted)
 }
 

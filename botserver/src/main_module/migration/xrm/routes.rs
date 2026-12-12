@@ -22,7 +22,10 @@ pub fn router() -> Router<Arc<AppState>> {
             get(api::get_map).put(api::put_map),
         )
         .route("/api/migrations/:job_id/dry-run", post(api::post_dry_run))
-        .route("/api/migrations/:job_id/cutover", get(api_cutover::get_cutover))
+        .route(
+            "/api/migrations/:job_id/cutover",
+            get(api_cutover::get_cutover),
+        )
         .route(
             "/api/migrations/:job_id/cutover/freeze",
             post(api_cutover::post_freeze),

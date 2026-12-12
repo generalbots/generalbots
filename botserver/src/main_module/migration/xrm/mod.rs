@@ -29,6 +29,11 @@ pub mod manifest;
 pub mod manifest_api;
 pub mod map;
 pub mod routes;
+
+// Sibling helpers are private to the migration module; re-export them for the
+// XRM submodules (`super::ApiError`, `super::api_error_internal`).
+pub(crate) use crate::main_module::migration::handlers::api_error_internal;
+pub use crate::main_module::migration::ApiError;
 pub mod source;
 pub mod store;
 

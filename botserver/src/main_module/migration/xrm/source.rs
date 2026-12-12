@@ -131,7 +131,9 @@ impl XrmConnector {
     /// fixture-only UAT path.
     pub async fn from_environment() -> Result<Self, XrmError> {
         if fixture_enabled() {
-            return Ok(Self { mode: Mode::Fixture });
+            return Ok(Self {
+                mode: Mode::Fixture,
+            });
         }
         Ok(Self {
             mode: Mode::Live(resolve_dsn().await?),
@@ -252,8 +254,10 @@ fn with_read<T>(
     let mut conn = PgConnection::establish(dsn).map_err(|_| XrmError::Unavailable)?;
     conn.transaction::<T, XrmError, _>(|conn| {
         diesel::sql_query("SET TRANSACTION READ ONLY").execute(conn)?;
-        diesel::sql_query(format!("SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'"))
-            .execute(conn)?;
+        diesel::sql_query(format!(
+            "SET LOCAL statement_timeout = '{STATEMENT_TIMEOUT}'"
+        ))
+        .execute(conn)?;
         diesel::sql_query(format!("SET LOCAL lock_timeout = '{LOCK_TIMEOUT}'")).execute(conn)?;
         work(conn)
     })
@@ -332,8 +336,7 @@ fn duplicate_sql(table: &str, key: &str) -> String {
 
 fn live_inventory(dsn: &str) -> Result<Vec<TableSnapshot>, XrmError> {
     with_read(dsn, |conn| {
-        let has_id: std::collections::HashSet<String> =
-            id_columns(conn)?.into_iter().collect();
+        let has_id: std::collections::HashSet<String> = id_columns(conn)?.into_iter().collect();
         let mut out = Vec::new();
         for table in base_tables(conn)? {
             let safe = safe_identifier(&table)?;
@@ -344,9 +347,7 @@ fn live_inventory(dsn: &str) -> Result<Vec<TableSnapshot>, XrmError> {
                 table,
                 area: class.area.to_string(),
                 source_rows: stats.row_count.max(0) as u64,
-                checksum: stats
-                    .checksum
-                    .unwrap_or_else(|| EMPTY_CHECKSUM.to_string()),
+                checksum: stats.checksum.unwrap_or_else(|| EMPTY_CHECKSUM.to_string()),
                 checksum_kind: if id { "id" } else { "ctid" }.to_string(),
                 archive_only: class.archive_only,
                 reason: class.reason.map(str::to_string),
@@ -358,8 +359,7 @@ fn live_inventory(dsn: &str) -> Result<Vec<TableSnapshot>, XrmError> {
 
 fn live_scan(dsn: &str, requests: &[ScanRequest]) -> Result<Vec<ScanResult>, XrmError> {
     with_read(dsn, |conn| {
-        let has_id: std::collections::HashSet<String> =
-            id_columns(conn)?.into_iter().collect();
+        let has_id: std::collections::HashSet<String> = id_columns(conn)?.into_iter().collect();
         let mut out = Vec::new();
         for request in requests {
             let table = safe_identifier(&request.table)?;
@@ -377,9 +377,7 @@ fn live_scan(dsn: &str, requests: &[ScanRequest]) -> Result<Vec<ScanResult>, Xrm
             out.push(ScanResult {
                 table: request.table.clone(),
                 rows: stats.row_count.max(0) as u64,
-                checksum: stats
-                    .checksum
-                    .unwrap_or_else(|| EMPTY_CHECKSUM.to_string()),
+                checksum: stats.checksum.unwrap_or_else(|| EMPTY_CHECKSUM.to_string()),
                 checksum_kind: if id { "id" } else { "ctid" }.to_string(),
                 duplicate_rows: duplicates.max(0) as u64,
             });
@@ -396,7 +394,11 @@ pub fn fixture_tables() -> Vec<TableSnapshot> {
     let fixtures: [(&str, u64, &str); 3] = [
         ("contacts", 3, "9f2b1c3d4e5f60718293a4b5c6d7e8f9"),
         ("mailing_members", 2, "0a1b2c3d4e5f60718293a4b5c6d7e8f9"),
-        ("legacy_unknown_export", 1, "d41d8cd98f00b204e9800998ecf8427e"),
+        (
+            "legacy_unknown_export",
+            1,
+            "d41d8cd98f00b204e9800998ecf8427e",
+        ),
     ];
     for (table, rows, checksum) in fixtures {
         let class = crate::main_module::migration::xrm::map::classify(table);

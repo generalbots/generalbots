@@ -128,7 +128,6 @@ impl Decision {
             _ => None,
         }
     }
-
 }
 
 /// One saved mapping row.
@@ -186,7 +185,10 @@ impl MigrationMap {
         Self {
             version: 0,
             saved_at: None,
-            entries: tables.iter().map(|table| MapEntry::default_for(table)).collect(),
+            entries: tables
+                .iter()
+                .map(|table| MapEntry::default_for(table))
+                .collect(),
         }
     }
 

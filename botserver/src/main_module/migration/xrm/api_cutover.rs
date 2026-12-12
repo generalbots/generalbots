@@ -32,7 +32,13 @@ pub(super) fn cutover_doc(
     let inventory = latest_inventory(conn, job_id)?.map(|(_, report)| report);
     let tables: Vec<String> = inventory
         .as_ref()
-        .map(|report| report.tables.iter().map(|table| table.table.clone()).collect())
+        .map(|report| {
+            report
+                .tables
+                .iter()
+                .map(|table| table.table.clone())
+                .collect()
+        })
         .unwrap_or_default();
     let map = load_or_default_map(conn, job_id, &tables)?;
     let dryrun = latest_dryrun(conn, job_id)?.map(|(_, report)| report);
@@ -76,8 +82,15 @@ fn mutate_cutover(
     let mut row = store::load_cutover(&mut conn, ctx.job_id)
         .map_err(|error| super::api_error_internal("read cutover", error))?;
     change(&mut row)?;
-    store::save_cutover(&mut conn, ctx.job_id, ctx.org_id, ctx.branch_id, &row, user.user_id)
-        .map_err(|error| super::api_error_internal("save cutover", error))?;
+    store::save_cutover(
+        &mut conn,
+        ctx.job_id,
+        ctx.org_id,
+        ctx.branch_id,
+        &row,
+        user.user_id,
+    )
+    .map_err(|error| super::api_error_internal("save cutover", error))?;
     cutover_doc(&mut conn, ctx.job_id)
 }
 
@@ -138,7 +151,11 @@ pub async fn post_final_delta(
         .map(|(_, report)| {
             (
                 report.snapshot_id,
-                report.tables.iter().map(|table| table.source_rows).sum::<u64>(),
+                report
+                    .tables
+                    .iter()
+                    .map(|table| table.source_rows)
+                    .sum::<u64>(),
             )
         })
         .unwrap_or_default();
@@ -240,11 +257,7 @@ pub async fn post_switch(
     let doc = cutover_doc(&mut conn, ctx.job_id)?;
     require_gate(&doc, "switch")?;
     drop(conn);
-    let surfaces = body
-        .0
-        .get("surfaces")
-        .cloned()
-        .unwrap_or_else(|| json!([]));
+    let surfaces = body.0.get("surfaces").cloned().unwrap_or_else(|| json!([]));
     let doc = mutate_cutover(&state, &user, &ctx, |row| {
         row.switch = json!({
             "state": "done",
@@ -288,7 +301,11 @@ pub async fn post_verify(
             .iter()
             .map(|table| table.source_rows)
             .collect();
-        let mut target: Vec<u64> = dryrun.tables.iter().map(|table| table.source_rows).collect();
+        let mut target: Vec<u64> = dryrun
+            .tables
+            .iter()
+            .map(|table| table.source_rows)
+            .collect();
         source.sort_unstable();
         target.sort_unstable();
         source == target
@@ -299,11 +316,7 @@ pub async fn post_verify(
         "mismatch"
     };
     drop(conn);
-    let surfaces = body
-        .0
-        .get("surfaces")
-        .cloned()
-        .unwrap_or_else(|| json!([]));
+    let surfaces = body.0.get("surfaces").cloned().unwrap_or_else(|| json!([]));
     let doc = mutate_cutover(&state, &user, &ctx, |row| {
         row.verification = json!({
             "status": status,
@@ -364,11 +377,7 @@ pub async fn post_rollback(
     body: Body,
 ) -> Result<Json<CutoverDocument>, ApiError> {
     let ctx = authorize(&state, &user, job_id)?;
-    let raw_reason = body
-        .0
-        .get("reason")
-        .and_then(Value::as_str)
-        .unwrap_or("");
+    let raw_reason = body.0.get("reason").and_then(Value::as_str).unwrap_or("");
     if raw_reason.trim().is_empty() {
         return Err(bad_request("xrm_rollback_reason_required"));
     }

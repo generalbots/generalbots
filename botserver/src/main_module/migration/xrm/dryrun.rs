@@ -84,8 +84,10 @@ pub fn summarize(
     map: &MigrationMap,
     scans: &[ScanResult],
 ) -> DryRunReport {
-    let by_table: BTreeMap<&str, &ScanResult> =
-        scans.iter().map(|scan| (scan.table.as_str(), scan)).collect();
+    let by_table: BTreeMap<&str, &ScanResult> = scans
+        .iter()
+        .map(|scan| (scan.table.as_str(), scan))
+        .collect();
     let mut tables = Vec::new();
     let mut counts = DryRunCounts {
         tables: 0,
@@ -101,7 +103,9 @@ pub fn summarize(
     for source in &inventory.tables {
         let scan = by_table.get(source.table.as_str());
         let entry = map.entry(&source.table);
-        let decision = entry.map(|entry| entry.decision).unwrap_or(Decision::Unmatched);
+        let decision = entry
+            .map(|entry| entry.decision)
+            .unwrap_or(Decision::Unmatched);
         let checksum = scan
             .map(|scan| scan.checksum.clone())
             .unwrap_or_else(|| source.checksum.clone());

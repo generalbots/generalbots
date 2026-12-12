@@ -244,7 +244,11 @@ pub fn load_map(conn: &mut PgConnection, job_id: Uuid) -> QueryResult<Option<Mig
     let mut entries: Vec<MapEntry> = Vec::new();
     for row in rows {
         if row.source_id == "__meta__" {
-            version = row.payload.get("version").and_then(Value::as_i64).unwrap_or(0) as i32;
+            version = row
+                .payload
+                .get("version")
+                .and_then(Value::as_i64)
+                .unwrap_or(0) as i32;
             saved_at = row
                 .payload
                 .get("saved_at")
@@ -281,5 +285,5 @@ pub fn job_tenant(conn: &mut PgConnection, job_id: Uuid) -> QueryResult<Option<(
 }
 
 pub use super::cutover_store::{
-    Approval, CutoverRow, insert_approval, load_approvals, load_cutover, save_cutover,
+    insert_approval, load_approvals, load_cutover, save_cutover, Approval, CutoverRow,
 };
