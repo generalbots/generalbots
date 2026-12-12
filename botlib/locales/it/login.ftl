@@ -1,7 +1,7 @@
 # General Bots — login strings (#2090)
 
 login-document-title = Firmare Hoppenstedt generale Bots
-login-preview-banner = ) * "Area di riferimento" (Area di riferimento) * "Area di riferimento" (Area di riferimento) * "Area di riferimento" (Area di riferimento) * "Area di riferimento" (Area di riferimento) * "Area di riferimento" (Area di riferimento) * "Area di riferimento" (Area di riferimento) * "Area di riferimento" (Area di riferimento) * "Area di riferimento" (Area di riferimento) * "Area
+login-preview-banner = ⚡ <strong>General Bots 7</strong> è attualmente in <strong>anteprima</strong> — le funzionalità evolvono rapidamente. <a href="https://generalbots.org/terms/" target="_blank" rel="noopener noreferrer">Consulta i termini</a> prima dell'uso in produzione.
 login-theme-toggle = Commuta tema
 login-welcome-title = Bentornato.
 login-welcome-subtitle = Accedi al tuo account di gestione
