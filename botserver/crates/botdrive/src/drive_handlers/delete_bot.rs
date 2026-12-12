@@ -94,27 +94,15 @@ pub async fn quota(
         return Ok(Json(quota));
     }
 
-    let drive = get_drive(&state)?;
-
-    // Enterprise path: never walk every object on a page request. The drive
-    // monitor keeps `drive_files.file_size` indexed; one aggregate query is
-    // O(index) instead of thousands of S3 HEADs. The bucket count is one LIST
-    // with a hard timeout, so a slow object store cannot hold the header.
+    // Enterprise path: capacity is a deployment setting, not a per-request
+    // object-store discovery. Never walk objects or list buckets on the page
+    // path; one indexed aggregate over `drive_files` is enough.
     let used = db_used_bytes(&state).unwrap_or(0);
-    let total_buckets =
-        match tokio::time::timeout(Duration::from_secs(2), drive.list_all_buckets()).await {
-            Ok(Ok(buckets)) => buckets.len() as u64,
-            Ok(Err(error)) => {
-                warn!("quota: bucket list failed, using the default allowance: {error}");
-                1
-            }
-            Err(_) => {
-                warn!("quota: bucket list timed out, using the default allowance");
-                1
-            }
-        };
-
-    let total_bytes: u64 = (total_buckets + 1).saturating_mul(10 * 1024 * 1024 * 1024);
+    let total_bytes: u64 = std::env::var("DRIVE_QUOTA_TOTAL_BYTES")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(200 * 1024 * 1024 * 1024);
     let available = total_bytes.saturating_sub(used);
     let percentage = if total_bytes > 0 {
         (used as f64 / total_bytes as f64) * 100.0
