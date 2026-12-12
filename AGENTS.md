@@ -155,6 +155,25 @@ Read AGENTS.md. You own issue #<N> "<title>". Root-cause it offline and fix it.
 - BotUI serves static HTML/JS/CSS directly from `botui/ui/` — **NO recompilation needed** for frontend changes; refresh the page.
 - Only Rust changes in `botui/src/` require rebuild (`cargo build -p botui`).
 
+### Android preparation and mobile browser checks
+
+Run these commands from the repository root on Linux x86_64. Use Java 17 or newer, curl, unzip and sha256sum. Rust builds also need rustup and Cargo. The helper detects the local Rust installation from `./DEV-DEPENDENCIES.sh --user`.
+
+| Command | What it verifies or prepares |
+|---|---|
+| `./scripts/dev-mobile-.sh --doctor --check --emulator` | Read-only check of tools, missing packages, estimated disk space per filesystem and KVM access for the full workflow. Omit either workload flag for a smaller estimate. |
+| `./scripts/dev-mobile-.sh` | Prepare the SDK, Gradle's compile SDK and build tools, NDK and both Android Rust targets. Review the SDK license prompts interactively. |
+| `./scripts/dev-mobile-.sh --check` | Run the BotApp mobile checks for `aarch64-linux-android` and `x86_64-linux-android` sequentially, using the NDK toolchain and the mobile CI feature set. |
+| `./scripts/dev-mobile-.sh --emulator` | Prepare and start the isolated headless API 35 x86_64 AVD. This skips the compiler setup unless combined with `--check`. |
+
+The helper reuses `ANDROID_HOME`, `ANDROID_SDK_ROOT` or an existing `~/Android/Sdk`, in that order. Otherwise it uses `.local/android/sdk`. Set `GB_LOCAL_PREFIX` to move the local tools and AVD to a larger volume. Set `CARGO_TARGET_DIR` separately to move Rust output.
+
+Prefer a host with accessible KVM. Software emulation can time out. The helper checks `sys.boot_completed` on the selected device, prints the log path and stops its own emulator on failure. Set `GB_ANDROID_PORT` (default 5554) and `GB_ANDROID_BOOT_TIMEOUT` (default 600 seconds) as needed. Use the printed ADB command to stop a successful run.
+
+Record the Rust checks, emulator boot and app launch separately. The helper does not install an APK. For an APK, follow `.github/workflows/mobile-artifacts.yml` with a reachable HTTPS `GB_MOBILE_SERVER_URL` serving both `/suite/desktop.html` and the API. Keep credentials out of build inputs.
+
+For a quick layout check, open BotUI's `/mail`, `/calendar` and `/chat` in Chrome at 390 × 844 and desktop width. Check that the drawer leaves titles readable, the inbox finishes loading or explains why it cannot, the calendar changes weeks, and typing and Send fit in the viewport. Report signed-out or unavailable services separately from layout results. A browser viewport check does not verify the Android WebView.
+
 ### Absolute Paths for HTMX Apps
 Subdirectory apps (e.g. `/suite/social/social.html`) injected into `/suite/desktop.html` via HTMX: relative paths resolve against `/suite/desktop.html`, NOT the app's directory → 404s (`/suite/social.css`).
 
