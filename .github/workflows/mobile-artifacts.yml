@@ -211,9 +211,21 @@ jobs:
         run: |
           set -euo pipefail
           cargo tauri android init --ci -c tauri.mobile.conf.json
-          cargo tauri android build --ci --debug --apk --aab \
-            -f mobile thin-client custom-protocol \
-            -c tauri.mobile.conf.json -c "$RUNNER_TEMP/tauri.mobile.json"
+          for attempt in 1 2 3; do
+            echo "Android build attempt ${attempt}/3"
+            if cargo tauri android build --ci --debug --apk --aab \
+              -f mobile thin-client custom-protocol \
+              -c tauri.mobile.conf.json -c "$RUNNER_TEMP/tauri.mobile.json"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::Android build failed after 3 attempts"
+              exit 1
+            fi
+            # plugins.gradle.org mirrors Maven Central; 429 responses are
+            # transient runner-wide rate limits, so back off and retry.
+            sleep 30
+          done
       - name: Name the release assets
         env:
           RELEASE_TAG: ${{ inputs.release_tag }}
@@ -307,6 +319,10 @@ jobs:
           GB_MOBILE_SERVER_URL: ${{ inputs.botserver_url }}
         run: |
           set -euo pipefail
+          # The committed gen/apple project still carries the old "GeneralBots"
+          # scheme; tauri refuses to reuse it once the Cargo package is botapp.
+          # Always regenerate from the current manifest.
+          rm -rf gen/apple
           cargo tauri ios init --ci -c tauri.mobile.conf.json
           # --no-sign archives without a team/certificate and zips
           # Payload/<App>.app into a structurally valid unsigned IPA.
