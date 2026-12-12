@@ -40,6 +40,8 @@
     if (filters) {
       var isVisible = filters.style.display !== "none";
       filters.style.display = isVisible ? "none" : "block";
+      var toggle = document.querySelector('[aria-controls="search-filters"]');
+      if (toggle) toggle.setAttribute("aria-expanded", String(!isVisible));
     }
   }
 
