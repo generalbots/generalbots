@@ -7,13 +7,15 @@ use super::{
 };
 use axum::{
     body::Body,
-    extract::{Path, State},
+    extract::{ConnectInfo, Path, State},
     http::{header, Request},
     middleware::Next,
     response::{IntoResponse, Response},
 };
 use std::collections::hash_map::DefaultHasher;
+use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tracing::{debug, info};
@@ -21,10 +23,39 @@ use uuid::Uuid;
 
 use crate::auth_provider::AuthProviderRegistry;
 
+/// Sliding-window budget for requests that arrive with no credential.
+///
+/// A stale browser can poll in a loop; each request is cheap now but still
+/// needs a bounded answer. One client gets this many credential-less requests
+/// per window before the gate returns 429 instead of another 401 (#3335).
+const FAILURE_WINDOW: Duration = Duration::from_secs(60);
+const MAX_FAILURES_PER_WINDOW: u32 = 30;
+
+struct FailureBudget {
+    window_started: Instant,
+    per_client: HashMap<String, u32>,
+}
+
+impl FailureBudget {
+    fn new() -> Self {
+        Self {
+            window_started: Instant::now(),
+            per_client: HashMap::new(),
+        }
+    }
+}
+
+impl Default for FailureBudget {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[derive(Clone)]
 pub struct AuthMiddlewareState {
     pub config: Arc<AuthConfig>,
     pub provider_registry: Arc<AuthProviderRegistry>,
+    failures: Arc<Mutex<FailureBudget>>,
 }
 
 impl AuthMiddlewareState {
@@ -32,7 +63,29 @@ impl AuthMiddlewareState {
         Self {
             config,
             provider_registry,
+            failures: Arc::new(Mutex::new(FailureBudget::default())),
         }
+    }
+
+    /// Records one credential-less request and reports whether the client is
+    /// over its budget for the current window.
+    fn over_failure_budget(&self, request: &Request<Body>) -> bool {
+        let client = request
+            .extensions()
+            .get::<ConnectInfo<SocketAddr>>()
+            .map(|ConnectInfo(addr)| addr.ip().to_string())
+            .unwrap_or_else(|| "unknown".to_string());
+        let mut budget = match self.failures.lock() {
+            Ok(budget) => budget,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if budget.window_started.elapsed() >= FAILURE_WINDOW {
+            budget.window_started = Instant::now();
+            budget.per_client.clear();
+        }
+        let count = budget.per_client.entry(client).or_insert(0);
+        *count = count.saturating_add(1);
+        *count > MAX_FAILURES_PER_WINDOW
     }
 }
 
@@ -137,6 +190,14 @@ pub async fn auth_middleware_with_providers(
 
     let extracted = ExtractedAuthData::from_request(&request, &state.config);
     if !extracted.has_credential() {
+        if state.over_failure_budget(&request) {
+            return (
+                axum::http::StatusCode::TOO_MANY_REQUESTS,
+                [(header::RETRY_AFTER, "60")],
+                "Too many unauthenticated requests; sign in again.",
+            )
+                .into_response();
+        }
         // Nothing to verify: skip the provider chain and any tenant/branch
         // lookup. A stale browser with a missing cookie must not cost a DB
         // round trip on every poll (#3335).
