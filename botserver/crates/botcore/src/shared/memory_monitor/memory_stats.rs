@@ -5,7 +5,7 @@ pub fn current() -> Self {
 let (rss, virt) = get_process_memory().unwrap_or((0, 0));
 Self {
 rss_bytes: rss,
-anon_rss_bytes: anon_rss_bytes().unwrap_or(rss),
+anon_rss_bytes: Self::anon_rss_bytes().unwrap_or(rss),
 virtual_bytes: virt,
 timestamp: Instant::now(),
 }
