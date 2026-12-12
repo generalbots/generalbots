@@ -92,6 +92,10 @@ jobs:
       - name: Package botserver
         run: |
           set -euo pipefail
+          # The unoptimized debug binary ships a large symbol table but no
+          # debug info. Stripping it removes the symbols, cutting the transfer
+          # and the srv1 disk footprint without changing behaviour (#3336).
+          strip --strip-unneeded target/debug/botserver
           gzip -6 -c target/debug/botserver > "$RUNNER_TEMP/botserver.gz"
           ls -lh target/debug/botserver "$RUNNER_TEMP/botserver.gz"
 
