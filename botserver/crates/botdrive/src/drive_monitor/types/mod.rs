@@ -1,13 +1,12 @@
 pub(crate) use super::utils::is_source_prefix;
-pub(crate) use crate::drive_files::DriveFileRepository;
+pub(crate) use crate::drive_files::{DriveFile, DriveFileRepository};
 #[cfg(any(feature = "research", feature = "llm"))]
 pub(crate) use botcore::kb::KnowledgeBaseManager;
 pub(crate) use botcore::shared::state::AppState;
 pub(crate) use botcore::shared::utils::current_org_id;
 pub(crate) use chrono::Utc;
 pub(crate) use diesel::RunQueryDsl;
-#[cfg(any(feature = "research", feature = "llm"))]
-pub(crate) use std::collections::HashSet;
+pub(crate) use std::collections::{HashMap, HashSet};
 pub(crate) use std::path::PathBuf;
 pub(crate) use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 pub(crate) use std::sync::Arc;

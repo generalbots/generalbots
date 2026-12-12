@@ -121,6 +121,15 @@ impl DriveMonitor {
                         .map(|o| self.strip_prefix(&o.key).to_string())
                         .collect();
 
+                    // One query for the bot's whole inventory instead of one
+                    // `get_file_state` per object. The same map feeds the
+                    // deletion pass, which used to load every row again.
+                    let db_files = self.file_repo.get_files_for_bot(bot_name);
+                    let files_by_path: HashMap<String, DriveFile> = db_files
+                        .into_iter()
+                        .map(|file| (file.file_path.clone(), file))
+                        .collect();
+
                     for obj in &objects {
                         if obj.key.ends_with('/') {
                             log::debug!("Skipping directory entry: {}", obj.key);
@@ -132,13 +141,13 @@ impl DriveMonitor {
                         let full_key = format!("{}.gbai/{}", bot_name, relative_key);
                         let etag = obj.etag.as_deref().map(normalize_etag);
 
-                        let existing = self.file_repo.get_file_state(&full_key);
+                        let existing = files_by_path.get(&full_key);
 
                         // Skip re-indexing files that have failed too many times (prevent infinite loops)
                         // Automatically retry after FAIL_RETRY_COOLDOWN hours so transient issues (e.g., disk full) self-heal.
                         const MAX_FAIL_COUNT: i32 = 5;
                         const FAIL_RETRY_COOLDOWN_HOURS: i64 = 1;
-                        if let Some(prev) = &existing {
+                        if let Some(prev) = existing {
                             if prev.fail_count >= MAX_FAIL_COUNT {
                                 if let Some(last_failed) = prev.last_failed_at {
                                     let elapsed = Utc::now() - last_failed;
@@ -169,7 +178,7 @@ impl DriveMonitor {
                             }
                         }
 
-                        let needs_reindex = match &existing {
+                        let needs_reindex = match existing {
                             Some(prev)
                                 if prev.indexed && prev.etag.as_deref() == etag.as_deref() =>
                             {
@@ -194,9 +203,8 @@ impl DriveMonitor {
                             None => true,
                         };
 
-                        let etag_changed = existing
-                            .as_ref()
-                            .is_none_or(|prev| prev.etag.as_deref() != etag.as_deref());
+                        let etag_changed =
+                            existing.is_none_or(|prev| prev.etag.as_deref() != etag.as_deref());
 
                         let is_unchanged = existing.is_some() && !etag_changed && !needs_reindex;
                         if !is_unchanged {
@@ -298,7 +306,7 @@ impl DriveMonitor {
                         }
                     }
 
-                    self.handle_deleted_files(bot_name, &current_keys);
+                    self.handle_deleted_files(bot_name, &current_keys, &files_by_path);
                 }
                 Err(e) => {
                     log::error!("Failed to list objects in {}: {}", self.bucket_name, e);
@@ -341,7 +349,12 @@ impl DriveMonitor {
         .unwrap_or(false)
     }
 
-    pub(super) fn handle_deleted_files(&self, bot_name: &str, current_keys: &[String]) {
+    pub(super) fn handle_deleted_files(
+        &self,
+        bot_name: &str,
+        current_keys: &[String],
+        files_by_path: &HashMap<String, DriveFile>,
+    ) {
         // Reform #1501 — a git-owned bot's `.gbdialog`/`.gbot` rows are
         // materialized from its repository and intentionally have no Drive
         // object. `git_bot_monitor` inserts those rows to trigger a compile
@@ -350,13 +363,10 @@ impl DriveMonitor {
         // rows are therefore kept for a git-owned bot; every other prefix
         // (`.gbkb`, `.gbdrive`, …) keeps the deletion.
         let git_owned = self.is_git_owned();
-        let db_files = self.file_repo.get_files_for_bot(bot_name);
         let current: HashSet<&str> = current_keys.iter().map(String::as_str).collect();
-        for db_file in &db_files {
-            let s3_key = match db_file
-                .file_path
-                .strip_prefix(&format!("{}.gbai/", bot_name))
-            {
+        let prefix = format!("{bot_name}.gbai/");
+        for db_file in files_by_path.values() {
+            let s3_key = match db_file.file_path.strip_prefix(&prefix) {
                 Some(k) => k,
                 None => continue,
             };
