@@ -68,6 +68,7 @@ drive-share-intake-saved-partial = 일부 파일을 저장하지 못했습니다
 
 # semantic i18n key (#2542)
 drive-my-files = 내 파일
+drive-root-tab = 루트
 
 # semantic i18n key (#2542)
 drive-loading-files = 파일 불러오는 중...

@@ -69,6 +69,7 @@ drive-share-intake-saved-partial = Alguns arquivos n√£o puderam ser salvos. Voc√
 
 # semantic i18n key (#2542)
 drive-my-files = Meus arquivos
+drive-root-tab = Raiz
 
 # semantic i18n key (#2542)
 drive-loading-files = Carregando arquivos...

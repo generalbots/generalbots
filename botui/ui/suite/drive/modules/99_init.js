@@ -36,9 +36,9 @@ async function init() {
     if (rootTab) rootTab.style.display = isAdmin ? "flex" : "none";
 
 
-    var savedTab = sessionStorage.getItem("drive-tab") || TAB_MYFILES;
-    if (["branchdrive", "bots", "root", "desktop", "external"].indexOf(savedTab) !== -1) {
-        savedTab = TAB_MYFILES;
+    var savedTab = sessionStorage.getItem("drive-tab") || TAB_BRANCHDRIVE;
+    if (["bots", "root", "desktop", "external"].indexOf(savedTab) !== -1) {
+        savedTab = TAB_BRANCHDRIVE;
         sessionStorage.setItem("drive-tab", savedTab);
     }
     if (savedTab === TAB_HOME && !isDesktopLocal()) {

@@ -69,6 +69,7 @@ drive-share-intake-saved-partial = Einige Dateien konnten nicht gespeichert werd
 
 # semantic i18n key (#2542)
 drive-my-files = Meine Dateien
+drive-root-tab = Wurzel
 
 # semantic i18n key (#2542)
 drive-loading-files = Dateien werden geladen...

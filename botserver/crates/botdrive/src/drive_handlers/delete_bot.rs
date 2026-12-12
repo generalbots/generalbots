@@ -96,39 +96,25 @@ pub async fn quota(
 
     let drive = get_drive(&state)?;
 
-    let mut total_size: u64 = 0;
-    let mut total_buckets: u64 = 0;
-
-    if let Ok(bucket_names) = drive.list_all_buckets().await {
-        let mut tasks = tokio::task::JoinSet::new();
-        for bname in bucket_names {
-            let repo = Arc::clone(drive);
-            tasks.spawn(async move {
-                match repo.list_objects_with_metadata(&bname, None).await {
-                    Ok(objects) => Some(visible_used_bytes(&objects)),
-                    Err(e) => {
-                        warn!("quota: listing bucket '{bname}' failed: {e}");
-                        None
-                    }
-                }
-            });
-            if tasks.len() >= QUOTA_SWEEP_CONCURRENCY {
-                if let Some(Ok(Some(bytes))) = tasks.join_next().await {
-                    total_size = total_size.saturating_add(bytes);
-                    total_buckets = total_buckets.saturating_add(1);
-                }
+    // Enterprise path: never walk every object on a page request. The drive
+    // monitor keeps `drive_files.file_size` indexed; one aggregate query is
+    // O(index) instead of thousands of S3 HEADs. The bucket count is one LIST
+    // with a hard timeout, so a slow object store cannot hold the header.
+    let used = db_used_bytes(&state).unwrap_or(0);
+    let total_buckets =
+        match tokio::time::timeout(Duration::from_secs(2), drive.list_all_buckets()).await {
+            Ok(Ok(buckets)) => buckets.len() as u64,
+            Ok(Err(error)) => {
+                warn!("quota: bucket list failed, using the default allowance: {error}");
+                1
             }
-        }
-        while let Some(joined) = tasks.join_next().await {
-            if let Ok(Some(bytes)) = joined {
-                total_size = total_size.saturating_add(bytes);
-                total_buckets = total_buckets.saturating_add(1);
+            Err(_) => {
+                warn!("quota: bucket list timed out, using the default allowance");
+                1
             }
-        }
-    }
+        };
 
     let total_bytes: u64 = (total_buckets + 1).saturating_mul(10 * 1024 * 1024 * 1024);
-    let used = total_size;
     let available = total_bytes.saturating_sub(used);
     let percentage = if total_bytes > 0 {
         (used as f64 / total_bytes as f64) * 100.0

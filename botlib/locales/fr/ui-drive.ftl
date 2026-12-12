@@ -69,6 +69,7 @@ drive-share-intake-saved-partial = Certains fichiers n’ont pas pu être enregi
 
 # semantic i18n key (#2542)
 drive-my-files = Mes fichiers
+drive-root-tab = Racine
 
 # semantic i18n key (#2542)
 drive-loading-files = Chargement des fichiers...

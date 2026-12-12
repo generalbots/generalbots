@@ -69,6 +69,7 @@ drive-share-intake-saved-partial = Some files could not be saved. You can retry.
 
 # semantic i18n key (#2542)
 drive-my-files = My Files
+drive-root-tab = Root
 
 # semantic i18n key (#2542)
 drive-loading-files = Loading files...

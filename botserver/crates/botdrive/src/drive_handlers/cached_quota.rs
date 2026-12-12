@@ -1,6 +1,22 @@
 use super::*;
 use botlib::traits::DriveObjectInfo;
 
+/// Fast quota input: the drive monitor's indexed size column, never an S3 walk.
+/// A missing row or an unavailable pool yields `None`; the caller then serves
+/// the allowance with zero usage instead of blocking the Drive header.
+pub(super) fn db_used_bytes(state: &AppState) -> Option<u64> {
+    let mut conn = state.conn.get().ok()?;
+    #[derive(QueryableByName)]
+    struct Row {
+        #[diesel(sql_type = BigInt)]
+        used: i64,
+    }
+    diesel::sql_query("SELECT COALESCE(SUM(file_size), 0)::bigint AS used FROM drive_files")
+        .get_result::<Row>(&mut conn)
+        .ok()
+        .map(|row| row.used.max(0) as u64)
+}
+
 pub(super) fn cached_quota() -> Option<QuotaResponse> {
     let cell = QUOTA_CACHE.get_or_init(|| std::sync::Mutex::new(None));
     // The lock is held only to read a small value — never across an await.

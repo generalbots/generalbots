@@ -69,6 +69,7 @@ drive-share-intake-saved-partial = 一部のファイルを保存できません
 
 # semantic i18n key (#2542)
 drive-my-files = マイファイル
+drive-root-tab = ルート
 
 # semantic i18n key (#2542)
 drive-loading-files = ファイルを読み込み中...

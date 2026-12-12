@@ -127,18 +127,18 @@ Loading storage...
                  {bot}.gbdrive inside the org workspace) and must stay
                  reachable so Office documents generated in chat can be
                  opened/previewed from Drive (loadBranchDriveTab). -->
-<button class="top-tab active" data-tab="myfiles" id="tab-myfiles">
+<button class="top-tab active" data-tab="branchdrive" id="tab-branchdrive">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+</svg>
+<span data-i18n="drive-root-tab">Root</span>
+</button>
+<button class="top-tab" data-tab="myfiles" id="tab-myfiles">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
 <circle cx="12" cy="7" r="4"></circle>
 </svg>
 <span data-i18n="drive-my-files">My Files</span>
-</button>
-<button class="top-tab" data-tab="branchdrive" id="tab-branchdrive">
-<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-</svg>
-<span>Bot</span>
 </button>
 <!-- Assistant-shell parity: files produced in a conversation, and files
                   attached to one, both kept in the person's own Drive. -->

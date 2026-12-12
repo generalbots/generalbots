@@ -69,6 +69,7 @@ drive-share-intake-saved-partial = Некоторые файлы не могут
 
 # semantic i18n key (#2542)
 drive-my-files = Мои файлы
+drive-root-tab = Корень
 
 # semantic i18n key (#2542)
 drive-loading-files = Загрузка файлов...

@@ -20,18 +20,10 @@ pub(crate) use std::time::{Duration, Instant};
 
 /// How long a computed quota snapshot is reused.
 ///
-/// Recomputing walks every bucket in the instance and lists every object in
-/// each one — 114s measured in prod across 32 buckets — and the Drive header
-/// asks for it on every folder navigation. Serving a short-lived snapshot
-/// turns that per-navigation cost into at most one sweep per window.
-const QUOTA_TTL: Duration = Duration::from_secs(60);
-
-/// How many buckets the quota sweep lists at once.
-///
-/// The sweep walked the buckets strictly one after another; 32 sequential
-/// LISTs cost 114s in prod. A bounded pool keeps OtterIO and the CPU budget busy
-/// without opening one connection per bucket at once.
-const QUOTA_SWEEP_CONCURRENCY: usize = 8;
+/// The quota is now a single indexed aggregate over `drive_files.file_size`
+/// plus one bounded bucket LIST. The cache keeps the Drive header cheap on
+/// repeated navigation even when the drive monitor is catching up.
+const QUOTA_TTL: Duration = Duration::from_secs(300);
 
 static QUOTA_CACHE: OnceLock<std::sync::Mutex<Option<(Instant, QuotaResponse)>>> = OnceLock::new();
 

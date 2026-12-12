@@ -69,6 +69,7 @@ drive-share-intake-saved-partial = 部分文件无法保存。您可以重试。
 
 # semantic i18n key (#2542)
 drive-my-files = 我的文件
+drive-root-tab = 根目录
 
 # semantic i18n key (#2542)
 drive-loading-files = 正在加载文件...

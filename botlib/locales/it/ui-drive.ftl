@@ -69,6 +69,7 @@ drive-share-intake-saved-partial = Alcuni file non possono essere salvati. È po
 
 # semantic i18n key (#2542)
 drive-my-files = I miei file
+drive-root-tab = Radice
 
 # semantic i18n key (#2542)
 drive-loading-files = Caricamento file...
