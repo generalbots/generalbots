@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use axum::{
     http::{HeaderMap, StatusCode},
-    routing::{get, post},
+    routing::{get, post, put},
     Router,
 };
 use diesel::prelude::*;
@@ -19,6 +19,7 @@ use crate::CrateState;
 use super::api_autopilot::{step_task, tick_task};
 use super::api_forms::{confirm_run, handoff_form, map_form, scan_form};
 use super::api_hunt::{active_prompt, hunt_apply, hunt_dry_run};
+use super::api_profile::{get_profile, put_profile};
 use super::api_tasks::{block_task, claim_task, done_task, list_tasks};
 use super::api_tricks::list_tricks;
 
@@ -33,6 +34,7 @@ pub fn routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/tasks/:id/claim", post(claim_task))
         .route("/api/xrm/tasks/:id/done", post(done_task))
         .route("/api/xrm/tasks/:id/block", post(block_task))
+        .route("/api/xrm/profile", get(get_profile).put(put_profile))
         .route("/api/xrm/autopilot/tick", post(tick_task))
         .route("/api/xrm/autopilot/step", post(step_task))
         .route("/api/xrm/hunt/dry-run", post(hunt_dry_run))

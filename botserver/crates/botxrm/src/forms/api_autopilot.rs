@@ -24,6 +24,7 @@ use super::api::{bad_request, db_err, not_found, scope};
 use super::api_forms::hint_from_row;
 use super::handoff::{self, HandoffInput};
 use super::map;
+use super::profile;
 use super::scan;
 use super::tasks;
 use super::tricks;
@@ -97,8 +98,13 @@ pub(super) async fn step_task(
     let rows = tricks::lookup(&mut conn, org_id, branch_id, &vendor, &url, &fingerprint)
         .map_err(db_err)?;
     let hints: Vec<map::TrickHint> = rows.iter().map(hint_from_row).collect();
-    let profile = request.profile.unwrap_or_default();
-    let mut field_map = map::build(&fields, &profile, &hints);
+    let mut facts = profile::load(&mut conn, org_id, branch_id).map_err(db_err)?;
+    if let Some(overrides) = request.profile {
+        for (key, value) in overrides {
+            facts.insert(key, value);
+        }
+    }
+    let mut field_map = map::build(&fields, &facts, &hints);
     let low_confidence = field_map
         .fields
         .iter()
