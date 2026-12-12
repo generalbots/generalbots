@@ -21,6 +21,10 @@ WHERE d.id = r.id AND r.rn > 1;
 CREATE INDEX IF NOT EXISTS idx_drive_files_file_path
     ON drive_files(file_path);
 
+-- The earlier ad-hoc index from the incident hotfix is superseded by the
+-- unique one below.
+DROP INDEX IF EXISTS idx_drive_files_branch_path;
+
 CREATE UNIQUE INDEX IF NOT EXISTS idx_drive_files_branch_path_unique
     ON drive_files(branch_id, path);
 
