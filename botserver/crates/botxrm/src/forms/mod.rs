@@ -6,6 +6,7 @@
 //! prompts and a dry-run hunt. No auto-submit and no Python sidecar.
 
 pub mod api;
+mod api_autopilot;
 mod api_forms;
 mod api_hunt;
 mod api_tasks;

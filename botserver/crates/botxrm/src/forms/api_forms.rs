@@ -116,7 +116,7 @@ pub(super) async fn map_form(
     })))
 }
 
-fn hint_from_row(row: &TrickRow) -> TrickHint {
+pub(super) fn hint_from_row(row: &TrickRow) -> TrickHint {
     TrickHint {
         field_selector: row.field_selector.clone(),
         canonical_key: row.canonical_key.clone(),

@@ -142,6 +142,16 @@ pub fn create(
 }
 
 /// Branch-scoped task list, newest/highest priority first.
+/// Branch-scoped fetch used by the autopilot step runner.
+pub fn get(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    id: Uuid,
+) -> QueryResult<XrmTask> {
+    get_scoped(conn, org_id, branch_id, id)
+}
+
 pub fn list(
     conn: &mut PgConnection,
     org_id: Uuid,
