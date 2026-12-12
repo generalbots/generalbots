@@ -31,11 +31,11 @@ pub(super) struct XrmQuery {
     fixture: Option<bool>,
 }
 
-fn connector_for(
-    state: &Arc<AppState>,
+fn connector_for<'a>(
+    state: &'a Arc<AppState>,
     job_id: uuid::Uuid,
-    query: &XrmQuery,
-) -> impl std::future::Future<Output = Result<XrmConnector, XrmError>> + '_ {
+    query: &'a XrmQuery,
+) -> impl std::future::Future<Output = Result<XrmConnector, XrmError>> + 'a {
     async move {
         if query.fixture.unwrap_or(false) {
             return Ok(XrmConnector::fixture());
