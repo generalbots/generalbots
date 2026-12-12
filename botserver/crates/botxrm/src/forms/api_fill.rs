@@ -36,32 +36,58 @@ pub(super) async fn fill_plan(
         .first(&mut conn)
         .map_err(|_| not_found("run"))?;
     let facts = profile::load(&mut conn, org_id, branch_id).map_err(db_err)?;
-    let mut fields = Vec::new();
-    if let Some(items) = run.field_map.get("fields").and_then(Value::as_array) {
-        for item in items {
-            let action = item.get("action").and_then(Value::as_str).unwrap_or("fill");
-            if action == "check" || action == "click" {
-                continue;
-            }
-            let Some(key) = item.get("canonical_key").and_then(Value::as_str) else {
-                continue;
-            };
-            let Some(selector) = item.get("selector").and_then(Value::as_str) else {
-                continue;
-            };
-            let Some(text) = facts.get(key).and_then(profile::value_text) else {
-                continue;
-            };
-            fields.push(serde_json::json!({
-                "selector": selector,
-                "text": text,
-                "action": action,
-            }));
-        }
-    }
     Ok(Json(serde_json::json!({
         "run_id": run.id,
         "url": run.url,
-        "fields": fields,
+        "fields": build_plan(&run.field_map, &facts),
     })))
+}
+
+fn build_plan(field_map: &Value, facts: &std::collections::HashMap<String, Value>) -> Vec<Value> {
+    let mut fields = Vec::new();
+    let Some(items) = field_map.get("fields").and_then(Value::as_array) else {
+        return fields;
+    };
+    for item in items {
+        let action = item.get("action").and_then(Value::as_str).unwrap_or("fill");
+        if action == "check" || action == "click" {
+            continue;
+        }
+        let Some(key) = item.get("canonical_key").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(selector) = item.get("selector").and_then(Value::as_str) else {
+            continue;
+        };
+        let Some(text) = facts.get(key).and_then(profile::value_text) else {
+            continue;
+        };
+        fields.push(serde_json::json!({
+            "selector": selector,
+            "text": text,
+            "action": action,
+        }));
+    }
+    fields
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn plan_fills_known_facts_and_never_checks_consent() {
+        let field_map = json!({"fields": [
+            {"selector": "#email", "canonical_key": "email", "action": "fill"},
+            {"selector": "#privacy", "canonical_key": "consent", "action": "check"},
+            {"selector": "#unknown", "canonical_key": "not_in_profile", "action": "fill"}
+        ]});
+        let mut facts = std::collections::HashMap::new();
+        facts.insert("email".to_string(), json!("user@example.com"));
+        let plan = build_plan(&field_map, &facts);
+        assert_eq!(plan.len(), 1);
+        assert_eq!(plan[0]["selector"], "#email");
+        assert_eq!(plan[0]["text"], "user@example.com");
+    }
 }
