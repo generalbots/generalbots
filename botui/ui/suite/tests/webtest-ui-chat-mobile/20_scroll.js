@@ -38,7 +38,7 @@ h.test("stickToBottom never fights a reader already away from the bottom", funct
   h.equal(t.S.gbStickTimer, null, "no timer armed before the call");
   t.S.stickToBottom(1000);
   h.equal(t.S.gbStickTimer, null, "isUserAtBottom === false short-circuits");
-  h.equal(t.E.activeTimers(), 0, "no interval left running");
+  h.equal(t.E.activeIntervals(), 0, "no interval left running");
 });
 
 h.test("stickToBottom keeps a single interval and releases on reader intent", function () {
@@ -48,7 +48,7 @@ h.test("stickToBottom keeps a single interval and releases on reader intent", fu
   t.S.stickToBottom(5000);
   var first = t.S.gbStickTimer;
   t.S.stickToBottom(5000);
-  h.equal(t.E.activeTimers(), 1, "re-arm does not stack intervals");
+  h.equal(t.E.activeIntervals(), 1, "re-arm does not stack intervals");
   h.assert(first !== t.S.gbStickTimer, "existing timer was replaced");
   t.S.gbAttachReaderIntent(t.c);
   t.c.scrollTop = 123;
@@ -57,6 +57,7 @@ h.test("stickToBottom keeps a single interval and releases on reader intent", fu
   h.assert(t.S.gbPinCancelAt > 0, "wheel marks reader intent with the fixed clock");
   t.E.advance(121);
   h.equal(t.S.gbStickTimer, null, "interval cleared once intent is detected");
+  h.equal(t.E.activeIntervals(), 0, "reader intent stops the running interval");
   h.equal(t.c.scrollTop, 123, "transcript was not yanked to the bottom");
 });
 
