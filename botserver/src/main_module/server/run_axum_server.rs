@@ -359,9 +359,6 @@ pub(super) fn build_base_router(
     let base_router = add_video_routes(base_router, &app_state);
     #[cfg(feature = "workspaces")]
     let base_router = add_workspaces_routes(base_router, &app_state);
-    // #3321 — Vault credentials (metadata + audited reveal/rotate).
-    #[cfg(feature = "security")]
-    let base_router = add_vault_routes(base_router, &app_state);
     #[cfg(feature = "products")]
     let base_router = add_products_routes(base_router, &app_state);
     #[cfg(feature = "tickets")]
