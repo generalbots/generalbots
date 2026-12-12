@@ -13,6 +13,11 @@
 <link rel="stylesheet" href="/suite/xrm/xrm-compliance.css?v=1">
 <link rel="stylesheet" href="/suite/xrm/xrm-tasks.css?v=1">
 <link rel="stylesheet" href="/suite/css/gb-panes.css?v=1" />
+<link rel="stylesheet" href="/suite/xrm/xrm-workspace.css?v=1">
+<link rel="stylesheet" href="/suite/xrm/xrm-relationships.css?v=1">
+<link rel="stylesheet" href="/suite/xrm/xrm-editor.css?v=1">
+<link rel="stylesheet" href="/suite/xrm/xrm-automation.css?v=1">
+<link rel="stylesheet" href="/suite/xrm/xrm-campaigns.css?v=1">
 <script src="/suite/js/panes/01_contract.js?v=1"></script>
 <div class="gb-state gb-state-loading" role="status" aria-live="polite"><span class="gb-state-msg" data-i18n="xrm-loading">Loading…</span></div>
 <div class="gb-state gb-state-error" role="alert" aria-live="assertive"><span class="gb-state-msg" data-i18n="app-service-unavailable">Service unavailable</span></div>
@@ -22,25 +27,7 @@
     <header class="xrm-header">
         <div class="xrm-header-left">
             <h1 data-i18n="xrm-title">XRM</h1>
-            <nav class="xrm-tabs">
-                <button class="xrm-tab active" data-view="pipeline" data-i18n="xrm-pipeline">Pipeline</button>
-                <button class="xrm-tab" data-view="deals" data-i18n="xrm-deals">Deals</button>
-                <button class="xrm-tab" data-view="opportunities" data-i18n="xrm-opportunities">Opportunities</button>
-                <button class="xrm-tab" data-view="accounts" data-i18n="xrm-accounts">Accounts</button>
-                <button class="xrm-tab" data-view="contacts" data-i18n="xrm-contacts">Contacts</button>
-                <!-- #3328 — the eXtended relationship app: ideas/content,
-                     programmes and Intel share the same relationship model. -->
-                <button class="xrm-tab" data-view="ideas" data-i18n="xrm-ideas">Ideas</button>
-                <button class="xrm-tab" data-view="programs" data-i18n="xrm-programs">Programs</button>
-                <!-- #3331 — the human-review queue for forms that need a person. -->
-                <button class="xrm-tab" data-view="tasks" data-i18n="xrm-tasks">Needs you</button>
-                <button class="xrm-tab" data-view="intel" data-i18n="xrm-intel">Intel</button>
-                <button class="xrm-tab" data-view="campaigns" data-i18n="xrm-campaigns">Campaigns</button>
-                <!-- #2015 — quotes and orders used to live in a second launcher
-                     app ("Sales") that duplicated this one. They are part of the
-                     sales pipeline, so they are a XRM tab now. -->
-                <button class="xrm-tab" data-view="quotes" data-i18n="xrm-quotes">Quotes &amp; Orders</button>
-            </nav>
+            <select class="xrm-mobile-nav" aria-label="XRM navigation" data-i18n-aria-label="xrm-navigation"></select>
         </div>
         <div class="xrm-header-right">
             <button class="btn-secondary" id="xrm-audit-btn" title="Audit trail" data-i18n-title="xrm-audit-title" aria-label="Audit trail" data-i18n-aria-label="xrm-audit-title" data-i18n="attendant-history">History</button>
@@ -48,11 +35,9 @@
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>
                 </svg>
-                <input type="text"
-                       data-i18n-placeholder="xrm-search-placeholder-deals"
-                       hx-get="/api/xrm/search"
-                       hx-trigger="keyup changed delay:300ms"
-                       hx-target="#xrm-search-results">
+                <input type="search" name="q" autocomplete="off" aria-controls="xrm-search-results" aria-label="Search records"
+                       data-i18n-aria-label="xrm-search-records" placeholder="Search records" data-i18n-placeholder="xrm-search-records">
+                <div id="xrm-search-results" class="xrm-search-results" role="status" aria-live="polite"></div>
             </div>
             <!-- #1441 B — the New button is a menu: every record type the
                  backend exposes can be created from the suite, not just leads. -->
@@ -64,24 +49,38 @@
                     <span data-i18n="xrm-new">New</span>
                 </button>
                 <div class="xrm-new-dropdown" id="xrm-new-dropdown" hidden>
-                    <button data-create="lead">Lead</button>
-                    <button data-create="deal">Deal</button>
-                    <button data-create="opportunity">Opportunity</button>
-                    <button data-create="contact">Contact</button>
-                    <button data-create="account">Account</button>
+                    <button data-create="lead" data-i18n="xrm-new-lead-label">Lead</button>
+                    <button data-create="deal" data-i18n="xrm-new-deal-label">Deal</button>
+                    <button data-create="opportunity" data-i18n="xrm-new-opportunity-label">Opportunity</button>
+                    <button data-create="contact" data-i18n="xrm-new-contact-label">Contact</button>
+                    <button data-create="account" data-i18n="xrm-new-account-label">Account</button>
                 </div>
             </div>
         </div>
     </header>
 
-    <!-- Search Results Dropdown -->
-    <div id="xrm-search-results" class="xrm-search-results" role="status" aria-live="polite" aria-atomic="true"></div>
-
-    <!-- Pipeline View (Default) — #3067: the kanban board is rendered by
-         xrm-pipeline.js from /api/xrm/pipeline/stages (one column per stage),
-         each column's deals from /api/xrm/pipeline?stage=<stage>. The six
-         default columns are the offline fallback the module renders itself. -->
-    <div id="xrm-pipeline-view" class="xrm-view gb-pane gb-pane-primary active pipeline-mode-board">
+    <nav class="xrm-tabs" data-i18n-aria-label="xrm-navigation" aria-label="XRM navigation">
+        <div class="xrm-group" data-i18n="xrm-workspace">Workspace</div>
+        <button class="xrm-tab active" aria-current="page" data-view="relationships" data-i18n="xrm-relationships">Relationships</button>
+        <button class="xrm-tab" data-view="automation" data-i18n="xrm-automation">Automation</button>
+        <button class="xrm-tab" data-view="campaigns" data-i18n="xrm-campaigns">Campaigns</button>
+        <button class="xrm-tab" data-view="tasks" data-i18n="xrm-tasks">Needs you</button>
+        <div class="xrm-group" data-i18n="xrm-sales-nav">Sales</div>
+        <button class="xrm-tab" data-view="pipeline" data-i18n="xrm-pipeline">Pipeline</button>
+        <button class="xrm-tab" data-view="deals" data-i18n="xrm-deals">Deals</button>
+        <button class="xrm-tab" data-view="opportunities" data-i18n="xrm-opportunities">Opportunities</button>
+        <button class="xrm-tab" data-view="quotes" data-i18n="xrm-quotes">Quotes &amp; Orders</button>
+        <div class="xrm-group" data-i18n="xrm-directory">Directory</div>
+        <button class="xrm-tab" data-view="accounts" data-i18n="xrm-accounts">Accounts</button>
+        <button class="xrm-tab" data-view="contacts" data-i18n="xrm-contacts">Contacts</button>
+        <div class="xrm-group" data-i18n="xrm-research-nav">Research</div>
+        <button class="xrm-tab" data-view="intel" data-i18n="xrm-intel">Intel</button>
+        <button class="xrm-tab" data-view="programs" data-i18n="xrm-programs">Programs</button>
+        <button class="xrm-tab" data-view="ideas" data-i18n="xrm-ideas">Ideas</button>
+    </nav>
+    <div id="xrm-relationships-view" class="xrm-view gb-pane gb-pane-primary active"></div>
+    <div id="xrm-automation-view" class="xrm-view gb-pane gb-pane-primary"></div>
+    <div id="xrm-pipeline-view" class="xrm-view gb-pane gb-pane-primary pipeline-mode-board">
         <div class="pipeline-toolbar">
             <div class="pipeline-view-toggle" role="group">
                 <button type="button" class="pipeline-view-btn active" data-pipeline-view="board" aria-pressed="true" data-i18n="xrm-pipeline">Pipeline</button>
@@ -316,24 +315,15 @@
 
     <!-- Campaigns View -->
     <div id="xrm-campaigns-view" class="xrm-view gb-pane gb-pane-primary">
-        <div class="xrm-bulk-bar">
-            <button class="btn-primary" id="campaign-new-btn">New Campaign</button>
-            <input type="search" class="grid-search" data-grid="campaigns" data-i18n-placeholder="xrm-filter-campaigns-placeholder">
-            <span class="xrm-bulk-result" id="campaign-result" role="status" aria-live="polite" aria-atomic="true"></span>
+        <div class="cp-toolbar">
+            <button class="btn-primary" id="campaign-new-btn" data-i18n="xrm-cp-create">New campaign</button>
+            <input type="search" id="cp-search" class="grid-search" data-i18n-placeholder="xrm-cp-search" data-i18n-aria-label="xrm-cp-search">
+            <select id="cp-status" data-i18n-aria-label="xrm-cp-all"></select>
+            <button class="xrm-form-btn secondary" id="cp-refresh" data-i18n="xrm-cp-refresh">Refresh</button>
+            <span id="campaign-result" role="status" aria-live="polite"></span>
         </div>
-        <!-- #2548 — audited campaign→XRM numbers. The server fragment is a
-             no-JS fallback; xrm-revenue.js renders the full typed breakdown. -->
+        <div id="xrmCampaignsList" aria-live="polite"></div>
         <div id="xrm-revenue-summary" hx-get="/api/ui/xrm/revenue/attribution" hx-trigger="load" hx-swap="innerHTML" role="status" aria-live="polite"></div>
-        <div class="campaigns-grid" id="xrmCampaignsList" hx-get="/api/ui/xrm/campaigns" hx-trigger="load" hx-swap="innerHTML" role="status" aria-live="polite"
-             data-gb-states="cards"
-             data-gb-empty-icon="megaphone"
-             data-gb-empty-title="xrm-campaigns-empty-title"
-             data-gb-empty-title-fallback="No campaigns yet"
-             data-gb-empty-desc="xrm-campaigns-empty-desc"
-             data-gb-empty-desc-fallback="A campaign groups the outreach that brings leads into the pipeline."
-             data-gb-empty-action="xrm-campaigns-empty-action"
-             data-gb-empty-action-fallback="Create a campaign"
-             data-gb-empty-action-target="campaign-new-btn"></div>
     </div>
 
     <!-- #2015 — Quotes & Orders. The former standalone "Sales" app only
@@ -394,14 +384,18 @@
 <!-- #1453 — campaign create form, cloned into the shared modal on demand -->
 <template id="campaign-form-template">
     <form id="campaignForm" class="xrm-form">
-        <div class="xrm-form-group"><label class="xrm-form-label" data-i18n="label-name">Name</label><input type="text" name="name" class="xrm-form-input" required></div>
-        <div class="xrm-form-group"><label class="xrm-form-label" data-i18n="xrm-field-channel">Channel</label><select name="channel" class="xrm-form-select"><option value="email" data-i18n="attendant-channel-email">Email</option><option value="whatsapp">WhatsApp</option></select></div>
-        <div class="xrm-form-group"><label class="xrm-form-label" data-i18n="xrm-field-budget">Budget</label><input type="number" name="budget" class="xrm-form-input" min="0" step="0.01"></div>
-        <div class="xrm-form-group"><label class="xrm-form-label" data-i18n="xrm-field-scheduled-at">Scheduled at</label><input type="datetime-local" name="scheduled_at" class="xrm-form-input"></div>
-        <div class="xrm-form-actions">
-            <button type="button" class="xrm-form-btn secondary" onclick="closeXrmModal()" data-i18n="action-cancel">Cancel</button>
-            <button type="submit" class="xrm-form-btn primary" data-i18n="action-create">Create</button>
+        <div class="xrm-form-header"><h2 class="xrm-form-title"></h2><button type="button" class="xrm-form-close" data-i18n-aria-label="action-close">×</button></div>
+        <div class="cp-fields">
+            <label><span data-i18n="label-name">Name</span><input name="name" class="xrm-form-input" required maxlength="100" pattern=".*\S.*"></label>
+            <label><span data-i18n="xrm-cp-audience">Relationship audience</span><select name="category" class="xrm-form-select" required></select></label>
+            <label><span data-i18n="xrm-field-budget">Budget</span><input type="number" name="budget" class="xrm-form-input" min="0" step="0.01"></label>
+            <label><span data-i18n="xrm-cp-schedule">Planned date (local time)</span><input type="datetime-local" name="scheduled_at" class="xrm-form-input"></label>
         </div>
+        <label><span data-i18n="xrm-cp-subject">Email subject</span><input name="subject" class="xrm-form-input" maxlength="240"></label>
+        <label><span data-i18n="xrm-cp-content">Message</span><textarea name="body" rows="7" class="xrm-form-textarea"></textarea></label>
+        <small data-i18n="xrm-cp-help">Use {{name}} and {{email}} to personalize the message. Saving a draft never sends email.</small>
+        <p role="alert"></p>
+        <div class="xrm-form-actions"><button type="button" class="xrm-form-btn secondary" data-i18n="action-cancel">Cancel</button><button type="submit" class="xrm-form-btn primary" data-i18n="xrm-cp-save">Save draft</button></div>
     </form>
 </template>
 
@@ -417,10 +411,12 @@
     <div class="xrm-audit-body" id="xrm-audit-body" role="status" aria-live="polite" aria-atomic="false"></div>
 </div>
 
-<script src="/suite/xrm/xrm.js?v=8"></script>
+<script src="/suite/xrm/xrm-relationships.js?v=1"></script>
+<script src="/suite/xrm/xrm-workspace.js?v=1"></script>
+<script src="/suite/xrm/xrm.js?v=9"></script>
 <script src="/suite/xrm/xrm-pipeline.js?v=9"></script>
 <script src="/suite/xrm/xrm-bulk.js?v=4"></script>
-<script src="/suite/xrm/xrm-bulk-campaigns.js?v=3"></script>
+<script src="/suite/xrm/xrm-bulk-campaigns.js?v=4"></script>
 <script src="/suite/xrm/xrm-custom-fields.js?v=1"></script>
 <script src="/suite/xrm/xrm-records.js?v=5"></script>
 <link rel="stylesheet" href="/suite/links/links.css?v=1" />
@@ -439,8 +435,10 @@
 <script src="/suite/xrm/xrm-extra-views.js?v=1"></script>
 <script src="/suite/xrm/xrm-content.js?v=1"></script>
 <script src="/suite/xrm/xrm-intel.js?v=1"></script>
-<script src="/suite/xrm/xrm-pipelines.js?v=1"></script>
+<script src="/suite/xrm/xrm-pipelines.js?v=2"></script>
 <script src="/suite/xrm/xrm-forms.js?v=1"></script>
 <script src="/suite/xrm/xrm-tasks.js?v=1"></script>
 <script src="/suite/xrm/modules/05_hydrateXrmSummary.js?v=1"></script>
 <script src="/suite/xrm/modules/90_revenue_attribution.js?v=1"></script>
+<script src="/suite/xrm/xrm-automation.js?v=1"></script>
+<script src="/suite/xrm/xrm-campaigns.js?v=1"></script>

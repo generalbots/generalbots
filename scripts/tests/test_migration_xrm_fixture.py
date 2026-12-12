@@ -36,7 +36,7 @@ class FixtureContractTest(unittest.TestCase):
         source = (XRM / "source.rs").read_text(encoding="utf-8")
         block = source.split("let fixtures: [(&str, u64, &str); 3] = [", 1)[1]
         block = block.split("];", 1)[0]
-        names = set(re.findall(r'\("([a-z_]+)"', block))
+        names = set(re.findall(r'\(\s*"([a-z_]+)"', block))
         self.assertEqual(names, FIXTURE_TABLES)
 
     def test_archive_only_list_is_shared_by_fixture_and_map(self) -> None:

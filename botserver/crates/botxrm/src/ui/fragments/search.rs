@@ -28,12 +28,13 @@ pub async fn handle_xrm_search(
                 .to_string(),
         );
     }
-    let pattern = format!("%{q}%");
+    let term = q.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+    let pattern = format!("%{term}%");
 
     let deals: Vec<XrmDeal> = crate::default_on_error(
         xrm_deals::table
             .filter(xrm_deals::branch_id.eq(branch_id))
-            .filter(xrm_deals::title.like(&pattern).or(xrm_deals::name.like(&pattern)))
+            .filter(xrm_deals::title.ilike(&pattern).or(xrm_deals::name.ilike(&pattern)))
             .order(xrm_deals::updated_at.desc())
             .limit(8)
             .load(&mut conn),
@@ -45,9 +46,9 @@ pub async fn handle_xrm_search(
             .filter(xrm_contacts::branch_id.eq(branch_id))
             .filter(
                 xrm_contacts::first_name
-                    .like(&pattern)
-                    .or(xrm_contacts::last_name.like(&pattern))
-                    .or(xrm_contacts::email.like(&pattern)),
+                    .ilike(&pattern)
+                    .or(xrm_contacts::last_name.ilike(&pattern))
+                    .or(xrm_contacts::email.ilike(&pattern)),
             )
             .order(xrm_contacts::updated_at.desc())
             .limit(8)
@@ -58,7 +59,7 @@ pub async fn handle_xrm_search(
     let accounts: Vec<crate::models::XrmAccount> = crate::default_on_error(
         xrm_accounts::table
             .filter(xrm_accounts::branch_id.eq(branch_id))
-            .filter(xrm_accounts::name.like(&pattern))
+            .filter(xrm_accounts::name.ilike(&pattern))
             .order(xrm_accounts::updated_at.desc())
             .limit(8)
             .load(&mut conn),
@@ -66,6 +67,7 @@ pub async fn handle_xrm_search(
     );
 
     if deals.is_empty() && contacts.is_empty() && accounts.is_empty() {
+        let q = html_escape(&q);
         return Html(format!(
             r#"<div class="search-empty"><p>No results for "{q}"</p></div>"#
         ));

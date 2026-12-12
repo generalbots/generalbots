@@ -11,24 +11,24 @@
 # -----------------------------------------------------------------------------
 # XRM Navigation & General
 # -----------------------------------------------------------------------------
-xrm-title = МРС
-xrm-pipeline = Трубопровод
-xrm-leads = Ведущие
+xrm-title = XRM
+xrm-pipeline = Воронка
+xrm-leads = Лиды
 xrm-opportunities = Возможности
-xrm-accounts = Счета
+xrm-accounts = Организации
 xrm-contacts = Контакты
 xrm-activities = Деятельность
 
 # -----------------------------------------------------------------------------
 # XRM Entities
 # -----------------------------------------------------------------------------
-xrm-lead = Свинец
+xrm-lead = Лид
 xrm-lead-desc = Неквалифицированный прогноз
-xrm-opportunity = Возможности
+xrm-opportunity = Возможность
 xrm-opportunity-desc = Квалифицированные возможности продажи
-xrm-account = Счет
+xrm-account = Организация
 xrm-account-desc = Компания или организация
-xrm-contact = Контактные данные
+xrm-contact = Контакт
 xrm-contact-desc = Лицо, находящееся на счету
 xrm-activity = Вид деятельности
 xrm-activity-desc = Задача, звонок или электронная почта
@@ -138,7 +138,7 @@ xrm-col-valid-until = Действительно до
 xrm-col-value = Стоимость
 xrm-create-lead = Создать контакт
 xrm-currency = Валюта
-xrm-deals = Договоренности
+xrm-deals = Сделки
 xrm-estimated-value = Расчетная стоимость
 xrm-filter-all = Все
 xrm-filter-lost = Потеряно
@@ -155,7 +155,7 @@ xrm-new = Новые должности
 xrm-new-deal = Новый курс
 xrm-notes = Примечания
 xrm-orders = Приказы
-xrm-quotes = Квоты и заказы
+xrm-quotes = Предложения и заказы
 xrm-search-placeholder-deals = Поиски, счета...
 xrm-source-cold-call = Холодный звонок
 xrm-source-email = Кампания за электронную почту
@@ -274,10 +274,10 @@ xrm-cf-error-too-long = Значение слишком длинное.
 xrm-cf-error-invalid = Недействительное значение.
 
 # #3328 — XRM categories, ideas/content, programmes and Intel.
-xrm-ideas = Ideas
+xrm-ideas = Идеи
 xrm-content = Content
-xrm-programs = Programs
-xrm-intel = Intel
+xrm-programs = Программы
+xrm-intel = Аналитика
 xrm-new-idea = New Idea
 xrm-new-programme = New Programme
 xrm-intel-new = New entry
@@ -351,7 +351,7 @@ xrm-programme-no-fields = No fields defined
 xrm-programme-no-applications = No applications yet
 
 # #3331 — Needs you queue and human form handoff
-xrm-tasks = Требует вас
+xrm-tasks = На проверку
 xrm-tasks-empty = Сейчас нет задач по формам, требующих вашего участия
 xrm-task-blocker = Блокер
 xrm-task-proposed-map = Предлагаемая карта

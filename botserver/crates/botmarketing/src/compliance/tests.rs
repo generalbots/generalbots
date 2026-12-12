@@ -171,7 +171,7 @@ fn unsubscribe_token_is_signed_and_bound_to_claims() {
     let verified = verify_unsubscribe_token(key, &token);
     assert!(verified.is_ok());
     assert_eq!(
-        verified.map(|decoded| decoded.address).unwrap_or_else(String::new),
+        verified.map(|decoded| decoded.address).unwrap_or_default(),
         claims.address
     );
     assert_eq!(

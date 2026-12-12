@@ -3,6 +3,7 @@ pub mod ai;
 pub mod scope;
 pub mod campaign;
 pub mod campaign_activity;
+mod campaign_audience;
 pub mod campaign_send;
 pub mod campaign_approval;
 pub mod campaigns;

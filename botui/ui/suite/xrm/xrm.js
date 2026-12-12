@@ -1,40 +1,5 @@
 "use strict";
 (function() {
-    document.querySelectorAll('.xrm-tab').forEach(function(tab) {
-        tab.addEventListener('click', function() {
-            document.querySelectorAll('.xrm-tab').forEach(function(t) { t.classList.remove('active'); });
-            document.querySelectorAll('.xrm-view').forEach(function(v) { v.classList.remove('active'); });
-            this.classList.add('active');
-            var view = this.dataset.view;
-            var panel = document.getElementById('xrm-' + view + '-view');
-            if (panel) panel.classList.add('active');
-            if (view === 'ideas' && typeof window.loadXrmIdeas === 'function') {
-                window.loadXrmIdeas();
-            } else if (view === 'programs' && typeof window.loadXrmProgrammes === 'function') {
-                window.loadXrmProgrammes();
-            } else if (view === 'tasks' && typeof window.loadXrmTasks === 'function') {
-                window.loadXrmTasks();
-            } else if (view === 'intel' && typeof window.loadXrmIntel === 'function') {
-                window.loadXrmIntel();
-            } else if (typeof window.reloadXrmGrid === 'function' && ['deals', 'opportunities', 'contacts', 'accounts'].indexOf(view) !== -1) {
-                window.reloadXrmGrid(view);
-            } else if (window.htmx) {
-                var bodyId = ({
-                    opportunities: 'opportunities-table-body',
-                    deals: 'deals-table-body',
-                    contacts: 'contacts-table-body',
-                    accounts: 'accounts-table-body',
-                    campaigns: 'xrmCampaignsList',
-                    quotes: 'xrmQuotesList'
-                })[view];
-                if (bodyId) {
-                    var target = document.getElementById(bodyId);
-                    if (target) htmx.trigger(target, 'load');
-                }
-            }
-        });
-    });
-
     var newBtn = document.getElementById('xrm-new-btn');
     var newDropdown = document.getElementById('xrm-new-dropdown');
     if (newBtn && newDropdown) {

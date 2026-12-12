@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 
+use crate::campaign_audience::{conflict, db_error, targeted};
 use crate::schema::marketing_campaigns;
 use crate::state::AppState;
 
@@ -55,6 +56,7 @@ pub struct CreateCampaignRequest {
 pub struct UpdateCampaignRequest {
     pub name: Option<String>,
     pub status: Option<String>,
+    pub expected_update: Option<DateTime<Utc>>,
     #[serde(default, alias = "channel")]
     pub campaign_type: Option<String>,
     pub scheduled_at: Option<String>,
@@ -109,15 +111,18 @@ pub async fn list_campaigns(
     })?;
 
     let (_, default_branch_id, _) = state.get_scope();
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or(default_branch_id);
+    let resolved = crate::scope::branch_from_jwt(&headers, &mut conn);
+    let branch_id = resolved.unwrap_or(default_branch_id);
 
-    let campaigns: Vec<XrmCampaign> = marketing_campaigns::table
+    let mut campaigns: Vec<XrmCampaign> = marketing_campaigns::table
         .filter(marketing_campaigns::branch_id.eq(branch_id))
         .order(marketing_campaigns::created_at.desc())
         .load(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
 
+    if resolved.is_none() {
+        campaigns.retain(|campaign| !targeted(campaign));
+    }
     Ok(Json(campaigns))
 }
 
@@ -149,10 +154,11 @@ pub(crate) fn authorize_campaign(
     conn: &mut diesel::PgConnection,
     headers: &HeaderMap,
 ) -> Result<(), (StatusCode, String)> {
-    if let Some(branch) = crate::scope::branch_from_jwt(headers, conn) {
-        if campaign.branch_id != branch {
-            return Err((StatusCode::NOT_FOUND, "Campaign not found".to_string()));
-        }
+    let resolved = crate::scope::branch_from_jwt(headers, conn);
+    if resolved.is_some_and(|branch| campaign.branch_id != branch)
+        || (targeted(campaign) && resolved.is_none())
+    {
+        return Err((StatusCode::NOT_FOUND, "Campaign not found".to_string()));
     }
     Ok(())
 }
@@ -167,8 +173,8 @@ pub async fn create_campaign(
     })?;
 
     let (_, default_branch_id, _) = state.get_scope();
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-        .unwrap_or(default_branch_id);
+    let resolved = crate::scope::branch_from_jwt(&headers, &mut conn);
+    let branch_id = resolved.unwrap_or(default_branch_id);
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -197,6 +203,16 @@ pub async fn create_campaign(
         }
     }
 
+    if let Some(data) = metrics.as_object_mut() {
+        data.remove("approval");
+        if data.contains_key("xrm_category") && resolved.is_none() {
+            return Err((StatusCode::FORBIDDEN, "Missing campaign branch".into()));
+        }
+    }
+
+    if metrics.get("xrm_category").is_some() {
+        crate::campaign_audience::validate(&metrics, &campaign_type)?;
+    }
     let campaign = XrmCampaign {
         id,
         branch_id,
@@ -246,71 +262,52 @@ pub async fn update_campaign(
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
     authorize_campaign(&existing, &mut conn, &headers)?;
 
-    diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
-        .set(marketing_campaigns::updated_at.eq(now))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
-    if let Some(name) = req.name {
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
-            .set(marketing_campaigns::name.eq(name))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    let category_campaign = targeted(&existing);
+    if category_campaign && (existing.status.as_deref() != Some("draft")
+        || existing.sent_at.is_some() || req.expected_update != existing.updated_at
+        || req.status.is_some()) {
+        return Err(conflict());
     }
-    if let Some(status) = req.status {
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
-            .set(marketing_campaigns::status.eq(Some(status)))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-    if let Some(campaign_type) = req.campaign_type.as_deref().and_then(normalize_campaign_type) {
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
-            .set(marketing_campaigns::campaign_type.eq(campaign_type))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-    if let Some(scheduled) = req.scheduled_at.as_deref() {
-        // A value the server cannot parse must not wipe the stored schedule:
-        // keep `starts_at` and say so, instead of writing NULL (#3078).
-        match parse_scheduled_at(scheduled) {
-            Some(starts_at) => {
-                diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
-                    .set(marketing_campaigns::starts_at.eq(Some(starts_at)))
-                    .execute(&mut conn)
-                    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-            }
-            None => log::warn!(
-                "Campaign {id}: ignoring unparseable scheduled_at {scheduled:?}; keeping the stored value"
-            ),
+    let mut stored = existing.metrics.clone().unwrap_or_else(|| serde_json::json!({}));
+    if let Some(extra) = req.metrics.as_ref().and_then(|m| m.as_object()) {
+        if !category_campaign && extra.contains_key("xrm_category") {
+            return Err(conflict());
         }
-    }
-    if let Some(budget) = req.budget {
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
-            .set(marketing_campaigns::budget.eq(bigdecimal::BigDecimal::try_from(budget).unwrap_or_else(|_| bigdecimal::BigDecimal::from(0))))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-    }
-    if let Some(metrics) = req.metrics {
-        let mut stored: serde_json::Value = marketing_campaigns::table
-            .filter(marketing_campaigns::id.eq(id))
-            .select(marketing_campaigns::metrics)
-            .first(&mut conn)
-            .optional()
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?
-            .flatten()
-            .unwrap_or_else(|| serde_json::json!({}));
-        if let (Some(base), Some(extra_obj)) = (stored.as_object_mut(), metrics.as_object()) {
-            for (k, v) in extra_obj {
-                base.insert(k.clone(), v.clone());
+        if let Some(base) = stored.as_object_mut() {
+            for (key, value) in extra {
+                if key != "approval" {
+                    base.insert(key.clone(), value.clone());
+                }
             }
         }
-        diesel::update(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
-            .set(marketing_campaigns::metrics.eq(Some(stored)))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
     }
-
-    get_campaign(State(state), headers, Path(id)).await
+    if category_campaign {
+        stored["approval"] = serde_json::json!({"state": "none"});
+    }
+    let channel = req.campaign_type.as_deref().and_then(normalize_campaign_type);
+    if category_campaign {
+        crate::campaign_audience::validate(&stored, channel.as_deref().unwrap_or(&existing.campaign_type))?;
+    }
+    let schedule = match req.scheduled_at.as_deref() {
+        Some("") if category_campaign => Some(None),
+        Some(value) => parse_scheduled_at(value).map(Some),
+        None => None,
+    };
+    // A concurrent approval or send must win over a stale form submission.
+    diesel::update(marketing_campaigns::table
+        .filter(marketing_campaigns::id.eq(id))
+        .filter(marketing_campaigns::updated_at.is_not_distinct_from(existing.updated_at)))
+        .set((
+            req.name.map(|v| marketing_campaigns::name.eq(v)),
+            req.status.map(|v| marketing_campaigns::status.eq(v)),
+            channel.map(|v| marketing_campaigns::campaign_type.eq(v)),
+            schedule.map(|v| marketing_campaigns::starts_at.eq(v)),
+            req.budget.and_then(|b| bigdecimal::BigDecimal::try_from(b).ok()).map(|v| marketing_campaigns::budget.eq(v)),
+            marketing_campaigns::metrics.eq(stored),
+            marketing_campaigns::updated_at.eq(now),
+        ))
+        .get_result::<XrmCampaign>(&mut conn)
+        .optional().map_err(db_error)?.map(Json).ok_or_else(conflict)
 }
 
 pub async fn delete_campaign(
@@ -328,7 +325,9 @@ pub async fn delete_campaign(
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
     authorize_campaign(&existing, &mut conn, &headers)?;
 
-    let removed = diesel::delete(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id)))
+    if targeted(&existing) && existing.status.as_deref() != Some("draft") { return Err(conflict()); }
+    let removed = diesel::delete(marketing_campaigns::table.filter(marketing_campaigns::id.eq(id))
+        .filter(marketing_campaigns::updated_at.is_not_distinct_from(existing.updated_at)))
         .execute(&mut conn)
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete error: {e}")))?;
     if removed == 0 {

@@ -55,6 +55,9 @@ pub async fn publish_campaign(
         .map_err(|_| (StatusCode::NOT_FOUND, "Campaign not found".to_string()))?;
     crate::campaigns::authorize_campaign(&campaign, &mut conn, &headers)?;
 
+    if crate::campaign_audience::targeted(&campaign) {
+        return Err(crate::campaign_audience::conflict());
+    }
     let (_, _, bot_id) = state.get_scope();
     let metrics = campaign.metrics.clone().unwrap_or_else(|| serde_json::json!({}));
     let subject = metrics

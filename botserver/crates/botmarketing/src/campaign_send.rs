@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 
+use crate::campaign_audience::{conflict, db_error, resolve, targeted};
 use crate::campaigns::{authorize_campaign, XrmCampaign};
 use crate::email_bulk::{plain_param, render_personalized, render_plain};
 use crate::schema::{marketing_campaigns, marketing_contacts, marketing_recipients, marketing_templates};
@@ -23,6 +24,7 @@ use crate::state::AppState;
 
 #[derive(Debug, Deserialize)]
 pub struct SendCampaignRequest {
+    pub fingerprint: Option<String>,
     pub list_id: Option<Uuid>,
     pub contact_ids: Option<Vec<Uuid>>,
     pub template_id: Option<Uuid>,
@@ -44,6 +46,7 @@ pub async fn send_campaign(
     body: Option<Json<SendCampaignRequest>>,
 ) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
     let req = body.map(|Json(r)| r).unwrap_or(SendCampaignRequest {
+        fingerprint: None,
         list_id: None,
         contact_ids: None,
         template_id: None,
@@ -87,18 +90,52 @@ pub async fn send_campaign(
     }
 
     let campaign_type = campaign.campaign_type.clone();
-    let (_, _, bot_id) = state.get_scope();
+    let category_campaign = targeted(&campaign);
+    let bot_id = if category_campaign {
+        use crate::schema::bots;
+        bots::table.filter(bots::branch_id.eq(campaign.branch_id))
+            .filter(bots::is_active.eq(true))
+            .order((bots::is_default_for_branch.desc(), bots::created_at.asc()))
+            .select(bots::id).first::<Uuid>(&mut conn).optional().map_err(db_error)?
+            .ok_or_else(|| (StatusCode::UNPROCESSABLE_ENTITY, "No active sender in this branch".to_string()))?
+    } else {
+        state.get_scope().2
+    };
 
     // Resolve recipients: explicit contact ids, then an explicit list id,
     // then whatever is already linked to this campaign. #2537: consent and
     // XRM suppression are applied even if list membership is stale.
-    let suppressed = crate::segment::suppressed_xrm_emails(&mut conn, campaign.branch_id)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Suppression query: {e}")))?;
+    let suppressed = if category_campaign {
+        Default::default()
+    } else {
+        crate::segment::suppressed_xrm_emails(&mut conn, campaign.branch_id).map_err(db_error)?
+    };
     // #3074 — `email_tracking.recipient_id` is an FK to marketing_contacts,
     // not to xrm_contacts. Keep the recipient row id separate from the XRM
     // contact id so tracking inserts cannot violate that constraint.
-    let contacts: Vec<(Uuid, String, String)> = if let Some(ids) = &req.contact_ids {
+    let contacts: Vec<(Uuid, String, String)> = if category_campaign {
+        let metrics = campaign.metrics.as_ref().ok_or_else(conflict)?;
+        let audience = resolve(&mut conn, &campaign)?;
+        if req.list_id.is_some() || req.contact_ids.is_some() || req.template_id.is_some()
+            || req.fingerprint.as_ref() != Some(&audience.fingerprint)
+            || metrics["approval"]["fingerprint"] != audience.fingerprint
+            || audience.contacts.is_empty() {
+            return Err(conflict());
+        }
+        // Claim before the first external effect. A second confirmation, or a
+        // campaign edited after the preview, cannot begin a concurrent send.
+        let claimed = diesel::update(marketing_campaigns::table
+            .filter(marketing_campaigns::id.eq(campaign_id))
+            .filter(marketing_campaigns::status.eq("draft"))
+            .filter(marketing_campaigns::sent_at.is_null())
+            .filter(marketing_campaigns::updated_at.is_not_distinct_from(campaign.updated_at)))
+            .set((marketing_campaigns::status.eq("sending"), marketing_campaigns::updated_at.eq(Utc::now())))
+            .execute(&mut conn).map_err(db_error)?;
+        if claimed != 1 { return Err(conflict()); }
+        audience.contacts
+    } else if let Some(ids) = &req.contact_ids {
         let query = marketing_contacts::table
+            .filter(marketing_contacts::branch_id.eq(campaign.branch_id))
             .filter(marketing_contacts::id.eq_any(ids))
             .select((marketing_contacts::id, marketing_contacts::email, marketing_contacts::name, marketing_contacts::subscribed, marketing_contacts::metadata))
             .load::<(Uuid, String, Option<String>, Option<bool>, Option<serde_json::Value>)>(&mut conn)
@@ -106,6 +143,7 @@ pub async fn send_campaign(
         crate::segment::resolve_send_contacts(query, &suppressed)
     } else if let Some(list_id) = req.list_id {
         let query = marketing_contacts::table
+            .filter(marketing_contacts::branch_id.eq(campaign.branch_id))
             .filter(marketing_contacts::list_id.eq(list_id))
             .select((marketing_contacts::id, marketing_contacts::email, marketing_contacts::name, marketing_contacts::subscribed, marketing_contacts::metadata))
             .load::<(Uuid, String, Option<String>, Option<bool>, Option<serde_json::Value>)>(&mut conn)
@@ -186,6 +224,12 @@ pub async fn send_campaign(
                 }
             }
         } else {
+            if category_campaign && crate::compliance::suppression::SuppressionStore::global()
+                .is_suppressed(&crate::compliance::suppression::SuppressionKey::new(
+                    campaign.branch_id, crate::compliance::MarketingChannel::Email, &email)) {
+                failed += 1;
+                continue;
+            }
             let personalized_body =
                 body_html.as_ref().map(|html| render_personalized(html, &name, &email));
             let payload = crate::email::EmailCampaignPayload {
@@ -194,12 +238,15 @@ pub async fn send_campaign(
                 body_html: personalized_body,
                 body_text: None,
                 campaign_id: Some(campaign_id),
-                recipient_id: Some(contact_id),
+                recipient_id: (!category_campaign).then_some(contact_id),
             };
-            let result = crate::email::send_campaign_email(&state, bot_id, payload)
-                .await
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e))?;
-            if result.success {
+            let result = crate::email::send_campaign_email(&state, bot_id, payload).await;
+            if let Err(error) = &result {
+                if !category_campaign {
+                    return Err((StatusCode::INTERNAL_SERVER_ERROR, error.clone()));
+                }
+            }
+            if result.is_ok_and(|response| response.success) {
                 sent += 1;
             } else {
                 failed += 1;
@@ -229,7 +276,7 @@ pub async fn send_campaign(
     ))
     .execute(&mut conn)
     {
-        log::warn!("Failed to persist campaign metrics: {e}");
+        return Err(db_error(e));
     }
 
     Ok(Json(serde_json::json!({

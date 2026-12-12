@@ -71,7 +71,7 @@ pub fn canonical_slug(raw: &str) -> Option<&'static str> {
         }
         "lead" => "lead",
         "vendor" | "supplier" => "vendor",
-        "other" => "other",
+        "other" | "warehouse" => "other",
         _ => return None,
     };
     Some(slug)

@@ -1,0 +1,119 @@
+#xrm-campaigns-view.active {
+    display: block;
+    overflow: auto;
+    padding: var(--id-space-5);
+}
+.cp-toolbar, .cp-actions, .cp-head {
+    display: flex;
+    align-items: center;
+    gap: var(--id-space-2);
+    flex-wrap: wrap;
+}
+.cp-toolbar { margin-bottom: var(--id-space-5); }
+.cp-toolbar :is(select, input) {
+    background: var(--id-surface-solid);
+    color: var(--id-ink);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-control);
+    padding: var(--id-space-2) var(--id-space-3);
+    font-size: var(--id-text-sm);
+    min-height: 38px;
+    box-sizing: border-box;
+}
+#cp-search { flex: 1 1 15em; max-width: 32em; }
+#campaign-result { font-size: var(--id-text-sm); }
+#xrmCampaignsList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 325px), 1fr));
+    gap: var(--id-space-4);
+    margin-bottom: var(--id-space-6);
+}
+.cp-card, .cp-empty {
+    display: flex;
+    flex-direction: column;
+    gap: var(--id-space-2);
+    padding: var(--id-space-4);
+    border: 1px solid var(--id-line);
+    border-radius: var(--id-radius-card);
+    background: var(--id-surface-solid);
+    overflow-wrap: anywhere;
+}
+.cp-empty { grid-column: 1 / -1; text-align: center; padding: var(--id-space-10); }
+.cp-head, .cp-card small, #campaignForm small, .cp-review p, .cp-counters dt {
+    font-size: var(--id-text-sm);
+    color: var(--id-muted);
+    line-height: 1.5;
+}
+.cp-head { justify-content: space-between; margin-bottom: var(--id-space-2); }
+.cp-state {
+    background: var(--id-fill);
+    color: var(--id-ink);
+    border-radius: var(--id-radius-pill);
+    padding: var(--id-space-1) var(--id-space-2);
+}
+.cp-state:is([data-state="pending"], [data-state="sending"]) {
+    background: var(--id-accent-soft);
+    color: var(--id-accent-text);
+}
+.cp-state:is([data-state="approved"], [data-state="sent"]) {
+    background: var(--id-success-soft);
+    color: var(--id-success-text);
+}
+.cp-state[data-state="rejected"] { background: var(--id-danger-soft); color: var(--id-danger-text); }
+.cp-card h3, .cp-card p { margin: 0; }
+.cp-card h3, .cp-review h3 { font-size: var(--id-text-lg); }
+.cp-card p { font-size: var(--id-text-base); }
+.cp-actions { margin-top: auto; padding-top: var(--id-space-4); }
+.cp-actions .xrm-form-btn { padding: var(--id-space-2) var(--id-space-3); }
+.cp-actions .primary { margin-inline-start: auto; }
+#xrm-modal-content:has(> :is(#campaignForm, .cp-review)) {
+    width: min(94vw, 680px);
+    max-width: none;
+    overflow-wrap: anywhere;
+    background: var(--id-surface-solid);
+}
+:is(#campaignForm, .cp-review) * { box-sizing: border-box; }
+.cp-fields, .cp-counters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+    gap: var(--id-space-3);
+}
+#campaignForm label {
+    display: grid;
+    gap: var(--id-space-2);
+    min-width: 0;
+    margin-bottom: var(--id-space-3);
+    font-size: var(--id-text-sm);
+}
+#campaignForm :is(input, textarea, select) { min-width: 0; font-size: var(--id-text-base); }
+:is(#campaignForm, .cp-review) [role="alert"] { color: var(--id-danger-text); }
+.cp-message {
+    white-space: pre-wrap;
+    font-size: var(--id-text-base);
+    line-height: 1.6;
+    background: var(--id-paper);
+    border-radius: var(--id-radius-control);
+    padding: var(--id-space-4);
+    max-height: 30vh;
+    overflow: auto;
+}
+.cp-counters { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+.cp-counters dd { margin: 0; font-size: var(--id-text-2xl); font-weight: 600; }
+.cp-review details { font-size: var(--id-text-sm); line-height: 1.8; }
+.cp-review summary { cursor: pointer; }
+:is(.cp-actions, #campaignForm) button:disabled { cursor: wait; opacity: .6; }
+@media (max-width: 560px) {
+    #xrm-campaigns-view.active, #campaignForm, .cp-review { padding: var(--id-space-3); }
+    .cp-fields { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    #cp-search { order: -1; flex-basis: 100%; }
+    #campaignForm .xrm-form-actions { flex-wrap: wrap; }
+}
+.cp-review details button {
+    display: block;
+    max-width: 100%;
+    text-align: start;
+    overflow-wrap: anywhere;
+    padding: var(--id-space-2);
+    margin-top: var(--id-space-1);
+}
+:is(.cp-actions, #campaignForm .xrm-form-actions) .xrm-form-btn.primary { color: var(--id-on-accent); }

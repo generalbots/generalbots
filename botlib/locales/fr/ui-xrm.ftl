@@ -11,9 +11,9 @@
 # -----------------------------------------------------------------------------
 # XRM Navigation & General
 # -----------------------------------------------------------------------------
-xrm-title = GRC
+xrm-title = XRM
 xrm-pipeline = Pipeline
-xrm-leads = Pistes
+xrm-leads = Prospects
 xrm-opportunities = Opportunités
 xrm-accounts = Comptes
 xrm-contacts = Contacts
@@ -22,13 +22,13 @@ xrm-activities = Activités
 # -----------------------------------------------------------------------------
 # XRM Entities
 # -----------------------------------------------------------------------------
-xrm-lead = Diriger
+xrm-lead = Prospect
 xrm-lead-desc = Prospect non qualifié
 xrm-opportunity = Opportunité
 xrm-opportunity-desc = Opportunité de vente qualifiée
 xrm-account = Compte
 xrm-account-desc = Entreprise ou organisation
-xrm-contact = Contacter
+xrm-contact = Contact
 xrm-contact-desc = Personne sur un compte
 xrm-activity = Activité
 xrm-activity-desc = Tâche, appel ou e-mail
@@ -106,7 +106,7 @@ mail-add-to-list = Ajouter à la liste
 campaign-send-email = Envoyer un e-mail
 xrm-add-lead = Add Lead
 xrm-audit-title = Audit trail
-xrm-campaigns = Campaigns
+xrm-campaigns = Campagnes
 xrm-col-account = Account
 xrm-col-actions = Actions
 xrm-col-city = City
@@ -134,7 +134,7 @@ xrm-col-valid-until = Valid until
 xrm-col-value = Value
 xrm-create-lead = Create Contact
 xrm-currency = Currency
-xrm-deals = Deals
+xrm-deals = Affaires
 xrm-estimated-value = Estimated Value
 xrm-filter-all = All
 xrm-filter-lost = Lost
@@ -151,7 +151,7 @@ xrm-new = New
 xrm-new-deal = New Deal
 xrm-notes = Notes
 xrm-orders = Orders
-xrm-quotes = Quotes & Orders
+xrm-quotes = Devis et commandes
 xrm-search-placeholder-deals = Search deals, accounts...
 xrm-source-cold-call = Cold Call
 xrm-source-email = Email Campaign
@@ -270,10 +270,10 @@ xrm-cf-error-too-long = La valeur est trop longue.
 xrm-cf-error-invalid = Valeur invalide.
 
 # #3328 — XRM categories, ideas/content, programmes and Intel.
-xrm-ideas = Ideas
+xrm-ideas = Idées
 xrm-content = Content
-xrm-programs = Programs
-xrm-intel = Intel
+xrm-programs = Programmes
+xrm-intel = Veille
 xrm-new-idea = New Idea
 xrm-new-programme = New Programme
 xrm-intel-new = New entry
@@ -347,7 +347,7 @@ xrm-programme-no-fields = No fields defined
 xrm-programme-no-applications = No applications yet
 
 # #3331 — Needs you queue and human form handoff
-xrm-tasks = Vous attend
+xrm-tasks = À vérifier
 xrm-tasks-empty = Aucune tâche de formulaire ne vous attend
 xrm-task-blocker = Blocage
 xrm-task-proposed-map = Correspondance proposée
