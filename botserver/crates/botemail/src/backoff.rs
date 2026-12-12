@@ -9,8 +9,10 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
-/// First retry delay after a failed mailbox connection.
-const BASE_BACKOFF_SECS: u64 = 30;
+/// First retry delay after a failed mailbox connection. It matches the sync
+/// pass interval, so a broken mailbox is retried at most once per pass
+/// instead of on every pass while the delay is still short.
+const BASE_BACKOFF_SECS: u64 = 300;
 
 /// A repeatedly failing account is parked for this long before another
 /// attempt; this is the circuit breaker that stopped the retry storm.
@@ -82,12 +84,10 @@ mod tests {
 
     #[test]
     fn each_failure_doubles_the_delay_until_the_cap() {
-        assert_eq!(backoff_delay(2), Duration::from_secs(60));
-        assert_eq!(backoff_delay(3), Duration::from_secs(120));
-        assert_eq!(backoff_delay(4), Duration::from_secs(240));
-        assert_eq!(backoff_delay(5), Duration::from_secs(480));
-        assert_eq!(backoff_delay(6), Duration::from_secs(960));
-        assert_eq!(backoff_delay(7), Duration::from_secs(MAX_BACKOFF_SECS));
+        assert_eq!(backoff_delay(2), Duration::from_secs(600));
+        assert_eq!(backoff_delay(3), Duration::from_secs(1200));
+        assert_eq!(backoff_delay(4), Duration::from_secs(MAX_BACKOFF_SECS));
+        assert_eq!(backoff_delay(5), Duration::from_secs(MAX_BACKOFF_SECS));
     }
 
     #[test]

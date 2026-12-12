@@ -36,7 +36,7 @@ info!("Active thread count: {}", registry.len());
 for (name, info) in registry.iter() {
 let uptime = info.started_at.elapsed().as_secs();
 let idle = info.last_activity.elapsed().as_secs();
-info!(
+debug!(
 "[THREAD] {} | component={} | uptime={}s | idle={}s | activities={}",
 name, info.component, uptime, idle, info.activity_count
 );
