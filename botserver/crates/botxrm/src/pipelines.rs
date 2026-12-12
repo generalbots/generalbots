@@ -75,7 +75,7 @@ pub async fn list_pipelines(
             xrm_pipelines::category_slug.asc(),
             xrm_pipelines::name.asc(),
         ))
-        .load(conn)
+        .load(&mut conn)
         .map_err(db_err)?;
 
     let mut views = Vec::with_capacity(pipelines.len());
@@ -99,7 +99,7 @@ fn stages_for(
                 .or(xrm_pipeline_stages::branch_id.eq(Uuid::nil())),
         )
         .order(xrm_pipeline_stages::stage_order.asc())
-        .load(&mut conn)
+        .load(conn)
         .map_err(db_err)
 }
 
