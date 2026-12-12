@@ -110,22 +110,22 @@ fn selector_path(el: &ElementRef<'_>) -> String {
         if parts.len() >= 6 {
             break;
         }
-        current = node.parent();
+        current = node.parent().and_then(ElementRef::wrap);
     }
     parts.reverse();
     parts.join(" > ")
 }
 
 fn closest_label(el: &ElementRef<'_>) -> String {
-    let mut current = el.parent();
-    while let Some(node) = current {
-        if node.value().name() == "label" {
-            let text = text_of(&node);
+    let mut current = el.parent().and_then(ElementRef::wrap);
+    while let Some(element) = current {
+        if element.value().name() == "label" {
+            let text = text_of(&element);
             if !text.is_empty() {
                 return text;
             }
         }
-        current = node.parent();
+        current = element.parent().and_then(ElementRef::wrap);
     }
     String::new()
 }

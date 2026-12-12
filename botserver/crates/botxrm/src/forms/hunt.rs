@@ -189,7 +189,7 @@ pub fn analyze(url: &str, html: &str) -> HuntProposal {
         url: url.to_string(),
         title,
         kind,
-        vendor,
+        vendor: vendor.clone(),
         lane,
         fingerprint,
         signals: vec![
