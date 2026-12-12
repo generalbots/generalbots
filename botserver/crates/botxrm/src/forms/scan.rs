@@ -345,15 +345,26 @@ pub async fn fetch_html(url: &str) -> Result<String, String> {
     let client = builder
         .build()
         .map_err(|_| "could not build HTTP client".to_string())?;
-    let response = client
-        .get(parsed)
-        .header("user-agent", "GeneralBots-XRM/1.0 (form scan)")
-        .send()
-        .await
-        .map_err(|error| {
-            log::warn!("XRM form fetch failed: {error}");
-            "could not fetch URL".to_string()
-        })?;
+    let mut attempt = 0u32;
+    let response = loop {
+        attempt += 1;
+        match client
+            .get(parsed.clone())
+            .header("user-agent", "GeneralBots-XRM/1.0 (form scan)")
+            .send()
+            .await
+        {
+            Ok(response) => break response,
+            Err(error) => {
+                log::warn!("XRM form fetch failed (attempt {attempt}): {error:?}");
+                if attempt >= 3 {
+                    return Err("could not fetch URL".to_string());
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(300 * u64::from(attempt)))
+                    .await;
+            }
+        }
+    };
     if !response.status().is_success() {
         return Err(format!("fetch failed with HTTP {}", response.status()));
     }
