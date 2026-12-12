@@ -21,7 +21,7 @@ max_consecutive_growth,
 pub fn reset_baseline(&self) {
     let current = MemoryStats::current();
     if let Ok(mut baseline) = self.baseline.lock() {
-        *baseline = current.rss_bytes;
+        *baseline = current.anon_rss_bytes;
     }
     if let Ok(mut count) = self.consecutive_growth_count.lock() {
         *count = 0;
@@ -38,12 +38,12 @@ pub fn check(&self) -> Option<String> {
 
     if baseline_val == 0 {
         if let Ok(mut baseline) = self.baseline.lock() {
-            *baseline = current.rss_bytes;
+            *baseline = current.anon_rss_bytes;
         }
         return None;
     }
 
-    let growth = current.rss_bytes.saturating_sub(baseline_val);
+    let growth = current.anon_rss_bytes.saturating_sub(baseline_val);
 
     if growth > self.growth_threshold_bytes {
         let count = match self.consecutive_growth_count.lock() {
@@ -56,10 +56,10 @@ pub fn check(&self) -> Option<String> {
 
         if count >= self.max_consecutive_growth {
             return Some(format!(
-                "POTENTIAL MEMORY LEAK: grew by {} over {} checks. RSS={}, Baseline={}",
+                "POTENTIAL MEMORY LEAK: anon heap grew by {} over {} checks. anon={}, baseline={}",
                 MemoryStats::format_bytes(growth),
                 count,
-                MemoryStats::format_bytes(current.rss_bytes),
+                MemoryStats::format_bytes(current.anon_rss_bytes),
                 MemoryStats::format_bytes(baseline_val),
             ));
         }
@@ -68,7 +68,7 @@ pub fn check(&self) -> Option<String> {
             *count = 0;
         }
         if let Ok(mut baseline) = self.baseline.lock() {
-            *baseline = current.rss_bytes;
+            *baseline = current.anon_rss_bytes;
         }
     }
 

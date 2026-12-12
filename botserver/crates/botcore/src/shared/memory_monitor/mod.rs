@@ -25,6 +25,10 @@ pub component: String,
 #[derive(Debug, Clone)]
 pub struct MemoryStats {
 pub rss_bytes: u64,
+/// Anonymous (heap/stack) resident bytes. Code pages mapped from the binary
+/// are excluded so the leak detector does not fire while the executable is
+/// simply faulting its own text in (#3337).
+pub anon_rss_bytes: u64,
 pub virtual_bytes: u64,
 pub timestamp: Instant,
 }
