@@ -7,9 +7,10 @@
     }
 
     function api(url, options) {
-        var headers = { "Content-Type": "application/json" };
+        var headers = Object.assign({ "Content-Type": "application/json" },
+            (options && options.headers) || {});
         if (window.authHeaders) headers = window.authHeaders(headers);
-        return fetch(url, Object.assign({ headers: headers, credentials: "same-origin" }, options || {}));
+        return fetch(url, Object.assign({ credentials: "same-origin" }, options || {}, { headers: headers }));
     }
 
     function taskUrl(task) {
@@ -18,7 +19,7 @@
     }
 
 
-    function autofill(task, sessionId) {
+    function autofill(task, sessionId, capability) {
         var payload = task && task.payload ? task.payload : {};
         var runId = payload.run_id;
         if (!runId || !sessionId) return Promise.resolve(null);
@@ -36,6 +37,7 @@
                     return pending.then(function() {
                         return api("/api/browser/session/" + encodeURIComponent(sessionId) + "/fill", {
                             method: "POST",
+                            headers: capability ? { "X-Browser-Capability": capability } : {},
                             body: JSON.stringify({ selector: field.selector, text: field.text })
                         }).catch(function() { return null; });
                     });
