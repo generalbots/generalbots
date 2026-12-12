@@ -192,7 +192,8 @@ impl S3Repository {
             None,
         )
         .map_err(|e| anyhow::anyhow!("Failed to create credentials: {}", e))?;
-        let target = Arc::new(Bucket::new(bucket_name, region, creds)?.with_path_style());
+        let target: Arc<Bucket> =
+            Arc::from(Bucket::new(bucket_name, region, creds)?.with_path_style());
         if let Ok(mut cache) = self.buckets.lock() {
             cache.insert(bucket_name.to_string(), target.clone());
         }
