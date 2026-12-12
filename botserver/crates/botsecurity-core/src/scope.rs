@@ -76,7 +76,7 @@ fn bearer_token(headers: &HeaderMap) -> Option<&str> {
 /// `gb-access-token` cookie second. The cookie is the only credential a
 /// cookie-only browser session carries; without this fallback XRM/XRM handlers
 /// fell back to the default bot branch and showed another tenant's data (#3315).
-fn credential_token(headers: &HeaderMap) -> Option<String> {
+pub fn credential_token(headers: &HeaderMap) -> Option<String> {
     if let Some(token) = bearer_token(headers) {
         return Some(token.to_string());
     }

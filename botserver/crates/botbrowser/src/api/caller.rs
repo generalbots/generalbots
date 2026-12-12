@@ -38,6 +38,7 @@ impl SessionCaller {
         let token = bearer_token(&parts.headers)
             .map(str::to_string)
             .or_else(|| Self::query_value(parts.uri.query(), "token"))
+            .or_else(|| botsecurity_core::scope::credential_token(&parts.headers))
             .ok_or_else(|| {
                 (
                     StatusCode::UNAUTHORIZED,
