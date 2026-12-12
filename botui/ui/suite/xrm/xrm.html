@@ -27,6 +27,11 @@
                 <button class="xrm-tab" data-view="opportunities" data-i18n="xrm-opportunities">Opportunities</button>
                 <button class="xrm-tab" data-view="accounts" data-i18n="xrm-accounts">Accounts</button>
                 <button class="xrm-tab" data-view="contacts" data-i18n="xrm-contacts">Contacts</button>
+                <!-- #3328 — the eXtended relationship app: ideas/content,
+                     programmes and Intel share the same relationship model. -->
+                <button class="xrm-tab" data-view="ideas" data-i18n="xrm-ideas">Ideas</button>
+                <button class="xrm-tab" data-view="programs" data-i18n="xrm-programs">Programs</button>
+                <button class="xrm-tab" data-view="intel" data-i18n="xrm-intel">Intel</button>
                 <button class="xrm-tab" data-view="campaigns" data-i18n="xrm-campaigns">Campaigns</button>
                 <!-- #2015 — quotes and orders used to live in a second launcher
                      app ("Sales") that duplicated this one. They are part of the
@@ -80,6 +85,9 @@
                 <button type="button" class="pipeline-view-btn" data-pipeline-view="analytics" aria-pressed="false" data-i18n="nav-analytics">Analytics</button>
             </div>
             <span class="pipeline-drag-hint" data-i18n="xrm-drag-hint">Drag cards to change stage</span>
+            <!-- #3328 — clone/rename/reorder a category pipeline; the button is
+                 admin-gated server-side. -->
+            <button type="button" class="btn-secondary" id="pipeline-editor-btn" data-i18n="xrm-pipelines-editor">Pipelines</button>
         </div>
         <div class="pipeline-container"></div>
 
@@ -231,6 +239,7 @@
         <div class="xrm-list-header">
             <div class="list-filters">
                 <input type="search" class="grid-search" data-grid="accounts" data-i18n-placeholder="xrm-filter-accounts-placeholder">
+
                 <button class="btn-secondary" data-create="account" data-i18n="xrm-new-account">New Account</button>
             </div>
         </div>
@@ -264,6 +273,7 @@
         <div class="xrm-list-header">
             <div class="list-filters">
                 <input type="search" class="grid-search" data-grid="contacts" data-i18n-placeholder="xrm-filter-contacts-placeholder">
+
                 <button class="btn-secondary" data-create="contact" data-i18n="xrm-new-contact">New Contact</button>
             </div>
         </div>
@@ -422,5 +432,10 @@
 <script src="/suite/xrm/xrm-document-form.js?v=1"></script>
 <script src="/suite/xrm/xrm-quotes.js?v=3"></script>
 <script src="/suite/xrm/xrm-revenue.js?v=1"></script>
+<!-- #3328 — Ideas/Content, Programs and Intel views plus the pipeline editor. -->
+<script src="/suite/xrm/xrm-extra-views.js?v=1"></script>
+<script src="/suite/xrm/xrm-content.js?v=1"></script>
+<script src="/suite/xrm/xrm-intel.js?v=1"></script>
+<script src="/suite/xrm/xrm-pipelines.js?v=1"></script>
 <script src="/suite/xrm/modules/05_hydrateXrmSummary.js?v=1"></script>
 <script src="/suite/xrm/modules/90_revenue_attribution.js?v=1"></script>

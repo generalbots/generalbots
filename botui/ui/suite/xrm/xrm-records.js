@@ -67,6 +67,7 @@
         var state = gridState[grid] || {};
         var qs = new URLSearchParams();
         if (state.stage) qs.set('stage', state.stage);
+        if (state.category) qs.set('category', state.category);
         if (state.search) qs.set('search', state.search);
         if (state.sort) qs.set('sort', state.sort);
         if (state.dir) qs.set('dir', state.dir);
@@ -102,7 +103,11 @@
         if (e.target.classList && e.target.classList.contains('grid-filter')) {
             var grid = e.target.dataset.grid;
             gridState[grid] = gridState[grid] || {};
-            gridState[grid].stage = e.target.value;
+            if (e.target.dataset.filter === 'category') {
+                gridState[grid].category = e.target.value === 'all' ? '' : e.target.value;
+            } else {
+                gridState[grid].stage = e.target.value;
+            }
             window.reloadXrmGrid(grid);
         }
     });

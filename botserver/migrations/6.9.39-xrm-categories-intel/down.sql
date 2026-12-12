@@ -47,6 +47,14 @@ ALTER TABLE IF EXISTS xrm_leads DROP COLUMN IF EXISTS category_slug;
 ALTER TABLE IF EXISTS xrm_contacts DROP COLUMN IF EXISTS category_slug;
 ALTER TABLE IF EXISTS xrm_accounts DROP COLUMN IF EXISTS category_slug;
 
+DROP INDEX IF EXISTS xrm_pipeline_stages_pipeline_name;
+DO $$ BEGIN
+    ALTER TABLE xrm_pipeline_stages
+        ADD CONSTRAINT xrm_pipeline_stages_unique UNIQUE (org_id, bot_id, name);
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+    WHEN unique_violation THEN NULL;
+END $$;
 DROP INDEX IF EXISTS idx_xrm_pipeline_stages_pipeline;
 ALTER TABLE IF EXISTS xrm_pipeline_stages DROP COLUMN IF EXISTS metadata;
 ALTER TABLE IF EXISTS xrm_pipeline_stages DROP COLUMN IF EXISTS sla_days;

@@ -64,10 +64,20 @@ pub async fn create_contact(
         }
     }
 
+    // #3328 — validate the category and inherit its default pipeline/stage.
+    let category_slug = crate::categories::resolve_category(&mut conn, req.category.as_deref())?;
+    let (pipeline_id, stage_key) =
+        crate::categories::inherit_pipeline(&mut conn, category_slug.as_deref(), branch_id);
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let custom_fields = merge_custom_fields("contact", None, req.custom_fields.as_ref())
+    let mut custom_fields = merge_custom_fields("contact", None, req.custom_fields.as_ref())
         .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+    if let Some(pipeline_id) = pipeline_id {
+        custom_fields["pipeline_id"] = serde_json::json!(pipeline_id);
+    }
+    if let Some(stage_key) = stage_key {
+        custom_fields["stage"] = serde_json::json!(stage_key);
+    }
 
     let contact = XrmContact {
         id,
@@ -96,6 +106,7 @@ pub async fn create_contact(
         state: req.state,
         postal_code: req.postal_code,
         country: req.country,
+        category_slug,
     };
 
     diesel::insert_into(xrm_contacts::table)
@@ -172,6 +183,9 @@ pub async fn list_contacts(
                     .or(xrm_contacts::email.ilike(pattern.clone()))
                     .or(xrm_contacts::company.ilike(pattern)),
             );
+        }
+        if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
+            q = q.filter(xrm_contacts::category_slug.eq(category.to_string()));
         }
         q
     };
@@ -279,6 +293,13 @@ pub async fn update_contact(
         req.tags.clone().map(|v| xrm_contacts::tags.eq(v)),
         req.notes.clone().map(|v| xrm_contacts::notes.eq(v)),
         req.owner_id.map(|v| xrm_contacts::owner_id.eq(v)),
+        req.category
+            .as_deref()
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .map(|c| crate::categories::validate_category(&mut conn, c))
+            .transpose()?
+            .map(|c| xrm_contacts::category_slug.eq(c)),
         xrm_contacts::custom_fields.eq(Some(custom_fields)),
         xrm_contacts::updated_at.eq(Utc::now()),
     ))

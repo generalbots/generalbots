@@ -286,3 +286,16 @@ goals-autotask-pick-objective = Scegli un obiettivo
 goals-autotask-pick-key-result = Scegli un risultato chiave
 goals-autotask-error = Impossibile creare la bozza. Controlla le autorizzazioni e riprova.
 goals-autotask-working = Creazione di una bozza da verificare…
+
+# #3328 — Business Plan view inside Goals.
+goals-business-plan = Business Plan
+goals-business-plan-hint = The current company plan, versioned by language.
+goals-language = Language
+goals-business-plan-empty = No business plan yet.
+goals-business-plan-title = Title
+goals-business-plan-text = Plan text
+goals-business-plan-history = Versions
+goals-business-plan-load-failed = Could not load the business plan.
+goals-business-plan-title-required = A title is required.
+goals-business-plan-saved = Business plan saved.
+goals-business-plan-save-failed = Could not save the business plan.

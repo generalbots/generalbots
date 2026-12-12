@@ -184,6 +184,7 @@ pub async fn create_deal(
         },
         tags: req.tags.map(|v| v.into_iter().map(Some).collect()),
         custom_fields: Some(custom_fields),
+        category_slug: None,
         created_at: Some(now),
         updated_at: Some(now),
         closed_at: if stage == "won" || stage == "lost" {

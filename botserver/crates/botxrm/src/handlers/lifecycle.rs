@@ -160,6 +160,7 @@ pub async fn convert_lead_to_opportunity(
         custom_fields: lead.custom_fields.clone(),
         created_at: Some(now),
         updated_at: Some(now),
+        category_slug: lead.category_slug.clone(),
     };
 
     diesel::insert_into(xrm_deals::table)

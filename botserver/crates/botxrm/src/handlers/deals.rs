@@ -14,7 +14,7 @@ use crate::audit;
 use crate::custom_fields::merge_custom_fields;
 use crate::models::*;
 use crate::requests::*;
-use crate::schema::{xrm_accounts, xrm_contacts, xrm_deals};
+use crate::schema::{xrm_accounts, xrm_contacts, xrm_deals, xrm_pipeline_stages};
 use crate::CrateState;
 
 fn get_bot_context(state: &CrateState) -> Uuid {
@@ -133,6 +133,7 @@ async fn create_lead_form_scoped(
                         state: None,
                         postal_code: None,
                         country: None,
+                        category_slug: None,
                     };
                     diesel::insert_into(xrm_contacts::table)
                         .values(&contact)
@@ -190,6 +191,7 @@ async fn create_lead_form_scoped(
                         description: None,
                         tags: None,
                         custom_fields: Some(serde_json::json!({})),
+                        category_slug: None,
                     };
                     diesel::insert_into(xrm_accounts::table)
                         .values(&account)
@@ -207,8 +209,17 @@ async fn create_lead_form_scoped(
         None => None,
     };
 
-    let custom_fields = merge_custom_fields("lead", None, req.custom_fields.as_ref())
+    let category_slug = crate::categories::resolve_category(&mut conn, req.category.as_deref())?;
+    let (pipeline_id, stage_key) =
+        crate::categories::inherit_pipeline(&mut conn, category_slug.as_deref(), effective_branch_id);
+    let mut custom_fields = merge_custom_fields("lead", None, req.custom_fields.as_ref())
         .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+    if let Some(pipeline_id) = pipeline_id {
+        custom_fields["pipeline_id"] = serde_json::json!(pipeline_id);
+    }
+    if let Some(stage_key) = stage_key {
+        custom_fields["stage"] = serde_json::json!(stage_key);
+    }
 
     let lead = XrmDeal {
         id,
@@ -243,6 +254,7 @@ async fn create_lead_form_scoped(
         updated_at: Some(now),
         closed_at: None,
         notes: None,
+        category_slug: category_slug.clone(),
     };
 
     diesel::insert_into(xrm_deals::table)
@@ -284,6 +296,16 @@ pub async fn create_lead(
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
+    let category_slug = crate::categories::resolve_category(&mut conn, req.category.as_deref())?;
+    let (pipeline_id, stage_key) =
+        crate::categories::inherit_pipeline(&mut conn, category_slug.as_deref(), branch_id);
+    let mut custom_fields = serde_json::json!({});
+    if let Some(pipeline_id) = pipeline_id {
+        custom_fields["pipeline_id"] = serde_json::json!(pipeline_id);
+    }
+    if let Some(stage_key) = stage_key {
+        custom_fields["stage"] = serde_json::json!(stage_key);
+    }
     let id = Uuid::new_v4();
     let now = Utc::now();
 
@@ -319,11 +341,12 @@ pub async fn create_lead(
         lost_reason: None,
         won: None,
         tags: None,
-        custom_fields: Some(serde_json::json!({})),
+        custom_fields: Some(custom_fields),
         created_at: Some(now),
         updated_at: Some(now),
         closed_at: None,
         notes: None,
+        category_slug: category_slug.clone(),
     };
 
     diesel::insert_into(xrm_deals::table)
@@ -372,6 +395,9 @@ pub async fn list_leads(
         }
         if let Some(source) = &query.source {
             q = q.filter(xrm_deals::source.eq(source.clone()));
+        }
+        if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
+            q = q.filter(xrm_deals::category_slug.eq(category.to_string()));
         }
         q
     };
@@ -446,6 +472,63 @@ pub async fn update_lead_stage(
 
     let old_stage_str = old_stage.flatten();
     let probability = stage_probability(&stage);
+
+    // #3328 — a category pipeline may require fields before a stage is entered.
+    // Only a stage that belongs to a category pipeline is enforced; the legacy
+    // global stages keep their pre-existing behaviour (empty required list).
+    let lead_row: Option<(Option<serde_json::Value>, Option<String>)> = xrm_deals::table
+        .filter(xrm_deals::id.eq(id))
+        .filter(xrm_deals::branch_id.eq(branch_id))
+        .select((xrm_deals::custom_fields, xrm_deals::category_slug))
+        .first(&mut conn)
+        .ok();
+    if let Some((custom_fields, category_slug)) = lead_row {
+        let pipeline_id = custom_fields
+            .as_ref()
+            .and_then(|value| value.get("pipeline_id"))
+            .and_then(|value| value.as_str())
+            .and_then(|value| Uuid::parse_str(value).ok())
+            .or_else(|| {
+                category_slug
+                    .as_deref()
+                    .and_then(|slug| crate::categories::default_pipeline_id(&mut conn, slug))
+            });
+        if let Some(pipeline_id) = pipeline_id {
+            let stage_row: Option<XrmPipelineStage> = xrm_pipeline_stages::table
+                .filter(xrm_pipeline_stages::branch_id.eq(branch_id))
+                .filter(xrm_pipeline_stages::pipeline_id.eq(pipeline_id))
+                .filter(xrm_pipeline_stages::name.eq(stage.clone()))
+                .first(&mut conn)
+                .ok();
+            if let Some(stage_row) = stage_row {
+                let required = stage_row
+                    .required_fields
+                    .as_array()
+                    .cloned()
+                    .unwrap_or_default();
+                let stored = custom_fields
+                    .as_ref()
+                    .and_then(|value| value.as_object());
+                let missing: Vec<String> = required
+                    .iter()
+                    .filter_map(|value| value.as_str())
+                    .filter(|key| {
+                        stored.map(|map| !map.contains_key(*key)).unwrap_or(true)
+                    })
+                    .map(str::to_string)
+                    .collect();
+                if !missing.is_empty() {
+                    return Err((
+                        StatusCode::UNPROCESSABLE_ENTITY,
+                        format!(
+                            "missing required fields for stage '{stage}': {}",
+                            missing.join(", ")
+                        ),
+                    ));
+                }
+            }
+        }
+    }
 
     diesel::update(
         xrm_deals::table

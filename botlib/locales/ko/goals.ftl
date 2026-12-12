@@ -286,3 +286,16 @@ goals-autotask-pick-objective = 목표 선택
 goals-autotask-pick-key-result = 핵심 결과 선택
 goals-autotask-error = 초안을 만들 수 없습니다. 권한을 확인하고 다시 시도하세요.
 goals-autotask-working = 검토할 초안을 만드는 중…
+
+# #3328 — Business Plan view inside Goals.
+goals-business-plan = Business Plan
+goals-business-plan-hint = The current company plan, versioned by language.
+goals-language = Language
+goals-business-plan-empty = No business plan yet.
+goals-business-plan-title = Title
+goals-business-plan-text = Plan text
+goals-business-plan-history = Versions
+goals-business-plan-load-failed = Could not load the business plan.
+goals-business-plan-title-required = A title is required.
+goals-business-plan-saved = Business plan saved.
+goals-business-plan-save-failed = Could not save the business plan.

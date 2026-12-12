@@ -232,6 +232,7 @@ pub async fn import_contacts_csv(
             state: None,
             postal_code: None,
             country: row.country.clone(),
+            category_slug: None,
         };
         match diesel::insert_into(xrm_contacts::table)
             .values(&contact)

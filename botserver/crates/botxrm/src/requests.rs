@@ -21,6 +21,8 @@ pub struct CreateContactRequest {
     pub postal_code: Option<String>,
     pub country: Option<String>,
     pub notes: Option<String>,
+    /// #3328 — category taxonomy slug for the contact.
+    pub category: Option<String>,
     pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
@@ -38,6 +40,8 @@ pub struct UpdateContactRequest {
     pub notes: Option<String>,
     /// #1441 B — owner assignment from the XRM edit form.
     pub owner_id: Option<Uuid>,
+    /// #3328 — category taxonomy slug for the contact.
+    pub category: Option<String>,
     /// #3079 — per-channel opt-ins stored in `custom_fields`; `false`
     /// suppresses the address in segment previews and campaign sends.
     pub consent_email: Option<bool>,
@@ -56,6 +60,8 @@ pub struct CreateLeadRequest {
     pub source: Option<String>,
     pub expected_close_date: Option<String>,
     pub description: Option<String>,
+    /// #3328 — category taxonomy slug for the lead.
+    pub category: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -168,6 +174,8 @@ pub struct ListQuery {
     pub owner_id: Option<Uuid>,
     pub department_id: Option<Uuid>,
     pub source: Option<String>,
+    /// #3328 — category taxonomy slug filter.
+    pub category: Option<String>,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
 }
@@ -255,6 +263,8 @@ pub struct CreateLeadForm {
     pub currency: Option<String>,
     /// #1441 P0 — win/loss reason captured with the lead.
     pub lost_reason: Option<String>,
+    /// #3328 — category taxonomy slug for the lead.
+    pub category: Option<String>,
     pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 

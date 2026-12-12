@@ -39,6 +39,8 @@ pub struct XrmContact {
     pub updated_at: DateTime<Utc>,
     pub branch_id: Uuid,
     pub pass_hash: Option<String>,
+    /// #3328 — category taxonomy slug (`investor_fund`, `partner`, …).
+    pub category_slug: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
@@ -67,6 +69,8 @@ pub struct XrmAccount {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub branch_id: Uuid,
+    /// #3328 — category taxonomy slug for the account.
+    pub category_slug: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable)]
@@ -84,6 +88,14 @@ pub struct XrmPipelineStage {
     pub color: Option<String>,
     pub created_at: DateTime<Utc>,
     pub branch_id: Uuid,
+    /// #3328 — the category pipeline this stage belongs to; NULL for the legacy
+    /// global stage rows.
+    pub pipeline_id: Option<Uuid>,
+    pub key: Option<String>,
+    pub label: Option<String>,
+    pub required_fields: serde_json::Value,
+    pub sla_days: Option<i32>,
+    pub metadata: serde_json::Value,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]
@@ -121,6 +133,8 @@ pub struct XrmDeal {
     pub department_id: Option<Uuid>,
     pub lost_reason: Option<String>,
     pub branch_id: Uuid,
+    /// #3328 — category taxonomy slug for a lead/opportunity row.
+    pub category_slug: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Queryable, Insertable, AsChangeset)]

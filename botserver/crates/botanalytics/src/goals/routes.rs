@@ -7,6 +7,7 @@
 //! one place.
 
 use super::*;
+use crate::business_plan::{get_business_plan, put_business_plan};
 
 pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
     Router::new()
@@ -151,6 +152,11 @@ pub fn configure_goals_routes() -> Router<(Arc<DbPool>, GetBotContextFn)> {
         // source key, and an undo token that deletes only what the batch made.
         .route("/api/goals/import", post(import_goals))
         .route("/api/goals/import/undo", post(undo_import))
+        // #3328 — the company business plan is a versioned view inside Goals.
+        .route(
+            "/api/goals/business-plan",
+            get(get_business_plan).put(put_business_plan),
+        )
         // #3255 — export objectives, key results, check-in history, alignment
         // and scores as JSON (round-trip) or one flat CSV (review).
         .route("/api/goals/export", get(export_goals))

@@ -1,6 +1,15 @@
 // Core (Always available)
 pub mod core;
 pub use self::core::*;
+// #3328 — XRM categories / content / programmes / Intel tables.
+pub mod xrm_catalog;
+pub use self::xrm_catalog::*;
+pub mod xrm_content_tables;
+pub use self::xrm_content_tables::*;
+pub mod xrm_intel;
+pub use self::xrm_intel::*;
+pub mod xrm_programme_tables;
+pub use self::xrm_programme_tables::*;
 #[cfg(feature = "tasks")]
 pub mod tasks;
 #[cfg(feature = "mail")]
@@ -31,6 +40,10 @@ pub use self::calendar::*;
 pub mod goals;
 #[cfg(feature = "goals")]
 pub use self::goals::*;
+#[cfg(feature = "goals")]
+pub mod business_plan_tables;
+#[cfg(feature = "goals")]
+pub use self::business_plan_tables::*;
 #[cfg(feature = "canvas")]
 pub mod canvas;
 #[cfg(feature = "canvas")]

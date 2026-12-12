@@ -8,7 +8,13 @@
             var view = this.dataset.view;
             var panel = document.getElementById('xrm-' + view + '-view');
             if (panel) panel.classList.add('active');
-            if (typeof window.reloadXrmGrid === 'function' && ['deals', 'opportunities', 'contacts', 'accounts'].indexOf(view) !== -1) {
+            if (view === 'ideas' && typeof window.loadXrmIdeas === 'function') {
+                window.loadXrmIdeas();
+            } else if (view === 'programs' && typeof window.loadXrmProgrammes === 'function') {
+                window.loadXrmProgrammes();
+            } else if (view === 'intel' && typeof window.loadXrmIntel === 'function') {
+                window.loadXrmIntel();
+            } else if (typeof window.reloadXrmGrid === 'function' && ['deals', 'opportunities', 'contacts', 'accounts'].indexOf(view) !== -1) {
                 window.reloadXrmGrid(view);
             } else if (window.htmx) {
                 var bodyId = ({

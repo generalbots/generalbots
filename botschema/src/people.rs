@@ -30,6 +30,10 @@ diesel::table! {
         updated_at -> Timestamptz,
         branch_id -> Uuid,
         pass_hash -> Nullable<Varchar>,
+        // #3328 — category taxonomy (nullable; legacy rows backfilled by the
+        // `6.9.39-xrm-categories-intel` migration).
+        #[max_length = 40]
+        category_slug -> Nullable<Varchar>,
     }
 }
 
@@ -70,6 +74,8 @@ diesel::table! {
     created_at -> Timestamptz,
     updated_at -> Timestamptz,
     branch_id -> Uuid,
+    #[max_length = 40]
+    category_slug -> Nullable<Varchar>,
     }
 }
 
@@ -90,6 +96,16 @@ diesel::table! {
     color -> Nullable<Varchar>,
     created_at -> Timestamptz,
     branch_id -> Uuid,
+    // #3328 — per-category pipelines. `pipeline_id` stays NULL for the legacy
+    // global stage rows; new stages carry their pipeline and editable metadata.
+    pipeline_id -> Nullable<Uuid>,
+    #[max_length = 60]
+    key -> Nullable<Varchar>,
+    #[max_length = 120]
+    label -> Nullable<Varchar>,
+    required_fields -> Jsonb,
+    sla_days -> Nullable<Int4>,
+    metadata -> Jsonb,
     }
 }
 
@@ -124,6 +140,8 @@ diesel::table! {
     updated_at -> Timestamptz,
     closed_at -> Nullable<Timestamptz>,
     branch_id -> Uuid,
+    #[max_length = 40]
+    category_slug -> Nullable<Varchar>,
     }
 }
 

@@ -22,6 +22,8 @@ pub struct CreateAccountRequest {
     pub postal_code: Option<String>,
     pub country: Option<String>,
     pub description: Option<String>,
+    /// #3328 — category taxonomy slug; validated against `xrm_categories`.
+    pub category: Option<String>,
     pub tags: Option<Vec<String>>,
     pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
@@ -42,6 +44,8 @@ pub struct UpdateAccountRequest {
     pub country: Option<String>,
     pub description: Option<String>,
     pub owner_id: Option<Uuid>,
+    /// #3328 — category taxonomy slug; validated against `xrm_categories`.
+    pub category: Option<String>,
     pub tags: Option<Vec<String>>,
     pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }

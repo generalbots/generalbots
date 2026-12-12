@@ -36,6 +36,8 @@ pub use botschema::okr_objective_grades;
 // Canonical definition lives in `botschema` (#1497). #3251 — organization units
 // and membership: the company → department → team tree and who leads/belongs to
 // each unit.
+pub use botschema::business_plans;
+
 pub use botschema::okr_org_unit_members;
 pub use botschema::okr_org_units;
 

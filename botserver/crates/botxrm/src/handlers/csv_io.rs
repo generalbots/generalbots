@@ -333,6 +333,7 @@ pub async fn import_leads_csv(
             })),
             created_at: Some(now),
             updated_at: Some(now),
+            category_slug: None,
         };
         match diesel::insert_into(xrm_deals::table)
             .values(&lead)

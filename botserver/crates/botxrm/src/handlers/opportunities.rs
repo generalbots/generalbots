@@ -97,6 +97,7 @@ pub async fn create_opportunity(
         custom_fields: Some(custom_fields),
         created_at: Some(now),
         updated_at: Some(now),
+        category_slug: None,
     };
 
     diesel::insert_into(xrm_deals::table)

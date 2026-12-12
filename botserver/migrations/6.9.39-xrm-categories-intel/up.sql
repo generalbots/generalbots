@@ -56,6 +56,37 @@ ALTER TABLE xrm_pipeline_stages ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL
 CREATE INDEX IF NOT EXISTS idx_xrm_pipeline_stages_pipeline
     ON xrm_pipeline_stages (pipeline_id, stage_order);
 
+-- The legacy `UNIQUE (org_id, bot_id, name)` forbade the same phase name
+-- (e.g. "intro") in two category pipelines owned by one bot. Scope the
+-- uniqueness to the pipeline instead; legacy rows with NULL pipeline_id keep
+-- their old name uniqueness.
+-- Drop any unique constraint that still covers exactly (org_id, bot_id, name),
+-- whatever its name, so the per-pipeline uniqueness below can be installed.
+DO $$
+DECLARE con record;
+BEGIN
+    FOR con IN
+        SELECT c.conname
+        FROM pg_constraint c
+        WHERE c.conrelid = 'xrm_pipeline_stages'::regclass
+          AND c.contype = 'u'
+          AND (
+              SELECT array_agg(a.attname ORDER BY a.attname)
+              FROM pg_attribute a
+              WHERE a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
+          ) = ARRAY['bot_id', 'name', 'org_id']
+    LOOP
+        EXECUTE format('ALTER TABLE xrm_pipeline_stages DROP CONSTRAINT %I', con.conname);
+    END LOOP;
+END $$;
+
+ALTER TABLE xrm_pipeline_stages DROP CONSTRAINT IF EXISTS xrm_pipeline_stages_unique;
+ALTER TABLE xrm_pipeline_stages DROP CONSTRAINT IF EXISTS xrm_pipeline_stages_org_id_bot_id_name_key;
+CREATE UNIQUE INDEX IF NOT EXISTS xrm_pipeline_stages_pipeline_name
+    ON xrm_pipeline_stages (org_id, bot_id, COALESCE(pipeline_id, '00000000-0000-0000-0000-000000000000'::uuid), name);
+
+
+
 -- ---------------------------------------------------------------------------
 -- 2. Category on the account/contact/lead/opportunity row
 -- ---------------------------------------------------------------------------
@@ -132,6 +163,44 @@ UPDATE xrm_contacts SET category_slug = CASE
 END
 WHERE category_slug IS NULL
   AND coalesce(custom_fields->>'legacy_contact_type', custom_fields->>'legacy_kind') IS NOT NULL;
+
+UPDATE xrm_deals SET category_slug = CASE
+    lower(coalesce(custom_fields->>'legacy_kind', custom_fields->>'legacy_contact_type', ''))
+    WHEN 'fund' THEN 'investor_fund'
+    WHEN 'capital' THEN 'investor_fund'
+    WHEN 'angel' THEN 'investor_angel'
+    WHEN 'angel_network' THEN 'investor_angel'
+    WHEN 'accelerator' THEN 'accelerator'
+    WHEN 'partner' THEN 'partner'
+    WHEN 'channel' THEN 'partner'
+    WHEN 'customer' THEN 'customer'
+    WHEN 'media' THEN 'media'
+    WHEN 'press' THEN 'media'
+    WHEN 'programme' THEN 'program'
+    WHEN 'grant_program' THEN 'program'
+    WHEN 'vendor' THEN 'vendor'
+    WHEN 'supplier' THEN 'vendor'
+    WHEN 'lead' THEN 'lead'
+    ELSE 'other'
+END
+WHERE category_slug IS NULL
+  AND coalesce(custom_fields->>'legacy_kind', custom_fields->>'legacy_contact_type') IS NOT NULL;
+
+UPDATE xrm_leads SET category_slug = CASE
+    lower(coalesce(custom_fields->>'legacy_kind', custom_fields->>'legacy_contact_type', ''))
+    WHEN 'fund' THEN 'investor_fund'
+    WHEN 'angel' THEN 'investor_angel'
+    WHEN 'accelerator' THEN 'accelerator'
+    WHEN 'partner' THEN 'partner'
+    WHEN 'customer' THEN 'customer'
+    WHEN 'media' THEN 'media'
+    WHEN 'programme' THEN 'program'
+    WHEN 'vendor' THEN 'vendor'
+    WHEN 'lead' THEN 'lead'
+    ELSE 'other'
+END
+WHERE category_slug IS NULL
+  AND coalesce(custom_fields->>'legacy_kind', custom_fields->>'legacy_contact_type') IS NOT NULL;
 
 -- ---------------------------------------------------------------------------
 -- 3. Seed the 11 categories exactly (idempotent by slug)

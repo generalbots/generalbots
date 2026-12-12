@@ -112,6 +112,8 @@ diesel::table! {
     #[max_length = 255]
     lost_reason -> Nullable<Varchar>,
     branch_id -> Uuid,
+    #[max_length = 40]
+    category_slug -> Nullable<Varchar>,
     }
 }
 

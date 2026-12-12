@@ -52,6 +52,80 @@ pub fn configure_xrm_api_routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/stats/won-month", get(ui::xrm_ui::handle_xrm_stats_won_month))
         .route("/api/xrm/accounts/search", get(ui::xrm_ui::handle_xrm_accounts_search))
         .route("/api/xrm/opportunities/search", get(ui::xrm_ui::handle_xrm_opportunities_search))
+        // #3328 — category taxonomy and per-category pipelines.
+        .route("/api/xrm/categories", get(crate::categories::list_categories))
+        .route(
+            "/api/xrm/categories/:slug",
+            get(crate::categories::get_category).put(crate::categories::update_category),
+        )
+        .route("/api/xrm/pipelines", get(crate::pipelines::list_pipelines).post(crate::pipelines::create_pipeline))
+        .route("/api/xrm/pipelines/:id", get(crate::pipelines::get_pipeline))
+        .route(
+            "/api/xrm/pipelines/:id/stages",
+            put(crate::pipelines::update_pipeline_stages),
+        )
+        // #3328 — content entities.
+        .route("/api/xrm/ideas", get(crate::content::list_ideas).post(crate::content::create_idea))
+        .route(
+            "/api/xrm/ideas/:id",
+            get(crate::content::get_idea)
+                .put(crate::content::update_idea)
+                .delete(crate::content::delete_idea),
+        )
+        .route("/api/xrm/content", get(crate::content::list_content).post(crate::content::create_content))
+        .route(
+            "/api/xrm/content/:id",
+            get(crate::content::get_content)
+                .put(crate::content::update_content)
+                .delete(crate::content::delete_content),
+        )
+        .route("/api/xrm/comments", get(crate::content_meta::list_comments).post(crate::content_meta::create_comment))
+        .route("/api/xrm/comments/:id", delete(crate::content_meta::delete_comment))
+        .route("/api/xrm/links", get(crate::content_meta::list_links).post(crate::content_meta::create_link))
+        .route("/api/xrm/tags", get(crate::content_meta::list_tags).post(crate::content_meta::create_tag))
+        .route("/api/xrm/tag-links", get(crate::content_meta::list_tag_links).post(crate::content_meta::create_tag_link))
+        .route("/api/xrm/events", get(crate::content_meta::list_events).post(crate::content_meta::create_event))
+        // #3328 — programmes and applications.
+        .route("/api/xrm/programmes", get(crate::programmes::list_programmes).post(crate::programmes::create_programme))
+        .route(
+            "/api/xrm/programmes/:id",
+            get(crate::programmes::get_programme)
+                .put(crate::programmes::update_programme)
+                .delete(crate::programmes::delete_programme),
+        )
+        .route(
+            "/api/xrm/programmes/:id/fields",
+            get(crate::programmes::list_programme_fields).post(crate::programmes::create_programme_field),
+        )
+        .route("/api/xrm/applications", get(crate::programmes::list_applications).post(crate::programmes::create_application))
+        .route("/api/xrm/applications/:id", put(crate::programmes::update_application))
+        // #3328 — Intel.
+        .route("/api/xrm/intel/competitors", get(crate::intel::list_competitors).post(crate::intel::create_competitor))
+        .route(
+            "/api/xrm/intel/competitors/:id",
+            put(crate::intel::update_competitor).delete(crate::intel::delete_competitor),
+        )
+        .route("/api/xrm/intel/keywords", get(crate::intel::list_keywords).post(crate::intel::create_keyword))
+        .route(
+            "/api/xrm/intel/keywords/:id",
+            put(crate::intel::update_keyword).delete(crate::intel::delete_keyword),
+        )
+        .route("/api/xrm/intel/tools", get(crate::intel::list_tools).post(crate::intel::create_tool))
+        .route(
+            "/api/xrm/intel/tools/:id",
+            put(crate::intel::update_tool).delete(crate::intel::delete_tool),
+        )
+        .route("/api/xrm/intel/sources", get(crate::intel_signals::list_sources).post(crate::intel_signals::create_source))
+        .route(
+            "/api/xrm/intel/sources/:id",
+            put(crate::intel_signals::update_source).delete(crate::intel_signals::delete_source),
+        )
+        .route("/api/xrm/intel/signals", get(crate::intel_signals::list_signals).post(crate::intel_signals::create_signal))
+        .route(
+            "/api/xrm/intel/signals/:id",
+            put(crate::intel_signals::update_signal).delete(crate::intel_signals::delete_signal),
+        )
+        .route("/api/xrm/intel/links", get(crate::intel_signals::list_intel_links).post(crate::intel_signals::create_intel_link))
 }
 
 pub fn configure_xrm_ui_routes() -> Router<Arc<CrateState>> {

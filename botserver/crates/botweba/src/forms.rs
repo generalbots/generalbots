@@ -264,6 +264,7 @@ pub async fn sync_crm(
         description: submission.message.clone(),
         currency: None,
         lost_reason: None,
+        category: None,
         custom_fields: None,
     };
     match botxrm::handlers::deals::create_lead_form_for_site(

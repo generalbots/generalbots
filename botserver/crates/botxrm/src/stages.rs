@@ -105,6 +105,12 @@ pub fn seed_default_stages(state: &Arc<CrateState>) {
                 is_lost: *name == "lost",
                 color: None,
                 created_at: now,
+                pipeline_id: None,
+                key: Some((*name).to_string()),
+                label: Some((*name).to_string()),
+                required_fields: serde_json::json!([]),
+                sla_days: None,
+                metadata: serde_json::json!({}),
             };
             match diesel::insert_into(xrm_pipeline_stages::table)
                 .values(&row)
@@ -212,6 +218,12 @@ pub async fn create_stage(
         is_lost: name == "lost",
         color: None,
         created_at: chrono::Utc::now(),
+        pipeline_id: None,
+        key: Some(name.to_string()),
+        label: Some(name.to_string()),
+        required_fields: serde_json::json!([]),
+        sla_days: None,
+        metadata: serde_json::json!({}),
     };
     diesel::insert_into(xrm_pipeline_stages::table)
         .values(&row)

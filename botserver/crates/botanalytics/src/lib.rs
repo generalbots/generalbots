@@ -18,6 +18,9 @@ pub mod routes;
 pub mod schema;
 
 #[cfg(feature = "goals")]
+pub mod business_plan;
+
+#[cfg(feature = "goals")]
 pub mod goals;
 
 #[cfg(feature = "goals")]

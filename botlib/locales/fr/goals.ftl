@@ -286,3 +286,16 @@ goals-autotask-pick-objective = Choisir un objectif
 goals-autotask-pick-key-result = Choisir un résultat clé
 goals-autotask-error = Impossible de créer le brouillon. Vérifiez vos autorisations et réessayez.
 goals-autotask-working = Création d’un brouillon à vérifier…
+
+# #3328 — Business Plan view inside Goals.
+goals-business-plan = Business Plan
+goals-business-plan-hint = The current company plan, versioned by language.
+goals-language = Language
+goals-business-plan-empty = No business plan yet.
+goals-business-plan-title = Title
+goals-business-plan-text = Plan text
+goals-business-plan-history = Versions
+goals-business-plan-load-failed = Could not load the business plan.
+goals-business-plan-title-required = A title is required.
+goals-business-plan-saved = Business plan saved.
+goals-business-plan-save-failed = Could not save the business plan.

@@ -35,6 +35,8 @@ pub struct GridQuery {
     pub stage: Option<String>,
     pub search: Option<String>,
     pub owner_id: Option<Uuid>,
+    /// #3328 — category taxonomy slug filter for the contacts/accounts grids.
+    pub category: Option<String>,
     /// Rows are ranked in-process (see `lists::page`), so a page can never be
     /// half-applied; the candidate window is bounded by `SORT_WINDOW`.
     #[serde(default)]

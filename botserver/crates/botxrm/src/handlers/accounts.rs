@@ -100,10 +100,21 @@ pub async fn create_account(
         return Ok(Json(existing));
     }
 
+    // #3328 — a category is validated against the catalogue and the record
+    // inherits its default pipeline/stage.
+    let category_slug = crate::categories::resolve_category(&mut conn, req.category.as_deref())?;
+    let (pipeline_id, stage_key) =
+        crate::categories::inherit_pipeline(&mut conn, category_slug.as_deref(), branch_id);
     let id = Uuid::new_v4();
     let now = Utc::now();
-    let custom_fields = merge_custom_fields("account", None, req.custom_fields.as_ref())
+    let mut custom_fields = merge_custom_fields("account", None, req.custom_fields.as_ref())
         .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+    if let Some(pipeline_id) = pipeline_id {
+        custom_fields["pipeline_id"] = serde_json::json!(pipeline_id);
+    }
+    if let Some(stage_key) = stage_key {
+        custom_fields["stage"] = serde_json::json!(stage_key);
+    }
     let account = XrmAccount {
         id,
         org_id: branch_id,
@@ -128,6 +139,7 @@ pub async fn create_account(
         description: req.description,
         tags: req.tags.map(|v| v.into_iter().map(Some).collect()),
         custom_fields: Some(custom_fields),
+        category_slug,
     };
 
     diesel::insert_into(xrm_accounts::table)
@@ -233,6 +245,9 @@ pub async fn list_accounts(
                     .or(xrm_accounts::industry.ilike(pattern)),
             );
         }
+        if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
+            q = q.filter(xrm_accounts::category_slug.eq(category.to_string()));
+        }
         q
     };
 
@@ -320,6 +335,13 @@ pub async fn update_account(
             .map(|v| xrm_accounts::description.eq(v)),
         req.owner_id.map(|v| xrm_accounts::owner_id.eq(v)),
         req.tags.clone().map(|v| xrm_accounts::tags.eq(v)),
+        req.category
+            .as_deref()
+            .map(str::trim)
+            .filter(|c| !c.is_empty())
+            .map(|c| crate::categories::validate_category(&mut conn, c))
+            .transpose()?
+            .map(|c| xrm_accounts::category_slug.eq(c)),
         xrm_accounts::custom_fields.eq(Some(custom_fields)),
         xrm_accounts::updated_at.eq(Utc::now()),
     ))

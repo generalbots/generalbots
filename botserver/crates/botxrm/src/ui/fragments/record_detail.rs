@@ -15,7 +15,7 @@ use diesel::prelude::*;
 use std::sync::Arc;
 use uuid::Uuid;
 
-use super::custom_fields_view::custom_fields_html;
+use super::custom_fields_view::custom_fields_html_scoped;
 use super::lists::full_name;
 use super::{branch_ctx, format_money};
 use crate::models::{html_escape, XrmAccount, XrmActivity, XrmContact, XrmDeal};
@@ -216,9 +216,11 @@ fn contact_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
         "Notes",
         &html_escape(contact.notes.as_deref().unwrap_or("-")),
     ));
-    fields.push_str(&custom_fields_html(
+    fields.push_str(&custom_fields_html_scoped(
+        conn,
         "contact",
         contact.custom_fields.as_ref(),
+        contact.category_slug.as_deref(),
     ));
 
     let mut related =
@@ -326,9 +328,11 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
         "Description",
         &html_escape(account.description.as_deref().unwrap_or("-")),
     ));
-    fields.push_str(&custom_fields_html(
+    fields.push_str(&custom_fields_html_scoped(
+        conn,
         "account",
         account.custom_fields.as_ref(),
+        account.category_slug.as_deref(),
     ));
 
     let mut related = String::from(
@@ -457,7 +461,12 @@ fn deal_detail(
         "Lost reason",
         &html_escape(deal.lost_reason.as_deref().unwrap_or("-")),
     ));
-    fields.push_str(&custom_fields_html(entity, deal.custom_fields.as_ref()));
+    fields.push_str(&custom_fields_html_scoped(
+        conn,
+        entity,
+        deal.custom_fields.as_ref(),
+        deal.category_slug.as_deref(),
+    ));
 
     let lost_input = r#"<div class="lost-reason-row"><input type="text" class="xrm-form-input" id="record-lost-reason" placeholder="Lost reason (used when the stage is lost)"><button class="btn-secondary" data-action="save-lost-reason" data-entity="{entity}" data-id="{id}">Save reason</button></div>"#;
 

@@ -29,6 +29,14 @@ pub use botschema::xrm_audit_logs;
 // Canonical definition lives in `botschema` (#1497).
 pub use botschema::xrm_deals;
 
+// #3328 — category taxonomy, per-category pipelines, content, programmes and
+// Intel tables all live in `botschema` (one `table!` source, AGENTS.md).
+pub use botschema::{
+    xrm_applications, xrm_categories, xrm_comments, xrm_competitors, xrm_content, xrm_events,
+    xrm_ideas, xrm_intel_links, xrm_intel_sources, xrm_keywords, xrm_links, xrm_pipelines,
+    xrm_programme_fields, xrm_programmes, xrm_signals, xrm_tag_links, xrm_tags, xrm_tools,
+};
+
 // #3071 — deal-attachment registry (migration 6.9.8-xrm-attachments). The
 // handler records a Drive object per deal; the table lives in `botschema` like
 // every other XRM table.

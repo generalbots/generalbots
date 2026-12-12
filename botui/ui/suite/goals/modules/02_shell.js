@@ -134,11 +134,16 @@
 
     if (typeof app.syncViewTabs === "function") app.syncViewTabs();
 
-    if (typeof htmx !== "undefined") {
+    // #3328 — the business plan is a JSON view; it must not issue the generic
+    // fragment GET (`/api/ui/goals/business-plan` does not exist).
+    if (typeof htmx !== "undefined" && view !== "business-plan") {
       const viewContainer = document.getElementById("goals-content");
       if (viewContainer) {
         htmx.ajax("GET", `/api/ui/goals/${view}`, { target: viewContainer });
       }
+    }
+    if (view === "business-plan" && typeof app.loadBusinessPlan === "function") {
+      app.loadBusinessPlan();
     }
 
     if (view === "runs") {

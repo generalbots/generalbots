@@ -203,6 +203,10 @@ pub async fn handle_xrm_contacts(
     if let Some(owner) = query.owner_id {
         rows.retain(|c| c.owner_id == Some(owner));
     }
+    // #3328 — the per-category filter changes both list and detail schema.
+    if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
+        rows.retain(|c| c.category_slug.as_deref() == Some(category));
+    }
 
     // Default to newest-first for the time column. The SQL window is already
     // `created_at DESC`; re-sorting it ascending hid the newest rows behind
@@ -305,6 +309,10 @@ pub async fn handle_xrm_accounts(
                 .any(|v| v.to_lowercase().contains(&needle))
                 || custom.contains(&needle)
         });
+    }
+    // #3328 — accounts grid honours the category filter too.
+    if let Some(category) = query.category.as_deref().filter(|c| !c.is_empty()) {
+        rows.retain(|a| a.category_slug.as_deref() == Some(category));
     }
 
     // Default to newest-first for the time column. The SQL window is already

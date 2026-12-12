@@ -89,6 +89,23 @@ pub fn caller_visibility(conn: &mut PgConnection, headers: &HeaderMap) -> Visibi
     }
 }
 
+/// `Ok(())` only for an admin (or a service caller with no resolvable
+/// identity). Used by the category/pipeline editors (#3328): the field schema
+/// and the stage order are branch-wide settings, not record data.
+pub fn require_admin(
+    conn: &mut diesel::PgConnection,
+    headers: &HeaderMap,
+) -> Result<(), (StatusCode, String)> {
+    let visibility = caller_visibility(conn, headers);
+    if visibility.is_admin || visibility.user_id.is_none() {
+        return Ok(());
+    }
+    Err((
+        StatusCode::FORBIDDEN,
+        "only an admin may edit XRM categories or pipelines".to_string(),
+    ))
+}
+
 /// `Ok(())` when the caller may modify `record_owner`; `403` otherwise.
 ///
 /// `record_owner = None` means the record is unowned: any authenticated member

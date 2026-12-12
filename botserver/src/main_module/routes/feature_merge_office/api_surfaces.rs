@@ -202,6 +202,8 @@ pub(super) async fn merge_office_api_surfaces(
         // #1452 — seed default pipeline stages for branches with XRM activity
         // but no stage rows (idempotent; keeps the kanban data-driven).
         crate::contacts::stages::seed_default_stages(&contacts_state);
+        // #3328 — one editable default pipeline per XRM category (idempotent).
+        crate::contacts::pipelines::seed_category_pipelines(&contacts_state);
         *api_router = api_router
             .clone()
             .merge(crate::contacts::routes::configure_all_routes().with_state(contacts_state));
