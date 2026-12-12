@@ -94,8 +94,9 @@ function createEngine() {
       queue[id]();
     });
   }
-  function activeTimers() {
-    return Object.keys(timers).filter(function (id) { return !!timers[id]; }).length;
+  function activeIntervals() {
+    // A one-shot idle callback for scrollbar markers is independent of scroll pinning.
+    return Object.keys(timers).filter(function (id) { return timers[id].kind === "interval"; }).length;
   }
   function activeRaf() { return Object.keys(raf).length; }
 
@@ -269,7 +270,7 @@ function createEngine() {
     setNow: setNow,
     advance: advance,
     flushRaf: flushRaf,
-    activeTimers: activeTimers,
+    activeIntervals: activeIntervals,
     activeRaf: activeRaf,
     fireWindow: function (type, detail) {
       sandbox.window.dispatchEvent(new sandbox.Event(type, { detail: detail }));

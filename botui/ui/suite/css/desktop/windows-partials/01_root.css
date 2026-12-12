@@ -270,6 +270,7 @@
 
 .window-header-glass .window-dot-controls {
   display: flex;
+  align-items: center;
   gap: 8px;
   flex-shrink: 0;
   /* Product spec (#1318): the window control buttons (▪ ▪ ✕) sit on the

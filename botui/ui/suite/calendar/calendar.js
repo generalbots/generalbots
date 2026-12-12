@@ -207,6 +207,12 @@
         const startDay = firstDay.getDay();
         const daysInMonth = lastDay.getDate();
 
+        // Keep the localized long weekday names for assistive technology.
+        CS.monthView.querySelectorAll('.month-weekdays span').forEach((label, i) => {
+            const day = new Date(year, month, 1 - startDay + i);
+            label.dataset.shortDay = gbFormatDate(day, { weekday: 'short' });
+        });
+
         let html = '';
         const today = new Date();
 
@@ -308,9 +314,15 @@
             case 'week':
                 CS.selectedDate.setDate(CS.selectedDate.getDate() + (direction * 7));
                 break;
-            case 'month':
-                CS.currentDate.setMonth(CS.currentDate.getMonth() + direction);
+            case 'month': {
+                // The shared navigation code below derives currentDate from
+                // selectedDate. Clamp the 29th–31st to the target month.
+                const next = new Date(CS.currentDate.getFullYear(), CS.currentDate.getMonth() + direction, 1);
+                const last = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+                next.setDate(Math.min(CS.selectedDate.getDate(), last));
+                CS.selectedDate = next;
                 break;
+            }
         }
         CS.currentDate = new Date(CS.selectedDate);
         renderMiniCalendar();
@@ -327,6 +339,28 @@
             token = '';
         }
         return token ? { Authorization: 'Bearer ' + token } : {};
+    }
+
+    function eventStatus(status) {
+        const grid = document.getElementById('calendar-grid');
+        if (!grid) return;
+        const previous = document.getElementById('calendar-events-status');
+        if (previous) previous.remove();
+        if (!status) return;
+        const notice = document.createElement('div');
+        notice.id = 'calendar-events-status';
+        notice.setAttribute('role', 'status');
+        notice.setAttribute('aria-live', 'polite');
+        if (status === 401) {
+            const link = document.createElement('a');
+            link.href = (window.GB_LOGIN_URL || '/login') +
+                '?redirect=' + encodeURIComponent(window.location.origin + '/calendar');
+            link.textContent = window.gbT('auth-sign-in-to-account', 'Sign in to your General Bots account');
+            notice.appendChild(link);
+        } else {
+            notice.textContent = window.gbT('calendar-unavailable', 'Calendar unavailable');
+        }
+        grid.before(notice);
     }
 
     function loadEvents() {
@@ -354,11 +388,12 @@
         fetch(`/api/calendar/events?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`,
             { headers: authHeaders() })
             .then(r => {
-                if (!r.ok) throw new Error('HTTP ' + r.status);
+                if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
                 return r.json();
             })
             .then(data => {
                 var valid = Array.isArray(data);
+                eventStatus(valid ? null : 'error');
                 CS.events = valid ? data : [];
                 if (window.GBAppLifecycle && typeof window.GBAppLifecycle.setState === 'function' && valid !== !CS.eventsLoadError) {
                     CS.eventsLoadError = !valid;
@@ -367,7 +402,9 @@
                 drawEvents();
             })
             .catch(err => {
-                console.error("Failed to load CS.events:", err);
+                CS.events = [];
+                drawEvents();
+                eventStatus(err.status || 'error');
             });
     }
 

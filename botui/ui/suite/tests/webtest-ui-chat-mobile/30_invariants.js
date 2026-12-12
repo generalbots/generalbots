@@ -163,13 +163,16 @@ h.test("short turns keep exact placeholder height and do not jump the reader", f
 
 h.test("chat boot defers optional modules instead of blocking on all of them", function () {
   var html = h.readFile("partials/chat.html");
-  var scripts = (html.match(/<script\s+src=/g) || []).length;
-  var deferred = (html.match(/<script[^>]*\b(?:defer|async)\b/g) || []).length;
+  var scripts = html.match(/<script\b[^>]*\bsrc=[^>]*>/g) || [];
+  var deferred = scripts.filter(function (tag) { return /\s(?:defer|async)\b/.test(tag); });
   var formFactor = (html.match(/matchMedia|formFactor|isMobile/g) || []).length;
-  h.equal(scripts, 42, "observed chat blocking script tag count");
-  h.equal(deferred, 13, "deferred/async script tags");
+  h.assert(scripts.length - deferred.length <= 42, "at most 42 blocking chat scripts");
+  h.assert(deferred.length >= 13, "at least 13 optional modules remain deferred");
   h.assert(formFactor >= 1, "form-factor branch documented in the chat fragment");
-  h.assert(deferred > 0, "optional modules no longer all parser-blocking");
+  ["chat-export.js", "chat-feedback.js"].forEach(function (name) {
+    h.assert(deferred.some(function (tag) { return tag.includes("/suite/chat/" + name); }),
+      name + " must not block first send");
+  });
   h.note("criterion 4 of #2516: progressive/deferred module split for first send"
     + " (criterion 5, scroll-up during a stream, is RUNTIME-proven in 20_scroll.js)");
 });

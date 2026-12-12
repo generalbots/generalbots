@@ -20,12 +20,10 @@
   }
   // mail-templates.js calls the other Mail modules directly: those files
   // declare their functions at top level, so they are already globals.
-  function mailEscape(value) {
-    return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  }
   function mailJs(value) {
-    return String(value == null ? "" : value).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    var escaped = window.GBMailSanitize ? window.GBMailSanitize.escapeJsAttr(value)
+      : mailEscape(value).replace(/\\/g, "\\\\").replace(/&#39;/g, "\\'");
+    return escaped.replace(/\r/g, "\\r").replace(/\n/g, "\\n");
   }
   function mailText(value) {
     return window.GBMailSanitize ? window.GBMailSanitize.escapeText(value) : mailEscape(value);

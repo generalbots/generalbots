@@ -183,10 +183,19 @@ function showAuthRequired(botName) {
     statusEl.title = gbT("chat-str-sign-in-at", "Sign in at ") + login;
   }
   var privateMsg = chatPrivateSigninMessage();
-  if (window.GBAppLifecycle) {
-    GBAppLifecycle.setState("error", privateMsg);
+  // The access probe succeeded. Show a sign-in action in Chat only,
+  // leaving other open apps and the transport error panel alone.
+  var chat = document.getElementById("chat-app");
+  var link = document.getElementById("chatPrivateLogin");
+  if (chat && link) {
+    link.href = login + "?redirect=" + encodeURIComponent(
+      window.location.origin + "/" + encodeURIComponent(botName || "chat")
+    );
+    link.textContent = privateMsg;
+    chat.setAttribute("data-gb-state", "permission");
+  } else {
+    notify(privateMsg, "error");
   }
-  notify(privateMsg, "error");
   console.warn("[WS] bot '" + botName + "' is private; WebSocket not attempted");
 }
 
