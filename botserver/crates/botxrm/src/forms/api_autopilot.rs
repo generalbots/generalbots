@@ -14,10 +14,12 @@ use axum::{
     http::{HeaderMap, StatusCode},
     Json,
 };
+use diesel::prelude::*;
 use serde::Deserialize;
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::schema::xrm_form_fill_runs;
 use crate::CrateState;
 
 use super::api::{bad_request, db_err, not_found, scope};
@@ -49,6 +51,38 @@ fn payload_str<'a>(
 
 fn payload_uuid(payload: Option<&serde_json::Map<String, Value>>, key: &str) -> Option<Uuid> {
     payload_str(payload, key).and_then(|value| Uuid::parse_str(value).ok())
+}
+
+fn already_submitted(
+    conn: &mut PgConnection,
+    org_id: Uuid,
+    branch_id: Uuid,
+    url: &str,
+    form_id: Option<Uuid>,
+) -> QueryResult<bool> {
+    let by_url = xrm_form_fill_runs::table
+        .filter(xrm_form_fill_runs::org_id.eq(org_id))
+        .filter(xrm_form_fill_runs::branch_id.eq(branch_id))
+        .filter(xrm_form_fill_runs::url.eq(url))
+        .filter(xrm_form_fill_runs::status.eq("submitted"))
+        .select(xrm_form_fill_runs::id)
+        .first::<Uuid>(conn)
+        .optional()?;
+    if by_url.is_some() {
+        return Ok(true);
+    }
+    if let Some(form_id) = form_id {
+        let by_form = xrm_form_fill_runs::table
+            .filter(xrm_form_fill_runs::org_id.eq(org_id))
+            .filter(xrm_form_fill_runs::branch_id.eq(branch_id))
+            .filter(xrm_form_fill_runs::programme_form_id.eq(form_id))
+            .filter(xrm_form_fill_runs::status.eq("submitted"))
+            .select(xrm_form_fill_runs::id)
+            .first::<Uuid>(conn)
+            .optional()?;
+        return Ok(by_form.is_some());
+    }
+    Ok(false)
 }
 
 /// Claim exactly one open task for this branch.
@@ -90,6 +124,21 @@ pub(super) async fn step_task(
         .to_string();
     let programme_form_id = payload_uuid(payload, "programme_form_id").or(task.form_id);
     let browser_session_id = task.browser_session_id.clone();
+
+    if already_submitted(&mut conn, org_id, branch_id, &url, programme_form_id).map_err(db_err)? {
+        let evidence = serde_json::json!({
+            "skipped": "already_submitted",
+            "url": url,
+            "programme_form_id": programme_form_id,
+        });
+        let task =
+            tasks::done(&mut conn, org_id, branch_id, task.id, Some(evidence)).map_err(db_err)?;
+        return Ok(Json(serde_json::json!({
+            "task": task,
+            "skipped": "already_submitted",
+            "url": url,
+        })));
+    }
 
     let html = match scan::fetch_html(&url).await {
         Ok(html) => html,
