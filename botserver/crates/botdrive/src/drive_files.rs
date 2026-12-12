@@ -189,6 +189,30 @@ impl DriveFileRepository {
         }
     }
 
+    /// Files that belong to one bot workspace, not the whole instance.
+    ///
+    /// Every per-bot Drive monitor used to load all 15k+ rows and compare each
+    /// one with the bucket listing, which made scan cost O(bots × files²).
+    pub fn get_files_for_bot(&self, bot_name: &str) -> Vec<DriveFile> {
+        let mut conn = match self.pool.get() {
+            Ok(c) => c,
+            Err(_) => return vec![],
+        };
+        let prefix = format!("{bot_name}.gbai/");
+        let upper = format!("{bot_name}.gbai0");
+        match drive_files::table
+            .filter(drive_files::file_path.ge(prefix))
+            .filter(drive_files::file_path.lt(upper))
+            .load(&mut conn)
+        {
+            Ok(files) => files,
+            Err(e) => {
+                log::warn!("Failed to list files for bot {bot_name}: {e:?}");
+                Vec::new()
+            }
+        }
+    }
+
     pub fn get_files_by_type(&self, file_type: &str) -> Vec<DriveFile> {
         let mut conn = match self.pool.get() {
             Ok(c) => c,

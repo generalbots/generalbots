@@ -343,7 +343,8 @@ impl DriveMonitor {
         // rows are therefore kept for a git-owned bot; every other prefix
         // (`.gbkb`, `.gbdrive`, …) keeps the deletion.
         let git_owned = self.is_git_owned();
-        let db_files = self.file_repo.get_all_files_for_bot();
+        let db_files = self.file_repo.get_files_for_bot(bot_name);
+        let current: HashSet<&str> = current_keys.iter().map(String::as_str).collect();
         for db_file in &db_files {
             let s3_key = match db_file
                 .file_path
@@ -352,7 +353,7 @@ impl DriveMonitor {
                 Some(k) => k,
                 None => continue,
             };
-            if !current_keys.iter().any(|k| k == s3_key) {
+            if !current.contains(s3_key) {
                 if git_owned && is_source_prefix(s3_key) {
                     continue;
                 }
