@@ -85,7 +85,7 @@ pub fn normalize_optional(value: Option<String>) -> Option<String> {
 pub fn normalize_tags(tags: Option<Vec<String>>) -> Vec<Option<String>> {
     tags.unwrap_or_default()
         .into_iter()
-        .filter_map(|tag| normalize_optional(Some(tag)))
+        .map(|tag| normalize_optional(Some(tag)))
         .collect()
 }
 
@@ -142,16 +142,14 @@ pub fn request_ip(headers: &HeaderMap) -> Option<String> {
         .and_then(|value| value.split(',').next())
         .map(str::trim)
         .filter(|value| !value.is_empty());
-    forwarded
-        .map(str::to_string)
-        .or_else(|| {
-            headers
-                .get("x-real-ip")
-                .and_then(|value| value.to_str().ok())
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(str::to_string)
-        })
+    forwarded.map(str::to_string).or_else(|| {
+        headers
+            .get("x-real-ip")
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+    })
 }
 
 pub fn vault_path_for(item_id: Uuid) -> String {
@@ -403,9 +401,6 @@ pub fn audit(conn: &mut PgConnection, event: AuditEvent<'_>) {
     .bind::<Jsonb, _>(event.metadata)
     .execute(conn);
     if let Err(e) = result {
-        log::warn!(
-            "vault: could not write {} audit row: {e}",
-            event.action
-        );
+        log::warn!("vault: could not write {} audit row: {e}", event.action);
     }
 }
