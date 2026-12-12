@@ -205,9 +205,13 @@ impl S3Repository {
         )
         .map_err(|e| anyhow::anyhow!("Failed to create credentials: {}", e))?;
 
-        let response = Bucket::list_buckets(region, creds)
-            .await
-            .map_err(|e| anyhow::anyhow!("ListBuckets failed: {}", e))?;
+        let response =
+            tokio::time::timeout(super::LIST_TIMEOUT, Bucket::list_buckets(region, creds))
+                .await
+                .map_err(|_| {
+                    anyhow::anyhow!("ListBuckets timed out after {:?}", super::LIST_TIMEOUT)
+                })?
+                .map_err(|e| anyhow::anyhow!("ListBuckets failed: {}", e))?;
 
         let buckets: Vec<String> = response.bucket_names().collect();
         debug!("Found {} buckets: {:?}", buckets.len(), buckets);
@@ -240,9 +244,14 @@ impl S3Repository {
 
         let target_bucket = Bucket::new(bucket, region, creds)?.with_path_style();
 
-        let results = target_bucket
-            .list(String::new(), Some(delimiter.to_string()))
-            .await?;
+        let results = tokio::time::timeout(
+            super::LIST_TIMEOUT,
+            target_bucket.list(String::new(), Some(delimiter.to_string())),
+        )
+        .await
+        .map_err(|_| {
+            anyhow::anyhow!("List prefixes timed out after {:?}", super::LIST_TIMEOUT)
+        })??;
         let common_prefixes: Vec<String> = results
             .iter()
             .flat_map(|r| {

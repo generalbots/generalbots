@@ -32,7 +32,12 @@ impl S3Repository {
         let target_bucket = Bucket::new(bucket, region, creds)?.with_path_style();
 
         let prefix_str = prefix.unwrap_or("");
-        let results = target_bucket.list(prefix_str.to_string(), None).await?;
+        let results = tokio::time::timeout(
+            super::LIST_TIMEOUT,
+            target_bucket.list(prefix_str.to_string(), None),
+        )
+        .await
+        .map_err(|_| anyhow::anyhow!("List objects timed out after {:?}", super::LIST_TIMEOUT))??;
         let objects: Vec<S3ObjectInfo> = results
             .iter()
             .flat_map(|r| {

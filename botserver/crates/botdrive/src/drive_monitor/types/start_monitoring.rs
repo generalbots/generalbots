@@ -9,6 +9,13 @@ impl DriveMonitor {
             );
             return Ok(());
         }
+        if crate::drive_monitor::drive_monitor_skipped(&self.bot_name) {
+            log::info!(
+                "DriveMonitor for {} is in DRIVE_MONITOR_SKIP; reconciliation paused",
+                self.bot_name
+            );
+            return Ok(());
+        }
         log::trace!(
             "DriveMonitor monitoring started for bucket: {}",
             self.bucket_name

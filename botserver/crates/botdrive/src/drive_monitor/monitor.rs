@@ -15,6 +15,20 @@ pub fn drive_monitor_disabled() -> bool {
         .unwrap_or(false)
 }
 
+/// True when an operator excluded this bot from polling, e.g.
+/// `DRIVE_MONITOR_SKIP="noisy-bot,archive-bot"`. API reads/writes still work;
+/// only the reconciliation loop stops.
+pub fn drive_monitor_skipped(bot_name: &str) -> bool {
+    std::env::var("DRIVE_MONITOR_SKIP")
+        .map(|value| {
+            value
+                .split(',')
+                .map(str::trim)
+                .any(|entry| !entry.is_empty() && entry == bot_name)
+        })
+        .unwrap_or(false)
+}
+
 fn configured_interval_secs() -> u64 {
     std::env::var("DRIVE_MONITOR_INTERVAL")
         .ok()
