@@ -46,8 +46,19 @@ pub const FIELD_PATTERNS: &[FieldPattern] = &[
         patterns: &[r"country", r"pa[ií]s"],
     },
     FieldPattern {
+        key: "consent",
+        patterns: &[
+            r"privacy",
+            r"privacidade",
+            r"\bterms\b",
+            r"\btermos\b",
+            r"consent",
+            r"aceito",
+        ],
+    },
+    FieldPattern {
         key: "city",
-        patterns: &[r"city", r"cidade"],
+        patterns: &[r"\bcity\b", r"\bcidade\b"],
     },
     FieldPattern {
         key: "company_description",
@@ -196,9 +207,12 @@ pub fn build(fields: &[Field], profile: &HashMap<String, Value>, hints: &[TrickH
         .iter()
         .zip(mapped.iter())
         .any(|(field, mapped)| field.required && mapped.canonical_key.is_none());
+    let consent_required = mapped
+        .iter()
+        .any(|field| field.canonical_key.as_deref() == Some("consent") && field.action == "check");
     FieldMap {
         fields: mapped,
-        requires_human: !missing_facts.is_empty() || unmapped_required,
+        requires_human: !missing_facts.is_empty() || unmapped_required || consent_required,
         missing_facts,
     }
 }

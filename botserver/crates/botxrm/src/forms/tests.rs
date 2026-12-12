@@ -364,3 +364,16 @@ fn map_json_contains_keys_but_no_value_fields() {
         .expect("fields array");
     assert!(objects.iter().all(|field| field.get("value").is_none()));
 }
+
+#[test]
+fn privacy_checkbox_is_consent_not_city() {
+    let fields = scan::scan_html(
+        r#"<form><input type="checkbox" id="privacy" name="acceptance" required>
+        <label for="privacy">Aceito a política de privacidade</label></form>"#,
+    );
+    let mapped = map::build(&fields, &HashMap::new(), &[]);
+    assert_eq!(mapped.fields.len(), 1);
+    assert_eq!(mapped.fields[0].canonical_key.as_deref(), Some("consent"));
+    assert_eq!(mapped.fields[0].action, "check");
+    assert!(mapped.requires_human);
+}
