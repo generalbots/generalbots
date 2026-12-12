@@ -1,6 +1,6 @@
 use botcore::shared::DbPool;
 use chrono::{DateTime, Utc};
-use diesel::dsl::{max, sql};
+use diesel::dsl::sql;
 use diesel::prelude::*;
 
 pub use botschema::drive_files;
@@ -132,37 +132,6 @@ impl DriveFileRepository {
         Ok(())
     }
 
-    pub fn get_max_fail_count(&self) -> i32 {
-        let mut conn = match self.pool.get() {
-            Ok(c) => c,
-            Err(_) => return 0,
-        };
-
-        drive_files::table
-            .select(max(drive_files::fail_count))
-            .first::<Option<i32>>(&mut conn)
-            .unwrap_or(Some(0))
-            .unwrap_or(0)
-    }
-
-    pub fn get_files_to_index(&self) -> Vec<DriveFile> {
-        let mut conn = match self.pool.get() {
-            Ok(c) => c,
-            Err(_) => return vec![],
-        };
-
-        match drive_files::table
-            .filter(drive_files::indexed.eq(false))
-            .load(&mut conn)
-        {
-            Ok(files) => files,
-            Err(e) => {
-                log::warn!("Failed to list files pending indexing: {:?}", e);
-                Vec::new()
-            }
-        }
-    }
-
     pub fn delete_file(&self, file_path: &str) -> Result<(), String> {
         let mut conn = self.pool.get().map_err(|e| e.to_string())?;
 
@@ -172,21 +141,6 @@ impl DriveFileRepository {
             .map_err(|e| e.to_string())?;
 
         Ok(())
-    }
-
-    pub fn get_all_files_for_bot(&self) -> Vec<DriveFile> {
-        let mut conn = match self.pool.get() {
-            Ok(c) => c,
-            Err(_) => return vec![],
-        };
-
-        match drive_files::table.load(&mut conn) {
-            Ok(files) => files,
-            Err(e) => {
-                log::warn!("Failed to list all drive files: {:?}", e);
-                Vec::new()
-            }
-        }
     }
 
     /// Files that belong to one bot workspace, not the whole instance.
