@@ -337,7 +337,7 @@ pub async fn fetch_html(url: &str) -> Result<String, String> {
         .port_or_known_default()
         .ok_or_else(|| "invalid URL port".to_string())?;
     let mut builder = reqwest::Client::builder().timeout(std::time::Duration::from_secs(15));
-    if let Ok(addrs) = (host.as_str(), port).to_socket_addrs() {
+    if let Ok(mut addrs) = (host.as_str(), port).to_socket_addrs() {
         if let Some(addr) = addrs.find(|addr| addr.is_ipv4()) {
             builder = builder.resolve(&host, addr);
         }
