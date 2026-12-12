@@ -17,6 +17,7 @@ use uuid::Uuid;
 use crate::CrateState;
 
 use super::api_autopilot::{step_task, tick_task};
+use super::api_fill::fill_plan;
 use super::api_forms::{confirm_run, handoff_form, map_form, scan_form};
 use super::api_hunt::{active_prompt, hunt_apply, hunt_dry_run};
 use super::api_profile::{get_profile, put_profile};
@@ -29,6 +30,7 @@ pub fn routes() -> Router<Arc<CrateState>> {
         .route("/api/xrm/forms/map", post(map_form))
         .route("/api/xrm/forms/handoff", post(handoff_form))
         .route("/api/xrm/forms/runs/:id/confirm", post(confirm_run))
+        .route("/api/xrm/forms/runs/:id/fill-plan", get(fill_plan))
         .route("/api/xrm/forms/tricks", get(list_tricks))
         .route("/api/xrm/tasks", get(list_tasks))
         .route("/api/xrm/tasks/:id/claim", post(claim_task))

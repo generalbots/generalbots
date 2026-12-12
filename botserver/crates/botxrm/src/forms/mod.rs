@@ -7,6 +7,7 @@
 
 pub mod api;
 mod api_autopilot;
+mod api_fill;
 mod api_forms;
 mod api_hunt;
 mod api_profile;
