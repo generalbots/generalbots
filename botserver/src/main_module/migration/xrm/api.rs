@@ -25,6 +25,25 @@ use super::{api_error_internal, ApiError};
 
 pub(super) type Body = Json<Value>;
 
+#[derive(Debug, Default, serde::Deserialize)]
+pub(super) struct XrmQuery {
+    /// Deterministic 3-table fixture for UAT without a legacy database.
+    fixture: Option<bool>,
+}
+
+fn connector_for(
+    state: &Arc<AppState>,
+    job_id: uuid::Uuid,
+    query: &XrmQuery,
+) -> impl std::future::Future<Output = Result<XrmConnector, XrmError>> + '_ {
+    async move {
+        if query.fixture.unwrap_or(false) {
+            return Ok(XrmConnector::fixture());
+        }
+        XrmConnector::for_job(state, job_id).await
+    }
+}
+
 fn denied() -> ApiError {
     (
         StatusCode::FORBIDDEN,
@@ -224,10 +243,11 @@ pub async fn post_inventory(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    Query(query): Query<XrmQuery>,
     _body: Body,
 ) -> Result<Json<Value>, ApiError> {
     let ctx = authorize(&state, &user, job_id)?;
-    let connector = XrmConnector::for_job(&state, ctx.job_id)
+    let connector = connector_for(&state, ctx.job_id, &query)
         .await
         .map_err(xrm_error)?;
     let report = inventory::build(&connector).await.map_err(xrm_error)?;
@@ -380,10 +400,11 @@ pub async fn post_dry_run(
     State(state): State<Arc<AppState>>,
     Extension(user): Extension<AuthenticatedUser>,
     Path(job_id): Path<Uuid>,
+    Query(query): Query<XrmQuery>,
     body: Body,
 ) -> Result<Json<Value>, ApiError> {
     let ctx = authorize(&state, &user, job_id)?;
-    let connector = XrmConnector::for_job(&state, ctx.job_id)
+    let connector = connector_for(&state, ctx.job_id, &query)
         .await
         .map_err(xrm_error)?;
     let mut conn = state

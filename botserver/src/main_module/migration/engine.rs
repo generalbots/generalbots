@@ -18,6 +18,7 @@ pub enum SourceKind {
     GbOrg,
     M365,
     Google,
+    LegacyXrm,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

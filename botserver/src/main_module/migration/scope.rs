@@ -12,7 +12,7 @@
 //! cannot import into it.
 
 use axum::http::HeaderMap;
-use botbasic_core::utils::{BotDriveLocation, bot_drive_location_for};
+use botbasic_core::utils::{bot_drive_location_for, BotDriveLocation};
 use botcore::shared::state::AppState;
 use diesel::prelude::*;
 use std::sync::Arc;
@@ -175,17 +175,30 @@ fn default_bot_id(conn: &mut diesel::PgConnection) -> Result<Uuid, ApiError> {
 /// The authenticated principal behind the request's Bearer token.
 fn caller_id(headers: &HeaderMap) -> Result<Uuid, ApiError> {
     let locale = botcore::i18n::locale_from_headers(headers);
-    let token = headers
+    let bearer = headers
         .get(axum::http::header::AUTHORIZATION)
         .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.strip_prefix("Bearer "))
-        .ok_or_else(|| {
-            super::api_error(
-                &locale,
-                axum::http::StatusCode::UNAUTHORIZED,
-                "error-auth-token-missing",
-            )
-        })?;
+        .and_then(|value| value.strip_prefix("Bearer "));
+    let cookie = || {
+        headers
+            .get(axum::http::header::COOKIE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| {
+                value.split(';').find_map(|part| {
+                    part.trim()
+                        .strip_prefix("gb-access-token=")
+                        .map(str::to_string)
+                })
+            })
+    };
+    let token = bearer.map(str::to_string).or_else(cookie).ok_or_else(|| {
+        super::api_error(
+            &locale,
+            axum::http::StatusCode::UNAUTHORIZED,
+            "error-auth-token-missing",
+        )
+    })?;
+    let token = token.as_str();
     let (claims_user, _roles) =
         crate::main_module::routes::anonymous_auth::resolve_token_user(token).ok_or_else(|| {
             super::api_error(
