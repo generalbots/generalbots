@@ -257,12 +257,6 @@ pub async fn run_axum_server(
     let ui_path_exists = std::path::Path::new(&ui_path).exists();
     let use_embedded_ui = !ui_path_exists && crate::embedded_ui::has_embedded_ui();
 
-    // #3329 — old `/suite/crm` deep links keep working after the XRM rename.
-    let base_router = base_router
-        .route("/suite/crm", axum::routing::get(legacy_crm_redirect))
-        .route("/suite/crm/", axum::routing::get(legacy_crm_redirect))
-        .route("/suite/crm/*rest", axum::routing::get(legacy_crm_redirect));
-
     if ui_path_exists {
         info!("Serving UI from external folder: {}", ui_path);
     } else if use_embedded_ui {
@@ -375,6 +369,12 @@ pub(super) fn build_base_router(
     let base_router = add_attendant_routes(base_router, &app_state);
     #[cfg(not(feature = "vibe"))]
     let base_router = base_router.nest_service("/static", ServeDir::new(site_path));
+
+    // #3329 — old `/suite/crm` deep links keep working after the XRM rename.
+    let base_router = base_router
+        .route("/suite/crm", axum::routing::get(legacy_crm_redirect))
+        .route("/suite/crm/", axum::routing::get(legacy_crm_redirect))
+        .route("/suite/crm/*rest", axum::routing::get(legacy_crm_redirect));
 
     let ui_path = std::env::var("BOTUI_PATH").unwrap_or_else(|_| {
         if std::path::Path::new("./botui/ui/suite").exists() {
