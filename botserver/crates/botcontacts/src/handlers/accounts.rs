@@ -14,6 +14,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::audit;
+use crate::custom_fields::merge_custom_fields;
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::{crm_accounts, crm_deals};
@@ -32,7 +33,9 @@ fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
 /// exist inside the caller's branch. Mapping every diesel error to 404 used to
 /// hide row-decoding failures (e.g. a `NUMERIC` money column against an `f64`
 /// model) behind a misleading "not found".
-fn not_found_or_500(result: Result<CrmAccount, diesel::result::Error>) -> Result<CrmAccount, (StatusCode, String)> {
+fn not_found_or_500(
+    result: Result<CrmAccount, diesel::result::Error>,
+) -> Result<CrmAccount, (StatusCode, String)> {
     use diesel::result::Error as DieselError;
     match result {
         Ok(row) => Ok(row),
@@ -99,6 +102,8 @@ pub async fn create_account(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
+    let custom_fields = merge_custom_fields("account", None, req.custom_fields.as_ref())
+        .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
     let account = CrmAccount {
         id,
         org_id: branch_id,
@@ -122,7 +127,7 @@ pub async fn create_account(
         country: req.country,
         description: req.description,
         tags: req.tags.map(|v| v.into_iter().map(Some).collect()),
-        custom_fields: Some(serde_json::json!({})),
+        custom_fields: Some(custom_fields),
     };
 
     diesel::insert_into(crm_accounts::table)
@@ -171,7 +176,10 @@ fn normalize_domain(website: &str) -> Option<String> {
         .split('?')
         .next()
         .unwrap_or("");
-    let host = host.strip_prefix("www.").unwrap_or(host).trim_end_matches('.');
+    let host = host
+        .strip_prefix("www.")
+        .unwrap_or(host)
+        .trim_end_matches('.');
     if host.is_empty() || !host.contains('.') {
         return None;
     }
@@ -277,6 +285,13 @@ pub async fn update_account(
             .first(&mut conn),
     )?;
 
+    let custom_fields = merge_custom_fields(
+        "account",
+        before.custom_fields.as_ref(),
+        req.custom_fields.as_ref(),
+    )
+    .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+
     diesel::update(
         crm_accounts::table
             .filter(crm_accounts::id.eq(id))
@@ -290,15 +305,22 @@ pub async fn update_account(
         req.website.clone().map(|v| crm_accounts::website.eq(v)),
         req.phone.clone().map(|v| crm_accounts::phone.eq(v)),
         req.email.clone().map(|v| crm_accounts::email.eq(v)),
-        req.employees_count.map(|v| crm_accounts::employees_count.eq(v)),
-        req.annual_revenue.map(|v| crm_accounts::annual_revenue.eq(v)),
+        req.employees_count
+            .map(|v| crm_accounts::employees_count.eq(v)),
+        req.annual_revenue
+            .map(|v| crm_accounts::annual_revenue.eq(v)),
         req.city.clone().map(|v| crm_accounts::city.eq(v)),
         req.state.clone().map(|v| crm_accounts::state.eq(v)),
-        req.postal_code.clone().map(|v| crm_accounts::postal_code.eq(v)),
+        req.postal_code
+            .clone()
+            .map(|v| crm_accounts::postal_code.eq(v)),
         req.country.clone().map(|v| crm_accounts::country.eq(v)),
-        req.description.clone().map(|v| crm_accounts::description.eq(v)),
+        req.description
+            .clone()
+            .map(|v| crm_accounts::description.eq(v)),
         req.owner_id.map(|v| crm_accounts::owner_id.eq(v)),
         req.tags.clone().map(|v| crm_accounts::tags.eq(v)),
+        crm_accounts::custom_fields.eq(Some(custom_fields)),
         crm_accounts::updated_at.eq(Utc::now()),
     ))
     .execute(&mut conn)
@@ -358,7 +380,11 @@ pub async fn delete_account(
     }
 
     // #1441 C5 — destructive action restricted to the record owner or an admin.
-    crate::authz::ensure_can_modify(&mut conn, &headers, before.as_ref().and_then(|a| a.owner_id))?;
+    crate::authz::ensure_can_modify(
+        &mut conn,
+        &headers,
+        before.as_ref().and_then(|a| a.owner_id),
+    )?;
 
     diesel::delete(
         crm_accounts::table

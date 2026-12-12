@@ -21,6 +21,7 @@ pub struct CreateContactRequest {
     pub postal_code: Option<String>,
     pub country: Option<String>,
     pub notes: Option<String>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -42,6 +43,7 @@ pub struct UpdateContactRequest {
     pub consent_email: Option<bool>,
     pub consent_sms: Option<bool>,
     pub consent_whatsapp: Option<bool>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -65,6 +67,7 @@ pub struct UpdateLeadRequest {
     pub expected_close_date: Option<String>,
     pub description: Option<String>,
     pub lost_reason: Option<String>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -78,6 +81,7 @@ pub struct CreateOpportunityRequest {
     pub stage: Option<String>,
     pub expected_close_date: Option<String>,
     pub description: Option<String>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -118,6 +122,7 @@ pub struct CreateDealRequest {
     pub description: Option<String>,
     pub notes: Option<String>,
     pub tags: Option<Vec<String>>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -139,6 +144,7 @@ pub struct UpdateDealRequest {
     pub won: Option<bool>,
     pub notes: Option<String>,
     pub tags: Option<Vec<String>>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -248,6 +254,7 @@ pub struct CreateLeadForm {
     pub currency: Option<String>,
     /// #1441 P0 — win/loss reason captured with the lead.
     pub lost_reason: Option<String>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
 #[derive(Debug, Deserialize)]

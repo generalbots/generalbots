@@ -239,3 +239,34 @@ crm-quote-from-deal = Negócio
 crm-quote-no-deal = Sem negócio
 crm-order-new = Novo pedido
 crm-order-create-failed = Não foi possível criar o documento.
+
+# -----------------------------------------------------------------------------
+# #3317 — typed CRM custom fields
+# -----------------------------------------------------------------------------
+crm-custom-fields = Campos personalizados
+crm-custom-fields-hint = Campos extras tipados salvos neste registro; chaves legadas desconhecidas são preservadas.
+crm-cf-kind = Tipo
+crm-cf-stage-focus = Foco de etapa
+crm-cf-sector-focus = Foco de setor
+crm-cf-cheque-min = Cheque mínimo
+crm-cf-cheque-max = Cheque máximo
+crm-cf-email-role = Papel do e-mail
+crm-cf-deadline = Prazo
+crm-cf-do-not-contact = Não contatar
+crm-cf-legacy-source = Origem legada
+crm-cf-opt-client = Cliente
+crm-cf-opt-prospect = Prospecto
+crm-cf-opt-partner = Parceiro
+crm-cf-opt-vendor = Fornecedor
+crm-cf-opt-other = Outro
+crm-cf-opt-work = Trabalho
+crm-cf-opt-personal = Pessoal
+crm-cf-opt-billing = Cobrança
+crm-cf-choose = Escolher…
+crm-cf-error-number = Informe um número válido.
+crm-cf-error-date = Informe uma data válida (AAAA-MM-DD).
+crm-cf-error-select = Escolha uma das opções listadas.
+crm-cf-error-text = Informe um valor válido.
+crm-cf-error-boolean = Informe verdadeiro ou falso.
+crm-cf-error-too-long = O valor é muito longo.
+crm-cf-error-invalid = Valor inválido.

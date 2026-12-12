@@ -168,6 +168,7 @@
         if (consentCheckbox && entity === 'contact') {
             consentCheckbox.checked = consent.consent_email !== false;
         }
+        if (window.crmCustomFields) window.crmCustomFields.render(entity, consent);
         fillStageOptions(record.stage);
         if (record.contact_id) setField('crm-contact-select', record.contact_id);
         if (record.account_id) setField('crm-account-select', record.account_id);
@@ -187,7 +188,10 @@
                 form.dataset.entity = entity;
                 form.dataset.mode = record ? 'edit' : 'create';
                 if (record) loadIntoForm(entity, record);
-                else fillStageOptions(null);
+                else {
+                    if (window.crmCustomFields) window.crmCustomFields.render(entity, {});
+                    fillStageOptions(null);
+                }
                 if (window.htmx) htmx.process(content);
                 window.openCrmModal();
             })
@@ -214,6 +218,7 @@
         var booleans = ['consent_email', 'consent_sms', 'consent_whatsapp'];
         form.querySelectorAll('input[name], select[name], textarea[name]').forEach(function(el) {
             if (!el.name || el.name === 'id') return;
+            if (el.hasAttribute('data-custom-field')) return;
             if (el.type === 'checkbox' && !el.checked) return;
             var raw = (el.value || '').trim();
             if (raw === '') return;
@@ -234,6 +239,18 @@
         var url = id ? base + '/' + id : base;
         var method = id ? 'PUT' : 'POST';
         var payload = formPayload(form);
+        var custom = window.crmCustomFields
+            ? window.crmCustomFields.collect(form)
+            : { values: {}, invalid: [] };
+        if (window.crmCustomFields) window.crmCustomFields.clearErrors(form);
+        if (custom.invalid.length) {
+            custom.invalid.forEach(function(problem) {
+                window.crmCustomFields.showError(form, problem.key, problem.code);
+            });
+            notice(window.crmCustomFields.errorText('invalid_value'));
+            return;
+        }
+        payload.custom_fields = custom.values;
 
         if (entity === 'opportunity') {
             payload.name = payload.title;
@@ -256,6 +273,16 @@
         }).then(function(resp) {
             if (!resp.ok) {
                 return resp.text().then(function(text) {
+                    var body = null;
+                    try { body = JSON.parse(text); } catch { body = null; }
+                    if (body && body.field_errors && window.crmCustomFields) {
+                        window.crmCustomFields.clearErrors(form);
+                        Object.keys(body.field_errors).forEach(function(key) {
+                            window.crmCustomFields.showError(form, key, body.field_errors[key]);
+                        });
+                        notice(window.crmCustomFields.errorText('invalid_value'));
+                        return;
+                    }
                     notice('Save failed (' + resp.status + '): ' + text.substring(0, 120));
                 });
             }

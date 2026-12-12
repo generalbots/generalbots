@@ -90,3 +90,49 @@ th.sortable[data-dir="desc"]::after { content: " ▴"; }
 .activity-form { display: flex; gap: 6px; margin: 8px 0 10px; }
 .activity-form select { width: 110px; }
 .activity-form input { flex: 1; }
+
+/* #3317 — typed custom fields in the record form and detail drawer. */
+.crm-custom-fields {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border-color, var(--id-line));
+}
+.crm-custom-fields-title {
+    margin: 0 0 4px;
+    font-size: var(--id-text-sm);
+    color: var(--text-primary, var(--id-ink));
+}
+.crm-custom-fields-hint {
+    margin: 0 0 10px;
+    font-size: var(--text-2xs);
+    color: var(--text-secondary, var(--id-muted));
+}
+.crm-custom-fields-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+}
+.crm-custom-field-boolean {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: 6px 8px;
+}
+.crm-custom-field-boolean .crm-form-label { margin: 0; }
+.crm-custom-field-boolean .crm-field-error { grid-column: 1 / -1; }
+.crm-cf-checkbox { accent-color: var(--id-accent); }
+.crm-field-error {
+    margin: 2px 0 0;
+    font-size: var(--text-2xs);
+    color: var(--id-danger-text);
+}
+.crm-field-error[hidden] { display: none; }
+.detail-custom-fields {
+    grid-column: 1 / -1;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color, var(--id-line));
+}
+@media (max-width: 768px) {
+    .crm-custom-fields-grid { grid-template-columns: 1fr; }
+}

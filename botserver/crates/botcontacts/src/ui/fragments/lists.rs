@@ -181,6 +181,12 @@ pub async fn handle_crm_contacts(
     {
         let needle = term.to_lowercase();
         rows.retain(|c| {
+            let custom = c
+                .custom_fields
+                .as_ref()
+                .map(|value| value.to_string())
+                .unwrap_or_default()
+                .to_lowercase();
             [
                 c.first_name.as_deref(),
                 c.last_name.as_deref(),
@@ -191,6 +197,7 @@ pub async fn handle_crm_contacts(
             .into_iter()
             .flatten()
             .any(|v| v.to_lowercase().contains(&needle))
+                || custom.contains(&needle)
         });
     }
     if let Some(owner) = query.owner_id {
@@ -202,7 +209,7 @@ pub async fn handle_crm_contacts(
     // older imports with blank names (#3318).
     let default_desc = query.sort.as_deref().unwrap_or("created_at") == "created_at";
     let asc = if default_desc {
-        !matches!(query.dir.as_deref(), Some(dir) if dir.eq_ignore_ascii_case("asc"))
+        matches!(query.dir.as_deref(), Some(dir) if dir.eq_ignore_ascii_case("asc"))
     } else {
         is_ascending(query.dir.as_deref())
     };
@@ -287,9 +294,16 @@ pub async fn handle_crm_accounts(
     {
         let needle = term.to_lowercase();
         rows.retain(|a| {
+            let custom = a
+                .custom_fields
+                .as_ref()
+                .map(|value| value.to_string())
+                .unwrap_or_default()
+                .to_lowercase();
             [a.name.as_str(), a.industry.as_deref().unwrap_or("")]
                 .iter()
                 .any(|v| v.to_lowercase().contains(&needle))
+                || custom.contains(&needle)
         });
     }
 
@@ -298,7 +312,7 @@ pub async fn handle_crm_accounts(
     // older imports with blank names (#3318).
     let default_desc = query.sort.as_deref().unwrap_or("created_at") == "created_at";
     let asc = if default_desc {
-        !matches!(query.dir.as_deref(), Some(dir) if dir.eq_ignore_ascii_case("asc"))
+        matches!(query.dir.as_deref(), Some(dir) if dir.eq_ignore_ascii_case("asc"))
     } else {
         is_ascending(query.dir.as_deref())
     };

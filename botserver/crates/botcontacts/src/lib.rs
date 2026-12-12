@@ -11,7 +11,8 @@ pub type GetDefaultBotFn = Arc<dyn Fn(&mut PgConnection) -> Uuid + Send + Sync>;
 
 pub type TriggerContactChangeFn = Arc<dyn Fn(&mut PgConnection, Uuid, &str, Uuid) + Send + Sync>;
 
-pub type TriggerDealStageChangeFn = Arc<dyn Fn(&mut PgConnection, Uuid, &str, &str, Uuid) + Send + Sync>;
+pub type TriggerDealStageChangeFn =
+    Arc<dyn Fn(&mut PgConnection, Uuid, &str, &str, Uuid) + Send + Sync>;
 
 /// Explicit `Option<T>` -> `T::default()` for optional request fields and
 /// nullable columns (the absence itself is expected, so no log entry).
@@ -58,14 +59,13 @@ impl CrateState {
     }
 
     pub fn get_bot_context(&self) -> Uuid {
-        use diesel::prelude::*;
         use crate::schema::bots::dsl::{bots, branch_id, is_default_for_branch};
+        use diesel::prelude::*;
 
         let Ok(mut conn) = self.db_pool.get() else {
             return Uuid::nil();
         };
-        bots
-            .filter(is_default_for_branch.eq(true))
+        bots.filter(is_default_for_branch.eq(true))
             .select(branch_id)
             .first::<Uuid>(&mut conn)
             .unwrap_or(Uuid::nil())
@@ -84,25 +84,24 @@ impl CrateState {
         let Ok(mut conn) = self.db_pool.get() else {
             return Uuid::nil();
         };
-        diesel::sql_query(
-            "SELECT org_id FROM branches WHERE id = $1 LIMIT 1",
-        )
-        .bind::<diesel::sql_types::Uuid, _>(branch_id)
-        .get_result::<Row>(&mut conn)
-        .map(|r| r.org_id)
-        .unwrap_or_else(|_| Uuid::nil())
+        diesel::sql_query("SELECT org_id FROM branches WHERE id = $1 LIMIT 1")
+            .bind::<diesel::sql_types::Uuid, _>(branch_id)
+            .get_result::<Row>(&mut conn)
+            .map(|r| r.org_id)
+            .unwrap_or_else(|_| Uuid::nil())
     }
 
     /// Resolves a bot id inside the given branch (the branch's default bot
     /// when flagged, otherwise any active bot in the branch).
     pub fn bot_for_branch(&self, branch_id: Uuid) -> Uuid {
+        use crate::schema::bots::dsl::{
+            bots, branch_id as b_branch, id, is_active, is_default_for_branch,
+        };
         use diesel::prelude::*;
-        use crate::schema::bots::dsl::{bots, branch_id as b_branch, id, is_active, is_default_for_branch};
         let Ok(mut conn) = self.db_pool.get() else {
             return Uuid::nil();
         };
-        bots
-            .filter(b_branch.eq(branch_id))
+        bots.filter(b_branch.eq(branch_id))
             .filter(is_active.eq(true))
             .order_by(is_default_for_branch.desc())
             .select(id)
@@ -111,59 +110,60 @@ impl CrateState {
     }
 }
 
-pub mod schema;
-pub mod schema_ext;
-pub mod models;
-pub mod requests;
 pub mod account_requests;
-pub mod bulk_types;
-pub mod stages;
-pub mod scope;
-pub mod error;
 pub mod audit;
 pub mod authz;
-pub mod migration;
+pub mod bulk_types;
 pub mod contacts_api;
 pub(crate) mod contacts_api_helpers;
-pub mod handlers;
-pub mod ui;
-pub mod routes;
-pub mod sales_funnel;
+pub mod custom_fields;
+pub mod email_integration;
+pub mod error;
 pub mod forecast;
+pub mod handlers;
+pub mod migration;
+pub mod models;
+pub mod requests;
 /// #2548 — typed revenue attribution / contact-segment bridge.
 pub mod revenue;
-pub mod email_integration;
+pub mod routes;
 /// #2540 — retired `/api/sales/*` surface: route tombstones returning 410.
 pub mod routes_sales;
+pub mod sales_funnel;
+pub mod schema;
+pub mod schema_ext;
+pub mod scope;
+pub mod stages;
+pub mod ui;
 
 #[cfg(feature = "calendar")]
-pub mod calendar_types;
+pub mod calendar_routes;
 #[cfg(feature = "calendar")]
 pub mod calendar_service;
 #[cfg(feature = "calendar")]
 pub(crate) mod calendar_service_helpers;
 #[cfg(feature = "calendar")]
-pub mod calendar_routes;
+pub mod calendar_types;
 
 #[cfg(feature = "tasks")]
-pub mod tasks_types;
+pub mod tasks_routes;
 #[cfg(feature = "tasks")]
 pub mod tasks_service;
 #[cfg(feature = "tasks")]
 pub(crate) mod tasks_service_helpers;
 #[cfg(feature = "tasks")]
-pub mod tasks_routes;
+pub mod tasks_types;
 
-#[cfg(feature = "external_sync")]
-pub mod sync_types;
-#[cfg(feature = "external_sync")]
-pub mod sync_service;
 #[cfg(feature = "external_sync")]
 pub mod google_client;
 #[cfg(feature = "external_sync")]
 pub mod microsoft_client;
 #[cfg(feature = "external_sync")]
 pub mod sync_routes;
+#[cfg(feature = "external_sync")]
+pub mod sync_service;
+#[cfg(feature = "external_sync")]
+pub mod sync_types;
 
 pub use error::ContactsError;
 pub use migration::create_contacts_tables_migration;

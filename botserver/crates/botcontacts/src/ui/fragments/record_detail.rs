@@ -6,14 +6,19 @@
 //! (`/api/ui/crm/records/{entity}/{id}`); unknown entities render an explicit
 //! error instead of an empty panel.
 
-use axum::{extract::{Path, State}, http::HeaderMap, response::Html};
+use axum::{
+    extract::{Path, State},
+    http::HeaderMap,
+    response::Html,
+};
 use diesel::prelude::*;
 use std::sync::Arc;
 use uuid::Uuid;
 
+use super::custom_fields_view::custom_fields_html;
 use super::lists::full_name;
 use super::{branch_ctx, format_money};
-use crate::models::{html_escape, CrmActivity, CrmAccount, CrmContact, CrmDeal};
+use crate::models::{html_escape, CrmAccount, CrmActivity, CrmContact, CrmDeal};
 use crate::schema::{crm_accounts, crm_activities, crm_contacts, crm_deals};
 use crate::CrateState;
 
@@ -63,8 +68,15 @@ pub async fn handle_record_detail(
     }
 }
 
-fn shell(entity: &str, id: Uuid, title: &str, subtitle: &str, fields: String, related: String,
-         timeline: String) -> Html<String> {
+fn shell(
+    entity: &str,
+    id: Uuid,
+    title: &str,
+    subtitle: &str,
+    fields: String,
+    related: String,
+    timeline: String,
+) -> Html<String> {
     Html(format!(
         r#"<div class="record-detail" data-entity="{entity}" data-id="{id}">
 <div class="record-detail-head"><strong>{title}</strong><span class="text-muted">{subtitle}</span><button class="record-detail-close" title="Close">×</button></div>
@@ -141,9 +153,9 @@ fn activities_for(
         "record activity timeline",
     )
     .into_iter()
-        .filter(|a| activity_matches(a, entity, id))
-        .take(20)
-        .collect()
+    .filter(|a| activity_matches(a, entity, id))
+    .take(20)
+    .collect()
 }
 
 fn contact_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) -> Html<String> {
@@ -167,18 +179,50 @@ fn contact_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
     );
 
     let mut fields = String::new();
-    fields.push_str(&field("Email", &html_escape(contact.email.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Phone", &html_escape(contact.phone.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Mobile", &html_escape(contact.mobile.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Company", &html_escape(contact.company.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Job title", &html_escape(contact.job_title.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("City", &html_escape(contact.city.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Country", &html_escape(contact.country.as_deref().unwrap_or("-"))));
+    fields.push_str(&field(
+        "Email",
+        &html_escape(contact.email.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Phone",
+        &html_escape(contact.phone.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Mobile",
+        &html_escape(contact.mobile.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Company",
+        &html_escape(contact.company.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Job title",
+        &html_escape(contact.job_title.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "City",
+        &html_escape(contact.city.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Country",
+        &html_escape(contact.country.as_deref().unwrap_or("-")),
+    ));
     fields.push_str(&field("Status", &html_escape(&contact.status)));
-    fields.push_str(&field("Source", &html_escape(contact.source.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Notes", &html_escape(contact.notes.as_deref().unwrap_or("-"))));
+    fields.push_str(&field(
+        "Source",
+        &html_escape(contact.source.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Notes",
+        &html_escape(contact.notes.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&custom_fields_html(
+        "contact",
+        contact.custom_fields.as_ref(),
+    ));
 
-    let mut related = String::from(r#"<div class="record-related"><h4 class="lead-detail-subtitle">Deals</h4>"#);
+    let mut related =
+        String::from(r#"<div class="record-related"><h4 class="lead-detail-subtitle">Deals</h4>"#);
     if deals.is_empty() {
         related.push_str(r#"<div class="lead-detail-empty-timeline">No deals linked yet</div>"#);
     } else {
@@ -240,10 +284,22 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
     );
 
     let mut fields = String::new();
-    fields.push_str(&field("Industry", &html_escape(account.industry.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Website", &html_escape(account.website.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Phone", &html_escape(account.phone.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Email", &html_escape(account.email.as_deref().unwrap_or("-"))));
+    fields.push_str(&field(
+        "Industry",
+        &html_escape(account.industry.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Website",
+        &html_escape(account.website.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Phone",
+        &html_escape(account.phone.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Email",
+        &html_escape(account.email.as_deref().unwrap_or("-")),
+    ));
     fields.push_str(&field(
         "Employees",
         &account
@@ -258,11 +314,26 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
             .map(|r| html_escape(&format_money(r, None)))
             .unwrap_or_else(|| "-".to_string()),
     ));
-    fields.push_str(&field("City", &html_escape(account.city.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Country", &html_escape(account.country.as_deref().unwrap_or("-"))));
-    fields.push_str(&field("Description", &html_escape(account.description.as_deref().unwrap_or("-"))));
+    fields.push_str(&field(
+        "City",
+        &html_escape(account.city.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Country",
+        &html_escape(account.country.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&field(
+        "Description",
+        &html_escape(account.description.as_deref().unwrap_or("-")),
+    ));
+    fields.push_str(&custom_fields_html(
+        "account",
+        account.custom_fields.as_ref(),
+    ));
 
-    let mut related = String::from(r#"<div class="record-related"><h4 class="lead-detail-subtitle">Deals &amp; contacts</h4><ul class="lead-timeline-list">"#);
+    let mut related = String::from(
+        r#"<div class="record-related"><h4 class="lead-detail-subtitle">Deals &amp; contacts</h4><ul class="lead-timeline-list">"#,
+    );
     for d in &deals {
         let label = d.title.as_deref().or(d.name.as_deref()).unwrap_or("");
         let value = d
@@ -284,7 +355,9 @@ fn account_detail(conn: &mut diesel::PgConnection, branch_id: Uuid, id: Uuid) ->
         ));
     }
     if deals.is_empty() && contacts.is_empty() {
-        related = String::from(r#"<div class="record-related"><div class="lead-detail-empty-timeline">Nothing linked to this account yet</div></div>"#);
+        related = String::from(
+            r#"<div class="record-related"><div class="lead-detail-empty-timeline">Nothing linked to this account yet</div></div>"#,
+        );
     } else {
         related.push_str("</ul></div>");
     }
@@ -315,22 +388,18 @@ fn deal_detail(
         Err(_) => return not_found(entity),
     };
 
-    let contact = deal
-        .contact_id
-        .and_then(|cid| {
-            crm_contacts::table
-                .filter(crm_contacts::id.eq(cid))
-                .first::<CrmContact>(conn)
-                .ok()
-        });
-    let account = deal
-        .account_id
-        .and_then(|aid| {
-            crm_accounts::table
-                .filter(crm_accounts::id.eq(aid))
-                .first::<CrmAccount>(conn)
-                .ok()
-        });
+    let contact = deal.contact_id.and_then(|cid| {
+        crm_contacts::table
+            .filter(crm_contacts::id.eq(cid))
+            .first::<CrmContact>(conn)
+            .ok()
+    });
+    let account = deal.account_id.and_then(|aid| {
+        crm_accounts::table
+            .filter(crm_accounts::id.eq(aid))
+            .first::<CrmAccount>(conn)
+            .ok()
+    });
 
     let label = crate::value_or_default(deal.title.clone().or(deal.name.clone()));
     let mut fields = String::new();
@@ -341,7 +410,10 @@ fn deal_detail(
             .map(|v| html_escape(&format_money(v, deal.currency.as_deref())))
             .unwrap_or_else(|| "-".to_string()),
     ));
-    fields.push_str(&field("Stage", &html_escape(deal.stage.as_deref().unwrap_or("-"))));
+    fields.push_str(&field(
+        "Stage",
+        &html_escape(deal.stage.as_deref().unwrap_or("-")),
+    ));
     fields.push_str(&field(
         "Probability",
         &deal
@@ -357,7 +429,10 @@ fn deal_detail(
         "Account",
         &super::lists::account_name(account.as_ref()),
     ));
-    fields.push_str(&field("Source", &html_escape(deal.source.as_deref().unwrap_or("-"))));
+    fields.push_str(&field(
+        "Source",
+        &html_escape(deal.source.as_deref().unwrap_or("-")),
+    ));
     fields.push_str(&field(
         "Expected close",
         &deal
@@ -367,13 +442,22 @@ fn deal_detail(
     ));
     fields.push_str(&field(
         "Created",
-        &html_escape(&deal.created_at.map(|d| d.format("%Y-%m-%d").to_string()).unwrap_or_else(|| "-".to_string())),
+        &html_escape(
+            &deal
+                .created_at
+                .map(|d| d.format("%Y-%m-%d").to_string())
+                .unwrap_or_else(|| "-".to_string()),
+        ),
     ));
-    fields.push_str(&field("Notes", &html_escape(deal.notes.as_deref().unwrap_or("-"))));
+    fields.push_str(&field(
+        "Notes",
+        &html_escape(deal.notes.as_deref().unwrap_or("-")),
+    ));
     fields.push_str(&field(
         "Lost reason",
         &html_escape(deal.lost_reason.as_deref().unwrap_or("-")),
     ));
+    fields.push_str(&custom_fields_html(entity, deal.custom_fields.as_ref()));
 
     let lost_input = r#"<div class="lost-reason-row"><input type="text" class="crm-form-input" id="record-lost-reason" placeholder="Lost reason (used when the stage is lost)"><button class="btn-secondary" data-action="save-lost-reason" data-entity="{entity}" data-id="{id}">Save reason</button></div>"#;
 
@@ -383,7 +467,9 @@ fn deal_detail(
         &label,
         deal.stage.as_deref().unwrap_or("deal"),
         fields,
-        lost_input.replace("{entity}", entity).replace("{id}", &deal.id.to_string()),
+        lost_input
+            .replace("{entity}", entity)
+            .replace("{id}", &deal.id.to_string()),
         timeline_html(activities_for(conn, branch_id, entity, deal.id)),
     )
 }

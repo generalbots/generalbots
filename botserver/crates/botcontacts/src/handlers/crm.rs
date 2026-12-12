@@ -14,6 +14,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::audit;
+use crate::custom_fields::merge_custom_fields;
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::{crm_accounts, crm_contacts, crm_deals};
@@ -25,8 +26,7 @@ fn default_bot_id(state: &CrateState) -> Uuid {
     let Ok(mut conn) = state.db_pool.get() else {
         return Uuid::nil();
     };
-    bots
-        .filter(is_default_for_branch.eq(true))
+    bots.filter(is_default_for_branch.eq(true))
         .select(id)
         .first::<Uuid>(&mut conn)
         .unwrap_or(Uuid::nil())
@@ -37,11 +37,13 @@ pub async fn list_deals(
     headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Result<Json<Vec<CrmDeal>>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| state.get_bot_context());
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| state.get_bot_context());
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 
@@ -55,7 +57,11 @@ pub async fn list_deals(
 
     if let Some(search) = query.search {
         let pattern = format!("%{search}%");
-        q = q.filter(crm_deals::title.ilike(pattern.clone()).or(crm_deals::name.ilike(pattern)));
+        q = q.filter(
+            crm_deals::title
+                .ilike(pattern.clone())
+                .or(crm_deals::name.ilike(pattern)),
+        );
     }
 
     if let Some(department_id) = query.department_id {
@@ -72,10 +78,18 @@ pub async fn list_deals(
 
     if let Some(status) = query.status {
         match status.as_str() {
-            "open" => { q = q.filter(crm_deals::closed_at.is_null()); }
-            "closed" => { q = q.filter(crm_deals::closed_at.is_not_null()); }
-            "won" => { q = q.filter(crm_deals::won.eq(true)); }
-            "lost" => { q = q.filter(crm_deals::won.eq(false)); }
+            "open" => {
+                q = q.filter(crm_deals::closed_at.is_null());
+            }
+            "closed" => {
+                q = q.filter(crm_deals::closed_at.is_not_null());
+            }
+            "won" => {
+                q = q.filter(crm_deals::won.eq(true));
+            }
+            "lost" => {
+                q = q.filter(crm_deals::won.eq(false));
+            }
             _ => {}
         }
     }
@@ -85,7 +99,12 @@ pub async fn list_deals(
         .limit(limit)
         .offset(offset)
         .load(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Query error: {e}"),
+            )
+        })?;
 
     Ok(Json(deals))
 }
@@ -95,11 +114,13 @@ pub async fn create_deal(
     headers: HeaderMap,
     Json(req): Json<CreateDealRequest>,
 ) -> Result<Json<CrmDeal>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| state.get_bot_context());
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| state.get_bot_context());
 
     // #1441 C4 — required-field validation server-side: an unnamed deal is
     // unusable in every grid and cannot be searched.
@@ -118,6 +139,8 @@ pub async fn create_deal(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
+    let custom_fields = merge_custom_fields("deal", None, req.custom_fields.as_ref())
+        .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
 
     let expected_close = req
         .expected_close_date
@@ -152,19 +175,34 @@ pub async fn create_deal(
         period: None,
         deal_date: None,
         lost_reason: None,
-        won: if stage == "won" { Some(true) } else if stage == "lost" { Some(false) } else { None },
+        won: if stage == "won" {
+            Some(true)
+        } else if stage == "lost" {
+            Some(false)
+        } else {
+            None
+        },
         tags: req.tags.map(|v| v.into_iter().map(Some).collect()),
-        custom_fields: Some(serde_json::json!({})),
+        custom_fields: Some(custom_fields),
         created_at: Some(now),
         updated_at: Some(now),
-        closed_at: if stage == "won" || stage == "lost" { Some(now) } else { None },
+        closed_at: if stage == "won" || stage == "lost" {
+            Some(now)
+        } else {
+            None
+        },
         notes: req.notes,
     };
 
     diesel::insert_into(crm_deals::table)
         .values(&deal)
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert deal error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Insert deal error: {e}"),
+            )
+        })?;
 
     audit::record(
         &state,
@@ -187,35 +225,34 @@ pub async fn get_deal(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<CrmDeal>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| state.get_bot_context());
 
     let deal: CrmDeal = crm_deals::table
         .filter(crm_deals::id.eq(id))
-                .filter(crm_deals::branch_id.eq(branch_id))
+        .filter(crm_deals::branch_id.eq(branch_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Deal not found".to_string()))?;
 
     Ok(Json(deal))
 }
 
-
-
-
-
 pub async fn get_crm_stats(
     State(state): State<Arc<CrateState>>,
     headers: HeaderMap,
 ) -> Result<Json<CrmStats>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| state.get_bot_context());
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| state.get_bot_context());
 
     let total_contacts: i64 = crm_contacts::table
         .filter(crm_contacts::branch_id.eq(branch_id))
@@ -255,7 +292,11 @@ pub async fn get_crm_stats(
     };
 
     let total_leads: i64 = open_deals()
-        .filter(crm_deals::stage.is_null().or(crm_deals::stage.eq_any(lead_stages)))
+        .filter(
+            crm_deals::stage
+                .is_null()
+                .or(crm_deals::stage.eq_any(lead_stages)),
+        )
         .count()
         .get_result(&mut conn)
         .unwrap_or(0);

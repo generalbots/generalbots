@@ -11,14 +11,14 @@ use diesel::prelude::*;
 use std::sync::Arc;
 use uuid::Uuid;
 
+use super::csv_parse::{csv_cell, csv_opt, normalise_email};
 use crate::audit;
 use crate::models::CrmContact;
 use crate::requests::CsvImportReport;
 use crate::schema::crm_contacts;
-use super::csv_parse::{csv_opt, normalise_email};
 use crate::scope::{branch_from_jwt, email_from_jwt};
-use botsecurity_core::upload_policy::{self, UploadClass};
 use crate::CrateState;
+use botsecurity_core::upload_policy::{self, UploadClass};
 
 fn get_bot_context(state: &CrateState) -> Uuid {
     state.get_bot_context()
@@ -31,6 +31,22 @@ fn db_err<E: std::fmt::Display>(e: E) -> (StatusCode, String) {
 // ────────────────────────────────────────────────────────────────────────────
 // #1451 — Contacts CSV export/import (parity with the leads surface)
 // ────────────────────────────────────────────────────────────────────────────
+
+/// One custom-field value as CSV text; objects/arrays are omitted rather than
+/// leaking an unquoted JSON blob into a spreadsheet column.
+fn custom_field_text(contact: &CrmContact, key: &str) -> String {
+    contact
+        .custom_fields
+        .as_ref()
+        .and_then(|value| value.get(key))
+        .map(|value| match value {
+            serde_json::Value::String(text) => text.clone(),
+            serde_json::Value::Bool(flag) => flag.to_string(),
+            serde_json::Value::Number(number) => number.to_string(),
+            _ => String::new(),
+        })
+        .unwrap_or_default()
+}
 
 /// `GET /api/crm/contacts/export` — the branch's contacts as `text/csv`.
 pub async fn export_contacts_csv(
@@ -47,11 +63,11 @@ pub async fn export_contacts_csv(
         .map_err(db_err)?;
 
     let mut out = String::from(
-        "first_name,last_name,email,phone,mobile,company,job_title,status,source,city,country\n",
+        "first_name,last_name,email,phone,mobile,company,job_title,status,source,city,country,kind,stage_focus,sector_focus,cheque_min,cheque_max,email_role,deadline,do_not_contact,legacy_source\n",
     );
     for r in &rows {
         out.push_str(&format!(
-            "{},{},{},{},{},{},{},{},{},{},{}\n",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}\n",
             csv_opt(&r.first_name),
             csv_opt(&r.last_name),
             csv_opt(&r.email),
@@ -63,6 +79,15 @@ pub async fn export_contacts_csv(
             csv_opt(&r.source),
             csv_opt(&r.city),
             csv_opt(&r.country),
+            csv_cell(&custom_field_text(r, "kind")),
+            csv_cell(&custom_field_text(r, "stage_focus")),
+            csv_cell(&custom_field_text(r, "sector_focus")),
+            csv_cell(&custom_field_text(r, "cheque_min")),
+            csv_cell(&custom_field_text(r, "cheque_max")),
+            csv_cell(&custom_field_text(r, "email_role")),
+            csv_cell(&custom_field_text(r, "deadline")),
+            csv_cell(&custom_field_text(r, "do_not_contact")),
+            csv_cell(&custom_field_text(r, "legacy_source")),
         ));
     }
     audit::record(
@@ -81,7 +106,10 @@ pub async fn export_contacts_csv(
     Ok((
         [
             (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_string()),
-            (header::HeaderName::from_static("x-total-count"), rows.len().to_string()),
+            (
+                header::HeaderName::from_static("x-total-count"),
+                rows.len().to_string(),
+            ),
         ],
         out,
     ))
@@ -133,10 +161,22 @@ pub async fn import_contacts_csv(
     let mut seen_emails: std::collections::HashSet<String> = std::collections::HashSet::new();
     for (idx, row) in rows.iter().enumerate() {
         let email = normalise_email(row.email.as_deref());
-        let has_name = row.first_name.as_deref().map(str::trim).filter(|s| !s.is_empty()).is_some()
-            || row.last_name.as_deref().map(str::trim).filter(|s| !s.is_empty()).is_some();
+        let has_name = row
+            .first_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .is_some()
+            || row
+                .last_name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .is_some();
         if email.is_none() && !has_name {
-            report.errors.push((idx + 1, "row has neither email nor name".to_string()));
+            report
+                .errors
+                .push((idx + 1, "row has neither email nor name".to_string()));
             continue;
         }
         if let Some(mail) = email.as_deref() {
@@ -208,7 +248,9 @@ pub async fn import_contacts_csv(
                         entity_id: Some(contact.id),
                         action: "import_csv",
                         before: None,
-                        after: Some(serde_json::to_value(&contact).unwrap_or(serde_json::Value::Null)),
+                        after: Some(
+                            serde_json::to_value(&contact).unwrap_or(serde_json::Value::Null),
+                        ),
                         detail: Some(serde_json::json!({ "row": idx + 1 })),
                     },
                 );
@@ -227,11 +269,11 @@ pub async fn import_contacts_csv(
             before: None,
             after: None,
             detail: Some(serde_json::json!({
-            "rows": report.imported,
-            "skipped": report.skipped_duplicates,
-            "errors": report.errors.len(),
-            "dry_run": dry_run
-        })),
+                "rows": report.imported,
+                "skipped": report.skipped_duplicates,
+                "errors": report.errors.len(),
+                "dry_run": dry_run
+            })),
         },
     );
     Ok(Json(report))
@@ -273,7 +315,9 @@ fn parse_contacts_csv(body: &str) -> Result<Vec<CsvContactRow>, (StatusCode, Str
         let rec = rec.map_err(|e| (StatusCode::BAD_REQUEST, format!("invalid CSV: {e}")))?;
         let get = |name: &str| -> Option<String> {
             let idx = idx_of(name)?;
-            rec.get(idx).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+            rec.get(idx)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
         };
         rows.push(CsvContactRow {
             first_name: get("first_name"),

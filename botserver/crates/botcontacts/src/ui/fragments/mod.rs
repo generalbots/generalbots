@@ -5,6 +5,7 @@
 //! money helpers live here instead of being copy-pasted per handler.
 
 pub mod campaigns;
+pub mod custom_fields_view;
 pub mod lists;
 pub mod pipeline_lists;
 pub mod recipient_suggestions;
@@ -51,11 +52,7 @@ pub const PAGE_SIZE: i64 = 50;
 pub const SORT_WINDOW: i64 = 5_000;
 
 /// Branch scope for the caller, falling back to the crate default context.
-pub fn branch_ctx(
-    state: &Arc<CrateState>,
-    headers: &HeaderMap,
-    conn: &mut PgConnection,
-) -> Uuid {
+pub fn branch_ctx(state: &Arc<CrateState>, headers: &HeaderMap, conn: &mut PgConnection) -> Uuid {
     crate::scope::branch_from_jwt(headers, conn).unwrap_or_else(|| state.get_bot_context())
 }
 
@@ -67,7 +64,11 @@ pub fn is_ascending(dir: Option<&str>) -> bool {
 
 /// Total ordering for optional sortable columns. `None` never panics on
 /// non-comparable values (NaN) — unorderable values fall back to `Equal`.
-pub fn order_by<T: PartialOrd + ?Sized>(left: Option<&T>, right: Option<&T>, asc: bool) -> Ordering {
+pub fn order_by<T: PartialOrd + ?Sized>(
+    left: Option<&T>,
+    right: Option<&T>,
+    asc: bool,
+) -> Ordering {
     let ord = match (left, right) {
         (Some(l), Some(r)) => l.partial_cmp(r),
         (Some(_), None) => Some(Ordering::Greater),

@@ -3,6 +3,7 @@
 //! shared module re-exports them as `crate::requests::*`.
 
 use serde::Deserialize;
+use std::collections::HashMap;
 use uuid::Uuid;
 
 #[derive(Debug, Deserialize)]
@@ -22,6 +23,7 @@ pub struct CreateAccountRequest {
     pub country: Option<String>,
     pub description: Option<String>,
     pub tags: Option<Vec<String>>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }
 
 /// #1441 — partial account update; absent fields are left untouched.
@@ -41,4 +43,5 @@ pub struct UpdateAccountRequest {
     pub description: Option<String>,
     pub owner_id: Option<Uuid>,
     pub tags: Option<Vec<String>>,
+    pub custom_fields: Option<HashMap<String, serde_json::Value>>,
 }

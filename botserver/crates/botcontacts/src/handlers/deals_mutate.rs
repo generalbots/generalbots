@@ -13,13 +13,13 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::audit;
+use crate::custom_fields::merge_custom_fields;
 use crate::models::{stage_probability, CrmDeal};
 use crate::requests::UpdateDealRequest;
 use crate::schema::crm_deals;
 use crate::CrateState;
 
 pub async fn update_deal(
-
     State(state): State<Arc<CrateState>>,
 
     headers: HeaderMap,
@@ -27,286 +27,287 @@ pub async fn update_deal(
     Path(id): Path<Uuid>,
 
     Json(req): Json<UpdateDealRequest>,
-
 ) -> Result<Json<CrmDeal>, (StatusCode, String)> {
-
-    let mut conn = state.db_pool.get().map_err(|e| {
-
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-
-    })?;
-
-
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
-
         .unwrap_or_else(|| state.get_bot_context());
 
-
-
     let before: CrmDeal = crm_deals::table
-
         .filter(crm_deals::id.eq(id))
-
         .filter(crm_deals::branch_id.eq(branch_id))
-
         .first(&mut conn)
-
         .map_err(|_| (StatusCode::NOT_FOUND, "Deal not found".to_string()))?;
-
-
 
     let now = Utc::now();
 
+    // #3317 — typed custom fields merge into the stored object so unknown
+    // legacy keys survive a partial edit.
+    let custom_fields = merge_custom_fields(
+        "deal",
+        before.custom_fields.as_ref(),
+        req.custom_fields.as_ref(),
+    )
+    .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
 
-
-    diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-        .set(crm_deals::updated_at.eq(now))
-
-        .execute(&mut conn)
-
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
-
+    diesel::update(
+        crm_deals::table
+            .filter(crm_deals::id.eq(id))
+            .filter(crm_deals::branch_id.eq(branch_id)),
+    )
+    .set((
+        crm_deals::updated_at.eq(now),
+        crm_deals::custom_fields.eq(Some(custom_fields)),
+    ))
+    .execute(&mut conn)
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Update error: {e}"),
+        )
+    })?;
 
     if let Some(title) = req.title {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::title.eq(title))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::title.eq(title))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
-
-
 
     if let Some(name) = req.name {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::name.eq(name))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::name.eq(name))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
-
-
 
     if let Some(value) = req.value {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::value.eq(value))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::value.eq(value))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
-
-
 
     if let Some(currency) = req.currency {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::currency.eq(currency))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::currency.eq(currency))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
 
-
-
     if let Some(stage) = req.stage {
-
         let probability = stage_probability(&stage);
 
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set((crm_deals::stage.eq(&stage), crm_deals::probability.eq(probability)))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set((
+            crm_deals::stage.eq(&stage),
+            crm_deals::probability.eq(probability),
+        ))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
 
         if stage == "won" || stage == "lost" {
-
             // #3068 — the dashboard and conversion filters read `won`, not
             // the stage string. Without this, a won deal stayed worth $0 in
             // "Won this month" and never counted as a conversion.
-            diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-                .set((
-
-                    crm_deals::closed_at.eq(Some(now)),
-
-                    crm_deals::actual_close_date.eq(Some(now.date_naive())),
-
-                    crm_deals::won.eq(Some(stage == "won")),
-
-                ))
-
-                .execute(&mut conn)
-
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+            diesel::update(
+                crm_deals::table
+                    .filter(crm_deals::id.eq(id))
+                    .filter(crm_deals::branch_id.eq(branch_id)),
+            )
+            .set((
+                crm_deals::closed_at.eq(Some(now)),
+                crm_deals::actual_close_date.eq(Some(now.date_naive())),
+                crm_deals::won.eq(Some(stage == "won")),
+            ))
+            .execute(&mut conn)
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("Update error: {e}"),
+                )
+            })?;
         }
-
     }
-
-
 
     if let Some(department_id) = req.department_id {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::department_id.eq(department_id))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::department_id.eq(department_id))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
-
-
 
     if let Some(owner_id) = req.owner_id {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::owner_id.eq(owner_id))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::owner_id.eq(owner_id))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
-
-
 
     // #3082 — a lead converted into a deal must be linkable to the CRM
     // contact/account it came from. The request fields existed but were
     // silently ignored, so converted deals never appeared on the timeline.
     if let Some(contact_id) = req.contact_id {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::contact_id.eq(Some(contact_id)))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::contact_id.eq(Some(contact_id)))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
 
     if let Some(account_id) = req.account_id {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::account_id.eq(Some(account_id)))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::account_id.eq(Some(account_id)))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
 
     if let Some(lost_reason) = req.lost_reason {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::lost_reason.eq(lost_reason))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::lost_reason.eq(lost_reason))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
-
-
 
     if let Some(won) = req.won {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set((crm_deals::won.eq(won), crm_deals::closed_at.eq(Some(now))))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set((crm_deals::won.eq(won), crm_deals::closed_at.eq(Some(now))))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
-
-
 
     if let Some(notes) = req.notes {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::notes.eq(notes))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::notes.eq(notes))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
-
-
 
     if let Some(tags) = req.tags {
-
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-
-                .filter(crm_deals::branch_id.eq(branch_id)))
-
-            .set(crm_deals::tags.eq(Some(tags)))
-
-            .execute(&mut conn)
-
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
-
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::tags.eq(Some(tags)))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
-
-
 
     // #3068 — the form sends `YYYY-MM-DD`, but the update handler ignored
     // this field entirely, so an expected close date never persisted.
@@ -319,17 +320,18 @@ pub async fn update_deal(
         )
         .set(crm_deals::expected_close_date.eq(parsed))
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
 
     let after: CrmDeal = crm_deals::table
-
         .filter(crm_deals::id.eq(id))
-
         .filter(crm_deals::branch_id.eq(branch_id))
-
         .first(&mut conn)
-
         .unwrap_or_else(|_| before.clone());
 
     audit::record(
@@ -347,7 +349,6 @@ pub async fn update_deal(
     );
 
     Ok(Json(after))
-
 }
 
 pub async fn delete_deal(
@@ -355,9 +356,10 @@ pub async fn delete_deal(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| state.get_bot_context());
@@ -369,12 +371,24 @@ pub async fn delete_deal(
         .ok();
 
     // #1441 C5 — destructive action restricted to the record owner or an admin.
-    crate::authz::ensure_can_modify(&mut conn, &headers, before.as_ref().and_then(|d| d.owner_id))?;
+    crate::authz::ensure_can_modify(
+        &mut conn,
+        &headers,
+        before.as_ref().and_then(|d| d.owner_id),
+    )?;
 
-    diesel::delete(crm_deals::table.filter(crm_deals::id.eq(id))
-                .filter(crm_deals::branch_id.eq(branch_id)))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete error: {e}")))?;
+    diesel::delete(
+        crm_deals::table
+            .filter(crm_deals::id.eq(id))
+            .filter(crm_deals::branch_id.eq(branch_id)),
+    )
+    .execute(&mut conn)
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Delete error: {e}"),
+        )
+    })?;
 
     // #3071 — the attachment registry is the only thing pointing at the deal's
     // Drive objects, and it has no FK to cascade from. Clear it with the deal

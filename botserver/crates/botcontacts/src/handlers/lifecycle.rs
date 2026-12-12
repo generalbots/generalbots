@@ -13,6 +13,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::audit;
+use crate::custom_fields::merge_custom_fields;
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::crm_deals;
@@ -29,9 +30,10 @@ pub async fn delete_lead(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
@@ -55,7 +57,9 @@ pub async fn delete_lead(
     if converted > 0 {
         return Err((
             StatusCode::CONFLICT,
-            format!("lead backs {converted} converted opportunity/ies; delete or reassign them first"),
+            format!(
+                "lead backs {converted} converted opportunity/ies; delete or reassign them first"
+            ),
         ));
     }
 
@@ -72,7 +76,12 @@ pub async fn delete_lead(
             .filter(crm_deals::branch_id.eq(branch_id)),
     )
     .execute(&mut conn)
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Delete error: {e}")))?;
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Delete error: {e}"),
+        )
+    })?;
 
     if let Some(row) = before {
         audit::record(
@@ -101,9 +110,10 @@ pub async fn convert_lead_to_opportunity(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<CrmDeal>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
@@ -155,16 +165,29 @@ pub async fn convert_lead_to_opportunity(
     diesel::insert_into(crm_deals::table)
         .values(&opportunity)
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Insert error: {e}"),
+            )
+        })?;
 
     diesel::update(
         crm_deals::table
             .filter(crm_deals::id.eq(id))
             .filter(crm_deals::branch_id.eq(branch_id)),
     )
-    .set((crm_deals::stage.eq("converted"), crm_deals::closed_at.eq(Some(now))))
+    .set((
+        crm_deals::stage.eq("converted"),
+        crm_deals::closed_at.eq(Some(now)),
+    ))
     .execute(&mut conn)
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Update error: {e}"),
+        )
+    })?;
 
     audit::record(
         &state,
@@ -189,14 +212,21 @@ pub async fn update_lead(
     Path(id): Path<Uuid>,
     Json(req): Json<UpdateLeadRequest>,
 ) -> Result<Json<CrmDeal>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
 
     let now = Utc::now();
+
+    let before: CrmDeal = crm_deals::table
+        .filter(crm_deals::id.eq(id))
+        .filter(crm_deals::branch_id.eq(branch_id))
+        .first(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Lead not found".to_string()))?;
 
     // #1441 P2 — audit trail records which fields the caller sent (captured
     // before the fields are moved out below).
@@ -204,53 +234,116 @@ pub async fn update_lead(
         (req.title.is_some(), "title"),
         (req.stage.is_some(), "stage"),
         (req.lost_reason.is_some(), "lost_reason"),
+        (req.custom_fields.is_some(), "custom_fields"),
     ]
     .iter()
     .filter(|(changed, _)| *changed)
     .map(|(_, field)| *field)
     .collect();
 
-    diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-                .filter(crm_deals::branch_id.eq(branch_id)))
-        .set(crm_deals::updated_at.eq(now))
-        .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    // #3317 — typed custom fields merge into the stored object so unknown
+    // legacy keys survive a partial edit.
+    let custom_fields = merge_custom_fields(
+        "lead",
+        before.custom_fields.as_ref(),
+        req.custom_fields.as_ref(),
+    )
+    .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
+
+    diesel::update(
+        crm_deals::table
+            .filter(crm_deals::id.eq(id))
+            .filter(crm_deals::branch_id.eq(branch_id)),
+    )
+    .set((
+        crm_deals::updated_at.eq(now),
+        crm_deals::custom_fields.eq(Some(custom_fields)),
+    ))
+    .execute(&mut conn)
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Update error: {e}"),
+        )
+    })?;
 
     if let Some(title) = req.title {
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-                .filter(crm_deals::branch_id.eq(branch_id)))
-            .set(crm_deals::title.eq(title))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::title.eq(title))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
 
     if let Some(stage) = req.stage {
         let probability = stage_probability(&stage);
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-                .filter(crm_deals::branch_id.eq(branch_id)))
-            .set((crm_deals::stage.eq(&stage), crm_deals::probability.eq(probability)))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set((
+            crm_deals::stage.eq(&stage),
+            crm_deals::probability.eq(probability),
+        ))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
 
         if stage == "won" || stage == "lost" {
-            diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-                .filter(crm_deals::branch_id.eq(branch_id)))
-                .set(crm_deals::closed_at.eq(Some(now)))
-                .execute(&mut conn)
-                .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+            diesel::update(
+                crm_deals::table
+                    .filter(crm_deals::id.eq(id))
+                    .filter(crm_deals::branch_id.eq(branch_id)),
+            )
+            .set(crm_deals::closed_at.eq(Some(now)))
+            .execute(&mut conn)
+            .map_err(|e| {
+                (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("Update error: {e}"),
+                )
+            })?;
         }
     }
 
     if let Some(lost_reason) = req.lost_reason {
-        diesel::update(crm_deals::table.filter(crm_deals::id.eq(id))
-                .filter(crm_deals::branch_id.eq(branch_id)))
-            .set(crm_deals::lost_reason.eq(lost_reason))
-            .execute(&mut conn)
-            .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+        diesel::update(
+            crm_deals::table
+                .filter(crm_deals::id.eq(id))
+                .filter(crm_deals::branch_id.eq(branch_id)),
+        )
+        .set(crm_deals::lost_reason.eq(lost_reason))
+        .execute(&mut conn)
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
 
     // Field-wise patches do not carry a meaningful before/after snapshot; the
-    // audit row records which fields the caller sent.
+    // audit row records which fields the caller sent, plus the full row now
+    // that custom fields are editable (#3317).
+    let after: CrmDeal = crm_deals::table
+        .filter(crm_deals::id.eq(id))
+        .filter(crm_deals::branch_id.eq(branch_id))
+        .first(&mut conn)
+        .map_err(|_| (StatusCode::NOT_FOUND, "Lead not found".to_string()))?;
+
     audit::record(
         &state,
         audit::AuditRecord {
@@ -259,11 +352,11 @@ pub async fn update_lead(
             entity: "lead",
             entity_id: Some(id),
             action: "update",
-            before: None,
-            after: None,
+            before: Some(serde_json::to_value(&before).unwrap_or(serde_json::Value::Null)),
+            after: Some(serde_json::to_value(&after).unwrap_or(serde_json::Value::Null)),
             detail: Some(serde_json::json!({ "fields": changed_fields })),
         },
     );
 
-    super::deals::get_lead(State(state), headers, Path(id)).await
+    Ok(Json(after))
 }

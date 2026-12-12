@@ -241,3 +241,34 @@ crm-quote-from-deal = Deal
 crm-quote-no-deal = No deal
 crm-order-new = New order
 crm-order-create-failed = Could not create the document.
+
+# -----------------------------------------------------------------------------
+# #3317 — typed CRM custom fields
+# -----------------------------------------------------------------------------
+crm-custom-fields = Custom fields
+crm-custom-fields-hint = Typed extra fields stored with this record; unknown legacy keys are preserved.
+crm-cf-kind = Kind
+crm-cf-stage-focus = Stage focus
+crm-cf-sector-focus = Sector focus
+crm-cf-cheque-min = Cheque minimum
+crm-cf-cheque-max = Cheque maximum
+crm-cf-email-role = E-mail role
+crm-cf-deadline = Deadline
+crm-cf-do-not-contact = Do not contact
+crm-cf-legacy-source = Legacy source
+crm-cf-opt-client = Client
+crm-cf-opt-prospect = Prospect
+crm-cf-opt-partner = Partner
+crm-cf-opt-vendor = Vendor
+crm-cf-opt-other = Other
+crm-cf-opt-work = Work
+crm-cf-opt-personal = Personal
+crm-cf-opt-billing = Billing
+crm-cf-choose = Choose…
+crm-cf-error-number = Enter a valid number.
+crm-cf-error-date = Enter a valid date (YYYY-MM-DD).
+crm-cf-error-select = Choose one of the listed options.
+crm-cf-error-text = Enter a valid value.
+crm-cf-error-boolean = Enter true or false.
+crm-cf-error-too-long = The value is too long.
+crm-cf-error-invalid = Invalid value.

@@ -241,3 +241,34 @@ crm-quote-from-deal = Сделка
 crm-quote-no-deal = Без сделки
 crm-order-new = Новый заказ
 crm-order-create-failed = Не удалось создать документ.
+
+# -----------------------------------------------------------------------------
+# #3317 — typed CRM custom fields
+# -----------------------------------------------------------------------------
+crm-custom-fields = Пользовательские поля
+crm-custom-fields-hint = Типизированные дополнительные поля записи; неизвестные устаревшие ключи сохраняются.
+crm-cf-kind = Тип
+crm-cf-stage-focus = Фокус этапа
+crm-cf-sector-focus = Фокус отрасли
+crm-cf-cheque-min = Минимальный чек
+crm-cf-cheque-max = Максимальный чек
+crm-cf-email-role = Роль e-mail
+crm-cf-deadline = Срок
+crm-cf-do-not-contact = Не связываться
+crm-cf-legacy-source = Устаревший источник
+crm-cf-opt-client = Клиент
+crm-cf-opt-prospect = Потенциальный клиент
+crm-cf-opt-partner = Партнёр
+crm-cf-opt-vendor = Поставщик
+crm-cf-opt-other = Другое
+crm-cf-opt-work = Работа
+crm-cf-opt-personal = Личный
+crm-cf-opt-billing = Выставление счетов
+crm-cf-choose = Выберите…
+crm-cf-error-number = Введите корректное число.
+crm-cf-error-date = Введите корректную дату (ГГГГ-ММ-ДД).
+crm-cf-error-select = Выберите один из перечисленных вариантов.
+crm-cf-error-text = Введите корректное значение.
+crm-cf-error-boolean = Введите true или false.
+crm-cf-error-too-long = Значение слишком длинное.
+crm-cf-error-invalid = Недействительное значение.

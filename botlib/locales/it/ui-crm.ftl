@@ -241,3 +241,34 @@ crm-quote-from-deal = Trattativa
 crm-quote-no-deal = Nessuna trattativa
 crm-order-new = Nuovo ordine
 crm-order-create-failed = Impossibile creare il documento.
+
+# -----------------------------------------------------------------------------
+# #3317 — typed CRM custom fields
+# -----------------------------------------------------------------------------
+crm-custom-fields = Campi personalizzati
+crm-custom-fields-hint = Campi extra tipizzati salvati con questo record; le chiavi legacy sconosciute vengono conservate.
+crm-cf-kind = Tipo
+crm-cf-stage-focus = Focus fase
+crm-cf-sector-focus = Focus settore
+crm-cf-cheque-min = Assegno minimo
+crm-cf-cheque-max = Assegno massimo
+crm-cf-email-role = Ruolo e-mail
+crm-cf-deadline = Scadenza
+crm-cf-do-not-contact = Non contattare
+crm-cf-legacy-source = Origine legacy
+crm-cf-opt-client = Cliente
+crm-cf-opt-prospect = Prospect
+crm-cf-opt-partner = Partner
+crm-cf-opt-vendor = Fornitore
+crm-cf-opt-other = Altro
+crm-cf-opt-work = Lavoro
+crm-cf-opt-personal = Personale
+crm-cf-opt-billing = Fatturazione
+crm-cf-choose = Scegli…
+crm-cf-error-number = Inserisci un numero valido.
+crm-cf-error-date = Inserisci una data valida (AAAA-MM-GG).
+crm-cf-error-select = Scegli una delle opzioni elencate.
+crm-cf-error-text = Inserisci un valore valido.
+crm-cf-error-boolean = Inserisci vero o falso.
+crm-cf-error-too-long = Il valore è troppo lungo.
+crm-cf-error-invalid = Valore non valido.

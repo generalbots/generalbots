@@ -9,6 +9,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::audit;
+use crate::custom_fields::merge_custom_fields;
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::crm_contacts;
@@ -28,12 +29,12 @@ pub async fn create_contact(
     headers: HeaderMap,
     Json(req): Json<CreateContactRequest>,
 ) -> Result<Json<CrmContact>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state));
+    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
 
     // #1441 A2 — email is the dedupe key inside the branch: creating a second
     // row for the same person silently split their pipeline in two.
@@ -65,6 +66,8 @@ pub async fn create_contact(
 
     let id = Uuid::new_v4();
     let now = Utc::now();
+    let custom_fields = merge_custom_fields("contact", None, req.custom_fields.as_ref())
+        .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
 
     let contact = CrmContact {
         id,
@@ -81,7 +84,7 @@ pub async fn create_contact(
         source: req.source,
         status: "active".to_string(),
         tags: req.tags.map(|v| v.into_iter().map(Some).collect()),
-        custom_fields: Some(serde_json::json!({})),
+        custom_fields: Some(custom_fields),
         notes: req.notes,
         owner_id: None,
         pass_hash: None,
@@ -98,7 +101,12 @@ pub async fn create_contact(
     diesel::insert_into(crm_contacts::table)
         .values(&contact)
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Insert error: {e}"),
+            )
+        })?;
 
     (state.trigger_contact_change)(&mut conn, id, "created", branch_id);
 
@@ -137,12 +145,12 @@ pub async fn list_contacts(
     Query(query): Query<ListQuery>,
 ) -> Result<axum::response::Response, (StatusCode, String)> {
     use axum::response::IntoResponse;
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = branch_from_jwt(&headers, &mut conn)
-        .unwrap_or_else(|| get_bot_context(&state));
+    let branch_id = branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 
@@ -158,7 +166,8 @@ pub async fn list_contacts(
         if let Some(search) = &query.search {
             let pattern = format!("%{search}%");
             q = q.filter(
-                crm_contacts::first_name.ilike(pattern.clone())
+                crm_contacts::first_name
+                    .ilike(pattern.clone())
                     .or(crm_contacts::last_name.ilike(pattern.clone()))
                     .or(crm_contacts::email.ilike(pattern.clone()))
                     .or(crm_contacts::company.ilike(pattern)),
@@ -168,17 +177,24 @@ pub async fn list_contacts(
     };
 
     // #1441 P2 — X-Total-Count lets the UI paginate without a second probe.
-    let total: i64 = make_q()
-        .count()
-        .get_result(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Count error: {e}")))?;
+    let total: i64 = make_q().count().get_result(&mut conn).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Count error: {e}"),
+        )
+    })?;
 
     let contacts: Vec<CrmContact> = make_q()
         .order(crm_contacts::created_at.desc())
         .limit(limit)
         .offset(offset)
         .load(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Query error: {e}"),
+            )
+        })?;
 
     Ok(([("X-Total-Count", total.to_string())], Json(contacts)).into_response())
 }
@@ -188,16 +204,17 @@ pub async fn get_contact(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<CrmContact>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
 
     let contact: CrmContact = crm_contacts::table
         .filter(crm_contacts::id.eq(id))
-                .filter(crm_contacts::branch_id.eq(branch_id))
+        .filter(crm_contacts::branch_id.eq(branch_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Contact not found".to_string()))?;
 
@@ -225,13 +242,14 @@ pub async fn update_contact(
 
     // #3079 — merge channel consent flags into custom_fields. A `false`
     // value is a real opt-out and must not be dropped by the optional fields
-    // pattern used for the other columns.
-    let mut custom_fields = before
-        .custom_fields
-        .as_ref()
-        .filter(|value| value.is_object())
-        .cloned()
-        .unwrap_or_else(|| serde_json::json!({}));
+    // pattern used for the other columns. #3317 merges the typed editor's
+    // custom fields first so unknown legacy keys survive.
+    let mut custom_fields = merge_custom_fields(
+        "contact",
+        before.custom_fields.as_ref(),
+        req.custom_fields.as_ref(),
+    )
+    .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
     for (key, flag) in [
         ("consent_email", req.consent_email),
         ("consent_sms", req.consent_sms),
@@ -248,7 +266,9 @@ pub async fn update_contact(
             .filter(crm_contacts::branch_id.eq(branch_id)),
     )
     .set((
-        req.first_name.clone().map(|v| crm_contacts::first_name.eq(v)),
+        req.first_name
+            .clone()
+            .map(|v| crm_contacts::first_name.eq(v)),
         req.last_name.clone().map(|v| crm_contacts::last_name.eq(v)),
         req.email.clone().map(|v| crm_contacts::email.eq(v)),
         req.phone.clone().map(|v| crm_contacts::phone.eq(v)),
@@ -308,7 +328,11 @@ pub async fn delete_contact(
         .ok();
 
     // #1441 C5 — destructive action restricted to the record owner or an admin.
-    crate::authz::ensure_can_modify(&mut conn, &headers, before.as_ref().and_then(|c| c.owner_id))?;
+    crate::authz::ensure_can_modify(
+        &mut conn,
+        &headers,
+        before.as_ref().and_then(|c| c.owner_id),
+    )?;
 
     diesel::delete(
         crm_contacts::table

@@ -237,3 +237,34 @@ crm-quote-from-deal = 商談
 crm-quote-no-deal = 商談なし
 crm-order-new = 新しい注文
 crm-order-create-failed = ドキュメントを作成できませんでした。
+
+# -----------------------------------------------------------------------------
+# #3317 — typed CRM custom fields
+# -----------------------------------------------------------------------------
+crm-custom-fields = カスタムフィールド
+crm-custom-fields-hint = このレコードに保存される型付きの追加フィールドです。不明な旧キーは保持されます。
+crm-cf-kind = 種別
+crm-cf-stage-focus = ステージの焦点
+crm-cf-sector-focus = セクターの焦点
+crm-cf-cheque-min = 小切手の下限
+crm-cf-cheque-max = 小切手の上限
+crm-cf-email-role = メールの役割
+crm-cf-deadline = 期限
+crm-cf-do-not-contact = 連絡しない
+crm-cf-legacy-source = 旧ソース
+crm-cf-opt-client = 顧客
+crm-cf-opt-prospect = 見込み客
+crm-cf-opt-partner = パートナー
+crm-cf-opt-vendor = ベンダー
+crm-cf-opt-other = その他
+crm-cf-opt-work = 仕事
+crm-cf-opt-personal = 個人
+crm-cf-opt-billing = 請求
+crm-cf-choose = 選択…
+crm-cf-error-number = 有効な数値を入力してください。
+crm-cf-error-date = 有効な日付を入力してください（YYYY-MM-DD）。
+crm-cf-error-select = 一覧のオプションから選択してください。
+crm-cf-error-text = 有効な値を入力してください。
+crm-cf-error-boolean = true または false を入力してください。
+crm-cf-error-too-long = 値が長すぎます。
+crm-cf-error-invalid = 無効な値です。

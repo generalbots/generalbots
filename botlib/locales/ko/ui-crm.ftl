@@ -237,3 +237,34 @@ crm-quote-from-deal = 거래
 crm-quote-no-deal = 거래 없음
 crm-order-new = 새 주문
 crm-order-create-failed = 문서를 만들 수 없습니다.
+
+# -----------------------------------------------------------------------------
+# #3317 — typed CRM custom fields
+# -----------------------------------------------------------------------------
+crm-custom-fields = 사용자 지정 필드
+crm-custom-fields-hint = 이 레코드에 저장되는 형식화된 추가 필드입니다. 알 수 없는 레거시 키는 보존됩니다.
+crm-cf-kind = 종류
+crm-cf-stage-focus = 단계 초점
+crm-cf-sector-focus = 부문 초점
+crm-cf-cheque-min = 수표 최소
+crm-cf-cheque-max = 수표 최대
+crm-cf-email-role = 이메일 역할
+crm-cf-deadline = 기한
+crm-cf-do-not-contact = 연락하지 않음
+crm-cf-legacy-source = 레거시 출처
+crm-cf-opt-client = 고객
+crm-cf-opt-prospect = 잠재 고객
+crm-cf-opt-partner = 파트너
+crm-cf-opt-vendor = 공급업체
+crm-cf-opt-other = 기타
+crm-cf-opt-work = 업무
+crm-cf-opt-personal = 개인
+crm-cf-opt-billing = 청구
+crm-cf-choose = 선택…
+crm-cf-error-number = 유효한 숫자를 입력하세요.
+crm-cf-error-date = 유효한 날짜를 입력하세요(YYYY-MM-DD).
+crm-cf-error-select = 나열된 옵션 중 하나를 선택하세요.
+crm-cf-error-text = 유효한 값을 입력하세요.
+crm-cf-error-boolean = true 또는 false를 입력하세요.
+crm-cf-error-too-long = 값이 너무 깁니다.
+crm-cf-error-invalid = 유효하지 않은 값입니다.

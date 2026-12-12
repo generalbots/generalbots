@@ -1,7 +1,6 @@
 use axum::{
-    http::HeaderMap,
-
     extract::{Path, Query, State},
+    http::HeaderMap,
     http::StatusCode,
     response::IntoResponse,
     Json,
@@ -12,6 +11,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::audit;
+use crate::custom_fields::merge_custom_fields;
 use crate::models::*;
 use crate::requests::*;
 use crate::schema::{crm_accounts, crm_contacts, crm_deals};
@@ -49,9 +49,10 @@ async fn create_lead_form_scoped(
     req: CreateLeadForm,
     site_branch: Option<Uuid>,
 ) -> Result<CrmDeal, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     // #2888 — with a site branch the tenant is fixed by the form owner; a
     // verified claim from another tenant is a mismatch, never an override.
@@ -72,20 +73,28 @@ async fn create_lead_form_scoped(
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let title = req.title.or_else(|| {
-        match (req.first_name.as_deref(), req.last_name.as_deref()) {
-            (Some(first), Some(last)) => Some(format!("{first} {last}")),
-            (Some(first), None) => Some(first.to_string()),
-            (None, Some(last)) => Some(last.to_string()),
-            (None, None) => Some("New Lead".to_string()),
-        }
-    }).unwrap_or_else(|| "New Lead".to_string());
+    let title = req
+        .title
+        .or_else(
+            || match (req.first_name.as_deref(), req.last_name.as_deref()) {
+                (Some(first), Some(last)) => Some(format!("{first} {last}")),
+                (Some(first), None) => Some(first.to_string()),
+                (None, Some(last)) => Some(last.to_string()),
+                (None, None) => Some("New Lead".to_string()),
+            },
+        )
+        .unwrap_or_else(|| "New Lead".to_string());
 
     // #1441 A1/A2 — the lead form captures the prospect's contact data, so it
     // must never be discarded: find-or-create the contact (dedupe by email,
     // branch-scoped) and the account (dedupe by company name), then link both
     // on the deal. Returns the created/attached ids on the lead.
-    let contact_id = match req.email.as_deref().map(str::trim).filter(|e| !e.is_empty()) {
+    let contact_id = match req
+        .email
+        .as_deref()
+        .map(str::trim)
+        .filter(|e| !e.is_empty())
+    {
         Some(email) => {
             let existing: Option<CrmContact> = crm_contacts::table
                 .filter(crm_contacts::branch_id.eq(effective_branch_id))
@@ -128,7 +137,12 @@ async fn create_lead_form_scoped(
                     diesel::insert_into(crm_contacts::table)
                         .values(&contact)
                         .execute(&mut conn)
-                        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert contact error: {e}")))?;
+                        .map_err(|e| {
+                            (
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                format!("Insert contact error: {e}"),
+                            )
+                        })?;
                     Some(cid)
                 }
             }
@@ -136,7 +150,12 @@ async fn create_lead_form_scoped(
         None => None,
     };
 
-    let account_id = match req.company.as_deref().map(str::trim).filter(|c| !c.is_empty()) {
+    let account_id = match req
+        .company
+        .as_deref()
+        .map(str::trim)
+        .filter(|c| !c.is_empty())
+    {
         Some(company) => {
             let existing: Option<CrmAccount> = crm_accounts::table
                 .filter(crm_accounts::branch_id.eq(effective_branch_id))
@@ -175,13 +194,21 @@ async fn create_lead_form_scoped(
                     diesel::insert_into(crm_accounts::table)
                         .values(&account)
                         .execute(&mut conn)
-                        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert account error: {e}")))?;
+                        .map_err(|e| {
+                            (
+                                StatusCode::INTERNAL_SERVER_ERROR,
+                                format!("Insert account error: {e}"),
+                            )
+                        })?;
                     Some(aid)
                 }
             }
         }
         None => None,
     };
+
+    let custom_fields = merge_custom_fields("lead", None, req.custom_fields.as_ref())
+        .map_err(|body| (StatusCode::UNPROCESSABLE_ENTITY, body))?;
 
     let lead = CrmDeal {
         id,
@@ -211,7 +238,7 @@ async fn create_lead_form_scoped(
         lost_reason: req.lost_reason,
         won: None,
         tags: None,
-        custom_fields: Some(serde_json::json!({})),
+        custom_fields: Some(custom_fields),
         created_at: Some(now),
         updated_at: Some(now),
         closed_at: None,
@@ -221,7 +248,12 @@ async fn create_lead_form_scoped(
     diesel::insert_into(crm_deals::table)
         .values(&lead)
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert lead error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Insert lead error: {e}"),
+            )
+        })?;
 
     audit::record(
         &state,
@@ -245,15 +277,18 @@ pub async fn create_lead(
     headers: HeaderMap,
     Json(req): Json<CreateLeadRequest>,
 ) -> Result<Json<CrmDeal>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state));
     let id = Uuid::new_v4();
     let now = Utc::now();
 
-    let expected_close = req.expected_close_date
+    let expected_close = req
+        .expected_close_date
         .and_then(|d| NaiveDate::parse_from_str(&d, "%Y-%m-%d").ok());
 
     let lead = CrmDeal {
@@ -272,7 +307,7 @@ pub async fn create_lead(
         currency: req.currency.or(Some("USD".to_string())),
         stage_id: None,
         stage: Some("new".to_string()),
-    probability: Some(10),
+        probability: Some(10),
         source: req.source,
         segment_id: None,
         department_id: None,
@@ -294,7 +329,12 @@ pub async fn create_lead(
     diesel::insert_into(crm_deals::table)
         .values(&lead)
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Insert error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Insert error: {e}"),
+            )
+        })?;
 
     Ok(Json(lead))
 }
@@ -304,11 +344,13 @@ pub async fn list_leads(
     headers: HeaderMap,
     Query(query): Query<ListQuery>,
 ) -> Result<impl IntoResponse, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
-    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn).unwrap_or_else(|| get_bot_context(&state));
+    let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
+        .unwrap_or_else(|| get_bot_context(&state));
     let limit = query.limit.unwrap_or(50);
     let offset = query.offset.unwrap_or(0);
 
@@ -335,17 +377,24 @@ pub async fn list_leads(
     };
 
     // #1441 P2 — X-Total-Count lets the UI paginate without a second probe.
-    let total: i64 = make_q()
-        .count()
-        .get_result(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Count error: {e}")))?;
+    let total: i64 = make_q().count().get_result(&mut conn).map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Count error: {e}"),
+        )
+    })?;
 
     let leads: Vec<CrmDeal> = make_q()
         .order(crm_deals::created_at.desc())
         .limit(limit)
         .offset(offset)
         .load(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Query error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Query error: {e}"),
+            )
+        })?;
 
     Ok(([("X-Total-Count", total.to_string())], Json(leads)))
 }
@@ -355,16 +404,17 @@ pub async fn get_lead(
     headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> Result<Json<CrmDeal>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let branch_id = crate::scope::branch_from_jwt(&headers, &mut conn)
         .unwrap_or_else(|| get_bot_context(&state));
 
     let lead: CrmDeal = crm_deals::table
         .filter(crm_deals::id.eq(id))
-                .filter(crm_deals::branch_id.eq(branch_id))
+        .filter(crm_deals::branch_id.eq(branch_id))
         .first(&mut conn)
         .map_err(|_| (StatusCode::NOT_FOUND, "Lead not found".to_string()))?;
 
@@ -377,9 +427,10 @@ pub async fn update_lead_stage(
     Path(id): Path<Uuid>,
     Query(query): Query<LeadStageQuery>,
 ) -> Result<Json<CrmDeal>, (StatusCode, String)> {
-    let mut conn = state.db_pool.get().map_err(|e| {
-        (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}"))
-    })?;
+    let mut conn = state
+        .db_pool
+        .get()
+        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let now = Utc::now();
     let stage = query.stage;
@@ -407,7 +458,12 @@ pub async fn update_lead_stage(
         crm_deals::updated_at.eq(now),
     ))
     .execute(&mut conn)
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+    .map_err(|e| {
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Update error: {e}"),
+        )
+    })?;
 
     if stage == "won" || stage == "lost" || stage == "converted" {
         diesel::update(
@@ -417,7 +473,12 @@ pub async fn update_lead_stage(
         )
         .set(crm_deals::closed_at.eq(Some(now)))
         .execute(&mut conn)
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, format!("Update error: {e}")))?;
+        .map_err(|e| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                format!("Update error: {e}"),
+            )
+        })?;
     }
 
     if let Some(old) = old_stage_str {

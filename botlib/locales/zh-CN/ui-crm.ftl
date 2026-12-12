@@ -237,3 +237,34 @@ crm-quote-from-deal = 交易
 crm-quote-no-deal = 无交易
 crm-order-new = 新订单
 crm-order-create-failed = 无法创建文档。
+
+# -----------------------------------------------------------------------------
+# #3317 — typed CRM custom fields
+# -----------------------------------------------------------------------------
+crm-custom-fields = 自定义字段
+crm-custom-fields-hint = 与此记录一起保存的类型化附加字段；未知的旧版键将保留。
+crm-cf-kind = 类型
+crm-cf-stage-focus = 阶段重点
+crm-cf-sector-focus = 行业重点
+crm-cf-cheque-min = 支票下限
+crm-cf-cheque-max = 支票上限
+crm-cf-email-role = 电子邮件角色
+crm-cf-deadline = 截止日期
+crm-cf-do-not-contact = 请勿联系
+crm-cf-legacy-source = 旧版来源
+crm-cf-opt-client = 客户
+crm-cf-opt-prospect = 潜在客户
+crm-cf-opt-partner = 合作伙伴
+crm-cf-opt-vendor = 供应商
+crm-cf-opt-other = 其他
+crm-cf-opt-work = 工作
+crm-cf-opt-personal = 个人
+crm-cf-opt-billing = 账单
+crm-cf-choose = 选择…
+crm-cf-error-number = 请输入有效数字。
+crm-cf-error-date = 请输入有效日期（YYYY-MM-DD）。
+crm-cf-error-select = 请选择列出的选项之一。
+crm-cf-error-text = 请输入有效值。
+crm-cf-error-boolean = 请输入 true 或 false。
+crm-cf-error-too-long = 值太长。
+crm-cf-error-invalid = 无效值。
