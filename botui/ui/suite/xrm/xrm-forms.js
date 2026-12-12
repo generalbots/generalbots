@@ -17,6 +17,33 @@
         return payload.url || (payload.programme_form && payload.programme_form.url) || "";
     }
 
+
+    function autofill(task, sessionId) {
+        var payload = task && task.payload ? task.payload : {};
+        var runId = payload.run_id;
+        if (!runId || !sessionId) return Promise.resolve(null);
+        return new Promise(function(resolve) { setTimeout(resolve, 2000); })
+            .then(function() {
+                return api("/api/xrm/forms/runs/" + encodeURIComponent(runId) + "/fill-plan");
+            })
+            .then(function(response) {
+                if (!response.ok) return null;
+                return response.json();
+            })
+            .then(function(plan) {
+                var fields = plan && plan.fields ? plan.fields : [];
+                return fields.reduce(function(pending, field) {
+                    return pending.then(function() {
+                        return api("/api/browser/session/" + encodeURIComponent(sessionId) + "/fill", {
+                            method: "POST",
+                            body: JSON.stringify({ selector: field.selector, text: field.text })
+                        }).catch(function() { return null; });
+                    });
+                }, Promise.resolve());
+            })
+            .catch(function() { return null; });
+    }
+
     window.xrmOpenInBrowser = function(task) {
         var url = taskUrl(task);
         if (!url) {
@@ -34,7 +61,8 @@
             return api("/api/xrm/tasks/" + encodeURIComponent(task.id) + "/claim", {
                 method: "POST",
                 body: JSON.stringify({ browser_session_id: task.browser_session_id })
-            }).then(function() { return openTab(task.browser_session_id); });
+            }).then(function() { return openTab(task.browser_session_id); })
+              .then(function(sessionId) { return autofill(task, sessionId); });
         }
         return api("/api/browser/session", {
             method: "POST",
@@ -47,7 +75,8 @@
             return api("/api/xrm/tasks/" + encodeURIComponent(task.id) + "/claim", {
                 method: "POST",
                 body: JSON.stringify({ browser_session_id: sessionId })
-            }).then(function() { return openTab(sessionId); });
+            }).then(function() { return openTab(sessionId); })
+              .then(function(active) { return autofill(task, active); });
         });
     };
 
